@@ -8,10 +8,72 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **`whitepaper.md` (v1.1) is a design document. No code exists in this repo yet.**
+Current state: **implementation in progress. S0 and S0b are green; see `reports/SCOREBOARD.md`.**
+`whitepaper.md` is v1.1 and is being amended to v1.2 as each stage measures a correction (v1.1 will
+be preserved at `references/whitepaper.v1.1.orig.md`, as v1.0 already is). No `[m]` figure is ever
+altered — new measurements are added as new rows with their own provenance.
 
 Target hardware is `node1` (i9-14900K / 94 GB / 1× RTX 4090 24 GB, 161 TFLOPS BF16 measured).
 Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** (144.8M, 2.39 days).
+
+### Where you are, and where node1 is
+
+**You are almost certainly NOT on node1.** Development happens on the laptop `hyperlolipop`
+(RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no `/data`); node1 is remote and reachable as
+`ssh node1`. Consequences worth internalising before running anything:
+
+- The laptop **can** run the Lean tier — the pinned REPL is built at `0cc6026` and mathlib v4.31.0
+  has all 8,176 oleans. It **cannot** carry a throughput, MFU or peak-VRAM claim: different GPU
+  part, different power cap, torch 2.13.0+cu130 against node1's measured 2.10.0+cu128. Those live
+  in the `gpu24`/`measure` tiers, which are node1-only, and a stage gate refuses a laptop
+  attestation for them.
+- `origin` is a **bare repo on node1** at `/data/git/LeanDLLM.git`. Both hosts commit. From node1
+  that path is local, so a multi-day run records its own results with no network.
+- All generated data lives at `$data_root` (`/data/scmd` on node1), **outside the repo tree** — not
+  a `.gitignore` entry but a path that cannot be committed at all.
+- Nothing is hardcoded and nothing environmental comes from `__file__`: paths resolve through
+  `config/hosts/<hostname>.toml`. An unknown host is a hard error, deliberately, because a fallback
+  would silently point at the wrong mathlib. Run `make doctor` first when anything looks wrong.
+
+### Repo map
+
+| path | what |
+|---|---|
+| `scmd/common/` | paths, config, **frozen schemas**, rng, ids, logging. No heavy imports — `import scmd` must work on a bare interpreter. |
+| `scmd/lean/` | **M1** — the only module that talks to Lean. Nothing else may spawn `lake`/`lean`/`repl`. |
+| `scmd/tok/` | **M4** — artifacts, layout codec, encode/decode, pointer rendering, alignment. |
+| `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. |
+| `scmd/model/` | **M3** — architecture, objectives, samplers, repair. Never imports `scmd.lean`. |
+| `scmd/train/` | **M5** — loop, EMA, checkpoints, metric store, supervisor. |
+| `scmd/eval/` | **M7** — pass@k, the five §9 ablations, the R4 gate. |
+| `scmd/report/` | **M6** — dashboard; the same `render()` produces the live page and the committed report. |
+| `config/gates.toml` | **pre-registered** required tiers and thresholds per stage. Moving one needs a commit that says why. |
+| `reports/` | committed evidence: one `<stage>.json` + rendered `.md` per stage, plus `SCOREBOARD.md`. |
+
+### Working rules that are enforced, not suggested
+
+- **Tiers, not skips.** `SCMD_TIERS` selects; an unselected tier is *deselected at collection*, and
+  a **selected** tier whose dependency is missing is a **session error**. A skipped Lean test is
+  exactly the evidence a commit claims to carry, so it must never pass silently.
+- **`status` is computed.** `green` needs every tier `gates.toml` declares to have executed, zero
+  failures, zero XPASS, and every capability attestation to validate. `INCOMPLETE` is not a milder
+  green. `tools/scoreboard.py verify` re-derives each report and runs in `pre-commit`.
+- **Reports are generated, never written.** `make report STAGE=S1 MODULE=M1` runs the suite itself.
+- **The `Host:` trailer is checked against `hostname`.** You cannot commit `Host: node1` from the
+  laptop. Commit from the host that ran the tests.
+- **`xfail(strict=True)` with a GAP id is the only way to record a known gap** — fixing it turns the
+  suite red, which forces the report update.
+
+### Known blocking gap
+
+**GAP-TOK-001**: the shipped `lean_ws32k.json` has `decoder: null` and a `WhitespaceSplit`
+pre-tokenizer, so `decode()` destroys all whitespace, newlines and indentation. Lean 4 is
+indentation-sensitive, so that artifact **cannot emit compilable multi-line Lean** and verified
+pass@k is unmeasurable on it — §4's *compression* numbers stand, but §11's "P1 done" does not. Fixed
+at S4 by a Metaspace + layout-codec retrain of both 16k and 32k (measured 4.238 / 3.941 chars/token,
+byte-exact round-trip). The legacy artifact stays vendored read-only, pinned at 4.809 by test and
+never trained on. Four further gaps (GAP-M1-001/002, GAP-M3-001, GAP-F2-001) are recorded in
+`reports/S0-M0-harness.md`.
 
 ### The three claims the project rests on
 
