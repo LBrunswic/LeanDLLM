@@ -64,8 +64,10 @@ class PoolConfig:
     #: amortised per job at 500, i.e. under 1% of a check, against unbounded growth otherwise.
     recycle_after_jobs: int = 500
     recycle_after_rss_gb: float = 8.0
-    #: One retry per job (see the module docstring). Per-worker restarts are capped separately so a
-    #: systematically broken environment stops the pool instead of thrashing it.
+    #: One retry per job (see the module docstring). Per-worker **failure** restarts are capped so a
+    #: systematically broken environment stops the pool instead of thrashing it. Scheduled recycles
+    #: (`recycle_after_*`, and a job marking its session spent) do NOT count against this — see
+    #: `ReplPool._DELIBERATE` for the measurement that forced the distinction.
     max_restarts_per_worker: int = 10
     retries_per_job: int = 1
 
@@ -73,8 +75,22 @@ class PoolConfig:
 @dataclass(frozen=True)
 class Job:
     key: str
-    payload: dict[str, Any]
+    payload: dict[str, Any] = field(default_factory=dict)
     timeout_s: int | None = None
+    #: A MULTI-ROUND-TRIP body, run on the worker's live session: `work(session, timeout_s)` returns
+    #: `(ReplResult, value)`. Set this instead of `payload` when one unit of work is more than one
+    #: request.
+    #:
+    #: Declaration extraction is exactly that shape and it is not decomposable into two independent
+    #: jobs: `run_file` establishes an environment id, and the `#eval` that lists the module's
+    #: declarations must run *in that id, in that session*. Splitting them across pool jobs would let
+    #: another job's recycle or restart invalidate the env between the two halves — which is the same
+    #: class of bug as attributing one proof's verdict to another.
+    #:
+    #: The returned `ReplResult` is what the pool classifies, so timeout poisoning, worker
+    #: replacement and the one retry all behave exactly as for a plain payload. `value` is opaque and
+    #: travels to `JobResult.value` untouched.
+    work: Callable[[Any, int], tuple[ReplResult, Any]] | None = None
 
 
 @dataclass
@@ -88,6 +104,8 @@ class JobResult:
     elapsed_s: float = 0.0
     timed_out: bool = False
     crashed: bool = False
+    #: Whatever `Job.work` returned alongside its `ReplResult`. `None` for payload jobs.
+    value: Any = None
 
     @property
     def outcome(self) -> ReplOutcome:
@@ -146,6 +164,8 @@ class ReplPool:
         self.stats = PoolStats()
         self._sessions: dict[int, Any] = {}
         self._restarts: dict[int, int] = {}
+        #: why worker N's session was last retired, pending consumption by `_acquire`
+        self._pending_reason: dict[int, str] = {}
         self._pids: set[int] = set()
         self._lock = threading.Lock()
         self._closed = False
@@ -160,54 +180,97 @@ class ReplPool:
                 raise RuntimeError(f"worker failed to import Mathlib: {r.error or r.errors}")
         return s
 
+    #: Replacement reasons that are DELIBERATE health management rather than failure. They must not
+    #: count against `max_restarts_per_worker`, and the reason is a measured one: at
+    #: `recycle_after_jobs=20` an 8,169-file corpus pass recycles each worker ~25 times, so a cap of 10
+    #: killed every worker a third of the way through and **7,674 of 8,100 files failed** with "worker
+    #: N unavailable". The cap exists to stop a systematically broken environment from consuming the
+    #: pool; a scheduled recycle is the opposite of that and was only ever conflated with it because
+    #: both go through the same code path.
+    _DELIBERATE: frozenset[str] = frozenset({"recycle-jobs", "recycle-rss", "spent"})
+
     # ── worker lifecycle ─────────────────────────────────────────────────────────────────────────
     def _acquire(self, wid: int) -> Any:
+        # A failure inside `_run_one` retires the session THERE, so by the time this runs the slot is
+        # already empty and the reason would be lost — which is how the first version of this
+        # distinction let a crash loop look like a first start and never hit the cap at all.
+        # `_retire` records why, and this consumes it.
+        reason = self._pending_reason.pop(wid, None)
         s = self._sessions.get(wid)
-        if s is not None and self._healthy(s):
-            return s
         if s is not None:
-            self._retire(wid, s)
+            live = self._replace_reason(s)
+            if live is None:
+                return s
+            reason = live
+            self._retire(wid, s, live)
+            self._pending_reason.pop(wid, None)
+        # `reason is None` means there was no previous session at all: a first start is neither a
+        # restart nor a recycle.
+        deliberate = reason is None or reason in self._DELIBERATE
+        if reason is not None and deliberate:
+            self.stats.recycles += 1
+        # The cap is CHECKED unconditionally and INCREMENTED only on failures. Checking it only on the
+        # failure path would let the cap fire once and then reset, because the reason is consumed by
+        # the raise: the next job would see no pending reason, call itself a first start, and start
+        # another doomed session. Ten genuine failures mean the environment is broken, and then no
+        # further session is warranted whatever the immediate reason for wanting one.
         n = self._restarts.get(wid, 0)
         if n >= self.cfg.max_restarts_per_worker:
             raise RuntimeError(
-                f"worker {wid} exceeded {self.cfg.max_restarts_per_worker} restarts. This is a "
-                "broken environment, not a flaky job — stopping rather than thrashing."
+                f"worker {wid} exceeded {self.cfg.max_restarts_per_worker} FAILURE restarts. This is "
+                "a broken environment, not a flaky job — stopping rather than thrashing. (Scheduled "
+                "recycles are counted separately and are not capped.)"
             )
         s = self._factory()
         with self._lock:
             self._sessions[wid] = s
-            self._restarts[wid] = n + 1
-            if n > 0:
+            if not deliberate:
+                self._restarts[wid] = n + 1
                 self.stats.restarts += 1
             if (pid := getattr(s, "pid", None)) is not None:
                 self._pids.add(pid)
         return s
 
-    def _healthy(self, s: Any) -> bool:
+    def _replace_reason(self, s: Any) -> str | None:
+        """Why this session must be replaced, or `None` if it is fine to reuse.
+
+        Returning a REASON rather than a bool is the whole point: `_acquire` has to know whether the
+        replacement was our decision or the session's failure, and a bool cannot say.
+        """
+        if getattr(s, "spent", False):
+            # The job declared this session done with — e.g. after a 75 KB module whose 2-3 GB
+            # environment it will never reuse. Deliberate, and freed at once rather than at the next
+            # health check.
+            return "spent"
         if getattr(s, "poisoned", None) is not None:
-            return False
+            return "poisoned"
         if not getattr(s, "alive", True):
-            return False
+            return "dead"
         if s.jobs_served >= self.cfg.recycle_after_jobs:
-            self.stats.recycles += 1
-            return False
+            return "recycle-jobs"
         rss = getattr(s, "rss_bytes", lambda: 0)()
         if rss:
             gb = rss / 1e9
             self.stats.rss_peak_gb = max(self.stats.rss_peak_gb, gb)
             if gb > self.cfg.recycle_after_rss_gb:
-                self.stats.recycles += 1
-                return False
-        return True
+                return "recycle-rss"
+        return None
 
-    def _retire(self, wid: int, s: Any) -> None:
-        try:
-            s.close()
-        except Exception:  # noqa: BLE001 — retiring must never mask the reason we are retiring
-            pass
+    def _healthy(self, s: Any) -> bool:
+        """Kept as the readable predicate. `_acquire` needs the reason, not the bool."""
+        return self._replace_reason(s) is None
+
+    def _retire(self, wid: int, s: Any, reason: str = "failure") -> None:
+        """Close a session and REMEMBER why, so `_acquire` can tell a recycle from a failure."""
+        if s is not None:
+            try:
+                s.close()
+            except Exception:  # noqa: BLE001 — retiring must never mask the reason we are retiring
+                pass
         with self._lock:
             if self._sessions.get(wid) is s:
                 del self._sessions[wid]
+            self._pending_reason[wid] = reason
 
     # ── the work loop ────────────────────────────────────────────────────────────────────────────
     def _run_one(self, wid: int, job: Job) -> JobResult:
@@ -217,21 +280,34 @@ class ReplPool:
         last_err = ""
         while attempts <= self.cfg.retries_per_job:
             attempts += 1
+            value: Any = None
             try:
                 s = self._acquire(wid)
-                r = s.send(job.payload, timeout_s=timeout)
-            except ReplPoisoned as exc:
-                # Raced with another failure on this worker: drop it and retry.
-                last_err = str(exc)
-                self._retire(wid, self._sessions.get(wid))
-                continue
             except Exception as exc:  # noqa: BLE001 — a factory failure is infra, not a verdict
                 last_err = f"worker {wid} unavailable: {exc}"
                 break
+            try:
+                if job.work is not None:
+                    r, value = job.work(s, timeout)
+                else:
+                    r = s.send(job.payload, timeout_s=timeout)
+            except ReplPoisoned as exc:
+                # Raced with another failure on this worker: drop it and retry.
+                last_err = str(exc)
+                self._retire(wid, self._sessions.get(wid), "poisoned")
+                continue
+            except Exception as exc:  # noqa: BLE001
+                # A `work` body that raises is OUR bug, not the machine's, and it is deterministic.
+                # Retrying it on a fresh worker would pay a ~14 s restart to reproduce the same
+                # exception and would dress a code defect up as an infrastructure flake. Reported
+                # immediately, and still not a verdict: it says nothing about the Lean source.
+                return JobResult(job.key, False, None,
+                                 f"job body raised {type(exc).__name__}: {exc}",
+                                 wid, attempts, time.perf_counter() - t0, crashed=True)
 
             if r.outcome is ReplOutcome.TIMEOUT:
                 self.stats.timeouts += 1
-                self._retire(wid, s)          # poisoned by ReplSession; replace it
+                self._retire(wid, s, "timeout")   # poisoned by ReplSession; replace it
                 last_err = r.error
                 if attempts <= self.cfg.retries_per_job:
                     self.stats.retries += 1
@@ -240,7 +316,7 @@ class ReplPool:
                                  time.perf_counter() - t0, timed_out=True)
             if r.outcome is ReplOutcome.CRASH:
                 self.stats.crashes += 1
-                self._retire(wid, s)
+                self._retire(wid, s, "crash")
                 last_err = r.error
                 if attempts <= self.cfg.retries_per_job:
                     self.stats.retries += 1
@@ -248,7 +324,8 @@ class ReplPool:
                 return JobResult(job.key, False, r, r.error, wid, attempts,
                                  time.perf_counter() - t0, crashed=True)
             # Any other outcome — including ERROR and SORRY — is a genuine answer about the source.
-            return JobResult(job.key, True, r, "", wid, attempts, time.perf_counter() - t0)
+            return JobResult(job.key, True, r, "", wid, attempts, time.perf_counter() - t0,
+                             value=value)
 
         return JobResult(job.key, False, None, last_err or "unknown failure", wid, attempts,
                          time.perf_counter() - t0, crashed=True)
@@ -378,7 +455,7 @@ class ReplPool:
             return
         self._closed = True
         for wid, s in list(self._sessions.items()):
-            self._retire(wid, s)
+            self._retire(wid, s, "pool-closed")
 
     def orphan_pids(self) -> list[int]:
         """PIDs this pool started that are still RUNNING — the assertion behind the no-orphans test.

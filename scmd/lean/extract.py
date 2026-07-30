@@ -57,6 +57,17 @@ DECL_STX_KINDS: frozenset[str] = frozenset({
     "Lean.Parser.Command.declaration", "lemma",
 })
 
+#: Command wrappers that PRECEDE a declaration and nest it rather than sitting beside it:
+#: `set_option ... in`, `open ... in`, `variable ... in`, `attribute ... in`. The infotree root is the
+#: wrapper, and the real declaration is a `CommandInfo` one `MacroExpansionInfo` level below it.
+#:
+#: Treating only ROOT kinds as declarations lost **9,636 theorem/lemma headers corpus-wide — 5.2% of
+#: §3.2's 183,683** — and that is why the loss was invisible for so long: it was spread over 2,855
+#: files at a mean of 3.4 headers each, so no single file looked wrong. Measured on
+#: `Mathlib/CategoryTheory/Shift/Basic.lean`, 42 of 149 roots are `in` wrappers and the file reported
+#: 20 headers against a source count of 56.
+DECL_WRAPPER_KINDS: frozenset[str] = frozenset({"Lean.Parser.Command.in"})
+
 #: Declaration keywords we treat as proof-carrying. `example` is excluded: it is anonymous, so it can
 #: never be a premise and can never be a TARGET.
 THEOREM_KEYWORDS: frozenset[str] = frozenset({"theorem", "lemma"})
@@ -82,6 +93,10 @@ class ModuleDecl:
     decl_start: Pos
     decl_end: Pos
     sel: Pos                        # the name's own position — the join key
+    #: `private`, with `full_name` already the user-facing name rather than
+    #: `_private.<Module>.0.<name>`. A private theorem is a legitimate TARGET — 1,550 of them in
+    #: mathlib, 0.84% of §3.2's headers — but never a premise, because no other module can cite it.
+    is_private: bool = False
 
     @property
     def stmt_canonical(self) -> str:
@@ -125,7 +140,7 @@ def dump_module_decls(session: ReplSession, env: int, *,
                 continue
             out.append(ModuleDecl(
                 full_name=d["name"], pp_type=d["type"], is_thm=bool(d["is_thm"]),
-                has_value=bool(d["has_value"]),
+                has_value=bool(d["has_value"]), is_private=bool(d.get("is_private")),
                 decl_start=Pos(int(d["decl_start_line"]), int(d["decl_start_col"])),
                 decl_end=Pos(int(d["decl_end_line"]), int(d["decl_end_col"])),
                 sel=Pos(int(d["sel_line"]), int(d["sel_col"]))))
@@ -145,6 +160,8 @@ class Decl:
     source_name: str                # as written in `declId`, without the namespace prefix
     pp_type: str                    # pretty-printed type, from the elaborator
     is_thm: bool                    # ConstantInfo.isThm — authoritative, unlike the source keyword
+    is_private: bool                # `private`: a valid TARGET, never a premise (no other module
+                                    # can cite it). Recorded so §7 can exclude it from `BASE`.
     keyword: str                    # theorem | lemma | def | instance | ...
     stx_kind: str
     module: str
@@ -158,6 +175,10 @@ class Decl:
     proof_source: str | None        # None when no value node was found (structure, class, axiom)
     value_char_start: int | None
     has_tactic_proof: bool
+    #: `set_option ... in` / `open ... in` / `variable ... in` preceding this declaration, verbatim.
+    #: Empty for the common case. Load-bearing for S3's verifier: a proof that only elaborates
+    #: under `set_option maxHeartbeats 400000 in` does not verify without its prefix.
+    prefix_source: str = ""
     opens: tuple[str, ...] = ()     # `open` directives in scope, for S3 name resolution
     spans: tuple[TacticSpan, ...] = field(default_factory=tuple)
 
@@ -195,7 +216,7 @@ class Decl:
     def to_json(self) -> dict[str, Any]:
         return {
             "full_name": self.full_name, "source_name": self.source_name,
-            "pp_type": self.pp_type, "is_thm": self.is_thm,
+            "pp_type": self.pp_type, "is_thm": self.is_thm, "is_private": self.is_private,
             "keyword": self.keyword, "stx_kind": self.stx_kind,
             "module": self.module, "file": str(self.file),
             "decl_start": list(self.decl_start), "decl_end": list(self.decl_end),
@@ -203,6 +224,7 @@ class Decl:
             "char_start": self.char_start, "char_end": self.char_end,
             "stmt_source": self.stmt_source, "proof_source": self.proof_source,
             "has_tactic_proof": self.has_tactic_proof, "opens": list(self.opens),
+            "prefix_source": self.prefix_source,
             "n_spans": len(self.spans),
         }
 
@@ -217,6 +239,19 @@ class FileExtract:
     n_unjoined: int = 0                 # parser roots with no elaborator record
     n_unmatched_elaborator: int = 0     # elaborator records with no parser root (auxiliary consts)
     n_elaborator_decls: int = 0
+    # ── PRE-JOIN parser counts. §3.2's "theorem/lemma headers | 183,683" is a property of the
+    # SOURCE as the parser reads it, so it must not depend on the elaborator join succeeding: a file
+    # whose `#eval` decl dump fails would otherwise report zero headers and silently deflate the
+    # corpus-wide figure by a whole module. `n_theorem_headers - n_unjoined_theorem` is what
+    # survives into `decls`, and both halves are reported.
+    n_decl_roots: int = 0               # CommandInfo roots of a declaration kind, joined or not
+    n_theorem_headers: int = 0          # of those, source keyword `theorem` or `lemma`
+    n_unjoined_theorem: int = 0         # theorem/lemma headers that found no elaborator record
+    n_unjoined_private: int = 0         # of those, `private` — the elaborator hides them as internal
+    n_example: int = 0                  # anonymous `example` commands: never a premise, never a TARGET
+    n_wrapped_decls: int = 0            # declarations reached by unwrapping a `... in` command
+    n_no_declid: int = 0                # declaration roots with no `declId` child
+    keyword_counts: dict[str, int] = field(default_factory=dict)
     span_stats: SpanStats = field(default_factory=SpanStats)
     problems: list[str] = field(default_factory=list)
     ok: bool = True
@@ -263,6 +298,56 @@ def walk_info(nodes: Sequence[dict[str, Any]], depth: int = 0,
         yield from walk_info(n.get("children") or (), depth + 1, max_depth)
 
 
+def _first_command(root: dict[str, Any], kinds: frozenset[str],
+                   max_depth: int) -> dict[str, Any] | None:
+    """The shallowest `CommandInfo` descendant whose `stx.kind` is in `kinds`.
+
+    BREADTH-first deliberately: a genuine wrapped declaration is always shallower than one nested
+    inside a term, so the shallowest match is the one the wrapper applies to. A depth-first walk would
+    happily attribute the wrapper to a declaration inside somebody's proof.
+    """
+    frontier: list[tuple[dict[str, Any], int]] = [(c, 1) for c in (root.get("children") or ())]
+    while frontier:
+        node, depth = frontier.pop(0)
+        stx = (node.get("node") or {}).get("stx") or {}
+        if str(stx.get("kind") or "") in kinds and str(node.get("kind")) == "CommandInfo":
+            return node
+        if depth < max_depth:
+            frontier.extend((c, depth + 1) for c in (node.get("children") or ()))
+    return None
+
+
+def wrapped_decl(root: dict[str, Any], max_wrappers: int = 6,
+                 max_depth: int = 4) -> dict[str, Any] | None:
+    """The declaration a `... in` command wraps, or `None` if it wraps something else.
+
+    Wrappers STACK, and mathlib stacks them freely:
+
+        set_option backward.defeqAttrib.useBackward true in
+        include hc in
+        /-- ... -/
+        @[stacks 01Z3]
+        lemma exists_mem_of_isClosed_of_nonempty' ...
+
+    Each level costs two nodes (`in` → `MacroExpansionInfo` → …), so a single depth bound is the wrong
+    shape: pick it small and stacked wrappers are missed, pick it large and the search reaches
+    declarations nested inside terms. Unwrapping ONE level at a time bounds the search by wrapper
+    nesting, which is what actually varies — measured at 2 in
+    `Mathlib/AlgebraicGeometry/AffineTransitionLimit.lean`, where a 4-deep flat search still lost 14
+    of 29 headers.
+    """
+    node = root
+    for _ in range(max_wrappers):
+        found = _first_command(node, DECL_STX_KINDS | DECL_WRAPPER_KINDS, max_depth)
+        if found is None:
+            return None
+        kind = str(((found.get("node") or {}).get("stx") or {}).get("kind") or "")
+        if kind in DECL_STX_KINDS:
+            return found
+        node = found                    # another `... in`: unwrap again
+    return None
+
+
 def _rng(r: dict[str, Any]) -> tuple[Pos, Pos] | None:
     try:
         return Pos.from_json(r["start"]), Pos.from_json(r["finish"])
@@ -270,14 +355,52 @@ def _rng(r: dict[str, Any]) -> tuple[Pos, Pos] | None:
         return None
 
 
+#: Doc comments, block comments and line comments. Non-greedy, so a NESTED block comment leaves its
+#: outer `-/` behind — which is harmless here, because the residue contains no Lean keyword. This is
+#: only ever used to decide which keyword introduces a declaration; it is never used for offsets.
+_COMMENT = re.compile(r"/--.*?-/|/-.*?-/|--[^\n]*", re.DOTALL)
+
+
+def _decl_prefix(text: str) -> str:
+    """A declaration's text with comments removed, for keyword and modifier detection.
+
+    `Lean.Parser.Command.declaration`'s range STARTS AT THE DOCSTRING, because `declModifiers` is part
+    of the declaration. So a docstring reading ``/-- the `def` this replaces -/`` put `def` before the
+    real keyword and `_keyword_of` returned `def` for a theorem — which would drop it from
+    `n_theorem_headers` and therefore from §3.2's header count, silently and only on the declarations
+    whose documentation happens to mention another kind. Found by the `private` variant of the same bug.
+    """
+    return _COMMENT.sub(" ", text)
+
+
 def _keyword_of(text: str) -> str:
     """The declaration keyword, from the source prefix before the name.
 
     Modifiers (`@[simp]`, `private`, `protected`, `noncomputable`, `nonrec`, docstrings) precede it, so
-    this looks for the first keyword token rather than assuming position zero.
+    this looks for the first keyword token rather than assuming position zero — in the
+    comment-stripped text, so a docstring cannot supply the keyword.
     """
-    m = _DECL_KEYWORD.search(text)
+    m = _DECL_KEYWORD.search(_decl_prefix(text))
     return m.group(1) if m else ""
+
+
+def _is_private(text: str) -> bool:
+    """Does the `private` modifier precede this declaration's keyword?
+
+    Read from source because the elaborator side cannot tell us: a private declaration is stored under
+    `_private.<Module>.0.<Namespace>.<name>`, which `Name.isInternal` reports as internal, so
+    `DumpModuleDecls.lean` drops it and the join finds nothing. Measured: `private lemma
+    prod_insertNth_go` in `Mathlib/Algebra/BigOperators/Fin.lean` is exactly that case — 1 of 2,300
+    headers in the 80 largest modules.
+
+    That is the right OUTCOME (a private lemma is unreachable from another module, so it can never be a
+    premise in `BASE`) reached for the wrong reason, and the distinction matters: it means the
+    difference between §3.2's source-level header count and the joined count is explained rather than
+    unaccounted for.
+    """
+    prefix = _decl_prefix(text)
+    m = _DECL_KEYWORD.search(prefix)
+    return bool(re.search(r"\bprivate\b", prefix[:m.start()] if m else prefix))
 
 
 def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, *,
@@ -309,6 +432,28 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
         rr = _rng(stx.get("range") or {})
         if rr is None:
             continue
+
+        # `set_option ... in` / `open ... in` / `variable ... in` nest the declaration instead of
+        # preceding it, so the ROOT is the wrapper and the declaration is a `CommandInfo` two levels
+        # down. Unwrap to that node and carry the prefix separately: the declaration's own range is
+        # what `stmt_source` and the spans must be measured against, but the prefix is load-bearing —
+        # a proof that only elaborates under `set_option maxHeartbeats ... in` does not verify
+        # without it, which is S3's problem and needs the text preserved here.
+        decl_node, prefix_source = root, ""
+        if stx_kind in DECL_WRAPPER_KINDS:
+            inner = wrapped_decl(root)
+            if inner is not None:
+                inner_rr = _rng(((inner.get("node") or {}).get("stx") or {}).get("range") or {})
+                if inner_rr is not None:
+                    try:
+                        prefix_source = source[idx.offset(rr[0]):idx.offset(inner_rr[0])].strip()
+                    except Exception:  # noqa: BLE001 — a prefix we cannot slice is not fatal
+                        prefix_source = ""
+                    decl_node, rr = inner, inner_rr
+                    stx = (inner.get("node") or {}).get("stx") or {}
+                    stx_kind = str(stx.get("kind") or "")
+                    out.n_wrapped_decls += 1
+
         start, end = rr
         try:
             a, b = idx.offset(start), idx.offset(end)
@@ -322,7 +467,22 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
             if m:
                 opens.extend(m.group(1).split())
             continue
-        if str(root.get("kind")) != "CommandInfo" or stx_kind not in DECL_STX_KINDS:
+        if str(decl_node.get("kind")) != "CommandInfo" or stx_kind not in DECL_STX_KINDS:
+            continue
+
+        keyword = _keyword_of(text)
+        out.n_decl_roots += 1
+        out.keyword_counts[keyword or "?"] = out.keyword_counts.get(keyword or "?", 0) + 1
+        is_theorem_header = keyword in THEOREM_KEYWORDS
+        out.n_theorem_headers += int(is_theorem_header)
+        is_private = _is_private(text)
+
+        if keyword == "example":
+            # Anonymous, so it is neither a premise nor a TARGET, and there is nothing to join to: the
+            # elaborator stores it as `_example`. Counted and dropped HERE rather than falling through
+            # to the join, where it produced one `problems` line per occurrence and marked otherwise
+            # clean files as having problems.
+            out.n_example += 1
             continue
 
         # ── the declaration's own children: name, and the value node ────────────────────────────
@@ -330,7 +490,7 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
         source_name = ""
         value_start: int | None = None
         has_tactic = False
-        for _d, _ik, child_kind, child_range, _pp in walk_info(root.get("children") or ()):
+        for _d, _ik, child_kind, child_range, _pp in walk_info(decl_node.get("children") or ()):
             cr = _rng(child_range)
             if cr is None:
                 continue
@@ -353,20 +513,31 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
                 value_start = ca
 
         if not source_name:
-            out.problems.append(f"declaration at {start} has no declId; skipped")
+            out.n_no_declid += 1
+            if len(out.problems) < 40:
+                out.problems.append(f"declaration at {start} ({keyword}) has no declId; skipped")
             continue
 
         md = by_sel.get(name_pos) if name_pos is not None else None
         if md is None:
-            # No elaborator record for this name position. Legitimate for `example` (anonymous) and
-            # for declarations a macro expands into something with a different selection range;
-            # counted rather than guessed at, because inventing a full name here is exactly the
-            # silent-wrong-name failure this design removed.
+            # No elaborator record for this name position. Two known causes, both counted rather than
+            # guessed at — inventing a full name here is exactly the silent-wrong-name failure this
+            # design removed:
+            #
+            #   * `private`, which the elaborator stores as `_private.<Module>.0.<name>` and
+            #     `Name.isInternal` filters out of the decl dump. Correct to drop (unreachable from
+            #     another module, so never a premise) but it must be attributed, because it is part of
+            #     the gap between §3.2's source header count and the joined count;
+            #   * a macro that expands into a declaration with a different selection range.
             out.n_unjoined += 1
+            out.n_unjoined_theorem += int(is_theorem_header)
+            out.n_unjoined_private += int(is_private)
             if len(out.problems) < 40:
+                why = ("`private`: stored as `_private.<Module>.0.<name>`, which `Name.isInternal` "
+                       "filters out of the decl dump" if is_private else f"kind {stx_kind}")
                 out.problems.append(
-                    f"no elaborator record at {name_pos} for source name {source_name!r} "
-                    f"(kind {stx_kind}); skipped")
+                    f"no elaborator record at {name_pos} for {keyword} {source_name!r} "
+                    f"({why}); skipped")
             continue
         matched.add(md.sel)
         full_name, pp_type, is_thm = md.full_name, md.pp_type, md.is_thm
@@ -383,11 +554,11 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
                       if value_start is not None and value_start <= s.char_start and s.char_end <= b)
         out.decls.append(Decl(
             full_name=full_name, source_name=source_name, pp_type=pp_type, is_thm=is_thm,
-            keyword=_keyword_of(text), stx_kind=stx_kind, module=module, file=path,
+            is_private=md.is_private, keyword=keyword, stx_kind=stx_kind, module=module, file=path,
             decl_start=start, decl_end=end, name_pos=name_pos,
             char_start=a, char_end=b, stmt_source=stmt, proof_source=proof,
             value_char_start=value_start, has_tactic_proof=has_tactic,
-            opens=tuple(opens), spans=spans))
+            prefix_source=prefix_source, opens=tuple(opens), spans=spans))
 
     out.span_stats.observe(all_spans, source)
     out.n_elaborator_decls = len(module_decls)

@@ -7,9 +7,20 @@ PY      ?= python3
 TIERS   ?= unit,cpu
 PYTEST  ?= $(PY) -m pytest
 
+# THE USER SITE IS OFF FOR EVERYTHING `make` RUNS.
+#
+# Both hosts run conda environments, and a conda interpreter puts `~/.local/lib/pythonX.Y` AHEAD of
+# its own site-packages. node1 still has an ORPHANED `~/.local/lib/python3.13` tree — 2.5 GB of torch
+# left behind when a workstation update moved the system python to 3.14 and removed 3.13 — and
+# leaving the user site on lets it shadow the env's own torch 2.10.0+cu128. That is the exact
+# silent-shadowing failure `constraints.txt` exists to prevent, so it is closed here rather than left
+# to whoever remembers to export it. `conda activate scmd` sets it too; this covers the direct
+# `PY=~/miniconda3/envs/scmd/bin/python` path as well.
+export PYTHONNOUSERSITE = 1
+
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
-        report index verify hooks clean sync-node1 bootstrap-node1
+        report report-S0b report-S2 corpus index verify hooks clean sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -33,10 +44,29 @@ test-all: ## everything including `measure` — the gate run, node1
 
 # ── evidence ─────────────────────────────────────────────────────────────────────────────────────
 # `report` RUNS the suite; there is no path that writes a report from anything else.
-report: ## STAGE=S1 MODULE=M1 — run the suite and emit the stage report
-	@test -n "$(STAGE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...]"; exit 2)
-	@test -n "$(MODULE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...]"; exit 2)
-	$(PY) tools/scoreboard.py emit --stage $(STAGE) --module $(MODULE) --tiers $(TIERS)
+report: ## STAGE=S1 MODULE=M1 [MEASUREMENTS=path.json] — run the suite and emit the stage report
+	@test -n "$(STAGE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
+	@test -n "$(MODULE)" || (echo "usage: make report STAGE=S1 MODULE=M1 [TIERS=...] [MEASUREMENTS=...]"; exit 2)
+	$(PY) tools/scoreboard.py emit --stage $(STAGE) --module $(MODULE) --tiers $(TIERS) \
+	  $(if $(MEASUREMENTS),--measurements $(MEASUREMENTS)) $(if $(GAPS),--gaps $(GAPS))
+
+# `required_measurements` in gates.toml are produced by a MEASUREMENT command, not by the test suite:
+# they take minutes to hours and write outside the repo. Each one gets a target here so the exact
+# command that produced a committed figure is recoverable — the inherited measurement scripts had
+# hardcoded absolute paths and their numbers are unreproducible today because of it.
+corpus: ## S2's four figures: all 8,169 Mathlib files through the REPL. WORKERS=16, resumable
+	$(PY) -m scmd.lean.cli extract-corpus -w $(or $(WORKERS),16)
+
+report-S0b: ## re-take node1's environment measurements and emit S0b
+	$(PY) tools/measure/s0b_env.py --out $(or $(OUT),/tmp/s0b_env.json)
+	$(MAKE) report STAGE=S0b MODULE=M0 TIERS=unit \
+	  MEASUREMENTS=$(or $(OUT),/tmp/s0b_env.json)
+
+report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
+	$(MAKE) corpus
+	$(MAKE) report STAGE=S2 MODULE=M1 TIERS=unit,cpu,lean \
+	  MEASUREMENTS=$$($(PY) -c "from scmd.common.paths import load_host_config as l; \
+	    print(l().corpus_root / 'extract_v2' / 'measurements.json')")
 
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index

@@ -230,3 +230,71 @@ def test_span_stats_separate_singleline_exactness_from_rendering_noise():
     assert d["singleline_exact_frac"] == 1.0
     assert d["n_multiline"] == 1 and d["n_reindented"] == 1
     assert d["n_mismatched"] == 0
+
+
+# ══ when the REPL cannot be an oracle ════════════════════════════════════════════════════════════
+# Found by the corpus pass, not by reasoning: 15 of 3,953 spans in the 80 largest modules reported
+# "leading token differs", which is the signature of the byte-offset bug. All 15 were the oracle
+# over-firing — 14 because Lean's printer returned `<failed to pretty print>` on `congr($(h).fst)`
+# and `simpa ... using!`, and one `calc` step where NEITHER side has a leading token so the verdict
+# read "sliced '' vs parsed ''".
+def test_a_failed_pretty_print_is_not_an_offset_error():
+    from scmd.lean.tactics import PRINTER_FAILED, compare_to_repl, oracle_applies
+
+    src = "simpa [-Units.mul_inv, hu] using congr($(u.mul_inv).fst)"
+    assert not oracle_applies(src, PRINTER_FAILED)
+    assert compare_to_repl(src, PRINTER_FAILED) == "", (
+        "the printer failing says nothing about our offsets, and reporting it as a mismatch is "
+        "indistinguishable from the real bug"
+    )
+
+
+def test_two_texts_with_no_leading_token_are_not_compared():
+    """`calc` steps start with a term (`∏ x ∈ s, ...`), so `tactic_kind` is empty on both sides.
+
+    "leading token differs: '' vs ''" is self-contradictory, and it fired on a real mathlib calc block
+    where the only difference was a paren the printer added.
+    """
+    from scmd.lean.tactics import compare_to_repl, oracle_applies, tactic_kind
+
+    sliced = "∏ x ∈ s, f x = ∏ x ∈ s with f x ≠ 1, f x := by rw [prod_filter_ne_one]\n    _ = a"
+    repl = "\n  ∏ x ∈ s, f x = ∏ x ∈ s with f x ≠ 1, f x := by rw [prod_filter_ne_one]\n  _ = (a"
+    assert tactic_kind(sliced) == "" and tactic_kind(repl) == ""
+    assert not oracle_applies(sliced, repl)
+    assert compare_to_repl(sliced, repl) == ""
+
+
+def test_the_oracle_still_catches_a_real_offset_shift():
+    """The weakening must not cost the oracle its purpose.
+
+    A byte-indexed implementation shifts `char_start` on a line containing a multi-byte codepoint, so
+    the slice begins mid-token. That must still fail — otherwise the two exemptions above have removed
+    the only check that catches it.
+    """
+    from scmd.lean.tactics import compare_to_repl, oracle_applies
+
+    shifted = "mpa [foo] using h"          # `simpa`, sliced 3 bytes late
+    assert oracle_applies(shifted, "simpa [foo] using h")
+    why = compare_to_repl(shifted, "simpa [foo] using h")
+    assert "leading token differs" in why
+
+
+def test_span_stats_reports_the_oracle_denominator():
+    """"zero mismatches" means nothing without saying out of how many. Both are counted."""
+    from scmd.lean.tactics import PRINTER_FAILED, Pos, SpanStats, TacticSpan
+
+    source = "simp\nsimp [h]"
+
+    def span(src: str, repl: str) -> TacticSpan:
+        at = source.index(src)
+        return TacticSpan(start=Pos(1, at), end=Pos(1, at + len(src)), char_start=at,
+                          char_end=at + len(src), src_slice=src, tactic_src=repl, kind="simp")
+
+    st = SpanStats()
+    st.observe([span("simp\n", "simp"), span("simp [h]", PRINTER_FAILED)], source)
+    d = st.as_dict()
+    assert d["n_spans"] == 2
+    assert d["n_printer_failed"] == 1
+    assert d["n_no_oracle"] == 1
+    assert d["n_oracle_checked"] == 1
+    assert d["n_mismatched"] == 0

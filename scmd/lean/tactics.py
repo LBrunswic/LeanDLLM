@@ -165,6 +165,35 @@ def _norm(text: str) -> str:
     return "".join(text.split())
 
 
+#: What Lean's pretty-printer emits when it cannot render a syntax node. Measured on the corpus: all
+#: 14 occurrences in the 80 largest modules are `congr($(h).fst)`-style congruence quotations or
+#: `simpa ... using!`, which the printer at v4.31.0 declines to format. The REPL then reports this
+#: literal string as the tactic's text.
+PRINTER_FAILED = "<failed to pretty print>"
+
+
+def oracle_applies(src_slice: str, repl_text: str) -> bool:
+    """Can the REPL's text serve as an offset oracle for this span at all?
+
+    Two cases where it cannot, both found by the corpus pass rather than reasoned about in advance:
+
+      * the printer FAILED and returned `PRINTER_FAILED`. There is no rendering to compare with, so
+        `compare_to_repl` would report every such span as a leading-token mismatch — which is what the
+        first corpus run did, 14 times, and it looked exactly like the byte-offset bug the oracle
+        exists to catch;
+      * NEITHER text has a leading token (`calc` steps beginning with `∏`, `·` bullets whose content
+        is a term). `tactic_kind` returns `""` for both, so "leading token differs: '' vs ''" is a
+        self-contradictory verdict — the check is simply silent here.
+
+    Kept separate from `compare_to_repl` and COUNTED (`SpanStats.n_no_oracle`) rather than folded into
+    it. An oracle that quietly stops applying is worse than one that fails: the corpus report has to
+    say what fraction of spans it actually checked.
+    """
+    if repl_text.strip() == PRINTER_FAILED:
+        return False
+    return bool(tactic_kind(src_slice)) or bool(tactic_kind(repl_text))
+
+
 def compare_to_repl(src_slice: str, repl_text: str) -> str:
     """`""` if the offset arithmetic is sound, else a description of the disagreement.
 
@@ -189,6 +218,8 @@ def compare_to_repl(src_slice: str, repl_text: str) -> str:
     the LEADING TOKEN changes. That is what is checked. It fails loudly on the real bug and stays
     quiet on the printer's choices.
     """
+    if not oracle_applies(src_slice, repl_text):
+        return ""          # nothing to compare against; `SpanStats.n_no_oracle` records that
     a, b = _norm(src_slice), _norm(repl_text)
     if a == b or b.startswith(a) or a.startswith(b):
         return ""
@@ -369,6 +400,11 @@ class SpanStats:
     n_multiline: int = 0
     n_singleline_exact: int = 0
     n_singleline: int = 0
+    #: spans the offset oracle could not be applied to — the printer failed, or neither text has a
+    #: leading token. `n_mismatched` is a count over `n_spans - n_no_oracle`, and reporting the
+    #: denominator is the difference between "zero mismatches" and "zero mismatches, out of what".
+    n_no_oracle: int = 0
+    n_printer_failed: int = 0
     kinds: dict[str, int] = field(default_factory=dict)
 
     def observe(self, spans: Sequence[TacticSpan], source: str) -> None:
@@ -382,6 +418,8 @@ class SpanStats:
             self.n_reindented += int(s.reindented)
             self.n_trivia_suffix += int(s.trivia_suffix)
             self.n_render_differs += int(s.render_differs)
+            self.n_printer_failed += int(s.tactic_src.strip() == PRINTER_FAILED)
+            self.n_no_oracle += int(not oracle_applies(s.src_slice, s.tactic_src))
             multi = "\n" in s.src_slice
             self.n_multiline += int(multi)
             if not multi:
@@ -398,6 +436,11 @@ class SpanStats:
                 "n_render_differs": self.n_render_differs,
                 "n_singleline": self.n_singleline,
                 "n_singleline_exact": self.n_singleline_exact,
+                "n_no_oracle": self.n_no_oracle,
+                "n_printer_failed": self.n_printer_failed,
+                "n_oracle_checked": self.n_spans - self.n_no_oracle,
                 "singleline_exact_frac": (round(self.n_singleline_exact / self.n_singleline, 5)
                                           if self.n_singleline else None),
-                "top_kinds": dict(sorted(self.kinds.items(), key=lambda kv: -kv[1])[:15])}
+                # FULL histogram, not a top-15: it is per file, it is small, and the corpus-wide
+                # aggregate is built by summing these. A truncated histogram cannot be summed.
+                "kinds": dict(sorted(self.kinds.items()))}

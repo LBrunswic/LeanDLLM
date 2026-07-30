@@ -84,27 +84,49 @@ say "5. /data layout"
 on "mkdir -p $DATA/{corpus,shards,cache,runs,locks,tools,lean,dashboard,eval,scratch} &&
     df -h $DATA | tail -1 && ls $DATA"
 
-say "6. project venv (inherits torch from user site)"
+say "6. project conda env (owns its own python AND its own torch)"
+# NOT a venv, and the reason is a measurement rather than a preference. The original was
+# `python3 -m venv --system-site-packages`, inheriting torch 2.10.0+cu128 from
+# `~/.local/lib/python3.13/site-packages`. On 2026-07-30 a workstation update replaced the system
+# python (3.13 -> 3.14) and REMOVED 3.13: the venv's interpreter symlink resolved to 3.14, its
+# `lib/python3.13` tree became unreachable, pytest vanished, and the inherited torch was left serving
+# an interpreter that no longer existed. A venv cannot survive that because it does not own its
+# python; a conda env does.
+#
+# PYTHONNOUSERSITE=1 is REQUIRED and is not tidiness: a conda interpreter puts the user site AHEAD of
+# its own site-packages, so the orphaned 3.13 tree would shadow the env's torch. Measured directly —
+# without it, `import torch` resolves to ~/.local and fails on a missing typing_extensions.
 on "set -e
   cd $CLONE
-  if [ ! -x .venv/bin/python ]; then
-    /usr/bin/python3 -m venv --system-site-packages .venv
-  fi
-  .venv/bin/python -m pip install --quiet --upgrade pip
-  .venv/bin/pip install --quiet -c constraints.txt -r requirements.txt
-  echo 'installed:' \$(.venv/bin/python -V)"
+  CONDA=\$HOME/miniconda3/bin/conda
+  test -x \$CONDA || { echo 'no conda at '\$CONDA; exit 1; }
+  \$CONDA env list | grep -qE '^scmd\\s' || \$CONDA create -y -n scmd python=3.13
+  \$CONDA env config vars set PYTHONNOUSERSITE=1 -n scmd >/dev/null
+  PY=\$HOME/miniconda3/envs/scmd/bin/python
+  export PYTHONNOUSERSITE=1
+  \$PY -m pip install --quiet torch==2.10.0 --index-url https://download.pytorch.org/whl/cu128
+  \$PY -m pip install --quiet -c constraints.txt -r requirements.txt
+  # numpy and pandas used to arrive via the inherited user site. The env owns everything now, so
+  # they are installed explicitly at the pins `constraints.txt` records — and they are not optional:
+  # `test_numpy_generator_is_reproducible` importorskips numpy, and a SKIP on one host breaks S0b's
+  # identical-counts-across-hosts gate.
+  \$PY -m pip install --quiet 'numpy==2.4.2' 'pandas==3.0.1'
+  echo 'installed:' \$(\$PY -V)"
 
-say "7. ASSERT the inheritance — the whole point of step 6"
-on "cd $CLONE && .venv/bin/python - <<'EOF'
+say "7. ASSERT the environment OWNS its torch — the whole point of step 6"
+on "cd $CLONE && PYTHONNOUSERSITE=1 \$HOME/miniconda3/envs/scmd/bin/python - <<'EOF'
 import site, sys, importlib.metadata as md
+from pathlib import Path
 import torch
 # Version AND provenance. An in-place reinstall of the same version string is invisible to a
 # version check alone, which is why env_guard also records libtorch_cuda.so's size.
 assert torch.__version__ == '2.10.0+cu128', f'torch is {torch.__version__}, not the measured build'
 assert torch.version.cuda == '12.8', torch.version.cuda
-assert '.local/lib/python3.13' in torch.__file__, f'unexpected torch location: {torch.__file__}'
-# If anything ever sets PYTHONNOUSERSITE, torch VANISHES from this venv.
-assert site.ENABLE_USER_SITE is True, 'user site is disabled — torch would be invisible'
+# OWNED, not inherited: under sys.prefix rather than under a shared ~/.local that two other projects
+# also write to. This assertion is the inverse of the one it replaced, deliberately.
+assert Path(torch.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()), \\
+    f'torch is not owned by this env: {torch.__file__} vs {sys.prefix}'
+assert site.ENABLE_USER_SITE is False, 'user site is ENABLED — the orphaned 3.13 tree can shadow us'
 assert torch.cuda.is_available(), 'cuda unavailable'
 assert torch.cuda.get_device_capability() == (8, 9), torch.cuda.get_device_capability()
 p = torch.cuda.get_device_properties(0)
@@ -116,10 +138,10 @@ EOF"
 say "8. doctor"
 # Expected to report the missing REPL and frozen mathlib copy — those are S1. Everything else
 # must be clean.
-on "cd $CLONE && SCMD_HOST=node1 .venv/bin/python -m scmd.common.doctor" || true
+on "cd $CLONE && SCMD_HOST=node1 PYTHONNOUSERSITE=1 \$HOME/miniconda3/envs/scmd/bin/python -m scmd.common.doctor" || true
 
 say "9. unit tier on node1"
-on "cd $CLONE && SCMD_TIERS=unit .venv/bin/python -m pytest -q 2>&1 | tail -5"
+on "cd $CLONE && SCMD_TIERS=unit PYTHONNOUSERSITE=1 \$HOME/miniconda3/envs/scmd/bin/python -m pytest -q 2>&1 | tail -5"
 
 say "done"
 cat <<'NEXT'

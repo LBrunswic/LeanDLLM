@@ -161,6 +161,23 @@ MEASURED: Final[Mapping[str, float]] = {
     "corpus.distinct_full_names": 186442,
     "corpus.theorem_headers": 183683,
     "corpus.parsed_blocks": 182250,
+    # §3.2 v2, measured at S2 by running the SAME regex per file and by parsing the same files.
+    # The v1 rows above are untouched — no `[m]` figure is ever altered — but they are now known to be
+    # a regex over source lines rather than a count of declarations, and the difference is measured:
+    #
+    #   corpus.theorem_headers          183,683  published; a same-shaped regex here gives 183,730
+    #   corpus.theorem_headers_v1_uncommented   183,482  that regex, Lean's NESTING comments removed
+    #   corpus.theorem_headers_v2       183,524  the parser
+    #
+    # 248 of the baseline's matches are inside comments — mathlib disables whole regions with nested
+    # `/- ... -/` and puts example code in module docstrings. The parser is 42 ABOVE the corrected
+    # baseline because it also sees `open X in theorem ...` on one line, which the regex cannot, and
+    # excludes macro-template text, which the regex counts.
+    "corpus.theorem_headers_v1_uncommented": 183482,
+    "corpus.theorem_headers_v2": 183524,
+    "corpus.parsed_blocks_v2": 182904,
+    "corpus.declarations_v2": 248902,
+    "corpus.distinct_full_names_v2": 248885,
     # §3.2 dependency distribution (source-regex baseline == `measured-v1`)
     "deps.mean_v1": 7.785,
     "deps.p50_v1": 4,

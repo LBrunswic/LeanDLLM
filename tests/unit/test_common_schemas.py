@@ -55,7 +55,26 @@ def test_constants_match_the_committed_golden(fixture_sha):
 
     missing = sorted(set(golden) - set(live))
     added = sorted(set(live) - set(golden))
-    changed = {k: (golden[k], live[k]) for k in set(golden) & set(live) if golden[k] != live[k]}
+    # A key ADDED INSIDE a mapping constant is an addition, not a change, and the two must not be
+    # reported through the same channel. `MEASURED` gains a row every time a stage re-measures a v1
+    # figure — S2 added `corpus.theorem_headers_v1_uncommented` — and reporting that as "constants
+    # CHANGED, this invalidates every existing shard" is precisely the cry-wolf that trains an author
+    # to regenerate the golden without reading it.
+    changed: dict[str, tuple[object, object]] = {}
+    for k in set(golden) & set(live):
+        g, live_v = golden[k], live[k]
+        if g == live_v:
+            continue
+        if isinstance(g, dict) and isinstance(live_v, dict):
+            inner = {ik: (g[ik], live_v[ik]) for ik in set(g) & set(live_v) if g[ik] != live_v[ik]}
+            dropped = sorted(set(g) - set(live_v))
+            if inner or dropped:
+                changed[k] = (inner or f"keys removed: {dropped}", "")
+            else:
+                added.extend(f"{k}.{ik}" for ik in sorted(set(live_v) - set(g)))
+            continue
+        changed[k] = (g, live_v)
+    added.sort()
 
     assert not missing, (
         f"constants removed from scmd.common.schemas: {missing}. Removing a constant that a shard "

@@ -309,3 +309,23 @@ def test_probe_worker_pss_reports_the_numbers_that_size_the_pool(paths, host_cfg
     assert rec >= 1
     print(f"\n  MEASURED  import {m['import_wall_s']}s · reused {m['reused_cmd_s']}s · "
           f"Pss {m['pss_gb']} GB · recommend {rec} workers on {host_cfg.ram_gb} GB")
+
+
+# ══ stderr ═══════════════════════════════════════════════════════════════════════════════════════
+def test_the_session_drains_stderr_and_exposes_it(paths):
+    """An unread `stderr=PIPE` is a 64 KiB deadlock. The drain must be running for every session.
+
+    Measured over the corpus pass: the pinned REPL writes **0 bytes** to stderr in normal operation,
+    because Lean captures `#eval` output and reports it as a message instead. So this asserts the
+    guard is in place rather than that it fires — a panic or a toolchain change is what would fill the
+    pipe, and the failure mode then is a silent timeout, not an error. The flood itself is exercised
+    against `StreamDrain` directly in `tests/unit/test_lean_repl.py`, where 200 KB can be produced on
+    demand.
+    """
+    with ReplSession(paths) as s:
+        assert s._stderr.thread.is_alive(), "nothing is reading stderr; the pipe can fill and block"
+        r = s.run("theorem _drain_ok (n : Nat) : n + 0 = n := by simp")
+        assert r.clean(), r.error
+        assert s.stderr_bytes == 0, (
+            f"the REPL wrote {s.stderr_bytes} B to stderr on a trivial command: {s.stderr_tail[:300]}"
+        )

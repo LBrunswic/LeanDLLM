@@ -8,23 +8,38 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0, S0b, S1 green; S2 INCOMPLETE. `reports/SCOREBOARD.md`
-is authoritative — read it first.** The staged plan lives at
+Current state: **implementation in progress. S0, S0b, S1, S2 green. `reports/SCOREBOARD.md` is
+authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**Next action: finish S2.** `scoreboard.py` reports it INCOMPLETE because the corpus-wide extraction
-over the 8,169 files has not run, so four `required_measurements` in `config/gates.toml` are
-unreported: `corpus.theorem_headers_seen`, `corpus.parsed_blocks_v2` (floor **182,250** — the
-source-regex baseline is a floor the REPL extractor must beat, not a target), `corpus.declarations_v2`
-(≈221,262) and `corpus.distinct_names_v2` (≈186,442). The extractor and its 240 tests are done and
-green; only the measurement is missing. **S3 is gated on it** — do not start dependency resolution on
-an extractor whose corpus-wide behaviour is unverified.
+**Next action: S3 — dependency resolution, canonicalisation, ambient `A`, the two-stage verifier.**
+S2's corpus pass is done: all 8,169 files, 0 failures, 98 min at 16 workers, and the artifact S3
+consumes is at `$data_root/corpus/extract_v2/records.jsonl` (675 MB, one JSON line per module,
+declarations with `spans[].used_constants`, `opens` and `prefix_source`). Re-derive its figures with
+`python -m scmd.lean.cli corpus-summary` — no Lean toolchain needed.
 
-One obstacle to plan for: `infotree: "full"` returns the entire elaboration tree, which killed a REPL
-session outright on a large module and produced 19.5 MB of fixtures before pruning. A corpus run needs
-`ReplPool` (which replaces a poisoned worker), `prune_infotree` on anything retained, and probably a
-per-file size ladder. Measured pool throughput on node1: 15.09× at 24 workers, ~0.74 GB marginal Pss
-per worker, so 24 workers cost ~18 GB of 94 — the pool is CPU-bound, not RAM-bound.
+Four things S2 learned that S3 must not rediscover:
+
+- **`infotree: "full"` is mandatory.** The cheaper `"original"` returns *zero* declarations: it filters
+  out the `CommandInfo` declaration roots. There is no cheaper rung, so the "size ladder" question is
+  closed. What works instead: never RETAIN a full infotree, a heavy-file admission gate
+  (`HeavyGate`, 8 of 16 workers), size-scaled timeouts, and interleaved scheduling. Sixteen concurrent
+  heavy files reached 71 GB of 94 and blew every budget; the shipped configuration holds ~36 GB.
+- **`set_option … in` / `open … in` / `variable … in` NEST the declaration.** Reading only infotree
+  roots lost 9,636 theorem headers — 5.2% — spread over 2,855 files so thinly that no per-file check
+  saw it. `wrapped_decl` unwraps a level at a time, and the wrapper text is kept as `prefix_source`
+  because a proof that only elaborates under `set_option maxHeartbeats 400000 in` will not verify
+  without it. **S3's verifier must re-emit the prefix.**
+- **`private` declarations are in the corpus** (2,736 of them), recovered via `privateToUserName?`.
+  They are legitimate TARGETs and never premises — no other module can cite them — so §7's premise
+  universe must filter on `is_private`.
+- **177 files do not elaborate cleanly under the REPL** and 40 more have failing decl dumps, mostly
+  heartbeat exhaustion: the REPL does not apply mathlib's lakefile `leanOptions`. That is S3's
+  problem, and `records.jsonl` names every one of them in `problems`.
+
+§3.2's v1 corpus figures are a regex over source lines, not a count of declarations; §3.2 now carries
+a v2 table beside them and `gates.toml` records why the header floor moved. Measured pool throughput
+on node1: 15.09× at 24 workers, ~0.74 GB marginal Pss per worker — CPU-bound, not RAM-bound.
 `whitepaper.md` is v1.1 and is being amended to v1.2 as each stage measures a correction (v1.1 will
 be preserved at `references/whitepaper.v1.1.orig.md`, as v1.0 already is). No `[m]` figure is ever
 altered — new measurements are added as new rows with their own provenance.
@@ -45,6 +60,15 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
   attestation for them.
 - `origin` is a **bare repo on node1** at `/data/git/LeanDLLM.git`. Both hosts commit. From node1
   that path is local, so a multi-day run records its own results with no network.
+- Both hosts run **conda** environments, and node1's is `~/miniconda3/envs/scmd` (python 3.13.14,
+  torch 2.10.0+cu128). It replaced a `--system-site-packages` venv on 2026-07-30, after a workstation
+  update moved the system python 3.13 → 3.14 and removed 3.13: the venv's interpreter resolved to
+  3.14, its `lib/python3.13` tree became unreachable, and the torch it had inherited from
+  `~/.local/lib/python3.13` was left serving no interpreter at all. **A venv does not own its python;
+  a conda env does**, and §2.2/§5.4's throughput figures are only comparable while the interpreter and
+  the torch build stay pinned by the project rather than by apt. `PYTHONNOUSERSITE=1` is mandatory —
+  a conda interpreter puts the user site *ahead* of its own site-packages, and the orphaned 3.13 tree
+  is still there — so the `Makefile` exports it and `conda activate scmd` sets it.
 - All generated data lives at `$data_root` (`/data/scmd` on node1), **outside the repo tree** — not
   a `.gitignore` entry but a path that cannot be committed at all.
 - Nothing is hardcoded and nothing environmental comes from `__file__`: paths resolve through

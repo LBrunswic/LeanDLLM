@@ -31,19 +31,34 @@ produces a skip instead of a collection error; or `import scmd` pulls in a non-s
 
 [S0b]
 module = "M0"
-title = "node1 bootstrap: bare origin, working clone, /data layout, project venv"
+title = "node1 bootstrap: bare origin, working clone, /data layout, project conda env"
 required_tiers = ["unit"]
 required_measurements = ["env.torch_version", "env.torch_location", "env.gpu_vram_gb",
                          "env.data_free_tb"]
 do_not_proceed_if = """
-node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper §2.2's MFU table and
-§5.4's ms/step, epochs/day and the "2.39 days" headline were all measured against that exact build; a
-different one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:
-the unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.
+node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns. Whitepaper
+§2.2's MFU table and §5.4's ms/step, epochs/day and the "2.39 days" headline were all measured
+against that exact build; a different one moves ms/step by 5-20% and makes every downstream [m]/[d]
+figure unfalsifiable. Also: the unit tier must produce IDENTICAL counts on both hosts, or the two are
+not running the same code.
 """
 [S0b.thresholds]
 torch_version = "2.10.0+cu128"
-torch_from_user_site = true       # ~/.local/lib/python3.13 — shared and mutable, hence env_guard
+# REVISED 2026-07-30, and the revision is the whole point of the threshold rather than a weakening of
+# it. The original required torch to come FROM the shared user site
+# (~/.local/lib/python3.13/site-packages), because node1's venv inherited it with
+# `--system-site-packages`. A workstation update then replaced the system python (3.13 -> 3.14) and
+# REMOVED 3.13, which destroyed the venv and left that torch reachable by no interpreter at all — a
+# 2.5 GB directory serving a python that no longer exists.
+#
+# node1 now runs a conda env (`~/miniconda3/envs/scmd`, python 3.13.14) that OWNS its torch. That is
+# strictly better for the comparability argument this gate exists to protect: the interpreter is
+# pinned by the project rather than by apt, and an OS upgrade can no longer move it. The user site is
+# still on `sys.path` AHEAD of the env for a conda interpreter, so `PYTHONNOUSERSITE=1` is now
+# required — without it the orphaned 3.13 user site shadows the env's torch, which is the same
+# silent-shadowing failure `constraints.txt` was written to prevent, arriving from the other side.
+torch_owned_by_env = true         # torch.__file__ under sys.prefix, NOT under ~/.local
+torch_from_user_site = false      # was `true`; see above
 gpu_vram_gb_min = 23.0
 data_free_tb_min = 1.0
 unit_counts_match_across_hosts = true
@@ -101,8 +116,36 @@ Unicode-heavy line (a byte-indexed implementation passes the ASCII case and fail
 REPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.
 """
 [S2.thresholds]
-parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR the REPL must beat
-theorem_headers_min = 183683      # §3.2 [m]
+parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR the REPL must beat.
+                                  # UNCHANGED, and met: the corpus pass measured 182,904.
+# REVISED at S2 from 183683, against a measurement of the threshold's own provenance. This is the one
+# revision in this file that lowers a number, so the evidence is recorded in full.
+#
+# 183,683 was never a count of theorem/lemma declarations. It was a REGEX over source lines. The
+# corpus pass now runs a same-shaped regex per file over the same 8,169 files:
+#
+#   raw regex                       183,730   <- §3.2 published 183,683; +47 unattributed, see below
+#   regex, comments removed         183,482   <- 248 matches were inside comments
+#   parser (this extractor)         183,524
+#
+# The +47 against the published figure cannot be attributed: the original script is not in this repo
+# (`tools/measure/` is empty), so "reproduces the baseline" is a claim about SHAPE, not bytes. What
+# the run does establish independently is the population — `source_bytes` came to 94,723,694, which is
+# §3.2's published character count exactly.
+#
+# Lean block comments NEST, and mathlib uses that: `Mathlib/Data/Nat/Squarefree.lean` disables its
+# obsolete `norm_num` extension with a `/-` at line 403 closing at 583, enclosing a `/-! ... -/`
+# section header and 8 `theorem` lines. Module docstrings carrying example code do the rest.
+#
+# The parser sits 42 ABOVE the corrected baseline, not below it, because it also finds headers the
+# regex cannot: `open X in theorem ...` written on one line, and it correctly excludes `theorem` text
+# inside macro templates (`Mathlib/Data/UInt.lean` generates its declarations from a `$typeName`
+# template the regex reads as six headers).
+#
+# So the floor is the baseline computed correctly — a reproducible figure this run emits as
+# `corpus.regex_headers_uncommented` — rather than the published one computed wrongly. Both are
+# reported. §3.2 keeps its [m] figure and gains a v2 row saying what it actually counted.
+theorem_headers_min = 183482      # was 183683; see above. Measured: parser 183,524.
 span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle here
 
 [S3]

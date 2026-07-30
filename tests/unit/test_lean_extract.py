@@ -277,3 +277,311 @@ def test_prune_infotree_keeps_what_the_extractor_reads():
     assert "Lean.Parser.Term.byTactic" in kinds, "the value node must survive"
     assert "ident" not in kinds, "inert term nodes are what the 12x saving comes from"
     assert pruned[0]["node"]["stx"]["range"] == tree[0]["node"]["stx"]["range"]
+
+
+# ══ the corpus pass, aggregated over the fixture modules ═════════════════════════════════════════
+# S2's four gate measurements are `summarise()`'s output, and a report is only as honest as the
+# function that computes it. `tests/unit/test_lean_corpus.py` tests that function against synthetic
+# records; here it runs on records built from GENUINE extractor output, which is the part synthetic
+# records cannot check — that the record schema and the extractor agree about field names.
+def test_corpus_records_round_trip_through_summarise(replayed):
+    from scmd.lean.corpus import file_record, summarise
+
+    records = [file_record(ex, source=src, rel_path=f"{module}.lean", elapsed_s=1.0)
+               for module, (ex, src) in sorted(replayed.items())]
+    s = summarise(records)
+    assert s.n_files == len(records)
+    assert s.declarations == sum(len(ex.decls) for ex, _ in replayed.values())
+    assert s.theorem_headers_seen == sum(ex.n_theorem_headers for ex, _ in replayed.values())
+    assert s.parsed_blocks == sum(len(ex.parsed_pairs) for ex, _ in replayed.values())
+    assert s.distinct_full_names == len({d.full_name for ex, _ in replayed.values()
+                                         for d in ex.decls})
+    assert s.parsed_blocks > 0 and s.theorem_headers_seen >= s.parsed_blocks
+
+
+def test_headers_are_counted_before_the_join_not_after(replayed):
+    """§3.2's header count is a property of the SOURCE, so it must survive a failed join.
+
+    `n_theorem_headers` is incremented at the parser root; `n_unjoined_theorem` records how many of
+    those never found an elaborator record. The fixtures join completely, so the two must agree
+    exactly with what reached `decls` — and if a later change breaks the join, this test says how
+    many headers were lost instead of reporting a smaller corpus.
+    """
+    for module, (ex, _src) in replayed.items():
+        joined = sum(1 for d in ex.decls if d.is_theorem)
+        assert ex.n_theorem_headers - ex.n_unjoined_theorem == joined, module
+        assert ex.n_unjoined_theorem == 0, f"{module}: {ex.problems[:2]}"
+        assert ex.n_decl_roots >= ex.n_theorem_headers
+
+
+def test_keyword_counts_cover_every_declaration_root(replayed):
+    """The keyword histogram is what makes a misparsed `theorem` visible in aggregate.
+
+    `_keyword_of` searches the root's source text, which begins at the declaration range — so it also
+    spans docstrings and attributes. A docstring containing the word `theorem` before the real keyword
+    would misattribute the root, and the only way that shows up on 8,169 files is as an impossible
+    histogram.
+    """
+    for module, (ex, _src) in replayed.items():
+        assert sum(ex.keyword_counts.values()) == ex.n_decl_roots, module
+        assert "?" not in ex.keyword_counts, f"{module}: a declaration root with no keyword"
+        assert ex.keyword_counts.get("theorem", 0) + ex.keyword_counts.get("lemma", 0) \
+            == ex.n_theorem_headers, module
+
+
+def test_spans_are_stored_as_offsets_recoverable_from_the_source(replayed):
+    """The corpus artifact carries offsets, not span text: `src_slice` + `tactic_src` is ~2x the proof.
+
+    At ~182k proofs that is the difference between an artifact S3 can hold and one it cannot. The
+    trade is only sound if the offsets really do re-slice to the same bytes, which is what this
+    asserts — against the source whose sha256 the record itself carries.
+    """
+    from scmd.common.ids import sha256_str
+    from scmd.lean.corpus import file_record
+
+    for module, (ex, src) in replayed.items():
+        rec = file_record(ex, source=src, rel_path=f"{module}.lean", elapsed_s=1.0)
+        assert rec["source_sha256"] == sha256_str(src)
+        by_name = {d.full_name: d for d in ex.decls}
+        for d in rec["decls"]:
+            for got, want in zip(d["spans"], by_name[d["full_name"]].spans):
+                assert src[got["char_start"]:got["char_end"]] == want.src_slice, d["full_name"]
+
+
+# ══ what the corpus found: `example` and `private` ═══════════════════════════════════════════════
+# Both were discovered by running the pass over the 80 largest modules, where they showed up as
+# `n_unjoined > 0` and five files marked as having "problems" — indistinguishable, in aggregate, from
+# an extractor that had started losing declarations. They are unit tests rather than fixture tests
+# because `corpus_mini` contains neither: the fixture generator runs with `strict_spans=True` and
+# selects by category, so it never picked a file with either.
+def _decl_root(source: str, *, name: str | None) -> list[dict]:
+    """One `CommandInfo` declaration root spanning all of `source`, optionally with a declId."""
+    lines = source.split("\n")
+    fin = {"line": len(lines), "column": len(lines[-1])}
+    children = []
+    if name is not None:
+        at = source.index(name)
+        before = source[:at].split("\n")
+        children.append({"kind": "TermInfo", "node": {"stx": {
+            "kind": "Lean.Parser.Command.declId",
+            "range": {"start": {"line": len(before), "column": len(before[-1])},
+                      "finish": {"line": len(before), "column": len(before[-1]) + len(name)}}}},
+            "children": []})
+    return [{"kind": "CommandInfo",
+             "node": {"stx": {"kind": "Lean.Parser.Command.declaration",
+                              "range": {"start": {"line": 1, "column": 0}, "finish": fin}}},
+             "children": children}]
+
+
+def _extract(source: str, tree: list[dict], mods=()):
+    reply = ReplResult(True, raw={"env": 0, "tactics": [], "infotree": tree},
+                       outcome=ReplOutcome.CLEAN)
+    return extract_from_reply(reply, source, Path("X.lean"), "X", module_decls=mods,
+                              strict_spans=False)
+
+
+def test_an_example_is_counted_and_dropped_before_the_join():
+    """`example : P := by simp` is anonymous, so it can be neither a premise nor a TARGET.
+
+    Measured: mathlib's examples DO carry a `declId`-shaped child whose text is the `example` keyword
+    itself, so they reached the join, failed it, and each left a `problems` line — five otherwise-clean
+    files in the 80 largest modules were marked as having problems for this reason alone. Dropping them
+    at the keyword is the fix; counting them is what keeps the drop visible.
+    """
+    src = "example : True := by trivial"
+    ex = _extract(src, _decl_root(src, name="example"))
+    assert ex.n_decl_roots == 1
+    assert ex.n_example == 1
+    assert ex.n_theorem_headers == 0, "`example` is not a theorem header — §3.2 counts source keywords"
+    assert ex.n_unjoined == 0, "an anonymous declaration is not a FAILED join"
+    assert ex.problems == []
+    assert ex.decls == []
+
+
+def test_a_private_lemma_is_attributed_rather_than_merely_lost():
+    """`private lemma` is stored as `_private.<Module>.0.<name>`, which the decl dump filters out.
+
+    The right outcome — a private lemma is unreachable from another module, so it can never be a
+    premise in `BASE` — reached for a reason that has nothing to do with reachability. It is part of the
+    gap between §3.2's source-level header count and the joined count, so it has to be attributable:
+    `n_theorem_headers` counts it, `n_unjoined_private` explains where it went.
+    """
+    src = "private lemma helper : True := by trivial"
+    ex = _extract(src, _decl_root(src, name="helper"))
+    assert ex.n_theorem_headers == 1, "the parser saw a `lemma` header; the join is a later question"
+    assert ex.n_unjoined == 1 and ex.n_unjoined_theorem == 1
+    assert ex.n_unjoined_private == 1
+    assert ex.keyword_counts == {"lemma": 1}
+    assert any("private" in p and "isInternal" in p for p in ex.problems), ex.problems
+
+
+def test_a_public_lemma_that_fails_to_join_is_not_blamed_on_privacy():
+    """The `private` attribution must come from the source, not from the fact that a join failed."""
+    src = "@[simp] theorem pub : True := by trivial"
+    ex = _extract(src, _decl_root(src, name="pub"))
+    assert ex.n_unjoined == 1 and ex.n_unjoined_theorem == 1
+    assert ex.n_unjoined_private == 0
+    assert not any("private" in p for p in ex.problems), ex.problems
+
+
+def test_the_private_modifier_is_read_from_before_the_keyword():
+    """A docstring or a name mentioning `private` after the keyword must not flip the attribution."""
+    from scmd.lean.extract import _is_private
+
+    assert _is_private("private lemma foo : True := trivial")
+    assert _is_private("@[simp] private theorem foo : True := trivial")
+    assert not _is_private("theorem private_key_is_safe : True := trivial")
+    assert not _is_private("/-- about private keys -/\ntheorem foo : True := trivial")
+
+
+def test_a_docstring_cannot_supply_the_declaration_keyword():
+    """`declaration`'s range starts at the DOCSTRING, so the docstring's words reach `_keyword_of`.
+
+    A theorem documented as ``/-- the `def` this replaces -/`` reported keyword `def`, which drops it
+    from `n_theorem_headers` and therefore from the §3.2 header count — silently, and only for
+    declarations whose prose mentions another kind. The same flaw was found first in the `private`
+    check, which is why both now read comment-stripped text.
+    """
+    from scmd.lean.extract import _is_private, _keyword_of
+
+    assert _keyword_of("/-- the `def` this replaces -/\ntheorem foo : True := trivial") == "theorem"
+    assert _keyword_of("-- an instance, sort of\nlemma foo : True := trivial") == "lemma"
+    assert _keyword_of("/- private example -/ @[simp] theorem f : True := trivial") == "theorem"
+    assert not _is_private("/- private example -/ @[simp] theorem f : True := trivial")
+    # And the plain cases are unchanged.
+    assert _keyword_of("theorem foo : True := trivial") == "theorem"
+    assert _keyword_of("noncomputable def foo : Nat := 0") == "def"
+
+
+# ══ `... in` wrappers ════════════════════════════════════════════════════════════════════════════
+# The single largest extraction bug found by the corpus pass: `set_option ... in`, `open ... in` and
+# `variable ... in` nest the declaration instead of preceding it, so the infotree ROOT is the wrapper
+# and the declaration is a `CommandInfo` two levels down. Reading only root kinds lost 9,636
+# theorem/lemma headers — 5.2% of §3.2's 183,683 — spread over 2,855 files at a mean of 3.4 each,
+# which is precisely why no single file looked wrong.
+def _in_wrapped(source: str, decl_start_line: int, name: str) -> list[dict]:
+    """A `Lean.Parser.Command.in` root wrapping a declaration, shaped as the REPL reports it."""
+    lines = source.split("\n")
+    fin = {"line": len(lines), "column": len(lines[-1])}
+    inner = _decl_root("\n".join(lines[decl_start_line - 1:]), name=name)[0]
+    inner["node"]["stx"]["range"] = {"start": {"line": decl_start_line, "column": 0}, "finish": fin}
+    at = source.index(name)
+    before = source[:at].split("\n")
+    inner["children"] = [{"kind": "TermInfo", "node": {"stx": {
+        "kind": "Lean.Parser.Command.declId",
+        "range": {"start": {"line": len(before), "column": len(before[-1])},
+                  "finish": {"line": len(before), "column": len(before[-1]) + len(name)}}}},
+        "children": []}]
+    return [{"kind": "CommandInfo",
+             "node": {"stx": {"kind": "Lean.Parser.Command.in",
+                              "range": {"start": {"line": 1, "column": 0}, "finish": fin}}},
+             # The real shape: one `MacroExpansionInfo` level between the wrapper and the declaration.
+             "children": [{"kind": "MacroExpansionInfo", "node": {"stx": {}},
+                           "children": [inner]}]}]
+
+
+def test_a_set_option_in_wrapper_does_not_hide_its_theorem():
+    src = "set_option maxHeartbeats 400000 in\ntheorem wrapped : True := by trivial"
+    tree = _in_wrapped(src, 2, "wrapped")
+    md = ModuleDecl(full_name="N.wrapped", pp_type="True", is_thm=True, has_value=True,
+                    decl_start=Pos(2, 0), decl_end=Pos(2, 35), sel=Pos(2, 8))
+    ex = _extract(src, tree, mods=[md])
+    assert ex.n_theorem_headers == 1, "the wrapper hid the theorem"
+    assert ex.n_wrapped_decls == 1
+    assert len(ex.decls) == 1
+    d = ex.decls[0]
+    assert d.keyword == "theorem", "the keyword must come from the DECLARATION, not the wrapper"
+    assert d.full_name == "N.wrapped"
+
+
+def test_the_wrapper_prefix_is_kept_but_excluded_from_the_statement():
+    """The declaration's own range is what `stmt_source` is measured against — and the prefix is
+    load-bearing anyway: a proof that only elaborates under `set_option maxHeartbeats 400000 in`
+    does not verify without it, which is S3's problem and needs the text preserved."""
+    src = "set_option maxHeartbeats 400000 in\ntheorem wrapped : True := by trivial"
+    md = ModuleDecl(full_name="N.wrapped", pp_type="True", is_thm=True, has_value=True,
+                    decl_start=Pos(2, 0), decl_end=Pos(2, 35), sel=Pos(2, 8))
+    d = _extract(src, _in_wrapped(src, 2, "wrapped"), mods=[md]).decls[0]
+    assert d.prefix_source == "set_option maxHeartbeats 400000 in"
+    assert not d.stmt_source.startswith("set_option"), d.stmt_source
+    assert d.stmt_source.startswith("theorem wrapped"), d.stmt_source
+    assert d.to_json()["prefix_source"] == "set_option maxHeartbeats 400000 in"
+
+
+def test_an_unwrapped_declaration_has_no_prefix():
+    src = "theorem plain : True := by trivial"
+    md = ModuleDecl(full_name="N.plain", pp_type="True", is_thm=True, has_value=True,
+                    decl_start=Pos(1, 0), decl_end=Pos(1, 34), sel=Pos(1, 8))
+    ex = _extract(src, _decl_root(src, name="plain"), mods=[md])
+    assert ex.n_wrapped_decls == 0
+    assert ex.decls[0].prefix_source == ""
+
+
+def test_a_wrapper_around_something_that_is_not_a_declaration_is_ignored():
+    """`open Foo in\\nexample ...` and `attribute [...] in ...` must not invent a declaration."""
+    src = "open Foo in\nattribute [simp] bar"
+    tree = [{"kind": "CommandInfo",
+             "node": {"stx": {"kind": "Lean.Parser.Command.in",
+                              "range": {"start": {"line": 1, "column": 0},
+                                        "finish": {"line": 2, "column": 20}}}},
+             "children": [{"kind": "CommandInfo", "node": {"stx": {
+                 "kind": "Lean.Parser.Command.attribute",
+                 "range": {"start": {"line": 2, "column": 0},
+                           "finish": {"line": 2, "column": 20}}}}, "children": []}]}]
+    ex = _extract(src, tree)
+    assert ex.n_decl_roots == 0 and ex.n_wrapped_decls == 0 and ex.decls == []
+
+
+def test_wrapped_decl_finds_the_outermost_declaration():
+    """Breadth-first: a declaration nested inside a TERM must not steal the wrapper."""
+    from scmd.lean.extract import wrapped_decl
+
+    deep = {"kind": "CommandInfo", "node": {"stx": {"kind": "Lean.Parser.Command.declaration",
+                                                    "range": {}}}, "children": []}
+    outer = {"kind": "CommandInfo", "node": {"stx": {"kind": "lemma", "range": {}}},
+             "children": [{"kind": "TermInfo", "node": {"stx": {}}, "children": [deep]}]}
+    root = {"children": [{"kind": "MacroExpansionInfo", "node": {"stx": {}}, "children": [outer]}]}
+    assert wrapped_decl(root) is outer
+
+
+def test_wrapped_decl_is_depth_bounded():
+    """An unbounded search over a full infotree can reach a declaration nested inside a TERM.
+
+    The bound is per wrapper level, not global: within one level the declaration is two nodes down,
+    so anything deeper than that is not this wrapper's declaration.
+    """
+    from scmd.lean.extract import wrapped_decl
+
+    node = {"kind": "CommandInfo", "node": {"stx": {"kind": "lemma", "range": {}}}, "children": []}
+    for _ in range(6):
+        node = {"kind": "MacroExpansionInfo", "node": {"stx": {}}, "children": [node]}
+    assert wrapped_decl({"children": [node]}) is None
+
+
+def test_stacked_wrappers_are_unwrapped_one_level_at_a_time():
+    """mathlib stacks them: `set_option ... in` then `include hc in` then the lemma.
+
+    Each level costs two nodes, so one flat depth bound is the wrong shape — 4 misses two stacked
+    wrappers, and raising it far enough to catch them lets the search reach declarations nested inside
+    proofs. Measured on `Mathlib/AlgebraicGeometry/AffineTransitionLimit.lean`: a flat 4-deep search
+    still lost 14 of its 29 headers.
+    """
+    from scmd.lean.extract import wrapped_decl
+
+    def wrap(inner):
+        return {"kind": "CommandInfo",
+                "node": {"stx": {"kind": "Lean.Parser.Command.in", "range": {}}},
+                "children": [{"kind": "MacroExpansionInfo", "node": {"stx": {}},
+                              "children": [inner]}]}
+
+    decl = {"kind": "CommandInfo", "node": {"stx": {"kind": "lemma", "range": {}}}, "children": []}
+    for n in (1, 2, 3, 5):
+        node = decl
+        for _ in range(n):
+            node = wrap(node)
+        assert wrapped_decl(node) is decl, f"{n} stacked wrapper(s) lost the declaration"
+    # ...and the chain is still bounded.
+    node = decl
+    for _ in range(9):
+        node = wrap(node)
+    assert wrapped_decl(node) is None

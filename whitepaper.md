@@ -222,6 +222,50 @@ mathlib4 @ `v4.31.0`, all figures **[m]**:
 | parsed into (statement, proof) | **182,250** ← examples per epoch |
 | distinct Unicode codepoints | 1,457 (379 occur ≥100×) |
 
+**v2 — the same corpus read by the Lean parser instead of by a regex.** Measured at S2 on node1
+(`python -m scmd.lean.cli extract-corpus`, 8,169/8,169 files, 0 failures, 98 min at 16 workers;
+evidence `reports/S2-M1-lean.md`). The v1 column above is unchanged: no **[m]** figure is ever
+altered. All figures **[m]**:
+
+| quantity | v1 (source regex) | v2 (REPL syntax tree) |
+|---|---|---|
+| `.lean` files under `Mathlib/` | 8,169 | 8,169 |
+| characters | 94,723,694 | 94,723,694 |
+| `theorem`/`lemma` headers | 183,683 | 183,524 |
+| parsed into (statement, proof) | **182,250** | **182,904** ← examples per epoch |
+| declarations (all kinds) | 221,262 | 248,902 |
+| distinct full names | 186,442 | 248,885 |
+
+Three of those differences are worth stating plainly, because two of them mean v1 was wrong.
+
+**The header count.** v1's 183,683 is a count of *source lines matching a regex*, not of declarations.
+Re-running a same-shaped regex over the same files gives 183,730, and removing comments — Lean's block
+comments **nest**, and `Mathlib/Data/Nat/Squarefree.lean` disables its obsolete `norm_num` extension
+with a `/-` at line 403 closing at line 583 — gives 183,482. So **248 of the baseline's matches are
+inside comments**. The parser's 183,524 sits 42 *above* that corrected figure, because it also sees
+`open X in theorem …` written on one line, which the regex cannot, and excludes `theorem` text inside
+macro templates (`Mathlib/Data/UInt.lean` generates its declarations from a `$typeName` template the
+regex reads as six headers). The residual +47 between our raw reproduction and the published 183,683
+is unattributed: the original script is not in this repo. What *is* established independently is that
+the population is identical — the character count reproduces to the byte.
+
+**More declarations, more names.** v2's 248,902 exceeds v1's 221,262 because the elaborator reports
+every declaration a module adds, including 2,736 `private` ones that v1's source scan and an earlier
+version of this extractor both dropped. `distinct full names` rises correspondingly. These are
+**not** all premises: a private declaration cannot be cited from another module, so §7's premise
+universe must exclude them, and `is_private` travels with every record for exactly that reason.
+
+**Parsed blocks up 654.** 182,904 against 182,250, so the pre-registered floor holds. 16,832
+declarations are reached only by unwrapping a `set_option … in` / `open … in` / `variable … in`
+wrapper, which nests the declaration rather than preceding it; those wrappers are kept verbatim
+because a proof that only elaborates under `set_option maxHeartbeats 400000 in` does not verify
+without its prefix.
+
+Two limits of the v2 pass, recorded rather than smoothed over: **177 of 8,169 files do not elaborate
+cleanly** under the REPL (mostly heartbeat exhaustion — the REPL does not apply mathlib's lakefile
+`leanOptions`), and **40 files' declaration dumps fail**. Together they cost 8 theorem headers and
+are S3's problem, not S2's.
+
 Token lengths under the SCMD tokenizer (§4) **[m]**:
 
 | | mean | p50 | p75 | p90 | p95 | p99 |
@@ -688,11 +732,18 @@ INT's six generalisation axes are, however, directly reusable for the §9 robust
 |---|---|---|
 | A1 | node1 specs, 161 TFLOPS BF16 | `ssh node1`, `nvidia-smi`, torch matmul bench |
 | A2 | MFU table §2.2 | 42M–732M bidirectional transformer, fused AdamW, seq 1024/4096 |
-| A3 | corpus counts §3.2 | 8,169 files under `library/.lake/packages/mathlib/Mathlib` |
+| A3 | corpus counts §3.2 v1 | 8,169 files under `library/.lake/packages/mathlib/Mathlib`, source regex |
+| A3b | corpus counts §3.2 **v2** | the same 8,169 files through the Lean REPL, `infotree: "full"` plus a per-module `#eval` over `env.constants.map₂`. node1, 16 workers, 98 min, 0 failures; `python -m scmd.lean.cli extract-corpus`, re-derivable from `$data_root/corpus/extract_v2/records.jsonl` with `corpus-summary` and no Lean toolchain |
 | A4 | \|deps\| distribution | source-identifier extraction resolved against 186,442 declared names |
 | A5 | tokenizer table §4 | 6 BPE configs × 2 vocabs trained on 7,761 files, evaluated on 408 held out |
 | A6 | statement/proof token lengths | the adopted 32k tokenizer applied to all 182,250 parsed blocks |
 | A7 | SCMD throughput §5.4 | the reference implementation, three tiers, on node1 |
+
+**Caveat on A3.** The v1 corpus counts are a regex over source lines, and S2 measured how far that is
+from a count of declarations: 248 of the 183,683 header matches are inside comments, and the scan
+misses `open X in theorem …` written on one line. §3.2's v2 table carries the parser's figures beside
+them. A3's *population* is confirmed exactly — v2 reproduces the 94,723,694 character count to the
+byte.
 
 **Caveat on A4.** Dependency extraction for these measurements was *source-regex* (identifiers resolved
 against the declared-name set), not REPL elaboration. It over-counts: local hypotheses and dot-notation

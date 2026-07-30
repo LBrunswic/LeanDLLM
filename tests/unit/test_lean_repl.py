@@ -206,3 +206,60 @@ def test_this_repo_is_wired_to_a_real_repl(host_cfg):
     ok, detail = available(p)
     assert ok, detail
     assert Path(p.repl_bin).stat().st_size > 1_000_000, "the repl binary looks truncated"
+
+
+# ══ the stderr drain ═════════════════════════════════════════════════════════════════════════════
+def test_stream_drain_consumes_far_more_than_a_pipe_buffer():
+    """The regression test for an unread `stderr=PIPE`: 200 KB through a 64 KiB pipe.
+
+    Without a reader the child blocks on its 64 KiB-full pipe and never exits, so `wait()` times out.
+    This is the shape of the bug in `ReplSession`, reproduced where the volume can be produced on
+    demand — the pinned REPL writes 0 B to stderr in normal operation, so it cannot be provoked
+    through Lean.
+    """
+    import subprocess
+    import sys
+
+    from scmd.lean.repl import StreamDrain
+
+    line = "x" * 199 + "\n"
+    n_lines = 1000                                  # ~200 KB, over 3x the 64 KiB pipe buffer
+    proc = subprocess.Popen(
+        [sys.executable, "-c",
+         f"import sys\nfor _ in range({n_lines}): sys.stderr.write({line!r})\n"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1)
+    drain = StreamDrain(proc.stderr, maxlines=10)
+    assert proc.wait(timeout=30) == 0, "the child never exited — its stderr pipe was not drained"
+    drain.join(timeout=10)
+    assert drain.n_bytes == n_lines * len(line)
+    # Bounded: a session lives for thousands of commands, so the drain must not accumulate.
+    assert len(drain.tail) == 10
+    assert drain.text().count("\n") == 9
+
+
+def test_stream_drain_tolerates_a_stream_closed_under_it():
+    """`close()` kills the process while the drain is mid-read; that must not raise into a thread."""
+    import subprocess
+    import sys
+
+    from scmd.lean.repl import StreamDrain
+
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    drain = StreamDrain(proc.stderr)
+    proc.kill()
+    proc.wait(timeout=10)
+    assert proc.stderr is not None
+    proc.stderr.close()
+    drain.join(timeout=10)
+    assert not drain.thread.is_alive()
+    assert drain.n_bytes == 0
+
+
+def test_stream_drain_accepts_no_stream_at_all():
+    """`Popen(stderr=None)` inherits the parent's stderr, so there is nothing to drain."""
+    from scmd.lean.repl import StreamDrain
+
+    drain = StreamDrain(None)
+    drain.join(timeout=5)
+    assert drain.n_bytes == 0 and drain.text() == ""

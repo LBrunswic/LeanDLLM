@@ -31,6 +31,15 @@ def _line(status: str, label: str, value: object = "") -> None:
 
 
 def _probe_torch() -> tuple[bool, str]:
+    """Version, device, and — as important — WHERE torch was resolved from.
+
+    The location is not a curiosity. node1's torch used to be inherited from the shared user site
+    (`~/.local/lib/python3.13/site-packages`), which two other projects also consume; an in-place
+    reinstall there is invisible to a version string and would silently invalidate every throughput
+    figure in whitepaper §2.2/§5.4. It is now owned by the project's conda env, and this reports which
+    of the two actually won — a conda interpreter puts the user site AHEAD of its own site-packages,
+    so the old copy can still shadow the new one whenever `PYTHONNOUSERSITE` is unset.
+    """
     try:
         import torch
     except ImportError as exc:
@@ -46,12 +55,12 @@ def _probe_torch() -> tuple[bool, str]:
             bits.append("cuda unavailable")
     except Exception as exc:  # noqa: BLE001 — a doctor must survive a broken driver
         bits.append(f"cuda probe failed: {exc}")
-    # `torch.__file__` matters as much as the version: on node1 torch lives in the SHARED user site
-    # (~/.local/lib/python3.13/site-packages), which two other projects also consume. An in-place
-    # reinstall there is invisible to a version string and would silently invalidate every
-    # throughput figure in whitepaper §2.2/§5.4.
+    owned = Path(torch.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
     bits.append(f"from {torch.__file__}")
-    return True, " · ".join(bits)
+    if not owned:
+        bits.append(f"NOT owned by this environment ({sys.prefix}) — a shared copy can be "
+                    "reinstalled underneath us without any version changing")
+    return owned, " · ".join(bits)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -71,11 +80,18 @@ def main(argv: list[str] | None = None) -> int:
     hs = os.environ.get("PYTHONHASHSEED")
     _line(OK if hs == "0" else WARN, "$PYTHONHASHSEED",
           hs or "(unset — set it to 0 for reproducible set order)")
+    # POLARITY REVERSED 2026-07-30, and the reason is worth keeping. This used to be BAD-if-set,
+    # because node1's venv was built with `--system-site-packages` and inherited torch from
+    # `~/.local/lib/python3.13`; setting it made torch vanish. node1 now runs a conda env that owns
+    # its torch, and a conda interpreter puts the user site AHEAD of the env's own site-packages —
+    # so leaving it unset lets the ORPHANED 3.13 user site (left behind when the system python moved
+    # to 3.14) shadow the env. The invariant was never about the variable; it is about which torch
+    # wins, which `_probe_torch` now checks directly.
     nus = os.environ.get("PYTHONNOUSERSITE")
-    # If this is ever set, torch VANISHES from node1's --system-site-packages venv.
-    _line(BAD if nus else OK, "$PYTHONNOUSERSITE", nus or "(unset, correct)")
-    if nus:
-        problems += 1
+    in_conda = os.environ.get("CONDA_PREFIX") or "conda" in sys.prefix
+    _line(WARN if (in_conda and not nus) else OK, "$PYTHONNOUSERSITE",
+          (nus or "(unset)") + ("  — set it to 1 in a conda env, or the user site shadows it"
+                                if in_conda and not nus else ""))
 
     print()
     try:

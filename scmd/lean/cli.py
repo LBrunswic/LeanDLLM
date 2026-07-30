@@ -8,6 +8,8 @@ the figures themselves are correct.
 
     python -m scmd.lean.cli selfcheck                 # is this host's Lean substrate usable?
     python -m scmd.lean.cli pool-probe --sessions 8   # Pss per worker + speedup; sizes the pool
+    python -m scmd.lean.cli extract-corpus -w 16      # all 8,169 files -> $data_root; S2's gate
+    python -m scmd.lean.cli corpus-summary            # re-derive the four figures from the records
 """
 
 from __future__ import annotations
@@ -17,8 +19,10 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from scmd.common.paths import load_host_config, validate
+from scmd.lean.corpus import DEFAULT_RECYCLE_AFTER_FILES
 from scmd.lean.pool import Job, PoolConfig, ReplPool, probe_worker_pss, recommend_workers
 from scmd.lean.repl import LeanPaths, ReplSession, available, lean_path, repl_revision, verify_pins
 
@@ -191,6 +195,118 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
     return 0
 
 
+def _corpus_dir(args: argparse.Namespace, cfg: Any) -> Path:
+    """Where the corpus records live. Under `$data_root`, never under the repo.
+
+    `corpus_root` comes from `config/hosts/<hostname>.toml`, so the same command writes to
+    `/data/scmd/corpus/...` on node1 and to the laptop's secondary NVMe here — and neither path can
+    be committed, because neither is inside the repo tree.
+    """
+    if args.out:
+        return Path(args.out)
+    return Path(cfg.corpus_root) / "extract_v2"
+
+
+def cmd_extract_corpus(args: argparse.Namespace) -> int:
+    """The S2 gate measurement: every `Mathlib/**/*.lean` file through the REPL, once.
+
+    Resumable by design — `records.jsonl` IS the checkpoint — so an interrupted run costs only the
+    files that were in flight. Re-running with no arguments after a kill continues where it stopped.
+    """
+    from scmd.lean.corpus import corpus_files, extract_corpus, measurements, summarise
+
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    out_dir = _corpus_dir(args, cfg)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    records = out_dir / "records.jsonl"
+
+    files = corpus_files(paths.mathlib_root)
+    print(f"corpus: {len(files)} files under {Path(paths.mathlib_root) / 'Mathlib'}\n"
+          f"out:    {records}\n"
+          f"pool:   {args.workers} workers, warm=none, recycle every {args.recycle} files",
+          flush=True)
+
+    stats = extract_corpus(paths, out_dir, files=files, workers=args.workers, limit=args.limit,
+                           resume=not args.no_resume, keep_decls=not args.counts_only,
+                           recycle_after_files=args.recycle,
+                           heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
+                           progress_every=args.progress_every,
+                           on_progress=lambda m: print(m, flush=True))
+    print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
+
+    summary = summarise(records)
+    gate = _gate_thresholds("S2")
+    ms = measurements(summary, gate)
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"run": stats.as_dict(), "summary": summary.as_dict(), "measurements": ms,
+                    "host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
+                    "repl_commit": cfg.lean.repl_commit},
+                   indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _print_summary(summary, ms)
+    print(f"\nwrote {out_dir / 'SUMMARY.json'} and {out_dir / 'measurements.json'}")
+    failed = [m for m in ms if m.get("verdict") == "fail"]
+    if stats.n_failed:
+        print(f"\n{stats.n_failed} file(s) produced no record — the run is INCOMPLETE. Re-run the "
+              "same command to retry only those.")
+    return 1 if (failed or stats.n_failed) else 0
+
+
+def cmd_corpus_summary(args: argparse.Namespace) -> int:
+    """Re-derive the four figures from `records.jsonl`. No Lean, no pool — a pure re-read.
+
+    This is the command a reviewer runs: the measurement is a function of committed thresholds and a
+    records file, so it never has to be taken on trust from a run that happened once.
+    """
+    from scmd.lean.corpus import measurements, summarise
+
+    cfg = load_host_config(args.host or None)
+    out_dir = _corpus_dir(args, cfg)
+    records = out_dir / "records.jsonl"
+    if not records.is_file():
+        print(f"no records at {records}. Run `extract-corpus` first.", file=sys.stderr)
+        return 2
+    summary = summarise(records)
+    ms = measurements(summary, _gate_thresholds("S2"))
+    _print_summary(summary, ms)
+    if args.write:
+        (out_dir / "measurements.json").write_text(
+            json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"\nwrote {out_dir / 'measurements.json'}")
+    return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
+
+
+def _gate_thresholds(stage: str) -> dict[str, Any]:
+    """S2's pre-registered floors, read from `config/gates.toml` — never from a literal here."""
+    import tomllib
+
+    from scmd.common.paths import repo_root
+    with (repo_root() / "config" / "gates.toml").open("rb") as fh:
+        return (tomllib.load(fh).get(stage) or {}).get("thresholds", {})
+
+
+def _print_summary(summary: Any, ms: list[dict[str, Any]]) -> None:
+    d = summary.as_dict()
+    print("\n── corpus ──────────────────────────────────────────────────────────────────────")
+    for k in ("n_files", "n_files_ok", "n_files_with_problems", "n_files_dump_failed",
+              "source_bytes", "theorem_headers_seen", "parsed_blocks", "headers_parsed_frac",
+              "declarations", "theorems_joined", "distinct_full_names", "distinct_simple_names",
+              "duplicate_full_names", "n_unjoined", "n_unjoined_theorem",
+              "n_unjoined_private", "n_example", "n_wrapped_decls", "n_no_declid",
+              "n_unmatched_elaborator", "n_tactic_spans", "n_span_mismatched",
+              "n_theorems_with_tactic_proof", "n_isthm_disagrees", "n_private_decls"):
+        print(f"  {k:30s} {d.get(k)}")
+    print(f"  keywords: {d.get('keyword_counts')}")
+    print("\n── measurements ────────────────────────────────────────────────────────────────")
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:34s} {m['measured']!s:>12s} "
+              f"{m['tol']} {m['target']}")
+    for p in (d.get("worst_problems") or [])[:10]:
+        print(f"  problem: {p}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m scmd.lean.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -206,6 +322,34 @@ def main(argv: list[str] | None = None) -> int:
     fx.add_argument("--seed", type=int, default=0)
     fx.add_argument("--max-files", type=int, default=60)
     fx.set_defaults(func=cmd_fixtures)
+
+    ec = sub.add_parser("extract-corpus", help="all 8,169 Mathlib files -> $data_root (S2's gate)")
+    ec.add_argument("-w", "--workers", type=int, default=16,
+                    help="pool size. node1 measured 11.56x at 16 and 15.09x at 24, ~0.74 GB "
+                         "marginal Pss each — CPU-bound, not RAM-bound")
+    ec.add_argument("--limit", type=int, default=0, help="attempt only the first N pending files")
+    ec.add_argument("--out", default="", help="override the output dir ($data_root/corpus/extract_v2)")
+    ec.add_argument("--no-resume", action="store_true",
+                    help="re-extract modules already present in records.jsonl (appends duplicates; "
+                         "`summarise` keeps the last per module)")
+    ec.add_argument("--counts-only", action="store_true",
+                    help="drop the per-declaration records, keep names and counts. ~50x smaller, "
+                         "and NOT what S3 consumes")
+    ec.add_argument("--recycle", type=int, default=DEFAULT_RECYCLE_AFTER_FILES,
+                    help="replace a worker after this many files (each run_file leaves an env, so "
+                         "memory grows with files served, not with the current file)")
+    ec.add_argument("--heavy-slots", type=int, default=0,
+                    help="how many files >= --heavy-bytes may elaborate at once (default workers//3). "
+                         "16 measured 71 GB in use and pushed every one past its timeout")
+    ec.add_argument("--heavy-bytes", type=int, default=40_000,
+                    help="the heavy threshold; above the corpus p90 of 27.9 KB, so ~3%% of files")
+    ec.add_argument("--progress-every", type=int, default=50)
+    ec.set_defaults(func=cmd_extract_corpus)
+
+    cs = sub.add_parser("corpus-summary", help="re-derive the S2 figures from records.jsonl")
+    cs.add_argument("--out", default="", help="the dir holding records.jsonl")
+    cs.add_argument("--write", action="store_true", help="also rewrite measurements.json")
+    cs.set_defaults(func=cmd_corpus_summary)
 
     pp = sub.add_parser("pool-probe", help="measure Pss per worker and pool speedup")
     pp.add_argument("--sessions", type=int, nargs="+", default=[4, 8, 16])

@@ -422,7 +422,20 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     """A threshold that drifts from the `[m]` figure it encodes is worse than no threshold."""
     from scmd.common.schemas import measured
     assert gates["S2"]["thresholds"]["parsed_blocks_min"] == measured("corpus.parsed_blocks")
-    assert gates["S2"]["thresholds"]["theorem_headers_min"] == measured("corpus.theorem_headers")
+    # S2's header floor references the CORRECTED baseline, not the published one. `[m]` figures are
+    # never altered, so `corpus.theorem_headers` still holds 183,683 and the correction is a new row:
+    # 248 of the baseline's matches are inside Lean's nesting block comments. The threshold and the
+    # figure it encodes must still agree, which is what this test is for.
+    assert gates["S2"]["thresholds"]["theorem_headers_min"] == \
+        measured("corpus.theorem_headers_v1_uncommented")
+    assert measured("corpus.theorem_headers") == 183683, "the published [m] figure is never altered"
+    # 248 of the baseline's matches are inside comments, measured over all 8,169 files: the
+    # same-shaped regex gives 183,730 raw and 183,482 uncommented. The published 183,683 sits between
+    # them and its residual +47 against our raw reproduction is unattributed — the original script is
+    # not in this repo — so the arithmetic here is between the two figures WE measured.
+    assert measured("corpus.theorem_headers_v2") > measured("corpus.theorem_headers_v1_uncommented")
+    assert measured("corpus.theorem_headers_v2") - \
+        measured("corpus.theorem_headers_v1_uncommented") == 42
     assert gates["S4"]["thresholds"]["legacy_chars_per_token"] == \
         pytest.approx(measured("tok.legacy_chars_per_token"))
     assert gates["S3"]["thresholds"]["k64_coverage_v2_min"] == \

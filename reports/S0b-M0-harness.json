@@ -1,8 +1,8 @@
 {
-  "evidence_id": "8d2adbf1ab9c8d94",
+  "evidence_id": "4de4907d0307dbd1",
   "gaps": [],
   "gate": {
-    "do_not_proceed_if": "node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper \u00a72.2's MFU table and\n\u00a75.4's ms/step, epochs/day and the \"2.39 days\" headline were all measured against that exact build; a\ndifferent one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:\nthe unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.",
+    "do_not_proceed_if": "node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns. Whitepaper\n\u00a72.2's MFU table and \u00a75.4's ms/step, epochs/day and the \"2.39 days\" headline were all measured\nagainst that exact build; a different one moves ms/step by 5-20% and makes every downstream [m]/[d]\nfigure unfalsifiable. Also: the unit tier must produce IDENTICAL counts on both hosts, or the two are\nnot running the same code.",
     "required_measurements": [
       "env.torch_version",
       "env.torch_location",
@@ -15,7 +15,8 @@
     "thresholds": {
       "data_free_tb_min": 1.0,
       "gpu_vram_gb_min": 23.0,
-      "torch_from_user_site": true,
+      "torch_from_user_site": false,
+      "torch_owned_by_env": true,
       "torch_version": "2.10.0+cu128",
       "unit_counts_match_across_hosts": true
     }
@@ -31,15 +32,23 @@
     },
     {
       "key": "env.torch_location",
-      "measured": "/home/maxbrain/.local/lib/python3.13/site-packages/torch",
-      "source": "S0b",
-      "target": "user site (inherited)",
+      "measured": "/home/maxbrain/miniconda3/envs/scmd/lib/python3.13/site-packages/torch",
+      "source": "REVISED at the conda migration: torch was inherited from the shared user site ~/.local/lib/python3.13, and an OS upgrade removed that python. A shared copy can also be reinstalled underneath us without any version string changing.",
+      "target": "owned by the environment (under sys.prefix)",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.torch_owned_by_env",
+      "measured": true,
+      "source": "sys.prefix /home/maxbrain/miniconda3/envs/scmd",
+      "target": true,
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
       "key": "env.gpu_vram_gb",
-      "measured": 25.3,
+      "measured": 25.25,
       "source": "\u00a72.1 [m]",
       "target": 24.0,
       "tol": ">=23",
@@ -47,25 +56,25 @@
     },
     {
       "key": "env.data_free_tb",
-      "measured": 52.41,
-      "source": "\u00a72.1 [m] (48 TB at measurement time)",
+      "measured": 52.4,
+      "source": "\u00a72.1 [m] (48 TB at measurement time); /data/scmd",
       "target": 48.0,
       "tol": ">=1",
       "verdict": "pass"
     },
     {
       "key": "env.python_node1",
-      "measured": "3.13.7",
-      "source": "tomllib is stdlib from 3.11",
+      "measured": "3.13.14",
+      "source": "/home/maxbrain/miniconda3/envs/scmd/bin/python \u2014 pinned by the project rather than by apt, which is the whole reason for the migration",
       "target": ">=3.11",
       "tol": "\u2014",
       "verdict": "pass"
     },
     {
       "key": "env.unit_tests_node1",
-      "measured": 124,
-      "source": "must equal the laptop's count",
-      "target": 124,
+      "measured": 258,
+      "source": "counted by re-running `SCMD_TIERS=unit pytest` here, never typed; must equal the laptop's count for the same commit",
+      "target": 258,
       "tol": 0,
       "verdict": "pass"
     },
@@ -80,11 +89,11 @@
   ],
   "module": "M0",
   "module_name": "harness",
-  "plan_item": "S0b \u2014 bare origin on node1, working clone, /data layout, project venv inheriting the measured torch",
+  "plan_item": "node1 bootstrap: bare origin, working clone, /data layout, project conda env",
   "provenance": {
-    "generated_at": "2026-07-30T00:28:00Z",
-    "git_dirty": false,
-    "git_head": "37a34dedfd9bd62db6ac7fe4f2a95ef08d9142c8",
+    "generated_at": "2026-07-30T20:10:51Z",
+    "git_dirty": true,
+    "git_head": "0fdca129a6449029c32d20a948922eba80d62c51",
     "runs": [
       {
         "attestation": {
@@ -121,26 +130,26 @@
         "attestation": {
           "cpu": {
             "fixture_sha256": {
-              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+              "tests/fixtures/schemas_golden.json": "24b9e8d86fd4a6c0b0d09593a93a20269a16a909d5865507e919590279a6a2db"
             }
           },
           "host": {
             "hostname": "node1",
-            "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
-            "python": "3.13.7",
+            "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
             "tiers_declared": [
               "unit"
             ]
           }
         },
-        "duration_s": 0.41,
+        "duration_s": 0.82,
         "host": "node1",
-        "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+        "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
-        "python": "3.13.7",
-        "started_at": "2026-07-30T00:28:00Z",
+        "python": "3.13.14",
+        "started_at": "2026-07-30T20:10:50Z",
         "tiers_declared": [
           "unit"
         ],
@@ -158,24 +167,379 @@
     "budget_violations": [],
     "by_tier": {
       "unit": {
-        "duration_s": 0.333,
+        "duration_s": 0.641,
         "failed": 0,
-        "passed": 124,
+        "passed": 258,
         "xfailed": 0,
         "xpassed": 0
       }
     },
     "failures": [],
-    "not_run": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_fixture_hashes_match_the_manifest",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_every_category_is_populated",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_fixture_set_is_small_enough_to_review",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_replay_reproduces_every_fixture_declaration",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_no_parser_root_is_left_unjoined",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_full_names_carry_the_namespace",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_statement_and_proof_partition_the_declaration",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_no_statement_contains_the_proof",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_spans_belong_to_the_proof_not_the_statement",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_outermost_spans_tile_every_fixture_proof",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_single_line_spans_are_byte_exact_against_the_repl",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_no_span_mismatches_anywhere",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_multiline_spans_are_reindented_as_measured",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_module_name_of[/x/y/.lake/packages/mathlib/Mathlib/Logic/Lemmas.lean-Mathlib.Logic.Lemmas]",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_module_name_of[/a/Mathlib/Order/Basic.lean-Mathlib.Order.Basic]",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_module_name_of[/a/Batteries/Data/List.lean-Batteries.Data.List]",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_decl_stx_kinds_include_the_lemma_macro",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_prune_infotree_keeps_what_the_extractor_reads",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_corpus_records_round_trip_through_summarise",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_headers_are_counted_before_the_join_not_after",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_keyword_counts_cover_every_declaration_root",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_spans_are_stored_as_offsets_recoverable_from_the_source",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_an_example_is_counted_and_dropped_before_the_join",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_a_private_lemma_is_attributed_rather_than_merely_lost",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_a_public_lemma_that_fails_to_join_is_not_blamed_on_privacy",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_the_private_modifier_is_read_from_before_the_keyword",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_a_docstring_cannot_supply_the_declaration_keyword",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_a_set_option_in_wrapper_does_not_hide_its_theorem",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_the_wrapper_prefix_is_kept_but_excluded_from_the_statement",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_an_unwrapped_declaration_has_no_prefix",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_a_wrapper_around_something_that_is_not_a_declaration_is_ignored",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_wrapped_decl_finds_the_outermost_declaration",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_wrapped_decl_is_depth_bounded",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_lean_extract.py::test_stacked_wrappers_are_unwrapped_one_level_at_a_time",
+        "reason_code": "tier-not-selected",
+        "tier": "cpu"
+      }
+    ],
     "totals": {
       "errors": 0,
       "failed": 0,
-      "not_run": 0,
-      "passed": 124,
+      "not_run": 59,
+      "passed": 258,
       "xfailed": 0,
       "xpassed": 0
     },
     "xfails": []
   },
-  "title": "node1 bootstrap: bare origin, working clone, /data layout, project venv"
+  "title": "node1 bootstrap: bare origin, working clone, /data layout, project conda env"
 }

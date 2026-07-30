@@ -1,15 +1,17 @@
-# S0b · M0 (harness) — node1 bootstrap: bare origin, working clone, /data layout, project venv
+# S0b · M0 (harness) — node1 bootstrap: bare origin, working clone, /data layout, project conda env
 
-**Status: green** · evidence_id `8d2adbf1ab9c8d94` · git `37a34dedfd9b` (parent of the commit carrying this report)
+**Status: green** · evidence_id `4de4907d0307dbd1` · git `0fdca129a644` (parent of the commit carrying this report)
 
-Plan item: S0b — bare origin on node1, working clone, /data layout, project venv inheriting the measured torch
+> Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
+
+Plan item: node1 bootstrap: bare origin, working clone, /data layout, project conda env
 
 ## Tests
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 124 | 0 | 0 | 0 | 0.3 |
-| **total** | **124** | **0** | 0 | 0 | |
+| unit | 258 | 0 | 0 | 0 | 0.6 |
+| **total** | **258** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit']`
 
@@ -23,28 +25,37 @@ Required tiers (gates.toml): `['unit']`
 ### Attested on `node1`
 
 - tiers executed: `['unit']` (declared `['unit']`)
-- python 3.13.7 · Linux-6.17.0-41-generic-x86_64-with-glibc2.42
-- pytest -q · 0.4s
+- python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
+- pytest -q · 0.8s
 - cpu: 1 fixture(s) hashed
+
+### Not run
+
+Deselected by tier, not skipped. A not-run test is never a pass.
+
+- cpu/tier-not-selected: 34
+- lean/tier-not-selected: 25
 
 ## Measurements
 
 | key | measured | target | tol | source | verdict |
 |---|---|---|---|---|---|
 | `env.torch_version` | 2.10.0+cu128 | 2.10.0+cu128 | exact | §2.1 [m] / gates S0b | pass |
-| `env.torch_location` | /home/maxbrain/.local/lib/python3.13/site-packages/torch | user site (inherited) | — | S0b | pass |
-| `env.gpu_vram_gb` | 25.3 | 24.0 | >=23 | §2.1 [m] | pass |
-| `env.data_free_tb` | 52.41 | 48.0 | >=1 | §2.1 [m] (48 TB at measurement time) | pass |
-| `env.python_node1` | 3.13.7 | >=3.11 | — | tomllib is stdlib from 3.11 | pass |
-| `env.unit_tests_node1` | 124 | 124 | 0 | must equal the laptop's count | pass |
+| `env.torch_location` | /home/maxbrain/miniconda3/envs/scmd/lib/python3.13/site-packages/torch | owned by the environment (under sys.prefix) | — | REVISED at the conda migration: torch was inherited from the shared user site ~/.local/lib/python3.13, and an OS upgrade removed that python. A shared copy can also be reinstalled underneath us without any version string changing. | pass |
+| `env.torch_owned_by_env` | True | True | — | sys.prefix /home/maxbrain/miniconda3/envs/scmd | pass |
+| `env.gpu_vram_gb` | 25.25 | 24.0 | >=23 | §2.1 [m] | pass |
+| `env.data_free_tb` | 52.4 | 48.0 | >=1 | §2.1 [m] (48 TB at measurement time); /data/scmd | pass |
+| `env.python_node1` | 3.13.14 | >=3.11 | — | /home/maxbrain/miniconda3/envs/scmd/bin/python — pinned by the project rather than by apt, which is the whole reason for the migration | pass |
+| `env.unit_tests_node1` | 258 | 258 | 0 | counted by re-running `SCMD_TIERS=unit pytest` here, never typed; must equal the laptop's count for the same commit | pass |
 | `env.tokenizers_node1` | 0.22.2 | 0.22.2 | exact | §4 artifact provenance | pass |
 
 ## Do not proceed if
 
-> node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper §2.2's MFU table and
-> §5.4's ms/step, epochs/day and the "2.39 days" headline were all measured against that exact build; a
-> different one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:
-> the unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.
+> node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns. Whitepaper
+> §2.2's MFU table and §5.4's ms/step, epochs/day and the "2.39 days" headline were all measured
+> against that exact build; a different one moves ms/step by 5-20% and makes every downstream [m]/[d]
+> figure unfalsifiable. Also: the unit tier must produce IDENTICAL counts on both hosts, or the two are
+> not running the same code.
 
 ---
 

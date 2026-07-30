@@ -380,3 +380,130 @@ def test_warmup_failure_is_loud():
     with ReplPool(PoolConfig(n_workers=4, warm="none"), session_factory=Broken) as p:
         with pytest.raises(RuntimeError, match="failed to warm up"):
             p.warmup()
+
+
+# ══ multi-round-trip jobs ════════════════════════════════════════════════════════════════════════
+# `Job.work` exists because declaration extraction is TWO requests that must land in the same
+# session: `run_file` establishes an environment id, and the `#eval` that lists the module's
+# declarations must run in that id. Two independent pool jobs could not express it — a recycle or a
+# restart between them would invalidate the env.
+def test_a_work_job_runs_on_the_live_session_and_returns_its_value():
+    def work(session, timeout_s):
+        first = session.send({"key": "step1"}, timeout_s=timeout_s)
+        second = session.send({"key": "step2"}, timeout_s=timeout_s)
+        return second, {"steps": [first.raw["echo"], second.raw["echo"]]}
+
+    with pool(n_workers=1) as p:
+        res = p.map_ordered([Job(key="two-step", work=work)])
+    assert res[0].ok and res[0].value == {"steps": ["step1", "step2"]}
+    assert MockSession.created[0].seen == ["step1", "step2"], "both requests hit ONE session"
+
+
+def test_a_timeout_inside_a_work_job_is_still_a_timeout_with_one_retry():
+    """The pool must classify a `work` job exactly as it classifies a payload job.
+
+    If the second request times out, the session is poisoned, the worker is replaced and the WHOLE
+    job is retried — re-elaborating the file, because a fresh env is the only correct starting point.
+    """
+    MockSession.fail_plan = {"b1": "timeout"}
+    calls = []
+
+    def work(session, timeout_s):
+        calls.append(1)
+        session.send({"key": "a"}, timeout_s=timeout_s)
+        r = session.send({"key": f"b{len(calls)}"}, timeout_s=timeout_s)
+        return r, ("retried" if len(calls) > 1 else "first")
+
+    with pool(n_workers=1) as p:
+        res = p.map_ordered([Job(key="t", work=work)])
+    assert res[0].ok and res[0].attempts == 2 and res[0].value == "retried"
+    assert p.stats.timeouts == 1 and p.stats.retries == 1
+    assert len(MockSession.created) == 2, "the poisoned worker must be replaced, not reused"
+
+
+def test_a_work_job_that_raises_is_reported_as_our_bug_and_not_retried():
+    """A `work` body raising is deterministic — retrying it buys a ~14 s restart and the same crash.
+
+    It is still not a verdict: `is_verdict` stays False, because a Python exception says nothing
+    about the Lean source. That distinction is what stops a code defect from being recorded as a
+    proof that failed to close.
+    """
+    calls = []
+
+    def work(session, timeout_s):
+        calls.append(1)
+        raise ValueError("offset arithmetic went wrong")
+
+    with pool(n_workers=1) as p:
+        res = p.map_ordered([Job(key="boom", work=work)])
+    assert calls == [1], "a deterministic bug must not be retried"
+    assert not res[0].ok and not res[0].is_verdict
+    assert "job body raised ValueError" in res[0].error
+    assert "offset arithmetic" in res[0].error
+
+
+def test_a_payload_job_still_carries_no_value():
+    with pool(n_workers=1) as p:
+        res = p.map_ordered(jobs(1))
+    assert res[0].ok and res[0].value is None
+
+
+# ══ recycling is not failing ══════════════════════════════════════════════════════════════════════
+# The distinction cost 7,674 of 8,100 files in the first full corpus run. `max_restarts_per_worker`
+# exists to stop a systematically broken environment from consuming the pool; a SCHEDULED recycle is
+# the opposite of that, and both went through the same counter. At `recycle_after_jobs=20` an
+# 8,169-file pass recycles each worker ~25 times, so a cap of 10 killed every worker a third of the
+# way in and every remaining job returned "worker N unavailable".
+def test_scheduled_recycling_does_not_consume_the_failure_budget():
+    """500 jobs at a 5-job recycle budget is 100 recycles — none may count as a failure restart."""
+    cfg = PoolConfig(n_workers=1, warm="none", recycle_after_jobs=5, max_restarts_per_worker=3)
+    with ReplPool(cfg, session_factory=MockSession) as p:
+        res = p.map_ordered(jobs(60))
+    assert all(r.ok for r in res), [r.error for r in res if not r.ok][:2]
+    assert p.stats.recycles >= 11, p.stats.as_dict()
+    assert p.stats.restarts == 0, "a scheduled recycle is not a restart"
+
+
+def test_a_session_the_job_retires_is_a_recycle_not_a_restart():
+    """A job that frees its own memory must not spend the worker's failure budget.
+
+    The corpus pass retires a session after every heavy file, because it holds a 2-3 GB environment it
+    will never reuse. At 282 heavy files over 16 workers that is ~18 deliberate replacements per
+    worker, against a cap of 10.
+    """
+    class Retirable(MockSession):
+        def __init__(self, **kw):
+            super().__init__(**kw)
+            self.spent = False
+
+        def retire(self):
+            self.spent = True
+            self.close()
+
+    def work(session, timeout_s):
+        r = session.send({"key": "one"}, timeout_s=timeout_s)
+        session.retire()
+        return r, session.pid
+
+    cfg = PoolConfig(n_workers=1, warm="none", max_restarts_per_worker=2)
+    with ReplPool(cfg, session_factory=Retirable) as p:
+        res = p.map_ordered([Job(key=f"j{i}", work=work) for i in range(8)])
+    assert all(r.ok for r in res), [r.error for r in res if not r.ok][:2]
+    assert len({r.value for r in res}) == 8, "each job must have run on a fresh session"
+    assert p.stats.restarts == 0
+    assert p.stats.recycles == 7, p.stats.as_dict()
+
+
+def test_a_failing_worker_still_hits_the_cap():
+    """The relaxation must not remove the protection it was relaxing."""
+    class AlwaysCrash(MockSession):
+        def send(self, payload, *, timeout_s=300):
+            self.poisoned = "dead"
+            return ReplResult(False, error="dead", outcome=ReplOutcome.CRASH)
+
+    cfg = PoolConfig(n_workers=1, warm="none", max_restarts_per_worker=3, recycle_after_jobs=10 ** 9)
+    with ReplPool(cfg, session_factory=AlwaysCrash) as p:
+        res = p.map_ordered(jobs(10))
+    assert all(not r.ok for r in res)
+    assert any("FAILURE restarts" in r.error for r in res), [r.error for r in res][:2]
+    assert len(MockSession.created) <= 4

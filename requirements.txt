@@ -1,17 +1,26 @@
-# Runtime dependencies. Four lines, because everything heavy is INHERITED.
+# Runtime dependencies. Three lines, because torch and its numeric stack are installed by
+# `tools/bootstrap_node1.sh` at pins `constraints.txt` records, and everything else is stdlib.
 #
-# node1's venv is created with `--system-site-packages` from /usr/bin/python3, which sees
-# torch 2.10.0+cu128 in ~/.local/lib/python3.13/site-packages. That inheritance is deliberate and
-# it is a comparability argument, not a convenience one: whitepaper §2.2's MFU table and §5.4's
-# ms/step, epochs/day and the "2.39 days" headline were all measured under that exact build. A
-# different torch changes SDPA backend selection, cuBLAS heuristics and the fused-AdamW path, any
-# of which moves ms/step by 5-20% — and then every [m] and [d] figure downstream of throughput
-# becomes unfalsifiable.
+# WHY THE ENVIRONMENT OWNS TORCH INSTEAD OF INHERITING IT
+# ──────────────────────────────────────────────────────
+# node1's env used to be `python3 -m venv --system-site-packages`, inheriting torch 2.10.0+cu128
+# from ~/.local/lib/python3.13/site-packages. That inheritance was a comparability argument, not a
+# convenience one: whitepaper §2.2's MFU table and §5.4's ms/step, epochs/day and the "2.39 days"
+# headline were all measured under that exact build, and a different torch changes SDPA backend
+# selection, cuBLAS heuristics and the fused-AdamW path, any of which moves ms/step by 5-20%.
 #
-# ALWAYS install with the constraints file:
-#     .venv/bin/pip install -c constraints.txt -r requirements.txt
-# pip treats user-site packages as satisfying a requirement, so without the constraint a transitive
-# `torch>=2.11` would silently download 2.5 GB into the venv and SHADOW the measured build.
+# It was also fatally fragile, and it failed on 2026-07-30: a workstation update moved the system
+# python 3.13 -> 3.14 and removed 3.13. The venv's interpreter resolved to 3.14, its `lib/python3.13`
+# tree became unreachable, pytest disappeared, and the inherited torch was left serving no
+# interpreter at all. The comparability argument survives only if the PROJECT pins the interpreter,
+# which a venv cannot do and a conda env can.
+#
+# node1 now runs `~/miniconda3/envs/scmd` (python 3.13.14) with its own torch 2.10.0+cu128. Install
+# ALWAYS with the constraints file, and always with the user site off:
+#     PYTHONNOUSERSITE=1 python -m pip install -c constraints.txt -r requirements.txt
+# A conda interpreter puts the user site AHEAD of its own site-packages, so the orphaned 3.13 tree
+# would otherwise shadow the env's torch — the same silent-shadowing failure the constraints file
+# exists to prevent, arriving from the other direction.
 
 tokenizers==0.22.2      # the exact version that produced lean_ws32k.json (4.8094 chars/token).
                         # Laptop/offline path only: node1's trainer decodes via scmd.tok.pure,
@@ -19,7 +28,9 @@ tokenizers==0.22.2      # the exact version that produced lean_ws32k.json (4.809
                         # on both hosts and the parity test is not permanently deselected.
 pytest==9.0.2           # already present on both hosts; pinned so the report's `pytest_argv` and
                         # hook behaviour are identical across them.
-rich==13.9.4            # pinned to node1's system version, so the venv shadow is a no-op.
+rich==13.9.4            # was "pinned to node1's system version"; that version no longer exists as a
+                        # system package, and the env now owns this outright. Kept at 13.9.4 so the
+                        # pin still describes what node1 has actually run.
 
 # DELIBERATELY ABSENT, each for a reason worth recording:
 #   transformers  — unneeded; `tokenizers.Tokenizer.from_file` is enough. Installing it adds a skew

@@ -1,5 +1,5 @@
 {
-  "evidence_id": "7ceb75daaaf554af",
+  "evidence_id": "c8091e6e795a27f6",
   "gaps": [],
   "gate": {
     "do_not_proceed_if": "Span extraction does not reproduce the REPL's own `tactic` text byte-exactly; or it fails on a\nUnicode-heavy line (a byte-indexed implementation passes the ASCII case and fails this one); or the\nREPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.",
@@ -17,66 +17,90 @@
     "thresholds": {
       "parsed_blocks_min": 182250,
       "span_text_exact_frac": 1.0,
-      "theorem_headers_min": 183683
+      "theorem_headers_min": 183482
     }
   },
   "measurements": [
     {
-      "key": "span.singleline_exact_frac",
-      "measured": 1.0,
-      "source": "corpus_mini replay; the offset-convention oracle",
-      "target": 0.98,
+      "key": "corpus.theorem_headers_seen",
+      "measured": 183524,
+      "source": "8169 files, parser roots with keyword theorem|lemma (pre-join)",
+      "target": 183482,
       "tol": ">=",
       "verdict": "pass"
     },
     {
-      "key": "span.repl_text_singleline_exact",
-      "measured": "170/171",
-      "source": "live mathlib, 4 files",
+      "key": "corpus.regex_headers_uncommented",
+      "measured": 183482,
+      "source": "the same baseline with Lean's NESTING block comments removed. The gap against the raw figure (248) is the baseline's own false-positive rate: docstrings carrying example code, and commented-out regions",
       "target": "\u2014",
-      "tol": "\u2014",
+      "tol": "reference",
       "verdict": "pass"
     },
     {
-      "key": "span.repl_text_multiline_exact",
-      "measured": "0/27",
-      "source": "live mathlib: ALL multi-line tactics are re-indented by the printer",
-      "target": "\u2014",
-      "tol": "\u2014",
+      "key": "corpus.regex_headers_baseline",
+      "measured": 183730,
+      "source": "\u00a73.2's own regex, recomputed over the same files \u2014 the INDEPENDENT reading whose gap against the parser count exposed `... in` wrappers (parser below regex on 160 file(s), above on 46)",
+      "target": 183683,
+      "tol": "reference",
       "verdict": "pass"
     },
     {
-      "key": "fixtures.n_decls",
-      "measured": 33,
-      "source": "corpus_mini, 10 categories all filled",
-      "target": "\u2014",
-      "tol": "\u2014",
+      "key": "corpus.parsed_blocks_v2",
+      "measured": 182904,
+      "source": "theorem|lemma with BOTH statement and proof recovered \u2014 \u00a73.2's floor is the regex baseline, not a target",
+      "target": 182250,
+      "tol": ">=",
       "verdict": "pass"
     },
     {
-      "key": "fixtures.bytes",
-      "measured": 1712128,
-      "source": "after prune_infotree; was 19.5 MB unpruned",
-      "target": 4000000,
+      "key": "corpus.declarations_v2",
+      "measured": 248902,
+      "source": "all kinds, joined to an elaborator record; \u00a73.2 [m] v1 = 221,262",
+      "target": 221262,
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "corpus.distinct_names_v2",
+      "measured": 248885,
+      "source": "distinct full names; \u00a73.2 [m] v1 = 186,442 / 165,940 simple (v2 simple: 173326)",
+      "target": 186442,
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "corpus.files_extracted",
+      "measured": 8169,
+      "source": "Mathlib/**/*.lean under the frozen checkout",
+      "target": 8169,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "corpus.span_mismatches",
+      "measured": 0,
+      "source": "leading token vs the REPL's own text, over the 549172 of 551372 spans the oracle applies to (645 `<failed to pretty print>`, 1555 with no leading token on either side)",
+      "target": 0,
       "tol": "<=",
       "verdict": "pass"
     },
     {
-      "key": "extract.unjoined_roots",
-      "measured": 0,
-      "source": "every parser root joined to an elaborator record",
-      "target": 0,
-      "tol": 0,
+      "key": "corpus.unjoined_theorem_headers",
+      "measured": 8,
+      "source": "theorem|lemma headers the parser saw but the elaborator did not name (40 file(s) had a failing decl dump)",
+      "target": "\u2014",
+      "tol": "\u2014",
       "verdict": "pass"
     }
   ],
   "module": "M1",
   "module_name": "lean",
-  "plan_item": "S2 \u2014 declaration extraction from the syntax tree, tactic spans, committed corpus_mini fixtures",
+  "plan_item": "Declaration extraction, tactic spans, committed fixtures",
   "provenance": {
-    "generated_at": "2026-07-30T11:26:36Z",
+    "generated_at": "2026-07-30T20:08:45Z",
     "git_dirty": true,
-    "git_head": "924799436423b2565e677de6c353483b935239c5",
+    "git_head": "0fdca129a6449029c32d20a948922eba80d62c51",
     "runs": [
       {
         "attestation": {
@@ -122,36 +146,79 @@
           "cpu",
           "lean"
         ]
+      },
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/schemas_golden.json": "24b9e8d86fd4a6c0b0d09593a93a20269a16a909d5865507e919590279a6a2db"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.57,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 88.05,
+        "host": "node1",
+        "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-07-30T20:07:17Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean"
+        ]
       }
     ]
   },
   "report_schema": 1,
   "stage": "S2",
-  "status": "INCOMPLETE",
-  "status_reasons": [
-    "4 required measurement(s) not reported: ['corpus.theorem_headers_seen', 'corpus.parsed_blocks_v2', 'corpus.declarations_v2', 'corpus.distinct_names_v2']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured."
-  ],
+  "status": "green",
+  "status_reasons": [],
   "tests": {
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 0.002,
+        "duration_s": 0.014,
         "failed": 0,
-        "passed": 18,
+        "passed": 34,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 29.252,
+        "duration_s": 74.428,
         "failed": 0,
-        "passed": 18,
+        "passed": 25,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 0.487,
+        "duration_s": 0.658,
         "failed": 0,
-        "passed": 204,
+        "passed": 258,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -162,7 +229,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 0,
-      "passed": 240,
+      "passed": 317,
       "xfailed": 0,
       "xpassed": 0
     },

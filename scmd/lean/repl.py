@@ -47,6 +47,7 @@ in `scmd.lean.verify` — a REPL "no errors" is evidence, not a verdict about th
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import queue
@@ -319,6 +320,49 @@ def verify_pins(paths: LeanPaths) -> list[str]:
     return problems
 
 
+class StreamDrain:
+    """Consume a pipe forever, in bounded memory. The thing that stops `stderr=PIPE` deadlocking.
+
+    THE BUG THIS PREVENTS
+    ─────────────────────
+    A `Popen` with `stderr=PIPE` and no reader gives the child a 64 KiB kernel pipe buffer and nothing
+    more. Past that the child's next write to stderr BLOCKS — mid-elaboration, holding the reply that
+    `send` is waiting for — and `send` then waits out its whole timeout and poisons the session for a
+    reason unrelated to the request. `subprocess.run`/`communicate` drain both streams for exactly
+    this reason; a hand-rolled Popen has to do it itself.
+    Measured during the corpus pass: the pinned REPL writes **0 bytes** to stderr in normal operation,
+    because Lean captures `#eval` output and reports it as a message instead. So this is defence in
+    depth against a panic or a toolchain change, not a fix for an observed hang — and it is worth
+    having precisely because the failure mode is a silent timeout rather than an error.
+
+    Bounded because the point is to keep the PIPE empty, not to keep the text: an unbounded buffer
+    would trade a deadlock for a slow leak in a session that lives for thousands of commands.
+    """
+
+    def __init__(self, stream: Any, *, name: str = "drain", maxlines: int = 200):
+        self.tail: collections.deque[str] = collections.deque(maxlen=maxlines)
+        self.n_bytes = 0
+        self._stream = stream
+        self.thread = threading.Thread(target=self._loop, daemon=True, name=name)
+        self.thread.start()
+
+    def _loop(self) -> None:
+        try:
+            if self._stream is None:
+                return
+            for line in self._stream:
+                self.n_bytes += len(line)
+                self.tail.append(line.rstrip("\n"))
+        except (ValueError, OSError):
+            pass          # stream closed under us: the process is gone, which `poll()` reports
+
+    def text(self) -> str:
+        return "\n".join(self.tail)
+
+    def join(self, timeout: float = 5.0) -> None:
+        self.thread.join(timeout=timeout)
+
+
 class ReplSession:
     """One long-lived REPL process. `import Mathlib` once, then reuse the environment by id.
 
@@ -342,6 +386,7 @@ class ReplSession:
         self._lock = threading.Lock()
         self._poisoned: str | None = None
         self._base_env: int | None = None
+        self._spent = False
         self.jobs_served = 0
 
         env = paths.env()
@@ -358,6 +403,9 @@ class ReplSession:
         self._reader = threading.Thread(target=self._read_loop, daemon=True,
                                         name="repl-reader")
         self._reader.start()
+
+        # Nobody reads stderr otherwise, and an unread pipe is a 64 KiB deadlock. See `StreamDrain`.
+        self._stderr = StreamDrain(self._proc.stderr, name="repl-stderr")
 
     # ── plumbing ─────────────────────────────────────────────────────────────────────────────────
     def _read_loop(self) -> None:
@@ -378,6 +426,16 @@ class ReplSession:
             self._replies.put("")     # sentinel: EOF, so a waiting `send` is not stuck for its
                                       # whole timeout when the process has already died
 
+    @property
+    def stderr_tail(self) -> str:
+        """The last ~200 lines the REPL wrote to stderr. Diagnostics only, never parsed."""
+        return self._stderr.text()
+
+    @property
+    def stderr_bytes(self) -> int:
+        """Total bytes seen on stderr. Above ~64 KiB an undrained pipe would have deadlocked."""
+        return self._stderr.n_bytes
+
     def _poison(self, why: str) -> None:
         """Mark the session unusable and kill the process. Idempotent."""
         if self._poisoned is None:
@@ -390,6 +448,23 @@ class ReplSession:
     @property
     def poisoned(self) -> str | None:
         return self._poisoned
+
+    def retire(self) -> None:
+        """Close this session and mark the closure DELIBERATE rather than a failure.
+
+        For a caller that knows the session is spent — after elaborating a 75 KB module whose 2-3 GB
+        environment it will never reuse, say. `ReplPool` caps *failure* restarts per worker; without
+        this distinction a job that frees its own memory would spend that budget and the pool would
+        declare a perfectly healthy environment broken. Measured: 7,674 of 8,100 corpus files failed
+        that way before the two were separated.
+        """
+        self._spent = True
+        self.close()
+
+    @property
+    def spent(self) -> bool:
+        """The caller declared this session done with. `ReplPool` reads it, never sets it."""
+        return self._spent
 
     @property
     def alive(self) -> bool:
@@ -563,9 +638,10 @@ class ReplSession:
                 self._proc.wait(timeout=5)      # reap, or the pid lingers as a zombie
             except Exception:  # noqa: BLE001
                 pass
-        # Join the reader so nothing is left blocked on a closed fd. Bounded: the loop ends as soon
-        # as stdout hits EOF, which terminating the process guarantees.
+        # Join both readers so nothing is left blocked on a closed fd. Bounded: each loop ends as
+        # soon as its stream hits EOF, which terminating the process guarantees.
         self._reader.join(timeout=5)
+        self._stderr.join(timeout=5)
 
     def _close_stdin(self) -> None:
         if self._proc.stdin and not self._proc.stdin.closed:

@@ -1,23 +1,19 @@
 # S2 · M1 (lean) — Declaration extraction, tactic spans, committed fixtures
 
-**Status: INCOMPLETE** · evidence_id `7ceb75daaaf554af` · git `924799436423` (parent of the commit carrying this report)
+**Status: green** · evidence_id `c8091e6e795a27f6` · git `0fdca129a644` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
-Plan item: S2 — declaration extraction from the syntax tree, tactic spans, committed corpus_mini fixtures
-
-## Why not green
-
-- 4 required measurement(s) not reported: ['corpus.theorem_headers_seen', 'corpus.parsed_blocks_v2', 'corpus.declarations_v2', 'corpus.distinct_names_v2']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured.
+Plan item: Declaration extraction, tactic spans, committed fixtures
 
 ## Tests
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 204 | 0 | 0 | 0 | 0.5 |
-| cpu | 18 | 0 | 0 | 0 | 0.0 |
-| lean | 18 | 0 | 0 | 0 | 29.3 |
-| **total** | **240** | **0** | 0 | 0 | |
+| unit | 258 | 0 | 0 | 0 | 0.7 |
+| cpu | 34 | 0 | 0 | 0 | 0.0 |
+| lean | 25 | 0 | 0 | 0 | 74.4 |
+| **total** | **317** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'lean']`
 
@@ -30,16 +26,28 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean']`
 ⊢ 0 ≤ |x|`
 - cpu: 2 fixture(s) hashed
 
+### Attested on `node1`
+
+- tiers executed: `['unit', 'cpu', 'lean']` (declared `['unit', 'cpu', 'lean']`)
+- python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
+- pytest -q · 88.0s
+- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.57s · canary goal `x : ℝ
+⊢ 0 ≤ |x|`
+- cpu: 2 fixture(s) hashed
+
 ## Measurements
 
 | key | measured | target | tol | source | verdict |
 |---|---|---|---|---|---|
-| `span.singleline_exact_frac` | 1.0 | 0.98 | >= | corpus_mini replay; the offset-convention oracle | pass |
-| `span.repl_text_singleline_exact` | 170/171 | — | — | live mathlib, 4 files | pass |
-| `span.repl_text_multiline_exact` | 0/27 | — | — | live mathlib: ALL multi-line tactics are re-indented by the printer | pass |
-| `fixtures.n_decls` | 33 | — | — | corpus_mini, 10 categories all filled | pass |
-| `fixtures.bytes` | 1712128 | 4000000 | <= | after prune_infotree; was 19.5 MB unpruned | pass |
-| `extract.unjoined_roots` | 0 | 0 | 0 | every parser root joined to an elaborator record | pass |
+| `corpus.theorem_headers_seen` | 183524 | 183482 | >= | 8169 files, parser roots with keyword theorem|lemma (pre-join) | pass |
+| `corpus.regex_headers_uncommented` | 183482 | — | reference | the same baseline with Lean's NESTING block comments removed. The gap against the raw figure (248) is the baseline's own false-positive rate: docstrings carrying example code, and commented-out regions | pass |
+| `corpus.regex_headers_baseline` | 183730 | 183683 | reference | §3.2's own regex, recomputed over the same files — the INDEPENDENT reading whose gap against the parser count exposed `... in` wrappers (parser below regex on 160 file(s), above on 46) | pass |
+| `corpus.parsed_blocks_v2` | 182904 | 182250 | >= | theorem|lemma with BOTH statement and proof recovered — §3.2's floor is the regex baseline, not a target | pass |
+| `corpus.declarations_v2` | 248902 | 221262 | report-only | all kinds, joined to an elaborator record; §3.2 [m] v1 = 221,262 | pass |
+| `corpus.distinct_names_v2` | 248885 | 186442 | report-only | distinct full names; §3.2 [m] v1 = 186,442 / 165,940 simple (v2 simple: 173326) | pass |
+| `corpus.files_extracted` | 8169 | 8169 | >= | Mathlib/**/*.lean under the frozen checkout | pass |
+| `corpus.span_mismatches` | 0 | 0 | <= | leading token vs the REPL's own text, over the 549172 of 551372 spans the oracle applies to (645 `<failed to pretty print>`, 1555 with no leading token on either side) | pass |
+| `corpus.unjoined_theorem_headers` | 8 | — | — | theorem|lemma headers the parser saw but the elaborator did not name (40 file(s) had a failing decl dump) | pass |
 
 ## Do not proceed if
 
