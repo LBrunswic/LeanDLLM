@@ -253,6 +253,53 @@ class ReplPool:
         return JobResult(job.key, False, None, last_err or "unknown failure", wid, attempts,
                          time.perf_counter() - t0, crashed=True)
 
+    def warmup(self, n: int | None = None) -> dict[str, float]:
+        """Start every session eagerly, in parallel, before any job is timed.
+
+        WHY THIS EXISTS
+        ───────────────
+        Sessions are otherwise created lazily on a worker's first job, which puts `n × import Mathlib`
+        inside whatever region the caller is measuring. That produced two contradictory throughput
+        numbers from the same pool during S1 — 67 jobs/s over 600 jobs and 38 jobs/s over 200 — for no
+        reason other than how much of the run the startup cost was amortised over. A benchmark that
+        depends on its own job count is not measuring throughput.
+
+        It also matters in production: the canonicalisation pass over ~182k proofs and the eval
+        campaign both want workers hot before the clock starts, and both report a rate.
+
+        Returns the measured startup cost and TOTAL Pss across the warmed pool. Total, because Pss is
+        *proportional* set size: mathlib's mmapped oleans are divided among their sharers, so a single
+        session reports ~6.9 GB while sixteen sharing sessions report ~0.9 GB each. Sizing a pool from
+        a one-session reading therefore over-estimates the marginal cost of a worker by an order of
+        magnitude — measured here rather than extrapolated.
+        """
+        target = n if n is not None else self.cfg.n_workers
+        t0 = time.perf_counter()
+        errors: list[str] = []
+
+        def start(wid: int) -> None:
+            try:
+                self._acquire(wid)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"worker {wid}: {exc}")
+
+        threads = [threading.Thread(target=start, args=(i,), daemon=True) for i in range(target)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=self.cfg.import_timeout_s + 60)
+        wall = time.perf_counter() - t0
+        if errors:
+            raise RuntimeError(f"{len(errors)} worker(s) failed to warm up: {errors[0]}")
+
+        total_pss = sum(getattr(s, "rss_bytes", lambda: 0)() for s in self._sessions.values())
+        return {
+            "workers": float(len(self._sessions)),
+            "warmup_wall_s": round(wall, 2),
+            "total_pss_gb": round(total_pss / 1e9, 2),
+            "pss_per_worker_gb": round(total_pss / 1e9 / max(1, len(self._sessions)), 2),
+        }
+
     def map(self, jobs: Iterable[Job]) -> Iterator[JobResult]:
         """Run jobs, yielding results in COMPLETION order. Never raises for a single job's failure."""
         job_list = list(jobs)

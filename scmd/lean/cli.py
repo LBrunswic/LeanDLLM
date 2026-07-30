@@ -120,22 +120,14 @@ def cmd_pool_probe(args: argparse.Namespace) -> int:
     # one, and mixing them would understate both.
     base_cfg = dict(warm="import", recycle_after_jobs=10 ** 9)
 
-    with ReplPool(PoolConfig(n_workers=1, **base_cfg), paths) as p:  # type: ignore[arg-type]
-        t0 = time.perf_counter()
-        res = p.map_ordered(jobs("s"))
-        t1 = time.perf_counter() - t0
-    bad = [r for r in res if not (r.ok and r.result and r.result.clean())]
-    if bad:
-        print(f"FAIL: {len(bad)} baseline job(s) did not close: {bad[0].error}")
-        return 1
-    single = n_jobs / t1
-    out["single_jobs_per_s"] = round(single, 2)
-    print(f" 1 worker      : {t1:.1f}s  {single:.2f} jobs/s", flush=True)
-
-    for n in args.sessions:
-        if n <= 1:
-            continue
+    # Every configuration is WARMED before the clock starts. Otherwise `n x import Mathlib` lands
+    # inside the timed region and the reported rate depends on the job count rather than on the pool
+    # — which is exactly how this benchmark first produced 67 jobs/s and 38 jobs/s for the same
+    # 16-worker pool.
+    single = 0.0
+    for n in sorted(set([1, *args.sessions])):
         with ReplPool(PoolConfig(n_workers=n, **base_cfg), paths) as p:  # type: ignore[arg-type]
+            warm = p.warmup()
             t0 = time.perf_counter()
             res = p.map_ordered(jobs(f"w{n}"))
             tn = time.perf_counter() - t0
@@ -143,16 +135,24 @@ def cmd_pool_probe(args: argparse.Namespace) -> int:
             live_in_block = len(p.orphan_pids())
         orphans = p.orphan_pids()
         bad = [r for r in res if not (r.ok and r.result and r.result.clean())]
+        if bad:
+            print(f"FAIL: {len(bad)} job(s) did not close at n={n}: {bad[0].error}")
+            return 1
         rate = n_jobs / tn
-        speedup = rate / single
+        if n == 1:
+            single = rate
+        speedup = rate / single if single else 1.0
         out[f"w{n}_jobs_per_s"] = round(rate, 2)
+        out[f"w{n}_ms_per_job"] = round(1000 * tn / n_jobs, 1)
         out[f"w{n}_speedup"] = round(speedup, 2)
-        out[f"w{n}_rss_peak_gb"] = stats["rss_peak_gb"]
+        out[f"w{n}_warmup_wall_s"] = warm["warmup_wall_s"]
+        out[f"w{n}_total_pss_gb"] = warm["total_pss_gb"]
+        out[f"w{n}_pss_per_worker_gb"] = warm["pss_per_worker_gb"]
         out[f"w{n}_orphans_after_exit"] = len(orphans)
-        out[f"w{n}_failed_jobs"] = len(bad)
-        print(f"{n:2d} workers     : {tn:.1f}s  {rate:.2f} jobs/s  speedup {speedup:.2f}x  "
-              f"peak Pss {stats['rss_peak_gb']} GB  live-in-block {live_in_block}  "
-              f"orphans-after-exit {len(orphans)}  failed {len(bad)}", flush=True)
+        print(f"{n:2d} workers     : warmup {warm['warmup_wall_s']:5.1f}s  run {tn:6.1f}s  "
+              f"{rate:6.2f} jobs/s  {1000 * tn / n_jobs:6.1f} ms/job  speedup {speedup:5.2f}x  "
+              f"total Pss {warm['total_pss_gb']:5.2f} GB ({warm['pss_per_worker_gb']:.2f}/worker)  "
+              f"orphans-after {len(orphans)}", flush=True)
 
     out["recommend_workers"] = recommend_workers(float(m["pss_gb"]), cfg.ram_gb)
     print(f"\nrecommend {out['recommend_workers']} workers on {cfg.ram_gb} GB "
