@@ -29,6 +29,25 @@ do_not_proceed_if = """
 produces a skip instead of a collection error; or `import scmd` pulls in a non-stdlib package.
 """
 
+[S0b]
+module = "M0"
+title = "node1 bootstrap: bare origin, working clone, /data layout, project venv"
+required_tiers = ["unit"]
+required_measurements = ["env.torch_version", "env.torch_location", "env.gpu_vram_gb",
+                         "env.data_free_tb"]
+do_not_proceed_if = """
+node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper §2.2's MFU table and
+§5.4's ms/step, epochs/day and the "2.39 days" headline were all measured against that exact build; a
+different one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:
+the unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.
+"""
+[S0b.thresholds]
+torch_version = "2.10.0+cu128"
+torch_from_user_site = true       # ~/.local/lib/python3.13 — shared and mutable, hence env_guard
+gpu_vram_gb_min = 23.0
+data_free_tb_min = 1.0
+unit_counts_match_across_hosts = true
+
 [S1]
 module = "M1"
 title = "REPL driver with injected paths, GAP-M1-001 fix, ReplPool"

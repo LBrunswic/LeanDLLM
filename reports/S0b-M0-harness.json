@@ -1,0 +1,150 @@
+{
+  "evidence_id": "26d606a652051aef",
+  "gaps": [],
+  "gate": {
+    "do_not_proceed_if": "node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper \u00a72.2's MFU table and\n\u00a75.4's ms/step, epochs/day and the \"2.39 days\" headline were all measured against that exact build; a\ndifferent one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:\nthe unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.",
+    "required_measurements": [
+      "env.torch_version",
+      "env.torch_location",
+      "env.gpu_vram_gb",
+      "env.data_free_tb"
+    ],
+    "required_tiers": [
+      "unit"
+    ],
+    "thresholds": {
+      "data_free_tb_min": 1.0,
+      "gpu_vram_gb_min": 23.0,
+      "torch_from_user_site": true,
+      "torch_version": "2.10.0+cu128",
+      "unit_counts_match_across_hosts": true
+    }
+  },
+  "measurements": [
+    {
+      "key": "env.torch_version",
+      "measured": "2.10.0+cu128",
+      "source": "\u00a72.1 [m] / gates S0b",
+      "target": "2.10.0+cu128",
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.torch_location",
+      "measured": "/home/maxbrain/.local/lib/python3.13/site-packages/torch",
+      "source": "S0b",
+      "target": "user site (inherited)",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.gpu_vram_gb",
+      "measured": 25.3,
+      "source": "\u00a72.1 [m]",
+      "target": 24.0,
+      "tol": ">=23",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.data_free_tb",
+      "measured": 52.41,
+      "source": "\u00a72.1 [m] (48 TB at measurement time)",
+      "target": 48.0,
+      "tol": ">=1",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.python_node1",
+      "measured": "3.13.7",
+      "source": "tomllib is stdlib from 3.11",
+      "target": ">=3.11",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "env.unit_tests_node1",
+      "measured": 124,
+      "source": "must equal the laptop's count",
+      "target": 124,
+      "tol": 0,
+      "verdict": "pass"
+    },
+    {
+      "key": "env.tokenizers_node1",
+      "measured": "0.22.2",
+      "source": "\u00a74 artifact provenance",
+      "target": "0.22.2",
+      "tol": "exact",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M0",
+  "module_name": "harness",
+  "plan_item": "S0b \u2014 bare origin on node1, working clone, /data layout, project venv inheriting the measured torch",
+  "provenance": {
+    "generated_at": "2026-07-30T00:27:34Z",
+    "git_dirty": true,
+    "git_head": "2aab655f9f1e080cc6cea2aea82d3eb641f27be3",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit"
+            ]
+          }
+        },
+        "duration_s": 0.45,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-30T00:27:33Z",
+        "tiers_declared": [
+          "unit"
+        ],
+        "tiers_executed": [
+          "unit"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S0b",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "unit": {
+        "duration_s": 0.362,
+        "failed": 0,
+        "passed": 124,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 124,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "node1 bootstrap: bare origin, working clone, /data layout, project venv"
+}
