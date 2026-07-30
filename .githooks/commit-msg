@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Mechanise the commit convention, and verify the ONE claim a message could otherwise fake.
+#
+# Required trailers: `Plan item:`, `Tests:`, `Host:`, `Report:`.
+#
+# THE HOST CHECK IS THE POINT
+# ───────────────────────────
+# Lean-touching and GPU-touching tests can only run where those things exist. A message reading
+# "Host: node1" committed from the laptop would attest a tier that could not have executed. So the
+# hook compares the trailer against `hostname` and refuses a mismatch. Twelve lines of shell, and it
+# is the control the whole reporting scheme rests on — everything else in the report is generated,
+# but which machine ran it is a human assertion until this check makes it mechanical.
+#
+# `Report:` must name a path that exists IN THE INDEX, not merely on disk: a commit that links a
+# report it did not commit produces a dangling reference the moment anyone else clones.
+set -uo pipefail
+
+MSG_FILE="$1"
+# Strip comments and the diff `git commit -v` appends, so `grep` cannot match a trailer that is
+# actually part of the quoted diff.
+BODY=$(sed -e '/^#/d' -e '/^diff --git /,$d' "$MSG_FILE")
+SUBJECT=$(printf '%s\n' "$BODY" | sed -e '/^[[:space:]]*$/d' -e 'q')
+fail=0
+err() { echo "commit-msg: $*" >&2; fail=1; }
+
+# Merge and revert commits are mechanical and carry no plan item.
+case "$SUBJECT" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+# Subject must name the stage and module it resolves, e.g. `S3(M1): ...` or `S16(runs): ...`.
+if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S(1[0-8]|[0-9])b?\((M[0-7]|runs|gate)\): .+'; then
+  err "subject must be 'S<stage>(<module>): <headline>', e.g. 'S3(M1): dependency resolution ...'"
+  err "  got: $SUBJECT"
+fi
+
+for trailer in 'Plan item' 'Tests' 'Host' 'Report'; do
+  if ! printf '%s\n' "$BODY" | grep -Eq "^${trailer}: *[^[:space:]]"; then
+    err "missing required trailer '${trailer}:'"
+  fi
+done
+
+# --- the honesty control ---
+claimed=$(printf '%s\n' "$BODY" | grep -E '^Host: *' | head -1 | sed -E 's/^Host: *//' | tr -d '[:space:]')
+actual=$(hostname)
+if [[ -n "$claimed" && "$claimed" != "$actual" ]]; then
+  err "Host: claims '$claimed' but this machine is '$actual'."
+  err "  A commit cannot attest tests that ran somewhere else. Commit from the host that ran them,"
+  err "  or list both hosts in the report's provenance.runs[] and set Host: to this one."
+fi
+
+# --- the report must be committed alongside the code ---
+report=$(printf '%s\n' "$BODY" | grep -E '^Report: *' | head -1 | sed -E 's/^Report: *//' | awk '{print $1}')
+if [[ -n "$report" ]]; then
+  if ! git ls-files --error-unmatch "$report" >/dev/null 2>&1 \
+     && ! git diff --cached --name-only | grep -qxF "$report"; then
+    err "Report: $report is neither tracked nor staged."
+    err "  The evidence has to travel with the code, or the link dangles for every other clone."
+  fi
+fi
+
+if (( fail )); then
+  echo "" >&2
+  echo "Template:" >&2
+  cat >&2 <<'TEMPLATE'
+  S3(M1): dependency resolution through the real Lean environment
+
+  Plan item:  S3 — source-level deps + canonicalisation + ambient A + verifier (§3.1, §7 step 3)
+  Tests:      214 passed · 0 failed · 3 xfailed(strict) · 12 not_run(tier-not-selected)
+              tiers executed: unit, cpu, lean    required by gates.toml: unit, cpu, lean
+              attestation: repl 0cc6026 · mathlib fabf563a · import Mathlib 13.78 s
+              · M1-C-03  60/60 fixtures: extracted deps == hand-verified deps (exact set equality)
+  Measured:   deps mean v2 6.31 vs v1 7.785 [m] (tighter, as Appendix A predicts)
+  Acceptance: K=64 coverage >= 99.6% PASS · zero local hyps PASS
+  Host:       hyperlolipop
+  Report:     reports/S3-lean-deps.md   blob <git hash-object>   evidence_id <sha16>
+  Scoreboard: reports/SCOREBOARD.md
+TEMPLATE
+  exit 1
+fi
+exit 0

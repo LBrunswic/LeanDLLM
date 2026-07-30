@@ -1,0 +1,17 @@
+# A TRIPWIRE, not a wishlist.
+#
+# pip reports user-site packages as satisfying a requirement, so a transitive `torch>=2.11` in some
+# future dependency would resolve by downloading 2.5 GB into the venv and shadowing the torch build
+# that whitepaper §2.2/§5.4's throughput figures were measured on — silently, with no error, and
+# with a ~10% throughput shift that looks like a hardware problem.
+#
+# With these constraints that resolution FAILS LOUDLY instead. Always:
+#     pip install -c constraints.txt -r requirements.txt
+#
+# `scmd/env_guard.py` is the second layer: it re-checks the resolved versions plus
+# torch.__file__ and the size of libtorch_cuda.so at every entrypoint, because an in-place
+# reinstall of the same version string is invisible to a version check alone.
+
+torch==2.10.0
+numpy==2.4.2
+pandas==3.0.1

@@ -1,0 +1,395 @@
+# Pre-registered stage gates. COMMITTED BEFORE THE RUN THEY JUDGE.
+#
+# WHY THIS FILE IS SEPARATE FROM THE CODE
+# ───────────────────────────────────────
+# `tools/scoreboard.py` reads these to decide whether a stage is `green`; it never decides for
+# itself. Two things follow, and both are the point:
+#
+#   * `required_tiers` is declared here, not inferred from what happened to run. A stage that needed
+#     the Lean tier and did not execute it renders `INCOMPLETE`, not green — so "green on the laptop"
+#     can never be mistaken for "green". This is the honesty control the whole reporting scheme
+#     rests on.
+#   * Every numeric threshold, and in particular the R4 gate's decision rule, is fixed in advance.
+#     Changing one requires a commit whose message states the reason. That is the anti-p-hacking
+#     device, and it costs nothing.
+#
+# Thresholds cite the whitepaper section they come from. A threshold with no citation and no
+# recorded justification is a threshold someone will quietly move.
+
+schema_version = 1
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S0]
+module = "M0"
+title = "Skeleton, frozen schemas, test harness, report generator"
+required_tiers = ["unit"]
+required_measurements = []
+do_not_proceed_if = """
+`scoreboard.py verify` does not reject a hand-edited report; or a missing required dependency
+produces a skip instead of a collection error; or `import scmd` pulls in a non-stdlib package.
+"""
+
+[S1]
+module = "M1"
+title = "REPL driver with injected paths, GAP-M1-001 fix, ReplPool"
+required_tiers = ["unit", "cpu", "lean"]
+required_measurements = ["lean.import_wall_s", "lean.reused_cmd_s", "lean.pool_pss_gb",
+                         "lean.pool_speedup_16"]
+do_not_proceed_if = """
+A timeout is classified as not-clean rather than as a timeout; or the session is not poisoned after
+a timeout (measured 9.16 s of contamination on the next command); or the REPL is absent on node1,
+which would leave the `lean` tier INCOMPLETE for every later stage.
+"""
+[S1.thresholds]
+import_wall_s_max = 25.0          # measured 13.78 s; 25 leaves headroom for a cold page cache
+reused_cmd_s_max = 2.0            # measured 0.08 s; a regression to one-shot `lake env lean` is ~15 s
+pool_speedup_16_min = 14.0        # 16 workers, allowing for import amortisation and RSS pressure
+orphan_processes_max = 0          # after 100 induced crashes
+
+[S2]
+module = "M1"
+title = "Declaration extraction, tactic spans, committed fixtures"
+required_tiers = ["unit", "cpu", "lean"]
+required_measurements = ["corpus.theorem_headers_seen", "corpus.parsed_blocks_v2",
+                         "corpus.declarations_v2", "corpus.distinct_names_v2"]
+do_not_proceed_if = """
+Span extraction does not reproduce the REPL's own `tactic` text byte-exactly; or it fails on a
+Unicode-heavy line (a byte-indexed implementation passes the ASCII case and fails this one); or the
+REPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.
+"""
+[S2.thresholds]
+parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR the REPL must beat
+theorem_headers_min = 183683      # §3.2 [m]
+span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle here
+
+[S3]
+module = "M1"
+title = "Dependency resolution, canonicalisation, ambient A, two-stage verifier"
+required_tiers = ["unit", "cpu", "lean"]
+required_measurements = ["deps.mean_v2", "deps.k64_coverage_v2", "deps.zero_frac_v2",
+                         "canon.yield", "verify.gold_oracle"]
+do_not_proceed_if = """
+Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug
+and it would put non-premises into BASE, making the sufficiency guarantee a statement about
+nothing); or a canonicalisation is accepted without REPL confirmation; or the gold-proof oracle is
+below 1.0.
+"""
+[S3.thresholds]
+k64_coverage_v2_min = 0.99614     # §3.2 [m]; Appendix A predicts v2 TIGHTENS, so this is a floor
+deps_mean_v2_max = 7.785          # §3.2 [m]; the prediction is directional — v2 <= v1
+deps_mean_drift_max = 0.40        # beyond 40% is an extractor bug, not a refinement
+zero_frac_v2_min = 0.112093       # §3.2 [m]; removing over-counted locals can only push proofs to zero
+local_hyps_in_deps_max = 0        # hard zero
+gold_oracle_min = 1.0             # 200 fixtures, gold proof + gold BASE must verify
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S4]
+module = "M4"
+title = "Layout codec, ms32k + ms16k retrained, legacy pinned"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["tok.legacy_chars_per_token", "tok.ms32k_chars_per_token",
+                         "tok.ms16k_chars_per_token", "tok.roundtrip_frac"]
+do_not_proceed_if = """
+GAP-TOK-001 is unresolved. A model that cannot emit compilable multi-line Lean cannot be evaluated
+by verified pass@k at all, so S9 and everything downstream are blocked on an exact round-trip.
+"""
+[S4.thresholds]
+legacy_chars_per_token = 4.8094   # §4 [m], +/- 0.005: must round to the published 4.81
+legacy_tol = 0.005
+ms32k_chars_per_token = 4.238
+ms16k_chars_per_token = 3.941
+new_tol = 0.01
+roundtrip_frac = 1.0              # all 182,250 proofs AND statements. Zero exceptions.
+unk_rate_max = 0.0
+initial_alphabet = 456            # §4 [m]: codepoints occurring >= 20x (+ the 2 codec markers)
+
+[S5]
+module = "M4"
+title = "Span/dep alignment, pointer rendering, corpus verification"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = ["tok.repl_clean_frac", "tok.span_alignment_frac",
+                         "tok.render_exact_frac", "tok.ms16k_over_ly_frac"]
+do_not_proceed_if = """
+Detokenised proofs do not elaborate cleanly — that is the same blocker as S4, caught end to end.
+"""
+[S5.thresholds]
+repl_clean_frac_min = 1.0         # 200 sampled real proofs, detokenised, must still close
+span_alignment_frac_min = 0.995   # residue falls back to token masking and is COUNTED, not ignored
+render_exact_frac = 1.0
+ms16k_over_ly_frac_max = 0.02     # else Ly must be re-derived for the pilot before P2 (R6)
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S6]
+module = "M2"
+title = "Shard schema, once-only build, three splits"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
+                         "shard.near_dup_frac", "premise.under_lp_frac"]
+do_not_proceed_if = """
+Any sufficiency violation, even one; or any split overlap; or the deps-removed builder is reachable
+by default.
+"""
+[S6.thresholds]
+sufficiency_frac = 1.0            # gold_deps subset of BASE, for every emitted example
+leakage_count_max = 0
+holdout_file_count = 408          # §7.3 [m], and byte-identical to the tokenizer's split
+near_dup_frac_max = 0.005         # normalised-statement Jaccard >= 0.9 across splits
+# The F2 gate. If canonical `name : type` rendering does not fit 90% of premises in Lp=32, Lp moves
+# to 40 and §5.4's throughput table is re-measured. Sizing Lp from the MEAN (28.9) was the error.
+premise_under_lp_frac_min = 0.90
+
+[S7]
+module = "M2"
+title = "BM25 hard negatives, near-miss bank"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = ["bm25.k1", "bm25.b", "bm25.mean_rank_true_deps",
+                         "bm25.discriminability_gap", "nearmiss.per_example",
+                         "nearmiss.reject_frac"]
+do_not_proceed_if = """
+True dependencies appear in any row's hard-negative list; or near-misses are not three-sidedly
+REPL-verified (§7.1: a silently-correct near-miss is a real failure mode).
+"""
+[S7.thresholds]
+bm25_vs_bruteforce_tol = 1e-9
+gold_in_hard_negatives_max = 0
+nearmiss_per_example_min = 3
+# NOT a pass/fail: reported. A LARGE gold-vs-hard BM25 gap means the tier is lexically filterable,
+# which is R2's signature ("distractors trivially separable"). It must be visible per commit rather
+# than discovered after a 21.5 h run.
+discriminability_gap_report_only = true
+
+[S8]
+module = "M2"
+title = "Per-epoch assembler, dataset, ablation wrappers"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["assemble.slot_chi2", "assemble.k_freq_maxdev",
+                         "assemble.dataloader_ex_per_s"]
+do_not_proceed_if = """
+Gold-dependency slot positions are not uniform over [0, K) — §7.1 requires it explicitly, and the
+named failure is the pointer head learning a position prior; or epoch 37 built alone differs from
+epoch 37 built in sequence.
+"""
+[S8.thresholds]
+# A SEEDED chi-square asserted EXACTLY (to 1e-9 against a committed reference) plus the requirement
+# that the reference itself satisfies p > 0.001. A seeded statistic asserted exactly gives the
+# statistical interpretation in the report and zero false alarms in CI; an unseeded one asserted
+# loosely gives neither. df = 63 -> chi2 < 111.9 at p = 0.001.
+slot_chi2_df = 63
+slot_chi2_max = 111.9
+slot_obs_over_exp_maxdev = 0.10
+k_freq_maxdev = 0.0041            # 3 sigma binomial at p=0.25, n=100k
+curriculum_sum_tol = 1e-9
+dataloader_ex_per_s_min = 707.4    # 3x the pilot's measured 235.8 ex/s, so data is never the limit
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S9]
+module = "M3"
+title = "Architecture: padding masks, masked-mean pooling, pointer head, AR arm"
+required_tiers = ["unit", "cpu", "gpu", "gpu24"]
+required_measurements = ["model.perm_rel_err_fp64", "model.perm_rel_err_fp32",
+                         "model.bf16_argmax_agree", "model.pilot_params_m", "model.main_params_m",
+                         "model.pilot_step_ms", "model.main_step_ms",
+                         "model.pilot_peak_vram_gb", "model.main_peak_vram_gb",
+                         "model.r9_init_ptr_mass"]
+do_not_proceed_if = """
+Permutation invariance fails — §5.1 is the architecture's central structural claim, and a failure
+means the implementation is not what the paper describes; or GAP-M3-001 is unresolved, since
+K ~ U{8,16,32,64} is unsound without a cross-attention key-padding mask.
+"""
+[S9.thresholds]
+# fp64 makes the structural claim as exact as floating point allows and runs in the fast tier.
+perm_rel_err_fp64_max = 1e-12     # measured 2.5e-16
+# fp32 sits ~20x above the measurement (4.4e-7 pilot / 5.0e-7 main) and ~5 orders BELOW a genuine
+# break: adding a premise-index positional embedding gives O(1) relative error. The tolerance
+# discriminates perfectly and its only content is SDPA reduction order.
+perm_rel_err_fp32_max = 1e-5
+# bf16 measured 4.1e-3..5.8e-3 — three orders worse, so it cannot carry the structural claim. But
+# joint-argmax agreement measured exactly 1.0000, which IS the operationally meaningful form and is
+# what §9's shuffle ablation actually needs.
+bf16_argmax_agree_min = 1.0
+pilot_params_m = 47.0
+main_params_m = 144.8
+params_tol_m = 1.5                # `ptr_in` adds d^2; the delta must be explained in the report
+step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the independent
+                                  # per-premise encoding is a ~64x regression (§5.1), so 25% both
+                                  # tolerates noise and catches the failure
+pilot_peak_vram_gb_max = 12.9     # measured 11.7 + 10%
+main_peak_vram_gb_max = 15.2      # measured 13.8 + 10%
+# R9: nothing balances the 32,768 tied-embedding logits against the 64 bilinear pointer logits at
+# init. If all V+K were exchangeable the pointer rate would be 64/32832 = 0.00195.
+r9_init_ptr_mass_lo = 0.5         # x K/(V+K)
+r9_init_ptr_mass_hi = 2.0
+r9_init_ptr_argmax_lo = 2e-4      # R9's named failures are ~0 and ~100%; both fail this band
+r9_init_ptr_argmax_hi = 0.30
+
+[S10]
+module = "M3"
+title = "Objectives, noise schedule, sampler, repair loop"
+required_tiers = ["unit", "cpu", "gpu", "lean"]
+required_measurements = ["obj.nelbo_rel_err", "noise.tactic_atomic_frac", "sample.overfit_loss",
+                         "repair.locality_exact"]
+do_not_proceed_if = """
+The overfit-one-batch test does not converge — the loss is then not wired up and every later number
+is noise; or tactic-granular masking is not all-or-nothing per span (§6 quotes Pythagoras-Prover:
+"a whole tactic is therefore either masked in full or kept intact").
+"""
+[S10.thresholds]
+nelbo_rel_err_max = 0.02          # Monte-Carlo, 1e5 samples, against the closed-form linear schedule
+tactic_atomic_frac = 1.0          # at p_tac = 1.0
+overfit_loss_max = 0.05           # 8 examples, < 400 CPU steps, plus exact reconstruction
+repair_locality_exact = 1.0       # exactly the enclosing span re-masked, all else bitwise unchanged
+repair_rounds_max = 4
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S11]
+module = "M5"
+title = "Train loop, EMA, checkpoints"
+required_tiers = ["unit", "cpu", "gpu", "gpu24"]
+required_measurements = ["train.resume_bitwise", "train.accum_rel_l2", "train.ema_rel_err"]
+do_not_proceed_if = """
+Resume is not bitwise (or a GPU degradation is not recorded as a named gap with the offending
+kernel identified) — a resumed 100-epoch run that silently diverges invalidates every number
+produced after the first crash; or the grad-accumulation test with UNEQUAL masked-token counts
+fails, since a `loss / accum_steps` implementation passes the equal-count version and silently
+reweights the corpus under `1/t` weighting.
+"""
+[S11.thresholds]
+resume_bitwise = true             # torch.equal, not allclose
+accum_rel_l2_max_fp32 = 1e-5      # measured 3.3e-7 with unequal masked counts
+accum_rel_l2_max_bf16 = 2e-2      # measured 2.7e-3; cosine > 0.9999 also asserted
+ema_rel_err_max = 1e-6            # against d^n*t0 + (1-d^n)*t, computed in float64
+lr_at_warmup_end = 3e-4           # §8.1, step 2000
+lr_floor = 3e-5
+steps_per_epoch = 2848            # §8.1 [d] = ceil(182250 / 64)
+total_steps = 284800              # §8.1 [d] = 2848 * 100
+
+[S12]
+module = "M5"
+title = "Metric store, run entrypoint, supervision"
+required_tiers = ["unit", "cpu", "gpu24"]
+required_measurements = ["metrics.write_overhead_frac", "metrics.query_ms", "train.mfu_reported"]
+do_not_proceed_if = """
+The store is not crash-safe under SIGKILL; or the LOGGED grad norm is the post-clip value — R8's
+detection signal is "sustained high gradient norms well past warm-up", and a post-clip norm is
+capped at 1.0 by construction, which makes a kill criterion undetectable.
+"""
+[S12.thresholds]
+write_overhead_frac_max = 0.005   # < 0.5% of a 135.7 ms step
+query_ms_max = 50.0               # latest-value-per-metric on a 3M-row store
+mfu_le_one = true                 # asserted at every logged step; catches most FLOP formula errors
+grad_norm_is_preclip = true
+
+[S13]
+module = "M6"
+title = "Dashboard: static generator + read-only server"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["dash.render_ms_3m_rows", "dash.byte_stable"]
+do_not_proceed_if = """
+Output is not byte-stable for a fixed store (every committed report would churn and the audit trail
+is destroyed); or a green badge renders for an INCOMPLETE evidence manifest.
+"""
+[S13.thresholds]
+render_ms_3m_rows_max = 5000.0
+byte_stable = true
+external_urls_max = 0             # no CDN: node1 may be egress-restricted, and a report committed
+                                  # in 2026 must still render in 2036
+downsample_preserves_envelope = true  # min/max band, never mean alone — R8's precursor is spikes
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S14]
+module = "M7"
+title = "pass@k estimator and diagnostics"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["passk.bruteforce_agree", "afp.fixture_exact", "tau.fixture_exact"]
+do_not_proceed_if = "`pass_at_k` does not raise when n <= k."
+[S14.thresholds]
+bruteforce_agree = 1.0            # exhaustive enumeration for all n <= 12
+n_gt_k_enforced = true
+
+[S15]
+module = "M7"
+title = "Eval harness, five ablations, gate machinery"
+required_tiers = ["unit", "cpu", "lean", "gpu"]
+required_measurements = ["eval.gold_oracle_pass1", "eval.verify_per_s"]
+do_not_proceed_if = """
+The gold-proof oracle is below 1.000. If gold proofs do not verify, every pass@k number afterwards
+measures the harness rather than the model.
+"""
+[S15.thresholds]
+gold_oracle_pass1 = 1.0           # 200 fixtures
+corrupted_gold_pass1 = 0.0
+verify_per_s_min = 8.0            # 16 workers -> 64,000 checks in <= 2.2 h, inside §9's 2-4 h budget
+naive_estimator_in_passk_rows = 0
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S16]
+module = "runs"
+title = "20-epoch pilot smoke, SCMD and AR"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.grad_norm_settled",
+                         "run.ptr_frac_pred", "run.pass1_nonzero"]
+do_not_proceed_if = """
+Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline)
+— fix it before spending 21.5 h; or R9 fires (pointer emission collapsed to ~0 or ~100%).
+"""
+[S16.thresholds]
+epochs_per_day = 111.8            # §8.2 [m]
+epochs_per_day_tol_frac = 0.15
+peak_vram_gb_max = 12.9
+grad_norm_settled_by_step = 5000
+r8_sustained_ratio_max = 5.0
+pass1_min = 0.0000001             # any non-zero proves the pipeline end to end
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S17]
+module = "gate"
+title = "R4 KILL GATE — pilot x2 at 100 epochs, full eval, five ablations"
+required_tiers = ["all"]
+required_measurements = ["gate.deps_removed_ratio", "gate.mcnemar_p", "gate.pass1_gap_pp",
+                         "gate.novel_premises_gap_pp", "gate.shuffle_identical_frac",
+                         "gate.opaque_rel_drop"]
+do_not_proceed_if = """
+Condition 1 fails: STOP and fix the splits. R1's action is "stop; fix splits; re-run", and the main
+run would produce numbers that mean nothing. If 2 or 3 fail, C1/C2 are false at this scale and R4's
+action is "kill before the main run". A PASS here is a pass against the WEAKER of the two available
+tests — §9's baseline is fixed-order AR, and `du2026a3` argues an any-order arm would make the gate
+genuinely decisive. The report must say so rather than let a green badge overstate it.
+"""
+[S17.thresholds]
+# (1) R1 FIRST — evaluated before any comparison. If withholding the true dependencies does not
+# collapse performance, the model is reciting mathlib and the AR comparison is meaningless
+# regardless of who wins.
+deps_removed_ratio_max = 0.20     # <= 0.20 x headline
+deps_removed_abs_pp_max = 5.0     # AND <= 5 pp absolute
+# (2) Paired, on the same 1,000 theorems. Unpaired SEs at n=1000, p~0.3 are ~1.45 pp each, so an
+# unpaired 3-sigma rule would demand ~6 pp and discard a real win. Pairing is free — same theorems,
+# same premise sets — and McNemar uses it. The 2 pp floor is a pre-registered effect-size guard so a
+# significant but operationally irrelevant win does not clear the gate.
+mcnemar_p_max = 0.01
+pass1_gap_pp_min = 2.0
+# (3) §7.3 argues novel_premises is the sharpest split for a pointer-head model. Winning the file
+# split while losing here is winning by memorisation.
+novel_premises_gap_pp_min = 0.0
+# (4) The remaining §9 ablations.
+shuffle_identical_frac_min = 0.995
+opaque_rel_drop_max = 0.25        # a larger drop means the model reads names, not types (§5.3)
+n_theorems_min = 1000
+n_samples = 64
+denoise_steps = 32
+repair_rounds_headline = 0        # repair yield reported separately, per §9's C3 diagnostic
+
+[S18]
+module = "runs"
+title = "main-150M, 100 epochs, EMA, full eval"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_file",
+                         "eval.pass1_novel_premises"]
+do_not_proceed_if = "S17 did not pass. No exceptions — this is the 2.4-day spend."
+[S18.thresholds]
+epochs_per_day = 41.9             # §5.4 [m], or the re-measured value if Lp moved at S6
+epochs_per_day_tol_frac = 0.10
+peak_vram_gb_max = 15.2
+# Calibration only, never a pass/fail: LeanHammer given ground-truth premises. BOTH §9
+# qualifications travel with this number — it is a reported upper bound rather than a realised score
+# (realised: 33.3% / 37.3%), and its premise sets are kernel-level while SCMD's are source-level.
+leanhammer_calibration = 0.430

@@ -1,0 +1,614 @@
+#!/usr/bin/env python3
+"""The single producer of stage evidence. Runs the suite, emits the report, verifies it.
+
+WHY THERE IS EXACTLY ONE PRODUCER
+─────────────────────────────────
+Every commit in this repo links a module report and a scoreboard row. If a report could be written
+by anything other than a live pytest session, then sooner or later one will be — edited to reflect
+what was *meant* to happen — and the audit trail becomes decoration. So:
+
+    emit    runs pytest itself, reads the raw session log conftest.py wrote, and emits <stage>.json
+            plus a <stage>.md rendered deterministically FROM that json.
+    verify  re-renders the .md from the .json and recomputes each json's evidence_id from its own
+            content. A hand-edited report fails. Wired into .githooks/pre-commit.
+    index   regenerates reports/SCOREBOARD.md from every stage json — so an M2 regression is visible
+            while you are working on M5, instead of each commit's report looking fine in isolation.
+
+`status` IS COMPUTED, NEVER AUTHORED
+────────────────────────────────────
+`green` requires ALL of: every tier in gates.toml's `required_tiers` appears in `tiers_executed`;
+zero failures; zero XPASS (a fixed gap must be recorded, not silently absorbed); no `not_run` with
+`reason_code == missing-dep` in a required tier; and every attestation validating. Anything else is
+`INCOMPLETE` (a required capability did not run) or `RED` (something failed). Both are loud and both
+are distinct from green — which is the point, because "green on the laptop" must never be readable
+as "green".
+
+Stdlib only: node1 has bare pytest 9.0.2 and no plugins, so the raw log comes from a
+`pytest_runtest_logreport` hook in `conftest.py` rather than from pytest-json-report.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from scmd.common import ids  # noqa: E402
+from scmd.common.schemas import REPORT_SCHEMA  # noqa: E402
+
+REPORTS = REPO / "reports"
+RAW = REPORTS / "_raw"
+GATES = REPO / "config" / "gates.toml"
+
+MODULE_NAMES = {
+    "M0": "harness", "M1": "lean", "M2": "dataset", "M3": "model",
+    "M4": "tokenizer", "M5": "training", "M6": "dashboard", "M7": "eval",
+    "runs": "runs", "gate": "gate",
+}
+
+GREEN, INCOMPLETE, RED = "green", "INCOMPLETE", "RED"
+
+
+# ══ helpers ══════════════════════════════════════════════════════════════════════════════════════
+def load_gates() -> dict[str, Any]:
+    with GATES.open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def newest_raw() -> Path:
+    files = sorted(RAW.glob("*.json"), key=lambda p: p.stat().st_mtime)
+    if not files:
+        raise SystemExit(
+            f"no raw session log in {RAW}. A report is produced by RUNNING the suite — "
+            "use `scoreboard.py emit`, which does that for you."
+        )
+    return files[-1]
+
+
+def _report_path(stage: str, module: str) -> Path:
+    return REPORTS / f"{stage}-{module}-{MODULE_NAMES.get(module, module)}.json"
+
+
+def _canonical_for_hash(obj: dict[str, Any]) -> dict[str, Any]:
+    """The report minus its own id — otherwise the hash would have to contain itself."""
+    return {k: v for k, v in obj.items() if k != "evidence_id"}
+
+
+# ══ status computation ═══════════════════════════════════════════════════════════════════════════
+def compute_status(report: dict[str, Any], gate: dict[str, Any]) -> tuple[str, list[str]]:
+    """Returns `(status, reasons)`. Reasons are printed and stored, so a non-green is diagnosable."""
+    reasons: list[str] = []
+    required = set(gate.get("required_tiers", []))
+    if "all" in required:
+        required = {"unit", "cpu", "lean", "gpu", "gpu24", "measure"}
+
+    executed: set[str] = set()
+    for run in report.get("provenance", {}).get("runs", []):
+        executed |= set(run.get("tiers_executed", []))
+
+    t = report.get("tests", {}).get("totals", {})
+    if t.get("failed", 0):
+        reasons.append(f"{t['failed']} test(s) failed")
+    if t.get("xpassed", 0):
+        reasons.append(
+            f"{t['xpassed']} XPASS — a known gap was fixed but its xfail(strict) marker is still "
+            "present. Delete the marker and update the report; an unrecorded fix is as bad as a "
+            "hidden gap."
+        )
+    if t.get("errors", 0):
+        reasons.append(f"{t['errors']} collection/setup error(s)")
+
+    missing = sorted(required - executed)
+    if missing:
+        reasons.append(
+            f"required tier(s) {missing} did not execute (executed: {sorted(executed) or 'none'}). "
+            "gates.toml declares them for this stage."
+        )
+
+    for nr in report.get("tests", {}).get("not_run", []):
+        if nr.get("reason_code") == "missing-dep" and nr.get("tier") in required:
+            reasons.append(f"required tier {nr['tier']!r} had a missing dependency: {nr['nodeid']}")
+
+    for problem in _attestation_problems(report, required):
+        reasons.append(problem)
+
+    for m in report.get("measurements", []):
+        if m.get("verdict") == "fail":
+            reasons.append(f"measurement {m.get('key')} failed: {m.get('measured')} vs "
+                           f"{m.get('target')} (tol {m.get('tol')})")
+
+    if any("failed" in r or "XPASS" in r or "error" in r for r in reasons):
+        return RED, reasons
+    if reasons:
+        return INCOMPLETE, reasons
+    return GREEN, reasons
+
+
+def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[str]:
+    """A declared tier must carry something only the real dependency could have produced."""
+    problems: list[str] = []
+    for run in report.get("provenance", {}).get("runs", []):
+        att = run.get("attestation", {})
+        executed = set(run.get("tiers_executed", []))
+        if "lean" in executed:
+            lean = att.get("lean")
+            if not lean:
+                problems.append("the `lean` tier executed but carries no attestation")
+            else:
+                wall = float(lean.get("import_wall_s", 0.0))
+                # Measured 13.78 s on both hosts. A value outside 5-90 s means either no real
+                # mathlib import happened or something is badly wrong with the machine; either way
+                # the tier's evidence is not what it claims.
+                if not (5.0 <= wall <= 90.0):
+                    problems.append(
+                        f"`lean` attestation import_wall_s={wall} is outside 5-90 s — a real "
+                        "`import Mathlib` measured 13.78 s; this did not elaborate mathlib"
+                    )
+                if not str(lean.get("canary_goal", "")).strip():
+                    problems.append(
+                        "`lean` attestation has an empty canary_goal — a real elaborator returns a "
+                        "goal string, so this cannot be a real session"
+                    )
+                exp = str(lean.get("repl_commit_expected", ""))
+                got = str(lean.get("repl_rev", ""))
+                if exp and got and not (exp.startswith(got) or got.startswith(exp)):
+                    problems.append(
+                        f"REPL revision {got!r} != pinned {exp!r} — master does not compile at "
+                        "v4.31.0, so a different revision is not the tested substrate"
+                    )
+        if "gpu24" in executed:
+            gpu = att.get("gpu", {})
+            if float(gpu.get("vram_gb", 0)) < 23.0:
+                problems.append(
+                    f"`gpu24` executed on a {gpu.get('vram_gb')} GB card ({gpu.get('device_name')})"
+                    " — throughput and peak-VRAM claims are node1-only"
+                )
+        if "cpu" in executed and "cpu" in required and not att.get("cpu", {}).get("fixture_sha256"):
+            problems.append(
+                "the `cpu` tier executed but recorded no fixture sha256s — obtain fixtures through "
+                "the `fixture_sha` helper so the report proves which bytes were asserted against"
+            )
+    return problems
+
+
+# ══ build ════════════════════════════════════════════════════════════════════════════════════════
+def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any],
+                 gate: dict[str, Any], measurements: list[dict[str, Any]],
+                 gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]]) -> dict[str, Any]:
+    results = raw.get("results", [])
+    calls = [r for r in results if r["when"] == "call"]
+    by_tier: dict[str, dict[str, Any]] = {}
+    for r in calls:
+        b = by_tier.setdefault(r["tier"], {"passed": 0, "failed": 0, "xfailed": 0,
+                                          "xpassed": 0, "duration_s": 0.0})
+        outcome = r["outcome"]
+        if outcome == "passed":
+            b["xpassed" if r.get("xfail") else "passed"] += 1
+        elif outcome == "failed":
+            b["failed"] += 1
+        elif outcome in ("xfailed", "skipped") and r.get("xfail"):
+            b["xfailed"] += 1
+        b["duration_s"] = round(b["duration_s"] + r["duration_s"], 3)
+
+    totals = {
+        "passed": sum(b["passed"] for b in by_tier.values()),
+        "failed": sum(b["failed"] for b in by_tier.values()),
+        "xfailed": sum(b["xfailed"] for b in by_tier.values()),
+        "xpassed": sum(b["xpassed"] for b in by_tier.values()),
+        "errors": sum(1 for r in results if r["when"] == "setup" and r["outcome"] == "failed"),
+        "not_run": len(raw.get("not_run", [])),
+    }
+
+    this_run = {
+        "host": raw["attestation"]["host"]["hostname"],
+        "python": raw["attestation"]["host"]["python"],
+        "platform": raw["attestation"]["host"]["platform"],
+        "tiers_declared": raw["tiers_declared"],
+        "tiers_executed": raw["tiers_executed"],
+        "attestation": raw["attestation"],
+        "pytest_argv": raw["pytest_argv"],
+        "duration_s": raw["duration_s"],
+        "started_at": raw["started_at"],
+    }
+    # A stage may legitimately be attested by SEVERAL hosts — laptop for unit/cpu/lean, node1 for
+    # gpu24/measure. Keep the newest run per host rather than overwriting the whole list.
+    runs = [r for r in prev_runs if r.get("host") != this_run["host"]] + [this_run]
+
+    report: dict[str, Any] = {
+        "report_schema": REPORT_SCHEMA,
+        "stage": stage,
+        "module": module,
+        "module_name": MODULE_NAMES.get(module, module),
+        "title": gate.get("title", ""),
+        "plan_item": plan_item,
+        "provenance": {
+            "git_head": raw["git_sha"],
+            "git_dirty": raw["git_dirty"],
+            "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "runs": runs,
+        },
+        "tests": {
+            "by_tier": by_tier,
+            "totals": totals,
+            "failures": [{"nodeid": r["nodeid"], "tier": r["tier"],
+                          "message": (r.get("longrepr") or "")[:600]}
+                         for r in results if r["outcome"] == "failed"],
+            "xfails": [{"nodeid": r["nodeid"], "gap_id": r.get("gap_id")}
+                       for r in calls if r.get("xfail") and r["outcome"] != "passed"],
+            "not_run": raw.get("not_run", []),
+            "budget_violations": raw.get("budget_violations", []),
+        },
+        "measurements": measurements,
+        "gaps": gaps,
+        "gate": {
+            "required_tiers": gate.get("required_tiers", []),
+            "required_measurements": gate.get("required_measurements", []),
+            "thresholds": gate.get("thresholds", {}),
+            "do_not_proceed_if": (gate.get("do_not_proceed_if", "") or "").strip(),
+        },
+    }
+    status, reasons = compute_status(report, gate)
+    report["status"] = status
+    report["status_reasons"] = reasons
+    report["evidence_id"] = ids.evidence_id(_canonical_for_hash(report))
+    return report
+
+
+# ══ render ═══════════════════════════════════════════════════════════════════════════════════════
+def render_md(report: dict[str, Any]) -> str:
+    """Deterministic Markdown from the json. `verify` re-runs this and byte-compares.
+
+    Markdown rather than HTML because there is no forge: `git log -p` is the review surface, and a
+    Markdown diff is readable there. HTML is reserved for the metric dashboard, where the artifact
+    is a visualisation rather than a record.
+    """
+    r = report
+    badge = {GREEN: "green", INCOMPLETE: "INCOMPLETE", RED: "RED"}[r["status"]]
+    out: list[str] = [
+        f"# {r['stage']} · {r['module']} ({r['module_name']}) — {r['title']}",
+        "",
+        f"**Status: {badge}** · evidence_id `{r['evidence_id']}` · "
+        f"git `{r['provenance']['git_head'][:12]}` (parent of the commit carrying this report)",
+        "",]
+    # A stage report is generated BEFORE the commit that contains it, so the tree is dirty by
+    # construction and `git_head` names the parent. Flagging that as a warning would cry wolf on
+    # every stage. Where a dirty tree genuinely invalidates a result is a TRAINING run — a number
+    # produced by uncommitted code is attributable to nothing — and `scmd.train` refuses one there.
+    if r["provenance"]["git_dirty"]:
+        out += ["> Tree was dirty at generation time. Expected for a stage report: the code this "
+                "report describes is staged, not yet committed. A *training* run refuses a dirty "
+                "tree instead, since its numbers would be attributable to no commit.", ""]
+    out += [
+        f"Plan item: {r['plan_item']}",
+        "",
+    ]
+    if r["status_reasons"]:
+        out += ["## Why not green", ""]
+        out += [f"- {x}" for x in r["status_reasons"]]
+        out += [""]
+
+    out += ["## Tests", "", "| tier | passed | failed | xfailed | xpassed | seconds |",
+            "|---|---|---|---|---|---|"]
+    for tier in ("unit", "cpu", "lean", "gpu", "gpu24", "measure"):
+        b = r["tests"]["by_tier"].get(tier)
+        if b:
+            out.append(f"| {tier} | {b['passed']} | {b['failed']} | {b['xfailed']} | "
+                       f"{b['xpassed']} | {b['duration_s']:.1f} |")
+    t = r["tests"]["totals"]
+    out += [f"| **total** | **{t['passed']}** | **{t['failed']}** | {t['xfailed']} | "
+            f"{t['xpassed']} | |", ""]
+    out += [f"Required tiers (gates.toml): `{r['gate']['required_tiers']}`", ""]
+
+    for run in r["provenance"]["runs"]:
+        out += [f"### Attested on `{run['host']}`", "",
+                f"- tiers executed: `{run['tiers_executed']}` "
+                f"(declared `{run['tiers_declared']}`)",
+                f"- python {run['python']} · {run['platform']}",
+                f"- pytest {' '.join(run['pytest_argv']) or '(no args)'} · "
+                f"{run['duration_s']:.1f}s"]
+        att = run.get("attestation", {})
+        if "lean" in att:
+            ln = att["lean"]
+            out.append(f"- lean: repl `{ln.get('repl_rev')}` · mathlib "
+                       f"`{str(ln.get('mathlib_rev'))[:12]}` · `import Mathlib` "
+                       f"{ln.get('import_wall_s')}s · canary goal `{ln.get('canary_goal')}`")
+        if "gpu" in att:
+            g = att["gpu"]
+            out.append(f"- gpu: {g.get('device_name')} · {g.get('vram_gb')} GB · "
+                       f"{g.get('matmul_tflops_4096_bf16')} TFLOPS bf16 4096² · "
+                       f"torch {g.get('torch')}+cu{g.get('torch_cuda')}")
+        if "cpu" in att:
+            n = len(att["cpu"].get("fixture_sha256", {}))
+            out.append(f"- cpu: {n} fixture(s) hashed")
+        out.append("")
+
+    if r["tests"]["failures"]:
+        out += ["### Failures", ""]
+        for f in r["tests"]["failures"]:
+            out += [f"- `{f['nodeid']}` [{f['tier']}]", "", "  ```", ]
+            out += [f"  {ln}" for ln in f["message"].splitlines()[:12]]
+            out += ["  ```", ""]
+
+    if r["tests"]["xfails"]:
+        out += ["### Known gaps (xfail-strict)", ""]
+        for x in r["tests"]["xfails"]:
+            out.append(f"- `{x['nodeid']}` → {x['gap_id'] or 'no GAP id'}")
+        out.append("")
+
+    nr = r["tests"]["not_run"]
+    if nr:
+        counts: dict[str, int] = {}
+        for item in nr:
+            counts[f"{item['tier']}/{item['reason_code']}"] = \
+                counts.get(f"{item['tier']}/{item['reason_code']}", 0) + 1
+        out += ["### Not run", "",
+                "Deselected by tier, not skipped. A not-run test is never a pass.", ""]
+        out += [f"- {k}: {v}" for k, v in sorted(counts.items())]
+        out.append("")
+
+    if r["measurements"]:
+        out += ["## Measurements", "",
+                "| key | measured | target | tol | source | verdict |", "|---|---|---|---|---|---|"]
+        for m in r["measurements"]:
+            out.append(f"| `{m.get('key')}` | {m.get('measured')} | {m.get('target', '—')} | "
+                       f"{m.get('tol', '—')} | {m.get('source', '—')} | {m.get('verdict', '—')} |")
+        out.append("")
+
+    if r["gaps"]:
+        out += ["## Open gaps", ""]
+        for g in r["gaps"]:
+            out.append(f"- **{g.get('id')}** ({g.get('severity')}) blocks "
+                       f"{g.get('blocks')} — {g.get('summary')}")
+        out.append("")
+
+    if r["gate"]["do_not_proceed_if"]:
+        out += ["## Do not proceed if", "",
+                "> " + r["gate"]["do_not_proceed_if"].replace("\n", "\n> "), ""]
+
+    if r["tests"]["budget_violations"]:
+        out += ["## Tier budget violations", ""]
+        out += [f"- {v}" for v in r["tests"]["budget_violations"]]
+        out.append("")
+
+    out += ["---", "",
+            "Generated by `tools/scoreboard.py`, which runs the suite itself. "
+            "`scoreboard.py verify` re-derives this file from its `.json` sibling and recomputes "
+            "the evidence_id, so a hand edit fails.", ""]
+    return "\n".join(out)
+
+
+def render_index(reports: list[dict[str, Any]]) -> str:
+    def key(r: dict[str, Any]) -> tuple[int, str]:
+        s = r["stage"]
+        digits = "".join(c for c in s if c.isdigit())
+        return (int(digits or 0), s)
+
+    out = [
+        "# SCOREBOARD",
+        "",
+        "One row per stage. Regenerated by `python tools/scoreboard.py index` on every emit — so a "
+        "regression in an earlier module is visible while you work on a later one, instead of each "
+        "commit's report looking fine in isolation.",
+        "",
+        "`green` is COMPUTED: it requires every tier `config/gates.toml` declares for the stage to "
+        "have executed, zero failures, zero XPASS, and every capability attestation to validate. "
+        "`INCOMPLETE` means a required capability did not run — it is not a milder green.",
+        "",
+        "| stage | module | status | tests | tiers executed | hosts | evidence | report |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(reports, key=key):
+        t = r["tests"]["totals"]
+        tiers: set[str] = set()
+        hosts: list[str] = []
+        for run in r["provenance"]["runs"]:
+            tiers |= set(run["tiers_executed"])
+            hosts.append(run["host"])
+        order = ("unit", "cpu", "lean", "gpu", "gpu24", "measure")
+        tier_s = ",".join(sorted(tiers, key=lambda x: order.index(x) if x in order else 99))
+        counts = f"{t['passed']}p"
+        if t["failed"]:
+            counts += f" **{t['failed']}f**"
+        if t["xfailed"]:
+            counts += f" {t['xfailed']}x"
+        if t["not_run"]:
+            counts += f" {t['not_run']}nr"
+        md = _report_path(r["stage"], r["module"]).with_suffix(".md").name
+        out.append(f"| {r['stage']} | {r['module']} {r['module_name']} | {r['status']} | {counts} | "
+                   f"`{tier_s}` | {','.join(sorted(set(hosts)))} | `{r['evidence_id']}` | "
+                   f"[{md}]({md}) |")
+    out.append("")
+    return "\n".join(out)
+
+
+# ══ commands ═════════════════════════════════════════════════════════════════════════════════════
+def cmd_emit(args: argparse.Namespace) -> int:
+    gates = load_gates()
+    if args.stage not in gates:
+        raise SystemExit(f"stage {args.stage!r} is not declared in config/gates.toml. "
+                         f"Known: {[k for k in gates if k != 'schema_version']}")
+    gate = gates[args.stage]
+
+    if not args.reuse_raw:
+        env = dict(os.environ)
+        if args.tiers:
+            env["SCMD_TIERS"] = args.tiers
+        cmd = [sys.executable, "-m", "pytest", "-q", *args.pytest_args]
+        print(f"$ SCMD_TIERS={env.get('SCMD_TIERS', '(default)')} {' '.join(cmd)}", flush=True)
+        proc = subprocess.run(cmd, cwd=str(REPO), env=env)
+        # A non-zero exit is NOT a reason to skip the report: a RED report is exactly the artifact a
+        # failing stage should produce. Only a missing raw log aborts.
+        print(f"pytest exited {proc.returncode}", flush=True)
+
+    raw = json.loads(newest_raw().read_text(encoding="utf-8"))
+
+    measurements: list[dict[str, Any]] = []
+    if args.measurements:
+        measurements = json.loads(Path(args.measurements).read_text(encoding="utf-8"))
+    gaps: list[dict[str, Any]] = []
+    if args.gaps:
+        gaps = json.loads(Path(args.gaps).read_text(encoding="utf-8"))
+
+    path = _report_path(args.stage, args.module)
+    prev_runs: list[dict[str, Any]] = []
+    if path.exists():
+        prev_runs = json.loads(path.read_text(encoding="utf-8"))["provenance"]["runs"]
+
+    report = build_report(stage=args.stage, module=args.module,
+                          plan_item=args.plan_item or gate.get("title", ""),
+                          raw=raw, gate=gate, measurements=measurements, gaps=gaps,
+                          prev_runs=prev_runs)
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.with_suffix(".md").write_text(render_md(report), encoding="utf-8")
+    cmd_index(argparse.Namespace())
+
+    print(f"\n{report['status']}  {path.relative_to(REPO)}  evidence_id {report['evidence_id']}")
+    for reason in report["status_reasons"]:
+        print(f"  - {reason}")
+    print(f"\nCommit trailers:\n  Host:   {raw['attestation']['host']['hostname']}"
+          f"\n  Report: {path.with_suffix('.md').relative_to(REPO)}"
+          f"   evidence_id {report['evidence_id']}")
+    return 0 if report["status"] == GREEN else 1
+
+
+def _gate_drift(report: dict[str, Any]) -> str:
+    """Has `config/gates.toml` moved since this report was generated?
+
+    Reported as a warning rather than a failure. A tightened threshold does not make an old report
+    dishonest — it makes it *obsolete*, which is a different thing needing a different action
+    (re-run the stage) than tampering does. Conflating them through one channel would train the
+    reader to ignore both.
+    """
+    try:
+        current = load_gates().get(report.get("stage"), {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+    if not current:
+        return "stage no longer declared in gates.toml"
+    embedded = report.get("gate", {})
+    diffs: list[str] = []
+    if sorted(current.get("required_tiers", [])) != sorted(embedded.get("required_tiers", [])):
+        diffs.append(f"required_tiers {embedded.get('required_tiers')} -> "
+                     f"{current.get('required_tiers')}")
+    cur_th, emb_th = current.get("thresholds", {}), embedded.get("thresholds", {})
+    for k in sorted(set(cur_th) | set(emb_th)):
+        if cur_th.get(k) != emb_th.get(k):
+            diffs.append(f"{k} {emb_th.get(k)} -> {cur_th.get(k)}")
+    return "; ".join(diffs[:4]) + (" ..." if len(diffs) > 4 else "")
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    root = Path(args.path)
+    jsons = sorted(p for p in root.glob("*.json") if p.name != "scoreboard.json")
+    if not jsons:
+        print(f"verify: no stage reports under {root} (nothing to check)")
+        return 0
+    bad = 0
+    for jp in jsons:
+        try:
+            obj = json.loads(jp.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"FAIL {jp.name}: not valid JSON ({exc})")
+            bad += 1
+            continue
+        recomputed = ids.evidence_id(_canonical_for_hash(obj))
+        if obj.get("evidence_id") != recomputed:
+            print(f"FAIL {jp.name}: evidence_id {obj.get('evidence_id')} but content hashes to "
+                  f"{recomputed} — the file was edited after generation.")
+            bad += 1
+            continue
+
+        # Recompute from the report's OWN embedded gate, not from today's gates.toml.
+        #
+        # This distinction matters and it is easy to get backwards. The embedded gate is covered by
+        # `evidence_id`, so it cannot be tampered with; recomputing against it therefore catches a
+        # hand-edited status. Recomputing against the *current* gates.toml would instead make every
+        # previously-committed report fail the moment a gate is legitimately tightened — reporting a
+        # changed threshold and a forged status through the same channel, which makes both
+        # unreadable. A drifted gate is a real fact worth surfacing, so it is surfaced separately
+        # below, as a warning against the report it invalidates.
+        status, reasons = compute_status(obj, obj.get("gate", {}))
+        if status != obj.get("status"):
+            print(f"FAIL {jp.name}: status is {obj.get('status')} but recomputes to {status} "
+                  f"({'; '.join(reasons) or 'no reasons'}) — status is computed, never authored.")
+            bad += 1
+            continue
+        mp = jp.with_suffix(".md")
+        if not mp.exists():
+            print(f"FAIL {jp.name}: no rendered {mp.name}")
+            bad += 1
+            continue
+        if mp.read_text(encoding="utf-8") != render_md(obj):
+            print(f"FAIL {mp.name}: does not match a re-render of {jp.name} — a report is "
+                  "generated, not written by hand.")
+            bad += 1
+            continue
+
+        note = ""
+        if (drift := _gate_drift(obj)):
+            # NOT a failure: the report is internally honest, it simply attests against a gate that
+            # has since moved. Re-running the stage is the fix, and saying which field moved is what
+            # makes that actionable.
+            note = f"  ⚠ stale gate: {drift}"
+        print(f"ok   {jp.name}  [{obj['status']}]  {obj['evidence_id']}{note}")
+
+    idx = REPORTS / "SCOREBOARD.md"
+    if idx.exists():
+        objs = [json.loads(p.read_text(encoding="utf-8")) for p in jsons]
+        if idx.read_text(encoding="utf-8") != render_index(objs):
+            print("FAIL SCOREBOARD.md is stale — run `scoreboard.py index`.")
+            bad += 1
+    return 1 if bad else 0
+
+
+def cmd_index(_: argparse.Namespace) -> int:
+    jsons = sorted(p for p in REPORTS.glob("*.json") if p.name != "scoreboard.json")
+    objs = [json.loads(p.read_text(encoding="utf-8")) for p in jsons]
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    (REPORTS / "SCOREBOARD.md").write_text(render_index(objs), encoding="utf-8")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    e = sub.add_parser("emit", help="run the suite and write the stage report")
+    e.add_argument("--stage", required=True, help="stage id declared in config/gates.toml, e.g. S1")
+    e.add_argument("--module", required=True, choices=sorted(MODULE_NAMES))
+    e.add_argument("--plan-item", default="", help="one-line description; defaults to gates title")
+    e.add_argument("--tiers", default="", help="value for SCMD_TIERS; default inherits the env")
+    e.add_argument("--measurements", default="", help="JSON file: list of measurement records")
+    e.add_argument("--gaps", default="", help="JSON file: list of open gap records")
+    e.add_argument("--reuse-raw", action="store_true",
+                   help="use the newest existing raw log instead of running pytest")
+    e.add_argument("pytest_args", nargs="*", help="extra args passed through to pytest")
+    e.set_defaults(func=cmd_emit)
+
+    v = sub.add_parser("verify", help="re-derive every report and fail on any drift")
+    v.add_argument("path", nargs="?", default=str(REPORTS))
+    v.add_argument("--staged", action="store_true",
+                   help="pre-commit mode: tolerate an empty reports/ directory")
+    v.set_defaults(func=cmd_verify)
+
+    i = sub.add_parser("index", help="regenerate reports/SCOREBOARD.md")
+    i.set_defaults(func=cmd_index)
+
+    args = ap.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

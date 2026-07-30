@@ -1,0 +1,277 @@
+"""The frozen constants and the four schema versions — the repo's stability contract.
+
+WHY THIS FILE EXISTS AND WHY IT IS FROZEN FIRST
+───────────────────────────────────────────────
+Four artifacts are each consumed by three or more modules: the token shards, the run config, the
+metric store, and the checkpoints. Each has a plausible hundred-hour cost of churn — change the
+shard dtype after the corpus is built and you rebuild the corpus; change the metric schema
+mid-run and the dashboard reads a table that no longer exists. So all four version constants are
+declared here, before any code that reads them, and a committed golden of every schema's field
+list pins them (`tests/unit/test_common_schemas.py`).
+
+THE THREE VERSIONING RULES, ENFORCED BY TESTS RATHER THAN DISCIPLINE
+────────────────────────────────────────────────────────────────────
+1. ADDITIVE-ONLY within a major. A new optional field with a default, a new `metrics.key`, a new
+   manifest key: no bump. Anything that changes the meaning or dtype of an existing field: bump.
+   The golden-file test fails on any field-list change, which forces the author to bump
+   deliberately instead of discovering the incompatibility from a wrong number six weeks later.
+2. READERS REFUSE UNKNOWN MAJORS. There is no best-effort path. A `uint16` shard misread as
+   `uint32` produces a model that trains on garbage and looks completely fine — that failure mode
+   is why `require_schema` raises instead of warning.
+3. CONTENT-ADDRESSED IDENTITY EVERYWHERE. `tokenizer_id`, `corpus_id`, `config_hash`,
+   `shard_manifest_sha` (see `scmd.common.ids`). Whitepaper §9's central argument is that the AR
+   baseline saw the same data as the diffusion arm; carrying these hashes in every checkpoint and
+   every run row is what makes that claim *checkable* rather than promised.
+
+WHERE THE NUMBERS COME FROM
+───────────────────────────
+Every constant below is traceable to a measured `[m]` figure or an explicit design decision in
+`whitepaper.md`. The `# §x` comments are load-bearing: they are how a reader checks a constant
+against the document instead of trusting it.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final, Mapping, Sequence
+
+# ══ schema versions ══════════════════════════════════════════════════════════════════════════════
+SHARD_SCHEMA: Final[int] = 1
+CONFIG_SCHEMA: Final[int] = 1
+METRIC_SCHEMA: Final[int] = 1
+CKPT_SCHEMA: Final[int] = 1
+REPORT_SCHEMA: Final[int] = 1
+
+# ══ upstream pins ════════════════════════════════════════════════════════════════════════════════
+#: mathlib4 revision every corpus figure in §3.2 was measured against.
+PINNED_MATHLIB_REV: Final[str] = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+PINNED_LEAN_TOOLCHAIN: Final[str] = "leanprover/lean4:v4.31.0"
+#: `leanprover-community/repl` @ this commit. `master` targets v4.33.0-rc1 and does NOT compile at
+#: our v4.31.0 pin — it fails with "REPL/Main.lean:430: cannot lift (<- ...) over a binder". A
+#: silent drift back to master surfaces as a confusing Lean error, so the pin is asserted, not
+#: documented in a README.
+PINNED_REPL_COMMIT: Final[str] = "0cc6026"
+#: `scmd.lean.ambient.AMBIENT_V1` version. Bumping it changes `corpus_id`, which is correct: a
+#: different ambient theory `A` is a different task (§3).
+AMBIENT_VERSION: Final[int] = 1
+
+# ══ sequence budget (§5.2, sized from the measured percentiles in §3.2) ══════════════════════════
+#: TARGET statement slot. §3.2 p99 = 89 tokens, so 128 covers >99.7%.
+LT: Final[int] = 128
+#: proof slot. §3.2 p99 = 336 tokens. Measured exclusion rate above 384: 0.740% at the legacy
+#: 32k tokenizer; 0.94% / 1.13% at ms32k / ms16k (S4). R6 tracks the excluded tail.
+LY: Final[int] = 384
+#: per-premise slot. PROVISIONAL — §5.2 sized this from the *mean* statement length (28.9), which
+#: is the wrong statistic for a truncation budget: only 66.8% of statements fit in 32 tokens under
+#: ms32k, so a third of premises would have their *type* truncated. That directly attacks §5.3's
+#: claim that "the only route to the right slot is through the type". S6 decides: if canonical
+#: `name : type` rendering from the Lean environment puts >=90% of premises under 32 tokens this
+#: stands; otherwise it moves to 40 and §5.4's throughput table is re-measured.
+LP: Final[int] = 32
+#: §3.2 measured dependency coverage at K=64 is 99.614% — the design point, at a quarter the
+#: cross-attention cost of K=128 (which reaches 99.978%, not 100%).
+K_MAX: Final[int] = 64
+#: max |deps| observed over 182,250 parsed blocks is 207 (§3.2). Proof labels are dep-indexed
+#: (see `scmd.data.shard`), so this bounds the label alphabet above `V`.
+D_MAX: Final[int] = 208
+
+#: §7.1 mandates varying K per example so the model generalises across BASE sizes rather than
+#: overfitting one arity.
+K_CHOICES: Final[tuple[int, ...]] = (8, 16, 32, 64)
+
+# ══ vocabulary ═══════════════════════════════════════════════════════════════════════════════════
+#: The two trained vocab sizes: 16,384 for pilot-40M (§8.2), 32,768 for main-150M (§8.1).
+VOCAB_SIZES: Final[tuple[int, ...]] = (16384, 32768)
+
+#: The eight special tokens occupy ids 0..7 INSIDE the vocabulary — verified against the shipped
+#: artifact, whose `model.vocab` is exactly 32,768 entries spanning ids 0..32767 with these eight
+#: among them. So `V` is the total, not `total + 8`; the model's output dimension is `V + K_MAX`
+#: with no off-by-eight anywhere.
+PAD_ID: Final[int] = 0
+MASK_ID: Final[int] = 1
+TARGET_ID: Final[int] = 2
+BASE_ID: Final[int] = 3
+PREMISE_ID: Final[int] = 4
+PROOF_ID: Final[int] = 5
+EOS_ID: Final[int] = 6
+UNK_ID: Final[int] = 7
+
+SPECIAL_TOKENS: Final[tuple[str, ...]] = (
+    "<pad>", "<mask>", "<target>", "<base>", "<premise>", "<proof>", "<eos>", "<unk>",
+)
+N_SPECIAL: Final[int] = len(SPECIAL_TOKENS)
+
+#: There are deliberately NO `<ptr:i>` tokens in any vocabulary. §5.3 puts the K pointer slots in
+#: the OUTPUT space only: the joint softmax is over `[vocab logits ; K pointer logits]`, and a
+#: resolved pointer is fed back to the decoder as `emb(PREMISE_ID) + ptr_in(pooled[k])` rather than
+#: as a token id. Asserted by `tests/unit/test_tok_artifacts.py`.
+PTR_IN_VOCAB: Final[bool] = False
+
+
+def out_dim(vocab_size: int, k_max: int = K_MAX) -> int:
+    """The model's output dimension: `[vocab ; pointer]` concatenated (§5.3).
+
+    32,768 + 64 = 32,832 and 16,384 + 64 = 16,448. Both are below 65,536, which is what lets every
+    label array in the shards be `uint16` (`scmd.data.shard`).
+    """
+    return vocab_size + k_max
+
+
+# ══ distractor curriculum (§7.1) ═════════════════════════════════════════════════════════════════
+#: Tier order is fixed here because the shard manifest, the curriculum weights and the per-epoch
+#: tier-mix diagnostics all index by it, and a reordering would silently relabel every report.
+DISTRACTOR_TIERS: Final[tuple[str, ...]] = ("random", "sibling", "retrieval_hard", "near_miss")
+#: §7.1: "mixture weights anneal from (0.70, 0.25, 0.05, 0.00) to (0.10, 0.25, 0.35, 0.30)".
+CURRICULUM_START: Final[tuple[float, ...]] = (0.70, 0.25, 0.05, 0.00)
+CURRICULUM_END: Final[tuple[float, ...]] = (0.10, 0.25, 0.35, 0.30)
+
+# ══ splits (§7.3) ════════════════════════════════════════════════════════════════════════════════
+#: All three are reported. `novel_premises` is the sharpest for SCMD: the pointer head's failure
+#: mode is memorising premise<->goal associations, and the file and temporal splits both permit a
+#: held-out theorem to be closed with entirely familiar premises.
+SPLITS: Final[tuple[str, ...]] = ("file", "temporal", "novel_premises")
+#: §7.3 holds out 5% of files: 408 of 8,169, matching the tokenizer's split exactly. Reproducing
+#: the *same procedure* (seed-0 shuffle of the sorted glob) is what makes "the tokenizer never saw
+#: a held-out file" checkable rather than asserted.
+HOLDOUT_FILE_COUNT: Final[int] = 408
+TOTAL_LEAN_FILES: Final[int] = 8169
+SPLIT_SEED: Final[int] = 0
+
+# ══ the five sufficiency ablations (§9) ══════════════════════════════════════════════════════════
+#: `deps_removed` is the load-bearing one: if performance does not collapse when the true
+#: dependencies are withheld, the model is reciting mathlib and every other number is meaningless.
+#: It is therefore evaluated FIRST in the R4 gate, before any SCMD-vs-AR comparison.
+ABLATIONS: Final[tuple[str, ...]] = (
+    "headline", "gold_only", "deps_removed", "base_shuffled", "names_opaque",
+)
+
+# ══ pass@k (§9) ══════════════════════════════════════════════════════════════════════════════════
+#: §9 leaves `n` open while requiring `n > k` for the Chen et al. unbiased estimator and warning
+#: "Do not quote an unbiased pass@32 computed at n = k". Pinned: n = 64, k in {1, 8, 32}.
+PASSK_N: Final[int] = 64
+PASSK_KS: Final[tuple[int, ...]] = (1, 8, 32)
+
+# ══ measured reference values, as assertion targets ══════════════════════════════════════════════
+#: Every entry is an `[m]` figure from `whitepaper.md` §3.2/§4/§5.4, independently re-derived from
+#: the committed artifacts. Tests assert against these rather than against inline literals, so a
+#: whitepaper amendment and the test suite cannot drift apart silently.
+MEASURED: Final[Mapping[str, float]] = {
+    # §3.2 corpus
+    "corpus.lean_files": 8169,
+    "corpus.declarations": 221262,
+    "corpus.distinct_full_names": 186442,
+    "corpus.theorem_headers": 183683,
+    "corpus.parsed_blocks": 182250,
+    # §3.2 dependency distribution (source-regex baseline == `measured-v1`)
+    "deps.mean_v1": 7.785,
+    "deps.p50_v1": 4,
+    "deps.p75_v1": 10,
+    "deps.p90_v1": 19,
+    "deps.p95_v1": 26,
+    "deps.p99_v1": 48,
+    "deps.max_v1": 207,
+    "deps.zero_frac_v1": 0.112093,
+    "deps.k8_coverage_v1": 0.69587,
+    "deps.k16_coverage_v1": 0.86835,
+    "deps.k32_coverage_v1": 0.97040,
+    "deps.k64_coverage_v1": 0.99614,
+    "deps.k128_coverage_v1": 0.99978,
+    # §3.2 token lengths under the legacy tokenizer
+    "stmt.mean_tok_v1": 28.948,
+    "stmt.p99_tok_v1": 89,
+    "proof.mean_tok_v1": 39.197,
+    "proof.p99_tok_v1": 336,
+    "proof.over_ly_frac_v1": 0.00740,
+    # §4 tokenizer
+    "tok.legacy_chars_per_token": 4.8094,
+    "tok.ms32k_chars_per_token": 4.238,
+    "tok.ms16k_chars_per_token": 3.941,
+    "tok.initial_alphabet": 456,
+    "tok.distinct_codepoints": 1457,
+    # §5.4 model tiers on node1
+    "model.pilot_params_m": 46.95,
+    "model.main_params_m": 144.76,
+    "model.pilot_step_ms": 135.7,
+    "model.main_step_ms": 181.1,
+    "model.pilot_peak_vram_gb": 11.7,
+    "model.main_peak_vram_gb": 13.8,
+    "model.pilot_epochs_per_day": 111.8,
+    "model.main_epochs_per_day": 41.9,
+    # §8.1 derived schedule
+    "sched.steps_per_epoch": 2848,
+    "sched.total_steps": 284800,
+    # §9 external calibration — LeanHammer given ground-truth premises. Carry BOTH qualifications
+    # whenever this is quoted: it is a reported *upper bound*, not a realised score (realised:
+    # 33.3% / 37.3%), and its premise sets are kernel-level while SCMD's are source-level.
+    "extern.leanhammer_gt_premises": 0.430,
+}
+
+# ══ validation ═══════════════════════════════════════════════════════════════════════════════════
+_SCHEMA_NAMES: Final[Mapping[str, int]] = {
+    "shard": SHARD_SCHEMA,
+    "config": CONFIG_SCHEMA,
+    "metric": METRIC_SCHEMA,
+    "ckpt": CKPT_SCHEMA,
+    "report": REPORT_SCHEMA,
+}
+
+
+class SchemaMismatch(ValueError):
+    """A reader met a schema version it does not implement.
+
+    Raised, never warned. The failure this prevents is silent: a shard written under a different
+    dtype convention and read anyway yields a model that trains on garbage while every log line
+    looks healthy. There is deliberately no `strict=False` escape hatch.
+    """
+
+
+def require_schema(kind: str, found: Any, *, where: str = "") -> int:
+    """Assert `found` is exactly the version this build implements. Returns it for convenience."""
+    if kind not in _SCHEMA_NAMES:
+        raise KeyError(f"unknown schema kind {kind!r}; known: {sorted(_SCHEMA_NAMES)}")
+    expected = _SCHEMA_NAMES[kind]
+    if found is None:
+        raise SchemaMismatch(
+            f"{kind} schema version missing{f' in {where}' if where else ''}; "
+            f"this build implements v{expected}. An artifact with no version cannot be "
+            f"safely read — it predates the versioning contract."
+        )
+    if not isinstance(found, int) or isinstance(found, bool):
+        raise SchemaMismatch(f"{kind} schema version must be an int, got {found!r}")
+    if found != expected:
+        raise SchemaMismatch(
+            f"{kind} schema v{found}{f' in {where}' if where else ''} but this build implements "
+            f"v{expected}. Readers refuse unknown majors by design — there is no best-effort "
+            f"path, because a mis-read artifact fails silently rather than loudly."
+        )
+    return found
+
+
+def check_curriculum(weights: Sequence[float], *, tol: float = 1e-9) -> None:
+    """Distractor mixture weights must be a probability vector over `DISTRACTOR_TIERS`.
+
+    The `sum == 1` check matters at *every* interpolation point, not just the endpoints: the
+    classic bug is interpolating each component independently against a mis-typed endpoint, which
+    stays plausible-looking while quietly reweighting the corpus.
+    """
+    if len(weights) != len(DISTRACTOR_TIERS):
+        raise ValueError(f"expected {len(DISTRACTOR_TIERS)} tier weights, got {len(weights)}")
+    if any(w < 0.0 for w in weights):
+        raise ValueError(f"negative tier weight in {tuple(weights)}")
+    total = float(sum(weights))
+    if abs(total - 1.0) > tol:
+        raise ValueError(f"tier weights sum to {total!r}, not 1.0 (tol {tol}): {tuple(weights)}")
+
+
+def measured(key: str) -> float:
+    """Look up a whitepaper `[m]`/`[d]` reference value, failing loudly on a typo.
+
+    Tests assert against these rather than inline literals so that a stale expectation shows up as
+    a missing key rather than as a passing test comparing two copies of the same wrong number.
+    """
+    try:
+        return float(MEASURED[key])
+    except KeyError:
+        raise KeyError(
+            f"no measured reference {key!r}. Known prefixes: "
+            f"{sorted({k.split('.')[0] for k in MEASURED})}"
+        ) from None

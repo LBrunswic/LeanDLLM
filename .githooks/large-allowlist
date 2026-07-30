@@ -1,0 +1,35 @@
+# Blobs permitted past the 2 MB / binary-extension check in .githooks/pre-commit.
+#
+# This file IS the audit trail. Every line is a deliberate decision that a particular artifact is
+# *source* rather than a build product, and the comment says why. Adding a line is a reviewable
+# change; that is the whole mechanism.
+#
+# One glob per line, matched against the repo-relative path.
+
+# ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
+# 28 PDFs, ~67 MB total, largest ~6.7 MB. These are the primary sources behind every external claim,
+# and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over re-searching" —
+# a web-retrieved summary once misreported prabhudesai2025diffusion's critical-compute fit by 13
+# orders of magnitude. The archive is what makes the bibliography auditable offline.
+references/pdf/*.pdf
+
+# ── tokenizer artifacts: source, not build products ──────────────────────────────────────────────
+# A tokenizer is the definition of the model's input and output alphabet. `tokenizer_id` is the
+# sha256 of these bytes and appears in every shard manifest, every checkpoint and every run row, so
+# pinning them in git is what makes "the AR baseline saw the same data" checkable at all. Retraining
+# them is not reproducible bit-for-bit across `tokenizers` versions, which is the other reason they
+# are committed rather than generated.
+scmd/tok/artifacts/*.json
+# The as-shipped WhitespaceSplit artifact, kept read-only forever so a test can pin 4.809
+# chars/token and a negative test can document GAP-TOK-001 (it cannot decode). Never trained on.
+scmd/tok/artifacts/legacy/*.json
+
+# ── the measured-v1 provenance digest ───────────────────────────────────────────────────────────
+# Histogram digest of the three 182,250-element arrays behind every [m] figure in whitepaper §3.2.
+# ~55 KB, well under the limit, listed so its intent is recorded next to its siblings.
+tests/fixtures/distributions/*.json
+
+# ── committed test fixtures ─────────────────────────────────────────────────────────────────────
+# Frozen mini-shard and golden batch. Small by policy: anything over 256 KB ships as a generator
+# script plus an expected sha256 instead of as bytes (see tests/fixtures/README.md).
+tests/fixtures/**/*.npz

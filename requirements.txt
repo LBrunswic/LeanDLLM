@@ -1,0 +1,35 @@
+# Runtime dependencies. Four lines, because everything heavy is INHERITED.
+#
+# node1's venv is created with `--system-site-packages` from /usr/bin/python3, which sees
+# torch 2.10.0+cu128 in ~/.local/lib/python3.13/site-packages. That inheritance is deliberate and
+# it is a comparability argument, not a convenience one: whitepaper §2.2's MFU table and §5.4's
+# ms/step, epochs/day and the "2.39 days" headline were all measured under that exact build. A
+# different torch changes SDPA backend selection, cuBLAS heuristics and the fused-AdamW path, any
+# of which moves ms/step by 5-20% — and then every [m] and [d] figure downstream of throughput
+# becomes unfalsifiable.
+#
+# ALWAYS install with the constraints file:
+#     .venv/bin/pip install -c constraints.txt -r requirements.txt
+# pip treats user-site packages as satisfying a requirement, so without the constraint a transitive
+# `torch>=2.11` would silently download 2.5 GB into the venv and SHADOW the measured build.
+
+tokenizers==0.22.2      # the exact version that produced lean_ws32k.json (4.8094 chars/token).
+                        # Laptop/offline path only: node1's trainer decodes via scmd.tok.pure,
+                        # which is stdlib. Installed here anyway so `scmd.tok.cli verify` runs
+                        # on both hosts and the parity test is not permanently deselected.
+pytest==9.0.2           # already present on both hosts; pinned so the report's `pytest_argv` and
+                        # hook behaviour are identical across them.
+rich==13.9.4            # pinned to node1's system version, so the venv shadow is a no-op.
+
+# DELIBERATELY ABSENT, each for a reason worth recording:
+#   transformers  — unneeded; `tokenizers.Tokenizer.from_file` is enough. Installing it adds a skew
+#                   axis where node1's venvs carry 5.13.0 and the laptop 5.3.0.
+#   fastapi/uvicorn/plotly — the dashboard is a stdlib static-HTML generator with inline SVG. That
+#                   is not about the missing installs: the requirement is that the rendered output
+#                   BE the committed report, and a browser-rendered dashboard has no artifact.
+#   wandb         — puts the network in the critical path of a 57-hour run, for unpublished work.
+#   tensorboard   — protobuf event files are not greppable, not SQL-queryable, and do tables badly;
+#                   §9's deliverable is mostly tables.
+#   duckdb/pyarrow — 5.7M rows is nothing for stdlib sqlite3 in WAL mode.
+#   hypothesis    — absent on node1, and the gate host must be able to run every property test.
+#                   Property tests are hand-rolled seeded loops that print the failing seed.

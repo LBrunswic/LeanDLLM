@@ -1,0 +1,58 @@
+# hyperlolipop — the development host. A laptop, and NOT the machine whitepaper §2 describes.
+#
+# Measured 2026-07-30: i9-13980HX (mobile) 24c/32t, 45 GB RAM, RTX 4090 **Laptop** 16 GB
+# (driver 595.84, CUDA 13.2), / 2.7 TB free, no /data.
+#
+# It can run the fast tiers AND the full Lean tier — the pinned REPL is already built at 0cc6026
+# and mathlib v4.31.0 has all 8,176 oleans. What it cannot do is carry a throughput or VRAM claim:
+# a 4090 Laptop is a different part at a 150 W cap against node1's 450 W, and this host runs
+# torch 2.13.0+cu130 against node1's measured 2.10.0+cu128. Those go in the `gpu24`/`throughput`
+# tiers, which are node1-only, and a stage gate never accepts a laptop attestation for them.
+
+[host]
+name = "hyperlolipop"
+role = "dev"
+cpu_p_cores = "0-15"
+cpu_e_cores = "16-31"
+ram_gb = 45
+
+[paths]
+# NOT `/` and not `~`: the secondary NVMe, which has 1.8 TB free. There is no `/data` here, and
+# pointing `data_root` at the home directory would put multi-GB shard experiments on the root
+# filesystem next to the repo.
+data_root = "/media/maxbrain/DATA/scmd"
+
+[lean]
+enabled = true
+toolchain_bin = "/home/maxbrain/.elan/bin"
+# Read directly from the LeanAI working tree here. Unlike node1 this is NOT frozen — it is another
+# project's live checkout, so a `lake update` over there changes it. That is acceptable on a dev
+# host precisely because no `[m]` figure may be produced here: `scmd.lean` still asserts the rev at
+# pool start, so a drift surfaces as a loud mismatch rather than as a wrong number.
+library_root = "/home/maxbrain/LeanAI/library"
+mathlib_root = "/home/maxbrain/LeanAI/library/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+repl_dir = "/home/maxbrain/LeanAI/deps/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+# 45 GB RAM against node1's 94, so roughly half the sessions.
+repl_pool_train = 2
+repl_pool_solo = 4
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090 Laptop GPU"
+vram_gb = 16
+# `tiny` only. pilot-40M's measured peak is 11.7 GB and main-150M's is 13.8 GB, which would *fit* —
+# but a peak-VRAM assertion measured against a 16 GB card is not the assertion the whitepaper
+# makes, and co-scheduling eval residency alongside would OOM. Keeping this list short is what
+# stops a well-meaning `--tier pilot40m` here from producing a number that looks comparable.
+tiers_allowed = ["tiny"]
+lock_path = "/media/maxbrain/DATA/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8787

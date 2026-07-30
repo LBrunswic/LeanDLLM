@@ -1,0 +1,63 @@
+# node1 — the training and evaluation host. Every `[m]` figure in whitepaper §2.2/§5.4 was
+# measured here, so this file is the definition of "the machine the numbers are about".
+#
+# Measured 2026-07-30: i9-14900K 24c/32t, 94 GB RAM, RTX 4090 24 GB (driver 595.71.05, sm_89),
+# / 3.0 TB free, /data 48 TB free, GPU idle.
+
+[host]
+name = "node1"
+role = "train"
+# CPU topology matters and is not symmetric: 0-15 are 8 P-cores (HT) at 5.7-6.0 GHz, 16-31 are
+# 16 E-cores at 4.4 GHz. Lean kernel checks on E-cores run ~25% slower than whitepaper §9's
+# 1-5 s/check figure, which is part of why §9's eval budget is optimistic (see scmd/eval).
+# NOTE: `cpuset` is NOT delegated to user-1000.slice (only `cpu memory pids`), so systemd's
+# AllowedCPUs= fails in a user unit. Pinning is done with `taskset` inside ExecStart.
+cpu_p_cores = "0-15"
+cpu_e_cores = "16-31"
+ram_gb = 94
+
+[paths]
+# OUTSIDE the repo tree, on the RAID volume. Structural isolation: a .gitignore entry can be
+# bypassed with `git add -f`; a path that is not under the repo root cannot be committed at all.
+data_root = "/data/scmd"
+
+[lean]
+enabled = true
+# elan/lake/lean are NOT on node1's non-interactive PATH. Every systemd unit and every
+# `ssh node1 <cmd>` that touches Lean must prepend this, or it silently resolves nothing.
+toolchain_bin = "/home/maxbrain/.elan/bin"
+# A FROZEN `cp -a` copy, chmod a-w. `~/LeanAI/library` is another project's live working tree, and
+# a `lake update` there would silently repoint mathlib underneath our corpus with no error anywhere.
+# Created by the S1 bootstrap; `scmd.lean` asserts rev + manifest sha + olean count at pool start.
+library_root = "/data/scmd/lean/library-v4.31.0"
+mathlib_root = "/data/scmd/lean/library-v4.31.0/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+# Built into /data, not the repo — it is a 226 MB binary in a 100+ MB build tree.
+repl_dir = "/data/scmd/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+# Pool size is RAM-bound, not core-bound: mathlib's 5.8 GB of oleans are mmapped and shared, but
+# each session's private elaboration state is several GB. These are PLACEHOLDERS until
+# `scmd.lean.cli pool-probe` measures Pss per session (not Rss, which double-counts shared pages).
+repl_pool_train = 4
+repl_pool_solo = 8
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090"
+vram_gb = 24
+tiers_allowed = ["tiny", "pilot40m", "ar40m", "main150m", "stretch372m"]
+lock_path = "/data/scmd/locks/gpu0.lock"
+# `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
+# instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls
+# nvidia-smi for foreign PIDs. An OOM at hour 40 of 57 with a recorded intruder event is a
+# 30-second diagnosis; the same OOM with no record is a day lost.
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback ONLY. node1 has a public IP (188.211.162.184) and the root docker stack already binds
+# 0.0.0.0 on 80/8100/8101/8200/8300/8400. Reach it with `ssh -L 8787:127.0.0.1:8787 node1`.
+bind = "127.0.0.1"
+port = 8787

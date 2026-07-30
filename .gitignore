@@ -1,0 +1,50 @@
+# Generated artifacts NEVER enter git. Note this file is the second line of defence, not the first:
+# all run data lives at $data_root (/data/scmd on node1, /media/maxbrain/DATA/scmd on the laptop),
+# which is OUTSIDE the repo tree and therefore cannot be committed at all. A .gitignore entry can be
+# bypassed with `git add -f`; a path that is not under the repo root cannot.
+#
+# .githooks/pre-commit enforces the same rules on content rather than on path, because the failure
+# mode here is a 2.3 GB checkpoint in the history that no rewrite can cheaply remove.
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# model / data binaries
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.bin
+*.olean
+*.zst
+
+# .npz is allowed ONLY for committed test fixtures (tests/fixtures/**), which are small and are
+# listed in .githooks/large-allowlist. Everything else is a build product.
+*.npz
+!tests/fixtures/**/*.npz
+
+# metric stores — the live one is on $data_root; a stray local copy must not be committed
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.jsonl
+
+# ...except the tiny synthetic stores the dashboard tests build, which are generated at test time
+# rather than committed, and the fixture generators' outputs
+tests/fixtures/**/*.sqlite
+
+# raw pytest session logs: inputs to `tools/scoreboard.py`, not evidence themselves. The evidence is
+# the rendered reports/<stage>.json + .md, which ARE committed.
+reports/_raw/
+
+# local scratch
+scratch/
+*.local.toml

@@ -1,0 +1,211 @@
+# Citation audit — SCMD whitepaper v1.0
+
+Every external claim in `whitepaper.md` was checked against the primary source, working from the
+archived PDFs in `pdf/`, not from abstracts or search snippets. Findings below, worst first.
+
+**Headline: no citation is fabricated.** All 11 arXiv IDs in Appendix B resolve to real papers,
+including the four post-cutoff ones (`2606.19315`, `2606.12594`, `2605.16829`, `2601.15593`). Every
+load-bearing number — 43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174` — is confirmed
+verbatim in the source. The defects are in *attribution, framing, and completeness*, not invention.
+
+Items marked ✅ **APPLIED** were fixed in `whitepaper.md`. The pre-correction text is preserved at
+`whitepaper.v1.0.orig.md`.
+
+---
+
+## 1. §2.2 — the 8192→4096 context wall is misattributed ✅ APPLIED
+
+**Whitepaper said:** "SCMD does not inherit Pythagoras-Prover's 8192→4096 context wall, because that
+wall belonged to a 4B model."
+
+**Source says** (`leang2026pythagoras`, §5):
+> "Pythagoras-Prover-4B converges stably at the 8,192-token context used throughout this work,
+> whereas the same setting **destabilises diffusion training**, producing sustained high gradient
+> norms well past warm-up; reducing the context budget to 4,096 tokens recovers stable convergence.
+> To isolate this effect, we re-train the **autoregressive** Pythagoras-Prover-4B at the matched
+> 4,096-token context and **observe a large performance drop**, indicating that a clear bottleneck is
+> the context length forced by the diffusion regime."
+
+The cause given is the **diffusion objective's instability as target length grows** — not parameter
+count. The paper explicitly controls for size by re-training the *same-size AR* model at 4096 and
+finding it also degrades. So the whitepaper's escape argument ("it was a size problem, and we are
+smaller") is not supported by its own source. This is the most substantive defect found: it retires a
+risk that the source does not retire.
+
+**Note this cuts against §5.2's confidence** that `Ly = 384` and the block-diffusion scale-up path
+are safe. Length-driven diffusion instability is a live risk at any size and belongs in §10.
+
+## 2. §1 claim C3 — "the only architecture that can do localised proof repair" is overstated ✅ APPLIED
+
+`first2023baldur` (ESEC/FSE 2023) repairs whole proofs with an **autoregressive** model conditioned
+on the proof assistant's error message, gaining +8.7% of theorems over Thor. AR provers demonstrably
+repair. The mechanical claim ("an AR decoder cannot repair a token without regenerating everything
+after it") is true; the architectural claim ("the only architecture that *can*") is not.
+
+C3's defensible form is about **locality and cost**: re-denoise exactly the failing span, with
+bidirectional context, using the same network and no second model. Both Diffusion-Proof
+(`dLLM-Corrector-7B`) and Baldur need a separately trained repair model — that is the real
+comparison, and it survives.
+
+## 3. §1 C2 / §2.3 — two different R_D\* values are conflated ✅ APPLIED
+
+**Whitepaper said:** "autoregression saturates by ~4–15 epochs (R_D\* ≈ 32)".
+
+Three numbers from two papers are fused into one parenthetical:
+- **~4 epochs** — `muennighoff2023scaling`: "training with up to 4 epochs of repeated data yields
+  negligible changes to loss".
+- **15** — `muennighoff2023scaling`'s fitted `R_D* = 15.387756` (reported as 15.4 ± 7.3).
+- **32** — `prabhudesai2025diffusion`'s *own independent AR re-fit*, 31.93.
+
+Each is correct in isolation, but the sentence is internally inconsistent: R_D\* = 32 implies a
+*longer* useful repetition horizon than 15, so "saturates by ~4–15 epochs" understates the very
+figure it cites. §2.3 compounds this by using **15** ("the same arithmetic for AR (15 epochs) gives
+N ≈ 24M") while §1 quotes 32 — using 32 would give N ≈ 50M, doubling the AR baseline's data-matched
+size and weakening the 6.7× asymmetry claim in §1 C2.
+
+**`muennighoff2023scaling` is the origin of R_D\* and was not cited anywhere.** Now added.
+
+Also note `R_D = epochs − 1` in that paper's notation, so R_D\* = 15.4 means ~16.4 epochs.
+
+## 4. §9 — the 43.0% comparison is looser than the whitepaper admits ✅ APPLIED
+
+`zhu2025premise` confirms 43.0% verbatim, but with two qualifications the whitepaper omits:
+
+- **It is an upper bound, not a score.** The paper's table footnotes it "*Performance upper bound,
+  excluding errors." LeanHammer's realised results are **33.3%** (large model, cumulative) and
+  **37.3%** (accumulated over model sizes). The whitepaper's "43.0% is the number to beat" reads as a
+  rival system's headline; it is what LeanHammer reaches when *handed* perfect premises.
+- **The premise sets are constructed differently.** LeanHammer's ground truth is the union of
+  premises in the compiled **proof term** — kernel-level, i.e. definition **(b)** in whitepaper §3.1.
+  SCMD deliberately chooses definition **(a)**, source-level. So the two "sufficiency" assumptions
+  are not the same assumption. The whitepaper's existing caveat ("different premise-set
+  construction") is right but understated — this is the specific reason.
+- The paper separately warns its ReProver comparison is confounded because ReProver's ground truth is
+  *next-tactic* premises while LeanPremise's is *whole-proof*. Any SCMD/ReProver comparison inherits
+  this.
+
+For scale context, `ren2025deepseekproverv2` reports **88.9% on MiniF2F-test** — a different
+benchmark (competition problems, not library lemmas), so not comparable to 43.0%, but worth stating
+so SCMD's contribution reads as architecture/efficiency rather than absolute SOTA.
+
+## 5. §9 — the pass@32 eval budget assumes the biased estimator ✅ APPLIED
+
+**Whitepaper said:** "pass@32 over ~1,000 held-out theorems is ~32,000 kernel checks … 1–2 hours".
+
+That is n = k = 32. `chen2021codex`, which defines the metric, explicitly rejects this:
+> "computing pass@k in this way can have high variance. Instead, to evaluate pass@k, we generate
+> n ≥ k samples per task (in this paper, we use n = 200 and k ≤ 100) … and calculate the unbiased
+> estimator"
+
+The unbiased estimator needs **n > k**. At n = 64 for k = 32 the budget doubles to ~64,000 checks and
+2–4 hours. Either budget for n > k or state that pass@32 is the naive high-variance form. Since
+kernel checks cost 1–5 s each (vs Codex's cheap unit tests), this is a real cost decision, not a
+footnote.
+
+## 6. A3 — the strongest published challenge to C1/C2 is uncited ✅ APPLIED (as a §9 note)
+
+`du2026a3` — "Autoregressive Models Rival Diffusion Models at ANY-ORDER Generation"
+(arXiv:2601.13228) — argues AR models reformulated for any-order prediction match or beat diffusion
+while keeping flexible decoding.
+
+Bearing on the project: **§9's matched AR baseline is a fixed-order decoder.** R4 is the kill gate,
+and it is decided by that baseline. If any-order AR is the real competitor, beating a left-to-right
+AR decoder does not settle C1/C2. This does not refute SCMD — A3 is evaluated on QA / commonsense /
+infilling, not combinatorial assembly over a presented set, and not in the repeated-epoch
+data-constrained regime C2 is about — but the gate should know about it.
+
+Per the agreed scope this is logged rather than expanded into a counter-evidence survey. A note was
+added at §9; whether to add an any-order AR arm to the baseline is your call.
+
+## 7. §1 claim C1 — the margin is task-dependent ✅ APPLIED
+
+`ye2025beyond` confirms the sentence almost verbatim ("the 6M diffusion model outperforms both the
+303M GPT-2 model trained from scratch and the pretrained 13B LLaMA model"), and all three parameter
+counts. But:
+
+| task | 6M MGDM | 303M GPT-2 | 13B LLaMA |
+|---|---|---|---|
+| Sudoku | **100** | 20.7 | 32.9 |
+| Countdown-4 | **52.0** | 41.3 | **51.1** |
+
+On Countdown-4 the win over 13B LLaMA is **0.9 points**. "Beat" is fair in aggregate; it is not
+uniform dominance. Also: MGDM's gain is partly from its subgoal-imbalance reweighting, which SCMD
+does not adopt — so SCMD does not automatically inherit this margin.
+
+## 8. Appendix B — two titles are wrong, three references were missing ✅ APPLIED
+
+- **`2606.12594`** was listed as "Pythagoras-Prover-Diffusion". Actual title: *"Pythagoras-Prover:
+  Advancing Efficient Formal Proving via Augmented Lean Formalisation"*. It is an **AR-first family**
+  (4B and 32B autoregressive); the diffusion variant is a **prototype** included for a controlled
+  comparison across decoding paradigms. Calling it a diffusion-on-Lean paper overstates its
+  commitment — though it does *not* undermine §1.1's point, since the diffusion arm is still a
+  fine-tune, not from scratch.
+- **`2605.16829`** was listed as "Constrained Diffusion for Code". That is the method acronym (CDC);
+  the title is *"Constrained Code Generation with Discrete Diffusion"*.
+- **`sahoo2024mdlm` (MDLM, arXiv:2406.07524) was absent** despite §6 and §8.1 being built on its
+  parameterisation. Added.
+- **`xin2025realprover`** was named in §1.1 with no arXiv ID. Added (2505.20613).
+- **`arriola2025blockdiffusion`** (BD3-LM, 2503.09573) and **`wu2021int`** (2007.02924) were referred
+  to descriptively ("block diffusion", "à la INT") without IDs. Added.
+
+## 9. `C_crit ≈ 192 · U^2.174` — verified correct, provenance added ✅ APPLIED
+
+Flagging this because it **looks** wrong and is not. `prabhudesai2025diffusion` §3.3 states:
+
+> "The linear fit in log-log space is: log10 (U ) = 0.460 · log10 (C) − 1.050, so
+> Ccrit (U ) = 2.12 × 10^1.956 · U 2.174 ."
+
+`2.12 × 10^1.956 = 191.6`, with **U in raw tokens** — so the whitepaper's `192` is the paper's own
+constant, not a rescaling. Independent re-derivation from the fit:
+`log10(C) = (log10(U) + 1.050)/0.460 = 2.174·log10(U) + 2.283` → `C = 10^2.283 · U^2.174 = 191.7 · U^2.174`. ✔
+
+Downstream arithmetic checks out: `192 × (3.16e7)^2.174 = 3.87e18` (whitepaper: ≈3.9e18 ✔) and
+`1.33e19 / 3.87e18 = 3.44` (whitepaper: ~3.4× ✔).
+
+The exact fit equation is now quoted in §7.2 so a future reader can verify without re-deriving.
+
+*(An intermediate web lookup during this audit misreported the fit as `−7.052` / `2.12 × 10^15`,
+which made the constant look 13 orders of magnitude off. The archived PDF settles it. This is the
+reason the library stores PDFs rather than trusting retrieved summaries.)*
+
+---
+
+## Unsourced risks not in §10's risk table
+
+Found while reading the sources; each is a plausible failure mode the whitepaper does not track.
+**Not applied to `whitepaper.md`** beyond citations — these are design observations, your call.
+
+| # | risk | source |
+|---|---|---|
+| a | **`<eos>`/`<pad>` early termination.** `nie2025llada` reports low-confidence remasking terminates early when the model is over-confident on padding. §6 uses fixed `Ly = 384` with a learned `<eos>` and `<pad>` tail plus confidence-ordered unmasking — exactly that configuration. A model that confidently fills the tail truncates proofs. | `nie2025llada` |
+| b | **Pointer/vocab logit competition.** §5.3's joint softmax over `[vocab(32,768) ; pointer(64)]` trained under a `1/t`-weighted masked objective has no precedent. `vinyals2015pointer` is autoregressive, one pointer per step; parallel pointer emission under diffusion is untested. | `vinyals2015pointer` |
+| c | **No cross-premise composition at encode time.** §5.1 forbids cross-premise attention for exact invariance and a 64× cost win. But two premises that are only useful *together* cannot be jointly encoded — all composition is deferred to decoder cross-attention. `lee2019settransformer` permits inter-element attention while staying equivariant; SCMD's choice is strictly stronger and pays an expressivity cost §5.1 does not discuss. | `lee2019settransformer` |
+| d | **Block diffusion is not a free scale-up path.** `arriola2025blockdiffusion`'s central practical finding is high gradient variance requiring data-driven noise schedules. It also reintroduces left-to-right dependence *across* blocks, partially surrendering the bidirectional-repair property C3 rests on. §6 and R6 treat it as a drop-in. | `arriola2025blockdiffusion` |
+| e | **BM25 over Lean statements may be too easy.** §7.1's `retrieval-hard` tier is lexical. Lean statements are short, symbol-dense, and share heavy boilerplate; semantically near-identical statements can have disjoint surface tokens. A lexical tier may not be hard. Consider a dense tier (cf. `xin2025realprover`'s LeanSearch-PS). | `robertson2009bm25`, `xin2025realprover` |
+| f | **Cheap AR→diffusion adaptation is a strategic threat.** `wu2025fastdllmv2` converts a pretrained AR model to block diffusion with ~1B tokens of fine-tuning (500× less than training a diffusion LLM). A competitor could bolt premise conditioning onto an adapted model far more cheaply than training SCMD from scratch. R4 covers "diffusion loses to AR", not "from-scratch loses to adapted". | `wu2025fastdllmv2` |
+| g | **`novel_premises` split not adopted.** `yang2023leandojo` independently identified §7.3's exact leakage mode and mitigates it with a split requiring test proofs to use ≥1 premise never seen in training. For a model with a *pointer head over premises*, this is arguably the sharpest test of R1 memorisation — sharper than file or temporal splits. | `yang2023leandojo` |
+| h | **Chinchilla is applied outside its fitted regime.** `hoffmann2022chinchilla` fits ~20 tokens/param on *unique, single-epoch* data. §2.3 applies that ratio to 100× repeated token-presentations of an AR-fitted law, to a masked-diffusion encoder-decoder. The chaining of Chinchilla + repetition tolerance is an assumption neither source licenses. | `hoffmann2022chinchilla` |
+| i | **`C_crit` is a validation-loss crossover, not a pass@1 crossover.** §7.2 argues the run sits 3.4× past the point where diffusion overtakes AR. That point is defined by equal *validation loss*. R4's gate is *verified pass@1*. Crossing C_crit does not predict winning the gate. | `prabhudesai2025diffusion` |
+| j | **C2's repetition tolerance is measured on natural language.** R_D\* 513 vs 32 is fitted on C4-derived text, not formal mathematics. Whether Lean source — far more templated and self-similar — has the same tolerance is the single largest untested transfer behind C2. | `prabhudesai2025diffusion` |
+
+## Also worth knowing (supports the whitepaper)
+
+- **`leang2026pythagoras` supplies an argument §1 does not make.** Its explanation for the residual
+  AR advantage is *backbone maturity*: "the Qwen backbone has been pretrained and post-trained far
+  more extensively under the AR objective than under any diffusion objective, so the AR initialisation
+  we fine-tune from is itself a stronger prior for Lean". A from-scratch design has no such asymmetry
+  to overcome. This is direct support for the from-scratch thesis, from a paper the whitepaper cites
+  only as prior art. Now noted in §1.1.
+- **Diffusion-Proof genuinely has no premise conditioning** — `grep -ci premise` over the full PDF
+  returns **0**; the only occurrence anywhere is inside its LeanDojo bibliography entry. §1.1's
+  negative claim is verified, not assumed.
+- **`karpukhin2020dpr` independently validates §7.1's central assertion.** "How to select negative
+  examples is often overlooked but could be decisive", with three tiers (Random / BM25 / Gold) that
+  map almost one-to-one onto §7.1's `random` / `retrieval-hard` / `sibling`. The `near-miss` tier has
+  no precedent — it is the novel and riskiest one.
+- **§6's `1/t` loss weight is exactly right.** `sahoo2024mdlm` eq. (10) gives the continuous-time
+  NELBO as `∫ (α′_t/(1−α_t)) log⟨x_θ(z_t,t),x⟩ dt`; under the linear schedule `α_t = 1−t` specified in
+  §8.1, `α′_t = −1` and `1−α_t = t`, so the weight is `1/t`. ✔
+- **§6's tactic-granular masking is faithfully adopted.** `leang2026pythagoras`: "A whole tactic is
+  therefore either masked in full or kept intact; partial masking inside a tactic does not occur",
+  and it is "a strict generalisation of token-level masking".

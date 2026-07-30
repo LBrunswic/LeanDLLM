@@ -1,0 +1,177 @@
+{
+  "evidence_id": "1460d6919e89741f",
+  "gaps": [
+    {
+      "blocks": [
+        "S4",
+        "S5",
+        "S9",
+        "S15"
+      ],
+      "id": "GAP-TOK-001",
+      "severity": "blocker",
+      "state": "open-not-yet-under-test",
+      "summary": "lean_ws32k.json has decoder:null and a WhitespaceSplit pre-tokenizer, so decode() destroys all whitespace, newlines and indentation. Lean 4 is indentation-sensitive, so the shipped artifact cannot emit compilable multi-line Lean and verified pass@k is unmeasurable on it. Fix pinned at S4: Metaspace + layout codec, retrain 16k and 32k.",
+      "test": "tests/unit/test_tok_roundtrip.py (S4)"
+    },
+    {
+      "blocks": [
+        "S1"
+      ],
+      "id": "GAP-M1-001",
+      "severity": "high",
+      "state": "open-not-yet-under-test",
+      "summary": "ReplSession.send returns correctly on timeout but abandons a reader thread on the shared stdout. Measured: the next command was correct but took 9.16 s instead of 0.08 s; two abandoned readers can cross reply/request. A timeout must poison the session.",
+      "test": "tests/integration/test_int_lean_repl.py (S1)"
+    },
+    {
+      "blocks": [
+        "S2"
+      ],
+      "id": "GAP-M1-002",
+      "severity": "medium",
+      "state": "open-not-yet-under-test",
+      "summary": "REPL Tactic spans are {line,column} in codepoints, not bytes, and InfoTree.tactics returns nested nodes for combinators, so spans tile the proof only for the outermost antichain. The REPL returns each tactic's text, which is a free exact oracle.",
+      "test": "tests/unit/test_lean_tactics.py (S2)"
+    },
+    {
+      "blocks": [
+        "S9"
+      ],
+      "id": "GAP-M3-001",
+      "severity": "high",
+      "state": "open-not-yet-under-test",
+      "summary": "research/scmd/model.py pools premises with xp.mean(1) over all 32 slots including <pad>, and passes kpm=None at every call site. Padding invariance and K~U{8,16,32,64} are unsound as written: at K=8, 87% of pointer slots are pad noise competing for probability mass.",
+      "test": "tests/unit/test_model_invariance.py (S9)"
+    },
+    {
+      "blocks": [
+        "S6"
+      ],
+      "id": "GAP-F2-001",
+      "severity": "medium",
+      "state": "open-not-yet-under-test",
+      "summary": "Lp=32 was sized from the mean statement length (28.9), the wrong statistic for a truncation budget: only ~66.8% of statements fit in 32 tokens under ms32k, so a third of premises have their type truncated, attacking \u00a75.3's claim that the only route to the right slot is through the type. S6 decides: >=90% fit under canonical rendering or Lp moves to 40.",
+      "test": "gates.toml S6.premise_under_lp_frac_min"
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "`scoreboard.py verify` does not reject a hand-edited report; or a missing required dependency\nproduces a skip instead of a collection error; or `import scmd` pulls in a non-stdlib package.",
+    "required_measurements": [],
+    "required_tiers": [
+      "unit"
+    ],
+    "thresholds": {}
+  },
+  "measurements": [
+    {
+      "key": "harness.unit_tests",
+      "measured": 124,
+      "source": "S0",
+      "target": ">0",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "harness.unit_tier_seconds",
+      "measured": 0.47,
+      "source": "conftest.py TIER_BUDGET_S",
+      "target": 90.0,
+      "tol": "budget",
+      "verdict": "pass"
+    },
+    {
+      "key": "harness.frozen_constants",
+      "measured": 38,
+      "source": "tests/fixtures/schemas_golden.json",
+      "target": 38,
+      "tol": 0,
+      "verdict": "pass"
+    },
+    {
+      "key": "harness.measured_refs",
+      "measured": 39,
+      "source": "scmd.common.schemas.MEASURED",
+      "target": 39,
+      "tol": 0,
+      "verdict": "pass"
+    },
+    {
+      "key": "harness.package_scope_imports",
+      "measured": 0,
+      "source": "S0 acceptance: zero non-stdlib at package scope",
+      "target": 0,
+      "tol": 0,
+      "verdict": "pass"
+    }
+  ],
+  "module": "M0",
+  "module_name": "harness",
+  "plan_item": "S0 \u2014 repo skeleton, frozen schemas, tier contract, report generator",
+  "provenance": {
+    "generated_at": "2026-07-30T00:24:54Z",
+    "git_dirty": true,
+    "git_head": "unknown",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit"
+            ]
+          }
+        },
+        "duration_s": 0.46,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-30T00:24:53Z",
+        "tiers_declared": [
+          "unit"
+        ],
+        "tiers_executed": [
+          "unit"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S0",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "unit": {
+        "duration_s": 0.364,
+        "failed": 0,
+        "passed": 124,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 124,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Skeleton, frozen schemas, test harness, report generator"
+}

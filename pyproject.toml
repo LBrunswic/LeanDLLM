@@ -1,0 +1,62 @@
+[project]
+name = "scmd"
+version = "0.1.0"
+description = "Set-Conditioned Masked Diffusion for Lean — from-scratch premise-conditioned diffusion prover"
+requires-python = ">=3.11"          # tomllib is stdlib from 3.11; node1 has 3.13.7
+# Deliberately EMPTY. The package must be importable on a bare interpreter — see scmd/__init__.py.
+# Runtime needs live in requirements.txt so that `pip install -e .` can never drag a version of
+# torch over the one whose throughput whitepaper §2.2/§5.4 measured.
+dependencies = []
+
+[project.optional-dependencies]
+# Only for the laptop/offline path. HF `tokenizers` trains and loads the BPE artifacts; node1's
+# training interpreter uses scmd.tok.pure instead, which is stdlib-only.
+tok = ["tokenizers==0.22.2"]
+dev = ["pytest==9.0.2"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["scmd", "scmd.common", "scmd.lean", "scmd.tok", "scmd.data",
+            "scmd.model", "scmd.train", "scmd.eval", "scmd.report"]
+
+# An editable install is OPTIONAL. `python -m scmd.train.run` from the repo root always works, which
+# matters because node1's /usr/bin/python3 may be PEP-668 externally-managed and there is no
+# uv/poetry there. A design that *requires* `pip install -e .` is a design that can fail on the only
+# machine that matters.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# --strict-markers: an unregistered marker is an ERROR. Without it, a typo'd `@pytest.mark.lena`
+# silently drops a test out of the Lean tier and into `unit`, where it passes for the wrong reason.
+addopts = "--strict-markers --strict-config -ra --durations=10"
+# xfail_strict: fixing a known gap turns the suite RED (XPASS), which forces the developer to delete
+# the marker and update the report. A gap you fixed but forgot to record is as bad as one you hid.
+xfail_strict = true
+markers = [
+    "cpu_int: tier 'cpu' — committed fixtures, multi-component, no GPU and no Lean",
+    "lean: tier 'lean' — needs the pinned REPL at 0cc6026 and a built mathlib",
+    "gpu: tier 'gpu' — needs CUDA; must fit in 16 GB so the laptop can run it",
+    "gpu24: tier 'gpu24' — needs node1's 24 GB card; throughput and peak-VRAM claims live here",
+    "measure: tier 'measure' — reproduces a whitepaper [m] figure; full corpus or long GPU",
+    "gap: links an xfail(strict) to a GAP id",
+]
+filterwarnings = ["error::DeprecationWarning:scmd.*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = [
+    "E501",     # line length is checked by the formatter, and tables in docstrings exceed it
+    "B905",     # zip(strict=) — noisy in numeric code where lengths are asserted separately
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Vendored code is diffed against its origin, so it keeps the upstream style.
+"scmd/lean/repl.py" = ["ALL"]
+"tools/measure/*" = ["ALL"]
