@@ -1,0 +1,340 @@
+"""The pool's failure handling, tested against a mock worker so it runs in the fast tier.
+
+These are the invariants most worth testing and least worth paying ~14 s per session to test. The
+mock returns each request's own key, so a crossed reply is *detectable* rather than merely
+suspected — which is the whole point, since GAP-M1-001's real danger is one proof's verdict being
+attributed to another.
+"""
+
+from __future__ import annotations
+
+import itertools
+import threading
+import time
+
+import pytest
+
+from scmd.lean.pool import Job, PoolConfig, ReplPool, recommend_workers
+from scmd.lean.repl import ReplOutcome, ReplPoisoned, ReplResult
+
+_pid_counter = itertools.count(9000)
+
+
+class MockSession:
+    """Mimics `ReplSession` closely enough to exercise every pool path.
+
+    A request echoes its own `key` back, so `test_a_replaced_worker_answers_the_next_job_correctly`
+    can assert the reply belongs to the request rather than to its predecessor.
+    """
+
+    #: class-level so tests can script failures across worker restarts
+    fail_plan: dict[str, str] = {}
+    created: list["MockSession"] = []
+    closed: list["MockSession"] = []
+
+    def __init__(self, *, delay: float = 0.0, pss_gb: float = 4.0):
+        self.poisoned: str | None = None
+        self.jobs_served = 0
+        self.delay = delay
+        self._pss = pss_gb
+        self.pid = next(_pid_counter)
+        self.seen: list[str] = []
+        MockSession.created.append(self)
+
+    @property
+    def alive(self) -> bool:
+        return self.poisoned is None
+
+    def rss_bytes(self) -> int:
+        return int(self._pss * 1e9)
+
+    def import_mathlib(self, **_kw):
+        return ReplResult(True, raw={"env": 0})
+
+    def send(self, payload, *, timeout_s=300):
+        if self.poisoned is not None:
+            raise ReplPoisoned(f"poisoned: {self.poisoned}")
+        key = payload.get("key", "?")
+        self.seen.append(key)
+        if self.delay:
+            time.sleep(self.delay)
+        mode = MockSession.fail_plan.pop(key, None)
+        if mode == "timeout":
+            self.poisoned = f"timed out after {timeout_s}s"
+            return ReplResult(False, error=f"REPL timed out after {timeout_s}s",
+                              outcome=ReplOutcome.TIMEOUT)
+        if mode == "crash":
+            self.poisoned = "process exited with code -9"
+            return ReplResult(False, error="REPL exited with code -9",
+                              outcome=ReplOutcome.CRASH)
+        if mode == "error":
+            raw = {"env": 1, "messages": [{"severity": "error", "data": f"bad {key}"}]}
+            self.jobs_served += 1
+            return ReplResult(True, raw=raw, outcome=ReplOutcome.ERROR)
+        self.jobs_served += 1
+        # The echo: `env` carries the key so a crossed reply is visible.
+        return ReplResult(True, raw={"env": 1, "echo": key}, outcome=ReplOutcome.CLEAN)
+
+    def close(self):
+        self.poisoned = self.poisoned or "closed"
+        MockSession.closed.append(self)
+
+
+@pytest.fixture(autouse=True)
+def _reset_mock():
+    MockSession.fail_plan = {}
+    MockSession.created = []
+    MockSession.closed = []
+    yield
+    MockSession.fail_plan = {}
+
+
+def jobs(n, prefix="j"):
+    return [Job(key=f"{prefix}{i}", payload={"key": f"{prefix}{i}"}) for i in range(n)]
+
+
+def pool(n_workers=4, **kw):
+    cfg = PoolConfig(n_workers=n_workers, warm="none", **kw)
+    return ReplPool(cfg, session_factory=MockSession)
+
+
+# ══ ordering and completeness ════════════════════════════════════════════════════════════════════
+def test_map_ordered_returns_input_order_despite_completion_order():
+    """A shard whose contents depend on which worker finished first is not reproducible, and §7.2's
+    argument is that an epoch IS reproducible from (run_seed, epoch, example_id)."""
+    delays = itertools.cycle([0.02, 0.0, 0.01, 0.0])
+
+    def factory():
+        return MockSession(delay=next(delays))
+
+    with ReplPool(PoolConfig(n_workers=4, warm="none"), session_factory=factory) as p:
+        js = jobs(24)
+        res = p.map_ordered(js)
+    assert [r.key for r in res] == [j.key for j in js]
+    assert all(r.result.raw["echo"] == r.key for r in res), "a reply was matched to the wrong request"
+
+
+def test_map_yields_every_job_exactly_once():
+    with pool() as p:
+        got = [r.key for r in p.map(jobs(50))]
+    assert sorted(got) == sorted(j.key for j in jobs(50))
+    assert len(got) == len(set(got))
+
+
+def test_empty_job_list_is_a_no_op():
+    with pool() as p:
+        assert list(p.map([])) == []
+        assert p.map_ordered([]) == []
+
+
+def test_single_worker_is_equivalent_to_sequential():
+    with pool(n_workers=1) as p:
+        res = p.map_ordered(jobs(10))
+    assert [r.key for r in res] == [f"j{i}" for i in range(10)]
+    assert len({r.worker_id for r in res}) == 1
+
+
+def test_more_workers_than_jobs_does_not_start_idle_sessions():
+    """Starting a session costs ~14 s of `import Mathlib`; spawning 16 for 3 jobs wastes minutes."""
+    with pool(n_workers=16) as p:
+        p.map_ordered(jobs(3))
+    assert len(MockSession.created) <= 3
+
+
+# ══ crash recovery — M1-C-02 ═════════════════════════════════════════════════════════════════════
+def test_a_crash_mid_queue_loses_no_work_and_retries_exactly_once():
+    """The multiset of results must equal the multiset of jobs. A lost job would make a short list
+    look complete, which is why `map_ordered` raises rather than returning one."""
+    MockSession.fail_plan = {"j7": "crash"}
+    with pool(n_workers=4) as p:
+        res = p.map_ordered(jobs(20))
+    assert [r.key for r in res] == [f"j{i}" for i in range(20)]
+    j7 = next(r for r in res if r.key == "j7")
+    assert j7.attempts == 2, "the job must be retried exactly once, not zero and not twice"
+    assert j7.ok and j7.result.raw["echo"] == "j7"
+    assert p.stats.crashes == 1 and p.stats.retries == 1
+
+
+def test_a_timeout_is_retried_and_reported_as_a_timeout_when_it_persists():
+    """A persistent timeout must surface as `timed_out`, never as a Lean verdict."""
+    MockSession.fail_plan = {"j3": "timeout"}
+    with pool(n_workers=2) as p:
+        res = p.map_ordered(jobs(6))
+    j3 = next(r for r in res if r.key == "j3")
+    assert j3.ok and j3.attempts == 2, "one timeout should be survivable via the retry"
+    assert p.stats.timeouts == 1
+
+
+def test_a_job_that_always_times_out_is_reported_not_scored():
+    """M1's central honesty property, at pool level: infrastructure is never a mathematical result."""
+    class AlwaysTimeout(MockSession):
+        def send(self, payload, *, timeout_s=300):
+            if self.poisoned is not None:
+                raise ReplPoisoned("poisoned")
+            self.poisoned = "timed out"
+            return ReplResult(False, error=f"REPL timed out after {timeout_s}s",
+                              outcome=ReplOutcome.TIMEOUT)
+
+    with ReplPool(PoolConfig(n_workers=1, warm="none"), session_factory=AlwaysTimeout) as p:
+        res = p.map_ordered(jobs(1))
+    r = res[0]
+    assert not r.ok and r.timed_out
+    assert r.outcome is ReplOutcome.TIMEOUT
+    assert not r.is_verdict, "a timeout must never be counted as a failure to prove"
+
+
+def test_a_replaced_worker_answers_the_next_job_correctly():
+    """THE desync test, and the reason GAP-M1-001 matters.
+
+    After a timeout the old session is discarded and a fresh one serves the following job. The mock
+    echoes each request's key, so a reply served from the previous session's stream would show up
+    here as a mismatch rather than as an unexplained slowdown.
+    """
+    MockSession.fail_plan = {"j2": "timeout"}
+    with pool(n_workers=1) as p:
+        res = p.map_ordered(jobs(6))
+    assert all(r.ok for r in res)
+    assert all(r.result.raw["echo"] == r.key for r in res)
+    # The poisoned session must not have served anything after it was retired.
+    poisoned = [s for s in MockSession.created if s.seen and s.seen[-1] == "j2"]
+    assert poisoned, "expected a session that saw j2"
+    assert poisoned[0].seen.count("j2") == 1
+
+
+def test_one_failing_job_does_not_poison_its_neighbours():
+    MockSession.fail_plan = {"j5": "crash"}
+    with pool(n_workers=4) as p:
+        res = p.map_ordered(jobs(20))
+    assert sum(1 for r in res if r.ok) == 20
+    assert sum(r.attempts for r in res) == 21, "exactly one extra attempt overall"
+
+
+def test_a_lean_error_is_a_success_for_the_pool():
+    """An `error` outcome is a genuine answer about the source, so the pool must not retry it.
+
+    Retrying would double the cost of the ~half of eval samples that legitimately fail to compile.
+    """
+    MockSession.fail_plan = {"j1": "error"}
+    with pool(n_workers=2) as p:
+        res = p.map_ordered(jobs(4))
+    j1 = next(r for r in res if r.key == "j1")
+    assert j1.ok and j1.attempts == 1
+    assert j1.outcome is ReplOutcome.ERROR and j1.is_verdict
+    assert not j1.result.clean()
+    assert p.stats.retries == 0
+
+
+def test_restart_cap_stops_a_broken_environment_instead_of_thrashing():
+    """A systematically broken environment must stop the pool, not consume it."""
+    class AlwaysCrash(MockSession):
+        def send(self, payload, *, timeout_s=300):
+            self.poisoned = "dead"
+            return ReplResult(False, error="dead", outcome=ReplOutcome.CRASH)
+
+    cfg = PoolConfig(n_workers=1, warm="none", max_restarts_per_worker=3)
+    with ReplPool(cfg, session_factory=AlwaysCrash) as p:
+        res = p.map_ordered(jobs(10))
+    assert all(not r.ok for r in res)
+    assert len(MockSession.created) <= 4, "restarts must be capped, not unbounded"
+
+
+# ══ recycling ════════════════════════════════════════════════════════════════════════════════════
+def test_sessions_are_recycled_after_the_job_budget():
+    """Elaborated environments accumulate; recycling bounds that at ~30 ms amortised per job."""
+    with pool(n_workers=1, recycle_after_jobs=3) as p:
+        p.map_ordered(jobs(10))
+    assert p.stats.recycles >= 2
+    assert len(MockSession.created) >= 3
+
+
+def test_sessions_are_recycled_when_pss_grows_past_the_budget():
+    def factory():
+        return MockSession(pss_gb=9.0)
+    cfg = PoolConfig(n_workers=1, warm="none", recycle_after_rss_gb=8.0)
+    with ReplPool(cfg, session_factory=factory) as p:
+        p.map_ordered(jobs(4))
+    assert p.stats.recycles >= 1
+    assert p.stats.rss_peak_gb == pytest.approx(9.0)
+
+
+# ══ lifecycle ════════════════════════════════════════════════════════════════════════════════════
+def test_exit_closes_every_session():
+    """A leaked `repl` holds ~4 GB of Pss; one per test case exhausts 94 GB long before the suite
+    finishes."""
+    with pool(n_workers=3) as p:
+        p.map_ordered(jobs(9))
+    assert len(MockSession.closed) == len(MockSession.created) > 0
+
+
+def test_close_is_idempotent():
+    p = pool(n_workers=2)
+    p.map_ordered(jobs(4))
+    p.close()
+    n = len(MockSession.closed)
+    p.close()
+    assert len(MockSession.closed) == n
+
+
+def test_a_worker_that_dies_holding_a_job_still_produces_a_result():
+    """Otherwise the queue silently loses it and `map_ordered` returns a short list."""
+    class Exploding(MockSession):
+        def send(self, payload, *, timeout_s=300):
+            raise MemoryError("cgroup limit")
+
+    with ReplPool(PoolConfig(n_workers=2, warm="none"), session_factory=Exploding) as p:
+        res = p.map_ordered(jobs(6))
+    assert len(res) == 6
+    assert all(not r.ok and r.crashed for r in res)
+
+
+def test_pool_requires_paths_or_a_factory():
+    with pytest.raises(ValueError, match="either `paths` or a `session_factory`"):
+        ReplPool(PoolConfig())
+
+
+def test_stats_are_reported_as_a_dict_for_the_module_report():
+    with pool(n_workers=2) as p:
+        p.map_ordered(jobs(8))
+    d = p.stats.as_dict()
+    assert d["jobs"] == 8 and d["timeouts"] == 0
+    assert d["jobs_per_s"] > 0 and d["wall_s"] >= 0
+
+
+def test_concurrency_is_real():
+    """If the pool serialised, 8 jobs at 40 ms would take ~320 ms rather than ~80 ms."""
+    def factory():
+        return MockSession(delay=0.04)
+    with ReplPool(PoolConfig(n_workers=4, warm="none"), session_factory=factory) as p:
+        t0 = time.perf_counter()
+        p.map_ordered(jobs(8))
+        wall = time.perf_counter() - t0
+    assert wall < 0.22, f"8 jobs x 40 ms on 4 workers took {wall:.3f}s — not running concurrently"
+
+
+def test_map_is_thread_safe_under_a_shared_pool():
+    """Two callers sharing a pool must not interleave results onto each other's keys."""
+    out: dict[str, list[str]] = {}
+    with pool(n_workers=4) as p:
+        def run(tag):
+            out[tag] = [r.key for r in p.map_ordered(jobs(10, prefix=tag))]
+        ts = [threading.Thread(target=run, args=(t,)) for t in ("a", "b")]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(timeout=30)
+    assert out["a"] == [f"a{i}" for i in range(10)]
+    assert out["b"] == [f"b{i}" for i in range(10)]
+
+
+# ══ sizing ═══════════════════════════════════════════════════════════════════════════════════════
+def test_recommend_workers_is_ram_bound_not_core_bound():
+    """§9's "1-2 hours across 24 cores" assumed a core-bound pool. At a measured ~4 GB Pss per
+    session, 94 GB supports ~17 before the cap and ~8 once the trainer's reservation is honoured —
+    which is why the eval budget has to be re-scoped rather than inherited."""
+    # node1: 94 GB, 8 GB olean cache resident, 16 GB reserved for trainer + dataloader + docker.
+    assert recommend_workers(4.0, 94.0) == 16          # hits the hard cap
+    assert recommend_workers(8.0, 94.0) == 8
+    assert recommend_workers(4.0, 45.0) == 5           # the laptop
+    # A trainer already holding most of RAM must still leave one worker rather than zero.
+    assert recommend_workers(4.0, 20.0) >= 1
+    assert recommend_workers(0.0, 94.0) == 1           # unmeasured: do not guess high

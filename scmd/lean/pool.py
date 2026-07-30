@@ -1,0 +1,404 @@
+"""A pool of REPL sessions. The piece the whitepaper assumes and no existing code provides.
+
+WHY A POOL AT ALL
+─────────────────
+`ReplSession` is explicitly single-threaded: the REPL speaks one JSON object at a time, so
+concurrency has to come from N *processes*, not N threads on one. And the work is bulk:
+
+  * §7 step 2, canonicalisation, touches ~182,250 proofs;
+  * §9's pass@32 at n=64 over ~1,000 theorems is ~64,000 kernel checks, before repair rounds.
+
+At ~0.08 s per reused command that is still hours, and the ~13.8 s `import Mathlib` must be paid once
+per worker rather than once per job.
+
+WHY THE POOL IS SIZED BY RAM AND NOT BY CORES
+─────────────────────────────────────────────
+mathlib's ~5.8 GB of oleans are mmapped and therefore SHARED across sessions, but each session's
+private elaboration state is several GB. So the binding constraint is memory, and measuring it needs
+`Pss` from `smaps_rollup` rather than `Rss` — Rss double-counts the shared pages and would make a
+pool look 2-3x more expensive than it is, capping workers far below what 94 GB supports.
+`ReplSession.rss_bytes()` reads Pss for this reason, and `probe_worker_pss()` below is what sets the
+production default. Nothing here hardcodes a worker count from `nproc`.
+
+WHY A TIMEOUT REPLACES THE WORKER
+─────────────────────────────────
+GAP-M1-001: a timed-out session's request→reply stream may be desynchronised, so `ReplSession`
+poisons itself. The pool catches `ReplPoisoned`, discards the worker, starts a fresh one, and retries
+the job **exactly once**. Bulk callers therefore pay a ~14 s restart instead of receiving one proof's
+verdict attributed to another. The retry is capped at one because a job that reliably hangs would
+otherwise consume the pool.
+
+AN INFRASTRUCTURE FAILURE IS NEVER A MATHEMATICAL RESULT
+────────────────────────────────────────────────────────
+`JobResult.timed_out` / `.crashed` are kept distinct from a Lean verdict all the way out to the
+caller. A machine that runs out of memory must not be recorded as a model that failed to find a
+proof — that is how a flaky host becomes a claim about pass@1.
+"""
+
+from __future__ import annotations
+
+import queue
+import subprocess
+import threading
+import time
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from scmd.common.log import get
+from scmd.lean.repl import (DEFAULT_CMD_TIMEOUT_S, DEFAULT_IMPORT_TIMEOUT_S, LeanPaths,
+                            ReplOutcome, ReplPoisoned, ReplResult, ReplSession)
+
+log = get("scmd.lean.pool")
+
+
+@dataclass(frozen=True)
+class PoolConfig:
+    n_workers: int = 4
+    #: "import" pays `import Mathlib` per worker at startup; "none" leaves each session bare, which
+    #: is what a worker doing `run_file` wants since a file brings its own imports.
+    warm: Literal["import", "none"] = "import"
+    cmd_timeout_s: int = DEFAULT_CMD_TIMEOUT_S
+    import_timeout_s: int = DEFAULT_IMPORT_TIMEOUT_S
+    #: Elaborated environments accumulate in a long-lived session. Recycling bounds that: ~30 ms
+    #: amortised per job at 500, i.e. under 1% of a check, against unbounded growth otherwise.
+    recycle_after_jobs: int = 500
+    recycle_after_rss_gb: float = 8.0
+    #: One retry per job (see the module docstring). Per-worker restarts are capped separately so a
+    #: systematically broken environment stops the pool instead of thrashing it.
+    max_restarts_per_worker: int = 10
+    retries_per_job: int = 1
+
+
+@dataclass(frozen=True)
+class Job:
+    key: str
+    payload: dict[str, Any]
+    timeout_s: int | None = None
+
+
+@dataclass
+class JobResult:
+    key: str
+    ok: bool
+    result: ReplResult | None = None
+    error: str = ""
+    worker_id: int = -1
+    attempts: int = 1
+    elapsed_s: float = 0.0
+    timed_out: bool = False
+    crashed: bool = False
+
+    @property
+    def outcome(self) -> ReplOutcome:
+        if self.timed_out:
+            return ReplOutcome.TIMEOUT
+        if self.crashed or self.result is None:
+            return ReplOutcome.CRASH
+        return self.result.outcome
+
+    @property
+    def is_verdict(self) -> bool:
+        """True only if this says something about the Lean source rather than about our machine."""
+        return self.outcome.is_verdict
+
+
+@dataclass
+class PoolStats:
+    jobs: int = 0
+    timeouts: int = 0
+    crashes: int = 0
+    restarts: int = 0
+    retries: int = 0
+    recycles: int = 0
+    rss_peak_gb: float = 0.0
+    worker_busy_s: dict[int, float] = field(default_factory=dict)
+    wall_s: float = 0.0
+
+    @property
+    def throughput(self) -> float:
+        return self.jobs / self.wall_s if self.wall_s > 0 else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"jobs": self.jobs, "timeouts": self.timeouts, "crashes": self.crashes,
+                "restarts": self.restarts, "retries": self.retries, "recycles": self.recycles,
+                "rss_peak_gb": round(self.rss_peak_gb, 2), "wall_s": round(self.wall_s, 2),
+                "jobs_per_s": round(self.throughput, 2)}
+
+
+#: A factory returning something with `send`, `import_mathlib`, `close`, `poisoned`, `jobs_served`,
+#: `rss_bytes` and `pid`. Injected so crash-recovery and ordering can be tested in the fast tier
+#: against a mock worker — those are the invariants most worth testing and least worth paying 14 s
+#: per session to test.
+SessionFactory = Callable[[], Any]
+
+
+class ReplPool:
+    """N REPL sessions, a work queue, and honest accounting of infrastructure failures."""
+
+    def __init__(self, cfg: PoolConfig | None = None, paths: LeanPaths | None = None, *,
+                 session_factory: SessionFactory | None = None):
+        if session_factory is None and paths is None:
+            raise ValueError("ReplPool needs either `paths` or a `session_factory`")
+        self.cfg = cfg or PoolConfig()
+        self.paths = paths
+        self._factory = session_factory or self._default_factory
+        self.stats = PoolStats()
+        self._sessions: dict[int, Any] = {}
+        self._restarts: dict[int, int] = {}
+        self._pids: set[int] = set()
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def _default_factory(self) -> Any:
+        assert self.paths is not None
+        s = ReplSession(self.paths)
+        if self.cfg.warm == "import":
+            r = s.import_mathlib(timeout_s=self.cfg.import_timeout_s)
+            if not r.ok or r.env is None:
+                s.close()
+                raise RuntimeError(f"worker failed to import Mathlib: {r.error or r.errors}")
+        return s
+
+    # ── worker lifecycle ─────────────────────────────────────────────────────────────────────────
+    def _acquire(self, wid: int) -> Any:
+        s = self._sessions.get(wid)
+        if s is not None and self._healthy(s):
+            return s
+        if s is not None:
+            self._retire(wid, s)
+        n = self._restarts.get(wid, 0)
+        if n >= self.cfg.max_restarts_per_worker:
+            raise RuntimeError(
+                f"worker {wid} exceeded {self.cfg.max_restarts_per_worker} restarts. This is a "
+                "broken environment, not a flaky job — stopping rather than thrashing."
+            )
+        s = self._factory()
+        with self._lock:
+            self._sessions[wid] = s
+            self._restarts[wid] = n + 1
+            if n > 0:
+                self.stats.restarts += 1
+            if (pid := getattr(s, "pid", None)) is not None:
+                self._pids.add(pid)
+        return s
+
+    def _healthy(self, s: Any) -> bool:
+        if getattr(s, "poisoned", None) is not None:
+            return False
+        if not getattr(s, "alive", True):
+            return False
+        if s.jobs_served >= self.cfg.recycle_after_jobs:
+            self.stats.recycles += 1
+            return False
+        rss = getattr(s, "rss_bytes", lambda: 0)()
+        if rss:
+            gb = rss / 1e9
+            self.stats.rss_peak_gb = max(self.stats.rss_peak_gb, gb)
+            if gb > self.cfg.recycle_after_rss_gb:
+                self.stats.recycles += 1
+                return False
+        return True
+
+    def _retire(self, wid: int, s: Any) -> None:
+        try:
+            s.close()
+        except Exception:  # noqa: BLE001 — retiring must never mask the reason we are retiring
+            pass
+        with self._lock:
+            if self._sessions.get(wid) is s:
+                del self._sessions[wid]
+
+    # ── the work loop ────────────────────────────────────────────────────────────────────────────
+    def _run_one(self, wid: int, job: Job) -> JobResult:
+        t0 = time.perf_counter()
+        timeout = job.timeout_s if job.timeout_s is not None else self.cfg.cmd_timeout_s
+        attempts = 0
+        last_err = ""
+        while attempts <= self.cfg.retries_per_job:
+            attempts += 1
+            try:
+                s = self._acquire(wid)
+                r = s.send(job.payload, timeout_s=timeout)
+            except ReplPoisoned as exc:
+                # Raced with another failure on this worker: drop it and retry.
+                last_err = str(exc)
+                self._retire(wid, self._sessions.get(wid))
+                continue
+            except Exception as exc:  # noqa: BLE001 — a factory failure is infra, not a verdict
+                last_err = f"worker {wid} unavailable: {exc}"
+                break
+
+            if r.outcome is ReplOutcome.TIMEOUT:
+                self.stats.timeouts += 1
+                self._retire(wid, s)          # poisoned by ReplSession; replace it
+                last_err = r.error
+                if attempts <= self.cfg.retries_per_job:
+                    self.stats.retries += 1
+                    continue
+                return JobResult(job.key, False, r, r.error, wid, attempts,
+                                 time.perf_counter() - t0, timed_out=True)
+            if r.outcome is ReplOutcome.CRASH:
+                self.stats.crashes += 1
+                self._retire(wid, s)
+                last_err = r.error
+                if attempts <= self.cfg.retries_per_job:
+                    self.stats.retries += 1
+                    continue
+                return JobResult(job.key, False, r, r.error, wid, attempts,
+                                 time.perf_counter() - t0, crashed=True)
+            # Any other outcome — including ERROR and SORRY — is a genuine answer about the source.
+            return JobResult(job.key, True, r, "", wid, attempts, time.perf_counter() - t0)
+
+        return JobResult(job.key, False, None, last_err or "unknown failure", wid, attempts,
+                         time.perf_counter() - t0, crashed=True)
+
+    def map(self, jobs: Iterable[Job]) -> Iterator[JobResult]:
+        """Run jobs, yielding results in COMPLETION order. Never raises for a single job's failure."""
+        job_list = list(jobs)
+        if not job_list:
+            return
+        t0 = time.perf_counter()
+        inbox: queue.Queue[tuple[int, Job] | None] = queue.Queue()
+        outbox: queue.Queue[JobResult] = queue.Queue()
+        for i, j in enumerate(job_list):
+            inbox.put((i, j))
+
+        n = min(self.cfg.n_workers, len(job_list))
+        fatal: list[BaseException] = []
+
+        def worker(wid: int) -> None:
+            busy = 0.0
+            while True:
+                try:
+                    item = inbox.get_nowait()
+                except queue.Empty:
+                    break
+                if item is None:
+                    break
+                _, job = item
+                t = time.perf_counter()
+                try:
+                    outbox.put(self._run_one(wid, job))
+                except BaseException as exc:  # noqa: BLE001
+                    # A worker must never die holding a job: the queue would silently lose it and
+                    # `map_ordered` would return a short list that looks complete.
+                    fatal.append(exc)
+                    outbox.put(JobResult(job.key, False, None, f"worker {wid} died: {exc}",
+                                         wid, 1, 0.0, crashed=True))
+                busy += time.perf_counter() - t
+            self.stats.worker_busy_s[wid] = self.stats.worker_busy_s.get(wid, 0.0) + busy
+
+        threads = [threading.Thread(target=worker, args=(i,), daemon=True,
+                                    name=f"repl-worker-{i}") for i in range(n)]
+        for t in threads:
+            t.start()
+
+        for _ in range(len(job_list)):
+            res = outbox.get()
+            self.stats.jobs += 1
+            yield res
+
+        for t in threads:
+            t.join(timeout=30)
+        self.stats.wall_s += time.perf_counter() - t0
+        if fatal:
+            log.error("%d worker(s) died during map(): %s", len(fatal), fatal[0])
+
+    def map_ordered(self, jobs: Sequence[Job]) -> list[JobResult]:
+        """Run jobs and return results in INPUT order.
+
+        Determinism matters more than latency for corpus builds: a shard whose contents depend on
+        which worker happened to finish first is not reproducible, and §7.2's whole argument is that
+        an epoch is reproducible from `(run_seed, epoch, example_id)`.
+        """
+        job_list = list(jobs)
+        by_key: dict[str, JobResult] = {}
+        for res in self.map(job_list):
+            by_key[res.key] = res
+        missing = [j.key for j in job_list if j.key not in by_key]
+        if missing:
+            raise RuntimeError(
+                f"{len(missing)} job(s) produced no result, e.g. {missing[:3]}. A lost job would "
+                "make a short list look complete, so this is an error rather than a gap."
+            )
+        return [by_key[j.key] for j in job_list]
+
+    # ── lifecycle ────────────────────────────────────────────────────────────────────────────────
+    def close(self) -> None:
+        """Close every session. `__exit__` must leave zero `repl` processes behind."""
+        if self._closed:
+            return
+        self._closed = True
+        for wid, s in list(self._sessions.items()):
+            self._retire(wid, s)
+
+    def orphan_pids(self) -> list[int]:
+        """PIDs this pool started that are still RUNNING — the assertion behind the no-orphans test.
+
+        A leaked `repl` holds several GB of Pss, so a suite that leaks one per case exhausts a 94 GB
+        machine long before it reports anything useful.
+
+        Zombies are excluded, and that exclusion is a real distinction rather than a convenience: a
+        zombie has already released all its memory and merely awaits reaping, so counting it as a
+        leak would report a resource problem that does not exist. `ReplSession.close()` reaps
+        properly; this filter is defence in depth for the window between `kill()` and `wait()`.
+        """
+        alive: list[int] = []
+        for pid in sorted(self._pids):
+            try:
+                out = subprocess.run(["ps", "-o", "pid=,stat=", "-p", str(pid)],
+                                     capture_output=True, text=True, timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if out.returncode != 0 or not out.stdout.strip():
+                continue
+            fields = out.stdout.split()
+            state = fields[1] if len(fields) > 1 else ""
+            if state.startswith("Z"):
+                continue
+            alive.append(pid)
+        return alive
+
+    def __enter__(self) -> ReplPool:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+def probe_worker_pss(paths: LeanPaths, *, warm: bool = True) -> dict[str, float]:
+    """Measure one warmed session's Pss and command latency. Sets the production pool size.
+
+    This is the first real measurement of the project and it re-scopes §9's eval budget: the pool
+    caps at whatever `(ram_budget - olean_cache) / pss` allows, which on 94 GB is ~8 rather than the
+    24 that `nproc` would suggest. §9's "1-2 hours across 24 cores" assumed the larger number.
+    """
+    out: dict[str, float] = {}
+    t0 = time.perf_counter()
+    with ReplSession(paths) as s:
+        if warm:
+            r = s.import_mathlib()
+            out["import_wall_s"] = round(time.perf_counter() - t0, 2)
+            if not r.ok:
+                raise RuntimeError(f"import Mathlib failed: {r.error or r.errors}")
+        t1 = time.perf_counter()
+        probe = s.run("theorem _pss_probe (n : Nat) : n + 0 = n := by simp")
+        out["reused_cmd_s"] = round(time.perf_counter() - t1, 3)
+        out["reused_cmd_clean"] = float(probe.clean())
+        out["pss_gb"] = round(s.rss_bytes() / 1e9, 2)
+    return out
+
+
+def recommend_workers(pss_gb: float, ram_gb: float, *, olean_cache_gb: float = 8.0,
+                      reserve_gb: float = 16.0, hard_cap: int = 16) -> int:
+    """Workers that fit in RAM, leaving room for the page cache and the trainer.
+
+    `olean_cache_gb` is the mmapped mathlib build that every session shares and that wants to stay
+    resident; `reserve_gb` covers the trainer, the dataloader and node1's docker stack. The cap
+    exists because past ~16 the REPL is no longer the bottleneck.
+    """
+    if pss_gb <= 0:
+        return 1
+    budget = max(0.0, ram_gb - olean_cache_gb - reserve_gb)
+    return max(1, min(hard_cap, int(budget // pss_gb)))
