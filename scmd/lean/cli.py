@@ -167,6 +167,30 @@ def cmd_pool_probe(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_fixtures(args: argparse.Namespace) -> int:
+    """Regenerate the committed fixture set.
+
+    Never run as a side effect of anything. Fixtures encode expected OUTPUTS of the code under test,
+    so a legitimate extractor improvement makes them red — and regenerating silently would destroy
+    exactly the value they have. The commit that changes an expectation must say why.
+    """
+    from scmd.lean.fixtures import build
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    out = Path(args.out)
+    s = ReplSession(paths)
+    try:
+        manifest = build(s, paths.mathlib_root, out, seed=args.seed, max_files=args.max_files,
+                         new_session=lambda: ReplSession(paths))
+    finally:
+        s.close()
+    print(f"\n{manifest['n_decls']} declarations from {manifest['n_modules']} modules -> {out}")
+    for k, v in sorted(manifest["categories"].items()):
+        print(f"  {k:22s} {v}")
+    print(f"  total {manifest.get('total_bytes', 0) / 1024:.0f} KB")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m scmd.lean.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -176,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
     sc = sub.add_parser("selfcheck", help="is this host's Lean substrate usable?")
     sc.add_argument("--with-lean", action="store_true", help="also start a real session")
     sc.set_defaults(func=cmd_selfcheck)
+
+    fx = sub.add_parser("fixtures", help="emit tests/fixtures/corpus_mini from real mathlib")
+    fx.add_argument("--out", default="tests/fixtures/corpus_mini")
+    fx.add_argument("--seed", type=int, default=0)
+    fx.add_argument("--max-files", type=int, default=60)
+    fx.set_defaults(func=cmd_fixtures)
 
     pp = sub.add_parser("pool-probe", help="measure Pss per worker and pool speedup")
     pp.add_argument("--sessions", type=int, nargs="+", default=[4, 8, 16])

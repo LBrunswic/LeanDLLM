@@ -127,6 +127,19 @@ def compute_status(report: dict[str, Any], gate: dict[str, Any]) -> tuple[str, l
             reasons.append(f"measurement {m.get('key')} failed: {m.get('measured')} vs "
                            f"{m.get('target')} (tol {m.get('tol')})")
 
+    # A declared measurement that was never taken must block `green`. Without this a stage could pass
+    # its whole test suite, produce none of the numbers `gates.toml` says it exists to produce, and
+    # still render green — which is precisely the "green means something weaker than you think"
+    # failure the whole reporting scheme is built to prevent. Found while emitting S2, whose tests all
+    # passed but whose corpus-wide extraction had not yet run.
+    got_keys = {m.get("key") for m in report.get("measurements", [])}
+    absent = [k for k in gate.get("required_measurements", []) if k not in got_keys]
+    if absent:
+        reasons.append(
+            f"{len(absent)} required measurement(s) not reported: {absent}. gates.toml declares them "
+            "for this stage, so the stage is INCOMPLETE until they are measured."
+        )
+
     if any("failed" in r or "XPASS" in r or "error" in r for r in reasons):
         return RED, reasons
     if reasons:

@@ -1,0 +1,172 @@
+{
+  "evidence_id": "7ceb75daaaf554af",
+  "gaps": [],
+  "gate": {
+    "do_not_proceed_if": "Span extraction does not reproduce the REPL's own `tactic` text byte-exactly; or it fails on a\nUnicode-heavy line (a byte-indexed implementation passes the ASCII case and fails this one); or the\nREPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.",
+    "required_measurements": [
+      "corpus.theorem_headers_seen",
+      "corpus.parsed_blocks_v2",
+      "corpus.declarations_v2",
+      "corpus.distinct_names_v2"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "lean"
+    ],
+    "thresholds": {
+      "parsed_blocks_min": 182250,
+      "span_text_exact_frac": 1.0,
+      "theorem_headers_min": 183683
+    }
+  },
+  "measurements": [
+    {
+      "key": "span.singleline_exact_frac",
+      "measured": 1.0,
+      "source": "corpus_mini replay; the offset-convention oracle",
+      "target": 0.98,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "span.repl_text_singleline_exact",
+      "measured": "170/171",
+      "source": "live mathlib, 4 files",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "span.repl_text_multiline_exact",
+      "measured": "0/27",
+      "source": "live mathlib: ALL multi-line tactics are re-indented by the printer",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "fixtures.n_decls",
+      "measured": 33,
+      "source": "corpus_mini, 10 categories all filled",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "fixtures.bytes",
+      "measured": 1712128,
+      "source": "after prune_infotree; was 19.5 MB unpruned",
+      "target": 4000000,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "extract.unjoined_roots",
+      "measured": 0,
+      "source": "every parser root joined to an elaborator record",
+      "target": 0,
+      "tol": 0,
+      "verdict": "pass"
+    }
+  ],
+  "module": "M1",
+  "module_name": "lean",
+  "plan_item": "S2 \u2014 declaration extraction from the syntax tree, tactic spans, committed corpus_mini fixtures",
+  "provenance": {
+    "generated_at": "2026-07-30T11:26:36Z",
+    "git_dirty": true,
+    "git_head": "924799436423b2565e677de6c353483b935239c5",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.63,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 44.48,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-30T11:25:52Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S2",
+  "status": "INCOMPLETE",
+  "status_reasons": [
+    "4 required measurement(s) not reported: ['corpus.theorem_headers_seen', 'corpus.parsed_blocks_v2', 'corpus.declarations_v2', 'corpus.distinct_names_v2']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured."
+  ],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 0.002,
+        "failed": 0,
+        "passed": 18,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 29.252,
+        "failed": 0,
+        "passed": 18,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 0.487,
+        "failed": 0,
+        "passed": 204,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 240,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Declaration extraction, tactic spans, committed fixtures"
+}

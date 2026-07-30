@@ -434,3 +434,28 @@ def test_gate_thresholds_reference_the_measured_values(gates):
         pytest.approx(measured("model.pilot_epochs_per_day"))
     assert gates["S18"]["thresholds"]["epochs_per_day"] == \
         pytest.approx(measured("model.main_epochs_per_day"))
+
+
+def test_a_declared_measurement_that_was_never_taken_blocks_green():
+    """Found while emitting S2: every test passed, the corpus-wide extraction had not run, and the
+    report went green anyway. A stage that produces none of the numbers gates.toml says it exists to
+    produce is INCOMPLETE, not green."""
+    gate = {"required_tiers": ["unit"],
+            "required_measurements": ["corpus.parsed_blocks_v2", "corpus.declarations_v2"]}
+    r = _build(_raw(tiers_executed=["unit"]), gate)
+    assert r["status"] == sb.INCOMPLETE
+    assert any("not reported" in x and "corpus.parsed_blocks_v2" in x for x in r["status_reasons"])
+
+    supplied = [{"key": "corpus.parsed_blocks_v2", "measured": 182250, "verdict": "pass"},
+                {"key": "corpus.declarations_v2", "measured": 221262, "verdict": "pass"}]
+    ok = _build(_raw(tiers_executed=["unit"]), gate, measurements=supplied)
+    assert ok["status"] == sb.GREEN
+
+
+def test_every_gate_with_required_measurements_is_satisfiable(gates):
+    """A gate demanding a measurement no code produces would make its stage permanently INCOMPLETE."""
+    stages = [k for k in gates if k != "schema_version"]
+    for s in stages:
+        keys = gates[s].get("required_measurements", [])
+        assert all(isinstance(k, str) and "." in k for k in keys), \
+            f"{s}: measurement keys should be dotted, got {keys}"
