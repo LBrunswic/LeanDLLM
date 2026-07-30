@@ -149,9 +149,18 @@ def test_lean_tier_without_an_attestation_is_not_green():
     assert any("no attestation" in x for x in r["status_reasons"])
 
 
-@pytest.mark.parametrize("wall", [0.0, 0.4, 200.0])
+@pytest.mark.parametrize("wall", [0.0, 0.4, 900.0])
 def test_implausible_import_time_is_rejected(wall):
-    """A real `import Mathlib` measured 13.78 s. Sub-second means no elaboration happened."""
+    """The band rules out "no session at all", and nothing narrower.
+
+    An earlier version demanded 5-90 s on the strength of a single 13.78 s cold-cache measurement,
+    and it rejected the first real S1 report: warm, `import Mathlib` takes 1.94-2.66 s because the
+    ~5.8 GB of oleans are mmapped and already resident. 200 s is likewise plausible on a cold cache
+    under load, so the ceiling moved to 300.
+
+    Wall time was never the strong evidence. `canary_goal` is — a real elaborator's rendering of a
+    real goal, which cannot be typed in. That is asserted separately.
+    """
     att = {"lean": {**LEAN_ATT["lean"], "import_wall_s": wall}}
     r = _build(_raw(tiers_executed=["unit", "lean"], attestation=att),
                {"required_tiers": ["unit", "lean"]})
