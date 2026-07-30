@@ -1,5 +1,5 @@
 {
-  "evidence_id": "26d606a652051aef",
+  "evidence_id": "8d2adbf1ab9c8d94",
   "gaps": [],
   "gate": {
     "do_not_proceed_if": "node1's venv does not resolve torch 2.10.0+cu128 from the user site. Whitepaper \u00a72.2's MFU table and\n\u00a75.4's ms/step, epochs/day and the \"2.39 days\" headline were all measured against that exact build; a\ndifferent one moves ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also:\nthe unit tier must produce IDENTICAL counts on both hosts, or the two are not running the same code.",
@@ -82,9 +82,9 @@
   "module_name": "harness",
   "plan_item": "S0b \u2014 bare origin on node1, working clone, /data layout, project venv inheriting the measured torch",
   "provenance": {
-    "generated_at": "2026-07-30T00:27:34Z",
-    "git_dirty": true,
-    "git_head": "2aab655f9f1e080cc6cea2aea82d3eb641f27be3",
+    "generated_at": "2026-07-30T00:28:00Z",
+    "git_dirty": false,
+    "git_head": "37a34dedfd9bd62db6ac7fe4f2a95ef08d9142c8",
     "runs": [
       {
         "attestation": {
@@ -116,6 +116,37 @@
         "tiers_executed": [
           "unit"
         ]
+      },
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+            "python": "3.13.7",
+            "tiers_declared": [
+              "unit"
+            ]
+          }
+        },
+        "duration_s": 0.41,
+        "host": "node1",
+        "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.7",
+        "started_at": "2026-07-30T00:28:00Z",
+        "tiers_declared": [
+          "unit"
+        ],
+        "tiers_executed": [
+          "unit"
+        ]
       }
     ]
   },
@@ -127,7 +158,7 @@
     "budget_violations": [],
     "by_tier": {
       "unit": {
-        "duration_s": 0.362,
+        "duration_s": 0.333,
         "failed": 0,
         "passed": 124,
         "xfailed": 0,

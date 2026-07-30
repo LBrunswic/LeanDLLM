@@ -1,8 +1,6 @@
 # S0b · M0 (harness) — node1 bootstrap: bare origin, working clone, /data layout, project venv
 
-**Status: green** · evidence_id `26d606a652051aef` · git `2aab655f9f1e` (parent of the commit carrying this report)
-
-> Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
+**Status: green** · evidence_id `8d2adbf1ab9c8d94` · git `37a34dedfd9b` (parent of the commit carrying this report)
 
 Plan item: S0b — bare origin on node1, working clone, /data layout, project venv inheriting the measured torch
 
@@ -10,7 +8,7 @@ Plan item: S0b — bare origin on node1, working clone, /data layout, project ve
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 124 | 0 | 0 | 0 | 0.4 |
+| unit | 124 | 0 | 0 | 0 | 0.3 |
 | **total** | **124** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit']`
@@ -20,6 +18,13 @@ Required tiers (gates.toml): `['unit']`
 - tiers executed: `['unit']` (declared `['unit']`)
 - python 3.12.13 · Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43
 - pytest -q · 0.5s
+- cpu: 1 fixture(s) hashed
+
+### Attested on `node1`
+
+- tiers executed: `['unit']` (declared `['unit']`)
+- python 3.13.7 · Linux-6.17.0-41-generic-x86_64-with-glibc2.42
+- pytest -q · 0.4s
 - cpu: 1 fixture(s) hashed
 
 ## Measurements
