@@ -8,7 +8,23 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0 and S0b are green; see `reports/SCOREBOARD.md`.**
+Current state: **implementation in progress. S0, S0b, S1 green; S2 INCOMPLETE. `reports/SCOREBOARD.md`
+is authoritative — read it first.** The staged plan lives at
+`~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
+
+**Next action: finish S2.** `scoreboard.py` reports it INCOMPLETE because the corpus-wide extraction
+over the 8,169 files has not run, so four `required_measurements` in `config/gates.toml` are
+unreported: `corpus.theorem_headers_seen`, `corpus.parsed_blocks_v2` (floor **182,250** — the
+source-regex baseline is a floor the REPL extractor must beat, not a target), `corpus.declarations_v2`
+(≈221,262) and `corpus.distinct_names_v2` (≈186,442). The extractor and its 240 tests are done and
+green; only the measurement is missing. **S3 is gated on it** — do not start dependency resolution on
+an extractor whose corpus-wide behaviour is unverified.
+
+One obstacle to plan for: `infotree: "full"` returns the entire elaboration tree, which killed a REPL
+session outright on a large module and produced 19.5 MB of fixtures before pruning. A corpus run needs
+`ReplPool` (which replaces a poisoned worker), `prune_infotree` on anything retained, and probably a
+per-file size ladder. Measured pool throughput on node1: 15.09× at 24 workers, ~0.74 GB marginal Pss
+per worker, so 24 workers cost ~18 GB of 94 — the pool is CPU-bound, not RAM-bound.
 `whitepaper.md` is v1.1 and is being amended to v1.2 as each stage measures a correction (v1.1 will
 be preserved at `references/whitepaper.v1.1.orig.md`, as v1.0 already is). No `[m]` figure is ever
 altered — new measurements are added as new rows with their own provenance.
