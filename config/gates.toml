@@ -51,7 +51,12 @@ unit_counts_match_across_hosts = true
 [S1]
 module = "M1"
 title = "REPL driver with injected paths, GAP-M1-001 fix, ReplPool"
-required_tiers = ["unit", "cpu", "lean"]
+# `cpu` REMOVED at S1 after the first report correctly refused to go green without it. That tier is
+# defined as "committed fixtures, multi-component", and S1 has none: `corpus_mini` is an S2
+# deliverable, and every S1 test is either pure (`unit`, including the mock-worker pool tests) or
+# needs a live elaborator (`lean`). Declaring a tier a stage cannot populate makes INCOMPLETE the
+# permanent state and trains the reader to ignore it.
+required_tiers = ["unit", "lean"]
 required_measurements = ["lean.import_wall_s", "lean.reused_cmd_s", "lean.marginal_pss_gb",
                          "lean.pool_speedup_16", "lean.pool_total_pss_gb_24"]
 do_not_proceed_if = """

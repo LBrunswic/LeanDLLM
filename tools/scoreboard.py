@@ -146,13 +146,18 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
                 problems.append("the `lean` tier executed but carries no attestation")
             else:
                 wall = float(lean.get("import_wall_s", 0.0))
-                # Measured 13.78 s on both hosts. A value outside 5-90 s means either no real
-                # mathlib import happened or something is badly wrong with the machine; either way
-                # the tier's evidence is not what it claims.
-                if not (5.0 <= wall <= 90.0):
+                # The band is deliberately wide, and the reason is a measurement that contradicted
+                # the original: `import Mathlib` takes 13.78 s on a COLD page cache and 1.94-2.66 s
+                # once the ~5.8 GB of oleans are resident. A 5 s floor therefore rejected a perfectly
+                # real elaboration on a warm machine — it did so on the first S1 report.
+                #
+                # Wall time was never the strong signal anyway. The unforgeable evidence is
+                # `canary_goal`: a real elaborator's rendering of a real goal, checked below. This
+                # bound only rules out "no session at all", which registers as ~0.
+                if not (0.5 <= wall <= 300.0):
                     problems.append(
-                        f"`lean` attestation import_wall_s={wall} is outside 5-90 s — a real "
-                        "`import Mathlib` measured 13.78 s; this did not elaborate mathlib"
+                        f"`lean` attestation import_wall_s={wall} is outside 0.5-300 s — measured "
+                        "13.78 s cold and ~2 s warm, so this is not a real mathlib import"
                     )
                 if not str(lean.get("canary_goal", "")).strip():
                     problems.append(
