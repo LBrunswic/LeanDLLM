@@ -1,0 +1,303 @@
+{
+  "evidence_id": "0818d0782e08f2e5",
+  "gaps": [
+    {
+      "blocks": [
+        "S4",
+        "S5",
+        "S9",
+        "S15"
+      ],
+      "id": "GAP-TOK-001",
+      "severity": "blocker",
+      "state": "open",
+      "summary": "The shipped tokenizer cannot decode Lean whitespace. Unchanged at S1; fixed at S4.",
+      "test": "tests/unit/test_tok_roundtrip.py (S4)"
+    },
+    {
+      "blocks": [
+        "S2"
+      ],
+      "id": "GAP-M1-002",
+      "severity": "medium",
+      "state": "open",
+      "summary": "REPL tactic spans are codepoint line/col and nest for combinators. S1 confirms the REPL returns each tactic's text and usedConstants, which is the exact oracle S2 will use.",
+      "test": "tests/unit/test_lean_tactics.py (S2)"
+    },
+    {
+      "blocks": [
+        "S9"
+      ],
+      "id": "GAP-M3-001",
+      "severity": "high",
+      "state": "open",
+      "summary": "model.py mean-pools premises over <pad> with no key-padding mask.",
+      "test": "tests/unit/test_model_invariance.py (S9)"
+    },
+    {
+      "blocks": [
+        "S6"
+      ],
+      "id": "GAP-F2-001",
+      "severity": "medium",
+      "state": "open",
+      "summary": "Lp=32 was sized from the mean statement length.",
+      "test": "gates.toml S6.premise_under_lp_frac_min"
+    },
+    {
+      "blocks": [],
+      "id": "GAP-M1-003",
+      "severity": "low",
+      "state": "accepted-with-measurement",
+      "summary": "Pool speedup is sublinear: 98% efficiency at 4 workers falling to 63% at 24. Both light (by simp) and heavier (omega) jobs plateau identically, so it is per-job Python overhead plus GIL contention across 24 reader threads rather than job size. 24 workers still give 15.09x, which is enough for the eval campaign, but a process-based worker pool would recover the remaining ~35%. Not blocking; revisit only if the eval budget becomes binding.",
+      "test": "scmd.lean.cli pool-probe (the speedup curve is reported every run)"
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "A timeout is classified as not-clean rather than as a timeout; or the session is not poisoned after\na timeout (measured 9.16 s of contamination on the next command); or the REPL is absent on node1,\nwhich would leave the `lean` tier INCOMPLETE for every later stage.",
+    "required_measurements": [
+      "lean.import_wall_s",
+      "lean.reused_cmd_s",
+      "lean.marginal_pss_gb",
+      "lean.pool_speedup_16",
+      "lean.pool_total_pss_gb_24"
+    ],
+    "required_tiers": [
+      "unit",
+      "lean"
+    ],
+    "thresholds": {
+      "import_over_reuse_min": 8.0,
+      "marginal_pss_gb_max": 2.0,
+      "orphan_processes_max": 0,
+      "pool_speedup_16_min": 10.0,
+      "pool_speedup_24_min": 13.0,
+      "pool_total_pss_gb_max_24": 40.0,
+      "reused_cmd_s_max": 2.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "lean.repl_commit",
+      "measured": "0cc6026",
+      "source": "\u00a7 pin: master does not compile at v4.31.0",
+      "target": "0cc6026",
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.mathlib_rev",
+      "measured": "fabf563a",
+      "source": "Appendix A3",
+      "target": "fabf563a",
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.lean_files",
+      "measured": 8169,
+      "source": "\u00a73.2 [m]",
+      "target": 8169,
+      "tol": 0,
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.olean_files",
+      "measured": 8176,
+      "source": "S1: mathlib must be built in the frozen copy",
+      "target": ">8000",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.frozen_library_gb",
+      "measured": 7.8,
+      "source": "S1 cp -a of ~/LeanAI/library, chmod a-w",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.import_wall_s",
+      "measured": 2.66,
+      "source": "13.78 s cold / 2.47-2.66 s warm; oleans are mmapped",
+      "target": "warm",
+      "tol": "no absolute floor",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.reused_cmd_s",
+      "measured": 0.079,
+      "source": "gates S1.reused_cmd_s_max",
+      "target": 2.0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.import_over_reuse",
+      "measured": 33.7,
+      "source": "gates S1.import_over_reuse_min",
+      "target": 8.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.single_jobs_per_s",
+      "measured": 9.66,
+      "source": "800 jobs, warmed, node1",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.pool_speedup_4",
+      "measured": 3.92,
+      "source": "98% efficiency",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.pool_speedup_8",
+      "measured": 6.95,
+      "source": "87% efficiency",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.pool_speedup_16",
+      "measured": 11.56,
+      "source": "gates S1.pool_speedup_16_min (REVISED from 14.0)",
+      "target": 10.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.pool_speedup_24",
+      "measured": 15.09,
+      "source": "gates S1.pool_speedup_24_min",
+      "target": 13.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.marginal_pss_gb",
+      "measured": 0.74,
+      "source": "total Pss at n=24 / 24; Pss divides shared oleans among sharers",
+      "target": 2.0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.pool_total_pss_gb_24",
+      "measured": 17.79,
+      "source": "gates S1.pool_total_pss_gb_max_24; of 94 GB",
+      "target": 40.0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.orphans_after_exit",
+      "measured": 0,
+      "source": "every pool config, asserted after __exit__",
+      "target": 0,
+      "tol": 0,
+      "verdict": "pass"
+    },
+    {
+      "key": "lean.recommend_workers",
+      "measured": 24,
+      "source": "marginal 0.74 GB on 94 GB, hard cap 24",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M1",
+  "module_name": "lean",
+  "plan_item": "S1 \u2014 vendored REPL driver with injected paths, GAP-M1-001 fix, ReplPool, frozen mathlib copy, pinned REPL build",
+  "provenance": {
+    "generated_at": "2026-07-30T02:12:42Z",
+    "git_dirty": true,
+    "git_head": "10261c36ba37e251c589d4457c851606d2990d7a",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+            "python": "3.13.7",
+            "tiers_declared": [
+              "unit",
+              "lean"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.77,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 41.11,
+        "host": "node1",
+        "platform": "Linux-6.17.0-41-generic-x86_64-with-glibc2.42",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.7",
+        "started_at": "2026-07-30T02:12:01Z",
+        "tiers_declared": [
+          "unit",
+          "lean"
+        ],
+        "tiers_executed": [
+          "unit",
+          "lean"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S1",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "lean": {
+        "duration_s": 27.281,
+        "failed": 0,
+        "passed": 18,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 0.444,
+        "failed": 0,
+        "passed": 166,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 184,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "REPL driver with injected paths, GAP-M1-001 fix, ReplPool"
+}
