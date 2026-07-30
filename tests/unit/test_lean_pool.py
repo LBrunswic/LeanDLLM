@@ -327,14 +327,56 @@ def test_map_is_thread_safe_under_a_shared_pool():
 
 
 # ══ sizing ═══════════════════════════════════════════════════════════════════════════════════════
-def test_recommend_workers_is_ram_bound_not_core_bound():
-    """§9's "1-2 hours across 24 cores" assumed a core-bound pool. At a measured ~4 GB Pss per
-    session, 94 GB supports ~17 before the cap and ~8 once the trainer's reservation is honoured —
-    which is why the eval budget has to be re-scoped rather than inherited."""
-    # node1: 94 GB, 8 GB olean cache resident, 16 GB reserved for trainer + dataloader + docker.
-    assert recommend_workers(4.0, 94.0) == 16          # hits the hard cap
-    assert recommend_workers(8.0, 94.0) == 8
-    assert recommend_workers(4.0, 45.0) == 5           # the laptop
+def test_recommend_workers_uses_the_marginal_cost_of_a_worker():
+    """The argument is MARGINAL Pss, and passing a single-session reading under-provisions by ~10x.
+
+    Measured on node1 (warmed pool, total Pss): 6.85 GB at n=1 falling to 0.74 GB per worker at
+    n=24, because Pss divides the shared mmapped oleans among their sharers. So 24 workers cost
+    17.79 GB of 94 — RAM is not the binding constraint, CPU is, and §9's eval budget is limited by
+    the throughput curve rather than by memory.
+    """
+    # node1 with the measured marginal figure: comfortably at the cap.
+    assert recommend_workers(0.74, 94.0) == 24
+    # The old mistake, for contrast: feeding a single-session Pss gives a far smaller pool. It must
+    # still be >= 1 and must NOT silently exceed the budget.
+    assert 1 <= recommend_workers(6.86, 94.0) < 24
+    # The laptop: 45 GB, same marginal cost. (45 - 7 first worker - 24 reserve) / 0.74 = 18.9 -> 18,
+    # plus the first worker = 19.
+    assert recommend_workers(0.74, 45.0) == 19
     # A trainer already holding most of RAM must still leave one worker rather than zero.
-    assert recommend_workers(4.0, 20.0) >= 1
+    assert recommend_workers(0.74, 26.0) >= 1
     assert recommend_workers(0.0, 94.0) == 1           # unmeasured: do not guess high
+    # Monotone in the budget, which a boundary error would break.
+    assert recommend_workers(0.74, 40.0) <= recommend_workers(0.74, 94.0)
+
+
+def test_warmup_starts_every_worker_and_reports_total_pss():
+    """Warmup exists because lazy start put `n x import Mathlib` inside the timed region.
+
+    That produced 67 jobs/s and 38 jobs/s from the same 16-worker pool depending only on the job
+    count — a benchmark that measures its own amortisation, not throughput.
+    """
+    def factory():
+        return MockSession(pss_gb=0.8)
+
+    with ReplPool(PoolConfig(n_workers=6, warm="none"), session_factory=factory) as p:
+        m = p.warmup()
+        assert m["workers"] == 6
+        assert len(MockSession.created) == 6, "every worker must be started, not just the first"
+        assert m["total_pss_gb"] == pytest.approx(4.8, abs=0.01)
+        assert m["pss_per_worker_gb"] == pytest.approx(0.8, abs=0.01)
+        # A warmed pool must not re-create sessions on the first job.
+        p.map_ordered(jobs(6))
+        assert len(MockSession.created) == 6
+
+
+def test_warmup_failure_is_loud():
+    """A pool that silently comes up short would report a throughput per worker that is wrong by
+    exactly the number of workers that failed to start."""
+    class Broken(MockSession):
+        def __init__(self):
+            raise RuntimeError("worker failed to import Mathlib")
+
+    with ReplPool(PoolConfig(n_workers=4, warm="none"), session_factory=Broken) as p:
+        with pytest.raises(RuntimeError, match="failed to warm up"):
+            p.warmup()

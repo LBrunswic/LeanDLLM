@@ -437,15 +437,32 @@ def probe_worker_pss(paths: LeanPaths, *, warm: bool = True) -> dict[str, float]
     return out
 
 
-def recommend_workers(pss_gb: float, ram_gb: float, *, olean_cache_gb: float = 8.0,
-                      reserve_gb: float = 16.0, hard_cap: int = 16) -> int:
-    """Workers that fit in RAM, leaving room for the page cache and the trainer.
+def recommend_workers(marginal_pss_gb: float, ram_gb: float, *, first_worker_gb: float = 7.0,
+                      reserve_gb: float = 24.0, hard_cap: int = 24) -> int:
+    """Workers that fit in RAM, given the MARGINAL cost of a worker.
 
-    `olean_cache_gb` is the mmapped mathlib build that every session shares and that wants to stay
-    resident; `reserve_gb` covers the trainer, the dataloader and node1's docker stack. The cap
-    exists because past ~16 the REPL is no longer the bottleneck.
+    THE MEASUREMENT THAT CHANGED THIS FUNCTION
+    ──────────────────────────────────────────
+    An earlier version divided the budget by a *single session's* Pss (measured 6.86 GB on node1) and
+    concluded ~10 workers. That is wrong by more than an order of magnitude, because Pss is
+    **proportional** set size: mathlib's ~5.8 GB of mmapped oleans are divided among their sharers, so
+    the same pages that cost one session 5.8 GB cost sixteen sessions 0.36 GB each. Measured total Pss
+    across a warmed pool on node1:
+
+        1 worker  →  6.85 GB total  (6.85 per worker)
+        8 workers → 10.19 GB total  (1.27 per worker)
+       16 workers → 13.98 GB total  (0.87 per worker)
+       24 workers → 17.79 GB total  (0.74 per worker)
+
+    So the marginal cost of a worker is ~0.7 GB, not ~7, and **RAM is not the binding constraint** —
+    24 workers cost 18 GB of 94. The constraint is CPU, and the throughput curve says so: speedup is
+    11.56x at 16 workers and 15.09x at 24, i.e. efficiency falling from 87% at 4 workers to 63% at 24.
+
+    That is the favourable direction for whitepaper §9's eval budget, which assumed the pool would cap
+    around 8. Use `ReplPool.warmup()["pss_per_worker_gb"]` at the target size to get the marginal
+    figure; passing a single-session reading here will silently under-provision.
     """
-    if pss_gb <= 0:
+    if marginal_pss_gb <= 0:
         return 1
-    budget = max(0.0, ram_gb - olean_cache_gb - reserve_gb)
-    return max(1, min(hard_cap, int(budget // pss_gb)))
+    budget = max(0.0, ram_gb - first_worker_gb - reserve_gb)
+    return max(1, min(hard_cap, 1 + int(budget // marginal_pss_gb)))
