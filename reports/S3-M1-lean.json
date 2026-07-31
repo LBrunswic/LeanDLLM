@@ -1,5 +1,5 @@
 {
-  "evidence_id": "e7be08a7bc52f414",
+  "evidence_id": "945b90485f7e00aa",
   "gaps": [],
   "gate": {
     "do_not_proceed_if": "Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug\nand it would put non-premises into BASE, making the sufficiency guarantee a statement about\nnothing); or a canonicalisation is accepted without REPL confirmation; or the gold-proof oracle is\nbelow 1.0.",
@@ -40,6 +40,14 @@
       "verdict": "pass"
     },
     {
+      "key": "canon.mean_delta_sample",
+      "measured": 2.35,
+      "source": "paired over the same 120 proofs: mean |deps| 1.1250 -> 3.4750, 282 premises made explicit",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
       "key": "canon.yield",
       "measured": 0.8649,
       "source": "9381/10846 whole-proof canonicalisable calls rewritten to an explicit form the REPL re-verified (2348 of the sample were bare, i.e. named no premise at all). Per tactic: aesop 182/222, simp 9122/10536, simp_all 77/88. Outcomes: accepted 9381, error 644, repl-rejected 551, no-new-premises 257, no-suggestion 13. 23663 premises made explicit",
@@ -48,11 +56,27 @@
       "verdict": "pass"
     },
     {
+      "key": "canon.yield_sample",
+      "measured": 0.9333,
+      "source": "112/120 whole-proof canonicalisable calls rewritten to an explicit form the REPL re-verified (24 of the sample were bare, i.e. named no premise at all). Per tactic: aesop 4/5, simp 105/112, simp_all 3/3. Outcomes: accepted 112, no-new-premises 4, repl-rejected 4. 282 premises made explicit",
+      "target": "\u2014",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
       "key": "canon.zero_frac_delta",
       "measured": -0.2438,
       "source": "paired over the same 10846 proofs: zero-dep 0.2918 -> 0.0480. Not compared against the corpus 0.2605: this population is whole-proof automation calls only, so its baseline is high by construction",
       "target": 0.0,
       "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "canon.zero_frac_delta_sample",
+      "measured": -0.2583,
+      "source": "paired over the same 120 proofs: zero-dep 0.3000 -> 0.0417. Not compared against the corpus 0.2605: this population is whole-proof automation calls only, so its baseline is high by construction",
+      "target": "\u2014",
+      "tol": "\u2014",
       "verdict": "pass"
     },
     {
@@ -146,7 +170,7 @@
     {
       "key": "verify.gold_oracle",
       "measured": 1.0,
-      "source": "200/200 human proofs verify against their own extracted BASE in their own declaration context. Verdicts: ok 200. 70 session recycles, 373.5s",
+      "source": "200/200 human proofs verify against their own extracted BASE in their own declaration context. Verdicts: ok 200. 52 session recycles, 400.1s",
       "target": 1.0,
       "tol": ">=",
       "verdict": "pass"
@@ -156,9 +180,9 @@
   "module_name": "lean",
   "plan_item": "Dependency resolution, canonicalisation, ambient A, two-stage verifier",
   "provenance": {
-    "generated_at": "2026-07-31T16:29:26Z",
+    "generated_at": "2026-07-31T16:55:28Z",
     "git_dirty": true,
-    "git_head": "b1ce008f4bf953acc2998dc2aad2350eba11c3e9",
+    "git_head": "e31b42b566af958c42051f279d9622d65f06601c",
     "runs": [
       {
         "attestation": {
@@ -180,20 +204,20 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.66,
+            "import_wall_s": 2.72,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
           }
         },
-        "duration_s": 515.82,
+        "duration_s": 528.07,
         "host": "hyperlolipop",
         "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.12.13",
-        "started_at": "2026-07-31T16:20:50Z",
+        "started_at": "2026-07-31T16:46:40Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -215,23 +239,23 @@
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 0.094,
+        "duration_s": 0.101,
         "failed": 0,
         "passed": 37,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 495.984,
+        "duration_s": 508.367,
         "failed": 0,
         "passed": 39,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 0.838,
+        "duration_s": 0.839,
         "failed": 0,
-        "passed": 383,
+        "passed": 387,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -242,7 +266,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 0,
-      "passed": 459,
+      "passed": 463,
       "xfailed": 0,
       "xpassed": 0
     },
