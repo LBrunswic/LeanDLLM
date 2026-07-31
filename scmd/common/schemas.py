@@ -63,13 +63,32 @@ LT: Final[int] = 128
 #: 1.13% this comment carried before S5 were planning estimates against an artifact that was never
 #: built.) R6 tracks the excluded tail; `ms16k_over_ly_frac_max = 0.02` gates it.
 LY: Final[int] = 384
-#: per-premise slot. PROVISIONAL — §5.2 sized this from the *mean* statement length (28.9), which
-#: is the wrong statistic for a truncation budget: only 66.8% of statements fit in 32 tokens under
-#: ms32k, so a third of premises would have their *type* truncated. That directly attacks §5.3's
-#: claim that "the only route to the right slot is through the type". S6 decides: if canonical
-#: `name : type` rendering from the Lean environment puts >=90% of premises under 32 tokens this
-#: stands; otherwise it moves to 40 and §5.4's throughput table is re-measured.
-LP: Final[int] = 32
+#: per-premise slot. RESOLVED at S6, and it moved: 32 -> 64.
+#:
+#: §5.2 sized 32 from the *mean* statement length (28.9), which is the wrong statistic for a
+#: truncation budget — half of everything is above the mean by construction. GAP-F2-001 recorded
+#: that; the measurement is worse than the gap estimated. Over the 100,853 distinct premises any
+#: dep set cites, rendered as mathlib's own signature and tokenised at ms16k [m]:
+#:
+#:     Lp        24     32     40     48     56     64     80
+#:     distinct  .400   .611   .755   .844   .896   .928   .962
+#:     weighted  .592   .772   .869   .921   .949   .965   .981
+#:
+#: `premise_under_lp_frac_min = 0.90` on the distinct population, so 64 is the first value that
+#: clears it — and the fallback `gates.toml` named, 40, reaches 0.755. §5.3's claim is that "the
+#: only route to the right slot is through the type", and a truncated type fails silently, as a
+#: model that learns to guess.
+#:
+#: WHAT IT COSTS, STATED HERE BECAUSE IT IS NOT SMALL. Encoder length is `Lt + K x Lp`, so the
+#: dominant term doubles: 2,048 -> 4,096 tokens per example, 2,176 -> 4,224 total. §5.4's ms/step,
+#: epochs/day and peak-VRAM figures were measured at 2,176 and are PENDING RE-MEASUREMENT at S9 on
+#: node1; nothing here can re-take them, and they are marked in §5.2/§5.4 rather than left standing.
+#:
+#: No `*_SCHEMA` bump: `LP` was declared PROVISIONAL at S0 with S6 named as the deciding stage, so
+#: this is the pre-registration resolving rather than a frozen constant moving. No shard has ever
+#: been written. What protects a reader is stronger than a version anyway — the shard manifest
+#: carries `lp`, and `scmd.data.shard` refuses a manifest whose `lp` is not this one.
+LP: Final[int] = 64
 #: §3.2 measured dependency coverage at K=64 is 99.614% — the design point, at a quarter the
 #: cross-attention cost of K=128 (which reaches 99.978%, not 100%).
 K_MAX: Final[int] = 64
@@ -239,6 +258,22 @@ MEASURED: Final[Mapping[str, float]] = {
     #: size of S6's choice between training the model on the written form and on the resolved one.
     "tok.dep_written_full_frac_s5": 0.514843,
     "tok.canonicalised_proof_frac_s5": 0.691064,
+    # §5.2's F2 gate, measured at S6 over the 100,853 distinct premises any dep set cites,
+    # rendered as mathlib's own signature and tokenised at ms16k. GAP-F2-001 estimated 0.668 at
+    # Lp=32; the measurement is 0.611, and the plan's fallback of 40 reaches 0.755. `LP` moved to 64.
+    "premise.universe_cited_s6": 110181,
+    "premise.universe_typed_s6": 100853,
+    "premise.mean_tok_ms16k_s6": 34.564,
+    "premise.under_lp32_frac_s6": 0.610582,
+    "premise.under_lp40_frac_s6": 0.755089,
+    "premise.under_lp48_frac_s6": 0.843634,
+    "premise.under_lp64_frac_s6": 0.928054,
+    #: the same, weighted by how often each premise is cited — the training-example view.
+    "premise.under_lp32_weighted_s6": 0.772363,
+    "premise.under_lp64_weighted_s6": 0.965436,
+    #: the elaborator's `pp_type` rendering instead of the source signature, at Lp=32. A factor of
+    #: two worse, because it makes every implicit and every instance binder explicit.
+    "premise.under_lp32_frac_pptype_s6": 0.201095,
     # §5.4 model tiers on node1
     "model.pilot_params_m": 46.95,
     "model.main_params_m": 144.76,

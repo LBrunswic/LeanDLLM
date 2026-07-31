@@ -8,7 +8,7 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0, S0b, S1, S2, S3, S4, S5 green. `reports/SCOREBOARD.md`
+Current state: **implementation in progress. S0…S6 green. `reports/SCOREBOARD.md`
 is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
@@ -21,8 +21,25 @@ close findings in the commit that carries the evidence, and re-audit with the **
 (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
 clause was really satisfied rather than merely claimed.
 
-**Next action: S6 — M2's shards, splits and the F2 gate.** Its file split must be
-`scmd.tok.split.seed0_split` byte-identically, and its label builder inherits **GAP-M4-001**.
+**Next action: S7 — `bm25.py` and `nearmiss.py`, the distractor retrieval tiers.** S8's label
+builder inherits **GAP-M4-001** (a position-aware occurrence filter).
+
+**S6 moved `Lp` from 32 to 64, and that is the most expensive correction in the project.** A
+truncation budget cannot be sized from a mean. Over the 100,853 distinct premises any dep set
+cites, rendered as mathlib's own signature at ms16k **[m]**:
+
+| `Lp` | 24 | **32** | 40 | 48 | 56 | **64** | 80 |
+|---|---|---|---|---|---|---|---|
+| distinct premises fitting | 0.400 | **0.611** | 0.755 | 0.844 | 0.896 | **0.928** | 0.962 |
+| weighted by citation | 0.592 | 0.772 | 0.869 | 0.921 | 0.949 | 0.965 | 0.981 |
+
+GAP-F2-001 estimated 0.668; it is 0.611, and the fallback `gates.toml` named (`Lp→40`) reaches
+0.755. **Encoder length went 2,176 → 4,224 tokens/example, so §5.4's ms/step, epochs/day, peak VRAM
+and the 2.39-day / 21.5-hour headlines are superseded and pending re-measurement at S9 on node1.**
+They are marked as pending in §5.2/§5.4 rather than silently left standing.
+
+The corpus is at `$data_root/shards/corpus_v1` — **160,654 examples**, sufficiency 1.0, zero
+leakage on all three splits, `corpus_id 6776fcb5c8fd4521`. Re-derivable with `make shards` (node1).
 
 S4 and S5 are done and **GAP-TOK-001 is closed**. `scmd/tok/artifacts/{ms32k,ms16k}/tokenizer.json`
 are committed beside a `CARD.json` recording the split, alphabet and holdout figures; `legacy/` is
@@ -165,7 +182,7 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 | `scmd/common/` | paths, config, **frozen schemas**, rng, ids, logging. No heavy imports — `import scmd` must work on a bare interpreter. |
 | `scmd/lean/` | **M1** — the only module that talks to Lean. Nothing else may spawn `lake`/`lean`/`repl`. |
 | `scmd/tok/` | **M4** — artifacts, layout codec, encode/decode, pointer rendering, alignment. `pure.py` is a second implementation of encode/decode for node1 (no `tokenizers` there) and is parity-tested id-for-id against the HF path on every committed fixture. |
-| `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. |
+| `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. `splits.file` CALLS `scmd.tok.split.seed0_split` rather than reimplementing it, so "byte-identical" is true by construction. `ablate.DepsRemoved` requires `acknowledged=True`. |
 | `scmd/model/` | **M3** — architecture, objectives, samplers, repair. Never imports `scmd.lean`. |
 | `scmd/train/` | **M5** — loop, EMA, checkpoints, metric store, supervisor. |
 | `scmd/eval/` | **M7** — pass@k, the five §9 ablations, the R4 gate. |
@@ -196,7 +213,16 @@ The legacy artifact stays vendored read-only and is pinned by a NEGATIVE test in
 4.8094 chars/token and **0 of 408** holdout files recovered, so the defect stays measurable instead
 of becoming a paragraph.
 
-Four gaps remain, none blocking. **GAP-M4-001** is the one S6 must act on: `dep_occurrences` matches
+**GAP-M2-001, opened at S6 and the one S7/S8 must act on.** 34,978 of 196,929 parsed blocks (17.8%)
+are dropped because at least one resolved dependency has no declaration record in S2's extraction,
+so there is no type to put in a BASE slot — 9,328 of the 110,181 cited premises are environment
+names (auto-generated projections, recursors, `to_additive` derivations) that a SOURCE extraction
+never produced a record for. The corpus is 160,654 against §3.2's 182,250, which moves §7.2's
+data-ceiling arithmetic. The fix is one `import Mathlib` REPL pass for those 9,328 types, the same
+shape as `env-names`. Dropping is correct until then: emitting an example with a missing slot would
+make §3's sufficiency guarantee false, which `sufficiency_frac = 1.0` exists to prevent.
+
+Four gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_occurrences` matches
 a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
 case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
 and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The

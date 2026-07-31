@@ -161,3 +161,17 @@ bootstrap-node1: ## one-time: /data layout, venv, pinned REPL, frozen mathlib co
 clean: ## drop caches and raw session logs (never touches reports/ or $$data_root)
 	find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .pytest_cache .ruff_cache reports/_raw
+
+# node1 only, same reason as the other corpus passes: they read S2's `records.jsonl`.
+f2-gate: ## S6: premise.under_lp_frac — GAP-F2-001's gate over the real premise universe
+	$(PY) -m scmd.data.cli --pure f2-gate
+
+shards: ## S6's once-only build: records + deps -> shards, splits, and every S6 gate
+	$(PY) -m scmd.data.cli --pure build
+
+report-S6: ## S6's evidence chain: both passes' measurements, the suite, the report
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $$($(PY) -m scmd.data.cli data-path f2 --file measurements.json) \
+	  $$($(PY) -m scmd.data.cli data-path shards --file measurements.json) --out /tmp/s6_all.json
+	$(MAKE) report STAGE=S6 MODULE=M2 TIERS=unit,cpu,measure MEASUREMENTS=/tmp/s6_all.json \
+	  GAPS=reports/gaps/S6.json

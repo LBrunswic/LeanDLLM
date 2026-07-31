@@ -1,0 +1,22 @@
+[
+  {
+    "blocks": [],
+    "closed_by": "Lp moved 32 -> 64, the first value clearing premise_under_lp_frac_min = 0.90 on the population the gate names (0.928 distinct, 0.965 citation-weighted). Three renderings measured so the gate could not be met by a formatting choice: mathlib's source signature 0.611, the elaborator's pp_type flattened 0.201, pp_type with wrapping kept 0.201. The threshold did not move. COST: encoder length 2,176 -> 4,224 tokens/example, so \u00a75.4's ms/step, epochs/day, peak VRAM and the 2.39-day / 21.5-hour headlines are superseded and pending re-measurement at S9 on node1.",
+    "id": "GAP-F2-001",
+    "severity": "medium",
+    "state": "closed-at-S6",
+    "summary": "Lp=32 was sized from the mean statement length (28.9), the wrong statistic for a truncation budget. Only 61.1% of premises fit under canonical rendering at ms16k, and the fallback gates.toml named (Lp -> 40) reaches 75.5%.",
+    "test": "tests/unit/test_data_premise.py, scmd.data.cli f2-gate"
+  },
+  {
+    "blocks": [
+      "S8"
+    ],
+    "fix": "A pp_type for those names from the environment rather than from a source record: one `import Mathlib` REPL pass over the 9,328 names, the same shape as `env-names`. Dropping the theorem is the correct behaviour until then \u2014 emitting it with a missing slot would make \u00a73's sufficiency guarantee false, which sufficiency_frac = 1.0 exists to prevent.",
+    "id": "GAP-M2-001",
+    "severity": "medium",
+    "state": "open-measured-at-S6",
+    "summary": "34,978 of 196,929 parsed blocks (17.8%) are dropped because at least one resolved dependency has no declaration record in S2's extraction, so there is no type to put in a BASE slot. 9,328 of the 110,181 cited premises are affected. They are environment names M1 resolved against the import-Mathlib name table that S2's SOURCE extraction never produced a record for \u2014 auto-generated projections, recursors, and to_additive-derived names. The corpus is 160,654 examples against \u00a73.2's 182,250, which moves \u00a77.2's data-ceiling arithmetic and every epochs/day figure.",
+    "test": "scmd.data.cli build \u2014 shard.n_examples"
+  }
+]

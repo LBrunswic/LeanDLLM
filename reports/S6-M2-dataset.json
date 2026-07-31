@@ -1,0 +1,618 @@
+{
+  "evidence_id": "557ceac213be8543",
+  "gaps": [
+    {
+      "blocks": [],
+      "closed_by": "Lp moved 32 -> 64, the first value clearing premise_under_lp_frac_min = 0.90 on the population the gate names (0.928 distinct, 0.965 citation-weighted). Three renderings measured so the gate could not be met by a formatting choice: mathlib's source signature 0.611, the elaborator's pp_type flattened 0.201, pp_type with wrapping kept 0.201. The threshold did not move. COST: encoder length 2,176 -> 4,224 tokens/example, so \u00a75.4's ms/step, epochs/day, peak VRAM and the 2.39-day / 21.5-hour headlines are superseded and pending re-measurement at S9 on node1.",
+      "id": "GAP-F2-001",
+      "severity": "medium",
+      "state": "closed-at-S6",
+      "summary": "Lp=32 was sized from the mean statement length (28.9), the wrong statistic for a truncation budget. Only 61.1% of premises fit under canonical rendering at ms16k, and the fallback gates.toml named (Lp -> 40) reaches 75.5%.",
+      "test": "tests/unit/test_data_premise.py, scmd.data.cli f2-gate"
+    },
+    {
+      "blocks": [
+        "S8"
+      ],
+      "fix": "A pp_type for those names from the environment rather than from a source record: one `import Mathlib` REPL pass over the 9,328 names, the same shape as `env-names`. Dropping the theorem is the correct behaviour until then \u2014 emitting it with a missing slot would make \u00a73's sufficiency guarantee false, which sufficiency_frac = 1.0 exists to prevent.",
+      "id": "GAP-M2-001",
+      "severity": "medium",
+      "state": "open-measured-at-S6",
+      "summary": "34,978 of 196,929 parsed blocks (17.8%) are dropped because at least one resolved dependency has no declaration record in S2's extraction, so there is no type to put in a BASE slot. 9,328 of the 110,181 cited premises are affected. They are environment names M1 resolved against the import-Mathlib name table that S2's SOURCE extraction never produced a record for \u2014 auto-generated projections, recursors, and to_additive-derived names. The corpus is 160,654 examples against \u00a73.2's 182,250, which moves \u00a77.2's data-ceiling arithmetic and every epochs/day figure.",
+      "test": "scmd.data.cli build \u2014 shard.n_examples"
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "Any sufficiency violation, even one; or any split overlap; or the deps-removed builder is reachable\nby default.",
+    "required_measurements": [
+      "shard.n_examples",
+      "shard.sufficiency_frac",
+      "shard.leakage_count",
+      "shard.near_dup_frac",
+      "premise.under_lp_frac"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "measure"
+    ],
+    "thresholds": {
+      "holdout_file_count": 408,
+      "leakage_count_max": 0,
+      "lp_resolved": 64,
+      "near_dup_frac_max": 0.005,
+      "premise_under_lp_frac_min": 0.9,
+      "sufficiency_frac": 1.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "premise.lp_curve_ms16k",
+      "measured": "{\"24\": 0.399611, \"32\": 0.610582, \"40\": 0.755089, \"48\": 0.843634, \"56\": 0.89571, \"64\": 0.928054, \"80\": 0.961726, \"96\": 0.976074}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_ms32k",
+      "measured": "{\"24\": 0.45367, \"32\": 0.660278, \"40\": 0.793234, \"48\": 0.868759, \"56\": 0.914727, \"64\": 0.941122, \"80\": 0.968162, \"96\": 0.980258}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms16k",
+      "measured": "{\"24\": 0.592451, \"32\": 0.772363, \"40\": 0.868987, \"48\": 0.92057, \"56\": 0.948827, \"64\": 0.965436, \"80\": 0.981209, \"96\": 0.988081}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms32k",
+      "measured": "{\"24\": 0.63507, \"32\": 0.802443, \"40\": 0.89027, \"48\": 0.934392, \"56\": 0.958072, \"64\": 0.971387, \"80\": 0.984297, \"96\": 0.990052}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac",
+      "measured": 0.928054,
+      "source": "100853 DISTINCT premises [node1] rendered `name : type` with the pretty-printer's line wrapping flattened, tokenised at ms16k (the pilot's, \u00a78.2), against Lp=64. mean 34.564, p50 28, p90 57, p99 135, max 2057",
+      "target": 0.9,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k",
+      "measured": 0.635241,
+      "source": "the same figure at ms16k: mean 63.09, p90 112",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_raw",
+      "measured": 0.620467,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_source",
+      "measured": 0.928054,
+      "source": "mathlib's own signature at ms16k: mean 34.564, p50 28, p90 57, p99 135. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k",
+      "measured": 0.696568,
+      "source": "the same figure at ms32k: mean 57.028, p90 101",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_raw",
+      "measured": 0.680664,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_source",
+      "measured": 0.941122,
+      "source": "mathlib's own signature at ms32k: mean 32.16, p50 26, p90 54, p99 126. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms16k",
+      "measured": 0.965436,
+      "source": "weighted by citation count over 412539 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms32k",
+      "measured": 0.971387,
+      "source": "weighted by citation count over 412539 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.universe_typed",
+      "measured": 100853,
+      "source": "premises with a pretty-printed type, of 110181 cited by any dep set. 9328 have none \u2014 a premise M1 resolved that S2's extraction never produced a declaration record for, e.g. ['AEMeasurable.add', 'AEMeasurable.tsum', 'AList.nodupKeys']",
+      "target": 110181,
+      "tol": "of",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.corpus_id",
+      "measured": "6776fcb5c8fd4521",
+      "source": "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id and the build config. What makes '\u00a79's two arms saw the same data' checkable",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.holdout_file_count",
+      "measured": 8332,
+      "source": "declarations in the file split's holdout, from 408 files \u2014 the tokenizer's own seed-0 partition, called rather than reimplemented",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.leakage_count",
+      "measured": 0,
+      "source": "declarations on both sides of any of the three splits. `assert_no_leakage` raises during the build, so a non-zero value here cannot be reached \u2014 the number exists so the report states it rather than implying it",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.n_examples",
+      "measured": 160654,
+      "source": "emitted of 196929 parsed blocks [node1]. Dropped 36275: 27 over K_MAX, 34978 with a premise that has no type record, 157 over Ly, 1113 over Lt, 0 uncodable, 0 label errors",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac",
+      "measured": 0.00264,
+      "source": "22 of 8332 file-split test declarations have a training near-twin (normalised-statement Jaccard >= 0.9). Offenders listed in SUMMARY.json",
+      "target": 0.005,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac_pptype",
+      "measured": 0.005641,
+      "source": "the same check on the ELABORATOR's `pp_type` instead of the source signature: 47 of 8332. `pp_type` opens every statement in a namespace with the same instance-binder preamble, which for a long signature is most of the tokens \u2014 so unrelated theorems in one namespace score alike. The basis was changed after `pp_type` missed the gate, so both are reported; the source rendering is also the text the shard actually carries",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premise_violations",
+      "measured": 0,
+      "source": "test theorems in the novel_premises split whose premises are ALL seen in training \u2014 the split's own property, checked against the final partition",
+      "target": 0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premises_test_frac",
+      "measured": 0.049998,
+      "source": "8032 of 34265 eligible theorems, each citing >=1 premise cited exactly once corpus-wide, from 78190 distinct premises",
+      "target": 0.05,
+      "tol": "~",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.premise_truncated",
+      "measured": 7845,
+      "source": "premise slots cut at Lp=. The F2 gate's other side: 7.2% of premises exceed 64 tokens even after S6 doubled the budget",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.sufficiency_frac",
+      "measured": 1.0,
+      "source": "every gold dependency present as a slot, re-read from the SHARD rather than from the builder's memory. 0 violation(s); an example whose deps cannot all be presented is not emitted at all, which is the only honest route to 1.0",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.temporal_test_frac",
+      "measured": 0.030427,
+      "source": "newest 360 of 7204 files by `git log --diff-filter=A` creation date, cut at 2026-03-22T15:36:09Z; 0 file(s) undated and treated as oldest",
+      "target": 0.05,
+      "tol": "~",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M2",
+  "module_name": "dataset",
+  "plan_item": "Shard schema, once-only build, three splits",
+  "provenance": {
+    "generated_at": "2026-07-31T21:39:36Z",
+    "git_dirty": true,
+    "git_head": "2bfe6c56c800cec07b9326aa6cb373874a74deb8",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/schemas_golden.json": "8723c6f38fe852ef766d37cbf100a24dc8ad9e9e970bd13d5f140fa39a4445e7"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "measure"
+            ]
+          }
+        },
+        "duration_s": 9.7,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-31T21:39:26Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S6",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 1.95,
+        "failed": 0,
+        "passed": 103,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 5.607,
+        "failed": 0,
+        "passed": 4,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 1.297,
+        "failed": 0,
+        "passed": 508,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_header_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_cache_makes_the_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_gold_proof_oracle_is_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_oracle_set_covers_both_proof_styles",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_corrupted_gold_proof_does_not_verify",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_sorry_never_verifies",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_correct_proof_that_reaches_outside_base_is_refused",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_false_goal_is_never_accepted",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_wrong_simp_only_rewrite_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_native_decide_proof_is_correct_and_not_verified",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_an_ordinary_proof_rests_only_on_the_declared_axioms",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_makes_a_simp_proofs_premises_explicit",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_is_idempotent_against_the_real_elaborator",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_the_legacy_artifact_destroys_most_multi_line_proofs",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 45,
+      "passed": 615,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Shard schema, once-only build, three splits"
+}

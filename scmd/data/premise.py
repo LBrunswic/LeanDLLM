@@ -1,0 +1,163 @@
+"""How a `BASE` slot is written. §5.2's `Lp`, and the F2 gate that decides it.
+
+§3 defines an instance as `(TARGET τ, BASE B = ⟨β₁ … β_K⟩)` where each `βᵢ` is a full Lean statement
+`name : type`. This module owns that rendering, because M2 decides *what* text is tokenised and M4
+decides only how — the division that keeps `scmd.tok` free of any opinion about the corpus.
+
+WHY THIS IS A GATE AND NOT A DETAIL
+───────────────────────────────────
+`Lp = 32` was sized in §5.2 from the MEAN statement length (28.9 tokens), which is the wrong
+statistic for a truncation budget: half of everything is above the mean by construction. GAP-F2-001
+records it. §5.3's whole claim is that "the only route to the right slot is through the type", so a
+premise whose type is cut off is a slot the pointer head cannot distinguish from any other cut-off
+slot — and it fails silently, as a model that learns to guess.
+
+The gate is `premise_under_lp_frac_min = 0.90`: if canonical rendering does not fit 90% of premises
+in 32 tokens, `Lp` moves to 40 and §5.4's throughput table is re-measured. Encoder cost is
+`K × Lp` = 2,048 tokens at 32 and 2,560 at 40, so this is a 25% change to the dominant term.
+
+THE PRETTY-PRINTER'S LINE BREAKS ARE NOT CONTENT
+────────────────────────────────────────────────
+`pp_type` arrives from the elaborator wrapped to a column width, and under the layout codec every
+one of those breaks costs a `↵<n>` token. They carry no information a premise slot needs — the slot
+is a type, not a listing — so `FLAT` normalises them away and `RAW` keeps them. Both are measured,
+because the difference is the cost of a rendering choice rather than a fact about mathlib, and a
+gate should not be met by a formatting decision nobody wrote down.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any, Final, Iterable, Sequence
+
+#: Collapse every whitespace run to one space. The pretty-printer's wrapping, undone.
+_WS: Final[re.Pattern[str]] = re.compile(r"\s+")
+
+#: The separator between a premise's name and its type. One space either side of the colon, as §3
+#: writes it and as the corpus writes it.
+SEP: Final[str] = " : "
+
+#: the elaborator's `pp_type`, line wrapping kept
+RAW: Final[str] = "raw"
+#: the elaborator's `pp_type`, wrapping flattened
+FLAT: Final[str] = "flat"
+#: the SOURCE signature — what mathlib wrote — with attributes and docstrings stripped
+SOURCE: Final[str] = "source"
+STYLES: Final[tuple[str, ...]] = (FLAT, RAW, SOURCE)
+
+#: The declaration keywords a source signature opens with. Dropped, because a `BASE` slot presents
+#: a fact and not a command: §3 writes `βᵢ` as `name : type`, and "theorem" in front of every one of
+#: 64 slots is 64 tokens spent saying the same thing.
+_KEYWORDS: Final[tuple[str, ...]] = ("theorem ", "lemma ", "def ", "abbrev ", "instance ",
+                                     "structure ", "class ", "inductive ", "opaque ", "axiom ",
+                                     "noncomputable def ", "protected theorem ", "private theorem ")
+
+
+def render_premise(name: str, pp_type: str, *, style: str = FLAT,
+                   stmt_source: str = "") -> str:
+    """`name : type`. `FLAT` (the default) undoes the pretty-printer's line wrapping.
+
+    The name is the RESOLVED full name, which is what the dep sets hold and what §5.3 presents. It
+    is deliberately not the abbreviated form the proof happens to write: a slot serves every
+    occurrence and cannot have two spellings (S5, GAP-M4-001).
+
+    `SOURCE` renders mathlib's own signature instead of the elaborator's type, and the difference is
+    not cosmetic — it is a factor of two. `pp_type` makes every implicit and every instance argument
+    explicit (`∀ {M : Type u_1} [inst : AddCommGroup M] [inst_1 : LinearOrder M] …`), which the
+    source writes as `[AddCommGroup M] [LinearOrder M]` in a binder list or not at all. §5.2 sized
+    `Lp = 32` against §3.2's mean of 28.9 tokens, and that 28.9 is a measurement of the SOURCE
+    statement — so `SOURCE` is the rendering the budget was actually written for.
+    """
+    if style not in STYLES:
+        raise ValueError(f"unknown premise style {style!r}; known: {STYLES}")
+    if style == SOURCE:
+        return _from_source(name, stmt_source or pp_type)
+    body = _WS.sub(" ", pp_type).strip() if style == FLAT else pp_type.strip()
+    return f"{name}{SEP}{body}"
+
+
+def _from_source(name: str, stmt_source: str) -> str:
+    """`name` plus the source signature's binders and type, keyword and own name removed.
+
+    The declaration's own name is dropped and the RESOLVED one put in its place: the source may
+    write `foo` under `namespace Bar`, and a slot that says `foo` names nothing the model can point
+    at. Everything after the name — binders, colon, type — is kept verbatim, wrapping flattened.
+    """
+    from scmd.lean.verify import strip_attributes
+
+    s = _WS.sub(" ", strip_attributes(stmt_source)).strip()
+    for kw in _KEYWORDS:
+        if s.startswith(kw):
+            s = s[len(kw):].lstrip()
+            break
+    # Drop the written name, whatever it was: up to the first whitespace or binder/colon opener.
+    k = 0
+    while k < len(s) and not s[k].isspace() and s[k] not in "(:{[⦃":
+        k += 1
+    rest = s[k:].lstrip()
+    if rest.startswith(":"):
+        return f"{name} {rest}"
+    return f"{name} {rest}" if rest else name
+
+
+@dataclass
+class LpStats:
+    """Counts for one `(style, tokenizer, Lp)` cell of the F2 table."""
+
+    n: int = 0
+    n_under: int = 0
+    n_tokens: int = 0
+    p50: int = 0
+    p90: int = 0
+    p95: int = 0
+    p99: int = 0
+    p_max: int = 0
+
+    @property
+    def frac_under(self) -> float:
+        return round(self.n_under / self.n, 6) if self.n else 1.0
+
+    @property
+    def mean(self) -> float:
+        return round(self.n_tokens / self.n, 3) if self.n else 0.0
+
+    def as_dict(self) -> dict[str, Any]:
+        d = dict(self.__dict__)
+        d["frac_under"] = self.frac_under
+        d["mean"] = self.mean
+        return d
+
+
+def _percentiles(lengths: Sequence[int]) -> dict[str, int]:
+    if not lengths:
+        return {"p50": 0, "p90": 0, "p95": 0, "p99": 0, "p_max": 0}
+    xs = sorted(lengths)
+    def q(p: int) -> int:
+        return xs[min(len(xs) - 1, int(len(xs) * p / 100))]
+    return {"p50": q(50), "p90": q(90), "p95": q(95), "p99": q(99), "p_max": xs[-1]}
+
+
+def measure_lp(premises: Iterable[tuple[str, tuple[str, str]]], tokenizer: Any, *, lp: int,
+               style: str = FLAT) -> LpStats:
+    """Token lengths of `name : type` over a premise universe.
+
+    `premises` is `(full_name, pp_type)` pairs — DISTINCT premises, not occurrences. The gate is
+    about whether a premise *can* be presented, and a premise cited a thousand times that does not
+    fit is one premise that does not fit; weighting by citation count would let the long tail of
+    rarely-used lemmas hide behind `Nat.succ_le_iff`. The occurrence-weighted figure is reported
+    beside it, because that is the one that predicts how often a TRAINING example carries a
+    truncated slot.
+    """
+    st = LpStats()
+    lengths: list[int] = []
+    for name, (pp_type, stmt_source) in premises:
+        n = len(tokenizer.encode(render_premise(name, pp_type, style=style,
+                                                stmt_source=stmt_source)))
+        st.n += 1
+        st.n_tokens += n
+        st.n_under += n <= lp
+        lengths.append(n)
+    for k, v in _percentiles(lengths).items():
+        setattr(st, k, v)
+    return st

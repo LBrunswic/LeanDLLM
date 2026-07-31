@@ -1,0 +1,246 @@
+"""Shard schema v1 — ragged `uint16` arrays on disk plus one JSON manifest.
+
+WHY NOT A DATAFRAME
+───────────────────
+node1 has numpy and torch and nothing else; pyarrow and duckdb are not going on the training host
+for the same reason `tokenizers` is not (§2.2's throughput figures are comparable only while the
+environment stays pinned by the project). A memmapped ragged array is three files and a length
+index, it opens in microseconds, and a dataloader worker pays no deserialisation at all.
+
+`V + K_MAX <= 32,832 < 65,536`, so every id fits `uint16` — which is the reason the layout is worth
+having: 182,250 examples of ~4,600 tokens is 1.7 GB at 2 bytes and 3.3 GB at 4.
+
+THE ONE NON-OBVIOUS CHOICE, AND IT IS LOAD-BEARING
+──────────────────────────────────────────────────
+A proof label stores `V + j` where `j` indexes **this example's dependency list**, NOT the BASE slot
+the premise will occupy. Slots are reshuffled every epoch (§7.1), so slot-indexed labels would mean
+re-tokenising 182,250 proofs a hundred times. Dep-indexed labels make the per-epoch relabel one
+gather: `slot_of[j]` is drawn once per example per epoch and applied to the label array.
+
+WHAT THE MANIFEST IS FOR
+────────────────────────
+`Lp`, `Lt`, `Ly`, `K_MAX` and `V` are recorded IN the manifest and checked on open. S6 moved `Lp`
+from 32 to 64 without a schema bump, and this is what makes that safe: a reader built for one budget
+refuses a shard built for another instead of silently reading 32 tokens of a 64-token slot. The
+version number would not have caught it — the format did not change, the geometry did.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final, Iterator, Sequence
+
+from scmd.common.ids import sha256_file
+from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, SHARD_SCHEMA, VOCAB_SIZES, out_dim)
+
+#: One row per example, so a reader can slice without parsing anything.
+ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "dep_index")
+MANIFEST: Final[str] = "manifest.json"
+
+
+class ShardError(ValueError):
+    """A shard cannot be read as written — wrong schema, wrong geometry, or a broken index."""
+
+
+@dataclass
+class ShardGeometry:
+    """The sequence budget a shard was built for. Checked on open, never inferred."""
+
+    vocab_size: int
+    lp: int = LP
+    lt: int = LT
+    ly: int = LY
+    k_max: int = K_MAX
+    d_max: int = D_MAX
+
+    def as_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+    def check(self) -> None:
+        if self.vocab_size not in VOCAB_SIZES:
+            raise ShardError(f"vocab_size {self.vocab_size} is not one of {VOCAB_SIZES}")
+        if out_dim(self.vocab_size, self.k_max) >= 65536:
+            raise ShardError(
+                f"V + K_MAX = {out_dim(self.vocab_size, self.k_max)} does not fit uint16; the "
+                "whole layout depends on that and a silent wrap would train on garbage")
+        for name, v in (("lp", self.lp), ("lt", self.lt), ("ly", self.ly), ("k_max", self.k_max)):
+            if v <= 0:
+                raise ShardError(f"{name} must be positive, got {v}")
+
+    def assert_current(self) -> None:
+        """Refuse a shard built for a different budget than this checkout's.
+
+        The failure this prevents: S6 moved `Lp` 32 -> 64 and the format did not change, so a
+        version check would have passed and a reader would have taken 32 tokens of a 64-token slot.
+        """
+        want = ShardGeometry(vocab_size=self.vocab_size)
+        for k in ("lp", "lt", "ly", "k_max", "d_max"):
+            if getattr(self, k) != getattr(want, k):
+                raise ShardError(
+                    f"shard was built with {k}={getattr(self, k)} and this checkout has "
+                    f"{getattr(want, k)}. Rebuild the shards or check out the matching commit; "
+                    "reading it anyway would silently truncate or over-read every example.")
+
+
+@dataclass
+class Manifest:
+    """Everything needed to reproduce a shard, and everything needed to refuse a wrong one."""
+
+    schema: int
+    corpus_id: str
+    tokenizer_id: str
+    geometry: ShardGeometry
+    n_examples: int
+    split: str
+    seed: int
+    #: `array name -> sha256`. What `shard_manifest_sha` in a checkpoint ultimately hashes.
+    array_sha: dict[str, str] = field(default_factory=dict)
+    #: free-form, additive-only — the v1 escape hatch (`scmd.common.schemas`).
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        d = dict(self.__dict__)
+        d["geometry"] = self.geometry.as_dict()
+        return d
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> Manifest:
+        if int(d.get("schema", -1)) != SHARD_SCHEMA:
+            raise ShardError(
+                f"shard schema {d.get('schema')} against this reader's {SHARD_SCHEMA}. There is no "
+                "best-effort path: a shard from another major is not partially readable.")
+        g = dict(d["geometry"])
+        return cls(schema=int(d["schema"]), corpus_id=d["corpus_id"],
+                   tokenizer_id=d["tokenizer_id"], geometry=ShardGeometry(**g),
+                   n_examples=int(d["n_examples"]), split=d["split"], seed=int(d["seed"]),
+                   array_sha=dict(d.get("array_sha") or {}), extra=dict(d.get("extra") or {}))
+
+
+@dataclass
+class Example:
+    """One training instance, before it becomes rows in five arrays.
+
+    `proof` holds `V + j` at a premise position, where `j` indexes `deps` — see the module
+    docstring. `premise` is the concatenation of the K rendered premise token sequences, and
+    `premise_len` says where each one ends, because they are ragged and padding them to `Lp` on
+    disk would cost 64 x Lp uint16 per example whether or not the slots are used.
+    """
+
+    decl: str
+    target: Sequence[int]
+    proof: Sequence[int]
+    premises: Sequence[Sequence[int]]
+    deps: Sequence[str]
+
+    def check(self, geom: ShardGeometry) -> None:
+        if len(self.target) > geom.lt:
+            raise ShardError(f"{self.decl}: target is {len(self.target)} tokens, Lt is {geom.lt}")
+        if len(self.proof) > geom.ly:
+            raise ShardError(f"{self.decl}: proof is {len(self.proof)} tokens, Ly is {geom.ly}")
+        if len(self.premises) > geom.k_max:
+            raise ShardError(f"{self.decl}: {len(self.premises)} premises, K_MAX is {geom.k_max}")
+        if len(self.premises) != len(self.deps):
+            raise ShardError(f"{self.decl}: {len(self.premises)} rendered vs {len(self.deps)} deps")
+        for i, p in enumerate(self.premises):
+            if len(p) > geom.lp:
+                raise ShardError(f"{self.decl}: premise {i} is {len(p)} tokens, Lp is {geom.lp}")
+        v = geom.vocab_size
+        for j in self.proof:
+            if j >= v + geom.k_max:
+                raise ShardError(f"{self.decl}: proof id {j} is past V + K_MAX")
+            if j >= v and (j - v) >= len(self.deps):
+                raise ShardError(
+                    f"{self.decl}: proof points at dep {j - v} of {len(self.deps)}. Labels are "
+                    "DEP-indexed, not slot-indexed — see the module docstring.")
+
+
+def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: Manifest,
+                geom: ShardGeometry) -> Manifest:
+    """Stream examples into the five arrays. O(1) memory in the number of examples."""
+    import numpy as np
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    geom.check()
+    buf: dict[str, list[int]] = {k: [] for k in ("target", "proof", "premise", "premise_len")}
+    off: dict[str, list[int]] = {k: [0] for k in ("target", "proof", "premise", "premise_len")}
+    decls: list[str] = []
+    n = 0
+    for ex in examples:
+        ex.check(geom)
+        decls.append(ex.decl)
+        buf["target"].extend(ex.target)
+        buf["proof"].extend(ex.proof)
+        for p in ex.premises:
+            buf["premise"].extend(p)
+            buf["premise_len"].append(len(p))
+        for k in ("target", "proof", "premise", "premise_len"):
+            off[k].append(len(buf[k]))
+        n += 1
+    for k, arr in buf.items():
+        np.asarray(arr, dtype=np.uint16).tofile(out / f"{k}.u16")
+        np.asarray(off[k], dtype=np.int64).tofile(out / f"{k}.off")
+    (out / "decls.txt").write_text("\n".join(decls) + ("\n" if decls else ""), encoding="utf-8")
+
+    manifest.n_examples = n
+    manifest.geometry = geom
+    manifest.array_sha = {p.name: sha256_file(p) for p in sorted(out.glob("*.u16"))}
+    manifest.array_sha.update({p.name: sha256_file(p) for p in sorted(out.glob("*.off"))})
+    (out / MANIFEST).write_text(json.dumps(manifest.as_dict(), indent=2, sort_keys=True) + "\n",
+                                encoding="utf-8")
+    return manifest
+
+
+class ShardReader:
+    """Memmapped, read-only, geometry-checked."""
+
+    def __init__(self, shard_dir: str | Path, *, check_geometry: bool = True):
+        import numpy as np
+
+        self.dir = Path(shard_dir)
+        mp = self.dir / MANIFEST
+        if not mp.is_file():
+            raise ShardError(f"no {MANIFEST} in {self.dir}")
+        self.manifest = Manifest.from_dict(json.loads(mp.read_text(encoding="utf-8")))
+        if check_geometry:
+            self.manifest.geometry.assert_current()
+        # `mmap` cannot map a zero-length file, and an empty shard is a real state — a split whose
+        # side happens to be empty, or a build that filtered everything. Falling back to an empty
+        # array keeps that a readable shard rather than a ValueError from three frames down.
+        self._a = {k: (np.memmap(self.dir / f"{k}.u16", dtype=np.uint16, mode="r")
+                       if (self.dir / f"{k}.u16").stat().st_size
+                       else np.empty(0, dtype=np.uint16))
+                   for k in ("target", "proof", "premise", "premise_len")}
+        self._o = {k: np.fromfile(self.dir / f"{k}.off", dtype=np.int64)
+                   for k in ("target", "proof", "premise", "premise_len")}
+        self.decls = (self.dir / "decls.txt").read_text(encoding="utf-8").split("\n")[:-1]
+        if len(self.decls) != self.manifest.n_examples:
+            raise ShardError(f"{len(self.decls)} decl ids against a manifest claiming "
+                             f"{self.manifest.n_examples}")
+
+    def __len__(self) -> int:
+        return self.manifest.n_examples
+
+    def _slice(self, key: str, i: int):
+        return self._a[key][self._o[key][i]:self._o[key][i + 1]]
+
+    def example(self, i: int) -> dict[str, Any]:
+        lens = self._slice("premise_len", i)
+        prem = self._slice("premise", i)
+        out, at = [], 0
+        for ln in lens:
+            out.append(prem[at:at + int(ln)])
+            at += int(ln)
+        return {"decl": self.decls[i], "target": self._slice("target", i),
+                "proof": self._slice("proof", i), "premises": out}
+
+    def verify_arrays(self) -> list[str]:
+        """Re-hash every array against the manifest. The determinism claim, checkable on disk."""
+        bad = []
+        for name, want in sorted(self.manifest.array_sha.items()):
+            got = sha256_file(self.dir / name)
+            if got != want:
+                bad.append(f"{name}: {got[:12]} against manifest {want[:12]}")
+        return bad

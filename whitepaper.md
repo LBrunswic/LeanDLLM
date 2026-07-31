@@ -545,6 +545,27 @@ Set from the measured percentiles: `Lp = 32` (premise slot; mean statement is 28
 Encoder sees 128 + 64×32 = 2,176 tokens/example; decoder 384. Proofs over 384 tokens (<1%) are dropped
 in the pilot and handled by block diffusion at scale-up.
 
+**`Lp = 32` was wrong and is now 64 — measured at S6, and it is the most expensive correction in
+this document.** A truncation budget cannot be sized from a mean: half of everything is above it.
+Over the 100,853 distinct premises any dependency set cites, rendered as mathlib's own signature and
+tokenised at ms16k, the fraction fitting in `Lp` tokens is **[m]**:
+
+| `Lp` | 24 | **32** | 40 | 48 | 56 | **64** | 80 |
+|---|---|---|---|---|---|---|---|
+| distinct premises | 0.400 | **0.611** | 0.755 | 0.844 | 0.896 | **0.928** | 0.962 |
+| weighted by citation | 0.592 | 0.772 | 0.869 | 0.921 | 0.949 | 0.965 | 0.981 |
+
+At 32, **39% of premises have their type truncated** — and §5.3's claim is that the only route to
+the right slot is through the type, so a truncated slot fails silently, as a model that learns to
+guess. 64 is the first value clearing the pre-registered 90%. The elaborator's `pp_type` rendering
+is a factor of two worse (0.201 at 32) because it makes every implicit and instance binder explicit;
+the source signature is what §3.2's 28.9 measured and what is adopted.
+
+Encoder length is therefore **128 + 64×64 = 4,224** tokens/example, not 2,176: the dominant term
+doubles. **§5.4's ms/step, epochs/day, peak-VRAM and the "100 epochs in 21.5 h" headline were all
+measured at 2,176 and are pending re-measurement at S9 on node1.** They are not corrected here
+because nothing outside a GPU run can correct them.
+
 **Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
 **0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
 tokenizer. R6's "<1%" holds at both vocabulary sizes and at the 3.40% longer tokenisation the S5
@@ -580,6 +601,13 @@ logit competition: the vocab head has 32,768 tied-embedding logits against 64 po
 by a different bilinear form, and nothing balances their scales at initialisation. Tracked as **R9**.
 
 ### 5.4 Configurations, measured on `node1`
+
+> **These figures were measured at `Lp = 32` and S6 moved `Lp` to 64 (§5.2).** Encoder length went
+> 2,176 → 4,224 tokens/example, so every `ms/step`, `ex/s`, `epoch`, `epochs/day` and `peak VRAM`
+> below — and the 2.39-day and 21.5-hour headlines that follow from them — are **superseded and
+> pending re-measurement at S9 on node1**. They are left in place, unaltered, because they are `[m]`
+> figures of a real run and this project does not edit those; what changed is the configuration they
+> describe. Parameter counts are unaffected: no dimension in the table depends on `Lp`.
 
 `K=64, Lp=32, Lt=128, Ly=384`; params counted, throughput measured, 182,250 examples/epoch **[m]**:
 

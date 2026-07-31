@@ -557,6 +557,38 @@ near_dup_frac_max = 0.005         # normalised-statement Jaccard >= 0.9 across s
 # to 40 and §5.4's throughput table is re-measured. Sizing Lp from the MEAN (28.9) was the error.
 premise_under_lp_frac_min = 0.90
 
+# DECIDED at S6, and the fallback this file named was not enough. Measured over the 100,853 distinct
+# premises any dep set cites, rendered as mathlib's own signature — the rendering §3.2's mean of
+# 28.9 tokens was measured on — and tokenised at ms16k, the pilot's [m]:
+#
+#     Lp        24     32     40     48     56     64     80     96
+#     distinct  .400   .611   .755   .844   .896   .928   .962   .976
+#     weighted  .592   .772   .869   .921   .949   .965   .981   .988
+#
+# `Lp = 32` gives 0.611 against the 0.90 above, and `Lp -> 40` — what this file said would happen —
+# gives 0.755. **`Lp` moves to 64**, the first value clearing the gate on the population the gate
+# names. The threshold itself does not move: it was met by changing the thing it measures, which is
+# what a gate is for.
+#
+# Three renderings were measured so the gate could not be met or missed by a formatting choice:
+# mathlib's own signature (0.611), the elaborator's `pp_type` flattened (0.201), and `pp_type` with
+# its line wrapping kept (0.201). `pp_type` is a factor of two worse because it makes every implicit
+# and every instance binder explicit. `SOURCE` is what §5.2 sized against and what S6 adopts; the
+# cross-check is that its mean of 34.564 at ms16k is §3.2's 28.948 rescaled by the tokenizers'
+# compression ratio (28.948 x 4.8094/3.8206 = 36.4).
+#
+# THE COST, WHICH IS NOT SMALL. Encoder length is `Lt + K x Lp`: the dominant term doubles from
+# 2,048 to 4,096 tokens per example. §5.4's ms/step, epochs/day, peak-VRAM and the pilot's "100
+# epochs in 21.5 h" were all measured at 2,176 total and are now PENDING re-measurement at S9 on
+# node1. They are marked as pending in §5.2 and §5.4 rather than left standing.
+#
+# The occurrence-weighted curve is reported beside the gated one and reaches 0.90 at Lp=48. It is
+# the better predictor of how often a TRAINING example carries a truncated slot, and it is NOT what
+# was pre-registered — the gate names premises, not citations. Choosing it after seeing that it
+# would have cost half as much is the move this project refuses (WR-20), so it is reported and not
+# gated.
+lp_resolved = 64
+
 [S7]
 module = "M2"
 title = "BM25 hard negatives, near-miss bank"
