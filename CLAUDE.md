@@ -8,35 +8,42 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0, S0b, S1, S2 green. `reports/SCOREBOARD.md` is
+Current state: **implementation in progress. S0, S0b, S1, S2, S3 green. `reports/SCOREBOARD.md` is
 authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**`WORK_REVIEW.md` audits the built work against that plan** — 20 findings against S2 and the
-in-flight S3, 13 open and **1 of those blocking** (WR-03, `canon.yield` unmeasured), each with the
-plan text it is measured against, a `Verify` command and a `Close by` clause. Read it before claiming
-a stage; close findings in the commit that carries the evidence, not by assertion. The two worth
-knowing before touching S3: **WR-17** — the gold oracle's only 200/200 runs predate the fix that made
-`axioms_ok` actually fire, so `gold_oracle` under the contract's three conjuncts is *unevaluated*,
-not passed — and **WR-18** — the lean-tier canonicalisation-idempotence check `pytest.skip`s itself,
-with no GAP id, in every session ever recorded. **There is no green lean-tier session for S3**; one
-such run closes WR-16, WR-17 and WR-18 together. Re-audit with the **`stage-audit`** skill
+**`WORK_REVIEW.md` audits the built work against that plan.** All 20 findings from the S2/S3 audit
+are CLOSED by evidence (`f7b676f`, `9085797`). Read it before claiming a stage, close findings in the
+commit that carries the evidence, and re-audit with the **`stage-audit`** skill
 (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
 clause was really satisfied rather than merely claimed.
 
-**Next action: S3 — dependency resolution, canonicalisation, ambient `A`, the two-stage verifier.**
-S2's corpus pass is done: all 8,169 files, 0 failures, 98 min at 16 workers, its records at
-`$data_root/corpus/extract_v2/records.jsonl` (675 MB, one JSON line per module, declarations with
-`spans[].used_constants`, `opens` and `prefix_source`). Re-derive its figures with
-`python -m scmd.lean.cli corpus-summary` — no Lean toolchain needed.
+**Next action: S4 — the tokenizer retrain that closes GAP-TOK-001.**
 
-**S3 does not read that file, and cannot.** Dependency resolution needs the per-atom `isBinder` flag
-from the infotree, which `records.jsonl` does not carry — retaining full infotrees corpus-wide was
-10.5 MB of JSON for a 55 KB source and was never an option. So `resolve-deps` re-runs all 8,169 files
-through the REPL, a second ~100-minute pass, and writes `$data_root/corpus/deps_v2/deps.jsonl`.
-*That* is S3's artifact, and `deps-summary` re-derives its figures with no Lean toolchain.
+S3 is done. Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON line per module, every
+theorem's resolved `deps`), re-derivable with `python -m scmd.lean.cli deps-summary` and no Lean
+toolchain. Headline figures, all **[m]**: mean `|deps|` **2.5955** against §3.2's v1 7.785, K=64
+coverage **0.99985**, zero-dependency **25.8%**, elaborator-confirmed **84.4%**, local hypotheses in
+`deps` **0**, gold-proof oracle **1.000** over 200 targets, canonicalisation yield **0.9333** with
+zero-dep 0.300 → 0.042 on that bucket.
 
-Four things S2 learned that S3 must not rediscover:
+Four things S3 learned that later stages must not rediscover:
+
+- **A dotted declaration NAME opens its own namespace.** `theorem Foo.b : True := a` resolves `a` to
+  `Foo.a`; `theorem b2` does not. 16.2% of mathlib declarations write part of the namespace into the
+  name, and reading the namespace as `full_name` minus `source_name` silently mis-resolves all of
+  them. `namespace_of` is `full_name` minus its LAST component.
+- **`Target.render` must preserve that prefix and the value separator.** Renaming to a bare
+  `scmd_target` moves the proof out of its namespace; and the separator is not always `:=` — it is
+  `=>` for equation-compiler alternatives and structure fields, `<|` for a piped value. `value_sep`
+  carries it verbatim.
+- **The cheap verifier stage may only reject what it can justify.** It has no `usedConstants`, so it
+  must defer on an ambiguous name; and its lexer must skip comments and dot-notation on a term, or it
+  rejects correct proofs for premises that exist only in prose.
+- **`verified` is three conjuncts.** `closed ∧ admissible ∧ axioms_ok`. `native_decide` is clean,
+  error-free and `sorry`-free, and only `#print axioms` sees it.
+
+Four things S2 learned, kept because they still bind:
 
 - **`infotree: "full"` is mandatory.** The cheaper `"original"` returns *zero* declarations: it filters
   out the `CommandInfo` declaration roots. There is no cheaper rung, so the "size ladder" question is
@@ -51,12 +58,15 @@ Four things S2 learned that S3 must not rediscover:
 - **`private` declarations are in the corpus** (2,736 of them), recovered via `privateToUserName?`.
   They are legitimate TARGETs and never premises — no other module can cite them — so §7's premise
   universe must filter on `is_private`.
-- **177 files do not elaborate cleanly under the REPL** and 40 more have failing decl dumps, mostly
-  heartbeat exhaustion: the REPL does not apply mathlib's lakefile `leanOptions`. That is S3's
-  problem, and `records.jsonl` names every one of them in `problems`.
+- **177 files do not elaborate cleanly under the REPL** and 40 more have failing decl dumps. NOT
+  heartbeat exhaustion — the lakefile sets no heartbeat option, and a 14-file sample contains zero.
+  It sets `pp.unicode.fun`, `autoImplicit false` and `maxSynthPendingDepth 3`, and re-applying those
+  fixes 6 of the 7 sampled files that had a real elaboration error; the other 7 of 14 fail only the
+  decl dump. `env_cache.declaration_context` re-applies all three, so S3's verifier is unaffected.
 
 §3.2's v1 corpus figures are a regex over source lines, not a count of declarations; §3.2 now carries
-a v2 table beside them and `gates.toml` records why the header floor moved. Measured pool throughput
+v2 tables beside them for both the corpus counts and `|deps|`, and `gates.toml` records every gate
+that has moved, removals included. Measured pool throughput
 on node1: 15.09× at 24 workers, ~0.74 GB marginal Pss per worker — CPU-bound, not RAM-bound.
 `whitepaper.md` is v1.1 and is being amended to v1.2 as each stage measures a correction (v1.1 will
 be preserved at `references/whitepaper.v1.1.orig.md`, as v1.0 already is). No `[m]` figure is ever

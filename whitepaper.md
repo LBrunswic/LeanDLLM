@@ -309,9 +309,20 @@ because a proof that only elaborates under `set_option maxHeartbeats 400000 in` 
 without its prefix.
 
 Two limits of the v2 pass, recorded rather than smoothed over: **177 of 8,169 files do not elaborate
-cleanly** under the REPL (mostly heartbeat exhaustion — the REPL does not apply mathlib's lakefile
-`leanOptions`), and **40 files' declaration dumps fail**. Together they cost 8 theorem headers and
-are S3's problem, not S2's.
+cleanly** under the REPL, and **40 files' declaration dumps fail**. Together they cost 8 theorem
+headers.
+
+**S3 measured why, and the S2-era guess was wrong.** That parenthetical used to read "mostly heartbeat
+exhaustion". mathlib's `lakefile.lean` sets no heartbeat option at all — it sets `pp.unicode.fun`,
+`autoImplicit false` and `maxSynthPendingDepth 3` — and a 14-file sample of the non-elaborating set
+contains **zero** heartbeat failures **[m]**. What it does contain: 7 of 14 produce no elaboration
+error at all and fail only the *declaration dump* (the flag requires both), and of the 7 with a real
+error, **6 elaborate cleanly once mathlib's own `leanOptions` are re-applied**. `maxSynthPendingDepth`
+is the load-bearing one — Lean's default is 1, mathlib needs 3, and without it real declarations fail
+with "failed to synthesize instance of type class". So the *cause* was named correctly (the REPL reads
+a file, not a lake target, and inherits none of its options) and the *mechanism* was not.
+`scmd/lean/env_cache.py` re-applies all three, which is why S3's verifier is unaffected; the corpus
+pass's `run_file` path still is, and that is a known and bounded 2.1% of files.
 
 Token lengths under the SCMD tokenizer (§4) **[m]**:
 
