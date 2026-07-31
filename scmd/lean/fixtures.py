@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from scmd.common import ids, rng
+from scmd.lean.corpus import CORPUS_SUBDIR
 from scmd.lean.extract import (Decl, FileExtract, dump_module_decls, extract_from_reply,
                                module_name_of, prune_infotree)
 from scmd.lean.repl import ReplPoisoned, ReplSession
@@ -357,7 +358,7 @@ def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
     inside the 2–30 KB filter, none of them individually heavy. That is the same fact
     `recycle_after_rss_gb` encodes in the corpus pool, and this is the same 3.0 GB bound.
     """
-    files = sorted(Path(mathlib_root).joinpath("Mathlib").rglob("*.lean"))
+    files = sorted(Path(mathlib_root).joinpath(CORPUS_SUBDIR).rglob("*.lean"))
     files = [f for f in files if 2_000 < f.stat().st_size < 30_000]
     files.sort(key=lambda p: ids.sha256_str(f"{seed}:{p}"))
     limit = int(recycle_rss_gb * 2**30)

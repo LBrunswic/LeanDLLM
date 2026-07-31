@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from scmd.common.paths import load_host_config, validate
-from scmd.lean.corpus import DEFAULT_RECYCLE_AFTER_FILES
+from scmd.lean.corpus import CORPUS_SUBDIR, DEFAULT_RECYCLE_AFTER_FILES
 from scmd.lean.pool import Job, PoolConfig, ReplPool, probe_worker_pss, recommend_workers
 from scmd.lean.repl import LeanPaths, ReplSession, available, lean_path, repl_revision, verify_pins
 
@@ -243,7 +243,8 @@ def cmd_canon_corpus(args: argparse.Namespace) -> int:
     """
     from scmd.lean.ambient import NameUniverse
     from scmd.lean.canon import canon_measurements
-    from scmd.lean.corpus import (canon_targets, canonicalise_corpus, summarise_canon)
+    from scmd.lean.corpus import (CANON_DIR, DEPS_DIR, EXTRACT_DIR, canon_targets,
+                                  canonicalise_corpus, summarise_canon)
 
     paths, cfg = _paths(args)
     names = _env_names_path(args, cfg)
@@ -253,13 +254,13 @@ def cmd_canon_corpus(args: argparse.Namespace) -> int:
     universe = NameUniverse.load(names)
 
     corpus = Path(cfg.corpus_root)
-    records = Path(args.records) if args.records else corpus / "extract_v2" / "records.jsonl"
-    deps = Path(args.deps) if args.deps else corpus / "deps_v3" / "deps.jsonl"
+    records = Path(args.records) if args.records else corpus / EXTRACT_DIR / "records.jsonl"
+    deps = Path(args.deps) if args.deps else corpus / DEPS_DIR / "deps.jsonl"
     for p in (records, deps):
         if not p.is_file():
             print(f"missing input: {p}", file=sys.stderr)
             return 2
-    out_dir = Path(args.out) if args.out else corpus / "canon_v1"
+    out_dir = Path(args.out) if args.out else corpus / CANON_DIR
 
     print(f"records:  {records}\ndeps:     {deps}\nout:      {out_dir / 'canon.jsonl'}",
           file=sys.stderr)
@@ -377,9 +378,11 @@ def _corpus_dir(args: argparse.Namespace, cfg: Any) -> Path:
     `/data/scmd/corpus/...` on node1 and to the laptop's secondary NVMe here — and neither path can
     be committed, because neither is inside the repo tree.
     """
+    from scmd.lean.corpus import EXTRACT_DIR
+
     if args.out:
         return Path(args.out)
-    return Path(cfg.corpus_root) / "extract_v2"
+    return Path(cfg.corpus_root) / EXTRACT_DIR
 
 
 def cmd_extract_corpus(args: argparse.Namespace) -> int:
@@ -397,7 +400,7 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     records = out_dir / "records.jsonl"
 
     files = corpus_files(paths.mathlib_root)
-    print(f"corpus: {len(files)} files under {Path(paths.mathlib_root) / 'Mathlib'}\n"
+    print(f"corpus: {len(files)} files under {Path(paths.mathlib_root) / CORPUS_SUBDIR}\n"
           f"out:    {records}\n"
           f"pool:   {args.workers} workers, warm=none, recycle every {args.recycle} files",
           flush=True)
@@ -483,10 +486,56 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     return 0
 
 
+def _preserve_run_block(summary_path: Path, stats: Any) -> dict[str, Any]:
+    """Keep the ORIGINAL run's stats when a resumed pass had nothing left to do.
+
+    `make report-S3` starts with `make deps`, and `resolve-deps` is resumable by design — so on a
+    complete corpus the second invocation attempts zero files and returns a `RunStats` of all
+    zeroes. Writing that over `SUMMARY.json` would replace the record of the pass that actually
+    happened (its wall time, crashes, timeouts, retries) with the record of the no-op that checked
+    it was already done, and the loss would be invisible: `summarise_deps` re-reads `deps.jsonl`, so
+    every measurement would be identical and only the provenance would have gone.
+
+    Regenerating a report must not be able to destroy the evidence for it.
+    """
+    fresh = stats.as_dict()
+    if stats.n_attempted or not summary_path.is_file():
+        return fresh
+    try:
+        prior = json.loads(summary_path.read_text(encoding="utf-8")).get("run")
+    except (OSError, ValueError):
+        return fresh
+    if not isinstance(prior, dict) or not prior:
+        return fresh
+    print(f"resume found {stats.n_skipped_resume} file(s) already recorded and attempted none; "
+          f"keeping the original run block in {summary_path.name}", file=sys.stderr)
+    return {**prior, "reverified_no_op": fresh}
+
+
+def cmd_corpus_path(args: argparse.Namespace) -> int:
+    """Print where a corpus pass writes, resolved through `corpus.ARTIFACT_DIRS`.
+
+    It exists so the `Makefile` does not have to spell a versioned directory name. `report-S3` used
+    to interpolate `'deps_v2'` as a literal, which meant the recipe that regenerates the S3 report
+    read a different artifact from the one the committed report was made from — the working rule
+    *"reports are generated, never written"* pointing at the wrong file (WR-21).
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    cfg = load_host_config(args.host or None)
+    if args.key not in ARTIFACT_DIRS:
+        print(f"unknown artifact {args.key!r}; known: {', '.join(sorted(ARTIFACT_DIRS))}",
+              file=sys.stderr)
+        return 2
+    p = Path(cfg.corpus_root) / ARTIFACT_DIRS[args.key]
+    print(p / args.file if args.file else p)
+    return 0
+
+
 def cmd_resolve_deps(args: argparse.Namespace) -> int:
     """S3's gate measurement: source-level dependencies for every proof in the corpus."""
     from scmd.lean.ambient import NameUniverse
-    from scmd.lean.corpus import (corpus_files, deps_measurements, resolve_deps_corpus,
+    from scmd.lean.corpus import (DEPS_DIR, corpus_files, deps_measurements, resolve_deps_corpus,
                                   summarise_deps)
 
     paths, cfg = _paths(args)
@@ -495,7 +544,7 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     if not names.is_file():
         print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
         return 2
-    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "corpus" / "deps_v2"
+    out_dir = Path(args.out) if args.out else Path(cfg.corpus_root) / DEPS_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "deps.jsonl"
 
@@ -514,8 +563,9 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
     summary = summarise_deps(records)
     ms = deps_measurements(summary, _gate_thresholds("S3"))
+    run_block = _preserve_run_block(out_dir / "SUMMARY.json", stats)
     (out_dir / "SUMMARY.json").write_text(
-        json.dumps({"run": stats.as_dict(), "summary": summary.as_dict(), "measurements": ms,
+        json.dumps({"run": run_block, "summary": summary.as_dict(), "measurements": ms,
                     "host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
                     "repl_commit": cfg.lean.repl_commit,
                     "env_names": str(names)}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -530,11 +580,17 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
 
 
 def cmd_deps_summary(args: argparse.Namespace) -> int:
-    """Re-derive S3's dependency figures from `deps.jsonl`. Pure re-read, no Lean."""
-    from scmd.lean.corpus import deps_measurements, summarise_deps
+    """Re-derive S3's dependency figures from `deps.jsonl`. Pure re-read, no Lean.
+
+    This is the command `CLAUDE.md` names as S3's toolchain-free re-derivation, so its default is the
+    one thing about it that has to be right: it reads `DEPS_DIR`, and `DEPS_DIR` is what the report
+    was generated from. It defaulted to the superseded `deps_v2` until WR-21, where it disagreed with
+    the committed report in the fourth significant figure and printed PASS on every row anyway.
+    """
+    from scmd.lean.corpus import DEPS_DIR, deps_measurements, summarise_deps
 
     cfg = load_host_config(args.host or None)
-    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "corpus" / "deps_v2"
+    out_dir = Path(args.out) if args.out else Path(cfg.corpus_root) / DEPS_DIR
     records = out_dir / "deps.jsonl"
     if not records.is_file():
         print(f"no records at {records}. Run `resolve-deps` first.", file=sys.stderr)
@@ -614,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="pool size. node1 measured 11.56x at 16 and 15.09x at 24, ~0.74 GB "
                          "marginal Pss each — CPU-bound, not RAM-bound")
     ec.add_argument("--limit", type=int, default=0, help="attempt only the first N pending files")
-    ec.add_argument("--out", default="", help="override the output dir ($data_root/corpus/extract_v2)")
+    ec.add_argument("--out", default="", help="output dir (default `corpus-path extract`)")
     ec.add_argument("--no-resume", action="store_true",
                     help="re-extract modules already present in records.jsonl (appends duplicates; "
                          "`summarise` keeps the last per module)")
@@ -649,10 +705,15 @@ def main(argv: list[str] | None = None) -> int:
     en.add_argument("--names", default="", help="output TSV ($data_root/lean/env_names_v1.tsv)")
     en.set_defaults(func=cmd_env_names)
 
+    cp = sub.add_parser("corpus-path", help="resolve a corpus artifact dir (the Makefile uses this)")
+    cp.add_argument("key", help="extract | deps | deps-superseded | canon")
+    cp.add_argument("--file", default="", help="append this filename, e.g. measurements.json")
+    cp.set_defaults(func=cmd_corpus_path)
+
     rd = sub.add_parser("resolve-deps", help="source-level deps for every proof (S3's gate)")
     rd.add_argument("-w", "--workers", type=int, default=16)
     rd.add_argument("--limit", type=int, default=0)
-    rd.add_argument("--out", default="", help="output dir ($data_root/corpus/deps_v2)")
+    rd.add_argument("--out", default="", help="output dir (default `corpus-path deps`)")
     rd.add_argument("--names", default="", help="the name table from `env-names`")
     rd.add_argument("--no-resume", action="store_true")
     rd.add_argument("--recycle", type=int, default=DEFAULT_RECYCLE_AFTER_FILES)
@@ -686,9 +747,9 @@ def main(argv: list[str] | None = None) -> int:
     cc = sub.add_parser("canon-corpus", help="canonicalise every whole-proof automation call (S3/S5)")
     cc.add_argument("-w", "--workers", type=int, default=8)
     cc.add_argument("--limit", type=int, default=0, help="first N files only, for a smoke test")
-    cc.add_argument("--records", default="", help="S2 records.jsonl (default $corpus_root/extract_v2)")
-    cc.add_argument("--deps", default="", help="S3 deps.jsonl (default $corpus_root/deps_v3)")
-    cc.add_argument("--out", default="", help="output dir ($corpus_root/canon_v1)")
+    cc.add_argument("--records", default="", help="S2 records.jsonl (default `corpus-path extract`)")
+    cc.add_argument("--deps", default="", help="S3 deps.jsonl (default `corpus-path deps`)")
+    cc.add_argument("--out", default="", help="output dir (default `corpus-path canon`)")
     cc.add_argument("--names", default="", help="the name table from `env-names`")
     cc.add_argument("--no-resume", action="store_true")
     cc.add_argument("--progress-every", type=int, default=50)

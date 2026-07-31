@@ -65,6 +65,33 @@ log = get("scmd.lean.corpus")
 #: this run is compared against.
 CORPUS_SUBDIR = "Mathlib"
 
+#: Where each corpus pass writes, under `$data_root/corpus/`. Resolved HERE and nowhere else — the
+#: CLI defaults, the `Makefile` recipes and the docs all read these, because when they were three
+#: independent string literals they drifted: WR-21 found `deps-summary` and `make report-S3` both
+#: defaulting to `deps_v2` after the pass had been re-run into `deps_v3`, and every gate row still
+#: printed PASS because the drift was in the fourth significant figure.
+#:
+#: The version suffix is load-bearing. `deps_v2` is the PRE-namespace-fix pass, from before
+#: `namespace_of` was corrected to drop only the LAST component of a dotted declaration name; it is
+#: kept on both hosts as the baseline that correction is measured against, and it must never be what
+#: an unargumented command reads. `DEPS_DIR` is the authoritative one and is what `reports/S3-M1-lean.md`
+#: carries.
+EXTRACT_DIR = "extract_v2"
+DEPS_DIR = "deps_v3"
+CANON_DIR = "canon_v1"
+
+#: The superseded dependency pass. Named so that `--out $(corpus-path deps-superseded)` is how you
+#: ask for it, rather than a bare string that reads like the current one.
+SUPERSEDED_DEPS_DIR = "deps_v2"
+
+#: `corpus-path <key>` resolves through this, so a new artifact directory is one line here.
+ARTIFACT_DIRS = {
+    "extract": EXTRACT_DIR,
+    "deps": DEPS_DIR,
+    "deps-superseded": SUPERSEDED_DEPS_DIR,
+    "canon": CANON_DIR,
+}
+
 #: The §3.2 BASELINE, reproduced in SHAPE. A `theorem`/`lemma` keyword at the start of a line, after
 #: the usual modifiers. Over the same 8,169 files it yields 183,730 against §3.2's published 183,683;
 #: the +47 is unattributed, because the original script is not in this repo (`tools/measure/` is

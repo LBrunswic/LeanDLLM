@@ -785,3 +785,116 @@ def test_both_baselines_travel_with_the_record(tmp_path):
     assert r["n_header_regex_uncommented"] == 1
     s = summarise([r])
     assert s.regex_headers == 2 and s.regex_headers_uncommented == 1
+
+
+# ══ artifact directories: one constant, three readers (WR-21) ════════════════════════════════════
+#
+# `deps-summary` is the command CLAUDE.md names as S3's toolchain-free re-derivation, and `make
+# report-S3` is the recipe behind "reports are generated, never written". Both defaulted to
+# `deps_v2` — the pre-namespace-fix pass — after the corpus had been re-run into `deps_v3`. Nothing
+# failed: every gate row still printed PASS, because the drift was in the fourth significant figure.
+# That is the failure this project's re-derivability discipline exists to prevent, so the defaults
+# now resolve through `corpus.ARTIFACT_DIRS` and these tests keep them from splitting apart again.
+
+
+class _Cfg:
+    """The only attribute the path-resolving commands read."""
+
+    def __init__(self, root: Path):
+        self.corpus_root = Path(root)
+
+
+def test_deps_summary_defaults_to_the_authoritative_pass(tmp_path, monkeypatch, capsys):
+    """The default is behaviourally pinned, not just spelled correctly in a constant."""
+    import argparse
+
+    from scmd.lean import cli
+    from scmd.lean.corpus import DEPS_DIR
+
+    monkeypatch.setattr(cli, "load_host_config", lambda *_a, **_k: _Cfg(tmp_path))
+    rc = cli.cmd_deps_summary(argparse.Namespace(host="", out="", write=False))
+
+    # No artifact is present, so the command reports the path it looked for — which is the assertion.
+    assert rc == 2
+    looked_for = capsys.readouterr().err
+    assert str(tmp_path / DEPS_DIR / "deps.jsonl") in looked_for
+    assert "deps_v2" not in looked_for, "the superseded pre-namespace-fix pass is not the default"
+
+
+def test_corpus_path_resolves_every_artifact_and_rejects_an_unknown_one(tmp_path, monkeypatch,
+                                                                       capsys):
+    import argparse
+
+    from scmd.lean import cli
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    monkeypatch.setattr(cli, "load_host_config", lambda *_a, **_k: _Cfg(tmp_path))
+    for key, name in ARTIFACT_DIRS.items():
+        rc = cli.cmd_corpus_path(argparse.Namespace(host="", key=key, file="measurements.json"))
+        assert rc == 0
+        assert capsys.readouterr().out.strip() == str(tmp_path / name / "measurements.json")
+
+    rc = cli.cmd_corpus_path(argparse.Namespace(host="", key="deps_v3", file=""))
+    assert rc == 2, "a directory NAME is not a key; the key is what the Makefile may spell"
+
+
+def test_no_versioned_artifact_dir_is_written_twice_in_the_source():
+    """The names live in `corpus.py`. Anywhere else they are a copy waiting to go stale.
+
+    Exact-match on the literal, so the WR-21 post-mortems in the `cli.py` docstrings — which have to
+    say `deps_v2` to be about anything — are prose, not a second definition.
+    """
+    import ast
+
+    from scmd.common.paths import repo_root
+    from scmd.lean import corpus as corpus_mod
+
+    # Scoped to the VERSIONED names. `CORPUS_SUBDIR` is excluded deliberately: "Mathlib" is also a
+    # module-name anchor (`extract.py`'s package list), so matching it flags prose-equivalent uses
+    # that are not copies of this constant at all. The drift hazard is the version suffix.
+    names = set(corpus_mod.ARTIFACT_DIRS.values())
+    home = Path(corpus_mod.__file__).resolve()
+    offenders = []
+    for py in sorted((repo_root() / "scmd").rglob("*.py")) + \
+            sorted((repo_root() / "tools").rglob("*.py")):
+        if py.resolve() == home:
+            continue
+        for node in ast.walk(ast.parse(py.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and node.value in names:
+                offenders.append(f"{py.relative_to(repo_root())}:{node.lineno} {node.value!r}")
+    assert offenders == [], "import the constant from scmd.lean.corpus instead:\n" + \
+                            "\n".join(offenders)
+
+
+def test_the_makefile_asks_the_cli_where_the_artifacts_are():
+    """`make report-S3` has to regenerate the report that is COMMITTED, or the rule is decorative."""
+    from scmd.common.paths import repo_root
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    mk = (repo_root() / "Makefile").read_text(encoding="utf-8")
+    for name in ARTIFACT_DIRS.values():
+        assert name not in mk, f"Makefile spells {name!r}; use `cli corpus-path` so it cannot drift"
+    assert "corpus-path deps --file measurements.json" in mk
+    assert "corpus-path extract --file measurements.json" in mk
+
+
+def test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact(tmp_path):
+    """`make report-S3` runs `make deps` first. That must not cost the provenance."""
+    from scmd.lean.cli import _preserve_run_block
+
+    p = tmp_path / "SUMMARY.json"
+    real = {"n_attempted": 8169, "n_failed": 0, "wall_s": 4021.7,
+            "pool": {"crashes": 2, "timeouts": 1}}
+    p.write_text(json.dumps({"run": real, "summary": {}}), encoding="utf-8")
+
+    noop = RunStats(n_requested=8169, n_skipped_resume=8169)
+    kept = _preserve_run_block(p, noop)
+    assert kept["wall_s"] == 4021.7 and kept["pool"]["crashes"] == 2
+    assert kept["reverified_no_op"]["n_attempted"] == 0, "the no-op is recorded, not silently dropped"
+
+    # A run that actually did work is the authority on itself.
+    did_work = RunStats(n_requested=8169, n_attempted=12, n_records=12)
+    assert _preserve_run_block(p, did_work) == did_work.as_dict()
+
+    # Nothing to preserve, no crash.
+    assert _preserve_run_block(tmp_path / "absent.json", noop) == noop.as_dict()

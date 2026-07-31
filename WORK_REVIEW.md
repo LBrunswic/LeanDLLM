@@ -9,7 +9,10 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on both hosts, and the source. Every `Verify` command below was executed verbatim during
 this pass — including all 20 inherited from the second edition, every one of which still reproduces.
 
-**Standing: 26 findings · 5 open (none blocking) · 1 partial · 20 closed.**
+**Standing: 26 findings · 4 open (none blocking) · 1 partial · 21 closed.**
+**Worked since this edition shipped:** **WR-21 CLOSED** — the artifact directory names are one
+constant, the `Makefile` asks the CLI where they are, `deps-summary` re-derives the committed report
+row for row, and four tests keep the three readers from splitting apart again.
 **Freshness:** re-derived at **16:50 UTC** against `ca227b5`. The tree moved twice during this pass:
 `d671d40` (canon-corpus driver) at 16:31 and `ca227b5` (job chunking) at ~16:37, both wip commits on
 the canonicalisation driver WR-03's remainder needs. Neither carries a test session; the S3
@@ -1063,7 +1066,7 @@ moment to pre-register strict bounds — before it runs.
 ---
 
 ### WR-21
-**The documented re-derivation and `make report-S3` both read the superseded `deps_v2`.** · MAJOR · S3 · OPEN
+**The documented re-derivation and `make report-S3` both read the superseded `deps_v2`.** · MAJOR · S3 · **CLOSED**
 
 `CLAUDE.md:23-24`: *"Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON line per module,
 every theorem's resolved `deps`), **re-derivable with `python -m scmd.lean.cli deps-summary`** and no
@@ -1115,6 +1118,56 @@ or, better, a single resolved constant so the three cannot drift apart again —
 `tools/scoreboard.py verify` to confirm the report the recipe now produces is the report that is
 committed. If `deps_v2` is being kept deliberately as the pre-fix baseline, say so where it lives and
 make the default explicit rather than positional.
+
+**Closed on the second option, which is the one that cannot recur.** The names now live in exactly
+one place — `corpus.ARTIFACT_DIRS`, beside `CORPUS_SUBDIR` — and `cmd_deps_summary`,
+`cmd_resolve_deps`, `cmd_extract_corpus` and `cmd_canon_corpus` all read it. `SUPERSEDED_DEPS_DIR`
+answers the finding's last sentence: `deps_v2` is kept deliberately, it is named as superseded where
+it is defined, and it is reachable only as `corpus-path deps-superseded`, never as a default.
+
+The `Makefile` no longer spells a versioned directory at all. `report-S2` and `report-S3` interpolate
+`python -m scmd.lean.cli corpus-path {extract,deps} --file measurements.json`, so the recipe and the
+CLI cannot disagree — there is nothing left for them to disagree about.
+
+Re-derivation now reproduces the committed report exactly, every row:
+
+```
+$ python -m scmd.lean.cli deps-summary | tail -12
+  PASS deps.mean_v2                         2.5955 <= 7.785
+  PASS deps.mean_drift                      0.6666 < 0.75
+  PASS deps.k64_coverage_v2                0.99985 >= 0.99614
+  PASS deps.zero_frac_v2                  0.258092 >= 0.112093
+  PASS deps.local_hyps_in_deps                   0 <= 0
+  PASS deps.confirmed_frac_tactic            0.844 >= 0.8
+  PASS deps.over_count_v1                    17183 — report-only
+  PASS deps.distinct_premises               110181 — report-only
+  PASS deps.proofs                          182904 — report-only
+  PASS deps.files_ok                          7995 — report-only
+  PASS deps.self_recursive                     958 — report-only
+```
+
+Read that against the finding's own table: every value is now the right-hand column
+(`reports/S3-M1-lean.md`), and none is the left-hand one. The four report-only counts that used to
+differ — 17183/110181/7995/958 against v2's 17158/109188/7996/910 — agree exactly.
+
+Four tests hold it there, and two of them would have caught the original defect:
+`test_deps_summary_defaults_to_the_authoritative_pass` pins the default behaviourally (it asserts on
+the path the command reports looking for, and that `deps_v2` is not it);
+`test_no_versioned_artifact_dir_is_written_twice_in_the_source` walks the AST of everything under
+`scmd/` and `tools/` and fails on any exact-match literal of a versioned directory outside
+`corpus.py`; `test_the_makefile_asks_the_cli_where_the_artifacts_are` does the same for the
+`Makefile`; and `test_corpus_path_resolves_every_artifact_and_rejects_an_unknown_one` checks the
+resolver, including that a directory *name* is not accepted as a key.
+
+**One thing the finding did not ask for, found while closing it.** `make report-S3` begins with
+`make deps`, and `resolve-deps` is resumable — so on a complete corpus the second invocation
+attempts zero files and returns an all-zero `RunStats`, which `cmd_resolve_deps` then wrote straight
+over `SUMMARY.json`'s `run` block. Every measurement would have been identical, because
+`summarise_deps` re-reads `deps.jsonl` — so regenerating the report would have silently destroyed
+the record of the pass that produced it (wall time, crashes, timeouts, retries) and nothing would
+have looked wrong. `_preserve_run_block` keeps the original and files the no-op under
+`reverified_no_op`; `test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact`
+covers all three branches. Regenerating a report must not be able to destroy the evidence for it.
 
 ---
 
