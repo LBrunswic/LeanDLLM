@@ -235,6 +235,60 @@ def cmd_canon_fixtures(args: argparse.Namespace) -> int:
     return 0 if info["n_targets"] >= args.n // 2 else 1
 
 
+def cmd_canon_corpus(args: argparse.Namespace) -> int:
+    """§3.1 mitigation 1 over the whole corpus — the S3 deliverable deferred to S5.
+
+    Targets come from a JOIN over S2's `records.jsonl` and S3's `deps.jsonl`, so this pass elaborates
+    only what it has to: 10,846 canonicalisation attempts, not 8,169 files of re-extraction.
+    """
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.canon import canon_measurements
+    from scmd.lean.corpus import (canon_targets, canonicalise_corpus, summarise_canon)
+
+    paths, cfg = _paths(args)
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        return 2
+    universe = NameUniverse.load(names)
+
+    corpus = Path(cfg.corpus_root)
+    records = Path(args.records) if args.records else corpus / "extract_v2" / "records.jsonl"
+    deps = Path(args.deps) if args.deps else corpus / "deps_v3" / "deps.jsonl"
+    for p in (records, deps):
+        if not p.is_file():
+            print(f"missing input: {p}", file=sys.stderr)
+            return 2
+    out_dir = Path(args.out) if args.out else corpus / "canon_v1"
+
+    print(f"records:  {records}\ndeps:     {deps}\nout:      {out_dir / 'canon.jsonl'}",
+          file=sys.stderr)
+    targets = canon_targets(records, deps)
+    n = sum(len(v) for v in targets.values())
+    print(f"targets:  {n} over {len(targets)} file(s)", file=sys.stderr)
+
+    stats = canonicalise_corpus(paths, out_dir, universe, targets=targets, workers=args.workers,
+                                limit=args.limit, resume=not args.no_resume,
+                                progress_every=args.progress_every,
+                                on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+    (out_dir / "RUN.json").write_text(json.dumps(stats.as_dict(), indent=2, sort_keys=True) + "\n",
+                                      encoding="utf-8")
+    summary = summarise_canon(out_dir / "canon.jsonl")
+    ms = canon_measurements(summary, _gate_thresholds("S3"),
+                            n_bare=sum(1 for v in targets.values() for r in v if r["bare"]))
+    (out_dir / "measurements.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    print("\n\u2500\u2500 canonicalisation \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")
+    for k, v in summary.as_dict().items():
+        print(f"  {k:22s} {v}")
+    print("\n\u2500\u2500 measurements \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:24s} {m['measured']!s:>10s} "
+              f"{m['tol']} {m['target']}")
+    print(f"\nwrote {out_dir / 'measurements.json'}")
+    return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
+
+
 def cmd_s3_measure(args: argparse.Namespace) -> int:
     """`verify.gold_oracle` and `canon.yield` — the two S3 measurements the corpus pass cannot give.
 
@@ -628,6 +682,17 @@ def main(argv: list[str] | None = None) -> int:
     sm.add_argument("--rss-gb", type=float, default=6.0, help="recycle a session past this Pss")
     sm.add_argument("--names", default="", help="the name table from `env-names`")
     sm.set_defaults(func=cmd_s3_measure)
+
+    cc = sub.add_parser("canon-corpus", help="canonicalise every whole-proof automation call (S3/S5)")
+    cc.add_argument("-w", "--workers", type=int, default=8)
+    cc.add_argument("--limit", type=int, default=0, help="first N files only, for a smoke test")
+    cc.add_argument("--records", default="", help="S2 records.jsonl (default $corpus_root/extract_v2)")
+    cc.add_argument("--deps", default="", help="S3 deps.jsonl (default $corpus_root/deps_v3)")
+    cc.add_argument("--out", default="", help="output dir ($corpus_root/canon_v1)")
+    cc.add_argument("--names", default="", help="the name table from `env-names`")
+    cc.add_argument("--no-resume", action="store_true")
+    cc.add_argument("--progress-every", type=int, default=50)
+    cc.set_defaults(func=cmd_canon_corpus)
 
     mm = sub.add_parser("merge-measurements", help="one measurements.json for `scoreboard emit`")
     mm.add_argument("inputs", nargs="+")

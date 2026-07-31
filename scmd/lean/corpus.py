@@ -53,7 +53,7 @@ from scmd.common import ids
 from scmd.common.log import get
 from scmd.lean.extract import FileExtract, dump_module_decls, extract_from_reply, module_name_of
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
-from scmd.lean.repl import LeanPaths, ReplResult
+from scmd.lean.repl import LeanPaths, ReplOutcome, ReplResult
 from scmd.lean.tactics import LineIndex
 
 log = get("scmd.lean.corpus")
@@ -1365,3 +1365,201 @@ def oracle_measurements(result: dict[str, Any],
                    f"{result['n_recycles']} session recycles, {result['wall_s']}s"),
         "verdict": "pass" if (lo is None or result["rate"] >= float(lo)) else "fail",
     }]
+
+
+# ══ S3: the corpus canonicalisation pass ═════════════════════════════════════════════════════════
+def canon_targets(records_path: Path, deps_path: Path) -> dict[str, list[dict[str, Any]]]:
+    """Every whole-proof canonicalisable call in the corpus, grouped by file. NO Lean.
+
+    Selection is a JOIN over two artifacts that already exist — S2's `records.jsonl` for the source
+    slices and S3's `deps.jsonl` for the resolved `BASE` — rather than a third elaboration pass. The
+    corpus has been through the REPL twice already, at ~100 minutes each; doing it a third time to
+    re-derive text we wrote down would be the most expensive way to answer a question about strings.
+
+    `value_sep` is the one field S2's records predate. It is recoverable exactly, because that is how
+    it was defined: the declaration text is `stmt_source + value_sep + proof_source`, so the
+    separator is the slice between them.
+
+    Measured over the corpus: 10,846 of 247,759 proofs (4.38%) — 10,536 `simp`, 222 `aesop`, 88
+    `simp_all` — spread over 2,744 files, 2,348 of them bare (naming no premise at all).
+    """
+    from scmd.lean.canon import CANONICALISABLE, automation_call
+
+    deps: dict[str, list[str]] = {}
+    with deps_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            for d in rec.get("decls") or ():
+                deps[d["full_name"]] = d.get("deps") or []
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    with records_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            src_len = rec.get("source_bytes")
+            del src_len
+            for d in rec.get("decls") or ():
+                proof = d.get("proof_source")
+                if not proof:
+                    continue
+                call = automation_call(proof)
+                if call is None or call[0] not in CANONICALISABLE:
+                    continue
+                if d["full_name"] not in deps:
+                    continue
+                stmt = d["stmt_source"]
+                width = d["char_end"] - d["char_start"] - len(stmt) - len(proof)
+                out.setdefault(d["file"], []).append({
+                    "full_name": d["full_name"], "source_name": d["source_name"],
+                    "module": d["module"], "file": d["file"], "char_start": d["char_start"],
+                    "stmt_source": stmt, "proof_source": proof,
+                    "prefix_source": d.get("prefix_source") or "",
+                    "opens": list(d.get("opens") or ()),
+                    "value_sep": " := " if width <= 0 else "",   # filled from source in the worker
+                    "sep_width": max(0, width),
+                    "deps": deps[d["full_name"]],
+                    "tactic": call[0], "bare": not call[1].strip(),
+                })
+    return out
+
+
+def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe: Any, *,
+              timeout_s: int = 600) -> dict[str, Any]:
+    """Canonicalise every target in one file, in that file's own declaration contexts. In a worker.
+
+    One file per job so the session stays warm across its targets and a poisoned session costs one
+    file rather than the run. The header still differs per declaration — it is the source ABOVE that
+    declaration — so `EnvCache` does not deduplicate within a file; what it does do is keep the last
+    8, which matters because targets in a file are processed in source order and their prefixes share
+    everything but the tail.
+    """
+    from scmd.lean.canon import CanonStats, canonicalise
+    from scmd.lean.env_cache import EnvCache, declaration_context
+
+    source = path.read_text(encoding="utf-8")
+    cache = EnvCache(session, max_envs=8)
+    stats = CanonStats()
+    results: list[dict[str, Any]] = []
+    for row in sorted(rows, key=lambda r: r["char_start"]):
+        row = dict(row)
+        # The separator, exactly as written — see `canon_targets`.
+        i = row["char_start"] + len(row["stmt_source"])
+        row["value_sep"] = source[i:i + row["sep_width"]] or " := "
+        row["header"] = declaration_context(source, row["char_start"], row["prefix_source"])
+        try:
+            r = canonicalise(row["proof_source"], target=_target_of(row), session=session,
+                             cache=cache, universe=universe, base=row["deps"], timeout_s=timeout_s)
+        except Exception as exc:  # noqa: BLE001 — one target must not cost the file
+            results.append({"full_name": row["full_name"], "accepted": False,
+                            "reason": f"error: {type(exc).__name__}: {exc}"[:160]})
+            continue
+        stats.observe(r, row["deps"])
+        rec = r.as_dict()
+        rec["tactic"] = row["tactic"]
+        rec["bare"] = row["bare"]
+        rec["n_base"] = len(set(row["deps"]))
+        results.append(rec)
+    return {"file": str(path), "n_targets": len(rows), "results": results,
+            "stats": stats.as_dict(), "env": cache.stats.as_dict()}
+
+
+def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
+                        targets: dict[str, list[dict[str, Any]]],
+                        workers: int = 8,
+                        limit: int = 0,
+                        resume: bool = True,
+                        recycle_after_files: int = 8,
+                        pool_factory: Callable[[PoolConfig], Any] | None = None,
+                        progress_every: int = 50,
+                        on_progress: Callable[[str], None] | None = None) -> RunStats:
+    """§3.1 mitigation 1 over the whole corpus. Same pool, resume and writer rules as the deps pass.
+
+    Recycles every 8 files rather than 20, and at the same 3 GB Pss bound: a canonicalisation job
+    builds one full declaration-context environment PER TARGET, where the deps pass built one per
+    file, so a session accumulates several times faster for the same number of jobs.
+    """
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    records_path = out / "canon.jsonl"
+    mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
+
+    done = modules_already_done(records_path) if resume else set()
+    todo = [(f, rows) for f, rows in sorted(targets.items())
+            if module_name_of(mathlib_root / f, mathlib_root) not in done]
+    stats = RunStats(n_requested=len(targets))
+    stats.n_skipped_resume = len(targets) - len(todo)
+    if limit:
+        todo = todo[:limit]
+    stats.n_attempted = len(todo)
+    if not todo:
+        log.info("nothing to do: %d file(s) already recorded", stats.n_skipped_resume)
+        return stats
+
+    # Heaviest first, by TARGET COUNT rather than by file size: the cost of a job here is one
+    # environment per target, so a small file with 40 `by simp` proofs outweighs a large file with 2.
+    todo.sort(key=lambda fr: -len(fr[1]))
+    cfg = PoolConfig(n_workers=workers, warm="none", cmd_timeout_s=1800,
+                     recycle_after_jobs=recycle_after_files, recycle_after_rss_gb=3.0)
+    writer = _RecordWriter(records_path)
+    emit = on_progress or (lambda msg: log.info("%s", msg))
+
+    def make_job(rel: str, rows: list[dict[str, Any]]) -> Job:
+        p = mathlib_root / rel
+
+        def work(session: Any, timeout_s: int) -> tuple[Any, Any]:
+            del timeout_s
+            rec = canon_one(session, p, rows, universe)
+            rec["module"] = module_name_of(p, mathlib_root)
+            rec["ok"] = True
+            session.retire()          # one file's worth of contexts is not worth carrying forward
+            return ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}), rec
+        return Job(key=module_name_of(p, mathlib_root), work=work, timeout_s=1800)
+
+    jobs = [make_job(f, rows) for f, rows in todo]
+    n_targets = sum(len(rows) for _f, rows in todo)
+    emit(f"{n_targets} target(s) over {len(todo)} file(s), {workers} workers")
+    pool = (pool_factory(cfg) if pool_factory is not None else ReplPool(cfg, paths))
+    t0 = time.perf_counter()
+    try:
+        with pool:
+            if hasattr(pool, "warmup"):
+                stats.warmup = pool.warmup()
+            for res in pool.map(jobs):
+                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs))
+            stats.pool = pool.stats.as_dict() if hasattr(pool, "stats") else {}
+    finally:
+        writer.close()
+    stats.wall_s = time.perf_counter() - t0
+    stats.n_records = writer.n_written
+    return stats
+
+
+def summarise_canon(records_path: Path) -> Any:
+    """Corpus-wide `CanonStats`, re-derived from `canon.jsonl`. A pure re-read, no Lean."""
+    from scmd.lean.canon import CanonStats
+
+    s = CanonStats()
+    with Path(records_path).open(encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            for r in rec.get("results") or ():
+                reason = r.get("reason") or ""
+                if reason == "not-automation":
+                    continue
+                s.attempted += 1
+                acc = bool(r.get("accepted"))
+                s.accepted += int(acc)
+                n_new = len(r.get("new_premises") or ())
+                s.new_premises_total += n_new if acc else 0
+                key = reason.split(":")[0] if reason else "accepted"
+                s.by_reason[key] = s.by_reason.get(key, 0) + 1
+                slot = s.by_tactic.setdefault(r.get("tactic") or "?", [0, 0])
+                slot[0] += 1
+                slot[1] += int(acc)
+                before = int(r.get("n_base") or 0)
+                after = before + (n_new if acc else 0)
+                s.deps_before += before
+                s.deps_after += after
+                s.zero_before += int(before == 0)
+                s.zero_after += int(after == 0)
+    return s
