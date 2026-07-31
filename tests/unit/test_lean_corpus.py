@@ -871,7 +871,11 @@ def test_the_makefile_asks_the_cli_where_the_artifacts_are():
     from scmd.common.paths import repo_root
     from scmd.lean.corpus import ARTIFACT_DIRS
 
-    mk = (repo_root() / "Makefile").read_text(encoding="utf-8")
+    # Recipe and variable lines only. A comment naming an artifact is prose explaining where it
+    # lives; it is a RECIPE that spells one that goes stale, because only the recipe is executed.
+    lines = [ln for ln in (repo_root() / "Makefile").read_text(encoding="utf-8").splitlines()
+             if not ln.lstrip().startswith("#")]
+    mk = "\n".join(lines)
     for name in ARTIFACT_DIRS.values():
         assert name not in mk, f"Makefile spells {name!r}; use `cli corpus-path` so it cannot drift"
     assert "corpus-path deps --file measurements.json" in mk
@@ -906,3 +910,57 @@ def test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact(tm
                  encoding="utf-8")
     kept = _preserve_run_block(r, RunStats(n_requested=3135, n_skipped_resume=3135), key=None)
     assert kept["wall_s"] == 834.2 and kept["reverified_no_op"]["n_attempted"] == 0
+
+
+def test_preserved_provenance_travels_with_the_preserved_run(tmp_path):
+    """A kept run block and a rewritten host is a record that looks complete and is wrong."""
+    from scmd.lean.cli import _preserve_provenance
+
+    p = tmp_path / "SUMMARY.json"
+    p.write_text(json.dumps({"run": {"n_attempted": 8169}, "host": "node1",
+                             "mathlib_rev": "fabf563a", "repl_commit": "0cc6026",
+                             "env_names": "/data/scmd/lean/env_names_v1.tsv"}), encoding="utf-8")
+    fresh = {"host": "hyperlolipop", "mathlib_rev": "fabf563a", "repl_commit": "0cc6026",
+             "env_names": "/media/DATA/scmd/lean/env_names_v1.tsv"}
+
+    kept = _preserve_provenance(p, {"n_attempted": 8169, "reverified_no_op": {}}, fresh)
+    assert kept["host"] == "node1", "the run happened on node1 and the record has to say so"
+    assert kept["env_names"].startswith("/data/scmd"), "the run's name table, not this host's"
+    assert kept["reverified_on"] == "hyperlolipop", "who re-derived it is real, just not the run"
+
+    # A run that did work owns its own provenance.
+    assert _preserve_provenance(p, {"n_attempted": 12}, fresh) == fresh
+    assert _preserve_provenance(tmp_path / "gone.json", {"reverified_no_op": {}}, fresh) == fresh
+
+
+def test_every_corpus_pass_that_writes_a_run_record_preserves_it_on_a_no_op():
+    """The hazard is per-PASS, and it was found once per pass. This asserts it for all of them.
+
+    `_preserve_run_block` landed with the deps pass and `_preserve_provenance` a commit later, both
+    after the damage was visible on real data. The extraction pass has the identical shape —
+    `make report-S2` begins with `make corpus` — and had neither. A structural check costs nothing
+    and is the only thing that covers the pass that has not been written yet.
+    """
+    import ast
+
+    from scmd.common.paths import repo_root
+
+    src = (repo_root() / "scmd" / "lean" / "cli.py").read_text(encoding="utf-8")
+    missing = []
+    for fn in ast.walk(ast.parse(src)):
+        if not isinstance(fn, ast.FunctionDef) or not fn.name.startswith("cmd_"):
+            continue
+        body = list(ast.walk(fn))
+        consts = {n.value for n in body if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        writes = any(isinstance(n, ast.Attribute) and n.attr == "write_text" for n in body)
+        if not writes or not consts & {"SUMMARY.json", "RUN.json"}:
+            continue
+        called = {n.func.id for n in body if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        need = {"_preserve_run_block"}
+        if "SUMMARY.json" in consts:  # the only one of the two that carries host/rev/commit
+            need.add("_preserve_provenance")
+        for want in sorted(need - called):
+            missing.append(f"{fn.name} (line {fn.lineno}) never calls {want}")
+    assert missing == [], (
+        "a resumed no-op would overwrite the record of the run that produced the artifact:\n"
+        + "\n".join(missing))

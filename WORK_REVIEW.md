@@ -9,10 +9,13 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on both hosts, and the source. Every `Verify` command below was executed verbatim during
 this pass — including all 20 inherited from the second edition, every one of which still reproduces.
 
-**Standing: 26 findings · 4 open (none blocking) · 1 partial · 21 closed.**
-**Worked since this edition shipped:** **WR-21 CLOSED** — the artifact directory names are one
-constant, the `Makefile` asks the CLI where they are, `deps-summary` re-derives the committed report
-row for row, and four tests keep the three readers from splitting apart again.
+**Standing: 26 findings · 4 open (none blocking) · 22 closed.**
+**Worked since this edition shipped:** **WR-21 CLOSED** (`b1ce008`) — the artifact directory names
+are one constant, the `Makefile` asks the CLI where they are, `deps-summary` re-derives the committed
+report row for row, and four tests keep the three readers from splitting apart again. **WR-03 CLOSED**
+(`2a85254`) — the corpus canonicalisation run itself: 10,846 attempts, yield 0.8649, 23,663 premises
+made explicit, both pre-registered directions holding. The remainder of that clause was the half
+`b212a99` had re-opened the finding for.
 **Freshness:** re-derived at **16:50 UTC** against `ca227b5`. The tree moved twice during this pass:
 `d671d40` (canon-corpus driver) at 16:31 and `ca227b5` (job chunking) at ~16:37, both wip commits on
 the canonicalisation driver WR-03's remainder needs. Neither carries a test session; the S3
@@ -77,7 +80,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-18](#wr-18) | MAJOR | S3 | the lean-tier idempotence check self-skips, with no GAP id, in every recorded session | **CLOSED** (idempotence test executes and passes, same session) |
 | [WR-19](#wr-19) | MINOR | process | the new revisions table says "every" and lists 3 of 6 pre-registration moves | **CLOSED** (7 rows, removals included) |
 | [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required) · bounds **WONTFIX** (post-measurement tightening refused, with reason) |
-| [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **OPEN** |
+| [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
 | [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
@@ -1168,6 +1171,23 @@ the record of the pass that produced it (wall time, crashes, timeouts, retries) 
 have looked wrong. `_preserve_run_block` keeps the original and files the no-op under
 `reverified_no_op`; `test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact`
 covers all three branches. Regenerating a report must not be able to destroy the evidence for it.
+
+**That fix was half of one, and the other half showed up on real data.** `deps_v3` was produced on
+node1 and its `deps.jsonl` copied to the laptop; `make deps` there resumed to a no-op, the run block
+was correctly kept — and `host`, `mathlib_rev`, `repl_commit` and `env_names` were still rewritten
+from the current host, so `SUMMARY.json` claimed node1's 8,169-file / 5,954.7 s run under
+`host: hyperlolipop`. Mixed provenance is worse than either half: it produces a record that looks
+complete and is wrong, where an overwritten one at least looks overwritten. `_preserve_provenance`
+carries those four fields with the run block they describe and records the re-deriving host as
+`reverified_on`, which is real information and just not the run's.
+
+**The extraction pass had the same shape and neither fix.** `make report-S2` begins with
+`make corpus` exactly as `report-S3` begins with `make deps`; `cmd_extract_corpus` wrote
+`stats.as_dict()` straight into `SUMMARY.json`. It now goes through both helpers. Because this
+hazard has now been found once per pass, the guard is structural rather than another example:
+`test_every_corpus_pass_that_writes_a_run_record_preserves_it_on_a_no_op` walks `cli.py`'s AST and
+fails any `cmd_*` that writes `SUMMARY.json` or `RUN.json` without calling the preservation helpers —
+which is the only thing that covers the pass that has not been written yet.
 
 ---
 

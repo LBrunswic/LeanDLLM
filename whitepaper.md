@@ -205,8 +205,13 @@ Three mitigations, in order of value:
    10,846 whole-proof canonicalisable calls, 2,744 files, 13.9 min at 16 workers, 0 failures: yield
    0.8649 (9,381 REPL-confirmed), zero-dependency 0.2918 → 0.0480, mean `|deps|` 1.1161 → 3.2978,
    23,663 premises made explicit** **[m]**. Both directions were pre-registered in
-   `config/gates.toml` before the pass ran, and both hold. A 120-proof sample run first agreed
-   (yield 0.9333, same directions); the gap is population, not method. The denominator is `simp`, `simp_all`,
+   `config/gates.toml` before the pass ran, and both hold. A 120-proof sample run first agreed on
+   both directions at a higher rate (yield 0.9333 **[m]**), and the 6.8-point gap is **not
+   explained**: re-weighting the sample's per-tactic yields to the corpus tactic mix moves it 0.2
+   points the wrong way, because `simp`'s corpus yield (0.8658) is within 0.001 of the corpus overall.
+   The gap is entirely *within* `simp` — 105/112 against 9,122/10,536 — a z = −2.19 draw, recorded as
+   open in `config/gates.toml` rather than given a mechanism its own numbers refute. The corpus
+   figure is the reported one. The denominator is `simp`, `simp_all`,
    `aesop` and `exact?` — the automation with a `?` form that reports what it used; `omega`, `decide`
    and `ring` have none, and for those mitigation 2 is the only honest answer.
 2. **Declare `A` explicitly** and report all results as "provable from `B ∪ A`". Honest, and it is

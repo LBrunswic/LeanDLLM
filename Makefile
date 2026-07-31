@@ -71,12 +71,15 @@ report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, th
 deps: ## S3's corpus figures: every proof's source-level premises. WORKERS=16, resumable
 	$(PY) -m scmd.lean.cli resolve-deps -w $(or $(WORKERS),16)
 
+# node1 only, and not part of `report-S3`: the join that picks its targets reads S2's
+# `extract_v2/records.jsonl`, which is GB-scale and lives only where the extraction ran. What
+# travels to the laptop is the OUTPUT — `canon_v1/{canon.jsonl,measurements.json}` — and that is
+# what `report-S3` merges, exactly as it merges the deps pass's.
 canon: ## S3's corpus canonicalisation run: every whole-proof automation call. WORKERS=16, resumable
 	$(PY) -m scmd.lean.cli canon-corpus -w $(or $(WORKERS),16) --progress-every 300
 
-report-S3: ## S3's evidence chain: both corpus passes, the fixture pass, the suite, the report
+report-S3: ## S3's evidence chain: the corpus passes' measurements, the fixture pass, suite, report
 	$(MAKE) deps
-	$(MAKE) canon
 	$(PY) -m scmd.lean.cli s3-measure --out /tmp/s3_fixtures.json --detail /tmp/s3_oracle.json
 	$(PY) -m scmd.lean.cli merge-measurements /tmp/s3_fixtures.json \
 	  $$($(PY) -m scmd.lean.cli corpus-path deps --file measurements.json) \

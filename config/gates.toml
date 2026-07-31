@@ -345,9 +345,33 @@ deps_confirmed_frac_tactic_min = 0.80
 # figure is now the corpus one. The fixture sample survives as the `lean` tier's own check, where it
 # costs 6 minutes rather than 14 and answers the same question.
 #
-# The two runs agree, which is the useful part: sample yield 0.9333 against corpus 0.8649, and the
-# same directional result on both. The gap is population, not method — the sample capped a file's
-# contribution at 3 targets, so it under-weights the files that are mostly `by simp`.
+# The two runs give the same DIRECTIONS and different rates: sample yield 0.9333 against corpus
+# 0.8649, and both directional deltas smaller on the corpus (-0.2438 vs -0.2583; +2.1817 vs +2.35).
+#
+# CORRECTION, `2a85254`. That commit and an earlier draft of this block explained the 6.8-point gap
+# as tactic mix — "the sample capped a file's contribution at 3 targets, so it under-weights the
+# files that are mostly `by simp`". The cap is real (`build_canon_sample(per_file=3)`) and the
+# re-weighting is real (simp is 93.3% of the sample against 97.1% of the corpus), but it does not
+# explain the gap, and the numbers already in this file refute it. Re-weight the sample's per-tactic
+# yields to the corpus tactic mix:
+#
+#     0.971 x 0.9375  +  0.020 x 0.8000  +  0.008 x 1.0000  =  0.9352
+#
+# — which is the sample's own 0.9333, moved 0.2 points the WRONG WAY. The mechanism cannot work,
+# because simp's corpus yield (0.8658) is within 0.001 of the corpus overall (0.8649): re-weighting
+# towards a tactic that scores the average changes the average by nothing. The gap is entirely
+# WITHIN simp — sample 105/112 = 0.9375 against corpus 9122/10536 = 0.8658.
+#
+# What can be said without a further measurement: 8 failures in 120 where the corpus rate predicts
+# 16.2 (sd 3.74) is z = -2.19, so the sample is a ~2σ draw — uncomfortable to call chance and not
+# large enough to call an effect. WHICH simp calls the per-file cap selects is a live hypothesis and
+# the tactic-mix version of it is dead; deciding between them needs the sample's 120 rows scored
+# against the corpus rows for the same files, which nothing has done. Recorded as open rather than
+# explained, because an explanation that its own numbers refute is worse than none.
+#
+# This is why both populations keep their own keys — `canon.*` for the corpus, `canon.*_sample`
+# report-only — instead of one overwriting the other. Had they shared a key, the rate would have
+# moved between two editions of the S3 report with nothing in the report to show it had.
 canon_yield_min = 0.50
 
 # The plan's TWO DIRECTIONAL PREDICTIONS for canonicalisation — "zero-dep reduced and mean |deps|

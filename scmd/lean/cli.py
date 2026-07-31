@@ -426,10 +426,15 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     summary = summarise(records)
     gate = _gate_thresholds("S2")
     ms = measurements(summary, gate)
+    # `make report-S2` starts with `make corpus`, exactly as `report-S3` starts with `make deps`, so
+    # the same no-op-resume hazard applies here and for the same reason. See `_preserve_run_block`.
+    summary_path = out_dir / "SUMMARY.json"
+    run_block = _preserve_run_block(summary_path, stats)
+    prov = _preserve_provenance(summary_path, run_block,
+                                {"host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
+                                 "repl_commit": cfg.lean.repl_commit})
     (out_dir / "SUMMARY.json").write_text(
-        json.dumps({"run": stats.as_dict(), "summary": summary.as_dict(), "measurements": ms,
-                    "host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
-                    "repl_commit": cfg.lean.repl_commit},
+        json.dumps({"run": run_block, "summary": summary.as_dict(), "measurements": ms, **prov},
                    indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out_dir / "measurements.json").write_text(
         json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -499,13 +504,13 @@ def cmd_env_names(args: argparse.Namespace) -> int:
 def _preserve_run_block(path: Path, stats: Any, *, key: str | None = "run") -> dict[str, Any]:
     """Keep the ORIGINAL run's stats when a resumed pass had nothing left to do.
 
-    `make report-S3` starts with `make deps` and `make canon`, and both passes are resumable by
-    design — so on a complete corpus the second invocation attempts zero files and returns a
-    `RunStats` of all zeroes. Writing that over `SUMMARY.json` / `RUN.json` would replace the record
-    of the pass that actually happened (its wall time, crashes, timeouts, retries) with the record
-    of the no-op that checked it was already done, and the loss would be invisible: `summarise_deps`
-    and `summarise_canon` re-read the JSONL, so every measurement would be identical and only the
-    provenance would have gone.
+    `make report-S2` starts with `make corpus` and `make report-S3` with `make deps`, and every
+    corpus pass is resumable by design — so on a complete corpus the second invocation attempts zero
+    files and returns a `RunStats` of all zeroes. Writing that over `SUMMARY.json` / `RUN.json` would
+    replace the record of the pass that actually happened (its wall time, crashes, timeouts,
+    retries) with the record of the no-op that checked it was already done, and the loss would be
+    invisible: `summarise`, `summarise_deps` and `summarise_canon` all re-read the JSONL, so every
+    measurement would be identical and only the provenance would have gone.
 
     Regenerating a report must not be able to destroy the evidence for it.
 
@@ -525,6 +530,35 @@ def _preserve_run_block(path: Path, stats: Any, *, key: str | None = "run") -> d
     print(f"resume found {stats.n_skipped_resume} unit(s) already recorded and attempted none; "
           f"keeping the original run block in {path.name}", file=sys.stderr)
     return {**prior, "reverified_no_op": fresh}
+
+
+def _preserve_provenance(summary_path: Path, run_block: dict[str, Any],
+                         fresh: dict[str, Any]) -> dict[str, Any]:
+    """`host`/`mathlib_rev`/`repl_commit` describe the RUN, so they travel with the preserved one.
+
+    Caught on real data. `deps_v3` was produced on node1 and its `deps.jsonl` copied to the laptop;
+    running `make deps` there resumed to a no-op, `_preserve_run_block` correctly kept node1's
+    8,169-file / 5,954.7 s run block — and the surrounding fields were still rewritten from the
+    CURRENT host, so the file claimed a node1 run under `host: hyperlolipop`. Mixed provenance is
+    worse than either half: preserving the run block and not its host produces a record that looks
+    complete and is wrong, where an overwritten one at least looks overwritten.
+
+    The re-verifying host is recorded rather than dropped — it is real information (that machine
+    re-derived the same measurements from the same artifact), just not the run's.
+    """
+    if "reverified_no_op" not in run_block or not summary_path.is_file():
+        return fresh
+    try:
+        prior = json.loads(summary_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return fresh
+    kept = {k: prior[k] for k in ("host", "mathlib_rev", "repl_commit", "env_names") if k in prior}
+    if not kept:
+        return fresh
+    if kept.get("host") != fresh.get("host"):
+        print(f"keeping provenance of the original run (host {kept.get('host')}); "
+              f"{fresh.get('host')} re-derived the measurements from the artifact", file=sys.stderr)
+    return {**kept, "reverified_on": fresh.get("host")}
 
 
 def cmd_corpus_path(args: argparse.Namespace) -> int:
@@ -578,12 +612,14 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
     summary = summarise_deps(records)
     ms = deps_measurements(summary, _gate_thresholds("S3"))
-    run_block = _preserve_run_block(out_dir / "SUMMARY.json", stats)
+    summary_path = out_dir / "SUMMARY.json"
+    run_block = _preserve_run_block(summary_path, stats)
+    prov = {"host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
+            "repl_commit": cfg.lean.repl_commit, "env_names": str(names)}
+    prov = _preserve_provenance(summary_path, run_block, prov)
     (out_dir / "SUMMARY.json").write_text(
-        json.dumps({"run": run_block, "summary": summary.as_dict(), "measurements": ms,
-                    "host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
-                    "repl_commit": cfg.lean.repl_commit,
-                    "env_names": str(names)}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        json.dumps({"run": run_block, "summary": summary.as_dict(), "measurements": ms, **prov},
+                   indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out_dir / "measurements.json").write_text(
         json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     _print_deps_summary(summary, ms)
