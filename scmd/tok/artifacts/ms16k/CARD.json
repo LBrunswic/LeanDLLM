@@ -1,0 +1,23 @@
+{
+  "chars_per_token": 3.937032951220682,
+  "codec": {
+    "metaspace": "\u2581",
+    "newline_mark": "\u21b5"
+  },
+  "extra": {},
+  "holdout_chars": 4514576,
+  "holdout_tokens": 1146695,
+  "host": "hyperlolipop",
+  "initial_alphabet": 458,
+  "key": "ms16k",
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "n_holdout_files": 408,
+  "n_merges": 14917,
+  "n_train_files": 7761,
+  "roundtrip_files": 408,
+  "split_sha256": "76acfc79bb438b1a6dc94dd9c51caef2dff32ffa351fdcf96f9a98d3b455fc1a",
+  "tokenizer_id": "6c4a46e92699850a473c1492c14c9d1342e095b754a1a59f800e1da1e7e72086",
+  "train_wall_s": 13.4,
+  "unk_tokens": 0,
+  "vocab_size": 16384
+}

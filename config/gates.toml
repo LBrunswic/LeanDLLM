@@ -423,6 +423,34 @@ roundtrip_frac = 1.0              # all 182,250 proofs AND statements. Zero exce
 unk_rate_max = 0.0
 initial_alphabet = 456            # §4 [m]: codepoints occurring >= 20x (+ the 2 codec markers)
 
+# ADDED at S4, not moved: S2's own floor, restated so S4's population claim is checkable rather
+# than asserted. "Round-trip 100% on all 182,250" is two claims — that every text round-trips, and
+# that the denominator is the population S2 measured — and a pass on the first with a quietly
+# smaller second would read identically. `tok.parsed_blocks_seen` re-counts theorems with BOTH
+# halves recovered (`is_thm and proof_source`, S2's `parsed_pairs`) from the same `records.jsonl`,
+# against this floor. Same number as `[S2.thresholds].parsed_blocks_min`, on purpose: if the two
+# ever disagree, one of the two stages is describing a different corpus.
+parsed_blocks_min = 182250
+
+# ADDED at S4, from a defect the holdout figure structurally could not show. `prepend_scheme` makes
+# a word-initial token distinct from its `▁`-prefixed form, and every statement and proof is a
+# FRAGMENT starting at position 0 — so each one paid the unmerged form of its first word. Invisible
+# on the 408-file holdout, because one FILE is one fragment and the cost is one token in ~2,600.
+# Over the corpus it was 5.767% of all statement and proof tokens at 32k [m].
+#
+# HF's `prepend_scheme = "always"` is the off-the-shelf fix and it is not exact: it adds the space
+# only when the text does not already start with whitespace and its decoder strips one
+# unconditionally, so an indented fragment silently loses a space — GAP-TOK-001's shape again. The
+# codec adds it instead (`LayoutCodec.LEAD`), unconditionally in both directions. Retraining on the
+# lead realised 2.74% of the 5.767%; the remainder was the counterfactual pricing a leading form
+# against a merge table trained without one.
+#
+# The gate is the INVARIANCE rather than the saving, because that is the property downstream code
+# relies on: `encode(t)` and `encode(" " + t)` must cost the same, so a premise rendered mid-line
+# and the same premise rendered after a space are one token sequence (§5.3's slots are shared
+# across occurrences). Measured 0.000 on both artifacts.
+lead_invariance_pct_max = 0.0
+
 [S5]
 module = "M4"
 title = "Span/dep alignment, pointer rendering, corpus verification"

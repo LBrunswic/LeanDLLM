@@ -198,12 +198,26 @@ MEASURED: Final[Mapping[str, float]] = {
     "proof.mean_tok_v1": 39.197,
     "proof.p99_tok_v1": 336,
     "proof.over_ly_frac_v1": 0.00740,
-    # §4 tokenizer
+    # §4 tokenizer. The three rows below `legacy` were PRE-REGISTERED — the plan's exploratory
+    # retrain, frozen here and in `[S4.thresholds]` before S4 ran so the stage had a target it could
+    # miss. They are left untouched, as every v1 row is; S4's own measurements are the `_s4` rows.
     "tok.legacy_chars_per_token": 4.8094,
     "tok.ms32k_chars_per_token": 4.238,
     "tok.ms16k_chars_per_token": 3.941,
     "tok.initial_alphabet": 456,
     "tok.distinct_codepoints": 1457,
+    # §4 v1.2, measured at S4 on the same seed-0 408-file holdout. Both land inside the
+    # pre-registered +/-0.01, which is the useful part: the layout codec reconstructed from the
+    # plan's description reproduces the compression the plan predicted for it.
+    "tok.ms32k_chars_per_token_s4": 4.2326,
+    "tok.ms16k_chars_per_token_s4": 3.9370,
+    #: What decodability costs at 32k, against the legacy artifact on the same holdout.
+    "tok.compression_cost_pct_s4": 11.99,
+    #: GAP-TOK-001 as a number: the legacy artifact recovers no holdout file at all.
+    "tok.legacy_holdout_roundtrip_s4": 0,
+    #: The corpus round-trip population — 196,929 parsed blocks, two texts each, every one exact.
+    "tok.corpus_texts_s4": 393857,
+    "tok.corpus_parsed_blocks_s4": 196929,
     # §5.4 model tiers on node1
     "model.pilot_params_m": 46.95,
     "model.main_params_m": 144.76,

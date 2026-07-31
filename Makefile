@@ -86,6 +86,32 @@ report-S3: ## S3's evidence chain: the corpus passes' measurements, the fixture 
 	  $$($(PY) -m scmd.lean.cli corpus-path canon --file measurements.json) --out /tmp/s3_all.json
 	$(MAKE) report STAGE=S3 MODULE=M1 TIERS=unit,cpu,lean MEASUREMENTS=/tmp/s3_all.json
 
+tok-train: ## S4: retrain ms32k + ms16k on the seed-0 split. ~90 s to encode, ~15 s each
+	$(PY) -m scmd.tok.cli train
+
+tok-holdout: ## S4's §4 figures: 4.809 / 4.238 / 3.941 on the 408-file holdout. No Lean needed
+	$(PY) -m scmd.tok.cli verify --holdout
+
+# node1 only, and not part of `report-S4`: it reads S2's `records.jsonl`, which is 707 MB and lives
+# only where the extraction ran. What travels is the OUTPUT, and that is what `report-S4` merges —
+# the same arrangement `canon` has. It runs with `--pure` there because node1's torch interpreter
+# has no `tokenizers`, which is the point of having a second implementation at all.
+tok-roundtrip: ## S4: all 393,857 statements and proofs, byte-exact. ~40 s at --pure
+	$(PY) -m scmd.tok.cli --pure roundtrip-corpus
+
+# `GAPS=` carries the gap LEDGER, and it is committed rather than assembled at the prompt. S1 closed
+# GAP-M1-001 by dropping it from a /tmp file nobody kept, so the closure exists only as an absence;
+# a file under `reports/gaps/` makes "this stage closed that" a diff. Only the gaps a stage actually
+# touched belong in its ledger — S4 closes GAP-TOK-001 and invalidates GAP-F2-001's figure by
+# retraining the artifact it was measured on, and it restates nothing else.
+report-S4: ## S4's evidence chain: the holdout figures, both passes' measurements, suite, report
+	$(MAKE) tok-holdout
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $$($(PY) -m scmd.tok.cli tok-path holdout --file measurements.json) \
+	  $$($(PY) -m scmd.tok.cli tok-path roundtrip --file measurements.json) --out /tmp/s4_all.json
+	$(MAKE) report STAGE=S4 MODULE=M4 TIERS=unit,cpu,measure MEASUREMENTS=/tmp/s4_all.json \
+	  GAPS=reports/gaps/S4.json
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 

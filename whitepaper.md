@@ -431,8 +431,40 @@ and the two arms were the same tokenizer. The corrected comparison is the table 
 - Special tokens: `<pad> <mask> <target> <base> <premise> <proof> <eos> <unk>`, plus K pointer slots
   `<ptr:0…63>` which live in the *output* space only (§5.3).
 
-The shipped artifact is `research/scmd/lean_ws32k.json`, verified at 4.81 chars/token on the 408-file
-holdout **[m]**. It tokenizes a dense statement as:
+**Measured at S4 — the adopted configuration above is not decodable, and the fix costs 12%.**
+`WhitespaceSplit` is a *destructive* pre-tokenizer: it keeps the words and discards the separators.
+The shipped `lean_ws32k.json` also has `decoder: null`, so `decode()` returns the words joined by
+single spaces and **every newline and indent is gone**. Lean 4 is indentation-sensitive, so that
+artifact cannot emit a compilable multi-line proof and verified pass@k is unmeasurable on it
+(GAP-TOK-001). Measured: it recovers **0 of the 408 holdout files** **[m]**. A decoder cannot be
+bolted on afterwards, because the information is destroyed at *encode* time.
+
+The layout has to become part of the token stream. Two moves, exactly invertible: a newline and the
+indent that follows it become one pre-token `↵<n>`, and Metaspace (`▁`) carries the remaining
+spaces. Both markers occur **0 times** in all 8,169 mathlib files **[m]**, and the codec refuses any
+input containing them, or any whitespace but `' '` and `'\n'` — Metaspace would decode a tab back as
+a space with nothing raised. A third detail is worth 2.74% of the corpus's tokens: the codec always
+prepends one space and strips exactly one on decode, so a statement or proof — always a *fragment*
+starting at position 0 — gets the `▁`-prefixed first word the corpus actually trained rather than
+its unmerged bare form.
+
+Retrained on the same seed-0 7,761/408 split, all figures **[m]**:
+
+| artifact | vocab | chars/token | holdout round-trip | `<unk>` |
+|---|---|---|---|---|
+| `legacy` (`lean_ws32k.json`) | 32,768 | **4.8094** | **0 / 408** | — |
+| **`ms32k`** (codec + Metaspace) | 32,768 | **4.2326** | **408 / 408** | 0 |
+| **`ms16k`** (codec + Metaspace) | 16,384 | **3.9370** | **408 / 408** | 0 |
+
+Decodability costs **11.99%** of the compression **[d]**, so §4's headline against cl100k's 2.86
+becomes **+48%**, not +68%. It is not optional: a proof that cannot be compiled cannot be scored.
+Over the whole corpus — 393,857 statements and proofs from 196,929 parsed blocks — the round-trip is
+**byte-exact for every one**, at both vocabulary sizes, with an `<unk>` rate of **0** **[m]**. The
+initial alphabet is §4's 456 codepoints plus the two codec markers, and neither vocabulary contains
+a `<ptr:*>` token (§5.3).
+
+The legacy artifact is kept read-only as the provenance of the 4.8094 above and is never trained on.
+It tokenizes a dense statement as:
 
 ```
 theorem Nat.succ_le_iff {m n : ℕ} : succ m ≤ n ↔ m < n := by omega
@@ -441,6 +473,11 @@ theorem Nat.succ_le_iff {m n : ℕ} : succ m ≤ n ↔ m < n := by omega
 
 19 tokens for 66 characters. Note `ℕ}` as a single unit and `Nat.succ_le_iff` in two — the merges the
 punctuation-isolating variant is structurally forbidden from finding.
+
+**`ms32k` and `ms16k` reproduce that split token for token — 19 tokens, the same pieces with `▁`
+prefixes, and unlike the legacy artifact the string comes back** **[m]**. Without the codec's
+leading space it was 20 and 21: a 66-character fragment is all first word, which is what makes that
+count the clearest single reading of what the leading space does.
 
 ---
 
@@ -816,7 +853,7 @@ unbiased pass@32 computed at n = k.
 | phase | deliverable | cost |
 |---|---|---|
 | P0 | Extraction + canonicalisation + distractor sampler; shards on `/data`; deps-removed ablation harness | 2–3 days, CPU |
-| P1 | Tokenizer frozen at 32k (artifact exists: 4.81 chars/token **[m]**) | done |
+| P1 | Tokenizer frozen at 32k **and** 16k, layout-codec retrain, byte-exact round-trip | done at S4 |
 | P2 | pilot-40M + matched AR baseline, 100 epochs each | 2 × 21.5 h |
 | P3 | **Gate on R4 + the sufficiency ablations** | 1 day eval |
 | P4 | main-150M, 100 epochs, EMA, full eval | 2.4 days |

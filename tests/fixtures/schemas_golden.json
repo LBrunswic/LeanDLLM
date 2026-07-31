@@ -82,11 +82,17 @@
     "sched.total_steps": 284800,
     "stmt.mean_tok_v1": 28.948,
     "stmt.p99_tok_v1": 89,
+    "tok.compression_cost_pct_s4": 11.99,
+    "tok.corpus_parsed_blocks_s4": 196929,
+    "tok.corpus_texts_s4": 393857,
     "tok.distinct_codepoints": 1457,
     "tok.initial_alphabet": 456,
     "tok.legacy_chars_per_token": 4.8094,
+    "tok.legacy_holdout_roundtrip_s4": 0,
     "tok.ms16k_chars_per_token": 3.941,
-    "tok.ms32k_chars_per_token": 4.238
+    "tok.ms16k_chars_per_token_s4": 3.937,
+    "tok.ms32k_chars_per_token": 4.238,
+    "tok.ms32k_chars_per_token_s4": 4.2326
   },
   "METRIC_SCHEMA": 1,
   "N_SPECIAL": 8,

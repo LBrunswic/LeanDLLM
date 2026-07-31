@@ -1,0 +1,552 @@
+{
+  "evidence_id": "f58b07fd7b63826d",
+  "gaps": [
+    {
+      "blocks": [],
+      "closed_by": "Layout codec (`\u21b5<indent>` pre-tokens + a leading `\u2581`) and Metaspace, retrained at both vocab sizes on the same seed-0 split. Byte-exact decode over all 8,169 mathlib files, all 393,857 corpus statements and proofs, and the 408-file holdout; `<unk>` rate 0. The legacy artifact is vendored read-only and pinned by a NEGATIVE test at 4.809 chars/token and 0/408 files recovered, so the defect stays measurable rather than becoming a paragraph.",
+      "id": "GAP-TOK-001",
+      "severity": "blocker",
+      "state": "closed-at-S4",
+      "summary": "lean_ws32k.json has decoder:null and a WhitespaceSplit pre-tokenizer, so decode() destroys all whitespace, newlines and indentation. Lean 4 is indentation-sensitive, so the shipped artifact cannot emit compilable multi-line Lean and verified pass@k is unmeasurable on it. Fix pinned at S4: Metaspace + layout codec, retrain 16k and 32k.",
+      "test": "tests/unit/test_tok_codec.py, test_tok_artifacts.py, test_tok_tokenizer.py, test_tok_measure.py"
+    },
+    {
+      "blocks": [
+        "S6"
+      ],
+      "id": "GAP-F2-001",
+      "severity": "medium",
+      "state": "open-not-yet-under-test",
+      "summary": "Lp=32 was sized from the mean statement length (28.9), the wrong statistic for a truncation budget. The 66.8%-fit figure was measured against the PRE-S4 ms32k, which no longer exists \u2014 S4 retrained both artifacts, so the fit must be re-measured before it decides anything. S6 decides: >=90% of premises under 32 tokens with canonical `name : type` rendering, or Lp moves to 40 and \u00a75.4's throughput table is re-measured.",
+      "test": "S6 (scmd.data) \u2014 F2 gate"
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "GAP-TOK-001 is unresolved. A model that cannot emit compilable multi-line Lean cannot be evaluated\nby verified pass@k at all, so S9 and everything downstream are blocked on an exact round-trip.",
+    "required_measurements": [
+      "tok.legacy_chars_per_token",
+      "tok.ms32k_chars_per_token",
+      "tok.ms16k_chars_per_token",
+      "tok.roundtrip_frac"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "measure"
+    ],
+    "thresholds": {
+      "initial_alphabet": 456,
+      "lead_invariance_pct_max": 0.0,
+      "legacy_chars_per_token": 4.8094,
+      "legacy_tol": 0.005,
+      "ms16k_chars_per_token": 3.941,
+      "ms32k_chars_per_token": 4.238,
+      "new_tol": 0.01,
+      "parsed_blocks_min": 182250,
+      "roundtrip_frac": 1.0,
+      "unk_rate_max": 0.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "tok.compression_cost_pct",
+      "measured": 11.99,
+      "source": "what decodability costs at 32k. \u00a74's headline against cl100k's 2.86 falls from +68% to +48%, and a proof that cannot be compiled is worth neither",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.corpus_unk_ms16k",
+      "measured": 0,
+      "source": "an <unk> in a proof is a character the model can never emit",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.corpus_unk_ms32k",
+      "measured": 0,
+      "source": "an <unk> in a proof is a character the model can never emit",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.holdout_roundtrip_ms16k",
+      "measured": 408,
+      "source": "decode(encode(file)) is the file, byte for byte",
+      "target": 408,
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.holdout_roundtrip_ms32k",
+      "measured": 408,
+      "source": "decode(encode(file)) is the file, byte for byte",
+      "target": 408,
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.initial_alphabet",
+      "measured": 456,
+      "source": "codepoints occurring >= 20x in the 7,761-file TRAIN half. The trainer was given 458: these plus `\u21b5` and `\u2581`, which are not corpus characters (0 occurrences in all 8,169 files) and so are not part of \u00a74's count",
+      "target": 456,
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.lead_invariance_pct_ms16k",
+      "measured": 0.0,
+      "source": "a fragment costs the same whether or not a space precedes it \u2014 the property `LayoutCodec.LEAD` buys. Without it every statement and proof paid the unmerged bare form of its first word: 5.767% at 32k, measured on the pre-lead artifact, and 2.74% realised after retraining",
+      "target": 0.0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.lead_invariance_pct_ms32k",
+      "measured": 0.0,
+      "source": "a fragment costs the same whether or not a space precedes it \u2014 the property `LayoutCodec.LEAD` buys. Without it every statement and proof paid the unmerged bare form of its first word: 5.767% at 32k, measured on the pre-lead artifact, and 2.74% realised after retraining",
+      "target": 0.0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.legacy_chars_per_token",
+      "measured": 4.8094,
+      "source": "408-file seed-0 holdout, chars counted on RAW source; \u00a74's published 4.809, from the vendored read-only artifact",
+      "target": 4.8094,
+      "tol": "+/-0.005",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.legacy_roundtrip",
+      "measured": 0,
+      "source": "GAP-TOK-001, as a measurement: WhitespaceSplit + decoder:null recovers NO file. The compression above is real and the text is unrecoverable \u2014 both are true, and the second is why this artifact is never trained on",
+      "target": 0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.ms16k_chars_per_token",
+      "measured": 3.937,
+      "source": "408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 16384 vocab",
+      "target": 3.941,
+      "tol": "+/-0.01",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.ms32k_chars_per_token",
+      "measured": 4.2326,
+      "source": "408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 32768 vocab",
+      "target": 4.238,
+      "tol": "+/-0.01",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.parsed_blocks_seen",
+      "measured": 196929,
+      "source": "the population, re-counted [node1] rather than assumed: theorems with BOTH halves recovered, which is S2's `corpus.parsed_blocks_v2` and \u00a73.2's 182,250. Two texts per block, so the round-trip denominators are 2x this",
+      "target": 182250,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.roundtrip_frac",
+      "measured": 1.0,
+      "source": "the lower of ms32k and ms16k over all statements and proofs; a mean would let one artifact hide behind the other",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.roundtrip_frac_ms16k",
+      "measured": 1.0,
+      "source": "393857 statements and proofs from S2's records.jsonl [node1]; 0 failure(s)",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.roundtrip_frac_ms32k",
+      "measured": 1.0,
+      "source": "393857 statements and proofs from S2's records.jsonl [node1]; 0 failure(s)",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.uncodable_texts",
+      "measured": 0,
+      "source": "texts the codec refuses \u2014 a marker character or unsupported whitespace. Any at all would mean part of the corpus cannot be represented exactly",
+      "target": 0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.unk_ms16k",
+      "measured": 0,
+      "source": "the 456-codepoint alphabet plus merges covers the holdout with no <unk>",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.unk_ms32k",
+      "measured": 0,
+      "source": "the 456-codepoint alphabet plus merges covers the holdout with no <unk>",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.vocab_ms16k",
+      "measured": 16384,
+      "source": "asserted structurally by check_vocab_layout: specials at 0..7, no <ptr:*>, contiguous ids",
+      "target": 16384,
+      "tol": "exact",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.vocab_ms32k",
+      "measured": 32768,
+      "source": "asserted structurally by check_vocab_layout: specials at 0..7, no <ptr:*>, contiguous ids",
+      "target": 32768,
+      "tol": "exact",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M4",
+  "module_name": "tokenizer",
+  "plan_item": "Layout codec, ms32k + ms16k retrained, legacy pinned",
+  "provenance": {
+    "generated_at": "2026-07-31T17:30:31Z",
+    "git_dirty": true,
+    "git_head": "78731a800837930e70622d9340b3e2b3b05feabb",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/schemas_golden.json": "4117893eeb21efa361076e0858c35290cf9d89b90710509b64da3968953c5876"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "measure"
+            ]
+          }
+        },
+        "duration_s": 7.02,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-31T17:30:24Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S4",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 0.605,
+        "failed": 0,
+        "passed": 70,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 4.631,
+        "failed": 0,
+        "passed": 4,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 1.129,
+        "failed": 0,
+        "passed": 463,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_header_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_cache_makes_the_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_gold_proof_oracle_is_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_oracle_set_covers_both_proof_styles",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_corrupted_gold_proof_does_not_verify",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_sorry_never_verifies",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_correct_proof_that_reaches_outside_base_is_refused",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_false_goal_is_never_accepted",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_wrong_simp_only_rewrite_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_native_decide_proof_is_correct_and_not_verified",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_an_ordinary_proof_rests_only_on_the_declared_axioms",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_makes_a_simp_proofs_premises_explicit",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_is_idempotent_against_the_real_elaborator",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 39,
+      "passed": 537,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Layout codec, ms32k + ms16k retrained, legacy pinned"
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "blocks": [],
+    "closed_by": "Layout codec (`\u21b5<indent>` pre-tokens + a leading `\u2581`) and Metaspace, retrained at both vocab sizes on the same seed-0 split. Byte-exact decode over all 8,169 mathlib files, all 393,857 corpus statements and proofs, and the 408-file holdout; `<unk>` rate 0. The legacy artifact is vendored read-only and pinned by a NEGATIVE test at 4.809 chars/token and 0/408 files recovered, so the defect stays measurable rather than becoming a paragraph.",
+    "id": "GAP-TOK-001",
+    "severity": "blocker",
+    "state": "closed-at-S4",
+    "summary": "lean_ws32k.json has decoder:null and a WhitespaceSplit pre-tokenizer, so decode() destroys all whitespace, newlines and indentation. Lean 4 is indentation-sensitive, so the shipped artifact cannot emit compilable multi-line Lean and verified pass@k is unmeasurable on it. Fix pinned at S4: Metaspace + layout codec, retrain 16k and 32k.",
+    "test": "tests/unit/test_tok_codec.py, test_tok_artifacts.py, test_tok_tokenizer.py, test_tok_measure.py"
+  },
+  {
+    "blocks": [
+      "S6"
+    ],
+    "id": "GAP-F2-001",
+    "severity": "medium",
+    "state": "open-not-yet-under-test",
+    "summary": "Lp=32 was sized from the mean statement length (28.9), the wrong statistic for a truncation budget. The 66.8%-fit figure was measured against the PRE-S4 ms32k, which no longer exists \u2014 S4 retrained both artifacts, so the fit must be re-measured before it decides anything. S6 decides: >=90% of premises under 32 tokens with canonical `name : type` rendering, or Lp moves to 40 and \u00a75.4's throughput table is re-measured.",
+    "test": "S6 (scmd.data) \u2014 F2 gate"
+  }
+]

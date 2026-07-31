@@ -8,8 +8,8 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0, S0b, S1, S2, S3 green. `reports/SCOREBOARD.md` is
-authoritative — read it first.** The staged plan lives at
+Current state: **implementation in progress. S0, S0b, S1, S2, S3, S4 green. `reports/SCOREBOARD.md`
+is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
 **`WORK_REVIEW.md` audits the built work against that plan.** Third edition, 2026-07-31 16:50 UTC,
@@ -21,7 +21,38 @@ close findings in the commit that carries the evidence, and re-audit with the **
 (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
 clause was really satisfied rather than merely claimed.
 
-**Next action: S4 — the tokenizer retrain that closes GAP-TOK-001.**
+**Next action: S5 — `align_spans`, `align_deps`, pure↔HF parity on the corpus, `render_proof` on all
+182,250 gold labels.**
+
+S4 is done and **GAP-TOK-001 is closed**. `scmd/tok/artifacts/{ms32k,ms16k}/tokenizer.json` are
+committed beside a `CARD.json` recording the split, alphabet and holdout figures; `legacy/` is the
+read-only exhibit. Every figure **[m]**, re-derivable with `make tok-holdout` (no Lean toolchain) and
+`make tok-roundtrip` (node1 — it reads S2's `records.jsonl`):
+
+| | legacy | ms32k | ms16k |
+|---|---|---|---|
+| chars/token, 408-file holdout | **4.8094** | **4.2326** | **3.9370** |
+| holdout files recovered | **0 / 408** | 408 / 408 | 408 / 408 |
+| corpus texts recovered | — | **393,857 / 393,857** | **393,857 / 393,857** |
+| `<unk>` | — | 0 | 0 |
+
+Four things S4 learned that later stages must not rediscover:
+
+- **A destructive pre-tokenizer cannot be fixed by adding a decoder.** `WhitespaceSplit` throws the
+  separators away at ENCODE time. The layout has to become tokens: `↵<n>` for a newline plus its
+  indent, Metaspace for the rest. Both markers occur 0 times in mathlib, and `LayoutCodec.check`
+  raises rather than producing an ambiguous string.
+- **Metaspace maps *any* whitespace to a space on decode** — a tab would round-trip to a space with
+  nothing raised, GAP-TOK-001 one layer down. The codec accepts `' '` and `'\n'` only.
+- **A leading space in the codec is worth 2.74% of the corpus's tokens.** Every statement and proof
+  is a FRAGMENT starting at position 0, so without it each one pays the unmerged bare form of its
+  first word. The 408-file holdout cannot see this — one file is one fragment — and HF's
+  `prepend_scheme="always"` is not a fix: it adds conditionally and strips unconditionally.
+- **`sorted(glob.glob(...))` is not `sorted(Path.rglob(...))`.** `'.'` sorts before `'/'` as a
+  character and after it as a boundary, so the two orders differ from index 12 of mathlib. Same
+  8,169 files, same 7,761/408 sizes, and **34 of 408 holdout files different** once the seed-0
+  shuffle turns order into membership. `scmd.tok.split` is the one definition; S6's file split must
+  be byte-identical to it.
 
 S3 is done. Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON line per module, every
 theorem's resolved `deps`), re-derivable with `python -m scmd.lean.cli deps-summary` and no Lean
@@ -141,16 +172,20 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 - **`xfail(strict=True)` with a GAP id is the only way to record a known gap** — fixing it turns the
   suite red, which forces the report update.
 
-### Known blocking gap
+### Known gaps
 
-**GAP-TOK-001**: the shipped `lean_ws32k.json` has `decoder: null` and a `WhitespaceSplit`
-pre-tokenizer, so `decode()` destroys all whitespace, newlines and indentation. Lean 4 is
-indentation-sensitive, so that artifact **cannot emit compilable multi-line Lean** and verified
-pass@k is unmeasurable on it — §4's *compression* numbers stand, but §11's "P1 done" does not. Fixed
-at S4 by a Metaspace + layout-codec retrain of both 16k and 32k (measured 4.238 / 3.941 chars/token,
-byte-exact round-trip). The legacy artifact stays vendored read-only, pinned at 4.809 by test and
-never trained on. Four further gaps (GAP-M1-001/002, GAP-M3-001, GAP-F2-001) are recorded in
-`reports/S0-M0-harness.md`.
+**No blocking gap is open.** GAP-TOK-001 — the shipped `lean_ws32k.json` had `decoder: null` and a
+`WhitespaceSplit` pre-tokenizer, so `decode()` destroyed all whitespace, newlines and indentation —
+**closed at S4**, evidence in `reports/S4-M4-tokenizer.md` and the ledger at `reports/gaps/S4.json`.
+The legacy artifact stays vendored read-only and is pinned by a NEGATIVE test in both directions:
+4.8094 chars/token and **0 of 408** holdout files recovered, so the defect stays measurable instead
+of becoming a paragraph.
+
+Three gaps remain, none blocking: **GAP-M1-002** and **GAP-M3-001** (both recorded in
+`reports/S0-M0-harness.md`; M1-002's ledger entry still reads `open` although `scmd/lean/tactics.py`
+implements the fix — the record was never updated at S2, and the next audit should settle it), and
+**GAP-F2-001**, whose 66.8%-fit figure S4 invalidated by retraining the artifact it was measured on.
+S6 re-measures it.
 
 ### The three claims the project rests on
 

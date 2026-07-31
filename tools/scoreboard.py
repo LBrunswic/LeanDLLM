@@ -382,11 +382,23 @@ def render_md(report: dict[str, Any]) -> str:
                        f"{m.get('tol', '—')} | {m.get('source', '—')} | {m.get('verdict', '—')} |")
         out.append("")
 
-    if r["gaps"]:
+    # A gap CLOSED by this stage is rendered separately rather than dropped from the list. Silence
+    # is how S1 recorded closing GAP-M1-001 — the entry simply stopped appearing — and an absence
+    # is not evidence. Entries with any other state render exactly as they always have, so every
+    # already-committed report re-renders byte-identically.
+    open_gaps = [g for g in r["gaps"] if not str(g.get("state", "")).startswith("closed")]
+    closed_gaps = [g for g in r["gaps"] if str(g.get("state", "")).startswith("closed")]
+    if open_gaps:
         out += ["## Open gaps", ""]
-        for g in r["gaps"]:
+        for g in open_gaps:
             out.append(f"- **{g.get('id')}** ({g.get('severity')}) blocks "
                        f"{g.get('blocks')} — {g.get('summary')}")
+        out.append("")
+    if closed_gaps:
+        out += ["## Gaps closed at this stage", ""]
+        for g in closed_gaps:
+            out.append(f"- **{g.get('id')}** ({g.get('severity')}) — {g.get('summary')}")
+            out.append(f"  - closed by: {g.get('closed_by', '—')}")
         out.append("")
 
     if r["gate"]["do_not_proceed_if"]:
