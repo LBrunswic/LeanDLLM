@@ -195,6 +195,127 @@ def cmd_fixtures(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gold_fixtures(args: argparse.Namespace) -> int:
+    """Emit `tests/fixtures/gold_oracle.jsonl` — S3's `gold_oracle_min = 1.0` evidence."""
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.fixtures import build_gold
+
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        return 2
+    universe = NameUniverse.load(names)
+    out = Path(args.out)
+    info = build_gold(lambda: ReplSession(paths), Path(paths.mathlib_root), universe, out,
+                      n_targets=args.n, seed=args.seed, max_files=args.max_files)
+    for k, v in info.items():
+        print(f"  {k:16s} {v}")
+    return 0 if info["n_targets"] >= args.n else 1
+
+
+def cmd_canon_fixtures(args: argparse.Namespace) -> int:
+    """Emit `tests/fixtures/canon_sample.jsonl` — the denominator `canon.yield` is a fraction of."""
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.fixtures import build_canon_sample
+
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        return 2
+    universe = NameUniverse.load(names)
+    info = build_canon_sample(lambda: ReplSession(paths), Path(paths.mathlib_root), universe,
+                              Path(args.out), n_targets=args.n, seed=args.seed,
+                              max_files=args.max_files)
+    for k, v in info.items():
+        print(f"  {k:16s} {v}")
+    return 0 if info["n_targets"] >= args.n // 2 else 1
+
+
+def cmd_s3_measure(args: argparse.Namespace) -> int:
+    """`verify.gold_oracle` and `canon.yield` — the two S3 measurements the corpus pass cannot give.
+
+    Both walk a committed fixture against a live elaborator, so both live here rather than in the
+    test suite: `make report` runs the suite, and a suite that took 20 minutes to decide a threshold
+    would stop being run. The suite asserts the same oracle over the same fixture; this command is
+    what produces the number the report carries.
+    """
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.canon import canon_measurements
+    from scmd.lean.corpus import (oracle_measurements, read_fixture, run_canon_sample,
+                                  run_gold_oracle)
+
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        return 2
+    universe = NameUniverse.load(names)
+    root = Path(paths.mathlib_root)
+    th = _gate_thresholds("S3")
+    ms: list[dict[str, Any]] = []
+
+    gold_path = Path(args.gold)
+    print(f"gold oracle: {gold_path}", file=sys.stderr)
+    res = run_gold_oracle(paths, read_fixture(gold_path), root, universe, rss_gb=args.rss_gb)
+    ms += oracle_measurements(res, th)
+    print(f"  {res['n'] - res['n_failed']}/{res['n']} verified in {res['wall_s']}s "
+          f"({res['n_recycles']} recycles); verdicts {res['by_status']}")
+    for f in res["failures"][:20]:
+        print(f"    FAIL {f['full_name']} [{f['status']}] outside={f['outside_base']} "
+              f"{str(f['errors'])[:160]}")
+
+    canon_path = Path(args.canon)
+    if canon_path.is_file():
+        rows = read_fixture(canon_path)
+        print(f"canonicalisation: {canon_path} ({len(rows)} proofs)", file=sys.stderr)
+        stats, results = run_canon_sample(paths, rows, root, universe, rss_gb=args.rss_gb)
+        ms += canon_measurements(stats, th, n_bare=sum(1 for r in rows if r.get("bare")))
+        print(f"  {stats.as_dict()}")
+    else:
+        print(f"no canonicalisation sample at {canon_path}; run `canon-fixtures` first. "
+              f"canon.yield will be ABSENT and the stage cannot be green.", file=sys.stderr)
+
+    out = Path(args.out) if args.out else Path(cfg.data_root) / "lean" / "s3_measurements.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print("\n── measurements ────────────────────────────────────────────────────────────────")
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:24s} {m['measured']!s:>10s} "
+              f"{m['tol']} {m['target']}")
+    print(f"\nwrote {out}")
+    if args.detail:
+        Path(args.detail).write_text(json.dumps(res, indent=2, sort_keys=True) + "\n",
+                                     encoding="utf-8")
+        print(f"wrote {args.detail}")
+    return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
+
+
+def cmd_merge_measurements(args: argparse.Namespace) -> int:
+    """Concatenate measurement files into the one JSON `scoreboard.py emit --measurements` reads.
+
+    S3's figures come from two commands on two hosts — the corpus deps pass and the fixture pass —
+    and `emit` takes a single file. Merging here rather than in the Makefile keeps the provenance in
+    one place; a later file wins on a duplicate key, and the override is printed.
+    """
+    merged: dict[str, dict[str, Any]] = {}
+    for p in args.inputs:
+        for m in json.loads(Path(p).read_text(encoding="utf-8")):
+            if m["key"] in merged:
+                print(f"  override {m['key']}: {merged[m['key']]['measured']} -> {m['measured']} "
+                      f"(from {p})", file=sys.stderr)
+            merged[m["key"]] = m
+    rows = [merged[k] for k in sorted(merged)]
+    Path(args.out).write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    n_fail = sum(1 for m in rows if m.get("verdict") == "fail")
+    print(f"wrote {args.out}: {len(rows)} measurements, {n_fail} failing")
+    return 0
+
+
 def _corpus_dir(args: argparse.Namespace, cfg: Any) -> Path:
     """Where the corpus records live. Under `$data_root`, never under the repo.
 
@@ -278,6 +399,117 @@ def cmd_corpus_summary(args: argparse.Namespace) -> int:
     return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
 
 
+def _env_names_path(args: argparse.Namespace, cfg: Any) -> Path:
+    return Path(args.names) if getattr(args, "names", "") else \
+        Path(cfg.data_root) / "lean" / "env_names_v1.tsv"
+
+
+def cmd_env_names(args: argparse.Namespace) -> int:
+    """Dump every constant `import Mathlib` reaches, with its defining module. S3's name table.
+
+    One `import Mathlib` and one `#eval`, not a corpus pass: measured 536,783 rows in 6.7 s. This is
+    what turns "resolved against the environment" (§7 step 3) into something a pure function can do.
+    """
+    from scmd.lean.ambient import NameUniverse, dump_env_names
+
+    paths, cfg = _paths(args)
+    out = _env_names_path(args, cfg)
+    with ReplSession(paths) as s:
+        r = s.import_mathlib()
+        if not r.ok or r.env is None:
+            print(f"import Mathlib failed: {r.error or r.errors[:1]}", file=sys.stderr)
+            return 2
+        t0 = time.perf_counter()
+        path, n = dump_env_names(s, r.env, out)
+    print(f"{n} rows -> {path} ({path.stat().st_size / 1e6:.1f} MB, "
+          f"{time.perf_counter() - t0:.1f}s)")
+    u = NameUniverse.load(path)
+    for k, v in u.as_dict().items():
+        print(f"  {k:16s} {v}")
+    return 0
+
+
+def cmd_resolve_deps(args: argparse.Namespace) -> int:
+    """S3's gate measurement: source-level dependencies for every proof in the corpus."""
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.corpus import (corpus_files, deps_measurements, resolve_deps_corpus,
+                                  summarise_deps)
+
+    paths, cfg = _paths(args)
+    assert paths.mathlib_root is not None
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        return 2
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "corpus" / "deps_v2"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    records = out_dir / "deps.jsonl"
+
+    universe = NameUniverse.load(names)
+    files = corpus_files(paths.mathlib_root)
+    print(f"corpus:   {len(files)} files\nnames:    {names} ({universe.n_public} public, "
+          f"{universe.n_premises} Mathlib-defined)\nout:      {records}\n"
+          f"pool:     {args.workers} workers, recycle every {args.recycle} files", flush=True)
+
+    stats = resolve_deps_corpus(paths, out_dir, universe, files=files, workers=args.workers,
+                                limit=args.limit, resume=not args.no_resume,
+                                recycle_after_files=args.recycle,
+                                heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
+                                progress_every=args.progress_every,
+                                on_progress=lambda m: print(m, flush=True))
+    print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
+    summary = summarise_deps(records)
+    ms = deps_measurements(summary, _gate_thresholds("S3"))
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"run": stats.as_dict(), "summary": summary.as_dict(), "measurements": ms,
+                    "host": cfg.name, "mathlib_rev": cfg.lean.mathlib_rev,
+                    "repl_commit": cfg.lean.repl_commit,
+                    "env_names": str(names)}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    _print_deps_summary(summary, ms)
+    print(f"\nwrote {out_dir / 'SUMMARY.json'} and {out_dir / 'measurements.json'}")
+    failed = [m for m in ms if m.get("verdict") == "fail"]
+    if stats.n_failed:
+        print(f"\n{stats.n_failed} file(s) produced no record — the run is INCOMPLETE.")
+    return 1 if (failed or stats.n_failed) else 0
+
+
+def cmd_deps_summary(args: argparse.Namespace) -> int:
+    """Re-derive S3's dependency figures from `deps.jsonl`. Pure re-read, no Lean."""
+    from scmd.lean.corpus import deps_measurements, summarise_deps
+
+    cfg = load_host_config(args.host or None)
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "corpus" / "deps_v2"
+    records = out_dir / "deps.jsonl"
+    if not records.is_file():
+        print(f"no records at {records}. Run `resolve-deps` first.", file=sys.stderr)
+        return 2
+    summary = summarise_deps(records)
+    ms = deps_measurements(summary, _gate_thresholds("S3"))
+    _print_deps_summary(summary, ms)
+    if args.write:
+        (out_dir / "measurements.json").write_text(
+            json.dumps(ms, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"\nwrote {out_dir / 'measurements.json'}")
+    return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
+
+
+def _print_deps_summary(summary: Any, ms: list[dict[str, Any]]) -> None:
+    d = summary.as_dict()
+    print("\n── dependencies ────────────────────────────────────────────────────────────────")
+    for k in ("n_files", "n_files_ok", "n_proofs", "n_tactic", "n_term", "total_deps", "mean",
+              "mean_tactic", "mean_term", "p50", "p75", "p90", "p95", "p99", "max", "zero_frac",
+              "confirmed_frac_tactic", "distinct_premises", "n_shadowed", "n_dot_on_local",
+              "n_ambiguous", "n_unresolved", "n_ambient", "n_macro_dropped", "n_private_targets"):
+        print(f"  {k:26s} {d.get(k)}")
+    print(f"  k_coverage                 {d.get('k_coverage')}")
+    print("\n── measurements ────────────────────────────────────────────────────────────────")
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:30s} {m['measured']!s:>12s} "
+              f"{m['tol']} {m['target']}")
+
+
 def _gate_thresholds(stage: str) -> dict[str, Any]:
     """S2's pre-registered floors, read from `config/gates.toml` — never from a literal here."""
     import tomllib
@@ -350,6 +582,57 @@ def main(argv: list[str] | None = None) -> int:
     cs.add_argument("--out", default="", help="the dir holding records.jsonl")
     cs.add_argument("--write", action="store_true", help="also rewrite measurements.json")
     cs.set_defaults(func=cmd_corpus_summary)
+
+    gf = sub.add_parser("gold-fixtures", help="emit tests/fixtures/gold_oracle.jsonl (S3's oracle)")
+    gf.add_argument("--out", default="tests/fixtures/gold_oracle.jsonl")
+    gf.add_argument("-n", type=int, default=200, help="how many (TARGET, BASE, gold proof) triples")
+    gf.add_argument("--seed", type=int, default=0)
+    gf.add_argument("--max-files", type=int, default=120)
+    gf.add_argument("--names", default="", help="the name table from `env-names`")
+    gf.set_defaults(func=cmd_gold_fixtures)
+
+    en = sub.add_parser("env-names", help="dump the import-Mathlib name table (S3's resolution universe)")
+    en.add_argument("--names", default="", help="output TSV ($data_root/lean/env_names_v1.tsv)")
+    en.set_defaults(func=cmd_env_names)
+
+    rd = sub.add_parser("resolve-deps", help="source-level deps for every proof (S3's gate)")
+    rd.add_argument("-w", "--workers", type=int, default=16)
+    rd.add_argument("--limit", type=int, default=0)
+    rd.add_argument("--out", default="", help="output dir ($data_root/corpus/deps_v2)")
+    rd.add_argument("--names", default="", help="the name table from `env-names`")
+    rd.add_argument("--no-resume", action="store_true")
+    rd.add_argument("--recycle", type=int, default=DEFAULT_RECYCLE_AFTER_FILES)
+    rd.add_argument("--heavy-slots", type=int, default=0)
+    rd.add_argument("--heavy-bytes", type=int, default=40_000)
+    rd.add_argument("--progress-every", type=int, default=50)
+    rd.set_defaults(func=cmd_resolve_deps)
+
+    ds = sub.add_parser("deps-summary", help="re-derive S3's figures from deps.jsonl")
+    ds.add_argument("--out", default="", help="the dir holding deps.jsonl")
+    ds.add_argument("--write", action="store_true")
+    ds.set_defaults(func=cmd_deps_summary)
+
+    cf = sub.add_parser("canon-fixtures", help="emit tests/fixtures/canon_sample.jsonl (canon.yield)")
+    cf.add_argument("--out", default="tests/fixtures/canon_sample.jsonl")
+    cf.add_argument("-n", type=int, default=150, help="how many canonicalisable proofs")
+    cf.add_argument("--seed", type=int, default=7)
+    cf.add_argument("--max-files", type=int, default=400)
+    cf.add_argument("--names", default="", help="the name table from `env-names`")
+    cf.set_defaults(func=cmd_canon_fixtures)
+
+    sm = sub.add_parser("s3-measure", help="verify.gold_oracle + canon.yield against a live REPL")
+    sm.add_argument("--gold", default="tests/fixtures/gold_oracle.jsonl")
+    sm.add_argument("--canon", default="tests/fixtures/canon_sample.jsonl")
+    sm.add_argument("--out", default="", help="output JSON ($data_root/lean/s3_measurements.json)")
+    sm.add_argument("--detail", default="", help="also write the full per-target oracle result here")
+    sm.add_argument("--rss-gb", type=float, default=6.0, help="recycle a session past this Pss")
+    sm.add_argument("--names", default="", help="the name table from `env-names`")
+    sm.set_defaults(func=cmd_s3_measure)
+
+    mm = sub.add_parser("merge-measurements", help="one measurements.json for `scoreboard emit`")
+    mm.add_argument("inputs", nargs="+")
+    mm.add_argument("--out", required=True)
+    mm.set_defaults(func=cmd_merge_measurements)
 
     pp = sub.add_parser("pool-probe", help="measure Pss per worker and pool speedup")
     pp.add_argument("--sessions", type=int, nargs="+", default=[4, 8, 16])

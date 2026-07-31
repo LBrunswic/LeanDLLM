@@ -179,6 +179,10 @@ class Decl:
     #: Empty for the common case. Load-bearing for S3's verifier: a proof that only elaborates
     #: under `set_option maxHeartbeats 400000 in` does not verify without its prefix.
     prefix_source: str = ""
+    #: The text between `stmt_source` and `proof_source`, verbatim — usually ` := `, but `=>` or
+    #: `<|` when the value node sits under an arrow or an operator. `stmt_source + value_sep +
+    #: proof_source` reproduces the declaration byte for byte.
+    value_sep: str = " := "
     opens: tuple[str, ...] = ()     # `open` directives in scope, for S3 name resolution
     spans: tuple[TacticSpan, ...] = field(default_factory=tuple)
 
@@ -224,7 +228,7 @@ class Decl:
             "char_start": self.char_start, "char_end": self.char_end,
             "stmt_source": self.stmt_source, "proof_source": self.proof_source,
             "has_tactic_proof": self.has_tactic_proof, "opens": list(self.opens),
-            "prefix_source": self.prefix_source,
+            "prefix_source": self.prefix_source, "value_sep": self.value_sep,
             "n_spans": len(self.spans),
         }
 
@@ -543,12 +547,23 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
         full_name, pp_type, is_thm = md.full_name, md.pp_type, md.is_thm
 
         if value_start is not None:
-            stmt = source[a:value_start].rstrip()
+            raw = source[a:value_start]
+            stmt = raw.rstrip()
             if stmt.endswith(":="):
                 stmt = stmt[:-2].rstrip()
+            # WHAT SITS BETWEEN THE SIGNATURE AND THE VALUE, VERBATIM.
+            #
+            # Usually ` := ` or `:=\n  `, and a consumer that assumes so rebuilds the declaration
+            # correctly for most of mathlib and corrupts the rest. The value node is not always under
+            # `:=`: it is under `=>` for an equation-compiler alternative (`| m + 1, n, P => <value>`)
+            # or a structure-instance field, and under `<|` for `foo.trans <| <value>`. Inserting
+            # `:=` after those produces `=> := by …`, which Lean rejects with `unexpected token ':='`
+            # — measured on 7 of 200 gold targets before this field existed. Keeping the separator
+            # makes `verify.Target.render` exact rather than heuristic.
+            value_sep = raw[len(stmt):]
             proof: str | None = source[value_start:b]
         else:
-            stmt, proof = text, None
+            stmt, proof, value_sep = text, None, ""
 
         spans = tuple(s for s in all_spans
                       if value_start is not None and value_start <= s.char_start and s.char_end <= b)
@@ -557,7 +572,7 @@ def extract_from_reply(reply: ReplResult, source: str, path: Path, module: str, 
             is_private=md.is_private, keyword=keyword, stx_kind=stx_kind, module=module, file=path,
             decl_start=start, decl_end=end, name_pos=name_pos,
             char_start=a, char_end=b, stmt_source=stmt, proof_source=proof,
-            value_char_start=value_start, has_tactic_proof=has_tactic,
+            value_char_start=value_start, value_sep=value_sep, has_tactic_proof=has_tactic,
             prefix_source=prefix_source, opens=tuple(opens), spans=spans))
 
     out.span_stats.observe(all_spans, source)

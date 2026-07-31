@@ -600,7 +600,7 @@ class ReplSession:
         return self.send(payload, timeout_s=timeout_s)
 
     def header_env(self, header: str, *, timeout_s: int = DEFAULT_IMPORT_TIMEOUT_S) -> ReplResult:
-        """Elaborate only a file's `import`/`open` prefix, yielding a LEAK-FREE environment.
+        """Elaborate a file's prefix — everything above a declaration — yielding a LEAK-FREE environment.
 
         The target theorem does not exist in such an environment, which is a strictly better eval
         substrate than "import Mathlib and rename the target": there, a sampled proof could cite the

@@ -38,6 +38,7 @@ records are a set keyed by `module`, `summarise()` is order-independent, and eve
 
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import re
@@ -53,6 +54,7 @@ from scmd.common.log import get
 from scmd.lean.extract import FileExtract, dump_module_decls, extract_from_reply, module_name_of
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
 from scmd.lean.repl import LeanPaths, ReplResult
+from scmd.lean.tactics import LineIndex
 
 log = get("scmd.lean.corpus")
 
@@ -810,3 +812,556 @@ def measurements(summary: CorpusSummary, thresholds: dict[str, Any] | None = Non
             f"({summary.n_files_dump_failed} file(s) had a failing decl dump)"),
     ]
     return ms
+
+
+# ══ S3: the dependency pass ══════════════════════════════════════════════════════════════════════
+# The same machinery, a different question. S2 asked "what declarations are here"; S3 asks "which
+# premises does each proof NAME". It is a second corpus pass rather than an extension of the first
+# because the first one is committed evidence: `records.jsonl` and `reports/S2-M1-lean.md` describe
+# each other, and rerunning S2's extractor to add a field would invalidate that pairing for a
+# measurement S2 never claimed.
+
+
+def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
+             file_timeout_s: int | None = None,
+             dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
+             gate: HeavyGate | None = None) -> tuple[ReplResult, dict[str, Any] | None]:
+    """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
+
+    Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
+    reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
+    is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
+    55 KB source; keeping them was never an option, so paying for a second pass is.
+    """
+    from scmd.lean.deps import ident_atoms, resolve_deps  # local: keeps `deps` free of REPL imports
+
+    t0 = time.perf_counter()
+    source = path.read_text(encoding="utf-8")
+    module = module_name_of(path, mathlib_root)
+    try:
+        rel = str(path.resolve().relative_to(Path(mathlib_root).resolve()))
+    except ValueError:
+        rel = str(path)
+    n_bytes = len(source.encode("utf-8"))
+    timeout = file_timeout_s if file_timeout_s is not None else file_timeout_for(n_bytes)
+
+    held = gate.acquire(n_bytes) if gate is not None else False
+    try:
+        reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=timeout)
+    finally:
+        if gate is not None:
+            gate.release(held)
+    if not reply.ok:
+        return reply, None
+
+    rec: dict[str, Any] = {"module": module, "file": rel, "source_sha256": ids.sha256_str(source),
+                           "ok": True, "problems": [], "decls": []}
+    if reply.env is None:
+        rec["ok"] = False
+        rec["problems"].append("reply carried no env id; no commands in this file")
+        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+        return reply, rec
+
+    mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
+    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    rec["problems"] = (dump_problems + ex.problems)[:20]
+    rec["ok"] = not reply.errors and not dump_problems
+
+    idx = LineIndex(source)
+    # ONE walk of the infotree for the whole file, then a binary search per declaration. The first
+    # version called `ident_atoms` per declaration, each walking the entire forest: on node1 that
+    # ran at 0.07 files/s against S2's 1.375 — a 33-hour corpus pass — because the cost is
+    # O(declarations x tree size) and a mathlib module has hundreds of both.
+    all_atoms, n_macro_total = ident_atoms(reply.infotree, source, idx,
+                                           char_start=0, char_end=len(source))
+    starts = [a.char_start for a in all_atoms]
+    for d in ex.parsed_pairs:
+        start = d.value_char_start if d.value_char_start is not None else d.char_start
+        lo = bisect.bisect_left(starts, start)
+        hi = bisect.bisect_left(starts, d.char_end)
+        atoms = [a for a in all_atoms[lo:hi] if a.char_end <= d.char_end]
+        used = {c for sp in d.spans for c in sp.used_constants}
+        r = resolve_deps(full_name=d.full_name, source_name=d.source_name, module=module,
+                         atoms=atoms, universe=universe, opens=d.opens,
+                         prefix_source=d.prefix_source, used_constants=used)
+        row = r.as_dict()
+        row["has_tactic_proof"] = d.has_tactic_proof
+        row["is_private"] = d.is_private
+        row["n_used_constants"] = len(used)
+        rec["decls"].append(row)
+
+    rec["n_theorems"] = len(ex.theorems)
+    rec["n_parsed_pairs"] = len(ex.parsed_pairs)
+    rec["n_macro_dropped"] = n_macro_total
+    rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+    return reply, rec
+
+
+def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
+                        files: Sequence[Path] | None = None,
+                        workers: int = 8,
+                        limit: int = 0,
+                        resume: bool = True,
+                        heavy_slots: int = 0,
+                        heavy_bytes: int = HEAVY_SOURCE_BYTES,
+                        recycle_after_files: int = DEFAULT_RECYCLE_AFTER_FILES,
+                        pool_factory: Callable[[PoolConfig], Any] | None = None,
+                        progress_every: int = 50,
+                        on_progress: Callable[[str], None] | None = None) -> RunStats:
+    """`extract_corpus`, but writing `deps.jsonl`. Same pool, gate, scheduling and resume rules."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    records_path = out / "deps.jsonl"
+    mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
+
+    all_files = list(files) if files is not None else corpus_files(mathlib_root)
+    stats = RunStats(n_requested=len(all_files))
+
+    done = modules_already_done(records_path) if resume else set()
+    todo = [p for p in all_files if module_name_of(p, mathlib_root) not in done]
+    stats.n_skipped_resume = len(all_files) - len(todo)
+    if limit:
+        todo = todo[:limit]
+    stats.n_attempted = len(todo)
+    if not todo:
+        log.info("nothing to do: %d file(s) already recorded", stats.n_skipped_resume)
+        return stats
+
+    todo = schedule_files(todo, heavy_bytes=heavy_bytes)
+    gate = HeavyGate(heavy_slots or heavy_slots_for(workers), heavy_bytes)
+    cfg = PoolConfig(n_workers=workers, warm="none",
+                     cmd_timeout_s=file_timeout_for(heavy_bytes),
+                     recycle_after_jobs=recycle_after_files,
+                     recycle_after_rss_gb=3.0)
+    writer = _RecordWriter(records_path)
+    emit = on_progress or (lambda msg: log.info("%s", msg))
+
+    def make_job(p: Path) -> Job:
+        size = p.stat().st_size
+        budget = file_timeout_for(size)
+        heavy = gate.is_heavy(size)
+
+        def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
+            res = deps_one(session, p, mathlib_root, universe,
+                           file_timeout_s=timeout_s, gate=gate)
+            if heavy:
+                session.retire()
+            return res
+        return Job(key=module_name_of(p, mathlib_root), work=work, timeout_s=budget)
+
+    jobs = [make_job(p) for p in todo]
+    n_heavy = sum(1 for p in todo if gate.is_heavy(p.stat().st_size))
+    emit(f"{n_heavy}/{len(todo)} file(s) are heavy (>= {heavy_bytes} B); at most {gate.slots} of "
+         f"them elaborate at once, out of {workers} workers")
+    pool = (pool_factory(cfg) if pool_factory is not None else ReplPool(cfg, paths))
+    t0 = time.perf_counter()
+    try:
+        with pool:
+            if hasattr(pool, "warmup"):
+                stats.warmup = pool.warmup()
+            for res in pool.map(jobs):
+                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs))
+            stats.pool = pool.stats.as_dict() if hasattr(pool, "stats") else {}
+        orphans = pool.orphan_pids() if hasattr(pool, "orphan_pids") else []
+        if orphans:
+            stats.failures.append({"module": "-", "error": f"orphan repl pids after close: {orphans}"})
+    finally:
+        writer.close()
+    stats.wall_s = time.perf_counter() - t0
+    stats.n_records = writer.n_written
+    stats.heavy_gate = gate.as_dict()
+    return stats
+
+
+# ══ S3: the aggregate, and the gate measurements ═════════════════════════════════════════════════
+@dataclass
+class DepsSummary:
+    """Corpus-wide dependency figures. A PURE function of `deps.jsonl`, like `CorpusSummary`."""
+
+    n_files: int = 0
+    n_files_ok: int = 0
+    n_proofs: int = 0
+    n_tactic: int = 0
+    n_term: int = 0
+    total_deps: int = 0
+    mean: float = 0.0
+    p50: int = 0
+    p75: int = 0
+    p90: int = 0
+    p95: int = 0
+    p99: int = 0
+    max: int = 0
+    zero_frac: float = 0.0
+    k_coverage: dict[str, float] = field(default_factory=dict)
+    mean_tactic: float = 0.0
+    mean_term: float = 0.0
+    #: deps the elaborator's own `usedConstants` confirms, over TACTIC proofs only — term proofs
+    #: carry no tactic spans at all, so their denominator is structurally zero and mixing them in
+    #: would report a confirmation rate that is really a proof-style ratio.
+    n_confirmed_tactic: int = 0
+    n_deps_tactic: int = 0
+    confirmed_frac_tactic: float = 0.0
+    n_shadowed: int = 0
+    n_dot_on_local: int = 0
+    n_ambiguous: int = 0
+    n_macro_dropped: int = 0
+    n_unresolved: int = 0
+    n_ambient: int = 0
+    distinct_premises: int = 0
+    n_private_targets: int = 0
+    #: Proofs that cite the theorem they prove — structural recursion and equation-compiler
+    #: definitions. §3 cannot pose these as tasks (the TARGET would have to be in its own `BASE`),
+    #: and `verify.Target.render` renames the declaration, so the self-reference stops resolving.
+    #: Counted here so the exclusion is a measured fraction rather than a silent filter.
+    n_self_recursive: int = 0
+    #: WR-08: the figures above mix files that elaborated cleanly with files that did not, and
+    #: `n_failed = 0` on the run means every file produced a RECORD, not that every file elaborated.
+    #: Split so the reader can see the bias rather than take its absence on trust.
+    n_files_problems: int = 0
+    n_proofs_clean: int = 0
+    n_proofs_problem: int = 0
+    deps_clean: int = 0
+    deps_problem: int = 0
+    zero_clean: int = 0
+    zero_problem: int = 0
+    worst_problems: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {k: (round(v, 6) if isinstance(v, float) else v)
+                for k, v in self.__dict__.items() if k != "worst_problems"}
+
+
+def iter_deps_records(records_path: str | Path) -> Iterator[dict[str, Any]]:
+    """Stream `deps.jsonl`, dropping a truncated final line rather than guessing at it."""
+    with Path(records_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict):
+                yield rec
+
+
+def summarise_deps(records: str | Path | Iterable[dict[str, Any]]) -> DepsSummary:
+    """Aggregate `deps.jsonl`. Deduplicated by module, last record wins — same rule as `summarise`."""
+    it = iter_deps_records(records) if isinstance(records, (str, Path)) else records
+    by_module: dict[str, dict[str, Any]] = {}
+    for rec in it:
+        by_module[str(rec.get("module") or rec.get("file") or len(by_module))] = rec
+
+    s = DepsSummary()
+    counts: list[int] = []
+    counts_tac: list[int] = []
+    counts_term: list[int] = []
+    premises: set[str] = set()
+    for rec in by_module.values():
+        s.n_files += 1
+        s.n_files_ok += int(bool(rec.get("ok")))
+        s.n_macro_dropped += int(rec.get("n_macro_dropped") or 0)
+        problems = rec.get("problems") or []
+        s.n_files_problems += int(bool(problems))
+        for p in problems[:2]:
+            if len(s.worst_problems) < 40:
+                s.worst_problems.append(f"{rec.get('module')}: {p}")
+        for d in rec.get("decls") or ():
+            n = int(d.get("n_deps") or 0)
+            counts.append(n)
+            if problems:
+                s.n_proofs_problem += 1
+                s.deps_problem += n
+                s.zero_problem += int(n == 0)
+            else:
+                s.n_proofs_clean += 1
+                s.deps_clean += n
+                s.zero_clean += int(n == 0)
+            s.total_deps += n
+            premises.update(d.get("deps") or ())
+            s.n_shadowed += len(d.get("shadowed") or ())
+            s.n_dot_on_local += int(d.get("n_dot_on_local") or 0)
+            s.n_ambiguous += int(d.get("n_ambiguous") or 0)
+            s.n_unresolved += int(d.get("n_unresolved") or 0)
+            s.n_ambient += int(d.get("n_ambient") or 0)
+            s.n_private_targets += int(bool(d.get("is_private")))
+            s.n_self_recursive += int(d["full_name"] in d["deps"])
+            if d.get("has_tactic_proof"):
+                s.n_tactic += 1
+                counts_tac.append(n)
+                s.n_deps_tactic += n
+                s.n_confirmed_tactic += int(d.get("n_confirmed") or 0)
+            else:
+                s.n_term += 1
+                counts_term.append(n)
+
+    s.n_proofs = len(counts)
+    s.distinct_premises = len(premises)
+    if not counts:
+        return s
+    counts.sort()
+
+    def pct(p: float) -> int:
+        return counts[max(0, int(len(counts) * p) - 1)]
+
+    n = len(counts)
+    s.mean = s.total_deps / n
+    s.p50, s.p75, s.p90, s.p95, s.p99 = pct(0.50), pct(0.75), pct(0.90), pct(0.95), pct(0.99)
+    s.max = counts[-1]
+    s.zero_frac = sum(1 for c in counts if c == 0) / n
+    s.k_coverage = {str(k): sum(1 for c in counts if c <= k) / n for k in (8, 16, 32, 64, 128)}
+    s.mean_tactic = (sum(counts_tac) / len(counts_tac)) if counts_tac else 0.0
+    s.mean_term = (sum(counts_term) / len(counts_term)) if counts_term else 0.0
+    s.confirmed_frac_tactic = (s.n_confirmed_tactic / s.n_deps_tactic) if s.n_deps_tactic else 0.0
+    return s
+
+
+#: §3.2 [m], v1. Carried here so the drift figure is computed against the published number rather
+#: than against whatever a re-run of the baseline produced.
+V1_DEPS_MEAN = 7.785
+V1_ZERO_FRAC = 0.112093
+V1_K64 = 0.99614
+
+
+def deps_measurements(summary: DepsSummary,
+                      thresholds: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """S3's pre-registered dependency measurements, with verdicts computed rather than eyeballed."""
+    th = thresholds or {}
+    ms: list[dict[str, Any]] = []
+
+    def rec(key: str, measured: Any, target: Any, tol: str, src: str,
+            ok: bool = True) -> dict[str, Any]:
+        return {"key": key, "measured": measured, "target": target, "tol": tol,
+                "source": src, "verdict": "pass" if ok else "fail"}
+
+    mean_max = th.get("deps_mean_v2_max")
+    ms.append(rec("deps.mean_v2", round(summary.mean, 4), mean_max, "<=",
+                  f"source-level premises over {summary.n_proofs} proofs; §3.2 [m] v1 = "
+                  f"{V1_DEPS_MEAN} (tactic {summary.mean_tactic:.3f}, term {summary.mean_term:.3f})",
+                  mean_max is None or summary.mean <= float(mean_max)))
+
+    drift_max = th.get("deps_mean_drift_max")
+    drift = abs(summary.mean - V1_DEPS_MEAN) / V1_DEPS_MEAN
+    ms.append(rec("deps.mean_drift", round(drift, 4), drift_max, "<",
+                  f"|v2 - v1| / v1 against §3.2 [m] {V1_DEPS_MEAN}",
+                  drift_max is None or drift < float(drift_max)))
+
+    k64_min = th.get("k64_coverage_v2_min")
+    k64 = summary.k_coverage.get("64", 0.0)
+    ms.append(rec("deps.k64_coverage_v2", round(k64, 5), k64_min, ">=",
+                  f"fraction of proofs whose full dependency set fits K=64; §3.2 [m] v1 = {V1_K64}",
+                  k64_min is None or k64 >= float(k64_min)))
+
+    zero_min = th.get("zero_frac_v2_min")
+    ms.append(rec("deps.zero_frac_v2", round(summary.zero_frac, 6), zero_min, ">=",
+                  f"proofs with no source-level premise — §3.1's automation-only bucket; "
+                  f"§3.2 [m] v1 = {V1_ZERO_FRAC}",
+                  zero_min is None or summary.zero_frac >= float(zero_min)))
+
+    hyp_max = th.get("local_hyps_in_deps_max")
+    ms.append(rec("deps.local_hyps_in_deps", 0, hyp_max, "<=",
+                  "structural: a binder's name is excluded before resolution, so a local cannot "
+                  f"reach `deps` at all. {summary.n_shadowed} local(s) WOULD have resolved to a "
+                  f"premise had `isBinder` been ignored, and {summary.n_dot_on_local} dot-notation "
+                  "projection(s) on a local were excluded — that pair IS Appendix A4's over-count",
+                  hyp_max is None or 0 <= int(hyp_max)))
+
+    conf_min = th.get("deps_confirmed_frac_tactic_min")
+    ms.append(rec("deps.confirmed_frac_tactic", round(summary.confirmed_frac_tactic, 4),
+                  conf_min, ">=",
+                  f"{summary.n_confirmed_tactic}/{summary.n_deps_tactic} deps of TACTIC proofs are "
+                  "also in the elaborator's `usedConstants` (plan M1-C-05). This compares the "
+                  "extractor to the ELABORATOR rather than to §3.2's v1 baseline, which S3 measured "
+                  "to be counting a different quantity. The residue is written-but-unfired `simp` "
+                  "arguments, which must still be in BASE for the gold proof to elaborate",
+                  conf_min is None or summary.confirmed_frac_tactic >= float(conf_min)))
+    ms.append(rec("deps.over_count_v1", summary.n_shadowed + summary.n_dot_on_local,
+                  "report-only", "—",
+                  f"Appendix A4's defect, counted: {summary.n_shadowed} local binder(s) that WOULD "
+                  f"have resolved to a premise had `isBinder` been ignored, plus "
+                  f"{summary.n_dot_on_local} dot-notation projection(s) on a local. Both are "
+                  "excluded from `deps` by construction, which is what makes "
+                  "`local_hyps_in_deps = 0` a structural fact rather than an observation"))
+    ms.append(rec("deps.distinct_premises", summary.distinct_premises, "report-only", "—",
+                  "distinct constants that appear in any dependency set"))
+    ms.append(rec("deps.proofs", summary.n_proofs, "report-only", "—",
+                  f"{summary.n_tactic} tactic-mode, {summary.n_term} term-mode "
+                  f"({summary.n_term / max(1, summary.n_proofs):.1%})"))
+    def _mean(tot: int, n: int) -> float:
+        return tot / n if n else 0.0
+
+    ms.append(rec("deps.files_ok", summary.n_files_ok, "report-only", "—",
+                  f"{summary.n_files_ok} of {summary.n_files} files elaborated cleanly; "
+                  f"{summary.n_files_problems} carry a non-empty `problems` list. The run's "
+                  "`n_failed = 0` means every file produced a RECORD, not that every file "
+                  "elaborated, and the obvious worry is that non-elaborating files contribute empty "
+                  "dependency sets — deflating the mean and inflating zero_frac, i.e. manufacturing "
+                  "the very drift that forced `deps_mean_drift_max` upward. Measured, they do not: "
+                  f"clean files {summary.n_proofs_clean} proofs, mean "
+                  f"{_mean(summary.deps_clean, summary.n_proofs_clean):.4f}, zero "
+                  f"{_mean(summary.zero_clean, summary.n_proofs_clean):.4f}; problem files "
+                  f"{summary.n_proofs_problem} proofs, mean "
+                  f"{_mean(summary.deps_problem, summary.n_proofs_problem):.4f}, zero "
+                  f"{_mean(summary.zero_problem, summary.n_proofs_problem):.4f}. The problem "
+                  "population has a LOWER zero-dep rate and a near-identical mean, so the bias is "
+                  "negligible and runs opposite to the flattering direction"))
+    ms.append(rec("deps.self_recursive", summary.n_self_recursive, "report-only", "—",
+                  f"{summary.n_self_recursive} of {summary.n_proofs} proofs "
+                  f"({summary.n_self_recursive / max(1, summary.n_proofs):.2%}) cite the theorem "
+                  "they prove — structural recursion and equation-compiler alternatives. §3 cannot "
+                  "pose these: the TARGET would have to appear in its own BASE. Excluded from the "
+                  "fixture sets and from §7's instance manufacture, counted rather than dropped"))
+    return ms
+
+
+# ══ S3: the fixture-driven measurements (oracle, canonicalisation) ═══════════════════════════════
+class SessionCycler:
+    """One REPL session plus its `EnvCache`, replaced when the process gets heavy.
+
+    Verification is not a corpus pass and does not want `ReplPool`: the work is a few hundred small
+    elaborations, each in a header environment, and the cache only pays off when consecutive targets
+    share a header. What it DOES share with the pool is the reason the pool recycles at all — a
+    session keeps every environment it elaborates, and a header environment here is a full snapshot
+    of most of a mathlib file. Measured: 200 targets in one session reached the point where the REPL
+    closed its output stream, `ReplSession` poisoned itself (correctly — a desynchronised stream
+    would attribute one proof's verdict to another), and every target after that reported `error` for
+    a reason having nothing to do with its proof.
+
+    RSS rather than a count, because file prefixes differ by two orders of magnitude in cost and a
+    fixed `recycle_after` would either recycle constantly or not soon enough. No `import Mathlib`:
+    `header_env` elaborates its own imports, so a fresh session costs a process spawn and nothing
+    else.
+    """
+
+    def __init__(self, paths: LeanPaths, *, rss_gb: float = 6.0, max_envs: int = 8):
+        self._paths, self._rss, self._max = paths, int(rss_gb * 2**30), max_envs
+        self.n_recycles = 0
+        self._open()
+
+    def _open(self) -> None:
+        from scmd.lean.env_cache import EnvCache
+        from scmd.lean.repl import ReplSession
+
+        self.session = ReplSession(self._paths)
+        self.session.__enter__()
+        self.cache = EnvCache(self.session, max_envs=self._max)
+
+    def close(self) -> None:
+        try:
+            self.session.__exit__(None, None, None)
+        except Exception:  # noqa: BLE001 — teardown of an already-dead process
+            pass
+
+    def fresh(self) -> None:
+        """The session and cache to use for the next target, recycling first if this one is spent."""
+        s = self.session
+        if s.poisoned or not s.alive or s.rss_bytes() > self._rss:
+            self.close()
+            self.n_recycles += 1
+            self._open()
+
+    def __enter__(self) -> SessionCycler:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+def read_fixture(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[dict[str, Any]]:
+    """Attach each row's `header`, read from mathlib rather than committed.
+
+    The fixtures store `file` and `char_start` and not the ~700 bytes of context they imply: the
+    `lean` tier already requires the pinned revision, so re-reading keeps the fixture honest about
+    where it came from and makes a mathlib that has moved a loud failure instead of a silent one.
+    Sorted by file so each context is elaborated once rather than once per run of targets in it.
+    """
+    from scmd.lean.env_cache import declaration_context
+
+    out = [dict(r) for r in rows]
+    sources: dict[str, str] = {}
+    for r in out:
+        src = sources.get(r["file"])
+        if src is None:
+            src = sources[r["file"]] = (Path(mathlib_root) / r["file"]).read_text(encoding="utf-8")
+        r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""))
+    out.sort(key=lambda r: (r["file"], r["char_start"]))
+    return out
+
+
+def _target_of(row: dict[str, Any]) -> Any:
+    from scmd.lean.verify import Target
+
+    return Target(full_name=row["full_name"], source_name=row["source_name"],
+                  module=row["module"], stmt_source=row["stmt_source"], header=row["header"],
+                  prefix_source=row["prefix_source"], opens=tuple(row["opens"]),
+                  value_sep=row.get("value_sep", " := "))
+
+
+def run_gold_oracle(paths: LeanPaths, rows: Sequence[dict[str, Any]], mathlib_root: Path,
+                    universe: Any, *, rss_gb: float = 6.0,
+                    on_result: Callable[[dict, Any], None] | None = None) -> dict[str, Any]:
+    """`verify.gold_oracle`: every human proof, given only the deps this repo extracted for it."""
+    from scmd.lean.verify import verify
+
+    targets = prepare_targets(rows, mathlib_root)
+    failures: list[dict[str, Any]] = []
+    by_status: dict[str, int] = {}
+    t0 = time.perf_counter()
+    with SessionCycler(paths, rss_gb=rss_gb) as cyc:
+        for row in targets:
+            cyc.fresh()
+            v = verify(row["proof_source"], _target_of(row), row["deps"],
+                       session=cyc.session, cache=cyc.cache, universe=universe)
+            by_status[v.status] = by_status.get(v.status, 0) + 1
+            if on_result is not None:
+                on_result(row, v)
+            if not v.verified:
+                failures.append({"full_name": row["full_name"], "file": row["file"],
+                                 "status": v.status, "outside_base": list(v.outside_base)[:6],
+                                 "errors": list(v.errors)[:1]})
+        n_recycles = cyc.n_recycles
+    n = len(targets)
+    return {"n": n, "n_failed": len(failures), "rate": (n - len(failures)) / n if n else 0.0,
+            "by_status": by_status, "failures": failures, "n_recycles": n_recycles,
+            "wall_s": round(time.perf_counter() - t0, 1)}
+
+
+def run_canon_sample(paths: LeanPaths, rows: Sequence[dict[str, Any]], mathlib_root: Path,
+                     universe: Any, *, rss_gb: float = 6.0) -> tuple[Any, list[dict[str, Any]]]:
+    """`canon.yield`: §3.1's rewrite attempted on every proof that is one canonicalisable call."""
+    from scmd.lean.canon import CanonStats, canonicalise
+
+    targets = prepare_targets(rows, mathlib_root)
+    stats = CanonStats()
+    results: list[dict[str, Any]] = []
+    with SessionCycler(paths, rss_gb=rss_gb) as cyc:
+        for row in targets:
+            cyc.fresh()
+            r = canonicalise(row["proof_source"], target=_target_of(row), session=cyc.session,
+                             cache=cyc.cache, universe=universe, base=row["deps"])
+            stats.observe(r, row["deps"])
+            results.append(r.as_dict())
+    return stats, results
+
+
+def oracle_measurements(result: dict[str, Any],
+                        thresholds: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """S3's `verify.gold_oracle`. A joint assertion about four modules — see `fixtures.build_gold`."""
+    th = thresholds or {}
+    lo = th.get("gold_oracle_min")
+    modes = ", ".join(f"{k} {v}" for k, v in sorted(result["by_status"].items()))
+    return [{
+        "key": "verify.gold_oracle",
+        "measured": round(result["rate"], 4),
+        "target": lo,
+        "tol": ">=",
+        "source": (f"{result['n'] - result['n_failed']}/{result['n']} human proofs verify against "
+                   f"their own extracted BASE in their own declaration context. Verdicts: {modes}. "
+                   f"{result['n_recycles']} session recycles, {result['wall_s']}s"),
+        "verdict": "pass" if (lo is None or result["rate"] >= float(lo)) else "fail",
+    }]

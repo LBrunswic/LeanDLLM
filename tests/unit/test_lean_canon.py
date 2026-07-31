@@ -1,0 +1,209 @@
+"""Canonicalisation: what gets attempted, what Lean is asked, and what may be accepted.
+
+`config/gates.toml` makes one of these a do-not-proceed condition — "a canonicalisation is accepted
+without REPL confirmation" — so the tests that matter are the ones that show acceptance is never
+decided here. The rest is about attempting the right things: §3.1's mitigation 1 only applies to
+proofs carried by a tactic that can be asked what it used, and pretending otherwise would report a
+yield over a denominator that includes goals no rewrite could ever fill.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from scmd.lean.ambient import NameUniverse
+from scmd.lean.canon import (CANONICALISABLE, IRREDUCIBLE_AUTOMATION, CanonResult, CanonStats,
+                             automation_call, canonicalise, suggestion_from)
+from scmd.lean.env_cache import EnvCache
+from scmd.lean.repl import ReplOutcome, ReplResult
+from scmd.lean.verify import Target
+
+ROWS = [
+    ("Nat.add_zero", "Mathlib.Algebra.Nat.Basic", "t"),
+    ("add_zero", "Mathlib.Algebra.Group.Defs", "t"),
+    ("mul_one", "Mathlib.Algebra.Group.Defs", "t"),
+]
+
+
+@pytest.fixture
+def u() -> NameUniverse:
+    return NameUniverse.from_rows(ROWS)
+
+
+@pytest.fixture
+def target() -> Target:
+    return Target(full_name="M.thm", source_name="thm", module="Mathlib.M",
+                  stmt_source="theorem thm (n : Nat) : n + 0 = n", header="import Mathlib\n")
+
+
+# ══ what is attempted ════════════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("proof,expected", [
+    ("by simp", ("simp", "")),
+    ("  by   simp  ", ("simp", "")),
+    ("by simp [foo, bar]", ("simp", "[foo, bar]")),
+    ("by aesop", ("aesop", "")),
+    ("by omega", ("omega", "")),
+])
+def test_a_whole_proof_automation_call_is_recognised(proof, expected):
+    assert automation_call(proof) == expected
+
+
+@pytest.mark.parametrize("proof", [
+    "by\n  intro h\n  simp",           # simp is not the whole proof
+    "Nat.add_zero n",                  # term mode
+    "by exact foo",                    # not automation
+    "",
+])
+def test_anything_that_is_not_a_whole_proof_automation_call_is_left_alone(proof):
+    assert automation_call(proof) is None
+
+
+def test_a_tactic_in_the_middle_of_a_block_is_deliberately_out_of_scope(target, u):
+    """Rewriting a mid-block `simp` needs the goal state at that point. Getting it wrong yields a
+    proof that still elaborates while taking a different route, which is worse than not trying."""
+    r = canonicalise("by\n  intro h\n  simp", target=target, session=None, cache=None, universe=u)
+    assert not r.accepted and r.reason == "not-automation"
+
+
+def test_decision_procedures_are_reported_irreducible_rather_than_attempted(target, u):
+    """`omega`, `decide`, `norm_num` have no premise list to make explicit. §3.1's mitigation 1 does
+    not apply to them — mitigation 2 (declare them part of `A`) does — and counting them as failed
+    canonicalisations would depress `canon.yield` with goals that were never candidates."""
+    for tac in ("omega", "decide", "norm_num", "ring", "linarith"):
+        r = canonicalise(f"by {tac}", target=target, session=None, cache=None, universe=u)
+        assert r.reason == "irreducible", tac
+        assert tac in IRREDUCIBLE_AUTOMATION
+
+
+def test_every_canonicalisable_tactic_has_a_reporting_form():
+    """A tactic we cannot interrogate cannot be canonicalised, only counted."""
+    for tac, probe in CANONICALISABLE.items():
+        assert probe.endswith("?"), (tac, probe)
+
+
+# ══ reading Lean's answer ════════════════════════════════════════════════════════════════════════
+class Reply:
+    def __init__(self, messages):
+        self.messages = messages
+
+
+def test_the_try_this_suggestion_is_read_from_the_reply():
+    r = Reply([{"severity": "info", "data": "Try this: simp only [Nat.add_zero, mul_one]"}])
+    assert suggestion_from(r) == "simp only [Nat.add_zero, mul_one]"
+
+
+def test_a_multiline_suggestion_is_flattened():
+    r = Reply([{"severity": "info", "data": "Try this: simp only [Nat.add_zero,\n  mul_one]"}])
+    assert suggestion_from(r) == "simp only [Nat.add_zero, mul_one]"
+
+
+def test_no_suggestion_is_not_an_error():
+    assert suggestion_from(Reply([{"severity": "info", "data": "nothing useful"}])) == ""
+    assert suggestion_from(Reply([])) == ""
+
+
+# ══ acceptance is the REPL's ═════════════════════════════════════════════════════════════════════
+class ScriptedSession:
+    """Answers the `simp?` probe with a suggestion, then fails or passes the verification run."""
+
+    def __init__(self, suggestion: str, *, verify_ok: bool = True):
+        self._suggestion = suggestion
+        self._verify_ok = verify_ok
+        self.n_runs = 0
+
+    def run(self, code, *, env=None, infotree=None, timeout_s=None, **kw):
+        self.n_runs += 1
+        if "simp?" in code:
+            msgs = ([{"severity": "info", "data": f"Try this: {self._suggestion}"}]
+                    if self._suggestion else [])
+            return ReplResult(ok=True, outcome=ReplOutcome.CLEAN,
+                              raw={"env": 1, "messages": msgs, "sorries": [], "infotree": []})
+        errs = [] if self._verify_ok else [{"severity": "error", "data": "unsolved goals"}]
+        return ReplResult(ok=True,
+                          outcome=ReplOutcome.CLEAN if self._verify_ok else ReplOutcome.ERROR,
+                          raw={"env": 1, "messages": errs, "sorries": [], "infotree": []})
+
+    def header_env(self, header, *, timeout_s=None):
+        return ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"env": 3, "messages": []})
+
+
+def test_a_rewrite_is_accepted_only_after_the_repl_confirms_it(target, u):
+    s = ScriptedSession("simp only [add_zero]")
+    r = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    assert r.accepted
+    assert r.rewritten == "by simp only [add_zero]"
+    assert r.new_premises == ("add_zero",)
+    assert s.n_runs >= 2, "the probe and the confirmation are two separate REPL calls"
+
+
+def test_a_rewrite_the_repl_rejects_is_not_adopted(target, u):
+    """gates.toml: 'a canonicalisation is accepted without REPL confirmation' is do-not-proceed."""
+    s = ScriptedSession("simp only [add_zero]", verify_ok=False)
+    r = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    assert not r.accepted
+    assert r.reason.startswith("repl-rejected")
+
+
+def test_a_rewrite_that_names_no_premise_is_refused(target, u):
+    """`simp only []` elaborates and teaches the model nothing that `simp` did not."""
+    s = ScriptedSession("simp only []")
+    r = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    assert not r.accepted and r.reason == "no-new-premises"
+
+
+def test_no_suggestion_means_no_rewrite(target, u):
+    s = ScriptedSession("")
+    r = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    assert not r.accepted and r.reason == "no-suggestion"
+
+
+def test_canonicalisation_never_touches_the_statement(target, u):
+    """A silently reworded TARGET would change the task while appearing to clean the data."""
+    s = ScriptedSession("simp only [add_zero]")
+    r = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    assert r.accepted
+    for code in (target.render("by simp"), target.render(r.rewritten)):
+        assert code.split(" := ")[0] == target.stmt_source.replace("thm", "scmd_target")
+
+
+def test_canonicalisation_is_idempotent(target, u):
+    """Re-canonicalising an already-canonical proof must return it unchanged. Without that a corpus
+    pass is not a function of its input and re-running it drifts."""
+    s = ScriptedSession("simp only [add_zero]")
+    first = canonicalise("by simp", target=target, session=s, cache=EnvCache(s), universe=u)
+    second = canonicalise(first.rewritten, target=target, session=s, cache=EnvCache(s), universe=u)
+    # `simp only [...]` is not a bare automation call, so there is nothing left to make explicit.
+    assert not second.accepted
+    assert second.reason == "not-automation"
+
+
+# ══ the yield measurement ════════════════════════════════════════════════════════════════════════
+def test_the_yield_denominator_excludes_proofs_that_were_never_candidates():
+    st = CanonStats()
+    st.observe(CanonResult(full_name="a", reason="not-automation"))
+    st.observe(CanonResult(full_name="b", tactic="simp", accepted=True, new_premises=("x", "y")))
+    st.observe(CanonResult(full_name="c", tactic="simp", reason="repl-rejected: incorrect"))
+    assert st.attempted == 2
+    assert st.accepted == 1
+    assert st.yield_frac == 0.5
+    assert st.new_premises_total == 2
+
+
+def test_yield_is_reported_per_tactic_so_one_bad_tactic_cannot_hide_in_the_mean():
+    st = CanonStats()
+    for _ in range(4):
+        st.observe(CanonResult(full_name="s", tactic="simp", accepted=True, new_premises=("x",)))
+    for _ in range(4):
+        st.observe(CanonResult(full_name="a", tactic="aesop", reason="no-suggestion"))
+    d = st.as_dict()
+    assert d["yield"] == 0.5
+    assert d["by_tactic"]["simp"]["yield"] == 1.0
+    assert d["by_tactic"]["aesop"]["yield"] == 0.0
+
+
+def test_reasons_are_counted_so_a_low_yield_is_explainable():
+    st = CanonStats()
+    st.observe(CanonResult(full_name="a", tactic="simp", reason="no-suggestion"))
+    st.observe(CanonResult(full_name="b", tactic="simp", reason="repl-rejected: incorrect"))
+    st.observe(CanonResult(full_name="c", tactic="simp", accepted=True, new_premises=("x",)))
+    assert st.as_dict()["by_reason"] == {"accepted": 1, "no-suggestion": 1, "repl-rejected": 1}

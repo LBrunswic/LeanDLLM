@@ -288,3 +288,200 @@ def load(out_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         encoding="utf-8").splitlines() if ln.strip()]
     manifest = json.loads((out_dir / "MANIFEST.json").read_text(encoding="utf-8"))
     return decls, manifest
+
+
+# ══ S3: the gold-proof oracle set ════════════════════════════════════════════════════════════════
+def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any) -> list[dict[str, Any]]:
+    """Every parsed (statement, proof) pair in one file, with its resolved dependency set.
+
+    Both S3 fixture builders draw from this. They differ only in which rows they keep, and that
+    difference must not become two copies of the elaborate-dump-extract-resolve sequence: a drift
+    between them would show up as a gold oracle that passes on a set the canonicalisation sample
+    would have failed.
+    """
+    from scmd.lean.deps import ident_atoms, resolve_deps
+    from scmd.lean.tactics import LineIndex
+
+    source = path.read_text(encoding="utf-8")
+    reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=900)
+    if not reply.ok or reply.env is None or reply.errors:
+        return []
+    mods, problems = dump_module_decls(session, reply.env, timeout_s=600)
+    if problems:
+        return []
+    module = module_name_of(path, Path(mathlib_root))
+    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    idx = LineIndex(source)
+    all_atoms, _ = ident_atoms(reply.infotree, source, idx, char_start=0, char_end=len(source))
+
+    rows: list[dict[str, Any]] = []
+    for d in ex.parsed_pairs:
+        # A private target cannot be cited from elsewhere, but it IS a legitimate TARGET (S2).
+        start = d.value_char_start if d.value_char_start is not None else d.char_start
+        atoms = [a for a in all_atoms if start <= a.char_start and a.char_end <= d.char_end]
+        used = {c for sp in d.spans for c in sp.used_constants}
+        r = resolve_deps(full_name=d.full_name, source_name=d.source_name, module=module,
+                         atoms=atoms, universe=universe, opens=d.opens,
+                         prefix_source=d.prefix_source, used_constants=used)
+        rows.append({
+            "full_name": d.full_name, "source_name": d.source_name, "module": module,
+            "file": str(path.relative_to(Path(mathlib_root))),
+            "char_start": d.char_start,
+            "stmt_source": d.stmt_source, "proof_source": d.proof_source,
+            "prefix_source": d.prefix_source, "value_sep": d.value_sep,
+            "opens": list(d.opens), "deps": list(r.deps),
+            "has_tactic_proof": d.has_tactic_proof, "is_private": d.is_private,
+        })
+    # A proof that cites the theorem it proves cannot be posed as a §3 task — the TARGET would have
+    # to be in its own `BASE` — and `verify.Target.render` renames the declaration, so the
+    # self-reference stops resolving. 910 of 182,904 corpus-wide (0.50%), reported as
+    # `deps.self_recursive` so this filter is a measured exclusion and not a silent one.
+    return [r for r in rows if r["full_name"] not in r["deps"]]
+
+
+def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any, *,
+          seed: int, max_files: int, recycle_after: int, recycle_rss_gb: float = 3.0):
+    """Yield `(path, rows)` for candidate files, replacing the session before it gets heavy.
+
+    A REPL session keeps every environment it elaborates, so memory grows with files SERVED rather
+    than with the current file; spreading a draw across ~50 modules killed a single session outright.
+
+    Both bounds are needed, and the RSS one is the one that actually holds. A file-count bound
+    assumes files cost the same, and under `infotree: "full"` they do not: measured on the 45 GB
+    laptop, a session eight files into the canonicalisation walk reached **21.2 GB** — every file
+    inside the 2–30 KB filter, none of them individually heavy. That is the same fact
+    `recycle_after_rss_gb` encodes in the corpus pool, and this is the same 3.0 GB bound.
+    """
+    files = sorted(Path(mathlib_root).joinpath("Mathlib").rglob("*.lean"))
+    files = [f for f in files if 2_000 < f.stat().st_size < 30_000]
+    files.sort(key=lambda p: ids.sha256_str(f"{seed}:{p}"))
+    limit = int(recycle_rss_gb * 2**30)
+
+    session = None
+    since_recycle = 0
+    try:
+        for path in files[:max_files]:
+            heavy = session is not None and session.rss_bytes() > limit
+            if session is None or since_recycle >= recycle_after or heavy:
+                if session is not None:
+                    session.close()
+                session = session_factory()
+                session.import_mathlib()
+                since_recycle = 0
+            since_recycle += 1
+            try:
+                rows = _file_rows(session, path, mathlib_root, universe)
+            except ReplPoisoned:
+                session.close()
+                session = None
+                continue
+            if rows:
+                yield path, rows
+    finally:
+        if session is not None:
+            session.close()
+
+
+def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
+               out_path: Path, *, n_targets: int = 200, seed: int = 0, max_files: int = 120,
+               per_file: int = 4, recycle_after: int = 8) -> dict[str, Any]:
+    """Emit `tests/fixtures/gold_oracle.jsonl` — `(TARGET, BASE, gold proof)` triples.
+
+    THE MOST VALUABLE INTEGRATION TEST IN M1, AND WHY
+    ─────────────────────────────────────────────────
+    `config/gates.toml` sets `gold_oracle_min = 1.0`: the human proof, given the dependency set this
+    repo extracted for it, must verify. Every single one. That is a joint assertion about four
+    things at once, and it is the only test that makes all four true together:
+
+      * `deps.py` did not MISS a premise — otherwise `BASE` is short and the proof fails to elaborate;
+      * `verify.py` agrees with `deps.py` about what a library reference IS — the dot-notation rule
+        in particular, where a disagreement makes gold proofs inadmissible against their own gold BASE;
+      * `env_cache.py` builds an environment the proof actually elaborates in, prefix included;
+      * `Target.render` reconstructs a declaration the elaborator accepts.
+
+    A failure here is never "the model is bad". It is one of those four, and the verdict says which:
+    `inadmissible` blames the first two, `incorrect` the last two.
+
+    Committed rather than generated at test time — ~200 records at a few hundred bytes each — because
+    the `lean` tier must be reproducible on a host that has the REPL but has not run a corpus pass.
+
+    `per_file` caps how many targets one module may contribute. Without it the first 18 files filled
+    all 200 slots, and an oracle drawn from 18 modules tests 18 import headers and one corner of
+    mathlib. The `header` is NOT stored: the `lean` tier requires a built mathlib at the pinned
+    revision anyway, so it is read from `file` at test time, which removes ~700 duplicated bytes per
+    record and keeps the fixture honest about where it came from.
+    """
+    rows: list[dict[str, Any]] = []
+    seen_files = 0
+    for _path, file_rows in _walk(session_factory, mathlib_root, universe, seed=seed,
+                                  max_files=max_files, recycle_after=recycle_after):
+        seen_files += 1
+        rows.extend(file_rows[:per_file])
+        if len(rows) >= n_targets:
+            rows = rows[:n_targets]
+            break
+
+    rows.sort(key=lambda x: x["full_name"])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n"
+                                for r in rows), encoding="utf-8")
+    n_tac = sum(1 for r in rows if r["has_tactic_proof"])
+    return {"n_targets": len(rows), "n_files_used": seen_files, "path": str(out_path),
+            "bytes": out_path.stat().st_size, "n_tactic": n_tac, "n_term": len(rows) - n_tac,
+            "mean_deps": round(sum(len(r["deps"]) for r in rows) / max(1, len(rows)), 3),
+            "zero_dep": sum(1 for r in rows if not r["deps"])}
+
+
+# ══ S3: the canonicalisation sample ══════════════════════════════════════════════════════════════
+def build_canon_sample(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
+                       out_path: Path, *, n_targets: int = 150, seed: int = 7,
+                       max_files: int = 400, per_file: int = 3,
+                       recycle_after: int = 8) -> dict[str, Any]:
+    """Emit `tests/fixtures/canon_sample.jsonl` — proofs that ARE a single canonicalisable call.
+
+    `canon.yield` is a required S3 measurement, and the gold oracle set cannot carry it: drawn at
+    random, 24 of its 200 proofs are a whole-proof automation call and only ONE of those is a bare
+    `simp`. A yield over a denominator of one measures nothing.
+
+    So this samples the bucket directly. Selection is `automation_call(proof) in CANONICALISABLE` —
+    `simp`, `simp_all`, `aesop`, `exact?` — which is exactly the set `canonicalise` will attempt and
+    exactly §3.1's problem case: a proof whose premises are chosen by the elaborator and appear
+    nowhere in the source. The irreducible ones (`omega`, `decide`, `ring`, …) are deliberately NOT
+    here; they have no `?` variant to interrogate and counting them as failures would report a
+    property of Lean's tactic library as a property of this pipeline.
+
+    A wider `max_files` than `build_gold` because the filter is far more selective — roughly one
+    qualifying proof per file rather than every parsed pair.
+    """
+    from scmd.lean.canon import CANONICALISABLE, automation_call
+
+    rows: list[dict[str, Any]] = []
+    seen_files = 0
+    for _path, file_rows in _walk(session_factory, mathlib_root, universe, seed=seed,
+                                  max_files=max_files, recycle_after=recycle_after):
+        seen_files += 1
+        picked = 0
+        for r in file_rows:
+            if picked >= per_file or len(rows) >= n_targets:
+                break
+            call = automation_call(r["proof_source"])
+            if call is None or call[0] not in CANONICALISABLE:
+                continue
+            r["tactic"] = call[0]
+            r["bare"] = not call[1].strip()
+            rows.append(r)
+            picked += 1
+        if len(rows) >= n_targets:
+            break
+
+    rows.sort(key=lambda x: x["full_name"])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n"
+                                for r in rows), encoding="utf-8")
+    by_tactic: dict[str, int] = {}
+    for r in rows:
+        by_tactic[r["tactic"]] = by_tactic.get(r["tactic"], 0) + 1
+    return {"n_targets": len(rows), "n_files_seen": seen_files, "path": str(out_path),
+            "bytes": out_path.stat().st_size, "by_tactic": by_tactic,
+            "n_bare": sum(1 for r in rows if r["bare"]),
+            "n_files_used": len({r["file"] for r in rows})}

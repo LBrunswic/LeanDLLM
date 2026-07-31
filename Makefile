@@ -68,6 +68,17 @@ report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, th
 	  MEASUREMENTS=$$($(PY) -c "from scmd.common.paths import load_host_config as l; \
 	    print(l().corpus_root / 'extract_v2' / 'measurements.json')")
 
+deps: ## S3's corpus figures: every proof's source-level premises. WORKERS=16, resumable
+	$(PY) -m scmd.lean.cli resolve-deps -w $(or $(WORKERS),16)
+
+report-S3: ## S3's evidence chain: the corpus pass, the fixture pass, the suite, the report
+	$(MAKE) deps
+	$(PY) -m scmd.lean.cli s3-measure --out /tmp/s3_fixtures.json --detail /tmp/s3_oracle.json
+	$(PY) -m scmd.lean.cli merge-measurements /tmp/s3_fixtures.json \
+	  $$($(PY) -c "from scmd.common.paths import load_host_config as l; \
+	    print(l().corpus_root / 'deps_v2' / 'measurements.json')") --out /tmp/s3_all.json
+	$(MAKE) report STAGE=S3 MODULE=M1 TIERS=unit,cpu,lean MEASUREMENTS=/tmp/s3_all.json
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 

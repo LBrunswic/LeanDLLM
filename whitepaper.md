@@ -208,6 +208,48 @@ Three mitigations, in order of value:
    model when to *stop* reading `BASE` and just call a tactic), but exclude them from the headline
    premise-utilisation metrics.
 
+**Measured at S3 — how a written identifier is resolved, and two decisions this forces.** The
+extractor takes tokens from the parser and names from the environment, the same division of labour
+§3.2's v2 counts use. Two consequences are design decisions rather than implementation details, and
+both narrow the task:
+
+- **Dot notation on a receiver is not a premise.** `hp.le` reaches `LT.lt.le` through `hp`'s *type*,
+  not by naming it, so it is excluded — as Appendix A4 asks. The same holds when the receiver is a
+  *term* rather than a local: `(apply_update … j).symm` reaches `Eq.symm` the same way. Measured cost:
+  **8.6%** of the kernel-confirmed premises on a 14-file sample, and **16,630** such projections
+  corpus-wide **[m]**. The verifier makes the identical call, so a gold proof written with dot
+  notation stays admissible against its own `BASE`; if the two ever disagree the gold-proof oracle
+  drops below 1.0, which is what holds the pair honest.
+- **A proof that cites the theorem it proves cannot be posed as a task.** Structural recursion and
+  equation-compiler alternatives produce **910 of 182,904 proofs (0.50%)** **[m]** whose own name is
+  in their dependency set. §3's framing has no place for them — `TARGET` would have to appear in its
+  own `BASE` — so they are excluded from instance manufacture and counted rather than silently
+  dropped.
+- **Notation introduces no identifier.** A `TermInfo` node whose syntax is an `ident` may carry a
+  range covering the surface syntax that produced it — `Iff` over `a ↔ b`, `And.intro` over a whole
+  `⟨…⟩` body. Those constants are core, hence ambient, so nothing selectable is lost.
+
+- **A dotted declaration name opens its own namespace.** `theorem Foo.b : True := a` resolves `a` to
+  `Foo.a`; `theorem b2 : True := a` does not. So the namespace in force inside a body is `full_name`
+  minus its *last* component, whether that prefix was written into the name or established by a
+  `namespace` command — **16.2%** of mathlib declarations (40,193) write part of it into the name
+  **[m]**. `Mathlib/NumberTheory/Height/MvPolynomial.lean` is the clean case: it declares
+  `private lemma Height.iSup_fun_eq_max`, contains no `namespace` command at all, and its proof cites
+  bare `max_eq_iSup`, which is `Height.max_eq_iSup` and resolves no other way. The verifier must
+  preserve that prefix when it renames the target, or the renamed proof loses the scope it was
+  written in.
+
+**The infotree cannot resolve names on its own**, which is worth recording because it is the obvious
+thing to try. Under `open Nat`, the token `succ_le_of_lt` elaborates to a node reporting
+`expr = "@succ_le_of_lt"`: the pretty-printer re-abbreviates the constant under the *same* `open`
+context the source was written in and hands back the token. Resolution therefore runs Lean's own rule
+— namespace prefixes longest-first, then `open`ed namespaces excluding `protected` names, then root —
+against a name table dumped from the environment (**536,783 rows, 6.7 s** **[m]**).
+
+**47.8% of mathlib proofs are term-mode** **[m]** — 87,417 of 182,904 carry no `by` block at all, and
+therefore no tactic spans and no `usedConstants`. Any dependency extractor built on tactic spans
+alone reports the empty set for nearly half the corpus.
+
 ### 3.2 Corpus, measured
 
 mathlib4 @ `v4.31.0`, all figures **[m]**:
@@ -281,6 +323,52 @@ Token lengths under the SCMD tokenizer (§4) **[m]**:
 | coverage | 69.6% | 86.8% | 97.0% | **99.6%** | 100% |
 
 **K = 64 is the design point**: 99.6% coverage at a quarter the cross-attention cost of K = 128.
+
+**v2 — `|deps|` resolved against the environment instead of counted as text.** Measured at S3 on node1
+(`python -m scmd.lean.cli resolve-deps -w 16`, 8,169/8,169 files, 0 failures, 100 min at 16 workers;
+evidence `reports/S3-M1-lean.md`). Every identifier in a proof is now resolved by Lean's own rule —
+namespace prefixes longest-first, then `open`ed namespaces, then root — against a 536,783-row table
+dumped from the pinned environment, and kept only if it names a constant whose *defining module* is
+under `Mathlib.`. Locals, ambient core/Batteries names and dot-notation on a local are excluded.
+The v1 rows are unchanged: no **[m]** figure is ever altered. All figures **[m]**:
+
+| `\|deps\|` | mean | p50 | p75 | p90 | p95 | p99 | max | zero |
+|---|---|---|---|---|---|---|---|---|
+| v1 — source-identifier regex, 182,250 blocks | 7.785 | 4 | 10 | 19 | 26 | 48 | 207 | 11.2% |
+| **v2 — resolved, 182,904 proofs** | **2.581** | **1** | **3** | **6** | **10** | **21** | **100** | **26.1%** |
+| v2, tactic-mode only (95,487) | 4.031 | — | — | — | — | — | — | — |
+| v2, term-mode only (87,417) | 0.996 | — | — | — | — | — | — | — |
+
+| K | 8 | 16 | 32 | **64** | 128 |
+|---|---|---|---|---|---|
+| coverage, v1 | 69.6% | 86.8% | 97.0% | **99.6%** | 100% |
+| coverage, **v2** | 93.9% | 98.3% | 99.7% | **99.985%** | 100% |
+
+**K = 64 survives, with far more margin than it was chosen on** — and the design point does not move,
+because K is now set by distractor budget rather than by coverage.
+
+Appendix A4 predicted the true distribution would be "somewhat tighter". It is 3.0× tighter, and the
+reason is not the one A4 named. Pairing 181 theorems exactly (by file, name *and* occurrence — the
+name alone collides for 17.1% of blocks) and bucketing every v1 token: **41.3%** is a real premise,
+10.6% names no constant at all (`f`, `hε`, `h`), 8.9% is a local hypothesis, 1.3% a projection on a
+local, 0.5% a double-count — and **36.2% is not the proof text at all**. v1 takes a proof as the
+source up to the next declaration-header match, and that regex requires a *name* after the keyword, so
+an **anonymous `instance … : Bar := …` does not terminate a block**. `Mathlib/Order/Interval/Lex.lean`'s
+`toLex_lt_toLex`, whose proof is the single premise `Prod.lex_def`, absorbs two anonymous instances, a
+`#guard_msgs` and a six-line `#eval`. `#eval`, `notation`, `macro`, `attribute` and `open … in`-wrapped
+declarations leak the same way. So 7.785 is not 2.581 inflated by a factor; it is a different quantity,
+and `config/gates.toml` records why the pre-registered drift tripwire moved rather than the extractor.
+
+What replaces it as a check is a comparison against the *elaborator* rather than against a baseline:
+of the deps extracted for a tactic-mode proof, **84.4%** (324,776 / 384,943) also appear in Lean's own
+`usedConstants` for that proof term. The residue is expected and must not be removed — a `simp [foo]`
+argument that never fires is written in the source and must be in `BASE` for the human proof to
+elaborate, yet leaves no trace in the term.
+
+The consequence for §3 is the one that matters: **26.1% of mathlib proofs cite no premise at all**, up
+from 11.2%. Those are `by simp` / `by omega` / `by aesop` — automation whose real dependencies are
+invisible in the source. That is precisely the bucket §3.1's canonicalisation exists to convert, and it
+is more than twice the size v1 suggested.
 
 ---
 
@@ -735,6 +823,7 @@ INT's six generalisation axes are, however, directly reusable for the §9 robust
 | A3 | corpus counts §3.2 v1 | 8,169 files under `library/.lake/packages/mathlib/Mathlib`, source regex |
 | A3b | corpus counts §3.2 **v2** | the same 8,169 files through the Lean REPL, `infotree: "full"` plus a per-module `#eval` over `env.constants.map₂`. node1, 16 workers, 98 min, 0 failures; `python -m scmd.lean.cli extract-corpus`, re-derivable from `$data_root/corpus/extract_v2/records.jsonl` with `corpus-summary` and no Lean toolchain |
 | A4 | \|deps\| distribution | source-identifier extraction resolved against 186,442 declared names |
+| A4b | \|deps\| distribution **v2** | every identifier in every proof resolved by Lean's own name-resolution rule against a 536,783-row table dumped from the pinned environment (`env.constants` + `env.getModuleIdxFor?`), kept iff its defining module is under `Mathlib.`; locals excluded structurally via the infotree's `isBinder`. node1, 16 workers, 100 min, 8,169/8,169 files, 0 failures; `python -m scmd.lean.cli resolve-deps`, re-derivable from `$data_root/corpus/deps_v2/deps.jsonl` with `deps-summary` and no Lean toolchain |
 | A5 | tokenizer table §4 | 6 BPE configs × 2 vocabs trained on 7,761 files, evaluated on 408 held out |
 | A6 | statement/proof token lengths | the adopted 32k tokenizer applied to all 182,250 parsed blocks |
 | A7 | SCMD throughput §5.4 | the reference implementation, three tiers, on node1 |
@@ -751,6 +840,16 @@ projections are picked up as premises (e.g. `f`, `trans_le` appeared in sampled 
 production pipeline (§7, step 3) must resolve identifiers through the actual Lean environment via
 `ToolBus`. Expect the true |deps| distribution to be somewhat *tighter* than mean 7.8 — which moves K=64
 coverage above the measured 99.6%, so the K=64 design point is safe either way.
+
+**Caveat on A4, part two — the direction was right and the magnitude was not, for a reason A4 does not
+name.** S3 did the elaborator-resolved extraction and measured mean **2.581**, 3.0× tighter rather than
+"somewhat". The two causes A4 anticipated are real but small: local hypotheses are 8.9% of v1's tokens
+and projections on a local 1.3%. The dominant cause, 36.2%, is a **defect in v1's block segmentation**,
+not in its resolution — its declaration-header regex requires a name after the keyword, so an anonymous
+`instance` never terminates a proof and the block swallows whatever follows. A further 10.6% of v1's
+tokens name no constant at all. Full decomposition and the worked `toLex_lt_toLex` example are in §3.2
+and in `config/gates.toml`. K=64 coverage is 99.985%, so A4's closing sentence stands: the design point
+was safe either way.
 
 ## Appendix B — key prior art
 

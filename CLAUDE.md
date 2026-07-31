@@ -12,11 +12,23 @@ Current state: **implementation in progress. S0, S0b, S1, S2 green. `reports/SCO
 authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
+**`WORK_REVIEW.md` audits the built work against that plan** — 15 open findings against S2 and the
+in-flight S3, each with the plan text it is measured against, a `Verify` command and a `Close by`
+clause. Read it before claiming a stage; close findings in the commit that carries the evidence, not
+by assertion. Three are blocking, and **WR-01** — `verify()` implements `admissible ∧ correct`, not
+the contract's `closed ∧ admissible ∧ axioms_ok` — is recorded by no test, no GAP id and no report.
+
 **Next action: S3 — dependency resolution, canonicalisation, ambient `A`, the two-stage verifier.**
-S2's corpus pass is done: all 8,169 files, 0 failures, 98 min at 16 workers, and the artifact S3
-consumes is at `$data_root/corpus/extract_v2/records.jsonl` (675 MB, one JSON line per module,
-declarations with `spans[].used_constants`, `opens` and `prefix_source`). Re-derive its figures with
+S2's corpus pass is done: all 8,169 files, 0 failures, 98 min at 16 workers, its records at
+`$data_root/corpus/extract_v2/records.jsonl` (675 MB, one JSON line per module, declarations with
+`spans[].used_constants`, `opens` and `prefix_source`). Re-derive its figures with
 `python -m scmd.lean.cli corpus-summary` — no Lean toolchain needed.
+
+**S3 does not read that file, and cannot.** Dependency resolution needs the per-atom `isBinder` flag
+from the infotree, which `records.jsonl` does not carry — retaining full infotrees corpus-wide was
+10.5 MB of JSON for a 55 KB source and was never an option. So `resolve-deps` re-runs all 8,169 files
+through the REPL, a second ~100-minute pass, and writes `$data_root/corpus/deps_v2/deps.jsonl`.
+*That* is S3's artifact, and `deps-summary` re-derives its figures with no Lean toolchain.
 
 Four things S2 learned that S3 must not rediscover:
 
