@@ -1427,17 +1427,22 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
               timeout_s: int = 600) -> dict[str, Any]:
     """Canonicalise every target in one file, in that file's own declaration contexts. In a worker.
 
-    One file per job so the session stays warm across its targets and a poisoned session costs one
-    file rather than the run. The header still differs per declaration — it is the source ABOVE that
-    declaration — so `EnvCache` does not deduplicate within a file; what it does do is keep the last
-    8, which matters because targets in a file are processed in source order and their prefixes share
-    everything but the tail.
+    A CHUNK of one file's targets per job, not the whole file. The header differs per declaration —
+    it is the source ABOVE that declaration — so within a file every target builds its own full
+    prefix environment and `EnvCache` never hits. Worse, the REPL RETAINS every environment it
+    creates whatever our cache does with its reference, so `max_envs` bounds nothing at all and the
+    only real bound is retiring the session.
+
+    Measured the hard way: with one job per file and 8 workers, node1 went from 90 GB available to 16
+    in four minutes, on files whose target counts run to the dozens. Chunking caps a session's
+    lifetime at `CANON_CHUNK` environments; `max_envs=2` is then just honesty about a cache that
+    cannot hit.
     """
     from scmd.lean.canon import CanonStats, canonicalise
     from scmd.lean.env_cache import EnvCache, declaration_context
 
     source = path.read_text(encoding="utf-8")
-    cache = EnvCache(session, max_envs=8)
+    cache = EnvCache(session, max_envs=2)
     stats = CanonStats()
     results: list[dict[str, Any]] = []
     for row in sorted(rows, key=lambda r: r["char_start"]):
@@ -1463,6 +1468,13 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
             "stats": stats.as_dict(), "env": cache.stats.as_dict()}
 
 
+#: Targets per job. Each one costs a full declaration-context environment that the REPL keeps for the
+#: life of the session, so this is a MEMORY bound, not a scheduling preference. Small enough that 8
+#: concurrent workers fit in node1's 94 GB with room; large enough that the per-chunk process spawn
+#: and cold prefix elaboration stay amortised over several targets.
+CANON_CHUNK = 8
+
+
 def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
                         targets: dict[str, list[dict[str, Any]]],
                         workers: int = 8,
@@ -1483,11 +1495,18 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     records_path = out / "canon.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
 
+    # One job per CHUNK, keyed `module#i` so resume is per chunk rather than per file.
+    chunks: list[tuple[str, str, list[dict[str, Any]]]] = []
+    for rel, rows in sorted(targets.items()):
+        rows = sorted(rows, key=lambda r: r["char_start"])
+        mod = module_name_of(mathlib_root / rel, mathlib_root)
+        for i in range(0, len(rows), CANON_CHUNK):
+            chunks.append((f"{mod}#{i // CANON_CHUNK}", rel, rows[i:i + CANON_CHUNK]))
+
     done = modules_already_done(records_path) if resume else set()
-    todo = [(f, rows) for f, rows in sorted(targets.items())
-            if module_name_of(mathlib_root / f, mathlib_root) not in done]
-    stats = RunStats(n_requested=len(targets))
-    stats.n_skipped_resume = len(targets) - len(todo)
+    todo = [c for c in chunks if c[0] not in done]
+    stats = RunStats(n_requested=len(chunks))
+    stats.n_skipped_resume = len(chunks) - len(todo)
     if limit:
         todo = todo[:limit]
     stats.n_attempted = len(todo)
@@ -1495,29 +1514,33 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
         log.info("nothing to do: %d file(s) already recorded", stats.n_skipped_resume)
         return stats
 
-    # Heaviest first, by TARGET COUNT rather than by file size: the cost of a job here is one
-    # environment per target, so a small file with 40 `by simp` proofs outweighs a large file with 2.
-    todo.sort(key=lambda fr: -len(fr[1]))
+    # Heaviest first, by TARGET COUNT: a job's cost is one environment per target, so a small file
+    # with 40 `by simp` proofs outweighs a large file with 2. Chunking flattens most of this, and the
+    # tail chunk of a file is what is left over.
+    todo.sort(key=lambda c: -len(c[2]))
     cfg = PoolConfig(n_workers=workers, warm="none", cmd_timeout_s=1800,
                      recycle_after_jobs=recycle_after_files, recycle_after_rss_gb=3.0)
     writer = _RecordWriter(records_path)
     emit = on_progress or (lambda msg: log.info("%s", msg))
 
-    def make_job(rel: str, rows: list[dict[str, Any]]) -> Job:
+    def make_job(key: str, rel: str, rows: list[dict[str, Any]]) -> Job:
         p = mathlib_root / rel
 
         def work(session: Any, timeout_s: int) -> tuple[Any, Any]:
             del timeout_s
             rec = canon_one(session, p, rows, universe)
-            rec["module"] = module_name_of(p, mathlib_root)
+            rec["module"] = key
             rec["ok"] = True
-            session.retire()          # one file's worth of contexts is not worth carrying forward
+            # RETIRE, always. The environments this job built are unreachable from the next one and
+            # the REPL will not release them; carrying the session forward is how 8 workers reached
+            # 78 GB. `retire` marks the closure deliberate so the pool does not count it a failure.
+            session.retire()
             return ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}), rec
-        return Job(key=module_name_of(p, mathlib_root), work=work, timeout_s=1800)
+        return Job(key=key, work=work, timeout_s=1800)
 
-    jobs = [make_job(f, rows) for f, rows in todo]
-    n_targets = sum(len(rows) for _f, rows in todo)
-    emit(f"{n_targets} target(s) over {len(todo)} file(s), {workers} workers")
+    jobs = [make_job(k, rel, rows) for k, rel, rows in todo]
+    n_targets = sum(len(rows) for _k, _rel, rows in todo)
+    emit(f"{n_targets} target(s) in {len(todo)} chunk(s) of <= {CANON_CHUNK}, {workers} workers")
     pool = (pool_factory(cfg) if pool_factory is not None else ReplPool(cfg, paths))
     t0 = time.perf_counter()
     try:
