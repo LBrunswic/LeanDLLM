@@ -1,5 +1,5 @@
 {
-  "evidence_id": "c8091e6e795a27f6",
+  "evidence_id": "fe72a2a302415c23",
   "gaps": [],
   "gate": {
     "do_not_proceed_if": "Span extraction does not reproduce the REPL's own `tactic` text byte-exactly; or it fails on a\nUnicode-heavy line (a byte-indexed implementation passes the ASCII case and fails this one); or the\nREPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.",
@@ -15,6 +15,7 @@
       "lean"
     ],
     "thresholds": {
+      "corpus_mini_bytes_max": 4000000,
       "parsed_blocks_min": 182250,
       "span_text_exact_frac": 1.0,
       "theorem_headers_min": 183482
@@ -98,55 +99,10 @@
   "module_name": "lean",
   "plan_item": "Declaration extraction, tactic spans, committed fixtures",
   "provenance": {
-    "generated_at": "2026-07-30T20:08:45Z",
+    "generated_at": "2026-07-31T14:28:45Z",
     "git_dirty": true,
-    "git_head": "0fdca129a6449029c32d20a948922eba80d62c51",
+    "git_head": "f7b676f286b772e9e930bf81a6ef8903efe31891",
     "runs": [
-      {
-        "attestation": {
-          "cpu": {
-            "fixture_sha256": {
-              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
-              "tests/fixtures/schemas_golden.json": "7e80fb92a16218ed6634c1d4d61728b42b82fa681a662422d8e8ded73f14dc17"
-            }
-          },
-          "host": {
-            "hostname": "hyperlolipop",
-            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
-            "python": "3.12.13",
-            "tiers_declared": [
-              "unit",
-              "cpu",
-              "lean"
-            ]
-          },
-          "lean": {
-            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.63,
-            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
-            "repl_commit_expected": "0cc6026",
-            "repl_rev": "0cc6026"
-          }
-        },
-        "duration_s": 44.48,
-        "host": "hyperlolipop",
-        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
-        "pytest_argv": [
-          "-q"
-        ],
-        "python": "3.12.13",
-        "started_at": "2026-07-30T11:25:52Z",
-        "tiers_declared": [
-          "unit",
-          "cpu",
-          "lean"
-        ],
-        "tiers_executed": [
-          "unit",
-          "cpu",
-          "lean"
-        ]
-      },
       {
         "attestation": {
           "cpu": {
@@ -191,6 +147,51 @@
           "cpu",
           "lean"
         ]
+      },
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/schemas_golden.json": "24b9e8d86fd4a6c0b0d09593a93a20269a16a909d5865507e919590279a6a2db"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.75,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 511.25,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-31T14:20:14Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean"
+        ]
       }
     ]
   },
@@ -202,23 +203,23 @@
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 0.014,
+        "duration_s": 0.088,
         "failed": 0,
-        "passed": 34,
+        "passed": 37,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 74.428,
+        "duration_s": 491.39,
         "failed": 0,
-        "passed": 25,
+        "passed": 39,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 0.658,
+        "duration_s": 0.728,
         "failed": 0,
-        "passed": 258,
+        "passed": 378,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -229,7 +230,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 0,
-      "passed": 317,
+      "passed": 454,
       "xfailed": 0,
       "xpassed": 0
     },

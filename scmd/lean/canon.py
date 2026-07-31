@@ -76,8 +76,20 @@ IRREDUCIBLE_AUTOMATION: frozenset[str] = frozenset({
 #: A whole-proof automation call: `by simp`, `by aesop`, `by simp [foo]`, with nothing else.
 _WHOLE_PROOF = re.compile(r"^\s*by\s+([A-Za-z_][A-Za-z0-9_']*)\s*(\[[^\]]*\])?\s*$")
 
-#: `simp?`'s reply, e.g. "Try this: simp only [Nat.add_zero, foo]".
+#: `simp?`'s reply. Measured at this pin, the message body is
+#:
+#:     'Try this:\n  [apply] simp only [irreducible_iff, isUnit_one, …]'
+#:
+#: and for a multi-tactic suggestion (`aesop?`)
+#:
+#:     'Try this:\n\n  [apply]     ext x : 1\n    simp_all only [mem_mgraph, …]\n    obtain ⟨fst, snd⟩ := x'
+#:
+#: `[apply]` is a code-action WIDGET MARKER, not Lean. It has to come off, and the newlines have to
+#: stay: Lean is indentation-sensitive, so a multi-tactic block joined onto one line is not the same
+#: proof. Both mistakes were made — the first version kept `[apply]` and ran `" ".join(text.split())`
+#: — and together they took `canon.yield` to 0.000 with 116 of 120 rewrites REPL-rejected.
 _TRY_THIS = re.compile(r"Try this:\s*(.+)", re.DOTALL)
+_WIDGET = re.compile(r"^\s*\[[a-z]+\]\s*")
 
 
 @dataclass(frozen=True)
@@ -120,12 +132,32 @@ def automation_call(proof: str) -> tuple[str, str] | None:
 
 
 def suggestion_from(reply: Any) -> str:
-    """The `simp only [...]` Lean suggests, from an `info` message. Empty when it made none."""
+    """The tactic block Lean suggests, from an `info` message. Empty when it made none.
+
+    Returns it as a `by`-less block whose lines are normalised to a common left margin with their
+    RELATIVE nesting intact, so `canonicalise` can re-indent it under a fresh `by`. The first line
+    needs its own treatment: the `[apply]` marker sits inside its indentation, so its content starts
+    at a column the following lines never share.
+    """
     for msg in getattr(reply, "messages", ()) or ():
         data = str(msg.get("data", ""))
         m = _TRY_THIS.search(data)
-        if m:
-            return " ".join(m.group(1).split()).strip()
+        if not m:
+            continue
+        lines = [ln for ln in m.group(1).splitlines()]
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        if not lines:
+            continue
+        first = _WIDGET.sub("", lines[0]).strip()
+        rest = [ln for ln in lines[1:] if ln.strip()]
+        if not rest:
+            return first
+        margin = min(len(ln) - len(ln.lstrip()) for ln in rest)
+        out = [first] + [ln[margin:] for ln in rest]
+        return "\n".join(out)
     return ""
 
 
@@ -168,7 +200,14 @@ def canonicalise(proof: str, *, target: Any, session: Any, cache: Any, universe:
         return CanonResult(full_name=target.full_name, tactic=tactic, original=proof,
                            reason="no-suggestion", elapsed_s=time.perf_counter() - t0)
 
-    rewritten = f"by {suggestion}" if not suggestion.startswith("by ") else suggestion
+    # Re-indent under a fresh `by`. A multi-tactic block must sit at a consistent column or Lean
+    # reads the second tactic as a continuation of the first.
+    if suggestion.startswith("by "):
+        rewritten = suggestion
+    elif "\n" in suggestion:
+        rewritten = "by\n" + "\n".join("  " + ln for ln in suggestion.splitlines())
+    else:
+        rewritten = f"by {suggestion}"
 
     # What the rewrite BUYS. `simp only []` elaborates and proves nothing about premise selection.
     from scmd.lean.deps import lean_atoms, resolve

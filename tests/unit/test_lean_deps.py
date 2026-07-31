@@ -398,3 +398,79 @@ def test_non_ident_and_non_term_nodes_are_ignored():
              _node("TermInfo", "Lean.Parser.Term.app", 1, 17, 1, 20)]
     atoms, n_macro = ident_atoms(nodes, src, idx, char_start=0, char_end=len(src))
     assert atoms == [] and n_macro == 0
+
+
+# ══ v2 against the v1 baseline: the exactness direction (WORK_REVIEW WR-05, WR-06) ═══════════════
+#
+# The staged plan's honesty control is per-theorem `deps_v2(t) ⊆ deps_v1(t)`, with additions
+# requiring "an individually-justified whitelist entry". Measured, that containment does NOT hold
+# universally, and the reason is a representation difference rather than an extractor defect:
+#
+#   * v1 records the WRITTEN TOKEN. `isUnit_C.mp` and `mem_orbit_iff.mp` are stored whole.
+#   * v2 records the RESOLVED CONSTANT. The same source produces `Polynomial.isUnit_C` and
+#     `MulAction.mem_orbit_iff`, because `resolve` falls back to the longest resolving PREFIX.
+#   * v1's universe is names DECLARED IN MATHLIB SOURCE, found by regex. v2's is the environment's
+#     536,783-row table, so v2 sees constants v1's scan never had a name for.
+#
+# So the containment fraction is reported rather than gated, and the direction the control exists to
+# protect — that v2 never INVENTS a premise — is asserted directly and at zero tolerance instead. A
+# name that appears in the extracted set and nowhere in the proof text is an invention; that is the
+# failure `⊆` was a proxy for, and it is checkable without a proxy.
+_V1_GOLD = Path(__file__).resolve().parent.parent / "fixtures" / "deps_v1_gold.json"
+_GOLD = Path(__file__).resolve().parent.parent / "fixtures" / "gold_oracle.jsonl"
+
+
+def _dotted_prefixes(tok: str) -> set[str]:
+    """Every dotted prefix of a written token — `resolve`'s longest-prefix fallback, mirrored."""
+    parts = tok.split(".")
+    return {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
+
+
+def _v1_saw(dep: str, tokens) -> bool:
+    last = dep.rsplit(".", 1)[-1]
+    return any(f == dep or dep.endswith("." + f) or f.rsplit(".", 1)[-1] == last
+               for t in tokens for f in _dotted_prefixes(t))
+
+
+@pytest.mark.cpu_int
+def test_no_extracted_dep_is_absent_from_the_proof_text():
+    """THE exactness assertion, at zero tolerance: `BASE` may not contain a name the proof never wrote.
+
+    This is what per-theorem containment against v1 was a proxy for. Over-collection is the
+    Appendix-A4 direction, and a `BASE` that is a strict superset of the truth passes every other S3
+    gate — the gold oracle only proves `BASE` is SUFFICIENT.
+
+    Measured over the 194 pairable gold theorems: 27 deps are absent from v1 and **all 27 are written
+    in their proof**, so the v1 shortfall is v1's and the extracted sets contain nothing invented.
+    """
+    gold = [json.loads(ln) for ln in _GOLD.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    invented: list[str] = []
+    for g in gold:
+        atoms = lean_atoms(g["proof_source"] or "")
+        forms = {f for a in atoms for f in _dotted_prefixes(a.text)}
+        forms |= {a.text.rsplit(".", 1)[-1] for a in atoms}
+        for d in g["deps"]:
+            if d not in forms and d.rsplit(".", 1)[-1] not in forms:
+                invented.append(f"{g['full_name']} :: {d}")
+    assert not invented, (f"{len(invented)} extracted dep(s) appear nowhere in their proof text:\n  "
+                          + "\n  ".join(invented[:15]))
+
+
+@pytest.mark.cpu_int
+def test_v2_containment_in_v1_is_recorded_rather_than_assumed():
+    """The plan predicted `deps_v2 ⊆ deps_v1`. It holds for 91.8% of theorems; the rest is v1's.
+
+    Pinned so the number cannot drift silently. A DROP means v2 started finding things v1 did not,
+    which is the direction worth a second look; a rise is fine. The companion assertion above is what
+    makes a rise safe.
+    """
+    v1 = json.loads(_V1_GOLD.read_text(encoding="utf-8"))["deps"]
+    gold = [json.loads(ln) for ln in _GOLD.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    paired = [g for g in gold if g["full_name"] in v1]
+    assert len(paired) >= 190, f"only {len(paired)} theorems pair with the v1 extract"
+    n_deps = sum(len(g["deps"]) for g in paired)
+    unseen = [d for g in paired for d in g["deps"] if not _v1_saw(d, v1[g["full_name"]])]
+    contained = sum(1 for g in paired
+                    if all(_v1_saw(d, v1[g["full_name"]]) for d in g["deps"]))
+    assert contained / len(paired) >= 0.90, f"{contained}/{len(paired)} theorems contained"
+    assert len(unseen) / n_deps <= 0.06, f"{len(unseen)}/{n_deps} deps unseen by v1"

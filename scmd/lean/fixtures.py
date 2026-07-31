@@ -291,7 +291,8 @@ def load(out_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 # ══ S3: the gold-proof oracle set ════════════════════════════════════════════════════════════════
-def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any) -> list[dict[str, Any]]:
+def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
+               with_confirmed: bool = False) -> list[dict[str, Any]]:
     """Every parsed (statement, proof) pair in one file, with its resolved dependency set.
 
     Both S3 fixture builders draw from this. They differ only in which rows they keep, and that
@@ -331,6 +332,9 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any) -> l
             "prefix_source": d.prefix_source, "value_sep": d.value_sep,
             "opens": list(d.opens), "deps": list(r.deps),
             "has_tactic_proof": d.has_tactic_proof, "is_private": d.is_private,
+            # Only for callers auditing the extractor against the elaborator (WR-07). Kept out of the
+            # committed fixtures: it is derivable, and 200 copies of it is fixture weight, not evidence.
+            **({"confirmed": list(r.confirmed)} if with_confirmed else {}),
         })
     # A proof that cites the theorem it proves cannot be posed as a §3 task — the TARGET would have
     # to be in its own `BASE` — and `verify.Target.render` renames the declaration, so the
@@ -340,7 +344,8 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any) -> l
 
 
 def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any, *,
-          seed: int, max_files: int, recycle_after: int, recycle_rss_gb: float = 3.0):
+          seed: int, max_files: int, recycle_after: int, recycle_rss_gb: float = 3.0,
+          with_confirmed: bool = False):
     """Yield `(path, rows)` for candidate files, replacing the session before it gets heavy.
 
     A REPL session keeps every environment it elaborates, so memory grows with files SERVED rather
@@ -370,7 +375,8 @@ def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
                 since_recycle = 0
             since_recycle += 1
             try:
-                rows = _file_rows(session, path, mathlib_root, universe)
+                rows = _file_rows(session, path, mathlib_root, universe,
+                                  with_confirmed=with_confirmed)
             except ReplPoisoned:
                 session.close()
                 session = None

@@ -12,11 +12,17 @@ Current state: **implementation in progress. S0, S0b, S1, S2 green. `reports/SCO
 authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**`WORK_REVIEW.md` audits the built work against that plan** — 15 open findings against S2 and the
-in-flight S3, each with the plan text it is measured against, a `Verify` command and a `Close by`
-clause. Read it before claiming a stage; close findings in the commit that carries the evidence, not
-by assertion. Three are blocking, and **WR-01** — `verify()` implements `admissible ∧ correct`, not
-the contract's `closed ∧ admissible ∧ axioms_ok` — is recorded by no test, no GAP id and no report.
+**`WORK_REVIEW.md` audits the built work against that plan** — 20 findings against S2 and the
+in-flight S3, 13 open and **1 of those blocking** (WR-03, `canon.yield` unmeasured), each with the
+plan text it is measured against, a `Verify` command and a `Close by` clause. Read it before claiming
+a stage; close findings in the commit that carries the evidence, not by assertion. The two worth
+knowing before touching S3: **WR-17** — the gold oracle's only 200/200 runs predate the fix that made
+`axioms_ok` actually fire, so `gold_oracle` under the contract's three conjuncts is *unevaluated*,
+not passed — and **WR-18** — the lean-tier canonicalisation-idempotence check `pytest.skip`s itself,
+with no GAP id, in every session ever recorded. **There is no green lean-tier session for S3**; one
+such run closes WR-16, WR-17 and WR-18 together. Re-audit with the **`stage-audit`** skill
+(`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
+clause was really satisfied rather than merely claimed.
 
 **Next action: S3 — dependency resolution, canonicalisation, ambient `A`, the two-stage verifier.**
 S2's corpus pass is done: all 8,169 files, 0 failures, 98 min at 16 workers, its records at

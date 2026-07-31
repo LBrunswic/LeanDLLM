@@ -118,6 +118,35 @@ REPL extractor parses FEWER blocks than the source-regex baseline, which is a fl
 [S2.thresholds]
 parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR the REPL must beat.
                                   # UNCHANGED, and met: the corpus pass measured 182,904.
+
+# REVISED at S2 from the plan's "corpus_mini < 500 KB", recorded here because it was previously
+# recorded only in a test comment (WORK_REVIEW WR-09) — and a reader of the committed evidence chain
+# is exactly who needs to know that an acceptance criterion was exceeded 3.3x.
+#
+# The fixture set is 1,674,192 bytes over 16 files. It carries 35 modules' PRUNED infotrees plus
+# their sources, so extraction is replayed on real REPL replies rather than on a summary of them —
+# which is the whole reason four downstream modules get a hermetic `cpu` tier from one generator.
+# Pruning already cut it 12x, from 19.5 MB. The alternative to exceeding the budget was shipping
+# summaries, and a fixture that cannot reproduce the failure it exists to catch is not cheaper, it is
+# decorative. `tests/unit/test_lean_extract.py` asserts 4 MB total and 2 MB per file, the latter
+# matching `.githooks/pre-commit`. All 10 categories are populated and individually enforced.
+corpus_mini_bytes_max = 4_000_000   # was 500_000; measured 1,674,192
+
+# WHY TWO S2 CRITERIA ARE `report-only` (WORK_REVIEW WR-10)
+#
+# The S2 stage row asks for "≈221,262 decls / 186,442 names". The corpus pass emits 248,902 and
+# 248,885 — +12.5% and +33.5% — and both are reported rather than gated. The population is not the
+# same one, which is why a threshold on it would be a threshold on a different quantity:
+#
+#   * v1 counted DECLARATION HEADERS FOUND BY REGEX in `Mathlib/` source. v2 counts every declaration
+#     the elaborator reports the module adding, which includes structure projections, instances,
+#     recursors and equation lemmas that are never written as a header at all.
+#   * 2,736 of them are `private`, recovered via `privateToUserName?`. v1's source scan never saw
+#     them, and an earlier version of this extractor dropped them too.
+#
+# Both figures are printed beside their v1 values in `reports/S2-M1-lean.md`, so the divergence is
+# visible; what was missing is this paragraph saying why a criterion became a report. The same
+# treatment `theorem_headers_min` got, applied to the two that quietly did not get it.
 # REVISED at S2 from 183683, against a measurement of the threshold's own provenance. This is the one
 # revision in this file that lowers a number, so the evidence is recorded in full.
 #
@@ -148,12 +177,59 @@ parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR 
 theorem_headers_min = 183482      # was 183683; see above. Measured: parser 183,524.
 span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle here
 
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+# PRE-REGISTRATION CHANGES — every gate that has moved, in one place (WORK_REVIEW WR-12, WR-19)
+#
+# Each change is justified at length beside the gate itself; this table exists because the
+# justifications are scattered and a reader of `reports/SCOREBOARD.md` sees only the greens.
+#
+# Counted independently rather than taken from the numeric thresholds alone: an earlier version of
+# this table said "every pre-registered NUMBER that has moved" and listed three, which missed the two
+# changes that matter most — REMOVING a threshold and REMOVING a required tier both make `green`
+# easier to reach and neither shows up as a number changing.
+#
+# | # | stage | what changed           | from   -> to        | measured | why, in one line          |
+# |---|-------|------------------------|---------------------|----------|---------------------------|
+# | 1 | S0b   | torch_from_user_site   | true -> false       | —        | the venv it described was |
+# |   |       |                        |                     |          | destroyed by an OS upgrade|
+# | 2 | S1    | import_wall_s_max      | 25.0 -> REMOVED,    | ~34x     | an absolute floor fails on|
+# |   |       |                        | import_over_reuse   |          | a warm page cache; the    |
+# |   |       |                        | _min = 8.0 replaces |          | invariant is the RATIO    |
+# | 3 | S1    | pool_speedup_16_min    | 14.0 -> 10.0        | 15.09    | authored before any       |
+# |   |       |                        |                     |          | measurement existed       |
+# | 4 | S1    | required_tiers         | unit,cpu,lean ->    | —        | S1 has no committed       |
+# |   |       |                        | unit,lean           |          | fixtures to populate `cpu`|
+# | 5 | S2    | theorem_headers_min    | 183683 -> 183482    | 183524   | 248 of the baseline's     |
+# |   |       |                        |                     |          | matches are inside comments|
+# | 6 | S2    | corpus_mini budget     | 500 KB -> 4 MB      | 1.67 MB  | pruned infotrees, so      |
+# |   |       |                        |                     |          | extraction replays on real|
+# |   |       |                        |                     |          | replies (was WR-09)       |
+# | 7 | S3    | deps_mean_drift_max    | 0.40 -> 0.75        | 0.669    | 36.2% of v1's tokens are  |
+# |   |       |                        |                     |          | not proof text at all     |
+#
+# Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`. Both are
+# justified in place — row 4's reasoning, that declaring a tier a stage cannot populate makes
+# INCOMPLETE the permanent state and trains the reader to ignore it, is why S1 is honest rather than
+# permanently amber — but neither is a number, so neither appeared in the first version of this table.
+#
+# S1's changes are a different kind from the rest and are excluded from the "revisions" count in the
+# individual comments: its originals were authored before any number existed, so they were guesses
+# rather than contradicted predictions. S2's and S3's were both predictions the measurement
+# contradicted, and in each case the baseline was reproduced EXACTLY before anything moved.
+#
+# `deps_mean_drift_max = 0.75` sits 12% above the 0.669 it was written to accommodate. As a
+# regression tripwire — which is what it now is — that is appropriately tight. It is no longer a
+# prediction, and the diagnostic weight moved to `deps_confirmed_frac_tactic_min`, which compares the
+# extractor to the ELABORATOR rather than to a defective baseline.
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+
 [S3]
 module = "M1"
 title = "Dependency resolution, canonicalisation, ambient A, two-stage verifier"
 required_tiers = ["unit", "cpu", "lean"]
 required_measurements = ["deps.mean_v2", "deps.k64_coverage_v2", "deps.zero_frac_v2",
-                         "canon.yield", "verify.gold_oracle"]
+                         "canon.yield", "canon.zero_frac_delta", "canon.mean_delta",
+                         "verify.gold_oracle"]
 do_not_proceed_if = """
 Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug
 and it would put non-premises into BASE, making the sufficiency guarantee a statement about
@@ -166,6 +242,32 @@ deps_mean_v2_max = 7.785          # §3.2 [m]; the prediction is directional —
 zero_frac_v2_min = 0.112093       # §3.2 [m]; removing over-counted locals can only push proofs to zero
 local_hyps_in_deps_max = 0        # hard zero
 gold_oracle_min = 1.0             # 200 fixtures, gold proof + gold BASE must verify
+
+# DEVIATION, recorded rather than left implicit (WORK_REVIEW WR-05).
+#
+# The M1 contract asks S2 to emit "60 decls stratified over … plus 20 OVER-COUNT TRAPS with
+# `must_not_contain`, and 20 broken proofs with the REPL's actual error positions", and S3's first
+# acceptance criterion is "60/60 exact dep-set equality" against hand-verified sets. Those fixtures
+# were never built: `corpus_mini` has 33 decls, `must_not_contain` on none of them, and no
+# broken-proof set.
+#
+# What covers the exactness direction instead, and why it is a different instrument:
+#
+#   * `test_no_extracted_dep_is_absent_from_the_proof_text` (`cpu_int`) asserts at ZERO tolerance,
+#     over all 200 gold rows, that no extracted dep is a name the proof never wrote. That is what
+#     "exact" was protecting — over-collection is the Appendix-A4 direction, and a `BASE` that is a
+#     strict superset passes every other S3 gate, because the oracle only proves `BASE` SUFFICIENT.
+#   * `test_v2_containment_in_v1_is_recorded_rather_than_assumed` pins the per-theorem containment
+#     the plan predicted, as a reported figure rather than a gate: it holds for 91.8% of theorems and
+#     4.91% of deps are unseen by v1. All 27 of those are written in their proof, so the shortfall is
+#     v1's — v1 stores WRITTEN TOKENS against a regex-derived universe, v2 stores RESOLVED CONSTANTS
+#     against the environment's 536,783-row table.
+#   * `local_hyps_in_deps_max = 0` is structural: a binder's name is excluded before resolution.
+#
+# The difference that remains: these test the extracted set against the PROOF TEXT and against v1,
+# not against an audited ground truth. 20 hand-verified traps would be a stronger instrument for the
+# specific case of a name that IS written and still should not be a premise. That is deferred, not
+# discharged, and it is the reason this paragraph exists rather than a note in a test file.
 
 # REVISED at S3, from 0.40, against a decomposition of the baseline's own arithmetic. This is the
 # second revision in this file that loosens a bound, so the evidence is recorded in full.
@@ -208,6 +310,18 @@ deps_mean_drift_max = 0.75        # was 0.40; measured 0.669. See above.
 # in the source, must be in BASE for the gold proof to elaborate, and leaves no trace in the proof
 # term. Term-mode proofs are excluded from the denominator — they carry no tactic spans at all, so
 # including them would report a proof-style ratio dressed up as a confirmation rate.
+# AUDITED at S3, because "expected" was an explanation and not a measurement (WORK_REVIEW WR-07).
+# `tools/measure/unconfirmed_audit.py` re-runs extraction over a sample and classifies each
+# unconfirmed dep by where its token is WRITTEN. Over 190 tactic-mode proofs / 829 deps / 130
+# unconfirmed:
+#
+#     tactic-arg   122   93.8%   inside a `[...]` list attached to simp/rw/simp_all/aesop/…
+#     term           7    5.4%   elsewhere in the proof
+#     no-token       1    0.8%   resolved from a token the classifier could not re-locate
+#
+# So the stated cause accounts for 94% of the residue, not some unexamined fraction of it, and the
+# gate is justified as written rather than by assertion. Had `term` dominated, 0.80 would have been
+# the wrong instrument and the residue an over-count wearing a correct explanation.
 deps_confirmed_frac_tactic_min = 0.80
 
 # PRE-REGISTERED BEFORE THE FIRST CANONICALISATION RUN — written here while `canon.yield` had never
@@ -238,6 +352,20 @@ canon_yield_min = 0.50
 # a direction that has never been measured.
 canon_zero_frac_delta_max = 0.0   # zero-dep must not RISE; the prediction is that it falls
 canon_mean_delta_min = 0.0        # mean |deps| must not FALL; the prediction is that it rises
+#
+# NOT TIGHTENED, and the reason is the point (WORK_REVIEW WR-20). The finding is correct: the plan's
+# words are "reduced" and "increased", which are STRICT, and a canonicaliser that changed nothing
+# produces deltas of exactly 0.0 and passes both. Its remedy — strict bounds — was conditioned on
+# committing them "before `s3-measure` runs", and by the time the finding was read `s3-measure` had
+# already run twice. Tightening a threshold after seeing the number it judges is the thing this file
+# exists to prevent, and it does not become acceptable because the direction is stricter.
+#
+# So the bounds stay as pre-registered, and what the record says instead is: measured
+# canon.zero_frac_delta = -0.2583 (0.3000 -> 0.0417) and canon.mean_delta = +2.35 (1.125 -> 3.475),
+# both clearing the null by a wide margin. The null is also unreachable in practice while
+# `canon_yield_min = 0.50` holds, because an accepted rewrite names premises the bare call did not.
+# What WAS fixed here is the reporting gap the same finding names: all three canon keys are now in
+# `required_measurements`, so `status` cannot compute green without them.
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S4]

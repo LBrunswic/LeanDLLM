@@ -1,0 +1,27 @@
+{
+  "n_proofs": 190,
+  "n_deps": 829,
+  "n_unconfirmed": 130,
+  "buckets": {
+    "tactic-arg": 122,
+    "term": 7,
+    "no-token": 1
+  },
+  "examples": {
+    "tactic-arg": [
+      "ScottContinuousOn.fromProd :: Set.mem_image",
+      "ScottContinuousOn.fromProd :: Set.mem_setOf_eq",
+      "ScottContinuous.fromProd :: scottContinuousOn_univ",
+      "MeasureTheory.ProbabilityMeasure.tendsto_charPoly_of_tendsto_charFun :: MeasureTheory.charFun_eq_integral_probChar"
+    ],
+    "term": [
+      "Alexandrov.exists_le_of_le_sup :: Alexandrov.principalOpen_le_iff",
+      "Alexandrov.exists_le_of_le_sup :: TopologicalSpace.Opens.mem_iSup",
+      "RingOfIntegers.isUnit_norm :: Algebra",
+      "RingOfIntegers.isUnit_norm :: FiniteDimensional"
+    ],
+    "no-token": [
+      "Function.Periodic.intervalIntegral_add_eq :: MeasureTheory.IsAddFundamentalDomain"
+    ]
+  }
+}

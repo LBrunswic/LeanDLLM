@@ -201,7 +201,12 @@ Three mitigations, in order of value:
 1. **Canonicalisation pass.** For every proof containing a global-simp-set call, attempt
    `simp only [d₁ … dₙ]` with the dependencies made explicit, and accept the rewrite iff the REPL
    confirms it still closes the goal. This converts automation-carried proofs into `BASE`-carried ones
-   and raises the dependency count where it matters. Drives off `harness.tools.ToolBus.multi_attempt`.
+   and raises the dependency count where it matters. **Measured at S3 on 120 whole-proof
+   canonicalisable calls: yield 0.933 (112 REPL-confirmed), zero-dependency 0.300 → 0.042, mean
+   `|deps|` 1.125 → 3.475, 282 premises made explicit** **[m]**. Both directions were pre-registered
+   in `config/gates.toml` before the pass ran, and both hold. The denominator is `simp`, `simp_all`,
+   `aesop` and `exact?` — the automation with a `?` form that reports what it used; `omega`, `decide`
+   and `ring` have none, and for those mitigation 2 is the only honest answer.
 2. **Declare `A` explicitly** and report all results as "provable from `B ∪ A`". Honest, and it is
    exactly how a hammer is specified.
 3. **Bucket, don't discard.** Keep zero-dependency proofs as an `automation-only` bucket (they teach the
@@ -221,7 +226,7 @@ both narrow the task:
   notation stays admissible against its own `BASE`; if the two ever disagree the gold-proof oracle
   drops below 1.0, which is what holds the pair honest.
 - **A proof that cites the theorem it proves cannot be posed as a task.** Structural recursion and
-  equation-compiler alternatives produce **910 of 182,904 proofs (0.50%)** **[m]** whose own name is
+  equation-compiler alternatives produce **958 of 182,904 proofs (0.52%)** **[m]** whose own name is
   in their dependency set. §3's framing has no place for them — `TARGET` would have to appear in its
   own `BASE` — so they are excluded from instance manufacture and counted rather than silently
   dropped.
@@ -335,9 +340,9 @@ The v1 rows are unchanged: no **[m]** figure is ever altered. All figures **[m]*
 | `\|deps\|` | mean | p50 | p75 | p90 | p95 | p99 | max | zero |
 |---|---|---|---|---|---|---|---|---|
 | v1 — source-identifier regex, 182,250 blocks | 7.785 | 4 | 10 | 19 | 26 | 48 | 207 | 11.2% |
-| **v2 — resolved, 182,904 proofs** | **2.581** | **1** | **3** | **6** | **10** | **21** | **100** | **26.1%** |
-| v2, tactic-mode only (95,487) | 4.031 | — | — | — | — | — | — | — |
-| v2, term-mode only (87,417) | 0.996 | — | — | — | — | — | — | — |
+| **v2 — resolved, 182,904 proofs** | **2.595** | **1** | **3** | **6** | **10** | **21** | **100** | **25.8%** |
+| v2, tactic-mode only (95,487) | 4.053 | — | — | — | — | — | — | — |
+| v2, term-mode only (87,417) | 1.003 | — | — | — | — | — | — | — |
 
 | K | 8 | 16 | 32 | **64** | 128 |
 |---|---|---|---|---|---|
@@ -356,16 +361,18 @@ source up to the next declaration-header match, and that regex requires a *name*
 an **anonymous `instance … : Bar := …` does not terminate a block**. `Mathlib/Order/Interval/Lex.lean`'s
 `toLex_lt_toLex`, whose proof is the single premise `Prod.lex_def`, absorbs two anonymous instances, a
 `#guard_msgs` and a six-line `#eval`. `#eval`, `notation`, `macro`, `attribute` and `open … in`-wrapped
-declarations leak the same way. So 7.785 is not 2.581 inflated by a factor; it is a different quantity,
+declarations leak the same way. So 7.785 is not 2.595 inflated by a factor; it is a different quantity,
 and `config/gates.toml` records why the pre-registered drift tripwire moved rather than the extractor.
 
 What replaces it as a check is a comparison against the *elaborator* rather than against a baseline:
-of the deps extracted for a tactic-mode proof, **84.4%** (324,776 / 384,943) also appear in Lean's own
-`usedConstants` for that proof term. The residue is expected and must not be removed — a `simp [foo]`
-argument that never fires is written in the source and must be in `BASE` for the human proof to
-elaborate, yet leaves no trace in the term.
+of the deps extracted for a tactic-mode proof, **84.4%** also appear in Lean's own `usedConstants`
+for that proof term. The residue is expected and must not be removed, and that explanation is now
+measured rather than asserted: sampling 130 unconfirmed deps and classifying each by where its token
+is written, **93.8% sit inside a tactic's `[...]` argument list** — a `simp [foo]` argument that never
+fires is written in the source and must be in `BASE` for the human proof to elaborate, yet leaves no
+trace in the term. 5.4% are elsewhere in the proof and 0.8% could not be re-located **[m]**.
 
-The consequence for §3 is the one that matters: **26.1% of mathlib proofs cite no premise at all**, up
+The consequence for §3 is the one that matters: **25.8% of mathlib proofs cite no premise at all**, up
 from 11.2%. Those are `by simp` / `by omega` / `by aesop` — automation whose real dependencies are
 invisible in the source. That is precisely the bucket §3.1's canonicalisation exists to convert, and it
 is more than twice the size v1 suggested.

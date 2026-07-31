@@ -1,6 +1,6 @@
 # S2 · M1 (lean) — Declaration extraction, tactic spans, committed fixtures
 
-**Status: green** · evidence_id `c8091e6e795a27f6` · git `0fdca129a644` (parent of the commit carrying this report)
+**Status: green** · evidence_id `fe72a2a302415c23` · git `f7b676f286b7` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -10,21 +10,12 @@ Plan item: Declaration extraction, tactic spans, committed fixtures
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 258 | 0 | 0 | 0 | 0.7 |
-| cpu | 34 | 0 | 0 | 0 | 0.0 |
-| lean | 25 | 0 | 0 | 0 | 74.4 |
-| **total** | **317** | **0** | 0 | 0 | |
+| unit | 378 | 0 | 0 | 0 | 0.7 |
+| cpu | 37 | 0 | 0 | 0 | 0.1 |
+| lean | 39 | 0 | 0 | 0 | 491.4 |
+| **total** | **454** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'lean']`
-
-### Attested on `hyperlolipop`
-
-- tiers executed: `['unit', 'cpu', 'lean']` (declared `['unit', 'cpu', 'lean']`)
-- python 3.12.13 · Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43
-- pytest -q · 44.5s
-- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.63s · canary goal `x : ℝ
-⊢ 0 ≤ |x|`
-- cpu: 2 fixture(s) hashed
 
 ### Attested on `node1`
 
@@ -32,6 +23,15 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean']`
 - python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
 - pytest -q · 88.0s
 - lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.57s · canary goal `x : ℝ
+⊢ 0 ≤ |x|`
+- cpu: 2 fixture(s) hashed
+
+### Attested on `hyperlolipop`
+
+- tiers executed: `['unit', 'cpu', 'lean']` (declared `['unit', 'cpu', 'lean']`)
+- python 3.12.13 · Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43
+- pytest -q · 511.2s
+- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.75s · canary goal `x : ℝ
 ⊢ 0 ≤ |x|`
 - cpu: 2 fixture(s) hashed
 

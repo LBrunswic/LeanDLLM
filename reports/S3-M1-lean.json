@@ -1,0 +1,252 @@
+{
+  "evidence_id": "3decf036829b68d9",
+  "gaps": [],
+  "gate": {
+    "do_not_proceed_if": "Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug\nand it would put non-premises into BASE, making the sufficiency guarantee a statement about\nnothing); or a canonicalisation is accepted without REPL confirmation; or the gold-proof oracle is\nbelow 1.0.",
+    "required_measurements": [
+      "deps.mean_v2",
+      "deps.k64_coverage_v2",
+      "deps.zero_frac_v2",
+      "canon.yield",
+      "canon.zero_frac_delta",
+      "canon.mean_delta",
+      "verify.gold_oracle"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "lean"
+    ],
+    "thresholds": {
+      "canon_mean_delta_min": 0.0,
+      "canon_yield_min": 0.5,
+      "canon_zero_frac_delta_max": 0.0,
+      "deps_confirmed_frac_tactic_min": 0.8,
+      "deps_mean_drift_max": 0.75,
+      "deps_mean_v2_max": 7.785,
+      "gold_oracle_min": 1.0,
+      "k64_coverage_v2_min": 0.99614,
+      "local_hyps_in_deps_max": 0,
+      "zero_frac_v2_min": 0.112093
+    }
+  },
+  "measurements": [
+    {
+      "key": "canon.mean_delta",
+      "measured": 2.35,
+      "source": "paired over the same 120 proofs: mean |deps| 1.1250 -> 3.4750, 282 premises made explicit",
+      "target": 0.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "canon.yield",
+      "measured": 0.9333,
+      "source": "112/120 whole-proof canonicalisable calls rewritten to an explicit form the REPL re-verified (24 of the sample were bare, i.e. named no premise at all). Per tactic: aesop 4/5, simp 105/112, simp_all 3/3. Outcomes: accepted 112, no-new-premises 4, repl-rejected 4. 282 premises made explicit",
+      "target": 0.5,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "canon.zero_frac_delta",
+      "measured": -0.2583,
+      "source": "paired over the same 120 proofs: zero-dep 0.3000 -> 0.0417. Not compared against the corpus 0.2605: this population is whole-proof automation calls only, so its baseline is high by construction",
+      "target": 0.0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.confirmed_frac_tactic",
+      "measured": 0.844,
+      "source": "326643/387024 deps of TACTIC proofs are also in the elaborator's `usedConstants` (plan M1-C-05). This compares the extractor to the ELABORATOR rather than to \u00a73.2's v1 baseline, which S3 measured to be counting a different quantity. The residue is written-but-unfired `simp` arguments, which must still be in BASE for the gold proof to elaborate",
+      "target": 0.8,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.distinct_premises",
+      "measured": 110181,
+      "source": "distinct constants that appear in any dependency set",
+      "target": "report-only",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.files_ok",
+      "measured": 7995,
+      "source": "7995 of 8169 files elaborated cleanly; 362 carry a non-empty `problems` list. The run's `n_failed = 0` means every file produced a RECORD, not that every file elaborated, and the obvious worry is that non-elaborating files contribute empty dependency sets \u2014 deflating the mean and inflating zero_frac, i.e. manufacturing the very drift that forced `deps_mean_drift_max` upward. Measured, they do not: clean files 166871 proofs, mean 2.6033, zero 0.2599; problem files 16033 proofs, mean 2.5138, zero 0.2389. The problem population has a LOWER zero-dep rate and a near-identical mean, so the bias is negligible and runs opposite to the flattering direction",
+      "target": "report-only",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.k64_coverage_v2",
+      "measured": 0.99985,
+      "source": "fraction of proofs whose full dependency set fits K=64; \u00a73.2 [m] v1 = 0.99614",
+      "target": 0.99614,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.local_hyps_in_deps",
+      "measured": 0,
+      "source": "structural: a binder's name is excluded before resolution, so a local cannot reach `deps` at all. 553 local(s) WOULD have resolved to a premise had `isBinder` been ignored, and 16630 dot-notation projection(s) on a local were excluded \u2014 that pair IS Appendix A4's over-count",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.mean_drift",
+      "measured": 0.6666,
+      "source": "|v2 - v1| / v1 against \u00a73.2 [m] 7.785",
+      "target": 0.75,
+      "tol": "<",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.mean_v2",
+      "measured": 2.5955,
+      "source": "source-level premises over 182904 proofs; \u00a73.2 [m] v1 = 7.785 (tactic 4.053, term 1.003)",
+      "target": 7.785,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.over_count_v1",
+      "measured": 17183,
+      "source": "Appendix A4's defect, counted: 553 local binder(s) that WOULD have resolved to a premise had `isBinder` been ignored, plus 16630 dot-notation projection(s) on a local. Both are excluded from `deps` by construction, which is what makes `local_hyps_in_deps = 0` a structural fact rather than an observation",
+      "target": "report-only",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.proofs",
+      "measured": 182904,
+      "source": "95487 tactic-mode, 87417 term-mode (47.8%)",
+      "target": "report-only",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.self_recursive",
+      "measured": 958,
+      "source": "958 of 182904 proofs (0.52%) cite the theorem they prove \u2014 structural recursion and equation-compiler alternatives. \u00a73 cannot pose these: the TARGET would have to appear in its own BASE. Excluded from the fixture sets and from \u00a77's instance manufacture, counted rather than dropped",
+      "target": "report-only",
+      "tol": "\u2014",
+      "verdict": "pass"
+    },
+    {
+      "key": "deps.zero_frac_v2",
+      "measured": 0.258092,
+      "source": "proofs with no source-level premise \u2014 \u00a73.1's automation-only bucket; \u00a73.2 [m] v1 = 0.112093",
+      "target": 0.112093,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "verify.gold_oracle",
+      "measured": 1.0,
+      "source": "200/200 human proofs verify against their own extracted BASE in their own declaration context. Verdicts: ok 200. 70 session recycles, 373.5s",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M1",
+  "module_name": "lean",
+  "plan_item": "Dependency resolution, canonicalisation, ambient A, two-stage verifier",
+  "provenance": {
+    "generated_at": "2026-07-31T14:19:15Z",
+    "git_dirty": true,
+    "git_head": "f7b676f286b772e9e930bf81a6ef8903efe31891",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/schemas_golden.json": "24b9e8d86fd4a6c0b0d09593a93a20269a16a909d5865507e919590279a6a2db"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.62,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 509.98,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-31T14:10:45Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S3",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 0.085,
+        "failed": 0,
+        "passed": 37,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 490.208,
+        "failed": 0,
+        "passed": 39,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 0.804,
+        "failed": 0,
+        "passed": 378,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 454,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Dependency resolution, canonicalisation, ambient A, two-stage verifier"
+}

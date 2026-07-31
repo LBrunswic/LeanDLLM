@@ -94,7 +94,30 @@ def test_the_try_this_suggestion_is_read_from_the_reply():
 
 def test_a_multiline_suggestion_is_flattened():
     r = Reply([{"severity": "info", "data": "Try this: simp only [Nat.add_zero,\n  mul_one]"}])
-    assert suggestion_from(r) == "simp only [Nat.add_zero, mul_one]"
+    assert suggestion_from(r) == "simp only [Nat.add_zero,\nmul_one]"
+
+
+def test_the_apply_widget_marker_is_not_lean():
+    """Measured at this pin, the message is `Try this:\n  [apply] simp only [...]`. `[apply]` is a
+    code-action marker; leaving it in makes every rewrite a proof Lean cannot parse."""
+    r = Reply([{"severity": "info", "data": "Try this:\n  [apply] simp only [isUnit_one]"}])
+    assert suggestion_from(r) == "simp only [isUnit_one]"
+
+
+def test_a_multi_tactic_suggestion_keeps_its_line_structure():
+    """`aesop?` suggests a BLOCK. Lean is indentation-sensitive, so joining it onto one line is a
+    different proof — measured, that plus the widget marker took `canon.yield` to 0.000."""
+    data = ("Try this:\n\n  [apply]     ext x : 1\n    simp_all only [mem_mgraph]\n"
+            "    obtain \u27e8fst, snd\u27e9 := x")
+    assert suggestion_from(Reply([{"severity": "info", "data": data}])) == (
+        "ext x : 1\nsimp_all only [mem_mgraph]\nobtain \u27e8fst, snd\u27e9 := x")
+
+
+def test_relative_nesting_inside_a_suggested_block_survives():
+    """A bullet nested under a tactic must stay nested; only the common margin comes off."""
+    data = "Try this:\n  [apply] constructor\n    · simp\n    · rfl"
+    assert suggestion_from(Reply([{"severity": "info", "data": data}])) == \
+        "constructor\n\u00b7 simp\n\u00b7 rfl"
 
 
 def test_no_suggestion_is_not_an_error():
