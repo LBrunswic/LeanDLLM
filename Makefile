@@ -20,7 +20,8 @@ export PYTHONNOUSERSITE = 1
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
-        report report-S0b report-S2 corpus index verify hooks clean sync-node1 bootstrap-node1
+        report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
+        sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -70,11 +71,16 @@ report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, th
 deps: ## S3's corpus figures: every proof's source-level premises. WORKERS=16, resumable
 	$(PY) -m scmd.lean.cli resolve-deps -w $(or $(WORKERS),16)
 
-report-S3: ## S3's evidence chain: the corpus pass, the fixture pass, the suite, the report
+canon: ## S3's corpus canonicalisation run: every whole-proof automation call. WORKERS=16, resumable
+	$(PY) -m scmd.lean.cli canon-corpus -w $(or $(WORKERS),16) --progress-every 300
+
+report-S3: ## S3's evidence chain: both corpus passes, the fixture pass, the suite, the report
 	$(MAKE) deps
+	$(MAKE) canon
 	$(PY) -m scmd.lean.cli s3-measure --out /tmp/s3_fixtures.json --detail /tmp/s3_oracle.json
 	$(PY) -m scmd.lean.cli merge-measurements /tmp/s3_fixtures.json \
-	  $$($(PY) -m scmd.lean.cli corpus-path deps --file measurements.json) --out /tmp/s3_all.json
+	  $$($(PY) -m scmd.lean.cli corpus-path deps --file measurements.json) \
+	  $$($(PY) -m scmd.lean.cli corpus-path canon --file measurements.json) --out /tmp/s3_all.json
 	$(MAKE) report STAGE=S3 MODULE=M1 TIERS=unit,cpu,lean MEASUREMENTS=/tmp/s3_all.json
 
 index: ## regenerate reports/SCOREBOARD.md

@@ -201,10 +201,12 @@ Three mitigations, in order of value:
 1. **Canonicalisation pass.** For every proof containing a global-simp-set call, attempt
    `simp only [d₁ … dₙ]` with the dependencies made explicit, and accept the rewrite iff the REPL
    confirms it still closes the goal. This converts automation-carried proofs into `BASE`-carried ones
-   and raises the dependency count where it matters. **Measured at S3 on 120 whole-proof
-   canonicalisable calls: yield 0.933 (112 REPL-confirmed), zero-dependency 0.300 → 0.042, mean
-   `|deps|` 1.125 → 3.475, 282 premises made explicit** **[m]**. Both directions were pre-registered
-   in `config/gates.toml` before the pass ran, and both hold. The denominator is `simp`, `simp_all`,
+   and raises the dependency count where it matters. **Measured at S3 over the whole corpus —
+   10,846 whole-proof canonicalisable calls, 2,744 files, 13.9 min at 16 workers, 0 failures: yield
+   0.8649 (9,381 REPL-confirmed), zero-dependency 0.2918 → 0.0480, mean `|deps|` 1.1161 → 3.2978,
+   23,663 premises made explicit** **[m]**. Both directions were pre-registered in
+   `config/gates.toml` before the pass ran, and both hold. A 120-proof sample run first agreed
+   (yield 0.9333, same directions); the gap is population, not method. The denominator is `simp`, `simp_all`,
    `aesop` and `exact?` — the automation with a `?` form that reports what it used; `omega`, `decide`
    and `ring` have none, and for those mitigation 2 is the only honest answer.
 2. **Declare `A` explicitly** and report all results as "provable from `B ∪ A`". Honest, and it is

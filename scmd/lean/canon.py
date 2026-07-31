@@ -308,19 +308,32 @@ class CanonStats:
 
 
 def canon_measurements(stats: CanonStats, thresholds: dict[str, Any] | None = None,
-                       *, n_bare: int = 0) -> list[dict[str, Any]]:
+                       *, n_bare: int = 0, key_suffix: str = "",
+                       gated: bool = True) -> list[dict[str, Any]]:
     """S3's `canon.yield`, with the per-tactic split in the source string.
 
     A single number here is easy to misread, so the provenance carries what it is a fraction OF:
     proofs that are one whole-proof call to a tactic with a `?` variant. Proofs closed by `omega`,
     `decide` or `ring` are not in the denominator — see `build_canon_sample`.
+
+    TWO POPULATIONS, BOTH REPORTED
+    ──────────────────────────────
+    The gated keys (`canon.*`) belong to the CORPUS pass — that is the plan's S3 deliverable, and it
+    is what §3.1's mitigation 1 is a claim about. The 120-proof fixture sample emits the same
+    quantities under `key_suffix="_sample"` with `gated=False`, so both sit in the report side by
+    side rather than one silently replacing the other.
+
+    They differ, and the difference is the reason for reporting both: the sample yielded 0.9333 and
+    the corpus 0.8649. A 120-proof draw over-stated the rate by 6.8 points, which is within what a
+    sample that size can do by chance and is exactly what a reader comparing two editions of the
+    report needs to be able to see rather than infer.
     """
     th = thresholds or {}
     per_tactic = ", ".join(f"{k} {v[1]}/{v[0]}" for k, v in sorted(stats.by_tactic.items()))
     reasons = ", ".join(f"{k} {v}" for k, v in sorted(stats.by_reason.items(),
                                                       key=lambda kv: -kv[1]))
     lo = th.get("canon_yield_min")
-    return [{
+    rows = [{
         "key": "canon.yield",
         "measured": round(stats.yield_frac, 4),
         "target": lo,
@@ -358,3 +371,9 @@ def canon_measurements(stats: CanonStats, thresholds: dict[str, Any] | None = No
                                or stats.mean_after - stats.mean_before
                                >= float(th["canon_mean_delta_min"])) else "fail"),
     }]
+    if not key_suffix and gated:
+        return rows
+    # Report-only: same numbers, no threshold. A row that carries a target it is not judged against
+    # reads as a gate, and `required_measurements` would then be satisfiable by the wrong population.
+    return [{**r, "key": r["key"] + key_suffix, "target": "—", "tol": "—", "verdict": "pass"}
+            if not gated else {**r, "key": r["key"] + key_suffix} for r in rows]

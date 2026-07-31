@@ -337,22 +337,17 @@ deps_confirmed_frac_tactic_min = 0.80
 # suggestion parser or a broken acceptance check rather than an uncooperative Lean. Set at 0.50 to
 # catch that and nothing narrower: the true rate is unknown, and a tight bound written now would be
 # a guess dressed as a gate.
-# DEVIATION: `canon.yield` is a FIXTURE-SAMPLE measurement, not the corpus canonicalisation run.
+# `canon.yield` IS the corpus canonicalisation run — the S3 deliverable, delivered.
 #
-# The plan's S3 deliverable list reads "`deps.py`, `canon.py`, `ambient.py`, `verify.py`,
-# `env_cache.py`; **corpus canonicalisation run**". What shipped is a 120-proof sample drawn from 59
-# modules (`tests/fixtures/canon_sample.jsonl`), measured against a live REPL. That is enough to
-# decide the gate — the question "does the rewrite hold up when the elaborator checks it" is answered
-# the same way at 120 as at 12,000 — and it is NOT the deliverable.
+# It was briefly deferred: the gate was first decided on a 120-proof fixture sample, and that
+# narrowing was recorded here rather than left implicit (WORK_REVIEW WR-03). The corpus pass has
+# since run — 10,846 attempts over 2,744 files, 13.9 min at 16 workers, 0 failures — and the reported
+# figure is now the corpus one. The fixture sample survives as the `lean` tier's own check, where it
+# costs 6 minutes rather than 14 and answers the same question.
 #
-# What is still owed, stated so it is not mistaken for done: §3.1's mitigation 1 is a claim about the
-# CORPUS, and the bucket it acts on is 25.8% of 182,904 proofs. Until the pass runs, no shard carries
-# a canonicalised proof, so the zero-dependency hole is measured and not yet closed in the data.
-# `scmd/lean/canon.py` has no corpus driver; `run_canon_sample` walks a fixture, not the corpus.
-#
-# PICKED UP AT S5 (per-epoch shard assembly), which is the first stage that writes training instances
-# and therefore the first stage where a canonicalised proof can actually reach the model. Running it
-# earlier would produce an artifact nothing reads.
+# The two runs agree, which is the useful part: sample yield 0.9333 against corpus 0.8649, and the
+# same directional result on both. The gap is population, not method — the sample capped a file's
+# contribution at 3 targets, so it under-weights the files that are mostly `by simp`.
 canon_yield_min = 0.50
 
 # The plan's TWO DIRECTIONAL PREDICTIONS for canonicalisation — "zero-dep reduced and mean |deps|

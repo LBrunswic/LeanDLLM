@@ -272,7 +272,10 @@ def cmd_canon_corpus(args: argparse.Namespace) -> int:
                                 limit=args.limit, resume=not args.no_resume,
                                 progress_every=args.progress_every,
                                 on_progress=lambda m: print(m, file=sys.stderr, flush=True))
-    (out_dir / "RUN.json").write_text(json.dumps(stats.as_dict(), indent=2, sort_keys=True) + "\n",
+    # Same reason as the deps pass: `make report-S3` re-runs this, and a resumed no-op must not
+    # overwrite the record of the run that produced `canon.jsonl`. See `_preserve_run_block`.
+    run_block = _preserve_run_block(out_dir / "RUN.json", stats, key=None)
+    (out_dir / "RUN.json").write_text(json.dumps(run_block, indent=2, sort_keys=True) + "\n",
                                       encoding="utf-8")
     summary = summarise_canon(out_dir / "canon.jsonl")
     ms = canon_measurements(summary, _gate_thresholds("S3"),
@@ -291,12 +294,17 @@ def cmd_canon_corpus(args: argparse.Namespace) -> int:
 
 
 def cmd_s3_measure(args: argparse.Namespace) -> int:
-    """`verify.gold_oracle` and `canon.yield` — the two S3 measurements the corpus pass cannot give.
+    """`verify.gold_oracle`, plus the canonicalisation SAMPLE beside the corpus pass.
 
     Both walk a committed fixture against a live elaborator, so both live here rather than in the
     test suite: `make report` runs the suite, and a suite that took 20 minutes to decide a threshold
     would stop being run. The suite asserts the same oracle over the same fixture; this command is
     what produces the number the report carries.
+
+    The canon rows are emitted as `canon.*_sample`, report-only. `canon.yield` itself is the CORPUS
+    pass's — `canon-corpus`, the plan's S3 deliverable — because a 120-proof draw is enough to decide
+    whether the rewrite survives the elaborator and is not what §3.1's mitigation 1 claims. Keeping
+    both in the report is what makes the gap visible: the sample yielded 0.9333, the corpus 0.8649.
     """
     from scmd.lean.ambient import NameUniverse
     from scmd.lean.canon import canon_measurements
@@ -329,11 +337,13 @@ def cmd_s3_measure(args: argparse.Namespace) -> int:
         rows = read_fixture(canon_path)
         print(f"canonicalisation: {canon_path} ({len(rows)} proofs)", file=sys.stderr)
         stats, results = run_canon_sample(paths, rows, root, universe, rss_gb=args.rss_gb)
-        ms += canon_measurements(stats, th, n_bare=sum(1 for r in rows if r.get("bare")))
+        ms += canon_measurements(stats, th, n_bare=sum(1 for r in rows if r.get("bare")),
+                                 key_suffix="_sample", gated=False)
         print(f"  {stats.as_dict()}")
     else:
         print(f"no canonicalisation sample at {canon_path}; run `canon-fixtures` first. "
-              f"canon.yield will be ABSENT and the stage cannot be green.", file=sys.stderr)
+              f"the sample rows will be absent (the GATED canon.* rows come from `canon-corpus`).",
+              file=sys.stderr)
 
     out = Path(args.out) if args.out else Path(cfg.data_root) / "lean" / "s3_measurements.json"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -486,29 +496,34 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     return 0
 
 
-def _preserve_run_block(summary_path: Path, stats: Any) -> dict[str, Any]:
+def _preserve_run_block(path: Path, stats: Any, *, key: str | None = "run") -> dict[str, Any]:
     """Keep the ORIGINAL run's stats when a resumed pass had nothing left to do.
 
-    `make report-S3` starts with `make deps`, and `resolve-deps` is resumable by design — so on a
-    complete corpus the second invocation attempts zero files and returns a `RunStats` of all
-    zeroes. Writing that over `SUMMARY.json` would replace the record of the pass that actually
-    happened (its wall time, crashes, timeouts, retries) with the record of the no-op that checked
-    it was already done, and the loss would be invisible: `summarise_deps` re-reads `deps.jsonl`, so
-    every measurement would be identical and only the provenance would have gone.
+    `make report-S3` starts with `make deps` and `make canon`, and both passes are resumable by
+    design — so on a complete corpus the second invocation attempts zero files and returns a
+    `RunStats` of all zeroes. Writing that over `SUMMARY.json` / `RUN.json` would replace the record
+    of the pass that actually happened (its wall time, crashes, timeouts, retries) with the record
+    of the no-op that checked it was already done, and the loss would be invisible: `summarise_deps`
+    and `summarise_canon` re-read the JSONL, so every measurement would be identical and only the
+    provenance would have gone.
 
     Regenerating a report must not be able to destroy the evidence for it.
+
+    `key` is where the run block sits in the file — `"run"` in `SUMMARY.json`, the whole document in
+    `RUN.json`.
     """
     fresh = stats.as_dict()
-    if stats.n_attempted or not summary_path.is_file():
+    if stats.n_attempted or not path.is_file():
         return fresh
     try:
-        prior = json.loads(summary_path.read_text(encoding="utf-8")).get("run")
+        doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return fresh
+    prior = doc.get(key) if key else doc
     if not isinstance(prior, dict) or not prior:
         return fresh
-    print(f"resume found {stats.n_skipped_resume} file(s) already recorded and attempted none; "
-          f"keeping the original run block in {summary_path.name}", file=sys.stderr)
+    print(f"resume found {stats.n_skipped_resume} unit(s) already recorded and attempted none; "
+          f"keeping the original run block in {path.name}", file=sys.stderr)
     return {**prior, "reverified_no_op": fresh}
 
 

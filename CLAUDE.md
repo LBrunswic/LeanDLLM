@@ -27,8 +27,9 @@ S3 is done. Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON lin
 theorem's resolved `deps`), re-derivable with `python -m scmd.lean.cli deps-summary` and no Lean
 toolchain. Headline figures, all **[m]**: mean `|deps|` **2.5955** against §3.2's v1 7.785, K=64
 coverage **0.99985**, zero-dependency **25.8%**, elaborator-confirmed **84.4%**, local hypotheses in
-`deps` **0**, gold-proof oracle **1.000** over 200 targets, canonicalisation yield **0.9333** with
-zero-dep 0.300 → 0.042 on that bucket.
+`deps` **0**, gold-proof oracle **1.000** over 200 targets. The corpus canonicalisation pass is at
+`$data_root/corpus/canon_v1/canon.jsonl` — 10,846 attempts, yield **0.8649**, **23,663 premises made
+explicit**, zero-dep 0.2918 → 0.0480 on that bucket, 13.9 min at 16 workers.
 
 Four things S3 learned that later stages must not rediscover:
 
@@ -45,6 +46,11 @@ Four things S3 learned that later stages must not rediscover:
   rejects correct proofs for premises that exist only in prose.
 - **`verified` is three conjuncts.** `closed ∧ admissible ∧ axioms_ok`. `native_decide` is clean,
   error-free and `sorry`-free, and only `#print axioms` sees it.
+- **A declaration's context must be built as a CHAIN, never per target.** The contexts of one file's
+  targets are nested, and the REPL retains every environment it creates whatever a cache does with
+  its reference. Elaborating the full prefix per target took node1 from 90 GB available to 2 and had
+  to be killed; elaborating one prefix per chunk and a small delta per target ran the same work in
+  13.9 min with memory flat at 87 GB.
 
 Four things S2 learned, kept because they still bind:
 

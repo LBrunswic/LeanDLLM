@@ -888,7 +888,7 @@ def test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact(tm
     p.write_text(json.dumps({"run": real, "summary": {}}), encoding="utf-8")
 
     noop = RunStats(n_requested=8169, n_skipped_resume=8169)
-    kept = _preserve_run_block(p, noop)
+    kept = _preserve_run_block(p, noop)  # SUMMARY.json shape: the run block is nested
     assert kept["wall_s"] == 4021.7 and kept["pool"]["crashes"] == 2
     assert kept["reverified_no_op"]["n_attempted"] == 0, "the no-op is recorded, not silently dropped"
 
@@ -898,3 +898,11 @@ def test_a_no_op_resume_does_not_overwrite_the_run_that_produced_the_artifact(tm
 
     # Nothing to preserve, no crash.
     assert _preserve_run_block(tmp_path / "absent.json", noop) == noop.as_dict()
+
+    # RUN.json shape: the whole document IS the run block. The canonicalisation pass writes that
+    # one, and `make report-S3` re-runs it too.
+    r = tmp_path / "RUN.json"
+    r.write_text(json.dumps({"n_attempted": 3135, "wall_s": 834.2, "pool": {"crashes": 0}}),
+                 encoding="utf-8")
+    kept = _preserve_run_block(r, RunStats(n_requested=3135, n_skipped_resume=3135), key=None)
+    assert kept["wall_s"] == 834.2 and kept["reverified_no_op"]["n_attempted"] == 0

@@ -230,3 +230,55 @@ def test_reasons_are_counted_so_a_low_yield_is_explainable():
     st.observe(CanonResult(full_name="b", tactic="simp", reason="repl-rejected: incorrect"))
     st.observe(CanonResult(full_name="c", tactic="simp", accepted=True, new_premises=("x",)))
     assert st.as_dict()["by_reason"] == {"accepted": 1, "no-suggestion": 1, "repl-rejected": 1}
+
+
+# ══ two populations, both reported ═══════════════════════════════════════════════════════════════
+
+
+def _stats(attempted: int, accepted: int) -> "CanonStats":
+    from scmd.lean.canon import CanonStats
+
+    s = CanonStats(attempted=attempted, accepted=accepted,
+                   by_reason={"accepted": accepted, "repl-rejected": attempted - accepted},
+                   by_tactic={"simp": [attempted, accepted]},
+                   new_premises_total=2 * accepted,
+                   deps_before=attempted, deps_after=attempted + 2 * accepted,
+                   zero_before=attempted // 2, zero_after=0)
+    return s
+
+
+def test_the_fixture_sample_is_reported_beside_the_corpus_pass_and_never_instead_of_it():
+    """`canon.yield` is the CORPUS number; the 120-proof draw is a report-only row next to it.
+
+    The two disagree — sample 0.9333, corpus 0.8649 — and the gap is the point. If the sample kept
+    the gated key, whichever command ran last would decide what the report claimed about a corpus
+    property, and the two editions would differ with nothing in the report to say why.
+    """
+    from scmd.lean.canon import canon_measurements
+
+    th = {"canon_yield_min": 0.50, "canon_zero_frac_delta_max": 0.0, "canon_mean_delta_min": 0.0}
+    corpus = canon_measurements(_stats(10846, 9381), th)
+    sample = canon_measurements(_stats(120, 112), th, key_suffix="_sample", gated=False)
+
+    assert [m["key"] for m in corpus] == ["canon.yield", "canon.zero_frac_delta", "canon.mean_delta"]
+    assert [m["key"] for m in sample] == ["canon.yield_sample", "canon.zero_frac_delta_sample",
+                                          "canon.mean_delta_sample"]
+    # No key collides, so `merge-measurements` has nothing to override and prints no override line.
+    assert not ({m["key"] for m in corpus} & {m["key"] for m in sample})
+
+    # The gated rows carry their thresholds; the sample rows carry none, so a reader cannot mistake
+    # a report-only figure for a gate that was cleared.
+    assert corpus[0]["target"] == 0.50 and corpus[0]["tol"] == ">="
+    assert all(m["target"] == "—" and m["tol"] == "—" for m in sample)
+    assert all(m["verdict"] == "pass" for m in corpus + sample)
+
+
+def test_a_failing_corpus_yield_still_fails_with_the_sample_rows_present():
+    """The sample being unjudged must not make the gate unfailable."""
+    from scmd.lean.canon import canon_measurements
+
+    th = {"canon_yield_min": 0.50}
+    bad = canon_measurements(_stats(1000, 100), th)
+    assert bad[0]["key"] == "canon.yield" and bad[0]["verdict"] == "fail"
+    good_sample = canon_measurements(_stats(120, 119), th, key_suffix="_sample", gated=False)
+    assert all(m["verdict"] == "pass" for m in good_sample), "report-only rows never fail"
