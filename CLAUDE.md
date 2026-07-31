@@ -12,11 +12,14 @@ Current state: **implementation in progress. S0, S0b, S1, S2, S3 green. `reports
 authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**`WORK_REVIEW.md` audits the built work against that plan.** All 20 findings from the S2/S3 audit
-are CLOSED by evidence (`f7b676f`, `9085797`). Read it before claiming a stage, close findings in the
-commit that carries the evidence, and re-audit with the **`stage-audit`** skill
-(`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
-clause was really satisfied rather than merely claimed.
+**`WORK_REVIEW.md` audits the built work against that plan.** Third edition, 2026-07-31 16:50 UTC:
+**26 findings · 20 closed · WR-03 PARTIAL · 5 open, none blocking.** Every close claimed by `f7b676f`
+and `9085797` was re-verified and every one holds. The open ones are **WR-21** (MAJOR — `deps-summary`
+and `make report-S3` both default to the superseded `deps_v2`, so the documented re-derivation
+disagrees with the committed report and still prints PASS), plus WR-22, WR-24, WR-25, WR-26. Read it
+before claiming a stage, close findings in the commit that carries the evidence, and re-audit with
+the **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
+checks each `Close by` clause was really satisfied rather than merely claimed.
 
 **Next action: S4 — the tokenizer retrain that closes GAP-TOK-001.**
 

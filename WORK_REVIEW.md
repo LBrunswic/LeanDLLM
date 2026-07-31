@@ -1,27 +1,35 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
-**Review of:** working tree at `f7b676f` + uncommitted work · **re-audited 2026-07-31 13:00 UTC**
+**Review of:** `ca227b5` — S3 claimed green at `9085797`, with `64656c5`, `b212a99` and two wip
+commits on top · **third edition, re-audited 2026-07-31 16:50 UTC**
 **Reviewed against:** `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (module contracts, stage
 acceptance criteria, honesty controls) and `config/gates.toml`.
 **Reviewer:** a separate audit thread, via the `stage-audit` skill. No tests were re-run; every
 finding is derived from committed reports, `reports/_raw/*.json` session records, the artifacts under
-`$data_root`, and the source. Every `Verify` command below was executed verbatim during this pass.
+`$data_root` on both hosts, and the source. Every `Verify` command below was executed verbatim during
+this pass — including all 20 inherited from the second edition, every one of which still reproduces.
 
-**Standing: 20 findings · 13 open (1 blocking, 6 of them in flight) · 7 closed.**
-**Freshness:** re-derived at **13:04 UTC**. The tree moved twice during this pass — `gates.toml`
-grew `corpus_mini_bytes_max` and the WR-10 paragraph at ~12:58Z, and `tests/unit/test_lean_deps.py` +
-`tests/fixtures/deps_v1_gold.json` appeared at 13:00:33Z. WR-05, WR-06, WR-09 and WR-10 are recorded
-below against that state, not against the state they were audited in an hour earlier.
+**Standing: 26 findings · 5 open (none blocking) · 1 partial · 20 closed.**
+**Freshness:** re-derived at **16:50 UTC** against `ca227b5`. The tree moved twice during this pass:
+`d671d40` (canon-corpus driver) at 16:31 and `ca227b5` (job chunking) at ~16:37, both wip commits on
+the canonicalisation driver WR-03's remainder needs. Neither carries a test session; the S3
+re-derivation still runs at HEAD, checked below.
 
-The second edition. The first (13:35) was written against `b3968e9` + an uncommitted tree; commit
-`f7b676f` (2026-07-31T13:43:02+01:00) claimed six closes. **Five of the six verify: WR-01, WR-08,
-WR-11, WR-13, WR-15 — and WR-02 closes on its own terms.** WR-04 also closes, though the commit did
-not claim it. But the S3 lean evidence does not hold together as the commit describes it, and three
-new findings come out of checking it: **WR-17** (the only 200/200 oracle runs predate the fix that
-made the third conjunct fire, so `gold_oracle` under the contract's `verify()` is unmeasured),
-**WR-18** (the lean-tier idempotence check self-skips with no GAP id, in every session ever
-recorded), and **WR-16** (the commit's `Tests:` trailer attributes one session's counts to another
-session's timestamp).
+**The third edition.** The second (13:00Z) was written against `f7b676f` + an uncommitted tree and
+left 13 findings open. `9085797` claims to close all of them, and **on the evidence it does: every
+one of the 13 verifies, including the three that were blocking.** The gold oracle reached 200/200 in
+a session where `axioms_ok` genuinely fired (WR-17), the lean-tier idempotence assertion executed
+instead of skipping (WR-18), `canon.yield` was measured at 0.9333 with both directional deltas
+(WR-03, WR-04), and the two closes that could have been bought cheaply — the oracle and the v1
+containment control — were not: the six named failures are still in the fixture and the containment
+came back at 91.8% rather than the plan's 100%, reported as a contradiction rather than smoothed.
+`b212a99` then re-opened WR-03 to PARTIAL on its own initiative, because the corpus canonicalisation
+*run* is a deliverable and a 120-proof sample is not it.
+
+What this edition finds is smaller than what the last one found, and one piece of it is load-bearing:
+**the command CLAUDE.md names as S3's toolchain-free re-derivation reads the superseded corpus**
+(WR-21) — `deps-summary` and `make report-S3` both default to `deps_v2`, while the committed report's
+figures come from `deps_v3`, and every row still prints PASS. Four smaller findings follow it.
 
 ## How to use this file
 
@@ -65,7 +73,13 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-17](#wr-17) | MAJOR | S3 | the oracle's only 200/200 runs predate the fix that made `axioms_ok` fire | **CLOSED** (oracle 200/200 re-run WITH `axioms_ok` firing, same session) |
 | [WR-18](#wr-18) | MAJOR | S3 | the lean-tier idempotence check self-skips, with no GAP id, in every recorded session | **CLOSED** (idempotence test executes and passes, same session) |
 | [WR-19](#wr-19) | MINOR | process | the new revisions table says "every" and lists 3 of 6 pre-registration moves | **CLOSED** (7 rows, removals included) |
-| [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required; bound NOT moved post-measurement — see the comment) |
+| [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required) · bounds **WONTFIX** (post-measurement tightening refused, with reason) |
+| [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **OPEN** |
+| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
+| [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
+| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
+| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
+| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for two substituted criteria and a deferred deliverable | **OPEN** |
 
 ---
 
@@ -143,28 +157,54 @@ the header env, so the third conjunct was inert. The 200/200 is a true measureme
 ---
 
 ### WR-03
-**`canon.yield` never measured; the corpus canonicalisation run has not happened.** · BLOCKER · S3 · CLOSED (canon.yield 0.9333 over 120 REPL-confirmed rewrites)
+**`canon.yield` never measured; the corpus canonicalisation run has not happened.** · BLOCKER · S3 · **PARTIAL** (`canon.yield` 0.9333 measured; the corpus pass is deferred to S5 and recorded as a deviation)
 
 S3's deliverable list is *"`deps.py`, `canon.py`, `ambient.py`, `verify.py`, `env_cache.py`;
 **corpus canonicalisation run**"*, and `canon.yield` is in `required_measurements`.
 
-Observed, unchanged this pass: `tests/fixtures/canon_sample.jsonl` does not exist on either host; no
-measurement file anywhere carries a `canon.yield` key; `scmd/lean/canon.py` has no corpus driver —
-only `cmd_canon_fixtures` (sample emitter) and `run_canon_sample`. `cmd_s3_measure` states the
+Observed at the second edition: `tests/fixtures/canon_sample.jsonl` did not exist on either host; no
+measurement file anywhere carried a `canon.yield` key; `scmd/lean/canon.py` had no corpus driver —
+only `cmd_canon_fixtures` (sample emitter) and `run_canon_sample`. `cmd_s3_measure` stated the
 consequence itself: *"canon.yield will be ABSENT and the stage cannot be green."*
 
 Note the scope shape: as built, `canon.yield` is a fixture-sample measurement, not a corpus pass.
 That may be the right call for a gate number, but it is a narrowing of the deliverable and should be
-stated as one — §3.1's mitigation 1 is a claim about the corpus, and 26.1% of the corpus is what it
+stated as one — §3.1's mitigation 1 is a claim about the corpus, and 25.8% of the corpus is what it
 has to act on.
 
-**This is now the only blocking finding**, and it is the reason S3 has no report and no
-`SCOREBOARD.md` row — correctly, and stated as such in `f7b676f`'s `Report:` trailer.
-
-**Verify:** `ls tests/fixtures/canon_sample.jsonl; grep -rl canon.yield /media/maxbrain/DATA/scmd /data/scmd 2>/dev/null`
+**Verify:**
+```bash
+ls -l tests/fixtures/canon_sample.jsonl
+python -c "import json;m=json.load(open('reports/S3-M1-lean.json'))['measurements'];print({x['key']:x['measured'] for x in m if x['key'].startswith('canon')})"
+```
+→ `78173 Jul 31 14:12 tests/fixtures/canon_sample.jsonl`, then
+`{'canon.mean_delta': 2.35, 'canon.yield': 0.9333, 'canon.zero_frac_delta': -0.2583}`
 **Close by:** `canon-fixtures` emitted and committed, `s3-measure` run against a live REPL, and
 `canon.yield` present with a verdict in the merged measurements. If the corpus-wide pass is deferred
 past S3, record that as an explicit deviation with the reason and the stage that picks it up.
+
+**First half closed 2026-07-31 at `9085797`, verified this pass; second half explicitly deferred at
+`b212a99`.** `tests/fixtures/canon_sample.jsonl` is committed (78,173 bytes, 120 proofs over 59
+modules) and all three canon rows carry verdicts in `reports/S3-M1-lean.json`: yield 0.9333 (112/120,
+per tactic aesop 4/5, simp 105/112, simp_all 3/3; outcomes accepted 112, no-new-premises 4,
+repl-rejected 4), zero-dep 0.3000 → 0.0417, mean |deps| 1.125 → 3.475, 282 premises made explicit.
+The `do_not_proceed_if` clause *"a canonicalisation is accepted without REPL confirmation"* is
+structural in `canon.py:232`, which records `repl-rejected: {status}` rather than accepting.
+
+**The reason this stays PARTIAL is the working thread's own, not this review's.** `b212a99` re-opened
+it: *"I closed WR-03 on the yield number and did not do the second half of its own `Close by` … a
+finding closed on half its clause is a finding closed by assertion."* The deviation now sits in
+`[S3.thresholds]` as a `DEVIATION:` block naming the deliverable, the 25.8%-of-182,904 bucket it acts
+on, the fact that no shard carries a canonicalised proof yet, and **S5** as the stage that picks it
+up — with the reason (S5 is the first stage that writes training instances, so an earlier pass
+produces an artifact nothing reads). That is the `Close by`'s second sentence, satisfied.
+
+**Remaining to close:** the corpus pass itself, at S5. It is demonstrably in flight — `d671d40`
+(`canon_targets`, `canon_one`, `canonicalise_corpus`, `summarise_canon` at `corpus.py:1365+`) and
+`ca227b5` (job chunking for bounded memory). A `/data/scmd/corpus/canon_trial/` directory existed on
+node1 at 15:37Z and was gone by 15:43Z, which is a smoke test being re-run, not evidence of a pass.
+**Do not read a `canon_trial/` artifact as the deliverable when it reappears:** the deliverable is a
+canonicalised corpus that a shard builder reads, and the gate for it is S5's.
 
 ---
 
@@ -236,7 +276,8 @@ add the exact-set-equality test — the plan's intent; or (b) record a deviation
 says the exactness direction is covered by *what* instead, and add that check. Option (b) is
 legitimate but must name a test, not a rationale.
 
-**Moved to IN FLIGHT 2026-07-31 13:00Z, mid-audit.** Option (b) is being taken, and it names a test.
+**Was IN FLIGHT at the second edition (13:00Z, mid-audit).** Option (b) was being taken, and it named
+a test.
 `tests/unit/test_lean_deps.py` (uncommitted, mtime 13:00Z) gains
 `test_no_extracted_dep_is_absent_from_the_proof_text`, marked `cpu_int` — *"THE exactness assertion,
 at zero tolerance: `BASE` may not contain a name the proof never wrote … a `BASE` that is a strict
@@ -247,11 +288,25 @@ rather than over 60 hand-verified ones. `cpu_int` maps to the `cpu` tier (`conft
 undeclared tier — checked, because a new marker that no required tier collects is exactly how a
 criterion becomes unmeasurable.
 
-Not yet closed, and the residual is worth naming: the contract's *20 over-count traps with
-`must_not_contain`* and *20 broken proofs with the REPL's actual error positions* remain unbuilt, and
-the new assertion is a different instrument from the one the contract specifies — it tests the
-extracted set against the proof text, not against an audited ground truth. That may well be the
-better instrument. It should be written into `gates.toml` as the deviation it is.
+**Closed 2026-07-31 at `9085797`, verified this pass — and it closed on the harder half of its own
+`Close by`.** The deviation is now a 24-line `DEVIATION` block at the head of `[S3.thresholds]`, not
+a comment in a test file. It states the contract text it departs from, that `corpus_mini` has 33
+decls with `must_not_contain` on none, and what covers the exactness direction instead: the zero-
+tolerance proof-text assertion, the containment figure, and `local_hyps_in_deps_max = 0` as a
+structural fact. Both named tests ran and passed in the S3 evidence session at the `cpu` tier
+(`test_no_extracted_dep_is_absent_from_the_proof_text`,
+`test_v2_containment_in_v1_is_recorded_rather_than_assumed`, session `2026-07-31T14:10:45Z`), and
+both assert non-vacuously — the first iterates all 200 gold rows and fails on any dep absent from its
+proof text; the second pins `contained ≥ 0.90` and `unseen/n_deps ≤ 0.06`.
+
+The block's last paragraph is the reason this is a close and not a dodge: *"The difference that
+remains: these test the extracted set against the PROOF TEXT and against v1, not against an audited
+ground truth. 20 hand-verified traps would be a stronger instrument for the specific case of a name
+that IS written and still should not be a premise. That is deferred, not discharged."* Stating the
+residual is what the finding asked for. **Residual, for whoever builds the traps:** the proof-text
+assertion matches a dep against any dotted prefix or final component of any atom in the proof, so it
+catches an *invented* name and not a *mis-resolved* one — a written `foo` resolved to the wrong
+`A.foo` passes it. The traps are the instrument for that, and they are still owed.
 
 ---
 
@@ -280,8 +335,8 @@ returns three hits, all of them the in-flight work below (`deps_v1_gold.json:2`,
 **Close by:** a `cpu_int`-tier test comparing v2 against a committed `--per-theorem` v1 extract over
 the fixture set, with any addition carrying a named justification.
 
-**Moved to IN FLIGHT 2026-07-31 13:00Z, mid-audit — and the answer is more interesting than the
-finding.** `tests/fixtures/deps_v1_gold.json` (untracked, 36,722 bytes, mtime 13:00:33Z) is the
+**Was IN FLIGHT at the second edition — and the answer is more interesting than the finding.**
+`tests/fixtures/deps_v1_gold.json` (36,722 bytes, now tracked) is the
 committed `--per-theorem` v1 extract this finding asked for, and
 `test_v2_containment_in_v1_is_recorded_rather_than_assumed` compares against it. The measured
 containment is **91.8%**, not 100% — so the plan's honesty control does not hold, and the working
@@ -299,8 +354,22 @@ named honesty control**, and it is currently recorded only in a comment block in
 is the WR-09 locus problem repeating: credit the disclosure, and move it to `gates.toml` where the
 evidence chain can see it.
 
-**Verify (in flight):** `git diff tests/unit/test_lean_deps.py` and
-`python -c "import json;d=json.load(open('tests/fixtures/deps_v1_gold.json'));print(sorted(d.keys()), d['n'])"`
+**Closed 2026-07-31 at `9085797`, verified this pass — and the deviation left the test file.** The
+whitelist mechanism the plan's honesty control specifies is gone, deliberately, and the substitution
+is recorded in `[S3.thresholds]`'s `DEVIATION` block rather than in a comment: *"it holds for 91.8%
+of theorems and 4.91% of deps are unseen by v1. All 27 of those are written in their proof, so the
+shortfall is v1's — v1 stores WRITTEN TOKENS against a regex-derived universe, v2 stores RESOLVED
+CONSTANTS against the environment's 536,783-row table."* That is the WR-09 locus problem **not**
+repeating, which was this finding's last outstanding clause.
+
+`test_v2_containment_in_v1_is_recorded_rather_than_assumed` pins the figure with real bounds
+(`contained/paired ≥ 0.90`, `unseen/n_deps ≤ 0.06`, `paired ≥ 190`) and its docstring states the
+asymmetry that makes those the right bounds: *"A DROP means v2 started finding things v1 did not,
+which is the direction worth a second look; a rise is fine."* Note what the pairing rests on —
+`deps_v1_gold.json:2` records that the v1 baseline was run corpus-wide and *then* restricted to the
+gold theorems, because restricting the extractor to 54 files would also restrict its resolution
+universe to 1,245 names and make the comparison meaningless. That is the correct construction and it
+is easy to get wrong.
 
 ---
 
@@ -319,16 +388,33 @@ them, the other 95% is an extractor defect wearing a correct explanation — and
 `BASE` with names the proof never needed, which is the same failure mode as the Appendix-A4
 over-count arriving by a different route.
 
-**Moved to IN FLIGHT.** `tools/measure/unconfirmed_audit.py` (170 lines, untracked, mtime 13:47:18
-local) buckets unconfirmed deps into `tactic-arg` vs `term` and states the disposition test in its
-own docstring: *"The number that matters is whether `tactic-arg` dominates."* `scmd/lean/fixtures.py`
-has grown the `with_confirmed` plumbing it needs (`:294,346`, uncommitted). It has produced no output
-yet — `$data_root/lean/` holds only `deps_v1_full.json`, `env_names_v1.tsv`, `env_names_v1.txt`.
+**Was IN FLIGHT at the second edition.** `tools/measure/unconfirmed_audit.py` (untracked then)
+buckets unconfirmed deps into `tactic-arg` vs `term` and states the disposition test in its own
+docstring: *"The number that matters is whether `tactic-arg` dominates."*
 
-**Verify:** `ls -la tools/measure/unconfirmed_audit.py /media/maxbrain/DATA/scmd/lean/`
+**Verify:**
+```bash
+cat tests/fixtures/unconfirmed_audit.json
+```
+→ `n_proofs 190, n_deps 829, n_unconfirmed 130; buckets tactic-arg 122, term 7, no-token 1`
 **Close by:** a sampled audit — 100 unconfirmed deps, classified, with the distribution in the
 measurement's `source` string. If the unfired-argument bucket dominates, the gate is justified as
 written and this closes. If it does not, `0.80` is the wrong instrument.
+
+**Closed 2026-07-31 at `9085797`, verified this pass, and it closed the way the finding asked —
+by measuring, not by arguing.** The audit ran over 190 tactic-mode proofs / 829 deps / 130
+unconfirmed: **tactic-arg 122 (93.8%), term 7 (5.4%), no-token 1 (0.8%)**. The stated cause accounts
+for 94% of the residue rather than an unexamined fraction of it, so `deps_confirmed_frac_tactic_min =
+0.80` is justified as written. The distribution is in `gates.toml:314-325` beside the gate, and the
+tool and its output are both committed (`tools/measure/unconfirmed_audit.py`,
+`tests/fixtures/unconfirmed_audit.json`), with four worked examples per bucket — enough to check the
+classifier's judgement by hand rather than take the bucket counts on trust.
+
+The comment says the counterfactual out loud — *"Had `term` dominated, 0.80 would have been the wrong
+instrument and the residue an over-count wearing a correct explanation"* — which is the sentence that
+makes this a disposition rather than a rationalisation. **Residual, minor:** nothing re-runs the
+audit, so the fixture is a snapshot rather than a regression check. At 130 unconfirmed deps the
+93.8% carries roughly ±4 pp, which does not threaten the conclusion.
 
 ---
 
@@ -387,6 +473,14 @@ reproducible, not asserted.
 piping it through `head -40` truncates exactly at the point where `files_ok` would appear. That cost
 this pass a false alarm.)*
 
+**Re-checked at the third edition, and the `Verify` above is now historical.** Both the script's path
+and the numbers in the table belong to `deps_v2`, the pre-namespace-fix pass; the corpus has since
+been re-run and the committed report's figures come from `deps_v3`. The script reproduces exactly as
+published — it just re-derives a superseded artifact, which is **WR-21**. The same split on
+`deps_v3` gives clean 166,871 proofs / mean 2.6033 / zero 0.2599 against problem 16,033 / 2.5138 /
+0.2389; the conclusion is unchanged and the bias still runs the harmless way. The v3 table is in the
+sound list below. The row's own partition label is **WR-24**.
+
 ---
 
 ### WR-09
@@ -417,7 +511,7 @@ pre-registered budget, not just the prose.
 `[S2.thresholds]` entry recording the revised budget and the reason — the same treatment
 `theorem_headers_min` got. Re-emitting S2 is cheap; the tests already pass.
 
-**Moved to IN FLIGHT 2026-07-31 ~12:58Z, mid-audit.** `config/gates.toml` (uncommitted) gains
+**Was IN FLIGHT at the second edition (~12:58Z, mid-audit).** `config/gates.toml` gained
 `corpus_mini_bytes_max = 4_000_000   # was 500_000; measured 1,674,192` under a rationale block that
 names this finding, states the 12× pruning, and says why summaries were the worse trade (*"a fixture
 that cannot reproduce the failure it exists to catch is not cheaper, it is decorative"*). That is the
@@ -435,6 +529,17 @@ deliberate (*"NOT a failure: the report is internally honest, it simply attests 
 has since moved"*). The reasoning is right. The consequence is that until S2 is re-emitted, a green
 row exists for a stage that never faced this threshold, and `SCOREBOARD.md` — which is what a reader
 actually reads — carries no mark at all. Re-emitting S2 closes the finding and the drift together.
+
+**Closed 2026-07-31 at `9085797`, verified this pass — including the drift.** The threshold is
+committed with its rationale, S2 was re-emitted (`fe72a2a302415c23`, attested on both hosts,
+`unit,cpu,lean`), and `tools/scoreboard.py verify` now returns five clean `ok` rows with **no
+stale-gate warning**. The 3.3× overrun is disclosed in `gates.toml` rather than only in a test
+comment, which was the locus half of the finding.
+
+Note what the close does **not** include, deliberately and correctly: no `fixtures.corpus_mini_bytes`
+measurement row exists, so nothing re-measures the byte count in the evidence chain. The enforcement
+lives in `tests/unit/test_lean_extract.py:98-100` (4 MB total / 2 MB per file, the latter matching
+`.githooks/pre-commit`), which is a test rather than a gate. The `Close by` offered either route.
 
 ---
 
@@ -455,13 +560,17 @@ this situation was handled properly and at length.
 **Close by:** one paragraph in `[S2]` explaining the population difference, as was done for the
 header floor.
 
-**Moved to IN FLIGHT 2026-07-31 ~12:58Z, mid-audit.** `config/gates.toml` (uncommitted) gains
-exactly that paragraph, headed *"WHY TWO S2 CRITERIA ARE `report-only` (WORK_REVIEW WR-10)"*, and it
-decomposes the +33.5% into the two populations rather than asserting them equivalent: v1 counted
-regex-found headers in source, v2 counts every declaration the elaborator reports the module adding
-— *"structure projections, instances, recursors and equation lemmas that are never written as a
-header at all"* — plus the 2,736 `private` names v1's scan never saw. It closes on the same
-re-emission of S2 that WR-09 needs.
+**Closed 2026-07-31 at `9085797`, verified this pass.** `config/gates.toml` carries exactly that
+paragraph, headed *"WHY TWO S2 CRITERIA ARE `report-only` (WORK_REVIEW WR-10)"*, and it decomposes
+the +33.5% into the two populations rather than asserting them equivalent: v1 counted regex-found
+headers in source, v2 counts every declaration the elaborator reports the module adding —
+*"structure projections, instances, recursors and equation lemmas that are never written as a header
+at all"* — plus the 2,736 `private` names v1's scan never saw. S2 was re-emitted on the same
+commit, so the paragraph and the report it explains are in the same tree.
+
+The two rows are still `report-only`, which is the right outcome and not a residual: the plan's
+figures count a different population, so gating on them would enforce a comparison that does not
+hold. What the finding asked for was the sentence saying so, and the sentence exists.
 
 ---
 
@@ -516,14 +625,23 @@ there. Note also that `deps_mean_drift_max = 0.75` sits 12% above the 0.669 it w
 accommodate; as a *regression tripwire* — which is what the comment says it now is — that is
 appropriately tight, but it is no longer a prediction.
 
-**Moved to IN FLIGHT.** `config/gates.toml:181` (uncommitted) now heads a
-`THRESHOLD REVISIONS` table with one row per move, the measured value and a one-line reason, plus the
-S1-exclusion rationale and the note that 0.75 is a tripwire rather than a prediction. That is the
-`Close by`, minus two things: it is not committed, and it is not complete — see **WR-19**.
-
 **Verify:** `grep -n "REVISED\|# was\|was [0-9]" config/gates.toml`
+→ nine lines, at `47, 61, 83, 122, 133, 150, 177, 272, 305`.
 **Close by:** the table committed, in `SCOREBOARD.md` or `gates.toml`'s header, covering every moved
 pre-registration rather than the three numeric ones. Regenerated, not authored, if that is affordable.
+
+**Closed 2026-07-31 at `9085797`, verified this pass.** `config/gates.toml:181-224` heads a
+`PRE-REGISTRATION CHANGES — every gate that has moved, in one place` table, committed, with seven
+rows: the from→to, the measured value, and a one-line reason for each. It carries the S1-exclusion
+rationale and the note that `deps_mean_drift_max = 0.75` sits 12% above the 0.669 it accommodates and
+is now a tripwire rather than a prediction. The completeness half is **WR-19**, also closed.
+
+Two clauses of the `Close by` were not taken, and both are defensible. The table is authored, not
+regenerated — for six rows across a file nobody edits mechanically that is the cheaper correct
+choice. And it lives in `gates.toml` rather than `SCOREBOARD.md`, so the aggregate is still invisible
+to a reader of the scoreboard, which was this finding's actual worry. That residue is now **WR-26**'s
+territory rather than this finding's: what the scoreboard cannot show is no longer only moved
+thresholds but substituted plan criteria.
 
 ---
 
@@ -561,8 +679,14 @@ said *"harmless if both land in the same commit"*. They did not: the citation wa
 would compute `INCOMPLETE`). So the dangling citation is now in the committed whitepaper.
 
 **Verify:** `grep -n "S3-M1-lean" whitepaper.md; ls reports/`
+→ `whitepaper.md:345` and `reports/S3-M1-lean.json` + `.md` both present.
 **Close by:** emit the S3 report in the commit that closes WR-03, or drop the citation until it
 exists.
+
+**Closed 2026-07-31 at `9085797`, verified this pass.** The first option was taken: the report was
+emitted in the commit that closed WR-03's measurable half, so the citation resolves. `python
+tools/scoreboard.py verify` returns `ok  S3-M1-lean.json  [green]  3decf036829b68d9`, `EXIT=0`, and
+`SCOREBOARD.md` carries the S3 row. The citation and its target are now in the same tree.
 
 ---
 
@@ -648,6 +772,20 @@ EOF
 timestamp in the S3 report's attestation. That closes WR-17 and WR-18 in the same run, and makes this
 finding moot rather than needing a message amendment.
 
+**Closed 2026-07-31 at `9085797`, verified this pass — three green lean sessions, not one.**
+`2026-07-31T13:44:03Z`, `T14:10:45Z` and `T14:20:14Z` each ran `unit, cpu, lean`, exit 0, 455
+collected, **454 passed · 0 failed · 1 skipped**, and the counts in the new trailer match them
+exactly. The single skip is `test_repo_configs_all_resolve`, which the trailer names and explains
+(*"S9/S11 configs, not yet populated"*); its docstring says the same, and it is an S0 harness test
+with nothing yet to check rather than a suppressed S3 result. The `Acceptance:` line now reads *"15
+measurements, 0 failing"*, which is the number the report actually carries.
+
+**The residue is WR-22.** The trailer cites session `2026-07-31T134403Z`; the report's
+`provenance.runs[0].started_at` is `2026-07-31T14:10:45Z`. Both are green with identical counts, so
+nothing is misstated about the tests — but the specific clause of this `Close by` was *cited by its
+own timestamp in the S3 report's attestation*, and the two documents name different sessions. Filed
+separately rather than left inside this close.
+
 ---
 
 ### WR-17
@@ -708,6 +846,26 @@ finding about mathlib rather than about this code — report it as one and keep 
 `Close by`. Worth recording in the same breath: what the 200 extra `#print axioms` calls cost the
 tier's wall time, since S15 asks for ≥ 8 verifications/s.
 
+**Closed 2026-07-31 at `9085797`, verified this pass — and this was the sharpest of the twenty.**
+In every one of the three green lean sessions, `test_the_gold_proof_oracle_is_one` **and**
+`test_a_native_decide_proof_is_correct_and_not_verified` both ran and both passed, in the same
+session. The ordering that made the old 200/200 inert is gone: the reply-env fix precedes all three
+runs, so the oracle's 200 targets each made the `#print axioms` round trip that the earlier runs
+skipped, and none reported a name outside the allowlist. `gold_oracle_min = 1.0` is now **evaluated
+and passed** under the contract's three conjuncts, rather than passed under two.
+
+The cost clause of the `Close by` is answered too, and it is worth carrying into S15. The
+`verify.gold_oracle` row records its own pass as **373.5 s for 200 verifications with 70 session
+recycles** — **0.54 verifications/s**, an order of magnitude under S15's ≥ 8/s. (The `lean` tier's
+490.2 s over 39 tests is a separate run of the same oracle inside pytest, not the same 373.5 s.)
+That rate is a cold-start oracle over 200 distinct declaration contexts, not the steady-state repair
+loop S15 measures, but the gap is large enough that S15 should not assume it closes by itself.
+
+**Verify:**
+```bash
+python -c "import json;m=json.load(open('reports/S3-M1-lean.json'));print([x for x in m['measurements'] if x['key']=='verify.gold_oracle'][0]['source']);print(m['tests']['by_tier']['lean'])"
+```
+
 ---
 
 ### WR-18
@@ -764,6 +922,35 @@ both sessions.
 `canon_sample.jsonl` WR-03 needs is the natural source of one); or `xfail(strict=True)` with a GAP id
 recorded in `reports/S0-M0-harness.md` alongside GAP-M1-001/002. Not a bare `pytest.skip`.
 
+**Closed 2026-07-31 at `9085797`, verified this pass — the first option was taken.**
+`test_canonicalisation_is_idempotent_against_the_real_elaborator` **executed and passed** in all
+three green lean sessions (`13:44:03Z`, `14:10:45Z`, `14:20:14Z`), where in both earlier sessions it
+had skipped. So the assertion `second.reason == "not-automation"` has now run against a live
+elaborator, and the S3 criterion *"canonicalisation idempotent and statement byte-identical"* is held
+at the lean tier and not only at the unit tier. Its sibling
+`test_canonicalisation_makes_a_simp_proofs_premises_explicit` also passes, so the lean tier now
+contains a real observation of an accepted canonicalisation — which is what the second reading of
+this finding said was missing, and what made `canon_yield_min` untested against live Lean.
+
+**Residual, and it is the mechanism rather than the measurement.** The bare `pytest.skip` guard is
+still at `tests/integration/test_int_lean_verify.py:285`, unchanged. It does not fire today because
+the target is now one Lean accepts, but a future mathlib or REPL pin that stops accepting it would
+put this test back to reporting neither a pass nor a failure. The `Close by` explicitly permitted
+this route, so the finding closes; the guard is worth converting the next time the file is touched.
+
+**Verify (close):**
+```bash
+python - <<'EOF'
+import json, glob
+for p in sorted(glob.glob("reports/_raw/2026-07-31T1[34]*.json")):
+    r = json.load(open(p))
+    if "lean" not in r["tiers_executed"]: continue
+    for t in r["results"]:
+        if t["nodeid"].endswith("test_canonicalisation_is_idempotent_against_the_real_elaborator"):
+            print(r["started_at"], t["outcome"])
+EOF
+```
+
 ---
 
 ### WR-19
@@ -806,10 +993,23 @@ git log -p -S'required_tiers = ["unit", "lean"]' --oneline -- config/gates.toml 
 thresholds"), plus a second short list for removals. Either is fine; claiming "every" while listing
 half is not.
 
+**Closed 2026-07-31 at `9085797`, verified this pass — seven rows, and the count was re-derived
+rather than accepted.** `config/gates.toml:181` now reads *"PRE-REGISTRATION CHANGES — every gate
+that has moved, in one place"*, and the table carries all six this finding enumerated plus
+`corpus_mini budget 500 KB → 4 MB` from WR-09, which landed after the finding was written. The
+heading no longer says "number", and the two removals are rows 2 and 4 with a paragraph under the
+table explaining that neither shows up as a number changing — *"REMOVING a threshold and REMOVING a
+required tier both make `green` easier to reach"*, which is this finding's own argument.
+
+Counted independently once more against the file at `ca227b5`: `grep -n "REVISED\|# was\|was [0-9]"`
+returns nine lines (`47, 61, 83, 122, 133, 150, 177, 272, 305`) — five moved values with their `# was`
+markers, plus four `REVISED` headers — and the two removals are only in `git log -p`. Seven changes,
+seven rows. **No eighth move found.**
+
 ---
 
 ### WR-20
-**Both canonicalisation direction gates are non-strict, so "unchanged" passes.** · MINOR · S3 · **CLOSED** (keys required; bound NOT moved post-measurement — see the comment)
+**Both canonicalisation direction gates are non-strict, so "unchanged" passes.** · MINOR · S3 · **CLOSED** (reporting half) · **WONTFIX** (bounds half, with a reason this review accepts)
 
 Plan, S3 acceptance: *"zero-dep **reduced** and mean `|deps|` **increased** by canonicalisation"*.
 
@@ -839,16 +1039,281 @@ python -c "import tomllib;t=tomllib.load(open('config/gates.toml','rb'))['S3']['
 is being filled" means rather than for what the data will turn out to be), and both keys added to
 `required_measurements` — committed before `s3-measure` runs, for WR-11's reason.
 
+**Half closed, half declined 2026-07-31 at `9085797` — and the decline is correct.** The reporting
+clause landed: `[S3].required_measurements` now lists all three canon keys, so `status` cannot
+compute green without them. The bounds clause was refused, and the refusal is the better reading of
+this project's own rule. `gates.toml:372-384` states it: *"Its remedy — strict bounds — was
+conditioned on committing them 'before `s3-measure` runs', and by the time the finding was read
+`s3-measure` had already run twice. Tightening a threshold after seeing the number it judges is the
+thing this file exists to prevent, and it does not become acceptable because the direction is
+stricter."*
+
+**This review accepts that and records that it was this review's suggestion that was wrong.** The
+`Close by` carried its own precondition and the precondition had expired; a stricter bound authored
+against a known measurement is still a bound authored against a known measurement. What the file does
+instead is publish the measured deltas beside the null (`-0.2583` against `≤ 0.0`, `+2.35` against
+`≥ 0.0`) and note that the null is unreachable in practice while `canon_yield_min = 0.50` holds. A
+reader can see the margin, which is what the strict bound was for.
+
+**The residual is real and is deferred, not discharged:** the pre-registered gates for S3's two
+directional predictions admit the null result, and no S3 artifact can fail on a canonicaliser that
+changes nothing. If the corpus pass at S5 re-measures these keys on a new population, that is the
+moment to pre-register strict bounds — before it runs.
+
+---
+
+### WR-21
+**The documented re-derivation and `make report-S3` both read the superseded `deps_v2`.** · MAJOR · S3 · OPEN
+
+`CLAUDE.md:23-24`: *"Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON line per module,
+every theorem's resolved `deps`), **re-derivable with `python -m scmd.lean.cli deps-summary`** and no
+Lean toolchain."* The property that command is named for is the one this project leans on hardest —
+every S3 headline figure is marked **[m]** and none is externally verifiable, so re-derivability from
+a committed artifact is the whole of the evidence.
+
+`cmd_deps_summary` defaults to `deps_v2`, not `deps_v3` (`scmd/lean/cli.py:537`). `deps_v2` is the
+**pre-namespace-fix** corpus pass, superseded by the re-run `9085797` describes: *"`namespace_of`
+dropped the namespace a DOTTED DECLARATION NAME opens for its own body … so the corpus pass was
+re-run from scratch under the fix."* Both artifacts are still on both hosts, and the documented
+command reads the old one. Every row prints **PASS**:
+
+| key | `deps-summary` (v2, the documented command) | `reports/S3-M1-lean.md` (v3) |
+|---|---|---|
+| `deps.mean_v2` | 2.5808 | **2.5955** |
+| `deps.mean_drift` | 0.6685 | **0.6666** |
+| `deps.zero_frac_v2` | 0.260547 | **0.258092** |
+| `deps.confirmed_frac_tactic` | 0.8437 | **0.844** |
+| `deps.over_count_v1` | 17158 | **17183** |
+| `deps.distinct_premises` | 109188 | **110181** |
+| `deps.files_ok` | 7996 | **7995** |
+| `deps.self_recursive` | 910 | **958** |
+
+Two further paths carry the same default, and the second is the sharper one:
+
+- `cmd_resolve_deps` writes to `deps_v2` unless `--out` is passed (`cli.py:498`), so `make deps`
+  resumes into the stale directory rather than producing v3.
+- **`Makefile:79` — the committed `report-S3` recipe — merges `deps_v2/measurements.json`.** So the
+  generator that the working rule *"Reports are generated, never written"* points at does not
+  regenerate the committed S3 report. It would emit `2.5808 / 0.260547 / 7996 / 910`, a different
+  `evidence_id`, and still compute `green`, because every one of those values clears its gate.
+
+Why it matters: a sceptic following `CLAUDE.md` gets numbers that disagree with the committed report
+in the fourth significant figure and in four report-only counts, with nothing to tell them which is
+authoritative and no failure to alert them. The figures in the report are the correct ones — `deps_v3/SUMMARY.json`
+records `host: node1`, `mathlib fabf563a`, `repl 0cc6026`, `n_records 8169`, `n_failed 0`, and its
+measurement block is byte-for-byte what the report carries. It is the *defaults* that point at the
+superseded run, not the evidence.
+
+**Verify:**
+```bash
+python -m scmd.lean.cli deps-summary | tail -12
+python -m scmd.lean.cli deps-summary --out /media/maxbrain/DATA/scmd/corpus/deps_v3 | tail -12
+grep -n "deps_v2\|deps_v3" scmd/lean/cli.py Makefile
+```
+**Close by:** `deps_v3` as the default in `cmd_deps_summary`, `cmd_resolve_deps` and `Makefile:79` —
+or, better, a single resolved constant so the three cannot drift apart again — plus a re-run of
+`tools/scoreboard.py verify` to confirm the report the recipe now produces is the report that is
+committed. If `deps_v2` is being kept deliberately as the pre-fix baseline, say so where it lives and
+make the default explicit rather than positional.
+
+---
+
+### WR-22
+**The S3 commit attests a session that did not produce the S3 report.** · MINOR · S3 · OPEN
+
+WR-16's `Close by`, satisfied in every other respect: *"one green `SCMD_TIERS=lean` session recorded
+under `reports/_raw/`, **cited by its own timestamp in the S3 report's attestation**."*
+
+`9085797`'s trailer reads `attestation: repl 0cc6026 · mathlib fabf563a · session 2026-07-31T134403Z`,
+and its body says *"Re-run: session 2026-07-31T134403Z, 454 passed, 0 failed."*
+`reports/S3-M1-lean.json`'s `provenance` gives `generated_at 2026-07-31T14:19:15Z` and
+`runs[0].started_at 2026-07-31T14:10:45Z`. The report was produced by the 14:10:45Z session; the
+commit names 13:44:03Z.
+
+**This is much narrower than WR-16 and is filed only because it is the same defect recurring.** Both
+sessions are green, both are `unit, cpu, lean`, both are 454 passed · 0 failed · 1 skipped, and both
+attest the same repl and mathlib revisions — so no claim about the tests is wrong. What is wrong is
+the link: the trailer is the pointer from the commit to the session, and it points at a different
+one. `reports/_raw/` is `.gitignore`d, so this pointer is the only durable statement of which run the
+evidence came from, and it disagrees with the report it accompanies.
+
+**Verify:**
+```bash
+python -c "import json;p=json.load(open('reports/S3-M1-lean.json'))['provenance'];print(p['generated_at'], [r['started_at'] for r in p['runs']])"
+git log -1 --format=%B 9085797 | grep -n "session 2026"
+```
+→ `2026-07-31T14:19:15Z ['2026-07-31T14:10:45Z']`, then two lines both naming `2026-07-31T134403Z`.
+**Close by:** nothing needs re-running — cite `2026-07-31T14:10:45Z` in the next commit that touches
+S3, or add a line to `reports/S3-M1-lean.md` naming the session, which is where a reader looks first.
+Better still, have `scoreboard.py emit` print the session id it used so the trailer is copied rather
+than recalled.
+
+---
+
+### WR-23
+**This file's bodies contradicted its own summary table for three commits.** · MINOR · process · **CLOSED** (this edition)
+
+The project's own rule, which this file exists to apply: *"A finding is closed by evidence, not by
+assertion — when you close one, edit its status line here in the same commit that carries the
+evidence."*
+
+`9085797` rewrote the summary table to CLOSED for thirteen findings and updated five bodies. It left
+the rest as they stood, so at `b212a99` the file simultaneously said, in its own header, *"Standing:
+20 findings · 13 open (1 blocking, 6 of them in flight) · 7 closed"*, and, in its table, that
+nineteen were closed. WR-03's body still read *"Observed, unchanged this pass: `tests/fixtures/canon_sample.jsonl`
+does not exist on either host"* and *"This is now the only blocking finding"* — both false since
+`9085797` — while its table row already said PARTIAL. WR-05, WR-06, WR-07 and WR-12 read *"Moved to
+IN FLIGHT"*; WR-14 and WR-16 through WR-20 carried no closing paragraph at all.
+
+Meanwhile `CLAUDE.md` said *"All 20 findings from the S2/S3 audit are CLOSED by evidence"* and the
+plan's pointer paragraph said *"13 open and one of those blocking"*. Three documents, three different
+standings, none of them the tree's.
+
+Why it matters: the file is cited from `CLAUDE.md` and from the plan as the thing to read **before
+claiming a stage**. A reader who opened it after `9085797` was told the stage still had a blocking
+finding against it, which would have been a reason not to proceed to S4.
+
+**Verify:** `git show b212a99:WORK_REVIEW.md | grep -n "Standing:\|Moved to IN FLIGHT\|only blocking finding"`
+**Close by:** every body brought into agreement with its status line, and the two pointers
+(`CLAUDE.md`, the plan's stage-table note) updated in the same pass.
+
+**Closed by this edition.** Each of the eleven stale bodies now carries a dated closing paragraph
+naming the evidence and the commit; WR-03 reads PARTIAL in both places; the header standing is
+re-derived from the table. The pointers in `CLAUDE.md` and the plan are updated alongside. Recorded
+rather than silently fixed, because the failure mode — updating the index and not the entries — is
+one that will recur every time a commit closes several findings at once.
+
+---
+
+### WR-24
+**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 · OPEN
+
+The row exists because of WR-08, whose `Close by` asked for *"a `deps.files_ok` (or equivalent)
+report-only measurement row, with the clean-vs-problem split above in its `source` string."*
+
+`reports/S3-M1-lean.md:38` reads: *"**7995 of 8169** files elaborated cleanly; **362** carry a
+non-empty `problems` list … Measured, they do not: **clean files** 166871 proofs, mean 2.6033, zero
+0.2599; **problem files** 16033 proofs, mean 2.5138, zero 0.2389."*
+
+Every number is correct and I re-derived all of them from `deps_v3/deps.jsonl`. But they are two
+different partitions of the corpus presented as one. `files_ok = 7995` counts records with `ok` true
+(`corpus.py:1063`), leaving 174 not-ok; the clean/problem split is on the `problems` list, which is
+**7,807 / 362**. The sentence reads as though the 166,871 proofs come from the 7,995 files, and they
+do not — they come from the 7,807. The two partitions differ by 188 files.
+
+Why it matters: this row is the qualifier that makes the corpus figures defensible, and its whole
+function is to let a reader check that the non-elaborating population is not deflating the mean. A
+reader who takes the split at face value checks the wrong denominator. The finding it defeats is
+still defeated — see the sound list below, where I re-derive both partitions — but the row should
+say which one it is reporting.
+
+**Verify:**
+```bash
+python - <<'EOF'
+import json
+p="/media/maxbrain/DATA/scmd/corpus/deps_v3/deps.jsonl"
+n=ok=noprob=0
+for line in open(p):
+    r=json.loads(line); n+=1
+    ok += bool(r.get("ok")); noprob += not (r.get("problems") or [])
+print("files", n, "ok", ok, "no-problems", noprob)
+EOF
+```
+→ `files 8169 ok 7995 no-problems 7807`
+**Close by:** one clause in the `source` string — *"the split below partitions on `problems`
+(7,807 / 362), not on `ok`"* — or report the split on `ok` instead. Either is a one-line change to
+`deps_measurements` at `corpus.py:1194`, and re-emitting S3 is cheap.
+
+---
+
+### WR-25
+**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs · OPEN
+
+Citation hygiene, `CLAUDE.md`: *"Never alter a figure marked **[m]** — those are this repo's own
+measurements of mathlib/`node1`."* The force of that rule comes from those measurements being
+checkable in-repo, since none of them is externally verifiable.
+
+`64656c5` publishes two: *"0 of 14 sampled non-elaborating files are heartbeat exhaustion **[m]**"*
+and *"6 of the 7 with a real error clear under mathlib's leanOptions **[m]**"*. Both are now in
+`whitepaper.md:315-325` and in `CLAUDE.md`'s S2 list.
+
+**This is disclosed, in three places, and the credit belongs to the working thread** — the commit
+message, `whitepaper.md`'s §3.2 amendment and `scmd/lean/env_cache.py:50-58` all state it, and the
+whitepaper amendment is exemplary in saying which half of the S2-era claim was right (the cause) and
+which was wrong (the mechanism). What is missing is the instrument. There is no script, no fixture,
+no measurement row and no list of the 14 files: the grep below returns two comment lines and one
+false positive, and `$data_root/lean/` holds only the v1 baseline files. Every other S2/S3 `[m]`
+figure has a named re-derivation — `corpus-summary`, `deps-summary`,
+`tests/fixtures/unconfirmed_audit.json` — and this one has the commit message.
+
+A second figure of the same kind sits at `scmd/lean/verify.py:67`: *"Measured on a 14-file sample,
+that is **8.6%** of the kernel-confirmed premises"*, for dot-notation-on-a-local. Same sample size,
+different claim, same absence of an instrument. Whether it is the same 14 files is not derivable
+either. Close them together.
+
+Why it matters: the figure did real work. It overturned a recorded S2 claim, it is the stated reason
+`env_cache.declaration_context` re-applies three options, and it bounds a known defect at *"2.1% of
+files"* for every later stage. A reader who wants to know whether 14 was enough, or which files were
+in the sample, cannot find out.
+
+**Verify:**
+```bash
+grep -rn "heartbeat" scmd/ tests/ tools/ config/
+ls -la /media/maxbrain/DATA/scmd/lean/
+```
+→ three hits: `env_cache.py:56`, `env_cache.py:58`, and `tests/fixtures/lean_names_sample.txt:4363`
+(`Mathlib.Linter.CountHeartbeats…`, a false positive on Lean vocabulary — the fixture is a name
+dump). Then `deps_v1_full.json`, `env_names_v1.tsv`, `env_names_v1.txt` only.
+**Close by:** the sampler committed under `tools/measure/` with its output as a fixture, in the shape
+`unconfirmed_audit.json` already set — the 14 module names, the bucket each fell in, and the error
+text for the one that neither options nor the dump explain. It is a small script and it is the
+difference between a measurement and a recollection.
+
+---
+
+### WR-26
+**`SCOREBOARD.md` shows S3 green with no mark for two substituted criteria and a deferred deliverable.** · MINOR · process · OPEN
+
+This is WR-12's unanswered half, restated at the level it actually bites. WR-12 asked for the moved
+thresholds in one place and got a good table in `gates.toml`; the concern it was written for was
+*"a reader of `SCOREBOARD.md` sees four greens and no indication that three thresholds moved to get
+there"*, and that reader is still unserved.
+
+At S3 the gap is wider than thresholds. Three of the plan's S3 items were not delivered as written,
+each disclosed at length and honestly in `config/gates.toml`:
+
+| plan text | what stands instead | where it is disclosed |
+|---|---|---|
+| *"60/60 exact dep-set equality"* against hand-verified sets + 20 over-count traps | a zero-tolerance proof-text assertion over 200 gold rows, plus a pinned 91.8% containment figure | `[S3.thresholds]` `DEVIATION` block |
+| *"every dep ∈ `∪ usedConstants`"* — universal | `deps_confirmed_frac_tactic_min = 0.80`, measured 0.844, residue audited at 93.8% tactic-arg | `deps_confirmed_frac_tactic_min` comment |
+| *"corpus canonicalisation run"* (a deliverable) | a 120-proof fixture sample; the corpus pass moves to S5 | `canon_yield_min` `DEVIATION` block |
+
+`SCOREBOARD.md`'s S3 row is `green · 454p · unit,cpu,lean · hyperlolipop · 3decf036829b68d9`. Nothing
+in it, and nothing in `reports/S3-M1-lean.md`, indicates that any plan criterion was substituted or
+deferred. **The row is not lying** — `status` is documented as computing over tiers, failures, XPASS
+and attestations, and it does exactly that. But `SCOREBOARD.md` is what a reader actually reads, and
+the project's own framing is that the committed evidence chain should be sufficient on its own.
+
+**Verify:**
+```bash
+grep -c "DEVIATION" config/gates.toml; grep -n "S3 " reports/SCOREBOARD.md
+```
+→ `2`, then the S3 row with no deviation marker.
+**Close by:** a `deviations` count or column in the report schema, fed from `gates.toml`, so the
+scoreboard row for a stage that substituted a criterion is visibly different from one that met every
+criterion as written. A footnote per stage would do; the point is that it be generated, not
+remembered.
+
 ---
 
 ## Checked and found sound — do not re-litigate
 
 Recorded so the next reviewer does not spend the time twice.
 
-- **All four committed reports re-derive.** `python tools/scoreboard.py verify` → `ok` on S0, S0b,
-  S1, S2, each with its evidence_id recomputed from its own content, `EXIT=0`. Re-run twice this
-  pass at `f7b676f`; the second run carries the S2 stale-gate warning discussed under WR-09, which is
-  a property of the working tree rather than of the committed reports.
+- **All five committed reports re-derive, and the stale-gate warning is gone.**
+  `python tools/scoreboard.py verify` → `ok` on S0, S0b, S1, S2 **and S3**, each with its evidence_id
+  recomputed from its own content, `EXIT=0`, no warnings. The S2 re-emission that WR-09 and WR-10
+  needed also cleared the `corpus_mini_bytes_max None -> 4000000` drift the second edition recorded.
 - **`#print axioms` names a declaration that `render` actually created, on all 200 gold rows.** The
   worry: `Target.render` swaps the last name component only under a `theorem`/`lemma` keyword, while
   `_axioms_ok` asks about `_rendered_name(target)` computed from `source_name`. If the two ever
@@ -864,10 +1329,36 @@ Recorded so the next reviewer does not spend the time twice.
   `n_attempted/n_records/n_requested = 8169`, `n_failed: 0`, `wall_s 6022.5` (100.4 min), 16 workers,
   0 crashes, 0 timeouts, 0 retries, `mathlib fabf563a`, `repl 0cc6026` — matching §3.2's v2 provenance
   line and Appendix A4b exactly.
-- **The corpus figures are re-derivable without Lean, and still are after growing two rows.**
-  `python -m scmd.lean.cli deps-summary` on the laptop, from a copied `deps.jsonl`, reproduces all
-  eleven measurements including the two added at 13:35. That property is doing its job.
-- **The deps figures are not biased by non-elaborating files.** Measured; see WR-08's table.
+- **The corpus figures are re-derivable without Lean — from the right directory.** `python -m
+  scmd.lean.cli deps-summary --out $data_root/corpus/deps_v3` reproduces all eleven measurements in
+  `reports/S3-M1-lean.md` exactly, on a laptop, from a copied `deps.jsonl`. The property holds. What
+  does not hold is the *default path*, which is **WR-21**.
+- **The deps figures are not biased by non-elaborating files — re-measured on `deps_v3`.** The second
+  edition cleared this hypothesis on `deps_v2`; the corpus has since been re-run under the namespace
+  fix, so it was re-derived rather than carried over:
+
+  | population | proofs | mean \|deps\| | zero_frac |
+  |---|---|---|---|
+  | files with no problems (7,807) | 166,871 | 2.6033 | 0.2599 |
+  | files with problems (362) | 16,033 | 2.5138 | 0.2389 |
+  | **corpus (8,169)** | **182,904** | **2.5955** | **0.2581** |
+
+  Problem files again have a *lower* zero-dep rate and a slightly lower mean, so the bias is
+  negligible and runs opposite to the direction that would flatter `deps_mean_drift_max`. Matches the
+  report's `deps.files_ok` source string to four decimals. (The partition label is **WR-24**.)
+- **The gold-oracle fixture is not stacked with easy targets.** The worry: 200 rows chosen to make
+  `verify.gold_oracle = 1.0` easy would make a `do_not_proceed_if` clause decorative. Measured over
+  the committed fixture — mean |deps| **2.78** against the corpus 2.5955, zero-dep **0.2950** against
+  0.2581, max 31. The fixture is slightly *harder* than the corpus on the mean and carries a
+  representative zero-dep share. Cleared. *Worth knowing rather than fixing:* 59 of the 200 have an
+  empty `BASE`, so for those rows the oracle tests rendering and declaration-context reconstruction
+  rather than premise sufficiency — which is the corpus's own proportion, not a selection effect.
+- **`ca227b5` and `d671d40` are wip commits with no test session, and that is bounded.** Both touch
+  `scmd/lean/corpus.py` and `cli.py`, which hold `deps_measurements` — the S3 re-derivation path. The
+  diff is additive (`corpus.py:1365+`, a new `ReplOutcome` import, new CLI subcommands), and
+  `deps-summary` runs clean at `ca227b5` and reproduces the committed report from `deps_v3`. The
+  practice itself is sanctioned: WR-15's `Close by` names wip commits with no evidence claim as the
+  intended route, and `.githooks/commit-msg` is bypassed for exactly that reason.
 - **The digest freeze on `AMBIENT_V1` behaved exactly as designed.** Adding `axioms` changed the
   digest, `test_the_declared_sets_are_frozen_by_digest` went red at 12:30:46Z, and the move is
   recorded with its reason at `tests/unit/test_lean_ambient.py:110-114`. `AMBIENT_VERSION` was
@@ -885,40 +1376,76 @@ Recorded so the next reviewer does not spend the time twice.
   (`test_the_namespace_is_taken_exactly_never_reconstructed` at 11:29:47Z,
   `test_the_declared_sets_are_frozen_by_digest` at 12:30:46Z) were each green in the next session
   within the minute. Not suppressed failures.
-- **No S3 report exists and `SCOREBOARD.md` has no S3 row.** Correct, and now explicitly stated in
-  `f7b676f`'s `Report:` trailer: *"this commit adds no stage row, deliberately — S3 stays unclaimed
-  until canon.yield exists"*. With WR-03 absent, `status` would compute `INCOMPLETE`.
-- **The `Host:` and `Plan item:` trailers check out.** `Host: hyperlolipop` matches every session in
-  the window; `Plan item: S3 — source-level deps + canonicalisation + ambient A + verifier (§3.1, §7
-  step 3)` is the plan's own sample line for S3, verbatim.
+- **The `Host:` and `Plan item:` trailers check out, on all four S3-era commits.**
+  `Host: hyperlolipop` matches every session in the window; `Plan item: S3 — source-level deps +
+  canonicalisation + ambient A + verifier (§3.1, §7 step 3)` is the plan's own sample line for S3,
+  verbatim. `Report:` names a tracked path in every case. The one trailer that does not check out is
+  the attestation's session id — **WR-22**.
+- **The `[S3]` `do_not_proceed_if` clauses are all clear, and two of the three are structural rather
+  than observational.** *Local hypotheses in `BASE`*: `deps.local_hyps_in_deps = 0` because a binder's
+  name is excluded before resolution, with the counterfactual counted (553 locals that *would* have
+  resolved, plus 16,630 dot-on-local projections — `deps.over_count_v1 = 17183`, which is
+  Appendix A4's defect measured rather than argued). *Canonicalisation accepted without REPL
+  confirmation*: `canon.py:232` records `repl-rejected: {status}` and cannot adopt an unconfirmed
+  rewrite; 4 of 120 were rejected, so the branch is exercised. *Oracle below 1.0*: 200/200 under three
+  conjuncts, see WR-17.
+- **The verifier's 5-case matrix and the "wrong `simp only` rejected" criterion are both real tests,
+  not prose.** `test_case_1_gold_proof_with_gold_base_verifies` … `test_case_5_a_repl_failure_is_an_
+  error_not_a_verdict` at `tests/unit/test_lean_verify.py:182-218`, and
+  `test_a_wrong_simp_only_rewrite_is_rejected` in the lean tier, passed in all three green sessions.
+- **The one skipped test in every S3 session is legitimate and disclosed three ways.**
+  `test_repo_configs_all_resolve` skips because `configs/` is empty until S9/S11 populate it. Its
+  docstring says so, every commit trailer names it, and it is an S0 harness test with nothing yet to
+  check — not a suppressed S3 result. It is not the `pytest.skip`-without-a-GAP-id pattern WR-18
+  objected to, because there is no gap: the feature does not exist yet.
+- **`reports/_raw/` is `.gitignore`d by design, and several `Verify` commands in this file depend on
+  it.** The raw sessions are inputs to `scoreboard.py`, not evidence — the committed `.json` + `.md`
+  are. The consequence, stated once so nobody rediscovers it: WR-16, WR-17 and WR-18's session-level
+  commands reproduce only on `hyperlolipop`, where those files live. Everything else in this review
+  reads committed artifacts or `$data_root`.
 
 ## Summary
 
-Six of the seven closes now hold, and they hold on evidence rather than assertion — WR-01's third
-conjunct exists as data, code and a lean test; WR-02's oracle reached 200/200 with the six named
-failures still in the fixture, which is the way that finding could have been closed dishonestly and
-was not; WR-08 re-derives from `deps.jsonl` on a machine with no Lean; WR-11's pre-registration has a
-commit timestamp that provably precedes any measurement. WR-04 closes too, with a better design than
-this review proposed.
+**All thirteen findings that `9085797` claims to close do close, and they close on evidence.** The
+three that were blocking are the ones worth naming: `verify()` has its third conjunct as data, code
+and a lean test that asserts a `native_decide` proof is `correct` and **not** `verified`; the gold
+oracle reached 200/200 in sessions where `axioms_ok` genuinely fired, so the `do_not_proceed_if`
+clause is evaluated rather than merely unfailed; and `canon.yield` was measured at 0.9333 with both
+directional deltas beside it.
 
-The dependency half of S3 survives every adversarial check run against it across two editions: the
-drift decomposition, the problem-file bias, and now the rendered-name/`#print axioms` agreement.
+Two of those closes could have been bought cheaply and were not, which is the part that tells you
+what kind of work this is. The oracle's six named failures are still in `gold_oracle.jsonl` — the
+number was earned by fixing `namespace_of`, not by dropping the rows. And the v1 containment control
+came back at **91.8%, contradicting the plan's honesty control**, and was published as a
+contradiction with a diagnosis (v1 stores written tokens against a regex universe; v2 stores resolved
+constants against the environment's) rather than quietly dropped. `b212a99` then re-opened WR-03 on
+its own initiative, on the ground that *"a finding closed on half its clause is a finding closed by
+assertion"* — which is this file's rule applied by the working thread to itself, unprompted.
 
-What the re-audit found is that **S3's lean evidence is assembled from four partial sessions, none of
-them green**, and that the gap between them is not cosmetic. The oracle's 200/200 was measured while
-`_axioms_ok` was querying the wrong environment and returning `True` unconditionally, and it has not
-been re-run since the fix — so the `do_not_proceed_if` clause on `gold_oracle` is currently
-unevaluated rather than passed (WR-17). One S3 acceptance criterion is held only by a lean test that
-skips itself, silently and with no GAP id, in every session that ever collected it (WR-18). Both are
-closed by the same action: one green `SCMD_TIERS=lean` run, cited by timestamp in the S3 report.
+The dependency half of S3 has now survived every adversarial check run against it across three
+editions: the drift decomposition, the problem-file bias (re-measured on `deps_v3`, not carried
+over), the rendered-name/`#print axioms` agreement, and the gold fixture's difficulty distribution.
 
-`canon.yield` remains the only blocking finding, and the stage is correctly unclaimed because of it.
+**What this edition found is one thing that matters and four that are tidy-ups.** The command
+`CLAUDE.md` names as S3's toolchain-free re-derivation reads the *superseded* corpus, as does the
+committed `make report-S3` recipe (**WR-21**). Nothing is wrong with the numbers in the report — the
+`deps_v3` artifact is the right one and reproduces it exactly — but the documented route to checking
+them lands on `deps_v2` and reports PASS on every row, which is the failure mode this project's whole
+re-derivability discipline exists to prevent. It is a defaults bug, not an evidence bug, and it is
+cheap to close.
 
-**A note on how this edition was produced.** Four findings changed status *while it was being
-written* — WR-09 and WR-10 at ~12:58Z, WR-05 and WR-06 at 13:00:33Z — and one of the four came back
-with a result that contradicts the plan rather than satisfying it: per-theorem containment holds for
-91.8% of theorems, not 100%, for a reason that is v1's representation and not v2's correctness. That
-is the single most useful thing in this edition, and it exists because the working thread measured a
-control instead of asserting it. The corresponding obligation is the one this review keeps repeating
-in different clothes: **that deviation currently lives in a comment in a test file**, which is where
-WR-09's disclosure lived, and where the evidence chain cannot see it.
+The rest: a commit attesting a session that did not produce its report (**WR-22**, WR-16's shape
+recurring), a `files_ok` row whose split partitions on a different field (**WR-24**), two 14-file
+`[m]` figures with no instrument behind them (**WR-25**), and the aggregate that `SCOREBOARD.md`
+still cannot show — that S3 is green with two plan criteria substituted and one deliverable deferred,
+each disclosed at length in `gates.toml` and nowhere a scoreboard reader will look (**WR-26**).
+
+**Nothing here blocks S4.** GAP-TOK-001 is unaffected by any of it.
+
+**A note on how this edition was produced.** The tree moved twice while it was being written —
+`d671d40` at 16:31 and `ca227b5` at ~16:37, both wip work on the canonicalisation driver WR-03's
+remainder needs — and one artifact moved under a claim mid-draft: a `canon_trial/` directory existed
+on node1 at 15:37Z and was gone by 15:43Z, six minutes later. A sentence citing it had already been
+written and was removed rather than published. That is the freshness rule earning its place, and it
+is the reason this file re-derives immediately before it ships rather than trusting a check made an
+hour earlier.

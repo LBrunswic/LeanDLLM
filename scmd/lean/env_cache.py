@@ -82,6 +82,20 @@ def _command_keyword(stripped: str) -> str:
     return ""
 
 
+def context_cut(source: str, char_start: int, prefix_source: str = "") -> int:
+    """The OFFSET `declaration_context` cuts at — where this declaration's context ends.
+
+    Split out so a caller can build several contexts in one file INCREMENTALLY: the context for the
+    n-th declaration is the context for the (n-1)-th plus the source between them, and elaborating
+    the delta in the previous environment costs a fraction of re-elaborating the whole prefix.
+    """
+    cut = len(source[:char_start].rstrip())
+    ps = prefix_source.strip()
+    if ps and source[:char_start].rstrip().endswith(ps):
+        cut -= len(ps)
+    return cut
+
+
 def _cut_dangling_wrapper(prefix: str, prefix_source: str) -> str:
     """Drop a trailing `set_option … in` / `open … in` / `variable … in` that wraps what comes next.
 

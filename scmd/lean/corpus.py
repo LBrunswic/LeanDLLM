@@ -1425,37 +1425,88 @@ def canon_targets(records_path: Path, deps_path: Path) -> dict[str, list[dict[st
 
 def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe: Any, *,
               timeout_s: int = 600) -> dict[str, Any]:
-    """Canonicalise every target in one file, in that file's own declaration contexts. In a worker.
+    """Canonicalise every target in one chunk, in each target's own declaration context. In a worker.
 
-    A CHUNK of one file's targets per job, not the whole file. The header differs per declaration —
-    it is the source ABOVE that declaration — so within a file every target builds its own full
-    prefix environment and `EnvCache` never hits. Worse, the REPL RETAINS every environment it
-    creates whatever our cache does with its reference, so `max_envs` bounds nothing at all and the
-    only real bound is retiring the session.
+    THE CONTEXTS ARE BUILT AS A CHAIN, AND THAT IS THE WHOLE DESIGN
+    ──────────────────────────────────────────────────────────────
+    A declaration's context is the file source above it, so the contexts of a file's targets are
+    nested: the n-th is the (n-1)-th plus the source between them. The obvious implementation asks
+    `EnvCache` for each one independently and elaborates the whole prefix N times. That is wrong
+    twice over. It is N times the work — the prefix of a mathlib file is most of the file — and the
+    REPL RETAINS every environment it creates whatever our cache does with its reference, so the
+    session holds N full elaborations at once.
 
-    Measured the hard way: with one job per file and 8 workers, node1 went from 90 GB available to 16
-    in four minutes, on files whose target counts run to the dozens. Chunking caps a session's
-    lifetime at `CANON_CHUNK` environments; `max_envs=2` is then just honesty about a cache that
-    cannot hit.
+    Measured, with 8 workers and 8 targets a job: node1 went from 90 GB available to 2 and had to be
+    killed. Building the chain instead elaborates one prefix per CHUNK and then a small delta per
+    target, so the retained set is one prefix plus increments.
+
+    The delta for target i starts at target i-1's own `char_start`, so the previous declaration is
+    elaborated as part of it. That is correct rather than incidental: it IS a declaration of the
+    file, it precedes target i, and a proof may legitimately cite it.
     """
     from scmd.lean.canon import CanonStats, canonicalise
-    from scmd.lean.env_cache import EnvCache, declaration_context
+    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, context_cut
+
+    class _FixedEnv:
+        """What `canonicalise` and `verify` call `cache.env_for` on. One env, already built."""
+
+        def __init__(self) -> None:
+            self.env = None
+
+        def env_for(self, header: str) -> int:
+            del header
+            if self.env is None:
+                raise RuntimeError("no context environment for this target")
+            return self.env
 
     source = path.read_text(encoding="utf-8")
-    cache = EnvCache(session, max_envs=2)
+    rows = sorted(rows, key=lambda r: r["char_start"])
+    cache = _FixedEnv()
     stats = CanonStats()
     results: list[dict[str, Any]] = []
-    for row in sorted(rows, key=lambda r: r["char_start"]):
+    env: int | None = None
+    prev_start = 0
+
+    for n, row in enumerate(rows):
         row = dict(row)
-        # The separator, exactly as written — see `canon_targets`.
         i = row["char_start"] + len(row["stmt_source"])
         row["value_sep"] = source[i:i + row["sep_width"]] or " := "
-        row["header"] = declaration_context(source, row["char_start"], row["prefix_source"])
+        row["header"] = ""                      # unused: `_FixedEnv` answers for any header
+        cut = context_cut(source, row["char_start"], row["prefix_source"])
+
+        if n == 0:
+            delta = source[:cut]
+            lines = delta.splitlines(keepends=True)
+            last_import = 0
+            for j, ln in enumerate(lines):
+                from scmd.lean.env_cache import _command_keyword
+                if _command_keyword(ln.strip()) == "import":
+                    last_import = j + 1
+            lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
+            delta = "".join(lines)
+        else:
+            delta = source[prev_start:cut]
+        prev_start = row["char_start"]
+
+        if delta.strip() or env is None:
+            reply = session.run(delta, env=env, timeout_s=timeout_s)
+            if not reply.ok or reply.env is None or reply.errors:
+                why = (reply.error or str(reply.errors[:1]))[:160]
+                results.append({"full_name": row["full_name"], "accepted": False,
+                                "tactic": row["tactic"], "bare": row["bare"],
+                                "n_base": len(set(row["deps"])),
+                                "reason": f"error: context: {why}"})
+                continue
+            env = reply.env
+        cache.env = env
+
         try:
             r = canonicalise(row["proof_source"], target=_target_of(row), session=session,
                              cache=cache, universe=universe, base=row["deps"], timeout_s=timeout_s)
-        except Exception as exc:  # noqa: BLE001 — one target must not cost the file
+        except Exception as exc:  # noqa: BLE001 — one target must not cost the chunk
             results.append({"full_name": row["full_name"], "accepted": False,
+                            "tactic": row["tactic"], "bare": row["bare"],
+                            "n_base": len(set(row["deps"])),
                             "reason": f"error: {type(exc).__name__}: {exc}"[:160]})
             continue
         stats.observe(r, row["deps"])
@@ -1465,13 +1516,12 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
         rec["n_base"] = len(set(row["deps"]))
         results.append(rec)
     return {"file": str(path), "n_targets": len(rows), "results": results,
-            "stats": stats.as_dict(), "env": cache.stats.as_dict()}
+            "stats": stats.as_dict()}
 
 
-#: Targets per job. Each one costs a full declaration-context environment that the REPL keeps for the
-#: life of the session, so this is a MEMORY bound, not a scheduling preference. Small enough that 8
-#: concurrent workers fit in node1's 94 GB with room; large enough that the per-chunk process spawn
-#: and cold prefix elaboration stay amortised over several targets.
+#: Targets per job. Each one adds an environment the REPL keeps for the life of the session, so this
+#: is a MEMORY bound. With the context CHAIN the increments are small, so the bound is generous; with
+#: independent per-target prefixes it had to be tiny and still was not enough.
 CANON_CHUNK = 8
 
 
