@@ -48,7 +48,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 |---|---|---|---|---|
 | [WR-01](#wr-01) | BLOCKER | S3 | `verify()` has two conjuncts, not three — `axioms_ok` does not exist | **CLOSED** (`f7b676f`) |
 | [WR-02](#wr-02) | BLOCKER | S3 | gold-proof oracle 0.9700, below the `gold_oracle_min = 1.0` do-not-proceed bar | **CLOSED** (`_raw/…T123337Z`) |
-| [WR-03](#wr-03) | BLOCKER | S3 | `canon.yield` never measured; the corpus canonicalisation run has not happened | **CLOSED** (`canon.yield` 0.9333, 112/120 REPL-confirmed) |
+| [WR-03](#wr-03) | BLOCKER | S3 | `canon.yield` never measured; the corpus canonicalisation run has not happened | **PARTIAL** (`canon.yield` 0.9333; corpus pass deferred to S5, recorded) |
 | [WR-04](#wr-04) | MAJOR | S3 | canonicalisation's pre-registered directional prediction has no measurement key | **CLOSED** (`f7b676f`) |
 | [WR-05](#wr-05) | MAJOR | S2→S3 | "60/60 exact dep-set equality" is unimplementable — the fixture was never built | **CLOSED** (deviation recorded in `[S3.thresholds]`; exactness test named) |
 | [WR-06](#wr-06) | MAJOR | S3 | `deps_v2(t) ⊆ deps_v1(t)` per-theorem containment unimplemented, though tooled for | **CLOSED** (`test_no_extracted_dep_is_absent_from_the_proof_text`, zero tolerance) |
