@@ -1,6 +1,6 @@
 # S4 · M4 (tokenizer) — Layout codec, ms32k + ms16k retrained, legacy pinned
 
-**Status: green** · evidence_id `f58b07fd7b63826d` · git `78731a800837` (parent of the commit carrying this report)
+**Status: green** · evidence_id `59c1f6bad931ee74` · git `8b91f1bb6291` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -10,10 +10,10 @@ Plan item: Layout codec, ms32k + ms16k retrained, legacy pinned
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 463 | 0 | 0 | 0 | 1.1 |
-| cpu | 70 | 0 | 0 | 0 | 0.6 |
-| measure | 4 | 0 | 0 | 0 | 4.6 |
-| **total** | **537** | **0** | 0 | 0 | |
+| unit | 466 | 0 | 0 | 0 | 1.2 |
+| cpu | 91 | 0 | 0 | 0 | 0.7 |
+| measure | 4 | 0 | 0 | 0 | 5.7 |
+| **total** | **561** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'measure']`
 
@@ -21,20 +21,20 @@ Required tiers (gates.toml): `['unit', 'cpu', 'measure']`
 
 - tiers executed: `['unit', 'cpu', 'measure']` (declared `['unit', 'cpu', 'measure']`)
 - python 3.12.13 · Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43
-- pytest -q · 7.0s
+- pytest -q · 8.4s
 - cpu: 9 fixture(s) hashed
 
 ### Not run
 
 Deselected by tier, not skipped. A not-run test is never a pass.
 
-- lean/tier-not-selected: 39
+- lean/tier-not-selected: 45
 
 ## Measurements
 
 | key | measured | target | tol | source | verdict |
 |---|---|---|---|---|---|
-| `tok.compression_cost_pct` | 11.99 | — | report-only | what decodability costs at 32k. §4's headline against cl100k's 2.86 falls from +68% to +48%, and a proof that cannot be compiled is worth neither | pass |
+| `tok.compression_cost_pct` | 14.98 | — | report-only | what decodability costs at 32k. §4's headline against cl100k's 2.86 falls from +68% to +48%, and a proof that cannot be compiled is worth neither | pass |
 | `tok.corpus_unk_ms16k` | 0 | 0 | <= | an <unk> in a proof is a character the model can never emit | pass |
 | `tok.corpus_unk_ms32k` | 0 | 0 | <= | an <unk> in a proof is a character the model can never emit | pass |
 | `tok.holdout_roundtrip_ms16k` | 408 | 408 | exact | decode(encode(file)) is the file, byte for byte | pass |
@@ -44,8 +44,8 @@ Deselected by tier, not skipped. A not-run test is never a pass.
 | `tok.lead_invariance_pct_ms32k` | 0.0 | 0.0 | == 0 | a fragment costs the same whether or not a space precedes it — the property `LayoutCodec.LEAD` buys. Without it every statement and proof paid the unmerged bare form of its first word: 5.767% at 32k, measured on the pre-lead artifact, and 2.74% realised after retraining | pass |
 | `tok.legacy_chars_per_token` | 4.8094 | 4.8094 | +/-0.005 | 408-file seed-0 holdout, chars counted on RAW source; §4's published 4.809, from the vendored read-only artifact | pass |
 | `tok.legacy_roundtrip` | 0 | 0 | == 0 | GAP-TOK-001, as a measurement: WhitespaceSplit + decoder:null recovers NO file. The compression above is real and the text is unrecoverable — both are true, and the second is why this artifact is never trained on | pass |
-| `tok.ms16k_chars_per_token` | 3.937 | 3.941 | +/-0.01 | 408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 16384 vocab | pass |
-| `tok.ms32k_chars_per_token` | 4.2326 | 4.238 | +/-0.01 | 408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 32768 vocab | pass |
+| `tok.ms16k_chars_per_token` | 3.8206 | 3.8206 | +/-0.01 | 408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 16384 vocab | pass |
+| `tok.ms32k_chars_per_token` | 4.0888 | 4.0888 | +/-0.01 | 408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 32768 vocab | pass |
 | `tok.parsed_blocks_seen` | 196929 | 182250 | >= | the population, re-counted [node1] rather than assumed: theorems with BOTH halves recovered, which is S2's `corpus.parsed_blocks_v2` and §3.2's 182,250. Two texts per block, so the round-trip denominators are 2x this | pass |
 | `tok.roundtrip_frac` | 1.0 | 1.0 | >= | the lower of ms32k and ms16k over all statements and proofs; a mean would let one artifact hide behind the other | pass |
 | `tok.roundtrip_frac_ms16k` | 1.0 | 1.0 | >= | 393857 statements and proofs from S2's records.jsonl [node1]; 0 failure(s) | pass |

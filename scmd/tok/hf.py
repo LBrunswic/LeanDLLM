@@ -52,6 +52,10 @@ class LeanTokenizer:
     def encode_codec(self, codec_text: str) -> list[int]:
         return self._tok.encode(codec_text).ids
 
+    def encode_codec_with_offsets(self, codec_text: str) -> tuple[list[int], list[tuple[int, int]]]:
+        enc = self._tok.encode(codec_text)
+        return enc.ids, [tuple(o) for o in enc.offsets]
+
     def decode_codec(self, ids: Sequence[int]) -> str:
         """`skip_special_tokens=False`, deliberately — HF defaults it to True.
 

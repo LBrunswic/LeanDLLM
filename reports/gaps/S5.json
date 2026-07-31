@@ -1,0 +1,13 @@
+[
+  {
+    "id": "GAP-M4-001",
+    "severity": "medium",
+    "state": "open-measured-at-S5",
+    "blocks": [
+      "S6"
+    ],
+    "summary": "dep_occurrences matches a premise by TEXT, so it also matches an identifier that is not a term reference. §5.3 gives a premise one slot rendering one string, so an abbreviated occurrence must be expanded to the resolved full name — and expanding a case-alternative label breaks the proof: `induction hx using Submonoid.closure_induction with | one => ...` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Structure-instance fields and named arguments have the same shape. Measured as tok.repl_clean_canonical_frac over the 200 gold proofs; tok.render_exact_frac (the string property) is unaffected at 1.0 over all 196,929 blocks.",
+    "test": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere",
+    "fix": "A position-aware occurrence filter in S6's label builder: an atom is a premise reference only in term position. The information exists — S2 stores each declaration's infotree-derived spans, and an identifier that is a case label has no term node. M4 does not build it because M4 must not decide WHAT text to tokenise; S6 owns label construction."
+  }
+]

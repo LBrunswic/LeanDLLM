@@ -112,6 +112,21 @@ report-S4: ## S4's evidence chain: the holdout figures, both passes' measurement
 	$(MAKE) report STAGE=S4 MODULE=M4 TIERS=unit,cpu,measure MEASUREMENTS=/tmp/s4_all.json \
 	  GAPS=reports/gaps/S4.json
 
+# node1 only, same reason as `tok-roundtrip`: it joins S2's `records.jsonl` to S3's `deps.jsonl`.
+tok-align: ## S5: span alignment, gold-label rendering and the Ly tail over every parsed block
+	$(PY) -m scmd.tok.cli --pure align-corpus
+
+tok-repl: ## S5: the 200 gold proofs through the tokenizer, against a live REPL. ~14 min
+	$(PY) -m scmd.tok.cli s5-measure
+
+report-S5: ## S5's evidence chain: the REPL pass, both corpus passes' measurements, suite, report
+	$(MAKE) tok-repl
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $$($(PY) -m scmd.tok.cli tok-path align --file measurements.json) \
+	  $$($(PY) -m scmd.tok.cli tok-path repl --file measurements.json) --out /tmp/s5_all.json
+	$(MAKE) report STAGE=S5 MODULE=M4 TIERS=unit,cpu,lean,measure MEASUREMENTS=/tmp/s5_all.json \
+	  GAPS=reports/gaps/S5.json
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 

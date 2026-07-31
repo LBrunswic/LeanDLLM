@@ -1,5 +1,5 @@
 {
-  "evidence_id": "f58b07fd7b63826d",
+  "evidence_id": "59c1f6bad931ee74",
   "gaps": [
     {
       "blocks": [],
@@ -39,8 +39,8 @@
       "lead_invariance_pct_max": 0.0,
       "legacy_chars_per_token": 4.8094,
       "legacy_tol": 0.005,
-      "ms16k_chars_per_token": 3.941,
-      "ms32k_chars_per_token": 4.238,
+      "ms16k_chars_per_token": 3.8206,
+      "ms32k_chars_per_token": 4.0888,
       "new_tol": 0.01,
       "parsed_blocks_min": 182250,
       "roundtrip_frac": 1.0,
@@ -50,7 +50,7 @@
   "measurements": [
     {
       "key": "tok.compression_cost_pct",
-      "measured": 11.99,
+      "measured": 14.98,
       "source": "what decodability costs at 32k. \u00a74's headline against cl100k's 2.86 falls from +68% to +48%, and a proof that cannot be compiled is worth neither",
       "target": "\u2014",
       "tol": "report-only",
@@ -130,17 +130,17 @@
     },
     {
       "key": "tok.ms16k_chars_per_token",
-      "measured": 3.937,
+      "measured": 3.8206,
       "source": "408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 16384 vocab",
-      "target": 3.941,
+      "target": 3.8206,
       "tol": "+/-0.01",
       "verdict": "pass"
     },
     {
       "key": "tok.ms32k_chars_per_token",
-      "measured": 4.2326,
+      "measured": 4.0888,
       "source": "408-file seed-0 holdout, chars counted on RAW source; layout codec + Metaspace, 32768 vocab",
-      "target": 4.238,
+      "target": 4.0888,
       "tol": "+/-0.01",
       "verdict": "pass"
     },
@@ -221,9 +221,9 @@
   "module_name": "tokenizer",
   "plan_item": "Layout codec, ms32k + ms16k retrained, legacy pinned",
   "provenance": {
-    "generated_at": "2026-07-31T17:30:31Z",
+    "generated_at": "2026-07-31T18:31:41Z",
     "git_dirty": true,
-    "git_head": "78731a800837930e70622d9340b3e2b3b05feabb",
+    "git_head": "8b91f1bb62913903c771416da787caf0fdc1aa73",
     "runs": [
       {
         "attestation": {
@@ -237,7 +237,7 @@
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
               "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
-              "tests/fixtures/schemas_golden.json": "4117893eeb21efa361076e0858c35290cf9d89b90710509b64da3968953c5876"
+              "tests/fixtures/schemas_golden.json": "643b3ac617f6aec4b4a2785f3ea8d99191716ad60fea72b05fa7cee49301d6a9"
             }
           },
           "host": {
@@ -251,14 +251,14 @@
             ]
           }
         },
-        "duration_s": 7.02,
+        "duration_s": 8.36,
         "host": "hyperlolipop",
         "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.12.13",
-        "started_at": "2026-07-31T17:30:24Z",
+        "started_at": "2026-07-31T18:31:33Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -280,23 +280,23 @@
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 0.605,
+        "duration_s": 0.7,
         "failed": 0,
-        "passed": 70,
+        "passed": 91,
         "xfailed": 0,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 4.631,
+        "duration_s": 5.738,
         "failed": 0,
         "passed": 4,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 1.129,
+        "duration_s": 1.2,
         "failed": 0,
-        "passed": 463,
+        "passed": 466,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -536,13 +536,49 @@
         "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
         "reason_code": "tier-not-selected",
         "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_the_legacy_artifact_destroys_most_multi_line_proofs",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
       }
     ],
     "totals": {
       "errors": 0,
       "failed": 0,
-      "not_run": 39,
-      "passed": 537,
+      "not_run": 45,
+      "passed": 561,
       "xfailed": 0,
       "xpassed": 0
     },

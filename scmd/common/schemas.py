@@ -57,8 +57,11 @@ AMBIENT_VERSION: Final[int] = 1
 # ══ sequence budget (§5.2, sized from the measured percentiles in §3.2) ══════════════════════════
 #: TARGET statement slot. §3.2 p99 = 89 tokens, so 128 covers >99.7%.
 LT: Final[int] = 128
-#: proof slot. §3.2 p99 = 336 tokens. Measured exclusion rate above 384: 0.740% at the legacy
-#: 32k tokenizer; 0.94% / 1.13% at ms32k / ms16k (S4). R6 tracks the excluded tail.
+#: proof slot. §3.2 p99 = 336 tokens. Measured exclusion rate above 384: 0.740% at the legacy 32k
+#: tokenizer, and at S5 over all 196,929 parsed blocks **0.5814% at ms32k / 0.6901% at ms16k** —
+#: the shipped artifacts, whose tokenisation is 3.40% longer than the codec-only one. (The 0.94% /
+#: 1.13% this comment carried before S5 were planning estimates against an artifact that was never
+#: built.) R6 tracks the excluded tail; `ms16k_over_ly_frac_max = 0.02` gates it.
 LY: Final[int] = 384
 #: per-premise slot. PROVISIONAL — §5.2 sized this from the *mean* statement length (28.9), which
 #: is the wrong statistic for a truncation budget: only 66.8% of statements fit in 32 tokens under
@@ -218,6 +221,24 @@ MEASURED: Final[Mapping[str, float]] = {
     #: The corpus round-trip population — 196,929 parsed blocks, two texts each, every one exact.
     "tok.corpus_texts_s4": 393857,
     "tok.corpus_parsed_blocks_s4": 196929,
+    # §4 v1.2 again, after S5 changed the PRE-TOKENIZER. The `_s4` rows above describe the
+    # codec-plus-Metaspace artifact, which met its pre-registration and was then superseded; these
+    # describe the shipped one, which isolates a pre-token-final `;`, `)` or `⟩`. Both are kept —
+    # the intermediate figure is the evidence that the pre-registration was met before it moved.
+    "tok.ms32k_chars_per_token_s5": 4.0888,
+    "tok.ms16k_chars_per_token_s5": 3.8206,
+    "tok.compression_cost_pct_s5": 14.98,
+    #: What the trailing-delimiter split bought and what it cost, on the same 47,065-span sample.
+    "tok.span_alignment_frac_s5": 0.996722,
+    "tok.span_alignment_frac_before_split_s5": 0.960935,
+    "tok.span_separable_frac_s5": 1.0,
+    #: §5.2's tail, re-measured on the shipped artifacts. §3.2's legacy figure was 0.00740.
+    "tok.ms16k_over_ly_frac_s5": 0.006901,
+    "tok.ms32k_over_ly_frac_s5": 0.005814,
+    #: How often mathlib writes a premise's RESOLVED full name rather than an abbreviation. The
+    #: size of S6's choice between training the model on the written form and on the resolved one.
+    "tok.dep_written_full_frac_s5": 0.514843,
+    "tok.canonicalised_proof_frac_s5": 0.691064,
     # §5.4 model tiers on node1
     "model.pilot_params_m": 46.95,
     "model.main_params_m": 144.76,

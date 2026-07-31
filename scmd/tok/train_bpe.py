@@ -40,7 +40,8 @@ from pathlib import Path
 from typing import Any, Callable, Final, Sequence
 
 from scmd.common.schemas import SPECIAL_TOKENS
-from scmd.tok.artifacts import ARTIFACTS, CARD_FILE, ArtifactSpec, check_vocab_layout
+from scmd.tok.artifacts import (ARTIFACTS, CARD_FILE, TRAILING_DELIMS, TRAILING_SPLIT_PATTERN,
+                                ArtifactSpec, check_vocab_layout)
 from scmd.tok.codec import CODEC, METASPACE, NEWLINE_MARK, LayoutCodec
 from scmd.tok.split import Split, seed0_split
 
@@ -74,7 +75,8 @@ class TrainReport:
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
-        d["codec"] = {"newline_mark": NEWLINE_MARK, "metaspace": METASPACE}
+        d["codec"] = {"newline_mark": NEWLINE_MARK, "metaspace": METASPACE,
+                      "trailing_delims": TRAILING_DELIMS}
         return d
 
 
@@ -139,10 +141,13 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
         raise ValueError(
             f"{spec.key} is not retrainable: {spec.why} Retraining it would destroy the provenance "
             "of a published [m] figure.")
+    from tokenizers import Regex
+
     t0 = time.time()
     tok = Tokenizer(models.BPE(unk_token=SPECIAL_TOKENS[-1]))
-    tok.pre_tokenizer = pre_tokenizers.Metaspace(replacement=codec.metaspace,
-                                                 prepend_scheme="never")
+    tok.pre_tokenizer = pre_tokenizers.Sequence([
+        pre_tokenizers.Metaspace(replacement=codec.metaspace, prepend_scheme="never"),
+        pre_tokenizers.Split(pattern=Regex(TRAILING_SPLIT_PATTERN), behavior="isolated")])
     tok.decoder = decoders.Metaspace(replacement=codec.metaspace, prepend_scheme="never")
     tok.train(list(encoded_files), trainers.BpeTrainer(
         vocab_size=spec.vocab_size, special_tokens=list(SPECIAL_TOKENS),

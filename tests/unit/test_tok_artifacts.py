@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 from scmd.common.schemas import K_MAX, N_SPECIAL, SPECIAL_TOKENS, VOCAB_SIZES, out_dim
-from scmd.tok.artifacts import (ARTIFACTS, TRAINABLE, ArtifactMissing, artifact, artifact_path,
-                                check_vocab_layout, load_artifact)
+from scmd.tok.artifacts import (ARTIFACTS, TRAILING_DELIMS, TRAINABLE, ArtifactMissing,
+                                artifact, artifact_path, check_vocab_layout, load_artifact)
 from scmd.tok.codec import METASPACE, NEWLINE_MARK
 
 
@@ -147,7 +147,8 @@ def test_each_retrained_artifact_ships_the_card_that_says_how_it_was_made(key):
     assert card["n_train_files"] == 7761 and card["n_holdout_files"] == 408
     assert card["initial_alphabet"] == 458, "456 corpus codepoints + the 2 codec markers"
     assert card["roundtrip_files"] == 408 and card["unk_tokens"] == 0
-    assert card["codec"] == {"newline_mark": NEWLINE_MARK, "metaspace": METASPACE}
+    assert card["codec"] == {"newline_mark": NEWLINE_MARK, "metaspace": METASPACE,
+                             "trailing_delims": TRAILING_DELIMS}
     assert len(card["tokenizer_id"]) == 64
     assert card["mathlib_rev"].startswith("fabf563a")
 
@@ -171,3 +172,34 @@ def test_a_missing_artifact_names_the_command_that_rebuilds_it(tmp_path, monkeyp
     monkeypatch.setattr(A, "ARTIFACT_ROOT", tmp_path)
     with pytest.raises(ArtifactMissing, match="scmd.tok.cli train"):
         A.load_artifact("ms32k")
+
+
+@pytest.mark.parametrize("key", sorted(TRAINABLE))
+def test_the_trailing_split_is_in_the_artifact_and_is_the_shape_pure_can_reproduce(key):
+    """The pre-tokenizer S5 changed, pinned in the committed bytes.
+
+    `PureTokenizer` reads the delimiter set out of the artifact instead of hardcoding it, so this
+    is what stops the two implementations disagreeing after a retrain with a different set.
+    """
+    pre = load_artifact(key)["pre_tokenizer"]
+    assert pre["type"] == "Sequence"
+    ms, split = pre["pretokenizers"]
+    assert ms["type"] == "Metaspace" and ms["prepend_scheme"] == "never"
+    assert split["type"] == "Split" and split["behavior"] == "Isolated"
+    assert split["pattern"]["Regex"] == f"[{TRAILING_DELIMS}]$"
+
+    from scmd.tok.pure import PureTokenizer
+    assert PureTokenizer.from_artifact(key).trailing_delims == TRAILING_DELIMS
+
+
+def test_pure_refuses_a_split_pattern_it_cannot_reproduce_exactly():
+    """Approximating a regex would agree on everything anyone tests and differ somewhere else."""
+    import copy
+    from scmd.tok.pure import ArtifactShapeError, PureTokenizer
+    doc = copy.deepcopy(load_artifact("ms32k"))
+    doc["pre_tokenizer"]["pretokenizers"][1]["pattern"]["Regex"] = r"[a-z]$"
+    with pytest.raises(ArtifactShapeError, match="ranges"):
+        PureTokenizer.from_doc(doc)
+    doc["pre_tokenizer"]["pretokenizers"][1]["pattern"]["Regex"] = r"[;)]"
+    with pytest.raises(ArtifactShapeError, match="trailing"):
+        PureTokenizer.from_doc(doc)

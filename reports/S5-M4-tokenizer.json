@@ -1,0 +1,259 @@
+{
+  "evidence_id": "d7da33d61c08c379",
+  "gaps": [
+    {
+      "blocks": [
+        "S6"
+      ],
+      "fix": "A position-aware occurrence filter in S6's label builder: an atom is a premise reference only in term position. The information exists \u2014 S2 stores each declaration's infotree-derived spans, and an identifier that is a case label has no term node. M4 does not build it because M4 must not decide WHAT text to tokenise; S6 owns label construction.",
+      "id": "GAP-M4-001",
+      "severity": "medium",
+      "state": "open-measured-at-S5",
+      "summary": "dep_occurrences matches a premise by TEXT, so it also matches an identifier that is not a term reference. \u00a75.3 gives a premise one slot rendering one string, so an abbreviated occurrence must be expanded to the resolved full name \u2014 and expanding a case-alternative label breaks the proof: `induction hx using Submonoid.closure_induction with | one => ...` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Structure-instance fields and named arguments have the same shape. Measured as tok.repl_clean_canonical_frac over the 200 gold proofs; tok.render_exact_frac (the string property) is unaffected at 1.0 over all 196,929 blocks.",
+      "test": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere"
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "Detokenised proofs do not elaborate cleanly \u2014 that is the same blocker as S4, caught end to end.",
+    "required_measurements": [
+      "tok.repl_clean_frac",
+      "tok.span_alignment_frac",
+      "tok.render_exact_frac",
+      "tok.ms16k_over_ly_frac"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "lean",
+      "measure"
+    ],
+    "thresholds": {
+      "ms16k_over_ly_frac_max": 0.02,
+      "render_exact_frac": 1.0,
+      "repl_clean_frac_min": 1.0,
+      "span_alignment_frac_min": 0.995,
+      "span_separable_frac_min": 1.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "tok.canonicalised_proof_frac",
+      "measured": 0.691064,
+      "source": "proofs whose text the canonicalisation changes. \u00a75.3 gives a premise one slot serving every occurrence, so a pointer renders one string and an abbreviated occurrence must be expanded to the resolved name. Fully-qualified names always resolve in TERM position \u2014 and `tok.repl_clean_canonical_frac` measures where that is not enough: expanding a case-alternative label breaks the proof (GAP-M4-001)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.dep_ambiguous_atoms",
+      "measured": 1280,
+      "source": "written atoms matching two or more of this theorem's own deps. Not resolved here: which atom named which premise is M1's judgement against the real environment, and a second resolver could disagree with the first",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.dep_unwritten",
+      "measured": 20695,
+      "source": "deps named by no atom in the proof, of 474740 total. Expected non-zero \u2014 canonicalisation adds premises to a `simp only [...]` list and `usedConstants` can confirm a dep the lexer never saw as an identifier",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.dep_written_full_frac",
+      "measured": 0.514843,
+      "source": "523956 premise occurrences [node1]: how often the source writes the RESOLVED full name rather than a namespace-abbreviated form. \u00a75.3 presents BASE slots by full name, so this is the size of S6's choice between emitting the written form and the resolved one",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.mean_proof_tokens_ms16k",
+      "measured": 31.76,
+      "source": "against \u00a73.2's 39.197 under the legacy tokenizer",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.ms16k_over_ly_frac",
+      "measured": 0.006901,
+      "source": "proofs longer than Ly=384 tokens at 16k, over 196929. Above this, R6 says Ly is re-derived for the pilot rather than the tail silently dropped",
+      "target": 0.02,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.ms32k_over_ly_frac",
+      "measured": 0.005814,
+      "source": "the same tail at 32k, for the \u00a75.2 budget table",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.over_kmax_frac",
+      "measured": 0.000137,
+      "source": "theorems with more than K_MAX=64 premises, so no pointer label exists for the tail: 27 of 196929. The other side of S3's K=64 coverage 0.99985, and the `|deps| > K` policy S6 has to pin. Excluded from the render population \u2014 a sequence that cannot be built is not a sequence that renders wrong",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.render_exact_frac",
+      "measured": 1.0,
+      "source": "135672 proofs with >=1 premise [node1]: gold pointer labels, rendered, compared to the source byte for byte. 0 error(s)",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.repl_clean_canonical_frac",
+      "measured": 0.98,
+      "source": "196/200 with every premise occurrence rewritten to its resolved full name \u2014 the text a pointer label renders back to. 98 of 200 proofs are changed by that rewrite. The residue is not a tokenizer defect: an identifier in a NON-TERM position (a case label, a structure field, a named argument) is not a premise reference, and expanding it is what breaks. S6's label builder needs the position filter",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.repl_clean_frac",
+      "measured": 1.0,
+      "source": "200/200 gold proofs, decode(encode(p)), re-elaborated against their own BASE in their own declaration context [hyperlolipop]. On the legacy artifact this is 0/200 by construction \u2014 every newline is gone",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.span_alignment_frac",
+      "measured": 0.996722,
+      "source": "330350 outermost tactic spans over 105933 proofs [node1]; both ends on token boundaries, a leading Metaspace counted as the boundary it is",
+      "target": 0.995,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "tok.span_separable_frac",
+      "measured": 1.0,
+      "source": "no tactic in the antichain shares a token with another tactic \u2014 the property \u00a76's 'masked in full or kept intact' rests on. Where it and the row above differ, the cause is a trailing `;`, `)` or `\u27e9` glued to the tactic's last token \u2014 which S5's pre-tokenizer now isolates, at 3.40% of the token budget",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M4",
+  "module_name": "tokenizer",
+  "plan_item": "Span/dep alignment, pointer rendering, corpus verification",
+  "provenance": {
+    "generated_at": "2026-07-31T19:34:47Z",
+    "git_dirty": true,
+    "git_head": "8b91f1bb62913903c771416da787caf0fdc1aa73",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/schemas_golden.json": "643b3ac617f6aec4b4a2785f3ea8d99191716ad60fea72b05fa7cee49301d6a9"
+            }
+          },
+          "host": {
+            "hostname": "hyperlolipop",
+            "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+            "python": "3.12.13",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean",
+              "measure"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.64,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 574.97,
+        "host": "hyperlolipop",
+        "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.12.13",
+        "started_at": "2026-07-31T19:25:12Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 1,
+  "stage": "S5",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 0.595,
+        "failed": 0,
+        "passed": 91,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 548.416,
+        "failed": 0,
+        "passed": 45,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 5.383,
+        "failed": 0,
+        "passed": 4,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 1.163,
+        "failed": 0,
+        "passed": 466,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 0,
+      "passed": 606,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Span/dep alignment, pointer rendering, corpus verification"
+}

@@ -448,20 +448,35 @@ prepends one space and strips exactly one on decode, so a statement or proof —
 starting at position 0 — gets the `▁`-prefixed first word the corpus actually trained rather than
 its unmerged bare form.
 
+**A fourth, added at S5 and the most expensive of them.** The pre-tokenizer also isolates a `;`, `)`
+or `⟩` that ends a pre-token. Without it, BPE merges a tactic's last token with the punctuation that
+follows — `▁ext;`, `▁simp)` — and a tactic span then ends one character inside its final token, so
+§6's masking granularity is 0.9609 rather than the 0.995 the plan requires **[m]**. The frontier was
+measured over ten retrains: nothing reaches 0.995 without isolating a `)`, because 18% of the misses
+are a tactic ending immediately before one, and `)` is the most common non-alphanumeric character in
+Lean. Isolating it *everywhere* costs 5.00% of the corpus's tokens; isolating only a pre-token-final
+one costs **3.40%** and reaches 0.9967. The whole table, and the fact that `span_separable_frac` —
+no tactic sharing a token with another tactic — is 1.000000 with or without it, are recorded in
+`config/gates.toml`.
+
 Retrained on the same seed-0 7,761/408 split, all figures **[m]**:
 
 | artifact | vocab | chars/token | holdout round-trip | `<unk>` |
 |---|---|---|---|---|
 | `legacy` (`lean_ws32k.json`) | 32,768 | **4.8094** | **0 / 408** | — |
-| **`ms32k`** (codec + Metaspace) | 32,768 | **4.2326** | **408 / 408** | 0 |
-| **`ms16k`** (codec + Metaspace) | 16,384 | **3.9370** | **408 / 408** | 0 |
+| **`ms32k`** (codec + Metaspace + trailing split) | 32,768 | **4.0888** | **408 / 408** | 0 |
+| **`ms16k`** (same) | 16,384 | **3.8206** | **408 / 408** | 0 |
 
-Decodability costs **11.99%** of the compression **[d]**, so §4's headline against cl100k's 2.86
-becomes **+48%**, not +68%. It is not optional: a proof that cannot be compiled cannot be scored.
-Over the whole corpus — 393,857 statements and proofs from 196,929 parsed blocks — the round-trip is
-**byte-exact for every one**, at both vocabulary sizes, with an `<unk>` rate of **0** **[m]**. The
-initial alphabet is §4's 456 codepoints plus the two codec markers, and neither vocabulary contains
-a `<ptr:*>` token (§5.3).
+*(The intermediate configuration, codec + Metaspace with no trailing split, measured 4.2326 and
+3.9370 **[m]** — inside the ±0.01 pre-registered for it, and superseded at S5 rather than missed.)*
+
+Decodability and masking granularity together cost **14.98%** of the compression **[d]**, so §4's
+headline against cl100k's 2.86 becomes **+43%**, not +68%. Neither is optional: a proof that cannot
+be compiled cannot be scored, and a mask that does not respect tactic boundaries is not the
+granularity §6 defines. Over the whole corpus — 393,857 statements and proofs from 196,929 parsed
+blocks — the round-trip is **byte-exact for every one**, at both vocabulary sizes, with an `<unk>`
+rate of **0** **[m]**. The initial alphabet is §4's 456 codepoints plus the two codec markers, and
+neither vocabulary contains a `<ptr:*>` token (§5.3).
 
 The legacy artifact is kept read-only as the provenance of the 4.8094 above and is never trained on.
 It tokenizes a dense statement as:
@@ -529,6 +544,12 @@ Set from the measured percentiles: `Lp = 32` (premise slot; mean statement is 28
 (`TARGET`; p99 is 89), `Ly = 384` (proof; p99 is 336, so >99% coverage), `K = 64`.
 Encoder sees 128 + 64×32 = 2,176 tokens/example; decoder 384. Proofs over 384 tokens (<1%) are dropped
 in the pilot and handled by block diffusion at scale-up.
+
+**Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
+**0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
+tokenizer. R6's "<1%" holds at both vocabulary sizes and at the 3.40% longer tokenisation the S5
+pre-tokenizer costs, so `Ly = 384` stands and does not need re-deriving for the pilot. Mean proof
+length is **31.76** tokens at ms16k against §3.2's 39.197 **[m]**.
 
 ### 5.3 The pointer head — where "combinatorial" becomes literal
 

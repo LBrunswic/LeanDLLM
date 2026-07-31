@@ -1,0 +1,272 @@
+"""S5's corpus pass: alignment, gold-label rendering and the `Ly` tail, over every parsed block.
+
+Reads S2's `records.jsonl` and S3's `deps.jsonl` and elaborates nothing. Every question S5 asks is
+a question about strings that two earlier passes already wrote down, and re-running the REPL to
+answer it would cost ~100 minutes to learn nothing new — the same argument S3's canonicalisation
+pass made about its own targets.
+
+WHAT IT MEASURES, AND THE ONE PLACE THE PRE-REGISTRATION IS AMBIGUOUS
+────────────────────────────────────────────────────────────────────
+`span_alignment_frac` is written in `gates.toml` as "tactic-span↔token-boundary alignment", and
+this pass reports exactly that: both ends of the span land on token boundaries. It also reports
+`span_separable_frac` — no tactic in the antichain shares a token with another tactic — because
+that is the property §6's "either masked in full or kept intact" actually rests on, and the two
+diverge for a reason that is entirely mechanical: BPE glues a trailing `;`, `)` or `⟩` onto a
+tactic's last token, so the span ends one character inside it. Masking that token masks the tactic
+in full and takes the `;` with it, which disturbs no other tactic.
+
+Both are reported. The gate is on the pre-registered one.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Iterator
+
+from scmd.common.schemas import K_MAX, LY
+from scmd.tok.align import align_spans, canonical_text, dep_occurrences, gold_labels
+from scmd.tok.codec import CODEC
+from scmd.tok.render import render_proof
+
+
+@dataclass
+class AlignStats:
+    """Counts only. Nothing here holds a proof, so the pass is O(1) in memory over 182,250 blocks."""
+
+    n_blocks: int = 0
+    n_with_spans: int = 0
+    n_spans: int = 0
+    n_spans_exact: int = 0
+    n_spans_separable: int = 0
+    n_deps_total: int = 0
+    n_occurrences: int = 0
+    n_occurrences_full_name: int = 0
+    n_ambiguous_atoms: int = 0
+    n_deps_unwritten: int = 0
+    n_render: int = 0
+    n_canonicalised: int = 0
+    n_over_kmax: int = 0
+    n_render_exact: int = 0
+    n_render_error: int = 0
+    n_over_ly: dict[str, int] = field(default_factory=dict)
+    n_tokens: dict[str, int] = field(default_factory=dict)
+    n_proofs: int = 0
+    span_kind_inexact: dict[str, int] = field(default_factory=dict)
+    examples: list[dict[str, Any]] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        d = dict(self.__dict__)
+        d["span_alignment_frac"] = _frac(self.n_spans_exact, self.n_spans)
+        d["span_separable_frac"] = _frac(self.n_spans_separable, self.n_spans)
+        d["render_exact_frac"] = _frac(self.n_render_exact, self.n_render)
+        d["dep_written_full_frac"] = _frac(self.n_occurrences_full_name, self.n_occurrences)
+        d["over_ly_frac"] = {k: _frac(v, self.n_proofs) for k, v in self.n_over_ly.items()}
+        d["span_kind_inexact"] = dict(sorted(self.span_kind_inexact.items(),
+                                             key=lambda kv: -kv[1])[:20])
+        return d
+
+
+def _frac(num: int, den: int) -> float:
+    return round(num / den, 6) if den else 1.0
+
+
+def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
+    """Every theorem with BOTH halves recovered — S2's `parsed_pairs`, the S4/S5 population."""
+    with Path(records_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            for d in (json.loads(line).get("decls") or ()):
+                if d.get("is_thm") and d.get("proof_source"):
+                    yield d
+
+
+def load_deps(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
+    """`full_name -> deps`. ~110k distinct premises over 182k theorems; a dict is ~60 MB and fine."""
+    out: dict[str, tuple[str, ...]] = {}
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            for r in (rec.get("decls") or ()):
+                out[r["full_name"]] = tuple(r.get("deps") or ())
+    return out
+
+
+def proof_offset(decl: dict[str, Any]) -> int:
+    """Where `proof_source` starts in the file the spans were resolved against.
+
+    S2 stores span offsets file-absolute and the proof as text, with no offset of its own. The
+    proof is the declaration's tail, so `char_end - len(proof_source)` locates it — verified for
+    every block by `test_the_proof_is_located_by_its_own_length`, and asserted per declaration here
+    by the span check itself: a wrong offset places spans outside the text and raises.
+    """
+    return int(decl["char_end"]) - len(decl["proof_source"])
+
+
+def antichain(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The maximal antichain of raw span records, deduplicated. `outermost()` on dicts.
+
+    Reimplemented on dicts rather than re-hydrating `TacticSpan`: 182,250 blocks x ~10 spans is
+    1.8M dataclass constructions to read two integers each. The semantics are M1's and the test
+    asserts the two agree on every committed fixture.
+    """
+    items = [(int(s["char_start"]), int(s["char_end"]), s) for s in spans]
+    kept: list[dict[str, Any]] = []
+    seen: set[tuple[int, int]] = set()
+    for a, b, s in sorted(items, key=lambda t: (t[0], -t[1])):
+        if any(c <= a and b <= d and (c, d) != (a, b) for c, d, _ in items):
+            continue
+        if (a, b) in seen:
+            continue
+        seen.add((a, b))
+        kept.append(s)
+    return kept
+
+
+def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, Any], *,
+        limit: int = 0, ly: int = LY, k_max: int = K_MAX,
+        on_progress: Callable[[str], None] | None = None) -> AlignStats:
+    """One pass. `tokenizers` maps artifact key -> tokenizer; the alignment uses the first."""
+    deps_by_name = load_deps(deps_path)
+    if on_progress:
+        on_progress(f"deps table: {len(deps_by_name)} declarations")
+    keys = list(tokenizers)
+    primary = tokenizers[keys[0]]
+    st = AlignStats()
+    st.n_over_ly = {k: 0 for k in keys}
+    st.n_tokens = {k: 0 for k in keys}
+
+    for decl in iter_blocks(records_path):
+        proof = decl["proof_source"]
+        st.n_blocks += 1
+        try:
+            CODEC.check(proof)
+        except Exception:
+            st.n_render_error += 1
+            continue
+        base = proof_offset(decl)
+
+        spans = decl.get("spans") or ()
+        if spans:
+            st.n_with_spans += 1
+            al = align_spans(proof, antichain(list(spans)), primary, base_offset=base)
+            st.n_spans += al.n
+            st.n_spans_exact += al.n_exact
+            st.n_spans_separable += al.n_separable
+            for s in al.inexact:
+                after = proof[s.char_end:s.char_end + 1]
+                st.span_kind_inexact[f"{s.kind or '?'} + {after!r}"] = \
+                    st.span_kind_inexact.get(f"{s.kind or '?'} + {after!r}", 0) + 1
+
+        deps = deps_by_name.get(decl["full_name"], ())
+        st.n_deps_total += len(deps)
+        if len(deps) > k_max:
+            # More premises than BASE has slots. §5.3 has no id for slot 64, so there is no label
+            # sequence to render and this is not a rendering failure — it is the `|deps| > K` policy
+            # S6 pins, surfaced here as a count rather than absorbed into a denominator. S3 measured
+            # K=64 coverage at 0.99985, and this rate is that number's other side.
+            st.n_over_kmax += 1
+            deps = ()
+        if deps:
+            da = dep_occurrences(proof, deps)
+            st.n_occurrences += len(da.occurrences)
+            st.n_occurrences_full_name += da.n_full
+            st.n_ambiguous_atoms += len(da.ambiguous)
+            st.n_deps_unwritten += len(da.unwritten)
+            slots = {d: i for i, d in enumerate(deps)}
+            base_names = list(deps)          # §5.3: a slot renders its RESOLVED full name
+            st.n_render += 1
+            try:
+                canon = canonical_text(proof, da.occurrences, base_names, slots)
+                st.n_canonicalised += canon != proof
+                ids = gold_labels(proof, da.occurrences, slots, primary, primary.vocab_size,
+                                  base_names=base_names)
+                if render_proof(ids, base_names, primary.vocab_size, tokenizer=primary) == canon:
+                    st.n_render_exact += 1
+                elif len(st.examples) < 20:
+                    st.examples.append({"name": decl["full_name"], "why": "render mismatch",
+                                        "proof": proof[:200]})
+            except Exception as exc:
+                st.n_render_error += 1
+                if len(st.examples) < 20:
+                    st.examples.append({"name": decl["full_name"], "why": f"{type(exc).__name__}",
+                                        "detail": str(exc)[:200]})
+
+        st.n_proofs += 1
+        for k, tok in tokenizers.items():
+            n = len(tok.encode(proof))
+            st.n_tokens[k] += n
+            st.n_over_ly[k] += n > ly
+
+        if on_progress and st.n_blocks % 20000 == 0:
+            on_progress(f"{st.n_blocks} blocks")
+        if limit and st.n_blocks >= limit:
+            break
+    return st
+
+
+def measurements(st: AlignStats, gate: dict[str, Any], *, host: str = "",
+                 ly: int = LY, k_max: int = K_MAX) -> list[dict[str, Any]]:
+    """The four S5 keys `gates.toml` pre-registers, plus what explains them."""
+    d = st.as_dict()
+    on = f" [{host}]" if host else ""
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    align_min = float(gate["span_alignment_frac_min"])
+    render_want = float(gate["render_exact_frac"])
+    ly_max = float(gate["ms16k_over_ly_frac_max"])
+    over16 = d["over_ly_frac"].get("ms16k", 0.0)
+    return [
+        row("tok.span_alignment_frac", d["span_alignment_frac"], align_min, ">=",
+            f"{st.n_spans} outermost tactic spans over {st.n_with_spans} proofs{on}; both ends on "
+            "token boundaries, a leading Metaspace counted as the boundary it is",
+            d["span_alignment_frac"] >= align_min),
+        row("tok.span_separable_frac", d["span_separable_frac"],
+            float(gate.get("span_separable_frac_min", 1.0)), ">=",
+            "no tactic in the antichain shares a token with another tactic — the property §6's "
+            "'masked in full or kept intact' rests on. Where it and the row above differ, the "
+            "cause is a trailing `;`, `)` or `⟩` glued to the tactic's last token — which S5's "
+            "pre-tokenizer now isolates, at 3.40% of the token budget",
+            d["span_separable_frac"] >= float(gate.get("span_separable_frac_min", 1.0))),
+        row("tok.render_exact_frac", d["render_exact_frac"], render_want, ">=",
+            f"{st.n_render} proofs with >=1 premise{on}: gold pointer labels, rendered, compared "
+            f"to the source byte for byte. {st.n_render_error} error(s)",
+            d["render_exact_frac"] >= render_want and st.n_render_error == 0),
+        row("tok.ms16k_over_ly_frac", over16, ly_max, "<=",
+            f"proofs longer than Ly={ly} tokens at 16k, over {st.n_proofs}. Above this, R6 says Ly "
+            "is re-derived for the pilot rather than the tail silently dropped",
+            over16 <= ly_max),
+        row("tok.ms32k_over_ly_frac", d["over_ly_frac"].get("ms32k", 0.0), "—", "report-only",
+            f"the same tail at 32k, for the §5.2 budget table"),
+        row("tok.dep_written_full_frac", d["dep_written_full_frac"], "—", "report-only",
+            f"{st.n_occurrences} premise occurrences{on}: how often the source writes the RESOLVED "
+            "full name rather than a namespace-abbreviated form. §5.3 presents BASE slots by full "
+            "name, so this is the size of S6's choice between emitting the written form and the "
+            "resolved one"),
+        row("tok.canonicalised_proof_frac", _frac(st.n_canonicalised, st.n_render), "—",
+            "report-only",
+            "proofs whose text the canonicalisation changes. §5.3 gives a premise one slot serving "
+            "every occurrence, so a pointer renders one string and an abbreviated occurrence must "
+            "be expanded to the resolved name. Fully-qualified names always resolve in TERM "
+            "position — and `tok.repl_clean_canonical_frac` measures where that is not enough: "
+            "expanding a case-alternative label breaks the proof (GAP-M4-001)"),
+        row("tok.over_kmax_frac", _frac(st.n_over_kmax, st.n_blocks), "—", "report-only",
+            f"theorems with more than K_MAX={k_max} premises, so no pointer label exists for the "
+            f"tail: {st.n_over_kmax} of {st.n_blocks}. The other side of S3's K=64 coverage 0.99985, "
+            "and the `|deps| > K` policy S6 has to pin. Excluded from the render population — a "
+            "sequence that cannot be built is not a sequence that renders wrong"),
+        row("tok.dep_ambiguous_atoms", st.n_ambiguous_atoms, "—", "report-only",
+            "written atoms matching two or more of this theorem's own deps. Not resolved here: "
+            "which atom named which premise is M1's judgement against the real environment, and a "
+            "second resolver could disagree with the first"),
+        row("tok.dep_unwritten", st.n_deps_unwritten, "—", "report-only",
+            f"deps named by no atom in the proof, of {st.n_deps_total} total. Expected non-zero — "
+            "canonicalisation adds premises to a `simp only [...]` list and `usedConstants` can "
+            "confirm a dep the lexer never saw as an identifier"),
+        row("tok.mean_proof_tokens_ms16k", round(st.n_tokens.get("ms16k", 0) / st.n_proofs, 3)
+            if st.n_proofs else 0.0, "—", "report-only",
+            "against §3.2's 39.197 under the legacy tokenizer"),
+    ]

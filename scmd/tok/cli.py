@@ -233,6 +233,152 @@ def cmd_roundtrip_corpus(args: argparse.Namespace) -> int:
     return 1 if failing(ms) else 0
 
 
+def cmd_align_corpus(args: argparse.Namespace) -> int:
+    """S5's corpus pass: span alignment, gold-label rendering, the `Ly` tail. No Lean.
+
+    Reads S2's `records.jsonl` and S3's `deps.jsonl`, so it runs where the extraction ran. With
+    `--pure` it is also the second real exercise of `PureTokenizer` on node1.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.tok.corpus import measurements as align_measurements
+    from scmd.tok.corpus import run as align_run
+
+    cfg = load_host_config(args.host or None)
+    corpus = Path(cfg.corpus_root)
+    records = Path(args.records) if args.records else \
+        corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
+    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    for p in (records, deps):
+        if not p.is_file():
+            raise SystemExit(f"missing input: {p}")
+    toks = {k: _open_tokenizer(k, pure=args.pure) for k in TRAINABLE}
+    t0 = time.time()
+    st = align_run(records, deps, toks, limit=args.limit,
+                   on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+    detail = st.as_dict()
+    detail["host"] = cfg.name
+    detail["wall_s"] = round(time.time() - t0, 1)
+    detail["records"] = str(records)
+    detail["deps"] = str(deps)
+    ms = align_measurements(st, _gate_thresholds("S5"), host=cfg.name)
+    print(json.dumps({k: v for k, v in detail.items() if k != "examples"},
+                     indent=2, sort_keys=True))
+    format_rows(ms, print)
+    _write_pass("align", args, cfg, ms, detail)
+    return 1 if failing(ms) else 0
+
+
+def cmd_s5_measure(args: argparse.Namespace) -> int:
+    """`tok.repl_clean_frac`: the 200 gold proofs, put through the tokenizer, still elaborate.
+
+    THE TEST THAT WOULD HAVE CAUGHT GAP-TOK-001, end to end and against real Lean. Two variants of
+    every proof, and the second is the one with teeth:
+
+      * `detokenised`  — `decode(encode(p))`. S4 proved this is byte-identical to `p` for all
+        393,857 corpus texts, so this run cannot fail unless something upstream broke. That is the
+        point: it is a tripwire on the property, not a discovery of it, and on the legacy artifact
+        it would have failed 200/200.
+      * `canonical`    — every premise occurrence rewritten to its resolved full name, which is what
+        a pointer label renders back to (§5.3 gives a slot one string). This one CHANGES 69% of
+        proofs, so it is a real question: fully-qualified names always resolve in Lean, and this
+        measures whether "always" survives contact with `simp only [...]` argument lists and dot
+        notation rather than assuming it.
+
+    Lean is spawned by M1's `run_gold_oracle`, never from here — `scmd.tok` does not own a REPL.
+    """
+    from scmd.lean.cli import _env_names_path, _paths
+    from scmd.lean.corpus import run_gold_oracle
+    from scmd.tok.align import canonical_text, dep_occurrences
+
+    if args.recompute:
+        # Re-derive the rows from the verdicts already recorded, with no Lean. The same property
+        # `deps-summary` has and for the same reason: a threshold moving, or a row becoming
+        # report-only, must not cost 14 minutes of REPL — and re-running would also produce a
+        # SECOND set of verdicts, so the file would no longer describe the run it claims to.
+        cfg = load_host_config(args.host or None)
+        d = measure_dir("repl", cfg.data_root)
+        detail = json.loads((d / "SUMMARY.json").read_text(encoding="utf-8"))["detail"]
+        ms = repl_measurements(detail, _gate_thresholds("S5"))
+        format_rows(ms, print)
+        _write_pass("repl", args, cfg, ms, detail)
+        return 1 if failing(ms) else 0
+
+    paths, cfg = _paths(args)
+    names = _env_names_path(args, cfg)
+    if not names.is_file():
+        raise SystemExit(f"no name table at {names}. Run `scmd.lean.cli env-names` first.")
+    from scmd.lean.ambient import NameUniverse
+    universe = NameUniverse.load(names)
+
+    rows = [json.loads(ln) for ln in Path(args.gold).open(encoding="utf-8") if ln.strip()]
+    if args.limit:
+        rows = rows[:args.limit]
+    tok = _open_tokenizer(args.which, pure=args.pure)
+    root = Path(cfg.lean.mathlib_root)
+
+    variants: dict[str, list[dict[str, Any]]] = {"detokenised": [], "canonical": []}
+    n_changed = 0
+    for r in rows:
+        p = r["proof_source"]
+        detok = dict(r)
+        detok["proof_source"] = tok.decode(tok.encode(p))
+        variants["detokenised"].append(detok)
+
+        deps = list(r.get("deps") or ())
+        occ = dep_occurrences(p, deps).occurrences
+        canon = dict(r)
+        canon["proof_source"] = canonical_text(p, occ, deps, {d: i for i, d in enumerate(deps)})
+        n_changed += canon["proof_source"] != p
+        variants["canonical"].append(canon)
+
+    detail: dict[str, Any] = {"n": len(rows), "artifact": args.which, "host": cfg.name,
+                              "n_canonicalised": n_changed}
+    for name, vrows in variants.items():
+        print(f"\n── {name} ────────────────", file=sys.stderr, flush=True)
+        detail[name] = run_gold_oracle(paths, vrows, root, universe, rss_gb=args.rss_gb)
+        print(f"{name}: {detail[name]['rate']:.4f} "
+              f"({detail[name]['n'] - detail[name]['n_failed']}/{detail[name]['n']}) "
+              f"in {detail[name]['wall_s']}s", file=sys.stderr, flush=True)
+
+    ms = repl_measurements(detail, _gate_thresholds("S5"))
+    format_rows(ms, print)
+    _write_pass("repl", args, cfg, ms, detail)
+    return 1 if failing(ms) else 0
+
+
+def repl_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    want = float(gate["repl_clean_frac_min"])
+    on = f" [{detail.get('host')}]" if detail.get("host") else ""
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    d, c = detail["detokenised"], detail["canonical"]
+    return [
+        row("tok.repl_clean_frac", round(d["rate"], 4), want, ">=",
+            f"{d['n'] - d['n_failed']}/{d['n']} gold proofs, decode(encode(p)), re-elaborated "
+            f"against their own BASE in their own declaration context{on}. On the legacy artifact "
+            f"this is 0/{d['n']} by construction — every newline is gone",
+            d["rate"] >= want),
+        # REPORT-ONLY, deliberately, and the reason is a finding rather than a concession.
+        # Expanding an abbreviated premise name is safe in TERM position and not everywhere: the
+        # lexer sees identifiers, and some of them are case-alternative labels in
+        # `induction … with | one => …`, structure-instance fields, or named arguments. Rewriting
+        # one of those to `Submonoid.one` produces `Invalid alternative name` — measured, not
+        # hypothesised. §5.3's pointer labels therefore need a POSITION-aware occurrence filter,
+        # which is S6's to build because S6 owns label construction; S5's job is to hand it this
+        # number and the mechanism instead of a silent assumption.
+        row("tok.repl_clean_canonical_frac", round(c["rate"], 4), "—", "report-only",
+            f"{c['n'] - c['n_failed']}/{c['n']} with every premise occurrence rewritten to its "
+            f"resolved full name — the text a pointer label renders back to. "
+            f"{detail['n_canonicalised']} of {detail['n']} proofs are changed by that rewrite. "
+            "The residue is not a tokenizer defect: an identifier in a NON-TERM position (a case "
+            "label, a structure field, a named argument) is not a premise reference, and expanding "
+            "it is what breaks. S6's label builder needs the position filter"),
+    ]
+
+
 def cmd_tok_path(args: argparse.Namespace) -> int:
     """Where a measurement pass writes. The `Makefile` asks this instead of spelling a directory."""
     cfg = load_host_config(args.host or None)
@@ -272,6 +418,24 @@ def main(argv: list[str] | None = None) -> int:
     rc.add_argument("--progress-every", type=int, default=0)
     rc.add_argument("--out", default="", help="output dir (default `tok-path roundtrip`)")
     rc.set_defaults(func=cmd_roundtrip_corpus)
+
+    ac = sub.add_parser("align-corpus", help="S5: span alignment, gold labels, the Ly tail")
+    ac.add_argument("--records", default="", help="S2's records.jsonl")
+    ac.add_argument("--deps", default="", help="S3's deps.jsonl")
+    ac.add_argument("--limit", type=int, default=0, help="stop after N blocks")
+    ac.add_argument("--out", default="", help="output dir (default `tok-path align`)")
+    ac.set_defaults(func=cmd_align_corpus)
+
+    s5 = sub.add_parser("s5-measure", help="the 200 gold proofs through the tokenizer, vs real Lean")
+    s5.add_argument("--gold", default="tests/fixtures/gold_oracle.jsonl")
+    s5.add_argument("--which", default="ms32k", choices=sorted(TRAINABLE))
+    s5.add_argument("--limit", type=int, default=0)
+    s5.add_argument("--rss-gb", type=float, default=6.0)
+    s5.add_argument("--names", default="", help="the name table from `scmd.lean.cli env-names`")
+    s5.add_argument("--recompute", action="store_true",
+                    help="re-derive the rows from the recorded verdicts; no Lean, no re-run")
+    s5.add_argument("--out", default="", help="output dir (default `tok-path repl`)")
+    s5.set_defaults(func=cmd_s5_measure)
 
     tp = sub.add_parser("tok-path", help="resolve a measurement dir (the Makefile uses this)")
     tp.add_argument("key", choices=sorted(MEASURE_DIRS))

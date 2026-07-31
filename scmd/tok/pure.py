@@ -45,6 +45,26 @@ class ArtifactShapeError(ValueError):
     """The artifact is not one this implementation can reproduce exactly."""
 
 
+def _trailing_delims(split: dict[str, Any]) -> str:
+    """Read `[;)⟩]$` back out of the artifact, refusing anything else.
+
+    The pattern is stored, not assumed, so a retrain with a different delimiter set works here with
+    no code change — and a pattern this class cannot reproduce raises instead of being approximated.
+    Approximating it would give a tokenisation that differs from the HF path on some inputs and
+    agrees on the ones anyone happens to test.
+    """
+    pat = (split.get("pattern") or {}).get("Regex", "")
+    if split.get("behavior") != "Isolated" or not (pat.startswith("[") and pat.endswith("]$")):
+        raise ArtifactShapeError(
+            f"Split(pattern={pat!r}, behavior={split.get('behavior')!r}) is not a trailing "
+            "character-class isolation; `PureTokenizer` reproduces only that shape exactly.")
+    inner = pat[1:-2]
+    if any(c in "\\^-" for c in inner):
+        raise ArtifactShapeError(f"character class {inner!r} needs regex semantics this does not "
+                                 "reproduce (escapes, negation or ranges)")
+    return inner
+
+
 @dataclass
 class PureTokenizer:
     """Stdlib-only encode/decode over an HF `tokenizer.json`.
@@ -56,9 +76,13 @@ class PureTokenizer:
     vocab: dict[str, int]
     ranks: dict[tuple[str, str], int]
     replacement: str
+    #: characters isolated when they END a pre-token. Empty for an artifact trained without the
+    #: Split stage; read from the artifact rather than hardcoded.
+    trailing_delims: str = ""
     codec: LayoutCodec = CODEC
     _inv: list[str] = field(default_factory=list, repr=False)
     _cache: dict[str, list[int]] = field(default_factory=dict, repr=False)
+    _sym_cache: dict[str, list[str]] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if not self._inv:
@@ -71,6 +95,14 @@ class PureTokenizer:
     def from_doc(cls, doc: dict[str, Any], *, vocab_size: int | None = None,
                  codec: LayoutCodec = CODEC) -> PureTokenizer:
         pre = doc.get("pre_tokenizer") or {}
+        delims = ""
+        if pre.get("type") == "Sequence":
+            parts = pre.get("pretokenizers") or []
+            if len(parts) != 2 or parts[1].get("type") != "Split":
+                raise ArtifactShapeError(
+                    "a Sequence pre_tokenizer is reproduced here only as Metaspace + one Split")
+            delims = _trailing_delims(parts[1])
+            pre = parts[0]
         if pre.get("type") != _SUPPORTED_PRE_TOKENIZER:
             raise ArtifactShapeError(
                 f"pre_tokenizer is {pre.get('type')!r}, not {_SUPPORTED_PRE_TOKENIZER!r}. The "
@@ -96,7 +128,7 @@ class PureTokenizer:
             a, b = (m[0], m[1]) if isinstance(m, (list, tuple)) else m.split(" ", 1)
             ranks[(a, b)] = i
         return cls(vocab=dict(model["vocab"]), ranks=ranks,
-                   replacement=pre.get("replacement", "▁"), codec=codec)
+                   replacement=pre.get("replacement", "▁"), trailing_delims=delims, codec=codec)
 
     @classmethod
     def from_artifact(cls, key: str, *, codec: LayoutCodec = CODEC) -> PureTokenizer:
@@ -113,23 +145,48 @@ class PureTokenizer:
     # ── pre-tokenisation ─────────────────────────────────────────────────────────────────────────
     def pre_tokenize(self, codec_text: str) -> list[str]:
         """Metaspace: space -> `▁`, and every `▁` opens a pre-token."""
+        return [w for w, _, _ in self.pre_tokenize_offsets(codec_text)]
+
+    def pre_tokenize_offsets(self, codec_text: str) -> list[tuple[str, int, int]]:
+        """`(word, start, end)` into the CODEC string.
+
+        The substitution is one character for one character, so a pre-token's offsets into the codec
+        string and into its own `▁`-spelled form are the same. That is what lets `align_spans` map a
+        tactic's character range onto token indices without re-deriving anything.
+        """
         r = self.replacement
-        out: list[str] = []
+        out: list[tuple[str, int, int]] = []
         cur = ""
-        for ch in codec_text:
+        start = 0
+        for i, ch in enumerate(codec_text):
             if ch == " " or ch == r:
                 if cur:
-                    out.append(cur)
-                cur = r
+                    out.append((cur, start, i))
+                cur, start = r, i
             else:
                 cur += ch
         if cur:
-            out.append(cur)
-        return out
+            out.append((cur, start, len(codec_text)))
+        if not self.trailing_delims:
+            return out
+        # `Split(behavior="isolated")` on a `$`-anchored class: ONE delimiter comes off the tail,
+        # and only when something precedes it. `▁simp))` becomes `▁simp)` + `)`, not three pieces —
+        # the anchor matches once and the remainder is not re-scanned. Asserted against the HF
+        # pre-tokenizer over every committed fixture rather than reasoned about here.
+        split: list[tuple[str, int, int]] = []
+        for word, a, b in out:
+            if len(word) > 1 and word[-1] in self.trailing_delims:
+                split.append((word[:-1], a, b - 1))
+                split.append((word[-1], b - 1, b))
+            else:
+                split.append((word, a, b))
+        return split
 
     # ── BPE ──────────────────────────────────────────────────────────────────────────────────────
-    def _bpe(self, word: str) -> list[int]:
-        hit = self._cache.get(word)
+    def _symbols(self, word: str) -> list[str]:
+        """The merged symbol sequence. Cached: Lean's effective word vocabulary is small and
+        heavily repeated, which is what keeps a pure-Python inner loop to minutes on the corpus."""
+        hit = self._sym_cache.get(word)
         if hit is not None:
             return hit
         syms = list(word)
@@ -144,7 +201,14 @@ class PureTokenizer:
                 break
             merged = syms[best] + syms[best + 1]
             syms[best:best + 2] = [merged]
-        ids = [self.vocab.get(s, UNK_ID) for s in syms]
+        self._sym_cache[word] = syms
+        return syms
+
+    def _bpe(self, word: str) -> list[int]:
+        hit = self._cache.get(word)
+        if hit is not None:
+            return hit
+        ids = [self.vocab.get(s, UNK_ID) for s in self._symbols(word)]
         self._cache[word] = ids
         return ids
 
@@ -154,6 +218,23 @@ class PureTokenizer:
         for w in self.pre_tokenize(codec_text):
             out.extend(self._bpe(w))
         return out
+
+    def encode_codec_with_offsets(self, codec_text: str) -> tuple[list[int], list[tuple[int, int]]]:
+        """Ids plus each token's `(start, end)` into the codec string. Parity-tested against HF.
+
+        Offsets tile the string with no gap and no overlap, which is what `align_spans` relies on:
+        a tactic's character range maps to the tokens whose ranges intersect it, and "the boundary
+        is exact" is then a comparison of two integers rather than a heuristic on text.
+        """
+        ids: list[int] = []
+        offs: list[tuple[int, int]] = []
+        for word, start, _end in self.pre_tokenize_offsets(codec_text):
+            at = start
+            for sym in self._symbols(word):
+                ids.append(self.vocab.get(sym, UNK_ID))
+                offs.append((at, at + len(sym)))
+                at += len(sym)
+        return ids, offs
 
     def decode_codec(self, ids: Sequence[int]) -> str:
         n = len(self._inv)

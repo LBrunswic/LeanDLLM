@@ -206,6 +206,9 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | replies (was WR-09)       |
 # | 7 | S3    | deps_mean_drift_max    | 0.40 -> 0.75        | 0.669    | 36.2% of v1's tokens are  |
 # |   |       |                        |                     |          | not proof text at all     |
+# | 8 | S4    | ms32k_chars_per_token  | 4.238 -> 4.0888     | 4.0888   | the PRE-TOKENIZER changed |
+# |   |       | ms16k_chars_per_token  | 3.941 -> 3.8206     | 3.8206   | at S5, so this measures a |
+# |   |       |                        |                     |          | different artifact        |
 #
 # Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`. Both are
 # justified in place — row 4's reasoning, that declaring a tier a stage cannot populate makes
@@ -221,6 +224,40 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # regression tripwire — which is what it now is — that is appropriately tight. It is no longer a
 # prediction, and the diagnostic weight moved to `deps_confirmed_frac_tactic_min`, which compares the
 # extractor to the ELABORATOR rather than to a defective baseline.
+#
+# ROW 8 IS A DIFFERENT KIND AGAIN, AND IT IS THE ONE MOST WORTH READING TWICE. 4.238 and 3.941 were
+# not contradicted: the codec-plus-Metaspace configuration they were written for reproduced them at
+# 4.2326 and 3.9370, inside the +/-0.01, and S4 shipped green on exactly that. They moved because S5
+# CHANGED THE TOKENIZER — the pre-tokenizer now isolates a pre-token-final `;`, `)` or `⟩` — so the
+# figure now describes a different artifact. A compression threshold cannot survive a change to the
+# thing being compressed, and the alternative (keep a target that no reachable configuration meets)
+# would have made the gate decorative.
+#
+# The trade was measured rather than argued, ten retrains on the same split, holdout chars/token
+# against span alignment on a 47,065-span corpus sample [m]:
+#
+#     pre-tokenizer          chars/tok 32k    delta    span alignment   separable
+#     none (S4 as shipped)      4.2326          —          0.9605          1.000
+#     isolate `;`               4.2259       -0.16%        0.9830          1.000
+#     isolate `;⟩`              4.2123       -0.48%        0.9887          1.000
+#     TRAILING `[;)⟩]$`         4.0888       -3.40%        0.9963  <-      1.000
+#     TRAILING `[;)⟩,]$`        4.0100       -5.26%        0.9982          1.000
+#     isolate `;)⟩`             4.0207       -5.00%        0.9978          1.000
+#     isolate `;)⟩,`            3.9486       -6.71%        0.9998          1.000
+#
+# Two things that decided it. FIRST, no configuration reaches `span_alignment_frac_min = 0.995`
+# without isolating a `)`, because 18% of the misses are a tactic ending immediately before one; and
+# `)` is the most common non-alphanumeric character in Lean, so isolating it everywhere costs 5.00%
+# while isolating only a pre-token-FINAL one costs 3.40% and reaches the gate anyway. The middle of
+# a pre-token is where nearly all the parens are and nearly none of the misses.
+#
+# SECOND, `span_separable_frac` is 1.000000 in every row, including the one that shipped — no tactic
+# ever shares a token with another tactic, so §6's "masked in full or kept intact" was never at
+# risk. The 3.40% buys exactness of the span boundary itself, not correctness of the masking, and
+# that is a defensible thing to buy and an expensive one: it is 3.40% of every sequence, on a
+# project whose C2 argument is about the token budget. It was chosen deliberately, with this table
+# in front of the decision, rather than by moving `span_alignment_frac_min` to whatever the first
+# measurement happened to produce.
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 
 [S3]
@@ -416,8 +453,12 @@ by verified pass@k at all, so S9 and everything downstream are blocked on an exa
 [S4.thresholds]
 legacy_chars_per_token = 4.8094   # §4 [m], +/- 0.005: must round to the published 4.81
 legacy_tol = 0.005
-ms32k_chars_per_token = 4.238
-ms16k_chars_per_token = 3.941
+# REVISED at S5, row 8 of the table above — the pre-tokenizer changed, so these describe a
+# different artifact than the 4.238 / 3.941 that were pre-registered for the codec-only one. Those
+# were MET (4.2326 / 3.9370, inside +/-0.01) before anything moved, and S4 shipped green on them;
+# the previous values are kept beside the new ones so the diff is a fact rather than a memory.
+ms32k_chars_per_token = 4.0888    # was 4.238 (codec + Metaspace only); measured 4.2326 there
+ms16k_chars_per_token = 3.8206    # was 3.941 (codec + Metaspace only); measured 3.9370 there
 new_tol = 0.01
 roundtrip_frac = 1.0              # all 182,250 proofs AND statements. Zero exceptions.
 unk_rate_max = 0.0
@@ -465,6 +506,36 @@ repl_clean_frac_min = 1.0         # 200 sampled real proofs, detokenised, must s
 span_alignment_frac_min = 0.995   # residue falls back to token masking and is COUNTED, not ignored
 render_exact_frac = 1.0
 ms16k_over_ly_frac_max = 0.02     # else Ly must be re-derived for the pilot before P2 (R6)
+
+# ADDED at S5, gated at 1.0 with no slack, and it is the weaker-looking of the two span rows only
+# on paper. `span_alignment_frac` asks whether a tactic's boundary lands on a token boundary;
+# THIS asks whether masking a tactic can disturb another one, which is what §6's "either masked in
+# full or kept intact" actually means. It held at 1.000000 before the trailing-delimiter split and
+# after it — no tactic in the antichain has ever shared a token with another tactic. Kept because
+# a future tokenizer change could break it without touching `span_alignment_frac`, and that failure
+# would be silent: masking would still look aligned and would still be wrong.
+span_separable_frac_min = 1.0
+
+# NOT a threshold, and recorded here because S6 inherits it.
+#
+# §5.3 gives a premise ONE slot serving every occurrence, so a pointer renders one string. mathlib
+# writes 48.5% of premise occurrences in abbreviated form [m], so the text a label renders back to
+# is the proof with those expanded to the resolved full name — which changes 69.1% of proofs [m].
+# Fully-qualified names always resolve in TERM position. `dep_occurrences` is textual, and an
+# identifier is not always a term:
+#
+#     induction hx using Submonoid.closure_induction with
+#     | one => use 0; simp
+#
+# `one` here is a case-alternative LABEL, `Submonoid.one` is genuinely in that theorem's dep set,
+# so the rewrite fires and Lean answers `Invalid alternative name`. Structure-instance fields and
+# named arguments have the same shape. `tok.repl_clean_canonical_frac` measures the rate over the
+# 200 gold proofs and is REPORT-ONLY: the fix is a position-aware occurrence filter, and it belongs
+# to S6 because S6 builds the labels. Gating it here would either block S5 on someone else's work
+# or invite a threshold chosen to fit whatever the first measurement produced.
+#
+# What S5 does gate is the string property — `render_exact_frac = 1.0`, every gold label sequence
+# rendering byte-identically to the canonical text it was built from, over all 196,929 blocks.
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S6]

@@ -80,13 +80,32 @@ ARTIFACTS: Final[dict[str, ArtifactSpec]] = {
 #: The two artifacts a model may be trained against. `legacy` is deliberately absent.
 TRAINABLE: Final[tuple[str, ...]] = ("ms32k", "ms16k")
 
+#: The delimiters split off a pre-token's TAIL, isolated after Metaspace.
+#:
+#: Measured at S5, and the reason is §6's masking. A tactic ends immediately before one of these
+#: often enough that BPE merges the two — `▁ext;`, `▁simp)`, `▁simp⟩` — and the tactic's span then
+#: ends one character inside its last token. Without this, span↔token alignment is 0.9609 against
+#: the pre-registered 0.995 [m].
+#:
+#: TRAILING, not everywhere, and that distinction is worth 1.6% of the corpus's tokens: isolating
+#: `)` unconditionally costs 5.00% and reaches 0.9978, isolating only a pre-token-final one costs
+#: 3.40% and reaches 0.9963. `)` is the most common non-alphanumeric character in Lean, so the
+#: middle of a pre-token is where nearly all of them are and nearly none of the misses are.
+#:
+#: The whole frontier is in `[S4.thresholds]`, because this is what moved §4's compression figure.
+TRAILING_DELIMS: Final[str] = ";)⟩"
+TRAILING_SPLIT_PATTERN: Final[str] = f"[{TRAILING_DELIMS}]$"
+
 #: Where M4's measurement passes write, under `$data_root/`. Same discipline as
 #: `scmd.lean.corpus.ARTIFACT_DIRS` and for the same reason (WR-21): one definition, and the
 #: `Makefile` asks `cli tok-path` rather than spelling one.
 TOK_SUBDIR: Final[str] = "tok"
 HOLDOUT_DIR: Final[str] = "holdout_v1"
 ROUNDTRIP_DIR: Final[str] = "roundtrip_v1"
-MEASURE_DIRS: Final[dict[str, str]] = {"holdout": HOLDOUT_DIR, "roundtrip": ROUNDTRIP_DIR}
+ALIGN_DIR: Final[str] = "align_v1"
+REPL_DIR: Final[str] = "repl_v1"
+MEASURE_DIRS: Final[dict[str, str]] = {"holdout": HOLDOUT_DIR, "roundtrip": ROUNDTRIP_DIR,
+                                       "align": ALIGN_DIR, "repl": REPL_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:

@@ -8,7 +8,7 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0, S0b, S1, S2, S3, S4 green. `reports/SCOREBOARD.md`
+Current state: **implementation in progress. S0, S0b, S1, S2, S3, S4, S5 green. `reports/SCOREBOARD.md`
 is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
@@ -21,22 +21,27 @@ close findings in the commit that carries the evidence, and re-audit with the **
 (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
 clause was really satisfied rather than merely claimed.
 
-**Next action: S5 — `align_spans`, `align_deps`, pure↔HF parity on the corpus, `render_proof` on all
-182,250 gold labels.**
+**Next action: S6 — M2's shards, splits and the F2 gate.** Its file split must be
+`scmd.tok.split.seed0_split` byte-identically, and its label builder inherits **GAP-M4-001**.
 
-S4 is done and **GAP-TOK-001 is closed**. `scmd/tok/artifacts/{ms32k,ms16k}/tokenizer.json` are
-committed beside a `CARD.json` recording the split, alphabet and holdout figures; `legacy/` is the
-read-only exhibit. Every figure **[m]**, re-derivable with `make tok-holdout` (no Lean toolchain) and
-`make tok-roundtrip` (node1 — it reads S2's `records.jsonl`):
+S4 and S5 are done and **GAP-TOK-001 is closed**. `scmd/tok/artifacts/{ms32k,ms16k}/tokenizer.json`
+are committed beside a `CARD.json` recording the split, alphabet and holdout figures; `legacy/` is
+the read-only exhibit. Every figure **[m]**, re-derivable with `make tok-holdout` (no Lean
+toolchain), `make tok-roundtrip` and `make tok-align` (node1 — they read S2's `records.jsonl`), and
+`make tok-repl` (a live REPL):
 
 | | legacy | ms32k | ms16k |
 |---|---|---|---|
-| chars/token, 408-file holdout | **4.8094** | **4.2326** | **3.9370** |
+| chars/token, 408-file holdout | **4.8094** | **4.0888** | **3.8206** |
 | holdout files recovered | **0 / 408** | 408 / 408 | 408 / 408 |
 | corpus texts recovered | — | **393,857 / 393,857** | **393,857 / 393,857** |
 | `<unk>` | — | 0 | 0 |
+| proofs above `Ly`=384 | — | 0.58% | 0.69% |
 
-Four things S4 learned that later stages must not rediscover:
+S5: span↔token alignment **0.9967**, separability **1.000000**, gold-label render **1.0** over
+196,929 blocks, and 200/200 gold proofs still verify after `decode(encode(p))`.
+
+Six things S4/S5 learned that later stages must not rediscover:
 
 - **A destructive pre-tokenizer cannot be fixed by adding a decoder.** `WhitespaceSplit` throws the
   separators away at ENCODE time. The layout has to become tokens: `↵<n>` for a newline plus its
@@ -51,8 +56,18 @@ Four things S4 learned that later stages must not rediscover:
 - **`sorted(glob.glob(...))` is not `sorted(Path.rglob(...))`.** `'.'` sorts before `'/'` as a
   character and after it as a boundary, so the two orders differ from index 12 of mathlib. Same
   8,169 files, same 7,761/408 sizes, and **34 of 408 holdout files different** once the seed-0
-  shuffle turns order into membership. `scmd.tok.split` is the one definition; S6's file split must
-  be byte-identical to it.
+  shuffle turns order into membership. `scmd.tok.split` is the one definition.
+- **Masking granularity cost 3.40% of the token budget, deliberately.** A tactic ends immediately
+  before `;`, `)` or `⟩` often enough that BPE merged the two and alignment was 0.9609. Nothing
+  reaches the pre-registered 0.995 without isolating `)`; isolating it *everywhere* costs 5.00% and
+  a pre-token-*final* one costs 3.40%. The whole ten-point frontier is in `[S4.thresholds]`. Note
+  `span_separable_frac` was **1.000000 before and after** — no tactic ever shared a token with
+  another tactic, so §6's masking was never at risk; the 3.40% buys boundary exactness, not
+  correctness.
+- **A pointer label cannot be made by substituting into a tokenisation.** `simp only [Set.mem_setOf]`
+  tokenises as `▁[Set.mem` + `_setOf]`: the premise shares tokens with both brackets. Labels are
+  built by cutting the codec string at the occurrence and encoding the pieces, which is also what
+  makes the render exact by construction.
 
 S3 is done. Its artifact is `$data_root/corpus/deps_v3/deps.jsonl` (one JSON line per module, every
 theorem's resolved `deps`), re-derivable with `python -m scmd.lean.cli deps-summary` and no Lean
@@ -149,7 +164,7 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 |---|---|
 | `scmd/common/` | paths, config, **frozen schemas**, rng, ids, logging. No heavy imports — `import scmd` must work on a bare interpreter. |
 | `scmd/lean/` | **M1** — the only module that talks to Lean. Nothing else may spawn `lake`/`lean`/`repl`. |
-| `scmd/tok/` | **M4** — artifacts, layout codec, encode/decode, pointer rendering, alignment. |
+| `scmd/tok/` | **M4** — artifacts, layout codec, encode/decode, pointer rendering, alignment. `pure.py` is a second implementation of encode/decode for node1 (no `tokenizers` there) and is parity-tested id-for-id against the HF path on every committed fixture. |
 | `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. |
 | `scmd/model/` | **M3** — architecture, objectives, samplers, repair. Never imports `scmd.lean`. |
 | `scmd/train/` | **M5** — loop, EMA, checkpoints, metric store, supervisor. |
@@ -181,11 +196,17 @@ The legacy artifact stays vendored read-only and is pinned by a NEGATIVE test in
 4.8094 chars/token and **0 of 408** holdout files recovered, so the defect stays measurable instead
 of becoming a paragraph.
 
-Three gaps remain, none blocking: **GAP-M1-002** and **GAP-M3-001** (both recorded in
-`reports/S0-M0-harness.md`; M1-002's ledger entry still reads `open` although `scmd/lean/tactics.py`
-implements the fix — the record was never updated at S2, and the next audit should settle it), and
-**GAP-F2-001**, whose 66.8%-fit figure S4 invalidated by retraining the artifact it was measured on.
-S6 re-measures it.
+Four gaps remain, none blocking. **GAP-M4-001** is the one S6 must act on: `dep_occurrences` matches
+a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
+case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
+and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The
+string property is unaffected (`render_exact_frac` 1.0 over 196,929 blocks); the fix is a
+position-aware occurrence filter, which belongs to S6 because S6 builds the labels.
+
+The rest: **GAP-M1-002** and **GAP-M3-001** (both in `reports/S0-M0-harness.md`; M1-002's ledger
+entry still reads `open` although `scmd/lean/tactics.py` implements the fix — the record was never
+updated at S2, and the next audit should settle it), and **GAP-F2-001**, whose 66.8%-fit figure S4
+invalidated by retraining the artifact it was measured on. S6 re-measures it.
 
 ### The three claims the project rests on
 
