@@ -856,10 +856,22 @@ what the model sees and what the verifier receives are separable with no new mac
 
 **The verification substrate is hypothesis-style** — `theorem τ (p₁ : β₁) … (p_K : β_K) : … := π`
 (v1.2, 2026-08-01). The premise the verifier sees IS the one the model was shown, so `paraphrase` is
-sound by construction; admissibility becomes structural rather than a lexer's job; and it is C1
-stated literally. The alternative, substituting the real name back before elaboration, leaves M1
-untouched but is unsound with `paraphrase`: the slot text and the substituted lemma differ
-syntactically, and `rw` cares about argument order.
+sound by construction, and it is C1 stated literally. The alternative, substituting the real name
+back before elaboration, leaves M1 untouched but is unsound with `paraphrase`: the slot text and the
+substituted lemma differ syntactically, and `rw` cares about argument order.
+
+**Two properties this choice was made on do not hold, both measured 2026-08-01** and pinned as
+probes (`references/lean/notes/hypothesis-style.md`). The claim that *admissibility becomes
+structural rather than a lexer's job* is **withdrawn**: a hypothesis-style proof can ignore every
+slot and cite the global constant, and Lean's only complaint is an unused-variable warning **[m]**.
+It cannot be otherwise — elaborating a slot's own type requires `import Mathlib`, which is the same
+scope that makes every mathlib lemma reachable by name — so §3's admissibility check stays exactly
+where it was. And **a hypothesis cannot be universe-polymorphic**: a universe parameter is rigid
+inside its own declaration, so the same premise applied at `Type 0` and at `Type 1` in one term
+elaborates cleanly as a global constant and fails as a binder **[m]**. A target whose gold proof
+needs that cannot be expressed in hypothesis style at all. **The rate is unmeasured**, it cannot be
+estimated from the rendering pass, and it is the measurement that would send the substrate back to
+substitute-back: the gold proofs re-elaborated against hypothesis-style targets.
 
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
