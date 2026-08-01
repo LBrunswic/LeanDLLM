@@ -134,10 +134,16 @@ def _obs_messages_no_pos(r: Any) -> dict[str, Any]:
 
 
 def _obs_counts(r: Any) -> dict[str, Any]:
-    """Only the shape. For probes where the QUESTION is whether it elaborates at all."""
+    """Only the shape. For probes where the QUESTION is whether it elaborates at all.
+
+    `n_warnings` is here for the probes whose claim is "warnings only, no error" — recording 64
+    identical unused-variable messages verbatim would be noise, but recording that there WERE 64
+    of them and zero errors is exactly the claim.
+    """
     return {
         "outcome": r.outcome.value,
         "n_errors": len(r.errors),
+        "n_warnings": len([m for m in r.messages if m.get("severity") == "warning"]),
         "n_infos": len(r.infos),
         "n_sorries": len(r.sorries),
     }
@@ -580,6 +586,97 @@ PROBES: Final[tuple[Probe, ...]] = (
             "  trivial"
         ),
         observe="messages_no_pos",
+    ),
+
+    # ── T: what a binder may legally be called (S7b's name randomiser) ──────────────────────────
+
+    Probe(
+        id="T-a-dotted-name-is-not-a-binder",
+        note="binder-names",
+        asks="Is a dotted identifier (`Foo.bar`) a legal binder name? (S3's rule read backwards)",
+        source="theorem scmd_probe_dotted_binder (Foo.bar : Nat) : True := trivial",
+        observe="messages",
+    ),
+    Probe(
+        id="T-a-keyword-is-not-a-binder",
+        note="binder-names",
+        asks="Is a Lean keyword (`from`, `at`, `have`) a legal binder name?",
+        source=(
+            "theorem scmd_probe_kw_from (from : Nat) : True := trivial\n"
+            "theorem scmd_probe_kw_at (at : Nat) : True := trivial\n"
+            "theorem scmd_probe_kw_have (have : Nat) : True := trivial"
+        ),
+        observe="messages",
+    ),
+    # The pair below is one claim in two halves. The binder's type is chosen so that only the LOCAL
+    # reading closes the goal: the global `add_comm` is commutativity over an `AddCommMagma` and can
+    # prove neither `x + 0 = x` directly nor survive `simp only` here, so a clean outcome IS the
+    # observation that the binder shadowed it. `trace_state` records the resolved type verbatim.
+    Probe(
+        id="T-a-binder-shadows-the-global-lemma",
+        note="binder-names",
+        asks="Does a binder named after a mathlib lemma shadow it for `exact` and `simp` alike?",
+        source=(
+            "theorem scmd_probe_shadow (add_comm : ∀ (n : Nat), n + 0 = n) (x : Nat) :\n"
+            "    x + 0 = x := by\n"
+            "  have h := add_comm\n"
+            "  trace_state\n"
+            "  exact h x\n"
+            "theorem scmd_probe_shadow_simp (add_comm : ∀ (n : Nat), n + 0 = n) (x : Nat) :\n"
+            "    x + 0 = x := by simp only [add_comm]"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-shadowing-under-open-is-not-ambiguous",
+        note="binder-names",
+        asks="When an `open` scope supplies the same name, does the binder win or is it ambiguous?",
+        source=(
+            "namespace ScmdShadowNs\n"
+            "theorem scmd_shadow_fact : True := trivial\n"
+            "end ScmdShadowNs\n"
+            "open ScmdShadowNs in\n"
+            "theorem scmd_probe_shadow_open (scmd_shadow_fact : 1 + 1 = 2) : 1 + 1 = 2 :=\n"
+            "  scmd_shadow_fact"
+        ),
+        observe="messages_no_pos",
+    ),
+
+    # ── K: hypothesis-style, continued — the substrate's remaining unprobed assumptions ─────────
+
+    # The type `0 ≤ Fintype.card α` forces instance synthesis for `Fintype α`, `α` is a variable so
+    # no global instance can answer, and the ONLY candidate is the binder. The `#check` under
+    # `pp.explicit` records WHICH term filled the instance argument (`@Fintype.card α p`), so the
+    # reply shows the mechanism rather than leaving a clean outcome to be interpreted. The design
+    # expectation was the opposite — that only `[inst : …]` binders join the local instance set —
+    # and the probe refuted it, which is why the id states the measured fact.
+    Probe(
+        id="K-an-explicit-class-binder-is-a-local-instance",
+        note="hypothesis-style",
+        asks="Is a class-typed premise usable when presented as an EXPLICIT binder `(p : C α)`?",
+        source=(
+            "theorem scmd_probe_inst_explicit {α : Type} (p : Fintype α) :\n"
+            "    0 ≤ Fintype.card α := Nat.zero_le _\n"
+            "theorem scmd_probe_inst_implicit {α : Type} [inst : Fintype α] :\n"
+            "    0 ≤ Fintype.card α := Nat.zero_le _\n"
+            "set_option pp.explicit true in\n"
+            "#check @scmd_probe_inst_explicit"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-sixty-four-unused-binders-are-warnings-only",
+        note="hypothesis-style",
+        asks="Do K_MAX = 64 unused slots elaborate without error under mathlib's own option set?",
+        source=(
+            "set_option autoImplicit false\n"
+            "set_option maxSynthPendingDepth 3\n"
+            "set_option pp.unicode.fun true\n"
+            "theorem scmd_probe_many_binders "
+            + " ".join(f"(p{i} : {i} + 0 = {i})" for i in range(64))
+            + " : True := trivial"
+        ),
+        observe="counts",
     ),
 )
 

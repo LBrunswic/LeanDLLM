@@ -47,7 +47,7 @@ log records).
 | [kernel-and-axioms](notes/kernel-and-axioms.md) | `verify.py`'s `axioms_ok`; `AMBIENT_V1.axioms` | `K-native-decide-axioms`, `K-sorry-axioms` |
 | [sufficiency-source-vs-kernel](notes/sufficiency-source-vs-kernel.md) | **R7**, §3's guarantee, R1/R3's reading | `K-print-axioms-is-not-a-constant-closure`, `K-theorem-values-are-opaque-by-default`, `K-elaborator-introduces-unwritten-constants` |
 | [ambient-reach](notes/ambient-reach.md) | §3's `A`; **R3**; `canon.py` | `K-default-simp-set-size`, `K-decide-constant-use` |
-| [hypothesis-style](notes/hypothesis-style.md) | **S7b's substrate** — `paraphrase`, §3's admissibility, R1 | `K-hypothesis-universes-are-rigid`, `K-a-global-premise-is-polymorphic`, `K-mathlib-is-in-scope-so-admissibility-is-not-structural` |
+| [hypothesis-style](notes/hypothesis-style.md) | **S7b's substrate** — `paraphrase`, §3's admissibility, R1 | `K-hypothesis-universes-are-rigid`, `K-a-global-premise-is-polymorphic`, `K-mathlib-is-in-scope-so-admissibility-is-not-structural`, `K-an-explicit-class-binder-is-a-local-instance`, `K-sixty-four-unused-binders-are-warnings-only` |
 
 ### E — environment and declarations
 
@@ -64,6 +64,7 @@ log records).
 | [infotrees](notes/infotrees.md) | S2's extraction; **GAP-M4-001**; GAP-M1-002 | `T-infotree-original-drops-roots`, `T-infotree-full-keeps-roots`, `T-tactic-spans-are-nested` |
 | [tactic-framework](notes/tactic-framework.md) | S7's battery; `canon.py`; S15's repair | `T-unknown-tactic-is-a-parse-error`, `T-first-commits-on-progress`, `T-simp-alone-cannot-close-it`, `T-first-with-done-backtracks` |
 | [pretty-printing](notes/pretty-printing.md) | **GAP-M2-006** — `scmd/lean/hypo.py`; GAP-M2-001's render decision | `T-pp-is-namespace-relative`, `T-pp-proofs-elides-to-an-unparseable-marker`, `T-pp-omits-binder-types-it-thinks-are-inferable`, `T-pp-sanitizes-shadowed-names-with-a-dagger` |
+| [binder-names](notes/binder-names.md) | **S7b's name randomiser** — the `paraphrase.py` contract's legality rules; GAP-M2-003's fix-shape; L-6 | `T-a-dotted-name-is-not-a-binder`, `T-a-keyword-is-not-a-binder`, `T-a-binder-shadows-the-global-lemma`, `T-shadowing-under-open-is-not-ambiguous` |
 
 ### N — mathlib conventions
 
@@ -72,7 +73,7 @@ log records).
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
 
-## The eight findings these passes produced
+## The ten findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe:
 
@@ -104,6 +105,17 @@ Facts nothing in the repo recorded before, each with its probe:
    cite the global constant; the only complaint is an unused-variable warning. The slot's type has
    to be elaborated, which needs `import Mathlib`, which is the same scope that makes every mathlib
    lemma reachable by name. `verify.py`'s admissibility stage is not retired (`hypothesis-style`).
+
+9. **A binder that collides with a mathlib lemma silently shadows it — for `exact` and for `simp`
+   alike, with no warning and no ambiguity even under `open`.** Lean will never flag a generated
+   slot name that collides with a constant, so the randomiser's no-collision check has to be its
+   own, against the environment's name table (`binder-names`). The legality rules Lean *does*
+   enforce: a dotted name is refused by the elaborator ("must be atomic"), a keyword by the parser.
+
+10. **An explicit binder of class type IS a local instance.** The design expected only `[inst : …]`
+    binders to join the instance set; measured, `(p : Fintype α)` fills `Fintype.card α`'s instance
+    argument with `p`. An instance premise in an ordinary slot works, and GAP-M2-008 has one less
+    failure mode to bucket (`hypothesis-style`).
 
 Open questions, including the two that could change a shipped behaviour, are in
 [OPEN.md](OPEN.md).

@@ -1,5 +1,5 @@
 {
- "n_probes": 29,
+ "n_probes": 35,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -90,6 +90,20 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "K-an-explicit-class-binder-is-a-local-instance": {
+   "messages": [
+    {
+     "data": "@scmd_probe_inst_explicit : ∀ {α : Type} (p : Fintype α),\n  @LE.le Nat instLENat (@OfNat.ofNat Nat (nat_lit 0) (instOfNatNat (nat_lit 0))) (@Fintype.card α p)",
+     "pos": {
+      "column": 0,
+      "line": 6
+     },
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
   "K-decide-constant-use": {
    "messages": [
     {
@@ -160,6 +174,13 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "K-sixty-four-unused-binders-are-warnings-only": {
+   "n_errors": 0,
+   "n_infos": 0,
+   "n_sorries": 0,
+   "n_warnings": 64,
+   "outcome": "clean"
+  },
   "K-sorry-axioms": {
    "messages": [
     {
@@ -183,6 +204,60 @@
    ],
    "n_sorries": 0,
    "outcome": "clean"
+  },
+  "T-a-binder-shadows-the-global-lemma": {
+   "messages": [
+    {
+     "data": "add_comm : ∀ (n : ℕ), n + 0 = n\nx : ℕ\nh : ∀ (n : ℕ), n + 0 = n\n⊢ x + 0 = x",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-a-dotted-name-is-not-a-binder": {
+   "messages": [
+    {
+     "data": "invalid binder name `Foo.bar`, it must be atomic",
+     "pos": {
+      "column": 34,
+      "line": 1
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "T-a-keyword-is-not-a-binder": {
+   "messages": [
+    {
+     "data": "unexpected token 'from'; expected '_' or identifier",
+     "pos": {
+      "column": 28,
+      "line": 1
+     },
+     "severity": "error"
+    },
+    {
+     "data": "unexpected token 'at'; expected '_' or identifier",
+     "pos": {
+      "column": 26,
+      "line": 2
+     },
+     "severity": "error"
+    },
+    {
+     "data": "unexpected token 'have'; expected '_' or identifier",
+     "pos": {
+      "column": 28,
+      "line": 3
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
   },
   "T-first-commits-on-progress": {
    "messages": [
@@ -295,6 +370,11 @@
      "severity": "info"
     }
    ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-shadowing-under-open-is-not-ambiguous": {
+   "messages": [],
    "n_sorries": 0,
    "outcome": "clean"
   },
@@ -426,6 +506,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "5565cce2bddcdbc5994f9b6f8372ba5b9bd4eb1123a5c7cc0f612b726c423dda",
+ "registry_digest": "fb9488691f2d470773545043836fa533ecd339d02f89b7788caf037c51337d09",
  "schema": "lean_probes/1"
 }

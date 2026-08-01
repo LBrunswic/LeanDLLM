@@ -3,7 +3,10 @@
 **Consumer:** S7b's verification substrate, decided 2026-08-01 on the principle *"I favor sound
 solutions"*. An instance is written as one declaration, `theorem τ (p₁ : β₁) … (p_K : β_K) : target
 := π`, so every `BASE` slot becomes a binder. Two of the three properties that decision was taken on
-survive contact with Lean; the third does not, and one cost was not on the list at all.
+survive contact with Lean; the third does not, and one cost was not on the list at all. A second
+probe pass (2026-08-01, with the randomiser review) settled two more of the substrate's assumptions:
+an expected failure mode that turns out not to exist, and the bulk cost of unused slots, confirmed
+benign.
 
 ## The claim that motivated it, and which still holds
 
@@ -74,7 +77,43 @@ What hypothesis-style *does* make structural is narrower and still worth having:
 now guaranteed to be a well-formed type in the verifier's scope, because it would not elaborate
 otherwise. That is the property GAP-M2-006 is about.
 
-## And the one that holds trivially
+## An instance premise in an explicit binder WORKS — the design expectation was wrong
+
+The redesign assumed that a premise whose statement is a class instance — `Fintype α`,
+`Decidable p` — would be dead weight in an explicit slot: only `[inst : …]` binders were expected
+to join the local instance set, making "instance resolution through a binder" a failure mode to
+measure at GAP-M2-008. `K-an-explicit-class-binder-is-a-local-instance` refutes it:
+
+```lean
+theorem scmd_probe_inst_explicit {α : Type} (p : Fintype α) :
+    0 ≤ Fintype.card α := Nat.zero_le _
+```
+
+`α` is a variable, so no global instance can answer, and the declaration is **clean** — no error
+and no unused-variable warning, because `p` was consumed. The `pp.explicit` re-print removes any
+doubt about the mechanism:
+
+```
+@scmd_probe_inst_explicit : ∀ {α : Type} (p : Fintype α),
+  @LE.le Nat instLENat (@OfNat.ofNat Nat (nat_lit 0) (instOfNatNat (nat_lit 0))) (@Fintype.card α p)
+```
+
+`@Fintype.card α p` — synthesis filled the instance argument with the explicit binder. **Lean adds
+every local hypothesis whose type is a class to the local instance set, whatever its bracket.** Two
+consequences: `hypo.py` does not need to detect class-typed premises and render them
+instance-implicit, and GAP-M2-008's measurement has one less failure mode to bucket — a gold proof
+that needs a premise *as an instance* gets it from an ordinary slot. The rigid-universe cost above
+is unaffected; a class-typed hypothesis is exactly as monomorphic as any other.
+
+## K_MAX unused slots cost warnings, never an error
+
+An instance at `K = 64` with mean `|deps|` 2.6 leaves ~61 slots unused by the gold proof.
+`K-sixty-four-unused-binders-are-warnings-only` elaborates a theorem with 64 unused hypothesis
+binders under mathlib's own option set (`autoImplicit false`, `maxSynthPendingDepth 3`,
+`pp.unicode.fun true` — the three `scmd/lean/env_cache.py` re-applies): outcome **clean, 0 errors,
+64 warnings** — one `unusedVariables` linter message per slot, and nothing else. So `verify.py`'s
+`clean()` (no errors, no sorries) is unaffected by slot count, and the warning volume is a property
+to expect in REPL replies at scale, not a symptom.
 
 K premises from K different files are simultaneously well-formed in one scope — 8/8 at each of
 K = 8, 16, 32 and 59 over the committed fixture **[m]**. Universe *name* collisions across slots are
