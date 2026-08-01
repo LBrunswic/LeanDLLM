@@ -634,6 +634,7 @@ def cmd_hypo_joint(args: argparse.Namespace) -> int:
     for e, c in sorted(errs.items(), key=lambda kv: -kv[1])[:6]:
         print(f"      {c:4d}x {e}")
     if args.write:
+        Path(args.write).parent.mkdir(parents=True, exist_ok=True)
         Path(args.write).write_text(json.dumps(
             {"k": args.k, "groups": args.groups, "joint_ok": ok,
              "joint_frac": round(ok / max(1, args.groups), 6), "name_collisions": shared,

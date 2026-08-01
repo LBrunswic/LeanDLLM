@@ -100,7 +100,21 @@ The collision is universe variables — mathlib's printer names them `u_1, u_2, 
 two slots both say `Type u_1` while meaning different universes, and a single shared `universe u_1`
 silently identifies them. `renumber_universes` gives each slot its own, rewriting **only inside
 universe positions** (a `Type`/`Sort` argument or a `.{…}` blob) so a term variable that happens to
-be called `u` is not touched. `joint_scope` then builds the declaration the verifier would.
+be called `u` is not touched — `WeierstrassCurve.VariableChange.mk.inj` binds `{u_1 : Rˣ}` beside
+`Type u_1`, and a name-based rename would rewrite both. `joint_scope` then builds the declaration
+the verifier would.
+
+What that check is NOT is a test of the renumbering: a shared `universe` line elaborates too, 8/8 at
+every K tried, because the collision costs *generality* and not well-formedness and `True := trivial`
+uses no hypothesis. The renumbering is justified by `references/lean/notes/hypothesis-style.md`, and
+the string property is asserted directly in `tests/integration/test_int_data_hyp.py` rather than
+inferred from a green elaboration.
+
+Two things the gate did catch, both in the level scanner and both invisible to a 59-premise fixture:
+`Sort` matched inside `pqr.SortedLE` (331 of 109,344 renderings renamed `edLE`), and `\\([^()]*\\)`
+cannot span `Type (max (max u_2 u_3) u_1)` — `Action`'s real type — which left three universes
+undeclared and rejected 8 premises outright. `_level_spans` is a scanner with a depth counter for
+that reason, and both callers read its spans rather than re-deriving them.
 """
 
 from __future__ import annotations
