@@ -102,3 +102,37 @@ def test_the_row_round_trips_through_the_dataclass(rows):
     for r in rows:
         h = HypRendering.from_dict(r)
         assert {k: v for k, v in h.as_dict().items()} == {k: r[k] for k in h.as_dict()}
+
+
+def test_every_fixture_rendering_reaches_a_base_slot_through_the_hyp_route(rows):
+    """GAP-M2-001's join against the committed bank sample: a bank-sourced dep no longer drops the
+    block, and the slot text is `name : <hyp_type>` byte for byte — `render_premise(style=HYP)`,
+    never `SOURCE`, whose `_from_source` deletes a leading token and would mangle a binder type."""
+    from scmd.data.build import BuildStats, build_examples
+    from scmd.data.shard import ShardGeometry
+
+    class Tok:
+        vocab_size = 16384
+
+        def encode(self, text):
+            return [ord(c) % 512 for c in text]
+
+        def encode_codec(self, codec_text):
+            return [ord(c) % 512 for c in codec_text]
+
+    bank = {r["name"]: r["hyp_type"] for r in rows}
+    blocks = [{"full_name": f"Scmd.t{i}", "proof_source": "by exact trivial",
+               "pp_type": "True", "stmt_source": f"theorem t{i} : True"}
+              for i in range(len(rows))]
+    deps_by_name = {f"Scmd.t{i}": [r["name"]] for i, r in enumerate(rows)}
+    st = BuildStats()
+    out = list(build_examples(iter(blocks), deps_by_name=deps_by_name, types={}, tokenizer=Tok(),
+                              geom=ShardGeometry(vocab_size=16384), stats=st, hyp_types=bank))
+    assert len(out) == len(rows) == st.n_recovered_via_bank
+    assert st.n_unrenderable_premise == 0
+    for ex, r in zip(out, rows):
+        want = render_premise(r["name"], r["hyp_type"], style=HYP)
+        got = ex.premises[0]
+        # Slots are budgeted: compare against the same truncation the builder applies.
+        assert got == Tok().encode(want)[:len(got)] and len(got) <= ShardGeometry(16384).lp
+        assert want.startswith(f"{r['name']} : ")

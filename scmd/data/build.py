@@ -16,8 +16,15 @@ an example is not emitted, each counted separately because they say different th
     K=64 coverage 0.99985, and the `|deps| > K` policy §7 asks to be pinned. Pinned here: excluded,
     never truncated. Truncating would emit an example whose sufficiency guarantee is false, which is
     the one thing §3 promises.
-  * **unrenderable premise** — a dep M1 resolved to a name S2 has no declaration record for, so
-    there is no type to put in a slot. 9,328 of 110,181 cited premises [m].
+  * **unrenderable premise** — a dep M1 resolved to a name NEITHER S2's records NOR the hypothesis
+    bank can put a type in a slot for. 9,328 of 110,181 cited premises had no S2 record [m]
+    (GAP-M2-001); S7b's `hypo-bank` pass rendered 9,263 of them = 0.9930 [m] as VERIFIED binder
+    types, and `build_examples` consults that bank as the fallback — so this drop reason now counts
+    only the residue (the 65 `CategoryTheory` universe-metavariable failures, plus any dep of a
+    block built without a bank). A bank-sourced type is routed through `render_premise(style=HYP)`
+    and NEVER through `SOURCE`: `_from_source` deletes the leading token up to the first whitespace
+    or binder opener, which turns `∀ (a b : ℕ), …` into `(a b : ℕ), …` — the recorded GAP-M2-001
+    design decision, pinned by `tests/unit/test_data_build_join.py`.
   * **over Ly / over Lt** — the proof or the target does not fit its budget. R6 tracks the proof
     tail; §5.2's Lt=128 covers p99=89.
   * **uncodable** — text the layout codec refuses. Zero on this corpus, kept because zero measured
@@ -36,7 +43,7 @@ from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from scmd.common.ids import corpus_id as _corpus_id
 from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY
-from scmd.data.premise import SOURCE, render_premise
+from scmd.data.premise import HYP, SOURCE, render_premise
 from scmd.data.shard import Example, Manifest, ShardGeometry
 from scmd.tok.align import canonical_text, dep_occurrences, gold_labels
 from scmd.tok.codec import CODEC
@@ -59,6 +66,12 @@ class BuildStats:
     n_label_error: int = 0
     n_premise_truncated: int = 0
     n_deps_total: int = 0
+    #: GAP-M2-001's join, counted. `n_recovered_via_bank` is EMITTED examples that carry at least
+    #: one bank-sourced slot — each one is a block the pre-join builder dropped as unrenderable.
+    #: `n_bank_premises` is DISTINCT premises rendered from the bank (cache misses), the numerator
+    #: against the bank's 9,263.
+    n_recovered_via_bank: int = 0
+    n_bank_premises: int = 0
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -87,10 +100,17 @@ def target_text(decl: Mapping[str, Any]) -> str:
 
 def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping[str, Sequence[str]],
                    types: Mapping[str, tuple[str, str]], tokenizer: Any, geom: ShardGeometry,
-                   stats: BuildStats,
+                   stats: BuildStats, hyp_types: Mapping[str, str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
-    """One example per parsed block that can be presented in full. Streams; holds no corpus."""
+    """One example per parsed block that can be presented in full. Streams; holds no corpus.
+
+    `hyp_types` is the hypothesis bank (`scmd.lean.hypo.load_bank`, reduced to `name -> hyp_type`),
+    consulted only where S2's `types` has no record — GAP-M2-001's join. S2's record keeps
+    precedence because `SOURCE` is the rendering the corpus was measured and gated under; the bank
+    fills the 9,328-name hole, it does not re-render the premises that never had one.
+    """
     premise_cache: dict[str, list[int]] = {}
+    bank = hyp_types or {}
     for decl in blocks:
         stats.n_blocks += 1
         if on_progress and stats.n_blocks % 20000 == 0:
@@ -102,11 +122,12 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if len(deps) > geom.k_max:
             stats.n_over_kmax += 1
             continue
-        missing = [d for d in deps if d not in types]
+        missing = [d for d in deps if d not in types and d not in bank]
         if missing:
             stats.n_unrenderable_premise += 1
             _note(stats, name, f"no type record for {missing[0]!r}")
             continue
+        uses_bank = any(d not in types for d in deps)
         tgt_text = target_text(decl)
         try:
             CODEC.check(proof)
@@ -134,6 +155,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             continue
 
         premises = []
+        bad_bank_type = False
         for d in deps:
             # Memoised across the whole build: 474,740 dep-set memberships over 100,853 distinct
             # premises, so four in five renderings are repeats. The slot text depends on the
@@ -141,9 +163,28 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             # serves every occurrence, showing up here as a cache that is simply correct.
             toks = premise_cache.get(d)
             if toks is None:
-                pp, src = types[d]
-                toks = list(tokenizer.encode(render_premise(d, pp, style=SOURCE,
-                                                            stmt_source=src)))
+                rec = types.get(d)
+                if rec is not None:
+                    pp, src = rec
+                    text = render_premise(d, pp, style=SOURCE, stmt_source=src)
+                else:
+                    # GAP-M2-001's join. A bank type is an ALREADY-RENDERED binder type that Lean
+                    # verified re-elaborates to the premise's own type, so it goes through `HYP` —
+                    # never through `SOURCE`, whose `_from_source` deletes a leading token and
+                    # would mangle it (`∀ (a b : ℕ), …` -> `(a b : ℕ), …`).
+                    try:
+                        text = render_premise(d, bank[d], style=HYP)
+                    except ValueError as exc:
+                        # A bank row the slot renderer refuses (`⋯`, `✝`, empty) should not exist —
+                        # the bank is verified — but if one arrives, the block is dropped for the
+                        # same reason and with the same counter an absent record earns: there is
+                        # no honest slot text for it.
+                        stats.n_unrenderable_premise += 1
+                        _note(stats, name, f"bank type refused for {d!r}: {exc}")
+                        bad_bank_type = True
+                        break
+                    stats.n_bank_premises += 1
+                toks = list(tokenizer.encode(text))
                 premise_cache[d] = toks
             if len(toks) > geom.lp:
                 # TRUNCATED, not dropped: §5.2's Lp is a budget and 7.2% of premises exceed it even
@@ -153,9 +194,13 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 toks = toks[:geom.lp]
                 stats.n_premise_truncated += 1
             premises.append(toks)
+        if bad_bank_type:
+            continue
 
         if not deps:
             stats.n_no_deps += 1
+        if uses_bank:
+            stats.n_recovered_via_bank += 1
         stats.n_emitted += 1
         yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps)
 
@@ -192,14 +237,22 @@ def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geo
                     n_examples=0, split=split, seed=seed, extra=dict(build_config))
 
 
-def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE) -> dict[str, Any]:
+def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
+                    hyp_bank_sha: str = "") -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
     every premise slot in every example; a corpus built one way is not the corpus built the other.
+    `hyp_bank_sha` (GAP-M2-001) is in here for the same reason, and only when a bank was joined:
+    the bank decides which blocks exist and what ~9k slots say, so two builds against different
+    bank bytes are different corpora — while a build with no bank keeps the S6 config
+    byte-identical, which is what keeps `corpus_id 6776fcb5c8fd4521` re-derivable.
     """
-    return {"lp": geom.lp, "lt": geom.lt, "ly": geom.ly, "k_max": geom.k_max,
-            "premise_style": premise_style, "labels": "dep_indexed_v1"}
+    cfg: dict[str, Any] = {"lp": geom.lp, "lt": geom.lt, "ly": geom.ly, "k_max": geom.k_max,
+                           "premise_style": premise_style, "labels": "dep_indexed_v1"}
+    if hyp_bank_sha:
+        cfg["hyp_bank_sha"] = hyp_bank_sha
+    return cfg
 
 
 def write_splits(out_dir: str | Path, splits: Sequence[Any]) -> dict[str, Any]:

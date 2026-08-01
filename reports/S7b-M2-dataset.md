@@ -1,6 +1,6 @@
 # S7b · M2 (dataset) — v1.2 distractors: hypothesis-style substrate, paraphrase-as-gold, randomised slot names
 
-**Status: green** · evidence_id `bdf4b603907bb94e` · git `fccf6a802b3f` (parent of the commit carrying this report)
+**Status: green** · evidence_id `d85324ee056f38e2` · git `fccf6a802b3f` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 

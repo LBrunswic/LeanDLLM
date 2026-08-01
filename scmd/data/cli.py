@@ -1206,6 +1206,28 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(f"deps {len(deps_by_name)} declarations, {len(types)} renderable premises",
           file=sys.stderr, flush=True)
 
+    # GAP-M2-001's join: consult the hypothesis bank as well as S2's records before dropping a
+    # block. An EXPLICIT --hypo-bank that does not exist is a hard error; the default location is
+    # consulted when present and reported either way, so a build without the bank says so instead
+    # of silently producing the smaller corpus.
+    bank: dict[str, str] = {}
+    bank_sha = ""
+    bank_path = Path(args.hypo_bank) if args.hypo_bank else \
+        corpus / ARTIFACT_DIRS["hypo"] / "hypo.jsonl"
+    if not args.no_hypo_bank:
+        if args.hypo_bank and not bank_path.is_file():
+            raise SystemExit(f"missing input: {bank_path} (--hypo-bank named it explicitly)")
+        if bank_path.is_file():
+            import hashlib
+            from scmd.lean.hypo import load_bank
+            bank = {n: r.hyp_type for n, r in load_bank(bank_path).items()}
+            bank_sha = hashlib.sha256(bank_path.read_bytes()).hexdigest()
+            print(f"hypo bank {bank_path}: {len(bank)} verified binder types "
+                  f"(sha256 {bank_sha[:16]})", file=sys.stderr, flush=True)
+        else:
+            print(f"no hypo bank at {bank_path} — building WITHOUT the GAP-M2-001 join",
+                  file=sys.stderr, flush=True)
+
     if args.pure:
         from scmd.tok.pure import PureTokenizer
         tok = PureTokenizer.from_artifact(args.which)
@@ -1213,7 +1235,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
     geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size)
-    cfgd = build_config_of(geom)
+    cfgd = build_config_of(geom, hyp_bank_sha=bank_sha)
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
                          build_config=cfgd)
@@ -1225,6 +1247,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         blocks = itertools.islice(blocks, args.limit)
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
+        hyp_types=bank or None,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
 
@@ -1263,6 +1286,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     detail: dict[str, Any] = {
         "host": cfg.name, "out": str(out_dir), "which": args.which,
         "corpus_id": man.corpus_id, "tokenizer_id": man.tokenizer_id,
+        "hypo_bank": str(bank_path) if bank else "", "hypo_bank_sha": bank_sha,
+        "n_bank_names": len(bank),
         "n_examples": man.n_examples, "build": st.as_dict(),
         "splits": doc["splits"], "sufficiency_violations": suff[:20],
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
@@ -1414,6 +1439,11 @@ def main(argv: list[str] | None = None) -> int:
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)
     bd.add_argument("--out", default="")
+    bd.add_argument("--hypo-bank", default="",
+                    help="S7b's hypo.jsonl (GAP-M2-001's join); default: the standard location "
+                         "under corpus_root, consulted when present")
+    bd.add_argument("--no-hypo-bank", action="store_true",
+                    help="build without the bank even where one exists (the pre-join S6 corpus)")
     bd.set_defaults(func=cmd_build)
 
     bm = sub.add_parser("bm25", help="S7: the k1/b sweep, the gap, and the exclusion gate")

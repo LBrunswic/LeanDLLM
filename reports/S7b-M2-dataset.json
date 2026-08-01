@@ -1,5 +1,5 @@
 {
-  "evidence_id": "bdf4b603907bb94e",
+  "evidence_id": "d85324ee056f38e2",
   "gaps": [
     {
       "blocks": [],
@@ -41,12 +41,12 @@
     },
     {
       "blocks": [],
-      "fix": "The types exist; what remains is to USE them, and that is a corpus rebuild rather than a measurement. `scmd/data/build.py` currently joins premises against S2's `records.jsonl` and drops a block when any resolved dependency has no `pp_type`; the join has to consult the hypothesis bank as well. Two things this does NOT settle: the rebuild is blocked behind the same `Lp` decision GAP-M2-007 hands to \u00a75.2, and the 17.8% recovery is an upper bound \u2014 a block is only recovered if EVERY one of its dependencies renders, which is a conjunction over the dep set and not a per-premise rate.",
+      "fix": "The types exist and the join now USES them (2026-08-01): `scmd/data/build.py` consults the bank wherever S2's records carry no `pp_type`, routes a bank-sourced slot through `render_premise(style=HYP)` \u2014 never through `SOURCE`, whose `_from_source` deletes a leading token and would mangle a binder type \u2014 counts what it did (`n_recovered_via_bank`, `n_bank_premises`), and folds the bank's sha256 into `corpus_id`, so a joined corpus cannot be mistaken for the committed 6776fcb5c8fd4521. Counted by streaming records/deps/bank: 34,836 of the 34,978 dropped blocks (0.99594) have every missing dep in the bank [hyperlolipop, informational]. Two things this does NOT settle: the rebuild is blocked behind the same `Lp` decision GAP-M2-007 hands to \u00a75.2, and that count is an upper bound \u2014 a recovered block can still drop for over-Ly/Lt or a label error, so the authoritative figure is the rebuild's `shard.n_examples` (`make shards`, node1).",
       "id": "GAP-M2-001",
       "severity": "medium",
-      "state": "fix-available-at-S7b",
+      "state": "fix-implemented-at-S7b",
       "summary": "S6 recorded that 9,328 of 110,181 cited premises have no declaration record in S2's SOURCE extraction \u2014 auto-generated projections, recursors, `to_additive` derivations \u2014 so there is no type to put in a `BASE` slot, and 34,978 of 196,929 parsed blocks (17.8%) are dropped, taking the corpus to 160,654 against \u00a73.2's 182,250. The stated fix was 'one `import Mathlib` REPL pass for those 9,328 types'. **`hypo-bank` IS that pass**, asked for something stronger than a printed type, and it rendered **9,263 of the 9,328 = 0.9930** [m]. The 65 it did not are not absent names: they are `CategoryTheory` classes and structures that fail with `universe level metavariables` or `stuck at solving universe constraint`.",
-      "test": "the measurement is in reports/gaps/S7b.json's evidence; the join is not written"
+      "test": "tests/unit/test_data_build_join.py \u00b7 tests/integration/test_int_data_hyp.py::test_every_fixture_rendering_reaches_a_base_slot_through_the_hyp_route \u00b7 the rebuild: make shards (node1)"
     }
   ],
   "gate": {

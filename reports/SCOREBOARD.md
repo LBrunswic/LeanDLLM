@@ -15,7 +15,7 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S3 | M1 lean | green | 1 | 896p 23nr | `unit,cpu,lean` | hyperlolipop | `21329aa72a887e42` | [S3-M1-lean.md](S3-M1-lean.md) |
 | S4 | M4 tokenizer | green | — | 561p 45nr | `unit,cpu,measure` | hyperlolipop | `96e5429ece8c47cb` | [S4-M4-tokenizer.md](S4-M4-tokenizer.md) |
 | S5 | M4 tokenizer | green | — | 606p | `unit,cpu,lean,measure` | hyperlolipop | `d7da33d61c08c379` | [S5-M4-tokenizer.md](S5-M4-tokenizer.md) |
-| S6 | M2 dataset | green | — | 687p 59nr | `unit,cpu,measure` | hyperlolipop,node1 | `0a0e6a786681b685` | [S6-M2-dataset.md](S6-M2-dataset.md) |
+| S6 | M2 dataset | green | — | 687p 59nr | `unit,cpu,measure` | hyperlolipop,node1 | `d96dfee592a3b6cb` | [S6-M2-dataset.md](S6-M2-dataset.md) |
 | S7 | M2 dataset | RED | — | 746p | `unit,cpu,lean,measure` | node1 | `c194d50acbd22706` | [S7-M2-dataset.md](S7-M2-dataset.md) |
-| S7b | M2 dataset | green | — | 925p | `unit,cpu,lean,measure` | hyperlolipop | `bdf4b603907bb94e` | [S7b-M2-dataset.md](S7b-M2-dataset.md) |
+| S7b | M2 dataset | green | — | 925p | `unit,cpu,lean,measure` | hyperlolipop | `d85324ee056f38e2` | [S7b-M2-dataset.md](S7b-M2-dataset.md) |
 | S8 | M2 dataset | green | — | 758p 59nr | `unit,cpu,measure` | hyperlolipop | `ad3afb4099d189c0` | [S8-M2-dataset.md](S8-M2-dataset.md) |

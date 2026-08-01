@@ -1,6 +1,6 @@
 # S6 · M2 (dataset) — Shard schema, once-only build, three splits
 
-**Status: green** · evidence_id `0a0e6a786681b685` · git `86ec885c3c3e` (parent of the commit carrying this report)
+**Status: green** · evidence_id `d96dfee592a3b6cb` · git `86ec885c3c3e` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 

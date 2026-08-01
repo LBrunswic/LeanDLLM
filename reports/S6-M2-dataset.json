@@ -1,5 +1,5 @@
 {
-  "evidence_id": "0a0e6a786681b685",
+  "evidence_id": "d96dfee592a3b6cb",
   "gaps": [
     {
       "blocks": [],
@@ -14,12 +14,12 @@
       "blocks": [
         "S8"
       ],
-      "fix": "A pp_type for those names from the environment rather than from a source record: one `import Mathlib` REPL pass over the 9,328 names, the same shape as `env-names`. Dropping the theorem is the correct behaviour until then \u2014 emitting it with a missing slot would make \u00a73's sufficiency guarantee false, which sufficiency_frac = 1.0 exists to prevent. SUPERSEDED 2026-08-01: the pass exists. `make hypo-bank` rendered 9,263 of the 9,328 typeless premises = 0.9930 [m], with a type Lean confirmed re-elaborates rather than merely printed. What remains is the join \u2014 `scmd/data/build.py` must consult the hypothesis bank as well as S2's records before dropping a block. Full entry in reports/gaps/S7b.json.",
+      "fix": "A pp_type for those names from the environment rather than from a source record: one `import Mathlib` REPL pass over the 9,328 names, the same shape as `env-names`. Dropping the theorem is the correct behaviour until then \u2014 emitting it with a missing slot would make \u00a73's sufficiency guarantee false, which sufficiency_frac = 1.0 exists to prevent. SUPERSEDED 2026-08-01: the pass exists. `make hypo-bank` rendered 9,263 of the 9,328 typeless premises = 0.9930 [m], with a type Lean confirmed re-elaborates rather than merely printed. THE JOIN IS IMPLEMENTED (2026-08-01): `scmd/data/build.py` consults the bank wherever S2's records carry no pp_type, and a bank-sourced slot is routed through `render_premise(style=HYP)` \u2014 never through `SOURCE`, whose `_from_source` deletes a leading token and would mangle a binder type (the recorded design decision). Counted by streaming this host's copies of records/deps/bank: 34,836 of the 34,978 dropped blocks (0.99594) have every missing dep in the bank [hyperlolipop, informational \u2014 an upper bound, since a recovered block can still drop for over-Ly/Lt or a label error]. What remains is the REBUILD, which stays with S7b behind the Lp decision GAP-M2-007 hands to \u00a75.2; the authoritative figure is that rebuild's shard.n_examples. Full entry in reports/gaps/S7b.json.",
       "id": "GAP-M2-001",
       "severity": "medium",
-      "state": "fix-available-at-S7b",
+      "state": "fix-implemented-at-S7b",
       "summary": "34,978 of 196,929 parsed blocks (17.8%) are dropped because at least one resolved dependency has no declaration record in S2's extraction, so there is no type to put in a BASE slot. 9,328 of the 110,181 cited premises are affected. They are environment names M1 resolved against the import-Mathlib name table that S2's SOURCE extraction never produced a record for \u2014 auto-generated projections, recursors, and to_additive-derived names. The corpus is 160,654 examples against \u00a73.2's 182,250, which moves \u00a77.2's data-ceiling arithmetic and every epochs/day figure.",
-      "test": "scmd.data.cli build \u2014 shard.n_examples"
+      "test": "tests/unit/test_data_build_join.py \u00b7 scmd.data.cli build \u2014 shard.n_examples"
     }
   ],
   "gate": {
