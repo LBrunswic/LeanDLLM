@@ -12,7 +12,9 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 11 open · 1 in flight · 32 closed. None blocking.**
+**Standing: 44 findings · 1 open · 0 in flight · 43 closed. None blocking.** The one open
+finding is [WR-31](#wr-31), **PARTIAL**: its ledger half is blocked until S7b's hyp bank exists,
+because S5's re-emission transits the measure-tier artifact gate.
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
