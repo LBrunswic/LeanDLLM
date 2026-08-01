@@ -55,3 +55,7 @@ reports/_raw/
 # local scratch
 scratch/
 *.local.toml
+
+# Agent worktrees: real git repos created by tooling under .claude/. `git add -A` picks them up
+# as gitlinks, which commits a pointer to a repository nobody else can fetch.
+.claude/worktrees/
