@@ -1,49 +1,58 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
-**Review of:** `86ec885` — S6 claimed green, S7 in flight uncommitted with its bank pass **running
-on node1 while this edition was written** · **fifth edition, re-audited 2026-08-01 01:35 UTC**
+**Review of:** `4d3c289` — S7 committed **RED**, S8 green, and the two S7b design commits that
+withdrew the `near-miss` tier and chose the hypothesis-style substrate ·
+**sixth edition, re-audited 2026-08-01 13:55 UTC**
 **Reviewed against:** `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (module contracts, stage
-acceptance criteria, honesty controls), `config/gates.toml`, and — a first for this file — the
-`references/` library under pass 8: quotes against archived PDFs, `SOLUTIONS.md` dispositions
-resolved to `file:line`, and the whitepaper amendment discipline against the frozen v1.1.
+acceptance criteria, honesty controls), `config/gates.toml`, and the `references/` library under
+pass 8: quotes against archived PDFs, `SOLUTIONS.md` dispositions resolved to `file:line`, and the
+whitepaper amendment discipline against the frozen v1.1.
 **Reviewer:** a separate audit thread, via the `stage-audit` skill. No tests were re-run; every
 finding is derived from committed reports, `reports/_raw/*.json` session records, the artifacts under
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 36 findings · 14 open (none blocking; WR-27 and WR-28 have fixes written and tested,
-awaiting one commit and an S6 re-emission) · 22 closed.**
-**Freshness:** re-derived at **01:35 UTC** against `86ec885`, working tree dirty on BOTH hosts with
-S7 mid-evidence: `make nearmiss` has been running on node1 since **00:43:14Z** (PID 3221357, 24
-workers; 1,106 of 10,798 chunks at 01:15Z, 1,720 at 01:34Z — every live number below carries its
-own timestamp for this reason), the plan's S7 row was amended at ~01:01Z, and the laptop
-grew three S8-ward modules (`assemble.py`, `dataset.py`, `distractors.py`, tests green 01:04–01:09Z)
-that node1 does not have. Everything S7's running pass reads is hash-identical across hosts
-(`nearmiss.py`, `bm25.py`, `config/gates.toml`); the divergence is S8-only (`cmd_assemble` in
-`cli.py`). The committed evidence is unchanged since the fourth edition: **no commit has landed**,
-so all of S7, the 2026-08-01 references pass, the WR-27/28 fixes and the fourth edition of this file
-sit uncommitted — which is itself where two of the new findings live.
+**Standing: 44 findings · 18 open (none blocking) · 26 closed.**
+**Freshness:** re-derived at **13:55 UTC** against `4d3c289`, working tree **clean** on the laptop.
+`python tools/scoreboard.py verify` returns `EXIT=0` on all ten reports and — for the first time
+since the fourth edition — **warning-free**: the S6 stale-gate warning the fifth edition recorded is
+cleared, because `3698361` committed the `[S6.thresholds]` keys and re-emitted S6. node1 is two
+commits behind at `3698361` with `M scmd/data/cli.py` uncommitted, which matters only for WR-35's
+artifact and is stated where it does.
 
-**The fifth edition covers what moved in the hours since the fourth: the S7 measurement passes ran,
-the references library took its second same-day pass, and the WR-27/WR-28 fixes were written.** All
-eight committed reports still re-derive at `EXIT=0` — but no longer warning-free: the uncommitted
-`[S6.thresholds]` keys make `scoreboard.py verify` print `⚠ stale gate: novel_premises_test_frac
-None -> 0.05` on the S6 row, the WR-09 drift shape, expected to clear when the WR-27 commit re-emits
-S6. Nothing here is a BLOCKER; S7 is claiming nothing yet.
+**Trust-pass scope, stated rather than implied.** `Verify` was re-executed verbatim for the ten
+findings that were open, the four closed this edition, and the eight new ones — 22 commands.
+Findings closed at S2/S3 and stable across two prior editions were **not** re-run. Where a command
+is published below it is the one that ran; the WR-42 probe count was corrected from a looser first
+grep (28) to the exact figure (**23**) before publication, which is rule 2 doing its job.
 
-**What this edition finds is two process findings that matter and two that are record-level.** The
-one that stings: the fourth edition flagged, in so many words, that `hard_over_random_min` had to be
-committed *"before the `bm25` pass that judges it"* — and the pass ran **sixteen minutes** after
-that sentence was stamped, with the key still uncommitted on both hosts (**WR-33**). Its sibling is
-larger: the 2026-08-01 literature pass rewrote the plan's S7 row (four-sided near-miss verification,
-`refuted_frac`, a sampled false-negative rate), and every one of those criteria currently lives in
-prose alone — no gates key, no code, a `do_not_proceed_if` still reading "three-sidedly" — while
-the bank pass whose window they need has been running since 00:43Z under a CLAUDE.md sentence that
-says it *"has not run"* (**WR-34**). The record-level pair: CLAUDE.md quotes a gold/hard BM25 pair
-matching no artifact on either host (**WR-35**), and `SOLUTIONS.md` states a §9 control in the
-present tense against an empty `scmd/model/` (**WR-36**). The references pass itself came through
-pass 8 clean — every quote checked reproduces from its archived PDF, the frozen v1.1 is
-byte-identical to HEAD's whitepaper, and no `[m]` figure moved.
+**The fifth edition shipped stale, and it shipped stale inside the commit that fixed it.** It was
+committed in `737ce03` still showing WR-27 and WR-28 as `IN FLIGHT`, when its own parent `3698361`
+had already closed both and recorded the closures in `reports/gaps/S7.json`. The file was one commit
+behind its own evidence at the moment it landed — the failure its rule 8 exists to prevent, and the
+first thing this edition repairs.
+
+**What this edition finds is two pre-registration/enforcement gaps and six record-level defects.**
+The one worth acting on today: `gates.toml` has **no `[S7b]` section at all** (**WR-37**), so all
+seven of the plan's S7b acceptance clauses — including a ≥ 0.99 bar that CLAUDE.md and the plan both
+call *"gated"* — live in prose alone. That is WR-34's shape recurring one stage later, and the
+window is open exactly as long as `paraphrase.py` does not exist. Its sibling is structural:
+**nothing evaluates `do_not_proceed_if`, at any stage** (**WR-38**) — `scoreboard.py` copies the
+string and renders it, and the only test asserts it is non-empty. S7's clause demands *four-sided*
+verification against a three-sided bank, `status_reasons` never mentions it, and S8 proceeded to
+green. The record-level six: a gap not superseded with its siblings (**WR-39**), a committed report
+that contradicts itself on BM25 with CLAUDE.md propagating the losing half (**WR-40**), a candidate
+denominator that silently excludes 941 unlabelled failures (**WR-41**), a commit disclaiming a lean
+run its own tree records (**WR-42**), a `Tests:` trailer matching no session (**WR-43**), and
+`gates.toml` lagging the S7b withdrawal (**WR-44**).
+
+**What came through clean.** The whitepaper amendment discipline: 261 lines of diff against the
+frozen v1.1 and **zero** `[m]` figures altered or removed, with Appendix B recording the v1.1
+Alchemy misreading explicitly rather than quietly correcting it. The S7 bank re-derives from the
+artifact exactly — 128,911 mutants, 45,300 premises, 10,798 chunks, 0 failed. The 1.776 decomposition
+is arithmetically exact in both directions. And `nearmiss_per_example_min = 3` was **not moved**
+despite S7 going red on it: the RED was committed instead, which is the WR-20 discipline holding
+under the most pressure it has faced.
 
 ## How to use this file
 
@@ -94,16 +103,24 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
 | [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
 | [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
-| [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **IN FLIGHT** (fix written + tested; awaits commit and S6 re-emission) |
-| [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **IN FLIGHT** (same commit as WR-27) |
+| [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
+| [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
 | [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
-| [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **OPEN** |
-| [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **OPEN** |
-| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** |
+| [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
+| [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
+| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
+| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one called "gated" | **OPEN** |
+| [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
+| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
+| [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
+| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
+| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
+| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
+| [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
 
 ---
 
@@ -1466,7 +1483,17 @@ grep -c "DEVIATION" config/gates.toml; grep -n "S3 \|S6 " reports/SCOREBOARD.md
 ---
 
 ### WR-27
-**Two split-fraction rows carry a target and a tolerance and cannot fail.** · MAJOR · S6 · OPEN
+**Two split-fraction rows carry a target and a tolerance and cannot fail.** · MAJOR · S6 · **CLOSED** (`3698361`)
+
+**Closed 2026-08-01, verified this pass.** `[S6.thresholds]` now pre-registers
+`novel_premises_test_frac = 0.05` with `novel_premises_test_frac_tol = 0.005`, and the rendered row
+is judged against them: `reports/S6-M2-dataset.md:65` shows `0.049998 | 0.05 | +/- 0.005` with its
+population stated (8,032 of 34,265 eligible theorems). `shard.temporal_test_frac` is now
+**report-only** with its FILE basis named — *"the split holds out 5% of FILES and this is the
+fraction of DECLARATIONS that lands in it"* (`:68`) — so the 0.030427 is no longer displayed against
+a 0.05 it was never compared to. `tests/unit/test_data_build_rows.py` pins the general form. The
+closure is on the honest side of the two available: the row that could legitimately be judged is
+judged, and the row that could not is demoted rather than given a bound it would pass.
 
 Plan, S6 acceptance criteria: *"temporal + novel_premises ≈5%"*. It is one criterion and two clauses,
 and both are reported as measurement rows with a numeric target:
@@ -1572,7 +1599,15 @@ no commit carries them yet.
 
 ### WR-28
 **`shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a
-distinct-premise percentage.** · MINOR · S6 · OPEN
+distinct-premise percentage.** · MINOR · S6 · **CLOSED** (`3698361`)
+
+**Closed 2026-08-01, verified this pass.** `reports/S6-M2-dataset.md:66` now reads *"premise slot
+WRITES cut at Lp=64, over 474740 dep-set memberships (1.65%). Per CITATION, not per premise"* and
+names the distinct-premise figure separately as `premise.under_lp_frac`. Both halves of the original
+defect are gone: the missing `detail['lp']` is replaced by the geometry constant (the artifact's
+`detail` still has no `lp` key — verified — so the row no longer interpolates one), and each of the
+three populations is stated against what it is a fraction of. 7,845 / 474,740 = 1.6525%, which
+re-derives from the committed `SUMMARY.json`.
 
 `reports/S6-M2-dataset.md:59`: *"premise slots cut at Lp=. The F2 gate's other side: 7.2% of premises
 exceed 64 tokens even after S6 doubled the budget"*, measured **7845**.
@@ -1849,7 +1884,20 @@ report schema. Nothing needs re-running.
 
 ### WR-33
 **`bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate
-still uncommitted.** · MAJOR · process · OPEN
+still uncommitted.** · MAJOR · process · **CLOSED** (`3698361` — the record)
+
+**Closed 2026-08-01, verified this pass, and closed in the only way it could be.** A
+pre-registration that did not happen cannot be made to have happened, so the remedy was never going
+to be a gate — it was to stop the file claiming one. `config/gates.toml:632-638` now states the
+timeline outright: *"This key was written into the working tree in the same session that ran `make
+bm25`, and it was NOT committed before the measurement … So this is a transcription of a criterion
+the PLAN pre-registered, not a pre-registration by this file."* It then bounds its own weakness
+correctly — the bound is 0.0 and the direction is the plan's, so there was nothing to tune —
+without using that to reclaim the stronger claim. `git log -S "hard_over_random_min" -- config/gates.toml`
+returns exactly one commit, `3698361`, confirming the key was uncommitted when the laptop measured
+51.6929. **"The plan pre-registered it" and "`gates.toml` pre-registered it" are now distinguished
+in the file itself**, which is the distinction WR-11 established and the whole of what this finding
+asked for.
 
 WR-11, the rule this project set for itself: *"a pre-registration is anchored by a **commit**
 timestamp and never by an mtime."* The fourth edition's sound list, stamped 22:50 UTC 2026-07-31,
@@ -1894,7 +1942,26 @@ WR-11 said it once, and it has now cost a real key its anchor.
 
 ### WR-34
 **The amended S7 near-miss criteria are prose-only, and the bank pass consuming their
-pre-registration window has been running since 00:43Z.** · MAJOR · S7 · OPEN
+pre-registration window has been running since 00:43Z.** · MAJOR · S7 · **CLOSED** (`3698361`,
+pre-registration half only — enforcement is [WR-38](#wr-38))
+
+**Closed 2026-08-01 on the half that could not be repaired later, which is the half that mattered.**
+`3698361` landed `nearmiss_inconsistent_max = 0`, `nearmiss_refuted_frac_report_only = true` and
+`bm25_false_negative_frac_report_only = true`, and moved the `do_not_proceed_if` to four-sided,
+**before any code computing them existed** — and the commit says so in terms that invite the check:
+*"No code computes it and none is written, so this commit precedes its measurement — the one
+property that cannot be repaired afterwards."* Verified against the tree at HEAD:
+`grep -n "refuted" scmd/data/nearmiss.py` returns **nothing**, and
+`grep -c "inconsistent" tests/integration/test_int_data_nearmiss.py` returns **0**. So the claim is
+true, and it is true in the strong direction — the keys are older than any instrument that could
+have been tuned to them. The CLAUDE.md sentence saying the bank *"has not run"* is gone.
+
+**What this closure does not cover, and why it is a separate finding.** Pre-registering a clause and
+*enforcing* one are different acts, and only the first happened. The four-sided `do_not_proceed_if`
+is not evaluated by anything (`tools/scoreboard.py` copies and renders it), the standing test that
+substitutes for it still reads *"three-sidedly"* (`tests/unit/test_data_measure.py:156`), and S8
+proceeded to green past a three-sided bank. That is **WR-38**, filed fresh rather than left inside
+this one, because its remedy is a mechanism change and this one's was a commit ordering.
 
 The plan's S7 row, as amended by the 2026-08-01 literature pass: *"near-miss verification now
 **four-sided** — the three above plus **hypothesis rejection** (`… : False` from the mutant's own
@@ -2023,11 +2090,481 @@ landing, whichever comes first.
 
 ---
 
+### WR-37
+**`gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one
+the project calls "gated".** · MAJOR · S7b · OPEN
+
+The plan's S7b row states the acceptance criteria: *"no slot statement is false (the `… : False`
+hypothesis-rejection check retained from `xin2024deepseekprover` and already pre-registered as
+`nearmiss_inconsistent_max = 0`); every paraphrase REPL-proved equivalent to its original; a planted
+NON-equivalent paraphrase rejected; per-operator yield reported; `paraphrase.per_example` and the
+realised three-tier mixture reported against the **new** endpoint `(0.10, 0.25, 0.65)`; and no
+committed name matches a mathlib constant."* It closes: *"gate it at >= 0.99 standalone elaboration
+before `Lp` is frozen or the corpus rebuilt."* CLAUDE.md restates that as *"gated at ≥ 0.99
+standalone elaboration"*.
+
+Observed: `grep -n "^\[S" config/gates.toml` lists **39 sections, `[S0]` through `[S18.thresholds]`,
+and no `[S7b]`**. `grep -n -i "s7b\|paraphrase\|standalone" config/gates.toml` returns nothing
+relevant — its five hits are S4 threshold-table rows and unrelated `0.99` bounds. So:
+
+| clause | key | status |
+|---|---|---|
+| no slot statement is false | `nearmiss_inconsistent_max = 0`, in `[S7.thresholds]` | **gated**, but see WR-44 |
+| every paraphrase REPL-proved equivalent | — | **absent** |
+| a planted non-equivalent paraphrase rejected | — | **absent** |
+| per-operator yield reported | — | **absent** |
+| `paraphrase.per_example` | — | **absent** |
+| realised mixture vs `(0.10, 0.25, 0.65)` | — | **absent** |
+| no committed name matches a mathlib constant | — | **absent** |
+| ≥ 0.99 standalone elaboration | — | **absent**, and called "gated" in two documents |
+
+`tests/unit/test_harness_report.py:397` iterates the sections *present in* `gates.toml`
+(`assert g.get("do_not_proceed_if", "").strip()`), so a stage with no section is invisible to the one
+test that polices stage gates. Nothing else asserts that the plan's stage list and `gates.toml`'s
+agree — searched `scmd/ tests/ tools/ config/`.
+
+Why it matters: this is **WR-34's shape one stage later**, and WR-34 is the finding this project
+acted on within hours because pre-registration is the one property that cannot be repaired
+afterwards. The window is open *now*: `scmd/data/paraphrase.py` does not exist, no code computes any
+of these quantities, and S7b is blocked on GAP-M2-006 anyway. Every clause above is still
+pre-registerable in the WR-11 sense today and will not be once the first paraphrase measurement
+runs. Calling a bound "gated" in CLAUDE.md and the plan while no key exists is the specific error
+WR-33 was about, arriving before the measurement rather than after it.
+
+**Verify:**
+```bash
+grep -n "^\[S" config/gates.toml | grep -c .
+grep -n "S7b" config/gates.toml; echo "  (exit $? — no [S7b] section)"
+```
+→ `39`, then no output and `exit 1`.
+**Close by:** an `[S7b]` section with `module`, `title`, `required_tiers`, `required_measurements`
+and a `do_not_proceed_if`, plus `[S7b.thresholds]` keys for the seven clauses — committed **before**
+any code computing them, in a commit that says so the way `3698361` did.
+
+---
+
+### WR-38
+**Nothing evaluates `do_not_proceed_if`, at any stage.** · MAJOR · process · OPEN
+
+The plan's honesty controls make `do_not_proceed_if` the strongest gate a stage has, and
+`config/gates.toml` treats it that way — every stage from S0 to S18 carries one, and
+`tests/unit/test_harness_report.py:389` states the intent exactly: *"A stage with no
+`do_not_proceed_if` has no gate — it has a wish."*
+
+Observed — `grep -rn "do_not_proceed_if" scmd/ tools/ tests/`, every hit accounted for:
+
+- `tools/scoreboard.py:275` copies the string into the report dict.
+- `tools/scoreboard.py:404,406` renders it as a markdown blockquote.
+- `tests/unit/test_harness_report.py:397` asserts only that the string is **non-empty**.
+- `tests/unit/test_harness_report.py:418` content-checks exactly one clause of one stage
+  (`"fixed-order AR" in gates["S17"]["do_not_proceed_if"]`).
+- the remaining hits are docstrings and comments in `scmd/data/{build,splits,ablate}.py` and two test
+  files, where a developer has *hand-mirrored* a clause into a threshold or an assertion.
+
+So enforcement is by convention: a clause binds only where someone separately wrote a matching
+threshold key or test. Where that mirroring is done it works well — S8's *"gold-dependency slot
+positions are not uniform"* is genuinely backed by `slot_chi2_max` and `slot_obs_over_exp_maxdev`,
+and S6's deps-removed clause by `ablate.py:52`. **S7 is the case where it was not done.** Its clause
+reads *"near-misses are not FOUR-sidedly REPL-verified"*; the bank is three-sided by the commit's own
+account (*"there is no `: False` battery in `scmd/data/nearmiss.py`"*); `reports/S7-M2-dataset.json`'s
+`status_reasons` contains the single entry *"measurement nearmiss.per_example failed: 1.776 vs 3.0"*
+and no mention of the clause; and `eb55806` committed S8 green past it. The standing test that
+substitutes for the clause still encodes the **old** requirement —
+`tests/unit/test_data_measure.py:156`: *"The `do_not_proceed_if`: a near-miss that is not
+three-sidedly verified is not a near-miss"* — so `3698361`'s amendment to four-sided changed the
+gate's text and nothing that reads it.
+
+**Severity, resolved visibly** because this finding sits exactly on the line the skill warns about.
+It reads **BLOCKER** under *"trips a `do_not_proceed_if`"* and **MINOR** under *"the work is right
+and the record of it is not"*. Filed **MAJOR**: the clause actually tripped governs the `near-miss`
+tier, withdrawn at S7b, so nothing is blocked today and calling it a BLOCKER would be theatre. But
+the mechanism is not stage-local and does not go away — it is live for S9 through S18, including
+S17's *"No exceptions — this is the 2.4-day spend"* and the R4 gate the whole project is downstream
+of. A clause that only binds when someone remembers to mirror it is a wish for exactly as long as
+nobody checks, and this is the first time the check has been run.
+
+Why it matters: `status` being **computed, never authored** is the project's central honesty control,
+and `SCOREBOARD.md` says so in its own header. `do_not_proceed_if` is the one part of a stage gate
+that is authored and never computed — the exception sits inside the mechanism built to prevent
+exceptions.
+
+**Verify:**
+```bash
+grep -rn "do_not_proceed_if" tools/scoreboard.py tests/unit/test_harness_report.py tests/unit/test_data_measure.py
+```
+→ `scoreboard.py:275` (copy), `:404,406` (render); `test_harness_report.py:389,397` (non-empty),
+`:418` (one stage); `test_data_measure.py:156` (*"three-sidedly"*).
+**Close by:** either machine-checkable clauses (each `do_not_proceed_if` decomposed into named keys
+that `compute_status` evaluates, so a tripped clause lands in `status_reasons`), or — the cheaper
+honest option — a test asserting every clause names at least one key or test id that exists, so a
+clause amended without an instrument turns the suite red. Updating `test_data_measure.py:156` to
+four-sided is necessary either way and is not sufficient on its own.
+
+---
+
+### WR-39
+**GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8.**
+· MINOR · S7→S8 · OPEN
+
+`737ce03` states the disposition rule and states it well: GAP-M2-004 and GAP-M2-005 *"move to
+`superseded-at-S7b` — NOT closed, because nothing was repaired, and NOT dropped, because they are
+correct measurements of the construction being abandoned. The distinction is the whole point of the
+ledger."*
+
+Observed — the rule was applied to two of the three near-miss gaps:
+
+| gap | measures | state at HEAD | `blocks` |
+|---|---|---|---|
+| GAP-M2-004 | `nearmiss.per_example` 1.776 | `superseded-at-S7b` | `['S8']` |
+| GAP-M2-005 | realised mixture off by 0.2618 | `superseded-at-S7b` | `[]` |
+| **GAP-M2-003** | **near-miss mutant names 82.9% suffixed** | **`open-inherited-from-S7`** | **`['S8']`** |
+
+GAP-M2-003 measures the same withdrawn construction as its siblings — the *names of near-miss
+mutants*, generated by `mutant_name` from operators that no longer exist — and is moot twice over
+under S7b, which withdraws the tier **and** randomises every slot name, making the suffix tell
+unexpressible rather than merely unmeasured. Yet it still reads `open-inherited-from-S7`, and both
+committed reports render it as live work: `reports/S7-M2-dataset.md:61` and
+`reports/S8-M2-dataset.md:53`, the latter adding *"S8 owns it because S8 samples the slots"* — of a
+stage committed green. CLAUDE.md:131 says *"GAP-M2-003, and S8 must act on it"* in the present tense.
+
+Searched for any disclosure: `grep -rn "GAP-M2-003" scmd/ tests/ tools/ config/ reports/*.md
+CLAUDE.md whitepaper.md references/` returns ten hits, all restating it as open — including
+`references/lean/OPEN.md:21` and `references/lean/notes/naming-convention.md`, which exist to serve
+it. Nothing anywhere records that the tier it measures was withdrawn.
+
+Why it matters: it is small but it is precisely the failure mode the supersession vocabulary was
+invented to prevent, applied inconsistently within a single commit. A reader takes `blocks: ['S8']`
+literally — the ledger is the machine-readable half of the evidence chain — and either does work
+that cannot apply or concludes the ledger's `blocks` field is decorative. GAP-M2-004 keeping
+`blocks: ['S8']` while marked superseded has the same smell in milder form.
+
+**Verify:**
+```bash
+python -c "
+import json
+for f in ('S7','S8'):
+    for g in json.load(open(f'reports/gaps/{f}.json')):
+        if g['id'].startswith('GAP-M2-00'): print(f, g['id'], g['state'], g['blocks'])"
+```
+→ `S7 GAP-M2-004 superseded-at-S7b ['S8']` · `S7 GAP-M2-003 open-measured-at-S7 ['S8']` ·
+`S7 GAP-M2-002 open-measured-at-S7 []` · `S8 GAP-M2-005 superseded-at-S7b []` ·
+`S8 GAP-M2-003 open-inherited-from-S7 ['S8']`.
+**Close by:** GAP-M2-003 moved to `superseded-at-S7b` with a `superseded_by` clause naming name
+randomisation, `blocks` emptied on it and on GAP-M2-004, S7 and S8 re-emitted, and CLAUDE.md:131's
+sentence retired — or, if some part of it survives the redesign (a randomised name still needs a
+suffix distribution that does not betray its tier), that part restated as a *new* gap against
+`paraphrase`, which is a different claim and deserves its own id.
+
+---
+
+### WR-40
+**The committed S7 report contradicts itself on BM25, and CLAUDE.md propagates the losing half.**
+· MINOR · S7 · OPEN
+
+The project's re-derivability discipline rests on `tools/scoreboard.py verify`, which re-derives each
+`.md` from its `.json` and recomputes `evidence_id`. `3698361` records that the BM25 sweep was
+re-measured after the retrieval-hard query defect was fixed: *"Re-measured: mean_rank_true_deps
+10,001 -> 8,698 over 135,694 eligible targets."*
+
+Observed, all four numbers from the **same committed report**:
+
+| where | figure |
+|---|---|
+| `reports/S7-M2-dataset.md:45` — the measurement row | `bm25.mean_rank_true_deps` **8698.15**, recall@10 **0.2356** |
+| `:42` — `bm25.grid` at `"20.0/1.0"` | **8698.15** ✓ agrees |
+| `:62` — GAP-M2-002's summary, same JSON | *"11,028 at k1=2, 10,311 at 6, 10,131 at 10, 10,001 at 20"*, recall@10 **0.1965** |
+| `:40` — `bm25.discriminability_gap` | gold **32.6674** against **54.4892**, gap −21.8217 |
+
+The gap summary's series matches **no column** of the grid printed twenty lines above it: at `b=1.0`
+the committed grid reads 9397.47 / 8901.03 / 8782.84 / 8698.15 for `k1` = 2 / 6 / 10 / 20. It is the
+pre-fix measurement, carried unchanged into the commit that re-measured it. CLAUDE.md:137 repeats
+the stale series verbatim, and CLAUDE.md:141 quotes *"gold 23.77 against 39.47"* — a pair matching
+neither the committed report (32.6674 / 54.4892) nor the laptop artifact (32.377 / 55.566) nor its
+`discriminability_default` variant (21.2562 / 36.2488). That last part is **WR-35**, which stays open
+as the narrower half of this.
+
+Why it matters, beyond the numbers: `verify` catches drift *between* the `.json` and the `.md` and
+recomputes the `evidence_id` over both — which is why the contradiction survives at `EXIT=0`. Prose
+carried inside the `.json` (gap `summary` and `fix` strings, row `source` strings) is authoritative
+by fiat and is never checked against the measurements sitting beside it in the same file. GAP-M2-002
+is the demonstration that the two can disagree by 15% and ship green. And CLAUDE.md is the file the
+project instructs every session to read first, so the losing half is the half in front of the next
+reader.
+
+**Verify:**
+```bash
+grep -o '"20.0/1.0": [0-9.]*' reports/S7-M2-dataset.md
+grep -o 'bm25.mean_rank_true_deps` | [0-9.]*' reports/S7-M2-dataset.md
+grep -o '11,028 at k1=2[^.]*' reports/S7-M2-dataset.md
+grep -o 'gold premises score [0-9.]* against [0-9.]*' reports/S7-M2-dataset.md
+grep -n "10,001 at 20\|23.77 against 39.47" CLAUDE.md
+```
+→ `8698.15` · `8698.15` · the 11,028 series · `gold premises score 32.6674 against 54.4892` ·
+CLAUDE.md `137` and `141`.
+**Close by:** GAP-M2-002's summary re-derived from the shipped grid and S7 re-emitted; CLAUDE.md's
+BM25 paragraph brought to the committed figures. The durable half is a check that a gap `summary`
+quoting a measurement key's value agrees with that key — or, failing that, a rule that gap prose
+cites keys rather than restating numbers.
+
+---
+
+### WR-41
+**The bank's published candidate denominator silently excludes 941 unlabelled failures.**
+· MINOR · S7 · OPEN
+
+S7's own stated lesson, from `3698361`: every alternative in the battery ends `| sorry`, *"which also
+turns 'unproved' and 'did not elaborate' into a count (errors, sorries) instead of a match on Lean's
+message text."* The commit reports *"486,139 commands, 225,012 candidates, 128,911 verified over
+45,300 premises"*, and GAP-M2-004's `fix` field builds on it: *"50,388 of 225,012 candidates (22.4%)
+died `ill-formed` at side 1."*
+
+Measured fresh from the artifact this pass, on node1, classifying every mutant's `reason` against the
+six codes the pipeline emits:
+
+| bucket | count |
+|---|---|
+| `ok` | 83,129 |
+| `ill-formed` | 50,388 |
+| `ok-eq-na` | 45,782 |
+| `provable` | 37,353 |
+| `repl-error` | 6,107 |
+| `equivalent` | 2,253 |
+| **classified total** | **225,012** ← the published figure |
+| **unlabelled — a raw Lean error payload as the `reason`** | **941** |
+| **true total** | **225,953** |
+
+The 941 carry strings like `context: [{'severity': 'error', 'pos': …, 'data': 'unexpected
+identifier; expected command'}]` in place of a code — the exact shape the `| sorry` design was meant
+to eliminate, surviving in the one field that classifies the outcome. Consequences are small and
+uniform: `reject_frac` is **0.4271** on the classified subset against **0.4295** on the true set, and
+"22.4% ill-formed" is 22.39% against 22.30%. The accepted counts are unaffected and re-derive
+exactly (128,911 / 45,300 / 10,798 chunks / 0 not-ok).
+
+Why it matters: not for the withdrawn tier, where the consequence is nil — for what reuses it. S7b's
+`paraphrase` tier is *S7's side 3 inverted*, running the same battery through the same `reason`
+field, and its acceptance criterion is *"every paraphrase REPL-proved equivalent to its original"*.
+A denominator that silently drops 0.42% of attempts into an unnamed bucket is the difference between
+"every" and "every one we managed to classify". The `equivalent` count of **2,253** that S7b's supply
+argument rests on comes from this same histogram, so the instrument is load-bearing for the redesign
+even though the tier is not.
+
+**Verify:**
+```bash
+ssh node1 '~/miniconda3/envs/scmd/bin/python - <<PY
+import json
+CODES = {"ok", "ok-eq-na", "ill-formed", "provable", "repl-error", "equivalent"}
+hist, unlabelled, chunks, bad = {}, 0, 0, 0
+for line in open("/data/scmd/data/nearmiss_v1/nearmiss.jsonl"):
+    r = json.loads(line); chunks += 1; bad += not r["ok"]
+    for m in r["mutants"]:
+        reason = m.get("reason")
+        if reason in CODES: hist[reason] = hist.get(reason, 0) + 1
+        else: unlabelled += 1
+print("chunks", chunks, "not-ok", bad)
+print("classified", sum(hist.values()), sorted(hist.items(), key=lambda x: -x[1]))
+print("unlabelled", unlabelled, "total", sum(hist.values()) + unlabelled)
+PY'
+```
+→ `chunks 10798 not-ok 0` · `classified 225012 [('ok', 83129), ('ill-formed', 50388), ('ok-eq-na',
+45782), ('provable', 37353), ('repl-error', 6107), ('equivalent', 2253)]` · `unlabelled 941 total
+225953`.
+**Close by:** a terminal reason code for the unclassified bucket (it is a parse failure of the
+generated command, distinct from `ill-formed` and from `repl-error`), the denominator restated as
+225,953 wherever it appears, and — the part that carries forward — the paraphrase driver asserting
+that every mutant's `reason` is a member of the code set, so an unlabelled outcome is a red test
+rather than a silent exclusion.
+
+---
+
+### WR-42
+**`737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited.**
+· MINOR · S7b · OPEN
+
+The project's rule is that a skipped Lean test is *"exactly the evidence a commit claims to carry,
+so it must never pass silently"*. `737ce03`'s trailer applies that rule to itself and, unusually,
+errs toward under-claiming: *"the lean tier was not re-run after `scmd/lean/probes.py` entered the
+tree, so this commit does not attest it"*, and in the body, *"the lean tier was last green at 798
+passed BEFORE those files appeared, and I did not re-run it."*
+
+Observed: `reports/_raw/2026-08-01T104236Z-hyperlolipop.json` — started **10:42:36Z**, one hour
+thirty-five minutes *before* the commit's 12:17:27Z — ran tiers `['unit', 'cpu', 'lean']` at
+`eb558067` **dirty** and reports **835 passed, 0 failed**, of which **23** are
+`tests/integration/test_int_lean_probes.py` (22 probes plus
+`test_the_recorded_replies_were_produced_by_this_registry`). Two further lean-only sessions at
+10:40:13Z and 10:53:09Z ran the same 23, all passing. `probes.py` was demonstrably in the tree: the
+tests could not have collected otherwise.
+
+**The narrower reading, which is the fair one.** The commit's scoping sentence — *"that code is
+committed on its author's evidence, not on mine, and the Tests line says only what I ran"* — is
+defensible and is the reason this is MINOR rather than a misattestation. What is not defensible is
+the factual clause: the lean tier **was** re-run after `probes.py` entered the tree, by the tree's
+own record, and the accurate statement is *"I did not re-run it; the references pass did, at
+10:42:36Z, 835 passed."* The distinction matters because the two sentences license different
+conclusions — one says the evidence does not exist, the other says it exists and belongs to someone
+else.
+
+Why it matters: the effect is a green that is real and invisible. `SCOREBOARD.md` has no S7b row (no
+report, correctly — nothing was measured), so the only place the probe suite's status could be
+recorded is a commit trailer, and the trailer disclaims it. `references/lean/INDEX.md` tells readers
+a failing probe is *"a fact about Lean having changed"* — a claim that needs the suite to have run
+somewhere a reader can find. Today it ran and nothing points at it.
+
+**Verify:**
+```bash
+python -c "
+import json
+d=json.load(open('reports/_raw/2026-08-01T104236Z-hyperlolipop.json'))
+print('started', d['started_at'], '| tiers', d['tiers_executed'], '| sha', d['git_sha'][:8])
+print('passed', sum(1 for r in d['results'] if r['outcome']=='passed'),
+      '| failed', sum(1 for r in d['results'] if r['outcome']=='failed'),
+      '| probe tests', sum(1 for r in d['results'] if 'test_int_lean_probes' in r['nodeid']))"
+git log -1 --format='%cI' 737ce03
+```
+→ `started 2026-08-01T10:42:36Z | tiers ['unit', 'cpu', 'lean'] | sha eb558067` ·
+`passed 835 | failed 0 | probe tests 23` · `2026-08-01T13:17:27+01:00`.
+**Close by:** one line wherever the probe suite's status is claimed — the commit is immutable, so
+this closes in `references/lean/INDEX.md` or the next stage report — naming the session
+`2026-08-01T104236Z-hyperlolipop` and its 835/0. Note `reports/_raw/` is gitignored, so a session id
+is a pointer to a host-local file; the durable form records the count and the host, not just the id.
+
+---
+
+### WR-43
+**`eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689.**
+· MINOR · S8 · OPEN
+
+`.githooks/commit-msg` enforces the trailer's shape; the plan's honesty controls make its *content*
+a claim about a session that ran. `eb55806` claims *"689 passed · 0 failed · 0 xfailed · 0 xpassed,
+tiers executed: unit, cpu, measure"*.
+
+Observed: the S8 report's totals are **758 passed, 0 failed, 59 not-run** — `unit` 638, `cpu` 103,
+`measure` 17 — and `SCOREBOARD.md` renders `758p 59nr`. The report's provenance names one run,
+started `2026-08-01T05:09:05Z`, and `reports/_raw/2026-08-01T050905Z-hyperlolipop.json` reports
+exactly 758 passed / 0 failed / 59 not-run over `['unit','cpu','measure']` at `3698361`-dirty. A scan
+of all 264 laptop sessions for a 689-passed total returns **the empty list**; node1 holds 30 sessions
+and was not the S8 host. The tier list in the trailer is right and only the count is wrong, so this
+is a transcription defect rather than a different session being cited.
+
+Why it matters: it is the third instance of one class — WR-16 (counts from one session under
+another's timestamp) and WR-22 (a commit attesting a session that did not produce its report) are the
+first two, and both are recorded in this file as MINOR. Three instances make it a pattern rather than
+a slip, and the pattern is that the `Tests:` line is hand-copied while everything around it is
+generated. `reports/_raw/` being gitignored means a reader cannot check the trailer from a clone at
+all — only from the host that ran it — which is what makes a wrong count durable.
+
+**Verify:**
+```bash
+python -c "import json;d=json.load(open('reports/S8-M2-dataset.json'));print(d['tests']['totals'], {k:v['passed'] for k,v in d['tests']['by_tier'].items()})"
+git log -1 --format=%B eb55806 | grep -n "passed"
+python -c "
+import json,glob
+hits=[p for p in glob.glob('reports/_raw/*.json')
+      if sum(1 for r in (json.load(open(p)).get('results') or []) if r.get('outcome')=='passed')==689]
+print('laptop sessions with 689 passed:', hits)"
+```
+→ `{'errors': 0, 'failed': 0, 'not_run': 59, 'passed': 758, …} {'cpu': 103, 'measure': 17, 'unit': 638}` ·
+`61:Tests:      689 passed · 0 failed · 0 xfailed · 0 xpassed` · `laptop sessions with 689 passed: []`.
+**Close by:** the durable fix is to generate the `Tests:` block from the report rather than type it
+— `tools/scoreboard.py` already holds every field the trailer needs. Failing that, a `commit-msg`
+hook check that the claimed totals match the named report's `tests.totals`, which would have caught
+all three instances of this class.
+
+---
+
+### WR-44
+**`gates.toml` has not moved since `3698361` and now lags the S7b withdrawal.** · MINOR · S7b · OPEN
+
+`737ce03` withdrew `refuted_frac` with the tier it served, and stated why: *"it certified statements
+asserted to be FALSE, and no slot is now false."* CLAUDE.md carries the same sentence. It also states
+what survives: *"`xin2024deepseekprover`'s hypothesis rejection … is retained and pre-registered"*.
+
+Observed: `git log --oneline -1 -- config/gates.toml` returns **`3698361`** — the file has not been
+touched by either S7b commit. At HEAD, therefore:
+
+- `nearmiss_refuted_frac_report_only = true` is still at `config/gates.toml:671`, a pre-registered
+  key for a quantity the design has withdrawn.
+- `[S7]`'s `do_not_proceed_if` still requires near-misses to be *"FOUR-sidedly REPL-verified"* and
+  still describes *"a near-miss … whose own binder set is inconsistent"* — a construction no longer
+  built.
+- the comment block over `nearmiss_inconsistent_max` — the key CLAUDE.md and the plan both say is
+  **retained** for `paraphrase` — justifies it entirely in terms of `drop_hypothesis` /
+  `weaken_hypothesis` / `strengthen_hypothesis`, three operators that no longer exist. Its stated
+  rationale ("a mutated binder set can be INCONSISTENT") no longer describes anything the pipeline
+  does, while its new rationale (a paraphrase with an inconsistent binder set is still a degenerate
+  fact in a slot) appears only in the commit message and CLAUDE.md.
+
+Why it matters: this is rule 9's third kind of gap — work that is correct but recorded where the
+evidence chain cannot see it. The *design* is clear and consistently stated across three documents;
+the pre-registration file, which is the one machine-read surface and the one a future reader is told
+records "every gate that has moved", contradicts all three. A retained key whose stated reason has
+evaporated is also the weaker form of pre-registration: it survives as a number without an argument,
+and the argument is what stops it being renegotiated later. Distinct from **WR-37**, which is about
+keys that do not exist; this is about keys that exist and now describe the wrong thing.
+
+**Verify:**
+```bash
+git log --oneline -1 -- config/gates.toml
+grep -n "nearmiss_refuted_frac_report_only" config/gates.toml
+grep -n "FOUR-sidedly" config/gates.toml
+```
+→ `3698361 S7(M2): the two distractor tiers …` · `671:nearmiss_refuted_frac_report_only = true` ·
+`615:True dependencies appear in any row's hard-negative list; or near-misses are not FOUR-sidedly`.
+**Close by:** the same commit that adds `[S7b]` (WR-37) reconciling `[S7]`: `refuted_frac` removed
+with a line saying it was withdrawn rather than deleted silently, the `do_not_proceed_if` restated
+against the tiers that exist, and `nearmiss_inconsistent_max` either moved to `[S7b.thresholds]` or
+kept in place with its paraphrase rationale written beside it. A row in the pre-registration-changes
+table for the removal, since that table's own standing rule is that **removing** a threshold is the
+change least visible as a number.
+
+---
+
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. The first eight are from the fifth
-edition and cover the in-flight S7 work and the 2026-08-01 references pass; the following six are
-from the fourth and cover S4–S6.
+Recorded so the next reviewer does not spend the time twice. The first seven are from the sixth
+edition and cover S7, S8 and the two S7b design commits; the next eight are from the fifth and cover
+the in-flight S7 work and the 2026-08-01 references pass; the following six are from the fourth and
+cover S4–S6.
+
+- **The whitepaper's v1.2 amendment discipline is clean, including where it had most reason not to
+  be.** `737ce03` rewrote §7.1 to withdraw a tier the paper had described as its novel contribution.
+  Diffed against the frozen `references/whitepaper.v1.1.orig.md`: 261 changed lines, 20 removals, and
+  `grep -c "^<.*\[m\]"` returns **0** — not one `[m]` figure altered or deleted. Every new figure
+  arrives as a new line carrying its own `[m]`. And Appendix B (`whitepaper.md:1203`) records the
+  error rather than the correction: *"Cited in v1.1 as the near-miss operation with the **inverse**
+  test; v1.2 withdrew that tier and read the precedent the right way round."* A paper that quietly
+  fixed a misreading would look identical in every other respect.
+- **`wu2025alchemy`'s 110k→6M reproduces verbatim from the archived PDF**, so the claim the whole
+  redesign is argued against is sound. `pdftotext -q references/pdf/2410.15748.pdf - | grep -n
+  "110k\|6M\|110,657"` → line 26 *"from 110k to 6M"*, line 86 *"110,657 to 6,326,649"*. Checked
+  against the PDF and not against a search, per the rule that exists because a web summary once
+  misreported a constant by 13 orders of magnitude.
+- **The S7 bank re-derives from the artifact exactly.** Independently recomputed from
+  `/data/scmd/data/nearmiss_v1/nearmiss.jsonl` on node1: **10,798** chunks with **0** not-ok,
+  **128,911** accepted mutants, **45,300** distinct premises carrying one, and `equivalent` = **2,253**
+  — the figure S7b's paraphrase-supply argument rests on. Every headline in `3698361` matches to the
+  unit. (The candidate *denominator* does not; that is WR-41, and it is the only thing in the bank's
+  reporting that moved under checking.)
+- **The 1.776 decomposition is arithmetically exact in both directions**, which is worth stating
+  because a failing gate's explanation is exactly where a plausible-sounding mechanism goes
+  unchecked. `2.6083 × (1 − 0.3191) = 1.7760` reproduces `nearmiss.per_example` from the
+  with-deps mean and the zero-dep fraction; `1.776 / 0.5185 = 3.4253` reproduces the commit's
+  claimed *"~3.43 at full premise coverage"*. Two independent decompositions of the same shortfall,
+  both closing.
+- **`nearmiss_per_example_min = 3` was not moved, and S7 was committed RED instead.** This is the
+  most pressure the WR-20 discipline has been under: the gate was missed by 41%, the stage was the
+  last before a green run of S8, and the threshold had a defensible re-reading available (the strict
+  "mutation of THIS target's dependencies" reading caps the achievable mean below 3 on a corpus a
+  third of which has no dependency). The re-reading is recorded in GAP-M2-004 as *"a decision, not a
+  bug, and it is recorded rather than taken here"*, and the number stayed. `SCOREBOARD.md` carries
+  the RED.
+- **The shard re-derives.** `manifest.json` on node1: `corpus_id 6776fcb5c8fd452181f17b19…`,
+  `n_examples 160654` — matching CLAUDE.md's short form and S6's committed figure.
+- **S7's commit trailer matches a real node1 session.** `reports/_raw/2026-08-01T044135Z-node1.json`
+  (host-local; `reports/_raw/` is gitignored) started 04:41:35Z for 575.65 s, and the report's
+  provenance names the same run with tiers `unit(571) cpu(103) lean(59) measure(13)` = **746**,
+  attesting repl `0cc6026` and mathlib `fabf563a7c95`. The trailer's counts, tiers, host and
+  attestation all check out — which is what makes WR-43's S8 trailer stand out rather than read as
+  house style.
 
 - **The two hosts' BM25 artifacts agree to the last digit.** `bm25_v1/SUMMARY.json` on hyperlolipop
   (23:06Z) and node1 (00:56Z) were produced independently and report identical values on every

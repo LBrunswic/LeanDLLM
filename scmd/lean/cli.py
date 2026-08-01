@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 import time
 from pathlib import Path
@@ -501,6 +502,129 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cited_names(deps_path: Path) -> dict[str, int]:
+    """`full_name -> citation count` over every premise any dep set names.
+
+    Read from `deps.jsonl` alone, which is S3's own artifact — M1 does not import M2. It is also
+    the WIDER population than `premise_universe` gives: that one keeps only names S2 stored a
+    `pp_type` for, and GAP-M2-001's 9,328 environment names have no such record. `#check` does not
+    care, because they are in the environment `import Mathlib` builds.
+    """
+    cited: dict[str, int] = {}
+    with deps_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            for r in (json.loads(line).get("decls") or ()):
+                for d in (r.get("deps") or ()):
+                    cited[d] = cited.get(d, 0) + 1
+    return cited
+
+
+def cmd_hypo_bank(args: argparse.Namespace) -> int:
+    """Render every cited premise as a BINDER TYPE, verified by elaborating it. GAP-M2-006's gate.
+
+    The pass hypothesis-style verification cannot proceed without: §7b writes an instance as
+    `theorem τ (p₁ : β₁) … : target := π`, so every slot's text has to be a type the verifier's own
+    scope accepts. `scmd.lean.hypo` walks a ladder of pretty-printer option sets and keeps the first
+    rendering that elaborates on its own.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.lean.hypo import build_bank, summarise_bank
+
+    paths, cfg = _paths(args)
+    corpus = Path(cfg.corpus_root)
+    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    if not deps.is_file():
+        print(f"no deps at {deps}. Run `resolve-deps` first.", file=sys.stderr)
+        return 2
+    out = Path(args.out) if args.out else corpus / ARTIFACT_DIRS["hypo"]
+    cited = _cited_names(deps)
+    names = sorted(cited)
+    if args.sample:
+        rng = random.Random(args.seed)
+        names = sorted(rng.sample(names, min(args.sample, len(names))))
+    print(f"premise universe: {len(cited)} cited, rendering {len(names)}\nout: {out}", flush=True)
+    stats = build_bank(paths, out, names, workers=args.workers, chunk=args.chunk,
+                       limit=args.limit, resume=not args.no_resume, compact=not args.no_compact,
+                       progress_every=args.progress_every,
+                       on_progress=lambda m: print(m, flush=True))
+    print(f"\n{stats.n_records} chunk(s) written, {stats.n_failed} failed, "
+          f"{stats.wall_s / 60:.1f} min")
+    st = summarise_bank(out / "hypo.jsonl")
+    for k, v in st.as_dict().items():
+        print(f"  {k:18s} {v}")
+    return 0 if stats.n_failed == 0 else 1
+
+
+def cmd_hypo_summary(args: argparse.Namespace) -> int:
+    """Re-derive the hypothesis pass's figures from `hypo.jsonl`. No Lean toolchain."""
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.lean.hypo import summarise_bank
+
+    cfg = load_host_config(args.host or None)
+    out = Path(args.out) if args.out else Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"]
+    path = out / "hypo.jsonl"
+    if not path.is_file():
+        print(f"no bank at {path}. Run `hypo-bank` first.", file=sys.stderr)
+        return 2
+    st = summarise_bank(path)
+    for k, v in st.as_dict().items():
+        print(f"  {k:18s} {v}")
+    return 0
+
+
+def cmd_hypo_joint(args: argparse.Namespace) -> int:
+    """Do K premises from K DIFFERENT files elaborate in ONE scope? The check S7 never had to make.
+
+    A premise that is well-formed alone need not be well-formed beside K-1 others, and every earlier
+    Lean pass in this project worked inside a single file's context. The collision this looks for is
+    universe variables: mathlib's printer names them `u_1, u_2, …` per declaration, so two slots can
+    both say `Type u_1` while meaning different universes. `hypo.joint_scope` renumbers per slot; the
+    point of running it is that renumbering is a claim about Lean, not a fact about strings.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.lean.hypo import HYP_BASE_OPTIONS, joint_scope, load_bank, universe_vars
+
+    paths, cfg = _paths(args)
+    out = Path(args.out) if args.out else Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"]
+    bank = load_bank(out / "hypo.jsonl")
+    if not bank:
+        print(f"no bank at {out / 'hypo.jsonl'}. Run `hypo-bank` first.", file=sys.stderr)
+        return 2
+    names = sorted(bank)
+    rng = random.Random(args.seed)
+    ok = shared = 0
+    errs: dict[str, int] = {}
+    with ReplSession(paths) as s:
+        r = s.import_mathlib()
+        env = (s.run(HYP_BASE_OPTIONS, env=r.env).env or r.env)
+        for _ in range(args.groups):
+            picked = rng.sample(names, min(args.k, len(names)))
+            types = [bank[n].hyp_type for n in picked]
+            per_slot = [universe_vars(t) for t in types]
+            shared += len({u for us in per_slot for u in us}) < sum(len(us) for us in per_slot)
+            rr = s.run(joint_scope(types), env=env, timeout_s=600)
+            if rr.ok and not rr.errors:
+                ok += 1
+            else:
+                d = " ".join(str((rr.errors or [{}])[0].get(
+                    "data", rr.error or "?")).split())[:90]
+                errs[d] = errs.get(d, 0) + 1
+    print(f"  joint scope, K={args.k}: {ok}/{args.groups} = {ok / max(1, args.groups):.4f}")
+    print(f"  groups whose slots shared a universe NAME before renumbering: {shared}")
+    for e, c in sorted(errs.items(), key=lambda kv: -kv[1])[:6]:
+        print(f"      {c:4d}x {e}")
+    if args.write:
+        Path(args.write).write_text(json.dumps(
+            {"k": args.k, "groups": args.groups, "joint_ok": ok,
+             "joint_frac": round(ok / max(1, args.groups), 6), "name_collisions": shared,
+             "errors": dict(sorted(errs.items(), key=lambda kv: -kv[1])[:20])},
+            indent=2), encoding="utf-8")
+    return 0
+
+
 def cmd_probes(args: argparse.Namespace) -> int:
     """Run `references/lean/`'s probe registry and record the replies.
 
@@ -867,6 +991,32 @@ def main(argv: list[str] | None = None) -> int:
     mm.add_argument("inputs", nargs="+")
     mm.add_argument("--out", required=True)
     mm.set_defaults(func=cmd_merge_measurements)
+
+    hb = sub.add_parser("hypo-bank", help="every cited premise as a verified BINDER TYPE (S7b)")
+    hb.add_argument("-w", "--workers", type=int, default=8)
+    hb.add_argument("--chunk", type=int, default=200, help="premises per pool job")
+    hb.add_argument("--limit", type=int, default=0, help="first N chunks only, for a smoke test")
+    hb.add_argument("--sample", type=int, default=0, help="render a random sample, not the universe")
+    hb.add_argument("--seed", type=int, default=4)
+    hb.add_argument("--deps", default="", help="S3 deps.jsonl (default `corpus-path deps`)")
+    hb.add_argument("--out", default="", help="output dir (default `corpus-path hypo`)")
+    hb.add_argument("--no-resume", action="store_true")
+    hb.add_argument("--no-compact", action="store_true",
+                    help="keep Lean's `[inst : …]` binder names instead of trying to drop them")
+    hb.add_argument("--progress-every", type=int, default=10)
+    hb.set_defaults(func=cmd_hypo_bank)
+
+    hs = sub.add_parser("hypo-summary", help="re-derive the S7b figures from hypo.jsonl")
+    hs.add_argument("--out", default="", help="the dir holding hypo.jsonl")
+    hs.set_defaults(func=cmd_hypo_summary)
+
+    hj = sub.add_parser("hypo-joint", help="do K premises from K files elaborate in ONE scope?")
+    hj.add_argument("-k", type=int, default=64, help="slots per group (§5.2's K_MAX)")
+    hj.add_argument("--groups", type=int, default=50)
+    hj.add_argument("--seed", type=int, default=11)
+    hj.add_argument("--out", default="", help="the dir holding hypo.jsonl")
+    hj.add_argument("--write", default="", help="write the measurement as JSON here")
+    hj.set_defaults(func=cmd_hypo_joint)
 
     pp = sub.add_parser("pool-probe", help="measure Pss per worker and pool speedup")
     pp.add_argument("--sessions", type=int, nargs="+", default=[4, 8, 16])

@@ -79,6 +79,8 @@ CORPUS_SUBDIR = "Mathlib"
 EXTRACT_DIR = "extract_v2"
 DEPS_DIR = "deps_v3"
 CANON_DIR = "canon_v1"
+#: S7b's hypothesis bank — `scmd.lean.hypo`'s per-premise binder type, verified by elaboration.
+HYPO_DIR = "hypo_v1"
 
 #: The superseded dependency pass. Named so that `--out $(corpus-path deps-superseded)` is how you
 #: ask for it, rather than a bare string that reads like the current one.
@@ -90,6 +92,7 @@ ARTIFACT_DIRS = {
     "deps": DEPS_DIR,
     "deps-superseded": SUPERSEDED_DEPS_DIR,
     "canon": CANON_DIR,
+    "hypo": HYPO_DIR,
 }
 
 #: The §3.2 BASELINE, reproduced in SHAPE. A `theorem`/`lemma` keyword at the start of a line, after
