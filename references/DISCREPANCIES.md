@@ -391,3 +391,66 @@ S10. Filed here rather than as a lettered row because it bounds a **claim**, not
 - **§6's tactic-granular masking is faithfully adopted.** `leang2026pythagoras`: "A whole tactic is
   therefore either masked in full or kept intact; partial masking inside a tactic does not occur",
   and it is "a strict generalisation of token-level masking".
+
+---
+
+# Third pass — what the v1.2 redesign did to this audit's rows, 2026-08-01
+
+The redesign (every slot true, `paraphrase`-as-gold, randomised names, hypothesis-style substrate;
+whitepaper amended at `4204f04`) moved four of the rows above. Per this file's standing rule the
+rows **stay as written** — a sourced risk is not a retired risk, and rewriting a row loses the
+record of what was once believed — so each movement is recorded here instead, worst first.
+
+## Risk (i) — `C_crit` is a validation-loss crossover — now bites harder, on superseded arithmetic ✅ APPLIED (the supersession; the re-derivation rides with S9)
+
+The row's point was that §7.2's "~3.4× past the crossover" predicts a *loss* crossing, not R4's
+pass@1. v1.2 adds that the 3.4× itself no longer has valid inputs — **both** factors of
+`1.33e19 FLOPs` moved: 182,250 examples was §3.2's v1 parse count and the committed shard is
+**160,654** (GAP-M2-001; the `build.py` join landed at `27d5534` — 0.99594 of the dropped blocks
+have every missing dep in the bank — and the count returns toward 182,904 only when the corpus is
+rebuilt on node1, behind the `Lp` decision), and 2,560
+token-presentations/example was `Lp = 32`, where the committed shard sits at 64 (4,608) and the
+hypothesis rendering clears its gate at 128 (8,704). §7.2 now carries an explicit supersession
+block and quotes no re-derived number before the §5.2 decision fixes `Lp`; the direction is that
+cost rises up to ~3× and the run moves *further* past the crossover. The row's caveat is
+unchanged and larger: whatever multiple S9 re-derives, it is a multiple of a validation-loss
+prediction, read against a pass@1 gate.
+
+## Risk (j) — repetition tolerance was fitted on natural language — the mismatch changed shape ✅ APPLIED (the third limit, §7.2, `4204f04`)
+
+The row said the corpus is the wrong *language* for the `R_D*` fits. v1.2 makes it the wrong
+*regime* as well: per-epoch distractor resampling plus randomised slot names means the surface the
+model sees repeats even less than v1.1's — but `prabhudesai2025diffusion` and
+`muennighoff2023scaling` both fitted **verbatim-repeated** data, so what SCMD actually runs is a
+data-augmentation schedule neither fit measured. That cuts in C2's favour informally and against
+the fits' authority formally, and §7.2 now states it as **a third limit** beside the two this row
+and risk (i) already supplied. The unmeasured transfer is no longer just "Lean vs C4" but
+"augmented repetition vs verbatim repetition", and only §9's AR baseline settles either.
+
+## Risk (g) — `novel_premises` split "not adopted" — stale: adopted, built, and clean at S6
+
+The row asked for LeanDojo's split; the whitepaper adopted it (§7.3 calls it *"arguably the
+sharpest of the three"* for a pointer-head model, which is the row's own argument) and S6 built all
+three splits with **zero leakage on each** (`corpus_id 6776fcb5c8fd4521`, re-derivable with
+`make shards`). v1.2 then raised the split's stakes without touching it: randomised names close the
+name-memorisation channel R1 worried about, so the premise↔goal *association* memorisation that
+`novel_premises` isolates is the channel that remains. The row stays because its residue is real:
+the split exists in the corpus; the pass@1 number on it waits for S17.
+
+## Risk (k) — `retrieval-hard` false negatives — the tier's weight nearly doubled, the measurement moved to S16
+
+The row was written when `retrieval-hard`'s endpoint share was 0.35 of a four-tier mixture. v1.2's
+endpoint is `(0.10, 0.25, 0.65)` over three tiers — the tier whose top-k is where
+`qu2021rocketqa`'s 70%-positive hazard concentrates now fills nearly two-thirds of endpoint slots,
+so the false-negative *rate* multiplies into roughly twice the slot mass it did when the row was
+filed. The specified treatment sharpened rather than lapsed: sample, do not filter — now **deferred
+to S16 and sampled per `k1`**, keyed there before the `k1`/`b` re-decision, because the head of the
+ranking is where both the hard negatives and the usable-but-uncited siblings live (GAP-M2-002's
+open half, seen twice).
+
+**Reading the second pass after v1.2:** items describing `nearmiss.py`'s battery checks and the
+near-miss tier's precedent (item 10's neighbours, the karpukhin bullet's correction, and
+`SOLUTIONS.md`'s second-pass rows) describe a construction that is now withdrawn; their v1.2
+dispositions — hypothesis rejection retained, `refuted_frac` withdrawn, Alchemy re-read as
+`paraphrase`'s direct precedent — are recorded in `SOLUTIONS.md` and §7.1, not by rewriting them
+here.
