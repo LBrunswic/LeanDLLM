@@ -34,6 +34,27 @@ The context wall, in full:
 > the AR initialisation we fine-tune from is itself a stronger prior for Lean than its diffusion
 > [counterpart]"
 
+**The numbers those two quotes explain — added 2026-08-01, and this note went four days without
+them.** This is a matched AR-vs-diffusion comparison in Lean, and it is the closest published
+evidence bearing on **R4**:
+
+> "At pass@32 on MiniF2F-Test, Pythagoras-Prover-Diffusion-4B
+> attains 63.25% with a block size of 32, demonstrating that diffusion-style iterative refinement is a
+> viable decoding strategy for Lean proof generation; it trails the autoregressive
+> Pythagoras-Prover-4B (86.1%) by roughly 23
+> points." — §2.4
+
+**Do not stop at that sentence.** Figure 5 carries *three* bars — `Pythagoras-Prover`,
+`Pythagoras-Prover*`, `Pythagoras-Prover* (diffusion)` — at **86.1%**, **74.6%** and **63.2%**, and
+the caption defines the star:
+
+> "∗ denotes the setting where training tokens are restricted to 4096 and evaluation is
+> performed solely at 8192 tokens."
+
+The prose compares diffusion to the *unrestricted* arm; the paper's own context-matched control is
+the middle bar. `74.6 − 63.2 = 11.4` points. ✔ Both figures are the paper's, and only the second is
+a matched comparison. `74.6%` occurs exactly once in the PDF, in that figure.
+
 ## Caveats
 - **The paper's title is not "Pythagoras-Prover-Diffusion".** It is an AR-first family:
   Pythagoras-Prover-4B and -32B are autoregressive; the diffusion variant is a **prototype**
@@ -47,3 +68,15 @@ The context wall, in full:
   advantage is *backbone maturity* — an AR-pretrained Qwen initialisation. A from-scratch design
   like SCMD has no such asymmetry to overcome, which is an argument in the whitepaper's favour that
   it currently does not make.
+- **Quote the 23-point gap and you overstate the case; quote the 11.4-point gap and you have the
+  paper's own control.** The decomposition matters because **neither of its two causes transfers to
+  SCMD**: the binding constraint is an 8,192-token context that destabilises diffusion training, and
+  SCMD's decoder is `Ly = 384` with `BASE` presented rather than recalled; the residual is an
+  AR-pretrained backbone, and SCMD is from scratch. That is not a reason to dismiss the result — it
+  is the closest thing to a published R4 answer that exists — but it is the reason it does not
+  settle R4. Recorded as `DISCREPANCIES.md` item 10, to be applied to §9 at S16/S17.
+- **The diffusion arm is block diffusion, not single-block masked diffusion.** It builds on
+  `arriola2025blockdiffusion` with a block size of 32, so it inherits BD3-LM's cross-block
+  left-to-right dependence — the property §6 says "partially surrenders the bidirectional-repair
+  property C3 rests on". SCMD's formulation is not this one, which is a third difference between the
+  two settings and cuts in SCMD's favour on C3 specifically.

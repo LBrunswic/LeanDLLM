@@ -8,21 +8,122 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0…S6 green. `reports/SCOREBOARD.md`
-is authoritative — read it first.** The staged plan lives at
+Current state: **implementation in progress. S0…S6 and S8 green, S7 RED on one gate that measures
+a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**`WORK_REVIEW.md` audits the built work against that plan.** Third edition, 2026-07-31 16:50 UTC,
-with closes worked since: **26 findings · 22 closed · 4 open, none blocking.** Every close claimed by
-`f7b676f` and `9085797` was re-verified and every one holds; WR-03 (the corpus canonicalisation run)
-and WR-21 (the superseded-`deps_v2` defaults) closed after that edition shipped, in `2a85254` and
-`b1ce008`. What remains is record-level: WR-22, WR-24, WR-25, WR-26. Read it before claiming a stage,
-close findings in the commit that carries the evidence, and re-audit with the **`stage-audit`** skill
-(`.claude/skills/stage-audit/`), which re-runs every `Verify` command and checks each `Close by`
-clause was really satisfied rather than merely claimed.
+**`WORK_REVIEW.md` audits the built work against that plan.** Fifth edition, 2026-08-01 01:35 UTC,
+the first to audit the in-flight S7 work and the 2026-08-01 references pass: **36 findings · 22
+closed · 14 open, none blocking.** All eight committed reports re-derive (`EXIT=0`; the S6 row now
+carries a stale-gate warning from the uncommitted WR-27 fix, cleared by re-emitting S6).
+**WR-33 and WR-34 were acted on in `3698361`, both being pre-registration clocks. WR-33:**
+`bm25.hard_over_random` was measured while `hard_over_random_min` sat uncommitted, so the key's
+comment now states that timeline outright — "the plan pre-registered it" and "gates.toml
+pre-registered it" are different claims and only the first was true. **WR-34:** the four-sided keys
+(`nearmiss_inconsistent_max = 0`, `refuted_frac` report-only) and a four-sided `do_not_proceed_if`
+landed in that commit, before any code computing them existed — the one property that cannot be
+repaired afterwards. WR-27/WR-28 closed there too, with `tests/unit/test_data_build_rows.py` and the
+S6 re-emission. The rest are record-level: WR-22, WR-24, WR-25, WR-26, WR-29…WR-32, WR-35,
+WR-36. Read it before claiming a stage, close findings in the commit that carries the evidence, and
+re-audit with the **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every
+`Verify` command and checks each `Close by` clause was really satisfied rather than merely claimed.
 
-**Next action: S7 — `bm25.py` and `nearmiss.py`, the distractor retrieval tiers.** S8's label
-builder inherits **GAP-M4-001** (a position-aware occurrence filter).
+**S7 is committed RED (`3698361`) and S8 committed green (`eb55806`). Both are done; the tier S7
+built has since been WITHDRAWN by design.** S7 is red on one gate — `nearmiss.per_example` 1.776
+against a pre-registered 3.0 — and that gate measures a construction the project no longer builds.
+
+**Next action: S7b — the v1.2 distractor redesign, and it is BLOCKED on one decision (below).**
+
+**Every `BASE` slot must carry a TRUE statement, and slot names are randomised (decided
+2026-08-01).** The `near-miss` tier — mutating a real premise into a **false** one — was built,
+measured (128,911 verified mutants over 45,300 premises, 69.7 REPL-hours, 0 chunks failed) and
+withdrawn. Three reasons, ascending: the deployment distribution has no false premises, so a false
+distractor trains the shortcut "reject the one that looks wrong" that deployment never offers; a
+false statement has no slot semantics, because the non-theorems in real Lean practice (`by_contra`,
+`suffices`, a `sorry`-backed conjecture) always arrive in a *structural role*; and under a
+hypothesis-style substrate a false premise lets a model derive `False`, close any goal, and score on
+verified pass@1 without selecting anything — which corrupts **R4 itself**. `wu2025alchemy` was the
+warning read backwards: it runs the same mutation and keeps the ones that **remain provable**.
+
+`paraphrase` replaces it — the gold premise restated in a provably-equivalent form and presented
+*instead of* it. Not a distractor: one slot, one right answer, deliberately, because pretraining
+assumes a unique preferred solution and accept-either belongs to a later Lean-reward finetuning
+step. The check is S7's side 3 **inverted**, and S7 already measured the supply: 2,253 pairs proved
+equivalent outright plus 5,814 that survived only because `arg_swap` exchanged the operands of a
+*symmetric* relation and `a = b ↔ b = a` needs `eq_comm`, not a default simp lemma.
+
+Names become randomised Lean-conventional ones: statement names must not be memorisable, only
+*tactic* names are. This **turns §9's `opaque_names` ablation into the default** and inverts the
+informative arm to *real* names — R1 stops being a risk to measure and becomes one the data cannot
+express. `render_proof(ids, base_names, …)` already takes the name list as a parameter.
+
+**THE OPEN DECISION, which S7b is blocked on: the verification substrate.** *Substitute back* (swap
+the random name for the real one before elaborating) is minimal and leaves M1 untouched, but is
+**unsound with `paraphrase`** — the slot text and the substituted lemma differ syntactically and
+`rw` cares about argument order. *Hypothesis-style* (`theorem τ (p₁ : β₁) … : … := π`) is
+paraphrase-sound, makes admissibility structural (retiring most of `verify.py` stage 1) and is C1
+stated literally — but a hypothesis needs `pp_type`, not the source signature, and at `Lp = 32`
+source fits 0.611 of premises against `pp_type`'s 0.201 **[m]**, so `Lp` needs a *second*
+re-derivation after S6 already moved it 32 → 64.
+
+**GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
+`superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the
+redesign rests on). The 109 MB bank is kept for the same reason, and its equivalent pairs are the
+paraphrase tier's raw material. S8's label builder still inherits **GAP-M4-001** (a position-aware
+occurrence filter).
+
+**What the 2026-08-01 literature pass left, after the redesign.** `xin2024deepseekprover`'s
+*hypothesis rejection* (`… : False` from the slot's own binders) is **retained and pre-registered**:
+no operator now weakens a binder, but a paraphrase with an inconsistent binder set is still a
+degenerate fact in a slot, and it is the one guard that would catch a future operator reintroducing
+the failure. `refuted_frac` is **withdrawn with the tier it served** — it turned "the battery did
+not close it" into a certificate for a statement asserted to be FALSE, and no slot is now false.
+The bank ran three-sided; the fourth side was pre-registered before any code for it existed and has
+not been measured. The BM25 half is
+already measured and therefore only ever a corroboration: MePo (`meng2009relevance`) scores `m/n`
+and has no `k1` at all, which is both halves of GAP-M2-002 arriving from a 2009 ITP filter.
+`qu2021rocketqa` adds the one thing neither measured — a top-scoring non-dependency is not a
+non-premise, and the head of the ranking is where usable-but-uncited siblings concentrate, so the
+false-negative rate wants sampling **per `k1`** before S16 re-decides the sweep against pass@1.
+
+Four things S7 learned that later stages must not rediscover:
+
+- **A mathlib source signature is not self-contained, and a near-miss bank cannot use
+  `import Mathlib`.** Measured over 300 premises drawn uniformly and 300 by citation count, the
+  UNMUTATED signature elaborates standalone **7.7% / 22.3%** of the time — `variable {α : Type*}
+  [Monoid α]`, `open` and local notation live in the file above it. Against a bare import the accept
+  rate was 6.8% and 120 of 133 rejections were `ill-formed` for reasons that had nothing to do with
+  the mutation. In the premise's own `declaration_context` (S3's chain, cut at `char_end` so the
+  premise is in scope for its own mutants) it is **52%**.
+- **The tactic battery is bounded by the FILE's import closure, and an unknown tactic is a PARSE
+  error `first` cannot catch.** `norm_num`, `tauto`, `aesop`, `positivity`, `linarith` and `ring`
+  are unavailable in a small-closure file; `rfl assumption trivial omega decide simp simp_all
+  exact?` are not. One absent member poisoned the whole battery for that file — 54 of 158 mutants
+  came back `repl-error` at "line 7, column 8: unknown tactic", which is `norm_num`'s line.
+- **`first | simp | exact?` never reaches `exact?`.** `first` commits to the first alternative that
+  succeeds AS A TACTIC, and `simp` succeeds whenever it makes progress. Every alternative is
+  `(tac; done)` and the block ends `| sorry`, which also turns "unproved" and "did not elaborate"
+  into a count (errors, sorries) instead of a match on Lean's message text.
+- **The mutant's NAME is a lever, and every naming rule closes a leak — but not the last one.**
+  Renaming by the conclusion's relation gives a `weaken_hypothesis` mutant `le` in its name and `<`
+  in its type, a mismatch present in no real mathlib lemma and so a free classifier for "this slot
+  is the fake one"; an unbounded prime loop produces `Set.union_subset''''''''`. The rename is per
+  operator and the fallback walks `DISAMBIGUATORS` (`'`, `''`, `₂`, `_aux`, `_left`, `_right`).
+  **It is still 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
+  GAP-M2-003, and S8 must act on it.** An 11× gap on one trailing character is a name classifier
+  that reaches most of the tier without reading a type. Sampling cannot fix a bank that is 83%
+  suffixed; the fix is to stop deriving the mutant's name from the original at all.
+
+**BM25's `k1`/`b` sweep has no interior optimum (GAP-M2-002).** Over the 100,853-premise universe
+mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 11,028 at
+`k1=2`, 10,311 at 6, 10,131 at 10, **10,001 at 20** with `b=1` — because Lean has no stopwords, no
+synonyms and no rhetorical repetition, so a repeated symbol is a repeated occurrence of the same
+object and saturating it is wrong. Two things to carry forward: the head and the tail **disagree**
+(recall@10 peaks at `k1=3.0` and falls to 0.1965 at the selected `k1=20`, while mean rank keeps
+improving), and the **gold↔hard gap is NEGATIVE** (gold 23.77 against 39.47 for the top-16 hard
+negatives). A negative gap is the good direction for R2: the hard negatives are lexically closer to
+the target than the gold premises are, so the tier is not filterable by lexical score. `k1`/`b`
+should be re-decided at S16 against verified pass@1, which is the objective mean rank is a proxy for.
 
 **S6 moved `Lp` from 32 to 64, and that is the most expensive correction in the project.** A
 truncation budget cannot be sized from a mean. Over the 100,853 distinct premises any dep set
@@ -182,7 +283,7 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 | `scmd/common/` | paths, config, **frozen schemas**, rng, ids, logging. No heavy imports — `import scmd` must work on a bare interpreter. |
 | `scmd/lean/` | **M1** — the only module that talks to Lean. Nothing else may spawn `lake`/`lean`/`repl`. |
 | `scmd/tok/` | **M4** — artifacts, layout codec, encode/decode, pointer rendering, alignment. `pure.py` is a second implementation of encode/decode for node1 (no `tokenizers` there) and is parity-tested id-for-id against the HF path on every committed fixture. |
-| `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. `splits.file` CALLS `scmd.tok.split.seed0_split` rather than reimplementing it, so "byte-identical" is true by construction. `ablate.DepsRemoved` requires `acknowledged=True`. |
+| `scmd/data/` | **M2** — shard schema, splits, distractors, per-epoch assembly, ablations. `splits.file` CALLS `scmd.tok.split.seed0_split` rather than reimplementing it, so "byte-identical" is true by construction. `ablate.DepsRemoved` requires `acknowledged=True`. `nearmiss.py` is the one M2 module that talks to Lean — it asks `scmd.lean.pool` for sessions and `scmd.lean.env_cache` for the context cut, but never spawns anything; the driver lives here rather than in `scmd/lean/corpus.py` because M1 importing M2 would be a cycle. |
 | `scmd/model/` | **M3** — architecture, objectives, samplers, repair. Never imports `scmd.lean`. |
 | `scmd/train/` | **M5** — loop, EMA, checkpoints, metric store, supervisor. |
 | `scmd/eval/` | **M7** — pass@k, the five §9 ablations, the R4 gate. |
@@ -221,13 +322,35 @@ never produced a record for. The corpus is 160,654 against §3.2's 182,250, whic
 data-ceiling arithmetic. The fix is one `import Mathlib` REPL pass for those 9,328 types, the same
 shape as `env-names`. Dropping is correct until then: emitting an example with a missing slot would
 make §3's sufficiency guarantee false, which `sufficiency_frac = 1.0` exists to prevent.
+**Surveyed 2026-08-01: no external solution, and none is needed** (`references/SOLUTIONS.md` #1).
+`lean_src/DumpEnvNames.lean` already walks the whole `import Mathlib` environment and already binds
+`ci`; `DumpModuleDecls.lean` already does `ppExpr ci.type`. Joining them is a fourth TSV column. The
+real decisions are local: `render_premise`'s `_from_source` deletes a leading token and would mangle
+a `pp_type`, and a pp_type slot truncates far more often (0.201 fit at Lp=32 against source's 0.611),
+so `premise.under_lp_frac` must be re-measured on the mixed population.
 
-Four gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_occurrences` matches
+**GAP-M2-002, opened at S7, report-only.** The BM25 `k1`/`b` sweep has no interior optimum: `b` is
+capped at 1 by definition and the argmin sits there, and `k1` improves monotonically to the
+no-saturation limit at every grid width tried. The shipped `k1=20` is the flattest point of a
+plateau. Not a defect in the ranking — the shape is a fact about the corpus — but the head and the
+tail of that ranking disagree, and `retrieval-hard` draws from the head. It stays report-only
+because mean-rank-of-true-deps is what the plan pre-registered and is the only objective available
+before a model exists; picking `recall@10` after seeing it disagree is the move WR-20 refuses.
+Re-decide at S16 against verified pass@1. Ledger: `reports/gaps/S7.json`.
+
+Five gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_occurrences` matches
 a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
 case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
 and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The
 string property is unaffected (`render_exact_frac` 1.0 over 196,929 blocks); the fix is a
 position-aware occurrence filter, which belongs to S6 because S6 builds the labels.
+**Surveyed 2026-08-01: the filter already exists** (`references/SOLUTIONS.md` #2). `ident_atoms`
+(`scmd/lean/deps.py`) selects on `kind == "TermInfo"` — a case-alternative label produces no
+`TermInfo` node — while `dep_occurrences` (`scmd/tok/align.py`) calls the pure lexer `lean_atoms`
+instead. It is a call-site change, not a search. The one real decision: `ident_atoms` needs an
+infotree, and `DepResolution.as_dict()` emits no offsets, so either S3's pass re-runs emitting
+per-atom rows or a new pass does. `used_constants` in `records.jsonl` is a usable weak signal
+meanwhile — a case label is never in it.
 
 The rest: **GAP-M1-002** and **GAP-M3-001** (both in `reports/S0-M0-harness.md`; M1-002's ledger
 entry still reads `open` although `scmd/lean/tactics.py` implements the fix — the record was never
@@ -249,19 +372,71 @@ autoregressive baseline on verified pass@1. Everything else is downstream of tha
 
 ---
 
+## Lean knowledge base
+
+**`references/lean/` is the place to look before rediscovering a Lean fact.** Every stage so far
+learned Lean the hard way — S2's `infotree` flag, S3's dotted-namespace rule, S7's parse-time
+`unknown tactic` — and all of it was one REPL command away. Read `references/lean/INDEX.md` first.
+
+A claim there is pinned, not asserted: behavioural claims are **probes** (`scmd/lean/probes.py`,
+22 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
+in the `lean` tier, one test per claim; structural claims quote the pinned toolchain source at
+`file:line`; anything measurable over mathlib gets a script under `tools/measure/`. Re-derive with
+`make lean-probes` (~8 s, one session). **A failing probe is a fact about Lean having changed, not a
+stale fixture** — read the diff, fix the note, then `make lean-probes-force`.
+
+Five things it found that nothing in the repo recorded, each with its probe:
+
+- **The default simp set is 97,393 lemmas** — 27% of the 358,640-name premise universe, reachable by
+  one admissible token without occupying a `BASE` slot. `simp` is in `STRUCTURAL_TACTICS`.
+- **A `simp` proof whose source names zero premises consumes 16 constants**, one of them an ordinary
+  mathlib lemma (`add_zero`); the same theorem proved explicitly consumes 2. That is **R7**'s gap,
+  measured — and the mechanism behind §3.1's 25.8% zero-dependency proofs.
+- **Equation lemmas do not exist until something asks**, and asking *mutates the environment*. A
+  whole-environment dump cannot see them, so GAP-M2-001's fourth-TSV-column fix inherits the problem
+  with a smaller number and the same shape.
+- **Generated declarations DO carry source positions**, pointing at the parent command — so
+  GAP-M2-001 is "ask for a type", not "recover a lost position".
+- **Cited names differ systematically from declared names** (7.35% suffixed vs 5.50%, 1.888
+  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50%.
+
+`references/lean/OPEN.md` carries what it could not settle, including two that could change a
+shipped behaviour: whether the `AUTOMATION`/`STRUCTURAL` split is consumed anywhere the
+classification matters (eleven tactics are on the wrong side of `ambient.py`'s own stated
+criterion), and whether the 9,328 typeless premises are even present in a fresh environment.
+
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper. Read
-`references/INDEX.md` first — it has the full table, a coverage-by-claim matrix, and provenance.
+`references/` is the archived evidence for every external claim in the whitepaper — **45 entries, 43
+archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
+matrix, and provenance.
 
 | what | where |
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 28 of 29 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 43 of 45 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
+| **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |
+| Pinned reference implementations (**not** dependencies) | `references/INDEX.md` — Tier D |
 | Pre-correction whitepaper | `references/whitepaper.v1.0.orig.md` |
+
+**Before searching for a library, read `references/SOLUTIONS.md`.** Four of the project's open
+problems have no external solution because the work is already in-repo, and each row names the
+`file:line` that does it. Consistency across `INDEX.md`, `scmd.bib`, the index below and the
+whitepaper's Appendix B is asserted by `tests/unit/test_refs_library.py`, not by hand.
+
+**The 2026-08-01 second pass changed two S7 answers, and neither is a library.** §7.1's *"the
+`near-miss` tier has no precedent"* is true of the retrieval literature and false of the
+theorem-proving one — `wu2025alchemy` mutates mathlib statements exactly as `nearmiss.py` does and
+keeps the ones that stay **provable**, 110k→6M, which makes it the best evidence that side 3 is
+load-bearing rather than defensive. `xin2024deepseekprover` supplies two checks worth adding:
+`… : False` from the mutant's own binders (a dropped hypothesis can leave an inconsistent set that
+is vacuously true and passes every existing side), and proving `¬M` to replace a battery timeout
+with a certificate. And `qu2021rocketqa` names a failure of `retrieval-hard` the whitepaper did not
+track: a top-scoring non-dependency is not a non-premise, which is harmless for sufficiency and
+lands squarely on §9's premise precision and on how R2 is read.
 
 ### Index
 
@@ -299,13 +474,46 @@ Keyed as in `scmd.bib`. "Substantiates" points at the whitepaper section that ne
 | `shao2026constrained` | Constrained Code Generation with Discrete Diffusion | scale-up: constraints in the loop | [notes](references/notes/shao2026constrained.md) · [pdf](references/pdf/2605.16829.pdf) |
 | `wu2021int` | INT (ICLR 2021) | §11 P5 saturation generator | [notes](references/notes/wu2021int.md) · [pdf](references/pdf/2007.02924.pdf) |
 
+**Tier C — added 2026-08-01 to close §10's uncited risk surface** (R1–R4, R6, R7 and R9 carried no
+citation at all). Tiers are provenance-of-addition, not citation status: a Tier B or C entry the
+whitepaper later cites stays where it is.
+
+| key | paper | substantiates | local |
+|---|---|---|---|
+| `xue2025anyorder` | Any-Order GPT as Masked Diffusion Model | §9 matched baseline, **R4** — the AR/MDM comparison is architecturally confounded | [notes](references/notes/xue2025anyorder.md) · [pdf](references/pdf/2506.19935.pdf) |
+| `yu2026revise` | Revise, Don't Freeze | §6 repair, **bounds C3** — *preservation bias* | [notes](references/notes/yu2026revise.md) · [pdf](references/pdf/2606.01026.pdf) |
+| `wang2025remdm` | ReMDM: Remasking Discrete Diffusion Models | §6 remasking sampler, **C3** | [notes](references/notes/wang2025remdm.md) · [pdf](references/pdf/2503.00307.pdf) |
+| `zhang2026reflective` | Multi-Turn Reflective Masking | **C3** — the local-edit mechanism | [notes](references/notes/zhang2026reflective.md) · [pdf](references/pdf/2606.16700.pdf) |
+| `gong2025diffullama` | DiffuGPT / DiffuLLaMA (ICLR 2025) | **R11** — the general AR→diffusion result | [notes](references/notes/gong2025diffullama.md) · [pdf](references/pdf/2410.17891.pdf) |
+| `kim2025flexmdm` | Any-Order Flexible Length Masked Diffusion | **R6** — variable length by insertion | [notes](references/notes/kim2025flexmdm.md) · [pdf](references/pdf/2509.01025.pdf) |
+| `pannatier2024sigmagpt` | σ-GPTs | §9's optional any-order AR arm | [notes](references/notes/pannatier2024sigmagpt.md) · [pdf](references/pdf/2404.09562.pdf) |
+| `see2017pointergen` | Pointer-Generator Networks (ACL 2017) | **R9** — the `p_gen` soft switch | [notes](references/notes/see2017pointergen.md) · [pdf](references/pdf/1704.04368.pdf) |
+| `merity2017pointersentinel` | Pointer Sentinel Mixture Models (ICLR 2017) | **R9** — the sentinel gate | [notes](references/notes/merity2017pointersentinel.md) · [pdf](references/pdf/1609.07843.pdf) |
+| `mikula2024magnushammer` | Magnushammer (ICLR 2024) | §7.1 dense retrieval tier | [notes](references/notes/mikula2024magnushammer.md) · [pdf](references/pdf/2303.04488.pdf) |
+
+**Tier E — added 2026-08-01 (second pass) against the modules S7/S8 are writing**, not against the
+gap ledger. Two of these change what S7 must measure; both amendments are marked **pending at S7**
+in §7.1.
+
+| key | paper | substantiates | local |
+|---|---|---|---|
+| `wu2025alchemy` | Alchemy: symbolic mutation of mathlib (ICLR 2025) | §7.1 `near-miss` — the same mutation, the **inverse** filter; §11 P5 | [notes](references/notes/wu2025alchemy.md) · [pdf](references/pdf/2410.15748.pdf) |
+| `xin2024deepseekprover` | DeepSeek-Prover (V1) | §7.1 — hypothesis rejection and proving the negation | [notes](references/notes/xin2024deepseekprover.md) · [pdf](references/pdf/2405.14333.pdf) |
+| `qu2021rocketqa` | RocketQA (NAACL 2021) | §7.1 `retrieval-hard` false negatives; **R2** | [notes](references/notes/qu2021rocketqa.md) · [pdf](references/pdf/2010.08191.pdf) |
+| `meng2009relevance` | MePo — lightweight relevance filtering (JAL 2009) | §7.1 — the ITP precedent for lexical filtering, and a prior for `b` | [notes](references/notes/meng2009relevance.md) · *no pdf* |
+| `chen2024premiseorder` | Premise Order Matters (ICML 2024) | §5.1 — the motivation for invariance; §9's shuffled arm | [notes](references/notes/chen2024premiseorder.md) · [pdf](references/pdf/2402.08939.pdf) |
+| `mirzadeh2025gsmsymbolic` | GSM-Symbolic / GSM-NoOp (ICLR 2025) | §7.1's central assertion; **R2** scale | [notes](references/notes/mirzadeh2025gsmsymbolic.md) · [pdf](references/pdf/2410.05229.pdf) |
+
 ---
 
 ## Citation hygiene
 
 **All post-cutoff arXiv IDs in this project are real and verified — do not re-litigate them.**
 `2606.19315`, `2606.12594`, `2605.16829`, `2601.15593`, `2601.13228` were each fetched and confirmed on
-2026-07-29. Nothing in the whitepaper's bibliography is fabricated, and every load-bearing number
+2026-07-29; `2606.01026`, `2606.16700` and `2509.01025` on **2026-08-01**, each with its PDF title page
+checked against the expected title. **Tier D repos are pinned by commit and are not dependencies** —
+read them at the stage `INDEX.md` names; never import or vendor them.
+Nothing in the whitepaper's bibliography is fabricated, and every load-bearing number
 (43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) is confirmed verbatim against the archived
 PDF.
 

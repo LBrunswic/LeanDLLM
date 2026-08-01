@@ -1,0 +1,98 @@
+# Lean knowledge base — what the system does, pinned to the version we run
+
+Every SCMD stage so far learned Lean the hard way. S2 lost 9,636 theorem headers to `set_option … in`
+nesting a declaration. S3 mis-resolved 16.2% of mathlib because a dotted declaration name opens its
+own namespace. S7 lost 54 of 158 mutants in a file because an unknown tactic is a **parse** error
+`first` cannot catch. None of it was unknowable in advance.
+
+**This is the place to look before rediscovering.** It is not a Lean tutorial: a note is written only
+when something in this repo needs it, and every note names that consumer on a `**Consumer:**` line
+that `tests/unit/test_lean_kb.py` requires.
+
+## How a claim is pinned
+
+| kind of claim | evidence |
+|---|---|
+| structural (*"`ConstantInfo` has eight variants"*) | a `file:line` quote from the pinned toolchain source at `~/.elan/toolchains/leanprover--lean4---v4.31.0/src/lean/` |
+| behavioural (*"`first` commits to the first tactic that succeeds"*) | a **probe** — a Lean command in `scmd/lean/probes.py` whose reply is recorded in `tests/fixtures/lean_probes/replies.json` |
+| measurable over mathlib (*"7.35% of cited names are suffixed"*) | a script under `tools/measure/`, re-derivable with no Lean toolchain |
+
+Pinned at **Lean v4.31.0 · mathlib `fabf563a` · REPL `0cc6026`**, recorded in the fixture header and
+asserted against `scmd/common/schemas.py`.
+
+```bash
+make lean-probes                                   # re-run the sweep (~8 s, one session)
+SCMD_TIERS=unit python -m pytest tests/unit/test_lean_kb.py            # consistency, no Lean
+SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # live, one test per claim
+```
+
+**A failing probe is not a stale fixture.** It is a fact about Lean having changed, and the note
+citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
+`make lean-probes-force`.
+
+## Notes
+
+### K — kernel, type theory, sufficiency
+
+| note | grounds | probes |
+|---|---|---|
+| [kernel-and-axioms](notes/kernel-and-axioms.md) | `verify.py`'s `axioms_ok`; `AMBIENT_V1.axioms` | `K-native-decide-axioms`, `K-sorry-axioms` |
+| [sufficiency-source-vs-kernel](notes/sufficiency-source-vs-kernel.md) | **R7**, §3's guarantee, R1/R3's reading | `K-print-axioms-is-not-a-constant-closure`, `K-theorem-values-are-opaque-by-default`, `K-elaborator-introduces-unwritten-constants` |
+| [ambient-reach](notes/ambient-reach.md) | §3's `A`; **R3**; `canon.py` | `K-default-simp-set-size`, `K-decide-constant-use` |
+
+### E — environment and declarations
+
+| note | grounds | probes |
+|---|---|---|
+| [constantinfo](notes/constantinfo.md) | GAP-M2-001; `NameUniverse` | `E-constantinfo-variants`, `E-constantinfo-census` |
+| [generated-declarations](notes/generated-declarations.md) | **GAP-M2-001** — the 9,328 typeless premises | `E-generated-recursor-has-no-source`, `E-equation-lemmas-are-lazy` |
+| [names-and-visibility](notes/names-and-visibility.md) | `deps.py`'s `resolve`; `verify.py`'s admissibility | `E-protected-open`, `E-dotted-decl-opens-namespace`, `E-private-name-mangling` |
+
+### T — tactics, syntax, infotrees
+
+| note | grounds | probes |
+|---|---|---|
+| [infotrees](notes/infotrees.md) | S2's extraction; **GAP-M4-001**; GAP-M1-002 | `T-infotree-original-drops-roots`, `T-infotree-full-keeps-roots`, `T-tactic-spans-are-nested` |
+| [tactic-framework](notes/tactic-framework.md) | S7's battery; `canon.py`; S15's repair | `T-unknown-tactic-is-a-parse-error`, `T-first-commits-on-progress`, `T-simp-alone-cannot-close-it`, `T-first-with-done-backtracks` |
+
+### N — mathlib conventions
+
+| note | grounds | evidence |
+|---|---|---|
+| [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
+| [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
+
+## The five findings this pass produced
+
+Facts nothing in the repo recorded before, each with its probe:
+
+1. **The default simp set is 97,393 lemmas** — 27% of the premise universe, reachable by one
+   admissible token without occupying a `BASE` slot (`ambient-reach`).
+2. **A `simp` proof that names zero premises consumes 16 constants**, one of them an ordinary mathlib
+   lemma; an explicit proof of the same shape consumes 2. That is R7's gap, measured
+   (`sufficiency-source-vs-kernel`).
+3. **Equation lemmas do not exist until something asks for them**, and asking mutates the
+   environment — so a whole-environment dump cannot see them, and GAP-M2-001's fix inherits the
+   problem (`generated-declarations`).
+4. **Generated declarations DO carry source positions**, pointing at the parent command. The reason
+   S2 has no record is its keying, not a missing position — which changes the fix from "recover a
+   position" to "ask for a type" (`generated-declarations`).
+5. **Cited names differ systematically from declared names** — 7.35% suffixed against 5.50%, 1.888
+   underscores against 1.378. GAP-M2-003's target population is *cited*, and using the declared rate
+   would set it 1.85 pp too low (`naming-convention`).
+
+Open questions, including the two that could change a shipped behaviour, are in
+[OPEN.md](OPEN.md).
+
+## Not yet written
+
+Six topics with named consumers and no note. Listed so the gap is visible rather than implied:
+
+| topic | consumer |
+|---|---|
+| `type-theory` | §3's formal statement of "a proof exists" — universes, impredicative `Prop`, proof irrelevance, quotients |
+| `syntax-and-parsing` | S4/S5's layout codec, S8's labels — syntax categories, `ident` vs atom, dot-notation, indentation sensitivity |
+| `simp-and-automation` | `canon.py` — simp sets, `simp only`, discrimination trees, `norm_num` extensions, why `exact?` must never be admissible |
+| `errors-and-positions` | S15's repair loop — severity, the codepoint convention, mapping an error to a tactic span |
+| `pretty-printing` | GAP-M2-001's render decision — `ppExpr`, pp options, determinism, the 0.201-vs-0.611 length gap |
+| `library-structure` | the `sibling` tier, the splits — namespaces, `variable`/`open` scoping, deprecation aliases |

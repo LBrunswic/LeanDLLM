@@ -1,0 +1,350 @@
+{
+ "n_probes": 22,
+ "observations": {
+  "E-constantinfo-census": {
+   "messages": [
+    {
+     "data": "axiom 15\nctor 9666\ndefn 216485\ninduct 6854\nopaque 3292\nquot 4\nrec 6975\nthm 523537",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-constantinfo-variants": {
+   "messages": [
+    {
+     "data": "inductive Lean.ConstantInfo : Type\nnumber of parameters: 0\nconstructors:\nLean.ConstantInfo.axiomInfo : Lean.AxiomVal → Lean.ConstantInfo\nLean.ConstantInfo.defnInfo : Lean.DefinitionVal → Lean.ConstantInfo\nLean.ConstantInfo.thmInfo : Lean.TheoremVal → Lean.ConstantInfo\nLean.ConstantInfo.opaqueInfo : Lean.OpaqueVal → Lean.ConstantInfo\nLean.ConstantInfo.quotInfo : Lean.QuotVal → Lean.ConstantInfo\nLean.ConstantInfo.inductInfo : Lean.InductiveVal → Lean.ConstantInfo\nLean.ConstantInfo.ctorInfo : Lean.ConstructorVal → Lean.ConstantInfo\nLean.ConstantInfo.recInfo : Lean.RecursorVal → Lean.ConstantInfo",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-dotted-decl-opens-namespace": {
+   "messages": [
+    {
+     "data": "Unknown identifier `a`",
+     "pos": {
+      "column": 31,
+      "line": 5
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "E-equation-lemmas-are-lazy": {
+   "messages": [
+    {
+     "data": "before=false\ngetEqnsFor?=(some [Nat.add.eq_1, Nat.add.eq_2])\nafter=true",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-generated-recursor-has-no-source": {
+   "messages": [
+    {
+     "data": "Nat.rec rec ranges=true\nNat.casesOn defn ranges=true\nNat.noConfusion defn ranges=true\nProd.fst defn ranges=true\nNat.add.eq_def ABSENT",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-private-name-mangling": {
+   "messages": [
+    {
+     "data": "raw=_private.0.scmd_probe_priv\n  isPrivateName=true\n  privateToUserName?=(some scmd_probe_priv)",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-protected-open": {
+   "messages": [
+    {
+     "data": "@add_comm : ∀ {G : Type u_1} [inst : AddCommMagma G] (a b : G), a + b = b + a",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-to-additive-pair": {
+   "messages": [
+    {
+     "data": "mul_comm exists=true ranges=true\nadd_comm exists=true ranges=true\nmul_one exists=true ranges=true\nadd_zero exists=true ranges=true",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-decide-constant-use": {
+   "messages": [
+    {
+     "data": "n_used=14",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-default-simp-set-size": {
+   "messages": [
+    {
+     "data": "default_simp=97393\npost=97382 pre=10",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-elaborator-introduces-unwritten-constants": {
+   "messages": [
+    {
+     "data": "scmd_probe_simp n_used=16\n    AddMonoid.toAddZeroClass\n    Eq\n    Eq.trans\n    HAdd.hAdd\n    Nat\n    Nat.instAddMonoid\n    OfNat.ofNat\n    True\n    add_zero\n    congrArg\n    congrFun'\n    eq_self\n    instAddNat\n    instHAdd\n    instOfNatNat\n    of_eq_true\nscmd_probe_exact n_used=2\n    Nat\n    Nat.add_comm",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-native-decide-axioms": {
+   "messages": [
+    {
+     "data": "'scmd_probe_nd' depends on axioms: [scmd_probe_nd._native.native_decide.ax_1]",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-print-axioms-is-not-a-constant-closure": {
+   "messages": [
+    {
+     "data": "'scmd_probe_uses' does not depend on any axioms",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-sorry-axioms": {
+   "messages": [
+    {
+     "data": "declaration uses `sorry`",
+     "severity": "warning"
+    },
+    {
+     "data": "'scmd_probe_sorry' depends on axioms: [sorryAx]",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 1,
+   "outcome": "sorry"
+  },
+  "K-theorem-values-are-opaque-by-default": {
+   "messages": [
+    {
+     "data": "value? default=false \nvalue? allowOpaque=true",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-first-commits-on-progress": {
+   "messages": [
+    {
+     "data": "this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`",
+     "severity": "warning"
+    },
+    {
+     "data": "'exact?' tactic does nothing\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+     "severity": "warning"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-first-with-done-backtracks": {
+   "messages": [
+    {
+     "data": "this tactic is never executed\n\nNote: This linter can be disabled with `set_option linter.unreachableTactic false`",
+     "severity": "warning"
+    },
+    {
+     "data": "'done' tactic does nothing\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+     "severity": "warning"
+    },
+    {
+     "data": "'sorry' tactic does nothing\n\nNote: This linter can be disabled with `set_option linter.unusedTactic false`",
+     "severity": "warning"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-infotree-full-keeps-roots": {
+   "kinds": {
+    "CommandInfo": 2,
+    "CompletionInfo": 5,
+    "CustomInfo": 1,
+    "MacroExpansionInfo": 2,
+    "PartialTermInfo": 1,
+    "TacticInfo": 5,
+    "TermInfo": 16
+   },
+   "n_roots": 2,
+   "outcome": "clean",
+   "root_kinds": [
+    "CommandInfo"
+   ]
+  },
+  "T-infotree-original-drops-roots": {
+   "kinds": {
+    "TacticInfo": 5
+   },
+   "n_roots": 1,
+   "outcome": "clean",
+   "root_kinds": [
+    "TacticInfo"
+   ]
+  },
+  "T-simp-alone-cannot-close-it": {
+   "messages": [
+    {
+     "data": "unsolved goals\na b : ℕ\nh : a = b\n⊢ a = b",
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "T-tactic-spans-are-nested": {
+   "n_tactics": 3,
+   "outcome": "clean",
+   "tactics": [
+    {
+     "endPos": {
+      "column": 22,
+      "line": 4
+     },
+     "pos": {
+      "column": 2,
+      "line": 2
+     },
+     "tactic": "induction a with\n| zero => simp\n| succ n ih => omega",
+     "usedConstants": [
+      "AddMonoid.toAddZeroClass",
+      "Eq",
+      "Eq.trans",
+      "HAdd.hAdd",
+      "Nat",
+      "Nat.instAddMonoid",
+      "Nat.recAux",
+      "OfNat.ofNat",
+      "True",
+      "add_zero",
+      "congr",
+      "congrArg",
+      "eq_self",
+      "instAddNat",
+      "instHAdd",
+      "instOfNatNat",
+      "of_eq_true",
+      "zero_add"
+     ]
+    },
+    {
+     "endPos": {
+      "column": 16,
+      "line": 3
+     },
+     "pos": {
+      "column": 12,
+      "line": 3
+     },
+     "tactic": "simp",
+     "usedConstants": [
+      "AddMonoid.toAddZeroClass",
+      "Eq",
+      "Eq.trans",
+      "HAdd.hAdd",
+      "Nat",
+      "Nat.instAddMonoid",
+      "OfNat.ofNat",
+      "True",
+      "add_zero",
+      "congr",
+      "congrArg",
+      "eq_self",
+      "instAddNat",
+      "instHAdd",
+      "instOfNatNat",
+      "of_eq_true",
+      "zero_add"
+     ]
+    },
+    {
+     "endPos": {
+      "column": 22,
+      "line": 4
+     },
+     "pos": {
+      "column": 17,
+      "line": 4
+     },
+     "tactic": "omega",
+     "usedConstants": [
+      "Decidable.byContradiction",
+      "Eq",
+      "HAdd.hAdd",
+      "Nat",
+      "Not",
+      "OfNat.ofNat",
+      "instAddNat",
+      "instDecidableEqNat",
+      "instHAdd",
+      "instOfNatNat"
+     ]
+    }
+   ]
+  },
+  "T-unknown-tactic-is-a-parse-error": {
+   "messages": [
+    {
+     "data": "unknown tactic",
+     "pos": {
+      "column": 6,
+      "line": 3
+     },
+     "severity": "error"
+    },
+    {
+     "data": "unsolved goals\nn : Nat\n⊢ n + 0 = n",
+     "pos": {
+      "column": 52,
+      "line": 1
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  }
+ },
+ "pins": {
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "repl_commit": "0cc6026",
+  "toolchain": "leanprover/lean4:v4.31.0"
+ },
+ "registry_digest": "b2306f9917dd68534b8bd953cb36e31caef2e76cdc49879c180ecff75a3a6ce8",
+ "schema": "lean_probes/1"
+}

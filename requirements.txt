@@ -44,3 +44,9 @@ rich==13.9.4            # was "pinned to node1's system version"; that version n
 #   duckdb/pyarrow — 5.7M rows is nothing for stdlib sqlite3 in WAL mode.
 #   hypothesis    — absent on node1, and the gate host must be able to run every property test.
 #                   Property tests are hand-rolled seeded loops that print the failing seed.
+#   rank_bm25 / bm25s — `scmd/data/bm25.py` is complete and does strictly more: a k1/b sweep scored
+#                   by mean rank of the true deps, a clamped idf whose worth is MEASURED (4 terms of
+#                   198,322), a gold-vs-hard discriminability report R2 needs per commit, and a
+#                   gather-once/re-weight split so a 50-cell grid over ~100k documents runs at all.
+#                   `rank_bm25` scores only, with a fixed idf and no sweep. See
+#                   references/SOLUTIONS.md #4 — surveyed 2026-08-01, do not re-shop this.

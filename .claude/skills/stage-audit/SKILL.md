@@ -1,6 +1,6 @@
 ---
 name: stage-audit
-description: "Audit committed and in-flight SCMD work against the staged plan, the module contracts and config/gates.toml — then write or refresh WORK_REVIEW.md, re-executing every Verify command so the review is trustworthy rather than merely plausible. Use when asked to review the work so far, check conformity with the plan, audit a stage before claiming it green, verify that reports and logs support what a commit claims, re-audit or refresh WORK_REVIEW.md, or check whether its findings still hold. Triggers on: 'review the work', 'audit the plan', 'check conformity', 'is S3 really green', 'verify the evidence', 'refresh WORK_REVIEW', 'is the review still accurate'."
+description: "Audit committed and in-flight SCMD work against the staged plan, the module contracts, config/gates.toml and the references/ library — then write or refresh WORK_REVIEW.md, re-executing every Verify command so the review is trustworthy rather than merely plausible. Use when asked to review the work so far, check conformity with the plan, audit a stage before claiming it green, verify that reports and logs support what a commit claims, check that a stage's external claims and citations hold against references/, re-audit or refresh WORK_REVIEW.md, or check whether its findings still hold. Triggers on: 'review the work', 'audit the plan', 'check conformity', 'is S3 really green', 'verify the evidence', 'do the citations hold', 'refresh WORK_REVIEW', 'is the review still accurate'."
 ---
 
 # Stage audit — conformity of the built work against the plan
@@ -57,14 +57,19 @@ apply to this review too. A finding you cannot make someone else reproduce is no
 
 ## Before you claim something is missing
 
-This project records deviations deliberately and in prose, in at least five places. An absence claim
-is only as good as the search behind it, so run all of these before writing one:
+This project records deviations deliberately and in prose, in at least six places — since
+2026-08-01 that includes `references/`: `SOLUTIONS.md` records survey decisions per open problem
+(four say "no external solution, and here is the in-repo `file:line` that already does it"),
+`DISCREPANCIES.md` records citation defects both fixed and still open, and `notes/<key>.md` records
+what a source actually supports. An absence claim is only as good as the search behind it, so run
+all of these before writing one:
 
 ```bash
 grep -rn "<thing>" scmd/ tests/ tools/ config/          # code and, critically, test comments
 grep -rn -i "deviat\|budgeted\|the plan\|instead of\|WAS \|revised" config/gates.toml tests/
 git log --all --grep="<thing>" -i                        # commit messages carry rationale here
 grep -rn "<thing>" reports/*.md CLAUDE.md whitepaper.md
+grep -rn -i "<thing>" references/SOLUTIONS.md references/DISCREPANCIES.md references/notes/
 ```
 
 Then say what you found *and where*. "Recorded in a test comment but not in `gates.toml` or the
@@ -80,6 +85,7 @@ the working thread's good faith. When you find no disclosure anywhere, say which
 | `reports/<stage>-<module>.json` + `.md` | what was claimed, and the computed `status` |
 | `reports/_raw/*.json` | what actually ran — the only record of a red that was later fixed |
 | `$data_root` artifacts on **both hosts** | `SUMMARY.json`, `measurements.json`, `run.log` from corpus passes |
+| `references/` — `INDEX.md`, `notes/<key>.md`, `pdf/`, `SOLUTIONS.md`, `DISCREPANCIES.md` | what an external source actually says; whether an open problem already has an answer, in-repo or external; the frozen pre-correction whitepapers (`whitepaper.v*.orig.md`) |
 | the source | last, and only to confirm presence or absence |
 
 Resolve paths, never assume them:
@@ -186,6 +192,52 @@ here outranks everything else in the review, because by the project's own rule
 (`xfail(strict=True)` + a GAP id is the only way to record a known gap) an unrecorded absence is one
 nobody is holding.
 
+### 8 — External claims against the reference library
+
+The stage's evidence — report prose, `gates.toml` comments, its plan row, whitepaper sections
+amended at the stage — increasingly leans on papers. `references/` is the archived proof for those
+claims: `INDEX.md` the map, `notes/<key>.md` the verbatim quotes, `pdf/` the sources, `SOLUTIONS.md`
+the open-problem survey, `DISCREPANCIES.md` the citation audit with its still-open items. Three
+rules first:
+
+- **Verify a number against the archived PDF, never against a search.** A web-retrieved summary
+  misreported `prabhudesai2025diffusion`'s critical-compute constant as `2.12×10^15` (actual:
+  `2.12×10^1.956`) — a correct constant made to look 13 orders of magnitude wrong. The check is
+  local and cheap: `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`.
+- **Do not re-litigate provenance.** Every arXiv ID in the library was fetched and title-checked on
+  a date `CLAUDE.md`'s citation-hygiene block records. Authenticity is settled; what the paper
+  *says* is what you audit.
+- **A paper narrates itself too** — hard rule 4 applies to sources. `leang2026pythagoras`'s prose
+  quotes a 23-point AR-vs-diffusion gap; its own context-matched control puts it at 11.4. Quote the
+  table, not the abstract.
+
+Then, for the stage under audit:
+
+1. **Every bib key the evidence leans on** exists in `scmd.bib` and `INDEX.md` and has a note in
+   `references/notes/` whose quote reproduces from the PDF. Four-surface consistency (`INDEX.md` ↔
+   `scmd.bib` ↔ `CLAUDE.md`'s table ↔ whitepaper Appendix B) is asserted by
+   `tests/unit/test_refs_library.py` — read its outcome from `reports/_raw/` (hard rule 1), then
+   spot-check one key by hand across all four surfaces.
+2. **Date every citation against the measurement it sits beside.** Prose carries no timing; the git
+   log does. A citation or gate committed *before* the measurement ran is a pre-registration; one
+   added after is a corroboration and must say so — WR-11's distinction, and the one property that
+   cannot be repaired after the fact. MePo beside the BM25 sweep is corroboration (the sweep ran
+   first); the near-miss four-sided checks are pre-registerable exactly as long as the bank pass has
+   not run. A plan row moved by a literature pass gets pass 5's treatment: the source that moved it,
+   and a commit that carries both.
+3. **`SOLUTIONS.md` dispositions are claims, and some are commitments.** A row that names in-repo
+   code (`ident_atoms` selects on `kind == "TermInfo"`) is checked by resolving its `file:line` — a
+   moved function makes the survey stale, and the next searcher pays for it. A row that names a
+   measurable ("report `refuted_frac` beside `reject_frac`", "sample the false-negative rate per
+   `k1`", "measure preservation bias at S10") is classified exactly like a pass-4 clause: **gated ·
+   report-only · prose-only** — and prose-only is a finding, rule 9's third kind of gap: a
+   commitment recorded where the evidence chain cannot see it.
+4. **Whitepaper amendment discipline.** Diff `whitepaper.md` against the frozen
+   `references/whitepaper.v1.1.orig.md`: no **[m]** figure altered (a superseded figure gains a new
+   row with its own provenance, never an edit), every `DISCREPANCIES.md` item marked ✅ APPLIED
+   actually landed, its still-open items still open, and any new external claim in the amended
+   sections has a note with a verbatim quote, not a paraphrase.
+
 ## Writing the findings
 
 One section per finding, in this shape:
@@ -236,7 +288,10 @@ The review's value is entirely in its reproducibility, so verify it the way you 
 3. Compare each output against what the finding claims. A command that errors, returns nothing when
    the text implies output, or returns output when the text says "silent", is a defect **in the
    review**.
-4. Confirm every quoted plan sentence exists in the plan, and every `file:line` still resolves.
+4. Confirm every quoted plan sentence exists in the plan, every quoted paper sentence reproduces
+   from its note or archived PDF (`pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`),
+   and every `file:line` still resolves — including the ones inside `references/SOLUTIONS.md` rows
+   you relied on.
 5. Confirm each severity: is the contract element really absent, or did you grep for the wrong
    string? Did you run the searches in *Before you claim something is missing*?
 6. **Freshness.** The working thread commits while you write, and a long audit goes stale in under an
@@ -266,6 +321,14 @@ Traps that have already bitten, all worth a second look:
 - **A green scoreboard row does not mean the plan's criteria were gated.** Pass 4 exists for this.
 - **A deviation recorded in a test comment never reaches the evidence chain.** Credit the disclosure,
   report the locus.
+- **A web-retrieved summary is not a source.** The one that misreported a constant by 13 orders of
+  magnitude read perfectly plausibly. If the PDF is in `references/pdf/`, nothing else is evidence.
+- **"No precedent" is scoped to a literature.** §7.1's near-miss claim was true of the retrieval
+  literature it was written against and false of theorem proving (`wu2025alchemy`). Before reporting
+  an unsupported novelty claim, ask which literature it was written against — and check
+  `references/SOLUTIONS.md`, which may already record the answer.
+- **A citation beside a number does not date it.** Corroboration and pre-registration read
+  identically in prose; only the git timeline separates them (pass 8, item 2).
 
 ## Re-auditing an existing WORK_REVIEW.md
 
@@ -277,8 +340,12 @@ When asked whether the review still holds:
    oracle that reaches 1.0 by dropping the failing rows from its fixture has not been closed.
 3. Move closed findings to `CLOSED (<commit or evidence_id>)` in place — never delete them. The
    history of what was wrong is the reason the file is trusted.
-4. Add new findings with fresh IDs; run passes 1–7 again on anything committed since the last audit.
-5. Update the pointer lines in `CLAUDE.md` and the plan if the blocking count changed.
+4. Add new findings with fresh IDs; run passes 1–8 again on anything committed since the last audit.
+5. `references/` moves too — the library took two survey passes in a single day, and the second one
+   reversed a §7.1 claim. A finding about an unsupported or unsourced claim may have been closed by
+   a `SOLUTIONS.md` or `DISCREPANCIES.md` row rather than by a commit to code; check both before
+   calling it stale, and credit the row as the closing evidence.
+6. Update the pointer lines in `CLAUDE.md` and the plan if the blocking count changed.
 
 ## Wiring
 

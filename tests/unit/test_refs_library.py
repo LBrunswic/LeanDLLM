@@ -1,0 +1,269 @@
+"""`references/` is maintained in four hand-synced places and nothing checked them until now.
+
+A reference lives in `scmd.bib`, in `references/INDEX.md`'s tier tables, in `CLAUDE.md`'s duplicate
+index, and in `whitepaper.md`'s Appendix B — and until 2026-08-01 the only thing keeping those four
+in agreement was care. That held for 29 references and would not have held for 39: the Tier C pass
+added ten keys across all four files in one sitting, which is exactly the shape of edit that drops
+one row somewhere nobody looks.
+
+The library's own invariants, from `scmd.bib`'s header comment: every entry has a note file, and
+every entry except the paywalled monograph has an archived PDF.
+
+Deliberately cheap. This never opens a PDF — the archive is ~87 MB and growing — only `iterdir()`
+names and `stat().st_size`. It does not use the `fixture_sha` helper either: hashing 38 PDFs would
+cost seconds and would write into the `cpu` tier's attestation, which is for evidence a stage claims,
+not for documentation hygiene. It is unmarked, so it runs in the `unit` tier.
+
+No gate in `config/gates.toml` and no measurement row: this produces no number about mathlib or
+node1. It is a consistency check on prose.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent.parent
+REFS = REPO / "references"
+
+#: The entries with no archived PDF, each for the same reason: a journal publication with no arXiv
+#: preprint, so there is nothing to fetch from `arxiv.org/pdf/<id>`. Declared here as a single
+#: reviewable line — the same idiom as `.githooks/large-allowlist`, where every exception carries
+#: its reason. `robertson2009bm25` is a paywalled Now Publishers monograph; `meng2009relevance` is
+#: Journal of Applied Logic 7(1), whose public Cambridge author copy the note names and quotes.
+#: Anything else missing a PDF is a fetch that silently failed, which is what the assertion catches.
+NO_PDF = frozenset({"robertson2009bm25", "meng2009relevance"})
+
+#: Anti-vacuity floor. Every assertion below is a set comparison, and a regex that silently stops
+#: matching turns all of them into `set() == set()`, which passes while checking nothing. This is
+#: the guard: the parsers must find at least the library that existed when they were written.
+#: Raised 39 -> 45 when Tier E landed. Raise it with the library, never lower it.
+MIN_KEYS = 45
+
+#: `@type{key,` at column 0 with the comma at end of line — the file's own convention.
+BIB_ENTRY = re.compile(r"^@(\w+)\{([A-Za-z][A-Za-z0-9]*),$", re.MULTILINE)
+BIB_EPRINT = re.compile(r"^\s*eprint\s*=\s*\{(\d{4}\.\d{4,5})\},?$", re.MULTILINE)
+
+#: A bib key in prose. Selective on purpose: requires lowercase-letters + 4 digits + alphanumerics,
+#: which rejects `novel_premises` (underscore), `2606.12594` (leading digit), `ms16k` (two digits)
+#: and `pdftotext` (no digits).
+KEY_IN_PROSE = re.compile(r"`([a-z]+\d{4}[a-z0-9]+)`")
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _bib() -> dict[str, str]:
+    """key -> entry type."""
+    return {m.group(2): m.group(1) for m in BIB_ENTRY.finditer(_read(REFS / "scmd.bib"))}
+
+
+def _bib_eprints() -> dict[str, str]:
+    """key -> arXiv id, by walking entries in order and attaching the eprint that follows."""
+    text = _read(REFS / "scmd.bib")
+    out: dict[str, str] = {}
+    entries = list(BIB_ENTRY.finditer(text))
+    for i, m in enumerate(entries):
+        end = entries[i + 1].start() if i + 1 < len(entries) else len(text)
+        found = BIB_EPRINT.search(text, m.end(), end)
+        if found:
+            out[m.group(2)] = found.group(1)
+    return out
+
+
+def _section(text: str, start: str, stop: str) -> str:
+    """The slice between two headings, so a key-set scan does not leak into the next section.
+
+    `stop` is matched as a whole line. Matching it as a substring looked fine until Tier D, whose
+    stop delimiter is a `---` rule and whose table separator is `|---|---|---|---|` — the substring
+    search hit the separator and returned a section containing no data rows, which the anti-vacuity
+    floor then caught. Whole-line matching is what was meant.
+    """
+    a = text.index(start)
+    rest = text[a + len(start):]
+    for m in re.finditer(r"^" + re.escape(stop), rest, re.MULTILINE):
+        return text[a:a + len(start) + m.start()]
+    raise AssertionError(f"no line starting {stop!r} after {start!r}")
+
+
+def _index_tier_keys() -> set[str]:
+    """Keys in INDEX.md's tier tables and the counter-evidence table — NOT Tier D, which is repos."""
+    text = _read(REFS / "INDEX.md")
+    body = _section(text, "## Tier A", "## Tier D")
+    return {m.group(1) for m in KEY_IN_PROSE.finditer(body)}
+
+
+# ── the parsers must actually find something ─────────────────────────────────────────────────────
+
+def test_the_library_is_not_empty_and_every_parser_found_something():
+    """The one test that makes the rest of this file mean anything.
+
+    Every other assertion here is a set comparison. If a regex stops matching — a heading is
+    renamed, a table is reformatted — the comparison becomes `set() == set()` and passes while
+    checking nothing at all. This test is the floor under that failure mode.
+    """
+    bib = _bib()
+    assert len(bib) >= MIN_KEYS, f"only {len(bib)} bib entries; the parser or the library shrank"
+    for name, keys in (
+        ("INDEX.md tiers", _index_tier_keys()),
+        ("CLAUDE.md index", _claude_keys()),
+        ("Appendix B", _appendix_b_keys()),
+    ):
+        assert len(keys) >= MIN_KEYS, f"{name} yielded {len(keys)} keys — the parser stopped matching"
+    # The coverage matrix is a SUBSET by design — `ren2025deepseekproverv2` and `xin2025realprover`
+    # are §1.1 prior-art rows with no claim to bound — so it gets a proportionate floor rather than
+    # the exact one. Still enough to catch a parser that stopped matching entirely.
+    assert len(_coverage_keys()) >= MIN_KEYS - 5, "the coverage-matrix parser stopped matching"
+
+
+# ── bib ↔ notes ↔ pdf ────────────────────────────────────────────────────────────────────────────
+
+def test_every_bib_key_has_a_note_file():
+    missing = sorted(k for k in _bib() if not (REFS / "notes" / f"{k}.md").is_file())
+    assert not missing, f"bib entries with no notes/<key>.md: {missing}"
+
+
+def test_every_note_file_has_a_bib_entry():
+    bib = _bib()
+    orphans = sorted(p.stem for p in (REFS / "notes").glob("*.md") if p.stem not in bib)
+    assert not orphans, f"note files with no bib entry: {orphans}"
+
+
+def test_every_note_headline_names_its_own_key():
+    """A note copied from a sibling and half-edited is the drift this catches."""
+    bad = []
+    for p in sorted((REFS / "notes").glob("*.md")):
+        first = _read(p).lstrip().splitlines()[0]
+        if not first.startswith(f"# {p.stem} "):
+            bad.append(f"{p.name}: {first[:70]!r}")
+    assert not bad, "note H1 does not lead with its own key:\n  " + "\n  ".join(bad)
+
+
+def test_every_bib_entry_has_an_archived_pdf_except_the_paywalled_monograph():
+    eprints = _bib_eprints()
+    missing = sorted(k for k, i in eprints.items() if not (REFS / "pdf" / f"{i}.pdf").is_file())
+    assert not missing, f"bib entries whose eprint has no archived PDF: {missing}"
+    # The exception set must be exactly the keys with no eprint at all, so a future entry that
+    # silently loses its `eprint` field cannot hide inside the exemption.
+    assert set(_bib()) - set(eprints) == NO_PDF
+
+
+def test_every_archived_pdf_is_claimed_by_a_bib_entry():
+    """An orphan PDF is megabytes of unexplained history that the size hook will never flag."""
+    claimed = set(_bib_eprints().values())
+    orphans = sorted(p.name for p in (REFS / "pdf").glob("*.pdf") if p.stem not in claimed)
+    assert not orphans, f"PDFs no bib entry points at: {orphans}"
+
+
+def test_a_note_points_at_the_pdf_its_own_bib_entry_names():
+    bad = []
+    for key, eprint in sorted(_bib_eprints().items()):
+        body = _read(REFS / "notes" / f"{key}.md")
+        if f"pdf/{eprint}.pdf" not in body:
+            bad.append(f"{key} -> expected pdf/{eprint}.pdf")
+    assert not bad, "note cites the wrong archived PDF:\n  " + "\n  ".join(bad)
+
+
+# ── the four hand-synced indexes ─────────────────────────────────────────────────────────────────
+
+def _claude_keys() -> set[str]:
+    body = _section(_read(REPO / "CLAUDE.md"), "### Index", "## Citation hygiene")
+    return {m.group(1) for m in KEY_IN_PROSE.finditer(body)}
+
+
+def _appendix_b_keys() -> set[str]:
+    body = _section(_read(REPO / "whitepaper.md"), "## Appendix B", "## Appendix C")
+    return {m.group(1) for m in KEY_IN_PROSE.finditer(body)}
+
+
+def _coverage_keys() -> set[str]:
+    body = _section(_read(REFS / "INDEX.md"), "## Coverage by claim", "## Provenance")
+    return {m.group(1) for m in KEY_IN_PROSE.finditer(body)}
+
+
+def test_the_index_tier_tables_carry_exactly_the_bib_key_set():
+    bib, idx = set(_bib()), _index_tier_keys()
+    assert bib == idx, f"only in bib: {sorted(bib - idx)} · only in INDEX.md: {sorted(idx - bib)}"
+
+
+def test_claude_mds_duplicate_index_carries_the_same_key_set():
+    bib, cl = set(_bib()), _claude_keys()
+    assert bib == cl, f"only in bib: {sorted(bib - cl)} · only in CLAUDE.md: {sorted(cl - bib)}"
+
+
+def test_appendix_b_carries_the_same_key_set():
+    bib, ap = set(_bib()), _appendix_b_keys()
+    assert bib == ap, f"only in bib: {sorted(bib - ap)} · only in Appendix B: {sorted(ap - bib)}"
+
+
+def test_claude_mds_index_links_point_at_the_row_they_are_on():
+    """A copy-pasted row that keeps the previous row's links passes a key-set check and is wrong."""
+    eprints = _bib_eprints()
+    body = _section(_read(REPO / "CLAUDE.md"), "### Index", "## Citation hygiene")
+    bad = []
+    for line in body.splitlines():
+        note = re.search(r"\(references/notes/([a-z0-9]+)\.md\)", line)
+        pdf = re.search(r"\(references/pdf/(\d{4}\.\d{4,5})\.pdf\)", line)
+        if not note:
+            continue
+        key = note.group(1)
+        if not line.lstrip().startswith(f"| `{key}`"):
+            bad.append(f"row links to notes/{key}.md but is not that key's row: {line[:60]}")
+        elif pdf and eprints.get(key) != pdf.group(1):
+            bad.append(f"{key}: row links pdf/{pdf.group(1)} but bib says {eprints.get(key)}")
+    assert not bad, "CLAUDE.md index row links do not match their row:\n  " + "\n  ".join(bad)
+
+
+def test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist():
+    """Subset, not equality — the matrix and the audit legitimately omit keys."""
+    bib = set(_bib())
+    for label, body in (
+        ("coverage matrix", _section(_read(REFS / "INDEX.md"), "## Coverage by claim", "## Provenance")),
+        ("DISCREPANCIES.md", _read(REFS / "DISCREPANCIES.md")),
+        ("SOLUTIONS.md", _read(REFS / "SOLUTIONS.md")),
+    ):
+        unknown = sorted({m.group(1) for m in KEY_IN_PROSE.finditer(body)} - bib)
+        assert not unknown, f"{label} names keys with no bib entry: {unknown}"
+
+
+# ── Tier D: pinned repos, not references ─────────────────────────────────────────────────────────
+
+def test_tier_d_pins_every_repo_to_a_commit():
+    """An unpinned reference implementation is not a reference. Same rule as PINNED_REPL_COMMIT."""
+    body = _section(_read(REFS / "INDEX.md"), "## Tier D", "---")
+    rows = [ln for ln in body.splitlines() if ln.startswith("| `") and "/" in ln]
+    assert len(rows) >= 5, f"Tier D parser found {len(rows)} rows"
+    for row in rows:
+        assert re.search(r"\|\s*`[0-9a-f]{7,40}`\s*\|", row), f"Tier D row has no commit pin: {row[:70]}"
+
+
+# ── the size hook that lets the archive exist at all ─────────────────────────────────────────────
+
+def test_the_reference_pdfs_are_still_allowlisted_past_the_size_hook():
+    """This one line is the only reason a multi-MB PDF can be committed. Narrowing it breaks the
+    archive silently — `pre-commit` would start rejecting, but only on the next PDF added."""
+    allow = _read(REPO / ".githooks" / "large-allowlist")
+    assert "references/pdf/*.pdf" in allow.splitlines(), "the PDF allowlist glob is gone or narrowed"
+    subdirs = [p.name for p in (REFS / "pdf").iterdir() if p.is_dir()]
+    assert not subdirs, f"the glob is single-level; these would not be allowlisted: {subdirs}"
+
+
+def test_the_allowlist_comment_states_the_pdf_count_it_actually_covers():
+    """`large-allowlist`'s own header says "This file IS the audit trail". A comment reading
+    "28 PDFs" over 38 files is a lie in the file whose whole job is to not lie.
+
+    Both sides are derived from the filesystem, so this never needs editing again — only the comment
+    does, which is the point.
+    """
+    allow = _read(REPO / ".githooks" / "large-allowlist")
+    stated = re.search(r"(\d+) PDFs, ~(\d+) MB", allow)
+    assert stated, "the allowlist comment no longer states a PDF count and size"
+    pdfs = sorted((REFS / "pdf").glob("*.pdf"))
+    measured_mb = sum(p.stat().st_size for p in pdfs) / 1_000_000
+    assert int(stated.group(1)) == len(pdfs), \
+        f"comment says {stated.group(1)} PDFs, directory has {len(pdfs)}"
+    assert abs(int(stated.group(2)) - measured_mb) <= max(5.0, 0.1 * measured_mb), \
+        f"comment says ~{stated.group(2)} MB, directory is {measured_mb:.0f} MB"

@@ -501,6 +501,54 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_probes(args: argparse.Namespace) -> int:
+    """Run `references/lean/`'s probe registry and record the replies.
+
+    The whole sweep is one session and a few dozen commands — 6.5 s measured on hyperlolipop,
+    `import Mathlib` included — so this is cheap enough that the tier runs it live rather than
+    trusting the fixture alone. Writing is opt-in (`--write`) because the recorded file IS the
+    claim: overwriting it on every invocation would turn a regression into a silent update, which
+    is the one failure mode the fixture exists to prevent.
+    """
+    from scmd.lean.probes import PROBES, dumps, fixture, run_probes
+
+    paths, _cfg = _paths(args)
+    out = Path(args.out)
+    probes = [p for p in PROBES if not args.only or p.id in set(args.only)]
+    if args.only and len(probes) != len(set(args.only)):
+        missing = set(args.only) - {p.id for p in probes}
+        print(f"no such probe: {sorted(missing)}", file=sys.stderr)
+        return 2
+
+    t0 = time.perf_counter()
+    with ReplSession(paths) as s:
+        obs = run_probes(s, probes,
+                         on_progress=lambda pid, o: print(f"  {pid:52s} {o}", file=sys.stderr))
+    text = dumps(fixture(obs, probes=probes))
+    print(f"{len(probes)} probes in {time.perf_counter() - t0:.1f}s", file=sys.stderr)
+
+    failed = sorted(k for k, v in obs.items() if "error" in v and "outcome" not in v)
+    if failed:
+        print(f"probes whose HEADER or transport failed: {failed}", file=sys.stderr)
+        return 2
+
+    if not args.write:
+        sys.stdout.write(text)
+        return 0
+    if out.exists() and out.read_text(encoding="utf-8") == text and not args.force:
+        print(f"unchanged: {out}")
+        return 0
+    if out.exists() and not args.force:
+        print(f"WOULD CHANGE {out} — re-run with --force if the toolchain or a probe moved.\n"
+              f"A diff here is a fact about Lean changing, not a file needing an update.",
+              file=sys.stderr)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(f"wrote {out} ({len(text)} bytes)")
+    return 0
+
+
 def _preserve_run_block(path: Path, stats: Any, *, key: str | None = "run") -> dict[str, Any]:
     """Keep the ORIGINAL run's stats when a resumed pass had nothing left to do.
 
@@ -751,6 +799,15 @@ def main(argv: list[str] | None = None) -> int:
     gf.add_argument("--max-files", type=int, default=120)
     gf.add_argument("--names", default="", help="the name table from `env-names`")
     gf.set_defaults(func=cmd_gold_fixtures)
+
+    pr = sub.add_parser("probes", help="run references/lean/'s probe registry against the pinned REPL")
+    pr.add_argument("--out", default="tests/fixtures/lean_probes/replies.json")
+    pr.add_argument("--write", action="store_true", help="record the replies (default: print)")
+    pr.add_argument("--force", action="store_true",
+                    help="overwrite a DIFFERING record. Without it a difference is an error, "
+                         "because a changed reply is a fact about Lean and not a stale file")
+    pr.add_argument("--only", nargs="*", default=[], help="probe ids, for iterating on one")
+    pr.set_defaults(func=cmd_probes)
 
     en = sub.add_parser("env-names", help="dump the import-Mathlib name table (S3's resolution universe)")
     en.add_argument("--names", default="", help="output TSV ($data_root/lean/env_names_v1.tsv)")

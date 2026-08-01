@@ -1,7 +1,9 @@
 % scmd.bib — references for the SCMD whitepaper
-% Every entry has a note file in references/notes/<key>.md and (except robertson2009bm25)
-% an archived PDF in references/pdf/<arxiv-id>.pdf.
-% All arXiv IDs verified to resolve to the stated paper on 2026-07-29.
+% Every entry has a note file in references/notes/<key>.md and — except robertson2009bm25 and
+% meng2009relevance, neither of which is an arXiv preprint — an archived PDF in
+% references/pdf/<arxiv-id>.pdf.
+% All arXiv IDs verified to resolve to the stated paper: Tiers A/B on 2026-07-29,
+% Tiers C and E on 2026-08-01. tests/unit/test_refs_library.py asserts the invariants.
 
 % ===========================================================================
 % Tier A — cited in the whitepaper
@@ -298,6 +300,177 @@
   publisher    = {Now Publishers},
   doi          = {10.1561/1500000019},
   note         = {No local PDF: paywalled monograph}
+}
+
+% ===========================================================================
+% Tier C — added to close §10's uncited risk surface. See SOLUTIONS.md.
+% ===========================================================================
+
+@article{xue2025anyorder,
+  title        = {Any-Order {GPT} as Masked Diffusion Model: Decoupling Formulation and Architecture},
+  author       = {Xue, Shuchen and Xie, Tianyu and Hu, Tianyang and Feng, Zijin and Sun, Jiacheng and Kawaguchi, Kenji and Li, Zhenguo and Ma, Zhi-Ming},
+  journal      = {arXiv preprint arXiv:2506.19935},
+  year         = {2025},
+  eprint       = {2506.19935},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2506.19935}
+}
+
+@article{wang2025remdm,
+  title        = {Remasking Discrete Diffusion Models with Inference-Time Scaling},
+  author       = {Wang, Guanghan and Schiff, Yair and Sahoo, Subham Sekhar and Kuleshov, Volodymyr},
+  journal      = {arXiv preprint arXiv:2503.00307},
+  year         = {2025},
+  eprint       = {2503.00307},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2503.00307}
+}
+
+@article{yu2026revise,
+  title        = {Revise, Don't Freeze: Sampler-Matched Training for Self-Correcting Masked Diffusion Language Models},
+  author       = {Yu, Longxuan and Zhang, Shaorong and Fu, Yu and Liu, Hui and Dong, Yue and Ver Steeg, Greg},
+  journal      = {arXiv preprint arXiv:2606.01026},
+  year         = {2026},
+  eprint       = {2606.01026},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.01026}
+}
+
+@article{zhang2026reflective,
+  title        = {Multi-Turn Reflective Masking Elicits Reasoning in Mask Diffusion Models},
+  author       = {Zhang, Yanming and Bian, Yihan and Qi, Jingyuan and Huang, Lifu and Zhou, Tianyi},
+  journal      = {arXiv preprint arXiv:2606.16700},
+  year         = {2026},
+  eprint       = {2606.16700},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.16700}
+}
+
+@inproceedings{gong2025diffullama,
+  title        = {Scaling Diffusion Language Models via Adaptation from Autoregressive Models},
+  author       = {Gong, Shansan and Agarwal, Shivam and Zhang, Yizhe and Ye, Jiacheng and Zheng, Lin and Li, Mukai and An, Chenxin and Zhao, Peilin and Bi, Wei and Peng, Hao and Han, Jiawei and Kong, Lingpeng},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2025},
+  eprint       = {2410.17891},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.17891}
+}
+
+@article{kim2025flexmdm,
+  title        = {Any-Order Flexible Length Masked Diffusion},
+  author       = {Kim, Jaeyeon and Cheuk-Kit, Lee and Domingo-Enrich, Carles and Du, Yilun and Kakade, Sham and Ngotiaoco, Timothy and Chen, Sitan and Albergo, Michael},
+  journal      = {arXiv preprint arXiv:2509.01025},
+  year         = {2025},
+  eprint       = {2509.01025},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.01025}
+}
+
+@article{pannatier2024sigmagpt,
+  title        = {{$\sigma$}-{GPT}s: A New Approach to Autoregressive Models},
+  author       = {Pannatier, Arnaud and Courdier, Evann and Fleuret, Fran{\c{c}}ois},
+  journal      = {arXiv preprint arXiv:2404.09562},
+  year         = {2024},
+  eprint       = {2404.09562},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.09562}
+}
+
+@inproceedings{see2017pointergen,
+  title        = {Get To The Point: Summarization with Pointer-Generator Networks},
+  author       = {See, Abigail and Liu, Peter J. and Manning, Christopher D.},
+  booktitle    = {Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year         = {2017},
+  eprint       = {1704.04368},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1704.04368}
+}
+
+@inproceedings{merity2017pointersentinel,
+  title        = {Pointer Sentinel Mixture Models},
+  author       = {Merity, Stephen and Xiong, Caiming and Bradbury, James and Socher, Richard},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2017},
+  eprint       = {1609.07843},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1609.07843}
+}
+
+@inproceedings{mikula2024magnushammer,
+  title        = {Magnushammer: A Transformer-based Approach to Premise Selection},
+  author       = {Miku{\l}a, Maciej and Tworkowski, Szymon and Antoniak, Szymon and Piotrowski, Bartosz and Jiang, Albert Qiaochu and Zhou, Jin Peng and Szegedy, Christian and Kuci{\'n}ski, {\L}ukasz and Mi{\l}o{\'s}, Piotr and Wu, Yuhuai},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2024},
+  eprint       = {2303.04488},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2303.04488}
+}
+
+% ===========================================================================
+% Tier E — added 2026-08-01 (second pass) for the data-pipeline surface: §7.1's
+% distractor tiers, §5.1's invariance motivation, §11's synthetic path. See SOLUTIONS.md.
+% ===========================================================================
+
+@inproceedings{wu2025alchemy,
+  title        = {Alchemy: Amplifying Theorem-Proving Capability through Symbolic Mutation},
+  author       = {Wu, Shaonan and Lu, Shuai and Gong, Yeyun and Duan, Nan and Wei, Ping},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2025},
+  eprint       = {2410.15748},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.15748}
+}
+
+@article{xin2024deepseekprover,
+  title        = {DeepSeek-Prover: Advancing Theorem Proving in LLMs through Large-Scale Synthetic Data},
+  author       = {Xin, Huajian and Guo, Daya and Shao, Zhihong and Ren, Z. Z. and Zhu, Qihao and Liu, Bo and Ruan, Chong and Li, Wenda and Liang, Xiaodan},
+  journal      = {arXiv preprint arXiv:2405.14333},
+  year         = {2024},
+  eprint       = {2405.14333},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.14333}
+}
+
+@inproceedings{qu2021rocketqa,
+  title        = {RocketQA: An Optimized Training Approach to Dense Passage Retrieval for Open-Domain Question Answering},
+  author       = {Qu, Yingqi and Ding, Yuchen and Liu, Jing and Liu, Kai and Ren, Ruiyang and Zhao, Wayne Xin and Dong, Daxiang and Wu, Hua and Wang, Haifeng},
+  booktitle    = {Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL-HLT)},
+  year         = {2021},
+  eprint       = {2010.08191},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.08191}
+}
+
+@article{meng2009relevance,
+  title        = {Lightweight Relevance Filtering for Machine-Generated Resolution Problems},
+  author       = {Meng, Jia and Paulson, Lawrence C.},
+  journal      = {Journal of Applied Logic},
+  volume       = {7},
+  number       = {1},
+  pages        = {41--57},
+  year         = {2009},
+  doi          = {10.1016/j.jal.2007.07.004},
+  url          = {https://www.cl.cam.ac.uk/~lp15/papers/Automation/filtering.pdf}
+}
+
+@inproceedings{chen2024premiseorder,
+  title        = {Premise Order Matters in Reasoning with Large Language Models},
+  author       = {Chen, Xinyun and Chi, Ryan A. and Wang, Xuezhi and Zhou, Denny},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2024},
+  eprint       = {2402.08939},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.08939}
+}
+
+@inproceedings{mirzadeh2025gsmsymbolic,
+  title        = {GSM-Symbolic: Understanding the Limitations of Mathematical Reasoning in Large Language Models},
+  author       = {Mirzadeh, Iman and Alizadeh, Keivan and Shahrokhi, Hooman and Tuzel, Oncel and Bengio, Samy and Farajtabar, Mehrdad},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2025},
+  eprint       = {2410.05229},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.05229}
 }
 
 % ===========================================================================

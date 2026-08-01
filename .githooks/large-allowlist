@@ -7,10 +7,15 @@
 # One glob per line, matched against the repo-relative path.
 
 # ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
-# 28 PDFs, ~67 MB total, largest ~6.7 MB. These are the primary sources behind every external claim,
-# and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over re-searching" —
-# a web-retrieved summary once misreported prabhudesai2025diffusion's critical-compute fit by 13
-# orders of magnitude. The archive is what makes the bibliography auditable offline.
+# 43 PDFs, ~99 MB total, largest ~12.0 MB (2606.16700). These are the primary sources behind every
+# external claim, and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over
+# re-searching" — a web-retrieved summary once misreported prabhudesai2025diffusion's
+# critical-compute fit by 13 orders of magnitude. The archive is what makes the bibliography
+# auditable offline.
+#
+# The count and size are asserted by tests/unit/test_refs_library.py, because this comment is an
+# audit trail and a stale audit trail is worse than none. It went 28 -> 38 when Tier C landed and
+# 38 -> 43 when Tier E did; the two 2009 journal references have no preprint to archive.
 references/pdf/*.pdf
 
 # ── tokenizer artifacts: source, not build products ──────────────────────────────────────────────

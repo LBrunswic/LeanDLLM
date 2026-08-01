@@ -127,6 +127,15 @@ report-S5: ## S5's evidence chain: the REPL pass, both corpus passes' measuremen
 	$(MAKE) report STAGE=S5 MODULE=M4 TIERS=unit,cpu,lean,measure MEASUREMENTS=/tmp/s5_all.json \
 	  GAPS=reports/gaps/S5.json
 
+# Needs Lean, and that is all — one session, ~8 s including `import Mathlib`. Not a stage and not
+# gated: it re-derives the evidence behind `references/lean/`. A DIFF here is a fact about Lean
+# having changed, which is why `--force` is required to record one.
+lean-probes: ## references/lean/: re-run every probe and record the replies
+	$(PY) -m scmd.lean.cli probes --write
+
+lean-probes-force: ## as above, accepting a changed reply (the toolchain or a probe moved)
+	$(PY) -m scmd.lean.cli probes --write --force
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 

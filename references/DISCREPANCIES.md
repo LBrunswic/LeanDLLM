@@ -170,6 +170,136 @@ reason the library stores PDFs rather than trusting retrieved summaries.)*
 
 ---
 
+# Second pass — the risk-surface audit, 2026-08-01
+
+Items 10–13 come from a pass over §10's *uncited* risks rather than over the whitepaper's external
+claims. They are marked **⏳ NOT APPLIED** rather than ✅ APPLIED: `CLAUDE.md`'s rule is that
+whitepaper amendments ride along with the stage that measures them, and every one of these belongs to
+a stage that has not run. The reference library carries them now so the stage does not have to
+rediscover them. **Do not apply these to `whitepaper.md` outside the stage named in each item.**
+
+## 10. §9 / §10 R4 — a matched AR-vs-diffusion result in Lean exists, and the library never extracted it ⏳ NOT APPLIED — rides with S16/S17
+
+The single most relevant published evidence for R4 was on disk in `pdf/2606.12594.pdf` from
+2026-07-29 and appears nowhere: `grep -rn "63.25\|86.1\|74.6" references/ whitepaper.md CLAUDE.md`
+was empty before this item.
+
+**Whitepaper said:** nothing. §9 names `du2026a3` as the challenge to the *framing* and
+`ren2025deepseekproverv2` as scale context. It cites no head-to-head.
+
+**Source says** (`leang2026pythagoras`, §2.4 / Figure 5):
+
+> "At pass@32 on MiniF2F-Test, Pythagoras-Prover-Diffusion-4B
+> attains 63.25% with a block size of 32, demonstrating that diffusion-style iterative refinement is a
+> viable decoding strategy for Lean proof generation; it trails the autoregressive
+> Pythagoras-Prover-4B (86.1%) by roughly 23
+> points."
+
+**Read the figure before quoting the sentence.** Figure 5 has *three* bars, labelled
+`Pythagoras-Prover`, `Pythagoras-Prover*` and `Pythagoras-Prover* (diffusion)`, valued **86.1%**,
+**74.6%** and **63.2%**. The caption defines the star:
+
+> "∗ denotes the setting where training tokens are restricted to 4096 and evaluation is
+> performed solely at 8192 tokens."
+
+and the body performs the control explicitly:
+
+> "To isolate this effect, we re-train the autoregressive Pythagoras-Prover-4B at the
+> matched 4,096-token context and observe a large performance drop,
+> indicating that a clear bottleneck is the context length forced by the diffusion regime. A residual
+> gap in favour of the
+> autoregressive variant remains, which we attribute to the relative maturity of autoregressive
+> foundation models: the
+> Qwen backbone has been pretrained and post-trained far more extensively under the AR objective than
+> under any
+> diffusion objective, so the AR initialisation we fine-tune from is itself a stronger prior for Lean
+> than its diffusion" — §2.4
+
+So the prose's "roughly 23 points" compares diffusion against the **unrestricted** AR arm, while the
+paper's own context-matched control gives **74.6 − 63.2 = 11.4 points**. ✔ Both numbers are the
+paper's; only one of them is a matched comparison.
+
+**Why this matters to R4, in both directions.** It is the closest published answer to R4's question —
+same corpus, same harness, same 4B scale, in Lean — and diffusion loses. But the paper decomposes
+its own gap into two causes, and **neither transfers to SCMD**:
+
+- *Context length.* The binding constraint is an 8,192-token context that destabilises diffusion
+  training. SCMD's decoder is `Ly = 384`, and set-conditioning is precisely the design that removes
+  the need for a long context: `BASE` is presented, not recalled.
+- *Backbone maturity.* The residual is attributed to fine-tuning from a Qwen backbone pretrained
+  under the AR objective. SCMD is from scratch, so there is no AR-pretrained prior for the AR arm to
+  inherit and the diffusion arm to lack. `notes/leang2026pythagoras.md` already recorded this
+  argument; what it lacked was the numbers it explains.
+
+**Proposed edit, for S16/S17 to apply with its own measurement in hand:** a §9 paragraph giving all
+three figures, naming the context-matched 11.4-point gap as the honest comparison, and stating the
+two reasons SCMD's setting differs. Writing "diffusion trails AR by 23 points in Lean" without the
+control would overstate the case as badly as item 1 understated its own.
+
+## 11. §5.3 and §10 R9 — "no precedent" is too strong, in two places ⏳ NOT APPLIED — rides with S9
+
+**Whitepaper said**, at `whitepaper.md:599` (§5.3):
+
+> "trained under a `1/t`-weighted masked objective, has no precedent we can cite."
+
+and at `whitepaper.md:890` (§10, R9's action column):
+
+> "rescale pointer logits at init; ablate a separate pointer-vs-vocab gate; no literature precedent to
+> fall back on"
+
+**Source says** (`see2017pointergen`, §2.2):
+
+> "Next, pgen is used as a soft switch to choose between generating a word from the vocabulary by"
+
+> "P(w) = pgen Pvocab (w) + (1 − pgen ) ∑i:w =w ati"
+
+and (`merity2017pointersentinel`, Figure 1):
+
+> "g is the mixture gate which uses the sentinel to dictate how much"
+
+R9's own named remedy — *"ablate a separate pointer-vs-vocab gate"* — is a standard mechanism with
+two well-known constructions, nine and ten years old. What has no precedent is the *conjunction*:
+pointers emitted at arbitrary positions **in parallel**, mixed with vocab tokens in one softmax,
+under a `1/t`-weighted masked diffusion objective. The sentence is right about the setting and wrong
+about the remedy.
+
+**Proposed edit:** narrow both strings to name the conjunction, and cite the two precedents for the
+gate. **Both loci must move together** — correcting §5.3 and leaving R9, or the reverse, makes the
+whitepaper contradict itself. `merity2017pointersentinel`'s construction is the cheaper ablation: a
+sentinel is one extra column in `ptr_k` and leaves the `V + K_max` output dimension the shard schema
+freezes untouched. Note it also moves S9's pre-registered init-pointer-mass band
+`[0.5, 2.0] × K/(V+K)`, whose denominator changes when a sentinel joins the pointer softmax — so the
+band must be re-derived before the ablation, not after.
+
+## 12. §5.1 — the ISAB fallback is uncited, and the citation already exists ⏳ NOT APPLIED — rides with S9
+
+**Whitepaper said** (§5.1, the cost-of-this-choice paragraph):
+
+> "an ISAB-style encoder with a small number of inducing points is the fallback, at the cost of exact
+> invariance becoming approximate."
+
+ISAB — the Induced Set Attention Block — is `lee2019settransformer`'s own construction, and that key
+is already in Tier B and already cited two paragraphs earlier in the same section for the attention
+route to invariance. This is a one-word fix and is listed only so it is not lost.
+
+## 13. §5.3 names "LeanPremise", which is not a bib key and not a paper in this library ⏳ NOT APPLIED
+
+**Whitepaper said** (§5.3, on generalisation to unseen premises):
+
+> "This is the failure mode LeanPremise had to solve with dynamic adaptation"
+
+There is no `leanpremise` key in `scmd.bib`, no `notes/leanpremise.md`, and no Appendix B row. The
+name resolves to no archived source. The two candidates in the library are `zhu2025premise` (Premise
+Selection for a Lean Hammer, whose retriever is the LeanHammer premise server) and `yang2023leandojo`
+(ReProver's retrieval-augmented premise selection); `mikula2024magnushammer` is a third possibility
+by mechanism but is Isabelle, not Lean.
+
+**Proposed edit:** identify the intended work and replace the bare name with its key, or drop the
+clause. A named system with no resolvable citation is the defect this whole file exists to catch, and
+it is the only one of its kind remaining in the whitepaper.
+
+---
+
 ## Unsourced risks not in §10's risk table
 
 Found while reading the sources; each is a plausible failure mode the whitepaper does not track.
@@ -188,6 +318,47 @@ Found while reading the sources; each is a plausible failure mode the whitepaper
 | i | **`C_crit` is a validation-loss crossover, not a pass@1 crossover.** §7.2 argues the run sits 3.4× past the point where diffusion overtakes AR. That point is defined by equal *validation loss*. R4's gate is *verified pass@1*. Crossing C_crit does not predict winning the gate. | `prabhudesai2025diffusion` |
 | j | **C2's repetition tolerance is measured on natural language.** R_D\* 513 vs 32 is fitted on C4-derived text, not formal mathematics. Whether Lean source — far more templated and self-similar — has the same tolerance is the single largest untested transfer behind C2. | `prabhudesai2025diffusion` |
 
+| k | **`retrieval-hard` distractors are not reliably non-premises.** The tier draws top-scoring **non-dependencies of this target**, which is not the same as "not usable for this target": mathlib carries several routes to one fact and the lexical top-k is where they sit. RocketQA hand-checked the same construction in QA and found 70% of top-ranked unlabelled passages were actually positives. Sufficiency is untouched — adding a usable premise cannot falsify `gold_deps ⊆ BASE` — but §9's `premise_precision` is scored against the gold dep set, so a model that points at a working alternative and verifies is marked imprecise, which is exactly the axis **R2** is read on. | `qu2021rocketqa` |
+| l | **§7.1's central assertion was unmeasured.** *"Distractor sampling is the whole experiment … the single largest risk to the validity of the result"* had no citation. GSM-NoOp measures it: one *"seemingly relevant but ultimately inconsequential"* clause costs up to 65%. Filed as a row because the direction of the evidence cuts both ways — SCMD trains on the perturbed distribution, so a good score under distractors is in-distribution and is *not* evidence of the thing GSM-NoOp withholds credit for. | `mirzadeh2025gsmsymbolic` |
+
+**Three of these gained sources in the 2026-08-01 pass. The rows stay as written** — a risk that has
+been sourced is not a risk that has been retired, and deleting the row would lose the record of what
+was once unsourced.
+
+- **(c)** — *no cross-premise composition at encode time.* Now also bounded by `xue2025anyorder`,
+  which shows the encoder-only/decoder-only choice is itself a confound in AR-vs-MDM comparisons;
+  §5.1's independent-encoding decision is one arm of exactly that choice. And the ISAB fallback the
+  row's own source supplies is **item 12** above — uncited in §5.1 despite the key being in Tier B.
+- **(e)** — *BM25 over Lean statements may be too easy.* The row asks for a dense tier; the concrete
+  one is now in the library as `mikula2024magnushammer` (contrastive SELECT→RERANK, 433K premises).
+  It is a documented option, **not an S7 change** — it needs a trained model, which is outside M2's
+  contract. And per S7's own `discriminability_gap`, strengthening this tier moves the experiment
+  toward R2's opposite failure. See `SOLUTIONS.md`.
+  **Second pass, same day:** the row's premise — that a lexical scorer is a prose transplant — is
+  now bounded by `meng2009relevance`. MePo has filtered Isabelle's fact base by *symbol* counts
+  since 2009 and weights by symbol rarity, which is idf reached from the ITP side; the instrument is
+  not foreign to formal statements. Its score is `m/n`, i.e. full length normalisation — BM25's
+  `b = 1` rather than the prose default `0.75` — and it carries **no term-frequency saturation term
+  at all**. S7's sweep, which had already run when this was written, reports both shapes
+  (GAP-M2-002: `b`'s argmin at the 1 boundary; mean rank improving monotonically in `k1`, so the
+  shipped `k1 = 20` disables saturation). That is a **corroboration, not a prediction** — the
+  distinction is WR-11's, and saying which it is costs one word.
+  Where MePo is genuinely stronger is that it *iterates*: relevance propagates from the goal's
+  symbols through accepted facts, which reaches the transitively-related premise a single-shot
+  lexical scorer structurally cannot see, and needs no trained model to try.
+- **(f)** — *cheap AR→diffusion adaptation.* Promoted to **R11** and sourced there to
+  `wu2025fastdllmv2`. `gong2025diffullama` is the general result behind it — 127M to 7B, <200B
+  tokens, ICLR 2025 — and is the stronger citation for the claim R11 makes. Neither does premise
+  conditioning, so R11 stays a strategic risk rather than a demonstrated one.
+
+**One risk this pass adds, and it is not in §10.** `yu2026revise` reports **preservation bias**: a
+masked diffusion model handed back its own output tends to reproduce its incorrect tokens rather than
+correct them, and closing that needs sampler-matched post-training rather than a better sampler.
+**C3's claim is the absence of a second *model*, which survives; the absence of a second *training
+stage* does not, on this evidence.** §9's repair-yield diagnostic would show it as a flat line across
+the four rounds, which is a diagnosis available only after a full run — so measure it directly at
+S10. Filed here rather than as a lettered row because it bounds a **claim**, not a design choice.
+
 ## Also worth knowing (supports the whitepaper)
 
 - **`leang2026pythagoras` supplies an argument §1 does not make.** Its explanation for the residual
@@ -203,6 +374,17 @@ Found while reading the sources; each is a plausible failure mode the whitepaper
   examples is often overlooked but could be decisive", with three tiers (Random / BM25 / Gold) that
   map almost one-to-one onto §7.1's `random` / `retrieval-hard` / `sibling`. The `near-miss` tier has
   no precedent — it is the novel and riskiest one.
+  **Second pass, 2026-08-01, and this is a correction rather than an addition.** "No precedent" is
+  true of the *retrieval* literature and false of the theorem-proving one. `wu2025alchemy` (ICLR
+  2025) mutates every mathlib statement with an invocable theorem — `rw` for an `=`/`↔`, `apply` for
+  a `→` — and takes the library from 110k to 6M. What differs is not the operation but the filter:
+  Alchemy keeps the mutants that remain provable, `nearmiss.py` keeps only what a bounded battery
+  cannot close. That inversion makes it the strongest evidence available *for* the three-sided
+  check — §7.1's "silently correct" hazard is somebody else's 6M-example headline result — and the
+  operator families do not overlap, so there is nothing to adopt. `xin2024deepseekprover` supplies
+  two checks that *are* adoptable: hypothesis rejection (`… : False := by <battery>`, which catches
+  the vacuously-true mutant that passes sides 1 and 3) and proving `Γ ⊢ ¬P` for a two-sided
+  certificate where side 2 currently returns a timeout. Both are logged in `SOLUTIONS.md`.
 - **§6's `1/t` loss weight is exactly right.** `sahoo2024mdlm` eq. (10) gives the continuous-time
   NELBO as `∫ (α′_t/(1−α_t)) log⟨x_θ(z_t,t),x⟩ dt`; under the linear schedule `α_t = 1−t` specified in
   §8.1, `α′_t = −1` and `1−α_t = t`, so the weight is `1/t`. ✔

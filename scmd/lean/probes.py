@@ -1,0 +1,572 @@
+"""The Lean knowledge base's evidence layer: claims about Lean, pinned by a REPL that answers them.
+
+WHY THIS EXISTS
+───────────────
+Every stage so far learned Lean the hard way and paid for it. S2 lost 9,636 theorem headers (5.2%)
+to `set_option … in` nesting the declaration it wraps. S3 mis-resolved 16.2% of mathlib because a
+dotted declaration NAME opens its own namespace. S7 lost 54 of 158 mutants in a file because an
+unknown tactic is a PARSE error `first` cannot catch. None of it was unknowable in advance — it is
+in the pinned toolchain's own source, on disk, or one REPL command away.
+
+`references/lean/` is the place to look before rediscovering. This module is what keeps it true: a
+claim in a note is either a `file:line` quote from the v4.31.0 source (structural — it cannot drift
+without the pin moving) or a **probe** (behavioural — it can), and a probe is a Lean command whose
+reply is recorded, committed, and re-run.
+
+WHAT MAKES A RECORDED REPLY A USEFUL FIXTURE, AND WHAT WOULD RUIN IT
+───────────────────────────────────────────────────────────────────
+Not the raw reply. A raw reply carries `env` ids that increment per command in a session — so the
+same probe records a different number depending on what ran before it — plus elapsed times and, with
+`infotree`, megabytes. Recording that verbatim gives a fixture that churns on every run and proves
+nothing.
+
+So each probe declares an OBSERVER: a pure, named projection of the reply down to the fact the probe
+is about. `messages` keeps severities, positions and message text; `counts` keeps only the shape;
+`infotree_kinds` keeps a sorted histogram of node kinds and not one node. Nothing time-dependent and
+nothing session-dependent survives the projection, which is what makes "regenerate twice, diff must
+be empty" a real check rather than a hope.
+
+WHY ONE SESSION AND NOT A POOL
+──────────────────────────────
+`ReplPool` pays `import Mathlib` per worker (~14 s measured). At this probe count that is a loss:
+the whole sweep is a few dozen commands, each milliseconds once the environment exists. So the
+runner opens ONE session and establishes one environment per distinct header, which is the same
+grouping a pool would give without paying for it N times. If the registry ever grows past a few
+hundred probes, revisit — the interface (`run_probes`) does not change.
+
+THE HEADER IS PART OF THE CLAIM, NOT SETUP
+──────────────────────────────────────────
+S7 measured this the expensive way: `norm_num`, `tauto`, `aesop`, `positivity`, `linarith` and
+`ring` are unavailable in a file with a small import closure, while `rfl assumption trivial omega
+decide simp simp_all exact?` are not — and one absent member poisons a whole `first` block at parse
+time. A probe that silently ran under `import Mathlib` would therefore answer a question nobody
+asked. `Probe.header` is the literal text elaborated to build the environment, it is part of the
+probe's identity, and `""` means a bare REPL command with no imports at all.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass
+from typing import Any, Callable, Final, Sequence
+
+from scmd.common.ids import sha256_obj
+from scmd.common.schemas import (
+    PINNED_LEAN_TOOLCHAIN,
+    PINNED_MATHLIB_REV,
+    PINNED_REPL_COMMIT,
+)
+
+#: Bumped when the recorded shape changes in a way that makes an old fixture unreadable rather than
+#: merely out of date. The observers' output shape is the thing this versions.
+PROBE_SCHEMA: Final[str] = "lean_probes/1"
+
+#: The header every probe gets unless it declares otherwise.
+MATHLIB: Final[str] = "import Mathlib"
+
+
+@dataclass(frozen=True)
+class Probe:
+    """One Lean question, and the command that answers it.
+
+    `id` is `<AREA>-<topic>-<what>`; the AREA letter matches `references/lean/` (K kernel, E
+    environment, T tactics/syntax, N mathlib conventions). `note` is the note stem that must cite
+    it — `tests/unit/test_lean_kb.py` asserts the citation exists in both directions, so a probe
+    nobody explains and a note citing a probe that does not exist are both red.
+    """
+
+    id: str
+    note: str
+    asks: str
+    source: str
+    header: str = MATHLIB
+    observe: str = "messages"
+    all_tactics: bool = False
+    infotree: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+# ── observers: ReplResult -> a small, deterministic, JSON-able fact ─────────────────────────────
+#
+# Every one of these must be a pure function of the reply's CONTENT. Anything that depends on when
+# the probe ran, or on what ran before it in the session, does not belong in a fixture that a later
+# run has to reproduce byte for byte.
+
+#: Absolute paths in a recorded reply would pin the fixture to the host that generated it. node1's
+#: REPL lives at a different path from the laptop's, and either host may regenerate — so a message
+#: carrying one is scrubbed rather than recorded. This is not hypothetical: the first run of
+#: `K-elaborator-introduces-unwritten-constants` hit a `panic!` and wrote 90 lines of backtrace, every
+#: frame prefixed with this host's `/home/maxbrain/LeanAI/deps/tools/repl/...`.
+_ABS_PATH = re.compile(r"/(?:home|data|usr|nix|root)/[^\s:)\]]*")
+
+
+def _scrub(s: str) -> str:
+    return _ABS_PATH.sub("<abs>", s)
+
+
+def _msg(m: dict, *, pos: bool = True) -> dict[str, Any]:
+    out: dict[str, Any] = {"severity": m.get("severity", ""),
+                           "data": _scrub((m.get("data") or "").strip())}
+    if pos and isinstance(m.get("pos"), dict):
+        out["pos"] = {"line": m["pos"].get("line"), "column": m["pos"].get("column")}
+    return out
+
+
+def _obs_messages(r: Any) -> dict[str, Any]:
+    """Severity, position and text of every message. The default, and the most informative."""
+    return {
+        "outcome": r.outcome.value,
+        "messages": [_msg(m) for m in r.messages],
+        "n_sorries": len(r.sorries),
+    }
+
+
+def _obs_messages_no_pos(r: Any) -> dict[str, Any]:
+    """As above without positions — for probes whose answer is the text and whose layout is noise."""
+    return {
+        "outcome": r.outcome.value,
+        "messages": [_msg(m, pos=False) for m in r.messages],
+        "n_sorries": len(r.sorries),
+    }
+
+
+def _obs_counts(r: Any) -> dict[str, Any]:
+    """Only the shape. For probes where the QUESTION is whether it elaborates at all."""
+    return {
+        "outcome": r.outcome.value,
+        "n_errors": len(r.errors),
+        "n_infos": len(r.infos),
+        "n_sorries": len(r.sorries),
+    }
+
+
+def _walk_infotree(nodes: Sequence[dict], depth: int = 0):
+    for n in nodes or []:
+        if not isinstance(n, dict):
+            continue
+        node = n.get("node") or {}
+        yield depth, str(node.get("kind") or n.get("kind") or "?")
+        yield from _walk_infotree(node.get("children") or n.get("children") or [], depth + 1)
+
+
+def _obs_infotree_kinds(r: Any) -> dict[str, Any]:
+    """A histogram of node kinds and the root count — never a node.
+
+    S2's most expensive finding was that `infotree: "original"` returns ZERO declarations because it
+    filters out the `CommandInfo` roots. That is a claim about which kinds appear at which depth, so
+    the histogram is exactly the right projection: it settles the question and is three lines long,
+    where the tree itself is megabytes.
+    """
+    hist: dict[str, int] = {}
+    for _, kind in _walk_infotree(r.infotree):
+        hist[kind] = hist.get(kind, 0) + 1
+    return {
+        "outcome": r.outcome.value,
+        "n_roots": len(r.infotree),
+        "root_kinds": sorted({k for d, k in _walk_infotree(r.infotree) if d == 0}),
+        "kinds": dict(sorted(hist.items())),
+    }
+
+
+def _obs_tactics(r: Any) -> dict[str, Any]:
+    """The `tactics` array reduced to text and span shape (GAP-M1-002's wire format)."""
+    return {
+        "outcome": r.outcome.value,
+        "n_tactics": len(r.tactics),
+        "tactics": [
+            {
+                "tactic": (t.get("tactic") or "").strip(),
+                "pos": t.get("pos"),
+                "endPos": t.get("endPos"),
+                "usedConstants": sorted(t.get("usedConstants") or []),
+            }
+            for t in r.tactics
+        ],
+    }
+
+
+OBSERVERS: Final[dict[str, Callable[[Any], dict[str, Any]]]] = {
+    "messages": _obs_messages,
+    "messages_no_pos": _obs_messages_no_pos,
+    "counts": _obs_counts,
+    "infotree_kinds": _obs_infotree_kinds,
+    "tactics": _obs_tactics,
+}
+
+
+# ── the registry ────────────────────────────────────────────────────────────────────────────────
+#
+# Grouped by note. Order within the tuple is irrelevant — the digest sorts by id — but keeping a
+# note's probes together is how a reader checks that a note's claims are all actually pinned.
+
+PROBES: Final[tuple[Probe, ...]] = (
+
+    # ── E: environment and declarations ─────────────────────────────────────────────────────────
+
+    Probe(
+        id="E-constantinfo-variants",
+        note="constantinfo",
+        asks="Which ConstantInfo variants exist, and what does the environment call each kind?",
+        source="#print Lean.ConstantInfo",
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-constantinfo-census",
+        note="constantinfo",
+        asks="How is the whole `import Mathlib` environment distributed over those variants?",
+        source=(
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  let env ← getEnv\n"
+            "  let mut h : Std.HashMap String Nat := {}\n"
+            "  for (_, ci) in env.constants.toList do\n"
+            "    let k := match ci with\n"
+            "      | .axiomInfo _ => \"axiom\" | .defnInfo _ => \"defn\" | .thmInfo _ => \"thm\"\n"
+            "      | .opaqueInfo _ => \"opaque\" | .quotInfo _ => \"quot\"\n"
+            "      | .inductInfo _ => \"induct\" | .ctorInfo _ => \"ctor\" | .recInfo _ => \"rec\"\n"
+            "    h := h.insert k (h.getD k 0 + 1)\n"
+            "  for (k, v) in h.toList.mergeSort (fun a b => a.1 < b.1) do\n"
+            "    IO.println s!\"{k} {v}\""
+        ),
+        observe="messages_no_pos",
+    ),
+
+    Probe(
+        id="E-generated-recursor-has-no-source",
+        note="generated-declarations",
+        asks="Does a recursor exist as a constant with a type, while having no source declaration?",
+        source=(
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  let env ← getEnv\n"
+            "  for n in [`Nat.rec, `Nat.casesOn, `Nat.noConfusion, `Prod.fst, `Nat.add.eq_def] do\n"
+            "    match env.find? n with\n"
+            "    | none    => IO.println s!\"{n} ABSENT\"\n"
+            "    | some ci =>\n"
+            "      let kind := match ci with\n"
+            "        | .recInfo _ => \"rec\" | .defnInfo _ => \"defn\" | .thmInfo _ => \"thm\"\n"
+            "        | .ctorInfo _ => \"ctor\" | .inductInfo _ => \"induct\" | _ => \"other\"\n"
+            "      IO.println s!\"{n} {kind} ranges={(← findDeclarationRanges? n).isSome}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-equation-lemmas-are-lazy",
+        note="generated-declarations",
+        asks="Do equation lemmas exist in the environment before something asks for them?",
+        source=(
+            "open Lean Meta in\n"
+            "#eval show MetaM Unit from do\n"
+            "  IO.println s!\"before={((← getEnv).find? `Nat.add.eq_1).isSome}\"\n"
+            "  let e ← getEqnsFor? `Nat.add\n"
+            "  IO.println s!\"getEqnsFor?={e.map (·.toList)}\"\n"
+            "  IO.println s!\"after={((← getEnv).find? `Nat.add.eq_1).isSome}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-private-name-mangling",
+        note="names-and-visibility",
+        asks="What does a `private` declaration look like in the constant table?",
+        source=(
+            "private theorem scmd_probe_priv : True := trivial\n"
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  for (n, _) in (← getEnv).constants.toList do\n"
+            "    if (n.toString.splitOn \"scmd_probe_priv\").length > 1 then\n"
+            "      IO.println s!\"raw={n}\"\n"
+            "      IO.println s!\"  isPrivateName={isPrivateName n}\"\n"
+            "      IO.println s!\"  privateToUserName?={privateToUserName? n}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-to-additive-pair",
+        note="to-additive",
+        asks="Is the additive image a real constant, and does it carry a declaration range?",
+        source=(
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  for n in [`mul_comm, `add_comm, `mul_one, `add_zero] do\n"
+            "    let r ← findDeclarationRanges? n\n"
+            "    IO.println s!\"{n} exists={((← getEnv).find? n).isSome} ranges={r.isSome}\""
+        ),
+        observe="messages_no_pos",
+    ),
+
+    Probe(
+        id="E-protected-open",
+        note="names-and-visibility",
+        asks="Does `open Nat` bring the protected `Nat.add_comm` into scope as `add_comm`?",
+        source="open Nat in\n#check @add_comm",
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-dotted-decl-opens-namespace",
+        note="names-and-visibility",
+        asks="Does a dotted declaration NAME open its own namespace for the body? (S3's rule)",
+        source=(
+            "namespace ScmdProbe\n"
+            "theorem a : True := trivial\n"
+            "end ScmdProbe\n"
+            "theorem ScmdProbe.b : True := a\n"
+            "theorem scmd_probe_c : True := a"
+        ),
+        observe="messages",
+    ),
+
+    # ── T: tactics, syntax, infotrees ───────────────────────────────────────────────────────────
+
+    Probe(
+        id="T-infotree-original-drops-roots",
+        note="infotrees",
+        asks="Does `infotree: \"original\"` return the CommandInfo declaration roots? (S2's finding)",
+        source="theorem scmd_probe_it (n : Nat) : n + 0 = n := by simp",
+        infotree="original",
+        observe="infotree_kinds",
+    ),
+    Probe(
+        id="T-infotree-full-keeps-roots",
+        note="infotrees",
+        asks="And does `infotree: \"full\"` keep them?",
+        source="theorem scmd_probe_it2 (n : Nat) : n + 0 = n := by simp",
+        infotree="full",
+        observe="infotree_kinds",
+    ),
+
+    Probe(
+        id="T-first-commits-on-progress",
+        note="tactic-framework",
+        asks="Does `first | simp | exact?` ever reach `exact?` when `simp` makes progress? (S7)",
+        source=(
+            "theorem scmd_probe_first (n : Nat) : n + 0 = n := by\n"
+            "  first\n"
+            "  | simp\n"
+            "  | exact?"
+        ),
+        observe="messages_no_pos",
+    ),
+    # The pair below is one claim in two halves, and neither half proves it alone. `simp` makes
+    # progress on this goal and cannot close it, so the first probe must FAIL; the second wraps every
+    # alternative in `(tac; done)` and must SUCCEED. Read together they show `done` forcing the
+    # backtrack that bare `first` refuses. A single "it closed" observation would be ambiguous —
+    # `T-first-commits-on-progress` closes too, for the opposite reason.
+    Probe(
+        id="T-simp-alone-cannot-close-it",
+        note="tactic-framework",
+        asks="Control: does plain `simp` leave this goal open? (it must, or the next probe is vacuous)",
+        source="theorem scmd_probe_simp_open (a b : Nat) (h : a = b) : a + 0 = b := by simp",
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-first-with-done-backtracks",
+        note="tactic-framework",
+        asks="Does `(tac; done)` per alternative force the backtrack? (the S7 battery's shape)",
+        source=(
+            "theorem scmd_probe_first_done (a b : Nat) (h : a = b) : a + 0 = b := by\n"
+            "  first\n"
+            "  | (simp; done)\n"
+            "  | (simp [h]; done)\n"
+            "  | sorry"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-unknown-tactic-is-a-parse-error",
+        note="tactic-framework",
+        asks="Is an unavailable tactic inside `first` a parse error the combinator cannot catch?",
+        source=(
+            "theorem scmd_probe_unknown (n : Nat) : n + 0 = n := by\n"
+            "  first\n"
+            "  | (scmd_no_such_tactic; done)\n"
+            "  | (simp; done)"
+        ),
+        header="",
+        observe="messages",
+    ),
+
+    Probe(
+        id="T-tactic-spans-are-nested",
+        note="infotrees",
+        asks="Do the reported tactic spans nest, so they do not tile the proof? (GAP-M1-002)",
+        source=(
+            "theorem scmd_probe_nested (a b : Nat) : a + b = b + a := by\n"
+            "  induction a with\n"
+            "  | zero => simp\n"
+            "  | succ n ih => omega"
+        ),
+        all_tactics=True,
+        observe="tactics",
+    ),
+
+    # ── K: kernel and axioms ────────────────────────────────────────────────────────────────────
+
+    Probe(
+        id="K-native-decide-axioms",
+        note="kernel-and-axioms",
+        asks="Which axioms does a clean, sorry-free `native_decide` proof rest on?",
+        source=(
+            "theorem scmd_probe_nd : (2 : Nat) + 2 = 4 := by native_decide\n"
+            "#print axioms scmd_probe_nd"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-sorry-axioms",
+        note="kernel-and-axioms",
+        asks="And a `sorry` proof — is sorryAx visible to `#print axioms` as well as to `sorries`?",
+        source=(
+            "theorem scmd_probe_sorry : (2 : Nat) + 2 = 4 := by sorry\n"
+            "#print axioms scmd_probe_sorry"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-print-axioms-is-not-a-constant-closure",
+        note="sufficiency-source-vs-kernel",
+        asks="Does `#print axioms` report the CONSTANTS a proof used, or only its axioms? (R7)",
+        source=(
+            "theorem scmd_probe_uses (a b : Nat) : a + b = b + a := Nat.add_comm a b\n"
+            "#print axioms scmd_probe_uses"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-default-simp-set-size",
+        note="ambient-reach",
+        asks="How many lemmas can one admissible `simp` reach without occupying a BASE slot?",
+        source=(
+            "open Lean Meta in\n"
+            "#eval show MetaM Unit from do\n"
+            "  let s ← simpExtension.getTheorems\n"
+            "  IO.println s!\"default_simp={s.lemmaNames.toList.length}\"\n"
+            "  IO.println s!\"post={s.post.size} pre={s.pre.size}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-decide-constant-use",
+        note="ambient-reach",
+        asks="And how many constants does a `decide` proof of a two-token goal name?",
+        source=(
+            "theorem scmd_probe_dec : (2 : Nat) + 2 = 4 := by decide\n"
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  let some ci := (← getEnv).find? `scmd_probe_dec | IO.println \"ABSENT\"\n"
+            "  let some v := ci.value? (allowOpaque := true) | IO.println \"NO VALUE\"\n"
+            "  IO.println s!\"n_used={v.getUsedConstants.size}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-theorem-values-are-opaque-by-default",
+        note="sufficiency-source-vs-kernel",
+        asks="Can you read a theorem's proof term without asking for it explicitly?",
+        source=(
+            "theorem scmd_probe_op (a b : Nat) : a + b = b + a := Nat.add_comm a b\n"
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  let some ci := (← getEnv).find? `scmd_probe_op | IO.println \"ABSENT\"\n"
+            "  IO.println s!\"value? default={(ci.value? ).isSome} \"\n"
+            "  IO.println s!\"value? allowOpaque={(ci.value? (allowOpaque := true)).isSome}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-elaborator-introduces-unwritten-constants",
+        note="sufficiency-source-vs-kernel",
+        asks="How many constants does a proof term name that its SOURCE never wrote? (R7)",
+        source=(
+            "theorem scmd_probe_simp (n : Nat) : n + 0 = n := by simp\n"
+            "theorem scmd_probe_exact (a b : Nat) : a + b = b + a := Nat.add_comm a b\n"
+            "open Lean in\n"
+            "#eval show CoreM Unit from do\n"
+            "  for n in [`scmd_probe_simp, `scmd_probe_exact] do\n"
+            "    let some ci := (← getEnv).find? n | IO.println s!\"{n} ABSENT\"\n"
+            "    let some v := ci.value? (allowOpaque := true) | IO.println s!\"{n} NO VALUE\"\n"
+            "    let cs := v.getUsedConstants\n"
+            "    IO.println s!\"{n} n_used={cs.size}\"\n"
+            "    for c in cs.qsort (fun a b => a.toString < b.toString) do IO.println s!\"    {c}\""
+        ),
+        observe="messages_no_pos",
+    ),
+)
+
+
+def probe_by_id(pid: str) -> Probe:
+    for p in PROBES:
+        if p.id == pid:
+            return p
+    raise KeyError(f"no probe {pid!r}; registry has {len(PROBES)}")
+
+
+def registry_digest(probes: Sequence[Probe] = PROBES) -> str:
+    """Stable over the registry's CONTENT, id-sorted so declaration order is not part of it."""
+    return sha256_obj([p.as_dict() for p in sorted(probes, key=lambda p: p.id)])
+
+
+# ── the runner ──────────────────────────────────────────────────────────────────────────────────
+
+def run_probes(session: Any, probes: Sequence[Probe] = PROBES, *,
+               timeout_s: int = 300, import_timeout_s: int = 900,
+               on_progress: Callable[[str, str], None] | None = None) -> dict[str, Any]:
+    """Elaborate every probe and return `{probe id: observation}`.
+
+    One environment per distinct header, established once and reused. A header that fails to
+    elaborate is NOT silently skipped — every probe under it records `{"error": …}`, because a
+    missing observation and a failing one are different facts and only one of them is a bug here.
+    """
+    envs: dict[str, Any] = {}
+    out: dict[str, Any] = {}
+
+    for probe in sorted(probes, key=lambda p: (p.header, p.id)):
+        if probe.header not in envs:
+            if probe.header == "":
+                envs[probe.header] = None
+            else:
+                r = session.send({"cmd": probe.header}, timeout_s=import_timeout_s)
+                envs[probe.header] = r.env if (r.ok and r.env is not None) else {"error": r.error or "header failed"}
+        env = envs[probe.header]
+        if isinstance(env, dict):
+            out[probe.id] = dict(env)
+            continue
+
+        payload: dict[str, Any] = {"cmd": probe.source}
+        if env is not None:
+            payload["env"] = env
+        if probe.all_tactics:
+            payload["allTactics"] = True
+        if probe.infotree is not None:
+            payload["infotree"] = probe.infotree
+
+        reply = session.send(payload, timeout_s=timeout_s)
+        if not reply.ok:
+            out[probe.id] = {"error": reply.error, "outcome": reply.outcome.value}
+        else:
+            out[probe.id] = OBSERVERS[probe.observe](reply)
+        if on_progress:
+            on_progress(probe.id, out[probe.id].get("outcome", "error"))
+
+    return out
+
+
+def fixture(observations: dict[str, Any], *, probes: Sequence[Probe] = PROBES) -> dict[str, Any]:
+    """The committed record. No timestamp and no host — this file must be byte-stable on a re-run."""
+    return {
+        "schema": PROBE_SCHEMA,
+        "pins": {
+            "toolchain": PINNED_LEAN_TOOLCHAIN,
+            "mathlib_rev": PINNED_MATHLIB_REV,
+            "repl_commit": PINNED_REPL_COMMIT,
+        },
+        "registry_digest": registry_digest(probes),
+        "n_probes": len(probes),
+        "observations": {k: observations[k] for k in sorted(observations)},
+    }
+
+
+def dumps(fx: dict[str, Any]) -> str:
+    return json.dumps(fx, indent=1, sort_keys=True, ensure_ascii=False) + "\n"

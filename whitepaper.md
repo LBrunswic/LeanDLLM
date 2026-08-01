@@ -525,6 +525,17 @@ The invariance framing follows Deep Sets (`zaheer2017deepsets`); the mechanism u
 attention route of Set Transformer (`lee2019settransformer`) — attention blocks without positional
 encoding are permutation-equivariant, and attending over them yields invariance.
 
+**What that is worth, measured elsewhere.** `chen2024premiseorder` (ICML 2024) finds that LLMs are
+*"surprisingly brittle to the ordering of the premises, despite the fact that such ordering does not
+alter the underlying task"*, with **over 30%** lost to permutation alone — and the effect is
+amplified as distracting rules are added, which is precisely §7.1's regime. A decoder-only prover
+reading `BASE` as a prompt inherits that swing and must spend either shuffle augmentation or
+order-canonicalisation on it; canonicalising is worse than it sounds, since the order that helps is
+the *proof* order and supplying it leaks the answer. SCMD pays for the property once, structurally.
+Note the asymmetry this creates inside §9's comparison: the matched AR baseline is subject to the
+effect and SCMD is not, so §9's BASE-shuffled ablation is run on **both** arms — for SCMD it is a
+near-tautology, and the AR arm's number is the one that carries information.
+
 This is also the efficiency argument. Encoding 64 premises as one 2048-token sequence costs 2048² ≈ 4.2M
 attention pair-ops; encoding them as 64 independent 32-token sequences costs 64 × 32² ≈ 65k — **64×
 cheaper** — while cross-attention from the short decoder stays linear in K. It is what makes K=64
@@ -687,7 +698,7 @@ mathlib4 v4.31.0
    ├──► (name, statement source, proof source, syntax tree, file, namespace, date)
    │  (2) canonicalisation — simp → simp only [deps], REPL-verified   (§3.1)
    │  (3) dependency extraction — source-level identifiers, resolved against the environment
-   │  (4) distractor sampling — three tiers + near-misses            (§7.1)
+   │  (4) distractor sampling — three tiers + paraphrase             (§7.1)
    │  (5) shuffle BASE; sample K per example; tokenize
    └──► training shards on /data
 ```
@@ -698,36 +709,168 @@ Steps 1–3 run once (hours, CPU-parallel over 24 cores). **Steps 4–5 run ever
 
 If distractors are uniform draws from 186,442 names, a topology lemma sits beside a `Nat` goal and the
 model learns a shallow topic filter, not proof combinatorics. **This is the single largest risk to the
-validity of the result.** Four tiers, mixed on a curriculum:
+validity of the result.** The cost of getting it wrong has been measured in an adjacent setting:
+GSM-NoOp (`mirzadeh2025gsmsymbolic`, ICLR 2025) adds a single *"seemingly relevant but ultimately
+inconsequential"* clause to a grade-school problem and loses **up to 65%** of accuracy across
+state-of-the-art models. That result is about models meeting distractor pressure at *test* time;
+SCMD's answer is to make it the training signal. It is also why a good SCMD score under distractors
+is not by itself evidence of reasoning — it is in-distribution by construction (§7.2), and the
+ablations that carry weight are R1's deps-removed collapse and the `novel_premises` split (§7.3).
+
+**EVERY SLOT CARRIES A TRUE STATEMENT (v1.2, 2026-08-01).** This is the constraint the tier design
+is built under, and v1.1 violated it. Three tiers, mixed on a curriculum, plus one transformation of
+the gold slot that is not a tier at all:
 
 | tier | source | purpose |
 |---|---|---|
 | `random` | uniform over the library | easy negatives, teaches basic filtering |
 | `sibling` | same file / same namespace | shared vocabulary, no topic shortcut |
 | `retrieval-hard` | top-scoring non-dependencies under BM25 over statement text | *looks* applicable |
-| `near-miss` | a true dependency, syntactically mutated: `≤`↔`<`, swapped arguments, dropped or weakened hypothesis | forces reading the type, not the shape |
 
-Near-misses must be REPL-checked to be *not* provably equal to the original, else they are silently
-correct. Curriculum over the run: mixture weights anneal from `(0.70, 0.25, 0.05, 0.00)` to
-`(0.10, 0.25, 0.35, 0.30)`.
+| transformation | source | purpose |
+|---|---|---|
+| `paraphrase` | the gold premise, restated in a verified-equivalent form and presented *instead of* it | the premise must be recognised through its type, not its surface form |
+
+Curriculum over the run: mixture weights anneal from `(0.70, 0.25, 0.05)` to `(0.10, 0.25, 0.65)`,
+with the `paraphrase` rate a separate knob annealed from `0.00` to `p` over the same schedule.
+
+#### Why v1.1's `near-miss` tier was withdrawn
+
+v1.1 specified a fourth tier — *"a true dependency, syntactically mutated: `≤`↔`<`, swapped
+arguments, dropped or weakened hypothesis"* — whose slots were **false statements**, accepted only
+if the REPL confirmed they were *not* provably equal to the original. It was built and measured at
+S7 (128,911 verified mutants over 45,300 premises, 69.7 REPL-hours) and then withdrawn. Three
+reasons, in ascending order of severity:
+
+1. **The deployment distribution has no false premises.** At inference `BASE` comes from a retriever
+   over a *proved* library, so every candidate is true. A tier whose distractors are false offers a
+   shortcut — reject the one that looks wrong — that deployment never offers, so the discrimination
+   trained is not the discrimination needed. This is R2's concern in a form §7.1 measured lexically
+   (`bm25.discriminability_gap`) and did not measure at all here.
+2. **A false statement has no slot semantics.** Non-theorems do occur in Lean practice — `by_contra`,
+   `suffices`, a `sorry`-backed conjecture — but always in a **structural role**, never as an
+   unmarked entry in a premise list. There is nothing a false unmarked premise corresponds to.
+3. **Under a hypothesis-style substrate it is exploitable, and it corrupts the gate.** If `BASE` is
+   presented as hypotheses (§3, and see the substrate note below), a false premise lets the model
+   derive `False` and close *any* goal — a uniform strategy that scores on verified pass@1 without
+   doing premise selection at all. R4 is decided on verified pass@1, so this is not a data-quality
+   issue but a threat to the instrument.
+
+The acceptance test was also inverted relative to its own precedent, which should have been the
+warning. Alchemy (`wu2025alchemy`) performs the same operation on the same object and keeps the
+mutants that **remain provable**; v1.1's near-miss kept exactly the ones that did not.
+
+The evidence for all of this is the S7 bank itself, and it is kept rather than deleted. Two figures
+from it **[m]** carry the argument: `nearmiss.per_example` reached **1.776** against a pre-registered
+3.0, and the realised endpoint mixture gave the tier **0.038** against a nominal 0.30 — because a
+mean of 2.6 dependencies per target cannot fill ~18 near-miss slots at `K = 64`. Under the strict
+reading — a mutation of *this* target's own dependencies, which is what made the tier hard — those
+numbers are unreachable in principle rather than under-delivered.
+
+#### `paraphrase` replaces it, and inverts the check
+
+A paraphrase is the gold premise restated so that the two are **provably equivalent**, presented in
+place of the original. It is *not* a distractor: the label still points at one slot and there is
+still one right answer, which is deliberate — pretraining assumes a unique preferred solution to a
+problem, and accepting-either belongs to a later finetuning step with a Lean reward, not to the
+pretraining objective. What it tests is the real retriever failure: `le_antisymm`,
+`PartialOrder.le_antisymm` and `antisymm` are one fact wearing three faces.
+
+The machinery is the one already built — S7's side 3 proves `mutant ↔ original`, and the paraphrase
+tier is that verdict **inverted**: what side 3 rejected is what this tier keeps. S7 measured 2,253
+pairs the battery proved equivalent outright, and a further 5,814 that survived only because
+`arg_swap` exchanged the operands of a *symmetric* relation (`=`, `≠`, `≡`) and proving
+`a = b ↔ b = a` needs `eq_comm`, which is not a default simp lemma **[m]**. Both populations are
+paraphrases; under v1.1 they were contamination.
 
 **Precedent.** DPR (`karpukhin2020dpr`) reaches the same conclusion for dense retrieval — "how to
 select negative examples is often overlooked but could be decisive" — and uses three tiers that map
 almost one-to-one onto the first three above: Random, BM25 ("top passages returned by BM25 which don't
 contain the answer but match most question tokens"), and Gold (positives of *other* queries ≈ our
-`sibling`). BM25 itself is Robertson & Zaragoza (`robertson2009bm25`). The `near-miss` tier has no
-precedent in that literature; it is the novel tier and correspondingly the riskiest.
+`sibling`). BM25 itself is Robertson & Zaragoza (`robertson2009bm25`).
 
-**One caution on `retrieval-hard`:** BM25 is lexical, and Lean statements are short, symbol-dense, and
-share heavy boilerplate (`{m n : ℕ}`). Two statements can be semantically near-identical with disjoint
-surface tokens, or share many tokens while being unrelated — so a purely lexical tier may be *easier*
-than intended rather than harder. Default `k1`/`b` are tuned for prose and should be re-tuned or at
-minimum reported. If the tier proves weak, add a dense-retrieval tier (cf. REAL-Prover's LeanSearch-PS,
-`xin2025realprover`).
+The `paraphrase` transformation has a direct precedent, and after the v1.2 withdrawal it is no longer
+an inverted one: Alchemy (`wu2025alchemy`) mutates each mathlib statement using another mathlib
+theorem — `rw` for an equality or `iff`, `apply` for an implication — and keeps the mutants that
+*remain provable*, taking the library from 110k to 6M theorems. That is the same operation with the
+same acceptance test as `paraphrase`, at a scale which says the supply is not the binding constraint.
+It was also the sharpest argument against v1.1's near-miss tier, and was read the wrong way round:
+"six million syntactically-mutated mathlib statements that are all still true" was taken as the
+danger to guard against rather than as the resource to use.
+
+The two DeepSeek-Prover checks (`xin2024deepseekprover`) specified in v1.1 lose most of their reason
+to exist with the false-mutation tier. *Hypothesis rejection* — attempt `… : False` from the slot's
+own binders — was there to catch a dropped or weakened hypothesis leaving an inconsistent set that
+is vacuously true; no operator now weakens a binder, but the check is **retained** and stays
+pre-registered, because a paraphrase whose binder set is inconsistent is still a degenerate fact in
+a slot, and because it is the one guard that would catch a future operator reintroducing the
+failure. *Proving the negation* is withdrawn with the tier it served: it turned "the battery did not
+close it" into a certificate for a statement asserted to be **false**, and no slot is now false.
+
+**Two cautions on `retrieval-hard`.** First, BM25 is lexical, and Lean statements are short,
+symbol-dense, and share heavy boilerplate (`{m n : ℕ}`). Two statements can be semantically
+near-identical with disjoint surface tokens, or share many tokens while being unrelated — so a purely
+lexical tier may be *easier* than intended rather than harder. Default `k1`/`b` are tuned for prose
+and should be re-tuned or at minimum reported; note that the interactive-theorem-proving precedent for
+lexical filtering, MePo (`meng2009relevance`, in Sledgehammer since 2009), scores a fact by matched
+symbols over *total* symbols, which is `b = 1` rather than the prose default, and weights by symbol
+rarity — idf arrived at independently from the ITP side. If the tier proves weak, add a
+dense-retrieval tier (cf. REAL-Prover's LeanSearch-PS, `xin2025realprover`, or Magnushammer's
+SELECT→RERANK, `mikula2024magnushammer`).
+
+Second, and less obvious: a top-scoring **non-dependency is not a non-premise**. It is a name this
+proof did not cite, which is not the same as a name no proof of this target could use — mathlib
+routinely carries several routes to one fact, and the lexical top-k is exactly where the siblings
+sit. RocketQA (`qu2021rocketqa`) hand-checked this construction in open-domain QA and found *"70% of
+[top-retrieved unlabelled passages] are actually positives"*. Sufficiency is unaffected: adding a
+usable premise cannot falsify `gold_deps ⊆ BASE`, so the guarantee of §3 and the shard's
+`sufficiency_frac = 1.0` stand. What it lands on is §9's **premise precision**, which is scored
+against the gold dep set — a model that selects a working alternative and produces a verifying proof
+is counted as imprecise. Since R2's detection is "near-100% premise precision with low pass@1", the
+rate matters for reading R2 at all. The specified treatment — **pending at S7** — is to sample it
+and report it, not to filter on it: removing every retrievable alternative would make the tier
+easier in the one direction this section already worries about. The instrument is already built and
+needs no model, unlike RocketQA's cross-encoder — run the equivalence battery on `TARGET` with the
+distractor substituted for the gold premise, and a success is a demonstrated false negative.
 
 Also mandatory: **shuffle `BASE` per example** (else the pointer head learns position priors — true
 dependencies must be uniform over slots) and **vary K per example**, `K ~ U{8, 16, 32, 64}` with padding,
 so the model generalises across `BASE` sizes rather than overfitting one arity.
+
+**And randomise the names (v1.2, 2026-08-01).** Every `BASE` slot carries a *randomised,
+Lean-conventional* name rather than the premise's real one. Statement names must not be memorisable;
+only *tactic* names are, because they are the language's fixed vocabulary. The task §3 poses is the
+combinatorial one — selection and arrangement over a finite presented set (C1) — and a model that has
+learned `le_antisymm ↦ its statement` is solving an easier problem, with a route to the right slot
+that does not pass through the type. §5.3's claim that "the only route to the right slot is through
+the type" is a design intent in v1.1 and a structural fact in v1.2.
+
+This **turns an ablation into the default.** §9's `opaque_names` arm existed to *measure* how much
+the model leans on name recall, with a pre-registered tolerance of a ≤ 25% drop. Randomising by
+construction makes that arm the baseline, and the informative arm inverts: it becomes *real* names,
+measuring what memorisation would have bought. R1 stops being a risk to check for and becomes one
+the data cannot express.
+
+`scmd.tok.render.render_proof(ids, base_names, …)` already takes the name list as a parameter, so
+what the model sees and what the verifier receives are separable with no new machinery.
+
+**The verification substrate this forces is OPEN and is the one decision v1.2 does not take.** Two
+options, and the `paraphrase` transformation is what makes them differ:
+
+  * **Substitute back** — the model emits the random name and the real one is swapped in before
+    elaboration. Minimal: M1 is untouched. But it is *unsound with `paraphrase`*, because the slot
+    text and the substituted lemma differ syntactically and `rw` cares about argument order — the
+    proof would be written against a form the verifier never sees.
+  * **Hypothesis-style** — `theorem τ (p₁ : β₁) … (p_K : β_K) : … := π`. The premise *is* what the
+    model was shown, so `paraphrase` is sound by construction; admissibility becomes structural
+    rather than a lexer's job, retiring most of `verify.py`'s stage 1; and it is C1 stated literally.
+    The cost is measured: a hypothesis needs the fully-explicit form (`pp_type`, not the source
+    signature), and at `Lp = 32` source fits 0.611 of premises against `pp_type`'s 0.201 **[m]** — so
+    `Lp` would need a second re-derivation after S6 already moved it 32 → 64, on the dominant term
+    `K × Lp` of the encoder budget.
+
+Hypothesis-style is also what makes reason 3 above bite, which is why "every slot is true" and
+"names are randomised" are one decision rather than two.
 
 ### 7.2 Distractor resampling relaxes the data ceiling
 
@@ -880,14 +1023,14 @@ unbiased pass@32 computed at n = k.
 | # | risk | detection | action |
 |---|---|---|---|
 | R1 | Memorisation, not assembly | deps-removed ablation does not collapse; gap between file/temporal and `novel_premises` splits (§7.3) | stop; fix splits; re-run |
-| R2 | Distractors trivially separable | near-100% premise precision with low pass@1 | escalate distractor tiers; the bottleneck is synthesis, re-scope |
+| R2 | Distractors trivially separable | near-100% premise precision with low pass@1 — read alongside the false-negative rate in the `retrieval-hard` tier (`qu2021rocketqa`, §7.1), since a working alternative scores as imprecise; for scale, one plausible irrelevant clause costs up to 65% elsewhere (`mirzadeh2025gsmsymbolic`) | escalate distractor tiers; the bottleneck is synthesis, re-scope |
 | R3 | `BASE` not load-bearing | 11.2% zero-dep proofs **[m]**; low pointer usage | canonicalisation pass (§3.1); bucket separately |
 | R4 | Diffusion loses to matched AR | pilot pass@1 after 100 epochs | **kill before the main run** — C1/C2 are false at this scale |
 | R5 | Order collapse to left-to-right | Kendall's τ ≈ 1, AFP ≈ 1 | raise `p_tac`; the parallelism audit (arXiv 2601.15593) finds this is common |
 | R6 | Long-proof tail excluded | 336-token p99 vs Ly=384 **[m]** | block diffusion at scale-up; report the excluded <1% |
 | R7 | Source-level ≠ kernel-level sufficiency | a proof typechecks using an `A` member we did not declare | freeze and publish `A`; audit with `#print axioms` |
 | R8 | **Length-driven diffusion instability** (§2.2) | sustained high gradient norms past warm-up, as Pythagoras-Prover saw at 8192 | short decoder (`Ly = 384`) is the mitigation at pilot scale; on the block-diffusion path adopt BD3-LM's data-driven noise schedules (`arriola2025blockdiffusion`) |
-| R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate; no literature precedent to fall back on |
+| R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate — the gate itself has precedent, in `p_gen` (`see2017pointergen`) and the sentinel column (`merity2017pointersentinel`), the latter costing one extra `ptr_k` key and no output-dim change. What has no precedent, re-checked 2026-08-01, is **parallel** pointer emission under a `1/t`-weighted masked objective: every published copy mechanism is autoregressive, one pointer per step |
 | R10 | **`<pad>`/`<eos>` early termination** (§6) | proof length distribution collapses toward short outputs; truncation before `<eos>` is semantically due | exclude `<pad>` positions from confidence ranking, or unmask the tail last (`nie2025llada`) |
 | R11 | Cheap AR→diffusion adaptation outcompetes from-scratch | a premise-conditioned fine-tune of an adapted dLLM beats SCMD at a fraction of the cost | strategic, not technical: Fast-dLLM-V2 (`wu2025fastdllmv2`) converts an AR model with ~1B tokens, 500× less than training from scratch. R4 does not cover this |
 
@@ -922,6 +1065,16 @@ risks generalising to synthetic structure rather than to the library. And becaus
 makes `BASE` sufficient *by construction*, it never exercises the distractor-discrimination skill §7.1
 identifies as the whole experiment — distractors must be layered on separately, using the §7.1 tiers.
 INT's six generalisation axes are, however, directly reusable for the §9 robustness curves.
+
+The first constraint has an alternative that the second does not. Alchemy (`wu2025alchemy`) mutates
+mathlib itself — each statement rewritten by an invocable mathlib theorem — and reports **110k → 6M**
+theorems, CPU-only, with the proof of each mutant derived from the original's. Its seeds are the
+library, so the narrow-domain objection does not apply, and it is the same machinery §7.1's
+`paraphrase` transformation runs — after v1.2 withdrew the `near-miss` tier, in the same direction
+rather than the opposite one. It does not escape the second constraint:
+an Alchemy triple arrives with its `BASE` sufficient by construction, exactly as INT's does. Its own
+reported limits are worth reading before committing to it — two mutation operators, and *"the cost of
+synthesizing remains huge"*. P5 remains gated on P4, which is gated on the R4 result.
 
 ---
 
@@ -966,7 +1119,9 @@ was safe either way.
 
 Titles below are the papers' actual titles. Every entry is archived locally with a note file
 recording the verbatim quotes behind each number — see `references/INDEX.md`, keyed as shown.
-All arXiv IDs were verified to resolve to the stated paper on 2026-07-29.
+All arXiv IDs were verified to resolve to the stated paper: the first two groups on 2026-07-29, the
+risk-register and data-pipeline groups on 2026-08-01, each by checking the archived PDF's own title
+page rather than a search result.
 
 **Directly shaping the design**
 
@@ -1010,6 +1165,37 @@ All arXiv IDs were verified to resolve to the stated paper on 2026-07-29.
 | *INT: An Inequality Benchmark for Evaluating Generalization in Theorem Proving* (2007.02924, ICLR 2021) | `wu2021int` | the forward-saturation generator model for P5 |
 | *The Probabilistic Relevance Framework: BM25 and Beyond* (FnTIR 2009) | `robertson2009bm25` | BM25, for the `retrieval-hard` distractor tier |
 
+**Covering the risk register** — added 2026-08-01, when R1–R4, R6, R7 and R9 carried no citation at
+all. Bibliography rows only; the corresponding text amendments are logged in
+`references/DISCREPANCIES.md` items 10–13 and ride along with the stage that measures them.
+
+| work | key | relation |
+|---|---|---|
+| *Any-Order GPT as Masked Diffusion Model: Decoupling Formulation and Architecture* (2506.19935) | `xue2025anyorder` | AR is decoder-only, MDM encoder-only, so changing both at once confounds the comparison — §9's `causal`-flag design is the control this asks for; **R4** |
+| *Revise, Don't Freeze: Sampler-Matched Training for Self-Correcting Masked Diffusion Language Models* (2606.01026) | `yu2026revise` | *preservation bias* — an MDM reproduces its own errors unless post-trained to revise; **bounds C3** |
+| *Remasking Discrete Diffusion Models with Inference-Time Scaling* / ReMDM (2503.00307) | `wang2025remdm` | a principled remasking backward process for §6's repair loop; **C3** |
+| *Multi-Turn Reflective Masking Elicits Reasoning in Mask Diffusion Models* (2606.16700) | `zhang2026reflective` | independent statement of C3's local-edit mechanism; History Reference |
+| *Scaling Diffusion Language Models via Adaptation from Autoregressive Models* (2410.17891, ICLR 2025) | `gong2025diffullama` | 127M–7B AR→diffusion on <200B tokens — the general result behind **R11** |
+| *Any-Order Flexible Length Masked Diffusion* (2509.01025) | `kim2025flexmdm` | variable length by token insertion — **R6**'s alternative to block diffusion |
+| *σ-GPTs: A New Approach to Autoregressive Models* (2404.09562) | `pannatier2024sigmagpt` | any-order AR by a second positional encoding — §9's optional arm |
+| *Get To The Point: Summarization with Pointer-Generator Networks* (1704.04368, ACL 2017) | `see2017pointergen` | the `p_gen` soft switch — **R9**'s own named mitigation |
+| *Pointer Sentinel Mixture Models* (1609.07843, ICLR 2017) | `merity2017pointersentinel` | the sentinel gate; one extra `ptr_k` column, no output-dim change — **R9** |
+| *Magnushammer: A Transformer-based Approach to Premise Selection* (2303.04488, ICLR 2024) | `mikula2024magnushammer` | contrastive SELECT→RERANK premise retrieval — the dense §7.1 tier |
+
+**Covering the data pipeline** — added 2026-08-01 in a second pass, against the modules S7 and S8
+were writing rather than against the risk register. The dispositions are in
+`references/SOLUTIONS.md`; the two marked **pending at S7** are design amendments that no committed
+measurement covers yet.
+
+| work | key | relation |
+|---|---|---|
+| *Alchemy: Amplifying Theorem-Proving Capability through Symbolic Mutation* (2410.15748, ICLR 2025) | `wu2025alchemy` | mathlib symbolic mutation, 110k→6M — the precedent for §7.1's `paraphrase` transformation (same acceptance test), and the mathlib-native alternative to INT for P5. Cited in v1.1 as the near-miss operation with the **inverse** test; v1.2 withdrew that tier and read the precedent the right way round |
+| *DeepSeek-Prover: Advancing Theorem Proving in LLMs through Large-Scale Synthetic Data* (2405.14333) | `xin2024deepseekprover` | hypothesis rejection (`… : False`) — retained in v1.2 against a degenerate slot; the dual `Γ ⊢ P` / `Γ ⊢ ¬P` search is withdrawn with the false-mutation tier it served |
+| *RocketQA: An Optimized Training Approach to Dense Passage Retrieval* (2010.08191, NAACL 2021) | `qu2021rocketqa` | 70% of top-ranked unlabelled passages were actually positives — the false-negative failure of BM25-mined hard negatives, §7.1 and **R2** |
+| *Lightweight Relevance Filtering for Machine-Generated Resolution Problems* (JAL 7(1), 2009) | `meng2009relevance` | MePo: symbol-count relevance filtering over a formal fact base, with rarity weighting and `m/n` length normalisation — the ITP precedent behind §7.1's BM25 and a prior for `b` |
+| *Premise Order Matters in Reasoning with Large Language Models* (2402.08939, ICML 2024) | `chen2024premiseorder` | >30% lost to premise permutation alone, amplified by distractors — the measured motivation for §5.1 |
+| *GSM-Symbolic: Understanding the Limitations of Mathematical Reasoning in LLMs* (2410.05229, ICLR 2025) | `mirzadeh2025gsmsymbolic` | GSM-NoOp: one plausible irrelevant clause costs up to 65% — the measurement behind §7.1's central assertion |
+
 ## Appendix C — reference library
 
 `references/` holds the archived evidence for everything above:
@@ -1018,9 +1204,10 @@ All arXiv IDs were verified to resolve to the stated paper on 2026-07-29.
 |---|---|
 | `references/INDEX.md` | full index, coverage-by-claim matrix, provenance |
 | `references/notes/<key>.md` | per-paper: what it substantiates, verbatim quotes, caveats |
-| `references/pdf/<arxiv-id>.pdf` | archived PDFs (28 of 29; BM25 is a paywalled monograph) |
-| `references/scmd.bib` | BibTeX for all 29 entries |
-| `references/DISCREPANCIES.md` | the citation audit: what was wrong, what was fixed, and 10 unsourced risks |
+| `references/pdf/<arxiv-id>.pdf` | archived PDFs (43 of 45; BM25 and MePo are journal publications with no preprint) |
+| `references/scmd.bib` | BibTeX for all 45 entries |
+| `references/SOLUTIONS.md` | one row per open problem: does anything published or public solve it? |
+| `references/DISCREPANCIES.md` | the citation audit: what was wrong, what was fixed, and 12 unsourced risks |
 | `references/whitepaper.v1.0.orig.md` | this document as of v1.0, before the citation corrections |
 
 Quotes in the notes are reproducible against the archived files, e.g.
