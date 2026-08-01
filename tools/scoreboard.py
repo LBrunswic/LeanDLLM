@@ -67,6 +67,31 @@ def load_gates() -> dict[str, Any]:
         return tomllib.load(fh)
 
 
+def _gate_deviations() -> dict[str, int]:
+    """`DEVIATION` disclosures per stage, parsed from `config/gates.toml`'s raw text.
+
+    A `DEVIATION` block records a plan criterion that was substituted rather than met as written —
+    disclosed at length where the threshold lives (WR-05), and until WR-26 visible nowhere a
+    scoreboard reader looks. The blocks are comments, so `tomllib` cannot see them; this reads
+    lines instead: a `[S3...]` header names the stage, and each line containing `DEVIATION` under
+    it counts one. Robust by construction against concurrent edits to the file — an unreadable
+    file counts nothing, a malformed line is just a line — because this feeds `render_index`,
+    which `verify` re-derives on every reports-touching commit.
+    """
+    try:
+        text = GATES.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    counts: dict[str, int] = {}
+    stage = ""
+    for line in text.splitlines():
+        if (m := re.match(r"\s*\[([A-Za-z0-9]+)", line)):
+            stage = m.group(1)
+        elif "DEVIATION" in line and stage:
+            counts[stage] = counts.get(stage, 0) + 1
+    return counts
+
+
 def newest_raw() -> Path:
     files = sorted(RAW.glob("*.json"), key=lambda p: p.stat().st_mtime)
     if not files:
@@ -436,9 +461,15 @@ def render_index(reports: list[dict[str, Any]]) -> str:
         "have executed, zero failures, zero XPASS, and every capability attestation to validate. "
         "`INCOMPLETE` means a required capability did not run — it is not a milder green.",
         "",
-        "| stage | module | status | tests | tiers executed | hosts | evidence | report |",
-        "|---|---|---|---|---|---|---|---|",
+        "A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses for the "
+        "stage — a plan criterion substituted or moved rather than met as written. The row's green "
+        "is green against the criterion as disclosed there, so read the block before trusting the "
+        "row. Parsed from `gates.toml` on every regeneration, never remembered.",
+        "",
+        "| stage | module | status | dev | tests | tiers executed | hosts | evidence | report |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
+    deviations = _gate_deviations()
     for r in sorted(reports, key=key):
         t = r["tests"]["totals"]
         tiers: set[str] = set()
@@ -456,9 +487,10 @@ def render_index(reports: list[dict[str, Any]]) -> str:
         if t["not_run"]:
             counts += f" {t['not_run']}nr"
         md = _report_path(r["stage"], r["module"]).with_suffix(".md").name
-        out.append(f"| {r['stage']} | {r['module']} {r['module_name']} | {r['status']} | {counts} | "
-                   f"`{tier_s}` | {','.join(sorted(set(hosts)))} | `{r['evidence_id']}` | "
-                   f"[{md}]({md}) |")
+        dev = deviations.get(r["stage"]) or "—"
+        out.append(f"| {r['stage']} | {r['module']} {r['module_name']} | {r['status']} | {dev} | "
+                   f"{counts} | `{tier_s}` | {','.join(sorted(set(hosts)))} | "
+                   f"`{r['evidence_id']}` | [{md}]({md}) |")
     out.append("")
     return "\n".join(out)
 

@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 14 open · 1 in flight · 29 closed. None blocking.**
+**Standing: 44 findings · 13 open · 1 in flight · 30 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -118,7 +118,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
 | [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
-| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
+| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **CLOSED** (generated `dev` column, counted from `gates.toml`'s `DEVIATION` blocks; unmarked disclosures surface once marked) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
@@ -1507,6 +1507,22 @@ likewise invisible from `SCOREBOARD.md`, and unlike these two it decided whether
 ```bash
 grep -c "DEVIATION" config/gates.toml; grep -n "S3 \|S6 " reports/SCOREBOARD.md
 ```
+
+**Closed 2026-08-01, by the generated route the `Close by` insisted on.** `render_index` now emits
+a `dev` column: `_gate_deviations()` parses `config/gates.toml`'s raw text on every regeneration —
+the blocks are comments, invisible to `tomllib` — attributing each line containing `DEVIATION` to
+the stage section above it, and the index header explains the column in place. The S3 row now reads
+`green · 1`; every other stage reads `—`. It is generated, not remembered: `verify` re-derives
+`SCOREBOARD.md` on every reports-touching commit, so adding or removing a `DEVIATION` block
+surfaces as a stale-scoreboard failure until `scoreboard.py index` is re-run, which is the designed
+loop. Parsing is deliberately tolerant (unreadable file → no marks) so a concurrent `gates.toml`
+edit cannot turn the indicator into a blocker; three unit tests pin the counting, the missing-file
+degradation and the rendered column. **The honest residue:** the column counts what `gates.toml`
+*marks*. The second S3 substitution lives in the `deps_confirmed_frac_tactic_min` comment without
+the word `DEVIATION`, and WR-29's S6 basis change likewise — both stay invisible until their
+comments carry the marker, a one-word edit each in a file another workstream owns this wave. That
+is the mechanism working as specified: the scoreboard now reflects exactly what the
+pre-registration file discloses, and an undisclosed substitution is WR-29's finding, not this one's.
 
 ---
 

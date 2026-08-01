@@ -474,6 +474,41 @@ def test_every_gate_with_required_measurements_is_satisfiable(gates):
             f"{s}: measurement keys should be dotted, got {keys}"
 
 
+# ══ deviations are surfaced on the scoreboard, not remembered ═════════════════════════════════════
+# WR-26: a stage that substituted a plan criterion disclosed it in a gates.toml DEVIATION block and
+# nowhere a SCOREBOARD.md reader looks. The index now counts those blocks per stage, generated on
+# every regeneration from the file's raw text — the blocks are comments, invisible to tomllib.
+
+def test_gate_deviations_counts_blocks_per_stage_from_the_raw_text(monkeypatch, tmp_path):
+    g = tmp_path / "gates.toml"
+    g.write_text("# preamble DEVIATION mention counts to no stage\n"
+                 "[S1]\nx = 1\n# DEVIATION, recorded rather than left implicit\n"
+                 "[S1.thresholds]\ny = 2\n# DEVIATION: the fixture was never built\n"
+                 "[S2]\nz = 3\n", encoding="utf-8")
+    monkeypatch.setattr(sb, "GATES", g)
+    # [S1.thresholds] attributes to S1: the regex stops at the first non-alphanumeric character.
+    assert sb._gate_deviations() == {"S1": 2}
+
+
+def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):
+    """The index feeds `verify` on every reports-touching commit; a broken gates.toml must degrade
+    to 'no marks', not to an exception that blocks unrelated commits."""
+    monkeypatch.setattr(sb, "GATES", tmp_path / "absent.toml")
+    assert sb._gate_deviations() == {}
+
+
+def test_index_marks_a_deviating_stage_and_dashes_the_rest(monkeypatch, tmp_path):
+    g = tmp_path / "gates.toml"
+    g.write_text("[S0]\n# DEVIATION\n", encoding="utf-8")
+    monkeypatch.setattr(sb, "GATES", g)
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    md = sb.render_index([r])
+    assert "| S0 | M0 harness | green | 1 |" in md
+    assert "`DEVIATION` blocks" in md, "the column must explain itself in the header"
+    g.write_text("[S0]\n", encoding="utf-8")
+    assert "| S0 | M0 harness | green | — |" in sb.render_index([r])
+
+
 # ══ trailers are generated, and checked against the report they stand beside ══════════════════════
 # WR-16, WR-22 and WR-43 are one defect class: everything around a stage commit's `Tests:` line is
 # generated, but the line itself was retyped from memory — 689 claimed against a report saying 758
