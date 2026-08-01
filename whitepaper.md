@@ -1009,10 +1009,12 @@ estimated from the rendering pass, and it is the measurement that would send the
 substitute-back: the gold proofs re-elaborated against hypothesis-style targets. That measurement
 is **owned** — it is S7b's remaining blocker (GAP-M2-008, risk R12), its gate key is pre-registered
 before it runs, and its harness is shared with `paraphrase.label_valid_frac` above. The same pass
-settles three subsidiary questions: whether `rw` fires through a binder, whether instance
-resolution reaches through one — a premise that *is* an instance, presented as an explicit binder,
-is **not in the local instance cache**, a failure mode distinct from synthesis failing inside a
-type — and whether GAP-M4-001's occurrence filter can do the binder-name substitution at all.
+settles three subsidiary questions: whether `rw` fires through a binder; whether instance
+resolution scales through them — probed 2026-08-01, an explicit class binder `(p : Fintype α)`
+**is** a local instance and synthesis finds it (`K-an-explicit-class-binder-is-a-local-instance`
+**[m]**, refuting this document's earlier draft of the risk), so the open question is not
+reachability but `maxSynthPendingDepth 3` behaviour with 64 slots' worth of candidates in one
+scope — and whether GAP-M4-001's occurrence filter can do the binder-name substitution at all.
 
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
