@@ -44,7 +44,17 @@ RAW: Final[str] = "raw"
 FLAT: Final[str] = "flat"
 #: the SOURCE signature — what mathlib wrote — with attributes and docstrings stripped
 SOURCE: Final[str] = "source"
-STYLES: Final[tuple[str, ...]] = (FLAT, RAW, SOURCE)
+#: a VERIFIED binder type from `scmd.lean.hypo`'s bank — the only rendering hypothesis-style
+#: verification can use, because it is the only one Lean has confirmed re-elaborates to the
+#: premise's own type in the scope the verifier will parse it in (GAP-M2-006).
+HYP: Final[str] = "hyp"
+STYLES: Final[tuple[str, ...]] = (FLAT, RAW, SOURCE, HYP)
+
+#: Lean prints these when it gives up on a term, and neither survives a round trip: `⋯` is what
+#: `pp.proofs`/`pp.deepTerms` elide to, and `✝` marks an inaccessible name. A slot carrying either
+#: is a slot the verifier cannot parse, so `HYP` refuses it rather than truncating quietly — the
+#: same rule as `LayoutCodec.check`, one layer up.
+_UNPARSEABLE: Final[tuple[str, ...]] = ("⋯", "✝")
 
 #: The declaration keywords a source signature opens with. Dropped, because a `BASE` slot presents
 #: a fact and not a command: §3 writes `βᵢ` as `name : type`, and "theorem" in front of every one of
@@ -73,8 +83,27 @@ def render_premise(name: str, pp_type: str, *, style: str = FLAT,
         raise ValueError(f"unknown premise style {style!r}; known: {STYLES}")
     if style == SOURCE:
         return _from_source(name, stmt_source or pp_type)
+    if style == HYP:
+        return f"{name}{SEP}{_check_hyp(name, pp_type)}"
     body = _WS.sub(" ", pp_type).strip() if style == FLAT else pp_type.strip()
     return f"{name}{SEP}{body}"
+
+
+def _check_hyp(name: str, hyp_type: str) -> str:
+    """The bank's binder type, whitespace-flattened, with the two markers that cannot re-parse
+    rejected rather than passed on.
+
+    `scmd.lean.hypo` accepts a rendering only after Lean confirms it, so neither marker should reach
+    here — which is exactly why the check is cheap and worth keeping. A `⋯` in a `BASE` slot is a
+    truncation that would fail at verification time, thousands of examples after it was introduced.
+    """
+    body = _WS.sub(" ", hyp_type).strip()
+    if not body:
+        raise ValueError(f"{name}: empty hypothesis type")
+    for bad in _UNPARSEABLE:
+        if bad in body:
+            raise ValueError(f"{name}: hypothesis type carries {bad!r}, which cannot be parsed back")
+    return body
 
 
 def _from_source(name: str, stmt_source: str) -> str:

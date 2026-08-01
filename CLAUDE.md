@@ -12,21 +12,41 @@ Current state: **implementation in progress. S0…S6 and S8 green, S7 RED on one
 a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
-**`WORK_REVIEW.md` audits the built work against that plan.** Fifth edition, 2026-08-01 01:35 UTC,
-the first to audit the in-flight S7 work and the 2026-08-01 references pass: **36 findings · 22
-closed · 14 open, none blocking.** All eight committed reports re-derive (`EXIT=0`; the S6 row now
-carries a stale-gate warning from the uncommitted WR-27 fix, cleared by re-emitting S6).
-**WR-33 and WR-34 were acted on in `3698361`, both being pre-registration clocks. WR-33:**
-`bm25.hard_over_random` was measured while `hard_over_random_min` sat uncommitted, so the key's
-comment now states that timeline outright — "the plan pre-registered it" and "gates.toml
-pre-registered it" are different claims and only the first was true. **WR-34:** the four-sided keys
-(`nearmiss_inconsistent_max = 0`, `refuted_frac` report-only) and a four-sided `do_not_proceed_if`
-landed in that commit, before any code computing them existed — the one property that cannot be
-repaired afterwards. WR-27/WR-28 closed there too, with `tests/unit/test_data_build_rows.py` and the
-S6 re-emission. The rest are record-level: WR-22, WR-24, WR-25, WR-26, WR-29…WR-32, WR-35,
-WR-36. Read it before claiming a stage, close findings in the commit that carries the evidence, and
-re-audit with the **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every
-`Verify` command and checks each `Close by` clause was really satisfied rather than merely claimed.
+**`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
+the first to audit S7, S8 and the two S7b design commits: **44 findings · 26 closed · 17 open ·
+1 in flight, none blocking.** All ten committed reports re-derive (`EXIT=0`, warning-free —
+`3698361` cleared the S6 stale-gate warning). **WR-27, WR-28, WR-33 and WR-34 closed in
+`3698361`**; the fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own
+parent had closed them, which is why a re-audit precedes any stage claim.
+
+**The one to act on is WR-37, and it needs one commit.** `[S7b]` and `[S7b.thresholds]` were written
+during the audit and are **uncommitted** — `git log -1 -- config/gates.toml` still returns
+`3698361`. A threshold described as pre-registered from an uncommitted file is anchored to nothing
+(WR-11), so the block's own *"PRE-REGISTERED BEFORE THE MEASUREMENT"* header becomes true only when
+it lands, and it must land before `hypo-bank` reports on node1. The section itself is stronger than
+the finding asked for — `hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99, `hyp_unparseable_max
+= 0`, two report-only keys, and a `do_not_proceed_if` gating the DEFEQ failure a parse-only check
+cannot see. **Still absent: the paraphrase half** — no `paraphrase.per_example`, equivalence check,
+planted-negative rejection or `(0.10, 0.25, 0.65)` mixture key — and since `paraphrase.py` does not
+exist, those are pre-registerable in the full sense today. One correction the other way: the block
+credits the laptop probe with motivating 0.99, but 0.99 is in this file at `4d3c289` and
+`scmd/lean/hypo.py` first appears at `ff65c29`, so the bar predates the instrument and the real
+timeline is better than the comment claims. **WR-38** is its structural sibling:
+`do_not_proceed_if` is never evaluated at any stage (`tools/scoreboard.py` copies and renders it; the
+only test asserts it is non-empty), which is how S7's *four-sided* clause never fired against a
+three-sided bank and S8 proceeded to green. **WR-44:** `gates.toml` has not moved since `3698361`,
+so `refuted_frac` and the four-sided clause still gate a withdrawn tier.
+
+**WR-40 is a warning about this file.** The S7 report contradicts itself on BM25 — GAP-M2-002's
+summary carries the pre-fix series while the measurement rows carry the re-measured one — and **the
+S7 numbers in the BM25 paragraph below are the stale half**: `10,001` should be `8,698` and
+`gold 23.77 against 39.47` should be `32.6674 against 54.4892`. Left uncorrected deliberately, per
+the audit's rule that a patched finding is one the working thread never learns from; trust
+`reports/S7-M2-dataset.md` over the paragraph until WR-40 closes. The rest are record-level: WR-22,
+WR-24, WR-25, WR-26, WR-29…WR-32, WR-35, WR-36, WR-39, WR-41…WR-43. Read it before claiming a
+stage, close findings in the commit that carries the evidence, and re-audit with the
+**`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
+checks each `Close by` clause was really satisfied rather than merely claimed.
 
 **S7 is committed RED (`3698361`) and S8 committed green (`eb55806`). Both are done; the tier S7
 built has since been WITHDRAWN by design.** S7 is red on one gate — `nearmiss.per_example` 1.776

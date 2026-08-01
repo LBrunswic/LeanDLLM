@@ -502,26 +502,6 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cited_names(deps_path: Path) -> dict[str, int]:
-    """`full_name -> citation count` over every premise any dep set names.
-
-    Read from `deps.jsonl` alone, which is S3's own artifact — M1 does not import M2. It is also
-    the WIDER population than `premise_universe` gives: that one keeps only names S2 stored a
-    `pp_type` for, and GAP-M2-001's 9,328 environment names have no such record. `#check` does not
-    care, because they are in the environment `import Mathlib` builds.
-    """
-    cited: dict[str, int] = {}
-    with deps_path.open("r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            for r in (json.loads(line).get("decls") or ()):
-                for d in (r.get("deps") or ()):
-                    cited[d] = cited.get(d, 0) + 1
-    return cited
-
-
 def cmd_hypo_bank(args: argparse.Namespace) -> int:
     """Render every cited premise as a BINDER TYPE, verified by elaborating it. GAP-M2-006's gate.
 
@@ -530,7 +510,7 @@ def cmd_hypo_bank(args: argparse.Namespace) -> int:
     scope accepts. `scmd.lean.hypo` walks a ladder of pretty-printer option sets and keeps the first
     rendering that elaborates on its own.
     """
-    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.lean.corpus import ARTIFACT_DIRS, cited_premise_counts
     from scmd.lean.hypo import build_bank, summarise_bank
 
     paths, cfg = _paths(args)
@@ -540,7 +520,7 @@ def cmd_hypo_bank(args: argparse.Namespace) -> int:
         print(f"no deps at {deps}. Run `resolve-deps` first.", file=sys.stderr)
         return 2
     out = Path(args.out) if args.out else corpus / ARTIFACT_DIRS["hypo"]
-    cited = _cited_names(deps)
+    cited = cited_premise_counts(deps)
     names = sorted(cited)
     if args.sample:
         rng = random.Random(args.seed)

@@ -31,8 +31,9 @@ NEARMISS_DIR = "nearmiss_v1"
 #: the build writes under `$data_root/shards/`, not `$data_root/data/` — it is an artifact, not a
 #: measurement pass. `data-path` resolves both so the Makefile spells neither.
 ASSEMBLE_DIR = "assemble_v1"
+HYP_DIR = "hyp_v1"
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
-                "assemble": ASSEMBLE_DIR}
+                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:
@@ -164,6 +165,172 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
         encoding="utf-8")
     print(f"wrote {out_dir / 'measurements.json'} and {out_dir / 'SUMMARY.json'}")
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
+
+
+def cmd_hyp_gate(args: argparse.Namespace) -> int:
+    """S7b's gate: does the hypothesis bank cover the premise universe, and at what `Lp`?
+
+    Two questions the S6 `f2-gate` cannot answer together. That one curves renderings nobody has
+    checked are legal Lean; this one curves the ONE rendering Lean has confirmed, and reports the
+    coverage it was confirmed at beside it — because a rendering that fits in 96 tokens and does not
+    elaborate is worth nothing, and the two failure modes trade against each other rung by rung.
+    """
+    from scmd.data.premise import HYP, SOURCE, render_premise
+    from scmd.lean.corpus import ARTIFACT_DIRS, cited_premise_counts
+    from scmd.lean.hypo import RUNGS, load_bank, summarise_bank
+    from scmd.tok.artifacts import TRAINABLE
+
+    cfg = load_host_config(args.host or None)
+    corpus = Path(cfg.corpus_root)
+    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    bank_dir = Path(args.bank) if args.bank else corpus / ARTIFACT_DIRS["hypo"]
+    bank_path = bank_dir / "hypo.jsonl"
+    for p in (deps, bank_path):
+        if not p.is_file():
+            raise SystemExit(f"missing input: {p}")
+
+    t0 = time.time()
+    cited = cited_premise_counts(deps)
+    st = summarise_bank(bank_path)
+    bank = load_bank(bank_path)
+    print(f"premise universe: {len(cited)} cited · bank: {len(bank)} rendered "
+          f"({st.standalone_frac:.4f})", file=sys.stderr, flush=True)
+
+    def open_tok(key: str):
+        if args.pure:
+            from scmd.tok.pure import PureTokenizer
+            return PureTokenizer.from_artifact(key)
+        from scmd.tok.hf import LeanTokenizer
+        return LeanTokenizer.from_artifact(key)
+
+    # A rendering carrying `⋯` or `✝` makes `render_premise` raise. Counted rather than caught per
+    # premise: the gate is that there are none, so the number has to be reportable even when it is 0.
+    n_unparseable = sum(1 for r in bank.values()
+                        if any(m in r.hyp_type for m in ("⋯", "✝")))
+    detail: dict[str, Any] = {
+        "host": cfg.name, "n_cited": len(cited), "n_rendered": len(bank),
+        "standalone_frac": st.standalone_frac, "compact_frac": st.compact_frac,
+        "n_no_check": st.n_no_check, "n_failed": st.n_failed,
+        "n_unparseable": n_unparseable,
+        "rung_mix": {r: round(st.by_rung.get(r, 0) / max(1, st.n_rendered), 6) for r in RUNGS},
+        "by_rung": dict(st.by_rung), "errors": dict(sorted(st.errors.items(),
+                                                          key=lambda kv: -kv[1])[:20]),
+    }
+    if args.joint:
+        detail["joint"] = json.loads(Path(args.joint).read_text(encoding="utf-8"))
+
+    lp_grid = (32, 48, 64, 80, 96, 112, 128, 160, 192, 256, 320, 384)
+    for key in TRAINABLE:
+        tok = open_tok(key)
+        lens = {n: len(tok.encode(render_premise(n, r.hyp_type, style=HYP)))
+                for n, r in bank.items()}
+        tot_w = sum(cited.get(n, 0) for n in lens)
+        # Per RUNG as well as overall: `explicit` is the rung that blows the budget, and a mix that
+        # drifted onto it would meet the coverage gate and quietly cost 500 tokens a slot.
+        by_rung_len: dict[str, list[int]] = {}
+        for n, r in bank.items():
+            by_rung_len.setdefault(r.rung, []).append(lens[n])
+        detail[f"{key}.rung_mean_tokens"] = {
+            r: round(sum(v) / len(v), 1) for r, v in sorted(by_rung_len.items())}
+        curve = {str(lp): round(sum(1 for x in lens.values() if x <= lp) / len(lens), 6)
+                 for lp in lp_grid}
+        wcurve = {str(lp): round(sum(cited.get(n, 0) for n, x in lens.items() if x <= lp) / tot_w, 6)
+                  if tot_w else 1.0 for lp in lp_grid}
+        detail[f"{key}.curve_hyp"] = curve
+        detail[f"{key}.curve_weighted_hyp"] = wcurve
+        # RENDERABLE AND WITHIN Lp, against the CITED universe rather than the bank. The two ways a
+        # premise fails to reach a slot are different — no rendering elaborates, or the only one
+        # that does is 1,882 tokens long — and they are not interchangeable, but their SUM is what
+        # the corpus build has to work with. Reported against `n_cited` so a bank that covered less
+        # of the universe cannot look better by having a smaller denominator.
+        detail[f"{key}.curve_usable"] = {
+            str(lp): round(sum(1 for x in lens.values() if x <= lp) / max(1, len(cited)), 6)
+            for lp in lp_grid}
+        xs = sorted(lens.values())
+        detail[f"{key}.tokens"] = {
+            "n": len(xs), "mean": round(sum(xs) / len(xs), 3), "p50": xs[len(xs) // 2],
+            "p90": xs[int(len(xs) * 0.9)], "p99": xs[int(len(xs) * 0.99)], "max": xs[-1]}
+        want = float(_gate_thresholds("S6").get("premise_under_lp_frac_min", 0.90))
+        at = next((lp for lp in lp_grid if curve[str(lp)] >= want), 0)
+        detail[f"{key}.lp_at_gate"] = at
+        print(f"{key:6s} hyp: mean {detail[f'{key}.tokens']['mean']}  "
+              f"p90 {detail[f'{key}.tokens']['p90']}  "
+              f"clears {want} at Lp={at or 'never in grid'}  "
+              f"(weighted {wcurve.get(str(at), 0.0)}, "
+              f"usable {detail[f'{key}.curve_usable'].get(str(at), 0.0)})")
+        for r, m in detail[f"{key}.rung_mean_tokens"].items():
+            print(f"         {r:9s} n={len(by_rung_len[r]):6d}  mean {m}")
+    # The SOURCE signature the corpus is built on today, over the SAME names, so the substrate's
+    # cost is a difference and not two numbers from two populations.
+    if args.records:
+        types, _ = premise_universe(Path(args.records), deps)
+        tok = open_tok("ms16k")
+        both = [n for n in bank if n in types]
+        src = sorted(len(tok.encode(render_premise(n, types[n][0], style=SOURCE,
+                                                   stmt_source=types[n][1]))) for n in both)
+        hyp = sorted(len(tok.encode(render_premise(n, bank[n].hyp_type, style=HYP))) for n in both)
+        detail["ms16k.source_vs_hyp"] = {
+            "n": len(both), "source_mean": round(sum(src) / max(1, len(src)), 3),
+            "hyp_mean": round(sum(hyp) / max(1, len(hyp)), 3)}
+        print(f"same {len(both)} names: SOURCE mean {detail['ms16k.source_vs_hyp']['source_mean']}"
+              f" · HYP mean {detail['ms16k.source_vs_hyp']['hyp_mean']}")
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    ms = hyp_measurements(detail, _gate_thresholds("S7b"))
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:32s} {m['measured']!s:>12s} "
+              f"{m['tol']} {m['target']}")
+    out_dir = Path(args.out) if args.out else measure_dir("hyp", cfg.data_root)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": ms, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'} and {out_dir / 'SUMMARY.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in ms) else 0
+
+
+def hyp_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    """S7b's pre-registered gate, read off the bank.
+
+    `hyp.lp_at_gate` is REPORT-ONLY by pre-registration and stays that way here: the value that
+    clears `premise_under_lp_frac_min` under a binder rendering is a fact about the substrate, and
+    whether the encoder it implies is affordable is a §5.2 design decision no threshold can pre-empt.
+    """
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    ms: list[dict[str, Any]] = []
+
+    def row(key, measured, target, tol, source, ok):
+        ms.append({"key": key, "measured": measured, "target": target, "tol": tol,
+                   "verdict": "pass" if ok else "fail", "source": source + on})
+
+    want = float(gate["hyp_standalone_frac_min"])
+    frac = float(detail["standalone_frac"])
+    row("hyp.standalone_frac", frac, want, ">=",
+        f"hypo.jsonl over {detail['n_cited']} cited premises", frac >= want)
+
+    cap = int(gate["hyp_unparseable_max"])
+    n_bad = int(detail["n_unparseable"])
+    row("hyp.unparseable", n_bad, cap, "<=", "accepted renderings carrying ⋯ or ✝", n_bad <= cap)
+
+    if "joint" in detail:
+        jwant = float(gate["hyp_joint_frac_min"])
+        j = float(detail["joint"].get("joint_frac", 0.0))
+        row("hyp.joint_frac", j, jwant, ">=",
+            f"K={detail['joint'].get('k')} over {detail['joint'].get('groups')} groups",
+            j >= jwant)
+
+    # Report-only rows. Emitted as measurements so they appear in the report, with `verdict` pass by
+    # construction — the point is visibility, and a report-only row that could fail would be a gate
+    # nobody pre-registered.
+    lp = detail.get("ms16k.lp_at_gate", 0)
+    ms.append({"key": "hyp.lp_at_gate", "measured": lp, "target": "report-only", "tol": "",
+               "verdict": "pass", "source": f"ms16k, premise_under_lp_frac_min{on}"})
+    ms.append({"key": "hyp.rung_mix", "measured": json.dumps(detail.get("rung_mix", {})),
+               "target": "report-only", "tol": "", "verdict": "pass",
+               "source": f"fraction of accepted renderings per ladder rung{on}"})
+    return ms
 
 
 def f2_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1191,6 +1358,14 @@ def main(argv: list[str] | None = None) -> int:
     f2.add_argument("--lp", type=int, default=LP)
     f2.add_argument("--out", default="")
     f2.set_defaults(func=cmd_f2_gate)
+
+    hg = sub.add_parser("hyp-gate", help="S7b: hypothesis-bank coverage and the Lp it implies")
+    hg.add_argument("--deps", default="")
+    hg.add_argument("--bank", default="", help="the dir holding hypo.jsonl (`corpus-path hypo`)")
+    hg.add_argument("--records", default="", help="S2 records.jsonl, to compare against SOURCE")
+    hg.add_argument("--joint", default="", help="the JSON `lean.cli hypo-joint --write` produced")
+    hg.add_argument("--out", default="")
+    hg.set_defaults(func=cmd_hyp_gate)
 
     bd = sub.add_parser("build", help="the once-only corpus build: shards, splits, S6's gates")
     bd.add_argument("--records", default="")

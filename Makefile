@@ -214,3 +214,21 @@ report-S8: ## S8's evidence chain: the assembler pass, the suite, the report
 	$(MAKE) report STAGE=S8 MODULE=M2 TIERS=unit,cpu,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path assemble --file measurements.json) \
 	  GAPS=reports/gaps/S8.json
+
+# ── S7b ──────────────────────────────────────────────────────────────────────────────────────────
+# GAP-M2-006. Hypothesis-style verification writes `theorem τ (p₁ : β₁) … : target := π`, so every
+# slot's text has to be a well-formed BINDER TYPE in the scope the verifier parses it in — which the
+# `pp_type` S2 stored is not (6.7% as-is). `hypo-bank` is the pass that makes one and proves it did,
+# by elaborating `noncomputable example : β := @name` for every premise. Lean, resumable, ~50 min at
+# 20 workers on node1. Nothing downstream may freeze `Lp` until `hyp-gate` reports.
+hypo-bank: ## S7b: every cited premise as a VERIFIED binder type. WORKERS=20, resumable, ~50 min
+	$(PY) -m scmd.lean.cli hypo-bank -w $(or $(WORKERS),20)
+
+hypo-joint: ## S7b: do K premises from K different files elaborate in ONE scope? Lean, ~2 min
+	$(PY) -m scmd.lean.cli hypo-joint -k $(or $(K),64) --groups $(or $(GROUPS),50) \
+	  --write $$($(PY) -m scmd.data.cli data-path hyp --file joint.json)
+
+hyp-gate: ## S7b: bank coverage, the rung mix, and the Lp a binder rendering implies. CPU
+	$(PY) -m scmd.data.cli --pure hyp-gate \
+	  --records $$($(PY) -m scmd.lean.cli corpus-path extract --file records.jsonl) \
+	  --joint $$($(PY) -m scmd.data.cli data-path hyp --file joint.json)

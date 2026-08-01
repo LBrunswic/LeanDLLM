@@ -12,13 +12,29 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 18 open (none blocking) · 26 closed.**
-**Freshness:** re-derived at **13:55 UTC** against `4d3c289`, working tree **clean** on the laptop.
-`python tools/scoreboard.py verify` returns `EXIT=0` on all ten reports and — for the first time
-since the fourth edition — **warning-free**: the S6 stale-gate warning the fifth edition recorded is
-cleared, because `3698361` committed the `[S6.thresholds]` keys and re-emitted S6. node1 is two
-commits behind at `3698361` with `M scmd/data/cli.py` uncommitted, which matters only for WR-35's
-artifact and is stated where it does.
+**Standing: 44 findings · 17 open · 1 in flight · 26 closed. None blocking.**
+**Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
+against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
+its place for the third edition running, and twice within this one. At the final re-derivation the
+working tree is actively moving: `config/gates.toml`, `scmd/data/{cli,premise}.py`,
+`scmd/lean/{cli,corpus}.py` modified and `tests/integration/test_int_lean_hypo.py` untracked, all of
+it S7b rendering work. Findings below are stated against `ff65c29` plus the uncommitted `[S7b]`
+block, and WR-37 says which is which.
+`python tools/scoreboard.py verify` returns `EXIT=0` on all ten
+reports and — for the first time since the fourth edition — **warning-free**: the S6 stale-gate
+warning the fifth edition recorded is cleared, because `3698361` committed the `[S6.thresholds]`
+keys and re-emitted S6. node1 is two commits behind with `M scmd/data/cli.py` uncommitted, which
+matters only for WR-35's artifact and is stated where it does.
+
+**What `ff65c29` changed for this audit, checked rather than assumed.** It is S7b's rendering work —
+`scmd/lean/hypo.py`, a five-rung ladder, and a `hypo-bank --sample` probe reporting **0.9925
+standalone over 400 cited premises**. It touches none of the eight new findings' subjects except
+one, and it makes that one sharper: **WR-37's ≥ 0.99 clause now has an instrument**, so the clause
+can no longer be pre-registered in `gates.toml` — only transcribed, with its timeline stated. WR-37
+carries the update inline. `config/gates.toml` is still untouched since `3698361`
+(`git log --oneline -1 -- config/gates.toml`), so WR-37 and WR-44 both stand as written. The commit
+also swept this file's in-progress sixth edition into itself; the 51 lines added afterwards are the
+sixth-edition summary and nothing else was displaced.
 
 **Trust-pass scope, stated rather than implied.** `Verify` was re-executed verbatim for the ten
 findings that were open, the four closed this edition, and the eight new ones — 22 commands.
@@ -113,7 +129,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
-| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one called "gated" | **OPEN** |
+| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half written mid-audit and **uncommitted**; paraphrase half still absent) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
@@ -2125,21 +2141,68 @@ agree — searched `scmd/ tests/ tools/ config/`.
 
 Why it matters: this is **WR-34's shape one stage later**, and WR-34 is the finding this project
 acted on within hours because pre-registration is the one property that cannot be repaired
-afterwards. The window is open *now*: `scmd/data/paraphrase.py` does not exist, no code computes any
-of these quantities, and S7b is blocked on GAP-M2-006 anyway. Every clause above is still
-pre-registerable in the WR-11 sense today and will not be once the first paraphrase measurement
-runs. Calling a bound "gated" in CLAUDE.md and the plan while no key exists is the specific error
-WR-33 was about, arriving before the measurement rather than after it.
+afterwards. Calling a bound "gated" in CLAUDE.md and the plan while no key exists is the specific
+error WR-33 was about, arriving before the measurement rather than after it.
+
+**Twice overtaken while this edition was written, and the second time by the fix.** Status is
+**IN FLIGHT**, not OPEN, and the account below is what the working thread should check rather than a
+demand.
+
+*First*, at 15:02:32+01:00, `ff65c29` landed `scmd/lean/hypo.py` and a `hypo-bank --sample` probe
+that **measured the ≥ 0.99 clause**: *"ladder standalone over 400 cited premises: 0.9925 [m,
+probe]"*. The commit claims nothing from it — *"nothing gated — `Lp` stays unfrozen until the full
+pass reports"* — but an instrument now existed where none had.
+
+*Second*, during this file's own trust pass, `[S7b]` and `[S7b.thresholds]` appeared in
+`config/gates.toml` at lines 685 and 698. **They are uncommitted** —
+`git log --oneline -1 -- config/gates.toml` still returns `3698361` and `git status --short` returns
+` M config/gates.toml` — which is the one thing that must change, and change before `hypo-bank`
+finishes on node1. Pass 5's rule is explicit and is WR-11's whole subject: *a threshold described as
+pre-registered while sitting in an uncommitted file is anchored to nothing.* The section's own
+header calls itself *"PRE-REGISTERED BEFORE THE MEASUREMENT, DELIBERATELY (WR-33, WR-34)"*, and
+that claim is true only from the commit that carries it.
+
+**What was written is stronger than what this finding asked for**, and the rendering half is
+substantively closed: `hyp_standalone_frac_min = 0.99` and `hyp_joint_frac_min = 0.99` are gated,
+`hyp_unparseable_max = 0` gates the `⋯`/`✝` markers, `hyp_lp_at_gate` and `hyp_rung_mix` are
+report-only with reasons, and the `do_not_proceed_if` has four clauses including *"the rendering
+accepted for a slot is not DEFEQ to the premise it claims to present, which is the failure a
+parse-only check cannot see"* — a gate against the specific weakness `4d3c289`'s own probe had.
+`hyp_joint_frac_min` gates the K-from-K-files property no earlier stage faced.
+
+**Two things remain, and the second is small but worth the line.** (1) **The paraphrase half is
+still absent.** The new keys gate GAP-M2-006's rendering sub-step; none of the six paraphrase
+clauses from the plan's S7b row has a key — no `paraphrase.per_example`, no equivalence check, no
+planted-negative rejection, no per-operator yield, no mixture against `(0.10, 0.25, 0.65)`, no
+name-collision check. `grep -n "^hyp_\|^paraphrase" config/gates.toml` returns five `hyp_` keys and
+nothing else. `scmd/data/paraphrase.py` still does not exist, so all six are pre-registerable in the
+full sense today, exactly as this finding first said. (2) **The comment's self-description is
+modest in the wrong direction.** It says *"The laptop probe that motivated the number is a SAMPLE"*
+— but `0.99` is in CLAUDE.md at `4d3c289` line 85 and in the plan's S7b row, while
+`git log --diff-filter=A -- scmd/lean/hypo.py` returns `ff65c29`. The bar predates the probe, so the
+probe cannot have motivated it, and the real timeline is **better** than the comment claims: this is
+not a number chosen against a sample, it is a number the plan set before any instrument existed and
+`gates.toml` is now recording. Worth correcting because WR-33 taught this project that the exact
+shape of a pre-registration claim is the thing readers rely on, and here the file undersells itself.
 
 **Verify:**
 ```bash
-grep -n "^\[S" config/gates.toml | grep -c .
-grep -n "S7b" config/gates.toml; echo "  (exit $? — no [S7b] section)"
+grep -n "^\[S7b\|^hyp_\|^paraphrase" config/gates.toml
+git log --oneline -1 -- config/gates.toml; git status --short config/gates.toml
+git log --oneline --diff-filter=A -- scmd/lean/hypo.py
+git show 4d3c289:CLAUDE.md | grep -n "0.99 standalone"
 ```
-→ `39`, then no output and `exit 1`.
-**Close by:** an `[S7b]` section with `module`, `title`, `required_tiers`, `required_measurements`
-and a `do_not_proceed_if`, plus `[S7b.thresholds]` keys for the seven clauses — committed **before**
-any code computing them, in a commit that says so the way `3698361` did.
+→ `685:[S7b]`, `698:[S7b.thresholds]`, `710:hyp_standalone_frac_min = 0.99`,
+`716:hyp_joint_frac_min = 0.99`, `721:hyp_unparseable_max = 0`, `726:hyp_lp_at_gate_report_only`,
+`731:hyp_rung_mix_report_only` — and no `paraphrase` key; then
+`3698361 S7(M2): the two distractor tiers …` with ` M config/gates.toml`;
+`ff65c29 S7b(M1): a premise as a binder type …`;
+`85:≥ 0.99 standalone elaboration.** Ledger: reports/gaps/S7b.json`.
+**Close by:** the `[S7b]` section **committed**, before `hypo-bank` reports on node1 — that single
+act converts the strongest claim in the block from an assertion into a timestamp. Then the six
+paraphrase clauses added in the same section, still ahead of `paraphrase.py`; and the
+*"probe that motivated the number"* sentence corrected to the real order, since the plan set 0.99
+at `4d3c289` and nothing measured it until `ff65c29`.
 
 ---
 
@@ -2771,6 +2834,69 @@ cover S4–S6.
   are. The consequence, stated once so nobody rediscovers it: WR-16, WR-17 and WR-18's session-level
   commands reproduce only on `hyperlolipop`, where those files live. Everything else in this review
   reads committed artifacts or `$data_root`.
+
+## Summary — sixth edition
+
+**Four commits landed at once, and the two that carry measurements survive checking better than the
+two that carry only prose.** S7 (`3698361`) and S8 (`eb55806`) hold up under re-derivation: the bank
+recomputes to the unit from the artifact, the shard's `corpus_id` and 160,654 examples reproduce, the
+failing gate's explanation decomposes exactly two different ways, and S7's trailer matches a real
+node1 session with its attestation intact. The S7b commits (`737ce03`, `4d3c289`) are design
+decisions with nothing measured, and they say so — but three of this edition's eight findings are
+about what the redesign did *not* update: `gates.toml` (WR-37, WR-44) and the gap ledger (WR-39).
+
+**WR-37 was filed, overtaken twice, and is now IN FLIGHT — the audit's own freshness rule earning
+its place three times in one edition.** It began as: `gates.toml` has no `[S7b]` section at all, so
+seven acceptance clauses — one of which CLAUDE.md and the plan both call *"gated"* — exist only as
+prose, WR-34's shape one stage later. Then `ff65c29` landed mid-write with `scmd/lean/hypo.py` and a
+probe measuring the ≥ 0.99 clause at **0.9925 over 400 premises**, giving that clause an instrument.
+Then, during this file's trust pass, `[S7b]` and `[S7b.thresholds]` appeared in the working tree —
+five keys, a four-clause `do_not_proceed_if`, and a header naming WR-33 and WR-34. It is stronger
+than the finding asked for and it gates the DEFEQ failure a parse-only check cannot see.
+
+**Two things remain and both are one commit away.** The section is **uncommitted**
+(`git log -1 -- config/gates.toml` still returns `3698361`), and a threshold described as
+pre-registered from an uncommitted file is anchored to nothing — WR-11's exact subject, and the
+claim becomes true the moment it lands, which must be before `hypo-bank` reports on node1. And the
+paraphrase half is still absent: the new keys gate GAP-M2-006's rendering, while
+`paraphrase.per_example`, the equivalence check, the planted-negative rejection and the mixture
+against `(0.10, 0.25, 0.65)` have no keys and no code, so they are pre-registerable in the full
+sense today. One correction runs the other way: the block's comment credits the laptop probe with
+*motivating* 0.99, but 0.99 is in CLAUDE.md at `4d3c289` and `hypo.py` first appears at `ff65c29` —
+the bar predates the instrument, so the real timeline is better than the file claims for itself.
+
+**WR-38 is the one that outlives this stage.** Nothing evaluates `do_not_proceed_if` — anywhere,
+for any stage. `scoreboard.py` copies the string and renders it as a blockquote; the only test
+asserts it is non-empty. Enforcement happens where a developer separately hand-wrote a threshold or
+an assertion, which is often (S8's uniformity clause, S6's deps-removed clause) but was not for S7:
+its clause demands four-sided verification, the bank is three-sided by the commit's own account,
+`status_reasons` never mentions it, and S8 shipped green past it. It is filed MAJOR rather than
+BLOCKER because the clause that actually tripped governs a withdrawn construction — but the
+mechanism is live through S18, including the R4 gate the project's own README says kills it. In a
+codebase whose central control is *"`status` is computed, never authored"*, `do_not_proceed_if` is
+the part that is authored and never computed.
+
+**Four findings closed, and one of them closed in the only way it could.** WR-27 and WR-28 are
+repaired in the report rows themselves, with populations named and the row that could not be judged
+demoted rather than given a bound it would pass. WR-33 could not be fixed — a pre-registration that
+did not happen cannot be made to have happened — so it closed by making `gates.toml` say so, and the
+file now distinguishes "the plan pre-registered it" from "`gates.toml` pre-registered it" in its own
+text. WR-34 closed on the half that mattered, verifiably: the keys are older than any code that
+could compute them, which `grep -n "refuted" scmd/data/nearmiss.py` returning nothing still confirms.
+
+**And the fifth edition shipped stale inside the commit that fixed it** — committed in `737ce03`
+still marking WR-27 and WR-28 `IN FLIGHT` after its own parent had closed both. That is this file's
+rule 8 catching this file, and it is worth leaving in the record: an audit written against a moving
+tree goes stale in hours, and the remedy is re-deriving immediately before the write rather than
+trusting a check made earlier in the same session.
+
+**Nothing here blocks S7b.** GAP-M2-006 does, and it is correctly scoped: no hypothesis-ready premise
+rendering exists, `Lp` is not frozen, the corpus is not rebuilt, and `4d3c289` records all three as
+consequences rather than proceeding on the expectation that `pp_type` would work. Refusing to freeze
+a geometry against a rendering that does not elaborate is the same judgment as committing S7 RED
+rather than re-reading its gate.
+
+---
 
 ## Summary — fifth edition
 

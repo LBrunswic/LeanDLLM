@@ -455,6 +455,27 @@ class RunStats:
                 "files_per_s": round(self.n_records / self.wall_s, 3) if self.wall_s else 0.0}
 
 
+def cited_premise_counts(deps_path: Path) -> dict[str, int]:
+    """`full_name -> citation count` over every premise any dep set names.
+
+    Read from `deps.jsonl` alone. This is the WIDER population than `premise_universe` gives: that
+    one keeps only names S2 stored a `pp_type` for, and GAP-M2-001's 9,328 environment names — the
+    auto-generated projections, recursors and `to_additive` derivations — have no such record. A
+    live environment does not care, so a pass that asks Lean rather than the extraction sees all of
+    them, and the count is what the citation-weighted figures are weighted by.
+    """
+    cited: dict[str, int] = {}
+    with deps_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            for r in (json.loads(line).get("decls") or ()):
+                for d in (r.get("deps") or ()):
+                    cited[d] = cited.get(d, 0) + 1
+    return cited
+
+
 def modules_already_done(records_path: Path) -> set[str]:
     """Module names already present in `records.jsonl` — the resume set.
 

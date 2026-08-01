@@ -681,6 +681,55 @@ bm25_false_negative_frac_report_only = true
 # is to the corpus rather than to an intuition.
 primed_name_frac_report_only = true
 
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S7b]
+module = "M2"
+title = "v1.2 distractors: hypothesis-style substrate, paraphrase-as-gold, randomised slot names"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = ["hyp.standalone_frac", "hyp.joint_frac", "hyp.lp_at_gate"]
+do_not_proceed_if = """
+A `BASE` slot carries a statement that is not TRUE, or not a well-formed binder type in the scope
+the verifier elaborates in — the hypothesis-style substrate makes both structural rather than
+checked, and a slot that fails either is a slot that cannot be verified at all; or the rendering
+accepted for a slot is not DEFEQ to the premise it claims to present, which is the failure a
+parse-only check cannot see; or `Lp` is frozen against a rendering that has not cleared
+`hyp_standalone_frac_min`.
+"""
+[S7b.thresholds]
+# ═══ PRE-REGISTERED BEFORE THE MEASUREMENT, DELIBERATELY (WR-33, WR-34) ═══════════════════════════
+# Written while `hypo-bank` is running on node1 over all 110,181 cited premises and before any of its
+# figures exist. The laptop probe that motivated the number is a SAMPLE — 0.9925 over 400 — and a
+# sample is exactly the thing a threshold must not be tuned to after the fact. What follows is
+# therefore a real pre-registration and not a transcription: no code had produced a full-universe
+# figure when these lines were committed.
+#
+# 0.99 and not 1.0. A premise the ladder cannot render is not a defect that can be repaired by
+# lowering the bar — it is dropped from the universe, exactly as GAP-M2-001's 9,328 typeless premises
+# are dropped, and dropping is only sound while it is rare. 0.99 is the rate at which the drop stays a
+# rounding error against §7.2's data ceiling rather than a change to it.
+hyp_standalone_frac_min = 0.99
+# A premise that elaborates ALONE need not elaborate beside K-1 others, and no earlier stage in this
+# project ever had to ask: S7's bank needed one premise well-formed in its own file's context, and
+# hypothesis-style needs K from K DIFFERENT files well-formed in one. The named failure is universe
+# collision — two slots both print `Type u_1` and mean different universes — and `renumber_universes`
+# is a claim about Lean, not a fact about strings, so it is gated rather than asserted.
+hyp_joint_frac_min = 0.99
+# Zero, not "few". `⋯` (a `pp.proofs`/`pp.deepTerms` elision) and `✝` (an inaccessible name) are the
+# two markers Lean emits when it gives up on a term, and neither survives a round trip. A slot
+# carrying one fails at VERIFICATION time, thousands of examples after it was introduced, which is
+# the same failure shape as GAP-TOK-001 and is why `premise.render_premise` raises on them.
+hyp_unparseable_max = 0
+# NOT a pass/fail: reported. `Lp` is the encoder's dominant term (§5.4) and the hypothesis substrate
+# moves it — the SOURCE signature cleared `premise_under_lp_frac_min = 0.90` at 64 and a binder type
+# will not. The value that clears it is what this records; whether the resulting encoder is
+# affordable is a design decision for §5.2 and not something a threshold can pre-empt.
+hyp_lp_at_gate_report_only = true
+# NOT a pass/fail: reported. The fraction of accepted renderings that came from each rung. `root` is
+# free and `explicit` costs a mean of 518 tokens against 70, so a bank that quietly drifted onto the
+# last rung would meet `hyp_standalone_frac_min` and blow the token budget without either number
+# moving. Visible per commit.
+hyp_rung_mix_report_only = true
+
 [S8]
 module = "M2"
 title = "Per-epoch assembler, dataset, ablation wrappers"
