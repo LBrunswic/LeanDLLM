@@ -203,15 +203,20 @@ def cmd_hyp_gate(args: argparse.Namespace) -> int:
         from scmd.tok.hf import LeanTokenizer
         return LeanTokenizer.from_artifact(key)
 
-    # A rendering carrying `⋯` or `✝` makes `render_premise` raise. Counted rather than caught per
-    # premise: the gate is that there are none, so the number has to be reportable even when it is 0.
-    n_unparseable = sum(1 for r in bank.values()
-                        if any(m in r.hyp_type for m in ("⋯", "✝")))
+    # A rendering carrying `⋯` or `✝` makes `render_premise` raise. Found FIRST and excluded from
+    # the curves rather than caught per premise: the gate is that there are none, and a crash here
+    # would suppress the very number that explains the failure. The gate still fails — it just fails
+    # with the rest of the report in hand.
+    unparseable = sorted(n for n, r in bank.items()
+                         if any(m in r.hyp_type for m in ("⋯", "✝")))
+    n_unparseable = len(unparseable)
+    for n in unparseable:
+        bank.pop(n, None)
     detail: dict[str, Any] = {
         "host": cfg.name, "n_cited": len(cited), "n_rendered": len(bank),
         "standalone_frac": st.standalone_frac, "compact_frac": st.compact_frac,
         "n_no_check": st.n_no_check, "n_failed": st.n_failed,
-        "n_unparseable": n_unparseable,
+        "n_unparseable": n_unparseable, "unparseable_examples": unparseable[:10],
         "rung_mix": {r: round(st.by_rung.get(r, 0) / max(1, st.n_rendered), 6) for r in RUNGS},
         "by_rung": dict(st.by_rung), "errors": dict(sorted(st.errors.items(),
                                                           key=lambda kv: -kv[1])[:20]),
