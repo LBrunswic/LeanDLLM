@@ -87,6 +87,29 @@ def test_a_gap_series_quoting_the_grid_agrees_with_the_grid_it_sits_beside():
     assert checked >= 8, f"expected the GAP-M2-002 series in ledger and report, checked {checked}"
 
 
+def test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from():
+    """`reports/gaps/<stage>.json` is the hand-maintained source; the report embeds a copy at emit
+    time. WR-39 is what drift looks like: GAP-M2-004/005 were superseded in the ledger without the
+    reports moving, so the committed `.md` kept rendering live `blocks: ['S8']` work for a
+    withdrawn tier, against a committed-green S8. An edited ledger must be propagated — by
+    re-emission where the stage's tiers can run, or by the render-only path (gaps array replaced,
+    status asserted unchanged, evidence_id recomputed, .md re-rendered) where they cannot — in the
+    same commit that edits it. This makes the drift a red test instead of an audit finding.
+    """
+    checked = 0
+    for jp in sorted(REPORTS.glob("S*.json")):
+        ledger = REPORTS / "gaps" / f"{jp.name.split('-')[0]}.json"
+        if not ledger.exists():
+            continue  # S0…S3 predate per-stage ledgers; their gaps were passed inline at emit time
+        rep = json.loads(jp.read_text(encoding="utf-8"))
+        led = json.loads(ledger.read_text(encoding="utf-8"))
+        assert rep.get("gaps", []) == led, (
+            f"{jp.name} embeds a different gap list than gaps/{ledger.name} — the ledger moved "
+            "without being propagated into the committed report (WR-39)")
+        checked += 1
+    assert checked >= 5, f"expected at least the S4…S8 ledgers, checked {checked}"
+
+
 def test_a_gap_recall_claim_at_the_selected_k1_agrees_with_the_measurement_row():
     """`falls to <r> at the selected k1=<k>` must equal the row's own `recall@10 <r>`."""
     checked = 0

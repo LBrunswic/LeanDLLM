@@ -131,7 +131,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
 | [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half written mid-audit and **uncommitted**; paraphrase half still absent) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
-| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
+| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **CLOSED** (ledger re-derived from the shipped grid and propagated; pinned by `tests/unit/test_reports_gap_prose.py`) |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
 | [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
@@ -2277,7 +2277,7 @@ four-sided is necessary either way and is not sufficient on its own.
 
 ### WR-39
 **GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8.**
-· MINOR · S7→S8 · OPEN
+· MINOR · S7→S8 · **CLOSED** (2026-08-01)
 
 `737ce03` states the disposition rule and states it well: GAP-M2-004 and GAP-M2-005 *"move to
 `superseded-at-S7b` — NOT closed, because nothing was repaired, and NOT dropped, because they are
@@ -2327,6 +2327,32 @@ randomisation, `blocks` emptied on it and on GAP-M2-004, S7 and S8 re-emitted, a
 sentence retired — or, if some part of it survives the redesign (a randomised name still needs a
 suffix distribution that does not betray its tier), that part restated as a *new* gap against
 `paraphrase`, which is a different claim and deserves its own id.
+
+**Closed 2026-08-01.** GAP-M2-003 is `superseded-at-S7b` in both ledgers with a `superseded_by`
+clause naming name randomisation — moot twice over, since the tier is withdrawn AND no slot name is
+derived from an original any more — and `blocks` is emptied on it in both files and on GAP-M2-004
+in S7's. The Verify block now returns `superseded-at-S7b []` on every near-miss row. Both reports
+carry the change: S7 via the render-only propagation WR-40's closure describes (node1 owns its
+lean+measure tiers and is mid-pass), S8 the same way rather than by re-emission, because a
+laptop re-emission is no longer clean — `tests/unit/test_data_hyp_measure.py` (measure tier,
+landed with S7b) fails hard without `corpus/hypo_v1/hypo.jsonl`, which exists only on node1, so an
+honest `unit,cpu,measure` run here would go RED on a missing S7b artifact and an `unit,cpu` run
+would drop the committed measure attestation. The maintainer's clean re-emission, after the
+rendering pass finishes, is `make report-S8` on a host holding the S7b hypo bank — node1, or this
+laptop once `hypo_v1` is synced (the target merges `assemble_v1/measurements.json` and passes
+`GAPS=reports/gaps/S8.json` itself).
+The surviving concern is recorded inside the supersession prose rather than as a new id, as the
+Close-by allowed: a randomised name still has a suffix distribution, and it must match the
+cited-premise population (7.35% suffixed — `naming-convention`), or the suffix is the tell with the
+opposite sign; that constraint belongs to S7b's acceptance. CLAUDE.md's *"and S8 must act on it"*
+sentence is retired, its supersession paragraph now lists all three siblings, and
+`references/lean/notes/naming-convention.md`'s consumer header records the handover to the
+randomised-name generator. The durable half is
+`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from` in
+`tests/unit/test_reports_gap_prose.py`: embedded gaps must equal the stage's ledger for every stage
+that has one — red against HEAD's S8 drift (*"S8-M2-dataset.json embeds a different gap list than
+gaps/S8.json"*), green after, so the next ledger edit that is not propagated is a failing test
+rather than a sixth-edition finding.
 
 ---
 
@@ -2387,7 +2413,8 @@ query fix with different numbers. The ledger was propagated into `reports/S7-M2-
 through `tools/scoreboard.py`'s own `compute_status`/`render_md`/`evidence_id` machinery — the
 gaps array replaced from its hand-maintained source, measurements and provenance untouched, status
 still RED, `verify` EXIT=0 — because a full S7 re-emission needs node1's lean+measure artifacts and
-node1 is mid-pass; the same propagation carried GAP-M2-004's already-committed supersession into
+node1 is mid-pass; the clean re-emission there, once the rendering pass finishes, is
+`make report-S7`. The same propagation carried GAP-M2-004's already-committed supersession into
 the report for the first time. CLAUDE.md's BM25 paragraph now carries the committed figures with
 their parameterisation and its "trust the report over this paragraph" caveat is retired;
 `references/notes/meng2009relevance.md` had quoted the same stale series and is updated with it.

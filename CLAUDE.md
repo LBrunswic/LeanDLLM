@@ -44,7 +44,7 @@ The durable half is `tests/unit/test_reports_gap_prose.py` — gap prose that re
 or a recall claim is checked against the measurement rows it sits beside, so the next half-updated
 series is a red test rather than a paragraph a later reader must be warned about. The rest are
 record-level: WR-22,
-WR-24, WR-25, WR-26, WR-29…WR-32, WR-36, WR-39, WR-41…WR-43. Read it before claiming a
+WR-24, WR-25, WR-26, WR-29…WR-32, WR-36, WR-41…WR-43. Read it before claiming a
 stage, close findings in the commit that carries the evidence, and re-audit with the
 **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
 checks each `Close by` clause was really satisfied rather than merely claimed.
@@ -117,9 +117,14 @@ well-formed in ONE scope — strictly harder than the per-file chain S7 built fo
 **Do not freeze `Lp` or rebuild the shard until a hypothesis-ready rendering exists and is gated at
 ≥ 0.99 standalone elaboration.** Ledger: `reports/gaps/S7b.json`.
 
-**GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
+**GAP-M2-004** (per_example 1.776), **GAP-M2-005** (realised mixture off by 0.2618) and
+**GAP-M2-003** (mutant names 82.9% suffixed) are
 `superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the
-redesign rests on). The 109 MB bank is kept for the same reason, and its equivalent pairs are the
+redesign rests on). GAP-M2-003 is moot twice over — the tier is withdrawn AND every slot name is
+randomised — but its surviving constraint is recorded in its supersession prose: the
+randomised-name generator's suffix distribution must match the cited-premise population (7.35%
+suffixed), or the suffix becomes the tell with the opposite sign. The 109 MB bank is kept for the
+same reason, and its equivalent pairs are the
 paraphrase tier's raw material. S8's label builder still inherits **GAP-M4-001** (a position-aware
 occurrence filter).
 
@@ -160,10 +165,13 @@ Four things S7 learned that later stages must not rediscover:
   in its type, a mismatch present in no real mathlib lemma and so a free classifier for "this slot
   is the fake one"; an unbounded prime loop produces `Set.union_subset''''''''`. The rename is per
   operator and the fallback walks `DISAMBIGUATORS` (`'`, `''`, `₂`, `_aux`, `_left`, `_right`).
-  **It is still 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
-  GAP-M2-003, and S8 must act on it.** An 11× gap on one trailing character is a name classifier
-  that reaches most of the tier without reading a type. Sampling cannot fix a bank that is 83%
-  suffixed; the fix is to stop deriving the mutant's name from the original at all.
+  **It ended 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
+  GAP-M2-003, superseded at S7b: the tier is withdrawn and slot names are randomised, so the
+  'variant of X' tell is unexpressible.** An 11× gap on one trailing character is a name classifier
+  that reaches most of the tier without reading a type, and sampling could never fix a bank that is
+  83% suffixed. What survives the redesign is the constraint, not the defect: the randomised-name
+  generator's suffix distribution must match the cited-premise population (7.35% suffixed), or the
+  suffix is the tell with the opposite sign.
 
 **BM25's `k1`/`b` sweep has no interior optimum (GAP-M2-002).** Over the 100,853-premise universe
 mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 9,397 at
@@ -451,7 +459,8 @@ Five things it found that nothing in the repo recorded, each with its probe:
 - **Generated declarations DO carry source positions**, pointing at the parent command — so
   GAP-M2-001 is "ask for a type", not "recover a lost position".
 - **Cited names differ systematically from declared names** (7.35% suffixed vs 5.50%, 1.888
-  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50%.
+  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50% (the gap
+  is superseded at S7b; the figure now binds the randomised-name generator instead).
 
 `references/lean/OPEN.md` carries what it could not settle, including two that could change a
 shipped behaviour: whether the `AUTOMATION`/`STRUCTURAL` split is consumed anywhere the
