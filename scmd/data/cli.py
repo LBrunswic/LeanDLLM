@@ -224,6 +224,22 @@ def cmd_hyp_gate(args: argparse.Namespace) -> int:
         tok = open_tok(key)
         lens = {n: len(tok.encode(render_premise(n, r.hyp_type, style=HYP)))
                 for n, r in bank.items()}
+        # THE SHIPPED SLOT IS NOT `Full.Mathlib.Name : β`. Slot names are randomised
+        # Lean-conventional ones (decided 2026-08-01), so the name a slot carries is a design
+        # parameter of a naming scheme that does not exist yet, and charging `Lp` for
+        # `CategoryTheory.Limits.FormalCoproduct.isLimitPullbackCone` measures a string the model
+        # will never see. The type alone is the part that is fixed; the name budget is reported
+        # beside it so the two can be added once the scheme is chosen.
+        type_lens = {n: len(tok.encode(render_premise("p", r.hyp_type, style=HYP)))
+                     - len(tok.encode("p : ")) for n, r in bank.items()}
+        name_cost = sorted(lens[n] - type_lens[n] for n in lens)
+        detail[f"{key}.name_tokens"] = {
+            "mean": round(sum(name_cost) / max(1, len(name_cost)), 3),
+            "p50": name_cost[len(name_cost) // 2], "p90": name_cost[int(len(name_cost) * 0.9)],
+            "max": name_cost[-1]}
+        detail[f"{key}.curve_type_only"] = {
+            str(lp): round(sum(1 for x in type_lens.values() if x <= lp) / len(type_lens), 6)
+            for lp in lp_grid}
         tot_w = sum(cited.get(n, 0) for n in lens)
         # Per RUNG as well as overall: `explicit` is the rung that blows the budget, and a mix that
         # drifted onto it would meet the coverage gate and quietly cost 500 tokens a slot.
@@ -253,11 +269,18 @@ def cmd_hyp_gate(args: argparse.Namespace) -> int:
         want = float(_gate_thresholds("S6").get("premise_under_lp_frac_min", 0.90))
         at = next((lp for lp in lp_grid if curve[str(lp)] >= want), 0)
         detail[f"{key}.lp_at_gate"] = at
+        detail[f"{key}.lp_at_gate_type_only"] = next(
+            (lp for lp in lp_grid if detail[f"{key}.curve_type_only"][str(lp)] >= want), 0)
         print(f"{key:6s} hyp: mean {detail[f'{key}.tokens']['mean']}  "
               f"p90 {detail[f'{key}.tokens']['p90']}  "
               f"clears {want} at Lp={at or 'never in grid'}  "
               f"(weighted {wcurve.get(str(at), 0.0)}, "
               f"usable {detail[f'{key}.curve_usable'].get(str(at), 0.0)})")
+        print(f"       type alone (the slot name is randomised, so it is not this): "
+              f"clears at Lp={detail[f'{key}.lp_at_gate_type_only'] or 'never'}  "
+              f"· the mathlib name it replaces costs "
+              f"{detail[f'{key}.name_tokens']['mean']} mean, "
+              f"{detail[f'{key}.name_tokens']['p90']} p90")
         for r, m in detail[f"{key}.rung_mean_tokens"].items():
             print(f"         {r:9s} n={len(by_rung_len[r]):6d}  mean {m}")
     # The SOURCE signature the corpus is built on today, over the SAME names, so the substrate's
