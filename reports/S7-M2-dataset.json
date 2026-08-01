@@ -1,5 +1,5 @@
 {
-  "evidence_id": "b18fc3f5065123b0",
+  "evidence_id": "b20f38f11723db56",
   "gaps": [
     {
       "blocks": [
@@ -8,8 +8,9 @@
       "fix": "The largest single loss is `ill-formed`: 50,388 of 225,012 candidates (22.4%) died at side 1, before any mathematics was asked of them, which is the GENERATOR's fault and not mathlib's. `arg_swap` is the worst operator at 0.2913 yield against `drop_hypothesis`'s 0.7737, and its local text swap is the known-fragile one (it already refuses binder-crossing and negation cases; the remainder are precedence and notation). Fixing side-1 losses and adding families for the premises no operator currently touches are the two levers on (2). Shortfall (1) is not a defect to fix but a question about the criterion: the gate reads \u00a77.1's 'a true dependency, syntactically mutated' strictly, and under that reading a corpus a third of which has no dependency caps the achievable mean below 3 for the strict tier no matter what. Either the threshold moves against a measured ceiling, or the tier is allowed to draw near-misses from premises OUTSIDE the target's own dependency set \u2014 which is what S8's sampler would have to do anyway to fill 18 near-miss slots at K=64 from a mean of 2.6 dependencies. That is the user's call, pre-registered at 3 and reported at 1.776 rather than reinterpreted after the fact.",
       "id": "GAP-M2-004",
       "severity": "medium",
-      "state": "open-measured-at-S7",
+      "state": "superseded-at-S7b",
       "summary": "nearmiss.per_example is 1.776 against the pre-registered 3.0 \u2014 the gate FAILS and S7 is red on it. The number decomposes into two independent shortfalls and neither is the pass being too small: every one of the 87,373 cited theorems was attempted and 0 chunks failed. (1) STRUCTURAL: 31.91% of the 146,726 examples have no dependency at all, and \u00a77.1 defines a near-miss as a mutation of a true dependency, so those can never have one however large the bank grows; over the examples that do have a dependency the mean is 2.608. (2) COVERAGE: only 45,300 of 87,373 attempted premises (51.85%) yielded a surviving mutant, so about half the dependency slots point at a premise the eight operators cannot mutate. At full premise coverage the same yield gives about 3.43, so the gate is reachable \u2014 by widening the operators, not by running longer.",
+      "superseded_by": "The v1.2 distractor redesign of 2026-08-01. This measured a construction that has been withdrawn: the `near-miss` tier put FALSE statements in BASE slots, and every slot must now carry a true statement. The figure is not wrong and is not fixed \u2014 it is a correct measurement of something the project no longer builds, so it is recorded as superseded rather than closed (nothing was repaired) or dropped (it is the evidence the redesign rests on). What replaces the quantity: `paraphrase.per_example` against the new three-tier endpoint (0.10, 0.25, 0.65), measured at S7b.",
       "test": "scmd.data.cli nearmiss \u2014 nearmiss.per_example"
     },
     {
@@ -29,7 +30,7 @@
       "id": "GAP-M2-002",
       "severity": "low",
       "state": "open-measured-at-S7",
-      "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 11,028 at k1=2, 10,311 at 6, 10,131 at 10, 10,001 at 20, each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2211) and falls to 0.1965 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
+      "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 9,397 at k1=2, 8,901 at 6, 8,783 at 10, 8,698 at 20 (`bm25.grid` at b=1.0, this report's own rows), each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2609, the artifact's own sweep) and falls to 0.2356 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
       "test": "scmd.data.cli bm25 \u2014 bm25.grid, bm25.mean_rank_true_deps"
     },
     {

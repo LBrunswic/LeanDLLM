@@ -28,7 +28,7 @@
     "id": "GAP-M2-002",
     "severity": "low",
     "state": "open-measured-at-S7",
-    "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 11,028 at k1=2, 10,311 at 6, 10,131 at 10, 10,001 at 20, each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2211) and falls to 0.1965 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
+    "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 9,397 at k1=2, 8,901 at 6, 8,783 at 10, 8,698 at 20 (`bm25.grid` at b=1.0, this report's own rows), each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2609, the artifact's own sweep) and falls to 0.2356 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
     "test": "scmd.data.cli bm25 \u2014 bm25.grid, bm25.mean_rank_true_deps"
   },
   {
