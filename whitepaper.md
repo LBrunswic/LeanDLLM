@@ -2,7 +2,7 @@
 
 **A from-scratch, Lean-in/Lean-out diffusion prover over a guaranteed-sufficient premise set**
 
-Version 1.1 · 2026-07-30 · target hardware: `node1` · Lean 4.31.0 / mathlib4 `v4.31.0` (`fabf563a`)
+Version 1.2 (in progress) · 2026-08-01 · target hardware: `node1` · Lean 4.31.0 / mathlib4 `v4.31.0` (`fabf563a`)
 
 Every quantity in this document marked **[m]** was measured on this repository's actual corpus or on
 `node1` itself. Nothing marked **[m]** is an estimate. Derived quantities are marked **[d]** and their
@@ -10,9 +10,15 @@ derivation is shown.
 
 Every **external** claim has been checked against the primary source, archived under `references/`
 (Appendix C). Citation keys like `prabhudesai2025diffusion` resolve in `references/scmd.bib` and
-`references/notes/`. v1.1 changes are citation and framing corrections only — no `[m]` figure was
+`references/notes/`. v1.1 changes were citation and framing corrections only — no `[m]` figure was
 altered; `references/DISCREPANCIES.md` records what changed and why, and
-`references/whitepaper.v1.0.orig.md` preserves v1.0.
+`references/whitepaper.v1.0.orig.md` / `references/whitepaper.v1.1.orig.md` preserve v1.0 and v1.1.
+
+v1.2 is a **design revision**, amended in stage by stage with the measurement that forces each
+change rather than in one rewrite: the distractor redesign (§7.1 — every slot true, `paraphrase` in
+place of the gold, randomised slot names), the hypothesis-style substrate (§3, §7.1), and the `Lp`
+re-derivations (§5.2). The rule for figures is unchanged — nothing marked **[m]** is ever edited; a
+superseded figure stays in place under a marker naming the stage that re-measures it.
 
 ---
 
@@ -179,6 +185,23 @@ theorem τ := π      -- typechecks in environment A ∪ B
 with every library reference in `π` drawn from `B ∪ A`. The **sufficiency guarantee** is that at least
 one such `π` exists — by construction, since `B` contains the dependencies of a known reference proof.
 Sufficiency asserts *existence*, not uniqueness.
+
+**Substrate (v1.2, 2026-08-01) — the instance is posed hypothesis-style.** What is actually
+elaborated is
+
+```
+theorem τ (p₁ : β₁) … (p_K : β_K) : goal := π      -- typechecks in environment A (import Mathlib)
+```
+
+with `BASE` presented as binders carrying **randomised** Lean-conventional names (§7.1) and `π`
+referring to premises through those binder names. The v1.1 rendering above — `B` as ambient
+constants — is superseded: it is not sound under §7.1's `paraphrase` transformation, because the
+premise the verifier saw would not be the one the model was shown. Two consequences are measured
+and carried rather than hoped away (§7.1): admissibility is **still a checker's job**, since a
+hypothesis-style proof can ignore every binder and cite the global constant with only an
+unused-variable warning **[m]**; and a binder cannot be universe-polymorphic, so a target whose
+gold proof uses one premise at two universes cannot be posed in this substrate at all
+(GAP-M2-008 — the rate is S7b's decisive open measurement, §7.1).
 
 ### 3.1 Which dependencies? The one decision that defines the task
 
@@ -541,6 +564,11 @@ attention pair-ops; encoding them as 64 independent 32-token sequences costs 64 
 cheaper** — while cross-attention from the short decoder stays linear in K. It is what makes K=64
 affordable at 150M on one 4090.
 
+*(v1.2 note: at the hypothesis rendering's `Lp = 128` (§5.2) the same arithmetic is 64 × 128² ≈
+1.05M against (128 + 64×128)² ≈ 69M pair-ops — the **~66×** ratio survives, but both absolute terms
+are 16× larger, and "affordable at 150M on one 4090" is re-established or revised at S9 with §5.4's
+re-measurement, not assumed.)*
+
 **The cost of this choice, stated.** Set Transformer permits attention *between* set elements while
 staying equivariant; SCMD forbids it. That buys exact invariance and the 64× saving, but it means no
 premise is ever encoded in the context of another. Two lemmas that are only useful *composed* cannot be
@@ -577,6 +605,20 @@ doubles. **§5.4's ms/step, epochs/day, peak-VRAM and the "100 epochs in 21.5 h"
 measured at 2,176 and are pending re-measurement at S9 on node1.** They are not corrected here
 because nothing outside a GPU run can correct them.
 
+**Measured at S7b — the hypothesis-style rendering moves `Lp` again, and the decision is
+deliberately still open.** Over all 109,370 verified renderings at ms16k: mean **77.878** tokens,
+p90 114, and the pre-registered 0.90 coverage is cleared first at **`Lp = 128`** — 0.9184 of the
+cited universe renderable *and* within `Lp`, 0.9600 citation-weighted **[m]**. The slot's **type
+alone** clears at **112**: slot names are randomised (§7.1), so the mathlib name — 7.193 tokens
+mean **[m]** — is a string the model never sees and `Lp` should not be charged for. Against the
+source signature over the same 100,107 names the substrate costs **2.28×** per slot (34.483 vs
+78.499 **[m]**), and the encoder becomes 128 + 64×128 = **8,320** tokens/example — 3.83× what §5.4
+was measured at. Three options and one owner: **accept 8,320**, **cut `K_MAX`** (v2 coverage at
+K=32 is 99.7%, §3.2), or **move the coverage gate**; the choice is S9's entry criterion, taken
+against §5.4's re-measured throughput, and `Lp` stays not frozen until it is taken. The committed
+`corpus_v1` shard was built at `Lp = 64` under the source-signature rendering and is rebuilt after
+this decision (§7.1).
+
 **Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
 **0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
 tokenizer. R6's "<1%" holds at both vocabulary sizes and at the 3.40% longer tokenisation the S5
@@ -605,6 +647,13 @@ Three properties follow, and they are the architectural core of the proposal:
 3. **The output space is literally "select and arrange over the presented set"** — claim C1 made
    mechanical.
 
+*(v1.2: the rendered name is the slot's randomised name, not the premise's mathlib name — §7.1.
+Property 2 was a design intent in v1.1 and is a structural fact in v1.2. Note what the redesign
+does to the pointer's target: with names randomised and the gold slot possibly holding a
+`paraphrase`, the correct emission is a **semantic** match on an encoded type, not a lexical copy —
+every published copy mechanism, including the R9 precedents, keys on lexical identity, so R9's
+untested surface widens.)*
+
 **Untested in the literature.** Pointer Networks are autoregressive and emit one pointer per step.
 Emitting pointers at arbitrary positions *in parallel*, mixed with vocab tokens in a single softmax,
 trained under a `1/t`-weighted masked objective, has no precedent we can cite. The specific worry is
@@ -613,12 +662,17 @@ by a different bilinear form, and nothing balances their scales at initialisatio
 
 ### 5.4 Configurations, measured on `node1`
 
-> **These figures were measured at `Lp = 32` and S6 moved `Lp` to 64 (§5.2).** Encoder length went
-> 2,176 → 4,224 tokens/example, so every `ms/step`, `ex/s`, `epoch`, `epochs/day` and `peak VRAM`
-> below — and the 2.39-day and 21.5-hour headlines that follow from them — are **superseded and
-> pending re-measurement at S9 on node1**. They are left in place, unaltered, because they are `[m]`
-> figures of a real run and this project does not edit those; what changed is the configuration they
-> describe. Parameter counts are unaffected: no dimension in the table depends on `Lp`.
+> **These figures were measured at `Lp = 32`, and `Lp` has moved twice since: S6 moved it to 64
+> (§5.2) and S7b's hypothesis-style rendering clears its coverage gate first at 128.** Encoder
+> length went 2,176 → 4,224 → (pending S9's decision) 8,320 tokens/example, so every `ms/step`,
+> `ex/s`, `epoch`, `epochs/day` and `peak VRAM` below — the 2.39-day and 21.5-hour headlines that
+> follow from them, the derived 226k tok/s figure and its ~1.9× comparison, and every place §8, §10
+> and §11 quote those headlines — are **superseded and pending re-measurement at S9 on node1**.
+> They are left in place, unaltered, because they are `[m]` figures of a real run and this project
+> does not edit those; what changed is the configuration they describe. Parameter counts are
+> unaffected: no dimension in the table depends on `Lp`. §2.3's "VRAM — not binding" and §8.1's
+> micro-batch were likewise established at 2,176 tokens/example and are re-established at S9, not
+> assumed.
 
 `K=64, Lp=32, Lt=128, Ly=384`; params counted, throughput measured, 182,250 examples/epoch **[m]**:
 
@@ -657,7 +711,9 @@ The `1/t` weight is not a heuristic: MDLM's continuous-time NELBO is
 §8.1 we have `α′_t = −1` and `1 − α_t = t`, so the weight is exactly `1/t`. One thing SCMD must check
 that MDLM does not: the SUBS parameterisation relies on zero masking probabilities and carry-over
 unmasking, and the reduction must be re-verified over the *augmented* `[vocab ; pointer]` output space
-— in particular that no pointer slot carries probability mass for the `<mask>` symbol.
+— in particular that no pointer slot carries probability mass for the `<mask>` symbol. That
+re-verification is a committed test, not prose: S9 asserts `logits[MASK_ID] = -inf` over the
+augmented space and S10 asserts carry-over never revises (the staged plan's M3 criteria).
 
 **Tactic-granular masking.** With probability `p_tac = 0.5`, mask whole Lean tactics as units rather
 than random tokens — Pythagoras-Prover (`leang2026pythagoras`) reports this is what keeps training
@@ -698,12 +754,14 @@ mathlib4 v4.31.0
    ├──► (name, statement source, proof source, syntax tree, file, namespace, date)
    │  (2) canonicalisation — simp → simp only [deps], REPL-verified   (§3.1)
    │  (3) dependency extraction — source-level identifiers, resolved against the environment
+   │  (3b) hypothesis-style premise rendering — the verified ladder  (§7.1)
    │  (4) distractor sampling — three tiers + paraphrase             (§7.1)
-   │  (5) shuffle BASE; sample K per example; tokenize
+   │  (5) randomise slot names; shuffle BASE; sample K per example; tokenize
    └──► training shards on /data
 ```
 
-Steps 1–3 run once (hours, CPU-parallel over 24 cores). **Steps 4–5 run every epoch** — see §7.2.
+Steps 1–3b run once (hours, CPU-parallel over 24 cores; the rendering pass measured **49.4 min**
+at 20 workers on node1 **[m]**). **Steps 4–5 run every epoch** — see §7.2.
 
 ### 7.1 Distractor sampling is the whole experiment
 
@@ -733,6 +791,15 @@ the gold slot that is not a tier at all:
 
 Curriculum over the run: mixture weights anneal from `(0.70, 0.25, 0.05)` to `(0.10, 0.25, 0.65)`,
 with the `paraphrase` rate a separate knob annealed from `0.00` to `p` over the same schedule.
+
+(v1.1's endpoint gave the withdrawn tier 0.30 and `retrieval-hard` 0.35; the withdrawal reallocates
+that mass to `retrieval-hard`, whose endpoint nearly doubles — which is why `qu2021rocketqa`'s
+false-negative rate and GAP-M2-002's head-vs-tail question now carry roughly twice the weight they
+were measured under. The move from four tiers to three is also a **non-additive schema change**:
+`DISTRACTOR_TIERS` and the curriculum endpoints are S0-frozen constants whose checker hard-fails on
+any other arity, so S7b carries a deliberate SHARD/CONFIG major bump and readers refuse the old
+shards rather than misread them. `p`'s endpoint is pre-registered against measured supply — see the
+correction below — not chosen free.)
 
 #### Why v1.1's `near-miss` tier was withdrawn
 
@@ -783,6 +850,41 @@ pairs the battery proved equivalent outright, and a further 5,814 that survived 
 `a = b ↔ b = a` needs `eq_comm`, which is not a default simp lemma **[m]**. Both populations are
 paraphrases; under v1.1 they were contamination.
 
+**The certified supply is the 2,253, and the two populations are not interchangeable (v1.2
+correction).** Side 3's verdict on the 5,814 is precisely that the battery could **not** prove them
+equivalent — they are certain by inspection (a symmetric relation with operands exchanged) but
+carry no REPL certificate, and S7b's acceptance clause is *every paraphrase REPL-proved equivalent
+to its original*. They enter the tier only through their own certificate pass (`eq_comm`-shaped,
+cheap, unrun), so until that runs the measured supply is **2,253 pairs over 45,300 mutated
+premises**. Three consequences, each pre-registered before `paraphrase.py` exists rather than
+discovered after it ships:
+
+- **Supply bounds `p`, and the binding number is citation-weighted coverage, which is unmeasured.**
+  A certified pair is reusable across every example citing its premise, so the reachable
+  `paraphrase` rate is the citation-weighted fraction of premises carrying a certificate — not
+  2,253 over the corpus size. That coverage is measured first and `p`'s endpoint pre-registered
+  against it; a nominal `p` above measured coverage is GAP-M2-004's arithmetic ("unreachable in
+  principle") repeating one tier over. Alchemy's 6M is not a counterexample: it counts mutants
+  that stay *provable*, not certified-equivalent restatements of *cited* premises, so it licenses
+  operator extension, not the assumption that supply is already sufficient.
+- **The certificate's provenance is a selection effect and must be reported.** Every certified
+  pair is, by construction, one the battery (`rfl … simp simp_all exact?`) closed — an equivalence
+  within reach of ambient automation. Report the split by **closing tactic**: a tier dominated by
+  `simp`-closable equivalences trains a discrimination one admissible token can bridge. Report the
+  **per-operator mix** for the same reason: the supply is dominated by `arg_swap` on symmetric
+  relations, which stamps a type-level signature — operands in the unusual order — on exactly the
+  slots that carry the transformation. That is GAP-M2-003's hazard moved from the name to the
+  type, and no name randomisation removes it.
+- **Label validity — the sharpest clause in the tier.** Equivalence preserves *provability*, not
+  the proof term: the gold proof `π` was written against the original's syntactic form, and a `rw`
+  or `simp only` step that cared about that form can fail against the paraphrase for exactly the
+  reason substitute-back is rejected below. So *presented instead of it* is licensed per instance,
+  not per tier — every emitted example whose gold slot holds a paraphrase has `π` **re-elaborated
+  against the paraphrased slot** before it becomes a label (`paraphrase.label_valid_frac`,
+  pre-registered; a failing pair is repaired through its equivalence certificate or not used on
+  that target). The instrument is the one GAP-M2-008 already requires — gold proofs re-elaborated
+  against hypothesis-style targets — so the two measurements share one harness and one stage.
+
 **Precedent.** DPR (`karpukhin2020dpr`) reaches the same conclusion for dense retrieval — "how to
 select negative examples is often overlooked but could be decisive" — and uses three tiers that map
 almost one-to-one onto the first three above: Random, BM25 ("top passages returned by BM25 which don't
@@ -827,7 +929,8 @@ usable premise cannot falsify `gold_deps ⊆ BASE`, so the guarantee of §3 and 
 `sufficiency_frac = 1.0` stand. What it lands on is §9's **premise precision**, which is scored
 against the gold dep set — a model that selects a working alternative and produces a verifying proof
 is counted as imprecise. Since R2's detection is "near-100% premise precision with low pass@1", the
-rate matters for reading R2 at all. The specified treatment — **pending at S7** — is to sample it
+rate matters for reading R2 at all. The specified treatment — **deferred to S16, sampled per `k1`
+alongside GAP-M2-002's `k1`/`b` re-decision against verified pass@1** — is to sample it
 and report it, not to filter on it: removing every retrievable alternative would make the tier
 easier in the one direction this section already worries about. The instrument is already built and
 needs no model, unlike RocketQA's cross-encoder — run the equivalence battery on `TARGET` with the
@@ -851,6 +954,13 @@ construction makes that arm the baseline, and the informative arm inverts: it be
 measuring what memorisation would have bought. R1 stops being a risk to check for and becomes one
 the data cannot express.
 
+Stated precisely: what the data can no longer express is the *memorisation channel* — no training
+instance associates a real mathlib name with its statement. The **bypass channel is untouched**: a
+hypothesis-style proof can still cite a global constant it never saw named, `import Mathlib`
+resolves it, and only §3's admissibility stage rejects it (the withdrawal below). So R1's ablation
+pair inverts (§9) while the admissibility check becomes load-bearing for R1 as well as R7, and §9
+reports the admissibility-rejection rate rather than folding it silently into pass@1.
+
 `scmd.tok.render.render_proof(ids, base_names, …)` already takes the name list as a parameter, so
 what the model sees and what the verifier receives are separable with no new machinery.
 
@@ -871,7 +981,13 @@ inside its own declaration, so the same premise applied at `Type 0` and at `Type
 elaborates cleanly as a global constant and fails as a binder **[m]**. A target whose gold proof
 needs that cannot be expressed in hypothesis style at all. **The rate is unmeasured**, it cannot be
 estimated from the rendering pass, and it is the measurement that would send the substrate back to
-substitute-back: the gold proofs re-elaborated against hypothesis-style targets.
+substitute-back: the gold proofs re-elaborated against hypothesis-style targets. That measurement
+is **owned** — it is S7b's remaining blocker (GAP-M2-008, risk R12), its gate key is pre-registered
+before it runs, and its harness is shared with `paraphrase.label_valid_frac` above. The same pass
+settles three subsidiary questions: whether `rw` fires through a binder, whether instance
+resolution reaches through one — a premise that *is* an instance, presented as an explicit binder,
+is **not in the local instance cache**, a failure mode distinct from synthesis failing inside a
+type — and whether GAP-M4-001's occurrence filter can do the binder-name substitution at all.
 
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
@@ -907,10 +1023,25 @@ coercion or a shadowed rebinding through. `pp.explicit` is last because it is th
 rendering and the least usable one — mean 518 tokens against the first rung's 70 **[m]** — so
 coverage and length are reported as separate gates, and the second is the binding one.
 
-`Lp` stays **not frozen** and the corpus **not rebuilt** until that ladder's coverage is measured
-over the whole cited universe against the pre-registered `hyp_standalone_frac_min = 0.99`. §5.4's
-ms/step, epochs/day and peak-VRAM figures remain PENDING; they have now been superseded twice
-without being re-measured.
+**That measurement has now run, and it is green** (`reports/S7b-M2-dataset.md`): over all 110,181
+cited premises on node1 the ladder reaches **0.992639** standalone against the pre-registered 0.99,
+0 chunks failed, 49.4 min at 20 workers, and K premises from K *different* files render jointly in
+one scope at **50/50 for K = 64** **[m]**; realised rung mix root 0.860, fix 0.041, analyze 0.051,
+analyzeI 0.024, explicit 0.024 **[m]**. Two scope notes travel with the joint figure: it is
+elaboration of the assembled signature, not a per-slot defeq — a slot defeq alone and silently
+wrong beside 63 others is caught by the standalone gate, not this one — and it ran with neutral
+`scmd_p{i}` binder names, so the randomised-name interaction (collision between slots, shadowing a
+constant used in another slot's type, colliding with a universe variable) is gated by the
+randomiser's own checks at S7b, not by this pass. GAP-M2-006 is closed, and GAP-M2-001's fix
+arrived as a side effect: 9,263 of the 9,328 typeless premises rendered with a type Lean confirmed
+(0.9930 **[m]**), leaving only the join in `scmd/data/build.py`.
+
+`Lp` stays **not frozen** and the corpus **not rebuilt**, for three reasons that are no longer the
+rendering: the §5.2 fork (accept 8,320 / cut `K_MAX` / move the gate — S9's entry criterion),
+**GAP-M2-008** (the substrate's decisive measurement, above), and the `paraphrase` half of
+`[S7b]`'s gate, which must be pre-registered before `paraphrase.py` exists. §5.4's ms/step,
+epochs/day and peak-VRAM figures remain PENDING; they have now been superseded twice without being
+re-measured.
 
 Hypothesis-style is also what makes reason 3 above bite, which is why "every slot is true" and
 "names are randomised" are one decision rather than two.
@@ -921,6 +1052,13 @@ Hypothesis-style is also what makes reason 3 above bite, which is why "every slo
 distractors every epoch means the theorem repeats but *the instance does not*: the number of distinct
 `BASE` sets per target is combinatorially large, and the discrimination problem is fresh each epoch.
 Nothing in the corpus repeats verbatim except the target statement and its gold proof.
+
+*(v1.2 tightens this and moves it outside its evidence at the same time: with slot names randomised
+the surface repeats even less — but `R_D*` was fitted on **verbatim-repeated** data, and per-epoch
+distractor resampling plus name randomisation is a data-**augmentation** regime that neither
+`prabhudesai2025diffusion` nor `muennighoff2023scaling` measured. That direction favours C2
+informally and weakens the fits' authority over it formally — a third limit to read beside the two
+below.)*
 
 Per epoch the model processes 182,250 × 2,560 = **466.6M token-presentations** **[d]**; the 100-epoch run
 is 46.7B. Total training cost ≈ **1.33e19 FLOPs** **[d]**. For calibration, the Prabhudesai et al.
@@ -933,6 +1071,16 @@ reports the log-log fit `log₁₀(U) = 0.460 · log₁₀(C) − 1.050`, hence
 is the paper's own constant, not a rescaling. Re-derivation:
 `log₁₀(C) = (log₁₀(U) + 1.050)/0.460 = 2.174·log₁₀(U) + 2.283` → `C = 10^2.283 · U^2.174 = 191.7 · U^2.174`.
 Then `192 × (3.16e7)^2.174 = 3.87e18` and `1.33e19 / 3.87e18 = 3.44`.
+
+> **The arithmetic above is superseded and pending S9, in both of its inputs.** 182,250 is the v1
+> parse count; the committed shard is **160,654** examples (GAP-M2-001 dropped 17.8% of blocks for
+> missing premise types; S7b's rendering pass recovered 9,263 of the 9,328 missing types, and the
+> count returns toward 182,904 when the join lands and the corpus is rebuilt). And 2,560
+> tokens/example was `Lp = 32`; the committed shard is at 64 (4,608) and the hypothesis rendering
+> clears its gate at 128 (8,704). Presentations, FLOPs and the `C_crit` multiple are re-derived at
+> S9 when the §5.2 decision fixes `Lp` — the direction is that cost rises up to ~3× and the run
+> moves *further* past the crossover, but no re-derived number is quoted before the decision that
+> fixes its inputs.
 
 **Two limits on how much this predicts.** `C_crit` is defined by equal **validation loss**, whereas the
 R4 gate is **verified pass@1** — crossing the threshold does not entail winning the gate. And the fits
@@ -954,7 +1102,9 @@ external confirmation that this section is not paranoia. Three held-out sets, al
   one premise never used in any training proof. **For SCMD this is arguably the sharpest of the three**,
   because the pointer head's failure mode is exactly memorising premise↔goal associations, and file and
   temporal splits both permit a held-out theorem to be closed with entirely familiar premises. This is
-  the split most directly aimed at risk R1.
+  the split most directly aimed at risk R1 — and under v1.2's randomised names it does double duty:
+  with the name channel closed by construction (§7.1), it is the arm that would catch memorisation
+  leaking back in through type surfaces.
 
 The tokenizer is trained on the training files only **[m]** — already the case for the artifacts in §4.
 
@@ -963,6 +1113,12 @@ The tokenizer is trained on the training files only **[m]** — already the case
 ## 8. Hyperparameters
 
 ### 8.1 main-150M (the data-matched run)
+
+> **The data row below is two revisions behind and kept as measured provenance**: `Lp` moved 32 → 64
+> at S6, and S7b's hypothesis rendering clears its coverage gate at 128 (§5.2), with the choice —
+> accept / cut `K_MAX` / move the gate — taken at S9. The micro-batch and the 13.8 GB peak were
+> established at 2,176 encoder tokens/example and are re-established at S9 with §5.4's
+> re-measurement.
 
 | group | parameter | value | note |
 |---|---|---|---|
@@ -999,7 +1155,8 @@ Identical except: d=512, heads=8, n_enc=4, n_dec=6, vocab=16,384 (47.0M **[m]**)
 micro-batch 32, accum 2 (64 effective); **111.8 epochs/day**, 100 epochs in **21.5 hours** **[m/d]**.
 
 A 20-epoch smoke test is 4.3 hours, so several configurations fit in a day and the AR-vs-diffusion
-question is answerable inside a week.
+question is answerable inside a week. *(Both wall-clock figures inherit §5.4's supersession:
+measured at `Lp = 32`, pending S9.)*
 
 ---
 
@@ -1016,6 +1173,13 @@ proves nothing. Note the baseline as specified is a **fixed-order** AR decoder; 
 that AR models reformulated for any-order prediction rival diffusion while keeping flexible decoding,
 so beating a left-to-right decoder is the weaker of the two available tests. An any-order AR arm would
 make R4 a genuinely decisive gate; it is not budgeted for in §11 and is flagged as optional.
+
+Under §8's schedule the single P2 pair realises all three matchings at once — same architecture
+sizes, same data and the same 100 epochs make equal-params, equal-FLOPs and equal-epochs one run.
+What it does **not** realise is the AR arm at its *own* optimum: `muennighoff2023scaling`'s fit
+says AR saturates near 4 epochs, so a matched-schedule AR arm at epoch 100 may be past its best,
+and the fair C2 comparison also reports the AR arm's **best-epoch checkpoint** (free — it is a
+checkpoint, not a second run), not only its epoch-100 one.
 
 **External calibration:** LeanHammer with ground-truth premises = **43.0%**, with two qualifications
 that must travel with the number. First, that paper reports it as a *performance upper bound* — what
@@ -1047,17 +1211,47 @@ reads as architecture and efficiency rather than absolute state of the art.
 | `BASE` = gold deps + distractors | headline | — |
 | **gold deps *removed* from `BASE`** | **collapse to ~0** | the model memorised mathlib; the whole result is void |
 | `BASE` shuffled at eval | identical to unshuffled | invariance claim (§5.1) is broken |
-| premise names replaced by fresh opaque names, types intact | small drop only | the model reads names, not types |
+| premise names replaced by **real** mathlib names, types intact *(v1.2 — training names are randomised, so v1.1's `opaque_names` arm is the baseline by construction and this arm is the inversion)* | no significant change | the model is sensitive to name surface form — the route to the slot is not the type |
+| gold slot presented **verbatim** instead of as its `paraphrase`, and vice versa *(v1.2)* | drop bounded and reported, as a pair | a large asymmetry says the tier trained surface matching, not type reading (§7.1) |
 
 The third row is the load-bearing one. If performance does not collapse when the true dependencies are
 withheld, the model is reciting mathlib and every other number in the report is meaningless.
+
+Two v1.2 re-definitions keep these rows meaningful. **Premise utilisation is scored slot-indexed,
+never name-matched** — the gold slot may hold a paraphrase and every name is randomised, so "the
+right premise" is a slot identity, not a string. And **the admissibility-rejection rate is reported
+beside pass@k**: `verified` is `closed ∧ admissible ∧ axioms_ok` (§3), and with the memorisation
+channel closed by construction the admissibility stage is what stands between a global-citing proof
+and the metric (§7.1) — folding its rejections silently into pass@1 would hide exactly the failure
+R1's ablation can no longer express. §3.1's `automation-only` bucket is likewise excluded from
+headline premise-utilisation and reported separately.
 
 Eval cost: pass@32 over ~1,000 held-out theorems at n = k = 32 is ~32,000 kernel checks; at 1–5 s each
 across 24 cores that is 1–2 hours **[d]**, and it runs on CPU concurrently with GPU training. **But the
 unbiased estimator needs n > k** — at n = 64 for k = 32 this doubles to ~64,000 checks and 2–4 hours.
 Codex uses n = 200 for k ≤ 100; kernel checks are far more expensive than unit tests, so budget n = 64
 and accept the residual variance, or report pass@32 explicitly as the naive n = k form. Do not quote an
-unbiased pass@32 computed at n = k.
+unbiased pass@32 computed at n = k. *(v1.2: the 1–5 s/check figure predates the hypothesis-style
+substrate — each verification now elaborates a K-binder signature under `import Mathlib` — so the
+per-check cost is re-measured at S15 before this budget is trusted.)*
+
+**Deployment, distinguished from evaluation (v1.2).** Everything above assumes the guarantee;
+deployment cannot. At inference `BASE` comes from a retriever over a proved library (§7.1), and no
+retriever is specified, trained or budgeted in this document — deliberately: SCMD is the
+assembly-step experiment, and 43.0% is the assembly-step bar. Three consequences are stated here so
+they are scoped rather than discovered. First, the deps-removed row above is also a *prediction
+about deployment*: it says performance collapses exactly when retrieval recall fails, so the
+deployment-relevant diagnostic is the **graded-sufficiency curve** — pass@1 with gold deps
+progressively withheld, i.e. `BASE` at measured recall levels — reported from the same eval harness
+at no extra training cost. Second, a deployed hypothesis-style proof proves
+`τ (p₁ : β₁) … : goal`, not the user's bare goal; the **discharge step** — instantiating each
+binder with the real library lemma, through the pair's equivalence certificate when the slot held a
+`paraphrase` — is mechanical precisely because every paraphrase carries a committed certificate
+(§7.1), and it is specified with the finetuning step below rather than left implicit. Third,
+deployment shows the model *real* names where training showed randomised ones — which is §9's
+real-names arm, so that arm doubles as the train/deploy shift measurement. The accept-either
+objective (§7.1) and the retriever belong to the same later Lean-reward finetuning proposal;
+neither has a phase in §11, and neither may silently acquire one.
 
 ---
 
@@ -1065,19 +1259,23 @@ unbiased pass@32 computed at n = k.
 
 | # | risk | detection | action |
 |---|---|---|---|
-| R1 | Memorisation, not assembly | deps-removed ablation does not collapse; gap between file/temporal and `novel_premises` splits (§7.3) | stop; fix splits; re-run |
-| R2 | Distractors trivially separable | near-100% premise precision with low pass@1 — read alongside the false-negative rate in the `retrieval-hard` tier (`qu2021rocketqa`, §7.1), since a working alternative scores as imprecise; for scale, one plausible irrelevant clause costs up to 65% elsewhere (`mirzadeh2025gsmsymbolic`) | escalate distractor tiers; the bottleneck is synthesis, re-scope |
-| R3 | `BASE` not load-bearing | 11.2% zero-dep proofs **[m]**; low pointer usage | canonicalisation pass (§3.1); bucket separately |
+| R1 | Memorisation, not assembly | deps-removed ablation does not collapse; gap between file/temporal and `novel_premises` splits (§7.3). *v1.2: randomised names close the data channel; the ablation pair inverts (§9) and admissibility carries the residual (§7.1)* | stop; fix splits; re-run |
+| R2 | Distractors trivially separable | near-100% premise precision with low pass@1 — read alongside the false-negative rate in the `retrieval-hard` tier (`qu2021rocketqa`, §7.1), since a working alternative scores as imprecise; for scale, one plausible irrelevant clause costs up to 65% elsewhere (`mirzadeh2025gsmsymbolic`) | raise the `paraphrase` rate toward measured coverage and harden `retrieval-hard` (dense tier, `mikula2024magnushammer`) — the near-miss rung is withdrawn (v1.2, §7.1); if still separable, the bottleneck is synthesis, re-scope |
+| R3 | `BASE` not load-bearing | 11.2% zero-dep proofs **[m]** — superseded by v2's **25.8%** **[m]**, 0.048 after canonicalisation (§3.1/§3.2); low pointer usage | canonicalisation pass (§3.1); bucket separately |
 | R4 | Diffusion loses to matched AR | pilot pass@1 after 100 epochs | **kill before the main run** — C1/C2 are false at this scale |
 | R5 | Order collapse to left-to-right | Kendall's τ ≈ 1, AFP ≈ 1 | raise `p_tac`; the parallelism audit (arXiv 2601.15593) finds this is common |
-| R6 | Long-proof tail excluded | 336-token p99 vs Ly=384 **[m]** | block diffusion at scale-up; report the excluded <1% |
+| R6 | Long-proof tail excluded | 336-token p99 vs Ly=384 **[m]**; at ms16k the excluded tail is 0.69% **[m]** (§5.2), so the risk stands down at the pilot | block diffusion at scale-up; report the excluded <1% |
 | R7 | Source-level ≠ kernel-level sufficiency | a proof typechecks using an `A` member we did not declare | freeze and publish `A`; audit with `#print axioms` |
 | R8 | **Length-driven diffusion instability** (§2.2) | sustained high gradient norms past warm-up, as Pythagoras-Prover saw at 8192 | short decoder (`Ly = 384`) is the mitigation at pilot scale; on the block-diffusion path adopt BD3-LM's data-driven noise schedules (`arriola2025blockdiffusion`) |
 | R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate — the gate itself has precedent, in `p_gen` (`see2017pointergen`) and the sentinel column (`merity2017pointersentinel`), the latter costing one extra `ptr_k` key and no output-dim change. What has no precedent, re-checked 2026-08-01, is **parallel** pointer emission under a `1/t`-weighted masked objective: every published copy mechanism is autoregressive, one pointer per step |
 | R10 | **`<pad>`/`<eos>` early termination** (§6) | proof length distribution collapses toward short outputs; truncation before `<eos>` is semantically due | exclude `<pad>` positions from confidence ranking, or unmask the tail last (`nie2025llada`) |
 | R11 | Cheap AR→diffusion adaptation outcompetes from-scratch | a premise-conditioned fine-tune of an adapted dLLM beats SCMD at a fraction of the cost | strategic, not technical: Fast-dLLM-V2 (`wu2025fastdllmv2`) converts an AR model with ~1B tokens, 500× less than training from scratch. R4 does not cover this |
+| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — S7b's decisive measurement, gate key pre-registered before it runs | if the rate is material, the substrate returns to substitute-back — which forfeits `paraphrase` (§7.1), so this is a fork, not a fix; if small, exclude and count |
+| R13 | **`paraphrase` invalidates the gold label** — equivalence preserves provability, not the proof term (§7.1) | `paraphrase.label_valid_frac`: every paraphrased instance's gold proof re-elaborated against the paraphrased slot, same harness as R12 | repair the label through the pair's equivalence certificate, or withhold the paraphrase on that target; never ship an unverified label |
+| R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
 
-**R4 is the gate.** The pilot costs 21.5 hours and answers the research question. Do not start the
+**R4 is the gate.** The pilot costs 21.5 hours (measured at `Lp = 32`; §5.4's supersession applies
+here too) and answers the research question. Do not start the
 2.4-day main run until the pilot beats its matched AR baseline on verified pass@1. Note the caveat in
 §9: the specified baseline is fixed-order AR, which is the weaker of the two available tests.
 
@@ -1087,14 +1285,19 @@ unbiased pass@32 computed at n = k.
 
 | phase | deliverable | cost |
 |---|---|---|
-| P0 | Extraction + canonicalisation + distractor sampler; shards on `/data`; deps-removed ablation harness | 2–3 days, CPU |
+| P0 | Extraction + canonicalisation + distractor sampler; shards on `/data`; deps-removed ablation harness. *v1.2: not closed — remaining are `paraphrase.py` with its certificates, the name randomiser, the GAP-M2-001 join, the schema major bump and the corpus rebuild (§7.1); the rendering pass itself measured 49.4 min on node1 **[m]*** | 2–3 days CPU as scoped in v1.1; re-costed at S7b |
 | P1 | Tokenizer frozen at 32k **and** 16k, layout-codec retrain, byte-exact round-trip | done at S4 |
 | P2 | pilot-40M + matched AR baseline, 100 epochs each | 2 × 21.5 h |
 | P3 | **Gate on R4 + the sufficiency ablations** | 1 day eval |
 | P4 | main-150M, 100 epochs, EMA, full eval | 2.4 days |
 | P5 | Only if P4 clears: synthetic saturation data → stretch-372M | 5.6 days/run |
 
-Total to a defensible yes/no on the central claim: **~1 week**, of which 43 hours is GPU.
+Total to a defensible yes/no on the central claim: **~1 week**, of which 43 hours is GPU *(both
+totalled at `Lp = 32`; §5.4's supersession applies, re-totalled at S9)*.
+
+Two things this table deliberately excludes, named so they cannot drift in: the retriever that
+deployment needs and the accept-either Lean-reward finetuning step (§7.1, §9) have **no phase
+here** — each is a separate proposal with its own gate, not a P6 that arrives by momentum.
 
 The stretch tier is data-gated, not compute-gated: 372M needs ~7.4B token-presentations at
 Chinchilla-matching, which mathlib alone cannot supply even at 100 epochs. That is what a
@@ -1132,8 +1335,12 @@ synthesizing remains huge"*. P5 remains gated on P4, which is gated on the R4 re
 | A4 | \|deps\| distribution | source-identifier extraction resolved against 186,442 declared names |
 | A4b | \|deps\| distribution **v2** | every identifier in every proof resolved by Lean's own name-resolution rule against a 536,783-row table dumped from the pinned environment (`env.constants` + `env.getModuleIdxFor?`), kept iff its defining module is under `Mathlib.`; locals excluded structurally via the infotree's `isBinder`. node1, 16 workers, 100 min, 8,169/8,169 files, 0 failures; `python -m scmd.lean.cli resolve-deps`, re-derivable from `$data_root/corpus/deps_v2/deps.jsonl` with `deps-summary` and no Lean toolchain |
 | A5 | tokenizer table §4 | 6 BPE configs × 2 vocabs trained on 7,761 files, evaluated on 408 held out |
-| A6 | statement/proof token lengths | the adopted 32k tokenizer applied to all 182,250 parsed blocks |
+| A6 | statement/proof token lengths | the adopted 32k tokenizer applied to all 182,250 parsed blocks *(superseded at S4/S5 by the ms artifacts over 196,929 blocks — A8)* |
 | A7 | SCMD throughput §5.4 | the reference implementation, three tiers, on node1 |
+| A8 | tokenizer retrain + alignment (§4, §5.2) | ms32k/ms16k on the seed-0 7,761/408 split; `make tok-holdout`, `tok-roundtrip`, `tok-align`; evidence `reports/S4-M4-tokenizer.md`, `reports/S5-M4-tokenizer.md` |
+| A9 | `Lp` table + corpus shards (§5.2, §7.2) | 100,853-premise rendering at ms16k; `make shards` (node1), `corpus_id 6776fcb5c8fd4521`, 160,654 examples; evidence `reports/S6-M2-dataset.md` |
+| A10 | BM25 sweep + near-miss bank (§7.1) | 128,911 mutants over 45,300 premises, 69.7 REPL-hours; the sweep and the withdrawn tier's two failing gates; evidence `reports/S7-M2-dataset.md` |
+| A11 | hypothesis rendering ladder + `Lp` re-derivation (§5.2, §7.1) | `scmd/lean/hypo.py` over all 110,181 cited premises, node1, 49.4 min at 20 workers, defeq-verified per rung; evidence `reports/S7b-M2-dataset.md` |
 
 **Caveat on A3.** The v1 corpus counts are a regex over source lines, and S2 measured how far that is
 from a count of declarations: 248 of the 183,683 header matches are inside comments, and the scan
@@ -1227,8 +1434,10 @@ all. Bibliography rows only; the corresponding text amendments are logged in
 
 **Covering the data pipeline** — added 2026-08-01 in a second pass, against the modules S7 and S8
 were writing rather than against the risk register. The dispositions are in
-`references/SOLUTIONS.md`; the two marked **pending at S7** are design amendments that no committed
-measurement covers yet.
+`references/SOLUTIONS.md` — written before the v1.2 redesign, so its S7-facing rows are superseded
+by §7.1 as amended. The `qu2021rocketqa` false-negative sampling is **deferred to S16** (§7.1); the
+GSM-NoOp-calibrated mixture assertion was measured lexically at S7 (`bm25.discriminability_gap`)
+and its behavioural half waits on a model.
 
 | work | key | relation |
 |---|---|---|
@@ -1252,6 +1461,7 @@ measurement covers yet.
 | `references/SOLUTIONS.md` | one row per open problem: does anything published or public solve it? |
 | `references/DISCREPANCIES.md` | the citation audit: what was wrong, what was fixed, and 12 unsourced risks |
 | `references/whitepaper.v1.0.orig.md` | this document as of v1.0, before the citation corrections |
+| `references/whitepaper.v1.1.orig.md` | this document as of v1.1, before the v1.2 design revision |
 
 Quotes in the notes are reproducible against the archived files, e.g.
 `pdftotext -q references/pdf/2507.15857.pdf - | grep -n '512.85'`.
