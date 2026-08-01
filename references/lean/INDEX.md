@@ -30,13 +30,15 @@ SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # l
 citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
 `make lean-probes-force`.
 
-**Probe suite last verified green: 2026-08-01T10:42:36Z on `hyperlolipop`.** Session
-`2026-08-01T104236Z-hyperlolipop` (tiers unit, cpu, lean at `eb558067`-dirty): **835 passed ·
-0 failed**, including all **23** `tests/integration/test_int_lean_probes.py` tests then collected —
-the 22 probes plus the registry check. Recorded here with the count and host, not only the session
-id, because `reports/_raw/` is gitignored and a session id is a pointer readable only on the host
-that ran it (WORK_REVIEW WR-42 — `737ce03`'s trailer disclaims this run, which the tree's own raw
-log records).
+**Probe suite last verified green: 2026-08-01T23:04:47Z on `node1`.** At `37cd7f3` (tiers
+unit, lean): **63 passed · 0 failed** — all **36** `tests/integration/test_int_lean_probes.py`
+tests, the 35 probes plus the registry check, alongside `test_lean_kb` and `test_refs_library`;
+`make lean-probes` in the same tree reproduced the committed fixture byte-for-byte
+("unchanged"), so the replies recorded on `hyperlolipop` are pinned by a second host. Recorded
+here with the count and host, not only a session id, because `reports/_raw/` is gitignored and a
+session id is a pointer readable only on the host that ran it (WORK_REVIEW WR-42). Previous green:
+2026-08-01T10:42:36Z on `hyperlolipop` at `eb558067`-dirty — 835 passed, the 23 probe tests then
+collected (`737ce03`'s trailer disclaims that run, which the tree's own raw log records).
 
 ## Notes
 
