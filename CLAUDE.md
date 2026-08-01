@@ -207,7 +207,8 @@ toolchain), `make tok-roundtrip` and `make tok-align` (node1 — they read S2's 
 | proofs above `Ly`=384 | — | 0.58% | 0.69% |
 
 S5: span↔token alignment **0.9967**, separability **1.000000**, gold-label render **1.0** over
-196,929 blocks, and 200/200 gold proofs still verify after `decode(encode(p))`.
+the 135,672 blocks that carry a premise, of 196,929 parsed, and 200/200 gold proofs still verify
+after `decode(encode(p))`.
 
 Six things S4/S5 learned that later stages must not rediscover:
 
@@ -398,8 +399,9 @@ Five gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_
 a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
 case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
 and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The
-string property is unaffected (`render_exact_frac` 1.0 over 196,929 blocks); the fix is a
-position-aware occurrence filter, which belongs to S6 because S6 builds the labels.
+string property is unaffected (`render_exact_frac` 1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed); the fix is a position-aware occurrence filter, which belongs to S6
+because S6 builds the labels.
 **Surveyed 2026-08-01: the filter already exists** (`references/SOLUTIONS.md` #2). `ident_atoms`
 (`scmd/lean/deps.py`) selects on `kind == "TermInfo"` — a case-alternative label produces no
 `TermInfo` node — while `dep_occurrences` (`scmd/tok/align.py`) calls the pure lexer `lean_atoms`

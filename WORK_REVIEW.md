@@ -123,7 +123,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
-| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
+| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **PARTIAL** (both `CLAUDE.md` lines corrected; the ledger half is blocked — S5's re-emission now transits S7b's measure-tier artifact gate, absent on this host) |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
@@ -1846,7 +1846,7 @@ produced on node1" checkable rather than stated, which is the property every oth
 
 ### WR-31
 **`render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as
-196,929 blocks.** · MINOR · S5 · OPEN
+196,929 blocks.** · MINOR · S5 · **PARTIAL** (2026-08-01)
 
 S5 acceptance criterion: *"`render_proof` on gold labels reproduces the canonicalised source for all
 182,250"*. The measurement is `tok.render_exact_frac = 1.0`, and its own `source` string is exact
@@ -1880,6 +1880,26 @@ python -c "import json;print([g['summary'][-160:] for g in json.load(open('repor
 **Close by:** *"1.0 over the 135,672 blocks that carry a premise, of 196,929 parsed"* in
 `reports/gaps/S5.json` and both `CLAUDE.md` lines. The ledger is committed evidence, so this is a
 re-emission of S5 rather than a prose edit.
+
+**Partial 2026-08-01, and the blocked half names a new collision.** Both `CLAUDE.md` lines — the
+S5 headline and the GAP-M4-001 paragraph — now read *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed"*. The ledger half was executed and then withheld: the re-emission was
+attempted through S5's own recipe (`tok-repl` re-run live — detokenised 200/200 and canonical
+196/200 both reproduce — merged with the align pass's committed node1 measurements, then
+`emit` with tiers unit,cpu,lean,measure), and the suite came back **915 passed, 4 failed — all four
+in `tests/unit/test_data_hyp_measure.py`**, S7b's measure-tier artifact gate added in `13fc7ce`:
+on a host without `$data_root/corpus/hypo_v1/hypo.jsonl` and `$data_root/data/hyp_v1/`, the
+`measure` tier is a session error by design ("run `make hypo-bank` on this host"), and the bank
+exists only on node1, mid-way through its 551-chunk rendering pass. The RED report that emission
+produced was discarded, not committed. Committing the one-sentence ledger fix without a re-emission
+would put `reports/gaps/S5.json` in contradiction with the copy of itself embedded in the committed
+`reports/S5-M4-tokenizer.json` — the WR-23 shape — so it waits. **To finish:** when the S7b bank
+and `hyp-gate` output exist on the emitting host, apply *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed — a proof citing no premise has no pointer label to render"* to the
+GAP-M4-001 summary in `reports/gaps/S5.json` and re-run `make report STAGE=S5 MODULE=M4
+TIERS=unit,cpu,lean,measure MEASUREMENTS=<align+repl merge> GAPS=reports/gaps/S5.json`. Note the
+collision itself outlives this finding: every S4/S5 re-emission now transits S7b's artifact gate on
+whatever host emits.
 
 ---
 
