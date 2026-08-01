@@ -8,8 +8,8 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0…S6 and S8 green, S7 RED on one gate that measures
-a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.** The staged plan lives at
+Current state: **implementation in progress. S0…S6, S7b and S8 green; S7 RED on one gate that
+measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.** The staged plan lives at
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
 **`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
@@ -19,19 +19,16 @@ the first to audit S7, S8 and the two S7b design commits: **44 findings · 26 cl
 `3698361`**; the fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own
 parent had closed them, which is why a re-audit precedes any stage claim.
 
-**The one to act on is WR-37, and it needs one commit.** `[S7b]` and `[S7b.thresholds]` were written
-during the audit and are **uncommitted** — `git log -1 -- config/gates.toml` still returns
-`3698361`. A threshold described as pre-registered from an uncommitted file is anchored to nothing
-(WR-11), so the block's own *"PRE-REGISTERED BEFORE THE MEASUREMENT"* header becomes true only when
-it lands, and it must land before `hypo-bank` reports on node1. The section itself is stronger than
-the finding asked for — `hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99, `hyp_unparseable_max
-= 0`, two report-only keys, and a `do_not_proceed_if` gating the DEFEQ failure a parse-only check
-cannot see. **Still absent: the paraphrase half** — no `paraphrase.per_example`, equivalence check,
+**WR-37 is CLOSED.** `[S7b]` and `[S7b.thresholds]` landed in `13fc7ce`, before `hypo-bank`
+reported anything on node1 — `hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99,
+`hyp_unparseable_max = 0`, two report-only keys, and a `do_not_proceed_if` gating the DEFEQ failure
+a parse-only check cannot see. All five then PASSED, and the block's own comment has been corrected
+in the direction WR-37 pointed: it credited a 400-premise laptop probe with motivating 0.99, when
+0.99 was committed at `4d3c289` and `scmd/lean/hypo.py` first appears at `ff65c29` — **the bar
+predates the instrument**, and the probe corroborated a committed number rather than motivating it.
+**Still absent: the paraphrase half** — no `paraphrase.per_example`, equivalence check,
 planted-negative rejection or `(0.10, 0.25, 0.65)` mixture key — and since `paraphrase.py` does not
-exist, those are pre-registerable in the full sense today. One correction the other way: the block
-credits the laptop probe with motivating 0.99, but 0.99 is in this file at `4d3c289` and
-`scmd/lean/hypo.py` first appears at `ff65c29`, so the bar predates the instrument and the real
-timeline is better than the comment claims. **WR-38** is its structural sibling:
+exist, those are pre-registerable in the full sense today. **WR-38** is its structural sibling:
 `do_not_proceed_if` is never evaluated at any stage (`tools/scoreboard.py` copies and renders it; the
 only test asserts it is non-empty), which is how S7's *four-sided* clause never fired against a
 three-sided bank and S8 proceeded to green. **WR-44:** `gates.toml` has not moved since `3698361`,
@@ -52,7 +49,8 @@ checks each `Close by` clause was really satisfied rather than merely claimed.
 built has since been WITHDRAWN by design.** S7 is red on one gate — `nearmiss.per_example` 1.776
 against a pre-registered 3.0 — and that gate measures a construction the project no longer builds.
 
-**Next action: S7b — the v1.2 distractor redesign, and it is BLOCKED on one decision (below).**
+**Next action: S7b's `paraphrase.py`, once GAP-M2-008 is measured (below). The rendering sub-step
+that blocked it is done and green.**
 
 **Every `BASE` slot must carry a TRUE statement, and slot names are randomised (decided
 2026-08-01).** The `near-miss` tier — mutating a real premise into a **false** one — was built,
@@ -96,25 +94,53 @@ rate is unmeasured and it is S7b's decisive open measurement** — the gold proo
 against hypothesis-style targets, which is the check that would send the substrate back to
 substitute-back if it fails.
 
-**S7b IS NOW BLOCKED ON GAP-M2-006, AND IT IS NOT THE TOKEN BUDGET.** `Lp` was re-derived on node1:
-the hypothesis rendering clears the pre-registered 0.90 first at **Lp = 128** (0.9337 at ms16k,
-0.9649 citation-weighted) against SOURCE's 0.928 at 64, so the encoder goes **4,224 → 8,320**
-tokens/example — 3.83× the 2,176 §5.4 was measured at. A compact variant dropping Lean's
-auto-generated `[inst : …]` names and `{α : Type u_1}` annotations reaches the same coverage at
-**Lp = 96**, but is unverified as legal Lean (`autoImplicit false` refuses exactly that).
+**S7b's rendering sub-step is DONE and GAP-M2-006 is CLOSED** (`reports/S7b-M2-dataset.md`,
+evidence `8f10a22088a17d8a`, green on all four tiers). `scmd/lean/hypo.py` renders every cited
+premise as a binder type and proves it did, by elaborating `noncomputable example : β := @name` —
+a **defeq** check, not a parse check, so a rendering that parses and means something else fails.
+Over all 110,181 cited premises on node1: **0.992639** standalone, 0 chunks failed, 49.4 min at 20
+workers. K premises from K different files in one scope: **50/50 at K=64**.
 
-The blocker is that **`pp_type` is not re-parseable as a hypothesis type**: 6.7% of cited premises
-elaborate as `example (h : <pp_type>) : True := trivial`, 43.5% once universes are bound — and that
-43.5% is a FLOOR from a probe whose universe extractor missed `.{v_1, u_1}` application syntax.
-Causes: unbound universes (fixable), pretty-printer output the parser will not accept, instance
-synthesis, and the structural one — **a pretty-printed type is namespace-relative**, so
-`Unknown identifier 'Lp'`. That is S7's own lesson one layer up (a mathlib source signature is not
-self-contained either: 7.7% standalone). `pp.fullNames true` removes it at a mean of 106.4 tokens
-against 63.1. And hypothesis-style needs K premises from K *different files* simultaneously
-well-formed in ONE scope — strictly harder than the per-file chain S7 built for the bank.
+**The fix was not `pp.fullNames`, and that is the thing to remember.** Lean's pretty-printer
+shortens names *against the open scope*, so a type re-printed in the **root scope** after
+`import Mathlib` carries names that resolve in the root scope — the same scope that parses it back.
+That alone moved standalone elaboration 0.450 → **0.807** at 70.4 tokens against 60.6, where
+`pp.fullNames` on top of it changed the rate to 0.783, i.e. by nothing; the 106.4-token figure the
+gap originally quoted was `pp.fullNames` **plus** `pp.universes`. The remaining ~19% is a five-rung
+**ladder** — root; coercions and field notation written out; `pp.analyze`; `+ checkInstances`;
+`pp.explicit` — every rung verified before acceptance. Realised mix: root **0.860**, fix 0.041,
+analyze 0.051, analyzeI 0.024, explicit 0.024. Full detail in
+`references/lean/notes/pretty-printing.md`: `ppExpr` prints for a reader, not for a parser.
 
-**Do not freeze `Lp` or rebuild the shard until a hypothesis-ready rendering exists and is gated at
-≥ 0.99 standalone elaboration.** Ledger: `reports/gaps/S7b.json`.
+**`Lp` is measured and the decision it forces is NOT taken.** Over all 109,370 renderings at ms16k:
+mean **77.878** tokens, p90 114, and `premise_under_lp_frac_min = 0.90` is cleared first at
+**Lp = 128** (0.9184 of the cited universe renderable *and* within `Lp`; 0.9600 citation-weighted).
+The slot's **type alone** clears at **Lp = 112** — slot names are randomised, so charging `Lp` for
+`CategoryTheory.Limits.FormalCoproduct.isLimitPullbackCone` measures a string the model never sees,
+and the mathlib name costs 7.193 tokens mean. Against SOURCE over the same 100,107 names: 34.483 vs
+78.499, so the substrate costs **2.28× per slot**, and the encoder is **128 + 64 × 128 = 8,320**
+tokens/example against §5.4's 2,176. **Accept it, cut `K_MAX`, or move the coverage gate — that is a
+§5.2 decision and this stage deliberately does not take it.** §5.4's throughput figures stay PENDING.
+
+**GAP-M2-001 has its fix, as a side effect.** The pass its ledger asked for — "one `import Mathlib`
+REPL pass for those 9,328 types" — is this one, and it rendered **9,263 of 9,328 = 0.9930** with a
+type Lean confirmed rather than merely printed. What remains is the join: `scmd/data/build.py` still
+drops a block when a dependency has no `pp_type` in S2's records, and must consult the bank too. The
+17.8% recovery is an **upper** bound — a block returns only if *every* one of its deps renders.
+
+**Three defects the gates caught that review did not**, each worth not rediscovering: a regex cannot
+match balanced parens, so `Type (max (max u_2 u_3) u_1)` left three universes undeclared; `Sort`
+matches inside `pqr.SortedLE` unless the sort former is required to be a whole identifier;
+and `#check` puts universe levels **on the head** (`Cardinal.{u_1} : …`, no `@`), which made 47
+ordinary constants look absent from the environment. The third is why `n_no_check` is **15**, not 49
+— and 15 of 110,181 is `references/lean/OPEN.md`'s **L-2** answered: the environment does contain them.
+
+**The blocker is now GAP-M2-008**, which is about the substrate and not the rendering: a hypothesis
+cannot be universe-polymorphic, so a target whose proof applies one premise at two universes is not
+expressible. Measure it before building on the substrate — the gold proofs re-elaborated against
+hypothesis-style targets, which also settles `rw` through a hypothesis binder, instance resolution
+through one, and whether GAP-M4-001's occurrence filter can do the substitution. Every piece it
+needs is already committed (`reports/gaps/S7b.json` names them). Ledger: `reports/gaps/S7b.json`.
 
 **GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
 `superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the

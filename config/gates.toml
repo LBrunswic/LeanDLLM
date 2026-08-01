@@ -698,10 +698,15 @@ parse-only check cannot see; or `Lp` is frozen against a rendering that has not 
 [S7b.thresholds]
 # ═══ PRE-REGISTERED BEFORE THE MEASUREMENT, DELIBERATELY (WR-33, WR-34) ═══════════════════════════
 # Written while `hypo-bank` is running on node1 over all 110,181 cited premises and before any of its
-# figures exist. The laptop probe that motivated the number is a SAMPLE — 0.9925 over 400 — and a
-# sample is exactly the thing a threshold must not be tuned to after the fact. What follows is
-# therefore a real pre-registration and not a transcription: no code had produced a full-universe
-# figure when these lines were committed.
+# figures exist, so no code had produced a full-universe figure when these lines were committed.
+#
+# CORRECTED PER WR-37, WHICH CAUGHT THIS COMMENT UNDERSTATING ITSELF. An earlier version credited
+# "the laptop probe that motivated the number" — a 400-premise sample — and warned against tuning a
+# threshold to it. That reads the timeline backwards. `hyp_standalone_frac_min = 0.99` was written
+# into `CLAUDE.md` and `reports/gaps/S7b.json` at `4d3c289`, and `scmd/lean/hypo.py` — the instrument
+# that could produce any figure at all — first appears at `ff65c29`. **The bar predates the
+# instrument**, which is a stronger form of pre-registration than the one this block claimed, and the
+# 400-premise probe corroborated a number already committed rather than motivating it.
 #
 # 0.99 and not 1.0. A premise the ladder cannot render is not a defect that can be repaired by
 # lowering the bar — it is dropped from the universe, exactly as GAP-M2-001's 9,328 typeless premises

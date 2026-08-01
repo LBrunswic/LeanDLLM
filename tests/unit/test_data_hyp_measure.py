@@ -108,4 +108,7 @@ def test_the_rung_mix_is_reported_because_coverage_alone_would_hide_the_cost(hos
     detail = json.loads(p.read_text(encoding="utf-8"))["detail"]
     mix = detail["rung_mix"]
     assert set(mix) == set(RUNGS)
-    assert abs(sum(mix.values()) - 1.0) < 1e-6, mix
+    # Each share is rounded to 6 places, so the sum can miss 1.0 by up to half an ulp per rung.
+    # The first version asserted 1e-6 and failed at 1.0000000000287557e-06 — a tolerance that
+    # measured the rounding rather than the mix.
+    assert abs(sum(mix.values()) - 1.0) <= len(RUNGS) * 5e-7, mix
