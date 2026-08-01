@@ -33,7 +33,7 @@ N_QUERIES = 200
 
 
 @pytest.fixture(scope="module")
-def corpus_paths(host_cfg):
+def corpus_paths(host_cfg, artifact_sha):
     corpus = Path(host_cfg.corpus_root)
     records = corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
     deps = corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
@@ -41,6 +41,7 @@ def corpus_paths(host_cfg):
         if not p.is_file():
             pytest.fail(f"the `measure` tier needs {p}; run the S2/S3 corpus passes on this host "
                         "or copy the artifact. A missing artifact is a session error, not a skip.")
+        artifact_sha(p)  # the `measure` attestation: which corpus bytes produced these figures
     return records, deps
 
 
@@ -153,11 +154,17 @@ def test_the_banks_figures_are_a_pure_function_of_its_jsonl(bank_records, host_c
 
 
 def test_every_banked_mutant_survived_all_the_sides_that_applied(bank_records):
-    """The `do_not_proceed_if`: a near-miss that is not three-sidedly verified is not a near-miss.
+    """Every accepted row carries an accepting reason from the sides that were POSED.
 
-    Checked on the ROWS rather than on `verify_mutant`'s control flow — an accepted record must
-    carry an accepting reason, and a record whose conclusion changed may not claim `ok-eq-na`,
-    because that reason exists only for mutations side 3 cannot be posed about.
+    This test originally hand-mirrored `[S7]`'s `do_not_proceed_if` ("not three-sidedly verified"),
+    which `3698361` amended to FOUR-sided without anything that reads the clause changing — the
+    WR-38 failure, now guarded by `test_every_stop_condition_names_a_live_instrument`. The clause
+    itself has since been restated for the S7b withdrawal: the near-miss tier is no longer built,
+    the bank ran three-sided and is kept only as the paraphrase tier's raw material, and no `BASE`
+    slot is built from a mutant. The test stays because a kept artifact must keep matching its own
+    records: an accepted record must carry an accepting reason, and a record whose conclusion
+    changed may not claim `ok-eq-na`, because that reason exists only for mutations side 3 cannot
+    be posed about. Checked on the ROWS rather than on `verify_mutant`'s control flow.
     """
     import json
 

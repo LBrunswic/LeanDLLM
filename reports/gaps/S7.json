@@ -1,9 +1,7 @@
 [
   {
-    "blocks": [
-      "S8"
-    ],
-    "fix": "The largest single loss is `ill-formed`: 50,388 of 225,012 candidates (22.4%) died at side 1, before any mathematics was asked of them, which is the GENERATOR's fault and not mathlib's. `arg_swap` is the worst operator at 0.2913 yield against `drop_hypothesis`'s 0.7737, and its local text swap is the known-fragile one (it already refuses binder-crossing and negation cases; the remainder are precedence and notation). Fixing side-1 losses and adding families for the premises no operator currently touches are the two levers on (2). Shortfall (1) is not a defect to fix but a question about the criterion: the gate reads \u00a77.1's 'a true dependency, syntactically mutated' strictly, and under that reading a corpus a third of which has no dependency caps the achievable mean below 3 for the strict tier no matter what. Either the threshold moves against a measured ceiling, or the tier is allowed to draw near-misses from premises OUTSIDE the target's own dependency set \u2014 which is what S8's sampler would have to do anyway to fill 18 near-miss slots at K=64 from a mean of 2.6 dependencies. That is the user's call, pre-registered at 3 and reported at 1.776 rather than reinterpreted after the fact.",
+    "blocks": [],
+    "fix": "The largest single loss is `ill-formed`: 50,388 of the artifact's 225,953 rows (22.3%) died at side 1, before any mathematics was asked of them, which is the GENERATOR's fault and not mathlib's. The denominator is the full row count \u2014 225,012 classified candidates plus 941 `context-failed` rows that carried a raw Lean payload as their `reason` until WR-41 gave the bucket a terminal code; the accepted counts (128,911 over 45,300 premises) are unaffected. `arg_swap` is the worst operator at 0.2913 yield against `drop_hypothesis`'s 0.7737, and its local text swap is the known-fragile one (it already refuses binder-crossing and negation cases; the remainder are precedence and notation). Fixing side-1 losses and adding families for the premises no operator currently touches are the two levers on (2). Shortfall (1) is not a defect to fix but a question about the criterion: the gate reads \u00a77.1's 'a true dependency, syntactically mutated' strictly, and under that reading a corpus a third of which has no dependency caps the achievable mean below 3 for the strict tier no matter what. Either the threshold moves against a measured ceiling, or the tier is allowed to draw near-misses from premises OUTSIDE the target's own dependency set \u2014 which is what S8's sampler would have to do anyway to fill 18 near-miss slots at K=64 from a mean of 2.6 dependencies. That is the user's call, pre-registered at 3 and reported at 1.776 rather than reinterpreted after the fact.",
     "id": "GAP-M2-004",
     "severity": "medium",
     "state": "superseded-at-S7b",
@@ -12,14 +10,13 @@
     "test": "scmd.data.cli nearmiss \u2014 nearmiss.per_example"
   },
   {
-    "blocks": [
-      "S8"
-    ],
+    "blocks": [],
     "fix": "The rate is structural, not a tuning knob. `mutant_name` renames by mathlib's own convention when the operator has a word for the mutation (_le_ -> _lt_, _of_pos -> _of_nonneg, dropping the _of_<hyp> segment) and falls to the ladder otherwise \u2014 and two of the eight operators have no convention by construction (`off_by_one`, `operand_substitution`), while the rest fall through whenever the name does not contain a mappable word. Preferring un-suffixed mutants at sampling time cannot reach 7% from a bank that is 83% suffixed. The fix that closes the measurement is to stop deriving the mutant's name from the original at all: give it a name built on the pattern of a DIFFERENT real premise in the same namespace, which is free of the 'variant of X' signal entirely and still collides with nothing (the free-name check is unchanged). S8 owns it because S8 samples the slots; until then the tier is real but its difficulty is overstated by whatever a name classifier can take.",
     "id": "GAP-M2-003",
     "severity": "medium",
-    "state": "open-measured-at-S7",
+    "state": "superseded-at-S7b",
     "summary": "82.9% of verified near-miss mutants carry a DISAMBIGUATORS suffix ('  '' \u2082 \u2083 \u2084 _aux _left _right \u2026) against 7.44% of the 110,181 cited premises in mathlib itself \u2014 an 11x gap on a single trailing character. A model can classify a near-miss slot by its name without reading its type, which is the one thing \u00a77.1 built the tier to prevent: 'forces reading the type, not the shape'. Per suffix, mathlib's rates are ' 3.86%, _left 1.49%, _right 1.39%, \u2082 0.44%, everything else below 0.2%.",
+    "superseded_by": "The v1.2 distractor redesign of 2026-08-01, which withdraws the tier AND randomises every slot name. This measured the NAMES of near-miss mutants \u2014 `mutant_name`'s per-operator renames and the DISAMBIGUATORS fallback, over operators that no longer exist \u2014 so it is moot twice over: no slot now carries a mutant at all, and no slot name is derived from any real premise, so the 'variant of X' suffix tell becomes unexpressible rather than merely unmeasured. The figure is not wrong and is not fixed \u2014 recorded as superseded rather than closed (nothing was repaired) or dropped (it is the evidence that deriving a name from its original leaks). What SURVIVES the redesign: a randomised name still has a suffix distribution, and it must match the CITED-premise population's \u2014 7.35% suffixed over cited names, not the 5.50% of declared names (references/lean, the naming-convention probe) \u2014 or the suffix becomes the tell again with the opposite sign. That constraint binds S7b's name generator and belongs to its acceptance, not to a new gap id here.",
     "test": "scmd.data.cli nearmiss \u2014 nearmiss.primed_name_frac against mathlib_primed_frac"
   },
   {
@@ -28,7 +25,7 @@
     "id": "GAP-M2-002",
     "severity": "low",
     "state": "open-measured-at-S7",
-    "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 11,028 at k1=2, 10,311 at 6, 10,131 at 10, 10,001 at 20, each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2211) and falls to 0.1965 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
+    "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 9,397 at k1=2, 8,901 at 6, 8,783 at 10, 8,698 at 20 (`bm25.grid` at b=1.0, this report's own rows), each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2609, the artifact's own sweep) and falls to 0.2356 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
     "test": "scmd.data.cli bm25 \u2014 bm25.grid, bm25.mean_rank_true_deps"
   },
   {

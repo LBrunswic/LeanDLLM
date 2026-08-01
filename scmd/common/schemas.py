@@ -39,7 +39,11 @@ SHARD_SCHEMA: Final[int] = 1
 CONFIG_SCHEMA: Final[int] = 1
 METRIC_SCHEMA: Final[int] = 1
 CKPT_SCHEMA: Final[int] = 1
-REPORT_SCHEMA: Final[int] = 1
+#: v2 (2026-08-01, WR-30): a report whose `measure` tier executed must carry a `measure`
+#: capability attestation — host + sha256 of every `$data_root` artifact read through the
+#: `artifact_sha` helper, the `cpu` tier's `fixture_sha` pattern applied to corpus artifacts.
+#: Reports emitted at v1 predate the contract and are exempt, so committed evidence stays green.
+REPORT_SCHEMA: Final[int] = 2
 
 # ══ upstream pins ════════════════════════════════════════════════════════════════════════════════
 #: mathlib4 revision every corpus figure in §3.2 was measured against.

@@ -254,7 +254,14 @@ both narrow the task:
   **8.6%** of the kernel-confirmed premises on a 14-file sample, and **16,630** such projections
   corpus-wide **[m]**. The verifier makes the identical call, so a gold proof written with dot
   notation stays admissible against its own `BASE`; if the two ever disagree the gold-proof oracle
-  drops below 1.0, which is what holds the pair honest.
+  drops below 1.0, which is what holds the pair honest. **Re-derived corpus-wide 2026-08-01
+  (WR-25), and the 8.6% does not reproduce**: joining every proof's `n_dot_on_local` to its span
+  `used_constants` filtered to the premise universe (`tools/measure/dot_on_local_rate.py`, fixture
+  `tests/fixtures/dot_on_local_rate.json` — pure artifact join, no Lean) gives **16,630 / 3,389,082
+  = 0.49%** **[m]**, and no plausible reading of the never-instrumented denominator reaches 8.6%
+  (per confirmed dep 5.0%, per source-level dep 3.5%). The 14-file sample — its list unrecorded —
+  overstated the exclusion's cost; the corpus-wide rate supersedes it, and the design call it
+  supports (a projection is not a premise) only gets cheaper.
 - **A proof that cites the theorem it proves cannot be posed as a task.** Structural recursion and
   equation-compiler alternatives produce **958 of 182,904 proofs (0.52%)** **[m]** whose own name is
   in their dependency set. §3's framing has no place for them — `TARGET` would have to appear in its
@@ -353,6 +360,24 @@ with "failed to synthesize instance of type class". So the *cause* was named cor
 a file, not a lake target, and inherits none of its options) and the *mechanism* was not.
 `scmd/lean/env_cache.py` re-applies all three, which is why S3's verifier is unaffected; the corpus
 pass's `run_file` path still is, and that is a known and bounded 2.1% of files.
+
+**Instrumented 2026-08-01 (WR-25), and the seeded re-derivation reproduces the mechanism, not the
+letter.** The 14-file list behind the figures above was never recorded, so
+`tools/measure/nonelab_audit.py` re-derives an equivalent sample and commits it as
+`tests/fixtures/nonelab_audit.json`. The population, re-read from S2's own records: **177 `ok =
+false` files** — 137 with elaboration errors, 39 failing *only* the declaration dump, 1 neither, so
+the artifact partitions the "177 … and 40 more" of the paragraph above as 177 **total**, dump-only
+failures included. A seed-0 draw of 14, each re-elaborated bare and again with the three options
+inserted after its last import, measures **[m]** (hyperlolipop, pinned REPL `0cc6026`): 11 of 14
+carry a real elaboration error and **7 of 11 clear under the options**; **2 of 14** fail only the
+dump; **1 of 14 IS heartbeat exhaustion** bare (`(deterministic) timeout at whnf`,
+`Mathlib.RingTheory.ZariskisMainTheorem`) — and that one *also clears* once `maxSynthPendingDepth 3`
+is applied, the timeout being synthesis work the option removes. So the earlier 0/14, 6/7 and 7/14
+were draw-dependent point estimates, while the finding they carried — no lakefile heartbeat option,
+the missing `leanOptions` as the cause — survives its own re-measurement, heartbeat *symptom*
+included. The 4 files the options do not clear share one cause the fixture records verbatim:
+`Unknown identifier` for a `private` declaration of the same module, a REPL visibility failure the
+options never claimed to fix.
 
 Token lengths under the SCMD tokenizer (§4) **[m]**:
 

@@ -129,7 +129,7 @@
   "PREMISE_ID": 4,
   "PROOF_ID": 5,
   "PTR_IN_VOCAB": false,
-  "REPORT_SCHEMA": 1,
+  "REPORT_SCHEMA": 2,
   "SHARD_SCHEMA": 1,
   "SPECIAL_TOKENS": [
     "<pad>",

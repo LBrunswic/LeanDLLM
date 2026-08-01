@@ -293,3 +293,60 @@ def test_per_example_availability_counts_the_examples_that_have_no_dependencies(
     assert got["zero_dep_frac"] == 0.25
     assert got["frac_with_none"] == 0.5                 # t3 has no deps, t4's dep has no mutants
     assert got["mean_with_deps"] == pytest.approx(5 / 3, abs=1e-4)
+
+
+# ── the WR-41 contract: every artifact row carries a terminal reason code ────────────────────────
+
+def test_the_reason_code_set_is_closed_and_the_accepting_codes_are_inside_it():
+    from scmd.data.nearmiss import (ACCEPTING, CONTEXT_FAILED, EQUIVALENT, ILL_FORMED, NAME_TAKEN,
+                                    REASON_CODES, REPL_ERROR)
+    assert REASON_CODES == {OK, EQ_NA, ILL_FORMED, PROVABLE, EQUIVALENT, NAME_TAKEN, REPL_ERROR,
+                            CONTEXT_FAILED}
+    assert ACCEPTING < REASON_CODES
+    assert CONTEXT_FAILED not in ACCEPTING
+
+
+def test_terminal_reason_grandfathers_exactly_the_two_legacy_shapes_and_raises_on_payloads():
+    """The shipped bank's 941 context rows carry `context: <raw payload>` and its exception path
+    wrote `repl-error: <ExcName>` (0 rows). Those re-derive; anything else raises, so an outcome
+    the histogram cannot name is a red test instead of a silent exclusion — WR-41's 225,012
+    published candidates were quietly a 225,953-row artifact."""
+    from scmd.data.nearmiss import CONTEXT_FAILED, REASON_CODES, REPL_ERROR, terminal_reason
+    for code in REASON_CODES:
+        assert terminal_reason(code) == code
+    assert terminal_reason(
+        "context: [{'severity': 'error', 'data': 'unexpected identifier; expected command'}]"
+    ) == CONTEXT_FAILED
+    assert terminal_reason("repl-error: TimeoutError") == REPL_ERROR
+    with pytest.raises(ValueError, match="unclassifiable"):
+        terminal_reason("unexpected identifier; expected command")
+    with pytest.raises(ValueError, match="unclassifiable"):
+        terminal_reason("")
+
+
+def test_a_verdict_cannot_carry_a_payload_as_its_reason():
+    """`reason` is a code and prose goes in `detail` — asserted at construction, so a future
+    driver cannot reintroduce the unlabelled bucket through the typed path."""
+    m = ops(SUCC_LE, "Nat.succ_le_iff")[RELATION]
+    with pytest.raises(AssertionError):
+        NearMissVerdict(mutant=m, reason="context: boom")
+
+
+def test_observe_record_classifies_coded_and_legacy_context_rows_alike_and_raises_on_junk():
+    """The pass's figures are a pure function of the JSONL, so the classification must hold for
+    the shipped bank's legacy rows AND for rows a fixed driver writes — and refuse anything else."""
+    from scmd.data.nearmiss import CONTEXT_FAILED, NearMissStats, observe_record
+    st = NearMissStats()
+    observe_record(st, {"n_premises": 3, "mutants": [
+        {"premise": "a", "op": RELATION, "name": "a'", "accepted": True, "reason": OK,
+         "n_commands": 3, "elapsed_s": 1.0, "slot_text": "a' : X"},
+        {"premise": "b", "reason": "context: boom", "context_failed": True},
+        {"premise": "c", "reason": CONTEXT_FAILED, "detail": "boom", "context_failed": True},
+    ]})
+    d = st.as_dict()
+    assert d["attempted"] == 1 and d["n_context_failed"] == 2
+    assert d["n_rows"] == 3, "the artifact's full row count, beside the candidate denominator"
+    assert CONTEXT_FAILED not in d["by_reason"], "context rows sit beside, not among, candidates"
+    with pytest.raises(ValueError, match="unclassifiable"):
+        observe_record(NearMissStats(), {"n_premises": 1, "mutants": [
+            {"premise": "d", "reason": "unexpected identifier; expected command"}]})

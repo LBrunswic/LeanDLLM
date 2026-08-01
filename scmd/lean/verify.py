@@ -66,7 +66,10 @@ counted `hp.le` as a library reference, every gold proof using dot notation woul
 inadmissible against its own gold `BASE`. The two modules must make the same call, and they do:
 both route through `deps.resolve_deps`, so the rule is written once. Measured on a 14-file sample,
 that is 8.6% of the kernel-confirmed premises, and the gold-proof oracle is what holds the pair
-honest — if the two ever disagree, it drops below 1.0.
+honest — if the two ever disagree, it drops below 1.0. (That sample's list was never recorded.
+Re-derived corpus-wide from the committed artifacts — `tools/measure/dot_on_local_rate.py`, fixture
+`tests/fixtures/dot_on_local_rate.json` — the rate is 16,630 / 3,389,082 = 0.49% of kernel-confirmed
+premise constants, and no candidate denominator reaches 8.6%; the corpus-wide figure supersedes it.)
 
 The same rule has to hold when the receiver is a TERM rather than a local — `(apply_update … j).symm`
 reaches `Eq.symm` through the term's type, exactly as `hp.le` does through `hp`'s. `deps.py` gets

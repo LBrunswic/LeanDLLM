@@ -1,0 +1,302 @@
+{
+  "records": "/media/maxbrain/DATA/scmd/corpus/extract_v2/records.jsonl",
+  "population": 177,
+  "population_buckets": {
+    "elab-error": 137,
+    "dump-only": 39,
+    "other": 1
+  },
+  "seed": 0,
+  "sample": [
+    "Mathlib.MeasureTheory.VectorMeasure.Integral",
+    "Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence",
+    "Mathlib.Algebra.Lie.Weights.RootSystem",
+    "Mathlib.Data.Finset.Attr",
+    "Mathlib.RingTheory.ZariskisMainTheorem",
+    "Mathlib.RingTheory.PicardGroup",
+    "Mathlib.NumberTheory.NumberField.Units.Regulator",
+    "Mathlib.Lean.ContextInfo",
+    "Mathlib.RingTheory.LocalRing.Length",
+    "Mathlib.LinearAlgebra.RootSystem.Basic",
+    "Mathlib.Tactic.Linter.Header",
+    "Mathlib.CategoryTheory.Monoidal.Grp",
+    "Mathlib.RingTheory.WittVector.Basic",
+    "Mathlib.Analysis.Distribution.TemperateGrowth"
+  ],
+  "headline": {
+    "heartbeat_exhaustion": "1 of 14",
+    "real_elaboration_error": 11,
+    "cleared_by_leanOptions": "7 of 11",
+    "decl_dump_only": "2 of 14",
+    "published_at_S3": {
+      "heartbeat": "0 of 14",
+      "cleared": "6 of 7",
+      "dump_only": "7 of 14"
+    }
+  },
+  "rows": [
+    {
+      "module": "Mathlib.MeasureTheory.VectorMeasure.Integral",
+      "file": "Mathlib/MeasureTheory/VectorMeasure/Integral.lean",
+      "artifact_problems": [
+        "declaration at 115:0 (theorem) has no declId; skipped",
+        "declaration at 162:0 (lemma) has no declId; skipped",
+        "declaration at 171:0 (lemma) has no declId; skipped"
+      ],
+      "bytes": 42998,
+      "bare_errors": [
+        "{'line': 116, 'column': 29}: Application type mismatch: The argument\n  \u03bc.transpose B\nhas type\n  @VectorMeasure X mX (E \u2192L[\u211d] G) addCommMonoid topologicalSpace\nbut is expected to have type\n  @VectorMeasure X ?m.48 ?m.49 ENormedAddCommMonoid.toESeminormedAddCommMonoid.toAddCommMonoid ?m.50\nin the application\n  (\u03bc.transpose B).var",
+        "{'line': 163, 'column': 4}: Application type mismatch: The argument\n  \u03bc.transpose B\nhas type\n  @VectorMeasure X mX (E \u2192L[\u211d] G) addCommMonoid topologicalSpace\nbut is expected to have type\n  @VectorMeasure X mX ?m.70 ENormedAddCommMonoid.toESeminormedAddCommMonoid.toAddCommMonoid ?m.71\nin the application\n  (\u03bc.transpose B).variat",
+        "{'line': 172, 'column': 4}: Application type mismatch: The argument\n  \u03bc.transpose B\nhas type\n  @VectorMeasure X mX (E \u2192L[\u211d] G) addCommMonoid topologicalSpace\nbut is expected to have type\n  @VectorMeasure X mX ?m.97 ENormedAddCommMonoid.toESeminormedAddCommMonoid.toAddCommMonoid ?m.98\nin the application\n  (\u03bc.transpose B).variat",
+        "{'line': 176, 'column': 20}: Application type mismatch: The argument\n  \u03bc.transpose B\nhas type\n  @VectorMeasure X mX (E \u2192L[\u211d] G) addCommMonoid topologicalSpace\nbut is expected to have type\n  @VectorMeasure ?m.78 ?m.79 ?m.80 ENormedAddCommMonoid.toESeminormedAddCommMonoid.toAddCommMonoid ?m.81\nin the application\n  (\u03bc.transpose B)",
+        "{'line': 181, 'column': 4}: Application type mismatch: The argument\n  \u03bc.transpose B\nhas type\n  @VectorMeasure X mX (E \u2192L[\u211d] G) addCommMonoid topologicalSpace\nbut is expected to have type\n  @VectorMeasure X mX ?m.89 ENormedAddCommMonoid.toESeminormedAddCommMonoid.toAddCommMonoid ?m.90\nin the application\n  (\u03bc.transpose B).variat"
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independence",
+      "file": "Mathlib/Probability/Distributions/Gaussian/HasGaussianLaw/Independence.lean",
+      "artifact_problems": [
+        "lean error at {'line': 72, 'column': 34}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d (E i) \u2192L[\u211d] StrongDual \u211d (E i) \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta",
+        "lean error at {'line': 121, 'column': 29}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d E \u2192L[\u211d] StrongDual \u211d E \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthIn",
+        "lean error at {'line': 121, 'column': 36}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d F \u2192L[\u211d] StrongDual \u211d F \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthIn"
+      ],
+      "bytes": 20847,
+      "bare_errors": [
+        "{'line': 72, 'column': 34}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d (E i) \u2192L[\u211d] StrongDual \u211d (E i) \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.",
+        "{'line': 121, 'column': 29}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d E \u2192L[\u211d] StrongDual \u211d E \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.",
+        "{'line': 121, 'column': 36}: failed to synthesize instance of type class\n  Norm (StrongDual \u211d F \u2192L[\u211d] StrongDual \u211d F \u2192L[\u211d] \u211d)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.Algebra.Lie.Weights.RootSystem",
+      "file": "Mathlib/Algebra/Lie/Weights/RootSystem.lean",
+      "artifact_problems": [
+        "lean error at {'line': 73, 'column': 5}: Unknown identifier `chainLength_aux`\n\nNote: A private declaration `chainLength_aux` (from the current module) exists but would need to be public to access here."
+      ],
+      "bytes": 22661,
+      "bare_errors": [
+        "{'line': 73, 'column': 5}: Unknown identifier `chainLength_aux`\n\nNote: A private declaration `chainLength_aux` (from the current module) exists but would need to be public to access here."
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [
+        "{'line': 76, 'column': 5}: Unknown identifier `chainLength_aux`\n\nNote: A private declaration `chainLength_aux` (from the current module) exists but would need to be public to access here."
+      ],
+      "cleared_by_leanOptions": false
+    },
+    {
+      "module": "Mathlib.Data.Finset.Attr",
+      "file": "Mathlib/Data/Finset/Attr.lean",
+      "artifact_problems": [
+        "lean error at {'line': 19, 'column': 0}: rule set 'finsetNonempty' already exists"
+      ],
+      "bytes": 519,
+      "bare_errors": [],
+      "heartbeat": false,
+      "dump_problems": [],
+      "bucket": "clean-now"
+    },
+    {
+      "module": "Mathlib.RingTheory.ZariskisMainTheorem",
+      "file": "Mathlib/RingTheory/ZariskisMainTheorem.lean",
+      "artifact_problems": [
+        "declaration at 404:0 (lemma) has no declId; skipped",
+        "declaration at 447:0 (lemma) has no declId; skipped",
+        "lean error at {'line': 407, 'column': 38}: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be "
+      ],
+      "bytes": 42599,
+      "bare_errors": [
+        "{'line': 407, 'column': 38}: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached\n\nNote: Use `set_option maxHeartbeats <num>` to set the limit.\n\nHint: Additional diagnostic information may be available using the `set_option diagnostics true` command.",
+        "{'line': 452, 'column': 2}: Unknown identifier `not_isStronglyTranscendental_of_weaklyQuasiFiniteAt`",
+        "{'line': 532, 'column': 11}: Unknown identifier `not_isStronglyTranscendental_of_weaklyQuasiFiniteAt`",
+        "{'line': 534, 'column': 4}: No goals to be solved"
+      ],
+      "heartbeat": true,
+      "bucket": "heartbeat-exhaustion",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.RingTheory.PicardGroup",
+      "file": "Mathlib/RingTheory/PicardGroup.lean",
+      "artifact_problems": [
+        "lean error at {'line': 681, 'column': 5}: Unknown identifier `projective_units_and_mul'_comp_lTensor_bijective`\n\nNote: A private declaration `projective_units_and_mul'_comp_lTensor_bijective` (from the current module) exists but would need to",
+        "lean error at {'line': 683, 'column': 2}: No goals to be solved",
+        "lean error at {'line': 851, 'column': 47}: failed to synthesize instance of type class\n  Mul ((Submodule R (FractionRing R))\u02e3 \u29f8 (Units.map \u2191(Submodule.spanSingleton R)).range)\n\nHint: Type class instance resolution failures can be inspected wit"
+      ],
+      "bytes": 42619,
+      "bare_errors": [
+        "{'line': 681, 'column': 5}: Unknown identifier `projective_units_and_mul'_comp_lTensor_bijective`\n\nNote: A private declaration `projective_units_and_mul'_comp_lTensor_bijective` (from the current module) exists but would need to be public to access here.",
+        "{'line': 683, 'column': 2}: No goals to be solved",
+        "{'line': 851, 'column': 47}: failed to synthesize instance of type class\n  Mul ((Submodule R (FractionRing R))\u02e3 \u29f8 (Units.map \u2191(Submodule.spanSingleton R)).range)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.",
+        "{'line': 851, 'column': 2}: failed to synthesize instance of type class\n  Mul ((Submodule R (FractionRing R))\u02e3 \u29f8 (Units.map \u2191(Submodule.spanSingleton R)).range)\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [
+        "{'line': 684, 'column': 5}: Unknown identifier `projective_units_and_mul'_comp_lTensor_bijective`\n\nNote: A private declaration `projective_units_and_mul'_comp_lTensor_bijective` (from the current module) exists but would need to be public to access here.",
+        "{'line': 686, 'column': 2}: No goals to be solved"
+      ],
+      "cleared_by_leanOptions": false
+    },
+    {
+      "module": "Mathlib.NumberTheory.NumberField.Units.Regulator",
+      "file": "Mathlib/NumberTheory/NumberField/Units/Regulator.lean",
+      "artifact_problems": [
+        "lean error at {'line': 119, 'column': 10}: failed to synthesize instance of type class\n  Module \u2124 (Additive ((\ud835\udcde K)\u02e3 \u29f8 torsion K))\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance tru"
+      ],
+      "bytes": 17197,
+      "bare_errors": [
+        "{'line': 119, 'column': 10}: failed to synthesize instance of type class\n  Module \u2124 (Additive ((\ud835\udcde K)\u02e3 \u29f8 torsion K))\n\nHint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command."
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.Lean.ContextInfo",
+      "file": "Mathlib/Lean/ContextInfo.lean",
+      "artifact_problems": [
+        "decl dump error: Invalid field `isThm`: The environment does not contain `Lean.ConstantInfo.isThm`, so it is not possible to project the field `isThm` from an expression\n  ci\nof type `ConstantInfo`",
+        "no elaborator record at 34:4 for def 'runCoreMWithMessages' (kind Lean.Parser.Command.declaration); skipped",
+        "no elaborator record at 64:4 for def 'runMetaMWithMessages' (kind Lean.Parser.Command.declaration); skipped"
+      ],
+      "bytes": 6773,
+      "bare_errors": [],
+      "heartbeat": false,
+      "dump_problems": [
+        "decl dump error: Invalid field `isThm`: The environment does not contain `Lean.ConstantInfo.isThm`, so it is not possible to project the field `isThm` from an expression\n  ci\nof type `ConstantInfo`"
+      ],
+      "bucket": "decl-dump-only"
+    },
+    {
+      "module": "Mathlib.RingTheory.LocalRing.Length",
+      "file": "Mathlib/RingTheory/LocalRing/Length.lean",
+      "artifact_problems": [
+        "lean error at {'line': 86, 'column': 8}: Application type mismatch: The argument\n  toBaseChange.toLinearEquiv B p\nhas type\n  B \u2297[A] \u21a5p \u2243\u2097[B] \u21a5(Submodule.baseChange B p)\nbut is expected to have type\n  ?m.78 \u2243\u2097[B] \u21a5(Submodule.baseChange B q)\ni"
+      ],
+      "bytes": 6208,
+      "bare_errors": [
+        "{'line': 86, 'column': 8}: Application type mismatch: The argument\n  toBaseChange.toLinearEquiv B p\nhas type\n  B \u2297[A] \u21a5p \u2243\u2097[B] \u21a5(Submodule.baseChange B p)\nbut is expected to have type\n  ?m.78 \u2243\u2097[B] \u21a5(Submodule.baseChange B q)\nin the application\n  LinearEquiv.length_eq (toBaseChange.toLinearEquiv B p)"
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.LinearAlgebra.RootSystem.Basic",
+      "file": "Mathlib/LinearAlgebra/RootSystem/Basic.lean",
+      "artifact_problems": [
+        "declaration at 170:0 (def) has no declId; skipped",
+        "declaration at 258:0 (def) has no declId; skipped",
+        "declaration at 273:0 (lemma) has no declId; skipped"
+      ],
+      "bytes": 12726,
+      "bare_errors": [
+        "{'line': 77, 'column': 16}: Unknown identifier `choose_choose_eq_of_mapsTo`\n\nNote: A private declaration `choose_choose_eq_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 78, 'column': 17}: Unknown identifier `choose_choose_eq_of_mapsTo`\n\nNote: A private declaration `choose_choose_eq_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 75, 'column': 14}: Unknown identifier `exist_eq_reflection_of_mapsTo`\n\nNote: A private declaration `exist_eq_reflection_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 76, 'column': 15}: Unknown identifier `exist_eq_reflection_of_mapsTo`\n\nNote: A private declaration `exist_eq_reflection_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 184, 'column': 52}: Application type mismatch: The argument\n  root\nhas type\n  \u03b9 \u21aa M\nof sort `Type (max u_1 u_3)` but is expected to have type\n  M\nof sort `Type u_3` in the application\n  (RootPairing.equiv_of_mapsTo p) root"
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [
+        "{'line': 80, 'column': 16}: Unknown identifier `choose_choose_eq_of_mapsTo`\n\nNote: A private declaration `choose_choose_eq_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 81, 'column': 17}: Unknown identifier `choose_choose_eq_of_mapsTo`\n\nNote: A private declaration `choose_choose_eq_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 78, 'column': 14}: Unknown identifier `exist_eq_reflection_of_mapsTo`\n\nNote: A private declaration `exist_eq_reflection_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 79, 'column': 15}: Unknown identifier `exist_eq_reflection_of_mapsTo`\n\nNote: A private declaration `exist_eq_reflection_of_mapsTo` (from the current module) exists but would need to be public to access here.",
+        "{'line': 187, 'column': 52}: Application type mismatch: The argument\n  root\nhas type\n  \u03b9 \u21aa M\nof sort `Type (max u_1 u_3)` but is expected to have type\n  M\nof sort `Type u_3` in the application\n  (RootPairing.equiv_of_mapsTo p) root"
+      ],
+      "cleared_by_leanOptions": false
+    },
+    {
+      "module": "Mathlib.Tactic.Linter.Header",
+      "file": "Mathlib/Tactic/Linter/Header.lean",
+      "artifact_problems": [
+        "decl dump error: Invalid field `isThm`: The environment does not contain `Lean.ConstantInfo.isThm`, so it is not possible to project the field `isThm` from an expression\n  ci\nof type `ConstantInfo`",
+        "no elaborator record at 72:4 for def 'firstNonImport?' (kind Lean.Parser.Command.declaration); skipped",
+        "no elaborator record at 79:4 for def 'getImports' (kind Lean.Parser.Command.declaration); skipped"
+      ],
+      "bytes": 21480,
+      "bare_errors": [],
+      "heartbeat": false,
+      "dump_problems": [
+        "decl dump error: Invalid field `isThm`: The environment does not contain `Lean.ConstantInfo.isThm`, so it is not possible to project the field `isThm` from an expression\n  ci\nof type `ConstantInfo`"
+      ],
+      "bucket": "decl-dump-only"
+    },
+    {
+      "module": "Mathlib.CategoryTheory.Monoidal.Grp",
+      "file": "Mathlib/CategoryTheory/Monoidal/Grp.lean",
+      "artifact_problems": [
+        "lean error at {'line': 760, 'column': 37}: Application type mismatch: The argument\n  Braided.braided X.toMon Y.toMon\nhas type\n  \u00ab\u03bc\u00bb ?m.70 X.toMon Y.toMon \u226b map ?m.70 (\u03b2_ X.toMon Y.toMon).hom =\n    (\u03b2_ (obj ?m.70 X.toMon) (obj ?m.70 Y.toMon)).h"
+      ],
+      "bytes": 32349,
+      "bare_errors": [
+        "{'line': 760, 'column': 37}: Application type mismatch: The argument\n  Braided.braided X.toMon Y.toMon\nhas type\n  \u00ab\u03bc\u00bb ?m.70 X.toMon Y.toMon \u226b map ?m.70 (\u03b2_ X.toMon Y.toMon).hom =\n    (\u03b2_ (obj ?m.70 X.toMon) (obj ?m.70 Y.toMon)).hom \u226b \u00ab\u03bc\u00bb ?m.70 Y.toMon X.toMon\nbut is expected to have type\n  (Grp.forget\u2082Mon D).map (\u00ab\u03bc\u00bb F.mapGrp X"
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    },
+    {
+      "module": "Mathlib.RingTheory.WittVector.Basic",
+      "file": "Mathlib/RingTheory/WittVector/Basic.lean",
+      "artifact_problems": [
+        "lean error at {'line': 292, 'column': 14}: Unknown identifier `ghostFun_one`\n\nNote: A private declaration `ghostFun_one` (from the current module) exists but would need to be public to access here.",
+        "lean error at {'line': 294, 'column': 14}: Unknown identifier `ghostFun_mul`\n\nNote: A private declaration `ghostFun_mul` (from the current module) exists but would need to be public to access here.",
+        "lean error at {'line': 291, 'column': 15}: Unknown identifier `ghostFun_zero`\n\nNote: A private declaration `ghostFun_zero` (from the current module) exists but would need to be public to access here."
+      ],
+      "bytes": 13321,
+      "bare_errors": [
+        "{'line': 292, 'column': 14}: Unknown identifier `ghostFun_one`\n\nNote: A private declaration `ghostFun_one` (from the current module) exists but would need to be public to access here.",
+        "{'line': 294, 'column': 14}: Unknown identifier `ghostFun_mul`\n\nNote: A private declaration `ghostFun_mul` (from the current module) exists but would need to be public to access here.",
+        "{'line': 291, 'column': 15}: Unknown identifier `ghostFun_zero`\n\nNote: A private declaration `ghostFun_zero` (from the current module) exists but would need to be public to access here.",
+        "{'line': 293, 'column': 14}: Unknown identifier `ghostFun_add`\n\nNote: A private declaration `ghostFun_add` (from the current module) exists but would need to be public to access here."
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [
+        "{'line': 295, 'column': 14}: Unknown identifier `ghostFun_one`\n\nNote: A private declaration `ghostFun_one` (from the current module) exists but would need to be public to access here.",
+        "{'line': 297, 'column': 14}: Unknown identifier `ghostFun_mul`\n\nNote: A private declaration `ghostFun_mul` (from the current module) exists but would need to be public to access here.",
+        "{'line': 294, 'column': 15}: Unknown identifier `ghostFun_zero`\n\nNote: A private declaration `ghostFun_zero` (from the current module) exists but would need to be public to access here.",
+        "{'line': 296, 'column': 14}: Unknown identifier `ghostFun_add`\n\nNote: A private declaration `ghostFun_add` (from the current module) exists but would need to be public to access here."
+      ],
+      "cleared_by_leanOptions": false
+    },
+    {
+      "module": "Mathlib.Analysis.Distribution.TemperateGrowth",
+      "file": "Mathlib/Analysis/Distribution/TemperateGrowth.lean",
+      "artifact_problems": [
+        "lean error at {'line': 107, 'column': 4}: Type mismatch: After simplification, term\n  h'\n has type\n  \u2200 (x : E), \u2016iteratedFDeriv \u211d m (fderiv \u211d f) x\u2016 \u2264 C' * (1 + \u2016x\u2016) ^ k'\nbut is expected to have type\n  \u2200 (x : E),\n    \u2016(continuousMultilinearCur"
+      ],
+      "bytes": 24748,
+      "bare_errors": [
+        "{'line': 107, 'column': 4}: Type mismatch: After simplification, term\n  h'\n has type\n  \u2200 (x : E), \u2016iteratedFDeriv \u211d m (fderiv \u211d f) x\u2016 \u2264 C' * (1 + \u2016x\u2016) ^ k'\nbut is expected to have type\n  \u2200 (x : E),\n    \u2016(continuousMultilinearCurryRightEquiv' \u211d m E F).symm (iteratedFDeriv \u211d m (fun y => fderiv \u211d f y) x)\u2016 \u2264\n      C' * (1 + \u2016x\u2016) ^"
+      ],
+      "heartbeat": false,
+      "bucket": "real-elaboration-error",
+      "options_errors": [],
+      "cleared_by_leanOptions": true,
+      "dump_after_options": []
+    }
+  ]
+}

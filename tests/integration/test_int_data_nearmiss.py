@@ -1,8 +1,10 @@
 """The `lean` tier for S7: the three sides, against a real elaborator.
 
-`config/gates.toml` makes it a do-not-proceed condition that "near-misses are not three-sidedly
-REPL-verified (§7.1: a silently-correct near-miss is a real failure mode)", and this is where that
-is decided. Nothing here can be asserted without Lean: "provably equal to the original" is a
+`config/gates.toml`'s S7 gate made three-sided REPL verification a do-not-proceed condition
+(§7.1: a silently-correct near-miss is a real failure mode); the clause has since been restated
+for the S7b withdrawal — the bank is kept only as the paraphrase tier's raw material — but the
+sides themselves are still decided here, because a kept artifact must keep matching its own
+records. Nothing here can be asserted without Lean: "provably equal to the original" is a
 question about mathematics, and every substitute for asking it — a string comparison, a normal form,
 a hand-written table of equivalences — is a different question with a different answer.
 

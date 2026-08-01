@@ -65,7 +65,8 @@ def _raw(*, tiers_executed, failed=0, xpassed=0, not_run=(), attestation=None):
 def _build(raw, gate, **kw):
     return sb.build_report(stage="S0", module="M0", plan_item="test", raw=raw, gate=gate,
                            measurements=kw.get("measurements", []), gaps=kw.get("gaps", []),
-                           prev_runs=kw.get("prev_runs", []))
+                           prev_runs=kw.get("prev_runs", []),
+                           superseded=kw.get("superseded"))
 
 
 LEAN_ATT = {"lean": {"repl_rev": "0cc6026", "repl_commit_expected": "0cc6026",
@@ -201,6 +202,50 @@ def test_cpu_tier_must_record_fixture_hashes():
     ok = _build(_raw(tiers_executed=["unit", "cpu"], attestation=CPU_ATT),
                 {"required_tiers": ["unit", "cpu"]})
     assert ok["status"] == sb.GREEN
+
+
+MEASURE_ATT = {"measure": {"host": "testbox",
+                           "artifact_sha256": {"/data/scmd/corpus/deps_v3/deps.jsonl": "cd" * 32}}}
+
+
+def test_measure_tier_must_record_artifact_hashes_at_schema_2():
+    """WR-30: the corpus-scale figures were recorded only as an authored `[host]` marker inside a
+    source string. From REPORT_SCHEMA 2, a `measure` run must hash the $data_root artifacts it
+    read — the `cpu` tier's fixture pattern applied to data — and an empty map is refused too."""
+    r = _build(_raw(tiers_executed=["unit", "measure"]), {"required_tiers": ["unit", "measure"]})
+    assert r["report_schema"] >= 2
+    assert r["status"] == sb.INCOMPLETE
+    assert any("artifact sha256" in x for x in r["status_reasons"])
+    empty = {"measure": {"host": "testbox", "artifact_sha256": {}}}
+    r2 = _build(_raw(tiers_executed=["unit", "measure"], attestation=empty),
+                {"required_tiers": ["unit", "measure"]})
+    assert r2["status"] == sb.INCOMPLETE
+    ok = _build(_raw(tiers_executed=["unit", "measure"], attestation=MEASURE_ATT),
+                {"required_tiers": ["unit", "measure"]})
+    assert ok["status"] == sb.GREEN
+    assert "1 $data_root artifact(s) hashed on testbox" in sb.render_md(ok)
+
+
+def test_schema_1_reports_predate_the_measure_attestation_contract():
+    """S4, S5 and S6 executed `measure` before the contract existed. Enforcing today's requirement
+    against their committed reports would flip green evidence to INCOMPLETE under `verify` — the
+    cascade the embedded-gate rule exists to prevent — so the check is gated on the report's own
+    schema version, which the evidence_id covers."""
+    r = _build(_raw(tiers_executed=["unit", "measure"]), {"required_tiers": ["unit", "measure"]})
+    r["report_schema"] = 1
+    status, reasons = sb.compute_status(r, {"required_tiers": ["unit", "measure"]})
+    assert status == sb.GREEN and reasons == []
+
+
+def test_note_artifact_hashes_the_bytes_and_caches_by_path(tmp_path):
+    import conftest as _c
+    from scmd.common.ids import sha256_file
+    s = _c._Session()
+    p = tmp_path / "SUMMARY.json"
+    p.write_text('{"n": 1}', encoding="utf-8")
+    s.note_artifact(p)
+    s.note_artifact(p)
+    assert s.artifact_shas == {str(p): sha256_file(p)}
 
 
 # ══ verify catches tampering ══════════════════════════════════════════════════════════════════════
@@ -399,6 +444,44 @@ def test_every_gate_declares_required_tiers_and_a_stop_condition(gates):
         assert g["module"] in sb.MODULE_NAMES, f"{s}: unknown module {g['module']!r}"
 
 
+def test_every_stop_condition_names_a_live_instrument(gates):
+    """Every `do_not_proceed_if` must name, in backticks, at least one instrument that exists:
+    a key in that stage's own `[thresholds]`, or a test function defined under `tests/`.
+
+    WR-38, and why the convention is worth a test: nothing evaluates `do_not_proceed_if` —
+    `tools/scoreboard.py` copies the string into the report and renders it as a blockquote, and
+    enforcement is by convention only, a clause binding exactly where someone separately wrote a
+    matching threshold key or test. Where the mirroring was done it worked (S8's slot-uniformity
+    clause is genuinely backed by `slot_chi2_max`); where it was not, S7's clause was amended to
+    "FOUR-sidedly" while the bank ran three-sided, nothing that reads the clause changed, and S8
+    computed green past it. This is the cheaper honest option from that finding's `Close by`: a
+    clause amended without an instrument now turns the suite red, because the amended text either
+    names its new instrument or names nothing resolvable. Full machine evaluation — each clause
+    decomposed into named keys that `compute_status` checks, so a tripped clause lands in
+    `status_reasons` — remains the stronger future option; this test is the floor, not the
+    ceiling.
+    """
+    import re
+
+    test_names: set[str] = set()
+    for p in (REPO / "tests").rglob("test_*.py"):
+        test_names |= set(re.findall(r"^def (test_\w+)\(",
+                                     p.read_text(encoding="utf-8"), re.MULTILINE))
+    assert test_names, "no test functions found under tests/ — the resolver itself is broken"
+    stages = [k for k in gates if k != "schema_version"]
+    for s in stages:
+        clause = gates[s]["do_not_proceed_if"]
+        named = re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", clause)
+        keys = set(gates[s].get("thresholds", {}))
+        live = [n for n in named if n in keys or n in test_names]
+        assert live, (
+            f"{s}: do_not_proceed_if names no live instrument — no backtick-quoted identifier "
+            f"resolves to a [{s}.thresholds] key or to a test function under tests/. "
+            f"Backticked identifiers found: {named or 'none'}. A clause with no instrument is a "
+            f"wish (WR-38)."
+        )
+
+
 def test_the_r4_gate_encodes_all_four_conditions(gates):
     """R4 kills the project, so its rule must be pre-registered in full rather than decided later."""
     t = gates["S17"]["thresholds"]
@@ -472,3 +555,134 @@ def test_every_gate_with_required_measurements_is_satisfiable(gates):
         keys = gates[s].get("required_measurements", [])
         assert all(isinstance(k, str) and "." in k for k in keys), \
             f"{s}: measurement keys should be dotted, got {keys}"
+
+
+# ══ a re-emitted report says so, in the report ════════════════════════════════════════════════════
+# WR-32: S5's retrain re-emitted the S4 report, and a reader following the S4 stage commit's
+# trailer found an evidence_id and a test count that resolve to nothing, with the explanation two
+# commits away. The `superseded` field is OPTIONAL and rendered only when present, so every
+# committed report without it re-renders byte-identically.
+
+def test_superseded_note_renders_only_when_present():
+    plain = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    assert "Superseded" not in sb.render_md(plain)
+    noted = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]},
+                   superseded={"commit": "2bfe6c5", "reason": "artifacts retrained at S5"})
+    md = sb.render_md(noted)
+    assert "**Superseded by re-emission at `2bfe6c5`** — artifacts retrained at S5" in md
+    assert noted["status"] == plain["status"], "the note is provenance, not evidence"
+    assert noted["evidence_id"] != plain["evidence_id"], "the hash must cover the note"
+
+
+def test_supersede_subcommand_rewrites_in_place_and_verify_accepts(tmp_path, monkeypatch):
+    monkeypatch.setattr(sb, "REPORTS", tmp_path)
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    p = _write(tmp_path, r)
+    sb.cmd_index(type("A", (), {})())
+    args = type("A", (), {"stage": "S0", "module": "M0", "by": "abc1234",
+                          "reason": "retrained downstream"})()
+    assert sb.cmd_supersede(args) == 0
+    obj = json.loads(p.read_text(encoding="utf-8"))
+    assert obj["superseded"] == {"commit": "abc1234", "reason": "retrained downstream"}
+    assert obj["evidence_id"] != r["evidence_id"]
+    assert obj["status"] == r["status"] and obj["tests"] == r["tests"], \
+        "everything evidential is byte-untouched"
+    assert "Superseded by re-emission at `abc1234`" in p.with_suffix(".md").read_text("utf-8")
+    # The rewrite is the tool's own, so verify accepts it — a hand edit would still fail.
+    assert sb.cmd_verify(type("A", (), {"path": str(tmp_path), "staged": False})()) == 0
+
+
+# ══ deviations are surfaced on the scoreboard, not remembered ═════════════════════════════════════
+# WR-26: a stage that substituted a plan criterion disclosed it in a gates.toml DEVIATION block and
+# nowhere a SCOREBOARD.md reader looks. The index now counts those blocks per stage, generated on
+# every regeneration from the file's raw text — the blocks are comments, invisible to tomllib.
+
+def test_gate_deviations_counts_blocks_per_stage_from_the_raw_text(monkeypatch, tmp_path):
+    g = tmp_path / "gates.toml"
+    g.write_text("# preamble DEVIATION mention counts to no stage\n"
+                 "[S1]\nx = 1\n# DEVIATION, recorded rather than left implicit\n"
+                 "[S1.thresholds]\ny = 2\n# DEVIATION: the fixture was never built\n"
+                 "[S2]\nz = 3\n", encoding="utf-8")
+    monkeypatch.setattr(sb, "GATES", g)
+    # [S1.thresholds] attributes to S1: the regex stops at the first non-alphanumeric character.
+    assert sb._gate_deviations() == {"S1": 2}
+
+
+def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):
+    """The index feeds `verify` on every reports-touching commit; a broken gates.toml must degrade
+    to 'no marks', not to an exception that blocks unrelated commits."""
+    monkeypatch.setattr(sb, "GATES", tmp_path / "absent.toml")
+    assert sb._gate_deviations() == {}
+
+
+def test_index_marks_a_deviating_stage_and_dashes_the_rest(monkeypatch, tmp_path):
+    g = tmp_path / "gates.toml"
+    g.write_text("[S0]\n# DEVIATION\n", encoding="utf-8")
+    monkeypatch.setattr(sb, "GATES", g)
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    md = sb.render_index([r])
+    assert "| S0 | M0 harness | green | 1 |" in md
+    assert "`DEVIATION` blocks" in md, "the column must explain itself in the header"
+    g.write_text("[S0]\n", encoding="utf-8")
+    assert "| S0 | M0 harness | green | — |" in sb.render_index([r])
+
+
+# ══ trailers are generated, and checked against the report they stand beside ══════════════════════
+# WR-16, WR-22 and WR-43 are one defect class: everything around a stage commit's `Tests:` line is
+# generated, but the line itself was retyped from memory — 689 claimed against a report saying 758
+# at S8. `render_trailer` removes the retyping; `_trailer_problems` is the commit-msg hook's check
+# that the message of a commit CARRYING a report states that report's totals.
+
+def test_render_trailer_prints_the_reports_own_totals_and_sessions():
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    block = sb.render_trailer(r, "reports/S0-M0-harness.md")
+    assert "3 passed · 0 failed · 0 xfailed · 0 xpassed" in block
+    # The session id is the raw-log filename conftest writes; the counts beside it are the durable
+    # record, because reports/_raw/ is gitignored.
+    assert "session 2026-08-01T100000Z-testbox" in block
+    assert f"Report:     reports/S0-M0-harness.md   evidence_id {r['evidence_id']}" in block
+    assert "required by gates.toml: unit" in block
+
+
+def test_trailer_check_catches_the_S8_shape():
+    """The recorded WR-43 instance: a trailer claiming 689 against a staged report saying 758."""
+    msg = ("S8(M2): the per-epoch assembler\n\nbody prose\n\n"
+           "Plan item:  S8\n"
+           "Tests:      689 passed · 0 failed · 0 xfailed · 0 xpassed\n"
+           "            tiers executed: unit, cpu, measure    required by gates.toml: unit, cpu\n"
+           "Host:       hyperlolipop\n"
+           "Report:     reports/S8-M2-dataset.md   evidence_id 870256ee42f78157\n")
+    problems = sb._trailer_problems(msg, {"passed": 758, "failed": 0}, "reports/S8-M2-dataset.json")
+    assert len(problems) == 1 and "758 passed" in problems[0]
+
+
+def test_trailer_check_accepts_a_message_that_states_the_reports_totals():
+    """A maintenance commit may lead with its own session's counts, as long as the staged report's
+    totals are stated somewhere — the check is on presence, not on the line's leading number."""
+    msg = ("S4(M4): supersede pointer\n\n"
+           "Tests:      812 passed · 0 failed  (unit,cpu — this session; the S4 report's own "
+           "totals are unchanged: 561 passed · 0 failed)\n"
+           "Report:     reports/S4-M4-tokenizer.md   evidence_id abc\n")
+    assert sb._trailer_problems(msg, {"passed": 561, "failed": 0},
+                                "reports/S4-M4-tokenizer.json") == []
+
+
+def test_trailer_check_requires_a_red_reports_failure_count_to_be_stated():
+    msg = ("S7(M2): red stage\n\nTests:      746 passed · 0 failed\n"
+           "Report:     reports/S7-M2-dataset.md\n")
+    problems = sb._trailer_problems(msg, {"passed": 746, "failed": 2},
+                                    "reports/S7-M2-dataset.json")
+    assert len(problems) == 1 and "2 failed" in problems[0]
+
+
+def test_trailer_check_is_silent_without_a_tests_line():
+    """Merge/revert-shaped messages carry no Tests: line and must never be judged."""
+    assert sb._trailer_problems("Revert \"S8(M2): x\"\n\nmechanical revert\n",
+                                {"passed": 758, "failed": 0}, "reports/x.json") == []
+
+
+def test_strip_commit_comments_drops_the_appended_diff():
+    """`git commit -v` appends the diff; a count inside it must not satisfy the check."""
+    msg = "S8(M2): x\n\nTests: 1 passed\n# comment\ndiff --git a/x b/x\n758 passed\n"
+    stripped = sb._strip_commit_comments(msg)
+    assert "758 passed" not in stripped and "# comment" not in stripped

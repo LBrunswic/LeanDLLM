@@ -12,7 +12,11 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 17 open · 1 in flight · 26 closed. None blocking.**
+**Standing: 44 findings · 1 open · 0 in flight · 43 closed. None blocking.** The one open
+finding is [WR-31](#wr-31), **PARTIAL**: its ledger half is blocked until S7b's hyp bank is usable
+on this host, because S5's re-emission transits the measure-tier artifact gate. Re-derived by
+counting the merged table at the 2026-08-01 merge of `wr/integration`, not copied from either
+parent — both predate the merge, and each carried only its own half of the closures.
 
 > **Status recorded 2026-08-01 ~17:00 UTC, at `8890d99`.** The sixth edition was written against
 > `ff65c29` plus an uncommitted `[S7b]` block; the working thread has since acted on the finding
@@ -33,6 +37,21 @@ during this pass.
 > awaiting a join. A seventh edition should audit those four claims and the three scanner defects the
 > pre-registered gates caught — the audit's own question being whether a gate catching three real
 > bugs is evidence the gates work or evidence the code was under-reviewed before them.
+>
+> **Post-merge note, recorded at the 2026-08-01 merge of `wr/integration` (four `wr/*` branches on
+> `53e72ee`).** The block above is kept as the record it was; every "unchanged" in it has since
+> moved, on the branches rather than on main. **WR-37's paraphrase half is pre-registered** in
+> `[S7b.thresholds]` while `paraphrase.py` still does not exist — the window was used, not lost —
+> and the finding CLOSES. **WR-44's reconciliation landed**: `nearmiss_refuted_frac_report_only`
+> removed as row 10 of the pre-registration table, `[S7]`'s four-sided clause restated against the
+> tiers that exist. **WR-38 closed** by `test_every_stop_condition_names_a_live_instrument` — the
+> cheaper honest option, with full clause evaluation left as the stronger future one. **WR-40 and
+> WR-35 closed**: the corrected BM25 series (8,698; gold 32.6674 against 54.4892) now stands in the
+> ledger and `CLAUDE.md`, so the sixth edition's rule "leave the stale paragraph in place" dies with
+> the finding it served. The sixth edition's own standing — 17 open · 1 in flight · 26 closed — and
+> its seventh-edition questions remain the record of what was true when written; the standing line
+> at the top is the merged table's count. Whether `8890d99`'s byte-checked bank copy unblocks
+> WR-31's ledger half on this host is the seventh edition's to settle, not this note's to assert.
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -134,29 +153,29 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-19](#wr-19) | MINOR | process | the new revisions table says "every" and lists 3 of 6 pre-registration moves | **CLOSED** (7 rows, removals included) |
 | [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required) · bounds **WONTFIX** (post-measurement tightening refused, with reason) |
 | [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
-| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
+| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **CLOSED** (`scoreboard.py trailer` — the block is generated, sessions named; history immutable) |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
-| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
-| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
-| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
+| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **CLOSED** (partition clause in the source string; S3 re-emitted) |
+| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **CLOSED** (`tools/measure/{nonelab_audit,dot_on_local_rate}.py` + fixtures; the letter does not reproduce — mechanism holds, 8.6% superseded at 0.49%) |
+| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **CLOSED** (generated `dev` column, counted from `gates.toml`'s `DEVIATION` blocks; unmarked disclosures surface once marked) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
-| [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
-| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
-| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
-| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
+| [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **CLOSED** (row 9 of the pre-registration table, with the Lp-vs-near-dup distinction stated under it) |
+| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2; schema-1 reports exempt; `CLAUDE.md` sentence corrected) |
+| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **PARTIAL** (both `CLAUDE.md` lines corrected; the ledger half is blocked — S5's re-emission now transits S7b's measure-tier artifact gate, absent on this host) |
+| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
-| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
-| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
-| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half **committed** `13fc7ce`, all five keys then PASSED at `8890d99`; comment corrected; paraphrase half still absent) |
-| [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
-| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
-| [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
-| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
-| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
-| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
-| [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
+| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **CLOSED** (with [WR-40](#wr-40) — CLAUDE.md quotes the committed report's pair, labelled `k1=20, b=1`) |
+| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **CLOSED** (clause added: "specified at S9 (plan), not yet code") |
+| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **CLOSED** (`13fc7ce` committed the rendering half, all five keys then PASSED at `8890d99`; paraphrase half pre-registered in `[S7b.thresholds]` ahead of `paraphrase.py`; probe-timeline comment corrected) |
+| [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **CLOSED** (`test_every_stop_condition_names_a_live_instrument` — the cheaper honest option; full clause evaluation remains the stronger future one) |
+| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
+| [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **CLOSED** (ledger re-derived from the shipped grid and propagated; pinned by `tests/unit/test_reports_gap_prose.py`) |
+| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **CLOSED** (`context-failed` terminal code + closed `REASON_CODES` set; denominator restated as 225,953; bank re-derives exactly) |
+| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **CLOSED** (`references/lean/INDEX.md` records 835p · 0f · 23 probe tests · hyperlolipop 10:42:36Z; `737ce03` immutable) |
+| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **CLOSED** (`scoreboard.py trailer` + a commit-msg counts check; `eb55806` itself immutable) |
+| [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **CLOSED** (`refuted_frac` removed as row 10 of the pre-registration table; `[S7]` clause restated; `nearmiss_inconsistent_max` carries its paraphrase rationale) |
 
 ---
 
@@ -1309,6 +1328,18 @@ python -c "import json;p=json.load(open('reports/S3-M1-lean.json'))['provenance'
 for s in 78731a8 8b91f1b 2bfe6c5 86ec885; do echo -n "$s: "; git log -1 --format=%B $s | grep -i "session\|attestation:" | head -2; echo; done
 ```
 
+**Closed 2026-08-01, by the durable route the third `Close by` named.** `tools/scoreboard.py` now
+prints the complete commit-trailer block — `trailer --stage S --module M` on demand, and `emit`
+ends by printing the same block — with the `Tests:` counts taken from the report's own totals, the
+tiers from its `provenance.runs`, and one `session <raw-log key> · <tiers> · started <ts>` line per
+run, so the pointer from a commit to the run that produced its report is copied from the tool
+rather than recalled. The session id is the `reports/_raw/` filename, which is gitignored — the
+counts and hosts printed beside it are the durable half, and the block carries both for exactly
+that reason. The three historical instances (WR-16, this finding, WR-43) are immutable history and
+stay recorded as they stand; the mechanism makes the class unreproducible for future commits rather
+than repairing the past. The enforcement half is in WR-43's closing paragraph. Pinned by
+`test_render_trailer_prints_the_reports_own_totals_and_sessions`.
+
 ---
 
 ### WR-23
@@ -1347,7 +1378,8 @@ one that will recur every time a commit closes several findings at once.
 ---
 
 ### WR-24
-**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 · OPEN
+**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 ·
+**CLOSED** (2026-08-01)
 
 The row exists because of WR-08, whose `Close by` asked for *"a `deps.files_ok` (or equivalent)
 report-only measurement row, with the clean-vs-problem split above in its `source` string."*
@@ -1399,10 +1431,22 @@ for m in d['measurements']:
     if m['key']=='deps.files_ok': print(m['source'])"
 ```
 
+**Closed 2026-08-01.** The `source` string at `deps_measurements` (`scmd/lean/corpus.py`) now says,
+immediately after the two lead figures: *"The split below partitions on `problems` (7807 / 362),
+not on `ok` (7995 / 174) — the two partitions differ by 188 files."* — the exact clause the Close
+by asked for, with every number derived from `summary` fields rather than written as a literal, so
+a re-run cannot leave it stale. S3 was re-emitted on this laptop through its own recipe
+(`deps-summary --write` for the deps rows — the documented toolchain-free re-derivation over the
+same `deps.jsonl` — then `s3-measure` re-run live: gold oracle 200/200, canon sample 0.9333
+reproduced exactly, then the unit,cpu,lean suite). All 18 measurements pass and no figure moved;
+only the sentence saying which partition the split reports did. Both Verify commands now return
+the amended string.
+
 ---
 
 ### WR-25
-**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs · OPEN
+**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs ·
+**CLOSED** (2026-08-01)
 
 Citation hygiene, `CLAUDE.md`: *"Never alter a figure marked **[m]** — those are this repo's own
 measurements of mathlib/`node1`."* The force of that rule comes from those measurements being
@@ -1460,6 +1504,27 @@ grep -rn "heartbeat" scmd/lean/ tests/ tools/ config/
 ```
 → three files and no sampler, then the same three hits the finding was written against.
 
+**Closed 2026-08-01, with one figure superseded rather than reproduced.** Two instruments now exist
+under `tools/measure/`, each with a committed fixture in the `unconfirmed_audit` shape.
+`nonelab_audit.py` recovers the population from S2's own records — **177 `ok = false` files**, which
+the artifact partitions as 137 elaboration-error / 39 dump-only / 1 neither, so the recorded
+*"177 … and 40 more"* was 177 TOTAL — and re-runs a seed-0 draw of 14 through the bare REPL and
+again with `MATHLIB_LEAN_OPTIONS` inserted after the last import
+(`tests/fixtures/nonelab_audit.json`: module names, bucket each fell in, error text verbatim). The
+original 14-file list was never recorded, so this is an equivalent seeded re-derivation, and it
+does **not** reproduce the letter: **1 of 14** is heartbeat exhaustion bare (not 0) — and that one
+clears under `maxSynthPendingDepth 3`, the timeout being synthesis work the option removes —
+**7 of 11** real errors clear (not 6 of 7), and **2 of 14** are dump-only (not 7 of 14). The
+mechanism the figures carried (no lakefile heartbeat option; the missing `leanOptions` as cause)
+survives its own re-measurement; the fractions were draw-dependent. The 4 uncleared files share one
+recorded cause: `Unknown identifier` on a same-module `private` declaration — REPL visibility, not
+options. The 8.6% sibling needed no sample at all: `dot_on_local_rate.py` joins `n_dot_on_local`
+(deps_v3) to span `used_constants` ∩ premise universe (extract_v2) over all 182,899 proofs, no Lean
+— **16,630 / 3,389,082 = 0.49%**, and no candidate denominator (5.0% per confirmed dep, 3.5% per
+dep, 9.1% per proof) reaches 8.6% (`tests/fixtures/dot_on_local_rate.json` records them all).
+whitepaper §3.2 (both sites), `CLAUDE.md`'s S2 bullet, `env_cache.py` and `verify.py` now carry the
+new measurements beside the old figures with re-derivation pointers; no `[m]` figure was altered.
+
 ---
 
 ### WR-26
@@ -1515,6 +1580,22 @@ likewise invisible from `SCOREBOARD.md`, and unlike these two it decided whether
 ```bash
 grep -c "DEVIATION" config/gates.toml; grep -n "S3 \|S6 " reports/SCOREBOARD.md
 ```
+
+**Closed 2026-08-01, by the generated route the `Close by` insisted on.** `render_index` now emits
+a `dev` column: `_gate_deviations()` parses `config/gates.toml`'s raw text on every regeneration —
+the blocks are comments, invisible to `tomllib` — attributing each line containing `DEVIATION` to
+the stage section above it, and the index header explains the column in place. The S3 row now reads
+`green · 1`; every other stage reads `—`. It is generated, not remembered: `verify` re-derives
+`SCOREBOARD.md` on every reports-touching commit, so adding or removing a `DEVIATION` block
+surfaces as a stale-scoreboard failure until `scoreboard.py index` is re-run, which is the designed
+loop. Parsing is deliberately tolerant (unreadable file → no marks) so a concurrent `gates.toml`
+edit cannot turn the indicator into a blocker; three unit tests pin the counting, the missing-file
+degradation and the rendered column. **The honest residue:** the column counts what `gates.toml`
+*marks*. The second S3 substitution lives in the `deps_confirmed_frac_tactic_min` comment without
+the word `DEVIATION`, and WR-29's S6 basis change likewise — both stay invisible until their
+comments carry the marker, a one-word edit each in a file another workstream owns this wave. That
+is the mechanism working as specified: the scoreboard now reflects exactly what the
+pre-registration file discloses, and an undisclosed substitution is WR-29's finding, not this one's.
 
 ---
 
@@ -1720,7 +1801,7 @@ WR-27/28 rows and nothing else: same build, same `corpus_id`, pre-fix vs post-fi
 
 ### WR-29
 **The near-duplicate basis changed after `pp_type` missed the gate, and is absent from the table that
-says "every gate that has moved".** · MINOR · S6 · OPEN
+says "every gate that has moved".** · MINOR · S6 · **CLOSED** (row 9 of the pre-registration table)
 
 `config/gates.toml:181` heads the pre-registration table: *"PRE-REGISTRATION CHANGES — every gate that
 has moved, in one place"*, and the paragraph WR-19 put under it explains why removals are in it:
@@ -1772,6 +1853,17 @@ none in `config/gates.toml`.
 signature · 0.005641 → 0.00264 · the shard carries the source rendering, so that is the text a model
 could memorise"* — and one sentence saying why this is a different case from the `Lp` basis the same
 commit refused to change.
+
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`.** The pre-registration table now carries
+row 9 exactly as the `Close by` worded it, and the paragraph under the table (beside the ROW 8 one)
+states the distinction this finding asked to be written down: the `Lp` basis was itself
+pre-registered — *"the gate names premises, not citations"* — so changing it post-measurement would
+have moved a registered definition and was refused; the near-dup criterion registered only a number
+and no rendering, so adopting the basis the shard actually carries is an interpretation recorded
+after the fact, not a definition changed after it — but it decided the outcome, which is why it is
+in the table. Verified: `grep -n "near_dup" config/gates.toml` now returns the table row beside the
+two threshold lines, and `tools/scoreboard.py verify` re-derives all ten committed reports at
+EXIT=0 (clause and comment edits do not touch the embedded gates).
 
 ---
 
@@ -1828,11 +1920,35 @@ give `measure` an attestation of the same kind as the others — the natural one
 `fixture_sha` pattern applied to `$data_root`. The second is better: it would make "this figure was
 produced on node1" checkable rather than stated, which is the property every other tier has.
 
+**Closed 2026-08-01, by the better of the two routes, plus the sentence fix.** `conftest.py` now
+mirrors the `cpu` pattern exactly: an `artifact_sha` fixture records host + sha256 of every
+`$data_root` artifact a `measure` test reads (`note_artifact`, session-scoped so the module-scoped
+artifact fixtures can call it), and `pytest_sessionfinish` writes `attestation["measure"] = {host,
+artifact_sha256}` whenever the tier executed — an empty map included, so "ran but attested
+nothing" is visible rather than absent. `tools/scoreboard.py` `_attestation_problems` refuses a
+`measure` run with no artifact hashes, **gated on `REPORT_SCHEMA >= 2`** (bumped 1 → 2 with the
+golden regenerated): S4, S5 and S6 executed `measure` before the contract existed, and recomputing
+their status against today's requirement would have flipped committed green evidence to INCOMPLETE
+under `verify` — the finding's own warning. Verified: all ten committed reports still re-derive
+EXIT=0. The helper is wired at the artifact-read points of `test_data_measure.py` (records.jsonl,
+deps.jsonl), `test_data_assemble_measure.py` (the shard manifest) and `test_tok_measure.py`
+(`roundtrip/SUMMARY.json` + `measurements.json`); `test_tok_split.py`'s measure test reads only
+mathlib and committed cards, so it has nothing under `$data_root` to attest. `CLAUDE.md`'s sentence
+is corrected to what is now true — `gpu24` is host-gated by VRAM, `measure` is corpus-scale, runs
+green on both hosts, and is *checkable* rather than host-refused. Residue, deliberate:
+`test_data_hyp_measure.py` (S7b, under active edit by the main thread this wave) does not yet call
+`artifact_sha`; once node1's bank lands, its `bank_path` fixture should hash `hypo.jsonl` the same
+way, or the first schema-2 S7b report with `measure` required will come back INCOMPLETE — which is
+the mechanism asking for exactly that one line. Pinned by
+`test_measure_tier_must_record_artifact_hashes_at_schema_2`,
+`test_schema_1_reports_predate_the_measure_attestation_contract` and
+`test_note_artifact_hashes_the_bytes_and_caches_by_path`.
+
 ---
 
 ### WR-31
 **`render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as
-196,929 blocks.** · MINOR · S5 · OPEN
+196,929 blocks.** · MINOR · S5 · **PARTIAL** (2026-08-01)
 
 S5 acceptance criterion: *"`render_proof` on gold labels reproduces the canonicalised source for all
 182,250"*. The measurement is `tok.render_exact_frac = 1.0`, and its own `source` string is exact
@@ -1866,6 +1982,26 @@ python -c "import json;print([g['summary'][-160:] for g in json.load(open('repor
 **Close by:** *"1.0 over the 135,672 blocks that carry a premise, of 196,929 parsed"* in
 `reports/gaps/S5.json` and both `CLAUDE.md` lines. The ledger is committed evidence, so this is a
 re-emission of S5 rather than a prose edit.
+
+**Partial 2026-08-01, and the blocked half names a new collision.** Both `CLAUDE.md` lines — the
+S5 headline and the GAP-M4-001 paragraph — now read *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed"*. The ledger half was executed and then withheld: the re-emission was
+attempted through S5's own recipe (`tok-repl` re-run live — detokenised 200/200 and canonical
+196/200 both reproduce — merged with the align pass's committed node1 measurements, then
+`emit` with tiers unit,cpu,lean,measure), and the suite came back **915 passed, 4 failed — all four
+in `tests/unit/test_data_hyp_measure.py`**, S7b's measure-tier artifact gate added in `13fc7ce`:
+on a host without `$data_root/corpus/hypo_v1/hypo.jsonl` and `$data_root/data/hyp_v1/`, the
+`measure` tier is a session error by design ("run `make hypo-bank` on this host"), and the bank
+exists only on node1, mid-way through its 551-chunk rendering pass. The RED report that emission
+produced was discarded, not committed. Committing the one-sentence ledger fix without a re-emission
+would put `reports/gaps/S5.json` in contradiction with the copy of itself embedded in the committed
+`reports/S5-M4-tokenizer.json` — the WR-23 shape — so it waits. **To finish:** when the S7b bank
+and `hyp-gate` output exist on the emitting host, apply *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed — a proof citing no premise has no pointer label to render"* to the
+GAP-M4-001 summary in `reports/gaps/S5.json` and re-run `make report STAGE=S5 MODULE=M4
+TIERS=unit,cpu,lean,measure MEASUREMENTS=<align+repl merge> GAPS=reports/gaps/S5.json`. Note the
+collision itself outlives this finding: every S4/S5 re-emission now transits S7b's artifact gate on
+whatever host emits.
 
 ---
 
@@ -1915,6 +2051,26 @@ grep -n -i "retrain\|supersed\|re-emit" reports/S4-M4-tokenizer.md
 **Close by:** one generated line in a re-emitted report naming the stage commit that superseded it
 and why — or, since `scoreboard.py` already knows both `evidence_id`s, a `superseded` field in the
 report schema. Nothing needs re-running.
+
+**Closed 2026-08-01, by the `superseded`-field route, and "nothing needs re-running" turned out to
+be load-bearing rather than convenient.** The field is OPTIONAL and rendered only when present, so
+all nine other committed reports re-render byte-identically; it reaches a report either at emit
+time (`emit --superseded-by/--superseded-reason`) or retroactively through the new
+`scoreboard.py supersede`, which is deliberately narrower than an edit: everything evidential —
+tests, runs, measurements, gaps, the embedded gate, `report_schema` — is byte-untouched, `status`
+is recomputed and the command refuses if it would change, and the `evidence_id` is re-derived by
+the same tool that derived it, so `verify` accepts the rewrite while a hand edit still fails. The
+S4 report now opens with *"Superseded by re-emission at `2bfe6c5`"* and names everything the
+8b91f1b trailer dangles on: `f58b07fd7b63826d`, 537 passed, 4.2326 / 3.9370, against this file's
+561 passed and 4.0888 / 3.8206. Its evidence_id moved `59c1f6bad931ee74` → `96e5429ece8c47cb` and
+`verify` is EXIT=0 across all ten stages. A full fresh re-emission was considered and rejected for
+two reasons worth recording: at today's HEAD the `measure` tier fails by construction on every
+host — `test_data_hyp_measure.py` session-errors on the missing S7b `hypo_v1/hypo.jsonl`, which the
+laptop does not have and node1 is mid-way through rendering — and a fresh run would also replace
+the S4-era 561-passed evidence with today's counts, making the report describe a 2026-08-01 session
+rather than the stage it documents. Pinned by two unit tests
+(`test_superseded_note_renders_only_when_present`,
+`test_supersede_subcommand_rewrites_in_place_and_verify_accepts`).
 
 ---
 
@@ -2067,7 +2223,7 @@ Plus the one-word correction in CLAUDE.md ("has not run" → "is running"/"has r
 
 ### WR-35
 **CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host.** ·
-MINOR · docs · OPEN
+MINOR · docs · **CLOSED** (2026-08-01, with WR-40)
 
 `CLAUDE.md:91` (as of this pass — the file is uncommitted and moving): *"the **gold↔hard gap is
 NEGATIVE** (gold 23.77 against 39.47 for the top-16 hard negatives)"*.
@@ -2095,11 +2251,21 @@ for k in ('discriminability','discriminability_default'):
 **Close by:** quote the artifact — either pair, labelled with its parameterisation — or drop the
 parenthetical. CLAUDE.md is uncommitted, so this costs one line before it ever becomes evidence.
 
+**Closed 2026-08-01, with WR-40.** CLAUDE.md no longer quotes the orphan pair: its BM25 paragraph
+now reads *gold 32.6674 against 54.4892 for the top-16 hard negatives at the selected `k1=20, b=1`,
+over 1,920 targets — gap −21.8217*, which is the committed report's `bm25.discriminability_gap` row
+quoted with its parameterisation, as the Close-by asked. One thing this finding's own Verify block
+no longer shows: the two hosts stopped agreeing when node1's `SUMMARY.json` was re-measured with
+the retrieval-hard query fix (discriminability 32.6674 / 54.4892 there) while the laptop's artifact
+still carries the pre-fix run (32.377 / 55.566, `best.mean_rank` 10,000.95). The committed report
+is the anchor; the laptop's `bm25_v1` wants a re-run whenever that pass next runs on this host, and
+until then its SUMMARY is the stale half of a pair this file once recorded as agreeing.
+
 ---
 
 ### WR-36
 **`SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/`.** ·
-MINOR · docs · OPEN
+MINOR · docs · **CLOSED** (2026-08-01)
 
 `references/SOLUTIONS.md:46` (the `xue2025anyorder` row): *"SCMD already holds architecture fixed —
 `ScmdConfig.causal` is the only structural difference, with `assert scmd.n_params() ==
@@ -2124,11 +2290,20 @@ grep -n "ScmdConfig.causal" references/SOLUTIONS.md; ls scmd/model/
 **Close by:** one clause in the row — "specified at S9 (plan), not yet code" — or the S9 skeleton
 landing, whichever comes first.
 
+**Closed 2026-08-01.** The row now reads *"specified at S9 (plan), not yet code: `scmd/model/` is
+empty"* — the first of the two closes the finding offered, since the S9 skeleton has not landed.
+"already holds" became "holds" in the same clause, so nothing in the sentence claims present-tense
+code any more. The design fact and the priority claim (*"the control predates the paper"*) are
+untouched: both were checked correct when the finding was written. Verify now returns the amended
+row at `references/SOLUTIONS.md:46` and `scmd/model/` still lists `__init__.py` only, which is
+exactly what the row now says.
+
 ---
 
 ### WR-37
 **`gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one
-the project calls "gated".** · MAJOR · S7b · IN FLIGHT — two of three `Close by` clauses landed
+the project calls "gated".** · MAJOR · S7b · **CLOSED** — rendering half `13fc7ce`, measured at
+`8890d99`; paraphrase half pre-registered by branch `wr/gates-reconciliation`, merged 2026-08-01
 
 **STATUS RECORDED 2026-08-01, after the working thread acted.** `[S7b]` and `[S7b.thresholds]` were
 committed in **`13fc7ce`**, and `hypo-bank` reported on node1 only afterwards — so the block's
@@ -2138,10 +2313,19 @@ passed: `hyp.standalone_frac` 0.992639, `hyp.joint_frac` 1.0 at K=64, `hyp.unpar
 two report-only rows. The *"probe that motivated the number"* sentence is corrected in the same
 commit, in the direction this finding pointed — the bar predates the instrument.
 
-**What keeps it IN FLIGHT: the paraphrase half, unchanged.** None of the six paraphrase clauses has
-a key, `scmd/data/paraphrase.py` still does not exist, and they therefore remain pre-registerable in
+**What kept it IN FLIGHT: the paraphrase half.** None of the six paraphrase clauses had a key,
+`scmd/data/paraphrase.py` still did not exist, and they therefore remained pre-registerable in
 the full sense — a window that closes the moment that file does exist. The account below is the
 finding as first written and is left intact.
+
+**Closed at the 2026-08-01 merge of `wr/integration`.** Branch `wr/gates-reconciliation`
+pre-registered all six paraphrase clauses in `[S7b.thresholds]` — `nearmiss_inconsistent_max = 0`
+restated under its `3698361` timestamp, `paraphrase_equiv_proved_frac = 1.0`,
+`paraphrase_planted_negative_rejected = true`, per-operator yield and per-example report-only,
+`mixture_endpoint = [0.10, 0.25, 0.65]` with the realised mixture report-only, and
+`name_collision_max = 0` — while `scmd/data/paraphrase.py` still does not exist, so the window this
+finding held open was used in the full sense WR-11 established rather than lost. All three
+`Close by` clauses have now landed.
 
 The plan's S7b row states the acceptance criteria: *"no slot statement is false (the `… : False`
 hypothesis-rejection check retained from `xin2024deepseekprover` and already pre-registered as
@@ -2237,10 +2421,28 @@ paraphrase clauses added in the same section, still ahead of `paraphrase.py`; an
 *"probe that motivated the number"* sentence corrected to the real order, since the plan set 0.99
 at `4d3c289` and nothing measured it until `ff65c29`.
 
+**Closed 2026-08-01, in three parts — the first the working thread's own.** (1) `13fc7ce`
+committed `[S7b]`/`[S7b.thresholds]`, the single act this finding said converts the header's claim
+into a timestamp, before `hypo-bank` reported on node1. (2) The paraphrase half is now
+pre-registered on branch `wr/gates-reconciliation`, still ahead of `paraphrase.py`, which does not
+exist in the tree: `nearmiss_inconsistent_max` restated under its committed name so S7b's own gate
+carries clause 1 with its `3698361` timestamp traceable, `paraphrase_equiv_proved_frac = 1.0`,
+`paraphrase_planted_negative_rejected = true`, `paraphrase_operator_yield_report_only`,
+`paraphrase_per_example_report_only`, `mixture_endpoint = [0.10, 0.25, 0.65]` with
+`mixture_realised_report_only`, and `name_collision_max = 0` — gated vs report-only exactly as the
+plan's row words each clause, each key with a comment saying why its bound is what it is. (3) The
+*"probe that motivated the number"* sentence now states the real order: 0.99 set at `4d3c289`,
+`hypo.py` first at `ff65c29`, so the bar predates the instrument and the probe's 0.9925 is a
+sample that arrived after it. One deliberate omission, left to the maintainer:
+`required_measurements` still lists only the `hyp.*` keys, because adding `paraphrase.*` rows
+there would flip a rendering-half S7b report to INCOMPLETE mid-flight — which measurement keys the
+stage must produce belongs to the commit that lands `paraphrase.py`.
+
 ---
 
 ### WR-38
-**Nothing evaluates `do_not_proceed_if`, at any stage.** · MAJOR · process · OPEN
+**Nothing evaluates `do_not_proceed_if`, at any stage.** · MAJOR · process ·
+**CLOSED** (`test_every_stop_condition_names_a_live_instrument`, the finding's own cheaper option)
 
 The plan's honesty controls make `do_not_proceed_if` the strongest gate a stage has, and
 `config/gates.toml` treats it that way — every stage from S0 to S18 carries one, and
@@ -2296,11 +2498,28 @@ honest option — a test asserting every clause names at least one key or test i
 clause amended without an instrument turns the suite red. Updating `test_data_measure.py:156` to
 four-sided is necessary either way and is not sufficient on its own.
 
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`, by the cheaper honest option — with the
+stronger one recorded as the future direction, in the test's own docstring.** The convention is now
+enforced: `test_every_stop_condition_names_a_live_instrument` (in `test_harness_report.py`, beside
+the non-emptiness check it strengthens) asserts every stage's clause names at least one
+backtick-quoted identifier resolving to a key in that stage's own `[thresholds]` or to a test
+function under `tests/`. Run against the gates file as it stood one commit earlier, the test fails
+**19 of 21 stages** — every clause except S7's and S7b's named nothing resolvable — which is the
+measure of how much enforcement-by-convention was a wish; all 21 clauses were brought into
+conformance in the same commit, each pointing at instruments that already existed (`slot_chi2_max`,
+`resume_bitwise`, `test_a_timeout_poisons_the_session`, …), so the edits added pointers, not
+gates. S17's pinned *"fixed-order AR"* phrase is untouched and `test_harness_report.py:418` still
+passes. `test_data_measure.py:156`'s docstring no longer encodes the dead three-sided requirement —
+it now names the restated `[S7]` clause, the WR-38 mechanism, and why the row-level check outlives
+the tier; the stale quote at the head of `test_int_data_nearmiss.py` is corrected the same way.
+Committed reports were not re-emitted: they embed the clause text they were generated against, and
+`tools/scoreboard.py verify` re-derives all ten at EXIT=0.
+
 ---
 
 ### WR-39
 **GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8.**
-· MINOR · S7→S8 · OPEN
+· MINOR · S7→S8 · **CLOSED** (2026-08-01)
 
 `737ce03` states the disposition rule and states it well: GAP-M2-004 and GAP-M2-005 *"move to
 `superseded-at-S7b` — NOT closed, because nothing was repaired, and NOT dropped, because they are
@@ -2351,11 +2570,37 @@ sentence retired — or, if some part of it survives the redesign (a randomised 
 suffix distribution that does not betray its tier), that part restated as a *new* gap against
 `paraphrase`, which is a different claim and deserves its own id.
 
+**Closed 2026-08-01.** GAP-M2-003 is `superseded-at-S7b` in both ledgers with a `superseded_by`
+clause naming name randomisation — moot twice over, since the tier is withdrawn AND no slot name is
+derived from an original any more — and `blocks` is emptied on it in both files and on GAP-M2-004
+in S7's. The Verify block now returns `superseded-at-S7b []` on every near-miss row. Both reports
+carry the change: S7 via the render-only propagation WR-40's closure describes (node1 owns its
+lean+measure tiers and is mid-pass), S8 the same way rather than by re-emission, because a
+laptop re-emission is no longer clean — `tests/unit/test_data_hyp_measure.py` (measure tier,
+landed with S7b) fails hard without `corpus/hypo_v1/hypo.jsonl`, which exists only on node1, so an
+honest `unit,cpu,measure` run here would go RED on a missing S7b artifact and an `unit,cpu` run
+would drop the committed measure attestation. The maintainer's clean re-emission, after the
+rendering pass finishes, is `make report-S8` on a host holding the S7b hypo bank — node1, or this
+laptop once `hypo_v1` is synced (the target merges `assemble_v1/measurements.json` and passes
+`GAPS=reports/gaps/S8.json` itself).
+The surviving concern is recorded inside the supersession prose rather than as a new id, as the
+Close-by allowed: a randomised name still has a suffix distribution, and it must match the
+cited-premise population (7.35% suffixed — `naming-convention`), or the suffix is the tell with the
+opposite sign; that constraint belongs to S7b's acceptance. CLAUDE.md's *"and S8 must act on it"*
+sentence is retired, its supersession paragraph now lists all three siblings, and
+`references/lean/notes/naming-convention.md`'s consumer header records the handover to the
+randomised-name generator. The durable half is
+`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from` in
+`tests/unit/test_reports_gap_prose.py`: embedded gaps must equal the stage's ledger for every stage
+that has one — red against HEAD's S8 drift (*"S8-M2-dataset.json embeds a different gap list than
+gaps/S8.json"*), green after, so the next ledger edit that is not propagated is a failing test
+rather than a sixth-edition finding.
+
 ---
 
 ### WR-40
 **The committed S7 report contradicts itself on BM25, and CLAUDE.md propagates the losing half.**
-· MINOR · S7 · OPEN
+· MINOR · S7 · **CLOSED** (2026-08-01)
 
 The project's re-derivability discipline rests on `tools/scoreboard.py verify`, which re-derives each
 `.md` from its `.json` and recomputes `evidence_id`. `3698361` records that the BM25 sweep was
@@ -2402,11 +2647,34 @@ BM25 paragraph brought to the committed figures. The durable half is a check tha
 quoting a measurement key's value agrees with that key — or, failing that, a rule that gap prose
 cites keys rather than restating numbers.
 
+**Closed 2026-08-01.** GAP-M2-002's summary in `reports/gaps/S7.json` is re-derived from the
+shipped grid — 9,397 / 8,901 / 8,783 / 8,698 at `k1` = 2/6/10/20, `b=1.0`, each figure labelled to
+`bm25.grid` — and the head/tail disagreement restated from the re-measured artifact: recall@10
+peaks at `k1=3.0` (0.2609) against 0.2356 at the selected 20, so the disagreement survives the
+query fix with different numbers. The ledger was propagated into `reports/S7-M2-dataset.{json,md}`
+through `tools/scoreboard.py`'s own `compute_status`/`render_md`/`evidence_id` machinery — the
+gaps array replaced from its hand-maintained source, measurements and provenance untouched, status
+still RED, `verify` EXIT=0 — because a full S7 re-emission needs node1's lean+measure artifacts and
+node1 is mid-pass; the clean re-emission there, once the rendering pass finishes, is
+`make report-S7`. The same propagation carried GAP-M2-004's already-committed supersession into
+the report for the first time. CLAUDE.md's BM25 paragraph now carries the committed figures with
+their parameterisation and its "trust the report over this paragraph" caveat is retired;
+`references/notes/meng2009relevance.md` had quoted the same stale series and is updated with it.
+The durable half is `tests/unit/test_reports_gap_prose.py`: a gap-prose `N at k1=K` series must
+agree with `bm25.grid` in the same report (±1, the rounding width), and a `falls to X at the
+selected k1=K` recall claim must agree with the `recall@10` the measurement row itself states —
+both checked in the embedded gaps AND the ledgers, both red against the pre-fix prose
+(*"prose says 11,028 at k1=2, the grid beside it says 9397.47"*), green after. The general form the
+Close-by names first — any gap number checked against any key — is not implementable without false
+positives, because gap prose legitimately restates numbers no measurement key carries (operator
+yields, premise counts, per-suffix rates); the two idioms that actually failed are pinned instead,
+and the ledger↔report equality check lands with WR-39.
+
 ---
 
 ### WR-41
 **The bank's published candidate denominator silently excludes 941 unlabelled failures.**
-· MINOR · S7 · OPEN
+· MINOR · S7 · **CLOSED** (2026-08-01)
 
 S7's own stated lesson, from `3698361`: every alternative in the battery ends `| sorry`, *"which also
 turns 'unproved' and 'did not elaborate' into a count (errors, sorries) instead of a match on Lean's
@@ -2470,6 +2738,34 @@ generated command, distinct from `ill-formed` and from `repl-error`), the denomi
 that every mutant's `reason` is a member of the code set, so an unlabelled outcome is a red test
 rather than a silent exclusion.
 
+**Closed 2026-08-01.** The bucket has its terminal code: `CONTEXT_FAILED = "context-failed"` in
+`scmd/data/nearmiss.py`, beside a closed `REASON_CODES` set of all eight outcomes. The contract is
+asserted at three layers — `NearMissVerdict.__post_init__` refuses a payload as a `reason`,
+`nearmiss_one` asserts membership on every row it emits (its context-failure row now writes the
+code with the payload in `detail`, and its exception path writes plain `repl-error` instead of
+`repl-error: <ExcName>`), and `terminal_reason` classifies at read time, grandfathering exactly the
+two legacy shapes the shipped bank contains and RAISING on anything else — so `summarise_bank`
+over a future artifact with an unnameable outcome is a crash, not a smaller denominator. The
+shipped bank re-derives exactly under the new classifier: 225,012 classified candidates + 941
+`context-failed` = 225,953 rows, accepted 128,911 over 45,300 premises unchanged, `reject_frac`
+0.4271 and every `by_reason` count identical, verified over the laptop's byte-identical copy of
+`nearmiss_v1/nearmiss.jsonl` (chunks 10,798 / not-ok 0, matching this finding's node1 Verify).
+`reject_frac` deliberately keeps its candidate denominator — a context failure is an attempt that
+produced no candidate, not a candidate that failed a side — and the restatement is in the prose
+that publishes it: `as_dict` now exposes `n_rows`, the `nearmiss.reject_frac` source states the
+full row count beside the candidate count, the `nearmiss.per_example` source derives its
+`ill-formed` share instead of hand-typing "22.4% of the 225,012", and GAP-M2-004's ledger `fix`
+reads *"50,388 of the artifact's 225,953 rows (22.3%)"* with the split stated. The ledger is
+propagated into the committed S7 `.json`; the two `225,012` strings still visible in the committed
+`.md` are measurement `source` prose from the node1 emission and will correct themselves on
+`make report-S7` there, since the emitter now derives them. New unit tests (4, in
+`test_data_nearmiss.py`) pin the code set, the two grandfathered shapes, the constructor assert
+and the read-time raise; the 14 REPL-backed integration tests still pass against the changed
+driver. **Carried forward, unbuilt:** `paraphrase.py` does not exist yet — when it is written it
+MUST reuse `REASON_CODES` (or its own closed set) and assert membership on every row it emits,
+exactly as `nearmiss_one` now does; the requirement is stated on `REASON_CODES`'s own docstring
+where the S7b author will read it.
+
 ---
 
 ### WR-42
@@ -2523,6 +2819,17 @@ this closes in `references/lean/INDEX.md` or the next stage report — naming th
 `2026-08-01T104236Z-hyperlolipop` and its 835/0. Note `reports/_raw/` is gitignored, so a session id
 is a pointer to a host-local file; the durable form records the count and the host, not just the id.
 
+**Closed 2026-08-01, in the durable form the `Close by` specified.** The session file's numbers
+were re-verified first with this finding's own `Verify` command — `started 2026-08-01T10:42:36Z ·
+tiers ['unit', 'cpu', 'lean'] · sha eb558067 · dirty True · 835 passed · 0 failed · 23 probe
+tests` — and `references/lean/INDEX.md` now carries a *"Probe suite last verified green"* paragraph
+directly under the sentence that needed it (*"a failing probe is a fact about Lean having
+changed"*), recording the timestamp, host, tiers, tree sha, both counts and the 22-probes-plus-
+registry-check composition, with the reason the counts are written out: `reports/_raw/` is
+gitignored, so the session id alone is readable only on the producing host. `737ce03` is immutable
+and its disclaimer stands in history; the green it disclaimed is now credited where the probe
+contract is stated. The paragraph names this finding, so a future edition can trace why it exists.
+
 ---
 
 ### WR-43
@@ -2565,10 +2872,29 @@ print('laptop sessions with 689 passed:', hits)"
 hook check that the claimed totals match the named report's `tests.totals`, which would have caught
 all three instances of this class.
 
+**Closed 2026-08-01, both halves of the `Close by` rather than either.** Generation:
+`scoreboard.py trailer` prints the whole block from the report's own totals, and `emit` now ends by
+printing the same block (WR-22's closing paragraph has the shape). Enforcement:
+`.githooks/commit-msg` calls `scoreboard.py trailer-check`, which fires only when the commit
+STAGES the report its `Report:` trailer names — the exact shape of this defect — and then requires
+the message to state that report's passed count (and its failed count when non-zero) somewhere in
+the message. Deliberately lenient beyond that: the `Tests:` line may lead with the committing
+session's own counts, and a commit citing an unchanged report is never examined, so the S7b design
+commits (`737ce03`…`3605d52`, which name `reports/S8-M2-dataset.md` beside a 798-passed unit/cpu
+session) pass untouched. Replayed over the whole history: 13 commits staged the report their
+trailer names, `eb55806` alone flags — for exactly the 689-against-758 this finding records — and
+every honest commit passes. A mismatch exits 2 and prints the expected count; anything the check
+cannot judge (no `Tests:` line, no staged report, unparseable JSON, tooling failure) stays silent,
+so a false positive cannot block a commit. `eb55806` itself is immutable and stays wrong; the class
+is caught by construction from here on. Pinned by six unit tests in
+`tests/unit/test_harness_report.py` (`test_trailer_check_*`, `test_strip_commit_comments_*`,
+`test_render_trailer_*`).
+
 ---
 
 ### WR-44
-**`gates.toml` has not moved since `3698361` and now lags the S7b withdrawal.** · MINOR · S7b · OPEN
+**`gates.toml` has not moved since `3698361` and now lags the S7b withdrawal.** · MINOR · S7b ·
+**CLOSED** (branch `wr/gates-reconciliation`, same commit as WR-37's paraphrase half)
 
 `737ce03` withdrew `refuted_frac` with the tier it served, and stated why: *"it certified statements
 asserted to be FALSE, and no slot is now false."* CLAUDE.md carries the same sentence. It also states
@@ -2611,6 +2937,20 @@ against the tiers that exist, and `nearmiss_inconsistent_max` either moved to `[
 kept in place with its paraphrase rationale written beside it. A row in the pre-registration-changes
 table for the removal, since that table's own standing rule is that **removing** a threshold is the
 change least visible as a number.
+
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`, in the commit that completes WR-37 — as
+the `Close by` asked.** `nearmiss_refuted_frac_report_only` is removed with a withdrawal note left
+in its place and row 10 in the pre-registration table; `[S7]`'s `do_not_proceed_if` now gates only
+the two BM25 keys that still measure anything and records the withdrawal of the four-sided clause
+explicitly rather than deleting it; and `nearmiss_inconsistent_max` takes the *kept in place*
+option — its `3698361` timestamp stays traceable, its comment block now carries the live paraphrase
+rationale, and the three dead operators appear only as the thing the original comment justified the
+key by. It is additionally restated in `[S7b.thresholds]` under the same name, so the stage that
+will actually measure it carries it too. Verified after the change:
+`grep -n "nearmiss_refuted_frac_report_only" config/gates.toml` returns only the withdrawal note,
+and `tools/scoreboard.py verify` is EXIT=0 with a ⚠ stale-gate warning against the committed S7
+report — the drift channel doing what it exists to do: the report attests a gate that has since
+legitimately moved, and re-running the stage is the recorded fix, not a re-emission.
 
 ---
 

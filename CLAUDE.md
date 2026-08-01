@@ -13,34 +13,42 @@ measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — 
 `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
 
 **`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
-the first to audit S7, S8 and the two S7b design commits: **44 findings · 26 closed · 17 open ·
-1 in flight, none blocking.** All ten committed reports re-derive (`EXIT=0`, warning-free —
-`3698361` cleared the S6 stale-gate warning). **WR-27, WR-28, WR-33 and WR-34 closed in
-`3698361`**; the fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own
-parent had closed them, which is why a re-audit precedes any stage claim.
+the first to audit S7, S8 and the two S7b design commits; the 2026-08-01 merge of `wr/integration`
+(four `wr/*` branches, second wave) then closed its findings, and the standing re-derived by
+counting the merged table is **44 findings · 43 closed · 1 open (WR-31, PARTIAL) · 0 in flight,
+none blocking.** All eleven committed reports re-derive (`EXIT=0`, with exactly ONE expected
+warning — `stale gate: nearmiss_refuted_frac_report_only True -> None` on the committed S7 RED
+report, which clears only when node1 re-runs `make report-S7` against the reconciled `[S7]` block).
+The fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own parent had
+closed them, which is why a re-audit precedes any stage claim.
 
-**WR-37's RENDERING half is closed; its paraphrase half is not, and the distinction is the finding's own.** `[S7b]` and `[S7b.thresholds]` landed in `13fc7ce`, before `hypo-bank`
-reported anything on node1 — `hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99,
-`hyp_unparseable_max = 0`, two report-only keys, and a `do_not_proceed_if` gating the DEFEQ failure
-a parse-only check cannot see. All five then PASSED, and the block's own comment has been corrected
-in the direction WR-37 pointed: it credited a 400-premise laptop probe with motivating 0.99, when
-0.99 was committed at `4d3c289` and `scmd/lean/hypo.py` first appears at `ff65c29` — **the bar
-predates the instrument**, and the probe corroborated a committed number rather than motivating it.
-**Still absent: the paraphrase half** — no `paraphrase.per_example`, equivalence check,
-planted-negative rejection or `(0.10, 0.25, 0.65)` mixture key — and since `paraphrase.py` does not
-exist, those are pre-registerable in the full sense today — and that window narrows every hour, which is the whole reason WR-11 and WR-34 exist. **WR-38** is its structural sibling:
-`do_not_proceed_if` is never evaluated at any stage (`tools/scoreboard.py` copies and renders it; the
-only test asserts it is non-empty), which is how S7's *four-sided* clause never fired against a
-three-sided bank and S8 proceeded to green. **WR-44:** `gates.toml` has not moved since `3698361`,
-so `refuted_frac` and the four-sided clause still gate a withdrawn tier.
+**WR-37 is CLOSED in full, and the window it held open was used rather than lost.** `[S7b]` and
+`[S7b.thresholds]` landed in `13fc7ce`, before `hypo-bank` reported anything on node1 —
+`hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99, `hyp_unparseable_max = 0`, two report-only
+keys, and a `do_not_proceed_if` gating the DEFEQ failure a parse-only check cannot see. All five
+then PASSED at `8890d99`, and the block's own comment has been corrected in the direction WR-37
+pointed: 0.99 was committed at `4d3c289` and `scmd/lean/hypo.py` first appears at `ff65c29` —
+**the bar predates the instrument**, and the probe corroborated a committed number rather than
+motivating it. **The paraphrase half is pre-registered too** (`wr/gates-reconciliation`, merged
+2026-08-01): `paraphrase_equiv_proved_frac = 1.0`, `paraphrase_planted_negative_rejected`,
+per-operator yield and per-example report-only, `mixture_endpoint = [0.10, 0.25, 0.65]`,
+`name_collision_max = 0` — all committed while `paraphrase.py` still does not exist, which is
+pre-registration in the full sense WR-11 established. **WR-38 is CLOSED** by the cheaper honest
+option — `test_every_stop_condition_names_a_live_instrument`, so a `do_not_proceed_if` clause
+naming no live instrument is now a red test; full clause evaluation remains the stronger future
+option. **WR-44 is CLOSED**: `nearmiss_refuted_frac_report_only` is removed as row 10 of
+`gates.toml`'s pre-registration table, and `[S7]`'s four-sided clause is restated against the
+tiers that exist — the S7 stale-gate warning above is that removal waiting for node1's re-emit.
 
-**WR-40 is a warning about this file.** The S7 report contradicts itself on BM25 — GAP-M2-002's
-summary carries the pre-fix series while the measurement rows carry the re-measured one — and **the
-S7 numbers in the BM25 paragraph below are the stale half**: `10,001` should be `8,698` and
-`gold 23.77 against 39.47` should be `32.6674 against 54.4892`. Left uncorrected deliberately, per
-the audit's rule that a patched finding is one the working thread never learns from; trust
-`reports/S7-M2-dataset.md` over the paragraph until WR-40 closes. The rest are record-level: WR-22,
-WR-24, WR-25, WR-26, WR-29…WR-32, WR-35, WR-36, WR-39, WR-41…WR-43. Read it before claiming a
+**WR-40 and WR-35 are closed (2026-08-01).** The S7 report no longer contradicts itself on BM25:
+GAP-M2-002's ledger summary is re-derived from the shipped grid and propagated into the committed
+report, and the BM25 paragraph below carries the committed figures with their parameterisation.
+The durable half is `tests/unit/test_reports_gap_prose.py` — gap prose that restates a `k1` series
+or a recall claim is checked against the measurement rows it sits beside, so the next half-updated
+series is a red test rather than a paragraph a later reader must be warned about. The rest were
+record-level and are closed — WR-22, WR-24…WR-26, WR-29…WR-32, WR-36, WR-42, WR-43 — except
+**WR-31, PARTIAL and the one still open**: its ledger half transits S7b's measure-tier artifact
+gate. Read it before claiming a
 stage, close findings in the commit that carries the evidence, and re-audit with the
 **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
 checks each `Close by` clause was really satisfied rather than merely claimed.
@@ -142,9 +150,14 @@ hypothesis-style targets, which also settles `rw` through a hypothesis binder, i
 through one, and whether GAP-M4-001's occurrence filter can do the substitution. Every piece it
 needs is already committed (`reports/gaps/S7b.json` names them). Ledger: `reports/gaps/S7b.json`.
 
-**GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
+**GAP-M2-004** (per_example 1.776), **GAP-M2-005** (realised mixture off by 0.2618) and
+**GAP-M2-003** (mutant names 82.9% suffixed) are
 `superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the
-redesign rests on). The 109 MB bank is kept for the same reason, and its equivalent pairs are the
+redesign rests on). GAP-M2-003 is moot twice over — the tier is withdrawn AND every slot name is
+randomised — but its surviving constraint is recorded in its supersession prose: the
+randomised-name generator's suffix distribution must match the cited-premise population (7.35%
+suffixed), or the suffix becomes the tell with the opposite sign. The 109 MB bank is kept for the
+same reason, and its equivalent pairs are the
 paraphrase tier's raw material. S8's label builder still inherits **GAP-M4-001** (a position-aware
 occurrence filter).
 
@@ -185,19 +198,24 @@ Four things S7 learned that later stages must not rediscover:
   in its type, a mismatch present in no real mathlib lemma and so a free classifier for "this slot
   is the fake one"; an unbounded prime loop produces `Set.union_subset''''''''`. The rename is per
   operator and the fallback walks `DISAMBIGUATORS` (`'`, `''`, `₂`, `_aux`, `_left`, `_right`).
-  **It is still 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
-  GAP-M2-003, and S8 must act on it.** An 11× gap on one trailing character is a name classifier
-  that reaches most of the tier without reading a type. Sampling cannot fix a bank that is 83%
-  suffixed; the fix is to stop deriving the mutant's name from the original at all.
+  **It ended 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
+  GAP-M2-003, superseded at S7b: the tier is withdrawn and slot names are randomised, so the
+  'variant of X' tell is unexpressible.** An 11× gap on one trailing character is a name classifier
+  that reaches most of the tier without reading a type, and sampling could never fix a bank that is
+  83% suffixed. What survives the redesign is the constraint, not the defect: the randomised-name
+  generator's suffix distribution must match the cited-premise population (7.35% suffixed), or the
+  suffix is the tell with the opposite sign.
 
 **BM25's `k1`/`b` sweep has no interior optimum (GAP-M2-002).** Over the 100,853-premise universe
-mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 11,028 at
-`k1=2`, 10,311 at 6, 10,131 at 10, **10,001 at 20** with `b=1` — because Lean has no stopwords, no
+mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 9,397 at
+`k1=2`, 8,901 at 6, 8,783 at 10, **8,698 at 20** with `b=1` (`bm25.grid`, the committed re-measured
+series) — because Lean has no stopwords, no
 synonyms and no rhetorical repetition, so a repeated symbol is a repeated occurrence of the same
 object and saturating it is wrong. Two things to carry forward: the head and the tail **disagree**
-(recall@10 peaks at `k1=3.0` and falls to 0.1965 at the selected `k1=20`, while mean rank keeps
-improving), and the **gold↔hard gap is NEGATIVE** (gold 23.77 against 39.47 for the top-16 hard
-negatives). A negative gap is the good direction for R2: the hard negatives are lexically closer to
+(recall@10 peaks at `k1=3.0` at 0.2609 and falls to 0.2356 at the selected `k1=20`, while mean rank
+keeps improving), and the **gold↔hard gap is NEGATIVE** (gold 32.6674 against 54.4892 for the
+top-16 hard negatives at the selected `k1=20, b=1`, over 1,920 targets — gap −21.8217). A negative
+gap is the good direction for R2: the hard negatives are lexically closer to
 the target than the gold premises are, so the tier is not filterable by lexical score. `k1`/`b`
 should be re-decided at S16 against verified pass@1, which is the objective mean rank is a proxy for.
 
@@ -233,7 +251,8 @@ toolchain), `make tok-roundtrip` and `make tok-align` (node1 — they read S2's 
 | proofs above `Ly`=384 | — | 0.58% | 0.69% |
 
 S5: span↔token alignment **0.9967**, separability **1.000000**, gold-label render **1.0** over
-196,929 blocks, and 200/200 gold proofs still verify after `decode(encode(p))`.
+the 135,672 blocks that carry a premise, of 196,929 parsed, and 200/200 gold proofs still verify
+after `decode(encode(p))`.
 
 Six things S4/S5 learned that later stages must not rediscover:
 
@@ -312,6 +331,12 @@ Four things S2 learned, kept because they still bind:
   It sets `pp.unicode.fun`, `autoImplicit false` and `maxSynthPendingDepth 3`, and re-applying those
   fixes 6 of the 7 sampled files that had a real elaboration error; the other 7 of 14 fail only the
   decl dump. `env_cache.declaration_context` re-applies all three, so S3's verifier is unaffected.
+  Instrumented 2026-08-01 (`tools/measure/nonelab_audit.py`, fixture
+  `tests/fixtures/nonelab_audit.json`): the artifact partitions the population as 177 TOTAL (137
+  elab-error, 39 dump-only, 1 neither), and a seed-0 re-draw measures 7 of 11 real errors cleared,
+  2 of 14 dump-only, and 1 of 14 a bare-run heartbeat that itself clears under the options — the
+  mechanism holds, the published fractions were draw-dependent. The 8.6% dot-on-local sibling in
+  `verify.py` is superseded corpus-wide by `tools/measure/dot_on_local_rate.py`: **0.49%**.
 
 §3.2's v1 corpus figures are a regex over source lines, not a count of declarations; §3.2 now carries
 v2 tables beside them for both the corpus counts and `|deps|`, and `gates.toml` records every gate
@@ -333,8 +358,10 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 - The laptop **can** run the Lean tier — the pinned REPL is built at `0cc6026` and mathlib v4.31.0
   has all 8,176 oleans. It **cannot** carry a throughput, MFU or peak-VRAM claim: different GPU
   part, different power cap, torch 2.13.0+cu130 against node1's measured 2.10.0+cu128. Those live
-  in the `gpu24`/`measure` tiers, which are node1-only, and a stage gate refuses a laptop
-  attestation for them.
+  in the `gpu24` tier, which is node1-only — the stage gate refuses an attestation from a card
+  under 23 GB. The `measure` tier is corpus-scale rather than GPU-bound and has run green on both
+  hosts; since WR-30 closed (2026-08-01) a `measure` run attests host + sha256 of every
+  `$data_root` artifact it read, so *where a figure came from* is checkable, not host-refused.
 - `origin` is a **bare repo on node1** at `/data/git/LeanDLLM.git`. Both hosts commit. From node1
   that path is local, so a multi-day run records its own results with no network.
 - Both hosts run **conda** environments, and node1's is `~/miniconda3/envs/scmd` (python 3.13.14,
@@ -418,8 +445,9 @@ Five gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_
 a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
 case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
 and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The
-string property is unaffected (`render_exact_frac` 1.0 over 196,929 blocks); the fix is a
-position-aware occurrence filter, which belongs to S6 because S6 builds the labels.
+string property is unaffected (`render_exact_frac` 1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed); the fix is a position-aware occurrence filter, which belongs to S6
+because S6 builds the labels.
 **Surveyed 2026-08-01: the filter already exists** (`references/SOLUTIONS.md` #2). `ident_atoms`
 (`scmd/lean/deps.py`) selects on `kind == "TermInfo"` — a case-alternative label produces no
 `TermInfo` node — while `dep_occurrences` (`scmd/tok/align.py`) calls the pure lexer `lean_atoms`
@@ -474,7 +502,8 @@ Five things it found that nothing in the repo recorded, each with its probe:
 - **Generated declarations DO carry source positions**, pointing at the parent command — so
   GAP-M2-001 is "ask for a type", not "recover a lost position".
 - **Cited names differ systematically from declared names** (7.35% suffixed vs 5.50%, 1.888
-  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50%.
+  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50% (the gap
+  is superseded at S7b; the figure now binds the randomised-name generator instead).
 
 `references/lean/OPEN.md` carries what it could not settle, including two that could change a
 shipped behaviour: whether the `AUTOMATION`/`STRUCTURAL` split is consumed anywhere the

@@ -1,8 +1,11 @@
 # naming-convention — mathlib's scheme, as rates rather than as a style guide
 
-**Consumer:** **GAP-M2-003** — near-miss names are 82.9% suffixed against mathlib's 7.44%, an 11×
-gap that is a free classifier for the fake slot, and the fix is to stop deriving the mutant's name
-from the original at all. Also `scmd/data/nearmiss.py`'s `DISAMBIGUATORS`.
+**Consumer:** **GAP-M2-003** — near-miss names were 82.9% suffixed against mathlib's 7.44%, an 11×
+gap that is a free classifier for the fake slot. The gap is **superseded at S7b** (2026-08-01): the
+near-miss tier is withdrawn and every slot name is randomised, so nothing derives a name from an
+original any more. These rates now bind the **randomised-name generator** — a generated name's
+suffix distribution must match the cited-premise population below, or the suffix becomes the tell
+with the opposite sign. Also `scmd/data/nearmiss.py`'s `DISAMBIGUATORS`.
 
 ## Why rates and not the contributor guide
 

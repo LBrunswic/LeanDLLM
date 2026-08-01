@@ -10,14 +10,13 @@
     "test": "scmd.data.cli assemble \u2014 assemble.tier_mix_maxdev, assemble.tier_mix_end"
   },
   {
-    "blocks": [
-      "S8"
-    ],
+    "blocks": [],
     "fix": "Preferring un-suffixed mutants at sampling time cannot reach 7% from a bank that is 83% suffixed, so the sampler alone does not close it. The fix is in `scmd.data.nearmiss.mutant_name`: stop deriving the mutant's name from the original and build it on the pattern of a DIFFERENT real premise in the same namespace, which carries no 'variant of X' signal and still collides with nothing. That is a bank rebuild, so it is scheduled rather than slipped in \u2014 until then the tier is real and its difficulty is overstated by whatever a name classifier can take.",
     "id": "GAP-M2-003",
     "severity": "medium",
-    "state": "open-inherited-from-S7",
+    "state": "superseded-at-S7b",
     "summary": "82.9% of verified near-miss mutants carry a DISAMBIGUATORS suffix against 7.44% of the 110,181 cited premises in mathlib itself \u2014 an 11x gap on a single trailing character, so a name classifier reaches most of the tier without reading a type. Restated here because S8 is the stage that SAMPLES the slots and is therefore the stage that can act on it; measured and filed at S7.",
+    "superseded_by": "The v1.2 distractor redesign of 2026-08-01. S8 was named as the acting stage because S8 samples the slots, but under the redesign there is nothing for a sampler to act on: the near-miss tier is withdrawn and every slot name is randomised (statement names must not be memorisable; only tactic names are), so the 82.9%-suffix tell is unexpressible in the data rather than merely avoided at sampling time. Recorded as superseded, not closed \u2014 nothing was repaired, and the measurement is the evidence that deriving a name from its original leaks. The surviving constraint \u2014 the randomised-name generator's suffix distribution must match the cited-premise population (7.35% suffixed), or the suffix is the tell with the opposite sign \u2014 moves to S7b's acceptance.",
     "test": "scmd.data.cli nearmiss \u2014 nearmiss.primed_name_frac against mathlib_primed_frac"
   },
   {

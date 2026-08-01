@@ -32,6 +32,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import socket
 import subprocess
 import sys
 import time
@@ -63,6 +65,31 @@ GREEN, INCOMPLETE, RED = "green", "INCOMPLETE", "RED"
 def load_gates() -> dict[str, Any]:
     with GATES.open("rb") as fh:
         return tomllib.load(fh)
+
+
+def _gate_deviations() -> dict[str, int]:
+    """`DEVIATION` disclosures per stage, parsed from `config/gates.toml`'s raw text.
+
+    A `DEVIATION` block records a plan criterion that was substituted rather than met as written —
+    disclosed at length where the threshold lives (WR-05), and until WR-26 visible nowhere a
+    scoreboard reader looks. The blocks are comments, so `tomllib` cannot see them; this reads
+    lines instead: a `[S3...]` header names the stage, and each line containing `DEVIATION` under
+    it counts one. Robust by construction against concurrent edits to the file — an unreadable
+    file counts nothing, a malformed line is just a line — because this feeds `render_index`,
+    which `verify` re-derives on every reports-touching commit.
+    """
+    try:
+        text = GATES.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    counts: dict[str, int] = {}
+    stage = ""
+    for line in text.splitlines():
+        if (m := re.match(r"\s*\[([A-Za-z0-9]+)", line)):
+            stage = m.group(1)
+        elif "DEVIATION" in line and stage:
+            counts[stage] = counts.get(stage, 0) + 1
+    return counts
 
 
 def newest_raw() -> Path:
@@ -196,13 +223,27 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
                 "the `cpu` tier executed but recorded no fixture sha256s — obtain fixtures through "
                 "the `fixture_sha` helper so the report proves which bytes were asserted against"
             )
+        # Gated on the report's own schema version, deliberately: reports emitted at schema 1
+        # predate the `measure` attestation contract (WR-30), and recomputing their status against
+        # today's requirement would flip committed green evidence to INCOMPLETE under `verify` —
+        # the exact cascade the embedded-gate rule below exists to prevent.
+        if "measure" in executed and "measure" in required \
+                and isinstance(report.get("report_schema"), int) \
+                and report["report_schema"] >= 2 \
+                and not att.get("measure", {}).get("artifact_sha256"):
+            problems.append(
+                "the `measure` tier executed but recorded no $data_root artifact sha256s — read "
+                "corpus artifacts through the `artifact_sha` helper so the report proves which "
+                "bytes its figures were derived from (schema-1 reports predate this contract)"
+            )
     return problems
 
 
 # ══ build ════════════════════════════════════════════════════════════════════════════════════════
 def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any],
                  gate: dict[str, Any], measurements: list[dict[str, Any]],
-                 gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]]) -> dict[str, Any]:
+                 gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]],
+                 superseded: dict[str, Any] | None = None) -> dict[str, Any]:
     results = raw.get("results", [])
     calls = [r for r in results if r["when"] == "call"]
     by_tier: dict[str, dict[str, Any]] = {}
@@ -275,6 +316,12 @@ def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any]
             "do_not_proceed_if": (gate.get("do_not_proceed_if", "") or "").strip(),
         },
     }
+    # OPTIONAL, and rendered only when present, so every committed report re-renders byte-
+    # identically without it. A re-emission that replaces an earlier stage report should say so IN
+    # the report — the earlier commit's trailer keeps pointing at an evidence_id and test count
+    # that resolve to nothing, and the explanation must not live two commits away (WR-32).
+    if superseded:
+        report["superseded"] = superseded
     status, reasons = compute_status(report, gate)
     report["status"] = status
     report["status_reasons"] = reasons
@@ -306,6 +353,9 @@ def render_md(report: dict[str, Any]) -> str:
         out += ["> Tree was dirty at generation time. Expected for a stage report: the code this "
                 "report describes is staged, not yet committed. A *training* run refuses a dirty "
                 "tree instead, since its numbers would be attributable to no commit.", ""]
+    if r.get("superseded"):
+        s = r["superseded"]
+        out += [f"> **Superseded by re-emission at `{s.get('commit')}`** — {s.get('reason')}", ""]
     out += [
         f"Plan item: {r['plan_item']}",
         "",
@@ -348,6 +398,10 @@ def render_md(report: dict[str, Any]) -> str:
         if "cpu" in att:
             n = len(att["cpu"].get("fixture_sha256", {}))
             out.append(f"- cpu: {n} fixture(s) hashed")
+        if "measure" in att:
+            ms = att["measure"]
+            out.append(f"- measure: {len(ms.get('artifact_sha256', {}))} $data_root artifact(s) "
+                       f"hashed on {ms.get('host')}")
         out.append("")
 
     if r["tests"]["failures"]:
@@ -434,9 +488,15 @@ def render_index(reports: list[dict[str, Any]]) -> str:
         "have executed, zero failures, zero XPASS, and every capability attestation to validate. "
         "`INCOMPLETE` means a required capability did not run — it is not a milder green.",
         "",
-        "| stage | module | status | tests | tiers executed | hosts | evidence | report |",
-        "|---|---|---|---|---|---|---|---|",
+        "A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses for the "
+        "stage — a plan criterion substituted or moved rather than met as written. The row's green "
+        "is green against the criterion as disclosed there, so read the block before trusting the "
+        "row. Parsed from `gates.toml` on every regeneration, never remembered.",
+        "",
+        "| stage | module | status | dev | tests | tiers executed | hosts | evidence | report |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
+    deviations = _gate_deviations()
     for r in sorted(reports, key=key):
         t = r["tests"]["totals"]
         tiers: set[str] = set()
@@ -454,11 +514,148 @@ def render_index(reports: list[dict[str, Any]]) -> str:
         if t["not_run"]:
             counts += f" {t['not_run']}nr"
         md = _report_path(r["stage"], r["module"]).with_suffix(".md").name
-        out.append(f"| {r['stage']} | {r['module']} {r['module_name']} | {r['status']} | {counts} | "
-                   f"`{tier_s}` | {','.join(sorted(set(hosts)))} | `{r['evidence_id']}` | "
-                   f"[{md}]({md}) |")
+        dev = deviations.get(r["stage"]) or "—"
+        out.append(f"| {r['stage']} | {r['module']} {r['module_name']} | {r['status']} | {dev} | "
+                   f"{counts} | `{tier_s}` | {','.join(sorted(set(hosts)))} | "
+                   f"`{r['evidence_id']}` | [{md}]({md}) |")
     out.append("")
     return "\n".join(out)
+
+
+# ══ trailers ═════════════════════════════════════════════════════════════════════════════════════
+def _session_key(run: dict[str, Any]) -> str:
+    """The raw-log filename `conftest.py` writes for this run: `reports/_raw/<key>.json`."""
+    return f"{str(run.get('started_at', '')).replace(':', '')}-{run.get('host', '?')}"
+
+
+def render_trailer(report: dict[str, Any], md_rel: str) -> str:
+    """The commit-trailer block for a stage, derived from the report's own totals.
+
+    WR-16, WR-22 and WR-43 are one defect three times over: everything around the `Tests:` line is
+    generated, but the line itself was retyped from memory — 689 claimed against a report saying
+    758 at S8, one session's counts under another session's timestamp at S3. So the whole block is
+    printed here and COPIED, never recalled. The session ids name files under `reports/_raw/`,
+    which is gitignored, so the counts and hosts printed beside them are the durable record and the
+    ids are pointers a reader on the producing host can still follow.
+    """
+    t = report["tests"]["totals"]
+    order = ("unit", "cpu", "lean", "gpu", "gpu24", "measure")
+    executed: set[str] = set()
+    for run in report.get("provenance", {}).get("runs", []):
+        executed |= set(run.get("tiers_executed", []))
+    tier_s = ", ".join(sorted(executed, key=lambda x: order.index(x) if x in order else 99))
+    required = ", ".join(report.get("gate", {}).get("required_tiers", []))
+    counts = (f"{t.get('passed', 0)} passed · {t.get('failed', 0)} failed · "
+              f"{t.get('xfailed', 0)} xfailed · {t.get('xpassed', 0)} xpassed")
+    if t.get("not_run"):
+        counts += f" · {t['not_run']} not_run"
+    if t.get("errors"):
+        counts += f" · {t['errors']} error(s)"
+    lines = [
+        f"Tests:      {counts}",
+        f"            tiers executed: {tier_s}    required by gates.toml: {required}",
+    ]
+    for run in report.get("provenance", {}).get("runs", []):
+        lines.append(f"            session {_session_key(run)} · "
+                     f"{','.join(run.get('tiers_executed', []))} · "
+                     f"started {run.get('started_at')}")
+    lines += [
+        f"Host:       {socket.gethostname()}",
+        f"Report:     {md_rel}   evidence_id {report.get('evidence_id')}",
+        "Scoreboard: reports/SCOREBOARD.md",
+    ]
+    return "\n".join(lines)
+
+
+def _strip_commit_comments(text: str) -> str:
+    """Mirror .githooks/commit-msg: drop `#` comment lines and the diff `git commit -v` appends."""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if ln.startswith("#"):
+            continue
+        if ln.startswith("diff --git "):
+            break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _trailer_problems(message: str, totals: dict[str, Any], json_rel: str) -> list[str]:
+    """The pure half of `trailer-check`: does this message state the report's totals?
+
+    Lenient by design, because the `Tests:` line legitimately describes the committing session
+    (which may be a `unit`-only run) while the report's totals describe the evidence the commit
+    carries. The rule is only that a commit CARRYING a report must state that report's passed
+    count — and its failed count when non-zero — somewhere in the message. All three recorded
+    instances of this defect class fail that rule; none of the honest messages in `git log` do.
+    """
+    if not re.search(r"^Tests: *\S", message, flags=re.M):
+        return []
+    problems: list[str] = []
+    want = f"{totals.get('passed')} passed"
+    if want not in message:
+        problems.append(
+            f"the staged report {json_rel} reports {totals.get('passed')} passed, and the commit "
+            f"message never states '{want}'. A hand-retyped count is how 689 stood in for 758 "
+            "(WR-43); copy the block from `scoreboard.py trailer` instead."
+        )
+    if totals.get("failed"):
+        wantf = f"{totals['failed']} failed"
+        if wantf not in message:
+            problems.append(
+                f"the staged report {json_rel} reports {totals['failed']} failed, and the commit "
+                f"message never states '{wantf}'. A red report's commit must say so."
+            )
+    return problems
+
+
+def cmd_trailer(args: argparse.Namespace) -> int:
+    path = _report_path(args.stage, args.module)
+    if not path.exists():
+        raise SystemExit(f"no report at {path.relative_to(REPO)} — emit the stage first.")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    print(render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
+    return 0
+
+
+def cmd_trailer_check(args: argparse.Namespace) -> int:
+    """commit-msg helper. Exit 2 on a counts mismatch; SILENT (exit 0) on everything else.
+
+    Silence is a contract, not laziness: this runs inside a hook on every commit, so an unparseable
+    message, an unnamed or unstaged report, or a tooling failure must never block a commit that the
+    check cannot actually judge. The check only fires when the commit itself STAGES the report its
+    `Report:` trailer names — the case where the message is attesting the evidence it carries.
+    """
+    try:
+        message = _strip_commit_comments(
+            Path(args.msg_file).read_text(encoding="utf-8", errors="replace"))
+        m = re.search(r"^Report: *(\S+)", message, flags=re.M)
+        if not m:
+            return 0
+        rel = m.group(1)
+        if not rel.startswith("reports/") or not rel.endswith((".md", ".json")):
+            return 0
+        json_rel = re.sub(r"\.md$", ".json", rel)
+        md_rel = re.sub(r"\.json$", ".md", rel)
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(REPO),
+                                capture_output=True, text=True, timeout=30)
+        if staged.returncode != 0:
+            return 0
+        staged_files = set(staged.stdout.splitlines())
+        if json_rel not in staged_files and md_rel not in staged_files:
+            return 0
+        shown = subprocess.run(["git", "show", f":{json_rel}"], cwd=str(REPO),
+                               capture_output=True, text=True, timeout=30)
+        if shown.returncode != 0:
+            return 0
+        totals = json.loads(shown.stdout).get("tests", {}).get("totals", {})
+        if not totals:
+            return 0
+    except Exception:
+        return 0
+    problems = _trailer_problems(message, totals, json_rel)
+    for p in problems:
+        print(f"trailer-check: {p}", file=sys.stderr)
+    return 2 if problems else 0
 
 
 # ══ commands ═════════════════════════════════════════════════════════════════════════════════════
@@ -491,13 +688,20 @@ def cmd_emit(args: argparse.Namespace) -> int:
 
     path = _report_path(args.stage, args.module)
     prev_runs: list[dict[str, Any]] = []
+    superseded: dict[str, Any] | None = None
     if path.exists():
-        prev_runs = json.loads(path.read_text(encoding="utf-8"))["provenance"]["runs"]
+        prev = json.loads(path.read_text(encoding="utf-8"))
+        prev_runs = prev["provenance"]["runs"]
+        superseded = prev.get("superseded")  # a recorded supersession survives a re-emission
+    if getattr(args, "superseded_by", "") or getattr(args, "superseded_reason", ""):
+        if not (args.superseded_by and args.superseded_reason):
+            raise SystemExit("--superseded-by and --superseded-reason go together.")
+        superseded = {"commit": args.superseded_by, "reason": args.superseded_reason}
 
     report = build_report(stage=args.stage, module=args.module,
                           plan_item=args.plan_item or gate.get("title", ""),
                           raw=raw, gate=gate, measurements=measurements, gaps=gaps,
-                          prev_runs=prev_runs)
+                          prev_runs=prev_runs, superseded=superseded)
     REPORTS.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     path.with_suffix(".md").write_text(render_md(report), encoding="utf-8")
@@ -506,10 +710,45 @@ def cmd_emit(args: argparse.Namespace) -> int:
     print(f"\n{report['status']}  {path.relative_to(REPO)}  evidence_id {report['evidence_id']}")
     for reason in report["status_reasons"]:
         print(f"  - {reason}")
-    print(f"\nCommit trailers:\n  Host:   {raw['attestation']['host']['hostname']}"
-          f"\n  Report: {path.with_suffix('.md').relative_to(REPO)}"
-          f"   evidence_id {report['evidence_id']}")
+    # The full block, not a reminder of two fields: the `Tests:` line is the one part of a stage
+    # commit that used to be retyped from memory, and retyping is how 689 stood in for 758 (WR-43).
+    print("\nCommit trailer (copy, do not retype):\n"
+          + render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
     return 0 if report["status"] == GREEN else 1
+
+
+def cmd_supersede(args: argparse.Namespace) -> int:
+    """Record, in an already-committed report, that it is a re-emission replacing an earlier one.
+
+    NOT an editing door, and deliberately narrower than `emit`. Everything evidential — tests,
+    provenance runs, measurements, gaps, the embedded gate, `report_schema` — is byte-untouched;
+    `status` is recomputed and the command REFUSES to proceed if it would change; only the
+    `superseded` provenance note is added, and the evidence_id is re-derived by the same tool that
+    derived it, so `verify` still passes. The motivating case is WR-32: S5's retrain re-emitted the
+    S4 report, and a reader following the S4 stage commit's three-piece link found an evidence_id
+    and a test count that resolve to nothing in the tree, with the explanation two commits away.
+    Nothing needs re-running to say so in the report itself.
+    """
+    path = _report_path(args.stage, args.module)
+    if not path.exists():
+        raise SystemExit(f"no report at {path} — nothing to supersede.")
+    obj = json.loads(path.read_text(encoding="utf-8"))
+    old_id = obj.get("evidence_id")
+    obj["superseded"] = {"commit": args.by, "reason": args.reason}
+    status, reasons = compute_status(obj, obj.get("gate", {}))
+    if status != obj.get("status"):
+        raise SystemExit(
+            f"refusing: status would change {obj.get('status')} -> {status} "
+            f"({'; '.join(reasons) or 'no reasons'}). supersede records provenance; it must not "
+            "alter what the report attests.")
+    obj["evidence_id"] = ids.evidence_id(_canonical_for_hash(obj))
+    path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.with_suffix(".md").write_text(render_md(obj), encoding="utf-8")
+    cmd_index(argparse.Namespace())
+    shown_path = path.relative_to(REPO) if path.is_relative_to(REPO) else path
+    print(f"superseded note added to {shown_path}\n"
+          f"  evidence_id {old_id} -> {obj['evidence_id']}  (status {obj['status']}, unchanged)")
+    return 0
 
 
 def _gate_drift(report: dict[str, Any]) -> str:
@@ -624,8 +863,21 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--gaps", default="", help="JSON file: list of open gap records")
     e.add_argument("--reuse-raw", action="store_true",
                    help="use the newest existing raw log instead of running pytest")
+    e.add_argument("--superseded-by", default="",
+                   help="commit whose re-emission this report supersedes an earlier one at")
+    e.add_argument("--superseded-reason", default="",
+                   help="why the earlier emission was replaced (rendered in the report)")
     e.add_argument("pytest_args", nargs="*", help="extra args passed through to pytest")
     e.set_defaults(func=cmd_emit)
+
+    s = sub.add_parser("supersede",
+                       help="add a superseded-by-re-emission note to a committed report, without "
+                            "touching its evidence")
+    s.add_argument("--stage", required=True)
+    s.add_argument("--module", required=True, choices=sorted(MODULE_NAMES))
+    s.add_argument("--by", required=True, help="the commit that performed the re-emission")
+    s.add_argument("--reason", required=True, help="why (rendered verbatim in the report)")
+    s.set_defaults(func=cmd_supersede)
 
     v = sub.add_parser("verify", help="re-derive every report and fail on any drift")
     v.add_argument("path", nargs="?", default=str(REPORTS))
@@ -635,6 +887,18 @@ def main(argv: list[str] | None = None) -> int:
 
     i = sub.add_parser("index", help="regenerate reports/SCOREBOARD.md")
     i.set_defaults(func=cmd_index)
+
+    t = sub.add_parser("trailer",
+                       help="print the commit-trailer block for a stage from its own report")
+    t.add_argument("--stage", required=True)
+    t.add_argument("--module", required=True, choices=sorted(MODULE_NAMES))
+    t.set_defaults(func=cmd_trailer)
+
+    tc = sub.add_parser("trailer-check",
+                        help="commit-msg helper: exit 2 iff the message stages a report whose "
+                             "totals it does not state")
+    tc.add_argument("msg_file")
+    tc.set_defaults(func=cmd_trailer_check)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

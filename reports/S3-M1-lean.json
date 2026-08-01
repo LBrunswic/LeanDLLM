@@ -1,5 +1,5 @@
 {
-  "evidence_id": "945b90485f7e00aa",
+  "evidence_id": "21329aa72a887e42",
   "gaps": [],
   "gate": {
     "do_not_proceed_if": "Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug\nand it would put non-premises into BASE, making the sufficiency guarantee a statement about\nnothing); or a canonicalisation is accepted without REPL confirmation; or the gold-proof oracle is\nbelow 1.0.",
@@ -98,7 +98,7 @@
     {
       "key": "deps.files_ok",
       "measured": 7995,
-      "source": "7995 of 8169 files elaborated cleanly; 362 carry a non-empty `problems` list. The run's `n_failed = 0` means every file produced a RECORD, not that every file elaborated, and the obvious worry is that non-elaborating files contribute empty dependency sets \u2014 deflating the mean and inflating zero_frac, i.e. manufacturing the very drift that forced `deps_mean_drift_max` upward. Measured, they do not: clean files 166871 proofs, mean 2.6033, zero 0.2599; problem files 16033 proofs, mean 2.5138, zero 0.2389. The problem population has a LOWER zero-dep rate and a near-identical mean, so the bias is negligible and runs opposite to the flattering direction",
+      "source": "7995 of 8169 files elaborated cleanly; 362 carry a non-empty `problems` list. The split below partitions on `problems` (7807 / 362), not on `ok` (7995 / 174) \u2014 the two partitions differ by 188 files. The run's `n_failed = 0` means every file produced a RECORD, not that every file elaborated, and the obvious worry is that non-elaborating files contribute empty dependency sets \u2014 deflating the mean and inflating zero_frac, i.e. manufacturing the very drift that forced `deps_mean_drift_max` upward. Measured, they do not: clean files 166871 proofs, mean 2.6033, zero 0.2599; problem files 16033 proofs, mean 2.5138, zero 0.2389. The problem population has a LOWER zero-dep rate and a near-identical mean, so the bias is negligible and runs opposite to the flattering direction",
       "target": "report-only",
       "tol": "\u2014",
       "verdict": "pass"
@@ -170,7 +170,7 @@
     {
       "key": "verify.gold_oracle",
       "measured": 1.0,
-      "source": "200/200 human proofs verify against their own extracted BASE in their own declaration context. Verdicts: ok 200. 52 session recycles, 400.1s",
+      "source": "200/200 human proofs verify against their own extracted BASE in their own declaration context. Verdicts: ok 200. 52 session recycles, 432.9s",
       "target": 1.0,
       "tol": ">=",
       "verdict": "pass"
@@ -180,16 +180,25 @@
   "module_name": "lean",
   "plan_item": "Dependency resolution, canonicalisation, ambient A, two-stage verifier",
   "provenance": {
-    "generated_at": "2026-07-31T16:55:28Z",
+    "generated_at": "2026-08-01T15:27:51Z",
     "git_dirty": true,
-    "git_head": "e31b42b566af958c42051f279d9622d65f06601c",
+    "git_head": "b16e3d3ddaf3da48988ed5a08181834fca6fb342",
     "runs": [
       {
         "attestation": {
           "cpu": {
             "fixture_sha256": {
               "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
-              "tests/fixtures/schemas_golden.json": "24b9e8d86fd4a6c0b0d09593a93a20269a16a909d5865507e919590279a6a2db"
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/schemas_golden.json": "8723c6f38fe852ef766d37cbf100a24dc8ad9e9e970bd13d5f140fa39a4445e7"
             }
           },
           "host": {
@@ -204,20 +213,20 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.72,
+            "import_wall_s": 3.34,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
           }
         },
-        "duration_s": 528.07,
+        "duration_s": 838.04,
         "host": "hyperlolipop",
         "platform": "Linux-7.0.0-28-generic-x86_64-inconnu-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.12.13",
-        "started_at": "2026-07-31T16:46:40Z",
+        "started_at": "2026-08-01T15:13:53Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -236,37 +245,178 @@
   "status": "green",
   "status_reasons": [],
   "tests": {
-    "budget_violations": [],
+    "budget_violations": [
+      "lean: 787.6s > 720s budget"
+    ],
     "by_tier": {
       "cpu": {
-        "duration_s": 0.101,
+        "duration_s": 2.678,
         "failed": 0,
-        "passed": 37,
+        "passed": 112,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 508.367,
+        "duration_s": 787.629,
         "failed": 0,
-        "passed": 39,
+        "passed": 98,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 0.839,
+        "duration_s": 2.424,
         "failed": 0,
-        "passed": 387,
+        "passed": 686,
         "xfailed": 0,
         "xpassed": 0
       }
     },
     "failures": [],
-    "not_run": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_committed_golden_batch_rebuilds_from_the_shard",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_golden_coordinates_are_pinned_and_not_a_default",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_committed_measurements_match_this_checkouts_gates",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_drawn_arity_is_uniform_even_where_the_realised_one_is_not",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_bank_covers_the_cited_universe_at_the_pre_registered_rate",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_no_accepted_rendering_carries_a_marker_that_cannot_be_parsed_back",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_every_accepted_rendering_survives_the_slot_renderer",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_every_row_names_a_rung_that_exists_and_a_premise_that_is_cited",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_committed_measurements_exist_and_match_this_checkouts_thresholds",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_rung_mix_is_reported_because_coverage_alone_would_hide_the_cost",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_index_agrees_with_brute_force_over_the_real_premise_universe",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_no_gold_dependency_reaches_a_hard_negative_list_at_corpus_scale",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_hard_tier_outscores_the_random_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_committed_sweep_agrees_with_a_fresh_one",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_committed_measurements_exist_and_match_this_checkouts_thresholds",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_banks_figures_are_a_pure_function_of_its_jsonl",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_every_banked_mutant_survived_all_the_sides_that_applied",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_no_banked_mutant_carries_a_name_the_environment_already_has",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_indexed_document_is_the_text_the_shard_carries",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_every_holdout_row_passes_its_pre_registered_threshold",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_the_card_beside_each_artifact_matches_a_fresh_measurement",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_the_corpus_pass_is_present_and_its_rows_follow_from_its_own_counts",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_split.py::test_the_real_split_is_7761_and_408_with_the_committed_hash",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      }
+    ],
     "totals": {
       "errors": 0,
       "failed": 0,
-      "not_run": 0,
-      "passed": 463,
+      "not_run": 23,
+      "passed": 896,
       "xfailed": 0,
       "xpassed": 0
     },
