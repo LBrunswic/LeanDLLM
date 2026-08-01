@@ -218,7 +218,8 @@ toolchain), `make tok-roundtrip` and `make tok-align` (node1 — they read S2's 
 | proofs above `Ly`=384 | — | 0.58% | 0.69% |
 
 S5: span↔token alignment **0.9967**, separability **1.000000**, gold-label render **1.0** over
-196,929 blocks, and 200/200 gold proofs still verify after `decode(encode(p))`.
+the 135,672 blocks that carry a premise, of 196,929 parsed, and 200/200 gold proofs still verify
+after `decode(encode(p))`.
 
 Six things S4/S5 learned that later stages must not rediscover:
 
@@ -297,6 +298,12 @@ Four things S2 learned, kept because they still bind:
   It sets `pp.unicode.fun`, `autoImplicit false` and `maxSynthPendingDepth 3`, and re-applying those
   fixes 6 of the 7 sampled files that had a real elaboration error; the other 7 of 14 fail only the
   decl dump. `env_cache.declaration_context` re-applies all three, so S3's verifier is unaffected.
+  Instrumented 2026-08-01 (`tools/measure/nonelab_audit.py`, fixture
+  `tests/fixtures/nonelab_audit.json`): the artifact partitions the population as 177 TOTAL (137
+  elab-error, 39 dump-only, 1 neither), and a seed-0 re-draw measures 7 of 11 real errors cleared,
+  2 of 14 dump-only, and 1 of 14 a bare-run heartbeat that itself clears under the options — the
+  mechanism holds, the published fractions were draw-dependent. The 8.6% dot-on-local sibling in
+  `verify.py` is superseded corpus-wide by `tools/measure/dot_on_local_rate.py`: **0.49%**.
 
 §3.2's v1 corpus figures are a regex over source lines, not a count of declarations; §3.2 now carries
 v2 tables beside them for both the corpus counts and `|deps|`, and `gates.toml` records every gate
@@ -405,8 +412,9 @@ Five gaps remain, none blocking. **GAP-M4-001** is the one S8 must act on: `dep_
 a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a
 case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>`
 and Lean answers `Invalid alternative name`. Measured: `tok.repl_clean_canonical_frac` 196/200. The
-string property is unaffected (`render_exact_frac` 1.0 over 196,929 blocks); the fix is a
-position-aware occurrence filter, which belongs to S6 because S6 builds the labels.
+string property is unaffected (`render_exact_frac` 1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed); the fix is a position-aware occurrence filter, which belongs to S6
+because S6 builds the labels.
 **Surveyed 2026-08-01: the filter already exists** (`references/SOLUTIONS.md` #2). `ident_atoms`
 (`scmd/lean/deps.py`) selects on `kind == "TermInfo"` — a case-alternative label produces no
 `TermInfo` node — while `dep_occurrences` (`scmd/tok/align.py`) calls the pure lexer `lean_atoms`

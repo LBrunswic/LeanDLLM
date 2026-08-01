@@ -1244,7 +1244,12 @@ def deps_measurements(summary: DepsSummary,
 
     ms.append(rec("deps.files_ok", summary.n_files_ok, "report-only", "—",
                   f"{summary.n_files_ok} of {summary.n_files} files elaborated cleanly; "
-                  f"{summary.n_files_problems} carry a non-empty `problems` list. The run's "
+                  f"{summary.n_files_problems} carry a non-empty `problems` list. The split below "
+                  f"partitions on `problems` ({summary.n_files - summary.n_files_problems} / "
+                  f"{summary.n_files_problems}), not on `ok` ({summary.n_files_ok} / "
+                  f"{summary.n_files - summary.n_files_ok}) — the two partitions differ by "
+                  f"{summary.n_files_ok - (summary.n_files - summary.n_files_problems)} files. "
+                  "The run's "
                   "`n_failed = 0` means every file produced a RECORD, not that every file "
                   "elaborated, and the obvious worry is that non-elaborating files contribute empty "
                   "dependency sets — deflating the mean and inflating zero_frac, i.e. manufacturing "

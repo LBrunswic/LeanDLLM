@@ -55,7 +55,10 @@ from scmd.common import ids
 #:
 #: S2 recorded 177 files that "do not elaborate cleanly under the REPL, mostly heartbeat exhaustion,
 #: because the REPL does not apply mathlib's lakefile `leanOptions`" and left it to S3. Reading the
-#: lakefile shows heartbeats are not in it at all; these three are.
+#: lakefile shows heartbeats are not in it at all; these three are. Instrumented at
+#: `tools/measure/nonelab_audit.py` (fixture `tests/fixtures/nonelab_audit.json`): a seed-0 re-draw
+#: from those 177 measures 7/11 real errors cleared by these options — and the one heartbeat-shaped
+#: failure in the draw clears too, the timeout being synthesis work `maxSynthPendingDepth 3` removes.
 MATHLIB_LEAN_OPTIONS: Final[str] = (
     "set_option autoImplicit false\n"
     "set_option maxSynthPendingDepth 3\n"

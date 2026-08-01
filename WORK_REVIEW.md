@@ -116,19 +116,19 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
 | [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **CLOSED** (`scoreboard.py trailer` — the block is generated, sessions named; history immutable) |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
-| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
-| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
+| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **CLOSED** (partition clause in the source string; S3 re-emitted) |
+| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **CLOSED** (`tools/measure/{nonelab_audit,dot_on_local_rate}.py` + fixtures; the letter does not reproduce — mechanism holds, 8.6% superseded at 0.49%) |
 | [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **CLOSED** (generated `dev` column, counted from `gates.toml`'s `DEVIATION` blocks; unmarked disclosures surface once marked) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **CLOSED** (row 9 of the pre-registration table, with the Lp-vs-near-dup distinction stated under it) |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2; schema-1 reports exempt; `CLAUDE.md` sentence corrected) |
-| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
+| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **PARTIAL** (both `CLAUDE.md` lines corrected; the ledger half is blocked — S5's re-emission now transits S7b's measure-tier artifact gate, absent on this host) |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **CLOSED** (with [WR-40](#wr-40) — CLAUDE.md quotes the committed report's pair, labelled `k1=20, b=1`) |
-| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
+| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **CLOSED** (clause added: "specified at S9 (plan), not yet code") |
 | [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **CLOSED** (`13fc7ce` committed the rendering half; paraphrase half pre-registered in `[S7b.thresholds]` ahead of `paraphrase.py`; probe-timeline comment corrected) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **CLOSED** (`test_every_stop_condition_names_a_live_instrument` — the cheaper honest option; full clause evaluation remains the stronger future one) |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
@@ -1339,7 +1339,8 @@ one that will recur every time a commit closes several findings at once.
 ---
 
 ### WR-24
-**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 · OPEN
+**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 ·
+**CLOSED** (2026-08-01)
 
 The row exists because of WR-08, whose `Close by` asked for *"a `deps.files_ok` (or equivalent)
 report-only measurement row, with the clean-vs-problem split above in its `source` string."*
@@ -1391,10 +1392,22 @@ for m in d['measurements']:
     if m['key']=='deps.files_ok': print(m['source'])"
 ```
 
+**Closed 2026-08-01.** The `source` string at `deps_measurements` (`scmd/lean/corpus.py`) now says,
+immediately after the two lead figures: *"The split below partitions on `problems` (7807 / 362),
+not on `ok` (7995 / 174) — the two partitions differ by 188 files."* — the exact clause the Close
+by asked for, with every number derived from `summary` fields rather than written as a literal, so
+a re-run cannot leave it stale. S3 was re-emitted on this laptop through its own recipe
+(`deps-summary --write` for the deps rows — the documented toolchain-free re-derivation over the
+same `deps.jsonl` — then `s3-measure` re-run live: gold oracle 200/200, canon sample 0.9333
+reproduced exactly, then the unit,cpu,lean suite). All 18 measurements pass and no figure moved;
+only the sentence saying which partition the split reports did. Both Verify commands now return
+the amended string.
+
 ---
 
 ### WR-25
-**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs · OPEN
+**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs ·
+**CLOSED** (2026-08-01)
 
 Citation hygiene, `CLAUDE.md`: *"Never alter a figure marked **[m]** — those are this repo's own
 measurements of mathlib/`node1`."* The force of that rule comes from those measurements being
@@ -1451,6 +1464,27 @@ ls tools/measure/
 grep -rn "heartbeat" scmd/lean/ tests/ tools/ config/
 ```
 → three files and no sampler, then the same three hits the finding was written against.
+
+**Closed 2026-08-01, with one figure superseded rather than reproduced.** Two instruments now exist
+under `tools/measure/`, each with a committed fixture in the `unconfirmed_audit` shape.
+`nonelab_audit.py` recovers the population from S2's own records — **177 `ok = false` files**, which
+the artifact partitions as 137 elaboration-error / 39 dump-only / 1 neither, so the recorded
+*"177 … and 40 more"* was 177 TOTAL — and re-runs a seed-0 draw of 14 through the bare REPL and
+again with `MATHLIB_LEAN_OPTIONS` inserted after the last import
+(`tests/fixtures/nonelab_audit.json`: module names, bucket each fell in, error text verbatim). The
+original 14-file list was never recorded, so this is an equivalent seeded re-derivation, and it
+does **not** reproduce the letter: **1 of 14** is heartbeat exhaustion bare (not 0) — and that one
+clears under `maxSynthPendingDepth 3`, the timeout being synthesis work the option removes —
+**7 of 11** real errors clear (not 6 of 7), and **2 of 14** are dump-only (not 7 of 14). The
+mechanism the figures carried (no lakefile heartbeat option; the missing `leanOptions` as cause)
+survives its own re-measurement; the fractions were draw-dependent. The 4 uncleared files share one
+recorded cause: `Unknown identifier` on a same-module `private` declaration — REPL visibility, not
+options. The 8.6% sibling needed no sample at all: `dot_on_local_rate.py` joins `n_dot_on_local`
+(deps_v3) to span `used_constants` ∩ premise universe (extract_v2) over all 182,899 proofs, no Lean
+— **16,630 / 3,389,082 = 0.49%**, and no candidate denominator (5.0% per confirmed dep, 3.5% per
+dep, 9.1% per proof) reaches 8.6% (`tests/fixtures/dot_on_local_rate.json` records them all).
+whitepaper §3.2 (both sites), `CLAUDE.md`'s S2 bullet, `env_cache.py` and `verify.py` now carry the
+new measurements beside the old figures with re-derivation pointers; no `[m]` figure was altered.
 
 ---
 
@@ -1875,7 +1909,7 @@ the mechanism asking for exactly that one line. Pinned by
 
 ### WR-31
 **`render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as
-196,929 blocks.** · MINOR · S5 · OPEN
+196,929 blocks.** · MINOR · S5 · **PARTIAL** (2026-08-01)
 
 S5 acceptance criterion: *"`render_proof` on gold labels reproduces the canonicalised source for all
 182,250"*. The measurement is `tok.render_exact_frac = 1.0`, and its own `source` string is exact
@@ -1909,6 +1943,26 @@ python -c "import json;print([g['summary'][-160:] for g in json.load(open('repor
 **Close by:** *"1.0 over the 135,672 blocks that carry a premise, of 196,929 parsed"* in
 `reports/gaps/S5.json` and both `CLAUDE.md` lines. The ledger is committed evidence, so this is a
 re-emission of S5 rather than a prose edit.
+
+**Partial 2026-08-01, and the blocked half names a new collision.** Both `CLAUDE.md` lines — the
+S5 headline and the GAP-M4-001 paragraph — now read *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed"*. The ledger half was executed and then withheld: the re-emission was
+attempted through S5's own recipe (`tok-repl` re-run live — detokenised 200/200 and canonical
+196/200 both reproduce — merged with the align pass's committed node1 measurements, then
+`emit` with tiers unit,cpu,lean,measure), and the suite came back **915 passed, 4 failed — all four
+in `tests/unit/test_data_hyp_measure.py`**, S7b's measure-tier artifact gate added in `13fc7ce`:
+on a host without `$data_root/corpus/hypo_v1/hypo.jsonl` and `$data_root/data/hyp_v1/`, the
+`measure` tier is a session error by design ("run `make hypo-bank` on this host"), and the bank
+exists only on node1, mid-way through its 551-chunk rendering pass. The RED report that emission
+produced was discarded, not committed. Committing the one-sentence ledger fix without a re-emission
+would put `reports/gaps/S5.json` in contradiction with the copy of itself embedded in the committed
+`reports/S5-M4-tokenizer.json` — the WR-23 shape — so it waits. **To finish:** when the S7b bank
+and `hyp-gate` output exist on the emitting host, apply *"1.0 over the 135,672 blocks that carry a
+premise, of 196,929 parsed — a proof citing no premise has no pointer label to render"* to the
+GAP-M4-001 summary in `reports/gaps/S5.json` and re-run `make report STAGE=S5 MODULE=M4
+TIERS=unit,cpu,lean,measure MEASUREMENTS=<align+repl merge> GAPS=reports/gaps/S5.json`. Note the
+collision itself outlives this finding: every S4/S5 re-emission now transits S7b's artifact gate on
+whatever host emits.
 
 ---
 
@@ -2172,7 +2226,7 @@ until then its SUMMARY is the stale half of a pair this file once recorded as ag
 
 ### WR-36
 **`SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/`.** ·
-MINOR · docs · OPEN
+MINOR · docs · **CLOSED** (2026-08-01)
 
 `references/SOLUTIONS.md:46` (the `xue2025anyorder` row): *"SCMD already holds architecture fixed —
 `ScmdConfig.causal` is the only structural difference, with `assert scmd.n_params() ==
@@ -2196,6 +2250,14 @@ grep -n "ScmdConfig.causal" references/SOLUTIONS.md; ls scmd/model/
 → `46`, then `__init__.py` only.
 **Close by:** one clause in the row — "specified at S9 (plan), not yet code" — or the S9 skeleton
 landing, whichever comes first.
+
+**Closed 2026-08-01.** The row now reads *"specified at S9 (plan), not yet code: `scmd/model/` is
+empty"* — the first of the two closes the finding offered, since the S9 skeleton has not landed.
+"already holds" became "holds" in the same clause, so nothing in the sentence claims present-tense
+code any more. The design fact and the priority claim (*"the control predates the paper"*) are
+untouched: both were checked correct when the finding was written. Verify now returns the amended
+row at `references/SOLUTIONS.md:46` and `scmd/model/` still lists `__init__.py` only, which is
+exactly what the row now says.
 
 ---
 
