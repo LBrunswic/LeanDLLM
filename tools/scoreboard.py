@@ -32,6 +32,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import socket
 import subprocess
 import sys
 import time
@@ -461,6 +463,142 @@ def render_index(reports: list[dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
+# ══ trailers ═════════════════════════════════════════════════════════════════════════════════════
+def _session_key(run: dict[str, Any]) -> str:
+    """The raw-log filename `conftest.py` writes for this run: `reports/_raw/<key>.json`."""
+    return f"{str(run.get('started_at', '')).replace(':', '')}-{run.get('host', '?')}"
+
+
+def render_trailer(report: dict[str, Any], md_rel: str) -> str:
+    """The commit-trailer block for a stage, derived from the report's own totals.
+
+    WR-16, WR-22 and WR-43 are one defect three times over: everything around the `Tests:` line is
+    generated, but the line itself was retyped from memory — 689 claimed against a report saying
+    758 at S8, one session's counts under another session's timestamp at S3. So the whole block is
+    printed here and COPIED, never recalled. The session ids name files under `reports/_raw/`,
+    which is gitignored, so the counts and hosts printed beside them are the durable record and the
+    ids are pointers a reader on the producing host can still follow.
+    """
+    t = report["tests"]["totals"]
+    order = ("unit", "cpu", "lean", "gpu", "gpu24", "measure")
+    executed: set[str] = set()
+    for run in report.get("provenance", {}).get("runs", []):
+        executed |= set(run.get("tiers_executed", []))
+    tier_s = ", ".join(sorted(executed, key=lambda x: order.index(x) if x in order else 99))
+    required = ", ".join(report.get("gate", {}).get("required_tiers", []))
+    counts = (f"{t.get('passed', 0)} passed · {t.get('failed', 0)} failed · "
+              f"{t.get('xfailed', 0)} xfailed · {t.get('xpassed', 0)} xpassed")
+    if t.get("not_run"):
+        counts += f" · {t['not_run']} not_run"
+    if t.get("errors"):
+        counts += f" · {t['errors']} error(s)"
+    lines = [
+        f"Tests:      {counts}",
+        f"            tiers executed: {tier_s}    required by gates.toml: {required}",
+    ]
+    for run in report.get("provenance", {}).get("runs", []):
+        lines.append(f"            session {_session_key(run)} · "
+                     f"{','.join(run.get('tiers_executed', []))} · "
+                     f"started {run.get('started_at')}")
+    lines += [
+        f"Host:       {socket.gethostname()}",
+        f"Report:     {md_rel}   evidence_id {report.get('evidence_id')}",
+        "Scoreboard: reports/SCOREBOARD.md",
+    ]
+    return "\n".join(lines)
+
+
+def _strip_commit_comments(text: str) -> str:
+    """Mirror .githooks/commit-msg: drop `#` comment lines and the diff `git commit -v` appends."""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if ln.startswith("#"):
+            continue
+        if ln.startswith("diff --git "):
+            break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _trailer_problems(message: str, totals: dict[str, Any], json_rel: str) -> list[str]:
+    """The pure half of `trailer-check`: does this message state the report's totals?
+
+    Lenient by design, because the `Tests:` line legitimately describes the committing session
+    (which may be a `unit`-only run) while the report's totals describe the evidence the commit
+    carries. The rule is only that a commit CARRYING a report must state that report's passed
+    count — and its failed count when non-zero — somewhere in the message. All three recorded
+    instances of this defect class fail that rule; none of the honest messages in `git log` do.
+    """
+    if not re.search(r"^Tests: *\S", message, flags=re.M):
+        return []
+    problems: list[str] = []
+    want = f"{totals.get('passed')} passed"
+    if want not in message:
+        problems.append(
+            f"the staged report {json_rel} reports {totals.get('passed')} passed, and the commit "
+            f"message never states '{want}'. A hand-retyped count is how 689 stood in for 758 "
+            "(WR-43); copy the block from `scoreboard.py trailer` instead."
+        )
+    if totals.get("failed"):
+        wantf = f"{totals['failed']} failed"
+        if wantf not in message:
+            problems.append(
+                f"the staged report {json_rel} reports {totals['failed']} failed, and the commit "
+                f"message never states '{wantf}'. A red report's commit must say so."
+            )
+    return problems
+
+
+def cmd_trailer(args: argparse.Namespace) -> int:
+    path = _report_path(args.stage, args.module)
+    if not path.exists():
+        raise SystemExit(f"no report at {path.relative_to(REPO)} — emit the stage first.")
+    report = json.loads(path.read_text(encoding="utf-8"))
+    print(render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
+    return 0
+
+
+def cmd_trailer_check(args: argparse.Namespace) -> int:
+    """commit-msg helper. Exit 2 on a counts mismatch; SILENT (exit 0) on everything else.
+
+    Silence is a contract, not laziness: this runs inside a hook on every commit, so an unparseable
+    message, an unnamed or unstaged report, or a tooling failure must never block a commit that the
+    check cannot actually judge. The check only fires when the commit itself STAGES the report its
+    `Report:` trailer names — the case where the message is attesting the evidence it carries.
+    """
+    try:
+        message = _strip_commit_comments(
+            Path(args.msg_file).read_text(encoding="utf-8", errors="replace"))
+        m = re.search(r"^Report: *(\S+)", message, flags=re.M)
+        if not m:
+            return 0
+        rel = m.group(1)
+        if not rel.startswith("reports/") or not rel.endswith((".md", ".json")):
+            return 0
+        json_rel = re.sub(r"\.md$", ".json", rel)
+        md_rel = re.sub(r"\.json$", ".md", rel)
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(REPO),
+                                capture_output=True, text=True, timeout=30)
+        if staged.returncode != 0:
+            return 0
+        staged_files = set(staged.stdout.splitlines())
+        if json_rel not in staged_files and md_rel not in staged_files:
+            return 0
+        shown = subprocess.run(["git", "show", f":{json_rel}"], cwd=str(REPO),
+                               capture_output=True, text=True, timeout=30)
+        if shown.returncode != 0:
+            return 0
+        totals = json.loads(shown.stdout).get("tests", {}).get("totals", {})
+        if not totals:
+            return 0
+    except Exception:
+        return 0
+    problems = _trailer_problems(message, totals, json_rel)
+    for p in problems:
+        print(f"trailer-check: {p}", file=sys.stderr)
+    return 2 if problems else 0
+
+
 # ══ commands ═════════════════════════════════════════════════════════════════════════════════════
 def cmd_emit(args: argparse.Namespace) -> int:
     gates = load_gates()
@@ -506,9 +644,10 @@ def cmd_emit(args: argparse.Namespace) -> int:
     print(f"\n{report['status']}  {path.relative_to(REPO)}  evidence_id {report['evidence_id']}")
     for reason in report["status_reasons"]:
         print(f"  - {reason}")
-    print(f"\nCommit trailers:\n  Host:   {raw['attestation']['host']['hostname']}"
-          f"\n  Report: {path.with_suffix('.md').relative_to(REPO)}"
-          f"   evidence_id {report['evidence_id']}")
+    # The full block, not a reminder of two fields: the `Tests:` line is the one part of a stage
+    # commit that used to be retyped from memory, and retyping is how 689 stood in for 758 (WR-43).
+    print("\nCommit trailer (copy, do not retype):\n"
+          + render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
     return 0 if report["status"] == GREEN else 1
 
 
@@ -635,6 +774,18 @@ def main(argv: list[str] | None = None) -> int:
 
     i = sub.add_parser("index", help="regenerate reports/SCOREBOARD.md")
     i.set_defaults(func=cmd_index)
+
+    t = sub.add_parser("trailer",
+                       help="print the commit-trailer block for a stage from its own report")
+    t.add_argument("--stage", required=True)
+    t.add_argument("--module", required=True, choices=sorted(MODULE_NAMES))
+    t.set_defaults(func=cmd_trailer)
+
+    tc = sub.add_parser("trailer-check",
+                        help="commit-msg helper: exit 2 iff the message stages a report whose "
+                             "totals it does not state")
+    tc.add_argument("msg_file")
+    tc.set_defaults(func=cmd_trailer_check)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

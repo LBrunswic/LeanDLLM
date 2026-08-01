@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 17 open · 1 in flight · 26 closed. None blocking.**
+**Standing: 44 findings · 15 open · 1 in flight · 28 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -114,7 +114,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-19](#wr-19) | MINOR | process | the new revisions table says "every" and lists 3 of 6 pre-registration moves | **CLOSED** (7 rows, removals included) |
 | [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required) · bounds **WONTFIX** (post-measurement tightening refused, with reason) |
 | [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
-| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
+| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **CLOSED** (`scoreboard.py trailer` — the block is generated, sessions named; history immutable) |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
 | [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
@@ -135,7 +135,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
 | [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
-| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
+| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **CLOSED** (`scoreboard.py trailer` + a commit-msg counts check; `eb55806` itself immutable) |
 | [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
 
 ---
@@ -1288,6 +1288,18 @@ does not exist, and `reports/_raw/` is `.gitignore`d, so nothing else supplies i
 python -c "import json;p=json.load(open('reports/S3-M1-lean.json'))['provenance'];print(p['generated_at'], [r['started_at'] for r in p['runs']])"
 for s in 78731a8 8b91f1b 2bfe6c5 86ec885; do echo -n "$s: "; git log -1 --format=%B $s | grep -i "session\|attestation:" | head -2; echo; done
 ```
+
+**Closed 2026-08-01, by the durable route the third `Close by` named.** `tools/scoreboard.py` now
+prints the complete commit-trailer block — `trailer --stage S --module M` on demand, and `emit`
+ends by printing the same block — with the `Tests:` counts taken from the report's own totals, the
+tiers from its `provenance.runs`, and one `session <raw-log key> · <tiers> · started <ts>` line per
+run, so the pointer from a commit to the run that produced its report is copied from the tool
+rather than recalled. The session id is the `reports/_raw/` filename, which is gitignored — the
+counts and hosts printed beside it are the durable half, and the block carries both for exactly
+that reason. The three historical instances (WR-16, this finding, WR-43) are immutable history and
+stay recorded as they stand; the mechanism makes the class unreproducible for future commits rather
+than repairing the past. The enforcement half is in WR-43's closing paragraph. Pinned by
+`test_render_trailer_prints_the_reports_own_totals_and_sessions`.
 
 ---
 
@@ -2531,6 +2543,24 @@ print('laptop sessions with 689 passed:', hits)"
 — `tools/scoreboard.py` already holds every field the trailer needs. Failing that, a `commit-msg`
 hook check that the claimed totals match the named report's `tests.totals`, which would have caught
 all three instances of this class.
+
+**Closed 2026-08-01, both halves of the `Close by` rather than either.** Generation:
+`scoreboard.py trailer` prints the whole block from the report's own totals, and `emit` now ends by
+printing the same block (WR-22's closing paragraph has the shape). Enforcement:
+`.githooks/commit-msg` calls `scoreboard.py trailer-check`, which fires only when the commit
+STAGES the report its `Report:` trailer names — the exact shape of this defect — and then requires
+the message to state that report's passed count (and its failed count when non-zero) somewhere in
+the message. Deliberately lenient beyond that: the `Tests:` line may lead with the committing
+session's own counts, and a commit citing an unchanged report is never examined, so the S7b design
+commits (`737ce03`…`3605d52`, which name `reports/S8-M2-dataset.md` beside a 798-passed unit/cpu
+session) pass untouched. Replayed over the whole history: 13 commits staged the report their
+trailer names, `eb55806` alone flags — for exactly the 689-against-758 this finding records — and
+every honest commit passes. A mismatch exits 2 and prints the expected count; anything the check
+cannot judge (no `Tests:` line, no staged report, unparseable JSON, tooling failure) stays silent,
+so a false positive cannot block a commit. `eb55806` itself is immutable and stays wrong; the class
+is caught by construction from here on. Pinned by six unit tests in
+`tests/unit/test_harness_report.py` (`test_trailer_check_*`, `test_strip_commit_comments_*`,
+`test_render_trailer_*`).
 
 ---
 

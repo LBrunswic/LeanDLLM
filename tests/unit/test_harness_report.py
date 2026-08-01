@@ -472,3 +472,64 @@ def test_every_gate_with_required_measurements_is_satisfiable(gates):
         keys = gates[s].get("required_measurements", [])
         assert all(isinstance(k, str) and "." in k for k in keys), \
             f"{s}: measurement keys should be dotted, got {keys}"
+
+
+# ══ trailers are generated, and checked against the report they stand beside ══════════════════════
+# WR-16, WR-22 and WR-43 are one defect class: everything around a stage commit's `Tests:` line is
+# generated, but the line itself was retyped from memory — 689 claimed against a report saying 758
+# at S8. `render_trailer` removes the retyping; `_trailer_problems` is the commit-msg hook's check
+# that the message of a commit CARRYING a report states that report's totals.
+
+def test_render_trailer_prints_the_reports_own_totals_and_sessions():
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    block = sb.render_trailer(r, "reports/S0-M0-harness.md")
+    assert "3 passed · 0 failed · 0 xfailed · 0 xpassed" in block
+    # The session id is the raw-log filename conftest writes; the counts beside it are the durable
+    # record, because reports/_raw/ is gitignored.
+    assert "session 2026-08-01T100000Z-testbox" in block
+    assert f"Report:     reports/S0-M0-harness.md   evidence_id {r['evidence_id']}" in block
+    assert "required by gates.toml: unit" in block
+
+
+def test_trailer_check_catches_the_S8_shape():
+    """The recorded WR-43 instance: a trailer claiming 689 against a staged report saying 758."""
+    msg = ("S8(M2): the per-epoch assembler\n\nbody prose\n\n"
+           "Plan item:  S8\n"
+           "Tests:      689 passed · 0 failed · 0 xfailed · 0 xpassed\n"
+           "            tiers executed: unit, cpu, measure    required by gates.toml: unit, cpu\n"
+           "Host:       hyperlolipop\n"
+           "Report:     reports/S8-M2-dataset.md   evidence_id 870256ee42f78157\n")
+    problems = sb._trailer_problems(msg, {"passed": 758, "failed": 0}, "reports/S8-M2-dataset.json")
+    assert len(problems) == 1 and "758 passed" in problems[0]
+
+
+def test_trailer_check_accepts_a_message_that_states_the_reports_totals():
+    """A maintenance commit may lead with its own session's counts, as long as the staged report's
+    totals are stated somewhere — the check is on presence, not on the line's leading number."""
+    msg = ("S4(M4): supersede pointer\n\n"
+           "Tests:      812 passed · 0 failed  (unit,cpu — this session; the S4 report's own "
+           "totals are unchanged: 561 passed · 0 failed)\n"
+           "Report:     reports/S4-M4-tokenizer.md   evidence_id abc\n")
+    assert sb._trailer_problems(msg, {"passed": 561, "failed": 0},
+                                "reports/S4-M4-tokenizer.json") == []
+
+
+def test_trailer_check_requires_a_red_reports_failure_count_to_be_stated():
+    msg = ("S7(M2): red stage\n\nTests:      746 passed · 0 failed\n"
+           "Report:     reports/S7-M2-dataset.md\n")
+    problems = sb._trailer_problems(msg, {"passed": 746, "failed": 2},
+                                    "reports/S7-M2-dataset.json")
+    assert len(problems) == 1 and "2 failed" in problems[0]
+
+
+def test_trailer_check_is_silent_without_a_tests_line():
+    """Merge/revert-shaped messages carry no Tests: line and must never be judged."""
+    assert sb._trailer_problems("Revert \"S8(M2): x\"\n\nmechanical revert\n",
+                                {"passed": 758, "failed": 0}, "reports/x.json") == []
+
+
+def test_strip_commit_comments_drops_the_appended_diff():
+    """`git commit -v` appends the diff; a count inside it must not satisfy the check."""
+    msg = "S8(M2): x\n\nTests: 1 passed\n# comment\ndiff --git a/x b/x\n758 passed\n"
+    stripped = sb._strip_commit_comments(msg)
+    assert "758 passed" not in stripped and "# comment" not in stripped

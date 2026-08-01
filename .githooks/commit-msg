@@ -59,6 +59,21 @@ if [[ -n "$report" ]]; then
   fi
 fi
 
+# --- the counts control (WR-16 / WR-22 / WR-43: three hand-retyped Tests: lines) ---
+# A commit that CARRIES a stage report must state that report's totals somewhere in its message.
+# `trailer-check` is silent unless the report named by `Report:` is itself STAGED in this commit,
+# so a design commit citing an unchanged report is never blocked, an unparseable message is never
+# blocked, and a tooling failure is never blocked: exit code 2 is the one mismatch signal.
+# Generate the block instead of typing it: python3 tools/scoreboard.py trailer --stage S --module M
+REPO=$(git rev-parse --show-toplevel)
+if [[ -n "$report" && -f "$REPO/tools/scoreboard.py" ]] && command -v python3 >/dev/null 2>&1; then
+  python3 "$REPO/tools/scoreboard.py" trailer-check "$MSG_FILE"
+  if [[ $? -eq 2 ]]; then
+    err "the Tests: trailer does not state the staged report's totals (details above)."
+    err "  Copy the block: python3 tools/scoreboard.py trailer --stage <S> --module <M>"
+  fi
+fi
+
 if (( fail )); then
   echo "" >&2
   echo "Template:" >&2
