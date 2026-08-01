@@ -811,6 +811,22 @@ def _dataloader_rate(ds: Any, *, batch: int, n: int, workers: int = 6) -> dict[s
     return out
 
 
+def _mix(h: dict[str, Any]) -> dict[str, float]:
+    """Realised tier mixture over the DISTRACTOR slots — `gold` is not part of the mixture."""
+    m = {t: v for t, v in h["tier_mix"].items() if t != "gold"}
+    tot = sum(m.values()) or 1.0
+    return {t: round(v / tot, 4) for t, v in sorted(m.items())}
+
+
+def _mix_dev(h: dict[str, Any]) -> float:
+    """Max |realised - nominal| at the curriculum endpoint, over `DISTRACTOR_TIERS`."""
+    from scmd.common.schemas import CURRICULUM_END, DISTRACTOR_TIERS
+
+    got = _mix(h)
+    return round(max(abs(got.get(t, 0.0) - float(w))
+                     for t, w in zip(DISTRACTOR_TIERS, CURRICULUM_END)), 4)
+
+
 def _sigma(n: int, p: float = 0.25) -> float:
     """One binomial sigma at `p` over `n` draws. So a deviation can be stated in sigmas of ITS OWN
     sample rather than of the one a threshold was written for."""
@@ -906,6 +922,18 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             "query, drew no hard negatives, and its shortfall was redistributed to the easier tiers "
             "in silence. A tier that is absent for most of the corpus is not a tier, and the "
             "realised mixture below is the only place it would have shown"),
+        row("assemble.tier_mix_maxdev", _mix_dev(h1), "—", "report-only",
+            "max |realised - nominal| over the four tiers at the END of the curriculum, where the "
+            f"nominal is §7.1's (0.10, 0.25, 0.35, 0.30). Realised: {_mix(h1)}. "
+            "THE NEAR-MISS TIER IS THE ONE THAT MISSES, and it misses by construction rather than "
+            "by sampling: §7.1's endpoint asks for 30% of ~60 distractor slots to be near-misses, "
+            "which is ~18 per example, and `nearmiss.per_example` measures 1.776 available. The "
+            "sampler asks for 0.30 and the corpus supplies what it has; `TierDraw.shortfall` "
+            "records the difference and `_redistribute` moves it to the harder tiers that can "
+            "still supply, which is why `retrieval_hard` overshoots. The plan's 'realised mixture "
+            "within 3 sigma of nominal' is therefore NOT met at the endpoint, and the reason is "
+            "GAP-M2-004 rather than anything in this module — no threshold for it is in "
+            "[S8.thresholds], so it is reported here rather than silently passing"),
         row("assemble.tier_mix_start", json.dumps(h0["tier_mix"]), "—", "report-only",
             "realised tier mixture at progress 0.0, against §7.1's nominal (0.70, 0.25, 0.05, "
             "0.00) over the distractor slots. `gold` is the true dependencies and is not part of "

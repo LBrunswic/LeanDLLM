@@ -192,3 +192,16 @@ report-S7: ## S7's evidence chain: both passes' measurements, the suite, the rep
 	  $$($(PY) -m scmd.data.cli data-path nearmiss --file measurements.json) --out /tmp/s7_all.json
 	$(MAKE) report STAGE=S7 MODULE=M2 TIERS=unit,cpu,lean,measure MEASUREMENTS=/tmp/s7_all.json \
 	  GAPS=reports/gaps/S7.json
+
+# ── S8 ───────────────────────────────────────────────────────────────────────────────────────────
+# Reads the shard, the premise universe and S7's near-miss bank. No Lean: every question is about
+# where a slot lands and how fast the loop runs. The uniformity gates need the FULL corpus — at
+# 4,000 examples the per-slot counts at K=64 are Poisson noise and `slot_obs_over_exp_maxdev`
+# measures the sample rather than the sampler.
+assemble: ## S8: slot uniformity, the K draw, dataloader throughput. ~2 h at full corpus, CPU
+	$(PY) -m scmd.data.cli --pure assemble --examples $(or $(EXAMPLES),160654) -w $(or $(WORKERS),6)
+
+report-S8: ## S8's evidence chain: the assembler pass, the suite, the report
+	$(MAKE) report STAGE=S8 MODULE=M2 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path assemble --file measurements.json) \
+	  GAPS=reports/gaps/S8.json

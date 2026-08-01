@@ -1,0 +1,199 @@
+"""§7 step 5: the per-epoch assembler, and the two properties §7.1 calls mandatory.
+
+    "shuffle `BASE` per example (else the pointer head learns position priors — true dependencies
+     must be uniform over slots) and vary K per example, `K ~ U{8, 16, 32, 64}` with padding, so the
+     model generalises across `BASE` sizes rather than overfitting one arity."
+
+Both are asserted here on assembled instances rather than on the shuffle call, because the property
+is about where gold premises END UP. The third is `__getitem__`'s purity: epoch 37 built alone must
+equal epoch 37 built after epochs 0..36, or a resumed run is not the run it resumed.
+
+The relabel is the fourth and it is the one with a silent failure mode. A proof stores `V + j`
+indexing the DEPENDENCY LIST; after the shuffle it must index the SLOT. Getting it wrong produces a
+model trained to point at the wrong premise with no error anywhere — the arrays are the right shape,
+the ids are in range, and only the mathematics is wrong.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from scmd.common.schemas import K_CHOICES
+from scmd.data.assemble import (Assembled, SlotHistogram, assemble, choose_k, gold_slot_histogram)
+from scmd.data.distractors import DistractorError, PremisePools
+
+V = 1000
+
+
+def pools(n_modules: int = 30, per_module: int = 12) -> PremisePools:
+    return PremisePools.build({f"Mathlib.M{m}.lemma_{i}": f"Mathlib.M{m}"
+                               for m in range(n_modules) for i in range(per_module)})
+
+
+POOLS = pools()
+TOKENS = {n: [7, 8, 9] for n in POOLS.universe}
+
+
+def example(decl="Mathlib.M0.thm", deps=("Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2")):
+    """A shard example whose proof cites dep 0, then a literal, then dep 1."""
+    return {"decl": decl, "target": [1, 2, 3], "proof": [5, V + 0, 6, V + 1, 7],
+            "premises": [[100 + i] for i in range(len(deps))], "deps": list(deps)}
+
+
+def build(**kw) -> Assembled:
+    kw.setdefault("pools", POOLS)
+    kw.setdefault("slot_tokens", TOKENS)
+    kw.setdefault("vocab_size", V)
+    return assemble(example(), **kw)
+
+
+# ── K ────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_k_is_drawn_from_the_four_choices_and_only_those():
+    assert {choose_k(0, 0, i) for i in range(400)} <= set(K_CHOICES)
+    assert {choose_k(0, 0, i) for i in range(400)} == set(K_CHOICES)
+
+
+def test_k_is_uniform_within_three_sigma():
+    """§7.1's `K ~ U{8,16,32,64}`. 3σ binomial at p=0.25 over n draws."""
+    n = 40000
+    counts = {c: 0 for c in K_CHOICES}
+    for i in range(n):
+        counts[choose_k(3, 0, i)] += 1
+    sigma = (0.25 * 0.75 / n) ** 0.5
+    for c, got in counts.items():
+        assert abs(got / n - 0.25) <= 3 * sigma, (c, got / n, 3 * sigma)
+
+
+def test_k_has_its_own_stream_and_does_not_move_with_the_curriculum():
+    """Two §9 arms that must differ in one thing would otherwise differ in two."""
+    a = [choose_k(1, 0, i) for i in range(50)]
+    lo = [build(progress=0.0, seed=1, epoch=0, example_id=i).k for i in range(50)]
+    hi = [build(progress=1.0, seed=1, epoch=0, example_id=i).k for i in range(50)]
+    assert lo == hi
+    assert all(x == y for x, y in zip(a, lo) if x >= 2)   # k may be raised to fit gold, never lowered
+
+
+def test_k_is_raised_rather_than_gold_truncated_when_the_draw_is_too_small():
+    """§3's sufficiency guarantee is the one promise the task makes."""
+    deps = [f"Mathlib.M5.lemma_{i}" for i in range(10)]
+    ex = example(deps=deps)
+    a = assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, k=8)
+    assert a.k == 16 and len(a.premises) == 16
+    assert len(a.slot_of) == 10
+
+
+def test_more_gold_than_K_MAX_is_an_error_and_never_a_silent_drop():
+    deps = [f"Mathlib.M5.lemma_{i}" for i in range(12)] * 6
+    with pytest.raises(DistractorError, match="exceed K_MAX"):
+        assemble(example(deps=deps), pools=POOLS, slot_tokens=TOKENS, vocab_size=V)
+
+
+# ── the shuffle and the relabel ──────────────────────────────────────────────────────────────────
+
+def test_every_slot_is_filled_and_the_slot_count_is_K():
+    for i in range(30):
+        a = build(example_id=i)
+        assert len(a.premises) == a.k == len(a.names) == len(a.tiers)
+        assert all(len(p) > 0 for p in a.premises)
+
+
+def test_the_proof_points_at_the_slot_the_premise_actually_occupies():
+    """THE SILENT FAILURE. A dep-indexed label left unshuffled produces arrays of the right shape
+    with ids in range, and only the mathematics is wrong."""
+    for i in range(50):
+        a = build(example_id=i)
+        ptr = [p - V for p in a.proof if p >= V]
+        assert ptr == a.slot_of
+        for j, slot in enumerate(a.slot_of):
+            # dep j's own token sequence must be the one sitting in that slot
+            assert list(a.premises[slot]) == [100 + j], (i, j, slot)
+
+
+def test_non_pointer_tokens_are_left_alone():
+    a = build(example_id=0)
+    assert [p for p in a.proof if p < V] == [5, 6, 7]
+    assert len(a.proof) == 5
+
+
+def test_gold_slots_are_uniform_over_K_conditional_on_K():
+    """§7.1: "true dependencies must be uniform over slots". Conditional on K, because a prior that
+    only appears at K=8 would average away against 64 slots — and K=8 is where it bites hardest."""
+    exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(6000)]
+    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, seed=5)
+    for k in K_CHOICES:
+        chi2, df = h.chi2(k)
+        assert df == k - 1
+        # A loose bound here; the exact seeded value is the committed reference in the S8 report.
+        assert chi2 < 3 * k, (k, chi2)
+        assert h.obs_over_exp_maxdev(k) < 0.6, (k, h.obs_over_exp_maxdev(k))
+
+
+def test_the_first_slots_are_not_where_the_gold_lives():
+    """The failure the shuffle exists to prevent: before it, dep j sits at slot j for every example
+    in the corpus, and the pointer head can be right by counting."""
+    exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(2000)]
+    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, seed=9)
+    for k in K_CHOICES:
+        hist = h.by_k.get(k) or []
+        if not sum(hist):
+            continue
+        assert hist[0] / sum(hist) < 2.0 / k, (k, hist[:4])
+
+
+# ── purity ───────────────────────────────────────────────────────────────────────────────────────
+
+def test_epoch_37_built_alone_equals_epoch_37_built_in_sequence():
+    """S8's headline gate. A resumed run needs no replay, and a single ablation epoch can be
+    rebuilt in isolation for inspection."""
+    a = build(seed=4, epoch=37, example_id=11)
+    for e in range(37):
+        build(seed=4, epoch=e, example_id=11)
+    b = build(seed=4, epoch=37, example_id=11)
+    assert (a.k, list(a.proof), a.names, a.tiers, a.slot_of) == \
+           (b.k, list(b.proof), b.names, b.tiers, b.slot_of)
+
+
+def test_a_different_epoch_gives_a_different_instance_but_the_same_theorem():
+    """§7.2: "the theorem repeats but the instance does not"."""
+    a, b = build(seed=4, epoch=0, example_id=3), build(seed=4, epoch=1, example_id=3)
+    assert a.decl == b.decl
+    assert (a.names, a.slot_of) != (b.names, b.slot_of)
+
+
+def test_the_order_examples_are_built_in_does_not_reach_the_result():
+    """Two dataloader workers must not collide, so nothing may depend on iteration order."""
+    fwd = [build(seed=2, epoch=6, example_id=i) for i in range(20)]
+    rev = [build(seed=2, epoch=6, example_id=i) for i in reversed(range(20))][::-1]
+    assert [x.names for x in fwd] == [x.names for x in rev]
+
+
+# ── the lookup contract ──────────────────────────────────────────────────────────────────────────
+
+def test_a_distractor_with_no_tokens_is_an_error_and_never_a_dropped_slot():
+    """Skipping it would make the realised K differ from the drawn one, and every arity statistic
+    downstream would measure this lookup instead of the sampler."""
+    with pytest.raises(DistractorError, match="no token sequence"):
+        assemble(example(), pools=POOLS, slot_tokens={}, vocab_size=V, k=8)
+
+
+def test_slots_are_truncated_to_lp_when_asked():
+    toks = {n: list(range(50)) for n in POOLS.universe}
+    a = assemble(example(), pools=POOLS, slot_tokens=toks, vocab_size=V, k=8, lp=16)
+    assert all(len(p) <= 16 for p in a.premises)
+
+
+def test_the_histogram_reports_the_k_deviation_and_the_tier_mix():
+    exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(800)]
+    d = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V,
+                            progress=1.0, seed=1).as_dict()
+    assert set(d["k_freq"]) == {str(c) for c in K_CHOICES}
+    assert d["k_freq_maxdev"] < 0.1
+    assert d["tier_mix"]["gold"] > 0
+    assert abs(sum(d["tier_mix"].values()) - 1.0) < 1e-6
+
+
+def test_an_empty_histogram_does_not_divide_by_zero():
+    h = SlotHistogram()
+    assert h.chi2(8) == (0.0, 0)
+    assert h.k_deviation() == 0.0 and h.obs_over_exp_maxdev(8) == 0.0

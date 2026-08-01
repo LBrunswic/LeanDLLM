@@ -1,0 +1,184 @@
+"""The per-epoch dataset and its collate: purity, geometry, and the mask GAP-M3-001 is about.
+
+`__getitem__` pure in `(run_seed, epoch, example_id)` is S8's headline gate, and the two properties
+it buys are asserted here rather than argued: epoch 37 built alone equals epoch 37 built in
+sequence, and the number of dataloader workers cannot reach the data.
+
+`collate`'s `premise_mask` is the other half of GAP-M3-001. `model.py` pooled premises with
+`xp.mean(1)` over all 32 slots including `<pad>` and passed `kpm=None` at every call site — at
+`K = 8`, 87% of pointer slots were pad noise competing for probability mass. The mask exists so
+that M3 has no excuse for that; these tests pin that it marks exactly the real slots.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from scmd.common.schemas import K_CHOICES, K_MAX
+from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
+from scmd.data.distractors import PremisePools
+
+V = 1000
+PAD = 0
+
+
+class FakeGeom:
+    vocab_size = V
+
+
+class FakeManifest:
+    geometry = FakeGeom()
+
+
+class FakeReader:
+    """A shard, without the shard. Same surface `ScmdDataset` uses."""
+
+    manifest = FakeManifest()
+
+    def __init__(self, n: int = 60):
+        self.n = n
+
+    def __len__(self) -> int:
+        return self.n
+
+    def example(self, i: int) -> dict:
+        return {"decl": f"Mathlib.M0.thm_{i}", "target": [1, 2, 3],
+                "proof": [5, V + 0, 6, V + 1], "premises": [[100], [101]]}
+
+
+POOLS = PremisePools.build({f"Mathlib.M{m}.lemma_{i}": f"Mathlib.M{m}"
+                            for m in range(30) for i in range(12)})
+TOKENS = {n: [7, 8, 9] for n in POOLS.universe}
+DEPS = {f"Mathlib.M0.thm_{i}": ["Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2"] for i in range(60)}
+
+
+def ds(**kw) -> ScmdDataset:
+    kw.setdefault("pools", POOLS)
+    kw.setdefault("slot_tokens", TOKENS)
+    kw.setdefault("deps_by_decl", DEPS)
+    return ScmdDataset(FakeReader(), **kw)
+
+
+# ── purity ───────────────────────────────────────────────────────────────────────────────────────
+
+def test_getitem_is_pure_in_seed_epoch_and_example_id():
+    a = ds(spec=EpochSpec(run_seed=3, epoch=37))[9]
+    for e in range(37):
+        ds(spec=EpochSpec(run_seed=3, epoch=e))[9]
+    b = ds(spec=EpochSpec(run_seed=3, epoch=37))[9]
+    assert (a.k, list(a.proof), a.names, a.slot_of) == (b.k, list(b.proof), b.names, b.slot_of)
+
+
+def test_reading_the_same_index_twice_gives_the_same_instance():
+    d = ds(spec=EpochSpec(epoch=5))
+    assert d[7].names == d[7].names
+    _ = [d[i] for i in range(20)]           # iterating must not advance anything
+    assert d[7].names == ds(spec=EpochSpec(epoch=5))[7].names
+
+
+def test_epoch_returns_a_new_dataset_rather_than_mutating_this_one():
+    """Rebinding the epoch in place would make contents depend on when a worker read it."""
+    a = ds(spec=EpochSpec(epoch=2))
+    b = a.epoch(9)
+    assert a.spec.epoch == 2 and b.spec.epoch == 9
+    assert a is not b
+    assert a[3].names != b[3].names
+
+
+def test_the_curriculum_point_is_the_epochs_and_the_last_epoch_is_the_end():
+    assert EpochSpec(epoch=0, n_epochs=100).progress == 0.0
+    assert EpochSpec(epoch=99, n_epochs=100).progress == 1.0
+
+
+# ── the pre-built lookup ─────────────────────────────────────────────────────────────────────────
+
+class FakeTok:
+    def encode(self, s: str) -> list[int]:
+        return [ord(c) % 97 for c in s]
+
+
+def test_slot_tokens_cover_the_universe_and_the_bank_and_truncate_to_lp():
+    bank = {"Mathlib.M1.lemma_1": [{"name": "Mathlib.M1.lemma_1'", "op": "relation",
+                                    "slot_text": "Mathlib.M1.lemma_1' : a < b"}]}
+    out = build_slot_tokens({"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b"}, FakeTok(),
+                            bank=bank, lp=8)
+    assert set(out) == {"Mathlib.M1.lemma_1", "Mathlib.M1.lemma_1'"}
+    assert all(len(v) <= 8 for v in out.values())
+
+
+def test_a_near_miss_slot_is_keyed_by_its_mutant_name_because_no_environment_has_it():
+    bank = {"g": [{"name": "g'", "op": "relation", "slot_text": "g' : X"}]}
+    out = build_slot_tokens({}, FakeTok(), bank=bank)
+    assert "g'" in out and out["g'"]
+
+
+# ── collate ──────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_batch_has_the_fixed_geometry_and_the_mask_marks_exactly_the_real_slots():
+    d = ds(spec=EpochSpec(epoch=1))
+    batch = [d[i] for i in range(8)]
+    out = collate(batch, pad_id=PAD, lp=16, lt=32, ly=48)
+    assert out["target"].shape == (8, 32)
+    assert out["proof"].shape == (8, 48)
+    assert out["premise"].shape == (8, K_MAX, 16)
+    for b, a in enumerate(batch):
+        assert out["k"][b] == a.k
+        assert out["premise_mask"][b].sum() == a.k
+        assert bool(out["premise_mask"][b, :a.k].all())
+        assert not bool(out["premise_mask"][b, a.k:].any())
+
+
+def test_padding_slots_carry_the_pad_id_and_zero_length():
+    d = ds(spec=EpochSpec(epoch=2))
+    batch = [d[i] for i in range(4)]
+    out = collate(batch, pad_id=PAD, lp=16, lt=32, ly=48)
+    for b, a in enumerate(batch):
+        if a.k < K_MAX:
+            assert (out["premise"][b, a.k:] == PAD).all()
+            assert (out["premise_len"][b, a.k:] == 0).all()
+
+
+def test_premise_len_agrees_with_the_mask_rather_than_being_recomputed_from_it():
+    d = ds(spec=EpochSpec(epoch=3))
+    out = collate([d[i] for i in range(6)], pad_id=PAD, lp=16, lt=32, ly=48)
+    assert ((out["premise_len"] > 0) == out["premise_mask"]).all()
+
+
+def test_a_sequence_longer_than_its_budget_is_truncated_not_overflowed():
+    class Long(FakeReader):
+        def example(self, i: int) -> dict:
+            return {"decl": f"Mathlib.M0.thm_{i}", "target": list(range(200)),
+                    "proof": [5, V + 0, 6, V + 1] * 200, "premises": [[100], [101]]}
+
+    d = ScmdDataset(Long(), pools=POOLS, slot_tokens=TOKENS, deps_by_decl=DEPS)
+    out = collate([d[0]], pad_id=PAD, lp=16, lt=32, ly=48)
+    assert out["target"].shape == (1, 32) and out["proof"].shape == (1, 48)
+    assert out["target_mask"][0].all() and out["proof_mask"][0].all()
+
+
+def test_every_pointer_id_in_a_collated_proof_is_inside_this_examples_K():
+    """A `V + slot` past `K` is a label with no slot behind it — S9 asserts `logits[V+k] == -inf`
+    for `k >= K`, and this is the data side of the same statement."""
+    d = ds(spec=EpochSpec(epoch=4))
+    batch = [d[i] for i in range(20)]
+    out = collate(batch, pad_id=PAD, lp=16, lt=32, ly=48)
+    for b, a in enumerate(batch):
+        ptr = [int(x) - V for x, m in zip(out["proof"][b], out["proof_mask"][b])
+               if m and int(x) >= V]
+        assert ptr and all(0 <= s < a.k for s in ptr), (b, a.k, ptr)
+
+
+def test_k_across_a_batch_spans_the_four_choices():
+    d = ds(spec=EpochSpec(epoch=0))
+    ks = {d[i].k for i in range(60)}
+    assert ks <= set(K_CHOICES) and len(ks) > 1
+
+
+def test_an_ablation_is_applied_before_assembly_and_never_by_default():
+    """§9's arms differ in the DATA and in nothing else, so the wrapper is the only place one lives.
+    `DepsRemoved` must be asked for in words."""
+    from scmd.data.ablate import AblationError, DepsRemoved
+
+    assert ds().ablation is None
+    with pytest.raises(AblationError):
+        DepsRemoved()

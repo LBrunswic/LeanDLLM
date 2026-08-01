@@ -1,0 +1,225 @@
+"""The per-epoch dataset: a shard plus `(run_seed, epoch)` is an epoch, and `__getitem__` is pure.
+
+WHAT "PURE" MEANS HERE, AND WHY IT IS THE WHOLE CONTRACT
+───────────────────────────────────────────────────────
+`ScmdDataset[i]` is a function of `(run_seed, epoch, example_id)` and of nothing else — not worker
+id, not iteration order, not wall clock. Two consequences the project depends on, both from
+`scmd.common.rng`'s docstring and both easy to lose:
+
+  * **Epoch 37 built alone equals epoch 37 built after epochs 0..36.** So a resumed run needs no
+    replay, and a single ablation epoch can be rebuilt in isolation for inspection. This is true
+    only because the stream is derived from the epoch NUMBER and never advanced by iterating.
+  * **Changing `num_workers` cannot change the science.** The derivation is per example, so two
+    workers neither collide nor overlap, and a throughput knob stays a throughput knob.
+
+WHY THE TOKENS ARE PRE-BUILT AND NOT TOKENISED HERE
+───────────────────────────────────────────────────
+§7's table says steps 4–5 run every epoch, and the v1.2 amendment the plan schedules at this stage
+is "tokenise once, not per epoch". `SlotTokens` is built once per run: the gold slots come from the
+shard, the distractor slots from one pass over the premise universe, and the near-miss slots from
+the S7 bank (whose mutant names exist in no environment, so nothing else could render them). A BPE
+call on the per-epoch path would be ~60 of them per example per epoch — 160,654 × 60 × 100 over a
+run, which is not a constant factor on anything.
+
+PADDING IS THE COLLATE'S JOB AND `<pad>` IS NOT A PREMISE
+────────────────────────────────────────────────────────
+`collate` returns a `premise_mask` marking which of the `K_MAX` slots are real. GAP-M3-001 is
+exactly what happens when that mask is not threaded through: `model.py` pooled premises with
+`xp.mean(1)` over all 32 slots including `<pad>` and passed `kpm=None` at every call site, so at
+K=8, 87% of pointer slots were pad noise competing for probability mass. The mask exists here so
+that M3 has no excuse; S9 asserts it is honoured.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Final, Mapping, Sequence
+
+from scmd.common.schemas import K_MAX, LP, LT, LY
+from scmd.data.assemble import Assembled, assemble
+from scmd.data.distractors import PremisePools, epoch_progress
+
+
+@dataclass
+class EpochSpec:
+    """Everything that makes one epoch different from another. Hashable, loggable, checkable."""
+
+    run_seed: int = 0
+    epoch: int = 0
+    n_epochs: int = 100
+
+    @property
+    def progress(self) -> float:
+        return epoch_progress(self.epoch, self.n_epochs)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"run_seed": self.run_seed, "epoch": self.epoch, "n_epochs": self.n_epochs,
+                "progress": round(self.progress, 9)}
+
+
+class ScmdDataset:
+    """Map-style over a `ShardReader`. One instance per epoch; nothing mutates during it.
+
+    Deliberately not a `torch.utils.data.Dataset` subclass: `scmd.data` must import on a host with
+    no torch (the Lean-only entrypoints run there), and duck typing is all a `DataLoader` needs.
+    `torch_dataset()` wraps it when torch is present.
+    """
+
+    def __init__(self, reader: Any, *, pools: PremisePools,
+                 slot_tokens: Mapping[str, Sequence[int]],
+                 deps_by_decl: Mapping[str, Sequence[str]],
+                 hard_by_decl: Mapping[str, Sequence[str]] | None = None,
+                 spec: EpochSpec | None = None, ablation: Any = None,
+                 lp: int = LP, vocab_size: int | None = None):
+        self.reader = reader
+        self.pools = pools
+        self.slot_tokens = slot_tokens
+        self.deps_by_decl = deps_by_decl
+        self.hard_by_decl = hard_by_decl or {}
+        self.spec = spec or EpochSpec()
+        self.ablation = ablation
+        self.lp = lp
+        self.vocab_size = vocab_size if vocab_size is not None else reader.manifest.geometry.vocab_size
+
+    def __len__(self) -> int:
+        return len(self.reader)
+
+    def epoch(self, n: int) -> ScmdDataset:
+        """The same corpus at another epoch. A NEW object, because an epoch is not a mutation.
+
+        Rebinding `self.spec.epoch` in place would make the dataset's contents depend on when a
+        worker read it — the exact hazard `__getitem__`'s purity exists to remove.
+        """
+        return ScmdDataset(self.reader, pools=self.pools, slot_tokens=self.slot_tokens,
+                           deps_by_decl=self.deps_by_decl, hard_by_decl=self.hard_by_decl,
+                           spec=EpochSpec(self.spec.run_seed, n, self.spec.n_epochs),
+                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size)
+
+    def __getitem__(self, i: int) -> Assembled:
+        ex = self.reader.example(i)
+        decl = ex["decl"]
+        ex["deps"] = list(self.deps_by_decl.get(decl, ()))
+        if self.ablation is not None:
+            from scmd.data.shard import Example
+            e = Example(decl=decl, target=ex["target"], proof=ex["proof"],
+                        premises=ex["premises"], deps=ex["deps"])
+            e = self.ablation.apply(e, tokenizer=None, vocab_size=self.vocab_size)
+            ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
+                  "premises": e.premises, "deps": list(e.deps)}
+        return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
+                        vocab_size=self.vocab_size, hard=self.hard_by_decl.get(decl, ()),
+                        progress=self.spec.progress, seed=self.spec.run_seed,
+                        epoch=self.spec.epoch, example_id=i, lp=self.lp)
+
+    def torch_dataset(self) -> Any:
+        """A `torch.utils.data.Dataset` view, for hosts that have torch."""
+        from torch.utils.data import Dataset
+
+        outer = self
+
+        class _D(Dataset):
+            def __len__(self) -> int:
+                return len(outer)
+
+            def __getitem__(self, i: int) -> Assembled:
+                return outer[i]
+
+        return _D()
+
+
+def build_slot_tokens(premise_text: Mapping[str, str], tokenizer: Any, *,
+                      bank: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+                      lp: int = LP) -> dict[str, list[int]]:
+    """Tokenise every possible slot ONCE. The §7 v1.2 amendment, as a function.
+
+    Near-miss mutants are keyed by their mutant name and tokenised from the bank's `slot_text`,
+    because that name is in no environment and `premise_text` cannot contain it. Truncation to `lp`
+    happens here rather than per epoch: it is a property of the slot, not of the instance.
+    """
+    out = {n: list(tokenizer.encode(t))[:lp] for n, t in premise_text.items()}
+    for mutants in (bank or {}).values():
+        for m in mutants:
+            out[m["name"]] = list(tokenizer.encode(m["slot_text"]))[:lp]
+    return out
+
+
+def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
+            lt: int = LT, ly: int = LY) -> dict[str, Any]:
+    """Pad a batch to the fixed geometry and mark what is real.
+
+    Five arrays and two masks. `premise_mask` is the one GAP-M3-001 is about: slots past this
+    example's `K` are padding, and a mean-pool that includes them is pooling noise — at `K = 8`,
+    87% of the slots. `premise_len` is kept beside the mask because a masked mean needs the count
+    and recomputing it from the mask is the kind of thing that silently disagrees.
+    """
+    import numpy as np
+
+    n = len(batch)
+    target = np.full((n, lt), pad_id, dtype=np.int32)
+    proof = np.full((n, ly), pad_id, dtype=np.int32)
+    prem = np.full((n, k_max, lp), pad_id, dtype=np.int32)
+    prem_len = np.zeros((n, k_max), dtype=np.int32)
+    prem_mask = np.zeros((n, k_max), dtype=bool)
+    tgt_mask = np.zeros((n, lt), dtype=bool)
+    proof_mask = np.zeros((n, ly), dtype=bool)
+    ks = np.zeros((n,), dtype=np.int32)
+
+    for b, a in enumerate(batch):
+        t, p = list(a.target)[:lt], list(a.proof)[:ly]
+        target[b, :len(t)] = t
+        tgt_mask[b, :len(t)] = True
+        proof[b, :len(p)] = p
+        proof_mask[b, :len(p)] = True
+        ks[b] = a.k
+        for s, toks in enumerate(a.premises[:k_max]):
+            toks = list(toks)[:lp]
+            prem[b, s, :len(toks)] = toks
+            prem_len[b, s] = len(toks)
+            prem_mask[b, s] = True
+    return {"target": target, "target_mask": tgt_mask, "proof": proof, "proof_mask": proof_mask,
+            "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask, "k": ks,
+            "decls": [a.decl for a in batch]}
+
+
+#: The golden batch's coordinates. Fixed here rather than passed in, because the artifact's whole
+#: value is that regenerating it is not a choice: a `batch_golden.npz` built from a different seed
+#: or a different slice is a different batch that happens to have the same name.
+GOLDEN_SEED: Final[int] = 0
+GOLDEN_EPOCH: Final[int] = 7
+GOLDEN_INDICES: Final[tuple[int, ...]] = (0, 1, 2, 3, 5, 8, 13, 21)
+
+
+def golden_batch(reader: Any, **kw: Any) -> dict[str, Any]:
+    """The committed batch, assembled at a pinned `(seed, epoch, indices)`.
+
+    S8 asks for `batch_golden.npz` committed, and the reason is that every property this module has
+    — the shuffle, the relabel, the padding, the mask — is a property of an ARRAY, and an array is
+    the one thing a test can compare exactly. A golden file catches a change; the arithmetic tests
+    beside it say whether the change was right. Neither replaces the other.
+
+    Epoch 7 rather than 0 because epoch 0 is the curriculum's start, where the near-miss weight is
+    0.00 and the mixture exercises three tiers instead of four.
+    """
+    ds = ScmdDataset(reader, spec=EpochSpec(GOLDEN_SEED, GOLDEN_EPOCH), **kw)
+    return collate([ds[i] for i in GOLDEN_INDICES], pad_id=0)
+
+
+def write_golden(path: Any, batch: Mapping[str, Any]) -> Any:
+    """`np.savez_compressed`, with the decl list as a string array so the file is self-describing."""
+    import numpy as np
+
+    from pathlib import Path
+
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(p, **{k: (np.asarray(v) if k != "decls" else np.asarray(v, dtype=object))
+                              for k, v in batch.items()})
+    return p
+
+
+def torch_collate(batch: Sequence[Assembled], **kw: Any) -> dict[str, Any]:
+    """`collate` with the arrays handed to torch. Import-local so `scmd.data` stays torch-free."""
+    import torch
+
+    out = collate(batch, **kw)
+    return {k: (torch.from_numpy(v) if hasattr(v, "dtype") else v) for k, v in out.items()}
