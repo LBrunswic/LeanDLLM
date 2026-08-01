@@ -121,7 +121,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
-| [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
+| [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **CLOSED** (row 9 of the pre-registration table, with the Lp-vs-near-dup distinction stated under it) |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
 | [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
@@ -1700,7 +1700,7 @@ WR-27/28 rows and nothing else: same build, same `corpus_id`, pre-fix vs post-fi
 
 ### WR-29
 **The near-duplicate basis changed after `pp_type` missed the gate, and is absent from the table that
-says "every gate that has moved".** · MINOR · S6 · OPEN
+says "every gate that has moved".** · MINOR · S6 · **CLOSED** (row 9 of the pre-registration table)
 
 `config/gates.toml:181` heads the pre-registration table: *"PRE-REGISTRATION CHANGES — every gate that
 has moved, in one place"*, and the paragraph WR-19 put under it explains why removals are in it:
@@ -1752,6 +1752,17 @@ none in `config/gates.toml`.
 signature · 0.005641 → 0.00264 · the shard carries the source rendering, so that is the text a model
 could memorise"* — and one sentence saying why this is a different case from the `Lp` basis the same
 commit refused to change.
+
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`.** The pre-registration table now carries
+row 9 exactly as the `Close by` worded it, and the paragraph under the table (beside the ROW 8 one)
+states the distinction this finding asked to be written down: the `Lp` basis was itself
+pre-registered — *"the gate names premises, not citations"* — so changing it post-measurement would
+have moved a registered definition and was refused; the near-dup criterion registered only a number
+and no rendering, so adopting the basis the shard actually carries is an interpretation recorded
+after the fact, not a definition changed after it — but it decided the outcome, which is why it is
+in the table. Verified: `grep -n "near_dup" config/gates.toml` now returns the table row beside the
+two threshold lines, and `tools/scoreboard.py verify` re-derives all ten committed reports at
+EXIT=0 (clause and comment edits do not touch the embedded gates).
 
 ---
 

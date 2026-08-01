@@ -209,6 +209,10 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # | 8 | S4    | ms32k_chars_per_token  | 4.238 -> 4.0888     | 4.0888   | the PRE-TOKENIZER changed |
 # |   |       | ms16k_chars_per_token  | 3.941 -> 3.8206     | 3.8206   | at S5, so this measures a |
 # |   |       |                        |                     |          | different artifact        |
+# | 9 | S6    | near_dup basis         | pp_type -> source   | 0.005641 | the shard carries the     |
+# |   |       | (the threshold never   | signature           | -> .00264| source rendering, so that |
+# |   |       | moved; what it measures|                     |          | is the text a model could |
+# |   |       | did)                   |                     |          | memorise (WR-29)          |
 #
 # Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`. Both are
 # justified in place — row 4's reasoning, that declaring a tier a stage cannot populate makes
@@ -258,6 +262,19 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # project whose C2 argument is about the token budget. It was chosen deliberately, with this table
 # in front of the decision, rather than by moving `span_alignment_frac_min` to whatever the first
 # measurement happened to produce.
+#
+# ROW 9 IS THE TABLE'S ONLY POST-MEASUREMENT BASIS CHANGE, AND THE SAME COMMIT REFUSED THE SAME MOVE
+# FOR `Lp` — the distinction is the thing to write down (WORK_REVIEW WR-29). The `Lp` gate's basis
+# was itself pre-registered — "the gate names premises, not citations" (`[S6.thresholds]`) — so
+# adopting the cheaper occurrence-weighted curve after seeing it would have changed a REGISTERED
+# definition after the measurement, and was refused. The near-dup criterion registered only a number:
+# the plan's "near-duplicate Jaccard >= 0.9 cross-split <= 0.5%" names no rendering, so when
+# `pp_type` missed at 0.005641 the basis moved to the mathlib source signature (0.00264) — a
+# legitimate reading with the stronger substantive claim (the shard CARRIES the source rendering, so
+# it is the text a model could memorise), but one adopted AFTER seeing that it decided the outcome,
+# which is exactly what this table exists to surface. Both numbers are committed —
+# `shard.near_dup_frac` gated, `shard.near_dup_frac_pptype` report-only — and the disclosure lives
+# in `reports/S6-M2-dataset.md` beside them.
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 
 [S3]
