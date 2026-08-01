@@ -493,6 +493,59 @@ PROBES: Final[tuple[Probe, ...]] = (
         ),
         observe="messages_no_pos",
     ),
+
+    # ── T: pretty-printing, and whether its output is input ─────────────────────────────────────
+
+    Probe(
+        id="T-pp-is-namespace-relative",
+        note="pretty-printing",
+        asks="Does a printed type depend on which namespaces are open where it was printed?",
+        source=(
+            "#check @Set.Iic\n"
+            "open Set in\n"
+            "#check @Set.Iic"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-pp-proofs-elides-to-an-unparseable-marker",
+        note="pretty-printing",
+        asks="What does the printer emit for a proof term, and does turning the elision off help?",
+        source=(
+            "#check (⟨1, by omega⟩ : {n : Nat // 0 < n})\n"
+            "set_option pp.proofs true in\n"
+            "#check (⟨1, by omega⟩ : {n : Nat // 0 < n})"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-pp-omits-binder-types-it-thinks-are-inferable",
+        note="pretty-printing",
+        asks="Are `∃` binder types printed? They are not inferable once the statement stands alone.",
+        source=(
+            "#check @Nat.exists_eq_add_of_le\n"
+            "set_option pp.funBinderTypes true in\n"
+            "#check @Nat.exists_eq_add_of_le"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="T-pp-sanitizes-shadowed-names-with-a-dagger",
+        note="pretty-printing",
+        asks="How is an inaccessible binder printed, and does turning sanitizing off give an ident?",
+        source=(
+            "example (h : ∃ n : Nat, 0 < n) : True := by\n"
+            "  obtain ⟨_, _⟩ := h\n"
+            "  trace_state\n"
+            "  trivial\n"
+            "set_option pp.sanitizeNames false in\n"
+            "example (h : ∃ n : Nat, 0 < n) : True := by\n"
+            "  obtain ⟨_, _⟩ := h\n"
+            "  trace_state\n"
+            "  trivial"
+        ),
+        observe="messages_no_pos",
+    ),
 )
 
 

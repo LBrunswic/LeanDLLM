@@ -59,19 +59,26 @@ THE CHECK IS DEFEQ, NOT PARSE
 ─────────────────────────────
 A rung is accepted only if `noncomputable example : β := @name` elaborates — the premise's own
 constant inhabiting the rendered type. The weaker `example (h : β) : True := trivial` asks only
-whether `β` is *a* type, and the gap between the two is where the remaining options live:
+whether `β` is *a* type, and that is the check a shadowed rebinding, a dropped coercion or a
+silently different instance walks straight through. A type that is a type is not the gate; a type
+that is THE type is.
 
-  * `pp.sanitizeNames false` is what stops a type that mentions an auxiliary `_proof_101✝` from
-    being unprintable. Under the weak check it would also let two SHADOWED binders both print as
-    `x` and silently rebind the body to the wrong one — a type that parses and means something
-    else, which is the one failure hypothesis-style verification cannot absorb. Under the defeq
-    check that rendering simply fails.
-  * `pp.funBinderTypes true` restores the binder types Lean omits from `∃ s b, …`, which are not
-    inferable once the statement stands alone.
+`noncomputable` is not decoration: a premise may be a `def`, and a plain `example` compiles its
+body — 9 of the first 200 sampled failed the check with "consider marking it as 'noncomputable'",
+which says nothing about whether the rendering was right. Nor is `@`: without it the implicit
+arguments are instantiated with metavariables and the check becomes vacuous.
 
-`noncomputable` is not decoration either: a premise may be a `def`, and a plain `example` compiles
-its body — 9 of the first 200 sampled failed the check with "consider marking it as 'noncomputable'",
-which says nothing about whether the rendering was right.
+`pp.funBinderTypes true` is in the base set because Lean omits the binder types of `∃ s b, …` when
+it judges them inferable — inferable *in the goal they came from*, and there is nothing to infer
+from once the statement stands alone.
+
+**`pp.sanitizeNames false` is NOT in the base set, and the reason is measured rather than argued.**
+It was added on the plausible hypothesis that it would rescue types mentioning an inaccessible
+binder. Over the same 400 premises it changes coverage by nothing at all — 397 either way, the same
+three failures — because what it actually prints is `w.21` rather than `w✝` (probe
+`T-pp-sanitizes-shadowed-names-with-a-dagger`), and a dotted numeric suffix is a qualified name, not
+a local binder. Neither form round-trips, so the option only changes which unparseable string you
+get.
 
 WHAT `drop_instance_names` IS, AND WHY IT IS NOT A GUESS
 ───────────────────────────────────────────────────────
@@ -112,7 +119,6 @@ HYP_BASE_OPTIONS: Final[str] = (
     "set_option pp.proofs true\n"
     "set_option pp.deepTerms true\n"
     "set_option pp.funBinderTypes true\n"
-    "set_option pp.sanitizeNames false\n"
 )
 
 #: `↑x` and `s.sum f` are printed forms that need an expected type to elaborate, and a binder

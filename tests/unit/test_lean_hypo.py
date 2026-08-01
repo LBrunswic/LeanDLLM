@@ -133,8 +133,17 @@ def test_elisions_are_off_in_every_rung():
     assert "set_option pp.deepTerms true" in HYP_BASE_OPTIONS
 
 
-def test_sanitize_names_is_off_which_only_the_defeq_check_makes_safe():
-    assert "set_option pp.sanitizeNames false" in HYP_BASE_OPTIONS
+def test_sanitize_names_is_not_in_the_base_set_because_it_was_measured_to_do_nothing():
+    """It changed coverage by nothing over 400 premises — 397 either way, the same three failures.
+    `pp.sanitizeNames false` prints `w.21` where the default prints `w✝`, and a dotted numeric
+    suffix is a qualified name, not a local binder: neither round-trips."""
+    assert "sanitizeNames" not in HYP_BASE_OPTIONS
+    assert not any("sanitizeNames" in extra for _name, extra in LADDER)
+
+
+def test_binder_types_omitted_from_an_exists_are_restored():
+    """Inferable in the goal they came from; nothing to infer from once the statement stands alone."""
+    assert "set_option pp.funBinderTypes true" in HYP_BASE_OPTIONS
 
 
 def test_each_rung_after_root_actually_adds_options():

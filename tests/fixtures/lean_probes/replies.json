@@ -1,5 +1,5 @@
 {
- "n_probes": 22,
+ "n_probes": 26,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -217,6 +217,62 @@
     "TacticInfo"
    ]
   },
+  "T-pp-is-namespace-relative": {
+   "messages": [
+    {
+     "data": "@Set.Iic : {α : Type u_1} → [Preorder α] → α → Set α",
+     "severity": "info"
+    },
+    {
+     "data": "@Iic : {α : Type u_1} → [Preorder α] → α → Set α",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-pp-omits-binder-types-it-thinks-are-inferable": {
+   "messages": [
+    {
+     "data": "@Nat.exists_eq_add_of_le : ∀ {m n : ℕ}, m ≤ n → ∃ k, n = m + k",
+     "severity": "info"
+    },
+    {
+     "data": "@Nat.exists_eq_add_of_le : ∀ {m n : ℕ}, m ≤ n → ∃ (k : ℕ), n = m + k",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-pp-proofs-elides-to-an-unparseable-marker": {
+   "messages": [
+    {
+     "data": "⟨1, ⋯⟩ : { n // 0 < n }",
+     "severity": "info"
+    },
+    {
+     "data": "⟨1, Decidable.byContradiction fun a => _check._proof_1 a⟩ : { n // 0 < n }",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "T-pp-sanitizes-shadowed-names-with-a-dagger": {
+   "messages": [
+    {
+     "data": "w✝ : ℕ\nh✝ : 0 < w✝\n⊢ True",
+     "severity": "info"
+    },
+    {
+     "data": "w.21 : ℕ\nh.22 : 0 < w.21\n⊢ True",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
   "T-simp-alone-cannot-close-it": {
    "messages": [
     {
@@ -345,6 +401,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "b2306f9917dd68534b8bd953cb36e31caef2e76cdc49879c180ecff75a3a6ce8",
+ "registry_digest": "d4b4045f647d01fe15f728123a0196e7ac8f2cded1525a68e167e7065bd30653",
  "schema": "lean_probes/1"
 }

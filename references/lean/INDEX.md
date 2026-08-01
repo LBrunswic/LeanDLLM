@@ -54,6 +54,7 @@ citing it is now making a claim about a version nobody runs. Read the diff, fix 
 |---|---|---|
 | [infotrees](notes/infotrees.md) | S2's extraction; **GAP-M4-001**; GAP-M1-002 | `T-infotree-original-drops-roots`, `T-infotree-full-keeps-roots`, `T-tactic-spans-are-nested` |
 | [tactic-framework](notes/tactic-framework.md) | S7's battery; `canon.py`; S15's repair | `T-unknown-tactic-is-a-parse-error`, `T-first-commits-on-progress`, `T-simp-alone-cannot-close-it`, `T-first-with-done-backtracks` |
+| [pretty-printing](notes/pretty-printing.md) | **GAP-M2-006** — `scmd/lean/hypo.py`; GAP-M2-001's render decision | `T-pp-is-namespace-relative`, `T-pp-proofs-elides-to-an-unparseable-marker`, `T-pp-omits-binder-types-it-thinks-are-inferable`, `T-pp-sanitizes-shadowed-names-with-a-dagger` |
 
 ### N — mathlib conventions
 
@@ -62,7 +63,7 @@ citing it is now making a claim about a version nobody runs. Read the diff, fix 
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
 
-## The five findings this pass produced
+## The six findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe:
 
@@ -81,12 +82,17 @@ Facts nothing in the repo recorded before, each with its probe:
    underscores against 1.378. GAP-M2-003's target population is *cited*, and using the declared rate
    would set it 1.85 pp too low (`naming-convention`).
 
+6. **A printed type is relative to the open namespaces, and `pp.fullNames` is not the fix** —
+   re-printing in the ROOT scope is, because the printer's shortening is computed against the same
+   scope that will parse the string back. 0.450 -> 0.807 standalone at no token cost, where
+   `pp.fullNames` on top of it changes nothing (`pretty-printing`).
+
 Open questions, including the two that could change a shipped behaviour, are in
 [OPEN.md](OPEN.md).
 
 ## Not yet written
 
-Six topics with named consumers and no note. Listed so the gap is visible rather than implied:
+Five topics with named consumers and no note. Listed so the gap is visible rather than implied:
 
 | topic | consumer |
 |---|---|
@@ -94,5 +100,4 @@ Six topics with named consumers and no note. Listed so the gap is visible rather
 | `syntax-and-parsing` | S4/S5's layout codec, S8's labels — syntax categories, `ident` vs atom, dot-notation, indentation sensitivity |
 | `simp-and-automation` | `canon.py` — simp sets, `simp only`, discrimination trees, `norm_num` extensions, why `exact?` must never be admissible |
 | `errors-and-positions` | S15's repair loop — severity, the codepoint convention, mapping an error to a tactic span |
-| `pretty-printing` | GAP-M2-001's render decision — `ppExpr`, pp options, determinism, the 0.201-vs-0.611 length gap |
 | `library-structure` | the `sibling` tier, the splits — namespaces, `variable`/`open` scoping, deprecation aliases |
