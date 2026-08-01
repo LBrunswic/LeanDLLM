@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 12 open · 1 in flight · 31 closed. None blocking.**
+**Standing: 44 findings · 11 open · 1 in flight · 32 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -122,7 +122,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
-| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
+| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2; schema-1 reports exempt; `CLAUDE.md` sentence corrected) |
 | [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
@@ -1835,6 +1835,30 @@ give `measure` an attestation of the same kind as the others — the natural one
 `SUMMARY.json` sha256 of every corpus artifact a `measure` test read, which is the `cpu` tier's
 `fixture_sha` pattern applied to `$data_root`. The second is better: it would make "this figure was
 produced on node1" checkable rather than stated, which is the property every other tier has.
+
+**Closed 2026-08-01, by the better of the two routes, plus the sentence fix.** `conftest.py` now
+mirrors the `cpu` pattern exactly: an `artifact_sha` fixture records host + sha256 of every
+`$data_root` artifact a `measure` test reads (`note_artifact`, session-scoped so the module-scoped
+artifact fixtures can call it), and `pytest_sessionfinish` writes `attestation["measure"] = {host,
+artifact_sha256}` whenever the tier executed — an empty map included, so "ran but attested
+nothing" is visible rather than absent. `tools/scoreboard.py` `_attestation_problems` refuses a
+`measure` run with no artifact hashes, **gated on `REPORT_SCHEMA >= 2`** (bumped 1 → 2 with the
+golden regenerated): S4, S5 and S6 executed `measure` before the contract existed, and recomputing
+their status against today's requirement would have flipped committed green evidence to INCOMPLETE
+under `verify` — the finding's own warning. Verified: all ten committed reports still re-derive
+EXIT=0. The helper is wired at the artifact-read points of `test_data_measure.py` (records.jsonl,
+deps.jsonl), `test_data_assemble_measure.py` (the shard manifest) and `test_tok_measure.py`
+(`roundtrip/SUMMARY.json` + `measurements.json`); `test_tok_split.py`'s measure test reads only
+mathlib and committed cards, so it has nothing under `$data_root` to attest. `CLAUDE.md`'s sentence
+is corrected to what is now true — `gpu24` is host-gated by VRAM, `measure` is corpus-scale, runs
+green on both hosts, and is *checkable* rather than host-refused. Residue, deliberate:
+`test_data_hyp_measure.py` (S7b, under active edit by the main thread this wave) does not yet call
+`artifact_sha`; once node1's bank lands, its `bank_path` fixture should hash `hypo.jsonl` the same
+way, or the first schema-2 S7b report with `measure` required will come back INCOMPLETE — which is
+the mechanism asking for exactly that one line. Pinned by
+`test_measure_tier_must_record_artifact_hashes_at_schema_2`,
+`test_schema_1_reports_predate_the_measure_attestation_contract` and
+`test_note_artifact_hashes_the_bytes_and_caches_by_path`.
 
 ---
 

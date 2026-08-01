@@ -307,8 +307,10 @@ Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** 
 - The laptop **can** run the Lean tier — the pinned REPL is built at `0cc6026` and mathlib v4.31.0
   has all 8,176 oleans. It **cannot** carry a throughput, MFU or peak-VRAM claim: different GPU
   part, different power cap, torch 2.13.0+cu130 against node1's measured 2.10.0+cu128. Those live
-  in the `gpu24`/`measure` tiers, which are node1-only, and a stage gate refuses a laptop
-  attestation for them.
+  in the `gpu24` tier, which is node1-only — the stage gate refuses an attestation from a card
+  under 23 GB. The `measure` tier is corpus-scale rather than GPU-bound and has run green on both
+  hosts; since WR-30 closed (2026-08-01) a `measure` run attests host + sha256 of every
+  `$data_root` artifact it read, so *where a figure came from* is checkable, not host-refused.
 - `origin` is a **bare repo on node1** at `/data/git/LeanDLLM.git`. Both hosts commit. From node1
   that path is local, so a multi-day run records its own results with no network.
 - Both hosts run **conda** environments, and node1's is `~/miniconda3/envs/scmd` (python 3.13.14,

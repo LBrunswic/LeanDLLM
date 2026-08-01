@@ -33,7 +33,7 @@ N_QUERIES = 200
 
 
 @pytest.fixture(scope="module")
-def corpus_paths(host_cfg):
+def corpus_paths(host_cfg, artifact_sha):
     corpus = Path(host_cfg.corpus_root)
     records = corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
     deps = corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
@@ -41,6 +41,7 @@ def corpus_paths(host_cfg):
         if not p.is_file():
             pytest.fail(f"the `measure` tier needs {p}; run the S2/S3 corpus passes on this host "
                         "or copy the artifact. A missing artifact is a session error, not a skip.")
+        artifact_sha(p)  # the `measure` attestation: which corpus bytes produced these figures
     return records, deps
 
 

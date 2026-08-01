@@ -204,6 +204,50 @@ def test_cpu_tier_must_record_fixture_hashes():
     assert ok["status"] == sb.GREEN
 
 
+MEASURE_ATT = {"measure": {"host": "testbox",
+                           "artifact_sha256": {"/data/scmd/corpus/deps_v3/deps.jsonl": "cd" * 32}}}
+
+
+def test_measure_tier_must_record_artifact_hashes_at_schema_2():
+    """WR-30: the corpus-scale figures were recorded only as an authored `[host]` marker inside a
+    source string. From REPORT_SCHEMA 2, a `measure` run must hash the $data_root artifacts it
+    read — the `cpu` tier's fixture pattern applied to data — and an empty map is refused too."""
+    r = _build(_raw(tiers_executed=["unit", "measure"]), {"required_tiers": ["unit", "measure"]})
+    assert r["report_schema"] >= 2
+    assert r["status"] == sb.INCOMPLETE
+    assert any("artifact sha256" in x for x in r["status_reasons"])
+    empty = {"measure": {"host": "testbox", "artifact_sha256": {}}}
+    r2 = _build(_raw(tiers_executed=["unit", "measure"], attestation=empty),
+                {"required_tiers": ["unit", "measure"]})
+    assert r2["status"] == sb.INCOMPLETE
+    ok = _build(_raw(tiers_executed=["unit", "measure"], attestation=MEASURE_ATT),
+                {"required_tiers": ["unit", "measure"]})
+    assert ok["status"] == sb.GREEN
+    assert "1 $data_root artifact(s) hashed on testbox" in sb.render_md(ok)
+
+
+def test_schema_1_reports_predate_the_measure_attestation_contract():
+    """S4, S5 and S6 executed `measure` before the contract existed. Enforcing today's requirement
+    against their committed reports would flip green evidence to INCOMPLETE under `verify` — the
+    cascade the embedded-gate rule exists to prevent — so the check is gated on the report's own
+    schema version, which the evidence_id covers."""
+    r = _build(_raw(tiers_executed=["unit", "measure"]), {"required_tiers": ["unit", "measure"]})
+    r["report_schema"] = 1
+    status, reasons = sb.compute_status(r, {"required_tiers": ["unit", "measure"]})
+    assert status == sb.GREEN and reasons == []
+
+
+def test_note_artifact_hashes_the_bytes_and_caches_by_path(tmp_path):
+    import conftest as _c
+    from scmd.common.ids import sha256_file
+    s = _c._Session()
+    p = tmp_path / "SUMMARY.json"
+    p.write_text('{"n": 1}', encoding="utf-8")
+    s.note_artifact(p)
+    s.note_artifact(p)
+    assert s.artifact_shas == {str(p): sha256_file(p)}
+
+
 # ══ verify catches tampering ══════════════════════════════════════════════════════════════════════
 def _write(tmp_path, report):
     p = tmp_path / f"{report['stage']}-{report['module']}-{report['module_name']}.json"

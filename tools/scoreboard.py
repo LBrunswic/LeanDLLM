@@ -223,6 +223,19 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
                 "the `cpu` tier executed but recorded no fixture sha256s — obtain fixtures through "
                 "the `fixture_sha` helper so the report proves which bytes were asserted against"
             )
+        # Gated on the report's own schema version, deliberately: reports emitted at schema 1
+        # predate the `measure` attestation contract (WR-30), and recomputing their status against
+        # today's requirement would flip committed green evidence to INCOMPLETE under `verify` —
+        # the exact cascade the embedded-gate rule below exists to prevent.
+        if "measure" in executed and "measure" in required \
+                and isinstance(report.get("report_schema"), int) \
+                and report["report_schema"] >= 2 \
+                and not att.get("measure", {}).get("artifact_sha256"):
+            problems.append(
+                "the `measure` tier executed but recorded no $data_root artifact sha256s — read "
+                "corpus artifacts through the `artifact_sha` helper so the report proves which "
+                "bytes its figures were derived from (schema-1 reports predate this contract)"
+            )
     return problems
 
 
@@ -385,6 +398,10 @@ def render_md(report: dict[str, Any]) -> str:
         if "cpu" in att:
             n = len(att["cpu"].get("fixture_sha256", {}))
             out.append(f"- cpu: {n} fixture(s) hashed")
+        if "measure" in att:
+            ms = att["measure"]
+            out.append(f"- measure: {len(ms.get('artifact_sha256', {}))} $data_root artifact(s) "
+                       f"hashed on {ms.get('host')}")
         out.append("")
 
     if r["tests"]["failures"]:
