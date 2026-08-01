@@ -119,6 +119,7 @@ class _Session:
         self.tier_seconds: dict[str, float] = dict.fromkeys(ALL_TIERS, 0.0)
         self.tier_executed: set[str] = set()
         self.fixture_shas: dict[str, str] = {}
+        self.artifact_shas: dict[str, str] = {}
 
     def note_fixture(self, path: Path) -> None:
         """Record the sha256 of a fixture a test actually opened — the `cpu` tier's attestation.
@@ -129,6 +130,18 @@ class _Session:
         from scmd.common.ids import sha256_file
         rel = str(path.resolve().relative_to(_REPO)) if path.is_relative_to(_REPO) else str(path)
         self.fixture_shas.setdefault(rel, sha256_file(path))
+
+    def note_artifact(self, path: Path) -> None:
+        """Record the sha256 of a `$data_root` artifact a `measure` test read — that tier's
+        attestation (WR-30: the `cpu` tier's `note_fixture` pattern applied to corpus artifacts).
+
+        The `measure` figures are derived from files that live OUTSIDE the repo tree, so without
+        this the evidence chain records their provenance only as an authored `[host]` marker in a
+        source string. With it, "this figure was produced from these bytes on this host" is
+        checkable rather than stated.
+        """
+        from scmd.common.ids import sha256_file
+        self.artifact_shas.setdefault(str(path), sha256_file(Path(path)))
 
 
 _S: Final[_Session] = _Session()
@@ -299,6 +312,14 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if _S.fixture_shas:
         _S.attestation["cpu"] = {"fixture_sha256": dict(sorted(_S.fixture_shas.items()))}
+    if "measure" in _S.tier_executed or _S.artifact_shas:
+        # Written whenever the tier ran, even with nothing recorded: an empty map is what lets
+        # `scoreboard.py` refuse a measure run that read artifacts without attesting them, instead
+        # of an absent key reading as "nothing to check" (REPORT_SCHEMA >= 2 enforces it).
+        _S.attestation["measure"] = {
+            "host": socket.gethostname(),
+            "artifact_sha256": dict(sorted(_S.artifact_shas.items())),
+        }
 
     over: list[str] = []
     for tier, spent in _S.tier_seconds.items():
@@ -382,6 +403,22 @@ def fixture_sha():
         return _S.fixture_shas[
             str(p.resolve().relative_to(_REPO)) if p.is_relative_to(_REPO) else str(p)
         ]
+    return _get
+
+
+@pytest.fixture(scope="session")
+def artifact_sha():
+    """`artifact_sha(path)` -> sha256, recording it in the `measure` tier's attestation (WR-30).
+
+    Any `measure` test that reads a `$data_root` artifact should obtain its hash through here, so
+    the report can prove which corpus bytes its figures were derived from — the `fixture_sha`
+    pattern applied to data artifacts. Session-scoped so the module-scoped artifact fixtures the
+    measure tests share can call it.
+    """
+    def _get(path: str | Path) -> str:
+        p = Path(path)
+        _S.note_artifact(p)
+        return _S.artifact_shas[str(p)]
     return _get
 
 

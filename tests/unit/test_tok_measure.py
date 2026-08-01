@@ -75,7 +75,8 @@ def test_the_card_beside_each_artifact_matches_a_fresh_measurement(holdout):
         assert abs(chars / tokens - card["chars_per_token"]) < 1e-9
 
 
-def test_the_corpus_pass_is_present_and_its_rows_follow_from_its_own_counts(host_cfg, gates):
+def test_the_corpus_pass_is_present_and_its_rows_follow_from_its_own_counts(host_cfg, gates,
+                                                                            artifact_sha):
     """The one pass that runs on the other host, so it is checked rather than recomputed.
 
     `measurements.json` is a derived view of `SUMMARY.json`'s counts, and re-deriving it here is
@@ -92,6 +93,8 @@ def test_the_corpus_pass_is_present_and_its_rows_follow_from_its_own_counts(host
     assert (d / "measurements.json").is_file(), (
         f"{d} is missing. Run `make tok-roundtrip` on the host with S2's records.jsonl and copy "
         "the output directory here — the same way canon_v1 travels.")
+    artifact_sha(d / "measurements.json")  # the `measure` attestation: the bytes checked below
+    artifact_sha(d / "SUMMARY.json")
     rows = json.loads((d / "measurements.json").read_text(encoding="utf-8"))
     summary = json.loads((d / "SUMMARY.json").read_text(encoding="utf-8"))
     assert corpus_roundtrip_measurements(summary["detail"], gates["S4"]["thresholds"]) == rows, \

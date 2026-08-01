@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 17 open · 1 in flight · 26 closed. None blocking.**
+**Standing: 44 findings · 11 open · 1 in flight · 32 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -114,17 +114,17 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-19](#wr-19) | MINOR | process | the new revisions table says "every" and lists 3 of 6 pre-registration moves | **CLOSED** (7 rows, removals included) |
 | [WR-20](#wr-20) | MINOR | S3 | both canonicalisation direction gates are non-strict, so "unchanged" passes | **CLOSED** (keys required) · bounds **WONTFIX** (post-measurement tightening refused, with reason) |
 | [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
-| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
+| [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **CLOSED** (`scoreboard.py trailer` — the block is generated, sessions named; history immutable) |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
 | [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
-| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
+| [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **CLOSED** (generated `dev` column, counted from `gates.toml`'s `DEVIATION` blocks; unmarked disclosures surface once marked) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **CLOSED** (row 9 of the pre-registration table, with the Lp-vs-near-dup distinction stated under it) |
-| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
+| [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2; schema-1 reports exempt; `CLAUDE.md` sentence corrected) |
 | [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
-| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
+| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **CLOSED** (with [WR-40](#wr-40) — CLAUDE.md quotes the committed report's pair, labelled `k1=20, b=1`) |
@@ -134,8 +134,8 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **CLOSED** (ledger re-derived from the shipped grid and propagated; pinned by `tests/unit/test_reports_gap_prose.py`) |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **CLOSED** (`context-failed` terminal code + closed `REASON_CODES` set; denominator restated as 225,953; bank re-derives exactly) |
-| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
-| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
+| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **CLOSED** (`references/lean/INDEX.md` records 835p · 0f · 23 probe tests · hyperlolipop 10:42:36Z; `737ce03` immutable) |
+| [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **CLOSED** (`scoreboard.py trailer` + a commit-msg counts check; `eb55806` itself immutable) |
 | [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **CLOSED** (`refuted_frac` removed as row 10 of the pre-registration table; `[S7]` clause restated; `nearmiss_inconsistent_max` carries its paraphrase rationale) |
 
 ---
@@ -1289,6 +1289,18 @@ python -c "import json;p=json.load(open('reports/S3-M1-lean.json'))['provenance'
 for s in 78731a8 8b91f1b 2bfe6c5 86ec885; do echo -n "$s: "; git log -1 --format=%B $s | grep -i "session\|attestation:" | head -2; echo; done
 ```
 
+**Closed 2026-08-01, by the durable route the third `Close by` named.** `tools/scoreboard.py` now
+prints the complete commit-trailer block — `trailer --stage S --module M` on demand, and `emit`
+ends by printing the same block — with the `Tests:` counts taken from the report's own totals, the
+tiers from its `provenance.runs`, and one `session <raw-log key> · <tiers> · started <ts>` line per
+run, so the pointer from a commit to the run that produced its report is copied from the tool
+rather than recalled. The session id is the `reports/_raw/` filename, which is gitignored — the
+counts and hosts printed beside it are the durable half, and the block carries both for exactly
+that reason. The three historical instances (WR-16, this finding, WR-43) are immutable history and
+stay recorded as they stand; the mechanism makes the class unreproducible for future commits rather
+than repairing the past. The enforcement half is in WR-43's closing paragraph. Pinned by
+`test_render_trailer_prints_the_reports_own_totals_and_sessions`.
+
 ---
 
 ### WR-23
@@ -1495,6 +1507,22 @@ likewise invisible from `SCOREBOARD.md`, and unlike these two it decided whether
 ```bash
 grep -c "DEVIATION" config/gates.toml; grep -n "S3 \|S6 " reports/SCOREBOARD.md
 ```
+
+**Closed 2026-08-01, by the generated route the `Close by` insisted on.** `render_index` now emits
+a `dev` column: `_gate_deviations()` parses `config/gates.toml`'s raw text on every regeneration —
+the blocks are comments, invisible to `tomllib` — attributing each line containing `DEVIATION` to
+the stage section above it, and the index header explains the column in place. The S3 row now reads
+`green · 1`; every other stage reads `—`. It is generated, not remembered: `verify` re-derives
+`SCOREBOARD.md` on every reports-touching commit, so adding or removing a `DEVIATION` block
+surfaces as a stale-scoreboard failure until `scoreboard.py index` is re-run, which is the designed
+loop. Parsing is deliberately tolerant (unreadable file → no marks) so a concurrent `gates.toml`
+edit cannot turn the indicator into a blocker; three unit tests pin the counting, the missing-file
+degradation and the rendered column. **The honest residue:** the column counts what `gates.toml`
+*marks*. The second S3 substitution lives in the `deps_confirmed_frac_tactic_min` comment without
+the word `DEVIATION`, and WR-29's S6 basis change likewise — both stay invisible until their
+comments carry the marker, a one-word edit each in a file another workstream owns this wave. That
+is the mechanism working as specified: the scoreboard now reflects exactly what the
+pre-registration file discloses, and an undisclosed substitution is WR-29's finding, not this one's.
 
 ---
 
@@ -1819,6 +1847,30 @@ give `measure` an attestation of the same kind as the others — the natural one
 `fixture_sha` pattern applied to `$data_root`. The second is better: it would make "this figure was
 produced on node1" checkable rather than stated, which is the property every other tier has.
 
+**Closed 2026-08-01, by the better of the two routes, plus the sentence fix.** `conftest.py` now
+mirrors the `cpu` pattern exactly: an `artifact_sha` fixture records host + sha256 of every
+`$data_root` artifact a `measure` test reads (`note_artifact`, session-scoped so the module-scoped
+artifact fixtures can call it), and `pytest_sessionfinish` writes `attestation["measure"] = {host,
+artifact_sha256}` whenever the tier executed — an empty map included, so "ran but attested
+nothing" is visible rather than absent. `tools/scoreboard.py` `_attestation_problems` refuses a
+`measure` run with no artifact hashes, **gated on `REPORT_SCHEMA >= 2`** (bumped 1 → 2 with the
+golden regenerated): S4, S5 and S6 executed `measure` before the contract existed, and recomputing
+their status against today's requirement would have flipped committed green evidence to INCOMPLETE
+under `verify` — the finding's own warning. Verified: all ten committed reports still re-derive
+EXIT=0. The helper is wired at the artifact-read points of `test_data_measure.py` (records.jsonl,
+deps.jsonl), `test_data_assemble_measure.py` (the shard manifest) and `test_tok_measure.py`
+(`roundtrip/SUMMARY.json` + `measurements.json`); `test_tok_split.py`'s measure test reads only
+mathlib and committed cards, so it has nothing under `$data_root` to attest. `CLAUDE.md`'s sentence
+is corrected to what is now true — `gpu24` is host-gated by VRAM, `measure` is corpus-scale, runs
+green on both hosts, and is *checkable* rather than host-refused. Residue, deliberate:
+`test_data_hyp_measure.py` (S7b, under active edit by the main thread this wave) does not yet call
+`artifact_sha`; once node1's bank lands, its `bank_path` fixture should hash `hypo.jsonl` the same
+way, or the first schema-2 S7b report with `measure` required will come back INCOMPLETE — which is
+the mechanism asking for exactly that one line. Pinned by
+`test_measure_tier_must_record_artifact_hashes_at_schema_2`,
+`test_schema_1_reports_predate_the_measure_attestation_contract` and
+`test_note_artifact_hashes_the_bytes_and_caches_by_path`.
+
 ---
 
 ### WR-31
@@ -1906,6 +1958,26 @@ grep -n -i "retrain\|supersed\|re-emit" reports/S4-M4-tokenizer.md
 **Close by:** one generated line in a re-emitted report naming the stage commit that superseded it
 and why — or, since `scoreboard.py` already knows both `evidence_id`s, a `superseded` field in the
 report schema. Nothing needs re-running.
+
+**Closed 2026-08-01, by the `superseded`-field route, and "nothing needs re-running" turned out to
+be load-bearing rather than convenient.** The field is OPTIONAL and rendered only when present, so
+all nine other committed reports re-render byte-identically; it reaches a report either at emit
+time (`emit --superseded-by/--superseded-reason`) or retroactively through the new
+`scoreboard.py supersede`, which is deliberately narrower than an edit: everything evidential —
+tests, runs, measurements, gaps, the embedded gate, `report_schema` — is byte-untouched, `status`
+is recomputed and the command refuses if it would change, and the `evidence_id` is re-derived by
+the same tool that derived it, so `verify` accepts the rewrite while a hand edit still fails. The
+S4 report now opens with *"Superseded by re-emission at `2bfe6c5`"* and names everything the
+8b91f1b trailer dangles on: `f58b07fd7b63826d`, 537 passed, 4.2326 / 3.9370, against this file's
+561 passed and 4.0888 / 3.8206. Its evidence_id moved `59c1f6bad931ee74` → `96e5429ece8c47cb` and
+`verify` is EXIT=0 across all ten stages. A full fresh re-emission was considered and rejected for
+two reasons worth recording: at today's HEAD the `measure` tier fails by construction on every
+host — `test_data_hyp_measure.py` session-errors on the missing S7b `hypo_v1/hypo.jsonl`, which the
+laptop does not have and node1 is mid-way through rendering — and a fresh run would also replace
+the S4-era 561-passed evidence with today's counts, making the report describe a 2026-08-01 session
+rather than the stage it documents. Pinned by two unit tests
+(`test_superseded_note_renders_only_when_present`,
+`test_supersede_subcommand_rewrites_in_place_and_verify_accepts`).
 
 ---
 
@@ -2623,6 +2695,17 @@ this closes in `references/lean/INDEX.md` or the next stage report — naming th
 `2026-08-01T104236Z-hyperlolipop` and its 835/0. Note `reports/_raw/` is gitignored, so a session id
 is a pointer to a host-local file; the durable form records the count and the host, not just the id.
 
+**Closed 2026-08-01, in the durable form the `Close by` specified.** The session file's numbers
+were re-verified first with this finding's own `Verify` command — `started 2026-08-01T10:42:36Z ·
+tiers ['unit', 'cpu', 'lean'] · sha eb558067 · dirty True · 835 passed · 0 failed · 23 probe
+tests` — and `references/lean/INDEX.md` now carries a *"Probe suite last verified green"* paragraph
+directly under the sentence that needed it (*"a failing probe is a fact about Lean having
+changed"*), recording the timestamp, host, tiers, tree sha, both counts and the 22-probes-plus-
+registry-check composition, with the reason the counts are written out: `reports/_raw/` is
+gitignored, so the session id alone is readable only on the producing host. `737ce03` is immutable
+and its disclaimer stands in history; the green it disclaimed is now credited where the probe
+contract is stated. The paragraph names this finding, so a future edition can trace why it exists.
+
 ---
 
 ### WR-43
@@ -2664,6 +2747,24 @@ print('laptop sessions with 689 passed:', hits)"
 — `tools/scoreboard.py` already holds every field the trailer needs. Failing that, a `commit-msg`
 hook check that the claimed totals match the named report's `tests.totals`, which would have caught
 all three instances of this class.
+
+**Closed 2026-08-01, both halves of the `Close by` rather than either.** Generation:
+`scoreboard.py trailer` prints the whole block from the report's own totals, and `emit` now ends by
+printing the same block (WR-22's closing paragraph has the shape). Enforcement:
+`.githooks/commit-msg` calls `scoreboard.py trailer-check`, which fires only when the commit
+STAGES the report its `Report:` trailer names — the exact shape of this defect — and then requires
+the message to state that report's passed count (and its failed count when non-zero) somewhere in
+the message. Deliberately lenient beyond that: the `Tests:` line may lead with the committing
+session's own counts, and a commit citing an unchanged report is never examined, so the S7b design
+commits (`737ce03`…`3605d52`, which name `reports/S8-M2-dataset.md` beside a 798-passed unit/cpu
+session) pass untouched. Replayed over the whole history: 13 commits staged the report their
+trailer names, `eb55806` alone flags — for exactly the 689-against-758 this finding records — and
+every honest commit passes. A mismatch exits 2 and prints the expected count; anything the check
+cannot judge (no `Tests:` line, no staged report, unparseable JSON, tooling failure) stays silent,
+so a false positive cannot block a commit. `eb55806` itself is immutable and stays wrong; the class
+is caught by construction from here on. Pinned by six unit tests in
+`tests/unit/test_harness_report.py` (`test_trailer_check_*`, `test_strip_commit_comments_*`,
+`test_render_trailer_*`).
 
 ---
 

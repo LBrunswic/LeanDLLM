@@ -1,8 +1,10 @@
 # S4 · M4 (tokenizer) — Layout codec, ms32k + ms16k retrained, legacy pinned
 
-**Status: green** · evidence_id `59c1f6bad931ee74` · git `8b91f1bb6291` (parent of the commit carrying this report)
+**Status: green** · evidence_id `96e5429ece8c47cb` · git `8b91f1bb6291` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
+
+> **Superseded by re-emission at `2bfe6c5`** — S5 retrained both tokenizer artifacts for span-alignment granularity and re-emitted this stage's report from the post-retrain suite in the same commit. The S4 stage commit 8b91f1b therefore carries the pre-retrain emission — evidence_id f58b07fd7b63826d, 537 passed, ms32k 4.2326 / ms16k 3.9370 — which describes artifacts that no longer exist; this file is the re-emission (561 passed, ms32k 4.0888 / ms16k 3.8206). Recorded 2026-08-01 by scoreboard.py supersede, for WORK_REVIEW WR-32.
 
 Plan item: Layout codec, ms32k + ms16k retrained, legacy pinned
 

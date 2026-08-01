@@ -30,6 +30,14 @@ SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # l
 citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
 `make lean-probes-force`.
 
+**Probe suite last verified green: 2026-08-01T10:42:36Z on `hyperlolipop`.** Session
+`2026-08-01T104236Z-hyperlolipop` (tiers unit, cpu, lean at `eb558067`-dirty): **835 passed ·
+0 failed**, including all **23** `tests/integration/test_int_lean_probes.py` tests then collected —
+the 22 probes plus the registry check. Recorded here with the count and host, not only the session
+id, because `reports/_raw/` is gitignored and a session id is a pointer readable only on the host
+that ran it (WORK_REVIEW WR-42 — `737ce03`'s trailer disclaims this run, which the tree's own raw
+log records).
+
 ## Notes
 
 ### K — kernel, type theory, sufficiency

@@ -29,7 +29,7 @@ GOLDEN = Path(__file__).resolve().parent.parent / "fixtures" / "batch_golden.npz
 
 
 @pytest.fixture(scope="module")
-def built(host_cfg):
+def built(host_cfg, artifact_sha):
     """The shard, the pools and the slot tokens — everything `golden_batch` needs, rebuilt."""
     import json
 
@@ -45,6 +45,7 @@ def built(host_cfg):
         if not p.is_file():
             pytest.fail(f"the `measure` tier needs {p}. A missing artifact for a SELECTED tier is "
                         "a session error, not a skip.")
+    artifact_sha(shard / "manifest.json")  # records/deps are attested by `corpus_paths`'s hashes
 
     types, _ = premise_universe(records, deps)
     text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
