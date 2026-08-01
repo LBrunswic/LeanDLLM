@@ -1,5 +1,5 @@
 {
- "n_probes": 26,
+ "n_probes": 29,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -85,6 +85,11 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "K-a-global-premise-is-polymorphic": {
+   "messages": [],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
   "K-decide-constant-use": {
    "messages": [
     {
@@ -110,6 +115,26 @@
     {
      "data": "scmd_probe_simp n_used=16\n    AddMonoid.toAddZeroClass\n    Eq\n    Eq.trans\n    HAdd.hAdd\n    Nat\n    Nat.instAddMonoid\n    OfNat.ofNat\n    True\n    add_zero\n    congrArg\n    congrFun'\n    eq_self\n    instAddNat\n    instHAdd\n    instOfNatNat\n    of_eq_true\nscmd_probe_exact n_used=2\n    Nat\n    Nat.add_comm",
      "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-hypothesis-universes-are-rigid": {
+   "messages": [
+    {
+     "data": "Type mismatch\n  p ?m.10\nhas type\n  ?m.9\nof sort `Type scmd_u` but is expected to have type\n  Type\nof sort `Type 1`",
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "K-mathlib-is-in-scope-so-admissibility-is-not-structural": {
+   "messages": [
+    {
+     "data": "Variable name `p` is not explicitly referenced.\n\nThe binding can be removed (if unused) or named `_` (if used implicitly).\n\nNote: This linter can be disabled with `set_option linter.unusedVariables false`",
+     "severity": "warning"
     }
    ],
    "n_sorries": 0,
@@ -401,6 +426,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "d4b4045f647d01fe15f728123a0196e7ac8f2cded1525a68e167e7065bd30653",
+ "registry_digest": "5565cce2bddcdbc5994f9b6f8372ba5b9bd4eb1123a5c7cc0f612b726c423dda",
  "schema": "lean_probes/1"
 }

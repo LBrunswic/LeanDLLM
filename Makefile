@@ -232,3 +232,11 @@ hyp-gate: ## S7b: bank coverage, the rung mix, and the Lp a binder rendering imp
 	$(PY) -m scmd.data.cli --pure hyp-gate \
 	  --records $$($(PY) -m scmd.lean.cli corpus-path extract --file records.jsonl) \
 	  --joint $$($(PY) -m scmd.data.cli data-path hyp --file joint.json)
+
+hypo-fixtures: ## S7b: emit tests/fixtures/hypo_sample.jsonl (the cpu tier's committed renderings)
+	$(PY) -m scmd.lean.cli hypo-fixtures
+
+report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
+	$(MAKE) report STAGE=S7b MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path hyp --file measurements.json) \
+	  GAPS=reports/gaps/S7b.json

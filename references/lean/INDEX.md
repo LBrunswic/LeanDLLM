@@ -39,6 +39,7 @@ citing it is now making a claim about a version nobody runs. Read the diff, fix 
 | [kernel-and-axioms](notes/kernel-and-axioms.md) | `verify.py`'s `axioms_ok`; `AMBIENT_V1.axioms` | `K-native-decide-axioms`, `K-sorry-axioms` |
 | [sufficiency-source-vs-kernel](notes/sufficiency-source-vs-kernel.md) | **R7**, §3's guarantee, R1/R3's reading | `K-print-axioms-is-not-a-constant-closure`, `K-theorem-values-are-opaque-by-default`, `K-elaborator-introduces-unwritten-constants` |
 | [ambient-reach](notes/ambient-reach.md) | §3's `A`; **R3**; `canon.py` | `K-default-simp-set-size`, `K-decide-constant-use` |
+| [hypothesis-style](notes/hypothesis-style.md) | **S7b's substrate** — `paraphrase`, §3's admissibility, R1 | `K-hypothesis-universes-are-rigid`, `K-a-global-premise-is-polymorphic`, `K-mathlib-is-in-scope-so-admissibility-is-not-structural` |
 
 ### E — environment and declarations
 
@@ -63,7 +64,7 @@ citing it is now making a claim about a version nobody runs. Read the diff, fix 
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
 
-## The six findings these passes produced
+## The eight findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe:
 
@@ -86,6 +87,15 @@ Facts nothing in the repo recorded before, each with its probe:
    re-printing in the ROOT scope is, because the printer's shortening is computed against the same
    scope that will parse the string back. 0.450 -> 0.807 standalone at no token cost, where
    `pp.fullNames` on top of it changes nothing (`pretty-printing`).
+
+7. **A hypothesis cannot be universe-polymorphic.** The same premise used at two universes in one
+   term is clean as a global constant and a type mismatch as a binder — a universe parameter is
+   rigid inside its own declaration. A target whose proof needs that cannot be written in
+   hypothesis style at all, and the rate is unmeasured (`hypothesis-style`).
+8. **Hypothesis-style does not make admissibility structural.** A proof can ignore every slot and
+   cite the global constant; the only complaint is an unused-variable warning. The slot's type has
+   to be elaborated, which needs `import Mathlib`, which is the same scope that makes every mathlib
+   lemma reachable by name. `verify.py`'s admissibility stage is not retired (`hypothesis-style`).
 
 Open questions, including the two that could change a shipped behaviour, are in
 [OPEN.md](OPEN.md).

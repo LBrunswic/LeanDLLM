@@ -530,6 +530,41 @@ PROBES: Final[tuple[Probe, ...]] = (
         observe="messages_no_pos",
     ),
     Probe(
+        id="K-hypothesis-universes-are-rigid",
+        note="hypothesis-style",
+        asks="Can a premise presented as a HYPOTHESIS be used at two different universes?",
+        source=(
+            "universe scmd_u\n"
+            "def scmd_probe_rigid (p : ∀ {α : Type scmd_u}, α → α) :\n"
+            "    (Nat → Nat) × (Type → Type) := (fun n => p n, fun t => p t)"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-a-global-premise-is-polymorphic",
+        note="hypothesis-style",
+        asks="…and does the same premise used as a GLOBAL constant manage it?",
+        source=(
+            "def scmd_probe_id {α : Type u} (a : α) : α := a\n"
+            "def scmd_probe_poly :\n"
+            "    (Nat → Nat) × (Type → Type) := (fun n => scmd_probe_id n, "
+            "fun t => scmd_probe_id t)"
+        ),
+        header="",
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-mathlib-is-in-scope-so-admissibility-is-not-structural",
+        note="hypothesis-style",
+        asks="With `import Mathlib` in scope, can a hypothesis-style proof ignore every slot?",
+        source=(
+            "theorem scmd_probe_bypass (p : ∀ (a b : Nat), a + b = b + a) (x y : Nat) :\n"
+            "    x + y = y + x := Nat.add_comm x y"
+        ),
+        observe="messages_no_pos",
+    ),
+
+    Probe(
         id="T-pp-sanitizes-shadowed-names-with-a-dagger",
         note="pretty-printing",
         asks="How is an inaccessible binder printed, and does turning sanitizing off give an ident?",

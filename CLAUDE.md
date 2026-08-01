@@ -81,8 +81,20 @@ express. `render_proof(ids, base_names, …)` already takes the name list as a p
 the principle *"I favor sound solutions"*: it is the only substrate under which `paraphrase` is
 sound, because the premise the verifier sees IS the one the model was shown. Substitute-back was
 rejected — minimal and M1-preserving, but the slot text and the substituted lemma differ
-syntactically and `rw` cares about form. Hypothesis-style also makes admissibility structural,
-retiring most of `verify.py` stage 1, and is C1 stated literally.
+syntactically and `rw` cares about form. It is C1 stated literally.
+
+**Two of the three properties it was chosen for do not survive contact with Lean, and both are now
+probed** (`references/lean/notes/hypothesis-style.md`). **It does NOT make admissibility
+structural** — the earlier claim that it retires most of `verify.py` stage 1 is withdrawn. A
+hypothesis-style proof can ignore every slot and cite the global constant, and the only complaint is
+an unused-variable warning: the slot's type has to be *elaborated*, which needs `import Mathlib`,
+which is the same scope that makes every mathlib lemma reachable by name. And **a hypothesis cannot
+be universe-polymorphic**: a universe parameter is rigid inside its own declaration, so the same
+premise used at two universes in one term is clean as a global constant and a type mismatch as a
+binder. A target whose gold proof needs that cannot be written in hypothesis style at all. **The
+rate is unmeasured and it is S7b's decisive open measurement** — the gold proofs re-elaborated
+against hypothesis-style targets, which is the check that would send the substrate back to
+substitute-back if it fails.
 
 **S7b IS NOW BLOCKED ON GAP-M2-006, AND IT IS NOT THE TOKEN BUDGET.** `Lp` was re-derived on node1:
 the hypothesis rendering clears the pre-registered 0.90 first at **Lp = 128** (0.9337 at ms16k,
