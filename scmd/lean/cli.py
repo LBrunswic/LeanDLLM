@@ -538,6 +538,43 @@ def cmd_hypo_bank(args: argparse.Namespace) -> int:
     return 0 if stats.n_failed == 0 else 1
 
 
+def cmd_hypo_fixtures(args: argparse.Namespace) -> int:
+    """Emit `tests/fixtures/hypo_sample.jsonl` — the `cpu` tier's committed hypothesis renderings.
+
+    Drawn from the real cited universe and rendered by the real ladder, so the fixture is a sample
+    of the artifact rather than a hand-written imitation of it. Small enough to read: the point is
+    that a reviewer can see what a `BASE` slot will actually say.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS, cited_premise_counts
+    from scmd.lean.hypo import render_chunk
+
+    paths, cfg = _paths(args)
+    deps = Path(args.deps) if args.deps else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    if not deps.is_file():
+        print(f"no deps at {deps}. Run `resolve-deps` first.", file=sys.stderr)
+        return 2
+    cited = cited_premise_counts(deps)
+    names = sorted(cited)
+    rng = random.Random(args.seed)
+    sample = sorted(rng.sample(names, min(args.n, len(names))))
+    with ReplSession(paths) as s:
+        rec = render_chunk(s, sample)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8") as fh:
+        for row in sorted(rec["rows"], key=lambda r: r["name"]):
+            row["cited"] = cited.get(row["name"], 0)
+            fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    print(f"{len(rec['rows'])}/{len(sample)} rendered -> {out}")
+    for row in rec["rows"][:3]:
+        print(f"  [{row['rung']}] {row['name']} : {row['hyp_type'][:110]}")
+    if rec["failed"]:
+        print(f"  {len(rec['failed'])} not rendered: "
+              f"{[f['name'] for f in rec['failed']][:5]}")
+    return 0
+
+
 def cmd_hypo_summary(args: argparse.Namespace) -> int:
     """Re-derive the hypothesis pass's figures from `hypo.jsonl`. No Lean toolchain."""
     from scmd.lean.corpus import ARTIFACT_DIRS
@@ -985,6 +1022,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="keep Lean's `[inst : …]` binder names instead of trying to drop them")
     hb.add_argument("--progress-every", type=int, default=10)
     hb.set_defaults(func=cmd_hypo_bank)
+
+    hf = sub.add_parser("hypo-fixtures", help="emit tests/fixtures/hypo_sample.jsonl (the cpu tier)")
+    hf.add_argument("--out", default="tests/fixtures/hypo_sample.jsonl")
+    hf.add_argument("-n", type=int, default=60)
+    hf.add_argument("--seed", type=int, default=17)
+    hf.add_argument("--deps", default="")
+    hf.set_defaults(func=cmd_hypo_fixtures)
 
     hs = sub.add_parser("hypo-summary", help="re-derive the S7b figures from hypo.jsonl")
     hs.add_argument("--out", default="", help="the dir holding hypo.jsonl")
