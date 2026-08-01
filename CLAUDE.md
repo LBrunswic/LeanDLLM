@@ -44,7 +44,7 @@ The durable half is `tests/unit/test_reports_gap_prose.py` — gap prose that re
 or a recall claim is checked against the measurement rows it sits beside, so the next half-updated
 series is a red test rather than a paragraph a later reader must be warned about. The rest are
 record-level: WR-22,
-WR-24, WR-25, WR-26, WR-29…WR-32, WR-36, WR-41…WR-43. Read it before claiming a
+WR-24, WR-25, WR-26, WR-29…WR-32, WR-36, WR-42, WR-43. Read it before claiming a
 stage, close findings in the commit that carries the evidence, and re-audit with the
 **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
 checks each `Close by` clause was really satisfied rather than merely claimed.

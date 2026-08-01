@@ -133,7 +133,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **CLOSED** (ledger re-derived from the shipped grid and propagated; pinned by `tests/unit/test_reports_gap_prose.py`) |
-| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
+| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **CLOSED** (`context-failed` terminal code + closed `REASON_CODES` set; denominator restated as 225,953; bank re-derives exactly) |
 | [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
 | [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
 | [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
@@ -2432,7 +2432,7 @@ and the ledger↔report equality check lands with WR-39.
 
 ### WR-41
 **The bank's published candidate denominator silently excludes 941 unlabelled failures.**
-· MINOR · S7 · OPEN
+· MINOR · S7 · **CLOSED** (2026-08-01)
 
 S7's own stated lesson, from `3698361`: every alternative in the battery ends `| sorry`, *"which also
 turns 'unproved' and 'did not elaborate' into a count (errors, sorries) instead of a match on Lean's
@@ -2495,6 +2495,34 @@ generated command, distinct from `ill-formed` and from `repl-error`), the denomi
 225,953 wherever it appears, and — the part that carries forward — the paraphrase driver asserting
 that every mutant's `reason` is a member of the code set, so an unlabelled outcome is a red test
 rather than a silent exclusion.
+
+**Closed 2026-08-01.** The bucket has its terminal code: `CONTEXT_FAILED = "context-failed"` in
+`scmd/data/nearmiss.py`, beside a closed `REASON_CODES` set of all eight outcomes. The contract is
+asserted at three layers — `NearMissVerdict.__post_init__` refuses a payload as a `reason`,
+`nearmiss_one` asserts membership on every row it emits (its context-failure row now writes the
+code with the payload in `detail`, and its exception path writes plain `repl-error` instead of
+`repl-error: <ExcName>`), and `terminal_reason` classifies at read time, grandfathering exactly the
+two legacy shapes the shipped bank contains and RAISING on anything else — so `summarise_bank`
+over a future artifact with an unnameable outcome is a crash, not a smaller denominator. The
+shipped bank re-derives exactly under the new classifier: 225,012 classified candidates + 941
+`context-failed` = 225,953 rows, accepted 128,911 over 45,300 premises unchanged, `reject_frac`
+0.4271 and every `by_reason` count identical, verified over the laptop's byte-identical copy of
+`nearmiss_v1/nearmiss.jsonl` (chunks 10,798 / not-ok 0, matching this finding's node1 Verify).
+`reject_frac` deliberately keeps its candidate denominator — a context failure is an attempt that
+produced no candidate, not a candidate that failed a side — and the restatement is in the prose
+that publishes it: `as_dict` now exposes `n_rows`, the `nearmiss.reject_frac` source states the
+full row count beside the candidate count, the `nearmiss.per_example` source derives its
+`ill-formed` share instead of hand-typing "22.4% of the 225,012", and GAP-M2-004's ledger `fix`
+reads *"50,388 of the artifact's 225,953 rows (22.3%)"* with the split stated. The ledger is
+propagated into the committed S7 `.json`; the two `225,012` strings still visible in the committed
+`.md` are measurement `source` prose from the node1 emission and will correct themselves on
+`make report-S7` there, since the emitter now derives them. New unit tests (4, in
+`test_data_nearmiss.py`) pin the code set, the two grandfathered shapes, the constructor assert
+and the read-time raise; the 14 REPL-backed integration tests still pass against the changed
+driver. **Carried forward, unbuilt:** `paraphrase.py` does not exist yet — when it is written it
+MUST reuse `REASON_CODES` (or its own closed set) and assert membership on every row it emits,
+exactly as `nearmiss_one` now does; the requirement is stated on `REASON_CODES`'s own docstring
+where the S7b author will read it.
 
 ---
 

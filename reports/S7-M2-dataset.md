@@ -1,6 +1,6 @@
 # S7 · M2 (dataset) — BM25 hard negatives, near-miss bank
 
-**Status: RED** · evidence_id `7b389718f22d2fe9` · git `86ec885c3c3e` (parent of the commit carrying this report)
+**Status: RED** · evidence_id `c194d50acbd22706` · git `86ec885c3c3e` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
