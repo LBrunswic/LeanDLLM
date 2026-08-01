@@ -175,3 +175,20 @@ report-S6: ## S6's evidence chain: both passes' measurements, the suite, the rep
 	  $$($(PY) -m scmd.data.cli data-path shards --file measurements.json) --out /tmp/s6_all.json
 	$(MAKE) report STAGE=S6 MODULE=M2 TIERS=unit,cpu,measure MEASUREMENTS=/tmp/s6_all.json \
 	  GAPS=reports/gaps/S6.json
+
+# ── S7 ───────────────────────────────────────────────────────────────────────────────────────────
+# Both read S2's `records.jsonl` and S3's `deps.jsonl`. `bm25` spawns no Lean; `nearmiss` is the one
+# M2 pass that must, because "not provably equal to the original" is a question only an elaborator
+# answers.
+bm25: ## S7: the k1/b sweep, the gold-vs-hard gap, and the exclusion gate. ~10 min, CPU
+	$(PY) -m scmd.data.cli bm25
+
+nearmiss: ## S7: the three-sidedly verified near-miss bank. WORKERS=12, resumable, hours
+	$(PY) -m scmd.data.cli nearmiss -w $(or $(WORKERS),12)
+
+report-S7: ## S7's evidence chain: both passes' measurements, the suite, the report
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $$($(PY) -m scmd.data.cli data-path bm25 --file measurements.json) \
+	  $$($(PY) -m scmd.data.cli data-path nearmiss --file measurements.json) --out /tmp/s7_all.json
+	$(MAKE) report STAGE=S7 MODULE=M2 TIERS=unit,cpu,lean,measure MEASUREMENTS=/tmp/s7_all.json \
+	  GAPS=reports/gaps/S7.json

@@ -1,0 +1,51 @@
+[
+  {
+    "blocks": [
+      "S8"
+    ],
+    "fix": "The largest single loss is `ill-formed`: 50,388 of 225,012 candidates (22.4%) died at side 1, before any mathematics was asked of them, which is the GENERATOR's fault and not mathlib's. `arg_swap` is the worst operator at 0.2913 yield against `drop_hypothesis`'s 0.7737, and its local text swap is the known-fragile one (it already refuses binder-crossing and negation cases; the remainder are precedence and notation). Fixing side-1 losses and adding families for the premises no operator currently touches are the two levers on (2). Shortfall (1) is not a defect to fix but a question about the criterion: the gate reads \u00a77.1's 'a true dependency, syntactically mutated' strictly, and under that reading a corpus a third of which has no dependency caps the achievable mean below 3 for the strict tier no matter what. Either the threshold moves against a measured ceiling, or the tier is allowed to draw near-misses from premises OUTSIDE the target's own dependency set \u2014 which is what S8's sampler would have to do anyway to fill 18 near-miss slots at K=64 from a mean of 2.6 dependencies. That is the user's call, pre-registered at 3 and reported at 1.776 rather than reinterpreted after the fact.",
+    "id": "GAP-M2-004",
+    "severity": "medium",
+    "state": "open-measured-at-S7",
+    "summary": "nearmiss.per_example is 1.776 against the pre-registered 3.0 \u2014 the gate FAILS and S7 is red on it. The number decomposes into two independent shortfalls and neither is the pass being too small: every one of the 87,373 cited theorems was attempted and 0 chunks failed. (1) STRUCTURAL: 31.91% of the 146,726 examples have no dependency at all, and \u00a77.1 defines a near-miss as a mutation of a true dependency, so those can never have one however large the bank grows; over the examples that do have a dependency the mean is 2.608. (2) COVERAGE: only 45,300 of 87,373 attempted premises (51.85%) yielded a surviving mutant, so about half the dependency slots point at a premise the eight operators cannot mutate. At full premise coverage the same yield gives about 3.43, so the gate is reachable \u2014 by widening the operators, not by running longer.",
+    "test": "scmd.data.cli nearmiss \u2014 nearmiss.per_example"
+  },
+  {
+    "blocks": [
+      "S8"
+    ],
+    "fix": "The rate is structural, not a tuning knob. `mutant_name` renames by mathlib's own convention when the operator has a word for the mutation (_le_ -> _lt_, _of_pos -> _of_nonneg, dropping the _of_<hyp> segment) and falls to the ladder otherwise \u2014 and two of the eight operators have no convention by construction (`off_by_one`, `operand_substitution`), while the rest fall through whenever the name does not contain a mappable word. Preferring un-suffixed mutants at sampling time cannot reach 7% from a bank that is 83% suffixed. The fix that closes the measurement is to stop deriving the mutant's name from the original at all: give it a name built on the pattern of a DIFFERENT real premise in the same namespace, which is free of the 'variant of X' signal entirely and still collides with nothing (the free-name check is unchanged). S8 owns it because S8 samples the slots; until then the tier is real but its difficulty is overstated by whatever a name classifier can take.",
+    "id": "GAP-M2-003",
+    "severity": "medium",
+    "state": "open-measured-at-S7",
+    "summary": "82.9% of verified near-miss mutants carry a DISAMBIGUATORS suffix ('  '' \u2082 \u2083 \u2084 _aux _left _right \u2026) against 7.44% of the 110,181 cited premises in mathlib itself \u2014 an 11x gap on a single trailing character. A model can classify a near-miss slot by its name without reading its type, which is the one thing \u00a77.1 built the tier to prevent: 'forces reading the type, not the shape'. Per suffix, mathlib's rates are ' 3.86%, _left 1.49%, _right 1.39%, \u2082 0.44%, everything else below 0.2%.",
+    "test": "scmd.data.cli nearmiss \u2014 nearmiss.primed_name_frac against mathlib_primed_frac"
+  },
+  {
+    "blocks": [],
+    "fix": "Not a defect in the ranking: the shape is a fact about the corpus, and \u00a77.1's own caution predicted the prose defaults would not transfer (no stopwords, no synonyms, no rhetorical repetition \u2014 a repeated symbol is a repeated occurrence of the same object, so saturating it is wrong). What is unmeasured is which end of the ranking the DISTRACTORS should be tuned for. mean-rank-of-true-deps is the objective the plan pre-registered and the only one available before a model exists, so it decides here and the head/tail disagreement is reported rather than used to re-pick after the fact (WR-20). S16's first pilot makes the real objective available \u2014 verified pass@1 with the tier in the mixture \u2014 and the sweep should be re-decided against it, with recall@10/@64 as the intermediate proxy if a full re-run is too expensive.",
+    "id": "GAP-M2-002",
+    "severity": "low",
+    "state": "open-measured-at-S7",
+    "summary": "The BM25 k1/b sweep has no interior optimum over the premise universe. `b` is capped at 1 by definition and the argmin sits there; `k1` has no ceiling and mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed \u2014 11,028 at k1=2, 10,311 at 6, 10,131 at 10, 10,001 at 20, each extension buying less than the last. The shipped k1=20 is the flattest point of a plateau, not a stationary point. Worse for the tier specifically: the pre-registered objective and the head of the ranking DISAGREE \u2014 recall@10 peaks at k1=3.0 (0.2211) and falls to 0.1965 at the selected k1=20, while mean rank keeps improving. Mean rank is dominated by the tail; `retrieval-hard` draws from the head.",
+    "test": "scmd.data.cli bm25 \u2014 bm25.grid, bm25.mean_rank_true_deps"
+  },
+  {
+    "blocks": [],
+    "closed_by": "The two split-fraction rows are no longer displayed against a target they are not judged against. `shard.temporal_test_frac` is report-only with its FILE basis stated (the split holds out 5% of files, 360 of 7,204 = 4.997%, which is 3.04% of declarations \u2014 a defensible construction that was reported against the wrong denominator). `shard.novel_premises_test_frac` IS constructed on declarations, so it is judged there against `[S6.thresholds].novel_premises_test_frac = 0.05 +/- 0.005`, pre-registered rather than a literal in the emitter, and the verdict is computed. `tests/unit/test_data_build_rows.py` pins both halves plus the general form \u2014 no row may carry a numeric target it is not judged against \u2014 and re-derives S6's own figures from the committed SUMMARY.json.",
+    "id": "WR-27",
+    "severity": "major",
+    "state": "closed-at-S7",
+    "summary": "Two S6 split-fraction rows carried a numeric target and a tolerance glyph and passed five arguments to a row builder whose sixth is the verdict, so neither was compared to anything: shard.temporal_test_frac rendered `pass` at 0.030427 against a displayed 0.05, 39% below it, and the 0.05 appeared nowhere in gates.toml.",
+    "test": "tests/unit/test_data_build_rows.py"
+  },
+  {
+    "blocks": [],
+    "closed_by": "The row now reads `Lp=64` (the geometry constant, since the build's detail dict carries no `lp` key and never did) and states its own denominator: 7,845 truncated slot WRITES over 474,740 dep-set memberships = 1.65%. The two other populations are named beside it rather than one of them being hand-typed next to a count of the other \u2014 `premise.under_lp_frac` 0.928 over 100,853 DISTINCT premises (7.2% not fitting) and `premise.under_lp_weighted_ms16k` 0.965 citation-weighted (3.5%).",
+    "id": "WR-28",
+    "severity": "minor",
+    "state": "closed-at-S7",
+    "summary": "`shard.premise_truncated` interpolated a missing `detail['lp']` and so read 'premise slots cut at Lp=.', and paired a per-citation count (7,845) with a hand-typed 7.2% that is a fraction of a different population.",
+    "test": "tests/unit/test_data_build_rows.py"
+  }
+]

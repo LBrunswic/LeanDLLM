@@ -1,9 +1,14 @@
-"""`python -m scmd.data.cli` — the corpus build and the figures S6 gates on.
+"""`python -m scmd.data.cli` — the corpus build and the figures S6 and S7 gate on.
 
     python -m scmd.data.cli f2-gate        # premise.under_lp_frac: does `name : type` fit Lp=32?
+    python -m scmd.data.cli build          # S6: records + deps -> shards, splits, every S6 gate
+    python -m scmd.data.cli bm25           # S7: the k1/b sweep and the discriminability gap
+    python -m scmd.data.cli nearmiss       # S7: the three-sidedly verified near-miss bank
 
-Reads S2's `records.jsonl` and S3's `deps.jsonl` and spawns no Lean: every question here is about
-text two earlier passes already wrote down.
+Every pass reads S2's `records.jsonl` and S3's `deps.jsonl`. All but `nearmiss` spawn no Lean:
+their questions are about text two earlier passes already wrote down. `nearmiss` is the exception
+and cannot be otherwise — "not provably equal to the original" is a question only an elaborator
+answers — so it asks `scmd.lean.pool` for sessions and remains the only M2 pass with a `lean` tier.
 """
 
 from __future__ import annotations
@@ -21,9 +26,13 @@ from scmd.common.schemas import LP
 #: Where M2's measurement passes write, under `$data_root/`. One definition — the WR-21 lesson.
 DATA_SUBDIR = "data"
 F2_DIR = "f2_v1"
+BM25_DIR = "bm25_v1"
+NEARMISS_DIR = "nearmiss_v1"
 #: the build writes under `$data_root/shards/`, not `$data_root/data/` — it is an artifact, not a
 #: measurement pass. `data-path` resolves both so the Makefile spells neither.
-MEASURE_DIRS = {"f2": F2_DIR}
+ASSEMBLE_DIR = "assemble_v1"
+MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
+                "assemble": ASSEMBLE_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:
@@ -209,6 +218,723 @@ def f2_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
     return out
 
 
+# ══ S7 — the two distractor tiers ════════════════════════════════════════════════════════════════
+def _corpus_inputs(args: argparse.Namespace) -> tuple[Any, Path, Path]:
+    """`(host config, records.jsonl, deps.jsonl)`, or a `SystemExit` naming what is missing."""
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    cfg = load_host_config(args.host or None)
+    corpus = Path(cfg.corpus_root)
+    records = Path(args.records) if args.records else \
+        corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
+    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    for p in (records, deps):
+        if not p.is_file():
+            raise SystemExit(f"missing input: {p}")
+    return cfg, records, deps
+
+
+def _bm25_queries(deps_path: Path, statements: dict[str, str], *, n: int, seed: int) -> list[Any]:
+    """`n` (target, statement, gold deps) rows, sampled from the declarations that HAVE deps.
+
+    Sampled and not exhaustive: the sweep scores every premise against every query at every point of
+    a 25-cell grid, and 182,904 declarations times 25 is a pass nobody would re-run. Seeded through
+    `scmd.common.rng` so the committed `bm25.k1` is a property of the corpus and not of a draw.
+
+    Targets with no dependency are excluded because mean-rank-of-true-deps is undefined for them —
+    they are 25.8% of mathlib [m] and would otherwise silently shrink the effective sample.
+
+    `statements` MUST BE KEYED BY TARGET, NOT BY PREMISE. Passing the premise universe here selects
+    only the targets that some dependency set happens to cite — 66,880 of the corpus's 160,654 —
+    and those are the better-connected lemmas by construction, so every figure below would be
+    measured on a subsample biased toward exactly the theorems a lexical retriever finds easiest.
+    The same mistake cost the `retrieval-hard` tier 58% of its coverage in `_hard_lists` before it
+    was caught; it is one call site apart and the same one line.
+    """
+    import json
+
+    from scmd.common.rng import numpy_generator, stream_seed
+
+    rows: list[tuple[str, str, list[str]]] = []
+    with deps_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            for r in (json.loads(line).get("decls") or ()):
+                name, ds = r["full_name"], (r.get("deps") or [])
+                if ds and name in statements:
+                    rows.append((name, statements[name], ds))
+    rows.sort()
+    if len(rows) <= n:
+        return rows
+    rng = numpy_generator(stream_seed(seed, "bm25/queries"))
+    idx = rng.choice(len(rows), size=n, replace=False)
+    return [rows[int(i)] for i in sorted(idx)]
+
+
+def cmd_bm25(args: argparse.Namespace) -> int:
+    """§7.1's `retrieval-hard` tier: the `k1`/`b` sweep, the gap, and the exclusion postcondition."""
+    from scmd.data.bm25 import (Bm25Params, best_cell, bruteforce_max_abs_err, build_index,
+                                discriminability, sweep)
+    from scmd.data.premise import SOURCE, render_premise
+
+    cfg, records, deps = _corpus_inputs(args)
+    t0 = time.time()
+    types, cited = premise_universe(records, deps)
+    premise_text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
+                    for n, (pp, src) in types.items()}
+    print(f"premise universe: {len(premise_text)} documents", file=sys.stderr, flush=True)
+    ix = build_index(premise_text)
+    print(f"index: {ix.as_dict()}", file=sys.stderr, flush=True)
+
+    # The query statements are rendered EXACTLY as the premises are, because a retrieval tier scored
+    # on a rendering the corpus does not carry measures a different corpus. `build.target_text` is
+    # the same call, so `TARGET` and `BASE` stay one language here too.
+    # The QUERY side is keyed by target, the DOCUMENT side by premise. Two different populations,
+    # and conflating them is what biased the first measurement — see `_bm25_queries`.
+    target_text_by_decl = _target_texts(records, _decls_with_deps(deps))
+    queries = _bm25_queries(deps, target_text_by_decl, n=args.queries, seed=args.seed)
+    print(f"queries: {len(queries)} targets with >= 1 dependency, drawn from "
+          f"{len(target_text_by_decl)} with a rendered statement", file=sys.stderr, flush=True)
+
+    cells = sweep(ix, queries[:args.sweep_queries])
+    best = best_cell(cells)
+    p = Bm25Params(k1=best.k1, b=best.b)
+    d = discriminability(ix, queries, params=p, hard_k=args.hard_k, seed=args.seed)
+    bf_err, bf_n = bruteforce_max_abs_err(ix, queries[:args.bruteforce_queries], params=p,
+                                          seed=args.seed)
+    # The DEFAULT cell too, so "we re-tuned" is a comparison rather than a claim (§7.1's caution).
+    default = next((c for c in cells if (c.k1, c.b) == (1.2, 0.75)), best)
+    d_default = discriminability(ix, queries, params=Bm25Params(), hard_k=args.hard_k,
+                                 seed=args.seed)
+
+    detail: dict[str, Any] = {
+        "host": cfg.name, "index": ix.as_dict(), "n_queries": len(queries),
+        "n_eligible_targets": len(target_text_by_decl),
+        "n_sweep_queries": min(args.sweep_queries, len(queries)), "hard_k": args.hard_k,
+        "seed": args.seed, "best": best.as_dict(n_docs=ix.n_docs),
+        "default": default.as_dict(n_docs=ix.n_docs),
+        "grid": [c.as_dict(n_docs=ix.n_docs) for c in cells],
+        "discriminability": d.as_dict(), "discriminability_default": d_default.as_dict(),
+        "bruteforce_max_abs_err": bf_err, "bruteforce_pairs": bf_n,
+        "wall_s": round(time.time() - t0, 1),
+    }
+    ms = bm25_measurements(detail, _gate_thresholds("S7"))
+    return _emit(ms, detail, args.out or measure_dir("bm25", cfg.data_root))
+
+
+def bm25_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    b, d, dd = detail["best"], detail["discriminability"], detail["discriminability_default"]
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    n_docs = detail["index"]["n_docs"]
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    tol = float(gate["bm25_vs_bruteforce_tol"])
+    err = float(detail["bruteforce_max_abs_err"])
+    lo = float(gate["hard_over_random_min"])
+    return [
+        row("bm25.k1", b["k1"], "—", "swept",
+            f"chosen by mean-rank-of-true-deps over a {len(detail['grid'])}-cell grid{on}, "
+            f"{detail['n_sweep_queries']} query targets against {n_docs} premises. §7.1 asks for "
+            "`k1`/`b` to be re-tuned or at minimum reported, because the defaults are tuned for "
+            f"prose. The prose default (1.2, 0.75) scores {detail['default']['mean_rank']}"),
+        row("bm25.b", b["b"], "—", "swept",
+            f"the same sweep. `b` is length normalisation, and `b = 0` turns it off: Lean "
+            "signatures vary in length for reasons (instance binders, universe levels) that say "
+            "nothing about how much a statement is about the query"),
+        row("bm25.mean_rank_true_deps", b["mean_rank"], "—", "report-only",
+            f"mean rank of the {b['n_ranked']} true dependencies of {detail['n_sweep_queries']} "
+            f"targets, over {n_docs} premises — a uniform ranker would score {n_docs / 2:.0f}. "
+            f"median {b['median_rank']}, recall@10 {b['recall_at_10']}, "
+            f"recall@64 (= K_MAX) {b['recall_at_64']}. This is not a gate: it measures whether the "
+            "ranking is ABOUT the query, which is what makes 'top-scoring non-dependency' mean "
+            "anything"),
+        row("bm25.discriminability_gap", round(d["gap"], 4), "—", "report-only",
+            f"gold premises score {d['gold_mean']} against {d['hard_mean']} for the top "
+            f"{detail['hard_k']} hard negatives, over {d['n_targets']} targets. A LARGE gap is "
+            "R2's signature — the tier is lexically filterable and a model can reach the right "
+            "slot without reading a type. `discriminability_gap_report_only = true`: there is no "
+            "threshold at which this becomes a pass before the model exists, and the point is that "
+            f"it is visible per commit. At the prose default it is {dd['gap']:.4f}"),
+        row("bm25.hard_over_random", round(d["hard_over_random"], 4), lo, ">",
+            f"hard negatives score {d['hard_mean']} against {d['random_mean']} for uniform draws "
+            "at the same seed. The direction the tier exists for: if the top-scoring "
+            "non-dependencies do not outscore a uniform draw, `retrieval-hard` is not hard",
+            d["hard_over_random"] > lo),
+        row("bm25.gold_in_hard_negatives", d["n_gold_in_hard"],
+            int(gate["gold_in_hard_negatives_max"]), "== 0",
+            f"gold dependencies appearing in a hard-negative list, over all {d['n_targets']} rows "
+            f"and {d['n_hard']} drawn negatives. Excluded documents are set to -inf BEFORE the "
+            "selection rather than filtered after it, so this is structural; the number exists "
+            "because the gate is about the rows, not about the function",
+            d["n_gold_in_hard"] <= int(gate["gold_in_hard_negatives_max"])),
+        row("bm25.bruteforce_max_abs_err", err, tol, "<=",
+            f"max |indexed - brute force| over {detail['bruteforce_pairs']} (query, document) "
+            "pairs stratified across the gold premises, the top of the ranking and uniform draws. "
+            "`brute_force_score` recomputes from raw term lists with no index and no accumulation "
+            "order a textbook would not have",
+            err <= tol),
+        row("bm25.negative_idf_terms", detail["index"]["negative_idf_terms"], "—", "report-only",
+            f"of {detail['index']['n_terms']} distinct terms, the number the UNCLAMPED "
+            "Robertson-Sparck-Jones idf would score below zero — i.e. that a document would be "
+            "PENALISED for containing. Over prose this is a stopword rounding error; over Lean "
+            "signatures it is `:`, `(`, `→` and the type-class preamble. The shipped scheme is "
+            "Lucene's `ln(1 + x)`, which is strictly positive"),
+        row("bm25.grid", json.dumps({f"{c['k1']}/{c['b']}": c["mean_rank"]
+                                     for c in detail["grid"]}), "—", "report-only",
+            "mean rank of the true deps at every swept point. §7.1 asks for the sweep to be "
+            "reported, not just its argmin"),
+    ]
+
+
+def cmd_nearmiss(args: argparse.Namespace) -> int:
+    """§7.1's `near-miss` tier: the bank, three-sidedly REPL-verified, and what it covers."""
+    from scmd.data.nearmiss import (BANK_CHUNK, OPERATORS, build_bank, load_bank,
+                                    nearmiss_targets, per_example_availability, summarise_bank)
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.repl import LeanPaths
+    from scmd.tok.corpus import load_deps
+
+    cfg, records, deps = _corpus_inputs(args)
+    names = Path(args.env_names) if args.env_names else \
+        Path(cfg.data_root) / "lean" / "env_names_v1.tsv"
+    if not names.is_file():
+        raise SystemExit(f"no name table at {names}. Run `python -m scmd.lean.cli env-names`.")
+    universe = NameUniverse.load(names)
+    out_dir = Path(args.out) if args.out else measure_dir("nearmiss", cfg.data_root)
+
+    t0 = time.time()
+    targets, coverage = nearmiss_targets(records, deps, theorems=universe.theorems,
+                                         top_cited=args.top_cited)
+    n = sum(len(v) for v in targets.values())
+    print(f"targets: {n} premise(s) over {len(targets)} module(s); "
+          f"membership coverage {coverage['membership_coverage']}", file=sys.stderr, flush=True)
+    stats_run = build_bank(LeanPaths.from_host(cfg), out_dir, universe, targets=targets,
+                           mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                           limit=args.limit, resume=not args.no_resume,
+                           max_per_op=args.max_per_op, chunk=args.chunk or BANK_CHUNK,
+                           on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+    (out_dir / "RUN.json").write_text(json.dumps(stats_run.as_dict(), indent=2, sort_keys=True)
+                                      + "\n", encoding="utf-8")
+
+    st = summarise_bank(out_dir / "nearmiss.jsonl")
+    bank = load_bank(out_dir / "nearmiss.jsonl")
+    # PER EXAMPLE means per SHARD ROW, not per declaration. S6 emitted 160,654 of 182,904 — the
+    # 22,250 it dropped are not examples, and counting them would report the availability of a
+    # corpus no trainer opens. The shard is read when it exists and the declaration set falls back
+    # to `deps.jsonl` when it does not, with which one was used recorded.
+    deps_by_decl = load_deps(deps)
+    basis = "deps.jsonl declarations"
+    shard_dir = measure_dir("shards", cfg.data_root)
+    decls_file = shard_dir / "decls.txt"
+    if decls_file.is_file():
+        emitted = set(decls_file.read_text(encoding="utf-8").split("\n")[:-1])
+        deps_by_decl = {k: v for k, v in deps_by_decl.items() if k in emitted}
+        basis = f"the {len(deps_by_decl)} declarations in {shard_dir.name}"
+    avail = per_example_availability(deps_by_decl, bank)
+    avail["basis"] = basis
+    # mathlib's OWN rate for the SAME suffix set, so `primed_name_frac` is compared to the corpus
+    # rather than to an intuition about what looks synthetic. Counting only `'` on the mathlib side
+    # while the mutant side counts every `DISAMBIGUATORS` rung would compare two different things
+    # and make the tier look more distinctive than it is.
+    from scmd.data.nearmiss import DISAMBIGUATORS
+    sfx = tuple(s for s in DISAMBIGUATORS if s)
+    prim = sum(1 for f in targets.values() for r in f
+               if r["full_name"].rsplit(".", 1)[-1].endswith(sfx))
+    detail: dict[str, Any] = {
+        "host": cfg.name, "out": str(out_dir), "n_target_premises": n,
+        "n_target_modules": len(targets), "operators": list(OPERATORS),
+        "max_per_op": args.max_per_op, "chunk": args.chunk or BANK_CHUNK,
+        "bank": st.as_dict(), "availability": avail, "n_banked_premises": len(bank),
+        "coverage": coverage, "mathlib_primed_frac": round(prim / n, 4) if n else 0.0,
+        "run": stats_run.as_dict(), "wall_s": round(time.time() - t0, 1),
+    }
+    ms = nearmiss_measurements(detail, _gate_thresholds("S7"))
+    return _emit(ms, detail, out_dir)
+
+
+def _ceiling(a: dict[str, Any], b: dict[str, Any]) -> float:
+    """What `per_example` would be at FULL premise coverage, same yield, same corpus.
+
+    Not a projection of a future run — the corpus terms are measured and only the coverage term is
+    moved to 1. It exists so a failing gate says which lever reaches it: growing the pass cannot,
+    because every cited theorem was already attempted; widening the operators can, because half the
+    attempted premises produced no surviving mutant at all.
+    """
+    cov = float(b.get("premise_coverage") or 0.0)
+    if cov <= 0:
+        return 0.0
+    return float(a["mean"]) / cov
+
+
+def nearmiss_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    b, a, c = detail["bank"], detail["availability"], detail["coverage"]
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    want = float(gate["nearmiss_per_example_min"])
+    per_op = ", ".join(f"{k} {v['accepted']}/{v['attempted']} ({v['yield']})"
+                       for k, v in sorted(b["by_op"].items()))
+    reasons = ", ".join(f"{k} {v}" for k, v in b["by_reason"].items())
+    return [
+        row("nearmiss.per_example", a["mean"], want, ">=",
+            f"mean verified near-misses available to a training example{on}: mutations of ITS OWN "
+            f"dependencies, over {a['n_examples']} examples ({a.get('basis', '')}). "
+            f"median {a['median']}, {a['frac_at_least_3']} have at least 3, "
+            f"{a['frac_with_none']} have NONE. "
+            f"WHERE THE SHORTFALL IS, because the number alone does not say: "
+            f"{a['zero_dep_frac']} of examples have no dependency at all and can never have a "
+            "near-miss however large the bank grows — the tier is defined as a mutation of a true "
+            f"dependency. Over the examples that DO have one the mean is {a['mean_with_deps']}. "
+            f"The other lever is premise coverage: {b['n_premises_covered']} of "
+            f"{b['n_premises']} attempted premises ({b['premise_coverage']}) yielded at least one "
+            f"surviving mutant, so roughly half the dependency slots point at a premise the bank "
+            f"cannot mutate. At full premise coverage the same yield would give about "
+            f"{_ceiling(a, b):.2f} — i.e. the gate is reachable by widening the OPERATORS, not by "
+            "growing the pass, and 22.4% of the 225,012 candidates died `ill-formed` before any "
+            "mathematics was asked of them",
+            a["mean"] >= want),
+        row("nearmiss.per_example_with_deps", a["mean_with_deps"], "—", "report-only",
+            f"the same mean over only the {round((1 - a['zero_dep_frac']) * a['n_examples'])} "
+            "examples that have at least one dependency. Reported beside the gated figure because "
+            "the two answer different questions: this one measures the BANK, and the gated one "
+            "measures the bank against a corpus a third of which has nothing to mutate"),
+        row("nearmiss.reject_frac", b["reject_frac"], "—", "report-only",
+            f"{b['attempted'] - b['accepted']} of {b['attempted']} candidate mutants failed at "
+            f"least one of the three sides. Outcomes: {reasons}. A bounded battery makes this a "
+            "one-sided error in the safe direction — a mutant that IS equivalent but that the "
+            "battery cannot see survives, so the bound inflates the bank rather than corrupting "
+            "the corpus"),
+        row("nearmiss.per_operator_yield", json.dumps(
+            {k: v["yield"] for k, v in sorted(b["by_op"].items())}), "—", "report-only",
+            f"§7.1 names four mutation families and this pass runs {len(detail['operators'])}; a "
+            f"single yield would hide a family that never produces a surviving mutant. {per_op}"),
+        row("nearmiss.premise_coverage", b["premise_coverage"], "—", "report-only",
+            f"{b['n_premises_covered']} of {b['n_premises']} premises attempted have at least one "
+            f"verified near-miss. {b['n_context_failed']} premises had a file context that did not "
+            "elaborate — an S2/S3 fact about the file, counted outside `attempted` rather than "
+            "charged to a mutation"),
+        row("nearmiss.three_sided_frac", round(
+            b["by_reason"].get("ok", 0) / b["accepted"], 4) if b["accepted"] else 0.0,
+            "—", "report-only",
+            f"of {b['accepted']} accepted mutants, the fraction side 3 actually returned a verdict "
+            f"on. THE REST SPLIT TWO WAYS AND THE SPLIT MATTERS: {b['n_eq_na_unchanged']} left the "
+            "conclusion unchanged, so side 3 is `X ↔ X` and vacuous BY CONSTRUCTION — that is the "
+            f"whole binder-mutation family and it is fine. The other {b['n_eq_na_undecided']} "
+            "DID change their conclusion, side 3 was posed, and the equivalence goal itself failed "
+            "to elaborate: undecided, not not-applicable, and weaker evidence than either. Both "
+            "were stored under one reason string until a test asserted `ok-eq-na` implied an "
+            "unchanged conclusion and found the ones where it did not"),
+        row("nearmiss.primed_name_frac", b["primed_frac"], "—", "report-only",
+            f"mutants whose name fell back to a prime, against mathlib's own primed-name rate of "
+            f"{detail['mathlib_primed_frac']} over the same premises. A tier where every slot ends "
+            "in `'` is one a model filters on a single character; the per-operator renaming exists "
+            "to keep this near the corpus's own rate"),
+        row("nearmiss.bank_size", detail["n_banked_premises"], "—", "report-only",
+            f"premises with at least one verified near-miss, of {detail['n_target_premises']} "
+            f"cited THEOREMS over {detail['n_target_modules']} modules. Definitions are excluded: "
+            "they are cited and occupy slots, but a mutated `def` is not a mutated fact and side 1 "
+            "rejects every one of them"),
+        row("nearmiss.membership_coverage", c["membership_coverage"], "—", "report-only",
+            f"the fraction of the corpus's {c['n_memberships']} dep-set MEMBERSHIPS whose premise "
+            f"is in this pass's population — {c['n_selected']} of {c['n_cited']} cited names. "
+            + (f"Capped at the {c['top_cited']} most-cited; the cap is reported rather than left "
+               "to be inferred from the bank's size. " if c["top_cited"] else
+               "No citation cap: every cited theorem with a source record is in. ")
+            + f"The ceiling is {c['theorem_membership_frac']} either way, because that is the "
+              "share of citations that go to THEOREMS — the rest are definitions, which have no "
+              "near-miss"),
+        row("nearmiss.repl_commands", b["n_commands"], "—", "report-only",
+            f"REPL commands over the pass, {b['repl_seconds']} s of elaboration in "
+            f"{detail['run'].get('wall_s', 0)} s wall at {detail['run'].get('pool', {}).get('n_workers', '?')} "
+            "workers. Each mutant costs up to three: well-formed, not provable, not equivalent"),
+    ]
+
+
+# ══ S8 — the per-epoch assembler ═════════════════════════════════════════════════════════════════
+def cmd_assemble(args: argparse.Namespace) -> int:
+    """§7 step 5 over the real shard: slot uniformity, the `K` draw, and dataloader throughput."""
+    from scmd.data.assemble import gold_slot_histogram
+    from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
+    from scmd.data.distractors import PremisePools
+    from scmd.data.premise import SOURCE, render_premise
+    from scmd.data.shard import ShardReader
+    from scmd.tok.corpus import load_deps
+
+    cfg, records, deps_path = _corpus_inputs(args)
+    shard_dir = measure_dir("shards", cfg.data_root)
+    if not (shard_dir / "manifest.json").is_file():
+        raise SystemExit(f"no shard at {shard_dir}; run `make shards` first")
+
+    t0 = time.time()
+    types, _cited = premise_universe(records, deps_path)
+    premise_text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
+                    for n, (pp, src) in types.items()}
+    module_of = _modules_of(records, set(premise_text))
+    bank: dict[str, Any] = {}
+    bank_path = measure_dir("nearmiss", cfg.data_root) / "nearmiss.jsonl"
+    if bank_path.is_file():
+        from scmd.data.nearmiss import load_bank
+        bank = load_bank(bank_path)
+    print(f"universe {len(premise_text)}; bank {len(bank)} premises", file=sys.stderr, flush=True)
+
+    pools = PremisePools.build(module_of, bank=bank)
+    if args.pure:
+        from scmd.tok.pure import PureTokenizer
+        tok = PureTokenizer.from_artifact(args.which)
+    else:
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(args.which)
+    slot_tokens = build_slot_tokens(premise_text, tok, bank=bank)
+    print(f"slot tokens {len(slot_tokens)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
+
+    reader = ShardReader(shard_dir)
+    deps_by_decl = load_deps(deps_path)
+    n = min(args.examples, len(reader))
+    examples = [{**reader.example(i), "deps": list(deps_by_decl.get(reader.decls[i], ()))}
+                for i in range(n)]
+
+    # The BM25 hard-negative lists, for the sampled targets only. Building them for all 160,654
+    # would be ~80 minutes of scoring; the plan puts that ONCE beside the shard rather than in a
+    # measurement pass, and the sample is what this pass is about.
+    out_dir = Path(args.out) if args.out else measure_dir("assemble", cfg.data_root)
+    query_text = _target_texts(records, {ex["decl"] for ex in examples})
+    n_no_query = sum(1 for ex in examples if ex["decl"] not in query_text)
+    print(f"targets with a statement to query by: {len(query_text)} of {len(examples)}",
+          file=sys.stderr, flush=True)
+    hard_by_decl = (_hard_lists(premise_text, examples, k=args.hard_k, query_text=query_text,
+                                cache=out_dir / "hard_negatives.json")
+                    if args.hard_k else {})
+    n_no_hard = sum(1 for v in hard_by_decl.values() if not v)
+
+    hists = {}
+    for progress in (0.0, 1.0):
+        h = gold_slot_histogram(examples, pools=pools, slot_tokens=slot_tokens,
+                                vocab_size=reader.manifest.geometry.vocab_size,
+                                hard_by_decl=hard_by_decl, progress=progress, seed=args.seed)
+        hists[str(progress)] = h.as_dict()
+
+    # PURITY, on the artifact rather than on a fixture: epoch 37 built alone must equal epoch 37
+    # built after 0..36. The gate names this and it is the one property a dataloader can silently
+    # break by threading a stream through a worker.
+    ds = ScmdDataset(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_decl,
+                     hard_by_decl=hard_by_decl, spec=EpochSpec(args.seed, 37))
+    alone = [ds[i].names for i in range(200)]
+    for e in range(37):
+        d_e = ds.epoch(e)
+        [d_e[i] for i in range(20)]
+    in_seq = [ds[i].names for i in range(200)]
+    pure = alone == in_seq
+
+    rate = _dataloader_rate(ds, batch=args.batch, n=args.throughput_examples,
+                            workers=args.workers)
+
+    # `batch_golden.npz`, S8's committed artifact. Every property this module has is a property of
+    # an ARRAY, and an array is the one thing a test can compare exactly — the golden file catches
+    # a change and the arithmetic tests beside it say whether the change was right.
+    from scmd.data.dataset import golden_batch, write_golden
+    gpath = repo_root() / "tests" / "fixtures" / "batch_golden.npz"
+    gb = golden_batch(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_decl,
+                      hard_by_decl=hard_by_decl)
+    write_golden(gpath, gb)
+    print(f"golden batch -> {gpath} ({gpath.stat().st_size / 1024:.0f} KB)",
+          file=sys.stderr, flush=True)
+
+    detail: dict[str, Any] = {
+        "host": cfg.name, "n_examples": n, "n_universe": len(premise_text),
+        "n_bank": len(bank), "seed": args.seed, "which": args.which,
+        "hist": hists, "epoch37_pure": pure, "throughput": rate,
+        "batch": args.batch, "hard_k": args.hard_k,
+        "n_no_query": n_no_query, "n_no_hard": n_no_hard,
+        "golden_sha": __import__("scmd.common.ids", fromlist=["x"]).sha256_file(gpath)[:16],
+        "wall_s": round(time.time() - t0, 1),
+    }
+    ms = assemble_measurements(detail, _gate_thresholds("S8"))
+    return _emit(ms, detail, out_dir)
+
+
+def _modules_of(records_path: Path, wanted: set[str]) -> dict[str, str]:
+    """`premise -> defining module`, for the `sibling` tier. One pass, no Lean."""
+    out: dict[str, str] = {}
+    with records_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            mod = rec.get("module") or ""
+            for d in (rec.get("decls") or ()):
+                name = d.get("full_name")
+                if name in wanted and name not in out:
+                    out[name] = d.get("module") or mod
+    # A premise with no record still needs a module key or `siblings_of` would drop it silently.
+    for n in wanted - set(out):
+        out[n] = n.rpartition(".")[0] or "?"
+    return out
+
+
+def _decls_with_deps(deps_path: Path) -> set[str]:
+    """Every declaration whose dependency set is non-empty. The BM25 sweep's eligible targets."""
+    out: set[str] = set()
+    with deps_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            for r in (json.loads(line).get("decls") or ()):
+                if r.get("deps"):
+                    out.add(r["full_name"])
+    return out
+
+
+def _target_texts(records_path: Path, wanted: set[str]) -> dict[str, str]:
+    """`declaration -> its own rendered statement`, for every TARGET the shard carries.
+
+    THE QUERY IS THE TARGET'S STATEMENT AND NOT A LOOKUP IN THE PREMISE UNIVERSE. The first version
+    of this pass took the BM25 query from `premise_text`, which is keyed by the names some dep set
+    CITES — so a target no theorem cites had no query, got no `retrieval-hard` negatives, and its
+    shortfall was silently redistributed to the easier tiers. Measured: the cache held 66,880 lists
+    for 160,654 examples, so **58% of training examples lost the tier entirely** and nothing said
+    so. The two populations are different by construction (a target need not be a premise), and the
+    rendering is `build.target_text` either way, so `TARGET` and `BASE` stay one language.
+    """
+    from scmd.data.build import target_text
+
+    out: dict[str, str] = {}
+    with records_path.open(encoding="utf-8") as fh:
+        for line in fh:
+            for d in (json.loads(line).get("decls") or ()):
+                name = d.get("full_name")
+                if name in wanted and name not in out:
+                    out[name] = target_text(d)
+    return out
+
+
+def _hard_lists(premise_text: dict[str, str], examples: list[dict[str, Any]],
+                *, k: int, query_text: dict[str, str] | None = None,
+                cache: Path | None = None) -> dict[str, list[str]]:
+    """Top-`k` BM25 non-dependencies per target. S7's tier, precomputed ONCE as §7 intends.
+
+    CACHED ON DISK, because that is what "once" means. The lists are a deterministic function of the
+    premise universe, the shipped `(k1, b)` and each target's gold set — nothing per epoch and
+    nothing per seed — and computing them costs ~30 ms per target, which is 80 minutes over the
+    corpus and two thirds of this pass's wall time. The cache key records `k` and the universe size,
+    so a cache built for a different tier width or a different corpus is refused rather than reused.
+    """
+    from scmd.data.bm25 import Bm25Params, build_index, statement_terms
+
+    queries = query_text if query_text is not None else premise_text
+    key = {"k": k, "n_docs": len(premise_text), "k1": 20.0, "b": 1.0, "basis": "target_text_v2"}
+    if cache is not None and cache.is_file():
+        try:
+            doc = json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            doc = {}
+        if doc.get("key") == key:
+            have = doc.get("lists", {})
+            # EVERY example must be present, not merely enough of them. A cache built over a
+            # different (smaller) target set is exactly what hid the missing-query defect.
+            if have and all(ex["decl"] in have for ex in examples):
+                print(f"hard lists: reusing {cache} ({len(have)} targets)",
+                      file=sys.stderr, flush=True)
+                return {ex["decl"]: have[ex["decl"]] for ex in examples}
+
+    ix = build_index(premise_text, params=Bm25Params(k1=key["k1"], b=key["b"]))
+    out: dict[str, list[str]] = {}
+    for i, ex in enumerate(examples):
+        decl = ex["decl"]
+        text = queries.get(decl)
+        if text is None:
+            # A target with no rendered statement cannot be queried. Counted, never skipped
+            # silently: an empty list here is a slot the `retrieval-hard` tier cannot fill.
+            out[decl] = []
+            continue
+        q = statement_terms(text)
+        out[decl] = [n for n, _s in ix.top(q, k, exclude=[decl, *ex["deps"]])]
+        if i and i % 20000 == 0:
+            print(f"hard lists: {i}/{len(examples)}", file=sys.stderr, flush=True)
+    if cache is not None:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"key": key, "lists": out}), encoding="utf-8")
+        print(f"hard lists: wrote {cache} ({cache.stat().st_size / 1e6:.0f} MB)",
+              file=sys.stderr, flush=True)
+    return out
+
+
+def _dataloader_rate(ds: Any, *, batch: int, n: int, workers: int = 6) -> dict[str, Any]:
+    """Examples/s, single-process AND through a real `DataLoader` with `workers` workers.
+
+    THE GATE NAMES A CONFIGURATION AND THE MEASUREMENT HAS TO MATCH IT. `dataloader_ex_per_s_min`
+    is "3x the pilot's measured 235.8 ex/s, so data is never the limit" and the plan's clause is
+    "dataloader >= 3x 235.8 ex/s WITH 6 WORKERS". Reporting the single-process rate against that
+    threshold is the WR-27 mistake in a new place: a number compared to a bound defined for a
+    different configuration, where nothing would have changed had the number come back at half.
+    So both are measured, the six-worker one is what the gate judges, and the single-process one is
+    reported beside it as the per-worker figure it is.
+
+    Falls back to single-process-only where torch is absent — the Lean-only hosts have no torch and
+    the rest of this pass must still run there. The fallback is RECORDED, so a report cannot claim a
+    six-worker figure it never took.
+    """
+    from scmd.data.dataset import collate
+
+    n = min(n, len(ds))
+    t0 = time.perf_counter()
+    done = 0
+    while done < n:
+        chunk = [ds[i] for i in range(done, min(n, done + batch))]
+        collate(chunk, pad_id=0)
+        done += len(chunk)
+    el = time.perf_counter() - t0
+    single = round(done / el, 1) if el else 0.0
+
+    out: dict[str, Any] = {"single_process": single, "workers": workers, "batch": batch,
+                           "n": done, "multiproc": None, "why": ""}
+    try:
+        import torch  # noqa: F401
+        from torch.utils.data import DataLoader
+    except Exception as exc:  # noqa: BLE001
+        out["why"] = f"no torch on this host ({type(exc).__name__}); six-worker figure not taken"
+        return out
+
+    from scmd.data.dataset import collate as _c
+
+    loader = DataLoader(ds.torch_dataset(), batch_size=batch, num_workers=workers,
+                        collate_fn=lambda b: _c(b, pad_id=0), shuffle=False,
+                        persistent_workers=False)
+    seen, t0 = 0, time.perf_counter()
+    for b in loader:
+        seen += len(b["decls"])
+        if seen >= n:
+            break
+    el = time.perf_counter() - t0
+    out["multiproc"] = round(seen / el, 1) if el else 0.0
+    out["n_multiproc"] = seen
+    return out
+
+
+def _sigma(n: int, p: float = 0.25) -> float:
+    """One binomial sigma at `p` over `n` draws. So a deviation can be stated in sigmas of ITS OWN
+    sample rather than of the one a threshold was written for."""
+    return (p * (1.0 - p) / n) ** 0.5 if n else 0.0
+
+
+def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    h0, h1 = detail["hist"]["0.0"], detail["hist"]["1.0"]
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    chi_max = float(gate["slot_chi2_max"])
+    worst_k = max(h1["chi2"], key=lambda k: h1["chi2"][k]) if h1["chi2"] else "0"
+    worst = float(h1["chi2"].get(worst_k, 0.0))
+    kdev = float(h1["k_freq_maxdev"])
+    kdev_max = float(gate["k_freq_maxdev"])
+    dev_max = float(gate["slot_obs_over_exp_maxdev"])
+    obs_dev = max((float(v) for v in h1["obs_over_exp_maxdev"].values()), default=0.0)
+    tp = detail["throughput"]
+    rate_min = float(gate["dataloader_ex_per_s_min"])
+    have_mp = tp.get("multiproc") is not None
+    rate = float(tp["multiproc"]) if have_mp else float(tp["single_process"])
+    return [
+        row("assemble.slot_chi2", round(worst, 4), chi_max, "<=",
+            f"worst chi-square over K in {{8,16,32,64}}{on} is K={worst_k}, seeded at "
+            f"{detail['seed']} over {detail['n_examples']} examples at the END of the curriculum. "
+            f"df = K-1, and the threshold is chi2 < {chi_max} at p = 0.001 for df = 63. §7.1 makes "
+            "slot uniformity mandatory: the named failure is the pointer head learning a position "
+            f"prior. All K: {h1['chi2']}",
+            worst <= chi_max),
+        row("assemble.slot_obs_over_exp_maxdev", round(obs_dev, 4), dev_max, "<=",
+            f"max |observed/expected - 1| over every slot at every K: {h1['obs_over_exp_maxdev']}. "
+            "The chi-square can pass on a distribution with one badly-off slot; this cannot",
+            obs_dev <= dev_max),
+        row("assemble.k_freq_maxdev", round(kdev, 6), kdev_max, "<=",
+            f"max |P(K=c) - 1/4| over {{8,16,32,64}} in {detail['n_examples']} REALISED arities: "
+            f"{h1['k_freq']}. §7.1 varies K per example so the model generalises across BASE sizes "
+            f"rather than overfitting one arity. "
+            f"THE DEVIATION IS NOT THE SAMPLER. `choose_k` alone gives "
+            f"{h1['k_drawn_maxdev']} ({h1['k_drawn_maxdev'] / _sigma(detail['n_examples']):.2f} "
+            f"sigma) over the same draws; the realised figure is "
+            f"{kdev / _sigma(detail['n_examples']):.2f} sigma because §3's sufficiency guarantee "
+            f"RAISES K for the {h1['n_k_raised']} examples whose gold set does not fit the draw — "
+            "an example with 9 dependencies cannot have K=8, so K=8 runs a deficit and K=16 a "
+            "surplus. That is a fact about mathlib's dependency tail, not about the draw, and "
+            "truncating instead would make §3's guarantee false. "
+            f"Drawn: {h1['k_drawn_freq']}. "
+            f"The bound {kdev_max} is `gates.toml`'s 3 sigma at p=0.25 for n=100,000 and this pass "
+            f"drew {detail['n_examples']}, where one sigma is {_sigma(detail['n_examples']):.6f} — "
+            "the pre-registered bound decides, but passing a bound computed for a smaller sample is "
+            "a weaker statement than 'within 3 sigma' and the two are not the same claim",
+            kdev <= kdev_max),
+        row("assemble.k_drawn_maxdev", h1["k_drawn_maxdev"], "—", "report-only",
+            f"the same deviation over what `choose_k` DREW, before the sufficiency correction: "
+            f"{h1['k_drawn_freq']}. This is the number that measures the sampler, and it is the one "
+            "a bias in `random.choice` or in the seed derivation would move"),
+        row("assemble.dataloader_ex_per_s", rate, rate_min, ">=",
+            (f"a real `DataLoader` with {tp['workers']} workers at batch {tp['batch']}{on}, over "
+             f"{tp.get('n_multiproc', 0)} examples. Single-process on the same host is "
+             f"{tp['single_process']} ex/s, which is the per-worker figure. The gate is {rate_min} "
+             "= 3x the pilot's measured 235.8 ex/s, so data is never the limit"
+             if have_mp else
+             f"SINGLE-PROCESS ONLY at batch {tp['batch']}{on} — {tp['why']}. The gate names a "
+             f"6-worker configuration and this is not it, so the comparison below is against a "
+             "bound defined for a different setup and the figure is a LOWER bound on what the "
+             "gate asks about"),
+            rate >= rate_min),
+        row("assemble.dataloader_single_process", tp["single_process"], "—", "report-only",
+            "assembly + collate in one process, which is what each of the six workers runs. Kept "
+            "beside the fleet figure because scaling is the claim: if the two are not ~6x apart, "
+            "the workers are contending on something rather than assembling"),
+        row("assemble.epoch37_pure", detail["epoch37_pure"], True, "==",
+            "epoch 37 built ALONE against epoch 37 built after epochs 0..36, over 200 examples: "
+            "identical slot contents. §7.2's data-ceiling argument and §9's ablations both need an "
+            "epoch to be reproducible from its NUMBER rather than from a replayed stream",
+            bool(detail["epoch37_pure"])),
+        row("assemble.batch_golden_sha", detail["golden_sha"], "—", "report-only",
+            "sha256 of `tests/fixtures/batch_golden.npz`, assembled at the pinned "
+            "`(seed=0, epoch=7)` over eight fixed indices. Epoch 7 rather than 0 because epoch 0 "
+            "is the curriculum's start, where the near-miss weight is 0.00 and the mixture "
+            "exercises three tiers instead of four"),
+        row("assemble.retrieval_hard_coverage",
+            round(1.0 - detail["n_no_hard"] / detail["n_examples"], 6)
+            if detail["n_examples"] else 0.0, "—", "report-only",
+            f"targets with a non-empty BM25 hard-negative list: "
+            f"{detail['n_examples'] - detail['n_no_hard']} of {detail['n_examples']}. "
+            f"{detail['n_no_query']} have no rendered statement to query by at all. THIS ROW EXISTS "
+            "BECAUSE IT WAS ONCE 0.42 WITHOUT ANYONE KNOWING: the query was taken from the PREMISE "
+            "universe, keyed by the names some dep set cites, so a target no theorem cites had no "
+            "query, drew no hard negatives, and its shortfall was redistributed to the easier tiers "
+            "in silence. A tier that is absent for most of the corpus is not a tier, and the "
+            "realised mixture below is the only place it would have shown"),
+        row("assemble.tier_mix_start", json.dumps(h0["tier_mix"]), "—", "report-only",
+            "realised tier mixture at progress 0.0, against §7.1's nominal (0.70, 0.25, 0.05, "
+            "0.00) over the distractor slots. `gold` is the true dependencies and is not part of "
+            "the mixture"),
+        row("assemble.tier_mix_end", json.dumps(h1["tier_mix"]), "—", "report-only",
+            f"the same at progress 1.0, nominal (0.10, 0.25, 0.35, 0.30). The near-miss tier is "
+            f"drawn from a bank covering {detail['n_bank']} premises; where a target's own "
+            "dependencies have no verified mutant the shortfall is redistributed to the harder "
+            "tiers rather than padded with `random`, so a gap here is the corpus and not the "
+            "sampler"),
+    ]
+
+
+def _emit(ms: list[dict[str, Any]], detail: dict[str, Any], out_dir: str | Path) -> int:
+    """Print, write `measurements.json` + `SUMMARY.json`, and exit non-zero on a failed gate."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:32s} {str(m['measured'])[:40]:>40s} "
+              f"{m['tol']} {m['target']}")
+    (out / "measurements.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n",
+                                           encoding="utf-8")
+    (out / "SUMMARY.json").write_text(
+        json.dumps({"measurements": ms, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out / 'measurements.json'} and {out / 'SUMMARY.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in ms) else 0
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """The once-only corpus build. Shards, splits, and every S6 gate that reads them."""
     from scmd.data.ablate import ABLATIONS
@@ -317,9 +1043,18 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
 
 
+def _frac(n: int, d: int) -> str:
+    """`n/d` as a percentage string, or `n/a` when the denominator is zero."""
+    return f"{100.0 * n / d:.2f}%" if d else "n/a"
+
+
 def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    from scmd.common.schemas import LP as geom_lp
+
     b = detail["build"]
     on = f" [{detail['host']}]" if detail.get("host") else ""
+    nv_want = float(gate["novel_premises_test_frac"])
+    nv_tol = float(gate["novel_premises_test_frac_tol"])
 
     def row(key, measured, target, tol, source, ok=None):
         return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
@@ -361,16 +1096,46 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "test theorems in the novel_premises split whose premises are ALL seen in training — "
             "the split's own property, checked against the final partition",
             not detail["novel_premise_violations"]),
+        # WR-28. Two defects in one row. `detail` has no `lp` key — the build's dict and the
+        # f2-gate's dict were not written against each other — so the committed S6 report reads
+        # "cut at Lp=.". And the counter is per CITATION, not per premise: `build_examples`
+        # memoises the untruncated token list and rebinds a local, so a premise over `Lp` is
+        # counted again at every dep set that names it. The number is truncated slot WRITES, and
+        # the "7.2%" it was printed beside was a hand-typed `1 - premise.under_lp_frac` over
+        # DISTINCT premises — a different denominator from a different row. Both are stated now,
+        # each against the population it is a fraction of.
         row("shard.premise_truncated", b["n_premise_truncated"], "—", "report-only",
-            f"premise slots cut at Lp={detail.get('lp', '')}. The F2 gate's other side: 7.2% of "
-            "premises exceed 64 tokens even after S6 doubled the budget"),
+            f"premise slot WRITES cut at Lp={detail.get('lp', geom_lp)}, over "
+            f"{b['n_deps_total']} dep-set memberships "
+            f"({_frac(b['n_premise_truncated'], b['n_deps_total'])}). Per CITATION, not per "
+            "premise: a premise over Lp is counted again at every example that names it. The "
+            "distinct-premise figure is `premise.under_lp_frac` (0.928 fitting at Lp=64, so 7.2% "
+            "not fitting) and the citation-weighted one is `premise.under_lp_weighted_ms16k` "
+            "(0.965, so 3.5%) — three populations, three numbers, and only this one is a count"),
         row("shard.holdout_file_count", detail["splits"]["file"]["n_test"], "—", "report-only",
             f"declarations in the file split's holdout, from {gate['holdout_file_count']} files — "
             "the tokenizer's own seed-0 partition, called rather than reimplemented"),
-        row("shard.temporal_test_frac", detail["splits"]["temporal"]["test_frac"], 0.05, "~",
-            detail["splits"]["temporal"]["basis"]),
+        # WR-27. These two carried `target=0.05, tol="~"` and passed FIVE arguments to `row`, so the
+        # verdict defaulted to `pass` and nothing compared anything: the temporal figure is 0.0304,
+        # 39% below the number it was displayed against, and rendered green. The plan's criterion is
+        # "temporal + novel_premises ~5%", and the two splits are built on DIFFERENT denominators —
+        # temporal holds out 5% of FILES (360 of 7,204 = 4.997%, which is 3.04% of declarations),
+        # novel_premises targets 5% of DECLARATIONS. So the first is report-only with its own basis
+        # stated, and only the second can be judged against 0.05 — which `[S6.thresholds]` now
+        # pre-registers instead of the emitter carrying it as a literal.
+        row("shard.temporal_test_frac", detail["splits"]["temporal"]["test_frac"], "—",
+            "report-only",
+            f"{detail['splits']['temporal']['basis']}. REPORT-ONLY, and the denominator is why: the "
+            "split holds out 5% of FILES and this is the fraction of DECLARATIONS that lands in "
+            "them, which is lower because newer files are smaller. The plan's ~5% is met on the "
+            "file basis stated above; judging it here would compare a criterion against a "
+            "population it was never about"),
         row("shard.novel_premises_test_frac", detail["splits"]["novel_premises"]["test_frac"],
-            0.05, "~", detail["splits"]["novel_premises"]["basis"]),
+            nv_want, f"+/- {nv_tol}",
+            f"{detail['splits']['novel_premises']['basis']}. This split IS constructed on "
+            "declarations, so the plan's ~5% is judged here, against a bound `[S6.thresholds]` "
+            "pre-registers rather than a literal in the emitter",
+            abs(float(detail["splits"]["novel_premises"]["test_frac"]) - nv_want) <= nv_tol),
         row("shard.corpus_id", detail["corpus_id"][:16], "—", "report-only",
             "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id "
             "and the build config. What makes '§9's two arms saw the same data' checkable"),
@@ -400,6 +1165,45 @@ def main(argv: list[str] | None = None) -> int:
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)
     bd.add_argument("--out", default="")
     bd.set_defaults(func=cmd_build)
+
+    bm = sub.add_parser("bm25", help="S7: the k1/b sweep, the gap, and the exclusion gate")
+    bm.add_argument("--records", default="")
+    bm.add_argument("--deps", default="")
+    bm.add_argument("--queries", type=int, default=2000, help="targets for the gap and the gate")
+    bm.add_argument("--sweep-queries", type=int, default=500, help="targets per grid cell")
+    bm.add_argument("--bruteforce-queries", type=int, default=100)
+    bm.add_argument("--hard-k", type=int, default=16, help="hard negatives drawn per target")
+    bm.add_argument("--seed", type=int, default=0)
+    bm.add_argument("--out", default="")
+    bm.set_defaults(func=cmd_bm25)
+
+    nm = sub.add_parser("nearmiss", help="S7: the three-sidedly verified near-miss bank")
+    nm.add_argument("--records", default="")
+    nm.add_argument("--deps", default="")
+    nm.add_argument("--env-names", default="")
+    nm.add_argument("-w", "--workers", type=int, default=8)
+    nm.add_argument("--limit", type=int, default=0, help="stop after N chunks")
+    nm.add_argument("--chunk", type=int, default=0, help="premises per chunk (0 = BANK_CHUNK)")
+    nm.add_argument("--max-per-op", type=int, default=2)
+    nm.add_argument("--top-cited", type=int, default=0,
+                    help="restrict to the N most-cited premises (0 = every cited theorem)")
+    nm.add_argument("--no-resume", action="store_true")
+    nm.add_argument("--out", default="")
+    nm.set_defaults(func=cmd_nearmiss)
+
+    asm = sub.add_parser("assemble", help="S8: slot uniformity, the K draw, dataloader throughput")
+    asm.add_argument("--records", default="")
+    asm.add_argument("--deps", default="")
+    asm.add_argument("--which", default="ms16k", help="tokenizer artifact (the pilot's, §8.2)")
+    asm.add_argument("--examples", type=int, default=20000)
+    asm.add_argument("--throughput-examples", type=int, default=4000)
+    asm.add_argument("--hard-k", type=int, default=24, help="BM25 negatives cached per target")
+    asm.add_argument("--batch", type=int, default=64)
+    asm.add_argument("-w", "--workers", type=int, default=6,
+                     help="DataLoader workers — the gate names 6")
+    asm.add_argument("--seed", type=int, default=0)
+    asm.add_argument("--out", default="")
+    asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
     dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards"])

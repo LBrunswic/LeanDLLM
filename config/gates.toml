@@ -588,6 +588,21 @@ premise_under_lp_frac_min = 0.90
 # would have cost half as much is the move this project refuses (WR-20), so it is reported and not
 # gated.
 lp_resolved = 64
+# WR-27. The plan's S6 criterion is "temporal + novel_premises ~5%", and it reached the report as a
+# `0.05` LITERAL IN THE EMITTER with no key here and no comparison behind it — both rows passed five
+# arguments to a row builder whose sixth is the verdict, so `shard.temporal_test_frac` rendered
+# `pass` at 0.030427 against a displayed 0.05, 39% below it.
+#
+# The two splits are built on different denominators and only one of them can be judged against 5%
+# here. `temporal` holds out 5% of FILES (360 of 7,204 = 4.997%) and the declaration fraction that
+# falls out of that is lower, because newer files are smaller — that row is now report-only with its
+# file basis stated. `novel_premises` is constructed on DECLARATIONS, so the criterion applies to it
+# directly and is pre-registered rather than interpolated. The tolerance is the split's own
+# construction slack, not a band fitted to the measurement: `novel_premises_split` selects by premise
+# rarity until it crosses the target, so it lands just under or just over by at most one declaration
+# in a few thousand.
+novel_premises_test_frac = 0.05
+novel_premises_test_frac_tol = 0.005
 
 [S7]
 module = "M2"
@@ -597,8 +612,10 @@ required_measurements = ["bm25.k1", "bm25.b", "bm25.mean_rank_true_deps",
                          "bm25.discriminability_gap", "nearmiss.per_example",
                          "nearmiss.reject_frac"]
 do_not_proceed_if = """
-True dependencies appear in any row's hard-negative list; or near-misses are not three-sidedly
-REPL-verified (§7.1: a silently-correct near-miss is a real failure mode).
+True dependencies appear in any row's hard-negative list; or near-misses are not FOUR-sidedly
+REPL-verified (§7.1: a silently-correct near-miss is a real failure mode); or a near-miss is
+accepted whose own binder set is inconsistent, which is vacuously true and therefore passes the
+other three sides while presenting a degenerate fact as a premise.
 """
 [S7.thresholds]
 bm25_vs_bruteforce_tol = 1e-9
@@ -608,6 +625,61 @@ nearmiss_per_example_min = 3
 # which is R2's signature ("distractors trivially separable"). It must be visible per commit rather
 # than discovered after a 21.5 h run.
 discriminability_gap_report_only = true
+# TRANSCRIBED FROM THE PLAN'S S7 ROW, which asks for "`score(retrieval-hard) > score(random)`" beside
+# the gap. The direction is the whole reason the tier exists — if the top-scoring non-dependencies do
+# not outscore uniform draws, `retrieval-hard` is not hard, it is expensive.
+#
+# THE TIMELINE, STATED RATHER THAN IMPLIED (WR-33). This key was written into the working tree in the
+# same session that ran `make bm25`, and it was NOT committed before the measurement: the laptop pass
+# reported `pass` at 51.69 at 23:06Z and node1 reproduced it at 00:56Z, both against an uncommitted
+# threshold. So this is a transcription of a criterion the PLAN pre-registered, not a pre-registration
+# by this file. It is a weak form: the bound is 0.0 and the direction is the plan's, so there was
+# nothing to tune — but "the plan pre-registered it" and "gates.toml pre-registered it" are different
+# claims and only the first one is true here.
+hard_over_random_min = 0.0
+
+# ═══ FOUR-SIDED NEAR-MISS VERIFICATION — PRE-REGISTERED, NOT YET MEASURED (WR-34) ════════════════
+# The 2026-08-01 literature pass amended the plan's S7 row: near-miss verification becomes FOUR-sided,
+# the three implemented sides plus HYPOTHESIS REJECTION from `xin2024deepseekprover` —
+# `theorem <mutant binders> : False := by <battery>`.
+#
+# WHAT IT CATCHES, AND WHY THE OTHER THREE CANNOT. The `drop_hypothesis` / `weaken_hypothesis` /
+# `strengthen_hypothesis` operators mutate a BINDER, and a mutated binder set can be INCONSISTENT —
+# `(h : a ≤ a)` tightened to `(h : a < a)` is unsatisfiable. Such a mutant elaborates (side 1 passes),
+# is usually not closed by the battery (side 2 passes, because deriving `False` from the hypotheses is
+# a different search from proving the conclusion), and has an unchanged conclusion (side 3 is `n/a`).
+# It reaches a `BASE` slot as a vacuously true statement — a degenerate fact presented as a premise,
+# which teaches the pointer head that a well-formed impossible hypothesis is a normal thing to see.
+#
+# `refuted_frac` is the honest reading of side 2's own wording. Side 2 concludes "not provable BY THIS
+# BATTERY WITHIN THIS BUDGET", never "false". The fraction of accepted mutants whose NEGATION the
+# battery proved is the fraction that rests on a proof rather than on a timeout; the rest are
+# undecided and the report must say so rather than counting them as refuted.
+#
+# THE TIMELINE, AGAIN STATED. These keys are written at 02:2xZ while the THREE-sided bank pass has
+# been running on node1 since 00:43:14Z. That pass cannot measure them — no code computes them, there
+# is no `: False` battery in `scmd/data/nearmiss.py`, and `refuted` appears nowhere in it. So the
+# pre-registration is real for the quantities below and only for those: they are committed before any
+# code that computes them exists, which is the property WR-11 established and the one that cannot be
+# repaired afterwards. `nearmiss.per_example` and `nearmiss.reject_frac` were already committed keys
+# and are unaffected. The three-sided bank is the artifact S7 reports; the fourth side runs as its own
+# pass over the accepted mutants and lands with S8.
+nearmiss_inconsistent_max = 0
+# NOT a pass/fail: reported. There is no defensible threshold for it before it has ever been measured,
+# and inventing one now would be a number chosen to be met. What it must do is be VISIBLE, so a bank
+# resting mostly on timeouts cannot read as a bank resting on proofs.
+nearmiss_refuted_frac_report_only = true
+# `qu2021rocketqa`: a top-scoring non-dependency is not a non-premise. The head of the BM25 ranking is
+# exactly where usable-but-uncited siblings concentrate, so some `retrieval-hard` slots are premises
+# that would have worked and are labelled as distractors. Sampled and reported PER `k1`, because the
+# rate is a property of where on the ranking the tier draws from — which is what GAP-M2-002 leaves
+# open for S16 to re-decide against pass@1. Deferred to S16 with the rest of that decision.
+bm25_false_negative_frac_report_only = true
+# Not a gate. The `near-miss` slot needs a name and the fallback is a prime (mathlib's own idiom for
+# a variant), so a tier where EVERY slot ends in `'` is one a model filters on a single character.
+# Reported against mathlib's own primed-name rate over the same premise universe, so the comparison
+# is to the corpus rather than to an intuition.
+primed_name_frac_report_only = true
 
 [S8]
 module = "M2"

@@ -1,6 +1,6 @@
 # S6 · M2 (dataset) — Shard schema, once-only build, three splits
 
-**Status: green** · evidence_id `557ceac213be8543` · git `2bfe6c56c800` (parent of the commit carrying this report)
+**Status: green** · evidence_id `c00765766ac46eaa` · git `86ec885c3c3e` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -10,10 +10,10 @@ Plan item: Shard schema, once-only build, three splits
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 508 | 0 | 0 | 0 | 1.3 |
-| cpu | 103 | 0 | 0 | 0 | 1.9 |
-| measure | 4 | 0 | 0 | 0 | 5.6 |
-| **total** | **615** | **0** | 0 | 0 | |
+| unit | 571 | 0 | 0 | 0 | 1.2 |
+| cpu | 103 | 0 | 0 | 0 | 1.6 |
+| measure | 13 | 0 | 0 | 0 | 10.8 |
+| **total** | **687** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'measure']`
 
@@ -24,11 +24,18 @@ Required tiers (gates.toml): `['unit', 'cpu', 'measure']`
 - pytest -q · 9.7s
 - cpu: 9 fixture(s) hashed
 
+### Attested on `node1`
+
+- tiers executed: `['unit', 'cpu', 'measure']` (declared `['unit', 'cpu', 'measure']`)
+- python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
+- pytest -q · 19.9s
+- cpu: 9 fixture(s) hashed
+
 ### Not run
 
 Deselected by tier, not skipped. A not-run test is never a pass.
 
-- lean/tier-not-selected: 45
+- lean/tier-not-selected: 59
 
 ## Measurements
 
@@ -55,10 +62,10 @@ Deselected by tier, not skipped. A not-run test is never a pass.
 | `shard.near_dup_frac` | 0.00264 | 0.005 | <= | 22 of 8332 file-split test declarations have a training near-twin (normalised-statement Jaccard >= 0.9). Offenders listed in SUMMARY.json | pass |
 | `shard.near_dup_frac_pptype` | 0.005641 | — | report-only | the same check on the ELABORATOR's `pp_type` instead of the source signature: 47 of 8332. `pp_type` opens every statement in a namespace with the same instance-binder preamble, which for a long signature is most of the tokens — so unrelated theorems in one namespace score alike. The basis was changed after `pp_type` missed the gate, so both are reported; the source rendering is also the text the shard actually carries | pass |
 | `shard.novel_premise_violations` | 0 | 0 | == 0 | test theorems in the novel_premises split whose premises are ALL seen in training — the split's own property, checked against the final partition | pass |
-| `shard.novel_premises_test_frac` | 0.049998 | 0.05 | ~ | 8032 of 34265 eligible theorems, each citing >=1 premise cited exactly once corpus-wide, from 78190 distinct premises | pass |
-| `shard.premise_truncated` | 7845 | — | report-only | premise slots cut at Lp=. The F2 gate's other side: 7.2% of premises exceed 64 tokens even after S6 doubled the budget | pass |
+| `shard.novel_premises_test_frac` | 0.049998 | 0.05 | +/- 0.005 | 8032 of 34265 eligible theorems, each citing >=1 premise cited exactly once corpus-wide, from 78190 distinct premises. This split IS constructed on declarations, so the plan's ~5% is judged here, against a bound `[S6.thresholds]` pre-registers rather than a literal in the emitter | pass |
+| `shard.premise_truncated` | 7845 | — | report-only | premise slot WRITES cut at Lp=64, over 474740 dep-set memberships (1.65%). Per CITATION, not per premise: a premise over Lp is counted again at every example that names it. The distinct-premise figure is `premise.under_lp_frac` (0.928 fitting at Lp=64, so 7.2% not fitting) and the citation-weighted one is `premise.under_lp_weighted_ms16k` (0.965, so 3.5%) — three populations, three numbers, and only this one is a count | pass |
 | `shard.sufficiency_frac` | 1.0 | 1.0 | >= | every gold dependency present as a slot, re-read from the SHARD rather than from the builder's memory. 0 violation(s); an example whose deps cannot all be presented is not emitted at all, which is the only honest route to 1.0 | pass |
-| `shard.temporal_test_frac` | 0.030427 | 0.05 | ~ | newest 360 of 7204 files by `git log --diff-filter=A` creation date, cut at 2026-03-22T15:36:09Z; 0 file(s) undated and treated as oldest | pass |
+| `shard.temporal_test_frac` | 0.030427 | — | report-only | newest 360 of 7204 files by `git log --diff-filter=A` creation date, cut at 2026-03-22T15:36:09Z; 0 file(s) undated and treated as oldest. REPORT-ONLY, and the denominator is why: the split holds out 5% of FILES and this is the fraction of DECLARATIONS that lands in them, which is lower because newer files are smaller. The plan's ~5% is met on the file basis stated above; judging it here would compare a criterion against a population it was never about | pass |
 
 ## Open gaps
 
