@@ -356,13 +356,25 @@ def _first_type(result: Any, name: str) -> str:
     Scans every message rather than taking the first: a deprecated declaration answers with a
     warning *before* the info line, and reading message[0] would drop the type and report the
     deprecation as the failure.
+
+    The head is not always `@name`. When a constant's universe levels cannot be inferred from its
+    type — `Cardinal.{u_1} : Type (u_1 + 1)`, where the level appears only in the result — Lean
+    prints them on the head and drops the `@`. Refusing that head cost 47 of 110,181 cited premises
+    on the first full pass, recorded as "not in the environment" when they were nothing of the kind.
     """
     for m in (getattr(result, "messages", None) or ()):
         data = " ".join(str(m.get("data", "")).split())
         head, sep, rest = data.partition(" : ")
-        if not sep or " " in head:
+        if not sep:
             continue
-        if head.lstrip("@") in (name, name.split(".")[-1]):
+        head = head.lstrip("@").strip()
+        # The level list is stripped BEFORE the no-spaces check, because a multi-level head is
+        # written `Cardinal.lift.{u_1, u_2}` — the space after the comma is inside the head.
+        if head.endswith("}") and ".{" in head:
+            head = head[:head.rindex(".{")]
+        if " " in head:
+            continue
+        if head in (name, name.split(".")[-1]):
             return rest.strip()
     return ""
 

@@ -192,6 +192,20 @@ def test_a_deprecation_warning_before_the_type_does_not_hide_it():
     assert _first_type(r, "Foo.bar") == "∀ (n : ℕ), n = n"
 
 
+def test_a_head_carrying_its_universe_levels_is_still_this_premises_head():
+    """`Cardinal.{u_1} : Type (u_1 + 1)` — when a level cannot be inferred from the type, Lean
+    prints it on the head and drops the `@`. Refusing that cost 47 of 110,181 cited premises,
+    recorded as 'not in the environment' when they were nothing of the kind."""
+    r = _R([{"data": "Cardinal.{u_1} : Type (u_1 + 1)"}])
+    assert _first_type(r, "Cardinal") == "Type (u_1 + 1)"
+    r2 = _R([{"data": "Cardinal.lift.{u_1, u_2} : Cardinal.{u_2} → Cardinal.{max u_2 u_1}"}])
+    assert _first_type(r2, "Cardinal.lift") == "Cardinal.{u_2} → Cardinal.{max u_2 u_1}"
+
+
+def test_a_levelled_head_for_another_name_is_still_refused():
+    assert _first_type(_R([{"data": "Other.{u_1} : Type u_1"}]), "Cardinal") == ""
+
+
 def test_a_reply_for_another_name_is_not_accepted():
     r = _R([{"data": "@Other.thing : ℕ"}])
     assert _first_type(r, "Foo.bar") == ""
