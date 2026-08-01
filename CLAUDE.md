@@ -19,7 +19,7 @@ the first to audit S7, S8 and the two S7b design commits: **44 findings · 26 cl
 `3698361`**; the fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own
 parent had closed them, which is why a re-audit precedes any stage claim.
 
-**WR-37 is CLOSED.** `[S7b]` and `[S7b.thresholds]` landed in `13fc7ce`, before `hypo-bank`
+**WR-37's RENDERING half is closed; its paraphrase half is not, and the distinction is the finding's own.** `[S7b]` and `[S7b.thresholds]` landed in `13fc7ce`, before `hypo-bank`
 reported anything on node1 — `hyp_standalone_frac_min`/`hyp_joint_frac_min` at 0.99,
 `hyp_unparseable_max = 0`, two report-only keys, and a `do_not_proceed_if` gating the DEFEQ failure
 a parse-only check cannot see. All five then PASSED, and the block's own comment has been corrected
@@ -28,7 +28,7 @@ in the direction WR-37 pointed: it credited a 400-premise laptop probe with moti
 predates the instrument**, and the probe corroborated a committed number rather than motivating it.
 **Still absent: the paraphrase half** — no `paraphrase.per_example`, equivalence check,
 planted-negative rejection or `(0.10, 0.25, 0.65)` mixture key — and since `paraphrase.py` does not
-exist, those are pre-registerable in the full sense today. **WR-38** is its structural sibling:
+exist, those are pre-registerable in the full sense today — and that window narrows every hour, which is the whole reason WR-11 and WR-34 exist. **WR-38** is its structural sibling:
 `do_not_proceed_if` is never evaluated at any stage (`tools/scoreboard.py` copies and renders it; the
 only test asserts it is non-empty), which is how S7's *four-sided* clause never fired against a
 three-sided bank and S8 proceeded to green. **WR-44:** `gates.toml` has not moved since `3698361`,

@@ -13,6 +13,26 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 during this pass.
 
 **Standing: 44 findings · 17 open · 1 in flight · 26 closed. None blocking.**
+
+> **Status recorded 2026-08-01 ~17:00 UTC, at `8890d99`.** The sixth edition was written against
+> `ff65c29` plus an uncommitted `[S7b]` block; the working thread has since acted on the finding
+> that mattered. **WR-37's rendering half is closed** — `[S7b]` committed at `13fc7ce` *before*
+> `hypo-bank` reported, all five keys measured and passed at `8890d99`, and the comment corrected in
+> the direction the finding pointed. Its **paraphrase half is untouched** and still pre-registerable
+> in the full sense, so the finding stays IN FLIGHT rather than closed. **WR-44 is unchanged and now
+> overdue**: `[S7]` still carries `nearmiss_refuted_frac_report_only` and a four-sided
+> `do_not_proceed_if` gating a withdrawn tier, and `gates.toml` has been touched twice since without
+> reconciling them. **WR-38 is unchanged** — nothing evaluates `do_not_proceed_if` at any stage,
+> which is why S7b's four-clause block passed unread. **WR-40 is unchanged**: the stale BM25 numbers
+> in `CLAUDE.md` are still there, deliberately.
+>
+> New since the edition, and not yet audited: **S7b is green** (`bdf4b603907bb94e`, 925 tests across
+> unit/cpu/lean/measure), GAP-M2-006 and GAP-M2-007 are closed, **GAP-M2-008 is opened MAJOR and
+> unmeasured** (a hypothesis cannot be universe-polymorphic), GAP-M2-009 is closed by withdrawal
+> (hypothesis-style does not make admissibility structural), and GAP-M2-001 has a measured fix
+> awaiting a join. A seventh edition should audit those four claims and the three scanner defects the
+> pre-registered gates caught — the audit's own question being whether a gate catching three real
+> bugs is evidence the gates work or evidence the code was under-reviewed before them.
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -129,7 +149,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
-| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half written mid-audit and **uncommitted**; paraphrase half still absent) |
+| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half **committed** `13fc7ce`, all five keys then PASSED at `8890d99`; comment corrected; paraphrase half still absent) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
@@ -2108,7 +2128,20 @@ landing, whichever comes first.
 
 ### WR-37
 **`gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one
-the project calls "gated".** · MAJOR · S7b · OPEN
+the project calls "gated".** · MAJOR · S7b · IN FLIGHT — two of three `Close by` clauses landed
+
+**STATUS RECORDED 2026-08-01, after the working thread acted.** `[S7b]` and `[S7b.thresholds]` were
+committed in **`13fc7ce`**, and `hypo-bank` reported on node1 only afterwards — so the block's
+*"PRE-REGISTERED BEFORE THE MEASUREMENT"* header is now a timestamp and not an assertion, which is
+the single act this finding asked for. All five keys were then measured at **`8890d99`** and all five
+passed: `hyp.standalone_frac` 0.992639, `hyp.joint_frac` 1.0 at K=64, `hyp.unparseable` 0, plus the
+two report-only rows. The *"probe that motivated the number"* sentence is corrected in the same
+commit, in the direction this finding pointed — the bar predates the instrument.
+
+**What keeps it IN FLIGHT: the paraphrase half, unchanged.** None of the six paraphrase clauses has
+a key, `scmd/data/paraphrase.py` still does not exist, and they therefore remain pre-registerable in
+the full sense — a window that closes the moment that file does exist. The account below is the
+finding as first written and is left intact.
 
 The plan's S7b row states the acceptance criteria: *"no slot statement is false (the `… : False`
 hypothesis-rejection check retained from `xin2024deepseekprover` and already pre-registered as
