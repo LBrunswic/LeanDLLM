@@ -134,11 +134,16 @@ and the mathlib name costs 7.193 tokens mean. Against SOURCE over the same 100,1
 tokens/example against §5.4's 2,176. **Accept it, cut `K_MAX`, or move the coverage gate — that is a
 §5.2 decision and this stage deliberately does not take it.** §5.4's throughput figures stay PENDING.
 
-**GAP-M2-001 has its fix, as a side effect.** The pass its ledger asked for — "one `import Mathlib`
-REPL pass for those 9,328 types" — is this one, and it rendered **9,263 of 9,328 = 0.9930** with a
-type Lean confirmed rather than merely printed. What remains is the join: `scmd/data/build.py` still
-drops a block when a dependency has no `pp_type` in S2's records, and must consult the bank too. The
-17.8% recovery is an **upper** bound — a block returns only if *every* one of its deps renders.
+**GAP-M2-001 has its fix, and the join is now implemented (`27d5534`).** The pass its ledger asked
+for — "one `import Mathlib` REPL pass for those 9,328 types" — rendered **9,263 of 9,328 = 0.9930**
+with a type Lean confirmed rather than merely printed, and `scmd/data/build.py` now consults the
+bank when a dependency has no `pp_type` in S2's records — routed through `render_premise(style=HYP)`,
+**never** `_from_source`, which deletes a leading token and would mangle a rendered type. Streamed
+against the real bank (no Lean): **34,836 of the 34,978 dropped blocks (0.99594) recover; 142
+remain** — an upper bound, since the authoritative figure is the rebuild's `shard.n_examples`, and
+the rebuild stays deliberately behind the `Lp`/§5.2 decision. The bank's sha256 folds into
+`corpus_id` only when a bank is joined, so the committed `corpus_id 6776fcb5c8fd4521` still
+re-derives bank-less.
 
 **Three defects the gates caught that review did not**, each worth not rediscovering: a regex cannot
 match balanced parens, so `Type (max (max u_2 u_3) u_1)` left three universes undeclared; `Sort`
@@ -162,8 +167,9 @@ randomised — but its surviving constraint is recorded in its supersession pros
 randomised-name generator's suffix distribution must match the cited-premise population (7.35%
 suffixed), or the suffix becomes the tell with the opposite sign. The 109 MB bank is kept for the
 same reason, and its equivalent pairs are the
-paraphrase tier's raw material. S8's label builder still inherits **GAP-M4-001** (a position-aware
-occurrence filter).
+paraphrase tier's raw material. S8's label builder's inherited **GAP-M4-001** now has its filter
+implemented (`03442e7`, below) — 197/200 re-measured on node1, open on three characterised
+residuals rather than closed.
 
 **What the 2026-08-01 literature pass left, after the redesign.** `xin2024deepseekprover`'s
 *hypothesis rejection* (`… : False` from the slot's own binders) is **retained and pre-registered**:
@@ -459,6 +465,15 @@ instead. It is a call-site change, not a search. The one real decision: `ident_a
 infotree, and `DepResolution.as_dict()` emits no offsets, so either S3's pass re-runs emitting
 per-atom rows or a new pass does. `used_constants` in `records.jsonl` is a usable weak signal
 meanwhile — a case label is never in it.
+**Implemented 2026-08-01 (`03442e7`, node1):** `dep_occurrences` now classifies each matched atom —
+lexical case-alternative-label and `name :=` binding detection → `non_term`, counted, never
+rewritten; `used_constants` wired where labels are built; `term_spans` left as the slot for the
+future infotree-offsets pass. Re-measured live: `tok.repl_clean_canonical_frac` **197/200**, from
+196/200 — the recovered failure is exactly the gap's named defect. Open, not closed
+(`fix-implemented-at-S7b`): three residuals, each characterised in the ledger — a tactic-keyword
+suffix match in `using`-position (same class, `term_spans` subsumes it), a resolved full name the
+declaration's scope won't parse back, and a cheap-verifier stage-1 artifact. The committed S5
+report deliberately keeps its pre-fix 196/200 until a host runs all four S5 tiers green.
 
 The rest: **GAP-M1-002** and **GAP-M3-001** (both in `reports/S0-M0-harness.md`; M1-002's ledger
 entry still reads `open` although `scmd/lean/tactics.py` implements the fix — the record was never
