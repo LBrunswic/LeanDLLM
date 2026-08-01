@@ -116,7 +116,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-21](#wr-21) | MAJOR | S3 | the documented re-derivation and `make report-S3` both read the superseded `deps_v2` | **CLOSED** (`b1ce008`) |
 | [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
-| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
+| [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **CLOSED** (partition clause in the source string; S3 re-emitted) |
 | [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **CLOSED** (`tools/measure/{nonelab_audit,dot_on_local_rate}.py` + fixtures; the letter does not reproduce — mechanism holds, 8.6% superseded at 0.49%) |
 | [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
@@ -1327,7 +1327,8 @@ one that will recur every time a commit closes several findings at once.
 ---
 
 ### WR-24
-**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 · OPEN
+**`deps.files_ok`'s source string pairs the row with a different partition.** · MINOR · S3 ·
+**CLOSED** (2026-08-01)
 
 The row exists because of WR-08, whose `Close by` asked for *"a `deps.files_ok` (or equivalent)
 report-only measurement row, with the clean-vs-problem split above in its `source` string."*
@@ -1378,6 +1379,17 @@ import json;d=json.load(open('reports/S3-M1-lean.json'))
 for m in d['measurements']:
     if m['key']=='deps.files_ok': print(m['source'])"
 ```
+
+**Closed 2026-08-01.** The `source` string at `deps_measurements` (`scmd/lean/corpus.py`) now says,
+immediately after the two lead figures: *"The split below partitions on `problems` (7807 / 362),
+not on `ok` (7995 / 174) — the two partitions differ by 188 files."* — the exact clause the Close
+by asked for, with every number derived from `summary` fields rather than written as a literal, so
+a re-run cannot leave it stale. S3 was re-emitted on this laptop through its own recipe
+(`deps-summary --write` for the deps rows — the documented toolchain-free re-derivation over the
+same `deps.jsonl` — then `s3-measure` re-run live: gold oracle 200/200, canon sample 0.9333
+reproduced exactly, then the unit,cpu,lean suite). All 18 measurements pass and no figure moved;
+only the sentence saying which partition the split reports did. Both Verify commands now return
+the amended string.
 
 ---
 
