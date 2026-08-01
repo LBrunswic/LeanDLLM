@@ -207,8 +207,9 @@ def cmd_hyp_gate(args: argparse.Namespace) -> int:
     # the curves rather than caught per premise: the gate is that there are none, and a crash here
     # would suppress the very number that explains the failure. The gate still fails — it just fails
     # with the rest of the report in hand.
+    from scmd.data.premise import _DAGGER, _ELISION
     unparseable = sorted(n for n, r in bank.items()
-                         if any(m in r.hyp_type for m in ("⋯", "✝")))
+                         if _DAGGER in r.hyp_type or _ELISION.search(r.hyp_type))
     n_unparseable = len(unparseable)
     for n in unparseable:
         bank.pop(n, None)

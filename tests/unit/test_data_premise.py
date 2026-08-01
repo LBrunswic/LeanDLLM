@@ -23,16 +23,27 @@ def test_hyp_is_a_style_and_flattens_the_printers_wrapping():
     assert "\n" not in out
 
 
-def test_hyp_refuses_an_elision_marker():
-    """`⋯` is what `pp.proofs`/`pp.deepTerms` print when they give up, and it does not parse back."""
-    with pytest.raises(ValueError, match="cannot be parsed back"):
-        render_premise("Foo.bar", "∀ (h : ⋯), True", style=HYP)
+def test_hyp_refuses_a_delimited_elision():
+    """`⋯` is what `pp.proofs`/`pp.deepTerms` print for a term they gave up on, and it stands
+    where a term would — delimited by a bracket, a comma or a space."""
+    for ty in ("∀ (h : p), ⟨1, ⋯⟩ = x", "Foo ⋯ bar", "f (⋯)"):
+        with pytest.raises(ValueError, match="elided term"):
+            render_premise("Foo.bar", ty, style=HYP)
 
 
 def test_hyp_refuses_an_inaccessible_name():
     """`✝` marks a name Lean will not accept as an identifier — `_proof_101✝`, `inst✝`."""
-    with pytest.raises(ValueError, match="cannot be parsed back"):
+    with pytest.raises(ValueError, match="inaccessible name"):
         render_premise("Foo.bar", "∀ (h : _proof_101✝), True", style=HYP)
+
+
+def test_the_ellipsis_inside_mathlibs_own_notation_is_not_an_elision():
+    """`∫⋯∫⁻_s, f ∂μ` is mathlib's iterated lower integral. 15 of 109,370 accepted renderings carry
+    it, and all 15 re-elaborate as their own premise's type — so the CHARACTER is not the signal.
+    The gated threshold `hyp_unparseable_max = 0` did not move; the detector was wrong."""
+    ty = ("∀ {δ : Type u_1} (f : (δ → ℝ) → ENNReal) (s : Finset δ), "
+          "(∫⋯∫⁻_s, f ∂μ) x = (∫⋯∫⁻_s, f ∂μ) y")
+    assert render_premise("MeasureTheory.lmarginal_congr", ty, style=HYP).endswith(ty)
 
 
 def test_hyp_refuses_an_empty_type():

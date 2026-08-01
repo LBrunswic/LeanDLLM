@@ -60,11 +60,13 @@ def test_the_bank_covers_the_cited_universe_at_the_pre_registered_rate(bank_path
 def test_no_accepted_rendering_carries_a_marker_that_cannot_be_parsed_back(bank, gates):
     """`hyp_unparseable_max = 0`, over every row rather than over the count of them.
 
-    `⋯` and `✝` are what Lean prints when it gives up. A slot carrying one fails at VERIFICATION
-    time, thousands of examples after it was introduced — GAP-TOK-001's shape exactly.
+    `✝` is an inaccessible name and a DELIMITED `⋯` is an elided term. A slot carrying one fails at
+    VERIFICATION time, thousands of examples after it was introduced — GAP-TOK-001's shape exactly.
+    The character `⋯` alone is not the test: mathlib's `∫⋯∫⁻_s, f ∂μ` contains it and parses.
     """
+    from scmd.data.premise import _DAGGER, _ELISION
     cap = int(gates["S7b"]["thresholds"]["hyp_unparseable_max"])
-    bad = [n for n, r in bank.items() if "⋯" in r.hyp_type or "✝" in r.hyp_type]
+    bad = [n for n, r in bank.items() if _DAGGER in r.hyp_type or _ELISION.search(r.hyp_type)]
     assert len(bad) <= cap, bad[:10]
 
 

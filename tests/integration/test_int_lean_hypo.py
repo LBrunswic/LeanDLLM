@@ -122,12 +122,13 @@ def test_dropping_instance_names_does_not_change_what_elaborates(session, envs):
 
 
 def test_an_accepted_rendering_never_carries_an_elision_or_a_dagger(session, envs):
-    """`⋯` and `✝` are what Lean prints when it gives up, and neither parses back. `render_premise`
-    raises on them; nothing should ever reach it."""
+    """`✝` is an inaccessible name and a DELIMITED `⋯` is an elided term. `render_premise` raises on
+    both; nothing the ladder accepts should ever reach it."""
+    from scmd.data.premise import HYP, render_premise
+
     rec = render_chunk(session, SPREAD, envs=envs)
     for row in rec["rows"]:
-        assert "⋯" not in row["hyp_type"], row["name"]
-        assert "✝" not in row["hyp_type"], row["name"]
+        render_premise("p", row["hyp_type"], style=HYP)
 
 
 # ── K premises, one scope ────────────────────────────────────────────────────────────────────────

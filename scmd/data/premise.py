@@ -50,11 +50,21 @@ SOURCE: Final[str] = "source"
 HYP: Final[str] = "hyp"
 STYLES: Final[tuple[str, ...]] = (FLAT, RAW, SOURCE, HYP)
 
-#: Lean prints these when it gives up on a term, and neither survives a round trip: `⋯` is what
-#: `pp.proofs`/`pp.deepTerms` elide to, and `✝` marks an inaccessible name. A slot carrying either
-#: is a slot the verifier cannot parse, so `HYP` refuses it rather than truncating quietly — the
-#: same rule as `LayoutCodec.check`, one layer up.
-_UNPARSEABLE: Final[tuple[str, ...]] = ("⋯", "✝")
+#: `✝` marks an inaccessible name and never appears in a position Lean will read back.
+_DAGGER: Final[str] = "✝"
+
+#: `⋯` is what `pp.proofs`/`pp.deepTerms` elide a term to — but ONLY as a standalone term, and the
+#: character is not the signal. Measured over the 109,370-premise bank: 15 accepted renderings carry
+#: it inside mathlib's OWN notation for the iterated lower integral, `∫⋯∫⁻_s, f ∂μ`, and all 15
+#: re-elaborate as their own premise's type. So the rule is "an elision is a DELIMITED `⋯`", which
+#: separates `⟨1, ⋯⟩` from `∫⋯∫⁻_s` without appealing to the character alone.
+#:
+#: The gated threshold did not move. `hyp_unparseable_max = 0` says no slot may carry a marker the
+#: verifier cannot parse, that is still the property, and it is still zero — what was wrong was this
+#: module's claim to recognise one. The evidence that settles it is independent of the gate: every
+#: flagged rendering passes `noncomputable example : β := @name`, which is a stronger check than the
+#: string test and does not care what this constant says.
+_ELISION: Final[re.Pattern[str]] = re.compile(r"(?:^|[\s(\[⟨,])⋯(?=$|[\s)\]⟩,])")
 
 #: The declaration keywords a source signature opens with. Dropped, because a `BASE` slot presents
 #: a fact and not a command: §3 writes `βᵢ` as `name : type`, and "theorem" in front of every one of
@@ -100,9 +110,10 @@ def _check_hyp(name: str, hyp_type: str) -> str:
     body = _WS.sub(" ", hyp_type).strip()
     if not body:
         raise ValueError(f"{name}: empty hypothesis type")
-    for bad in _UNPARSEABLE:
-        if bad in body:
-            raise ValueError(f"{name}: hypothesis type carries {bad!r}, which cannot be parsed back")
+    if _DAGGER in body:
+        raise ValueError(f"{name}: hypothesis type carries an inaccessible name (✝)")
+    if _ELISION.search(body):
+        raise ValueError(f"{name}: hypothesis type carries an elided term (⋯)")
     return body
 
 
