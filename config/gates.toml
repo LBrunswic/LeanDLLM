@@ -213,8 +213,14 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       | (the threshold never   | signature           | -> .00264| source rendering, so that |
 # |   |       | moved; what it measures|                     |          | is the text a model could |
 # |   |       | did)                   |                     |          | memorise (WR-29)          |
+# | 10| S7    | nearmiss_refuted_frac  | report-only ->      | never    | withdrawn 2026-08-01 with |
+# |   |       | _report_only           | REMOVED             | measured | the near-miss tier: it    |
+# |   |       |                        |                     |          | certified statements      |
+# |   |       |                        |                     |          | asserted FALSE, and no    |
+# |   |       |                        |                     |          | slot is now false (WR-44) |
 #
-# Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`. Both are
+# Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`; row 10 is the
+# third removal, carried out beside its own withdrawal note in `[S7.thresholds]`. Rows 2 and 4 are
 # justified in place — row 4's reasoning, that declaring a tier a stage cannot populate makes
 # INCOMPLETE the permanent state and trains the reader to ignore it, is why S1 is honest rather than
 # permanently amber — but neither is a number, so neither appeared in the first version of this table.
@@ -629,10 +635,14 @@ required_measurements = ["bm25.k1", "bm25.b", "bm25.mean_rank_true_deps",
                          "bm25.discriminability_gap", "nearmiss.per_example",
                          "nearmiss.reject_frac"]
 do_not_proceed_if = """
-True dependencies appear in any row's hard-negative list; or near-misses are not FOUR-sidedly
-REPL-verified (§7.1: a silently-correct near-miss is a real failure mode); or a near-miss is
-accepted whose own binder set is inconsistent, which is vacuously true and therefore passes the
-other three sides while presenting a degenerate fact as a premise.
+True dependencies appear in any row's hard-negative list (`gold_in_hard_negatives_max`, exact); or
+the BM25 scorer disagrees with the brute-force reference beyond `bm25_vs_bruteforce_tol`. RESTATED
+2026-08-01 against the tiers that still exist (WR-44): until S7b this clause also demanded
+near-misses "FOUR-sidedly REPL-verified" and rejected a mutant whose own binder set is
+inconsistent — a construction the project no longer builds. The bank ran three-sided, was measured,
+and was withdrawn with its tier; it is kept only as the paraphrase tier's raw material, and no
+`BASE` slot is built from a mutant. The inconsistent-binder check survives as
+`nearmiss_inconsistent_max`, whose live rationale is S7b's — see the comment beside the key.
 """
 [S7.thresholds]
 bm25_vs_bruteforce_tol = 1e-9
@@ -655,37 +665,32 @@ discriminability_gap_report_only = true
 # claims and only the first one is true here.
 hard_over_random_min = 0.0
 
-# ═══ FOUR-SIDED NEAR-MISS VERIFICATION — PRE-REGISTERED, NOT YET MEASURED (WR-34) ════════════════
-# The 2026-08-01 literature pass amended the plan's S7 row: near-miss verification becomes FOUR-sided,
-# the three implemented sides plus HYPOTHESIS REJECTION from `xin2024deepseekprover` —
-# `theorem <mutant binders> : False := by <battery>`.
+# ═══ HYPOTHESIS REJECTION — PRE-REGISTERED AT `3698361`, RETAINED FOR THE PARAPHRASE TIER ════════
+# THE TIMELINE, PRESERVED because it is the part that cannot be re-created. This key was committed at
+# `3698361` (02:2xZ, while the three-sided bank pass ran on node1) as the fourth side of near-miss
+# verification, before any code computed it — the property WR-11 established. The fourth side never
+# ran: the near-miss tier was withdrawn at S7b the same day, three-sided and measured, and the
+# operators the original comment justified this key by (`drop_hypothesis` / `weaken_hypothesis` /
+# `strengthen_hypothesis`) no longer exist.
 #
-# WHAT IT CATCHES, AND WHY THE OTHER THREE CANNOT. The `drop_hypothesis` / `weaken_hypothesis` /
-# `strengthen_hypothesis` operators mutate a BINDER, and a mutated binder set can be INCONSISTENT —
-# `(h : a ≤ a)` tightened to `(h : a < a)` is unsatisfiable. Such a mutant elaborates (side 1 passes),
-# is usually not closed by the battery (side 2 passes, because deriving `False` from the hypotheses is
-# a different search from proving the conclusion), and has an unchanged conclusion (side 3 is `n/a`).
-# It reaches a `BASE` slot as a vacuously true statement — a degenerate fact presented as a premise,
-# which teaches the pointer head that a well-formed impossible hypothesis is a normal thing to see.
-#
-# `refuted_frac` is the honest reading of side 2's own wording. Side 2 concludes "not provable BY THIS
-# BATTERY WITHIN THIS BUDGET", never "false". The fraction of accepted mutants whose NEGATION the
-# battery proved is the fraction that rests on a proof rather than on a timeout; the rest are
-# undecided and the report must say so rather than counting them as refuted.
-#
-# THE TIMELINE, AGAIN STATED. These keys are written at 02:2xZ while the THREE-sided bank pass has
-# been running on node1 since 00:43:14Z. That pass cannot measure them — no code computes them, there
-# is no `: False` battery in `scmd/data/nearmiss.py`, and `refuted` appears nowhere in it. So the
-# pre-registration is real for the quantities below and only for those: they are committed before any
-# code that computes them exists, which is the property WR-11 established and the one that cannot be
-# repaired afterwards. `nearmiss.per_example` and `nearmiss.reject_frac` were already committed keys
-# and are unaffected. The three-sided bank is the artifact S7 reports; the fourth side runs as its own
-# pass over the accepted mutants and lands with S8.
+# THE KEY IS RETAINED, NOT THE OPERATORS, and its live rationale is S7b's (WR-44). The check is
+# `xin2024deepseekprover`'s hypothesis rejection — `theorem <binders> : False := by <battery>` — and
+# it outlives the tier because the failure it catches is not a property of mutation: a PARAPHRASE
+# with an inconsistent binder set is still a degenerate fact in a slot. It elaborates, its
+# conclusion is intact, an equivalence check searches a different goal — and it reaches a `BASE`
+# slot as a vacuously true statement, which under the hypothesis-style substrate is a route to
+# `False` and therefore to R4-corrupting verified passes. No operator now weakens a binder; this is
+# the one guard that would catch a future operator reintroducing the failure. Zero because one
+# degenerate slot is one too many, same as `gold_in_hard_negatives_max`. Restated in
+# `[S7b.thresholds]` so S7b's own gate carries it under the same name.
 nearmiss_inconsistent_max = 0
-# NOT a pass/fail: reported. There is no defensible threshold for it before it has ever been measured,
-# and inventing one now would be a number chosen to be met. What it must do is be VISIBLE, so a bank
-# resting mostly on timeouts cannot read as a bank resting on proofs.
-nearmiss_refuted_frac_report_only = true
+# `nearmiss_refuted_frac_report_only` was REMOVED here on 2026-08-01, WITH the tier it served
+# (WR-44; row 10 of the pre-registration table above). It read side 2 honestly — "not provable by
+# this battery" is never "false" — but the quantity it made visible was a certificate for
+# statements asserted to be FALSE, and under the v1.2 redesign no slot is false, so there is
+# nothing left for it to certify. It was pre-registered at `3698361` and never measured. Removed
+# with this note rather than silently: a removal makes `green` easier to reach and shows up as no
+# number changing, which is the pre-registration table's own standing rule.
 # `qu2021rocketqa`: a top-scoring non-dependency is not a non-premise. The head of the BM25 ranking is
 # exactly where usable-but-uncited siblings concentrate, so some `retrieval-hard` slots are premises
 # that would have worked and are labelled as distractors. Sampled and reported PER `k1`, because the
@@ -715,10 +720,12 @@ parse-only check cannot see; or `Lp` is frozen against a rendering that has not 
 [S7b.thresholds]
 # ═══ PRE-REGISTERED BEFORE THE MEASUREMENT, DELIBERATELY (WR-33, WR-34) ═══════════════════════════
 # Written while `hypo-bank` is running on node1 over all 110,181 cited premises and before any of its
-# figures exist. The laptop probe that motivated the number is a SAMPLE — 0.9925 over 400 — and a
-# sample is exactly the thing a threshold must not be tuned to after the fact. What follows is
-# therefore a real pre-registration and not a transcription: no code had produced a full-universe
-# figure when these lines were committed.
+# figures exist. THE 0.99 BAR PREDATES ITS INSTRUMENT, not the other way round (WR-37): it was set
+# in the plan's S7b row and CLAUDE.md at `4d3c289`, and `scmd/lean/hypo.py` — the first code able to
+# measure it — appeared only at `ff65c29`, so the laptop probe's 0.9925 over 400 is a SAMPLE that
+# arrived after the bar and cannot have motivated it. What follows is therefore a real
+# pre-registration and not a transcription: the number was fixed before any instrument existed, and
+# no code had produced a full-universe figure when these lines were committed.
 #
 # 0.99 and not 1.0. A premise the ladder cannot render is not a defect that can be repaired by
 # lowering the bar — it is dropped from the universe, exactly as GAP-M2-001's 9,328 typeless premises
@@ -746,6 +753,57 @@ hyp_lp_at_gate_report_only = true
 # last rung would meet `hyp_standalone_frac_min` and blow the token budget without either number
 # moving. Visible per commit.
 hyp_rung_mix_report_only = true
+
+# ═══ PARAPHRASE TIER — PRE-REGISTERED BEFORE `scmd/data/paraphrase.py` EXISTS (WR-37) ═════════════
+# The plan's S7b row names six acceptance clauses for the tier that replaces `near-miss`; they are
+# transcribed here on 2026-08-01, gated vs report-only per the plan's own wording, while NO
+# paraphrase code exists in the tree — `paraphrase.py` is unwritten, and no per-operator, per-example
+# or mixture figure has ever been produced. Unlike `hard_over_random_min` above, whose comment had to
+# concede it was a transcription committed after the measurement, these are pre-registrations by
+# THIS file in the full sense WR-11 established: committed before any code that computes them.
+#
+# Clause 1 of the plan's row — "no slot statement is false" — is `nearmiss_inconsistent_max = 0`,
+# pre-registered in `[S7.thresholds]` at `3698361` and restated here under its committed name so
+# S7b's own gate carries it and the original timestamp stays traceable. A paraphrase with an
+# inconsistent binder set is a degenerate fact in a slot: vacuously true, and under the
+# hypothesis-style substrate a route to `False` that corrupts R4 itself.
+nearmiss_inconsistent_max = 0
+# Every committed paraphrase slot REPL-proved equivalent to the premise it restates — 1.0 with zero
+# exceptions, the same shape as S6's `sufficiency_frac` and for the same reason: the paraphrase is
+# presented INSTEAD OF the gold premise, so one unproved slot makes §3's sufficiency guarantee false
+# for that example. "The battery did not reject it" is not a proof (S7's own side-2 lesson), so the
+# numerator is REPL-verified equivalences and nothing weaker.
+paraphrase_equiv_proved_frac = 1.0
+# The harness must demonstrate it can say NO: a planted NON-equivalent pair must be rejected by the
+# equivalence check. The check is S7's side 3 INVERTED — what that side rejected is what this keeps —
+# and inverting a check silently inverts its failure mode, so the planted case is the one test that
+# proves the checker is not `return True`. Same reasoning as S0's "verify must reject a hand-edited
+# report". Boolean, because it is a capability demonstration, not a rate.
+paraphrase_planted_negative_rejected = true
+# NOT a pass/fail: reported. Per-operator yield over the supply S7 already measured (2,253 pairs
+# proved equivalent outright + 5,814 symmetric-relation `arg_swap` survivors). No defensible bound
+# exists before the first measurement and inventing one now would be a number chosen to be met — the
+# same reasoning that kept `refuted_frac` report-only at `3698361`. What it must be is VISIBLE, so a
+# tier quietly resting on one operator cannot read as a diverse one.
+paraphrase_operator_yield_report_only = true
+# NOT a pass/fail: reported, per the plan's own wording — its S7 sibling (`nearmiss_per_example_min
+# = 3`) was gated and is the gate S7 is RED on, but `paraphrase` is not a distractor tier: one slot,
+# one right answer, deliberately, so per-example count is a supply figure, not a correctness bar.
+paraphrase_per_example_report_only = true
+# The realised three-tier mixture is reported against this endpoint — pre-registered so the target
+# cannot drift toward whatever the assembler produces (GAP-M2-005 measured a 0.2618 deviation on the
+# withdrawn mixture, so the realised value demonstrably CAN drift). Order is `DISTRACTOR_TIERS`
+# minus the withdrawn `near_miss`: (random, sibling, retrieval_hard). The plan's new endpoint moves
+# `near_miss`'s 0.30 onto `retrieval_hard` (0.35 -> 0.65) and leaves the other two where §7.1's
+# anneal ended them.
+mixture_endpoint = [0.10, 0.25, 0.65]
+mixture_realised_report_only = true
+# Zero, not "few": a randomised slot name that matches a real mathlib constant re-opens the leak the
+# randomisation exists to close — the model could resolve the slot by NAME against memorised mathlib
+# instead of by TYPE, which is R1 readmitted through one string. Checked against the full `env-names`
+# universe (all 358,640 names), not against the premise universe, because a name only has to exist
+# to be memorable.
+name_collision_max = 0
 
 [S8]
 module = "M2"

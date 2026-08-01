@@ -129,14 +129,14 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
-| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half written mid-audit and **uncommitted**; paraphrase half still absent) |
+| [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **CLOSED** (`13fc7ce` committed the rendering half; paraphrase half pre-registered in `[S7b.thresholds]` ahead of `paraphrase.py`; probe-timeline comment corrected) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
 | [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
 | [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
-| [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
+| [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **CLOSED** (`refuted_frac` removed as row 10 of the pre-registration table; `[S7]` clause restated; `nearmiss_inconsistent_max` carries its paraphrase rationale) |
 
 ---
 
@@ -2119,7 +2119,7 @@ landing, whichever comes first.
 
 ### WR-37
 **`gates.toml` has no `[S7b]` section — all seven acceptance clauses are prose-only, including one
-the project calls "gated".** · MAJOR · S7b · OPEN
+the project calls "gated".** · MAJOR · S7b · **CLOSED** (`13fc7ce` + branch `wr/gates-reconciliation`)
 
 The plan's S7b row states the acceptance criteria: *"no slot statement is false (the `… : False`
 hypothesis-rejection check retained from `xin2024deepseekprover` and already pre-registered as
@@ -2214,6 +2214,23 @@ act converts the strongest claim in the block from an assertion into a timestamp
 paraphrase clauses added in the same section, still ahead of `paraphrase.py`; and the
 *"probe that motivated the number"* sentence corrected to the real order, since the plan set 0.99
 at `4d3c289` and nothing measured it until `ff65c29`.
+
+**Closed 2026-08-01, in three parts — the first the working thread's own.** (1) `13fc7ce`
+committed `[S7b]`/`[S7b.thresholds]`, the single act this finding said converts the header's claim
+into a timestamp, before `hypo-bank` reported on node1. (2) The paraphrase half is now
+pre-registered on branch `wr/gates-reconciliation`, still ahead of `paraphrase.py`, which does not
+exist in the tree: `nearmiss_inconsistent_max` restated under its committed name so S7b's own gate
+carries clause 1 with its `3698361` timestamp traceable, `paraphrase_equiv_proved_frac = 1.0`,
+`paraphrase_planted_negative_rejected = true`, `paraphrase_operator_yield_report_only`,
+`paraphrase_per_example_report_only`, `mixture_endpoint = [0.10, 0.25, 0.65]` with
+`mixture_realised_report_only`, and `name_collision_max = 0` — gated vs report-only exactly as the
+plan's row words each clause, each key with a comment saying why its bound is what it is. (3) The
+*"probe that motivated the number"* sentence now states the real order: 0.99 set at `4d3c289`,
+`hypo.py` first at `ff65c29`, so the bar predates the instrument and the probe's 0.9925 is a
+sample that arrived after it. One deliberate omission, left to the maintainer:
+`required_measurements` still lists only the `hyp.*` keys, because adding `paraphrase.*` rows
+there would flip a rendering-half S7b report to INCOMPLETE mid-flight — which measurement keys the
+stage must produce belongs to the commit that lands `paraphrase.py`.
 
 ---
 
@@ -2546,7 +2563,8 @@ all three instances of this class.
 ---
 
 ### WR-44
-**`gates.toml` has not moved since `3698361` and now lags the S7b withdrawal.** · MINOR · S7b · OPEN
+**`gates.toml` has not moved since `3698361` and now lags the S7b withdrawal.** · MINOR · S7b ·
+**CLOSED** (branch `wr/gates-reconciliation`, same commit as WR-37's paraphrase half)
 
 `737ce03` withdrew `refuted_frac` with the tier it served, and stated why: *"it certified statements
 asserted to be FALSE, and no slot is now false."* CLAUDE.md carries the same sentence. It also states
@@ -2589,6 +2607,20 @@ against the tiers that exist, and `nearmiss_inconsistent_max` either moved to `[
 kept in place with its paraphrase rationale written beside it. A row in the pre-registration-changes
 table for the removal, since that table's own standing rule is that **removing** a threshold is the
 change least visible as a number.
+
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`, in the commit that completes WR-37 — as
+the `Close by` asked.** `nearmiss_refuted_frac_report_only` is removed with a withdrawal note left
+in its place and row 10 in the pre-registration table; `[S7]`'s `do_not_proceed_if` now gates only
+the two BM25 keys that still measure anything and records the withdrawal of the four-sided clause
+explicitly rather than deleting it; and `nearmiss_inconsistent_max` takes the *kept in place*
+option — its `3698361` timestamp stays traceable, its comment block now carries the live paraphrase
+rationale, and the three dead operators appear only as the thing the original comment justified the
+key by. It is additionally restated in `[S7b.thresholds]` under the same name, so the stage that
+will actually measure it carries it too. Verified after the change:
+`grep -n "nearmiss_refuted_frac_report_only" config/gates.toml` returns only the withdrawal note,
+and `tools/scoreboard.py verify` is EXIT=0 with a ⚠ stale-gate warning against the committed S7
+report — the drift channel doing what it exists to do: the report attests a gate that has since
+legitimately moved, and re-running the stage is the recorded fix, not a re-emission.
 
 ---
 
