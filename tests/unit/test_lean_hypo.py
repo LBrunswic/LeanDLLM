@@ -46,6 +46,33 @@ def test_dot_brace_application_syntax_is_matched():
     assert universe_vars("CategoryTheory.Category.{v_1, u_1} C") == ["u_1", "v_1"]
 
 
+def test_the_sort_former_must_be_a_whole_identifier():
+    """`Sort` inside `pqr.SortedLE` and `Type` inside `TypeCat.ofHom` are not sort formers. Without
+    the boundary the rename produced `pqr.Sortsu_7_0` and `Typesu_7_0.ofHom` — 331 of 109,344 real
+    renderings, and the joint-scope gate is what caught it."""
+    for ty in ("pqr.SortedLE → x", "TypeCat.ofHom ⇑f", "l.SortedGE", "α.TypeVec n"):
+        assert universe_vars(ty) == [], ty
+        assert renumber_universes(ty, 7)[0] == ty, ty
+
+
+def test_a_level_expression_may_nest_parentheses():
+    """`Type (max (max u_2 u_3) u_1)` is `Action`'s real type. A `[^()]*` blob stops at the first
+    inner `)`, which left three universes undeclared in the `universe` line — 49 renderings."""
+    assert universe_vars("Type (max (max u_2 u_3) u_1)") == ["u_1", "u_2", "u_3"]
+    assert universe_vars("Type (max (u_1 + 1) u_2 u_3)") == ["u_1", "u_2", "u_3"]
+    out, _ = renumber_universes("Type (max (max u_2 u_3) u_1)", 7)
+    assert out == "Type (max (max su_7_1 su_7_2) su_7_0)"
+
+
+def test_a_term_variable_may_be_spelled_like_a_universe_and_is_still_left_alone():
+    """`WeierstrassCurve.VariableChange.mk.inj` binds `{u_1 : Rˣ}` beside `Type u_1`. Only the
+    second is a level, and a name-based rename would rewrite both."""
+    ty = "∀ {R : Type u_1} {u_1 : Rˣ}, u_1 = u_1"
+    out, names = renumber_universes(ty, 0)
+    assert names == ["su_0_0"]
+    assert out == "∀ {R : Type su_0_0} {u_1 : Rˣ}, u_1 = u_1"
+
+
 def test_rename_touches_universe_positions_only():
     out = rename_universes("∀ {u : ℕ} {α : Type u}, u = u", {"u": "su_0_0"})
     assert out == "∀ {u : ℕ} {α : Type su_0_0}, u = u"

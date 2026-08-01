@@ -139,14 +139,65 @@ LADDER: Final[tuple[tuple[str, str], ...]] = (
 )
 RUNGS: Final[tuple[str, ...]] = tuple(name for name, _ in LADDER)
 
-#: The universe POSITIONS in a printed type: a `Type`/`Sort` argument, or a `.{…}` level blob.
-#: Matching positions rather than identifiers is what keeps a term variable named `u` out of the
-#: rename — `∀ {u v : ℕ}, u + v = v + u` mentions no universe at all.
-_LVL: Final[re.Pattern[str]] = re.compile(
-    r"(?:Type|Sort)\s*(?:\(([^()]*)\)|([A-Za-z_][A-Za-z0-9_₀-₉']*))|\.\{([^}]*)\}")
+#: Where a level blob can START: the sort former `Type`/`Sort`, or the `.{…}` level-application
+#: syntax. Both are bounded by an identifier boundary, and the lookarounds are not decoration —
+#: without them `Sort` matches inside `pqr.SortedLE` and `Type` inside `TypeCat.ofHom`, which
+#: renamed `edLE` and `Cat` as if they were universes in 331 of 109,344 real renderings.
+_LVL_START: Final[re.Pattern[str]] = re.compile(
+    r"(?<![A-Za-z0-9_'₀-₉.])(?:Type|Sort)(?![A-Za-z0-9_'₀-₉])\s*|\.\{")
 _IDENT: Final[re.Pattern[str]] = re.compile(r"[A-Za-z_][A-Za-z0-9_₀-₉']*")
 #: `max`/`imax` are level operators, not variables. `u+1` yields `u` and drops the literal.
 _LVL_KW: Final[frozenset[str]] = frozenset({"max", "imax"})
+
+
+def _level_spans(ty: str) -> list[tuple[int, int]]:
+    """`(start, end)` of every LEVEL EXPRESSION in a printed type. The one definition.
+
+    A regex cannot do this. `Type (max (max u_2 u_3) u_1)` is real mathlib — `Action`'s type — and
+    `\\([^()]*\\)` stops at the first inner `)`, which left `u_2`, `u_3` and `u_1` uncollected in 49
+    of 109,344 renderings: undeclared in the `universe` line, and unrenamed in a joint scope. So the
+    parenthesised form is scanned with a depth counter instead.
+
+    Both callers read the spans rather than re-deriving them, because "which characters are a level"
+    is exactly the question `universe_vars` and `rename_universes` must not answer differently.
+    """
+    spans: list[tuple[int, int]] = []
+    i = 0
+    n = len(ty)
+    while i < n:
+        m = _LVL_START.search(ty, i)
+        if not m:
+            break
+        j = m.end()
+        if m.group(0).endswith("{"):          # `.{u, v}` — levels never nest braces
+            k = ty.find("}", j)
+            if k < 0:
+                break
+            spans.append((j, k))
+            i = k + 1
+            continue
+        if j < n and ty[j] == "(":            # `Type (max (max u v) w)` — balanced
+            depth, k = 0, j
+            while k < n:
+                if ty[k] == "(":
+                    depth += 1
+                elif ty[k] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                k += 1
+            if depth != 0:
+                break
+            spans.append((j + 1, k))
+            i = k + 1
+            continue
+        im = _IDENT.match(ty, j)              # `Type u_1`
+        if im:
+            spans.append(im.span())
+            i = im.end()
+        else:                                  # `Type` with a literal level, or `Type*`
+            i = j if j > i else i + 1
+    return spans
 
 #: `[inst : C α]` → `[C α]`. Lean's own name for an anonymous instance binder, given back.
 _INST: Final[re.Pattern[str]] = re.compile(r"\[inst(?:_\d+)?\s*:\s*")
@@ -165,9 +216,8 @@ def universe_vars(ty: str) -> list[str]:
     alternative here rather than an afterthought.
     """
     out: set[str] = set()
-    for m in _LVL.finditer(ty):
-        blob = m.group(1) or m.group(2) or m.group(3) or ""
-        out.update(i for i in _IDENT.findall(blob) if i not in _LVL_KW)
+    for a, b in _level_spans(ty):
+        out.update(i for i in _IDENT.findall(ty[a:b]) if i not in _LVL_KW)
     return sorted(out)
 
 
@@ -180,19 +230,14 @@ def rename_universes(ty: str, mapping: Mapping[str, str]) -> str:
     """
     if not mapping:
         return ty
-
-    def sub_blob(blob: str) -> str:
-        return _IDENT.sub(lambda m: mapping.get(m.group(0), m.group(0)), blob)
-
-    def repl(m: re.Match[str]) -> str:
-        text = m.group(0)
-        for g in (1, 2, 3):
-            if m.group(g) is not None:
-                start, end = m.span(g)
-                return text[:start - m.start()] + sub_blob(m.group(g)) + text[end - m.start():]
-        return text
-
-    return _LVL.sub(repl, ty)
+    out: list[str] = []
+    last = 0
+    for a, b in _level_spans(ty):
+        out.append(ty[last:a])
+        out.append(_IDENT.sub(lambda m: mapping.get(m.group(0), m.group(0)), ty[a:b]))
+        last = b
+    out.append(ty[last:])
+    return "".join(out)
 
 
 def renumber_universes(ty: str, slot: int, *, prefix: str = "su") -> tuple[str, list[str]]:
