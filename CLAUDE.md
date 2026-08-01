@@ -57,14 +57,32 @@ Names become randomised Lean-conventional ones: statement names must not be memo
 informative arm to *real* names — R1 stops being a risk to measure and becomes one the data cannot
 express. `render_proof(ids, base_names, …)` already takes the name list as a parameter.
 
-**THE OPEN DECISION, which S7b is blocked on: the verification substrate.** *Substitute back* (swap
-the random name for the real one before elaborating) is minimal and leaves M1 untouched, but is
-**unsound with `paraphrase`** — the slot text and the substituted lemma differ syntactically and
-`rw` cares about argument order. *Hypothesis-style* (`theorem τ (p₁ : β₁) … : … := π`) is
-paraphrase-sound, makes admissibility structural (retiring most of `verify.py` stage 1) and is C1
-stated literally — but a hypothesis needs `pp_type`, not the source signature, and at `Lp = 32`
-source fits 0.611 of premises against `pp_type`'s 0.201 **[m]**, so `Lp` needs a *second*
-re-derivation after S6 already moved it 32 → 64.
+**The substrate is HYPOTHESIS-STYLE** (`theorem τ (p₁ : β₁) … : … := π`), decided 2026-08-01 on
+the principle *"I favor sound solutions"*: it is the only substrate under which `paraphrase` is
+sound, because the premise the verifier sees IS the one the model was shown. Substitute-back was
+rejected — minimal and M1-preserving, but the slot text and the substituted lemma differ
+syntactically and `rw` cares about form. Hypothesis-style also makes admissibility structural,
+retiring most of `verify.py` stage 1, and is C1 stated literally.
+
+**S7b IS NOW BLOCKED ON GAP-M2-006, AND IT IS NOT THE TOKEN BUDGET.** `Lp` was re-derived on node1:
+the hypothesis rendering clears the pre-registered 0.90 first at **Lp = 128** (0.9337 at ms16k,
+0.9649 citation-weighted) against SOURCE's 0.928 at 64, so the encoder goes **4,224 → 8,320**
+tokens/example — 3.83× the 2,176 §5.4 was measured at. A compact variant dropping Lean's
+auto-generated `[inst : …]` names and `{α : Type u_1}` annotations reaches the same coverage at
+**Lp = 96**, but is unverified as legal Lean (`autoImplicit false` refuses exactly that).
+
+The blocker is that **`pp_type` is not re-parseable as a hypothesis type**: 6.7% of cited premises
+elaborate as `example (h : <pp_type>) : True := trivial`, 43.5% once universes are bound — and that
+43.5% is a FLOOR from a probe whose universe extractor missed `.{v_1, u_1}` application syntax.
+Causes: unbound universes (fixable), pretty-printer output the parser will not accept, instance
+synthesis, and the structural one — **a pretty-printed type is namespace-relative**, so
+`Unknown identifier 'Lp'`. That is S7's own lesson one layer up (a mathlib source signature is not
+self-contained either: 7.7% standalone). `pp.fullNames true` removes it at a mean of 106.4 tokens
+against 63.1. And hypothesis-style needs K premises from K *different files* simultaneously
+well-formed in ONE scope — strictly harder than the per-file chain S7 built for the bank.
+
+**Do not freeze `Lp` or rebuild the shard until a hypothesis-ready rendering exists and is gated at
+≥ 0.99 standalone elaboration.** Ledger: `reports/gaps/S7b.json`.
 
 **GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
 `superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the

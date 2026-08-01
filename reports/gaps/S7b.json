@@ -1,0 +1,22 @@
+[
+  {
+    "blocks": [
+      "S7b"
+    ],
+    "id": "GAP-M2-006",
+    "severity": "major",
+    "state": "open-measured-at-S7b",
+    "summary": "Hypothesis-style verification was chosen (2026-08-01) because it is the only substrate under which `paraphrase` is sound, and it needs every BASE premise to be a well-formed BINDER TYPE. No such rendering exists today. Measured over 200 cited premises at ms16k against `import Mathlib` with mathlib's own options (`autoImplicit false`, `maxSynthPendingDepth 3`): the stored `pp_type` elaborates as `example (h : <pp_type>) : True := trivial` for 6.7% as-is, and 43.5% once the universe variables it mentions are bound by a `universe` command. That 43.5% is a FLOOR, not a converged figure — the probe's own universe extractor missed the `Category.{v_1, u_1}` application syntax, and the number should be re-measured before it is quoted. Four causes: unbound universe levels (fixable); pretty-printer output the parser will not take back ('expected token', 14 of 200); instance synthesis failures (8 + 7 of 200); and — the structural one — NAMESPACE-RELATIVE NAMES: `pp_type` is printed relative to whatever namespaces were open where it was elaborated, so `Unknown identifier 'Lp'`. That is S7's own lesson arriving one layer up: a mathlib source signature is not self-contained (7.7% elaborate standalone) and neither is its pretty-printed type. Hypothesis-style additionally requires K premises from K DIFFERENT FILES to be simultaneously well-formed in ONE scope, which is strictly harder than the per-file context chain S7 built for the bank.",
+    "fix": "Make the rendering a measured deliverable rather than an assumption, and gate it before `Lp` is frozen or the corpus rebuilt: produce a hypothesis-ready premise rendering and require >= 0.99 of cited premises to elaborate standalone as a binder type. The pieces that plausibly converge: `pp.fullNames true` removes the namespace dependence (measured: it does, and every one of 80 sampled premises re-printed successfully) but costs heavily — mean 106.4 tokens against 63.1, p90 219, and only 0.725 fitting at Lp=128 against 0.9337 for plain `pp_type`; explicit universe binders collected from BOTH `Type u`/`Sort u` and `.{u, v}` application syntax; and a source-derived fallback for the premises whose pretty-printed form will not re-parse. If >= 0.99 is unreachable at a tolerable `Lp`, the substrate decision has to be revisited against substitute-back — which is unsound with `paraphrase` but needs no new rendering — and that comparison should be made on measured numbers rather than on the expectation that `pp_type` would simply work, which is what this finding refutes.",
+    "test": "scmd.data.cli f2-gate — premise.lp_curve_flat; and the standalone-elaboration rate, which has no command yet"
+  },
+  {
+    "blocks": [],
+    "id": "GAP-M2-007",
+    "severity": "low",
+    "state": "open-measured-at-S7b",
+    "summary": "`Lp` re-derived on node1 for the hypothesis rendering: at ms16k the FLAT (`pp_type`, wrapping flattened) curve reaches the pre-registered `premise_under_lp_frac_min = 0.90` first at **Lp = 128** (0.9337 distinct premises, 0.9649 weighted by citation), against SOURCE's 0.928 at Lp = 64. Encoder length `Lt + K_MAX x Lp` therefore goes 4,224 -> 8,320 tokens/example, which is 3.83x the 2,176 §5.4's ms/step, epochs/day and peak-VRAM table was measured at, and 1.97x the figure S6 already superseded. A COMPACT variant — dropping Lean's auto-generated `[inst : …]` binder names and `{α : Type u_1}` universe annotations, neither of which carries information the model needs — reaches the same coverage at **Lp = 96** (0.9331), mean 48.6 tokens against 63.1, for an encoder of 6,272.",
+    "fix": "Neither figure is actionable until GAP-M2-006 is closed, because both are sized against a rendering that does not elaborate as a hypothesis. The compact variant is additionally UNVERIFIED as legal Lean — stripping `{α : Type u_1}` to `{α}` is exactly what `autoImplicit false` refuses, and in the probe it scored higher than plain `pp_type` only because deleting the universe annotation removed an unbound reference rather than because it was more correct. Re-derive both once a hypothesis-ready rendering exists, and expect the answer to move again: `pp.fullNames` alone puts the mean at 106.4 tokens. §5.4's throughput figures stay PENDING through all of this; they have now been superseded twice without being re-measured.",
+    "test": "scmd.data.cli f2-gate — premise.lp_curve_flat, premise.lp_curve_weighted_flat"
+  }
+]

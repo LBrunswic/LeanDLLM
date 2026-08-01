@@ -123,24 +123,32 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
             detail[f"{key}.{style}"] = st.as_dict()
             print(f"{key:6s} {style:4s}  under Lp={args.lp}: {st.frac_under:.4f}  "
                   f"mean {st.mean}  p50 {st.p50}  p90 {st.p90}  p99 {st.p99}  max {st.p_max}")
-        # Occurrence-weighted: how often a TRAINING example would carry a truncated slot.
-        tok_len = {n: len(tok.encode(render_premise(n, t, style=SOURCE, stmt_source=src)))
-                   for n, (t, src) in pairs}
-        tot = sum(cited[n] for n in tok_len)
-        under = sum(cited[n] for n, ln in tok_len.items() if ln <= args.lp)
-        detail[f"{key}.weighted"] = {"n": tot, "n_under": under,
-                                     "frac_under": round(under / tot, 6) if tot else 1.0}
-        print(f"{key:6s} weighted by citations: {detail[f'{key}.weighted']['frac_under']:.4f}")
-        # The curve both ways: what fraction of PREMISES fit, and what fraction of dep-set
-        # MEMBERSHIPS. The first says how much of the library can be presented at all; the second
-        # says how often a training example carries a truncated slot. They differ by 16 points at
-        # Lp=32 because the premises that do not fit are the ones nobody cites.
-        for lp in (24, 32, 40, 48, 56, 64, 80, 96):
-            n_u = sum(1 for ln in tok_len.values() if ln <= lp)
-            w_u = sum(cited[n] for n, ln in tok_len.items() if ln <= lp)
-            detail.setdefault(f"{key}.curve", {})[str(lp)] = round(n_u / len(tok_len), 6)
-            detail.setdefault(f"{key}.curve_weighted", {})[str(lp)] = \
-                round(w_u / tot, 6) if tot else 1.0
+        # Occurrence-weighted, and PER RENDERING. The curve was computed for `SOURCE` only while
+        # the source signature was the shipped slot text; the v1.2 hypothesis-style substrate makes
+        # the slot a BINDER, whose type must be the fully-explicit `pp_type` — so `FLAT` is the
+        # rendering `Lp` now has to be sized against, and it is a different distribution, not a
+        # rescaling of the same one. Both are curved so the cost of the substrate change is a
+        # comparison rather than an assertion.
+        for style in (SOURCE, FLAT, RAW):
+            tok_len = {n: len(tok.encode(render_premise(n, t, style=style, stmt_source=src)))
+                       for n, (t, src) in pairs}
+            tot = sum(cited[n] for n in tok_len)
+            under = sum(cited[n] for n, ln in tok_len.items() if ln <= args.lp)
+            wkey = f"{key}.weighted" if style == SOURCE else f"{key}.weighted_{style}"
+            detail[wkey] = {"n": tot, "n_under": under,
+                            "frac_under": round(under / tot, 6) if tot else 1.0}
+            print(f"{key:6s} {style:6s} weighted by citations: {detail[wkey]['frac_under']:.4f}")
+            # What fraction of PREMISES fit, and what fraction of dep-set MEMBERSHIPS. The first
+            # says how much of the library can be presented at all; the second how often a training
+            # example carries a truncated slot. They differ by 16 points at Lp=32 under SOURCE
+            # because the premises that do not fit are the ones nobody cites.
+            ck = f"{key}.curve" if style == SOURCE else f"{key}.curve_{style}"
+            wck = f"{key}.curve_weighted" if style == SOURCE else f"{key}.curve_weighted_{style}"
+            for lp in (24, 32, 40, 48, 56, 64, 80, 96, 128, 160, 192, 256):
+                n_u = sum(1 for ln in tok_len.values() if ln <= lp)
+                w_u = sum(cited[n] for n, ln in tok_len.items() if ln <= lp)
+                detail.setdefault(ck, {})[str(lp)] = round(n_u / len(tok_len), 6)
+                detail.setdefault(wck, {})[str(lp)] = round(w_u / tot, 6) if tot else 1.0
     detail["wall_s"] = round(time.time() - t0, 1)
 
     ms = f2_measurements(detail, _gate_thresholds())

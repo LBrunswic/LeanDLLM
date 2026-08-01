@@ -854,20 +854,31 @@ the data cannot express.
 `scmd.tok.render.render_proof(ids, base_names, …)` already takes the name list as a parameter, so
 what the model sees and what the verifier receives are separable with no new machinery.
 
-**The verification substrate this forces is OPEN and is the one decision v1.2 does not take.** Two
-options, and the `paraphrase` transformation is what makes them differ:
+**The verification substrate is hypothesis-style** — `theorem τ (p₁ : β₁) … (p_K : β_K) : … := π`
+(v1.2, 2026-08-01). The premise the verifier sees IS the one the model was shown, so `paraphrase` is
+sound by construction; admissibility becomes structural rather than a lexer's job; and it is C1
+stated literally. The alternative, substituting the real name back before elaboration, leaves M1
+untouched but is unsound with `paraphrase`: the slot text and the substituted lemma differ
+syntactically, and `rw` cares about argument order.
 
-  * **Substitute back** — the model emits the random name and the real one is swapped in before
-    elaboration. Minimal: M1 is untouched. But it is *unsound with `paraphrase`*, because the slot
-    text and the substituted lemma differ syntactically and `rw` cares about argument order — the
-    proof would be written against a form the verifier never sees.
-  * **Hypothesis-style** — `theorem τ (p₁ : β₁) … (p_K : β_K) : … := π`. The premise *is* what the
-    model was shown, so `paraphrase` is sound by construction; admissibility becomes structural
-    rather than a lexer's job, retiring most of `verify.py`'s stage 1; and it is C1 stated literally.
-    The cost is measured: a hypothesis needs the fully-explicit form (`pp_type`, not the source
-    signature), and at `Lp = 32` source fits 0.611 of premises against `pp_type`'s 0.201 **[m]** — so
-    `Lp` would need a second re-derivation after S6 already moved it 32 → 64, on the dominant term
-    `K × Lp` of the encoder budget.
+**The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
+(GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
+0.90 gate first at `Lp = 128` **[m]** (0.9337 of distinct premises at ms16k, 0.9649 weighted by
+citation) against the source signature's 0.928 at `Lp = 64` — so `Lt + K × Lp` goes 4,224 → 8,320
+tokens/example, 3.83× what §5.4's throughput table was measured at. But the stored `pp_type` is not
+re-parseable as a binder type at anything like the rate this assumes: **6.7%** of cited premises
+elaborate as `example (h : pp_type) : True := trivial`, and **43.5%** once the universe variables
+they mention are bound **[m]** — a floor rather than a converged figure. The structural cause is
+§7's own lesson one layer up: a mathlib source signature is not self-contained (7.7% elaborate
+standalone **[m]**), and neither is its pretty-printed type, which is printed relative to whatever
+namespaces were open where it was elaborated. `pp.fullNames true` removes that dependence at a mean
+of 106.4 tokens against 63.1 **[m]**. And hypothesis-style requires `K` premises from `K` *different
+files* to be simultaneously well-formed in one scope, which is strictly harder than the per-file
+context chain S7 built for its bank.
+
+`Lp` is therefore **not frozen** and the corpus is **not rebuilt** until a hypothesis-ready rendering
+exists and is gated at ≥ 0.99 standalone elaboration. §5.4's ms/step, epochs/day and peak-VRAM
+figures remain PENDING; they have now been superseded twice without being re-measured.
 
 Hypothesis-style is also what makes reason 3 above bite, which is why "every slot is true" and
 "names are randomised" are one decision rather than two.
