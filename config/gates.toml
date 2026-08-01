@@ -816,6 +816,76 @@ mixture_realised_report_only = true
 # to be memorable.
 name_collision_max = 0
 
+# ═══ THE DESIGN REVIEW'S CLAUSES — ADDED 2026-08-01, `scmd/data/paraphrase.py` STILL UNWRITTEN ═══
+# §7.1 (v1.2) and the plan's M2 contract added four clauses after the block above was transcribed;
+# they land here while WR-37's window is still open — `ls scmd/data/paraphrase.py` was run when this
+# block was written and again at commit time, and the file does not exist, so no paraphrase,
+# certificate, coverage or label-validity figure has ever been produced by any code in this tree.
+#
+# THE CERTIFIED-SUPPLY BASIS, stated once because every key below draws on it. The certified supply
+# is S7's 2,253 REPL-proved-equivalent pairs. The 5,814 symmetric-relation `arg_swap` survivors are
+# CANDIDATES, not supply: side 3's verdict on them is precisely that the battery could NOT prove
+# them equivalent — certain by inspection, carrying no certificate — and they enter the tier only
+# through their own `eq_comm`-shaped certificate pass, which has not run. Inversion flips
+# `undecided`: as a rejection it was conservative, as an acceptance it is not, so an undecided pair
+# is NOT a paraphrase.
+#
+# LABEL VALIDITY — gated at 1.0 over EMITTED examples, the same shape as `paraphrase_equiv_proved_frac`
+# above and S6's `sufficiency_frac`, and chosen over gating a pre-repair rate for the same reason
+# those are 1.0: equivalence preserves *provability*, not the proof term — the gold proof π was
+# written against the original's syntactic form, and a `rw` or `simp only` step that cared about
+# that form can fail against the paraphrase, which is the argument that rejected substitute-back
+# binding the training label too (§7.1, R13). So "presented instead of it" is licensed per
+# instance: every emitted example whose gold slot holds a paraphrase has π re-elaborated against
+# the paraphrased slot before it becomes a label, and a failing pair is repaired through its
+# equivalence certificate or withheld on that target. Repair-or-withhold makes the emitted rate
+# 1.0 by construction — a bar below 1.0 would license emitting a label the project knows does not
+# elaborate, which is GAP-TOK-001's failure shape at the label layer.
+paraphrase_label_valid_frac = 1.0
+# NOT a pass/fail: reported — the PRE-repair rate, which the gated 1.0 above cannot carry. A 1.0
+# over emitted examples cannot distinguish "π survives paraphrase routinely" from "the tier
+# withheld itself to nothing", and this is the number that says which: the fraction of
+# (pair, target) instances whose gold proof re-elaborates against the paraphrased slot BEFORE
+# repair or withholding. The harness is GAP-M2-008's own — gold proofs re-elaborated against
+# hypothesis-style targets — so the two measurements share one instrument and one stage.
+paraphrase_label_prerepair_frac_report_only = true
+# NOT a pass/fail: reported, and `p`'s endpoint is pre-registered AGAINST it. A certificate is
+# reusable across every example citing its premise, so the reachable paraphrase rate is the
+# citation-weighted fraction of cited premises carrying a certificate — not 2,253 over the corpus
+# size. NO key for `p` exists in this file today, deliberately: the endpoint is committed only
+# after this coverage is measured, must cite this key when it lands, and is capped by it (R14's
+# named mitigation) — a nominal `p` above measured coverage is GAP-M2-004's arithmetic
+# ("unreachable in principle") repeating one tier over.
+paraphrase_cert_coverage_weighted_report_only = true
+# NOT a pass/fail: reported. Certificate provenance is a selection effect: every certified pair
+# is, by construction, one the battery (`rfl … simp simp_all exact?`) closed — an equivalence
+# within reach of ambient automation — and a tier dominated by `simp`-closable equivalences trains
+# a discrimination one admissible token can bridge. The split by closing tactic is what makes that
+# concentration visible per commit rather than discoverable per audit.
+paraphrase_cert_tactic_split_report_only = true
+# NOT a pass/fail: reported, and DISTINCT from `paraphrase_operator_yield_report_only` above:
+# yield is supply-side (of each operator's candidates, how many certified); this is the EMITTED
+# tier's composition (of the paraphrase slots a model sees, each operator's share). A yield table
+# can look diverse while the emitted mix rests on one operator, and the operator that dominates —
+# `arg_swap` on a symmetric relation — stamps a type-level signature (operands in the unusual
+# order) on exactly the slots that carry it: GAP-M2-003's hazard moved from the name to the type,
+# which no name randomisation removes (R14).
+paraphrase_operator_mix_report_only = true
+# THE REST OF THE RANDOMISER'S ACCEPTANCE IS UNIT TESTS, NOT THRESHOLDS, per the plan's M2 contract
+# ("each rule is a probe or a unit test, not prose"): binder-legal identifiers only (un-dotted — a
+# dotted name is not a legal binder, S3's namespace lesson upside down), no Lean keywords, alphabet
+# within the tokenizer's 456 codepoints (round-trip is a hard `AlignError` otherwise), no collision
+# within a signature or with universe-variable names, a shadowing check (a binder named like a
+# constant used in another slot's type changes resolution), and morphology matched to the CITED
+# population minus namespaces (7.35% suffixed — GAP-M2-003's surviving constraint, recorded in its
+# supersession prose). `name_collision_max = 0` above is the one rule that is a threshold, because
+# it counts against a closed universe; the rest land as tests beside the randomiser. Whether names
+# re-randomise per epoch is a declared knob (it moves §7.2's repetition argument), decided and
+# recorded when the randomiser lands, not defaulted.
+#
+# `[S7b].required_measurements` gains `paraphrase.*` rows only in the commit that lands
+# `paraphrase.py` — the convention the block above established, kept.
+
 [S8]
 module = "M2"
 title = "Per-epoch assembler, dataset, ablation wrappers"

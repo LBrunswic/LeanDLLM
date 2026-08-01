@@ -32,8 +32,12 @@ pointed: 0.99 was committed at `4d3c289` and `scmd/lean/hypo.py` first appears a
 motivating it. **The paraphrase half is pre-registered too** (`wr/gates-reconciliation`, merged
 2026-08-01): `paraphrase_equiv_proved_frac = 1.0`, `paraphrase_planted_negative_rejected`,
 per-operator yield and per-example report-only, `mixture_endpoint = [0.10, 0.25, 0.65]`,
-`name_collision_max = 0` — all committed while `paraphrase.py` still does not exist, which is
-pre-registration in the full sense WR-11 established. **WR-38 is CLOSED** by the cheaper honest
+`name_collision_max = 0` — then extended the same day with the design review's clauses
+(`paraphrase_label_valid_frac = 1.0` gated over emitted examples; pre-repair rate,
+citation-weighted certificate coverage bounding `p`, closing-tactic split and emitted operator
+mix report-only; the 2,253-certified / 5,814-candidate supply basis and the randomiser's
+unit-test legality rules in the comments) — all committed while `paraphrase.py` still does not
+exist, which is pre-registration in the full sense WR-11 established. **WR-38 is CLOSED** by the cheaper honest
 option — `test_every_stop_condition_names_a_live_instrument`, so a `do_not_proceed_if` clause
 naming no live instrument is now a red test; full clause evaluation remains the stronger future
 option. **WR-44 is CLOSED**: `nearmiss_refuted_frac_report_only` is removed as row 10 of
