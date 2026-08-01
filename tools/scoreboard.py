@@ -229,7 +229,8 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
 # ══ build ════════════════════════════════════════════════════════════════════════════════════════
 def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any],
                  gate: dict[str, Any], measurements: list[dict[str, Any]],
-                 gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]]) -> dict[str, Any]:
+                 gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]],
+                 superseded: dict[str, Any] | None = None) -> dict[str, Any]:
     results = raw.get("results", [])
     calls = [r for r in results if r["when"] == "call"]
     by_tier: dict[str, dict[str, Any]] = {}
@@ -302,6 +303,12 @@ def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any]
             "do_not_proceed_if": (gate.get("do_not_proceed_if", "") or "").strip(),
         },
     }
+    # OPTIONAL, and rendered only when present, so every committed report re-renders byte-
+    # identically without it. A re-emission that replaces an earlier stage report should say so IN
+    # the report — the earlier commit's trailer keeps pointing at an evidence_id and test count
+    # that resolve to nothing, and the explanation must not live two commits away (WR-32).
+    if superseded:
+        report["superseded"] = superseded
     status, reasons = compute_status(report, gate)
     report["status"] = status
     report["status_reasons"] = reasons
@@ -333,6 +340,9 @@ def render_md(report: dict[str, Any]) -> str:
         out += ["> Tree was dirty at generation time. Expected for a stage report: the code this "
                 "report describes is staged, not yet committed. A *training* run refuses a dirty "
                 "tree instead, since its numbers would be attributable to no commit.", ""]
+    if r.get("superseded"):
+        s = r["superseded"]
+        out += [f"> **Superseded by re-emission at `{s.get('commit')}`** — {s.get('reason')}", ""]
     out += [
         f"Plan item: {r['plan_item']}",
         "",
@@ -661,13 +671,20 @@ def cmd_emit(args: argparse.Namespace) -> int:
 
     path = _report_path(args.stage, args.module)
     prev_runs: list[dict[str, Any]] = []
+    superseded: dict[str, Any] | None = None
     if path.exists():
-        prev_runs = json.loads(path.read_text(encoding="utf-8"))["provenance"]["runs"]
+        prev = json.loads(path.read_text(encoding="utf-8"))
+        prev_runs = prev["provenance"]["runs"]
+        superseded = prev.get("superseded")  # a recorded supersession survives a re-emission
+    if getattr(args, "superseded_by", "") or getattr(args, "superseded_reason", ""):
+        if not (args.superseded_by and args.superseded_reason):
+            raise SystemExit("--superseded-by and --superseded-reason go together.")
+        superseded = {"commit": args.superseded_by, "reason": args.superseded_reason}
 
     report = build_report(stage=args.stage, module=args.module,
                           plan_item=args.plan_item or gate.get("title", ""),
                           raw=raw, gate=gate, measurements=measurements, gaps=gaps,
-                          prev_runs=prev_runs)
+                          prev_runs=prev_runs, superseded=superseded)
     REPORTS.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     path.with_suffix(".md").write_text(render_md(report), encoding="utf-8")
@@ -681,6 +698,40 @@ def cmd_emit(args: argparse.Namespace) -> int:
     print("\nCommit trailer (copy, do not retype):\n"
           + render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
     return 0 if report["status"] == GREEN else 1
+
+
+def cmd_supersede(args: argparse.Namespace) -> int:
+    """Record, in an already-committed report, that it is a re-emission replacing an earlier one.
+
+    NOT an editing door, and deliberately narrower than `emit`. Everything evidential — tests,
+    provenance runs, measurements, gaps, the embedded gate, `report_schema` — is byte-untouched;
+    `status` is recomputed and the command REFUSES to proceed if it would change; only the
+    `superseded` provenance note is added, and the evidence_id is re-derived by the same tool that
+    derived it, so `verify` still passes. The motivating case is WR-32: S5's retrain re-emitted the
+    S4 report, and a reader following the S4 stage commit's three-piece link found an evidence_id
+    and a test count that resolve to nothing in the tree, with the explanation two commits away.
+    Nothing needs re-running to say so in the report itself.
+    """
+    path = _report_path(args.stage, args.module)
+    if not path.exists():
+        raise SystemExit(f"no report at {path} — nothing to supersede.")
+    obj = json.loads(path.read_text(encoding="utf-8"))
+    old_id = obj.get("evidence_id")
+    obj["superseded"] = {"commit": args.by, "reason": args.reason}
+    status, reasons = compute_status(obj, obj.get("gate", {}))
+    if status != obj.get("status"):
+        raise SystemExit(
+            f"refusing: status would change {obj.get('status')} -> {status} "
+            f"({'; '.join(reasons) or 'no reasons'}). supersede records provenance; it must not "
+            "alter what the report attests.")
+    obj["evidence_id"] = ids.evidence_id(_canonical_for_hash(obj))
+    path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.with_suffix(".md").write_text(render_md(obj), encoding="utf-8")
+    cmd_index(argparse.Namespace())
+    shown_path = path.relative_to(REPO) if path.is_relative_to(REPO) else path
+    print(f"superseded note added to {shown_path}\n"
+          f"  evidence_id {old_id} -> {obj['evidence_id']}  (status {obj['status']}, unchanged)")
+    return 0
 
 
 def _gate_drift(report: dict[str, Any]) -> str:
@@ -795,8 +846,21 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--gaps", default="", help="JSON file: list of open gap records")
     e.add_argument("--reuse-raw", action="store_true",
                    help="use the newest existing raw log instead of running pytest")
+    e.add_argument("--superseded-by", default="",
+                   help="commit whose re-emission this report supersedes an earlier one at")
+    e.add_argument("--superseded-reason", default="",
+                   help="why the earlier emission was replaced (rendered in the report)")
     e.add_argument("pytest_args", nargs="*", help="extra args passed through to pytest")
     e.set_defaults(func=cmd_emit)
+
+    s = sub.add_parser("supersede",
+                       help="add a superseded-by-re-emission note to a committed report, without "
+                            "touching its evidence")
+    s.add_argument("--stage", required=True)
+    s.add_argument("--module", required=True, choices=sorted(MODULE_NAMES))
+    s.add_argument("--by", required=True, help="the commit that performed the re-emission")
+    s.add_argument("--reason", required=True, help="why (rendered verbatim in the report)")
+    s.set_defaults(func=cmd_supersede)
 
     v = sub.add_parser("verify", help="re-derive every report and fail on any drift")
     v.add_argument("path", nargs="?", default=str(REPORTS))

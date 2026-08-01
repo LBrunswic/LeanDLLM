@@ -65,7 +65,8 @@ def _raw(*, tiers_executed, failed=0, xpassed=0, not_run=(), attestation=None):
 def _build(raw, gate, **kw):
     return sb.build_report(stage="S0", module="M0", plan_item="test", raw=raw, gate=gate,
                            measurements=kw.get("measurements", []), gaps=kw.get("gaps", []),
-                           prev_runs=kw.get("prev_runs", []))
+                           prev_runs=kw.get("prev_runs", []),
+                           superseded=kw.get("superseded"))
 
 
 LEAN_ATT = {"lean": {"repl_rev": "0cc6026", "repl_commit_expected": "0cc6026",
@@ -472,6 +473,41 @@ def test_every_gate_with_required_measurements_is_satisfiable(gates):
         keys = gates[s].get("required_measurements", [])
         assert all(isinstance(k, str) and "." in k for k in keys), \
             f"{s}: measurement keys should be dotted, got {keys}"
+
+
+# ══ a re-emitted report says so, in the report ════════════════════════════════════════════════════
+# WR-32: S5's retrain re-emitted the S4 report, and a reader following the S4 stage commit's
+# trailer found an evidence_id and a test count that resolve to nothing, with the explanation two
+# commits away. The `superseded` field is OPTIONAL and rendered only when present, so every
+# committed report without it re-renders byte-identically.
+
+def test_superseded_note_renders_only_when_present():
+    plain = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    assert "Superseded" not in sb.render_md(plain)
+    noted = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]},
+                   superseded={"commit": "2bfe6c5", "reason": "artifacts retrained at S5"})
+    md = sb.render_md(noted)
+    assert "**Superseded by re-emission at `2bfe6c5`** — artifacts retrained at S5" in md
+    assert noted["status"] == plain["status"], "the note is provenance, not evidence"
+    assert noted["evidence_id"] != plain["evidence_id"], "the hash must cover the note"
+
+
+def test_supersede_subcommand_rewrites_in_place_and_verify_accepts(tmp_path, monkeypatch):
+    monkeypatch.setattr(sb, "REPORTS", tmp_path)
+    r = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    p = _write(tmp_path, r)
+    sb.cmd_index(type("A", (), {})())
+    args = type("A", (), {"stage": "S0", "module": "M0", "by": "abc1234",
+                          "reason": "retrained downstream"})()
+    assert sb.cmd_supersede(args) == 0
+    obj = json.loads(p.read_text(encoding="utf-8"))
+    assert obj["superseded"] == {"commit": "abc1234", "reason": "retrained downstream"}
+    assert obj["evidence_id"] != r["evidence_id"]
+    assert obj["status"] == r["status"] and obj["tests"] == r["tests"], \
+        "everything evidential is byte-untouched"
+    assert "Superseded by re-emission at `abc1234`" in p.with_suffix(".md").read_text("utf-8")
+    # The rewrite is the tool's own, so verify accepts it — a hand edit would still fail.
+    assert sb.cmd_verify(type("A", (), {"path": str(tmp_path), "staged": False})()) == 0
 
 
 # ══ deviations are surfaced on the scoreboard, not remembered ═════════════════════════════════════

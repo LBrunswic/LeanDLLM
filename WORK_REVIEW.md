@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 13 open · 1 in flight · 30 closed. None blocking.**
+**Standing: 44 findings · 12 open · 1 in flight · 31 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -124,7 +124,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **OPEN** |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **OPEN** |
 | [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **OPEN** |
-| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
+| [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
@@ -1923,6 +1923,26 @@ grep -n -i "retrain\|supersed\|re-emit" reports/S4-M4-tokenizer.md
 **Close by:** one generated line in a re-emitted report naming the stage commit that superseded it
 and why — or, since `scoreboard.py` already knows both `evidence_id`s, a `superseded` field in the
 report schema. Nothing needs re-running.
+
+**Closed 2026-08-01, by the `superseded`-field route, and "nothing needs re-running" turned out to
+be load-bearing rather than convenient.** The field is OPTIONAL and rendered only when present, so
+all nine other committed reports re-render byte-identically; it reaches a report either at emit
+time (`emit --superseded-by/--superseded-reason`) or retroactively through the new
+`scoreboard.py supersede`, which is deliberately narrower than an edit: everything evidential —
+tests, runs, measurements, gaps, the embedded gate, `report_schema` — is byte-untouched, `status`
+is recomputed and the command refuses if it would change, and the `evidence_id` is re-derived by
+the same tool that derived it, so `verify` accepts the rewrite while a hand edit still fails. The
+S4 report now opens with *"Superseded by re-emission at `2bfe6c5`"* and names everything the
+8b91f1b trailer dangles on: `f58b07fd7b63826d`, 537 passed, 4.2326 / 3.9370, against this file's
+561 passed and 4.0888 / 3.8206. Its evidence_id moved `59c1f6bad931ee74` → `96e5429ece8c47cb` and
+`verify` is EXIT=0 across all ten stages. A full fresh re-emission was considered and rejected for
+two reasons worth recording: at today's HEAD the `measure` tier fails by construction on every
+host — `test_data_hyp_measure.py` session-errors on the missing S7b `hypo_v1/hypo.jsonl`, which the
+laptop does not have and node1 is mid-way through rendering — and a fresh run would also replace
+the S4-era 561-passed evidence with today's counts, making the report describe a 2026-08-01 session
+rather than the stage it documents. Pinned by two unit tests
+(`test_superseded_note_renders_only_when_present`,
+`test_supersede_subcommand_rewrites_in_place_and_verify_accepts`).
 
 ---
 
