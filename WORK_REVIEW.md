@@ -12,7 +12,7 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 15 open · 1 in flight · 28 closed. None blocking.**
+**Standing: 44 findings · 14 open · 1 in flight · 29 closed. None blocking.**
 **Freshness:** re-derived at **13:55 UTC** against `4d3c289`, then **again at 15:10 and 15:25 UTC
 against `ff65c29`**, which landed while this edition was being written — the freshness rule earning
 its place for the third edition running, and twice within this one. At the final re-derivation the
@@ -134,7 +134,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
-| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
+| [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **CLOSED** (`references/lean/INDEX.md` records 835p · 0f · 23 probe tests · hyperlolipop 10:42:36Z; `737ce03` immutable) |
 | [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **CLOSED** (`scoreboard.py trailer` + a commit-msg counts check; `eb55806` itself immutable) |
 | [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **OPEN** |
 
@@ -2501,6 +2501,17 @@ git log -1 --format='%cI' 737ce03
 this closes in `references/lean/INDEX.md` or the next stage report — naming the session
 `2026-08-01T104236Z-hyperlolipop` and its 835/0. Note `reports/_raw/` is gitignored, so a session id
 is a pointer to a host-local file; the durable form records the count and the host, not just the id.
+
+**Closed 2026-08-01, in the durable form the `Close by` specified.** The session file's numbers
+were re-verified first with this finding's own `Verify` command — `started 2026-08-01T10:42:36Z ·
+tiers ['unit', 'cpu', 'lean'] · sha eb558067 · dirty True · 835 passed · 0 failed · 23 probe
+tests` — and `references/lean/INDEX.md` now carries a *"Probe suite last verified green"* paragraph
+directly under the sentence that needed it (*"a failing probe is a fact about Lean having
+changed"*), recording the timestamp, host, tiers, tree sha, both counts and the 22-probes-plus-
+registry-check composition, with the reason the counts are written out: `reports/_raw/` is
+gitignored, so the session id alone is readable only on the producing host. `737ce03` is immutable
+and its disclaimer stands in history; the green it disclaimed is now credited where the probe
+contract is stated. The paragraph names this finding, so a future edition can trace why it exists.
 
 ---
 
