@@ -888,9 +888,29 @@ of 106.4 tokens against 63.1 **[m]**. And hypothesis-style requires `K` premises
 files* to be simultaneously well-formed in one scope, which is strictly harder than the per-file
 context chain S7 built for its bank.
 
-`Lp` is therefore **not frozen** and the corpus is **not rebuilt** until a hypothesis-ready rendering
-exists and is gated at ≥ 0.99 standalone elaboration. §5.4's ms/step, epochs/day and peak-VRAM
-figures remain PENDING; they have now been superseded twice without being re-measured.
+**The rendering now exists** (`scmd/lean/hypo.py`, 2026-08-01), and the fix was not the one that
+paragraph expected. `pp.fullNames` is unnecessary: Lean's pretty-printer shortens names *against the
+open scope*, so a type re-printed in the **root scope** after `import Mathlib` is printed with names
+that resolve in the root scope — the same scope that parses it back. Measured over 150 cited
+premises, root-scope re-printing takes standalone elaboration from 0.450 to **0.807** at 70.4 tokens
+against 60.6, and adding `pp.fullNames` on top of it changes the rate to 0.783 — i.e. by nothing
+**[m]**. The 106.4-token figure above was `pp.fullNames` *plus* `pp.universes`; it is the universes
+that cost.
+
+The remaining ~19% is not one problem, so the rendering is a **ladder** of five pretty-printer option
+sets — root scope; coercions and field notation written out; `pp.analyze`; `pp.analyze` with
+instance checking; `pp.explicit` — and each rung's output is **verified before it is accepted** by
+elaborating `noncomputable example : βᵢ := @name`. That check is *definitional equality*, not
+parseability: it asks whether the premise's own constant inhabits the rendered type, where the
+weaker `example (h : βᵢ) : True := trivial` asks only whether `βᵢ` is *a* type and lets a dropped
+coercion or a shadowed rebinding through. `pp.explicit` is last because it is the most reliable
+rendering and the least usable one — mean 518 tokens against the first rung's 70 **[m]** — so
+coverage and length are reported as separate gates, and the second is the binding one.
+
+`Lp` stays **not frozen** and the corpus **not rebuilt** until that ladder's coverage is measured
+over the whole cited universe against the pre-registered `hyp_standalone_frac_min = 0.99`. §5.4's
+ms/step, epochs/day and peak-VRAM figures remain PENDING; they have now been superseded twice
+without being re-measured.
 
 Hypothesis-style is also what makes reason 3 above bite, which is why "every slot is true" and
 "names are randomised" are one decision rather than two.
