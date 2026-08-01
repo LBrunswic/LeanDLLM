@@ -128,7 +128,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
-| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
+| [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **CLOSED** (clause added: "specified at S9 (plan), not yet code") |
 | [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **IN FLIGHT** (rendering half written mid-audit and **uncommitted**; paraphrase half still absent) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
@@ -2079,7 +2079,7 @@ parenthetical. CLAUDE.md is uncommitted, so this costs one line before it ever b
 
 ### WR-36
 **`SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/`.** ·
-MINOR · docs · OPEN
+MINOR · docs · **CLOSED** (2026-08-01)
 
 `references/SOLUTIONS.md:46` (the `xue2025anyorder` row): *"SCMD already holds architecture fixed —
 `ScmdConfig.causal` is the only structural difference, with `assert scmd.n_params() ==
@@ -2103,6 +2103,14 @@ grep -n "ScmdConfig.causal" references/SOLUTIONS.md; ls scmd/model/
 → `46`, then `__init__.py` only.
 **Close by:** one clause in the row — "specified at S9 (plan), not yet code" — or the S9 skeleton
 landing, whichever comes first.
+
+**Closed 2026-08-01.** The row now reads *"specified at S9 (plan), not yet code: `scmd/model/` is
+empty"* — the first of the two closes the finding offered, since the S9 skeleton has not landed.
+"already holds" became "holds" in the same clause, so nothing in the sentence claims present-tense
+code any more. The design fact and the priority claim (*"the control predates the paper"*) are
+untouched: both were checked correct when the finding was written. Verify now returns the amended
+row at `references/SOLUTIONS.md:46` and `scmd/model/` still lists `__init__.py` only, which is
+exactly what the row now says.
 
 ---
 
