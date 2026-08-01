@@ -127,13 +127,13 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **OPEN** |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
-| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
+| [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **CLOSED** (with [WR-40](#wr-40) — CLAUDE.md quotes the committed report's pair, labelled `k1=20, b=1`) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
 | [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **CLOSED** (`13fc7ce` committed the rendering half; paraphrase half pre-registered in `[S7b.thresholds]` ahead of `paraphrase.py`; probe-timeline comment corrected) |
 | [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **CLOSED** (`test_every_stop_condition_names_a_live_instrument` — the cheaper honest option; full clause evaluation remains the stronger future one) |
-| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
-| [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
-| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
+| [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **CLOSED** (superseded-at-S7b in both ledgers, `blocks` emptied, both reports propagated; pinned by the ledger↔report test) |
+| [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **CLOSED** (ledger re-derived from the shipped grid and propagated; pinned by `tests/unit/test_reports_gap_prose.py`) |
+| [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **CLOSED** (`context-failed` terminal code + closed `REASON_CODES` set; denominator restated as 225,953; bank re-derives exactly) |
 | [WR-42](#wr-42) | MINOR | S7b | `737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited | **OPEN** |
 | [WR-43](#wr-43) | MINOR | S8 | `eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689 | **OPEN** |
 | [WR-44](#wr-44) | MINOR | S7b | `gates.toml` has not moved since `3698361` and now lags the S7b withdrawal | **CLOSED** (`refuted_frac` removed as row 10 of the pre-registration table; `[S7]` clause restated; `nearmiss_inconsistent_max` carries its paraphrase rationale) |
@@ -2058,7 +2058,7 @@ Plus the one-word correction in CLAUDE.md ("has not run" → "is running"/"has r
 
 ### WR-35
 **CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host.** ·
-MINOR · docs · OPEN
+MINOR · docs · **CLOSED** (2026-08-01, with WR-40)
 
 `CLAUDE.md:91` (as of this pass — the file is uncommitted and moving): *"the **gold↔hard gap is
 NEGATIVE** (gold 23.77 against 39.47 for the top-16 hard negatives)"*.
@@ -2085,6 +2085,16 @@ for k in ('discriminability','discriminability_default'):
 → `91`, then `32.377 55.566 -23.189` and `21.2562 36.2488 -14.9926`.
 **Close by:** quote the artifact — either pair, labelled with its parameterisation — or drop the
 parenthetical. CLAUDE.md is uncommitted, so this costs one line before it ever becomes evidence.
+
+**Closed 2026-08-01, with WR-40.** CLAUDE.md no longer quotes the orphan pair: its BM25 paragraph
+now reads *gold 32.6674 against 54.4892 for the top-16 hard negatives at the selected `k1=20, b=1`,
+over 1,920 targets — gap −21.8217*, which is the committed report's `bm25.discriminability_gap` row
+quoted with its parameterisation, as the Close-by asked. One thing this finding's own Verify block
+no longer shows: the two hosts stopped agreeing when node1's `SUMMARY.json` was re-measured with
+the retrieval-hard query fix (discriminability 32.6674 / 54.4892 there) while the laptop's artifact
+still carries the pre-fix run (32.377 / 55.566, `best.mean_rank` 10,000.95). The committed report
+is the anchor; the laptop's `bm25_v1` wants a re-run whenever that pass next runs on this host, and
+until then its SUMMARY is the stale half of a pair this file once recorded as agreeing.
 
 ---
 
@@ -2313,7 +2323,7 @@ Committed reports were not re-emitted: they embed the clause text they were gene
 
 ### WR-39
 **GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8.**
-· MINOR · S7→S8 · OPEN
+· MINOR · S7→S8 · **CLOSED** (2026-08-01)
 
 `737ce03` states the disposition rule and states it well: GAP-M2-004 and GAP-M2-005 *"move to
 `superseded-at-S7b` — NOT closed, because nothing was repaired, and NOT dropped, because they are
@@ -2364,11 +2374,37 @@ sentence retired — or, if some part of it survives the redesign (a randomised 
 suffix distribution that does not betray its tier), that part restated as a *new* gap against
 `paraphrase`, which is a different claim and deserves its own id.
 
+**Closed 2026-08-01.** GAP-M2-003 is `superseded-at-S7b` in both ledgers with a `superseded_by`
+clause naming name randomisation — moot twice over, since the tier is withdrawn AND no slot name is
+derived from an original any more — and `blocks` is emptied on it in both files and on GAP-M2-004
+in S7's. The Verify block now returns `superseded-at-S7b []` on every near-miss row. Both reports
+carry the change: S7 via the render-only propagation WR-40's closure describes (node1 owns its
+lean+measure tiers and is mid-pass), S8 the same way rather than by re-emission, because a
+laptop re-emission is no longer clean — `tests/unit/test_data_hyp_measure.py` (measure tier,
+landed with S7b) fails hard without `corpus/hypo_v1/hypo.jsonl`, which exists only on node1, so an
+honest `unit,cpu,measure` run here would go RED on a missing S7b artifact and an `unit,cpu` run
+would drop the committed measure attestation. The maintainer's clean re-emission, after the
+rendering pass finishes, is `make report-S8` on a host holding the S7b hypo bank — node1, or this
+laptop once `hypo_v1` is synced (the target merges `assemble_v1/measurements.json` and passes
+`GAPS=reports/gaps/S8.json` itself).
+The surviving concern is recorded inside the supersession prose rather than as a new id, as the
+Close-by allowed: a randomised name still has a suffix distribution, and it must match the
+cited-premise population (7.35% suffixed — `naming-convention`), or the suffix is the tell with the
+opposite sign; that constraint belongs to S7b's acceptance. CLAUDE.md's *"and S8 must act on it"*
+sentence is retired, its supersession paragraph now lists all three siblings, and
+`references/lean/notes/naming-convention.md`'s consumer header records the handover to the
+randomised-name generator. The durable half is
+`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from` in
+`tests/unit/test_reports_gap_prose.py`: embedded gaps must equal the stage's ledger for every stage
+that has one — red against HEAD's S8 drift (*"S8-M2-dataset.json embeds a different gap list than
+gaps/S8.json"*), green after, so the next ledger edit that is not propagated is a failing test
+rather than a sixth-edition finding.
+
 ---
 
 ### WR-40
 **The committed S7 report contradicts itself on BM25, and CLAUDE.md propagates the losing half.**
-· MINOR · S7 · OPEN
+· MINOR · S7 · **CLOSED** (2026-08-01)
 
 The project's re-derivability discipline rests on `tools/scoreboard.py verify`, which re-derives each
 `.md` from its `.json` and recomputes `evidence_id`. `3698361` records that the BM25 sweep was
@@ -2415,11 +2451,34 @@ BM25 paragraph brought to the committed figures. The durable half is a check tha
 quoting a measurement key's value agrees with that key — or, failing that, a rule that gap prose
 cites keys rather than restating numbers.
 
+**Closed 2026-08-01.** GAP-M2-002's summary in `reports/gaps/S7.json` is re-derived from the
+shipped grid — 9,397 / 8,901 / 8,783 / 8,698 at `k1` = 2/6/10/20, `b=1.0`, each figure labelled to
+`bm25.grid` — and the head/tail disagreement restated from the re-measured artifact: recall@10
+peaks at `k1=3.0` (0.2609) against 0.2356 at the selected 20, so the disagreement survives the
+query fix with different numbers. The ledger was propagated into `reports/S7-M2-dataset.{json,md}`
+through `tools/scoreboard.py`'s own `compute_status`/`render_md`/`evidence_id` machinery — the
+gaps array replaced from its hand-maintained source, measurements and provenance untouched, status
+still RED, `verify` EXIT=0 — because a full S7 re-emission needs node1's lean+measure artifacts and
+node1 is mid-pass; the clean re-emission there, once the rendering pass finishes, is
+`make report-S7`. The same propagation carried GAP-M2-004's already-committed supersession into
+the report for the first time. CLAUDE.md's BM25 paragraph now carries the committed figures with
+their parameterisation and its "trust the report over this paragraph" caveat is retired;
+`references/notes/meng2009relevance.md` had quoted the same stale series and is updated with it.
+The durable half is `tests/unit/test_reports_gap_prose.py`: a gap-prose `N at k1=K` series must
+agree with `bm25.grid` in the same report (±1, the rounding width), and a `falls to X at the
+selected k1=K` recall claim must agree with the `recall@10` the measurement row itself states —
+both checked in the embedded gaps AND the ledgers, both red against the pre-fix prose
+(*"prose says 11,028 at k1=2, the grid beside it says 9397.47"*), green after. The general form the
+Close-by names first — any gap number checked against any key — is not implementable without false
+positives, because gap prose legitimately restates numbers no measurement key carries (operator
+yields, premise counts, per-suffix rates); the two idioms that actually failed are pinned instead,
+and the ledger↔report equality check lands with WR-39.
+
 ---
 
 ### WR-41
 **The bank's published candidate denominator silently excludes 941 unlabelled failures.**
-· MINOR · S7 · OPEN
+· MINOR · S7 · **CLOSED** (2026-08-01)
 
 S7's own stated lesson, from `3698361`: every alternative in the battery ends `| sorry`, *"which also
 turns 'unproved' and 'did not elaborate' into a count (errors, sorries) instead of a match on Lean's
@@ -2482,6 +2541,34 @@ generated command, distinct from `ill-formed` and from `repl-error`), the denomi
 225,953 wherever it appears, and — the part that carries forward — the paraphrase driver asserting
 that every mutant's `reason` is a member of the code set, so an unlabelled outcome is a red test
 rather than a silent exclusion.
+
+**Closed 2026-08-01.** The bucket has its terminal code: `CONTEXT_FAILED = "context-failed"` in
+`scmd/data/nearmiss.py`, beside a closed `REASON_CODES` set of all eight outcomes. The contract is
+asserted at three layers — `NearMissVerdict.__post_init__` refuses a payload as a `reason`,
+`nearmiss_one` asserts membership on every row it emits (its context-failure row now writes the
+code with the payload in `detail`, and its exception path writes plain `repl-error` instead of
+`repl-error: <ExcName>`), and `terminal_reason` classifies at read time, grandfathering exactly the
+two legacy shapes the shipped bank contains and RAISING on anything else — so `summarise_bank`
+over a future artifact with an unnameable outcome is a crash, not a smaller denominator. The
+shipped bank re-derives exactly under the new classifier: 225,012 classified candidates + 941
+`context-failed` = 225,953 rows, accepted 128,911 over 45,300 premises unchanged, `reject_frac`
+0.4271 and every `by_reason` count identical, verified over the laptop's byte-identical copy of
+`nearmiss_v1/nearmiss.jsonl` (chunks 10,798 / not-ok 0, matching this finding's node1 Verify).
+`reject_frac` deliberately keeps its candidate denominator — a context failure is an attempt that
+produced no candidate, not a candidate that failed a side — and the restatement is in the prose
+that publishes it: `as_dict` now exposes `n_rows`, the `nearmiss.reject_frac` source states the
+full row count beside the candidate count, the `nearmiss.per_example` source derives its
+`ill-formed` share instead of hand-typing "22.4% of the 225,012", and GAP-M2-004's ledger `fix`
+reads *"50,388 of the artifact's 225,953 rows (22.3%)"* with the split stated. The ledger is
+propagated into the committed S7 `.json`; the two `225,012` strings still visible in the committed
+`.md` are measurement `source` prose from the node1 emission and will correct themselves on
+`make report-S7` there, since the emitter now derives them. New unit tests (4, in
+`test_data_nearmiss.py`) pin the code set, the two grandfathered shapes, the constructor assert
+and the read-time raise; the 14 REPL-backed integration tests still pass against the changed
+driver. **Carried forward, unbuilt:** `paraphrase.py` does not exist yet — when it is written it
+MUST reuse `REASON_CODES` (or its own closed set) and assert membership on every row it emits,
+exactly as `nearmiss_one` now does; the requirement is stated on `REASON_CODES`'s own docstring
+where the S7b author will read it.
 
 ---
 

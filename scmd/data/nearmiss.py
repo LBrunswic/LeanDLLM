@@ -559,7 +559,42 @@ REPL_ERROR: Final[str] = "repl-error"
 #: `NearMissStats` splits them and `nearmiss.three_sided_frac` reports the split rather than one
 #: number that reads as the better of the two.
 EQ_NA: Final[str] = "ok-eq-na"
+#: The premise's own FILE CONTEXT did not elaborate, so its candidates were never generated. An
+#: S2/S3 fact about the file, not a verdict about a mutation — `observe_record` counts it outside
+#: `attempted` — but it is a row in the artifact, and a row must carry a terminal code. The
+#: 2026-08 bank stored 941 of these with the raw Lean error payload as the `reason`
+#: (`context: [{'severity': …}]`), which any classifier over `reason` reads as an unnamed bucket:
+#: the published 225,012 "candidates" was quietly a 225,953-row artifact (WR-41).
+CONTEXT_FAILED: Final[str] = "context-failed"
 ACCEPTING: Final[frozenset[str]] = frozenset({OK, EQ_NA})
+#: THE CLOSED SET. Every row a driver writes carries exactly one of these — `NearMissVerdict`
+#: asserts it at construction, `nearmiss_one` asserts it on every row it emits, and
+#: `terminal_reason` raises on anything else at read time. An unlabelled outcome is therefore a
+#: hard error, not a silent exclusion from the denominator. The S7b paraphrase driver reuses this
+#: battery and MUST inherit the same contract: assert reason-code membership on every row.
+REASON_CODES: Final[frozenset[str]] = frozenset({
+    OK, EQ_NA, ILL_FORMED, PROVABLE, EQUIVALENT, NAME_TAKEN, REPL_ERROR, CONTEXT_FAILED,
+})
+
+
+def terminal_reason(raw: str) -> str:
+    """The row's terminal code, tolerating exactly the two legacy shapes the shipped bank contains.
+
+    The 2026-08 bank predates `REASON_CODES`: its 941 context-failure rows carry
+    `context: <raw Lean payload>`, and the worker-exception path of the same driver wrote
+    `repl-error: <ExcName>` (0 rows in the shipped bank, but the code path existed). Those two
+    prefixes are grandfathered so the committed artifact still re-derives; anything else raises,
+    which is what turns "a bucket the histogram never named" into a red test (WR-41).
+    """
+    if raw in REASON_CODES:
+        return raw
+    if raw.startswith("context: "):
+        return CONTEXT_FAILED
+    if raw.startswith(f"{REPL_ERROR}: "):
+        return REPL_ERROR
+    raise ValueError(
+        f"unclassifiable mutant reason {raw[:80]!r} — not in {sorted(REASON_CODES)} and not a "
+        "grandfathered legacy shape. A new outcome needs a new terminal code, not a payload.")
 
 
 def _battery(tactics: Sequence[str]) -> str:
@@ -615,6 +650,11 @@ class NearMissVerdict:
     n_commands: int = 0
     elapsed_s: float = 0.0
     detail: str = ""
+
+    def __post_init__(self) -> None:
+        # The contract that keeps every artifact row classifiable (WR-41): a verdict's reason is a
+        # terminal code, and anything descriptive goes in `detail`.
+        assert self.reason in REASON_CODES, self.reason
 
     @property
     def accepted(self) -> bool:
@@ -750,6 +790,10 @@ class NearMissStats:
         return {"attempted": self.attempted, "accepted": self.accepted,
                 "accept_frac": round(self.accept_frac, 4),
                 "reject_frac": round(self.reject_frac, 4),
+                # The artifact's FULL row count. `attempted` is the classified-candidate
+                # denominator; the difference is the `context-failed` rows, and publishing the
+                # first without the second is how 225,012 stood in for 225,953 (WR-41).
+                "n_rows": self.attempted + self.n_context_failed,
                 "n_context_failed": self.n_context_failed, "n_primed": self.n_primed,
                 "n_eq_na_unchanged": self.n_eq_na_unchanged,
                 "n_eq_na_undecided": self.n_eq_na_undecided,
@@ -938,11 +982,14 @@ def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], univer
         if delta.strip() or env is None:
             reply = session.run(delta, env=env, timeout_s=timeout_s)
             if not reply.ok or reply.env is None or reply.errors:
+                # `reason` is the terminal code; the payload goes in `detail` where prose belongs.
+                # The 2026-08 bank wrote `context: <payload>` into `reason` instead — 941 rows the
+                # published candidate histogram silently excluded (WR-41).
                 why = (reply.error or str(reply.errors[:1]))[:160]
-                results.append({"premise": row["full_name"], "reason": f"context: {why}",
+                results.append({"premise": row["full_name"], "reason": CONTEXT_FAILED,
                                 "accepted": False, "op": "", "name": "", "slot_text": "",
                                 "conclusion_changed": False, "n_commands": 0, "elapsed_s": 0.0,
-                                "detail": "", "context_failed": True})
+                                "detail": why, "context_failed": True})
                 continue
             env = reply.env
 
@@ -953,11 +1000,13 @@ def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], univer
                 v = verify_mutant(m, session=session, env=env, timeout_s=timeout_s,
                                   heartbeats=heartbeats, taken=universe)
             except Exception as exc:  # noqa: BLE001 — one mutant must not cost the chunk
-                results.append({**m.as_dict(), "reason": f"{REPL_ERROR}: {type(exc).__name__}",
+                results.append({**m.as_dict(), "reason": REPL_ERROR,
                                 "accepted": False, "n_commands": 0, "elapsed_s": 0.0,
-                                "detail": str(exc)[:160]})
+                                "detail": f"{type(exc).__name__}: {exc}"[:160]})
                 continue
             results.append(v.as_dict())
+    for r in results:  # the write-side half of the WR-41 contract, beside the read-side raise
+        assert r["reason"] in REASON_CODES, r["reason"]
     return {"file": str(path), "n_premises": len(rows), "mutants": results}
 
 
@@ -1074,7 +1123,12 @@ def observe_record(stats: NearMissStats, rec: Mapping[str, Any]) -> None:
     """
     by_premise: dict[str, int] = {}
     for m in rec.get("mutants") or ():
-        if m.get("context_failed"):
+        # EVERY row is classified, and an unclassifiable one raises (WR-41). Before this call the
+        # context-failure rows carried a raw payload as `reason` and the histogram never saw them:
+        # the bank published 225,012 candidates out of a 225,953-row artifact, with the missing
+        # 941 in no bucket at all.
+        reason = terminal_reason(str(m.get("reason", "")))
+        if m.get("context_failed") or reason == CONTEXT_FAILED:
             stats.n_context_failed += 1
             by_premise.setdefault(str(m.get("premise", "")), 0)
             continue
@@ -1082,7 +1136,6 @@ def observe_record(stats: NearMissStats, rec: Mapping[str, Any]) -> None:
         stats.accepted += int(m.get("accepted", False))
         stats.n_commands += int(m.get("n_commands", 0))
         stats.repl_seconds += float(m.get("elapsed_s", 0.0))
-        reason = str(m.get("reason", ""))
         stats.by_reason[reason] = stats.by_reason.get(reason, 0) + 1
         if reason == EQ_NA:
             if m.get("conclusion_changed"):

@@ -37,13 +37,14 @@ only test asserts it is non-empty), which is how S7's *four-sided* clause never 
 three-sided bank and S8 proceeded to green. **WR-44:** `gates.toml` has not moved since `3698361`,
 so `refuted_frac` and the four-sided clause still gate a withdrawn tier.
 
-**WR-40 is a warning about this file.** The S7 report contradicts itself on BM25 — GAP-M2-002's
-summary carries the pre-fix series while the measurement rows carry the re-measured one — and **the
-S7 numbers in the BM25 paragraph below are the stale half**: `10,001` should be `8,698` and
-`gold 23.77 against 39.47` should be `32.6674 against 54.4892`. Left uncorrected deliberately, per
-the audit's rule that a patched finding is one the working thread never learns from; trust
-`reports/S7-M2-dataset.md` over the paragraph until WR-40 closes. The rest are record-level: WR-22,
-WR-24, WR-25, WR-26, WR-29…WR-32, WR-35, WR-36, WR-39, WR-41…WR-43. Read it before claiming a
+**WR-40 and WR-35 are closed (2026-08-01).** The S7 report no longer contradicts itself on BM25:
+GAP-M2-002's ledger summary is re-derived from the shipped grid and propagated into the committed
+report, and the BM25 paragraph below carries the committed figures with their parameterisation.
+The durable half is `tests/unit/test_reports_gap_prose.py` — gap prose that restates a `k1` series
+or a recall claim is checked against the measurement rows it sits beside, so the next half-updated
+series is a red test rather than a paragraph a later reader must be warned about. The rest are
+record-level: WR-22,
+WR-24, WR-25, WR-26, WR-29…WR-32, WR-36, WR-42, WR-43. Read it before claiming a
 stage, close findings in the commit that carries the evidence, and re-audit with the
 **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
 checks each `Close by` clause was really satisfied rather than merely claimed.
@@ -116,9 +117,14 @@ well-formed in ONE scope — strictly harder than the per-file chain S7 built fo
 **Do not freeze `Lp` or rebuild the shard until a hypothesis-ready rendering exists and is gated at
 ≥ 0.99 standalone elaboration.** Ledger: `reports/gaps/S7b.json`.
 
-**GAP-M2-004** (per_example 1.776) and **GAP-M2-005** (realised mixture off by 0.2618) are
+**GAP-M2-004** (per_example 1.776), **GAP-M2-005** (realised mixture off by 0.2618) and
+**GAP-M2-003** (mutant names 82.9% suffixed) are
 `superseded-at-S7b` — not closed (nothing was repaired) and not dropped (they are the evidence the
-redesign rests on). The 109 MB bank is kept for the same reason, and its equivalent pairs are the
+redesign rests on). GAP-M2-003 is moot twice over — the tier is withdrawn AND every slot name is
+randomised — but its surviving constraint is recorded in its supersession prose: the
+randomised-name generator's suffix distribution must match the cited-premise population (7.35%
+suffixed), or the suffix becomes the tell with the opposite sign. The 109 MB bank is kept for the
+same reason, and its equivalent pairs are the
 paraphrase tier's raw material. S8's label builder still inherits **GAP-M4-001** (a position-aware
 occurrence filter).
 
@@ -159,19 +165,24 @@ Four things S7 learned that later stages must not rediscover:
   in its type, a mismatch present in no real mathlib lemma and so a free classifier for "this slot
   is the fake one"; an unbounded prime loop produces `Set.union_subset''''''''`. The rename is per
   operator and the fallback walks `DISAMBIGUATORS` (`'`, `''`, `₂`, `_aux`, `_left`, `_right`).
-  **It is still 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
-  GAP-M2-003, and S8 must act on it.** An 11× gap on one trailing character is a name classifier
-  that reaches most of the tier without reading a type. Sampling cannot fix a bank that is 83%
-  suffixed; the fix is to stop deriving the mutant's name from the original at all.
+  **It ended 82.9% suffixed against mathlib's own 7.44% over the same 110,181 cited premises —
+  GAP-M2-003, superseded at S7b: the tier is withdrawn and slot names are randomised, so the
+  'variant of X' tell is unexpressible.** An 11× gap on one trailing character is a name classifier
+  that reaches most of the tier without reading a type, and sampling could never fix a bank that is
+  83% suffixed. What survives the redesign is the constraint, not the defect: the randomised-name
+  generator's suffix distribution must match the cited-premise population (7.35% suffixed), or the
+  suffix is the tell with the opposite sign.
 
 **BM25's `k1`/`b` sweep has no interior optimum (GAP-M2-002).** Over the 100,853-premise universe
-mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 11,028 at
-`k1=2`, 10,311 at 6, 10,131 at 10, **10,001 at 20** with `b=1` — because Lean has no stopwords, no
+mean-rank-of-true-deps improves monotonically as term-frequency saturation is removed — 9,397 at
+`k1=2`, 8,901 at 6, 8,783 at 10, **8,698 at 20** with `b=1` (`bm25.grid`, the committed re-measured
+series) — because Lean has no stopwords, no
 synonyms and no rhetorical repetition, so a repeated symbol is a repeated occurrence of the same
 object and saturating it is wrong. Two things to carry forward: the head and the tail **disagree**
-(recall@10 peaks at `k1=3.0` and falls to 0.1965 at the selected `k1=20`, while mean rank keeps
-improving), and the **gold↔hard gap is NEGATIVE** (gold 23.77 against 39.47 for the top-16 hard
-negatives). A negative gap is the good direction for R2: the hard negatives are lexically closer to
+(recall@10 peaks at `k1=3.0` at 0.2609 and falls to 0.2356 at the selected `k1=20`, while mean rank
+keeps improving), and the **gold↔hard gap is NEGATIVE** (gold 32.6674 against 54.4892 for the
+top-16 hard negatives at the selected `k1=20, b=1`, over 1,920 targets — gap −21.8217). A negative
+gap is the good direction for R2: the hard negatives are lexically closer to
 the target than the gold premises are, so the tier is not filterable by lexical score. `k1`/`b`
 should be re-decided at S16 against verified pass@1, which is the objective mean rank is a proxy for.
 
@@ -448,7 +459,8 @@ Five things it found that nothing in the repo recorded, each with its probe:
 - **Generated declarations DO carry source positions**, pointing at the parent command — so
   GAP-M2-001 is "ask for a type", not "recover a lost position".
 - **Cited names differ systematically from declared names** (7.35% suffixed vs 5.50%, 1.888
-  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50%.
+  underscores vs 1.378). **GAP-M2-003's target population is *cited*** — 7.35%, not 5.50% (the gap
+  is superseded at S7b; the figure now binds the randomised-name generator instead).
 
 `references/lean/OPEN.md` carries what it could not settle, including two that could change a
 shipped behaviour: whether the `AUTOMATION`/`STRUCTURAL` split is consumed anywhere the

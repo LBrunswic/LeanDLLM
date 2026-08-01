@@ -683,6 +683,12 @@ def nearmiss_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
     per_op = ", ".join(f"{k} {v['accepted']}/{v['attempted']} ({v['yield']})"
                        for k, v in sorted(b["by_op"].items()))
     reasons = ", ".join(f"{k} {v}" for k, v in b["by_reason"].items())
+    # The artifact's full row count against the classified-candidate denominator. Derived, never
+    # hand-typed: the hand-typed version published 225,012 candidates out of a 225,953-row
+    # artifact, with 941 context-failure rows in no bucket at all (WR-41).
+    n_rows = b.get("n_rows", b["attempted"] + b["n_context_failed"])
+    ill = b["by_reason"].get("ill-formed", 0)
+    ill_pct = round(100 * ill / b["attempted"], 1) if b["attempted"] else 0.0
     return [
         row("nearmiss.per_example", a["mean"], want, ">=",
             f"mean verified near-misses available to a training example{on}: mutations of ITS OWN "
@@ -698,8 +704,8 @@ def nearmiss_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             f"surviving mutant, so roughly half the dependency slots point at a premise the bank "
             f"cannot mutate. At full premise coverage the same yield would give about "
             f"{_ceiling(a, b):.2f} — i.e. the gate is reachable by widening the OPERATORS, not by "
-            "growing the pass, and 22.4% of the 225,012 candidates died `ill-formed` before any "
-            "mathematics was asked of them",
+            f"growing the pass, and {ill} of the {b['attempted']} classified candidates "
+            f"({ill_pct}%) died `ill-formed` before any mathematics was asked of them",
             a["mean"] >= want),
         row("nearmiss.per_example_with_deps", a["mean_with_deps"], "—", "report-only",
             f"the same mean over only the {round((1 - a['zero_dep_frac']) * a['n_examples'])} "
@@ -708,7 +714,11 @@ def nearmiss_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             "measures the bank against a corpus a third of which has nothing to mutate"),
         row("nearmiss.reject_frac", b["reject_frac"], "—", "report-only",
             f"{b['attempted'] - b['accepted']} of {b['attempted']} candidate mutants failed at "
-            f"least one of the three sides. Outcomes: {reasons}. A bounded battery makes this a "
+            f"least one of the three sides. Outcomes: {reasons}. The artifact holds {n_rows} rows "
+            f"in all: the {b['attempted']} classified candidates plus {b['n_context_failed']} "
+            "`context-failed`, where the premise's own file context did not elaborate and no "
+            "candidate was judged — stated here rather than silently excluded from the "
+            "denominator (WR-41). A bounded battery makes this a "
             "one-sided error in the safe direction — a mutant that IS equivalent but that the "
             "battery cannot see survives, so the bound inflates the bank rather than corrupting "
             "the corpus"),

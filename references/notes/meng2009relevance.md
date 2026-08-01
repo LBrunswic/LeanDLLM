@@ -78,7 +78,7 @@ object, so saturating it is wrong.
 
 S7's `k1`/`b` grid, run over the real premise universe, reports exactly those two shapes —
 **GAP-M2-002**: `b`'s argmin sits at the 1 boundary, and mean-rank-of-true-deps improves
-monotonically in `k1` (11,028 at `k1=2` → 10,001 at `k1=20`), so the shipped `k1 = 20` is the
+monotonically in `k1` (9,397 at `k1=2` → 8,698 at `k1=20`, the committed re-measured series), so the shipped `k1 = 20` is the
 flattest point of a plateau and effectively disables saturation. Two independent routes to the same
 instrument seventeen years apart.
 
