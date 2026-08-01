@@ -25,8 +25,10 @@ title = "Skeleton, frozen schemas, test harness, report generator"
 required_tiers = ["unit"]
 required_measurements = []
 do_not_proceed_if = """
-`scoreboard.py verify` does not reject a hand-edited report; or a missing required dependency
-produces a skip instead of a collection error; or `import scmd` pulls in a non-stdlib package.
+`scoreboard.py verify` does not reject a hand-edited report (`test_verify_rejects_an_edited_status`);
+or a missing required dependency produces a skip instead of a collection error
+(`test_missing_dep_in_a_required_tier_is_reported`); or `import scmd` pulls in a non-stdlib package
+(`test_no_heavy_import_at_package_scope`).
 """
 
 [S0b]
@@ -36,11 +38,12 @@ required_tiers = ["unit"]
 required_measurements = ["env.torch_version", "env.torch_location", "env.gpu_vram_gb",
                          "env.data_free_tb"]
 do_not_proceed_if = """
-node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns. Whitepaper
-§2.2's MFU table and §5.4's ms/step, epochs/day and the "2.39 days" headline were all measured
-against that exact build; a different one moves ms/step by 5-20% and makes every downstream [m]/[d]
-figure unfalsifiable. Also: the unit tier must produce IDENTICAL counts on both hosts, or the two are
-not running the same code.
+node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns
+(`torch_version`, `torch_owned_by_env`). Whitepaper §2.2's MFU table and §5.4's ms/step, epochs/day
+and the "2.39 days" headline were all measured against that exact build; a different one moves
+ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also: the unit tier must
+produce IDENTICAL counts on both hosts (`unit_counts_match_across_hosts`), or the two are not
+running the same code.
 """
 [S0b.thresholds]
 torch_version = "2.10.0+cu128"
@@ -75,9 +78,10 @@ required_tiers = ["unit", "lean"]
 required_measurements = ["lean.import_wall_s", "lean.reused_cmd_s", "lean.marginal_pss_gb",
                          "lean.pool_speedup_16", "lean.pool_total_pss_gb_24"]
 do_not_proceed_if = """
-A timeout is classified as not-clean rather than as a timeout; or the session is not poisoned after
-a timeout (measured 9.16 s of contamination on the next command); or the REPL is absent on node1,
-which would leave the `lean` tier INCOMPLETE for every later stage.
+A timeout is classified as not-clean rather than as a timeout
+(`test_a_timeout_is_classified_as_a_timeout`); or the session is not poisoned after a timeout
+(`test_a_timeout_poisons_the_session` — measured 9.16 s of contamination on the next command); or
+the REPL is absent on node1, which would leave the `lean` tier INCOMPLETE for every later stage.
 """
 [S1.thresholds]
 # REVISED at S1 against measurement. The originals were authored before any number existed, and two
@@ -111,9 +115,10 @@ required_tiers = ["unit", "cpu", "lean"]
 required_measurements = ["corpus.theorem_headers_seen", "corpus.parsed_blocks_v2",
                          "corpus.declarations_v2", "corpus.distinct_names_v2"]
 do_not_proceed_if = """
-Span extraction does not reproduce the REPL's own `tactic` text byte-exactly; or it fails on a
-Unicode-heavy line (a byte-indexed implementation passes the ASCII case and fails this one); or the
-REPL extractor parses FEWER blocks than the source-regex baseline, which is a floor and not a target.
+Span extraction does not reproduce the REPL's own `tactic` text byte-exactly
+(`span_text_exact_frac`); or it fails on a Unicode-heavy line (a byte-indexed implementation passes
+the ASCII case and fails this one); or the REPL extractor parses FEWER blocks than the source-regex
+baseline, which is a floor and not a target (`parsed_blocks_min`, `theorem_headers_min`).
 """
 [S2.thresholds]
 parsed_blocks_min = 182250        # §3.2 [m] — the regex baseline is a FLOOR the REPL must beat.
@@ -293,8 +298,8 @@ required_measurements = ["deps.mean_v2", "deps.k64_coverage_v2", "deps.zero_frac
 do_not_proceed_if = """
 Any local hypothesis appears in any extracted dependency set (that is the Appendix-A over-count bug
 and it would put non-premises into BASE, making the sufficiency guarantee a statement about
-nothing); or a canonicalisation is accepted without REPL confirmation; or the gold-proof oracle is
-below 1.0.
+nothing — `local_hyps_in_deps_max` is the hard zero); or a canonicalisation is accepted without
+REPL confirmation; or the gold-proof oracle is below 1.0 (`gold_oracle_min`).
 """
 [S3.thresholds]
 k64_coverage_v2_min = 0.99614     # §3.2 [m]; Appendix A predicts v2 TIGHTENS, so this is a floor
@@ -470,8 +475,9 @@ required_tiers = ["unit", "cpu", "measure"]
 required_measurements = ["tok.legacy_chars_per_token", "tok.ms32k_chars_per_token",
                          "tok.ms16k_chars_per_token", "tok.roundtrip_frac"]
 do_not_proceed_if = """
-GAP-TOK-001 is unresolved. A model that cannot emit compilable multi-line Lean cannot be evaluated
-by verified pass@k at all, so S9 and everything downstream are blocked on an exact round-trip.
+GAP-TOK-001 is unresolved (`roundtrip_frac` below 1.0). A model that cannot emit compilable
+multi-line Lean cannot be evaluated by verified pass@k at all, so S9 and everything downstream are
+blocked on an exact round-trip.
 """
 [S4.thresholds]
 legacy_chars_per_token = 4.8094   # §4 [m], +/- 0.005: must round to the published 4.81
@@ -522,7 +528,8 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = ["tok.repl_clean_frac", "tok.span_alignment_frac",
                          "tok.render_exact_frac", "tok.ms16k_over_ly_frac"]
 do_not_proceed_if = """
-Detokenised proofs do not elaborate cleanly — that is the same blocker as S4, caught end to end.
+Detokenised proofs do not elaborate cleanly (`repl_clean_frac_min`) — that is the same blocker as
+S4, caught end to end.
 """
 [S5.thresholds]
 repl_clean_frac_min = 1.0         # 200 sampled real proofs, detokenised, must still close
@@ -568,8 +575,8 @@ required_tiers = ["unit", "cpu", "measure"]
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
                          "shard.near_dup_frac", "premise.under_lp_frac"]
 do_not_proceed_if = """
-Any sufficiency violation, even one; or any split overlap; or the deps-removed builder is reachable
-by default.
+Any sufficiency violation, even one (`sufficiency_frac` under 1.0); or any split overlap
+(`leakage_count_max`); or the deps-removed builder is reachable by default.
 """
 [S6.thresholds]
 sufficiency_frac = 1.0            # gold_deps subset of BASE, for every emitted example
@@ -812,9 +819,10 @@ required_tiers = ["unit", "cpu"]
 required_measurements = ["assemble.slot_chi2", "assemble.k_freq_maxdev",
                          "assemble.dataloader_ex_per_s"]
 do_not_proceed_if = """
-Gold-dependency slot positions are not uniform over [0, K) — §7.1 requires it explicitly, and the
-named failure is the pointer head learning a position prior; or epoch 37 built alone differs from
-epoch 37 built in sequence.
+Gold-dependency slot positions are not uniform over [0, K) (`slot_chi2_max`,
+`slot_obs_over_exp_maxdev`) — §7.1 requires it explicitly, and the named failure is the pointer
+head learning a position prior; or epoch 37 built alone differs from epoch 37 built in sequence
+(`test_epoch_37_built_alone_equals_epoch_37_built_in_sequence`).
 """
 [S8.thresholds]
 # A SEEDED chi-square asserted EXACTLY (to 1e-9 against a committed reference) plus the requirement
@@ -839,9 +847,10 @@ required_measurements = ["model.perm_rel_err_fp64", "model.perm_rel_err_fp32",
                          "model.pilot_peak_vram_gb", "model.main_peak_vram_gb",
                          "model.r9_init_ptr_mass"]
 do_not_proceed_if = """
-Permutation invariance fails — §5.1 is the architecture's central structural claim, and a failure
-means the implementation is not what the paper describes; or GAP-M3-001 is unresolved, since
-K ~ U{8,16,32,64} is unsound without a cross-attention key-padding mask.
+Permutation invariance fails (`perm_rel_err_fp64_max`, `perm_rel_err_fp32_max`) — §5.1 is the
+architecture's central structural claim, and a failure means the implementation is not what the
+paper describes; or GAP-M3-001 is unresolved, since K ~ U{8,16,32,64} is unsound without a
+cross-attention key-padding mask.
 """
 [S9.thresholds]
 # fp64 makes the structural claim as exact as floating point allows and runs in the fast tier.
@@ -876,9 +885,10 @@ required_tiers = ["unit", "cpu", "gpu", "lean"]
 required_measurements = ["obj.nelbo_rel_err", "noise.tactic_atomic_frac", "sample.overfit_loss",
                          "repair.locality_exact"]
 do_not_proceed_if = """
-The overfit-one-batch test does not converge — the loss is then not wired up and every later number
-is noise; or tactic-granular masking is not all-or-nothing per span (§6 quotes Pythagoras-Prover:
-"a whole tactic is therefore either masked in full or kept intact").
+The overfit-one-batch test does not converge (`overfit_loss_max`) — the loss is then not wired up
+and every later number is noise; or tactic-granular masking is not all-or-nothing per span
+(`tactic_atomic_frac`; §6 quotes Pythagoras-Prover: "a whole tactic is therefore either masked in
+full or kept intact").
 """
 [S10.thresholds]
 nelbo_rel_err_max = 0.02          # Monte-Carlo, 1e5 samples, against the closed-form linear schedule
@@ -894,11 +904,11 @@ title = "Train loop, EMA, checkpoints"
 required_tiers = ["unit", "cpu", "gpu", "gpu24"]
 required_measurements = ["train.resume_bitwise", "train.accum_rel_l2", "train.ema_rel_err"]
 do_not_proceed_if = """
-Resume is not bitwise (or a GPU degradation is not recorded as a named gap with the offending
-kernel identified) — a resumed 100-epoch run that silently diverges invalidates every number
-produced after the first crash; or the grad-accumulation test with UNEQUAL masked-token counts
-fails, since a `loss / accum_steps` implementation passes the equal-count version and silently
-reweights the corpus under `1/t` weighting.
+Resume is not bitwise (`resume_bitwise`; or a GPU degradation is not recorded as a named gap with
+the offending kernel identified) — a resumed 100-epoch run that silently diverges invalidates every
+number produced after the first crash; or the grad-accumulation test with UNEQUAL masked-token
+counts fails (`accum_rel_l2_max_fp32`), since a `loss / accum_steps` implementation passes the
+equal-count version and silently reweights the corpus under `1/t` weighting.
 """
 [S11.thresholds]
 resume_bitwise = true             # torch.equal, not allclose
@@ -916,9 +926,10 @@ title = "Metric store, run entrypoint, supervision"
 required_tiers = ["unit", "cpu", "gpu24"]
 required_measurements = ["metrics.write_overhead_frac", "metrics.query_ms", "train.mfu_reported"]
 do_not_proceed_if = """
-The store is not crash-safe under SIGKILL; or the LOGGED grad norm is the post-clip value — R8's
-detection signal is "sustained high gradient norms well past warm-up", and a post-clip norm is
-capped at 1.0 by construction, which makes a kill criterion undetectable.
+The store is not crash-safe under SIGKILL; or the LOGGED grad norm is the post-clip value
+(`grad_norm_is_preclip`) — R8's detection signal is "sustained high gradient norms well past
+warm-up", and a post-clip norm is capped at 1.0 by construction, which makes a kill criterion
+undetectable.
 """
 [S12.thresholds]
 write_overhead_frac_max = 0.005   # < 0.5% of a 135.7 ms step
@@ -932,8 +943,8 @@ title = "Dashboard: static generator + read-only server"
 required_tiers = ["unit", "cpu"]
 required_measurements = ["dash.render_ms_3m_rows", "dash.byte_stable"]
 do_not_proceed_if = """
-Output is not byte-stable for a fixed store (every committed report would churn and the audit trail
-is destroyed); or a green badge renders for an INCOMPLETE evidence manifest.
+Output is not byte-stable for a fixed store (`byte_stable`; every committed report would churn and
+the audit trail is destroyed); or a green badge renders for an INCOMPLETE evidence manifest.
 """
 [S13.thresholds]
 render_ms_3m_rows_max = 5000.0
@@ -948,7 +959,7 @@ module = "M7"
 title = "pass@k estimator and diagnostics"
 required_tiers = ["unit", "cpu"]
 required_measurements = ["passk.bruteforce_agree", "afp.fixture_exact", "tau.fixture_exact"]
-do_not_proceed_if = "`pass_at_k` does not raise when n <= k."
+do_not_proceed_if = "`pass_at_k` does not raise when n <= k (`n_gt_k_enforced`)."
 [S14.thresholds]
 bruteforce_agree = 1.0            # exhaustive enumeration for all n <= 12
 n_gt_k_enforced = true
@@ -959,8 +970,8 @@ title = "Eval harness, five ablations, gate machinery"
 required_tiers = ["unit", "cpu", "lean", "gpu"]
 required_measurements = ["eval.gold_oracle_pass1", "eval.verify_per_s"]
 do_not_proceed_if = """
-The gold-proof oracle is below 1.000. If gold proofs do not verify, every pass@k number afterwards
-measures the harness rather than the model.
+The gold-proof oracle is below 1.000 (`gold_oracle_pass1`). If gold proofs do not verify, every
+pass@k number afterwards measures the harness rather than the model.
 """
 [S15.thresholds]
 gold_oracle_pass1 = 1.0           # 200 fixtures
@@ -976,8 +987,9 @@ required_tiers = ["all"]
 required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.grad_norm_settled",
                          "run.ptr_frac_pred", "run.pass1_nonzero"]
 do_not_proceed_if = """
-Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline)
-— fix it before spending 21.5 h; or R9 fires (pointer emission collapsed to ~0 or ~100%).
+Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline,
+`r8_sustained_ratio_max`) — fix it before spending 21.5 h; or R9 fires (pointer emission collapsed
+to ~0 or ~100%).
 """
 [S16.thresholds]
 epochs_per_day = 111.8            # §8.2 [m]
@@ -996,11 +1008,13 @@ required_measurements = ["gate.deps_removed_ratio", "gate.mcnemar_p", "gate.pass
                          "gate.novel_premises_gap_pp", "gate.shuffle_identical_frac",
                          "gate.opaque_rel_drop"]
 do_not_proceed_if = """
-Condition 1 fails: STOP and fix the splits. R1's action is "stop; fix splits; re-run", and the main
-run would produce numbers that mean nothing. If 2 or 3 fail, C1/C2 are false at this scale and R4's
-action is "kill before the main run". A PASS here is a pass against the WEAKER of the two available
-tests — §9's baseline is fixed-order AR, and `du2026a3` argues an any-order arm would make the gate
-genuinely decisive. The report must say so rather than let a green badge overstate it.
+Condition 1 fails (`deps_removed_ratio_max`, `deps_removed_abs_pp_max`): STOP and fix the splits.
+R1's action is "stop; fix splits; re-run", and the main run would produce numbers that mean
+nothing. If 2 or 3 fail (`mcnemar_p_max`, `pass1_gap_pp_min`, `novel_premises_gap_pp_min`), C1/C2
+are false at this scale and R4's action is "kill before the main run". A PASS here is a pass
+against the WEAKER of the two available tests — §9's baseline is fixed-order AR, and `du2026a3`
+argues an any-order arm would make the gate genuinely decisive. The report must say so rather than
+let a green badge overstate it.
 """
 [S17.thresholds]
 # (1) R1 FIRST — evaluated before any comparison. If withholding the true dependencies does not
@@ -1031,7 +1045,10 @@ title = "main-150M, 100 epochs, EMA, full eval"
 required_tiers = ["all"]
 required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_file",
                          "eval.pass1_novel_premises"]
-do_not_proceed_if = "S17 did not pass. No exceptions — this is the 2.4-day spend."
+do_not_proceed_if = """
+S17 did not pass — the four R4 conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`.
+No exceptions — this is the 2.4-day spend.
+"""
 [S18.thresholds]
 epochs_per_day = 41.9             # §5.4 [m], or the re-measured value if Lp moved at S6
 epochs_per_day_tol_frac = 0.10

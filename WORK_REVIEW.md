@@ -130,7 +130,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-35](#wr-35) | MINOR | docs | CLAUDE.md's S7 narrative quotes a gold/hard pair that matches no artifact on either host | **OPEN** (narrower half of [WR-40](#wr-40)) |
 | [WR-36](#wr-36) | MINOR | docs | `SOLUTIONS.md` states a §9 control in the present tense against an empty `scmd/model/` | **OPEN** |
 | [WR-37](#wr-37) | MAJOR | S7b | `gates.toml` had no `[S7b]` section — all seven acceptance clauses prose-only, including one called "gated" | **CLOSED** (`13fc7ce` committed the rendering half; paraphrase half pre-registered in `[S7b.thresholds]` ahead of `paraphrase.py`; probe-timeline comment corrected) |
-| [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **OPEN** |
+| [WR-38](#wr-38) | MAJOR | process | nothing evaluates `do_not_proceed_if`, at any stage; S7's four-sided clause never fired and S8 proceeded | **CLOSED** (`test_every_stop_condition_names_a_live_instrument` — the cheaper honest option; full clause evaluation remains the stronger future one) |
 | [WR-39](#wr-39) | MINOR | S7→S8 | GAP-M2-003 was not superseded with its two siblings, and still says it blocks a green S8 | **OPEN** |
 | [WR-40](#wr-40) | MINOR | S7 | the committed S7 report contradicts itself on BM25; CLAUDE.md propagates the pre-fix half | **OPEN** |
 | [WR-41](#wr-41) | MINOR | S7 | the bank's published candidate denominator silently excludes 941 unlabelled failures | **OPEN** |
@@ -2235,7 +2235,8 @@ stage must produce belongs to the commit that lands `paraphrase.py`.
 ---
 
 ### WR-38
-**Nothing evaluates `do_not_proceed_if`, at any stage.** · MAJOR · process · OPEN
+**Nothing evaluates `do_not_proceed_if`, at any stage.** · MAJOR · process ·
+**CLOSED** (`test_every_stop_condition_names_a_live_instrument`, the finding's own cheaper option)
 
 The plan's honesty controls make `do_not_proceed_if` the strongest gate a stage has, and
 `config/gates.toml` treats it that way — every stage from S0 to S18 carries one, and
@@ -2290,6 +2291,23 @@ that `compute_status` evaluates, so a tripped clause lands in `status_reasons`),
 honest option — a test asserting every clause names at least one key or test id that exists, so a
 clause amended without an instrument turns the suite red. Updating `test_data_measure.py:156` to
 four-sided is necessary either way and is not sufficient on its own.
+
+**Closed 2026-08-01, on branch `wr/gates-reconciliation`, by the cheaper honest option — with the
+stronger one recorded as the future direction, in the test's own docstring.** The convention is now
+enforced: `test_every_stop_condition_names_a_live_instrument` (in `test_harness_report.py`, beside
+the non-emptiness check it strengthens) asserts every stage's clause names at least one
+backtick-quoted identifier resolving to a key in that stage's own `[thresholds]` or to a test
+function under `tests/`. Run against the gates file as it stood one commit earlier, the test fails
+**19 of 21 stages** — every clause except S7's and S7b's named nothing resolvable — which is the
+measure of how much enforcement-by-convention was a wish; all 21 clauses were brought into
+conformance in the same commit, each pointing at instruments that already existed (`slot_chi2_max`,
+`resume_bitwise`, `test_a_timeout_poisons_the_session`, …), so the edits added pointers, not
+gates. S17's pinned *"fixed-order AR"* phrase is untouched and `test_harness_report.py:418` still
+passes. `test_data_measure.py:156`'s docstring no longer encodes the dead three-sided requirement —
+it now names the restated `[S7]` clause, the WR-38 mechanism, and why the row-level check outlives
+the tier; the stale quote at the head of `test_int_data_nearmiss.py` is corrected the same way.
+Committed reports were not re-emitted: they embed the clause text they were generated against, and
+`tools/scoreboard.py verify` re-derives all ten at EXIT=0.
 
 ---
 

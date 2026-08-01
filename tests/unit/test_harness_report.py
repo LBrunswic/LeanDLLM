@@ -399,6 +399,44 @@ def test_every_gate_declares_required_tiers_and_a_stop_condition(gates):
         assert g["module"] in sb.MODULE_NAMES, f"{s}: unknown module {g['module']!r}"
 
 
+def test_every_stop_condition_names_a_live_instrument(gates):
+    """Every `do_not_proceed_if` must name, in backticks, at least one instrument that exists:
+    a key in that stage's own `[thresholds]`, or a test function defined under `tests/`.
+
+    WR-38, and why the convention is worth a test: nothing evaluates `do_not_proceed_if` —
+    `tools/scoreboard.py` copies the string into the report and renders it as a blockquote, and
+    enforcement is by convention only, a clause binding exactly where someone separately wrote a
+    matching threshold key or test. Where the mirroring was done it worked (S8's slot-uniformity
+    clause is genuinely backed by `slot_chi2_max`); where it was not, S7's clause was amended to
+    "FOUR-sidedly" while the bank ran three-sided, nothing that reads the clause changed, and S8
+    computed green past it. This is the cheaper honest option from that finding's `Close by`: a
+    clause amended without an instrument now turns the suite red, because the amended text either
+    names its new instrument or names nothing resolvable. Full machine evaluation — each clause
+    decomposed into named keys that `compute_status` checks, so a tripped clause lands in
+    `status_reasons` — remains the stronger future option; this test is the floor, not the
+    ceiling.
+    """
+    import re
+
+    test_names: set[str] = set()
+    for p in (REPO / "tests").rglob("test_*.py"):
+        test_names |= set(re.findall(r"^def (test_\w+)\(",
+                                     p.read_text(encoding="utf-8"), re.MULTILINE))
+    assert test_names, "no test functions found under tests/ — the resolver itself is broken"
+    stages = [k for k in gates if k != "schema_version"]
+    for s in stages:
+        clause = gates[s]["do_not_proceed_if"]
+        named = re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", clause)
+        keys = set(gates[s].get("thresholds", {}))
+        live = [n for n in named if n in keys or n in test_names]
+        assert live, (
+            f"{s}: do_not_proceed_if names no live instrument — no backtick-quoted identifier "
+            f"resolves to a [{s}.thresholds] key or to a test function under tests/. "
+            f"Backticked identifiers found: {named or 'none'}. A clause with no instrument is a "
+            f"wish (WR-38)."
+        )
+
+
 def test_the_r4_gate_encodes_all_four_conditions(gates):
     """R4 kills the project, so its rule must be pre-registered in full rather than decided later."""
     t = gates["S17"]["thresholds"]
