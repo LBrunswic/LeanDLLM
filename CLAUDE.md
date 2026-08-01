@@ -286,6 +286,12 @@ Four things S2 learned, kept because they still bind:
   It sets `pp.unicode.fun`, `autoImplicit false` and `maxSynthPendingDepth 3`, and re-applying those
   fixes 6 of the 7 sampled files that had a real elaboration error; the other 7 of 14 fail only the
   decl dump. `env_cache.declaration_context` re-applies all three, so S3's verifier is unaffected.
+  Instrumented 2026-08-01 (`tools/measure/nonelab_audit.py`, fixture
+  `tests/fixtures/nonelab_audit.json`): the artifact partitions the population as 177 TOTAL (137
+  elab-error, 39 dump-only, 1 neither), and a seed-0 re-draw measures 7 of 11 real errors cleared,
+  2 of 14 dump-only, and 1 of 14 a bare-run heartbeat that itself clears under the options — the
+  mechanism holds, the published fractions were draw-dependent. The 8.6% dot-on-local sibling in
+  `verify.py` is superseded corpus-wide by `tools/measure/dot_on_local_rate.py`: **0.49%**.
 
 §3.2's v1 corpus figures are a regex over source lines, not a count of declarations; §3.2 now carries
 v2 tables beside them for both the corpus counts and `|deps|`, and `gates.toml` records every gate

@@ -117,7 +117,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-22](#wr-22) | MINOR | S3 | the S3 commit attests a session that did not produce the S3 report | **OPEN** |
 | [WR-23](#wr-23) | MINOR | process | this file's bodies contradicted its own summary table for three commits | **CLOSED** (this edition) |
 | [WR-24](#wr-24) | MINOR | S3 | `deps.files_ok`'s source string pairs the row with a different partition | **OPEN** |
-| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **OPEN** |
+| [WR-25](#wr-25) | MINOR | docs | the heartbeat correction is an `[m]` figure with no re-derivation path | **CLOSED** (`tools/measure/{nonelab_audit,dot_on_local_rate}.py` + fixtures; the letter does not reproduce — mechanism holds, 8.6% superseded at 0.49%) |
 | [WR-26](#wr-26) | MINOR | process | `SCOREBOARD.md` shows S3 green with no mark for a substituted criterion | **OPEN** (narrowed) |
 | [WR-27](#wr-27) | MAJOR | S6 | two split-fraction rows carry a target and a tolerance and cannot fail; temporal is 0.0304 against a displayed 0.05 | **CLOSED** (`3698361`) |
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
@@ -1382,7 +1382,8 @@ for m in d['measurements']:
 ---
 
 ### WR-25
-**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs · OPEN
+**The heartbeat correction is an `[m]` figure with no re-derivation path.** · MINOR · docs ·
+**CLOSED** (2026-08-01)
 
 Citation hygiene, `CLAUDE.md`: *"Never alter a figure marked **[m]** — those are this repo's own
 measurements of mathlib/`node1`."* The force of that rule comes from those measurements being
@@ -1439,6 +1440,27 @@ ls tools/measure/
 grep -rn "heartbeat" scmd/lean/ tests/ tools/ config/
 ```
 → three files and no sampler, then the same three hits the finding was written against.
+
+**Closed 2026-08-01, with one figure superseded rather than reproduced.** Two instruments now exist
+under `tools/measure/`, each with a committed fixture in the `unconfirmed_audit` shape.
+`nonelab_audit.py` recovers the population from S2's own records — **177 `ok = false` files**, which
+the artifact partitions as 137 elaboration-error / 39 dump-only / 1 neither, so the recorded
+*"177 … and 40 more"* was 177 TOTAL — and re-runs a seed-0 draw of 14 through the bare REPL and
+again with `MATHLIB_LEAN_OPTIONS` inserted after the last import
+(`tests/fixtures/nonelab_audit.json`: module names, bucket each fell in, error text verbatim). The
+original 14-file list was never recorded, so this is an equivalent seeded re-derivation, and it
+does **not** reproduce the letter: **1 of 14** is heartbeat exhaustion bare (not 0) — and that one
+clears under `maxSynthPendingDepth 3`, the timeout being synthesis work the option removes —
+**7 of 11** real errors clear (not 6 of 7), and **2 of 14** are dump-only (not 7 of 14). The
+mechanism the figures carried (no lakefile heartbeat option; the missing `leanOptions` as cause)
+survives its own re-measurement; the fractions were draw-dependent. The 4 uncleared files share one
+recorded cause: `Unknown identifier` on a same-module `private` declaration — REPL visibility, not
+options. The 8.6% sibling needed no sample at all: `dot_on_local_rate.py` joins `n_dot_on_local`
+(deps_v3) to span `used_constants` ∩ premise universe (extract_v2) over all 182,899 proofs, no Lean
+— **16,630 / 3,389,082 = 0.49%**, and no candidate denominator (5.0% per confirmed dep, 3.5% per
+dep, 9.1% per proof) reaches 8.6% (`tests/fixtures/dot_on_local_rate.json` records them all).
+whitepaper §3.2 (both sites), `CLAUDE.md`'s S2 bullet, `env_cache.py` and `verify.py` now carry the
+new measurements beside the old figures with re-derivation pointers; no `[m]` figure was altered.
 
 ---
 

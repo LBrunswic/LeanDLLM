@@ -1,0 +1,58 @@
+{
+  "deps": "/media/maxbrain/DATA/scmd/corpus/deps_v3/deps.jsonl",
+  "records": "/media/maxbrain/DATA/scmd/corpus/extract_v2/records.jsonl",
+  "n_proofs": 182899,
+  "n_matched": 182904,
+  "dot_on_local_total": 16630,
+  "kernel_confirmed_premises_total": 3389082,
+  "rate_corpus": 0.004907,
+  "candidate_denominators": {
+    "used_premise_constants": {
+      "n": 3389082,
+      "rate": 0.004907
+    },
+    "confirmed_deps": {
+      "n": 334035,
+      "rate": 0.049785
+    },
+    "deps": {
+      "n": 474723,
+      "rate": 0.035031
+    },
+    "proofs": {
+      "n": 182899,
+      "rate": 0.090924
+    }
+  },
+  "sample": {
+    "seed": 0,
+    "modules": [
+      "Mathlib.Algebra.Group.Submonoid.Defs",
+      "Mathlib.Analysis.Normed.Module.FiniteDimension",
+      "Mathlib.CategoryTheory.Distributive.Monoidal",
+      "Mathlib.CategoryTheory.Monoidal.Mon",
+      "Mathlib.Combinatorics.SimpleGraph.Walk.Maps",
+      "Mathlib.Data.Fintype.Powerset",
+      "Mathlib.Data.Nat.Choose.Factorization",
+      "Mathlib.Data.Set.Finite.List",
+      "Mathlib.GroupTheory.Submonoid.Centralizer",
+      "Mathlib.LinearAlgebra.Complex.FiniteDimensional",
+      "Mathlib.LinearAlgebra.RootSystem.Finite.Nondegenerate",
+      "Mathlib.NumberTheory.Padics.MahlerBasis",
+      "Mathlib.Topology.Category.Profinite.Nobeling.Span",
+      "Mathlib.Topology.MetricSpace.Snowflaking"
+    ],
+    "dot_on_local": 33,
+    "kernel_confirmed_premises": 8619,
+    "rate": 0.003829
+  },
+  "per_module_rate_quartiles": [
+    0.0,
+    0.000754,
+    0.007752
+  ],
+  "published_at_S3": {
+    "rate": 0.086,
+    "basis": "14-file sample, list unrecorded"
+  }
+}
