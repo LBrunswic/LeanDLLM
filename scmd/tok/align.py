@@ -31,11 +31,38 @@ it here from a name table would be a second resolver that can disagree with the 
 dep when the dep IS that atom or ends with `.` + that atom — and it reports every atom that matches
 two or more deps as ambiguous rather than picking one. On the corpus that residue is small and it
 is a count, not a silence.
+
+AN IDENTIFIER IS NOT ALWAYS A TERM (GAP-M4-001)
+───────────────────────────────────────────────
+A fully-qualified name always resolves in TERM position, and only there. In
+
+    induction hx using Submonoid.closure_induction with
+    | one => use 0; simp
+
+`one` is a case-alternative LABEL: rewriting it to `Submonoid.one` makes Lean answer `Invalid
+alternative name`. Structure-instance fields and named arguments (`(h := …)`) have the same shape.
+So `dep_occurrences` now classifies each matched atom's syntactic position, with three signals in
+strictly descending authority:
+
+  1. `term_spans` — offsets of identifiers the ELABORATOR saw in term position, when a pass that
+     emits them exists (`ident_atoms` in `scmd.lean.deps` selects on `kind == "TermInfo"`, which
+     IS the test — a case label produces no `TermInfo` node — but `DepResolution.as_dict()` emits
+     no offsets today, so this parameter is the slot the future pass plugs into).
+  2. lexically pattern-position (directly after `|`, reaching `=>` through pattern-shaped text) or
+     binding-position (before `:=`, after `(`/`{`/`,`): NOT an occurrence — unless `used_constants`
+     rescues a `|`-pattern (below).
+  3. `used_constants` — the elaborator's per-declaration constant set, a weak per-declaration
+     signal: a case label is NEVER in it, while a constructor written in a match pattern
+     (`| succ n =>` for `Nat.succ`) always is and expands legally. So where it is supplied, a
+     lexically pattern-position atom whose dep the elaborator did consume is kept.
+
+The excluded residue is returned as `non_term` — counted, never silent — and NOT rewritten, which
+is always elaboration-safe: the unrewritten text is the text that already elaborated.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable, Protocol, Sequence
 
 from scmd.tok.codec import CODEC, LayoutCodec
@@ -216,17 +243,90 @@ class DepAlignment:
     #: deps named by no atom at all. Expected and non-zero: canonicalisation adds premises to a
     #: `simp only [...]` list, and `usedConstants` can confirm a dep whose token the lexer skipped.
     unwritten: list[str]
+    #: matched atoms EXCLUDED for syntactic position (GAP-M4-001): case-alternative labels, named
+    #: arguments, structure-instance fields. Counted, never silent — and never rewritten, because
+    #: expanding one is what broke 4 of the 200 gold proofs (`Invalid alternative name`).
+    non_term: list[DepOccurrence] = field(default_factory=list)
 
     @property
     def n_full(self) -> int:
         return sum(1 for o in self.occurrences if o.is_full_name)
 
 
-def dep_occurrences(proof_source: str, deps: Iterable[str]) -> DepAlignment:
-    """Where each dep is written. Textual, deliberately — see the module docstring.
+#: How far past a candidate alternative label the pattern scan may look for `=>`. An alternative's
+#: pattern is its label plus binders; anything longer than this is not one.
+_PATTERN_SCAN_MAX = 160
+
+#: Punctuation a case pattern may contain between its label and its `=>`: whitespace (patterns
+#: wrap), grouping, anonymous constructors, type ascription, `@`, and the dot of a dotted
+#: constructor. Every other character ends the scan — which is what keeps `{x | x < 5}` and
+#: `first | simp | exact h` out, since `<`, `[` and a second `|` all terminate it.
+_PATTERN_CHARS = frozenset(" \t\n()⟨⟩,:@_.«»")
+
+
+def _is_alternative_label(text: str, start: int, end: int) -> bool:
+    """Is `text[start:end]` the head of a match/induction alternative — after `|`, before `=>`?
+
+    Only the atom DIRECTLY after the `|` is a candidate: binders after it never suffix-match a
+    qualified dep, and keeping the blast radius one atom wide means a mistaken flag costs one
+    unrewritten occurrence, never a broken proof. `||`, `<|` and `<|>` are operators, not
+    alternatives, and are excluded by the character before the bar.
+    """
+    i = start - 1
+    while i >= 0 and text[i] in " \t\n":
+        i -= 1
+    if i < 0 or text[i] != "|":
+        return False
+    if i > 0 and text[i - 1] in "|<":
+        return False
+    from scmd.lean.deps import is_id_first, is_id_rest
+
+    j = end
+    limit = min(len(text), end + _PATTERN_SCAN_MAX)
+    while j < limit:
+        if text.startswith("=>", j):
+            return True
+        c = text[j]
+        if c in _PATTERN_CHARS or is_id_first(c) or is_id_rest(c):
+            j += 1
+            continue
+        return False
+    return False
+
+
+def _is_binding_before_assign(text: str, start: int, end: int) -> bool:
+    """Is `text[start:end]` the NAME half of `name := value` in an argument or field position?
+
+    `(h := proof)` names a parameter, `{ toFun := f, … }` names a field: neither is a term
+    reference, and both are anchored the same way — `(`/`{`/`,` before, `:=` after. `let x := e`
+    and `have h := e` do not match (an identifier precedes them), and that is correct: those bind
+    fresh LOCAL names, which the dep matcher cannot hit with a qualified dep's suffix any more
+    often than any other binder, and the existing behaviour for them is pinned by the corpus.
+    """
+    i = start - 1
+    while i >= 0 and text[i] in " \t\n":
+        i -= 1
+    if i < 0 or text[i] not in "({,":
+        return False
+    j = end
+    while j < len(text) and text[j] in " \t":
+        j += 1
+    return text.startswith(":=", j)
+
+
+def dep_occurrences(proof_source: str, deps: Iterable[str], *,
+                    used_constants: Iterable[str] | None = None,
+                    term_spans: Iterable[tuple[int, int]] | None = None) -> DepAlignment:
+    """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
     the same lexer that produced the deps in the first place rather than by a second regex here.
+
+    `used_constants` is the union of the declaration's elaborator-reported constants where records
+    carry it (S2's `spans[].used_constants`); `term_spans` is the authoritative offset set a future
+    infotree pass emits. Both default to absent, under which the lexical position filter alone
+    decides — the conservative direction, since an unrewritten occurrence is always
+    elaboration-safe (GAP-M4-001).
     """
     from scmd.lean.deps import lean_atoms
 
@@ -237,7 +337,11 @@ def dep_occurrences(proof_source: str, deps: Iterable[str]) -> DepAlignment:
         for i in range(1, len(parts)):
             by_suffix.setdefault(".".join(parts[i:]), []).append(d)
 
+    used = frozenset(used_constants) if used_constants is not None else None
+    spans_ok = {(a, b) for a, b in term_spans} if term_spans is not None else None
+
     occ: list[DepOccurrence] = []
+    non_term: list[DepOccurrence] = []
     ambiguous: list[str] = []
     seen: set[str] = set()
     for a in lean_atoms(proof_source):
@@ -249,11 +353,29 @@ def dep_occurrences(proof_source: str, deps: Iterable[str]) -> DepAlignment:
         if len(set(hits)) > 1:
             ambiguous.append(a.text)
             continue
-        occ.append(DepOccurrence(dep=hits[0], written=a.text,
-                                 char_start=a.char_start, char_end=a.char_end))
-        seen.add(hits[0])
+        o = DepOccurrence(dep=hits[0], written=a.text,
+                          char_start=a.char_start, char_end=a.char_end)
+        if spans_ok is not None:
+            in_term = (a.char_start, a.char_end) in spans_ok
+        elif _is_alternative_label(proof_source, a.char_start, a.char_end):
+            # A case-alternative LABEL is never in `usedConstants`; a constructor written in a
+            # match pattern always is, and expands legally. Without the signal, skip both — the
+            # conservative direction.
+            in_term = used is not None and o.dep in used
+        elif _is_binding_before_assign(proof_source, a.char_start, a.char_end):
+            # A named argument's or field's NAME half. `usedConstants` cannot rescue this shape:
+            # the function or structure being applied puts its own constants there whether or not
+            # this token refers to anything.
+            in_term = False
+        else:
+            in_term = True
+        if in_term:
+            occ.append(o)
+            seen.add(o.dep)
+        else:
+            non_term.append(o)
     return DepAlignment(occurrences=occ, ambiguous=ambiguous,
-                        unwritten=[d for d in deps if d not in seen])
+                        unwritten=[d for d in deps if d not in seen], non_term=non_term)
 
 
 # ══ gold labels ══════════════════════════════════════════════════════════════════════════════════

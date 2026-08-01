@@ -1,6 +1,6 @@
 # S5 · M4 (tokenizer) — Span/dep alignment, pointer rendering, corpus verification
 
-**Status: green** · evidence_id `d7da33d61c08c379` · git `8b91f1bb6291` (parent of the commit carrying this report)
+**Status: green** · evidence_id `4662c974900f96c5` · git `8b91f1bb6291` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -47,7 +47,7 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
 ## Open gaps
 
-- **GAP-M4-001** (medium) blocks ['S6'] — dep_occurrences matches a premise by TEXT, so it also matches an identifier that is not a term reference. §5.3 gives a premise one slot rendering one string, so an abbreviated occurrence must be expanded to the resolved full name — and expanding a case-alternative label breaks the proof: `induction hx using Submonoid.closure_induction with | one => ...` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Structure-instance fields and named arguments have the same shape. Measured as tok.repl_clean_canonical_frac over the 200 gold proofs; tok.render_exact_frac (the string property) is unaffected at 1.0 over all 196,929 blocks.
+- **GAP-M4-001** (medium) blocks [] — dep_occurrences matches a premise by TEXT, so it also matches an identifier that is not a term reference. §5.3 gives a premise one slot rendering one string, so an abbreviated occurrence must be expanded to the resolved full name — and expanding a case-alternative label breaks the proof: `induction hx using Submonoid.closure_induction with | one => ...` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Structure-instance fields and named arguments have the same shape. Measured as tok.repl_clean_canonical_frac over the 200 gold proofs; tok.render_exact_frac (the string property) is unaffected at 1.0 over all 196,929 blocks.
 
 ## Do not proceed if
 

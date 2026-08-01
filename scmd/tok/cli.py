@@ -365,17 +365,17 @@ def repl_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict
         # Expanding an abbreviated premise name is safe in TERM position and not everywhere: the
         # lexer sees identifiers, and some of them are case-alternative labels in
         # `induction … with | one => …`, structure-instance fields, or named arguments. Rewriting
-        # one of those to `Submonoid.one` produces `Invalid alternative name` — measured, not
-        # hypothesised. §5.3's pointer labels therefore need a POSITION-aware occurrence filter,
-        # which is S6's to build because S6 owns label construction; S5's job is to hand it this
-        # number and the mechanism instead of a silent assumption.
+        # one of those to `Submonoid.one` produces `Invalid alternative name` — measured at 196/200
+        # before `dep_occurrences` learned syntactic position (GAP-M4-001). The filter now lives in
+        # `scmd.tok.align`, so this row measures it: an occurrence chosen for rewriting is one the
+        # position filter judged a term reference.
         row("tok.repl_clean_canonical_frac", round(c["rate"], 4), "—", "report-only",
-            f"{c['n'] - c['n_failed']}/{c['n']} with every premise occurrence rewritten to its "
-            f"resolved full name — the text a pointer label renders back to. "
+            f"{c['n'] - c['n_failed']}/{c['n']} with every TERM-position premise occurrence "
+            f"rewritten to its resolved full name — the text a pointer label renders back to. "
             f"{detail['n_canonicalised']} of {detail['n']} proofs are changed by that rewrite. "
-            "The residue is not a tokenizer defect: an identifier in a NON-TERM position (a case "
-            "label, a structure field, a named argument) is not a premise reference, and expanding "
-            "it is what breaks. S6's label builder needs the position filter"),
+            "Non-term identifiers (a case label, a structure field, a named argument) are excluded "
+            "by GAP-M4-001's position filter and left as written, which is always "
+            "elaboration-safe"),
     ]
 
 

@@ -143,7 +143,15 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             continue
 
         slots = {d: i for i, d in enumerate(deps)}
-        occ = dep_occurrences(proof, deps).occurrences
+        # GAP-M4-001: an identifier is a premise reference only in TERM position. The lexical
+        # filter inside `dep_occurrences` excludes case-alternative labels and named-argument /
+        # field names; the declaration's own `usedConstants` (S2 stores it per tactic span) is the
+        # weak signal that lets a constructor written in a match pattern keep its pointer — a case
+        # label is never in it. Passed only where spans exist: an empty set from a spanless block
+        # would claim elaborator knowledge nobody has.
+        spans = decl.get("spans") or ()
+        used = {c for sp in spans for c in (sp.get("used_constants") or ())} if spans else None
+        occ = dep_occurrences(proof, deps, used_constants=used).occurrences
         try:
             ids = gold_labels(proof, occ, slots, tokenizer, geom.vocab_size, base_names=deps)
         except Exception as exc:

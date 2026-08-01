@@ -182,6 +182,100 @@ def test_a_name_inside_a_comment_is_not_an_occurrence():
     assert da.occurrences == []
 
 
+# ── position-aware filtering (GAP-M4-001) ────────────────────────────────────────────────────────
+
+def test_a_case_alternative_label_is_not_an_occurrence_and_is_counted():
+    """THE failing shape: `| one =>` rewritten to `| Submonoid.one =>` is `Invalid alternative
+    name`. The label goes to `non_term`; the term-position `using` reference is still rewritten."""
+    text = ("by\n  induction hx using closure_induction with\n"
+            "  | one => use 0; simp\n"
+            "  | mul x y hx hy => exact mul_mem hx hy")
+    deps = ["Submonoid.closure_induction", "Submonoid.one", "Submonoid.mul", "Submonoid.mul_mem"]
+    da = dep_occurrences(text, deps)
+    assert [(o.dep, o.written) for o in da.occurrences] == [
+        ("Submonoid.closure_induction", "closure_induction"),
+        ("Submonoid.mul_mem", "mul_mem"),
+    ]
+    assert {o.written for o in da.non_term} == {"one", "mul"}
+    canon = canonical_text(text, da.occurrences, deps, {d: i for i, d in enumerate(deps)})
+    assert "using Submonoid.closure_induction with" in canon
+    assert "| one =>" in canon and "Submonoid.one" not in canon
+    assert "| mul x y" in canon and "| Submonoid.mul " not in canon
+
+
+def test_the_used_constants_signal_keeps_a_constructor_pattern_and_drops_a_label():
+    """A constructor written in a match pattern IS in `usedConstants` and expands legally; a case
+    label never is. The same shape, told apart by the elaborator's own weak signal."""
+    text = "match n with\n| succ k => k\n| zero => 0"
+    deps = ["Nat.succ", "Nat.zero"]
+    da = dep_occurrences(text, deps, used_constants={"Nat.succ", "Nat.rec"})
+    assert [(o.dep, o.written) for o in da.occurrences] == [("Nat.succ", "succ")]
+    assert [o.written for o in da.non_term] == ["zero"]
+    # Without the signal, both are skipped — the conservative direction: an unrewritten
+    # occurrence is always elaboration-safe.
+    da2 = dep_occurrences(text, deps)
+    assert da2.occurrences == [] and {o.written for o in da2.non_term} == {"succ", "zero"}
+
+
+def test_a_named_argument_and_a_structure_field_are_not_occurrences():
+    text = "by\n  exact mk (h := hyp) { toFun := f, inv := g }"
+    deps = ["Foo.h", "Bar.toFun", "Baz.inv"]
+    da = dep_occurrences(text, deps)
+    assert da.occurrences == []
+    assert [o.written for o in da.non_term] == ["h", "toFun", "inv"]
+
+
+def test_tactic_alternatives_and_pipe_operators_are_not_case_patterns():
+    """`first | tac | tac` has a bar and no `=>`; `<|`, `<|>` and `||` are operators. None of them
+    may cost a real occurrence its pointer."""
+    da = dep_occurrences("first\n| exact Nat.add_comm a b\n| simp [Nat.add_comm]",
+                         ["Nat.add_comm"])
+    assert len(da.occurrences) == 2 and da.non_term == []
+    da = dep_occurrences("exact comp <| congr x", ["Function.congr"])
+    assert [o.written for o in da.occurrences] == ["congr"] and da.non_term == []
+    da = dep_occurrences("exact ha || hb", ["Foo.hb"])
+    assert [o.written for o in da.occurrences] == ["hb"] and da.non_term == []
+
+
+def test_a_set_builder_body_directly_after_the_bar_is_still_a_term():
+    """`{n | Nat.Prime n}` puts a real reference right after a `|`; the pattern scan stops at `}`
+    without meeting `=>`, so the occurrence is kept."""
+    da = dep_occurrences("exact mem {n | Nat.Prime n} h", ["Nat.Prime"])
+    assert [o.written for o in da.occurrences] == ["Nat.Prime"] and da.non_term == []
+
+
+def test_term_spans_are_authoritative_when_a_pass_supplies_them():
+    """The slot the future infotree pass plugs into: `ident_atoms` selects `TermInfo` nodes, and a
+    case label produces none. Given offsets, they decide alone — the lexical filter is bypassed."""
+    text = "by\n  cases h with\n  | inl hx => exact Or.inl hx\n  | inr hy => exact Or.inr hy"
+    deps = ["Or.inl", "Or.inr"]
+    spans = [(text.index("Or.inl"), text.index("Or.inl") + 6),
+             (text.index("Or.inr"), text.index("Or.inr") + 6)]
+    da = dep_occurrences(text, deps, term_spans=spans)
+    assert [o.written for o in da.occurrences] == ["Or.inl", "Or.inr"]
+    assert {o.written for o in da.non_term} == {"inl", "inr"}
+    # And an empty (but supplied) span set means the elaborator saw NO term identifiers.
+    da2 = dep_occurrences(text, deps, term_spans=[])
+    assert da2.occurrences == [] and len(da2.non_term) == 4
+
+
+def test_the_gold_shape_that_failed_at_s5_is_left_unrewritten(repo, fixture_sha):
+    """The measured defect (tok.repl_clean_canonical_frac 196/200), pinned on the committed gold
+    row that produced `Invalid alternative name` — the canonical text now keeps its labels."""
+    fx = repo / "tests" / "fixtures" / "gold_oracle.jsonl"
+    fixture_sha(fx)
+    row = next(json.loads(ln) for ln in fx.open(encoding="utf-8")
+               if '"Submonoid.exists_finsupp_of_mem_closure_range"' in ln)
+    deps = list(row["deps"])
+    da = dep_occurrences(row["proof_source"], deps)
+    assert {o.written for o in da.non_term} == {"one", "mul"}
+    canon = canonical_text(row["proof_source"], da.occurrences, deps,
+                           {d: i for i, d in enumerate(deps)})
+    assert "using Submonoid.closure_induction with" in canon
+    assert "| one =>" in canon and "| Submonoid.one" not in canon
+    assert "| mul x y" in canon and "| Submonoid.mul " not in canon
+
+
 # ── gold labels ──────────────────────────────────────────────────────────────────────────────────
 
 def test_the_canonical_text_expands_every_abbreviated_occurrence():

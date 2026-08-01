@@ -115,28 +115,30 @@ def test_a_gold_label_sequence_renders_to_exactly_the_canonical_text(gold, cycle
         assert rendered == canonical_text(row["proof_source"], occ, deps, slots), row["full_name"]
 
 
-def test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere(gold, cycler,
-                                                                             universe):
-    """A finding, pinned so S6 inherits it instead of rediscovering it in a pass@k number.
+def test_expanding_a_premise_name_is_safe_because_the_filter_keeps_it_in_term_position(
+        gold, cycler, universe):
+    """GAP-M4-001's fix, asserted where it meets an elaborator.
 
     §5.3 gives a premise ONE slot, so a pointer renders one string — the resolved full name — and
     mathlib writes half its premise occurrences abbreviated. Fully-qualified names always resolve
-    in TERM position. `dep_occurrences` is textual, and an identifier is not always a term: in
+    in TERM position, and only there: in
 
         induction hx using Submonoid.closure_induction with
         | one => use 0; simp
 
-    `one` is a case-alternative LABEL. `Submonoid.one` is genuinely in this theorem's dep set, so
-    the rewrite fires and Lean answers `Invalid alternative name`. Nothing about the tokenizer is
-    wrong; the occurrence filter needs to know about syntactic position, and S6 owns that because
-    S6 builds the labels.
-
-    The rate over all 200 gold proofs is `tok.repl_clean_canonical_frac`, report-only. This test
-    asserts the shape rather than a threshold: the rewrite must be exact on proofs it does not
-    change, and where it does change one, a failure must be a Lean error about the rewritten text
-    rather than a harness error.
+    `one` is a case-alternative LABEL, and rewriting it to `Submonoid.one` made Lean answer
+    `Invalid alternative name` — 196/200 over the gold proofs before the fix. `dep_occurrences`
+    now classifies syntactic position and excludes such occurrences (`non_term`, counted), so an
+    occurrence chosen for rewriting is one the filter judged a term reference — and on this
+    sample, every rewrite must verify. A failure here is either a filter defect or a member of
+    the RECORDED residue joining the sample: `tok.repl_clean_canonical_frac` re-measured 197/200
+    (`make tok-repl`, report-only), and the three residual failures — a tactic keyword matched
+    into `using`-position, a resolved full name the declaration's own scope will not parse back,
+    and a cheap-verifier stage-1 artifact — are characterised in reports/gaps/S5.json. None is in
+    this 12-row sample; if a fixture regeneration ever pulls one in, this red is the record
+    forcing its update, exactly as an xfail(strict) would.
     """
-    n_changed = n_failed = 0
+    n_changed = 0
     for row in gold:
         cycler.fresh()
         deps = list(row["deps"])
@@ -150,12 +152,9 @@ def test_expanding_a_premise_name_is_safe_in_term_position_and_not_everywhere(go
                                 f"{v.status} {list(v.errors)[:1]}")
             continue
         n_changed += 1
-        if not v.verified:
-            n_failed += 1
-            assert v.status != "error", (
-                f"{row['full_name']}: a harness error, not a Lean verdict — {list(v.errors)[:1]}")
+        assert v.verified, (f"{row['full_name']}: a term-position rewrite broke the proof — the "
+                            f"position filter is wrong: {v.status} {list(v.errors)[:1]}")
     assert n_changed >= 1, "a sample where nothing is rewritten would not be testing the rewrite"
-    assert n_failed < n_changed, "if EVERY rewrite broke, the rewrite itself is wrong"
 
 
 def test_the_legacy_artifact_destroys_most_multi_line_proofs(gold, cycler, universe):
