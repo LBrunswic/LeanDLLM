@@ -1,5 +1,5 @@
 {
-  "evidence_id": "c1030590962d80b3",
+  "evidence_id": "ce7e67f7e3bb1cb2",
   "gaps": [
     {
       "blocks": [],
@@ -37,19 +37,19 @@
     },
     {
       "blocks": [],
-      "fix": "The bar is NOT moved and the gated row is NOT swapped. Both would be choosing after seeing the result: `assemble.k_drawn_maxdev` already reports the sampler at 0.000545 and re-pointing the gate at it now is the move WR-20 refuses, one stage after S7 established the precedent for leaving a true red row red.\n\nWhat changed is the corpus, mechanically. GAP-M2-001's bank join recovers precisely the blocks that had an unrenderable premise, and a block with more deps is likelier to contain one, so the recovered population is dep-heavy by construction: the K-raise rate goes 678/160,654 (0.42%) at S8 to 3,006/192,836 (1.56%) here. S8 passed this bound at 0.003869 \u2014 3.58 sigma, just inside \u2014 which is the only reason the mis-specification was invisible then. It was never satisfiable in principle for any corpus with a dependency-size tail.\n\nRe-decide at P4's entry, where the arity distribution the model actually trains on is being pinned anyway: either gate the DRAWN distribution and report the realised one (the honest swap, made deliberately and in advance rather than in response to a firing), or keep the realised row and derive its bound from the measured raise rate rather than from a binomial that assumes no raising happens.",
+      "fix": "DECIDED at P4's entry, which is where both this gap and GAP-M2-012 said it would be decided, and before the pass that measures it. The decision is to ADD a row, not to widen this one.\n\n`[S8b].k_drawn_maxdev = 0.0041` now gates `choose_k` itself \u2014 the sampler \u00a77.1's `K ~ U{8,16,32,64}` is actually a claim about \u2014 and it PASSES at 0.000545, 0.55 sigma over 192,836 draws. It is not a new bound: it is the same 3 sigma at p=0.25 this row carries, applied at last to the quantity that was always the claim, and it was report-only from S8 onward.\n\n`k_freq_maxdev` keeps its bound and keeps its RED at 0.012705. The test applied, and written into `gates.toml` so it can be checked: would the change have been made if the row had passed? For gating the drawn distribution, yes \u2014 it costs nothing and catches a biased `random.choice` or seed derivation, which the realised row cannot isolate because the sufficiency raise dominates it. For widening this bound, or re-pointing it at the drawn row: no, and that is exactly WR-20's move.\n\nSo what remains open is not a gate to fix but a fact to carry: \u00a73's sufficiency guarantee raises K for 3,006 of 192,836 examples (1.56%), so the arity the MODEL SEES cannot be uniform while K_MAX = 64 and the dependency tail is what it is. Truncating instead would make \u00a73's guarantee false, which is the one promise the task makes. The live question is \u00a75.2's \u2014 whether `K_MAX` should be 64 at all \u2014 and it is answered against verified pass@1 at S16, not against this bound.",
       "id": "GAP-M2-011",
       "severity": "medium",
       "state": "open-red-at-S8b",
-      "summary": "`[S8b].k_freq_maxdev = 0.0041` gates the REALISED K distribution, and \u00a73's sufficiency guarantee makes that distribution non-uniform by design: an example with 9 gold dependencies cannot have K=8, so K is raised. Measured on corpus_v2: realised maxdev 0.012705 against the bound, while `choose_k` alone \u2014 the sampler \u00a77.1's `K ~ U{8,16,32,64}` is a claim about \u2014 measures 0.000545, half a sigma from uniform. The gate therefore reads a corpus property, not a sampler one, and S8b is RED on it."
+      "summary": "`[S8b].k_freq_maxdev = 0.0041` gates the REALISED K distribution, and \u00a73's sufficiency guarantee makes that distribution non-uniform by design: an example with 9 gold dependencies cannot have K=8, so K is raised for 3,006 of 192,836 examples. Measured on corpus_v2: realised maxdev 0.012705 against the bound, while `choose_k` alone measures 0.000545. P4's entry gated the sampler separately (`assemble.k_drawn_maxdev`, PASSING) rather than widening this row, so S8b stays RED on it and the row keeps saying the true thing it was always saying."
     },
     {
       "blocks": [],
-      "fix": "The bound is not moved and the endpoint is not re-weighted; both would be choosing after seeing the result. The demand is correct \u2014 `tier_counts` asks for 0.250196 of the 5,392,230 distractor slots, which is the stochastic allocator doing exactly what `[S8b]` says it does \u2014 so what is short is supply.\n\nTHE SUPPLY CEILING IS MEASURED UNDER EVERY LEGAL READING OF \u00a77.1's \"same file / same namespace\", over all 192,836 examples at the endpoint, seed 0 epoch 0 [m] (`min(want, |eligible|)` summed and divided by the slot total; an upper bound, since the real draw also bans the `retrieval_hard` names taken before siblings):\n\n    rule                                          ceiling   floor on maxdev   examples with 0 eligible\n    as shipped                                   0.203288          0.046908                     16,784\n    + the target's real module (see below)       0.222107          0.028089                      2,885\n    + module and namespace unioned               0.233219          0.016977                      2,731\n\nNo rule clears 0.0041; the widest one leaves a floor of 0.016977, 4.1x the bound. A mathlib file holds 15.7 CITED premises on average (100,853 over 6,413 modules) and the tier asks for ~15 of them at K=64, so the pool does not scale with K while the demand does: the ceiling falls 0.223743 at K=8 to 0.194002 at K=64, and the share of examples that cannot fill the tier rises 0.108504 to 0.328692. 8.8% of targets have NO eligible sibling at all under the shipped rule.\n\nONE DEFECT INSIDE THE FINDING, MEASURED AND DELIBERATELY NOT FIXED HERE. `PremisePools.module_of` is keyed by the premise universe, so a target no theorem cites \u2014 108,165 of 192,836 \u2014 has no module entry, `siblings_of` looks up `\"\"`, and \u00a77.1's \"same file\" half silently degrades to \"same namespace\" for 56% of the corpus. Reading the target's module from S2's records instead takes the zero-eligible count 16,784 -> 2,885. It is NOT a free repair and that is why it is a decision rather than a patch: it is non-monotone, because a target whose file has >= 4 cited premises then uses the file where today it accidentally used the larger namespace \u2014 40,507 examples gain pool, 50,046 lose it, 99,569 are unchanged.\n\nRe-decide at P4's entry, with GAP-M2-011, because they are the same decision surface: the arity distribution is being pinned there, and both rows are consequences of K=64 being large relative to what one mathlib file holds. The three live options are (a) repair the module lookup and accept a smaller miss, (b) read \u00a77.1's slash as the disjunction it is written as and union the pools, (c) re-weight the endpoint against measured supply \u2014 legitimate only if pre-registered there, never in response to this firing.\n\nWHAT IT COSTS MEANWHILE, PRICED RATHER THAN HIDDEN: the shortfall is redistributed hardest-first, so the realised endpoint is 0.1003 / 0.1938 / 0.7060 against a nominal 0.10 / 0.25 / 0.65 \u2014 `sibling` short by 0.0562 and `retrieval_hard` long by 0.056, conserved to the last digit, which is `_redistribute` doing exactly what it says it does and is the evidence that the sampler is intact. 5.6 pp MORE `retrieval_hard`. The corpus is harder than nominal, not easier, so nothing downstream is flattered by it; what is diluted is the locality signal the sibling tier carries, which is a distractor-composition question and lands on \u00a79's premise precision rather than on sufficiency.",
+      "fix": "DECIDED at P4's entry, before the pass that measures it, and in two parts.\n\nPART ONE \u2014 the module lookup is REPAIRED. `PremisePools.build` now takes `drawable`, separating the names that may FILL a slot from the names that may be LOOKED UP. They had been one set, and a target no theorem cites is not in the premise universe, so `siblings_of` returned `()` for 108,165 of corpus_v2's 192,836 targets and \u00a77.1's \"same file\" half was silently unavailable for 56% of the corpus. Measured effect [m]: examples with no eligible sibling 16,784 -> 2,885, the in-draw supply ceiling 0.203288 -> 0.211033, and the realised miss 0.0562 -> 0.0390. It was never going to close the gap \u2014 no rule reaches the 0.250196 demand, the widest legal reading of \"same file / same namespace\" ceilinging at 0.233219 \u2014 and it is NOT monotone: 50,046 examples get a smaller pool, their file being thinner than the namespace they reached by accident, against 40,507 that gain. That is why it waited for a decision with the measurement in hand.\n\nPART TWO \u2014 a row is ADDED, and this one is a gate on us. `[S8b].mixture_vs_achievable_maxdev = 0.0041` caps each tier at what its own pools offered during the draw, moves the deficit hardest-first exactly as `_redistribute` moves it, and asks whether the sampler delivered that. It measures **0.0 exactly** over 5,392,230 distractor slots. The sampler is not merely within budget, it is right.\n\n`tier_mix_maxdev` keeps its bound and keeps its RED at 0.0390, because widening a bar that fired or re-weighting `CURRICULUM_END` against measured supply is the move WR-20 refuses, and because what the row says is true and worth continuing to say: at K=64 mathlib cannot supply \u00a77.1's mixture. A mathlib file holds 15.7 cited premises on average and the tier asks for ~15 of them at K=64, so the pool does not scale with K while the demand does.\n\nONE CORRECTION IS RECORDED HERE BECAUSE IT NEARLY WENT THE OTHER WAY. The added gate's first cut redistributed the deficit over CORPUS TOTALS, where every tier's headroom is zero by construction, and it fired at 0.0392 \u2014 accusing the sampler. Its own evidence acquitted it: realised `random` 0.100254 and `sibling` 0.211033 against an achievable 0.100254 and 0.211033, five decimals on 5.39M slots. Redistribution is per EXAMPLE because `_redistribute` is per example; aggregating first credits an example whose siblings ran out with headroom that exists only in another example's hard-negative list. `test_the_achievable_mixture_is_summed_per_example_and_not_over_corpus_totals` pins it.\n\nWHAT IT COSTS, PRICED RATHER THAN HIDDEN: the shortfall is redistributed hardest-first, so the realised endpoint is 0.100 / 0.211 / 0.689 against a nominal 0.10 / 0.25 / 0.65 \u2014 the corpus is HARDER than nominal, not easier, so nothing downstream is flattered by it. What is diluted is the locality signal the sibling tier carries, which lands on \u00a79's premise precision rather than on sufficiency. Re-decide `K_MAX` and the endpoint together at S16, against verified pass@1.",
       "id": "GAP-M2-012",
       "severity": "medium",
       "state": "open-red-at-S8b",
-      "summary": "`[S8b].mixture_realised_maxdev = 0.0041` gates the realised distractor mixture \u2014 the row is `assemble.tier_mix_maxdev` \u2014 and the `sibling` tier cannot be filled: realised 0.1938 against a nominal 0.25 at the curriculum endpoint on corpus_v2, maxdev 0.0562. The sampler is not at fault \u2014 it ASKS for 0.250196 \u2014 and neither is the withdrawn near-miss tier this gate replaced. The pool is: a mathlib module holds 15.7 cited premises on average and the tier wants ~15 at K=64. This is the finding the gate was pre-registered to make, arriving as its own block predicted (\"a firing here means a POOL could not supply the mixture, which is a fact about mathlib\")."
+      "summary": "`[S8b].mixture_realised_maxdev = 0.0041` gates the realised distractor mixture \u2014 the row is `assemble.tier_mix_maxdev` \u2014 and the `sibling` tier cannot be filled: realised 0.1955 against a nominal 0.25 at the curriculum endpoint on corpus_v2, maxdev 0.0390 after P4's entry repaired the module lookup (0.0562 before it). The sampler is not at fault and this is now measured rather than argued: the added `assemble.mixture_vs_achievable_maxdev` compares the realised mixture against what the pools actually offered and reads 0.0 exactly over 5,392,230 slots. The pool is the limit \u2014 a mathlib file holds 15.7 cited premises on average and the tier wants ~15 at K=64. This is the finding the gate was pre-registered to make, arriving as its own block predicted (\"a firing here means a POOL could not supply the mixture, which is a fact about mathlib\")."
     }
   ],
   "gate": {
@@ -65,6 +65,8 @@
       "assemble.k_freq_maxdev",
       "assemble.dataloader_ex_per_s",
       "assemble.tier_mix_maxdev",
+      "assemble.k_drawn_maxdev",
+      "assemble.mixture_vs_achievable_maxdev",
       "names.collision_count",
       "names.suffixed_frac",
       "names.underscores_mean"
@@ -80,6 +82,7 @@
       "dataloader_ex_per_s_min": 707.4,
       "default_draw_filtered": false,
       "holdout_file_count": 408,
+      "k_drawn_maxdev": 0.0041,
       "k_freq_maxdev": 0.0041,
       "leakage_count_max": 0,
       "lp_ladder": [
@@ -96,6 +99,7 @@
         0.65
       ],
       "mixture_realised_maxdev": 0.0041,
+      "mixture_vs_achievable_maxdev": 0.0041,
       "name_collision_max": 0,
       "names_per_epoch": false,
       "names_suffixed_frac": 0.0735,
@@ -119,7 +123,7 @@
   "measurements": [
     {
       "key": "assemble.batch_golden_sha",
-      "measured": "6ef324922a1b7cf3",
+      "measured": "dc3d84b47adb7182",
       "source": "sha256 of `tests/fixtures/batch_golden.npz`, assembled at the pinned `(seed=0, epoch=7)` over eight fixed indices. Epoch 7 rather than 0 because epoch 0 is the curriculum's start, where the near-miss weight is 0.00 and the mixture exercises three tiers instead of four",
       "target": "\u2014",
       "tol": "report-only",
@@ -127,15 +131,15 @@
     },
     {
       "key": "assemble.dataloader_ex_per_s",
-      "measured": 1220.5,
-      "source": "a real `DataLoader` with 6 workers at batch 64 [node1], over 4032 examples. Single-process on the same host is 437.7 ex/s, which is the per-worker figure. The gate is 707.4 = 3x the pilot's measured 235.8 ex/s, so data is never the limit",
+      "measured": 1268.9,
+      "source": "a real `DataLoader` with 6 workers at batch 64 [node1], over 4032 examples. Single-process on the same host is 414.4 ex/s, which is the per-worker figure. The gate is 707.4 = 3x the pilot's measured 235.8 ex/s, so data is never the limit",
       "target": 707.4,
       "tol": ">=",
       "verdict": "pass"
     },
     {
       "key": "assemble.dataloader_single_process",
-      "measured": 437.7,
+      "measured": 414.4,
       "source": "assembly + collate in one process, which is what each of the six workers runs. Kept beside the fleet figure because scaling is the claim: if the two are not ~6x apart, the workers are contending on something rather than assembling",
       "target": "\u2014",
       "tol": "report-only",
@@ -152,9 +156,9 @@
     {
       "key": "assemble.k_drawn_maxdev",
       "measured": 0.000545,
-      "source": "the same deviation over what `choose_k` DREW, before the sufficiency correction: {'8': 48186, '16': 48214, '32': 48314, '64': 48122}. This is the number that measures the sampler, and it is the one a bias in `random.choice` or in the seed derivation would move",
-      "target": "\u2014",
-      "tol": "report-only",
+      "source": "the same deviation over what `choose_k` DREW, before the sufficiency correction: {'8': 48186, '16': 48214, '32': 48314, '64': 48122}. This is the number that measures the sampler, and it is the one a bias in `random.choice` or in the seed derivation would move. GATED at P4's entry (GAP-M2-011). The bound is NOT a new number and NOT a wider one: it is 0.0041, the same 3 sigma at p=0.25 that `k_freq_maxdev` carries, now also applied to the quantity \u00a77.1's `K ~ U{8,16,32,64}` is actually a claim about. The realised row is left gated at its own bound and left RED \u2014 widening a bar that fired, or swapping the gated row for this one, is the move WR-20 refuses, and neither is needed to state the finding. Two rows, two questions: is the sampler uniform (here) and does the corpus let the model see a uniform arity (there, and it does not)",
+      "target": 0.0041,
+      "tol": "<=",
       "verdict": "pass"
     },
     {
@@ -164,6 +168,14 @@
       "target": 0.0041,
       "tol": "<=",
       "verdict": "fail"
+    },
+    {
+      "key": "assemble.mixture_vs_achievable_maxdev",
+      "measured": 0.0,
+      "source": "max |realised - ACHIEVABLE| over the distractor tiers at the curriculum end. Achievable: {'random': 0.100254, 'retrieval_hard': 0.688714, 'sibling': 0.211033}, realised: {'random': 0.1003, 'retrieval_hard': 0.6887, 'sibling': 0.211}, nominal (0.1, 0.25, 0.65). ADDED at P4's entry, not substituted (GAP-M2-012). The row above compares the realised mixture against \u00a77.1's endpoint and so asks two questions at once: does the sampler ask for the right mixture, and can mathlib answer? The second is measured and the answer is no \u2014 the `sibling` tier's supply ceiling is 0.203288 as shipped against a demand of 0.250196, and the widest legal reading of \"same file / same namespace\" reaches only 0.233219, so no correct implementation can satisfy that bound. This row caps each tier at what its own pools offered, moves the deficit hardest-first exactly as `_redistribute` moves it, and asks whether the sampler delivered it. A firing HERE is ours. The row above stays gated, stays RED, and stays the record that the corpus cannot supply \u00a77.1's mixture at K=64 \u2014 which is a \u00a75.2 question about `K_MAX` and the endpoint, not a gate to widen. Supply is measured in the draw itself, not re-derived: `_take` returns the eligible count it already computed",
+      "target": 0.0041,
+      "tol": "<=",
+      "verdict": "pass"
     },
     {
       "key": "assemble.retrieval_hard_coverage",
@@ -191,7 +203,7 @@
     },
     {
       "key": "assemble.tier_mix_end",
-      "measured": "{\"gold\": 0.073781, \"random\": 0.092857, \"retrieval_hard\": 0.653907, \"sibling\": 0.179455}",
+      "measured": "{\"gold\": 0.073781, \"random\": 0.092857, \"retrieval_hard\": 0.6379, \"sibling\": 0.195462}",
       "source": "the same at progress 1.0, nominal (0.1, 0.25, 0.65). `sibling` is the tier that can run short \u2014 a thin module supplies nothing, which is why `siblings_of` falls back to the namespace \u2014 and `TierDraw.shortfall` records what moved. A shortfall is redistributed to the harder tiers rather than padded with `random`, so a gap here is the corpus and not the sampler",
       "target": "\u2014",
       "tol": "report-only",
@@ -199,16 +211,24 @@
     },
     {
       "key": "assemble.tier_mix_maxdev",
-      "measured": 0.0562,
-      "source": "max |realised - nominal| over 3 tiers at the END of the curriculum, nominal (0.1, 0.25, 0.65). Realised: {'random': 0.1003, 'retrieval_hard': 0.706, 'sibling': 0.1938}. GATED at [S8b].mixture_realised_maxdev. Two things had to change before this could be a bar rather than a note. The near-miss tier is WITHDRAWN \u2014 it asked for 30% of ~60 slots from a bank supplying 1.776 per example, so GAP-M2-005's 0.2618 measured a construction, not a sampler. And `tier_counts` now allocates its integer remainder STOCHASTICALLY off the example's own rng: largest-remainder is deterministic and biased toward the smallest weight at small K (at n=5 the exact split (0.5, 1.25, 3.25) hands the leftover to `random` every time), which over the real arity mix is maxdev 0.0033 against a 0.0041 bound \u2014 a gate measuring its own rounding rule. E[realised] = nominal now holds exactly, so a firing here means a POOL could not supply the mixture, which is a fact about mathlib",
+      "measured": 0.039,
+      "source": "max |realised - nominal| over 3 tiers at the END of the curriculum, nominal (0.1, 0.25, 0.65). Realised: {'random': 0.1003, 'retrieval_hard': 0.6887, 'sibling': 0.211}. GATED at [S8b].mixture_realised_maxdev. Two things had to change before this could be a bar rather than a note. The near-miss tier is WITHDRAWN \u2014 it asked for 30% of ~60 slots from a bank supplying 1.776 per example, so GAP-M2-005's 0.2618 measured a construction, not a sampler. And `tier_counts` now allocates its integer remainder STOCHASTICALLY off the example's own rng: largest-remainder is deterministic and biased toward the smallest weight at small K (at n=5 the exact split (0.5, 1.25, 3.25) hands the leftover to `random` every time), which over the real arity mix is maxdev 0.0033 against a 0.0041 bound \u2014 a gate measuring its own rounding rule. E[realised] = nominal now holds exactly, so a firing here means a POOL could not supply the mixture, which is a fact about mathlib",
       "target": 0.0041,
       "tol": "<=",
       "verdict": "fail"
     },
     {
       "key": "assemble.tier_mix_start",
-      "measured": "{\"gold\": 0.073781, \"random\": 0.648187, \"retrieval_hard\": 0.090385, \"sibling\": 0.187647}",
+      "measured": "{\"gold\": 0.073781, \"random\": 0.648187, \"retrieval_hard\": 0.073044, \"sibling\": 0.204988}",
       "source": "realised tier mixture at progress 0.0, against \u00a77.1's nominal (0.7, 0.25, 0.05) over the distractor slots. `gold` is the true dependencies and is not part of the mixture",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.tier_supply_ceiling",
+      "measured": "{\"random\": 0.100254, \"retrieval_hard\": 0.688714, \"sibling\": 0.211033}",
+      "source": "the mixture the corpus ALLOWS, over 5392230 distractor slots asked for. Per tier, asked vs suppliable: {'random': [540590, 540590], 'sibling': [1349116, 1137936], 'retrieval_hard': [3502524, 3502524]}. `min(want, eligible)` summed over the corpus, eligible measured at the moment of each draw and therefore net of the harder tiers banned before it \u2014 so this is what the pools could really have given, not an upper bound computed in isolation. `tools/measure/sibling_supply.py` re-derives the same quantity independently",
       "target": "\u2014",
       "tol": "report-only",
       "verdict": "pass"
@@ -474,9 +494,9 @@
   "module_name": "dataset",
   "plan_item": "Pretraining corpus freeze: corpus_v2 \u2014 3-tier mixture, randomised slot names, the bank join",
   "provenance": {
-    "generated_at": "2026-08-02T22:19:58Z",
+    "generated_at": "2026-08-02T23:13:51Z",
     "git_dirty": true,
-    "git_head": "b84b740def0e63dd9a46c932803b2de9900f121e",
+    "git_head": "497bbd28a8a1d0e52923e63e1e5c439d05ff4d66",
     "runs": [
       {
         "attestation": {
@@ -516,14 +536,14 @@
             "host": "node1"
           }
         },
-        "duration_s": 41.89,
+        "duration_s": 38.68,
         "host": "node1",
         "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-02T22:19:16Z",
+        "started_at": "2026-08-02T23:13:12Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -542,29 +562,29 @@
   "status": "RED",
   "status_reasons": [
     "measurement assemble.k_freq_maxdev failed: 0.012705 vs 0.0041 (tol <=)",
-    "measurement assemble.tier_mix_maxdev failed: 0.0562 vs 0.0041 (tol <=)"
+    "measurement assemble.tier_mix_maxdev failed: 0.039 vs 0.0041 (tol <=)"
   ],
   "tests": {
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 1.546,
+        "duration_s": 1.554,
         "failed": 0,
         "passed": 123,
         "xfailed": 0,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 11.761,
+        "duration_s": 11.58,
         "failed": 0,
         "passed": 24,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 7.443,
+        "duration_s": 7.365,
         "failed": 0,
-        "passed": 969,
+        "passed": 981,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -1266,7 +1286,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 115,
-      "passed": 1116,
+      "passed": 1128,
       "xfailed": 0,
       "xpassed": 0
     },

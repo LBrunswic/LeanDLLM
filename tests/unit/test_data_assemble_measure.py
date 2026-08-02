@@ -51,9 +51,16 @@ def built(host_cfg, artifact_sha):
     text = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
             for n, (pp, src) in types.items()}
     from scmd.data.cli import _modules_of
-    pools = PremisePools.build(_modules_of(records, set(text)))
     tok = PureTokenizer.from_artifact("ms16k")
     reader = ShardReader(shard)
+    # THE POOLS MUST BE THE PASS'S POOLS, and this line is why the test is worth having. It built
+    # them the pre-GAP-M2-012 way — `module_of` keyed by the premise universe alone — while
+    # `cmd_assemble` had moved to keying it by universe AND targets with `drawable` confining the
+    # draw. Same shard, same seed, different sibling pool for the 108,165 targets no theorem cites,
+    # so the rebuild diverged from the committed fixture and the golden batch went red. A golden
+    # file is only evidence while the thing rebuilding it is the thing that built it.
+    pools = PremisePools.build(_modules_of(records, set(text) | set(reader.decls)),
+                               drawable=set(text))
 
     hard_path = measure_dir("assemble", host_cfg.data_root) / "hard_negatives.json"
     hard = {}

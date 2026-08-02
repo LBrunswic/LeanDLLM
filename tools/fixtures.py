@@ -113,14 +113,21 @@ def _batch_golden() -> bytes:
     types, _ = premise_universe(records, deps)
     rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
              for n, (pp, src) in types.items()}
-    pools = PremisePools.build(_modules_of(records, set(rests)))
+    # Keyed by universe AND targets, drawn from the universe only — `cmd_assemble`'s construction
+    # since GAP-M2-012's repair, and it has to be identical here or `--accept` regenerates the
+    # golden batch from a pool the pass would never have used. Three call sites build these pools
+    # (the pass, this generator, and the `measure` tier's rebuild) and all three must agree; the
+    # rebuild test is what catches them drifting.
+    _reader = ShardReader(shard)
+    pools = PremisePools.build(_modules_of(records, set(rests) | set(_reader.decls)),
+                               drawable=set(rests))
     tok = PureTokenizer.from_artifact("ms16k")
     hard_path = measure_dir("assemble", cfg.data_root) / "hard_negatives.json"
     hard = (json.loads(hard_path.read_text(encoding="utf-8")).get("lists", {})
             if hard_path.is_file() else {})
     from scmd.data.cli import _name_pool
 
-    batch = golden_batch(ShardReader(shard), pools=pools,
+    batch = golden_batch(_reader, pools=pools,
                          slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps), hard_by_decl=hard,
                          names=_name_pool(cfg, tok)[0])
