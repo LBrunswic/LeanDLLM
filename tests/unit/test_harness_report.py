@@ -248,6 +248,79 @@ def test_note_artifact_hashes_the_bytes_and_caches_by_path(tmp_path):
     assert s.artifact_shas == {str(p): sha256_file(p)}
 
 
+# ══ an inherited pre-contract run is historical evidence, not a violation ═════════════════════════
+# The S5 re-emission shape, WR-31's blocker: the committed S5 report is schema 1 — one hyperlolipop
+# run whose `measure` executed before WR-30's contract existed, so it carries no `measure`
+# attestation at all. A re-emission from node1 keeps that run (newest per host) and stamps the
+# report REPORT_SCHEMA (2); without the `historical` marker the inherited run is held to a
+# requirement younger than the run itself, and the stage is PERMANENTLY INCOMPLETE from any other
+# host — the exact category the schema gate's own comment says it exempts. The marker is attached
+# at carry-forward time from the previous report's committed schema, never to the current
+# emission's run, so "this emission failed to attest" still blocks green.
+
+PREV_S5_RUN = {
+    "host": "hyperlolipop", "python": "3.13.7", "platform": "linux",
+    "tiers_declared": ["unit", "cpu", "lean", "measure"],
+    "tiers_executed": ["unit", "cpu", "lean", "measure"],
+    "attestation": {"host": {"hostname": "hyperlolipop"}, **CPU_ATT, **LEAN_ATT},  # no `measure`
+    "pytest_argv": ["-q"], "duration_s": 1467.0, "started_at": "2026-07-31T19:25:12Z",
+}
+S5_GATE = {"required_tiers": ["unit", "cpu", "lean", "measure"]}
+
+
+def _reemit_from_node1(attestation, prev_report_schema=1):
+    node1 = _raw(tiers_executed=["unit", "measure"], attestation=attestation)
+    node1["attestation"]["host"]["hostname"] = "node1"
+    return sb.build_report(stage="S5", module="M4", plan_item="t", raw=node1, gate=S5_GATE,
+                           measurements=[], gaps=[], prev_runs=[dict(PREV_S5_RUN)],
+                           prev_report_schema=prev_report_schema)
+
+
+def test_an_inherited_pre_schema2_run_is_marked_historical_and_does_not_block_green():
+    r = _reemit_from_node1(MEASURE_ATT)
+    assert r["report_schema"] >= 2
+    inherited = next(run for run in r["provenance"]["runs"] if run["host"] == "hyperlolipop")
+    assert inherited["historical"]["inherited_from_report_schema"] == 1
+    assert r["status"] == sb.GREEN and r["status_reasons"] == []
+
+
+def test_a_current_run_missing_measure_attestation_still_blocks_beside_a_historical_one():
+    """The exemption must not leak. The marker is attached only to carried-forward runs, so the
+    emission's own unattested `measure` run blocks green exactly as it did before the marker
+    existed — an inherited historical run standing next to it changes nothing."""
+    r = _reemit_from_node1(None)  # node1 ran `measure` and recorded no artifact hashes
+    current = next(run for run in r["provenance"]["runs"] if run["host"] == "node1")
+    assert "historical" not in current
+    assert r["status"] == sb.INCOMPLETE
+    assert any("artifact sha256" in x for x in r["status_reasons"])
+
+
+def test_a_contemporary_inherited_run_gets_no_marker_and_no_exemption():
+    """Inheriting from a schema-2 report marks nothing: those runs faced the contract when their
+    own report was emitted, so an unattested one among them is a real violation, not history."""
+    r = _reemit_from_node1(MEASURE_ATT, prev_report_schema=2)
+    inherited = next(run for run in r["provenance"]["runs"] if run["host"] == "hyperlolipop")
+    assert "historical" not in inherited
+    assert r["status"] == sb.INCOMPLETE
+    assert any("artifact sha256" in x for x in r["status_reasons"])
+
+
+def test_the_historical_marker_is_visible_in_the_emitted_json_and_rendered_md():
+    """An auditor reading either artifact must see WHICH runs are exempt — the marker is a field
+    in the report json (covered by evidence_id, so a hand-added one fails `verify`) and a line in
+    the .md; a report without one renders no trace of it, so committed reports are byte-stable."""
+    r = _reemit_from_node1(MEASURE_ATT)
+    emitted = json.loads(json.dumps(r))  # the report exactly as cmd_emit serialises it
+    inherited = next(run for run in emitted["provenance"]["runs"]
+                     if run["host"] == "hyperlolipop")
+    assert inherited["historical"]["inherited_from_report_schema"] == 1
+    assert "WR-30" in inherited["historical"]["reason"]
+    md = sb.render_md(r)
+    assert "**historical run** (inherited from a schema-1 report)" in md
+    plain = _build(_raw(tiers_executed=["unit"]), {"required_tiers": ["unit"]})
+    assert "historical" not in sb.render_md(plain)
+
+
 # ══ verify catches tampering ══════════════════════════════════════════════════════════════════════
 def _write(tmp_path, report):
     p = tmp_path / f"{report['stage']}-{report['module']}-{report['module_name']}.json"

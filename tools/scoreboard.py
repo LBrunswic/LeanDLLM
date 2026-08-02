@@ -174,6 +174,22 @@ def compute_status(report: dict[str, Any], gate: dict[str, Any]) -> tuple[str, l
     return GREEN, reasons
 
 
+def _inherited_before(run: dict[str, Any], schema: int) -> bool:
+    """True iff this run was inherited from a report emitted before `schema` took effect.
+
+    The `historical` marker is attached by `build_report` at carry-forward time, from the previous
+    report's own committed `report_schema` — a field covered by that report's `evidence_id`, so
+    what the marker asserts is checkable rather than authored. A run without it is either the
+    current emission's own (which must attest) or contemporary inherited evidence (ditto), and a
+    hand-added marker in a committed report changes its bytes, which `verify` catches through the
+    recomputed `evidence_id` like any other edit.
+    """
+    h = run.get("historical")
+    return (isinstance(h, dict)
+            and isinstance(h.get("inherited_from_report_schema"), int)
+            and h["inherited_from_report_schema"] < schema)
+
+
 def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[str]:
     """A declared tier must carry something only the real dependency could have produced."""
     problems: list[str] = []
@@ -226,10 +242,18 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
         # Gated on the report's own schema version, deliberately: reports emitted at schema 1
         # predate the `measure` attestation contract (WR-30), and recomputing their status against
         # today's requirement would flip committed green evidence to INCOMPLETE under `verify` —
-        # the exact cascade the embedded-gate rule below exists to prevent.
+        # the exact cascade the embedded-gate rule below exists to prevent. The same exemption has
+        # to reach a schema-1 RUN inherited into a schema-2 re-emission — the carry-forward in
+        # `build_report` keeps the newest run per host, so re-emitting S5 from node1 keeps the
+        # 2026-07-31 hyperlolipop run, and without this a stage first attested before the contract
+        # could never again reach green from another host. That run arrives MARKED (`historical`,
+        # attached at carry-forward time from the previous report's own committed schema, rendered
+        # in the .md) and only the marker exempts: the current emission's run never carries one,
+        # so "this emission failed to attest" still blocks green.
         if "measure" in executed and "measure" in required \
                 and isinstance(report.get("report_schema"), int) \
                 and report["report_schema"] >= 2 \
+                and not _inherited_before(run, 2) \
                 and not att.get("measure", {}).get("artifact_sha256"):
             problems.append(
                 "the `measure` tier executed but recorded no $data_root artifact sha256s — read "
@@ -243,7 +267,8 @@ def _attestation_problems(report: dict[str, Any], required: set[str]) -> list[st
 def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any],
                  gate: dict[str, Any], measurements: list[dict[str, Any]],
                  gaps: list[dict[str, Any]], prev_runs: list[dict[str, Any]],
-                 superseded: dict[str, Any] | None = None) -> dict[str, Any]:
+                 superseded: dict[str, Any] | None = None,
+                 prev_report_schema: int | None = None) -> dict[str, Any]:
     results = raw.get("results", [])
     calls = [r for r in results if r["when"] == "call"]
     by_tier: dict[str, dict[str, Any]] = {}
@@ -281,7 +306,27 @@ def build_report(*, stage: str, module: str, plan_item: str, raw: dict[str, Any]
     }
     # A stage may legitimately be attested by SEVERAL hosts — laptop for unit/cpu/lean, node1 for
     # gpu24/measure. Keep the newest run per host rather than overwriting the whole list.
-    runs = [r for r in prev_runs if r.get("host") != this_run["host"]] + [this_run]
+    #
+    # A carried-forward run is another emission's evidence, and it may predate a contract this
+    # report's own schema enforces: S5's committed run is schema-1 and ran `measure` before WR-30's
+    # attestation existed, so a re-emission from node1 — which stamps the report `REPORT_SCHEMA`
+    # (2) — would otherwise hold the inherited run to a requirement younger than the run, and the
+    # stage could never again be green from another host. So a run inherited from a pre-current-
+    # schema report is MARKED rather than silently skipped: `historical` travels in the report
+    # (covered by `evidence_id`, rendered in the .md), `_attestation_problems` exempts only marked
+    # runs from contracts introduced after their schema, and `this_run` is built fresh above and
+    # never carries the marker — a current emission still attests or blocks green.
+    inherited = [dict(r) for r in prev_runs if r.get("host") != this_run["host"]]
+    if isinstance(prev_report_schema, int) and prev_report_schema < REPORT_SCHEMA:
+        for r in inherited:
+            r.setdefault("historical", {
+                "inherited_from_report_schema": prev_report_schema,
+                "reason": (f"carried forward from a schema-{prev_report_schema} emission; "
+                           "attestation contracts introduced at later schemas (the schema-2 "
+                           "`measure` artifact hashes, WR-30) bind the re-emission's own runs, "
+                           "not this record"),
+            })
+    runs = inherited + [this_run]
 
     report: dict[str, Any] = {
         "report_schema": REPORT_SCHEMA,
@@ -402,6 +447,12 @@ def render_md(report: dict[str, Any]) -> str:
             ms = att["measure"]
             out.append(f"- measure: {len(ms.get('artifact_sha256', {}))} $data_root artifact(s) "
                        f"hashed on {ms.get('host')}")
+        # OPTIONAL, rendered only when present — committed reports without it re-render byte-
+        # identically. An auditor must be able to see WHICH runs are exempt from post-hoc
+        # attestation contracts, in the .md as well as the .json.
+        if (h := run.get("historical")):
+            out.append(f"- **historical run** (inherited from a schema-"
+                       f"{h.get('inherited_from_report_schema')} report): {h.get('reason')}")
         out.append("")
 
     if r["tests"]["failures"]:
@@ -688,10 +739,15 @@ def cmd_emit(args: argparse.Namespace) -> int:
 
     path = _report_path(args.stage, args.module)
     prev_runs: list[dict[str, Any]] = []
+    prev_schema: int | None = None
     superseded: dict[str, Any] | None = None
     if path.exists():
         prev = json.loads(path.read_text(encoding="utf-8"))
         prev_runs = prev["provenance"]["runs"]
+        # The previous report's own committed schema decides whether its carried-forward runs are
+        # `historical` (pre-contract) evidence; an absent field predates versioning and reads as 1.
+        s = prev.get("report_schema")
+        prev_schema = s if isinstance(s, int) else 1
         superseded = prev.get("superseded")  # a recorded supersession survives a re-emission
     if getattr(args, "superseded_by", "") or getattr(args, "superseded_reason", ""):
         if not (args.superseded_by and args.superseded_reason):
@@ -701,7 +757,8 @@ def cmd_emit(args: argparse.Namespace) -> int:
     report = build_report(stage=args.stage, module=args.module,
                           plan_item=args.plan_item or gate.get("title", ""),
                           raw=raw, gate=gate, measurements=measurements, gaps=gaps,
-                          prev_runs=prev_runs, superseded=superseded)
+                          prev_runs=prev_runs, superseded=superseded,
+                          prev_report_schema=prev_schema)
     REPORTS.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     path.with_suffix(".md").write_text(render_md(report), encoding="utf-8")
