@@ -14,11 +14,11 @@ arXiv:2606.16700 · fetched 2026-08-01 · `pdf/2606.16700.pdf`
 ## Verified quotes
 The mechanism claim, which is C3's claim stated by someone else:
 
-> "the masking mechanism in Mask Diffusion Models naturally supports explicit local edits on previous
-> outputs, allowing selective refinement without discarding previous answers and generating another
-> from scratch"
+> "the masking mechanism in Mask Diffusion Models (MDMs) naturally supports explicit local edits on
+> previous outputs, allowing selective refinement without discarding previous answers and generating
+> another from scratch"
 
-> "Reflective Masking (RM), which elicits reasoning capability in Mask Diffusion Models via
+> "Reflective Masking (RM), which elicits such an intrinsic reasoning capability in MDMs via
 > lightweight post-training"
 
 > "History Reference, a parameter-free mechanism that leverages intermediate denoising states during

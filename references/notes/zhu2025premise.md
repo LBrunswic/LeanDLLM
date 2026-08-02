@@ -11,8 +11,14 @@ arXiv:2506.07477 · fetched 2026-07-29 · `pdf/2506.07477.pdf`
 > "LEANHAMMER proves a significant proportion of test theorems, with 33.3% proved by the large
 > model in the cumul setting, and 37.3% when accumulated over model sizes. We also test giving
 > ground-truth premises (those that appear in the human-written proof) to LEANHAMMER, which
+> serves as a theoretical best-case scenario of how LEANHAMMER would perform if the models
 > achieved 100% recall, and this proves 43.0% of the theorems. Compared to previous work,
 > LEANHAMMER approaches this limit in the settings considered." — §5
+
+(Corrected 2026-08-02: the first transcription elided *"serves as a theoretical best-case scenario
+of how LEANHAMMER would perform if the models"* without marking it, which turned a hypothetical
+into an assertion that LeanHammer achieved 100% recall. The caveat below always said the right
+thing; the quote did not.)
 
 Table footnote: > "*Performance upper bound, excluding errors."
 

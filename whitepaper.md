@@ -1055,17 +1055,23 @@ name into the goal statement). Builder rules that fell out, each pinned: uniform
 type ascription is what carries soundness; universe lists declared explicitly and derived
 mechanically from the rendering; class-typed slots mint with the `instance` keyword — a
 class-typed *binder* was a free local instance, a class-typed minted `def` is invisible to
-synthesis **[m]**; `name_collision_max = 0` already covers minted names. The precedent is
-unanimous: Duper instantiates *"the same fact multiple times with different universe levels"* per
-use and mints fresh universe-polymorphic Skolem symbols (`clune2024duper`); the pinned toolchain
-itself mints private universe-polymorphic theorems dynamically (`Lean.Meta.mkAuxLemma`,
-v4.31.0 `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`); the one ML-proving system that reifies
+synthesis **[m]**; `name_collision_max = 0` already covers minted names. The precedent
+trail, read at corrected strength (the notes carry the verbatim sources): Duper instantiates
+*"the same fact multiple times with different universe levels"* per use — possible only because
+the premise stays a declaration-level polymorphic constant, though per-use instantiation is its
+*fallback* where monomorphisation cannot apply, and its Skolems are internal clause symbols, never
+environment declarations (`clune2024duper`); the minting precedent proper is the pinned toolchain
+itself, which mints private universe-polymorphic theorems dynamically (`Lean.Meta.mkAuxLemma`,
+v4.31.0 `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`); and the one ML-proving system that reifies
 premises into the checked artifact reifies them as named file-scope globals, never binders
-(`wang2023legoprover`); and the hammer tradition's only other moves — monomorphisation, *"sound …
-incomplete"* and *"nonmodular … unsuitable for applications that need to export an entire
-polymorphic theory independently of any conjecture"*, and universe erasure, tolerable only when a
-kernel re-check against the real statements follows — each fail one of this section's two
-constraints (`qian2025leanauto`, `blanchette2013enctypes`). **Three residuals keep this a
+(`wang2023legoprover`). The hammer tradition's only other moves each fail one of this section's
+two constraints: monomorphisation, *"sound … incomplete"* (`qian2025leanauto`), whose *"nonmodular
+nature makes it unsuitable for some applications that need to export an entire polymorphic theory
+independently of any conjecture"* (`blanchette2013enctypes`) — this substrate is such an
+application; and universe erasure, which lean-auto implements as a *sound* translation into an
+ATP's logic — unavailable here because SCMD's substrate IS the final kernel check and a
+`GLift`-wrapped premise is not the premise the model was shown, an inference this project draws,
+not a claim the paper makes. **Three residuals keep this a
 candidate rather than a decision**: the def-premise class dissolves in *legality* but not
 *direction* (goals spell the real name, and `simp [slot]` does not reach a real-name-headed goal
 **[m]** — some share of the 112 persists), the scope-transfer class is untouched, and the
@@ -1567,8 +1573,8 @@ quoted from their public copies (named in the notes).
 
 | work | key | relation |
 |---|---|---|
-| *The Type Theory of Lean* (CMU MS thesis, 2019) | `carneiro2019leantt` | "there are no universe binding operations" — the rigidity is foundational; the Lean→Coq duplicate-constants move is minted-globals as metatheory |
-| *Duper: A Proof-Producing Superposition Theorem Prover for Dependent Type Theory* (ITP 2024) | `clune2024duper` | instantiates one premise "multiple times with different universe levels" per use; mints universe-polymorphic Skolems — the working precedent |
+| *The Type Theory of Lean* (CMU MS thesis, 2019) | `carneiro2019leantt` | "there are no universe binding operations" — the rigidity is foundational; §2.8's per-instantiation duplicate-constants remark supports the metatheory (nothing lost in provability), not the substrate — duplicating per instantiation is the conjecture-dependent move nonmodularity disqualifies |
+| *Duper: A Proof-Producing Superposition Theorem Prover for Dependent Type Theory* (ITP 2024) | `clune2024duper` | instantiates one premise "multiple times with different universe levels" per use — the declaration-level precedent; its Skolems are internal clause symbols, never environment declarations, and per-use instantiation is its fallback where monomorphisation cannot apply |
 | *Lean-auto: An Interface between Lean 4 and Automated Theorem Provers* (2505.14929, CAV 2025) | `qian2025leanauto` | Lean-4 monomorphisation ("sound … incomplete") and universe erasure — the two hammer moves, each unavailable as a verification substrate |
 | *Encoding Monomorphic and Polymorphic Types* (1609.08916, LMCS 2016) | `blanchette2013enctypes` | the encodings taxonomy; monomorphisation's "nonmodular nature" is §7.1's deployment constraint stated in 2013 |
 | *LEGO-Prover: Neural Theorem Proving with Growing Libraries* (2310.00656, ICLR 2024) | `wang2023legoprover` | the one found precedent for reifying premises into the checked artifact — named file-scope globals, never binders |

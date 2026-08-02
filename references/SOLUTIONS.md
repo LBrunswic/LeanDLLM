@@ -130,25 +130,52 @@ next section.
 
 ## The S7b substrate fork (GAP-M2-008) — surveyed 2026-08-02, after the fork clause fired
 
-**The problem has an external answer, and it is unanimous: keep or restore declaration-level
-universe polymorphism, instantiated per use.** The rigidity is foundational — Carneiro
-(`carneiro2019leantt`): *"(There are no universe binding operations, so all variables are free.)"* —
-and twenty years of hammer literature answers it one way. Duper (`clune2024duper`) §4.3's worked
-example is SCMD's failure verbatim, working: one premise needed at `Type 1` and `Type 2` in one
-goal, handled *because it stays a global constant* with level metavariables per use; Duper's own
-Skolem symbols are minted universe-polymorphic. The alternative moves each fail a constraint:
-finite monomorphisation is *"generally incomplete"* and *"nonmodular … unsuitable for applications
-that need to export an entire polymorphic theory independently of any conjecture"*
-(`blanchette2013enctypes`) — the deployment constraint stated in 2013 — and universe erasure is
-sound only when a kernel re-check against the REAL statements follows (`qian2025leanauto`'s
-lifting; CoqHammer's erasure), which is the move the paraphrase-soundness constraint forbids.
-**This corroborates the minted-globals candidate** (each slot a fresh private universe-polymorphic
-declaration with a witness proof), which the 2026-08-02 probe pass then confirmed at probe scale
-(`references/lean/notes/minted-globals.md`; registry 46). In-toolchain precedent:
-`Lean.Meta.mkAuxLemma` (pinned v4.31.0, `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`) mints
-private universe-polymorphic `thmDecl`s mid-elaboration. ML-side precedent: LEGO-Prover
-(`wang2023legoprover`) is the only system found that reifies conditioning premises into the
-checked artifact — as named file-scope lemmas, never binders.
+**The problem has an external answer, but it is not the field's own preference — it is the field's
+fallback, which SCMD's deployment constraint promotes to first choice.** That distinction is the
+whole row; the first edition of this paragraph flattened it into "twenty years of hammer literature
+answers it one way", and it does not.
+
+The rigidity is foundational — Carneiro (`carneiro2019leantt`, Ch. 6 §6.1, p. 33):
+*"(There are no universe binding operations, so all variables are free.)"*
+
+**What the literature actually prefers is monomorphisation, everywhere it appears.** Duper
+(`clune2024duper` §4.3) calls it *"Duper's preferred method of addressing universe polymorphism"*;
+lean-auto (`qian2025leanauto`) is a monomorphisation pipeline end to end; Blanchette et al.
+(`blanchette2013enctypes` §5.6) call heuristic monomorphisation *"simple and effective"* and note
+it *"considerably simplifies the generated formulae, leading to very efficient encodings"*. Per-use
+instantiation of a still-polymorphic named fact is what each of them falls back to when
+monomorphisation cannot be applied — Duper's §4.3 exists precisely because *"the procedure
+described in Section 5 cannot be applied to all problems"*.
+
+**SCMD cannot take the default, and the reason is stated in the same literature.** Heuristic
+monomorphisation is *"generally incomplete"* and its *"nonmodular nature makes it unsuitable for
+some applications that need to export an entire polymorphic theory independently of any
+conjecture"* (`blanchette2013enctypes` §6) — which is SCMD's deployment setting exactly: the
+premises are presented before any proof exists, so the instantiations a proof will need cannot be
+known when the slots are built. The other move, universe **lifting/erasure**, is implemented by
+lean-auto as a *sound* translation (`GLift`, Thm 5, Appendix E) — the paper does **not** condition
+it on a kernel re-check, and in fact ships a mode that marks a problem solved with only a warning
+that *"Lean-auto trusts the ATPs' output"*. It is unavailable to SCMD for SCMD's own reason:
+SCMD's substrate **is** the final kernel check, so a lifted premise is never re-related to the real
+one, and it is not the statement the model was shown. That inference is this project's, not
+lean-auto's, and it is labelled as such in `notes/qian2025leanauto.md`.
+
+So: the field's default fails SCMD's constraint, and what remains is the field's fallback.
+Duper §4.3's worked example is SCMD's failure verbatim, working: one premise needed at `Type 1` and
+`Type 2` in one goal, handled *because it stays a global constant* with level metavariables per
+use. **This corroborates the minted-globals candidate** (each slot a fresh private
+universe-polymorphic declaration with a witness proof), which the 2026-08-02 probe pass then
+confirmed at probe scale (`references/lean/notes/minted-globals.md`; registry 46).
+
+**Precedent for the *minting* itself is in-toolchain, not in any paper here.**
+`Lean.Meta.mkAuxLemma` (pinned v4.31.0, `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`) mints private
+universe-polymorphic `thmDecl`s mid-elaboration. Duper's universe-polymorphic Skolems are **not** a
+second instance: they are internal clause symbols carried through saturation and discharged during
+reconstruction, and Duper's contract is to return a term checkable in *the environment it was
+given*. Citing them as minting precedent over-reads the paper — see the warning at the head of
+`notes/clune2024duper.md`. ML-side precedent: LEGO-Prover (`wang2023legoprover`) is the one system
+**found** that reifies conditioning premises into the checked artifact — as named file-scope
+lemmas, never binders.
 
 **Searched, and nothing exists** (recorded so neither is repeated):
 

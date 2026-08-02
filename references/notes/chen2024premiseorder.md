@@ -37,7 +37,7 @@ On the interaction with distractors, which is the part §7.1 should care about:
 
 And the measurement instrument, which is the one §9 already uses for a different purpose:
 
-> "we categorize different premise orders by their Kendall tau distance τ … to the forward order,
+> "we categorize different premise orders based on their Kendall tau distance τ … to the forward order,
 > normalized into the range [−1, 1]. Specifically, τ = 1 is the forward order, and we denote the
 > order with τ = −1 as the backward order" — §2.1
 

@@ -1,12 +1,19 @@
 # SCMD reference library — index
 
-45 references supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the stated
-paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01 — and every number the whitepaper
-reuses was checked against the archived PDF (not against an abstract or a search snippet).
+50 references supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the stated
+paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02 — and every
+number the whitepaper reuses was checked against the archived PDF (not against an abstract or a
+search snippet).
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. 43 of 45; `robertson2009bm25` and `meng2009relevance` are journal
-  publications rather than preprints, so there is no arXiv PDF to archive.
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **46 of 50.** The four with no archived PDF have no arXiv
+  preprint to archive, and each names and quotes its public copy in its own note:
+  `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
+  Logic 7(1)), `clune2024duper` (LIPIcs open access) and `carneiro2019leantt` (CMU thesis, GitHub
+  release). This list is `NO_PDF` in `tests/unit/test_refs_library.py`; the two must agree.
+- **Quotes** — every block quote in a `notes/<key>.md` that has an archived PDF is checked against
+  that PDF's `pdftotext` output by `tests/unit/test_refs_quotes.py`. A quote nobody can reproduce
+  is a red test, not a paragraph a later reader has to catch.
 - **BibTeX** — `scmd.bib`, keyed as below.
 - **Audit** — `DISCREPANCIES.md`: what was wrong, what was corrected, and 10 unsourced risks.
 - **Solutions** — `SOLUTIONS.md`: one row per open problem in `../WORK_REVIEW.md` and §10, and
@@ -111,13 +118,19 @@ supply the working precedent for the **minted-globals** candidate (declaration-l
 instantiated per use; premises reified as named global facts). Lettered F because D and E keep
 their letters; it sits after the counter-evidence table for the same reason E does.
 
+**All five rows were re-verified against their sources on 2026-08-02 and three were corrected**
+(`blanchette2013enctypes`'s quotes were unreproducible; `qian2025leanauto` and `clune2024duper` were
+over-read). Each note now carries the correction and the `pdftotext | grep` line that reproduces
+every quote. The tier was added fast, at a fork, which is exactly when a citation gets stretched to
+fit the decision it is supporting.
+
 | key | paper | substantiates | local |
 |---|---|---|---|
-| `carneiro2019leantt` | The Type Theory of Lean (MS thesis, CMU 2019) | §7.1 fork — "There are no universe binding operations"; the Lean→Coq duplicate-constants move | [notes](notes/carneiro2019leantt.md) · *no pdf (GitHub release, URL in note)* |
-| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use universe instantiation of named premises; minted universe-polymorphic Skolems | [notes](notes/clune2024duper.md) · *no pdf (LIPIcs open access, URL in note)* |
-| `qian2025leanauto` | Lean-auto (CAV 2025) | §7.1 fork — Lean-4 monomorphisation ("sound … incomplete") and universe erasure, both unavailable as a substrate | [notes](notes/qian2025leanauto.md) · [pdf](pdf/2505.14929.pdf) |
+| `carneiro2019leantt` | The Type Theory of Lean (MS thesis, CMU 2019) | §7.1 fork — "(There are no universe binding operations, so all variables are free.)" (§6.1, p. 33); the §2.8 Coq duplicate-constants passage, which is **per-instantiation** and so *not* a substrate precedent — see the note | [notes](notes/carneiro2019leantt.md) · *no pdf (GitHub release, URL in note)* |
+| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use universe instantiation of named premises. **Not** a minting precedent: its Skolems are internal clause symbols, never `addDecl`'d — see the note's warning | [notes](notes/clune2024duper.md) · *no pdf (LIPIcs open access, URL in note)* |
+| `qian2025leanauto` | Lean-auto (CAV 2025) | §7.1 fork — Lean-4 monomorphisation ("sound … incomplete") and universe lifting, which the paper implements as a *sound* translation (`GLift`, Thm 5). Unavailable to SCMD for SCMD's reasons, not the paper's — see the note | [notes](notes/qian2025leanauto.md) · [pdf](pdf/2505.14929.pdf) |
 | `blanchette2013enctypes` | Encoding Monomorphic and Polymorphic Types (LMCS 2016) | §7.1 fork — the encodings taxonomy; monomorphisation's "nonmodular nature" = the deployment constraint | [notes](notes/blanchette2013enctypes.md) · [pdf](pdf/1609.08916.pdf) |
-| `wang2023legoprover` | LEGO-Prover (ICLR 2024) | §7.1 fork — the one precedent reifying premises into the checked artifact: named file-scope globals, never binders | [notes](notes/wang2023legoprover.md) · [pdf](pdf/2310.00656.pdf) |
+| `wang2023legoprover` | LEGO-Prover (ICLR 2024) | §7.1 fork — the one **found** precedent reifying premises into the checked artifact: named file-scope globals, never binders | [notes](notes/wang2023legoprover.md) · [pdf](pdf/2310.00656.pdf) |
 
 ## Tier D — reference implementations
 
@@ -146,7 +159,7 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 
 | whitepaper claim / section | primary support | bounds or complicates it |
 |---|---|---|
-| **§7.1 substrate fork (GAP-M2-008)** — rigidity is foundational; minted globals are the precedented move | `carneiro2019leantt`, `clune2024duper`, `wang2023legoprover` | `qian2025leanauto`, `blanchette2013enctypes` — monomorphisation/erasure are the only other moves and each fails a constraint |
+| **§7.1 substrate fork (GAP-M2-008)** — rigidity is foundational; minted globals are the precedented move | `carneiro2019leantt` (rigidity), `clune2024duper` + `wang2023legoprover` (per-use instantiation of *named* facts). The minting itself is precedented in-toolchain by `Lean.Meta.mkAuxLemma`, not by any paper here | `qian2025leanauto`, `blanchette2013enctypes` — monomorphisation and universe lifting are the field's own moves and are its *preferred* ones; each fails a constraint SCMD has and they do not |
 | **C1** — combinatorial tasks favour diffusion | `ye2025beyond`, `sun2023difusco` | `du2026a3`, `xue2025anyorder` (MDM *is* any-order AR under a decoder-only architecture); Countdown-4 margin 0.9 pts |
 | **C2** — data regime favours diffusion | `prabhudesai2025diffusion`, `muennighoff2023scaling`, `hoffmann2022chinchilla` | fitted on natural language, not Lean; validation-loss crossover ≠ pass@1 |
 | **C3** — localised repair | `wang2026diffusionproof`, `shao2026constrained`, `kapur2024syntaxtrees`, `zhang2026reflective`, `wang2025remdm` | `first2023baldur` — AR provers do repair; **`yu2026revise` — *preservation bias*: an MDM reproduces its own errors unless post-trained to revise** |
@@ -177,8 +190,18 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
   authors, not the four the abstract page renders first). `meng2009relevance` is a Journal of
   Applied Logic article with no preprint; its quotes come from the public Cambridge author copy
   named in its note.
+- Tier F added **2026-08-02** at the S7b substrate fork. Three of its five have arXiv PDFs;
+  `clune2024duper` and `carneiro2019leantt` do not, and each note carries a direct download URL, a
+  `curl` line, and chapter/section/page provenance for every quote.
 - Quotes in `notes/` were extracted with `pdftotext` from these exact files, so they are
   reproducible: `pdftotext -q pdf/<id>.pdf - | grep -n '<phrase>'`.
+- **Reproducibility is now enforced, not asserted.** `tests/unit/test_refs_quotes.py` re-extracts
+  every archived PDF and requires each block quote in the matching note to appear in it. It was
+  written on 2026-08-02 after an audit found that `blanchette2013enctypes` quoted three passages
+  none of which occur in the archived PDF — a defect `test_refs_library.py`'s fifteen green tests
+  could not see, because they check key sets and file existence and never open a PDF. The audit
+  also found smaller unmarked drift in five older notes (`chen2024premiseorder`, `du2026a3`,
+  `sahoo2024mdlm`, `zhang2026reflective`, `zhu2025premise`), all repaired the same day.
 - `pdftotext` output collapses some math and ligatures; quotes are lightly repaired for readability
   (e.g. `RD∗` → `R_D*`) and any inserted words are marked with `[brackets]`.
 - The four post-cutoff IDs (`2606.19315`, `2606.12594`, `2605.16829`, `2601.15593`, plus
