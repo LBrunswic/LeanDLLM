@@ -151,6 +151,63 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
                 w_u = sum(cited[n] for n, ln in tok_len.items() if ln <= lp)
                 detail.setdefault(ck, {})[str(lp)] = round(n_u / len(tok_len), 6)
                 detail.setdefault(wck, {})[str(lp)] = round(w_u / tot, 6) if tot else 1.0
+    # ═══ THE MIXED POPULATION — [S8b]'s arbiter for the GAP-M2-001 bank join ═════════════════════
+    # The join recovers ~34,836 dropped blocks by taking a premise's type from S7b's verified
+    # hypothesis bank where S2's SOURCE extraction has no record. That widens the corpus and
+    # LENGTHENS the slot surface, because a `pp_type` rendering makes every implicit and every
+    # instance binder explicit — so `premise_under_lp_frac_min` has to be re-measured on the
+    # population that actually ships, and `[S8b].lp_ladder` names the rungs.
+    #
+    # Two things are charged differently from the S6 curve above, and both make this the honest
+    # number rather than a re-run of an old one. The slot's NAME is randomised (S8b), so `Lp` pays
+    # `NAME_LP` — the pool's worst case — instead of the mathlib name's 7.193-token mean; and the
+    # rest is what the shard stores, encoded as a continuation. This is exactly the arithmetic
+    # `build.py` performs per premise.
+    if args.bank:
+        from scmd.common.schemas import NAME_LP
+        from scmd.data.premise import HYP, premise_rest
+        from scmd.lean.hypo import load_bank
+        from scmd.tok.align import encode_continuation
+
+        bank = {n: r.hyp_type for n, r in load_bank(Path(args.bank) / "hypo.jsonl").items()}
+        tok = open_tok("ms16k")
+        name_lp = int(args.name_lp)
+        lens: dict[str, int] = {}
+        n_source = n_bank = n_absent = 0
+        for n in cited:
+            rec = types.get(n)
+            try:
+                if rec is not None:
+                    rest = premise_rest(n, rec[0], style=SOURCE, stmt_source=rec[1])
+                    n_source += 1
+                elif n in bank:
+                    rest = premise_rest(n, bank[n], style=HYP)
+                    n_bank += 1
+                else:
+                    n_absent += 1
+                    continue
+            except ValueError:
+                n_absent += 1
+                continue
+            lens[n] = name_lp + len(encode_continuation(tok, rest))
+        tot_w = sum(cited[n] for n in lens)
+        mixed: dict[str, Any] = {
+            "n": len(lens), "n_source": n_source, "n_bank": n_bank, "n_absent": n_absent,
+            "n_cited": len(cited), "name_lp": name_lp,
+            "mean": round(sum(lens.values()) / len(lens), 3) if lens else 0.0,
+            "curve": {}, "curve_weighted": {},
+        }
+        for lp in (32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 256):
+            mixed["curve"][str(lp)] = round(
+                sum(1 for x in lens.values() if x <= lp) / len(lens), 6) if lens else 1.0
+            mixed["curve_weighted"][str(lp)] = round(
+                sum(cited[n] for n, x in lens.items() if x <= lp) / tot_w, 6) if tot_w else 1.0
+        detail["mixed"] = mixed
+        print(f"\nMIXED population (S2 source {n_source} + bank {n_bank}, absent {n_absent}), "
+              f"name budget {name_lp}:")
+        for lp, frac in mixed["curve"].items():
+            print(f"  Lp={lp:>4s}  {frac:.4f}   weighted {mixed['curve_weighted'][lp]:.4f}")
+
     detail["wall_s"] = round(time.time() - t0, 1)
 
     ms = f2_measurements(detail, _gate_thresholds())
@@ -379,14 +436,43 @@ def f2_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
                 "verdict": "pass" if (ok is None or ok) else "fail"}
 
     pilot = detail["ms16k.source"]
-    out = [
-        row("premise.under_lp_frac", pilot["frac_under"], want, ">=",
-            f"{pilot['n']} DISTINCT premises{on} rendered `name : type` with the pretty-printer's "
-            f"line wrapping flattened, tokenised at ms16k (the pilot's, §8.2), against Lp={lp}. "
-            f"mean {pilot['mean']}, p50 {pilot['p50']}, p90 {pilot['p90']}, p99 {pilot['p99']}, "
-            f"max {pilot['p_max']}",
-            pilot["frac_under"] >= want),
-    ]
+    mixed = detail.get("mixed")
+    if mixed:
+        # [S8b]'s arbiter. The MIXED population is the one that ships: S2's SOURCE record where
+        # there is one, S7b's verified bank where there is not (GAP-M2-001's join), and the slot's
+        # randomised NAME charged at its worst case rather than the mathlib name's 7.193-token
+        # mean. `lp_resolved` is the smallest rung of `lp_ladder` clearing this row — a rule
+        # pre-registered before the number, which is what makes 0.8994 at Lp=64 a decision instead
+        # of a rounding question.
+        got = float(mixed["curve"][str(lp)])
+        out = [
+            row("premise.under_lp_frac", got, want, ">=",
+                f"{mixed['n']} of {mixed['n_cited']} cited premises{on} on the MIXED population "
+                f"({mixed['n_source']} SOURCE + {mixed['n_bank']} bank, {mixed['n_absent']} with "
+                f"no usable rendering), tokenised at ms16k against Lp={lp} with "
+                f"NAME_LP={mixed['name_lp']} reserved for the randomised slot name. "
+                f"mean {mixed['mean']}. Ladder: "
+                + " · ".join(f"{k}:{v:.4f}" for k, v in mixed["curve"].items()),
+                got >= want),
+            row("premise.under_lp_weighted_mixed", float(mixed["curve_weighted"][str(lp)]), "—",
+                "report-only",
+                "the same weighted by citation count — how often a TRAINING example carries a "
+                "truncated slot, as opposed to how much of the library can be presented at all. "
+                + " · ".join(f"{k}:{v:.4f}" for k, v in mixed["curve_weighted"].items())),
+            row("premise.under_lp_frac_source_only", pilot["frac_under"], "—", "report-only",
+                f"the SOURCE-only population at Lp={lp} for comparison — {pilot['n']} distinct "
+                f"premises, mean {pilot['mean']}, p90 {pilot['p90']}. NOT the gated figure: it "
+                "excludes the 9,263 premises the bank join recovers, which are the longer ones."),
+        ]
+    else:
+        out = [
+            row("premise.under_lp_frac", pilot["frac_under"], want, ">=",
+                f"{pilot['n']} DISTINCT premises{on} rendered `name : type` with the "
+                f"pretty-printer's line wrapping flattened, tokenised at ms16k (the pilot's, §8.2), "
+                f"against Lp={lp}. mean {pilot['mean']}, p50 {pilot['p50']}, p90 {pilot['p90']}, "
+                f"p99 {pilot['p99']}, max {pilot['p_max']}",
+                pilot["frac_under"] >= want),
+        ]
     for key in ("ms32k", "ms16k"):
         flat, raw = detail[f"{key}.flat"], detail[f"{key}.raw"]
         src = detail[f"{key}.source"]
@@ -1573,6 +1659,10 @@ def main(argv: list[str] | None = None) -> int:
     f2.add_argument("--records", default="")
     f2.add_argument("--deps", default="")
     f2.add_argument("--lp", type=int, default=LP)
+    f2.add_argument("--bank", default="",
+                    help="S7b hypo bank dir — turns on [S8b]'s MIXED-population ladder")
+    f2.add_argument("--name-lp", type=int, default=8,
+                    help="tokens reserved for the randomised slot name (schemas.NAME_LP)")
     f2.add_argument("--out", default="")
     f2.set_defaults(func=cmd_f2_gate)
 

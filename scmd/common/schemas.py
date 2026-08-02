@@ -99,7 +99,28 @@ LY: Final[int] = 384
 #: this is the pre-registration resolving rather than a frozen constant moving. No shard has ever
 #: been written. What protects a reader is stronger than a version anyway — the shard manifest
 #: carries `lp`, and `scmd.data.shard` refuses a manifest whose `lp` is not this one.
-LP: Final[int] = 64
+#:
+#: ── 64 -> 80 AT S8b, BY THE RULE AND NOT BY THE NUMBER ──────────────────────────────────────────
+#: `[S8b]` pre-registered the RULE before the measurement: `lp_resolved` is the smallest rung of
+#: `lp_ladder = [64, 80, 96, 112, 128]` clearing `premise_under_lp_frac_min = 0.90` on the MIXED
+#: population — S2's SOURCE records plus S7b's verified bank where S2 has none (GAP-M2-001's join)
+#: — with the randomised slot name charged at `NAME_LP` rather than the mathlib name's 7.193-token
+#: mean. Measured at ms16k over 110,116 of the 110,181 cited premises (100,853 source + 9,263 bank,
+#: 65 absent) [m]:
+#:
+#:     Lp        32     40     48     56     64     80     96    112    128
+#:     distinct  .512   .687   .794   .858   .899   .944   .964   .976   .983
+#:     weighted  .652   .798   .872   .913   .941   .967   .981   .987   .992
+#:
+#: **64 gives 0.8994 against 0.90.** A miss by 0.0006 is exactly the shape that invites rounding,
+#: and the rule was written first so that it could not be: the next rung is taken. Nothing here is
+#: a judgement call, which is the whole value of having pre-registered a rule rather than a value.
+#:
+#: THE COST, AGAIN NOT SMALL. `Lt + K x Lp` goes 4,224 -> 5,248 tokens per example, +24% on a
+#: dominant term that had already doubled at S6. §5.4's throughput figures were already PENDING
+#: re-measurement; they are re-pinned at P4 against `corpus_v2`, and this is the value they are
+#: re-pinned at.
+LP: Final[int] = 80
 #: §3.2 measured dependency coverage at K=64 is 99.614% — the design point, at a quarter the
 #: cross-attention cost of K=128 (which reaches 99.978%, not 100%).
 K_MAX: Final[int] = 64

@@ -1292,6 +1292,23 @@ premise_under_lp_frac_min = 0.90
 # `K_MAX` is not on this ladder: cutting it is a §5.2 decision and Track B's finetuning surface is
 # where the 128 / 8,320-tokens-per-example question actually lives.
 lp_ladder = [64, 80, 96, 112, 128]
+# RESOLVED 2026-08-02 by the rule above, measured after it was written. The mixed population at
+# ms16k over 110,116 of the 110,181 cited premises (100,853 SOURCE + 9,263 bank, 65 with no usable
+# rendering), the randomised name charged at NAME_LP = 8 [m]:
+#
+#     Lp        32     40     48     56     64     80     96    112    128
+#     distinct  .512   .687   .794   .858   .899   .944   .964   .976   .983
+#     weighted  .652   .798   .872   .913   .941   .967   .981   .987   .992
+#
+# 64 gives **0.8994** against 0.90 — a miss by 0.0006, which is precisely the shape that invites
+# rounding a bar to fit a result. The rule was pre-registered so that it could not be, and the rule
+# says take the next rung. THE JOIN STANDS: a rung clears, so the "refuse the join and ship
+# SOURCE-only at 64" branch is not reached — and choosing it now, after seeing that it would keep
+# the cheaper geometry, is the move WR-20 refuses.
+#
+# The cost is +24% on the encoder's dominant term (4,224 -> 5,248 tokens/example) and it is real.
+# §5.4's throughput figures were already pending re-measurement after S6; P4 re-pins them here.
+lp_resolved = 80
 
 # ═══ 5 · THE SCHEMA MAJOR BUMP ═══════════════════════════════════════════════════════════════════
 # `DISTRACTOR_TIERS` is S0-frozen at four and the arity checker hard-fails, so 4 -> 3 is a deliberate

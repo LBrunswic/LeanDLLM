@@ -20,7 +20,7 @@
 | `near_dup_frac_max` | Jaccard ≥ 0.9 cross-split, with offenders listed |
 | `holdout_file_count` | 408 — byte-identical to the tokenizer split, by construction not by test |
 | `premise_under_lp_frac_min` | 0.90 — **the F2 gate**. If it fails, `Lp` moves and §5.4 is re-measured. |
-| `lp_resolved` | 64 as committed at S6. **Not frozen** — resolved for the pretraining corpus at `[S8b]` (`under_lp` on the mixed population), re-pinned into §5.4 at P4; the finetuning-surface question is Track B's. |
+| `lp_resolved` | 64 as committed at S6. **Resolved to 80 at `[S8b]`** (2026-08-02) by the pre-registered ladder rule on the mixed population; re-pinned into §5.4 at P4. The finetuning-surface question is Track B's. |
 | `novel_premises_test_frac` ± tol | ≈ 5% per LeanDojo |
 
 **`do_not_proceed_if`** — any sufficiency violation, even one; or any split overlap; or the
@@ -179,7 +179,7 @@ declaring a tier the stage cannot populate is `[S1]`'s lesson.
 | `names_per_epoch` | **`false`** — the declared knob, decided: names are a pure function of `(corpus_id, example_id, slot)` with no epoch term, so C2's repetition argument keeps meaning what §7.2 measured. |
 | `position_impossible_dep_count` | 0 — the 958 self-cites + 135 below-target cites do not ship |
 | `premise_under_lp_frac_min` | 0.90 **on the mixed population** — the arbiter of the GAP-M2-001 bank join |
-| `lp_ladder` | `[64, 80, 96, 112, 128]`. **The rule is pre-registered, the value is not**: `lp_resolved` is the smallest rung clearing the bar and lands with the measurement. If no rung clears, the join is REFUSED and `corpus_v2` ships SOURCE-only. |
+| `lp_ladder` | `[64, 80, 96, 112, 128]`. **The rule was pre-registered, the value measured after** — and the rule fired: the mixed population gives **0.8994 at 64** and **0.9439 at 80**, so `lp_resolved = 80`. A miss by 0.0006 is exactly the shape that invites rounding a bar; having the rule first is what made it a decision. **The join stands** — a rung cleared, so the refuse-and-ship-SOURCE-only branch is not reached. Cost: 4,224 → 5,248 encoder tokens/example. |
 | `shard_schema`, `config_schema`, `readers_refuse_v1` | 2, 2, true — the 3-tier major bump stated as a threshold so the report carries it |
 | `slot_chi2_max`, `k_freq_maxdev`, `dataloader_ex_per_s_min` | S8's assembly gates re-measured against `corpus_v2` |
 | `default_draw_filtered`, `slot_text_style` | `false`, `"SOURCE"` — what does not change, pre-registered so it cannot drift |

@@ -347,12 +347,14 @@ and the multi-day pilot + AR runs proceed while Track B decides scope and substr
 3. **The position-impossible dep filter.** Self-citing targets and below-target own-module cites
    (958 + 135, S7c) are S3 resolver defects and do not ship in `corpus_v2`. Graph-level,
    position-aware, no REPL.
-4. **The GAP-M2-001 bank join, decided by its gate.** Joining recovers ~34,836 dropped blocks
-   (~22% more examples — §7.2's data ceiling moves the right way) at the cost of a mixed
-   SOURCE/pp_type slot surface. The arbiter is `premise_under_lp_frac ≥ 0.90` **measured on the
-   mixed population** at the candidate `Lp`; if 64 fails it, the fallback ladder is 80 (source fit
-   0.962) before any `K_MAX` discussion. Whatever resolves here is the `Lp` P4 re-pins §5.4
-   against.
+4. **The GAP-M2-001 bank join, DECIDED (2026-08-02) — the join stands and `Lp` moves to 80.**
+   Joining recovers ~34,836 dropped blocks (~22% more examples — §7.2's data ceiling moves the
+   right way) at the cost of a mixed SOURCE/pp_type slot surface. The arbiter was
+   `premise_under_lp_frac ≥ 0.90` **on the mixed population**, and it measured **0.8994 at
+   `Lp` = 64** — a miss by 0.0006 — so the pre-registered ladder took the next rung: **80, at
+   0.9439** (0.9674 citation-weighted). 110,116 of 110,181 cited premises, 100,853 SOURCE +
+   9,263 bank, the randomised name charged at `NAME_LP` = 8 `[m]`. Encoder cost 4,224 → 5,248
+   tokens/example, and this is the `Lp` P4 re-pins §5.4 against.
 5. **What does not change:** slot text stays SOURCE-rendered; draws stay **unfiltered** (the
    byte-stable default path `b35244c` re-derived unchanged — the in-closure filter is Track B's);
    splits stay byte-identical through `scmd.tok.split.seed0_split`; sufficiency 1.0 and zero
