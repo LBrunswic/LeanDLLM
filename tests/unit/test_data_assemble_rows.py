@@ -24,6 +24,13 @@ S8_GATE = {"slot_chi2_max": 111.9, "slot_obs_over_exp_maxdev": 0.10, "k_freq_max
 S8B_GATE = {**S8_GATE, "mixture_realised_maxdev": 0.0041}
 
 
+#: The pool's realised figures, as `cmd_assemble` records them. Fixed here — the rows they feed are
+#: exercised in `test_data_names.py`; what varies below is the mixture.
+NAMES = {"n": 65536, "seed": 0, "collisions": 0, "suffixed_frac": 0.0791,
+         "underscores_mean": 1.977, "upper_frac": 0.0342, "tokens_mean": 3.08,
+         "tokens_max": 8, "widened": 10924}
+
+
 def _detail(mix: dict[str, float]) -> dict:
     """One synthetic pass. Only `hist['1.0']['tier_mix']` varies between the cases below."""
     hist = {
@@ -31,7 +38,7 @@ def _detail(mix: dict[str, float]) -> dict:
         "k_freq_maxdev": 0.003, "k_drawn_maxdev": 0.0003, "n_k_raised": 12,
         "k_freq": {"8": 25}, "k_drawn_freq": {"8": 25}, "tier_mix": mix,
     }
-    return {"host": "test", "n_examples": 1000, "n_universe": 10, "seed": 0,
+    return {"host": "test", "n_examples": 1000, "n_universe": 10, "seed": 0, "names": NAMES,
             "hist": {"0.0": hist, "1.0": hist}, "epoch37_pure": True,
             "throughput": {"workers": 6, "batch": 64, "multiproc": 900.0,
                            "single_process": 150.0, "n_multiproc": 4000, "why": ""},

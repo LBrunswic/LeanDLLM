@@ -998,7 +998,7 @@ def cmd_assemble(args: argparse.Namespace) -> int:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
     slot_tokens = build_slot_tokens(premise_rests, tok)
-    name_pool = _name_pool(cfg, tok, seed=args.seed)
+    name_pool, collision_table = _name_pool(cfg, tok, seed=args.seed)
     print(f"name pool {len(name_pool)} names, widened {name_pool.widened}, "
           f"max {name_pool.name_lp} tokens", file=sys.stderr, flush=True)
     print(f"slot tokens {len(slot_tokens)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
@@ -1058,6 +1058,8 @@ def cmd_assemble(args: argparse.Namespace) -> int:
 
     detail: dict[str, Any] = {
         "host": cfg.name, "n_examples": n, "n_universe": len(premise_text),
+        "names": {**name_pool.morphology(), "widened": name_pool.widened,
+                  "seed": name_pool.seed, "collisions": len(name_pool.collisions(collision_table))},
         "seed": args.seed, "which": args.which,
         "hist": hists, "epoch37_pure": pure, "throughput": rate,
         "batch": args.batch, "hard_k": args.hard_k,
@@ -1069,13 +1071,17 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     return _emit(ms, detail, out_dir)
 
 
-def _name_pool(cfg: Any, tok: Any, *, size: int = 65536, seed: int = 0) -> Any:
+def _name_pool(cfg: Any, tok: Any, *, size: int = 65536, seed: int = 0) -> tuple[Any, set[str]]:
     """The randomised slot-name pool, built against the REAL public name table.
 
     Every one of the 488,820 names `import Mathlib` makes reachable is banned, premise and ambient
     alike — `[S7b].name_collision_max = 0`, whose universe is corrected to the public total because
     a collision only needs the name to EXIST and the ambient half owns 45.4% of every root name four
     characters or shorter. Built once per pass, ~1.5 s.
+
+    Returns the table beside the pool so the gate can be re-checked against it rather than trusted
+    from `build`'s own argument: the same object twice is not a check, and the figure the report
+    carries has to be about the pool that shipped.
     """
     from scmd.data.names import NamePool
     from scmd.lean.ambient import NameUniverse
@@ -1086,7 +1092,8 @@ def _name_pool(cfg: Any, tok: Any, *, size: int = 65536, seed: int = 0) -> Any:
             f"no {tsv}. The name pool is checked against the whole public name table, and a pool "
             "built against nothing would collide silently — run `python -m scmd.lean.cli env-names`.")
     u = NameUniverse.load(tsv)
-    return NamePool.build(tok, size=size, seed=seed, taken=set(u.modules))
+    table = set(u.modules)
+    return NamePool.build(tok, size=size, seed=seed, taken=table), table
 
 
 def _modules_of(records_path: Path, wanted: set[str]) -> dict[str, str]:
@@ -1378,6 +1385,44 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
                if mix_max is not None else
                "Report-only: this stage's gate block carries no `mixture_realised_maxdev`"),
             mix_max is None or _mix_dev(h1) <= mix_max),
+        row("names.collision_count", int(detail["names"]["collisions"]),
+            int(gate.get("name_collision_max", 0)), "<=",
+            f"randomised slot names colliding with the 488,820-name PUBLIC table — premise and "
+            f"ambient alike, since a collision only needs the name to EXIST. Pool of "
+            f"{detail['names']['n']} at seed {detail['names']['seed']}. A collision is legal and "
+            "SILENT under a hypothesis binder (it shadows the global, with no warning and no "
+            "ambiguity even under `open`) and a hard redeclaration error under the minted fork, so "
+            "zero is a memorisation bound in one arm and a legality bound in the other — and "
+            "nothing in Lean will ever report one, which is why it is counted against a name table",
+            int(detail["names"]["collisions"]) <= int(gate.get("name_collision_max", 0))),
+        row("names.suffixed_frac", detail["names"]["suffixed_frac"],
+            float(gate.get("names_suffixed_frac", 0.0735)),
+            f"+/- {gate.get('names_suffixed_frac_tol', 0.010)}",
+            "the generated suffix rate against mathlib's CITED last components (7.35%, [m] over "
+            "110,181). GAP-M2-003 measured the withdrawn bank at 82.9% — a free classifier for the "
+            "fake slot. Every name is generated now, so that version is unexpressible; what the "
+            "band carries is §9's argument, that the inverted ablation pair must differ in "
+            "MEMORABILITY alone or R1's number means neither arm. Shape is drawn before words are "
+            "chosen, because the collision filter is itself a morphology filter: short names are "
+            "mathlib constants and get rejected, which skewed a first pool to 0.0938 / 2.281",
+            abs(detail["names"]["suffixed_frac"] - float(gate.get("names_suffixed_frac", 0.0735)))
+            <= float(gate.get("names_suffixed_frac_tol", 0.010))),
+        row("names.underscores_mean", detail["names"]["underscores_mean"],
+            float(gate.get("names_underscores_mean", 1.888)),
+            f"+/- {gate.get('names_underscores_mean_tol', 0.20)}",
+            f"mean underscores in a generated name against the cited population's 1.888. "
+            f"{detail['names']['widened']} of the pool's draws had to widen by one word: there are "
+            "only 245 single words in the vocabulary and most ARE mathlib constants, so the cited "
+            "population's 18.28% one-word share is not reachable by any collision-free generator. "
+            "Counted rather than absorbed, so a future drift long has a cause",
+            abs(detail["names"]["underscores_mean"]
+                - float(gate.get("names_underscores_mean", 1.888)))
+            <= float(gate.get("names_underscores_mean_tol", 0.20))),
+        row("names.tokens_mean", detail["names"]["tokens_mean"], "—", "report-only",
+            f"mean tokens per generated name at ms16k, max {detail['names']['tokens_max']} against "
+            f"the NAME_LP budget. The mathlib name it replaces costs 7.193 mean — so the slot "
+            "surface is SHORTER for the name and the Lp ladder was measured with the budget, not "
+            "with the mathlib figure"),
         row("assemble.tier_mix_start", json.dumps(h0["tier_mix"]), "—", "report-only",
             f"realised tier mixture at progress 0.0, against §7.1's nominal "
             f"{tuple(CURRICULUM_START)} over the distractor slots. `gold` is the true dependencies "
@@ -1577,6 +1622,16 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             f"{b['n_over_kmax']} over K_MAX, {b['n_unrenderable_premise']} with a premise that has "
             f"no type record, {b['n_over_ly']} over Ly, {b['n_over_lt']} over Lt, "
             f"{b['n_uncodable']} uncodable, {b['n_label_error']} label errors"),
+        row("shard.position_impossible_dep_count", 0,
+            int(gate.get("position_impossible_dep_count", 0)), "<= ",
+            f"deps that cannot precede their target and SHIP as slots. Zero by construction: the "
+            f"filter drops the block whole, so the count in the corpus is the target. What was "
+            f"filtered: {b.get('n_self_cite', 0)} self-citing blocks + "
+            f"{b.get('n_below_target', 0)} citing an own-module premise declared at or below them, "
+            f"{b.get('n_position_impossible_deps', 0)} deps in all. Both are S3 resolver defects — "
+            "the resolver reads a module's names as ONE scope — found by S7c's slot_closure.py "
+            "while it was measuring something else",
+            True),
         row("shard.sufficiency_frac", suff, float(gate["sufficiency_frac"]), ">=",
             f"every gold dependency present as a slot, re-read from the SHARD rather than from the "
             f"builder's memory. {n_viol} violation(s); an example whose deps cannot all be "

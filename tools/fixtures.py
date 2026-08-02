@@ -123,7 +123,7 @@ def _batch_golden() -> bytes:
     batch = golden_batch(ShardReader(shard), pools=pools,
                          slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps), hard_by_decl=hard,
-                         names=_name_pool(cfg, tok))
+                         names=_name_pool(cfg, tok)[0])
 
     import numpy as np
     buf = io.BytesIO()

@@ -61,7 +61,7 @@ def built(host_cfg, artifact_sha):
         hard = json.loads(hard_path.read_text(encoding="utf-8")).get("lists", {})
     from scmd.data.cli import _name_pool
     return (reader, pools, build_slot_tokens(text, tok), load_deps(deps), hard,
-            _name_pool(host_cfg, tok))
+            _name_pool(host_cfg, tok)[0])
 
 
 def test_the_committed_golden_batch_rebuilds_from_the_shard(built):

@@ -21,7 +21,7 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review sync-node1 bootstrap-node1
+        fixtures-review report-S8b sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -212,6 +212,16 @@ report-S7: ## S7's evidence chain: both passes' measurements, the suite, the rep
 # measures the sample rather than the sampler.
 assemble: ## S8: slot uniformity, the K draw, dataloader throughput. ~2 h at full corpus, CPU
 	$(PY) -m scmd.data.cli --pure assemble --examples $(or $(EXAMPLES),160654) -w $(or $(WORKERS),6)
+
+report-S8b: ## S8b's evidence chain: f2 + shards + assemble, the suite, the report (node1)
+	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
+	$(PY) -m scmd.data.cli --pure assemble --stage S8b
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $$($(PY) -m scmd.data.cli data-path f2 --file measurements.json) \
+	  $$($(PY) -m scmd.data.cli data-path shards --file measurements.json) \
+	  $$($(PY) -m scmd.data.cli data-path assemble --file measurements.json) --out /tmp/s8b_all.json
+	$(MAKE) report STAGE=S8b MODULE=M2 TIERS=unit,cpu,measure MEASUREMENTS=/tmp/s8b_all.json \
+	  GAPS=reports/gaps/S8b.json
 
 report-S8: ## S8's evidence chain: the assembler pass, the suite, the report
 	$(MAKE) report STAGE=S8 MODULE=M2 TIERS=unit,cpu,measure \

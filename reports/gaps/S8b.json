@@ -1,0 +1,36 @@
+[
+ {
+  "blocks": [],
+  "fix": "The join is IMPLEMENTED and DECIDED at S8b, so what remains is bookkeeping rather than work. `build.py` consults S7b's bank through `premise_rest(style=HYP)` where S2's SOURCE extraction has no record, and corpus_v2 emits 192,836 examples against corpus_v1's 160,654 — the 34,978 dropped blocks recovered, less the 1,095 the position filter now drops and the residue whose deps the bank still cannot render. The cost was priced by the pre-registered ladder rather than argued: the mixed population gives 0.8994 at Lp=64 and 0.9439 at 80, so `lp_resolved = 80` and the encoder's dominant term goes 4,224 -> 5,248 tokens/example. What is NOT closed by this: 65 cited premises have no usable rendering in either source, and the blocks citing them are still dropped for exactly the reason S6 dropped them.",
+  "id": "GAP-M2-001",
+  "severity": "medium",
+  "state": "fix-landed-at-S8b",
+  "summary": "34,978 of 196,929 parsed blocks (17.8%) were dropped because a resolved dependency had no declaration record in S2's SOURCE extraction — 9,328 of the 110,181 cited premises are environment names (auto-generated projections, recursors, `to_additive` derivations) a source extraction never produced a record for. S7b's rendering pass produced 9,263 of those types as defeq-verified binder types, and S8b joins them: corpus_v2 is 192,836 examples against corpus_v1's 160,654."
+ },
+ {
+  "blocks": [],
+  "fix": "Nothing to repair. GAP-M2-003's hazard was a WITHIN-example contrast — mutant slots 82.9% suffixed against gold slots at mathlib's 7.35%, a free classifier for the fake slot reachable without reading a type — and it is unexpressible once every slot name is generated. Its constraint survives with a different argument attached: §9's inverted ablation pair is randomised names (the default) against REAL names (the informative arm), and if the two arms differ in surface morphology as well as in memorability then the ablation measures two things at once and R1's number means neither. `[S8b]`'s bands are that constraint, and they are met: 0.0791 suffixed against 0.0735 +/- 0.010 and 1.977 underscores against 1.888 +/- 0.20, zero collisions against all 488,820 public names.",
+  "id": "GAP-M2-003",
+  "severity": "low",
+  "state": "superseded-at-S7b",
+  "summary": "The withdrawn near-miss bank's mutant names ended 82.9% suffixed against mathlib's own 7.35% over the same 110,181 cited premises — an 11x gap on one trailing character. Superseded twice over: the tier is withdrawn AND every slot name is now randomised. The surviving constraint binds the randomiser, and S8b measures it.",
+  "superseded_by": "S8b's randomised slot names (`scmd/data/names.py`), whose realised morphology is gated in [S8b]"
+ },
+ {
+  "blocks": [],
+  "fix": "Re-measured against the 3-tier endpoint on corpus_v2 and GATED, which is what the supersession was waiting for. Two things had to change before the number could be a bar rather than a note. The near-miss tier is withdrawn, so the construction GAP-M2-005 measured — a tier asking for 30% of ~60 slots from a bank supplying 1.776 per example — no longer exists. And `tier_counts` moved its integer-remainder allocation from largest-fractional-part to a stochastic draw off the example's own rng: the old rule is deterministic and biased toward the smallest weight at small K, worth maxdev 0.0033 against a 0.0041 bound over the real arity mix, which is a gate measuring its own rounding rule. E[realised] = nominal now holds exactly, so a firing means a POOL could not supply the mixture.",
+  "id": "GAP-M2-005",
+  "severity": "medium",
+  "state": "superseded-at-S7b",
+  "summary": "The realised distractor mixture missed §7.1's four-tier curriculum endpoint by 0.2618 on the near-miss tier. The sampler was not at fault: it asked for 0.30 and the corpus supplied 0.0382.",
+  "superseded_by": "S8b's 3-tier mixture, gated at [S8b].mixture_realised_maxdev = 0.0041"
+ },
+ {
+  "blocks": [],
+  "fix": "S3's resolver reads a module's names as ONE scope, so it can record a dep that could not have been in scope where the proof elaborated: `Finset.card_image_le` writes `card_map`, `Finset.card_map` is 38 lines BELOW it, so Lean bound `Multiset.card_map` while the resolver recorded the Finset one. S8b filters at the corpus rather than at the resolver, which is where the defect is: `build.py` drops the block WHOLE rather than removing the dep, because the dep record being wrong means the identifier the proof wrote resolved to something the dep set does not name — emitting the example minus that dep would leave the proof citing a premise with no slot. Repairing S3's resolver would be the deeper fix and belongs to M1, not here.",
+  "id": "GAP-M2-010",
+  "severity": "low",
+  "state": "open-filtered-at-S8b",
+  "summary": "S3's deps contain position-impossible entries: 958 targets citing THEMSELVES and 137 citing an own-module premise declared at or below them, 1,107 deps in all over 196,929 parsed blocks. Both are resolver defects rather than facts about mathlib, and both shipped as corpus slots from S6 until S8b. Found by S7c's `tools/measure/slot_closure.py` while it was measuring slot scope."
+ }
+]

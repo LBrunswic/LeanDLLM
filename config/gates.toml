@@ -1125,15 +1125,19 @@ slot_closure_visibility_upper_bound_report_only = true
 module = "M2"
 title = "Pretraining corpus freeze: corpus_v2 — 3-tier mixture, randomised slot names, the bank join"
 required_tiers = ["unit", "cpu", "measure"]
-# INHERITED ROWS ONLY, deliberately. `names.*` and `shard.position_impossible_dep_count` land in the
-# commits that implement them — the convention `[S7b]` established and states at its own foot: a
-# `required_measurement` naming code that does not exist makes INCOMPLETE the permanent state, which
-# is what `[S1]`'s removed `cpu` tier taught. The THRESHOLDS below are all here now, before any S8b
-# code, which is the half that cannot be repaired afterwards (WR-37).
+# The inherited rows landed with the block; `names.*`, `shard.position_impossible_dep_count` and the
+# now-gated `assemble.tier_mix_maxdev` joined it in the commits that IMPLEMENTED them — the
+# convention `[S7b]` established and states at its own foot, since a `required_measurement` naming
+# code that does not exist makes INCOMPLETE the permanent state (`[S1]`'s removed `cpu` tier). Every
+# THRESHOLD below predates every line of S8b code, which is the half that cannot be repaired
+# afterwards (WR-37).
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
-                         "shard.near_dup_frac", "premise.under_lp_frac",
+                         "shard.near_dup_frac", "shard.position_impossible_dep_count",
+                         "premise.under_lp_frac",
                          "assemble.slot_chi2", "assemble.k_freq_maxdev",
-                         "assemble.dataloader_ex_per_s"]
+                         "assemble.dataloader_ex_per_s", "assemble.tier_mix_maxdev",
+                         "names.collision_count", "names.suffixed_frac",
+                         "names.underscores_mean"]
 do_not_proceed_if = """
 Any sufficiency violation on `corpus_v2`, even one (`sufficiency_frac`); or any split overlap
 (`leakage_count_max`); or a slot name collides with the public name table (`name_collision_max`);
