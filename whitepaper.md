@@ -639,10 +639,33 @@ mean **[m]** — is a string the model never sees and `Lp` should not be charged
 source signature over the same 100,107 names the substrate costs **2.28×** per slot (34.483 vs
 78.499 **[m]**), and the encoder becomes 128 + 64×128 = **8,320** tokens/example — 3.83× what §5.4
 was measured at. Three options and one owner: **accept 8,320**, **cut `K_MAX`** (v2 coverage at
-K=32 is 99.7%, §3.2), or **move the coverage gate**; the choice is S9's entry criterion, taken
-against §5.4's re-measured throughput, and `Lp` stays not frozen until it is taken. The committed
-`corpus_v1` shard was built at `Lp = 64` under the source-signature rendering and is rebuilt after
-this decision (§7.1).
+K=32 is 99.7%, §3.2), or **move the coverage gate**. That choice belongs to the **verifier-facing**
+premise surface — the finetuning corpus — and it is still open; it is not what the pretraining
+corpus is built on, and the row below is what pretraining resolved instead.
+
+**Resolved at S8b for the pretraining corpus — `Lp = 80`, by a rule pre-registered before the
+curve was measured.** The 2026-08-02 reorganisation split the substrate question out of the
+critical path: pretraining consumes Lean statements as *text* and elaborates nothing, so `corpus_v2`
+ships **SOURCE**-rendered slots joined with S7b's defeq-verified bank where S2's extraction has no
+record (GAP-M2-001). `[S8b]` pre-registered `lp_ladder = [64, 80, 96, 112, 128]` and the arbiter
+`premise_under_lp_frac_min = 0.90` — **the rule, not the value** — and then measured the mixed
+population it actually ships: 110,116 of 110,181 cited premises (100,853 SOURCE + 9,263 bank), the
+randomised slot name charged at `NAME_LP = 8` rather than the mathlib name's 7.193-token mean,
+ms16k **[m]**:
+
+| `Lp` | 32 | 40 | 48 | 56 | **64** | **80** | 96 | 112 | 128 |
+|---|---|---|---|---|---|---|---|---|---|
+| distinct premises | .512 | .687 | .794 | .858 | **.899** | **.944** | .964 | .976 | .983 |
+| weighted by citation | .652 | .798 | .872 | .913 | .941 | .967 | .981 | .987 | .992 |
+
+64 gives **0.8994** against the 0.90 bar — a miss by 0.0006, which is exactly the shape that invites
+rounding a bar to fit a result. Because the *rule* was pre-registered rather than a value, the next
+rung is simply taken: **`Lp = 80`**, at 0.9439 (0.9674 citation-weighted). Encoder length is
+therefore **128 + 64×80 = 5,248** tokens/example, and **§5.4's ms/step, epochs/day, peak-VRAM and
+the "100 epochs in 21.5 h" headline are re-pinned against this geometry at P4 on node1**, not
+against 2,176 and not against 4,224. The shard is `corpus_v2` — 192,836 examples,
+`corpus_id 9831f3a0501bc66a` — and `corpus_v1` is kept, because S6's and S8's committed reports
+were measured against it.
 
 **Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
 **0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
@@ -688,11 +711,14 @@ by a different bilinear form, and nothing balances their scales at initialisatio
 ### 5.4 Configurations, measured on `node1`
 
 > **These figures were measured at `Lp = 32`, and `Lp` has moved twice since: S6 moved it to 64
-> (§5.2) and S7b's hypothesis-style rendering clears its coverage gate first at 128.** Encoder
-> length went 2,176 → 4,224 → (pending S9's decision) 8,320 tokens/example, so every `ms/step`,
-> `ex/s`, `epoch`, `epochs/day` and `peak VRAM` below — the 2.39-day and 21.5-hour headlines that
-> follow from them, the derived 226k tok/s figure and its ~1.9× comparison, and every place §8, §10
-> and §11 quote those headlines — are **superseded and pending re-measurement at S9 on node1**.
+> and S8b resolved it at 80 for the pretraining corpus, by a rule pre-registered before the curve
+> was measured (§5.2).** Encoder length went 2,176 → 4,224 → **5,248** tokens/example, so every
+> `ms/step`, `ex/s`, `epoch`, `epochs/day` and `peak VRAM` below — the 2.39-day and 21.5-hour
+> headlines that follow from them, the derived 226k tok/s figure and its ~1.9× comparison, and every
+> place §8, §10 and §11 quote those headlines — are **superseded and pending re-measurement at P4
+> on node1, against `corpus_v2` at `Lp = 80`**. (S7b's hypothesis-style rendering clears its own
+> coverage gate first at 128, for 8,320 tokens/example; that is the *verifier-facing* surface and
+> belongs to the finetuning corpus, not to the run these figures size.)
 > They are left in place, unaltered, because they are `[m]` figures of a real run and this project
 > does not edit those; what changed is the configuration they describe. Parameter counts are
 > unaffected: no dimension in the table depends on `Lp`. §2.3's "VRAM — not binding" and §8.1's
@@ -1231,11 +1257,13 @@ The tokenizer is trained on the training files only **[m]** — already the case
 
 ### 8.1 main-150M (the data-matched run)
 
-> **The data row below is two revisions behind and kept as measured provenance**: `Lp` moved 32 → 64
-> at S6, and S7b's hypothesis rendering clears its coverage gate at 128 (§5.2), with the choice —
-> accept / cut `K_MAX` / move the gate — taken at S9. The micro-batch and the 13.8 GB peak were
-> established at 2,176 encoder tokens/example and are re-established at S9 with §5.4's
-> re-measurement.
+> **The data row below is three revisions behind and kept as measured provenance**: `Lp` moved
+> 32 → 64 at S6 and 64 → **80** at S8b, where the pre-registered ladder rule resolved it against
+> the mixed population `corpus_v2` actually ships (§5.2). The micro-batch and the 13.8 GB peak were
+> established at 2,176 encoder tokens/example and are re-established at **P4** with §5.4's
+> re-measurement, at 5,248. The examples/epoch figure moves too — `corpus_v2` is 192,836, against
+> the 182,250 this row was derived from — so `steps_per_epoch` and `total_steps` are re-derived
+> against the shipped `corpus_id` at S11 rather than carried.
 
 | group | parameter | value | note |
 |---|---|---|---|
