@@ -131,7 +131,7 @@ SKIP_REASONS: Final[tuple[str, ...]] = (
 #: Checked FIRST — a parse error cannot be a universe failure and is always ours.
 _PARSE_MARKERS: Final[tuple[str, ...]] = (
     "unexpected token", "unexpected end of input", "invalid binder name",
-    "invalid alternative name", "invalid 'universe'")
+    "invalid alternative name", "invalid 'universe'", "unknown tactic")
 #: The gated class, over-inclusive by pre-registration. "of sort" is the shape
 #: `K-hypothesis-universes-are-rigid` recorded; "universe" catches "stuck at solving universe
 #: constraint" and "universe level metavariable" outright.
@@ -142,7 +142,7 @@ _INSTANCE_MARKERS: Final[tuple[str, ...]] = (
     "failed to synthesize", "maxsynthpendingdepth", "typeclass")
 _RW_MARKERS: Final[tuple[str, ...]] = (
     "motive is not type correct", "did not find instance of the pattern",
-    "did not find an occurrence of the pattern",
+    "did not find an occurrence of the pattern", "could not unify",
     "simp made no progress", "`simp` made no progress", "type mismatch", "rewrite", "unfold")
 _NAME_MARKERS: Final[tuple[str, ...]] = (
     "unknown identifier", "unknown constant", "ambiguous")

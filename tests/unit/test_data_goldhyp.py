@@ -113,6 +113,11 @@ def test_a_def_premise_bound_as_a_hypothesis_is_its_own_class():
 def test_unknown_identifier_is_ours_and_the_rest_is_other():
     assert classify_errors(["unknown identifier 'scmd_p3'"]) == CLASS_HARNESS
     assert classify_errors(["The rfl tactic failed."]) == CLASS_OTHER
+    # S7's lesson arriving here: an unknown tactic is a PARSE failure and poisons the block —
+    # and in this scope the S3 oracle proved the unmodified proof parses, so it is always ours
+    assert classify_errors(["line 7, column 8: unknown tactic"]) == CLASS_HARNESS
+    assert classify_errors(["Tactic `apply` failed: could not unify the conclusion of "
+                            "`scmd_p0 ?m.280` with the goal f x"]) == CLASS_RW_MOTIVE
 
 
 # ── binder insertion ─────────────────────────────────────────────────────────────────────────────
