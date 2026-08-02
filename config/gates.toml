@@ -1034,24 +1034,41 @@ what keeps this block honest until node1 replaces the figures.
 # instance, never the K=64 the substrate poses. Gold deps sit inside their own target's import
 # closure by construction, so that sample was structurally immune to the failure below.
 #
-# WHAT IS GATED, AND WHY ONLY THIS. Exactly one key, and it is the instrument's own CONTROL, not
-# any of its findings. A proof cites what its own file imports, so gold deps must resolve in the
-# target's header env at ~1.0; if they do not, the measurement is reading its own bug and every
-# other number in the block is void. Gating the control and reporting the findings is the honest
-# shape while the figures come from the laptop, whose host config forbids `[m]` — the inputs are
-# pinned (mathlib rev asserted equal to PINNED_MATHLIB_REV) and committed, but a magnitude that
-# will move a substrate decision is re-derived on node1 before it is gated. Raising any
-# report-only key below into a threshold needs a commit that says which host produced it.
+# WHAT IS GATED, AND WHY ONLY THESE TWO. The first is the instrument's own CONTROL, not a finding:
+# a proof cites what its own file imports, so gold deps must resolve in the target's header env at
+# ~1.0, and if they do not the measurement is reading its own bug and every other number in the
+# block is void. The second is a REQUIREMENT, and it is pre-registered from §3 rather than from the
+# measurement — see its own comment. The tier rates stay report-only: they are the finding, and a
+# finding is described, not gated.
 slot_closure_gold_witness_frac_min = 0.99
-# The findings, report-only pending node1. Laptop values 2026-08-02 over 2,000 targets seeded from
-# the 134,184 eligible, draws taken through the real `PremisePools`:
+# NOT tuned to any measurement — derived from the sufficiency guarantee this project already gates
+# at `sufficiency_frac = 1.0`. An example one of whose slots cannot be NAMED in the scope the
+# verifier elaborates in is an example that cannot be verified; emitting it makes §3's guarantee
+# false in the same way a missing slot does, which is the argument GAP-M2-001 already accepted when
+# it chose to DROP 17.8% of blocks rather than emit them. 0.99 and not 1.0 for GAP-M2-001's reason
+# too: a drop is sound while it stays a rounding error against §7.2's data ceiling.
+#
+# The current design fails this by ten to thirteen orders of magnitude on both substrates, which is
+# the point of writing it down: the blocker becomes mechanical instead of prose, and whichever scope
+# option is taken has a number to clear. Deliberately NOT in `required_measurements` — no S7c report
+# is emitted yet, so nothing computes a status against it; it binds the commit that lands one.
+slot_closure_per_example_usable_frac_min = 0.99
+# The findings. MEASURED ON node1 2026-08-02 [m] — 5,000 targets seeded from the 134,184 eligible,
+# `--per-tier 24`, draws taken through the real `PremisePools`, mathlib rev asserted equal to
+# PINNED_MATHLIB_REV. Fixture: tests/fixtures/slot_closure.json.
 #   witness resolvable (MINTED — `@real_name` must be a constant in that env):
-#     gold 0.9980 · sibling 0.9973 · retrieval_hard 0.6445 · random 0.1798
+#     gold 0.9977 · sibling 0.9974 · retrieval_hard 0.6486 · random 0.1794
 #   type resolvable (HYPOTHESIS — only the slot's TYPE must elaborate there):
-#     gold 0.9872 · sibling 0.9768 · retrieval_hard 0.7427 · random 0.2806
-# At K=64 under the (0.10, 0.25, 0.65) endpoint that is 1.9e-13 minted and 8.5e-10 hypothesis.
+#     gold 0.9869 · sibling 0.9778 · retrieval_hard 0.7444 · random 0.2726
+# At K=64 under the (0.10, 0.25, 0.65) endpoint that is 2.4e-13 minted and 7.9e-10 hypothesis.
+#
+# CORROBORATED, not merely re-run: the laptop's independent 2,000-target pass over its own copy of
+# `$data_root` and a different mathlib checkout path agrees on every tier within 0.004
+# (gold 0.9980, sibling 0.9973, retrieval_hard 0.6445, random 0.1798). Two hosts, two artifact
+# copies, one pinned rev.
+#
 # The type column for sibling/random is computed over the CITED subsample the bank covers
-# (110,181 of the 358,640 premise universe) and is therefore optimistic for those two tiers.
+# (110,181 of the 358,640 premise universe) and is therefore OPTIMISTIC for those two tiers.
 slot_closure_tier_witness_frac_report_only = true
 slot_closure_tier_type_frac_report_only = true
 # Per-example survival is a DERIVATION from the per-tier rates under a mixture, never measured

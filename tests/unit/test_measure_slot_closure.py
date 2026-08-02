@@ -69,18 +69,34 @@ def test_every_tier_is_reported_with_its_denominator(closure):
             assert 0.0 <= row[key] <= 1.0, f"{tier}.{key} is not a fraction: {row[key]}"
 
 
-def test_the_findings_are_report_only_until_a_host_re_derives_them(thresholds):
-    """The partial gate is the point: the control is a threshold, the findings are not.
+def test_the_findings_stay_report_only_and_only_controls_and_requirements_are_gated(thresholds):
+    """The partial gate is the point, and it survives the node1 re-derivation.
 
-    Promoting any of these to a bar is a deliberate commit that names the host that produced it —
-    the laptop's host config forbids `[m]`, and these magnitudes will move a substrate decision.
+    A finding is described, not gated: the per-tier rates are what this phase LEARNED, and turning
+    a learned number into its own bar is the move WR-20 refuses. What may be gated is a control
+    (gold must resolve, or the instrument is broken) and a requirement derived from somewhere else
+    (§3's sufficiency guarantee, which this project already gates at `sufficiency_frac = 1.0`).
     """
     assert thresholds["slot_closure_tier_witness_frac_report_only"] is True
     assert thresholds["slot_closure_tier_type_frac_report_only"] is True
     assert thresholds["slot_closure_per_example_report_only"] is True
-    gated = [k for k in thresholds if not k.endswith("_report_only")]
-    assert gated == ["slot_closure_gold_witness_frac_min"], (
-        f"[S7c] is probationary and gates exactly one key, its control; found {gated}")
+    gated = sorted(k for k in thresholds if not k.endswith("_report_only"))
+    assert gated == ["slot_closure_gold_witness_frac_min",
+                     "slot_closure_per_example_usable_frac_min"], (
+        f"[S7c] gates its control and its sufficiency-derived requirement, nothing else; "
+        f"found {gated}")
+
+
+def test_the_measured_host_is_recorded_so_the_m_marker_has_provenance(closure):
+    """`[S7c]`'s comment carries these as `[m]`, which is only true of a node1 run.
+
+    The laptop's host config forbids `[m]` figures — it reads another project's live mathlib
+    checkout — so a fixture claiming that provenance from the wrong host would be exactly the
+    unfalsifiable-number failure the `Host:` trailer check exists to prevent.
+    """
+    assert closure["host"] == "node1", (
+        f"fixture was produced on {closure['host']!r}; the block's [m] figures require node1")
+    assert closure["n_sampled_targets"] >= 2000
 
 
 def test_the_distractor_tiers_are_the_ones_the_pipeline_draws(closure):
