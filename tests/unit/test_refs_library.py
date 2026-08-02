@@ -34,13 +34,18 @@ REFS = REPO / "references"
 #: its reason. `robertson2009bm25` is a paywalled Now Publishers monograph; `meng2009relevance` is
 #: Journal of Applied Logic 7(1), whose public Cambridge author copy the note names and quotes.
 #: Anything else missing a PDF is a fetch that silently failed, which is what the assertion catches.
-NO_PDF = frozenset({"robertson2009bm25", "meng2009relevance"})
+#: Tier F additions (2026-08-02): `clune2024duper` is a LIPIcs open-access publication and
+#: `carneiro2019leantt` a CMU thesis distributed as a GitHub release — neither has an arXiv
+#: preprint, so neither can live at `pdf/<eprint>.pdf` without orphaning the file under
+#: `test_every_archived_pdf_is_claimed_by_a_bib_entry`; each note names and quotes its public copy.
+NO_PDF = frozenset({"robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt"})
 
 #: Anti-vacuity floor. Every assertion below is a set comparison, and a regex that silently stops
 #: matching turns all of them into `set() == set()`, which passes while checking nothing. This is
 #: the guard: the parsers must find at least the library that existed when they were written.
-#: Raised 39 -> 45 when Tier E landed. Raise it with the library, never lower it.
-MIN_KEYS = 45
+#: Raised 39 -> 45 when Tier E landed, 45 -> 50 when Tier F landed at the S7b substrate fork.
+#: Raise it with the library, never lower it.
+MIN_KEYS = 50
 
 #: `@type{key,` at column 0 with the comma at end of line — the file's own convention.
 BIB_ENTRY = re.compile(r"^@(\w+)\{([A-Za-z][A-Za-z0-9]*),$", re.MULTILINE)

@@ -103,6 +103,22 @@ this table in the file for that reason.
 but its reframing of MDM as Any-Order AR is `du2026a3`'s argument by a second route, and the two
 together are the standing challenge to C1's framing. It appears in both columns of the matrix below.
 
+## Tier F — added at the S7b substrate fork (2026-08-02)
+
+Added when GAP-M2-008 fired: the solutions survey for the universe-rigidity failure of the
+hypothesis substrate. Two foundational sources pin that the rigidity is the type theory; three
+supply the working precedent for the **minted-globals** candidate (declaration-level polymorphism,
+instantiated per use; premises reified as named global facts). Lettered F because D and E keep
+their letters; it sits after the counter-evidence table for the same reason E does.
+
+| key | paper | substantiates | local |
+|---|---|---|---|
+| `carneiro2019leantt` | The Type Theory of Lean (MS thesis, CMU 2019) | §7.1 fork — "There are no universe binding operations"; the Lean→Coq duplicate-constants move | [notes](notes/carneiro2019leantt.md) · *no pdf (GitHub release, URL in note)* |
+| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use universe instantiation of named premises; minted universe-polymorphic Skolems | [notes](notes/clune2024duper.md) · *no pdf (LIPIcs open access, URL in note)* |
+| `qian2025leanauto` | Lean-auto (CAV 2025) | §7.1 fork — Lean-4 monomorphisation ("sound … incomplete") and universe erasure, both unavailable as a substrate | [notes](notes/qian2025leanauto.md) · [pdf](pdf/2505.14929.pdf) |
+| `blanchette2013enctypes` | Encoding Monomorphic and Polymorphic Types (LMCS 2016) | §7.1 fork — the encodings taxonomy; monomorphisation's "nonmodular nature" = the deployment constraint | [notes](notes/blanchette2013enctypes.md) · [pdf](pdf/1609.08916.pdf) |
+| `wang2023legoprover` | LEGO-Prover (ICLR 2024) | §7.1 fork — the one precedent reifying premises into the checked artifact: named file-scope globals, never binders | [notes](notes/wang2023legoprover.md) · [pdf](pdf/2310.00656.pdf) |
+
 ## Tier D — reference implementations
 
 **Not dependencies.** node1 carries `tokenizers`, `pytest` and `rich`, with `constraints.txt` pinning
@@ -130,6 +146,7 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 
 | whitepaper claim / section | primary support | bounds or complicates it |
 |---|---|---|
+| **§7.1 substrate fork (GAP-M2-008)** — rigidity is foundational; minted globals are the precedented move | `carneiro2019leantt`, `clune2024duper`, `wang2023legoprover` | `qian2025leanauto`, `blanchette2013enctypes` — monomorphisation/erasure are the only other moves and each fails a constraint |
 | **C1** — combinatorial tasks favour diffusion | `ye2025beyond`, `sun2023difusco` | `du2026a3`, `xue2025anyorder` (MDM *is* any-order AR under a decoder-only architecture); Countdown-4 margin 0.9 pts |
 | **C2** — data regime favours diffusion | `prabhudesai2025diffusion`, `muennighoff2023scaling`, `hoffmann2022chinchilla` | fitted on natural language, not Lean; validation-loss crossover ≠ pass@1 |
 | **C3** — localised repair | `wang2026diffusionproof`, `shao2026constrained`, `kapur2024syntaxtrees`, `zhang2026reflective`, `wang2025remdm` | `first2023baldur` — AR provers do repair; **`yu2026revise` — *preservation bias*: an MDM reproduces its own errors unless post-trained to revise** |

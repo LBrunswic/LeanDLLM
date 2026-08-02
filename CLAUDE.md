@@ -648,6 +648,17 @@ in §7.1.
 | `chen2024premiseorder` | Premise Order Matters (ICML 2024) | §5.1 — the motivation for invariance; §9's shuffled arm | [notes](references/notes/chen2024premiseorder.md) · [pdf](references/pdf/2402.08939.pdf) |
 | `mirzadeh2025gsmsymbolic` | GSM-Symbolic / GSM-NoOp (ICLR 2025) | §7.1's central assertion; **R2** scale | [notes](references/notes/mirzadeh2025gsmsymbolic.md) · [pdf](references/pdf/2410.05229.pdf) |
 
+**Tier F — added 2026-08-02 at the S7b substrate fork**, when GAP-M2-008 fired: the foundational
+grounding of the universe rigidity and the precedent trail for the **minted-globals** candidate.
+
+| key | paper | substantiates | local |
+|---|---|---|---|
+| `carneiro2019leantt` | The Type Theory of Lean (CMU thesis) | §7.1 fork — "no universe binding operations"; Lean→Coq duplicate-constants | [notes](references/notes/carneiro2019leantt.md) · *no pdf* |
+| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use instantiation of named premises; minted polymorphic Skolems | [notes](references/notes/clune2024duper.md) · *no pdf* |
+| `qian2025leanauto` | Lean-auto (CAV 2025) | §7.1 fork — monomorphisation/erasure, both unavailable as a substrate | [notes](references/notes/qian2025leanauto.md) · [pdf](references/pdf/2505.14929.pdf) |
+| `blanchette2013enctypes` | Encoding Monomorphic and Polymorphic Types (LMCS 2016) | §7.1 fork — the taxonomy; "nonmodular" = the deployment constraint | [notes](references/notes/blanchette2013enctypes.md) · [pdf](references/pdf/1609.08916.pdf) |
+| `wang2023legoprover` | LEGO-Prover (ICLR 2024) | §7.1 fork — premises reified as named file-scope globals, never binders | [notes](references/notes/wang2023legoprover.md) · [pdf](references/pdf/2310.00656.pdf) |
+
 ---
 
 ## Citation hygiene

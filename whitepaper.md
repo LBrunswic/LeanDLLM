@@ -1036,6 +1036,43 @@ document does not take it**: substitute-back does not face the rigidity (a globa
 instantiates freshly per use) but forfeits `paraphrase` (R12) — a fork, not a fix — and
 `paraphrase.py` stays unwritten until the substrate is re-decided.
 
+**The fork has a measured candidate (2026-08-02): minted private globals.** The rigidity is the
+type theory, not the rendering — *"there are no universe binding operations, so all variables are
+free"*, and polymorphism is quantified only *"at the point of definition"* (`carneiro2019leantt`)
+— so the fix was always to make the slot **be** a declaration: each slot becomes
+`private noncomputable def <name>.{u,…} : <slot text> := <witness>` in a prelude before the
+target, witness `@real_name` for a verbatim slot (the bank's defeq check reused as a proof) or the
+pair's equivalence certificate for a `paraphrase` slot. Probed against live Lean
+(`references/lean/notes/minted-globals.md`, registry now 46): the exact shape that fails as a
+binder elaborates **clean** when minted, used at two universes and a concrete type in one proof
+**[m]**; a minted paraphrase behaves as its *stated* form and not its witness's — `rw` fires on
+the paraphrase's form and refuses the original's **[m]**, which is the soundness property
+demonstrated; cost is a wash (0.919 s vs 0.903 s at K=59, and a 64-slot minted prelude emits
+**zero** warnings against the binder telescope's 64 **[m]**); the fallbacks are closed by
+measurement, not assumption (a section variable is *identically* rigid; a `let`-slot leaks its
+name into the goal statement). Builder rules that fell out, each pinned: uniform
+`private noncomputable def` (`theorem` demands a Prop and the bank does not record Prop-ness); the
+type ascription is what carries soundness; universe lists declared explicitly and derived
+mechanically from the rendering; class-typed slots mint with the `instance` keyword — a
+class-typed *binder* was a free local instance, a class-typed minted `def` is invisible to
+synthesis **[m]**; `name_collision_max = 0` already covers minted names. The precedent is
+unanimous: Duper instantiates *"the same fact multiple times with different universe levels"* per
+use and mints fresh universe-polymorphic Skolem symbols (`clune2024duper`); the pinned toolchain
+itself mints private universe-polymorphic theorems dynamically (`Lean.Meta.mkAuxLemma`,
+v4.31.0 `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`); the one ML-proving system that reifies
+premises into the checked artifact reifies them as named file-scope globals, never binders
+(`wang2023legoprover`); and the hammer tradition's only other moves — monomorphisation, *"sound …
+incomplete"* and *"nonmodular … unsuitable for applications that need to export an entire
+polymorphic theory independently of any conjecture"*, and universe erasure, tolerable only when a
+kernel re-check against the real statements follows — each fail one of this section's two
+constraints (`qian2025leanauto`, `blanchette2013enctypes`). **Three residuals keep this a
+candidate rather than a decision**: the def-premise class dissolves in *legality* but not
+*direction* (goals spell the real name, and `simp [slot]` does not reach a real-name-headed goal
+**[m]** — some share of the 112 persists), the scope-transfer class is untouched, and the
+population-scale interaction is unmeasured. What separates candidate from substrate is one run:
+**the 1,500-target sample under a minted builder, its bar pre-registered before it runs** — same
+harness, same strata, same discipline that fired the fork.
+
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
 0.90 gate first at `Lp = 128` **[m]** (0.9337 of distinct premises at ms16k, 0.9649 weighted by
@@ -1317,7 +1354,7 @@ neither has a phase in §11, and neither may silently acquire one.
 | R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate — the gate itself has precedent, in `p_gen` (`see2017pointergen`) and the sentinel column (`merity2017pointersentinel`), the latter costing one extra `ptr_k` key and no output-dim change. What has no precedent, re-checked 2026-08-01, is **parallel** pointer emission under a `1/t`-weighted masked objective: every published copy mechanism is autoregressive, one pointer per step |
 | R10 | **`<pad>`/`<eos>` early termination** (§6) | proof length distribution collapses toward short outputs; truncation before `<eos>` is semantically due | exclude `<pad>` positions from confidence ranking, or unmask the tail last (`nie2025llada`) |
 | R11 | Cheap AR→diffusion adaptation outcompetes from-scratch | a premise-conditioned fine-tune of an adapted dLLM beats SCMD at a fraction of the cost | strategic, not technical: Fast-dLLM-V2 (`wu2025fastdllmv2`) converts an AR model with ~1B tokens, 500× less than training from scratch. R4 does not cover this |
-| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — **MEASURED 2026-08-02, FIRED**: 0.0721 elab, universe class 0.6633 vs 0.01, harness exonerated (§7.1) | the rate is material, so the fork is live: substitute-back — which forfeits `paraphrase` (§7.1), a fork, not a fix — or a redesign; the decision is the maintainer's and everything after S7b waits on it |
+| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — **MEASURED 2026-08-02, FIRED**: 0.0721 elab, universe class 0.6633 vs 0.01, harness exonerated (§7.1) | the rate is material, so the fork is live: substitute-back — which forfeits `paraphrase` (§7.1), a fork, not a fix — or the probe-confirmed **minted-globals** candidate (§7.1), pending its pre-registered sample re-run; the decision is the maintainer's and everything after S7b waits on it |
 | R13 | **`paraphrase` invalidates the gold label** — equivalence preserves provability, not the proof term (§7.1) | `paraphrase.label_valid_frac`: every paraphrased instance's gold proof re-elaborated against the paraphrased slot, same harness as R12 | repair the label through the pair's equivalence certificate, or withhold the paraphrase on that target; never ship an unverified label |
 | R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
 
@@ -1494,6 +1531,19 @@ and its behavioural half waits on a model.
 | *Lightweight Relevance Filtering for Machine-Generated Resolution Problems* (JAL 7(1), 2009) | `meng2009relevance` | MePo: symbol-count relevance filtering over a formal fact base, with rarity weighting and `m/n` length normalisation — the ITP precedent behind §7.1's BM25 and a prior for `b` |
 | *Premise Order Matters in Reasoning with Large Language Models* (2402.08939, ICML 2024) | `chen2024premiseorder` | >30% lost to premise permutation alone, amplified by distractors — the measured motivation for §5.1 |
 | *GSM-Symbolic: Understanding the Limitations of Mathematical Reasoning in LLMs* (2410.05229, ICLR 2025) | `mirzadeh2025gsmsymbolic` | GSM-NoOp: one plausible irrelevant clause costs up to 65% — the measurement behind §7.1's central assertion |
+
+**Covering the substrate fork** — added 2026-08-02, when GAP-M2-008 fired: the foundational
+grounding of the universe rigidity, and the precedent trail for §7.1's minted-globals candidate.
+Every quote was checked against the fetched source; two entries have no arXiv preprint and are
+quoted from their public copies (named in the notes).
+
+| work | key | relation |
+|---|---|---|
+| *The Type Theory of Lean* (CMU MS thesis, 2019) | `carneiro2019leantt` | "there are no universe binding operations" — the rigidity is foundational; the Lean→Coq duplicate-constants move is minted-globals as metatheory |
+| *Duper: A Proof-Producing Superposition Theorem Prover for Dependent Type Theory* (ITP 2024) | `clune2024duper` | instantiates one premise "multiple times with different universe levels" per use; mints universe-polymorphic Skolems — the working precedent |
+| *Lean-auto: An Interface between Lean 4 and Automated Theorem Provers* (2505.14929, CAV 2025) | `qian2025leanauto` | Lean-4 monomorphisation ("sound … incomplete") and universe erasure — the two hammer moves, each unavailable as a verification substrate |
+| *Encoding Monomorphic and Polymorphic Types* (1609.08916, LMCS 2016) | `blanchette2013enctypes` | the encodings taxonomy; monomorphisation's "nonmodular nature" is §7.1's deployment constraint stated in 2013 |
+| *LEGO-Prover: Neural Theorem Proving with Growing Libraries* (2310.00656, ICLR 2024) | `wang2023legoprover` | the one found precedent for reifying premises into the checked artifact — named file-scope globals, never binders |
 
 ## Appendix C — reference library
 

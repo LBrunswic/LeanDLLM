@@ -125,3 +125,34 @@ next section.
   better one.** `wu2025alchemy` keeps exactly the mutants `nearmiss.py` throws away. That makes it
   the strongest available evidence for the check rather than a competing method, and it is the sort
   of hit a search for "near-miss distractors" will never return.
+
+---
+
+## The S7b substrate fork (GAP-M2-008) — surveyed 2026-08-02, after the fork clause fired
+
+**The problem has an external answer, and it is unanimous: keep or restore declaration-level
+universe polymorphism, instantiated per use.** The rigidity is foundational — Carneiro
+(`carneiro2019leantt`): *"(There are no universe binding operations, so all variables are free.)"* —
+and twenty years of hammer literature answers it one way. Duper (`clune2024duper`) §4.3's worked
+example is SCMD's failure verbatim, working: one premise needed at `Type 1` and `Type 2` in one
+goal, handled *because it stays a global constant* with level metavariables per use; Duper's own
+Skolem symbols are minted universe-polymorphic. The alternative moves each fail a constraint:
+finite monomorphisation is *"generally incomplete"* and *"nonmodular … unsuitable for applications
+that need to export an entire polymorphic theory independently of any conjecture"*
+(`blanchette2013enctypes`) — the deployment constraint stated in 2013 — and universe erasure is
+sound only when a kernel re-check against the REAL statements follows (`qian2025leanauto`'s
+lifting; CoqHammer's erasure), which is the move the paraphrase-soundness constraint forbids.
+**This corroborates the minted-globals candidate** (each slot a fresh private universe-polymorphic
+declaration with a witness proof), which the 2026-08-02 probe pass then confirmed at probe scale
+(`references/lean/notes/minted-globals.md`; registry 46). In-toolchain precedent:
+`Lean.Meta.mkAuxLemma` (pinned v4.31.0, `src/lean/Lean/Meta/Tactic/AuxLemma.lean:43`) mints
+private universe-polymorphic `thmDecl`s mid-elaboration. ML-side precedent: LEGO-Prover
+(`wang2023legoprover`) is the only system found that reifies conditioning premises into the
+checked artifact — as named file-scope lemmas, never binders.
+
+**Searched, and nothing exists** (recorded so neither is repeated):
+
+| problem | what was looked for | outcome |
+|---|---|---|
+| A universe-sound premise-binding substrate in any ITP-ML system (2026-08-02) | any system verifying generated proofs against a manufactured premise representation that is NOT the real global environment | **Nothing.** Every premise-conditioned system checked (ReProver/LeanDojo, LeanHammer, REAL-Prover, DeepSeek-Prover, miniCTX, Pantograph pipelines) verifies in the real environment; the premise list is prompt conditioning only. Nearest miss: LEGO-Prover copies retrieved lemmas into the checked file — with their own full proofs, real names, and Isabelle's generalise-at-the-lemma-boundary semantics, so the universe question never arises there. |
+| Cost of adding K≈64 small declarations per verification (2026-08-02) | any published figure or thread on `Environment.addDecl` throughput for many small declarations | **Nothing quantitative.** Measured locally instead: K=59 minted prelude 0.919 s vs binder telescope 0.903 s, one warm REPL command (`tools/measure/minted_cost.py` [m]). |
