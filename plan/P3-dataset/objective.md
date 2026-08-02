@@ -15,7 +15,7 @@
 | S7 | B | **committed RED** on a gate measuring a withdrawn construction |
 | S7b | B | rendering half green; **substrate half stopped by the fired fork clause** |
 | S7c | B | probationary — the slot-scope measurement; instrument control gated and PASSING, findings `[m]` on node1 |
-| **S8b** | **A** | **next** — the pretraining corpus freeze, Lean-free, gates to pre-register first |
+| **S8b** | **A** | **BUILT** (2026-08-02) — `corpus_v2`, 192,836 examples at `Lp = 80`, `corpus_id 9831f3a0501bc66a`. RED on `k_freq_maxdev` (GAP-M2-011), which reads a corpus property rather than the sampler. |
 | S8 | A | green — its 3-tier re-entry executes inside S8b |
 
 ---
@@ -319,7 +319,7 @@ minting, silent shadows under binders; the randomiser's collision check must inc
 
 ---
 
-## S8b — the pretraining corpus freeze · Track A · **the next stage**
+## S8b — the pretraining corpus freeze · Track A · **BUILT 2026-08-02**
 
 **Builds.** The S6/S8 re-entry executed as one stage: `build.py` + `assemble.py` changes, the name
 randomiser, `$data_root/shards/corpus_v2`, regenerated `batch_golden.npz` and fixtures

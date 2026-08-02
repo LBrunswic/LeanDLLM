@@ -37,9 +37,27 @@ env) → optional `RepairLoop` × 4 → record.
 
 ---
 
-## S14 — the estimator and the diagnostics
+## S14 — the estimator and the diagnostics · **GREEN 2026-08-02** (`1942c8a`)
 
-**Builds.** `passk.py`, `diagnostics.py`.
+**Builds.** `passk.py`, `diagnostics.py`, `cli.py`, `tests/fixtures/decode_orders.json`.
+
+**Delivered.** `passk.bruteforce_agree` **1.0 over all 638 `(n, c, k)` with n ≤ 12**, zero
+disagreeing — the enumeration shares no algebra with either implementation (no binomial
+coefficient, no product, correctness decided by looking at the samples), which is what makes 1.0
+evidence rather than one expression compared to a rearrangement of itself. `afp.fixture_exact` and
+`tau.fixture_exact` exact on six **hand-derived** orders whose pair counts are stated beside their
+metrics. `tau.tie_deflation` report-only at −0.1746 / −0.0477. Report:
+[`reports/S14-M7-eval.md`](../../reports/S14-M7-eval.md), evidence `e150563f23149c17`.
+
+**Two corrections landed with it, and both were repo errors rather than implementation ones** —
+see the `chen2021codex` and `zhong2026parallelism` rows in `grounding.md`. The plan documents
+themselves were among the things that had to change, which is the case the authority table exists
+for: a phase document is a claim, and it lost to the archived PDF.
+
+**One defect the anti-vacuity test found, worth not re-making.** `check_orders` folded the
+undefined-τ-b case into its tolerance comparison, and `abs(nan - 0.0) > TOL` is **False** — so a
+nan where the fixture expected a number passed silently, in precisely the case the fixture exists
+to pin. Every comparison against a float that can be nan needs the nan case taken first.
 
 **Exit criteria.** `pass_at_k` against brute-force enumeration for all `n ≤ 12`; `n ≤ k` **raises**;
 edge cases exact; AFP and Kendall's τ against hand-computed orders; premise precision/recall on
