@@ -79,6 +79,12 @@ RANDOM: Final[str] = "random"
 SIBLING: Final[str] = "sibling"
 RETRIEVAL_HARD: Final[str] = "retrieval_hard"
 
+#: Below this many same-module premises, `siblings_of` falls back to the namespace. Named rather
+#: than left as a literal default so `tools/measure/sibling_supply.py` measures the SHIPPED rule
+#: instead of a copy of the number — GAP-M2-012 quotes its ceilings, and a tool that duplicates a
+#: constant is a tool that reports the old value the day the constant moves.
+MIN_SIBLING_POOL: Final[int] = 4
+
 
 class DistractorError(ValueError):
     """A draw would produce an example whose label contradicts its own slots."""
@@ -204,12 +210,23 @@ class PremisePools:
             by_module={k: tuple(v) for k, v in by_mod.items()},
             by_namespace={k: tuple(v) for k, v in by_ns.items()})
 
-    def siblings_of(self, name: str, *, min_pool: int = 4) -> tuple[str, ...]:
+    def siblings_of(self, name: str, *, min_pool: int = MIN_SIBLING_POOL) -> tuple[str, ...]:
         """Same module, falling back to same namespace when the module is too small.
 
         Both, and in that order, because §7.1 says "same file / same namespace" and mathlib's
         modules are files. A one-declaration module would otherwise make the tier a no-op and the
         shortfall would silently land on `random`.
+
+        GAP-M2-012 (S8b): this tier cannot be filled at §7.1's endpoint weight, and one part of the
+        reason is here. `module_of` is keyed by the PREMISE UNIVERSE, so a target no theorem cites
+        — 108,165 of corpus_v2's 192,836 — has no entry, the lookup below returns `()`, and "same
+        file" degrades to "same namespace" for 56% of the corpus. Reading the target's module from
+        S2's records takes the zero-eligible count 16,784 -> 2,885 and the ceiling 0.203288 ->
+        0.222107, against a demand of 0.250196 — so it narrows the miss and cannot close it, which
+        is why it is scheduled at P4's entry beside GAP-M2-011 rather than patched here. It is also
+        NOT monotone: 50,046 examples would get a SMALLER pool, their file being thinner than the
+        namespace they reach today by accident. `tools/measure/sibling_supply.py` re-derives all of
+        it.
         """
         pool = self.by_module.get(self.module_of.get(name, ""), ())
         if len(pool) >= min_pool:

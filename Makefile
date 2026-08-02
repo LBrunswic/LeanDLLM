@@ -21,7 +21,7 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review report-S8b s14-gate report-S14 sync-node1 bootstrap-node1
+        fixtures-review s8b-measure report-S8b s14-gate report-S14 sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -220,15 +220,24 @@ assemble: ## S8: slot uniformity, the K draw, dataloader throughput. ~2 h at ful
 s14-gate: ## S14: the estimator against brute force, AFP/tau against the committed orders
 	$(PY) -m scmd.eval.cli s14-gate
 
-report-S14: ## S14's evidence chain: the arithmetic pass, the suite, the report
-	$(MAKE) s14-gate
+# A MEASUREMENT PASS NEVER RUNS INSIDE A `report-*` RECIPE — WR-45, and it cost S8b its report.
+# Every pass ends `return 1 if any(m["verdict"] == "fail" for m in ms) else 0`, which is correct:
+# a failing row must not be scripted past. But make stops the recipe at the first non-zero line, so
+# a pass INSIDE the report chain makes the report unreachable exactly when there is something to
+# report — the RED that `status`-is-computed exists to commit. `report-S6`, `report-S7` and
+# `report-S8` were always built the other way round, starting from a `measurements.json` a separate
+# target already wrote, which is the only reason S7 could commit RED. The two recipes that were not
+# now are: run `make s8b-measure` / `make s14-gate` first, read the verdicts, then emit.
+report-S14: ## S14's evidence chain: the suite and the report. Run `make s14-gate` first
 	$(MAKE) report STAGE=S14 MODULE=M7 TIERS=unit,cpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --file measurements.json)
 
-report-S8b: ## S8b's evidence chain: f2 + shards + assemble, the suite, the report (node1)
+s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
 	$(PY) -m scmd.data.cli --pure assemble --stage S8b \
 	  --examples $(or $(EXAMPLES),192836) -w $(or $(WORKERS),6)
+
+report-S8b: ## S8b's evidence chain: the suite and the report. Run `make s8b-measure` first (node1)
 	$(PY) -m scmd.lean.cli merge-measurements \
 	  $$($(PY) -m scmd.data.cli data-path f2 --file measurements.json) \
 	  $$($(PY) -m scmd.data.cli data-path shards --file measurements.json) \

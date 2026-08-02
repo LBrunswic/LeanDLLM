@@ -47,6 +47,33 @@ gate at S8b (64, or 80 if the mixed population failed 64).
 `../plan.md`'s reorganisation section as the slot-surface shift risk. It does not reach back into
 this phase.
 
+### Also at this entry: S8b's two RED rows, which are one decision
+
+S8b landed RED on `assemble.k_freq_maxdev` (GAP-M2-011) and `assemble.tier_mix_maxdev`
+(GAP-M2-012), and both were deferred **here** rather than repaired there, because both are
+consequences of the arity distribution this phase is pinning anyway. Neither may be settled by
+moving its bar or by swapping the gated row for the passing row beside it — S7's committed-RED row
+is the precedent, and after a firing that choice is WR-20's move. Decide both **in advance of the
+re-measure**, in the commit that re-pins `[S9.thresholds]`:
+
+- **GAP-M2-011 — what `k_freq_maxdev` should read.** §3's sufficiency guarantee raises `K` for the
+  3,006 examples whose gold set does not fit the draw, so the REALISED distribution cannot be
+  uniform; `choose_k` alone is 0.000545 against the realised 0.012705. Either gate the drawn
+  distribution and report the realised one, or keep the realised row and derive its bound from the
+  measured raise rate instead of from a binomial that assumes no raising.
+- **GAP-M2-012 — the `sibling` tier's supply.** It cannot be filled at 0.25: the measured ceiling
+  is 0.203288 as shipped, 0.222107 with the target's real module, 0.233219 with file and namespace
+  unioned (`tools/measure/sibling_supply.py`, `[m]` node1) — no rule clears 0.0041. The live
+  options are to repair the module lookup (which is non-monotone: 50,046 examples lose pool), to
+  read §7.1's slash as the disjunction it is written as, or to re-weight the endpoint against
+  measured supply. **Re-weighting is legitimate only if pre-registered here**, never in response
+  to the firing.
+
+Both bind what the model trains on, and neither needs a corpus rebuild: the distractor draw runs
+per epoch at assembly, so `corpus_v2`'s bytes and `corpus_id` are untouched by either choice. What
+a change does invalidate is `batch_golden.npz` and the assemble pass's measurements, which
+regenerate in the same commit.
+
 ---
 
 ## S9 — architecture

@@ -15,7 +15,7 @@
 | S7 | B | **committed RED** on a gate measuring a withdrawn construction |
 | S7b | B | rendering half green; **substrate half stopped by the fired fork clause** |
 | S7c | B | probationary — the slot-scope measurement; instrument control gated and PASSING, findings `[m]` on node1 |
-| **S8b** | **A** | **BUILT** (2026-08-02) — `corpus_v2`, 192,836 examples at `Lp = 80`, `corpus_id 9831f3a0501bc66a`. RED on `k_freq_maxdev` (GAP-M2-011), which reads a corpus property rather than the sampler. |
+| **S8b** | **A** | **BUILT** (2026-08-02) — `corpus_v2`, 192,836 examples at `Lp = 80`, `corpus_id 9831f3a0501bc66a`. RED on **two** rows, both corpus properties rather than sampler ones: `k_freq_maxdev` (GAP-M2-011) and `tier_mix_maxdev` (GAP-M2-012, the `sibling` pool short by 0.0562). Both re-decide at P4's entry. |
 | S8 | A | green — its 3-tier re-entry executes inside S8b |
 
 ---
@@ -371,6 +371,28 @@ the randomiser suffix-fraction band around 0.0735; `position_impossible_dep_coun
 `premise_under_lp_frac_min = 0.90` on the mixed population; and the S8 re-measures
 (`slot_chi2`, `k_freq_maxdev`, `dataloader_ex_per_s`) against `corpus_v2`. Report:
 `reports/S8b-M2-dataset.md`; the shard rebuild runs on node1 (`make shards`).
+
+**Outcome: S8b lands RED on two rows, both of them corpus properties and neither of them
+repaired.** Every other row passed — sufficiency 1.0, zero leakage, `position_impossible_dep_count`
+0, zero name collisions, morphology inside both bands, `slot_chi2` 51.63 of 111.9, dataloader
+1,269.8 ex/s of 707.4, and the `Lp` ladder resolving to 80. The two that fired:
+
+- **`assemble.k_freq_maxdev` 0.012705 against 0.0041 — GAP-M2-011.** The gate reads the REALISED
+  arity distribution, which §3's sufficiency guarantee makes non-uniform by design; `choose_k`
+  alone, which is what §7.1's `K ~ U{8,16,32,64}` claims, is 0.000545.
+- **`assemble.tier_mix_maxdev` 0.0562 against 0.0041 — GAP-M2-012.** The `sibling` tier cannot be
+  filled: realised 0.1938 against a nominal 0.25. The sampler asks for 0.250196 and the corpus
+  cannot answer — a mathlib file holds 15.7 cited premises on average and the tier wants ~15 of
+  them at K=64. Measured under every legal reading of §7.1's "same file / same namespace"
+  (`tools/measure/sibling_supply.py`, `[m]` node1): the ceiling is 0.203288 as shipped, 0.222107
+  with the target's real module, 0.233219 with the two unioned — **no rule clears the bound**, the
+  widest leaving a floor of 0.016977. This is the firing `[S8b]`'s own block predicted in advance:
+  "a firing here means a POOL could not supply the mixture, which is a fact about mathlib".
+
+Neither bar is moved and neither gated row is swapped for the passing row beside it — both would be
+choosing after seeing the result, and S7's committed-RED row is the precedent. **Both re-decide at
+P4's entry**, where the arity distribution is being pinned anyway: they are one decision surface,
+since each is a consequence of K=64 being large relative to what one mathlib file holds.
 
 ---
 
