@@ -665,6 +665,65 @@ def test_supersede_subcommand_rewrites_in_place_and_verify_accepts(tmp_path, mon
     assert sb.cmd_verify(type("A", (), {"path": str(tmp_path), "staged": False})()) == 0
 
 
+# ══ emitting a stage must not trip over the very drift it repairs ═════════════════════════════════
+# The gap-ledger tripwire (test_reports_gap_prose) compares committed reports against their
+# ledgers. The propagation order is ledger-first, so during `emit` the committed report still
+# embeds the OLD gaps and the tripwire would fail the exact suite run that produces the synced
+# report. `cmd_emit` therefore (a) refuses a --gaps/ledger mismatch BEFORE running the suite or
+# writing anything — the report that gets written embeds the ledger, or nothing is written — and
+# (b) names the stage in SCMD_EMIT_STAGE so the tripwire stands down for that one stage only.
+
+def _emit_args(**kw):
+    base = {"stage": "S0", "module": "M0", "plan_item": "", "tiers": "", "measurements": "",
+            "gaps": "", "reuse_raw": True, "superseded_by": "", "superseded_reason": "",
+            "pytest_args": []}
+    base.update(kw)
+    return type("A", (), base)()
+
+
+def _emit_sandbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(sb, "REPORTS", tmp_path)
+    monkeypatch.setattr(sb, "RAW", tmp_path / "_raw")
+    (tmp_path / "_raw").mkdir()
+    (tmp_path / "_raw" / "s.json").write_text(
+        json.dumps(_raw(tiers_executed=["unit"])), encoding="utf-8")
+    (tmp_path / "gaps").mkdir()
+
+
+def test_emit_refuses_a_gaps_ledger_mismatch_before_writing_anything(tmp_path, monkeypatch):
+    _emit_sandbox(tmp_path, monkeypatch)
+    (tmp_path / "gaps" / "S0.json").write_text('[{"id": "GAP-X-001", "state": "open"}]', "utf-8")
+    with pytest.raises(SystemExit) as ei:
+        sb.cmd_emit(_emit_args())  # no --gaps at all, against a non-empty ledger
+    assert "ledger" in str(ei.value)
+    assert not (tmp_path / "S0-M0-harness.json").exists(), "nothing may be written on refusal"
+
+
+def test_emit_embeds_the_ledger_it_was_pointed_at(tmp_path, monkeypatch):
+    _emit_sandbox(tmp_path, monkeypatch)
+    led = [{"id": "GAP-X-001", "state": "open", "severity": "minor", "summary": "s"}]
+    (tmp_path / "gaps" / "S0.json").write_text(json.dumps(led), encoding="utf-8")
+    sb.cmd_emit(_emit_args(gaps=str(tmp_path / "gaps" / "S0.json")))
+    obj = json.loads((tmp_path / "S0-M0-harness.json").read_text(encoding="utf-8"))
+    assert obj["gaps"] == led
+
+
+def test_emit_names_the_stage_for_the_suites_own_tripwires(tmp_path, monkeypatch):
+    """The pytest run `emit` launches must know which stage is being emitted, or the gap-ledger
+    tripwire fails the ledger-then-emit order it exists to enforce (see test_reports_gap_prose)."""
+    seen: dict = {}
+
+    def fake_run(cmd, cwd=None, env=None, **kw):
+        seen["env"] = env
+        return type("P", (), {"returncode": 0})()
+
+    monkeypatch.setattr(sb.subprocess, "run", fake_run)
+    _emit_sandbox(tmp_path, monkeypatch)
+    sb.cmd_emit(_emit_args(reuse_raw=False, tiers="unit"))
+    assert seen["env"]["SCMD_EMIT_STAGE"] == "S0"
+    assert seen["env"]["SCMD_TIERS"] == "unit"
+
+
 # ══ deviations are surfaced on the scoreboard, not remembered ═════════════════════════════════════
 # WR-26: a stage that substituted a plan criterion disclosed it in a gates.toml DEVIATION block and
 # nowhere a SCOREBOARD.md reader looks. The index now counts those blocks per stage, generated on

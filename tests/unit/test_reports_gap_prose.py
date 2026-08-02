@@ -23,6 +23,7 @@ because the ledger is where the prose lives first and the report is where it is 
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -95,17 +96,36 @@ def test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from():
     re-emission where the stage's tiers can run, or by the render-only path (gaps array replaced,
     status asserted unchanged, evidence_id recomputed, .md re-rendered) where they cannot — in the
     same commit that edits it. This makes the drift a red test instead of an audit finding.
+
+    ONE stage is exempt, only while it is being emitted: `scoreboard.py emit` names it in
+    SCMD_EMIT_STAGE for its own pytest run. The propagation order is ledger-first, so mid-emission
+    the committed report necessarily still embeds the OLD gaps, and firing here would turn RED
+    exactly the suite run that produces the synced report — the tripwire eating its own fix. The
+    property is not weakened: `cmd_emit` refuses, before running the suite or writing anything, an
+    emission whose --gaps differs from the committed ledger, so the exempted stage's sync is
+    enforced at a stronger point than this test can reach, and every other stage stays checked
+    even mid-emission.
     """
+    emitting = os.environ.get("SCMD_EMIT_STAGE", "")
     checked = 0
     for jp in sorted(REPORTS.glob("S*.json")):
-        ledger = REPORTS / "gaps" / f"{jp.name.split('-')[0]}.json"
+        stage = jp.name.split("-")[0]
+        ledger = REPORTS / "gaps" / f"{stage}.json"
         if not ledger.exists():
             continue  # S0…S3 predate per-stage ledgers; their gaps were passed inline at emit time
+        if stage == emitting:
+            continue  # being re-emitted from its ledger by the emit that launched this very suite
         rep = json.loads(jp.read_text(encoding="utf-8"))
         led = json.loads(ledger.read_text(encoding="utf-8"))
         assert rep.get("gaps", []) == led, (
             f"{jp.name} embeds a different gap list than gaps/{ledger.name} — the ledger moved "
-            "without being propagated into the committed report (WR-39)")
+            "without being propagated into the committed report (WR-39). Operational order: edit "
+            f"reports/gaps/{stage}.json FIRST, then re-emit the stage where its tiers can run "
+            f"(e.g. `make report STAGE={stage} ... GAPS=reports/gaps/{stage}.json`) or run the "
+            "render-only sync where they cannot, in the same commit as the ledger edit. During "
+            "its own emission the stage is exempt here (SCMD_EMIT_STAGE) and `cmd_emit` refuses "
+            "a --gaps/ledger mismatch before writing, so this failure means the ledger moved "
+            "OUTSIDE an emission of this stage.")
         checked += 1
     assert checked >= 5, f"expected at least the S4…S8 ledgers, checked {checked}"
 

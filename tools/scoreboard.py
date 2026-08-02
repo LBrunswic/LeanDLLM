@@ -717,10 +717,35 @@ def cmd_emit(args: argparse.Namespace) -> int:
                          f"Known: {[k for k in gates if k != 'schema_version']}")
     gate = gates[args.stage]
 
+    # The gap LEDGER (`reports/gaps/<stage>.json`) is the hand-maintained source and the report
+    # embeds a copy of it (WR-39), so when the stage has one, an emission must embed exactly it —
+    # checked HERE, before the suite runs and before anything is written. This is also what makes
+    # the suite-side tripwire's emission exemption below honest: the operational order is
+    # ledger-first (edit the ledger, THEN emit), which means mid-emission the committed report
+    # necessarily still embeds the OLD gaps, and the tripwire firing there could only ever turn
+    # the one emission that repairs the drift RED. So the tripwire stands down for exactly the
+    # stage named in SCMD_EMIT_STAGE, and this refusal enforces the same property at the stronger
+    # point: the report that gets written embeds the ledger, or nothing is written at all.
+    gaps: list[dict[str, Any]] = []
+    if args.gaps:
+        gaps = json.loads(Path(args.gaps).read_text(encoding="utf-8"))
+    ledger = REPORTS / "gaps" / f"{args.stage}.json"
+    if ledger.exists() and gaps != json.loads(ledger.read_text(encoding="utf-8")):
+        shown = ledger.relative_to(REPO) if ledger.is_relative_to(REPO) else ledger
+        raise SystemExit(
+            f"refusing to emit {args.stage}: --gaps {args.gaps or '(none)'} differs from the "
+            f"committed ledger {shown}. The ledger is the source — edit it first if the gaps "
+            f"moved, then pass --gaps {shown}.")
+
     if not args.reuse_raw:
         env = dict(os.environ)
         if args.tiers:
             env["SCMD_TIERS"] = args.tiers
+        # Names the stage this emission is FOR, so per-stage tripwires that compare a committed
+        # report against a hand-maintained source it is about to be regenerated from can stand
+        # down for this stage alone (see the ledger refusal above, which covers the exempted
+        # property pre-write). Every other stage stays checked, even mid-emission.
+        env["SCMD_EMIT_STAGE"] = args.stage
         cmd = [sys.executable, "-m", "pytest", "-q", *args.pytest_args]
         print(f"$ SCMD_TIERS={env.get('SCMD_TIERS', '(default)')} {' '.join(cmd)}", flush=True)
         proc = subprocess.run(cmd, cwd=str(REPO), env=env)
@@ -733,9 +758,6 @@ def cmd_emit(args: argparse.Namespace) -> int:
     measurements: list[dict[str, Any]] = []
     if args.measurements:
         measurements = json.loads(Path(args.measurements).read_text(encoding="utf-8"))
-    gaps: list[dict[str, Any]] = []
-    if args.gaps:
-        gaps = json.loads(Path(args.gaps).read_text(encoding="utf-8"))
 
     path = _report_path(args.stage, args.module)
     prev_runs: list[dict[str, Any]] = []
@@ -764,13 +786,14 @@ def cmd_emit(args: argparse.Namespace) -> int:
     path.with_suffix(".md").write_text(render_md(report), encoding="utf-8")
     cmd_index(argparse.Namespace())
 
-    print(f"\n{report['status']}  {path.relative_to(REPO)}  evidence_id {report['evidence_id']}")
+    shown_path = path.relative_to(REPO) if path.is_relative_to(REPO) else path
+    print(f"\n{report['status']}  {shown_path}  evidence_id {report['evidence_id']}")
     for reason in report["status_reasons"]:
         print(f"  - {reason}")
     # The full block, not a reminder of two fields: the `Tests:` line is the one part of a stage
     # commit that used to be retyped from memory, and retyping is how 689 stood in for 758 (WR-43).
     print("\nCommit trailer (copy, do not retype):\n"
-          + render_trailer(report, str(path.with_suffix(".md").relative_to(REPO))))
+          + render_trailer(report, str(shown_path.with_suffix(".md"))))
     return 0 if report["status"] == GREEN else 1
 
 
