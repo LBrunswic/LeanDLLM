@@ -1022,6 +1022,20 @@ def cmd_assemble(args: argparse.Namespace) -> int:
                     if args.hard_k else {})
     n_no_hard = sum(1 for v in hard_by_decl.values() if not v)
 
+    # `batch_golden.npz` FIRST, before the two long legs. It is S8's committed artifact — every
+    # property this module has is a property of an ARRAY, and an array is the one thing a test can
+    # compare exactly — but the reason it is built HERE is cheaper than that: it exercises the whole
+    # assembly path over eight examples in a second, so a wiring error surfaces now instead of 25
+    # minutes into a histogram. S8b's `names=` argument reached `gold_slot_histogram` and
+    # `ScmdDataset` and not this call, and the run that found it had already done both long legs.
+    from scmd.data.dataset import golden_batch, write_golden
+    gpath = repo_root() / "tests" / "fixtures" / "batch_golden.npz"
+    gb = golden_batch(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_decl,
+                      hard_by_decl=hard_by_decl, names=name_pool)
+    write_golden(gpath, gb)
+    print(f"golden batch -> {gpath} ({gpath.stat().st_size / 1024:.0f} KB)",
+          file=sys.stderr, flush=True)
+
     hists = {}
     for progress in (0.0, 1.0):
         h = gold_slot_histogram(examples, pools=pools, slot_tokens=slot_tokens, names=name_pool,
@@ -1045,16 +1059,6 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     rate = _dataloader_rate(ds, batch=args.batch, n=args.throughput_examples,
                             workers=args.workers)
 
-    # `batch_golden.npz`, S8's committed artifact. Every property this module has is a property of
-    # an ARRAY, and an array is the one thing a test can compare exactly — the golden file catches
-    # a change and the arithmetic tests beside it say whether the change was right.
-    from scmd.data.dataset import golden_batch, write_golden
-    gpath = repo_root() / "tests" / "fixtures" / "batch_golden.npz"
-    gb = golden_batch(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_decl,
-                      hard_by_decl=hard_by_decl)
-    write_golden(gpath, gb)
-    print(f"golden batch -> {gpath} ({gpath.stat().st_size / 1024:.0f} KB)",
-          file=sys.stderr, flush=True)
 
     detail: dict[str, Any] = {
         "host": cfg.name, "n_examples": n, "n_universe": len(premise_text),
