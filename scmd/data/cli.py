@@ -1807,7 +1807,7 @@ def main(argv: list[str] | None = None) -> int:
     # S8b gates all three again on corpus_v2 AND adds `mixture_realised_maxdev`, which S8
     # deliberately did not carry. Naming the stage rather than hardcoding it is what lets one pass
     # be judged by the block that was pre-registered for it.
-    asm.add_argument("--stage", default="S8b", choices=("S8", "S8b"))
+    asm.add_argument("--stage", required=True, choices=("S8", "S8b"))
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")

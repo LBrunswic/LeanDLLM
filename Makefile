@@ -211,11 +211,13 @@ report-S7: ## S7's evidence chain: both passes' measurements, the suite, the rep
 # 4,000 examples the per-slot counts at K=64 are Poisson noise and `slot_obs_over_exp_maxdev`
 # measures the sample rather than the sampler.
 assemble: ## S8: slot uniformity, the K draw, dataloader throughput. ~2 h at full corpus, CPU
-	$(PY) -m scmd.data.cli --pure assemble --examples $(or $(EXAMPLES),160654) -w $(or $(WORKERS),6)
+	$(PY) -m scmd.data.cli --pure assemble --stage $(or $(STAGE),S8) \
+	  --examples $(or $(EXAMPLES),160654) -w $(or $(WORKERS),6)
 
 report-S8b: ## S8b's evidence chain: f2 + shards + assemble, the suite, the report (node1)
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
-	$(PY) -m scmd.data.cli --pure assemble --stage S8b
+	$(PY) -m scmd.data.cli --pure assemble --stage S8b \
+	  --examples $(or $(EXAMPLES),192836) -w $(or $(WORKERS),6)
 	$(PY) -m scmd.lean.cli merge-measurements \
 	  $$($(PY) -m scmd.data.cli data-path f2 --file measurements.json) \
 	  $$($(PY) -m scmd.data.cli data-path shards --file measurements.json) \
