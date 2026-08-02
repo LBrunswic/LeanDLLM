@@ -97,18 +97,73 @@ def test_the_golden_coordinates_are_pinned_and_not_a_default(built):
     assert len(GOLDEN_INDICES) == len(set(GOLDEN_INDICES)) == 8
 
 
-def test_the_committed_measurements_match_this_checkouts_gates(host_cfg, gates):
+def _assemble_stage(host_cfg) -> str:
+    """Which gate block produced the artifact on disk. S8 for anything written before S8b.
+
+    S8 and S8b run the same pass over two different corpora into the SAME directory, so the file
+    has to say which block judged it. Before S8b there was only one, hence the default — an
+    artifact with no `stage` key predates the ambiguity and is S8's by construction.
+    """
     import json
 
-    p = measure_dir("assemble", host_cfg.data_root) / "measurements.json"
+    p = measure_dir("assemble", host_cfg.data_root) / "SUMMARY.json"
     if not p.is_file():
-        pytest.fail(f"no {p}. Run `make assemble` on this host before emitting the S8 report.")
+        pytest.fail(f"no {p}. Run `make assemble` (S8) or `make s8b-measure` (S8b) on this host.")
+    return str(json.loads(p.read_text(encoding="utf-8"))["detail"].get("stage") or "S8")
+
+
+def test_the_committed_measurements_are_judged_by_the_block_that_produced_them(host_cfg, gates):
+    """The passing rows must really pass — against their OWN stage's bounds, not S8's.
+
+    This assertion used to name `gates["S8"]` unconditionally, which was right while one pass wrote
+    this directory. S8b's run over corpus_v2 then landed here and was judged by corpus_v1's block:
+    `k_freq_maxdev` 0.012705 against `[S8]`'s 0.0041 read as a broken assembler when it is a
+    corpus property that `[S8b]` gates in its own block and GAP-M2-011 records.
+    """
+    import json
+
+    stage = _assemble_stage(host_cfg)
+    p = measure_dir("assemble", host_cfg.data_root) / "measurements.json"
     ms = {m["key"]: m for m in json.loads(p.read_text(encoding="utf-8"))}
-    th = gates["S8"]["thresholds"]
-    assert ms["assemble.slot_chi2"]["measured"] <= float(th["slot_chi2_max"])
-    assert ms["assemble.k_freq_maxdev"]["measured"] <= float(th["k_freq_maxdev"])
-    assert ms["assemble.dataloader_ex_per_s"]["measured"] >= float(th["dataloader_ex_per_s_min"])
-    assert ms["assemble.epoch37_pure"]["measured"] is True
+    th = gates[stage]["thresholds"]
+    checks = {
+        "assemble.slot_chi2": lambda v: v <= float(th["slot_chi2_max"]),
+        "assemble.k_freq_maxdev": lambda v: v <= float(th["k_freq_maxdev"]),
+        "assemble.dataloader_ex_per_s": lambda v: v >= float(th["dataloader_ex_per_s_min"]),
+        "assemble.epoch37_pure": lambda v: v is True,
+    }
+    for key, ok in checks.items():
+        if ms[key]["verdict"] == "pass":
+            assert ok(ms[key]["measured"]), (stage, key, ms[key]["measured"])
+
+
+def test_a_failing_row_is_named_by_an_open_gap_in_that_stages_ledger(host_cfg):
+    """WR-46, made structural: a gate that fires and is recorded nowhere is the failure the
+    `xfail`+GAP-id rule exists to prevent.
+
+    S8b measured two failing rows on corpus_v2 and the ledger recorded one of them; the other —
+    `assemble.tier_mix_maxdev`, the sibling pool short by 0.0562 — sat in no ledger, plan document
+    or brief until an audit found it. A red row is allowed, and committing one is the discipline
+    S7 established. Leaving it unnamed is not.
+    """
+    import json
+
+    stage = _assemble_stage(host_cfg)
+    p = measure_dir("assemble", host_cfg.data_root) / "measurements.json"
+    failing = [m["key"] for m in json.loads(p.read_text(encoding="utf-8"))
+               if m["verdict"] == "fail"]
+    if not failing:
+        return
+    ledger = Path(__file__).resolve().parents[2] / "reports" / "gaps" / f"{stage}.json"
+    assert ledger.is_file(), f"{stage} has {len(failing)} failing row(s) and no gap ledger at all"
+    entries = json.loads(ledger.read_text(encoding="utf-8"))
+    prose = " ".join(f"{e.get('summary', '')} {e.get('fix', '')}" for e in entries
+                     if str(e.get("state", "")).startswith("open"))
+    for key in failing:
+        short = key.split(".", 1)[-1]
+        assert short in prose, (
+            f"{key} fails on this host's {stage} artifact and no OPEN entry in "
+            f"reports/gaps/{stage}.json names it. Record the gap or repair the row.")
 
 
 def test_the_drawn_arity_is_uniform_even_where_the_realised_one_is_not(host_cfg):

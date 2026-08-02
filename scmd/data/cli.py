@@ -1078,6 +1078,11 @@ def cmd_assemble(args: argparse.Namespace) -> int:
         "host": cfg.name, "n_examples": n, "n_universe": len(premise_text),
         "names": {**name_pool.morphology(), "widened": name_pool.widened,
                   "seed": name_pool.seed, "collisions": len(name_pool.collisions(collision_table))},
+        # WHICH BLOCK JUDGED THIS ARTIFACT. S8 and S8b write the same directory over two different
+        # corpora, so without this the file is stage-ambiguous on disk and the next reader judges
+        # corpus_v2's figures by `[S8]`'s bounds — which is a test failure that describes a path
+        # collision rather than a finding.
+        "stage": args.stage,
         "seed": args.seed, "which": args.which,
         "hist": hists, "epoch37_pure": pure, "throughput": rate,
         "batch": args.batch, "hard_k": args.hard_k,
