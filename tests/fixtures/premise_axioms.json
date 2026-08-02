@@ -1,0 +1,102 @@
+{
+  "deps": "/data/scmd/corpus/deps_v3/deps.jsonl",
+  "host": "node1",
+  "toolchain": "leanprover/lean4:v4.31.0",
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "allowed_axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "basis": "the whole cited universe (110181 distinct premises)",
+  "seed": 0,
+  "batch": 400,
+  "universe": {
+    "n_distinct": 110181,
+    "n_citations": 474723
+  },
+  "drawn": {
+    "n_distinct": 110181,
+    "n_citations": 474723
+  },
+  "resolved": {
+    "n_distinct": 110181,
+    "n_citations": 474723
+  },
+  "unresolved": {
+    "n": 0,
+    "names": []
+  },
+  "axiom_sets": [
+    {
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound",
+        "propext"
+      ],
+      "n_premises": 83097,
+      "n_citations": 258810
+    },
+    {
+      "axioms": [
+        "Quot.sound",
+        "propext"
+      ],
+      "n_premises": 11913,
+      "n_citations": 63540
+    },
+    {
+      "axioms": [],
+      "n_premises": 8906,
+      "n_citations": 116534
+    },
+    {
+      "axioms": [
+        "propext"
+      ],
+      "n_premises": 4633,
+      "n_citations": 27942
+    },
+    {
+      "axioms": [
+        "Quot.sound"
+      ],
+      "n_premises": 1244,
+      "n_citations": 5978
+    },
+    {
+      "axioms": [
+        "Classical.choice"
+      ],
+      "n_premises": 210,
+      "n_citations": 1437
+    },
+    {
+      "axioms": [
+        "Classical.choice",
+        "propext"
+      ],
+      "n_premises": 126,
+      "n_citations": 347
+    },
+    {
+      "axioms": [
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "n_premises": 52,
+      "n_citations": 135
+    }
+  ],
+  "outside_allowed": {
+    "n_premises": 0,
+    "frac_premises": 0.0,
+    "n_citations": 0,
+    "frac_citations": 0.0,
+    "axioms": {},
+    "sorryAx_present": false,
+    "names": []
+  },
+  "repl_errors": [],
+  "wall_s": 95.4
+}

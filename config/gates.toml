@@ -937,9 +937,47 @@ mixture_endpoint = [0.10, 0.25, 0.65]
 mixture_realised_report_only = true
 # Zero, not "few": a randomised slot name that matches a real mathlib constant re-opens the leak the
 # randomisation exists to close — the model could resolve the slot by NAME against memorised mathlib
-# instead of by TYPE, which is R1 readmitted through one string. Checked against the full `env-names`
-# universe (all 358,640 names), not against the premise universe, because a name only has to exist
-# to be memorable.
+# instead of by TYPE, which is R1 readmitted through one string. Checked against the full PUBLIC name
+# table `env-names` dumps — all 488,820 names, i.e. the 358,640-name premise universe PLUS the
+# 130,180 ambient (`Init.*`, `Std.*`, `Lean.*`, `Batteries.*`, …) names, exactly as
+# `scmd/lean/ambient.py` partitions them — because a name only has to EXIST to be memorable, and
+# `rfl`, `id` and `trivial` are the most memorable strings in the environment. The 45,640 private
+# names are NOT in it: private names are module-mangled, and a minted `Dchar_one` against Mathlib's
+# own private `Dchar_one` elaborates clean (verified 2026-08-02 under `import Mathlib`).
+#
+# THE EARLIER WORDING NAMED THE WRONG UNIVERSE, recorded because the error is instructive rather
+# than clerical. It read "the full `env-names` universe (all 358,640 names), **not** against the
+# premise universe" — but 358,640 IS the premise universe, by `ambient.py`'s own defining sentence
+# ("358,640 of the 488,820 public names are Mathlib-defined and so are candidate premises; 130,180
+# are ambient"). The clause therefore excluded precisely the number it cited and left the 130,180
+# ambient names outside the gate. That is the expensive direction, because the ambient half is not a
+# uniform slice of the environment: of the 33,891 root-level (undotted — the randomiser must emit
+# BINDER-LEGAL identifiers, `T-a-dotted-name-is-not-a-binder`) public names, 2,093 are ambient and
+# 31,798 are Mathlib. 6.2% overall — but 45.4% of every root name ≤4 characters and 35.1% of every
+# one ≤6. The ambient half owns the short Lean-conventional strings a conventional-name generator
+# emits most often, `id rfl trivial absurd congr funext` among them. Measured 2026-08-02 over
+# `$data_root/lean/env_names_v1.tsv`; `tools/measure/premise_axioms.py` reads the same table's
+# sibling artifact and `tests/unit/test_gates_name_collision_universe.py` fails if this block and
+# `NameUniverse` ever disagree again.
+#
+# WHAT ZERO BUYS DIFFERS BY SUBSTRATE — the universe checked is the SAME 488,820 either way, only
+# the failure mode moves. Both arms verified live 2026-08-02 against the pinned toolchain (core
+# only, no `import Mathlib`, except where noted):
+#   * HYPOTHESIS-BINDER (the substrate decided 2026-08-01) — a collision is LEGAL and SILENT.
+#     `theorem scmd_shadow (id : True) : True := id` elaborates with no error and no warning; the
+#     binder shadows the global, and not even `open` makes it ambiguous (probes
+#     `T-a-binder-shadows-the-global-lemma`, `T-shadowing-under-open-is-not-ambiguous`). So zero is
+#     a MEMORISATION bound only, and nothing in Lean will ever report a violation — which is exactly
+#     why the rate has to be counted against a name table instead of left to the elaborator
+#     (`references/lean/OPEN.md` L-6).
+#   * MINTED-GLOBALS (the GAP-M2-008 fork candidate) — a collision is a HARD ERROR that destroys the
+#     example. `private theorem id : True := trivial` -> "a non-private declaration `id` has already
+#     been declared"; identically for `Nat.add_zero`, and for Mathlib's `le_trans` under
+#     `import Mathlib`; a non-private mint gives the shorter "`id` has already been declared"; and
+#     two minted slots sharing one name gives "private declaration `scmd_dup` has already been
+#     declared" (which is the within-signature no-collision rule below, stated by the elaborator).
+#     So zero is additionally a LEGALITY bound, and under the old wording every one of the 2,093
+#     root-level ambient names was an unguarded instance-killer.
 name_collision_max = 0
 
 # ═══ THE DESIGN REVIEW'S CLAUSES — ADDED 2026-08-01, `scmd/data/paraphrase.py` STILL UNWRITTEN ═══
