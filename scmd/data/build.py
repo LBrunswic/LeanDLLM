@@ -49,8 +49,14 @@ from scmd.tok.align import canonical_text, dep_occurrences, encode_continuation,
 from scmd.tok.codec import CODEC
 
 #: Where the build writes, under `$data_root/`. One definition — the WR-21 lesson.
+#:
+#: `corpus_v2` since S8b, and the old directory is KEPT rather than overwritten. It is the artifact
+#: S6's and S8's committed reports were measured against, and a `measure` run re-derives its figures
+#: from the bytes on disk; overwriting it would turn two green reports into claims about a file that
+#: no longer exists. The name tracks `SHARD_SCHEMA`, so a reader who finds both knows which is
+#: which without opening a manifest.
 SHARD_SUBDIR = "shards"
-BUILD_DIR = "corpus_v1"
+BUILD_DIR = "corpus_v2"
 
 
 @dataclass
