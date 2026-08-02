@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Any, Final, Iterator, Sequence
 
 from scmd.common.ids import sha256_file
-from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, SHARD_SCHEMA, VOCAB_SIZES, out_dim)
+from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, NAME_LP, SHARD_SCHEMA,
+                                 VOCAB_SIZES, out_dim)
 
 #: One row per example, so a reader can slice without parsing anything.
 ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "dep_index")
@@ -54,6 +55,11 @@ class ShardGeometry:
     ly: int = LY
     k_max: int = K_MAX
     d_max: int = D_MAX
+    #: The part of `lp` reserved for a slot's randomised name (S8b). The arrays hold each premise's
+    #: REST — everything after the name — truncated to `lp - name_lp`, because the name is drawn per
+    #: example and cannot be baked in. A reader that ignored this would see slots that fit `lp` and
+    #: silently assemble ones that do not.
+    name_lp: int = NAME_LP
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -68,6 +74,10 @@ class ShardGeometry:
         for name, v in (("lp", self.lp), ("lt", self.lt), ("ly", self.ly), ("k_max", self.k_max)):
             if v <= 0:
                 raise ShardError(f"{name} must be positive, got {v}")
+        if not 0 < self.name_lp < self.lp:
+            raise ShardError(
+                f"name_lp {self.name_lp} must leave room inside lp {self.lp}: a slot is "
+                "`<name><rest>` and both halves have to fit")
 
     def assert_current(self) -> None:
         """Refuse a shard built for a different budget than this checkout's.
@@ -76,7 +86,7 @@ class ShardGeometry:
         version check would have passed and a reader would have taken 32 tokens of a 64-token slot.
         """
         want = ShardGeometry(vocab_size=self.vocab_size)
-        for k in ("lp", "lt", "ly", "k_max", "d_max"):
+        for k in ("lp", "lt", "ly", "k_max", "d_max", "name_lp"):
             if getattr(self, k) != getattr(want, k):
                 raise ShardError(
                     f"shard was built with {k}={getattr(self, k)} and this checkout has "
@@ -144,8 +154,13 @@ class Example:
         if len(self.premises) != len(self.deps):
             raise ShardError(f"{self.decl}: {len(self.premises)} rendered vs {len(self.deps)} deps")
         for i, p in enumerate(self.premises):
-            if len(p) > geom.lp:
-                raise ShardError(f"{self.decl}: premise {i} is {len(p)} tokens, Lp is {geom.lp}")
+            # The REST, not the whole slot: the name is prepended per example at assembly, and its
+            # budget is `name_lp`. Checking against `lp` here would pass a rest that cannot fit a
+            # name beside it — a slot silently truncated one layer down, at every epoch.
+            if len(p) > geom.lp - geom.name_lp:
+                raise ShardError(f"{self.decl}: premise {i} rest is {len(p)} tokens, and Lp "
+                                 f"{geom.lp} minus the name budget {geom.name_lp} is "
+                                 f"{geom.lp - geom.name_lp}")
         v = geom.vocab_size
         for j in self.proof:
             if j >= v + geom.k_max:

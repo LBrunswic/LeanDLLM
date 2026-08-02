@@ -19,7 +19,7 @@ import pytest
 from scmd.data.cli import measure_dir, premise_universe
 from scmd.data.dataset import GOLDEN_EPOCH, GOLDEN_INDICES, GOLDEN_SEED, golden_batch
 from scmd.data.distractors import PremisePools
-from scmd.data.premise import SOURCE, render_premise
+from scmd.data.premise import SOURCE, premise_rest
 from scmd.data.shard import ShardReader
 from scmd.lean.corpus import ARTIFACT_DIRS
 
@@ -48,7 +48,7 @@ def built(host_cfg, artifact_sha):
     artifact_sha(shard / "manifest.json")  # records/deps are attested by `corpus_paths`'s hashes
 
     types, _ = premise_universe(records, deps)
-    text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
+    text = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
             for n, (pp, src) in types.items()}
     from scmd.data.cli import _modules_of
     pools = PremisePools.build(_modules_of(records, set(text)))
@@ -59,7 +59,9 @@ def built(host_cfg, artifact_sha):
     hard = {}
     if hard_path.is_file():
         hard = json.loads(hard_path.read_text(encoding="utf-8")).get("lists", {})
-    return reader, pools, build_slot_tokens(text, tok), load_deps(deps), hard
+    from scmd.data.cli import _name_pool
+    return (reader, pools, build_slot_tokens(text, tok), load_deps(deps), hard,
+            _name_pool(host_cfg, tok))
 
 
 def test_the_committed_golden_batch_rebuilds_from_the_shard(built):
@@ -73,9 +75,9 @@ def test_the_committed_golden_batch_rebuilds_from_the_shard(built):
 
     if not GOLDEN.is_file():
         pytest.fail(f"no {GOLDEN}. Run `make assemble` on this host — S8 commits it.")
-    reader, pools, slot_tokens, deps_by_decl, hard = built
+    reader, pools, slot_tokens, deps_by_decl, hard, names = built
     fresh = golden_batch(reader, pools=pools, slot_tokens=slot_tokens,
-                         deps_by_decl=deps_by_decl, hard_by_decl=hard)
+                         deps_by_decl=deps_by_decl, hard_by_decl=hard, names=names)
     with np.load(GOLDEN, allow_pickle=True) as z:
         for key in ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                     "premise_mask", "k"):

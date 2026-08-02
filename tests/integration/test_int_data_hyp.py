@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from scmd.common.paths import repo_root
-from scmd.data.premise import HYP, render_premise
+from scmd.data.premise import HYP, premise_rest, render_premise
 from scmd.lean.hypo import RUNGS, HypRendering, joint_scope, probe_command, universe_vars
 
 pytestmark = pytest.mark.cpu_int
@@ -110,6 +110,7 @@ def test_every_fixture_rendering_reaches_a_base_slot_through_the_hyp_route(rows)
     never `SOURCE`, whose `_from_source` deletes a leading token and would mangle a binder type."""
     from scmd.data.build import BuildStats, build_examples
     from scmd.data.shard import ShardGeometry
+    from scmd.tok.align import encode_continuation
 
     class Tok:
         vocab_size = 16384
@@ -130,9 +131,13 @@ def test_every_fixture_rendering_reaches_a_base_slot_through_the_hyp_route(rows)
                               geom=ShardGeometry(vocab_size=16384), stats=st, hyp_types=bank))
     assert len(out) == len(rows) == st.n_recovered_via_bank
     assert st.n_unrenderable_premise == 0
+    geom = ShardGeometry(vocab_size=16384)
     for ex, r in zip(out, rows):
         want = render_premise(r["name"], r["hyp_type"], style=HYP)
         got = ex.premises[0]
-        # Slots are budgeted: compare against the same truncation the builder applies.
-        assert got == Tok().encode(want)[:len(got)] and len(got) <= ShardGeometry(16384).lp
-        assert want.startswith(f"{r['name']} : ")
+        # The shard holds the slot's REST: the name is randomised per example and prepended at
+        # assembly (S8b), so the budget the builder applies here is `lp - name_lp`.
+        rest = premise_rest(r["name"], r["hyp_type"], style=HYP)
+        assert got == encode_continuation(Tok(), rest)[:len(got)]
+        assert len(got) <= geom.lp - geom.name_lp
+        assert want == f"{r['name']}{rest}" and want.startswith(f"{r['name']} : ")

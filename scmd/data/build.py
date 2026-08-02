@@ -21,7 +21,7 @@ an example is not emitted, each counted separately because they say different th
     (GAP-M2-001); S7b's `hypo-bank` pass rendered 9,263 of them = 0.9930 [m] as VERIFIED binder
     types, and `build_examples` consults that bank as the fallback — so this drop reason now counts
     only the residue (the 65 `CategoryTheory` universe-metavariable failures, plus any dep of a
-    block built without a bank). A bank-sourced type is routed through `render_premise(style=HYP)`
+    block built without a bank). A bank-sourced type is routed through `premise_rest(style=HYP)`
     and NEVER through `SOURCE`: `_from_source` deletes the leading token up to the first whitespace
     or binder opener, which turns `∀ (a b : ℕ), …` into `(a b : ℕ), …` — the recorded GAP-M2-001
     design decision, pinned by `tests/unit/test_data_build_join.py`.
@@ -43,9 +43,9 @@ from typing import Any, Callable, Iterator, Mapping, Sequence
 
 from scmd.common.ids import corpus_id as _corpus_id
 from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY
-from scmd.data.premise import HYP, SOURCE, render_premise
+from scmd.data.premise import HYP, SOURCE, premise_rest, render_premise
 from scmd.data.shard import Example, Manifest, ShardGeometry
-from scmd.tok.align import canonical_text, dep_occurrences, gold_labels
+from scmd.tok.align import canonical_text, dep_occurrences, encode_continuation, gold_labels
 from scmd.tok.codec import CODEC
 
 #: Where the build writes, under `$data_root/`. One definition — the WR-21 lesson.
@@ -174,14 +174,14 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 rec = types.get(d)
                 if rec is not None:
                     pp, src = rec
-                    text = render_premise(d, pp, style=SOURCE, stmt_source=src)
+                    text = premise_rest(d, pp, style=SOURCE, stmt_source=src)
                 else:
                     # GAP-M2-001's join. A bank type is an ALREADY-RENDERED binder type that Lean
                     # verified re-elaborates to the premise's own type, so it goes through `HYP` —
                     # never through `SOURCE`, whose `_from_source` deletes a leading token and
                     # would mangle it (`∀ (a b : ℕ), …` -> `(a b : ℕ), …`).
                     try:
-                        text = render_premise(d, bank[d], style=HYP)
+                        text = premise_rest(d, bank[d], style=HYP)
                     except ValueError as exc:
                         # A bank row the slot renderer refuses (`⋯`, `✝`, empty) should not exist —
                         # the bank is verified — but if one arrives, the block is dropped for the
@@ -192,14 +192,18 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                         bad_bank_type = True
                         break
                     stats.n_bank_premises += 1
-                toks = list(tokenizer.encode(text))
+                # THE REST, encoded as a CONTINUATION. The slot's name is randomised per example
+                # (S8b) and prepended at assembly, so what is cacheable per premise is everything
+                # after the name — and `encode_continuation` drops the codec's fragment LEAD space,
+                # which belongs to the name rather than to the type.
+                toks = encode_continuation(tokenizer, text)
                 premise_cache[d] = toks
-            if len(toks) > geom.lp:
+            if len(toks) > geom.lp - geom.name_lp:
                 # TRUNCATED, not dropped: §5.2's Lp is a budget and 7.2% of premises exceed it even
                 # at 64 (§5.2's table). Dropping the example would throw away the theorem for a
                 # premise it may not even need in full; counting the truncation is what the F2 gate
                 # is for. `premise.under_lp_frac` is the corpus-wide version of this counter.
-                toks = toks[:geom.lp]
+                toks = toks[:geom.lp - geom.name_lp]
                 stats.n_premise_truncated += 1
             premises.append(toks)
         if bad_bank_type:

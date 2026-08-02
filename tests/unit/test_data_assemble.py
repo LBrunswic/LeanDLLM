@@ -21,6 +21,7 @@ import pytest
 from scmd.common.schemas import K_CHOICES
 from scmd.data.assemble import (Assembled, SlotHistogram, assemble, choose_k, gold_slot_histogram)
 from scmd.data.distractors import DistractorError, PremisePools
+from scmd.data.names import NamePool
 
 V = 1000
 
@@ -33,6 +34,12 @@ def pools(n_modules: int = 30, per_module: int = 12) -> PremisePools:
 POOLS = pools()
 TOKENS = {n: [7, 8, 9] for n in POOLS.universe}
 
+#: A synthetic pool: 128 one-token names, so a slot's tokens are `[name] + rest` and every
+#: assertion below can name which half it is looking at. The real pool is generated and checked in
+#: `test_data_names.py`; here the point is that assembly PREPENDS one, uniformly over slots.
+NAMES = NamePool(names=tuple(f"nm{i}" for i in range(128)),
+                 tokens=tuple((900 + i,) for i in range(128)), seed=0, name_lp=1)
+
 
 def example(decl="Mathlib.M0.thm", deps=("Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2")):
     """A shard example whose proof cites dep 0, then a literal, then dep 1."""
@@ -44,6 +51,7 @@ def build(**kw) -> Assembled:
     kw.setdefault("pools", POOLS)
     kw.setdefault("slot_tokens", TOKENS)
     kw.setdefault("vocab_size", V)
+    kw.setdefault("names", NAMES)
     return assemble(example(), **kw)
 
 
@@ -78,7 +86,7 @@ def test_k_is_raised_rather_than_gold_truncated_when_the_draw_is_too_small():
     """§3's sufficiency guarantee is the one promise the task makes."""
     deps = [f"Mathlib.M5.lemma_{i}" for i in range(10)]
     ex = example(deps=deps)
-    a = assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, k=8)
+    a = assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, k=8)
     assert a.k == 16 and len(a.premises) == 16
     assert len(a.slot_of) == 10
 
@@ -86,7 +94,7 @@ def test_k_is_raised_rather_than_gold_truncated_when_the_draw_is_too_small():
 def test_more_gold_than_K_MAX_is_an_error_and_never_a_silent_drop():
     deps = [f"Mathlib.M5.lemma_{i}" for i in range(12)] * 6
     with pytest.raises(DistractorError, match="exceed K_MAX"):
-        assemble(example(deps=deps), pools=POOLS, slot_tokens=TOKENS, vocab_size=V)
+        assemble(example(deps=deps), pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES)
 
 
 # ── the shuffle and the relabel ──────────────────────────────────────────────────────────────────
@@ -106,8 +114,10 @@ def test_the_proof_points_at_the_slot_the_premise_actually_occupies():
         ptr = [p - V for p in a.proof if p >= V]
         assert ptr == a.slot_of
         for j, slot in enumerate(a.slot_of):
-            # dep j's own token sequence must be the one sitting in that slot
-            assert list(a.premises[slot]) == [100 + j], (i, j, slot)
+            # dep j's own token sequence must be the one sitting in that slot — after the
+            # randomised name the assembler prepends, which is the same shape for every slot.
+            assert list(a.premises[slot])[1:] == [100 + j], (i, j, slot)
+            assert a.premises[slot][0] == NAMES.tokens[NAMES.names.index(a.slot_names[slot])][0]
 
 
 def test_non_pointer_tokens_are_left_alone():
@@ -120,7 +130,8 @@ def test_gold_slots_are_uniform_over_K_conditional_on_K():
     """§7.1: "true dependencies must be uniform over slots". Conditional on K, because a prior that
     only appears at K=8 would average away against 64 slots — and K=8 is where it bites hardest."""
     exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(6000)]
-    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, seed=5)
+    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES,
+                            seed=5)
     for k in K_CHOICES:
         chi2, df = h.chi2(k)
         assert df == k - 1
@@ -133,7 +144,7 @@ def test_the_first_slots_are_not_where_the_gold_lives():
     """The failure the shuffle exists to prevent: before it, dep j sits at slot j for every example
     in the corpus, and the pointer head can be right by counting."""
     exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(2000)]
-    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, seed=9)
+    h = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, seed=9)
     for k in K_CHOICES:
         hist = h.by_k.get(k) or []
         if not sum(hist):
@@ -174,18 +185,26 @@ def test_a_distractor_with_no_tokens_is_an_error_and_never_a_dropped_slot():
     """Skipping it would make the realised K differ from the drawn one, and every arity statistic
     downstream would measure this lookup instead of the sampler."""
     with pytest.raises(DistractorError, match="no token sequence"):
-        assemble(example(), pools=POOLS, slot_tokens={}, vocab_size=V, k=8)
+        assemble(example(), pools=POOLS, slot_tokens={}, vocab_size=V, names=NAMES, k=8)
 
 
 def test_slots_are_truncated_to_lp_when_asked():
+    """`lp` bounds the WHOLE slot — the randomised name plus the premise's rest.
+
+    Since S8b the shard and the lookup hold the rest alone, so truncating there would leave the
+    name unbudgeted and every slot one name longer than `Lp`. The budget is applied after the
+    concatenation, which is why the rest is stored at `lp - name_lp` upstream.
+    """
     toks = {n: list(range(50)) for n in POOLS.universe}
-    a = assemble(example(), pools=POOLS, slot_tokens=toks, vocab_size=V, k=8, lp=16)
+    a = assemble(example(), pools=POOLS, slot_tokens=toks, vocab_size=V, names=NAMES, k=8, lp=16)
     assert all(len(p) <= 16 for p in a.premises)
+    assert all(p[0] in {t[0] for t in NAMES.tokens} for p in a.premises), \
+        "every slot must START with its randomised name, gold and distractor alike"
 
 
 def test_the_histogram_reports_the_k_deviation_and_the_tier_mix():
     exs = [example(decl=f"Mathlib.M0.thm_{i}") for i in range(800)]
-    d = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V,
+    d = gold_slot_histogram(exs, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES,
                             progress=1.0, seed=1).as_dict()
     assert set(d["k_freq"]) == {str(c) for c in K_CHOICES}
     assert d["k_freq_maxdev"] < 0.1
@@ -197,3 +216,49 @@ def test_an_empty_histogram_does_not_divide_by_zero():
     h = SlotHistogram()
     assert h.chi2(8) == (0.0, 0)
     assert h.k_deviation() == 0.0 and h.obs_over_exp_maxdev(8) == 0.0
+
+
+# ── the randomised names ─────────────────────────────────────────────────────────────────────────
+
+def test_gold_and_distractor_slots_draw_their_names_from_the_same_per_example_list():
+    """THE LEAK THIS ORDERING EXISTS TO CLOSE, and it is worse than the one it replaces.
+
+    Randomising names removes the premise↔name association R1 is about. But if gold names came from
+    one process and distractor names from another — say gold baked into the shard at build time and
+    distractors drawn fresh — then the NAME DISTRIBUTION would separate the answer from the
+    decoys, and the pointer head could score without reading a type at all. So the draw is per
+    EXAMPLE and indexed by slot POSITION, decided after the shuffle, and every slot's name comes
+    from the same list whatever tier it holds.
+
+    Asserted distributionally: over many examples, the pool indices landing on gold slots and on
+    distractor slots must both cover the pool rather than partition it.
+    """
+    gold_names: set[str] = set()
+    distractor_names: set[str] = set()
+    for i in range(300):
+        a = build(example_id=i)
+        for slot, (tier, nm) in enumerate(zip(a.tiers, a.slot_names)):
+            (gold_names if tier == "gold" else distractor_names).add(nm)
+    assert gold_names and distractor_names
+    assert gold_names & distractor_names, (
+        "no randomised name is ever used for both a gold and a distractor slot — the name "
+        "distribution separates the answer from the decoys, which is R1 readmitted with a wider "
+        "door than the one randomisation closed")
+
+
+def test_every_slot_carries_a_randomised_name_and_never_the_real_one():
+    for i in range(40):
+        a = build(example_id=i)
+        assert len(a.slot_names) == a.k == len(a.names)
+        assert all(nm for nm in a.slot_names)
+        assert not set(a.slot_names) & set(a.names), "a real premise name reached a slot"
+        assert len(set(a.slot_names)) == a.k, "two slots of one signature share a name"
+
+
+def test_the_slot_names_do_not_change_with_the_epoch():
+    """`[S8b].names_per_epoch = false`. The premise occupying a slot moves with the shuffle; the
+    string labelling that POSITION does not, so C2's repetition argument keeps its meaning."""
+    a = build(example_id=9, epoch=0, k=16)
+    b = build(example_id=9, epoch=41, k=16)
+    assert a.slot_names == b.slot_names
+    assert a.names != b.names, "the shuffle must still move the premises around"

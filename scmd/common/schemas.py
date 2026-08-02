@@ -140,6 +140,14 @@ N_SPECIAL: Final[int] = len(SPECIAL_TOKENS)
 PTR_IN_VOCAB: Final[bool] = False
 
 
+#: How much of `Lp` a slot's randomised NAME may cost (S8b). A slot is `<name><rest>`: the rest is
+#: cached per premise, the name is drawn per example from `scmd.data.names`, and the two are
+#: concatenated at assembly. Splitting the budget at build time is what makes the concatenation
+#: fit `Lp` by construction rather than by truncating a slot after the fact — and 8 is generous,
+#: since a three-word name from the generator's vocabulary costs 3-6 tokens at ms16k.
+NAME_LP: Final[int] = 8
+
+
 def out_dim(vocab_size: int, k_max: int = K_MAX) -> int:
     """The model's output dimension: `[vocab ; pointer]` concatenated (§5.3).
 

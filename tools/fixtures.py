@@ -93,7 +93,7 @@ def _batch_golden() -> bytes:
     from scmd.data.cli import _modules_of, measure_dir, premise_universe
     from scmd.data.dataset import golden_batch
     from scmd.data.distractors import PremisePools
-    from scmd.data.premise import SOURCE, render_premise
+    from scmd.data.premise import SOURCE, premise_rest
     from scmd.data.shard import ShardReader
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.corpus import load_deps
@@ -111,16 +111,19 @@ def _batch_golden() -> bytes:
     from scmd.data.dataset import build_slot_tokens
 
     types, _ = premise_universe(records, deps)
-    text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
-            for n, (pp, src) in types.items()}
-    pools = PremisePools.build(_modules_of(records, set(text)))
+    rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
+             for n, (pp, src) in types.items()}
+    pools = PremisePools.build(_modules_of(records, set(rests)))
     tok = PureTokenizer.from_artifact("ms16k")
     hard_path = measure_dir("assemble", cfg.data_root) / "hard_negatives.json"
     hard = (json.loads(hard_path.read_text(encoding="utf-8")).get("lists", {})
             if hard_path.is_file() else {})
+    from scmd.data.cli import _name_pool
+
     batch = golden_batch(ShardReader(shard), pools=pools,
-                         slot_tokens=build_slot_tokens(text, tok),
-                         deps_by_decl=load_deps(deps), hard_by_decl=hard)
+                         slot_tokens=build_slot_tokens(rests, tok),
+                         deps_by_decl=load_deps(deps), hard_by_decl=hard,
+                         names=_name_pool(cfg, tok))
 
     import numpy as np
     buf = io.BytesIO()

@@ -479,7 +479,7 @@ def cmd_bm25(args: argparse.Namespace) -> int:
     """§7.1's `retrieval-hard` tier: the `k1`/`b` sweep, the gap, and the exclusion postcondition."""
     from scmd.data.bm25 import (Bm25Params, best_cell, bruteforce_max_abs_err, build_index,
                                 discriminability, sweep)
-    from scmd.data.premise import SOURCE, render_premise
+    from scmd.data.premise import SOURCE, premise_rest
 
     cfg, records, deps = _corpus_inputs(args)
     t0 = time.time()
@@ -885,7 +885,7 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     from scmd.data.assemble import gold_slot_histogram
     from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
     from scmd.data.distractors import PremisePools
-    from scmd.data.premise import SOURCE, render_premise
+    from scmd.data.premise import SOURCE, premise_rest
     from scmd.data.shard import ShardReader
     from scmd.tok.corpus import load_deps
 
@@ -896,10 +896,13 @@ def cmd_assemble(args: argparse.Namespace) -> int:
 
     t0 = time.time()
     types, _cited = premise_universe(records, deps_path)
-    premise_text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
-                    for n, (pp, src) in types.items()}
-    module_of = _modules_of(records, set(premise_text))
-    print(f"universe {len(premise_text)} premises", file=sys.stderr, flush=True)
+    # The slot's REST, not the whole slot: since S8b the leading name is randomised per example and
+    # prepended at assembly, so what a lookup can hold per premise is everything after it.
+    premise_rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
+                     for n, (pp, src) in types.items()}
+    premise_text = {n: n + r for n, r in premise_rests.items()}   # BM25 queries read the whole slot
+    module_of = _modules_of(records, set(premise_rests))
+    print(f"universe {len(premise_rests)} premises", file=sys.stderr, flush=True)
 
     pools = PremisePools.build(module_of)
     if args.pure:
@@ -908,7 +911,10 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     else:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
-    slot_tokens = build_slot_tokens(premise_text, tok)
+    slot_tokens = build_slot_tokens(premise_rests, tok)
+    name_pool = _name_pool(cfg, tok, seed=args.seed)
+    print(f"name pool {len(name_pool)} names, widened {name_pool.widened}, "
+          f"max {name_pool.name_lp} tokens", file=sys.stderr, flush=True)
     print(f"slot tokens {len(slot_tokens)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
 
     reader = ShardReader(shard_dir)
@@ -932,7 +938,7 @@ def cmd_assemble(args: argparse.Namespace) -> int:
 
     hists = {}
     for progress in (0.0, 1.0):
-        h = gold_slot_histogram(examples, pools=pools, slot_tokens=slot_tokens,
+        h = gold_slot_histogram(examples, pools=pools, slot_tokens=slot_tokens, names=name_pool,
                                 vocab_size=reader.manifest.geometry.vocab_size,
                                 hard_by_decl=hard_by_decl, progress=progress, seed=args.seed)
         hists[str(progress)] = h.as_dict()
@@ -941,6 +947,7 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     # built after 0..36. The gate names this and it is the one property a dataloader can silently
     # break by threading a stream through a worker.
     ds = ScmdDataset(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_decl,
+                     names=name_pool,
                      hard_by_decl=hard_by_decl, spec=EpochSpec(args.seed, 37))
     alone = [ds[i].names for i in range(200)]
     for e in range(37):
@@ -974,6 +981,26 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     }
     ms = assemble_measurements(detail, _gate_thresholds(args.stage))
     return _emit(ms, detail, out_dir)
+
+
+def _name_pool(cfg: Any, tok: Any, *, size: int = 65536, seed: int = 0) -> Any:
+    """The randomised slot-name pool, built against the REAL public name table.
+
+    Every one of the 488,820 names `import Mathlib` makes reachable is banned, premise and ambient
+    alike — `[S7b].name_collision_max = 0`, whose universe is corrected to the public total because
+    a collision only needs the name to EXIST and the ambient half owns 45.4% of every root name four
+    characters or shorter. Built once per pass, ~1.5 s.
+    """
+    from scmd.data.names import NamePool
+    from scmd.lean.ambient import NameUniverse
+
+    tsv = Path(cfg.data_root) / "lean" / "env_names_v1.tsv"
+    if not tsv.is_file():
+        raise SystemExit(
+            f"no {tsv}. The name pool is checked against the whole public name table, and a pool "
+            "built against nothing would collide silently — run `python -m scmd.lean.cli env-names`.")
+    u = NameUniverse.load(tsv)
+    return NamePool.build(tok, size=size, seed=seed, taken=set(u.modules))
 
 
 def _modules_of(records_path: Path, wanted: set[str]) -> dict[str, str]:

@@ -16,8 +16,9 @@ from __future__ import annotations
 import pytest
 
 from scmd.data.build import BuildStats, build_config_of, build_examples
-from scmd.data.premise import HYP, SEP, SOURCE, render_premise
+from scmd.data.premise import HYP, SEP, SOURCE, premise_rest, render_premise
 from scmd.data.shard import ShardGeometry
+from scmd.tok.align import encode_continuation
 
 
 class FakeTok:
@@ -71,7 +72,10 @@ def test_the_bank_recovers_the_block_and_the_slot_is_the_hyp_rendering():
 
     want = render_premise("Foo.baz", HYP_TYPE, style=HYP)
     assert want == f"Foo.baz{SEP}{HYP_TYPE}"          # the ∀ survives
-    assert out[0].premises[0] == FakeTok().encode(want)
+    # The shard holds the REST — the name is randomised per example and prepended at assembly
+    # (S8b) — so what is stored is the rendering cut at the premise's own name.
+    assert out[0].premises[0] == encode_continuation(
+        FakeTok(), premise_rest("Foo.baz", HYP_TYPE, style=HYP))
     # And the road not taken really does mangle: SOURCE deletes the leading token.
     mangled = render_premise("Foo.baz", "", style=SOURCE, stmt_source=HYP_TYPE)
     assert "∀" not in mangled
@@ -84,9 +88,8 @@ def test_an_s2_record_keeps_precedence_over_the_bank():
                    hyp_types={"Foo.baz": HYP_TYPE})
     assert len(out) == 1
     assert st.n_bank_premises == 0 and st.n_recovered_via_bank == 0
-    want = render_premise("Foo.baz", "Nat -> Nat", style=SOURCE,
-                          stmt_source="theorem baz (n : Nat) : n = n")
-    assert out[0].premises[0] == FakeTok().encode(want)
+    assert out[0].premises[0] == encode_continuation(FakeTok(), premise_rest(
+        "Foo.baz", "Nat -> Nat", style=SOURCE, stmt_source="theorem baz (n : Nat) : n = n"))
 
 
 def test_a_block_mixing_record_and_bank_premises_counts_as_recovered_once():

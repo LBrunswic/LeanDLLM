@@ -6,3 +6,4 @@ Written only by `tools/fixtures.py --accept`; a hand-written row here is a row t
 | date (UTC) | fixture | git | reason |
 |---|---|---|---|
 | 2026-08-02 | `schemas_golden` | `6b15828` | S8b: DISTRACTOR_TIERS 4->3, near_miss withdrawn, SHARD/CONFIG_SCHEMA major bump |
+| 2026-08-02 | `schemas_golden` | `6fe870b` | S8b: NAME_LP reserves the randomised slot name's budget inside Lp |

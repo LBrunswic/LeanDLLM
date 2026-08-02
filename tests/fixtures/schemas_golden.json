@@ -112,6 +112,7 @@
     "tok.span_separable_frac_s5": 1.0
   },
   "METRIC_SCHEMA": 1,
+  "NAME_LP": 8,
   "N_SPECIAL": 8,
   "PAD_ID": 0,
   "PASSK_KS": [

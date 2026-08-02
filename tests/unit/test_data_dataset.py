@@ -17,6 +17,7 @@ import pytest
 from scmd.common.schemas import K_CHOICES, K_MAX
 from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
 from scmd.data.distractors import PremisePools
+from scmd.data.names import NamePool
 
 V = 1000
 PAD = 0
@@ -49,6 +50,12 @@ class FakeReader:
 POOLS = PremisePools.build({f"Mathlib.M{m}.lemma_{i}": f"Mathlib.M{m}"
                             for m in range(30) for i in range(12)})
 TOKENS = {n: [7, 8, 9] for n in POOLS.universe}
+
+#: A synthetic pool: 128 one-token names, so a slot's tokens are `[name] + rest` and every
+#: assertion below can name which half it is looking at. The real pool is generated and checked in
+#: `test_data_names.py`; here the point is that assembly PREPENDS one, uniformly over slots.
+NAMES = NamePool(names=tuple(f"nm{i}" for i in range(128)),
+                 tokens=tuple((900 + i,) for i in range(128)), seed=0, name_lp=1)
 DEPS = {f"Mathlib.M0.thm_{i}": ["Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2"] for i in range(60)}
 
 
@@ -56,6 +63,7 @@ def ds(**kw) -> ScmdDataset:
     kw.setdefault("pools", POOLS)
     kw.setdefault("slot_tokens", TOKENS)
     kw.setdefault("deps_by_decl", DEPS)
+    kw.setdefault("names", NAMES)
     return ScmdDataset(FakeReader(), **kw)
 
 
@@ -93,16 +101,21 @@ def test_the_curriculum_point_is_the_epochs_and_the_last_epoch_is_the_end():
 # ── the pre-built lookup ─────────────────────────────────────────────────────────────────────────
 
 class FakeTok:
+    """Enough of the tokenizer surface for `build_slot_tokens`, which encodes CONTINUATIONS."""
+
     def encode(self, s: str) -> list[int]:
         return [ord(c) % 97 for c in s]
 
+    def encode_codec(self, codec_text: str) -> list[int]:
+        return [ord(c) % 97 for c in codec_text]
+
 
 def test_slot_tokens_cover_the_universe_and_truncate_to_lp():
-    out = build_slot_tokens({"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b",
-                             "Mathlib.M2.lemma_2": "Mathlib.M2.lemma_2 : b <= c"},
-                            FakeTok(), lp=8)
+    out = build_slot_tokens({"Mathlib.M1.lemma_1": " : a <= b",
+                             "Mathlib.M2.lemma_2": " : b <= c"},
+                            FakeTok(), lp=8, name_lp=2)
     assert set(out) == {"Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2"}
-    assert all(len(v) <= 8 for v in out.values())
+    assert all(len(v) <= 6 for v in out.values()), "the rest is budgeted at lp - name_lp"
 
 
 def test_every_slot_key_is_a_name_the_premise_universe_can_render():
@@ -115,7 +128,7 @@ def test_every_slot_key_is_a_name_the_premise_universe_can_render():
     """
     import inspect
     assert "bank" not in inspect.signature(build_slot_tokens).parameters
-    text = {"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b"}
+    text = {"Mathlib.M1.lemma_1": " : a <= b"}
     assert set(build_slot_tokens(text, FakeTok())) == set(text)
 
 
@@ -157,7 +170,7 @@ def test_a_sequence_longer_than_its_budget_is_truncated_not_overflowed():
             return {"decl": f"Mathlib.M0.thm_{i}", "target": list(range(200)),
                     "proof": [5, V + 0, 6, V + 1] * 200, "premises": [[100], [101]]}
 
-    d = ScmdDataset(Long(), pools=POOLS, slot_tokens=TOKENS, deps_by_decl=DEPS)
+    d = ScmdDataset(Long(), pools=POOLS, slot_tokens=TOKENS, deps_by_decl=DEPS, names=NAMES)
     out = collate([d[0]], pad_id=PAD, lp=16, lt=32, ly=48)
     assert out["target"].shape == (1, 32) and out["proof"].shape == (1, 48)
     assert out["target_mask"][0].all() and out["proof_mask"][0].all()

@@ -35,9 +35,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final, Mapping, Sequence
 
-from scmd.common.schemas import K_MAX, LP, LT, LY
+from scmd.common.schemas import K_MAX, LP, LT, LY, NAME_LP
 from scmd.data.assemble import Assembled, assemble
 from scmd.data.distractors import PremisePools, epoch_progress
+from scmd.data.names import NamePool
 
 
 @dataclass
@@ -68,12 +69,14 @@ class ScmdDataset:
     def __init__(self, reader: Any, *, pools: PremisePools,
                  slot_tokens: Mapping[str, Sequence[int]],
                  deps_by_decl: Mapping[str, Sequence[str]],
+                 names: NamePool,
                  hard_by_decl: Mapping[str, Sequence[str]] | None = None,
                  spec: EpochSpec | None = None, ablation: Any = None,
                  lp: int = LP, vocab_size: int | None = None):
         self.reader = reader
         self.pools = pools
         self.slot_tokens = slot_tokens
+        self.names = names
         self.deps_by_decl = deps_by_decl
         self.hard_by_decl = hard_by_decl or {}
         self.spec = spec or EpochSpec()
@@ -91,7 +94,8 @@ class ScmdDataset:
         worker read it — the exact hazard `__getitem__`'s purity exists to remove.
         """
         return ScmdDataset(self.reader, pools=self.pools, slot_tokens=self.slot_tokens,
-                           deps_by_decl=self.deps_by_decl, hard_by_decl=self.hard_by_decl,
+                           deps_by_decl=self.deps_by_decl, names=self.names,
+                           hard_by_decl=self.hard_by_decl,
                            spec=EpochSpec(self.spec.run_seed, n, self.spec.n_epochs),
                            ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size)
 
@@ -107,7 +111,8 @@ class ScmdDataset:
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
                   "premises": e.premises, "deps": list(e.deps)}
         return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
-                        vocab_size=self.vocab_size, hard=self.hard_by_decl.get(decl, ()),
+                        vocab_size=self.vocab_size, names=self.names,
+                        hard=self.hard_by_decl.get(decl, ()),
                         progress=self.spec.progress, seed=self.spec.run_seed,
                         epoch=self.spec.epoch, example_id=i, lp=self.lp)
 
@@ -127,18 +132,27 @@ class ScmdDataset:
         return _D()
 
 
-def build_slot_tokens(premise_text: Mapping[str, str], tokenizer: Any, *,
-                      lp: int = LP) -> dict[str, list[int]]:
-    """Tokenise every possible slot ONCE. The §7 v1.2 amendment, as a function.
+def build_slot_tokens(premise_rests: Mapping[str, str], tokenizer: Any, *,
+                      lp: int = LP, name_lp: int = NAME_LP) -> dict[str, list[int]]:
+    """Tokenise every possible slot's REST ONCE. The §7 v1.2 amendment, as a function.
 
-    Truncation to `lp` happens here rather than per epoch: it is a property of the slot, not of the
-    instance.
+    `premise_rests` maps a premise to `scmd.data.premise.premise_rest(...)` — the slot rendering
+    minus its leading name — because since S8b the name is randomised per example and is prepended
+    at assembly from `scmd.data.names`. Truncation to `lp - name_lp` happens here rather than per
+    epoch: it is a property of the slot, not of the instance, and reserving the name budget at this
+    layer is what makes `name + rest` fit `Lp` by construction.
+
+    Encoding is a CONTINUATION (`scmd.tok.align.encode_continuation`), not a fragment: the codec
+    prepends a LEAD space to a fragment, and here that space belongs to the name.
 
     The `bank` parameter is gone since S8b. It tokenised near-miss mutants from their `slot_text`,
     because a mutant name is in no environment and `premise_text` could not contain it; the tier is
     withdrawn, so every slot key is now an ordinary premise name.
     """
-    return {n: list(tokenizer.encode(t))[:lp] for n, t in premise_text.items()}
+    from scmd.tok.align import encode_continuation
+
+    budget = lp - name_lp
+    return {n: encode_continuation(tokenizer, r)[:budget] for n, r in premise_rests.items()}
 
 
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,

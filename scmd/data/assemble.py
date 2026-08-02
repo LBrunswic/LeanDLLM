@@ -43,6 +43,7 @@ from typing import Any, Final, Mapping, Sequence
 from scmd.common.rng import example_seed, python_random
 from scmd.common.schemas import K_CHOICES, K_MAX
 from scmd.data.distractors import DistractorError, PremisePools, sample_distractors
+from scmd.data.names import NamePool
 
 #: Domain-separated sub-streams. The slot permutation and the `K` draw must not be able to move each
 #: other: a run that changed only the curriculum would otherwise also change every `K`, and two
@@ -74,8 +75,15 @@ class Assembled:
     #: `k` token sequences, in slot order. Empty slots are absent, not padded: padding is the
     #: collate function's job and it needs `k` to know how much.
     premises: list[Sequence[int]]
-    #: slot -> the name occupying it. Gold or distractor; every one a real premise name.
+    #: slot -> the REAL premise occupying it. Never shown to the model since S8b; kept because
+    #: evaluation has to decode a pointer back to a name Lean knows (`render_proof(base_names=…)`)
+    #: and because every per-tier diagnostic is keyed by it.
     names: list[str]
+    #: slot -> the RANDOMISED name the model actually reads, drawn per example from
+    #: `scmd.data.names`. Gold and distractor slots draw from the SAME per-example list, indexed by
+    #: slot position after the shuffle — two draws would let the name distribution itself separate
+    #: gold from distractor, which is a worse leak than the one randomisation closes.
+    slot_names: list[str]
     #: slot -> tier, `"gold"` for a true dependency.
     tiers: list[str]
     #: dep index -> slot. The gather that re-points the proof; kept for diagnostics.
@@ -98,9 +106,9 @@ class Assembled:
 
 
 def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Sequence[int]],
-             vocab_size: int, hard: Sequence[str] = (), progress: float = 0.0, seed: int = 0,
-             epoch: int = 0, example_id: int = 0, k: int | None = None,
-             lp: int | None = None) -> Assembled:
+             vocab_size: int, names: NamePool, hard: Sequence[str] = (), progress: float = 0.0,
+             seed: int = 0, epoch: int = 0, example_id: int = 0, k: int | None = None,
+             lp: int | None = None, corpus_seed: int = 0) -> Assembled:
     """Build the epoch's instance for one shard example. Pure in `(seed, epoch, example_id)`.
 
     `example` is a `scmd.data.shard.Example` or the dict `ShardReader.example` returns plus `deps`.
@@ -109,6 +117,12 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     A DISTRACTOR WITH NO TOKENS IS AN ERROR, NOT A DROPPED SLOT. Silently skipping it would make the
     realised `K` differ from the drawn one, and every arity statistic downstream would be measuring
     the lookup's coverage rather than the sampler.
+
+    `names` IS NOT OPTIONAL, and the reason is a leak rather than a convenience. `slot_tokens` and
+    the shard both hold each premise's REST — everything after the name — because since S8b the name
+    is randomised per example. A default of "no pool" would mean a corpus of nameless slots, and a
+    pool applied to only one kind of slot would mean the name distribution separates gold from
+    distractor. Both are silent, so neither gets a default.
     """
     deps = list(getattr(example, "deps", None) or example["deps"])
     gold_tokens = list(getattr(example, "premises", None) or example["premises"])
@@ -133,7 +147,7 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     d = sample_distractors(decl, deps, k=k, pools=pools, hard=hard, progress=progress,
                            seed=seed, epoch=epoch, example_id=example_id)
 
-    names = list(deps) + list(d.names)
+    real_names = list(deps) + list(d.names)
     tiers = ["gold"] * len(deps) + list(d.tiers)
     tokens: list[Sequence[int]] = list(gold_tokens)
     for nm in d.names:
@@ -143,7 +157,8 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
                 f"{decl}: no token sequence for distractor {nm!r}. Slots are tokenised ONCE per "
                 "run (§7 v1.2); a missing entry would silently shrink K and every arity statistic "
                 "downstream would be measuring this lookup instead of the sampler.")
-        tokens.append(list(toks[:lp]) if lp else list(toks))
+        # The REST only; `lp` is applied after the name is prepended, below.
+        tokens.append(list(toks))
 
     # THE SHUFFLE. Uniform over all `k` slots, in its own derived stream so it cannot be moved by
     # the curriculum or by `K`. §7.1 calls this mandatory: without it the pointer head learns that
@@ -151,12 +166,24 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     perm = list(range(k))
     python_random(example_seed(seed, epoch, example_id * 2 + _PERM_STREAM)).shuffle(perm)
 
+    # THE RANDOMISED NAMES. One draw per example, indexed by slot POSITION — so the name a slot
+    # carries is decided after the shuffle and is independent of whether the slot is gold. Drawing
+    # per tier, or baking gold names into the shard while distractors drew fresh ones, would make
+    # the name distribution a classifier for the answer (`scmd.data.names`, and GAP-M2-003's lesson
+    # arriving from the other side).
+    picks = names.names_for(example_id, k, corpus_seed=corpus_seed)
+    budget = lp or 0
+
     slotted_tokens: list[Sequence[int]] = [()] * k
     slotted_names: list[str] = [""] * k
+    slotted_slot_names: list[str] = [""] * k
     slotted_tiers: list[str] = [""] * k
     for src, dst in enumerate(perm):
-        slotted_tokens[dst] = tokens[src]
-        slotted_names[dst] = names[src]
+        j = picks[dst]
+        toks = list(names.tokens[j]) + list(tokens[src])
+        slotted_tokens[dst] = toks[:budget] if budget else toks
+        slotted_names[dst] = real_names[src]
+        slotted_slot_names[dst] = names.names[j]
         slotted_tiers[dst] = tiers[src]
 
     # dep index j occupied position j before the shuffle, so its slot is `perm[j]`.
@@ -164,7 +191,8 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     repointed = [(vocab_size + slot_of[i - vocab_size]) if i >= vocab_size else i for i in proof]
 
     return Assembled(decl=decl, k=k, target=target, proof=repointed, premises=slotted_tokens,
-                     names=slotted_names, tiers=slotted_tiers, slot_of=slot_of, k_drawn=drawn)
+                     names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
+                     slot_of=slot_of, k_drawn=drawn)
 
 
 # ══ the diagnostics S8 gates on ══════════════════════════════════════════════════════════════════
@@ -246,6 +274,7 @@ class SlotHistogram:
 
 def gold_slot_histogram(examples: Sequence[Any], *, pools: PremisePools,
                         slot_tokens: Mapping[str, Sequence[int]], vocab_size: int,
+                        names: NamePool,
                         hard_by_decl: Mapping[str, Sequence[str]] | None = None,
                         progress: float = 0.0, seed: int = 0,
                         epoch: int = 0) -> SlotHistogram:
@@ -253,7 +282,7 @@ def gold_slot_histogram(examples: Sequence[Any], *, pools: PremisePools,
     h = SlotHistogram()
     for i, ex in enumerate(examples):
         decl = getattr(ex, "decl", None) or ex["decl"]
-        a = assemble(ex, pools=pools, slot_tokens=slot_tokens, vocab_size=vocab_size,
+        a = assemble(ex, pools=pools, slot_tokens=slot_tokens, vocab_size=vocab_size, names=names,
                      hard=(hard_by_decl or {}).get(decl, ()), progress=progress, seed=seed,
                      epoch=epoch, example_id=i)
         h.observe(a)
