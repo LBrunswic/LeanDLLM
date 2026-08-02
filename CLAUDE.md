@@ -61,8 +61,24 @@ checks each `Close by` clause was really satisfied rather than merely claimed.
 built has since been WITHDRAWN by design.** S7 is red on one gate — `nearmiss.per_example` 1.776
 against a pre-registered 3.0 — and that gate measures a construction the project no longer builds.
 
-**Next action: S7b's `paraphrase.py`, once GAP-M2-008 is measured (below). The rendering sub-step
-that blocked it is done and green.**
+**Next action: the maintainer's substrate decision. GAP-M2-008 is MEASURED (2026-08-02) and its
+pre-registered fork clause FIRED.** Gold proofs re-elaborated hypothesis-style in the S3-oracle
+scope (where the same proofs score 1.000): **0.0721** on a 1,500-target stratified sample
+(107/1,485; fixture shakeout 0.0496) against `hyp_gold_elab_frac_min = 0.95`, with the gated
+substrate class alone — universe rigidity — at **0.6633** against 0.01, both committed at
+`b9cdea8` before the harness existed. The rigidity is total for instantiation, not a two-universe
+corner: a slot universe is a rigid parameter distinct from every target universe and every
+concrete level, and the shared-universes diagnostic (printed names kept) recovers **nothing** —
+107/1,485 identical, zero verdict flips — so no naming assembly helps. Two more mechanisms
+measured: a DEF premise bound as a hypothesis is an opaque variable, not the def (112/1,378
+failures); and the bank's root-scope rendering guarantee does not transfer to the header env
+(out-of-closure notation fails to parse). The control arm (real names, proof unmodified, 215
+targets) fails the same way at 85% universe-class, exonerating the harness (its own class:
+0.0155). The full 134k pass was deliberately not run — the protocol conditions it on a clean
+sample. `paraphrase.py` stays unwritten until the substrate is re-decided; substitute-back does
+not face the rigidity (a global constant instantiates freshly per use) but forfeits `paraphrase`
+(R12) — a fork, not a fix. Ledger: `reports/gaps/S7b.json` (GAP-M2-008, `open-measured-at-S7b`);
+artifacts: `$data_root/data/goldhyp_v1/` on node1.
 
 **Every `BASE` slot must carry a TRUE statement, and slot names are randomised (decided
 2026-08-01).** The `near-miss` tier — mutating a real premise into a **false** one — was built,
@@ -152,12 +168,12 @@ and `#check` puts universe levels **on the head** (`Cardinal.{u_1} : …`, no `@
 ordinary constants look absent from the environment. The third is why `n_no_check` is **15**, not 49
 — and 15 of 110,181 is `references/lean/OPEN.md`'s **L-2** answered: the environment does contain them.
 
-**The blocker is now GAP-M2-008**, which is about the substrate and not the rendering: a hypothesis
-cannot be universe-polymorphic, so a target whose proof applies one premise at two universes is not
-expressible. Measure it before building on the substrate — the gold proofs re-elaborated against
-hypothesis-style targets, which also settles `rw` through a hypothesis binder, instance resolution
-through one, and whether GAP-M4-001's occurrence filter can do the substitution. Every piece it
-needs is already committed (`reports/gaps/S7b.json` names them). Ledger: `reports/gaps/S7b.json`.
+**GAP-M2-008 is measured and is now the fork** (`open-measured-at-S7b`, still blocking S7b): the
+substrate question it settles is above, in the Next-action block. The subsidiary questions it was
+also carrying are answered along the way — `rw` does fire through a binder when universes permit
+(the rw/motive class is 0.152, form-sensitivity rather than absence), instance resolution through
+binders is a non-problem at these K (16/1,378), and the occurrence filter held (harness class
+0.0155, none of it substitution into term positions). Ledger: `reports/gaps/S7b.json`.
 
 **GAP-M2-004** (per_example 1.776), **GAP-M2-005** (realised mixture off by 0.2618) and
 **GAP-M2-003** (mutant names 82.9% suffixed) are
