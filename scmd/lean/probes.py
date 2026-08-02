@@ -678,6 +678,168 @@ PROBES: Final[tuple[Probe, ...]] = (
         ),
         observe="counts",
     ),
+
+    # ── K: minted private globals — the GAP-M2-008 fork's candidate substrate ───────────────────
+    #
+    # GAP-M2-008 measured the hypothesis substrate at 0.0721 gold-elaboration, 66x the universe
+    # bound, because a binder freezes its universes as rigid parameters. The candidate that
+    # replaces it emits each slot as a fresh PRIVATE DECLARATION in a prelude before the target —
+    # `private theorem s.{u} : β := @real_name` — with the slot text β unchanged (the soundness
+    # property `paraphrase` needs) and the witness being the bank's own defeq check reused as a
+    # proof. These probes pin which of the measured failure mechanisms that shape dissolves.
+
+    Probe(
+        id="K-a-minted-private-theorem-is-polymorphic",
+        note="minted-globals",
+        asks="Does a Prop premise MINTED as a private theorem (witness: the real lemma) "
+             "instantiate freshly at two universes in one proof?",
+        source=(
+            "private theorem scmd_mint_symm.{sw} : ∀ {α : Sort sw} {a b : α}, a = b → b = a :=\n"
+            "  @Eq.symm\n"
+            "theorem scmd_mint_symm_use (h1 : (1 : Nat) = 1) (h2 : Nat = Nat) :\n"
+            "    ((1 : Nat) = 1) ∧ (Nat = Nat) := ⟨scmd_mint_symm h1, scmd_mint_symm h2⟩"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-a-minted-def-premise-is-polymorphic",
+        note="minted-globals",
+        asks="…and the exact shape `K-hypothesis-universes-are-rigid` fails on, minted instead?",
+        source=(
+            "private noncomputable def scmd_mint_id.{sv} : ∀ {α : Type sv}, α → α := @id\n"
+            "noncomputable def scmd_mint_id_use : (Nat → Nat) × (Type → Type) :=\n"
+            "  (fun n => scmd_mint_id n, fun t => scmd_mint_id t)"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-a-section-variable-is-a-binder-and-as-rigid",
+        note="minted-globals",
+        asks="Is a section `variable` an escape from binder rigidity, or the same binder again?",
+        source=(
+            "universe scmd_vu\n"
+            "section\n"
+            "variable (scmd_var_id : ∀ {α : Type scmd_vu}, α → α)\n"
+            "def scmd_var_use : (Nat → Nat) × (Type → Type) :=\n"
+            "  (fun n => scmd_var_id n, fun t => scmd_var_id t)\n"
+            "end"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-a-minted-def-is-the-def-not-an-opaque-variable",
+        note="minted-globals",
+        asks="Is a def premise minted as a private def defeq-transparent and legal in `simp […]`?",
+        source=(
+            "private noncomputable def scmd_mint_sinh : ℂ → ℂ := Complex.sinh\n"
+            "example : scmd_mint_sinh = Complex.sinh := rfl\n"
+            "example (z : ℂ) : scmd_mint_sinh z = Complex.sinh z := by simp [scmd_mint_sinh]"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-the-minted-name-does-not-reach-the-real-name-in-a-goal",
+        note="minted-globals",
+        asks="With the goal in REAL-name form, does `simp`/`rw` through the minted name make "
+             "progress — at any reducibility?",
+        source=(
+            "private noncomputable def scmd_mint_dir : ℂ → ℂ := Complex.sinh\n"
+            "private noncomputable abbrev scmd_mint_dira : ℂ → ℂ := Complex.sinh\n"
+            "example (z : ℂ) : Complex.sinh z = (Complex.exp z - Complex.exp (-z)) / 2 := by\n"
+            "  simp [Complex.sinh]\n"
+            "example (z : ℂ) : Complex.sinh z = (Complex.exp z - Complex.exp (-z)) / 2 := by\n"
+            "  simp [scmd_mint_dir]\n"
+            "example (z : ℂ) : Complex.sinh z = (Complex.exp z - Complex.exp (-z)) / 2 := by\n"
+            "  simp [scmd_mint_dira]\n"
+            "example : scmd_mint_dir 0 = 0 := by rw [Complex.sinh_zero]"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-a-paraphrase-minted-theorem-carries-the-paraphrase-form",
+        note="minted-globals",
+        asks="Does `rw` through a minted paraphrase use the PARAPHRASE's form, where the real "
+             "lemma's form does not fire?",
+        source=(
+            "private theorem scmd_mint_para : ∀ (n : Nat), n + 1 = Nat.succ n :=\n"
+            "  fun n => (Nat.succ_eq_add_one n).symm\n"
+            "example (n : Nat) (h : 0 < Nat.succ n) : 0 < n + 1 := by\n"
+            "  rw [scmd_mint_para]\n"
+            "  exact h\n"
+            "example (n : Nat) (h : 0 < Nat.succ n) : 0 < n + 1 := by\n"
+            "  rw [Nat.succ_eq_add_one]\n"
+            "  exact h"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-minted-universes-must-be-declared-under-autoimplicit-false",
+        note="minted-globals",
+        asks="Under `autoImplicit false`, must a minted declaration bind its universes, and do "
+             "both binding syntaxes work?",
+        source=(
+            "set_option autoImplicit false\n"
+            "private theorem scmd_mint_bare : ∀ {α : Sort sx} {a b : α}, a = b → b = a := @Eq.symm\n"
+            "private theorem scmd_mint_ann.{sx} : ∀ {α : Sort sx} {a b : α}, a = b → b = a :=\n"
+            "  @Eq.symm\n"
+            "universe sy\n"
+            "private theorem scmd_mint_cmd : ∀ {α : Sort sy} {a b : α}, a = b → b = a := @Eq.symm"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem",
+        note="minted-globals",
+        asks="Which keyword can a minting builder emit without knowing whether the slot is a Prop?",
+        source=(
+            "theorem scmd_mint_nonprop : Nat → Nat := @id\n"
+            "private noncomputable def scmd_mint_propdef : ∀ (n : Nat), n + 1 = Nat.succ n :=\n"
+            "  fun n => (Nat.succ_eq_add_one n).symm\n"
+            "example (n : Nat) (h : 0 < Nat.succ n) : 0 < n + 1 := by\n"
+            "  rw [scmd_mint_propdef]\n"
+            "  exact h\n"
+            "private noncomputable def scmd_mint_nc : Nat := 1"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-a-minted-def-of-class-type-is-not-an-instance",
+        note="minted-globals",
+        asks="Does a class-typed premise keep its instance-ness when minted as a def, and does "
+             "the `instance` keyword restore it?",
+        source=(
+            "structure ScmdMintT where x : Nat\n"
+            "private noncomputable def scmd_mint_i1 : Inhabited ScmdMintT := ⟨⟨0⟩⟩\n"
+            "example : ScmdMintT := default\n"
+            "private instance scmd_mint_i2 : Inhabited ScmdMintT := ⟨⟨0⟩⟩\n"
+            "example : ScmdMintT := default"
+        ),
+        observe="messages",
+    ),
+    Probe(
+        id="K-a-let-slot-in-the-statement-is-simp-unfoldable",
+        note="minted-globals",
+        asks="Is a `let`-bound slot in the STATEMENT unfoldable by `simp only [slot]`, as the "
+             "def-premise error message implies?",
+        source=(
+            "example : let s := Complex.sinh; ∀ z : ℂ, s z = Complex.sinh z := by\n"
+            "  intro s z\n"
+            "  simp only [s]"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="K-a-sixty-four-declaration-minted-prelude-is-warning-free",
+        note="minted-globals",
+        asks="Does a K_MAX = 64 minted prelude plus a target citing one slot elaborate clean — "
+             "with not even the unused-slot warnings binders cost?",
+        source=(
+            "\n".join(f"private theorem scmd_mk{i} : {i} + 0 = {i} := Nat.add_zero {i}"
+                      for i in range(64))
+            + "\ntheorem scmd_mk_target : (5 : Nat) + 0 = 5 := scmd_mk5"
+        ),
+        observe="counts",
+    ),
 )
 
 

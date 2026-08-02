@@ -30,15 +30,16 @@ SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # l
 citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
 `make lean-probes-force`.
 
-**Probe suite last verified green: 2026-08-01T23:04:47Z on `node1`.** At `37cd7f3` (tiers
-unit, lean): **63 passed · 0 failed** — all **36** `tests/integration/test_int_lean_probes.py`
-tests, the 35 probes plus the registry check, alongside `test_lean_kb` and `test_refs_library`;
-`make lean-probes` in the same tree reproduced the committed fixture byte-for-byte
-("unchanged"), so the replies recorded on `hyperlolipop` are pinned by a second host. Recorded
-here with the count and host, not only a session id, because `reports/_raw/` is gitignored and a
-session id is a pointer readable only on the host that ran it (WORK_REVIEW WR-42). Previous green:
-2026-08-01T10:42:36Z on `hyperlolipop` at `eb558067`-dirty — 835 passed, the 23 probe tests then
-collected (`737ce03`'s trailer disclaims that run, which the tree's own raw log records).
+**Probe suite last verified green: 2026-08-02T10:51Z on `node1`.** At `a3ef0d7` plus the
+minted-globals pass (recorded and committed in the same commit, per the no-local-Lean rule):
+**47 passed · 0 failed** — all **47** `tests/integration/test_int_lean_probes.py` tests, the 46
+probes plus the registry check — with `test_lean_kb` 12 passed and `make lean-probes` in the same
+tree reproducing the committed fixture byte-for-byte ("unchanged"); the 35 prior observations are
+byte-identical, the 11 minted-globals observations pure additions. Recorded here with the count and
+host, not only a session id, because `reports/_raw/` is gitignored and a session id is a pointer
+readable only on the host that ran it (WORK_REVIEW WR-42). Previous green: 2026-08-01T23:04:47Z on
+`node1` at `37cd7f3` — 63 passed, the 36 probe tests then collected, pinning `hyperlolipop`'s
+replies from a second host.
 
 ## Notes
 
@@ -50,6 +51,7 @@ collected (`737ce03`'s trailer disclaims that run, which the tree's own raw log 
 | [sufficiency-source-vs-kernel](notes/sufficiency-source-vs-kernel.md) | **R7**, §3's guarantee, R1/R3's reading | `K-print-axioms-is-not-a-constant-closure`, `K-theorem-values-are-opaque-by-default`, `K-elaborator-introduces-unwritten-constants` |
 | [ambient-reach](notes/ambient-reach.md) | §3's `A`; **R3**; `canon.py` | `K-default-simp-set-size`, `K-decide-constant-use` |
 | [hypothesis-style](notes/hypothesis-style.md) | **S7b's substrate** — `paraphrase`, §3's admissibility, R1 | `K-hypothesis-universes-are-rigid`, `K-a-global-premise-is-polymorphic`, `K-mathlib-is-in-scope-so-admissibility-is-not-structural`, `K-an-explicit-class-binder-is-a-local-instance`, `K-sixty-four-unused-binders-are-warnings-only` |
+| [minted-globals](notes/minted-globals.md) | **the GAP-M2-008 fork** — the candidate substrate that replaces binder slots with a minted private prelude | `K-a-minted-private-theorem-is-polymorphic`, `K-a-minted-def-premise-is-polymorphic`, `K-a-section-variable-is-a-binder-and-as-rigid`, `K-a-minted-def-is-the-def-not-an-opaque-variable`, `K-the-minted-name-does-not-reach-the-real-name-in-a-goal`, `K-a-paraphrase-minted-theorem-carries-the-paraphrase-form`, `K-minted-universes-must-be-declared-under-autoimplicit-false`, `K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem`, `K-a-minted-def-of-class-type-is-not-an-instance`, `K-a-let-slot-in-the-statement-is-simp-unfoldable`, `K-a-sixty-four-declaration-minted-prelude-is-warning-free` |
 
 ### E — environment and declarations
 
@@ -75,7 +77,7 @@ collected (`737ce03`'s trailer disclaims that run, which the tree's own raw log 
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
 
-## The ten findings these passes produced
+## The twelve findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe:
 
@@ -118,6 +120,19 @@ Facts nothing in the repo recorded before, each with its probe:
     binders to join the instance set; measured, `(p : Fintype α)` fills `Fintype.card α`'s instance
     argument with `p`. An instance premise in an ordinary slot works, and GAP-M2-008 has one less
     failure mode to bucket (`hypothesis-style`).
+
+11. **Universe rigidity is a property of BINDING, and minting a slot as a fresh private
+    declaration removes it at the source.** The exact shape that fails as a binder — and, probed,
+    fails identically as a section `variable` — elaborates clean as
+    `private theorem s.{u} : β := @real_name`, used at two universes in one proof, with the bank's
+    defeq check reused as the witness; the one-command cost is indistinguishable from the binder
+    telescope at K = 59 (0.903 s against 0.919 s median) and the prelude is quieter
+    (`minted-globals`).
+12. **A minted def premise is the def, but the slot name and the real name stay two simp atoms.**
+    `simp [slot]` is legal and defeq-transparent — the "not a proposition or let-declaration" class
+    dissolves — yet nothing rewrites a REAL-name goal through the slot name at any reducibility
+    (`def` and `abbrev` alike), so goal-side unfolds convert from illegal to directionally failed
+    (`minted-globals`).
 
 Open questions, including the two that could change a shipped behaviour, are in
 [OPEN.md](OPEN.md).

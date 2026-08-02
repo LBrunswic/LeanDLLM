@@ -1,5 +1,5 @@
 {
- "n_probes": 35,
+ "n_probes": 46,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -90,6 +90,101 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "K-a-let-slot-in-the-statement-is-simp-unfoldable": {
+   "messages": [],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-a-minted-def-is-the-def-not-an-opaque-variable": {
+   "messages": [],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-a-minted-def-of-class-type-is-not-an-instance": {
+   "messages": [
+    {
+     "data": "Definition `_private.0.scmd_mint_i1` of class type must be marked with `@[reducible]` or `@[implicit_reducible]`",
+     "pos": {
+      "column": 0,
+      "line": 2
+     },
+     "severity": "warning"
+    },
+    {
+     "data": "failed to synthesize instance of type class\n  Inhabited ScmdMintT\n\nHint: Adding the command `deriving instance Inhabited for ScmdMintT` may allow Lean to derive the missing instance.",
+     "pos": {
+      "column": 23,
+      "line": 3
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "K-a-minted-def-premise-is-polymorphic": {
+   "messages": [],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-a-minted-private-theorem-is-polymorphic": {
+   "messages": [],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem": {
+   "messages": [
+    {
+     "data": "Type mismatch\n  @id\nhas type\n  {α : Sort ?u.4} → α → α\nbut is expected to have type\n  ℕ → ℕ",
+     "pos": {
+      "column": 41,
+      "line": 1
+     },
+     "severity": "error"
+    },
+    {
+     "data": "type of theorem `scmd_mint_nonprop` is not a proposition\n  ℕ → ℕ",
+     "pos": {
+      "column": 0,
+      "line": 1
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "K-a-paraphrase-minted-theorem-carries-the-paraphrase-form": {
+   "messages": [
+    {
+     "data": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  Nat.succ ?n\nin the target expression\n  0 < n + 1\n\nn : ℕ\nh : 0 < n.succ\n⊢ 0 < n + 1",
+     "pos": {
+      "column": 6,
+      "line": 7
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "K-a-section-variable-is-a-binder-and-as-rigid": {
+   "messages": [
+    {
+     "data": "Type mismatch\n  scmd_var_id ?m.10\nhas type\n  ?m.9\nof sort `Type scmd_vu` but is expected to have type\n  Type\nof sort `Type 1`",
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
+  "K-a-sixty-four-declaration-minted-prelude-is-warning-free": {
+   "n_errors": 0,
+   "n_infos": 0,
+   "n_sorries": 0,
+   "n_warnings": 0,
+   "outcome": "clean"
+  },
   "K-an-explicit-class-binder-is-a-local-instance": {
    "messages": [
     {
@@ -154,6 +249,20 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "K-minted-universes-must-be-declared-under-autoimplicit-false": {
+   "messages": [
+    {
+     "data": "unknown universe level `sx`",
+     "pos": {
+      "column": 45,
+      "line": 2
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
+  },
   "K-native-decide-axioms": {
    "messages": [
     {
@@ -194,6 +303,36 @@
    ],
    "n_sorries": 1,
    "outcome": "sorry"
+  },
+  "K-the-minted-name-does-not-reach-the-real-name-in-a-goal": {
+   "messages": [
+    {
+     "data": "`simp` made no progress",
+     "pos": {
+      "column": 2,
+      "line": 6
+     },
+     "severity": "error"
+    },
+    {
+     "data": "`simp` made no progress",
+     "pos": {
+      "column": 2,
+      "line": 8
+     },
+     "severity": "error"
+    },
+    {
+     "data": "Tactic `rewrite` failed: Did not find an occurrence of the pattern\n  Complex.sinh 0\nin the target expression\n  scmd_mint_dir 0 = 0\n\n⊢ scmd_mint_dir 0 = 0",
+     "pos": {
+      "column": 40,
+      "line": 9
+     },
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
   },
   "K-theorem-values-are-opaque-by-default": {
    "messages": [
@@ -506,6 +645,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "fb9488691f2d470773545043836fa533ecd339d02f89b7788caf037c51337d09",
+ "registry_digest": "c5298d46d51b7d97fb6c314ec744a6ef18d616b3b16beda4c3429c55070f30d3",
  "schema": "lean_probes/1"
 }
