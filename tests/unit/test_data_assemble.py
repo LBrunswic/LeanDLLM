@@ -20,7 +20,7 @@ import pytest
 
 from scmd.common.schemas import K_CHOICES
 from scmd.data.assemble import (Assembled, SlotHistogram, assemble, choose_k, gold_slot_histogram)
-from scmd.data.distractors import DistractorError, PremisePools
+from scmd.data.distractors import DistractorError, PremisePools, TierDraw
 from scmd.data.names import NamePool
 
 V = 1000
@@ -265,44 +265,66 @@ def test_the_slot_names_do_not_change_with_the_epoch():
 
 
 # ══ GAP-M2-012: the mixture the corpus ALLOWS, against the one §7.1 asks for ═════════════════════
-def _hist(want: dict, ceiling: dict) -> SlotHistogram:
-    h = SlotHistogram()
-    h.want_by_tier, h.ceiling_by_tier = dict(want), dict(ceiling)
-    return h
+def _draw_with(want: dict, eligible: dict) -> TierDraw:
+    return TierDraw(want=dict(want), eligible=dict(eligible))
 
 
-def test_the_achievable_mixture_is_the_nominal_one_when_every_pool_is_deep():
-    """The control. If supply never binds, "achievable" must BE the nominal mixture — otherwise the
-    new gate is measuring its own arithmetic rather than the sampler."""
-    h = _hist({"random": 100, "sibling": 250, "retrieval_hard": 650},
-              {"random": 100, "sibling": 250, "retrieval_hard": 650})
-    assert h.achievable_mix() == {"random": 0.1, "retrieval_hard": 0.65, "sibling": 0.25}
+def test_the_achievable_allocation_is_the_nominal_one_when_every_pool_is_deep():
+    """The control. If supply never binds, "achievable" must BE what was asked for — otherwise the
+    gate is measuring its own arithmetic rather than the sampler."""
+    d = _draw_with({"random": 10, "sibling": 25, "retrieval_hard": 65},
+                   {"random": 900, "sibling": 900, "retrieval_hard": 900})
+    assert d.achievable(100) == {"random": 10, "sibling": 25, "retrieval_hard": 65}
 
 
-def test_a_short_tier_moves_its_deficit_to_the_HARDER_tier_that_has_room():
+def test_a_short_tier_moves_its_deficit_to_the_HARDER_tier_that_still_has_names():
     """Hand-derived, and it must match `_redistribute`'s rule rather than approximate it.
 
-    1,000 slots asked for as (100, 250, 650). `sibling` can supply only 150, so 100 slots move —
-    hardest-first, into `retrieval_hard`, which has 200 of headroom. Achievable is therefore
-    (0.10, 0.15, 0.75), and a realised mixture equal to it means the sampler did everything the
-    corpus allowed. Padding with `random` instead would give (0.20, 0.15, 0.65), which is the
-    failure `distractors.py` names: the easiest tier absorbing every shortfall.
+    100 slots asked for as (10, 25, 65). The sibling pool offers only 15, so 10 slots move —
+    hardest-first into `retrieval_hard`, which still has 900-65 eligible names spare. Achievable is
+    (10, 15, 75). Padding with `random` instead would give (20, 15, 65), which is the failure
+    `distractors.py` names by name: the easiest tier absorbing every shortfall.
     """
-    h = _hist({"random": 100, "sibling": 250, "retrieval_hard": 650},
-              {"random": 100, "sibling": 150, "retrieval_hard": 850})
-    assert h.achievable_mix() == {"random": 0.1, "retrieval_hard": 0.75, "sibling": 0.15}
+    d = _draw_with({"random": 10, "sibling": 25, "retrieval_hard": 65},
+                   {"random": 900, "sibling": 15, "retrieval_hard": 900})
+    assert d.achievable(100) == {"random": 10, "sibling": 15, "retrieval_hard": 75}
 
 
-def test_the_deficit_stops_at_the_headroom_that_actually_exists():
-    """A deficit larger than the harder tier's headroom spills to the next one, and never invents
-    supply: the achievable mixture must sum to at most 1, and to exactly 1 only when the pools
-    together can fill every slot."""
-    h = _hist({"random": 100, "sibling": 250, "retrieval_hard": 650},
-              {"random": 120, "sibling": 0, "retrieval_hard": 700})
-    got = h.achievable_mix()
-    assert got == {"random": 0.12, "retrieval_hard": 0.7, "sibling": 0.0}
-    assert sum(got.values()) <= 1.0 + 1e-9
-    assert sum(got.values()) < 1.0, "820 of 1000 slots is all these pools hold"
+def test_the_deficit_stops_at_the_names_that_actually_exist():
+    """A deficit larger than the harder tiers' spare eligible names spills to the next tier and
+    then stops. The allocation must never invent a name no pool holds."""
+    d = _draw_with({"random": 10, "sibling": 25, "retrieval_hard": 65},
+                   {"random": 12, "sibling": 0, "retrieval_hard": 70})
+    got = d.achievable(100)
+    assert got == {"random": 12, "sibling": 0, "retrieval_hard": 70}
+    assert sum(got.values()) == 82, "82 of 100 slots is all these pools hold"
+
+
+def test_the_achievable_mixture_is_summed_per_example_and_not_over_corpus_totals():
+    """The bug this gate shipped with, pinned so it cannot come back.
+
+    Two examples. The first has a sibling pool of 5 against a want of 25 and NO hard names spare;
+    the second is the mirror. Corpus-wide, `sibling` supply (5+25) and `hard` spare look ample and
+    a totals-level redistribution reports the full nominal mixture as achievable. Per example
+    neither deficit can move, and the achievable `sibling` share is really 30/200.
+
+    The first cut redistributed over totals and read 0.0392 against a sampler whose `sibling` and
+    `random` fractions matched the model to five decimals — the deficit landing on `retrieval_hard`
+    as an apparent sampler error when it was the corpus all along.
+    """
+    h = SlotHistogram()
+    a = _draw_with({"random": 10, "sibling": 25, "retrieval_hard": 65},
+                   {"random": 900, "sibling": 5, "retrieval_hard": 65})
+    b = _draw_with({"random": 10, "sibling": 25, "retrieval_hard": 65},
+                   {"random": 900, "sibling": 25, "retrieval_hard": 65})
+    for d in (a, b):
+        h.observe(Assembled(decl="x", k=8, target=[], proof=[], premises=[], names=[],
+                            slot_names=[], tiers=[], slot_of=[], tier_want=dict(d.want),
+                            tier_ceiling={t: d.ceiling(t) for t in d.want},
+                            tier_achievable=d.achievable(100)))
+    assert h.achievable_by_tier["sibling"] == 30, "5 from the thin example, 25 from the deep one"
+    assert h.achievable_mix()["sibling"] == 0.15, "30 of 200 slots asked for"
+    assert h.achievable_mix()["retrieval_hard"] == 0.65, "no hard names were spare in either"
 
 
 def test_the_achievable_mixture_is_empty_when_nothing_was_asked_for():

@@ -101,6 +101,9 @@ class Assembled:
     #: not only against the nominal endpoint — GAP-M2-012, where the two differ by 0.0562 on
     #: `sibling` and the difference is a fact about mathlib's module sizes.
     tier_ceiling: dict[str, int] = field(default_factory=dict)
+    #: tier -> the allocation the corpus ALLOWS once this example's own deficit is redistributed
+    #: hardest-first. Per example, because `_redistribute` is per example — see `TierDraw.achievable`.
+    tier_achievable: dict[str, int] = field(default_factory=dict)
 
     @property
     def gold_slots(self) -> list[int]:
@@ -200,7 +203,8 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     return Assembled(decl=decl, k=k, target=target, proof=repointed, premises=slotted_tokens,
                      names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
                      slot_of=slot_of, k_drawn=drawn, tier_want=dict(d.want),
-                     tier_ceiling={t: d.ceiling(t) for t in d.want})
+                     tier_ceiling={t: d.ceiling(t) for t in d.want},
+                     tier_achievable=d.achievable(len(d)))
 
 
 # ══ the diagnostics S8 gates on ══════════════════════════════════════════════════════════════════
@@ -227,6 +231,10 @@ class SlotHistogram:
     #: again would double the pass to learn a number this loop had in hand.
     want_by_tier: dict[str, int] = field(default_factory=dict)
     ceiling_by_tier: dict[str, int] = field(default_factory=dict)
+    #: the per-example achievable allocations, summed. NOT `ceiling_by_tier` redistributed at the
+    #: end: a corpus-wide redistribution credits an example whose siblings ran out with headroom
+    #: that exists only in some other example's hard-negative list.
+    achievable_by_tier: dict[str, int] = field(default_factory=dict)
 
     def observe(self, a: Assembled) -> None:
         self.n_examples += 1
@@ -234,6 +242,8 @@ class SlotHistogram:
             self.want_by_tier[t] = self.want_by_tier.get(t, 0) + w
         for t, c in (a.tier_ceiling or {}).items():
             self.ceiling_by_tier[t] = self.ceiling_by_tier.get(t, 0) + c
+        for t, v in (a.tier_achievable or {}).items():
+            self.achievable_by_tier[t] = self.achievable_by_tier.get(t, 0) + v
         self.k_freq[a.k] = self.k_freq.get(a.k, 0) + 1
         drawn = a.k_drawn or a.k
         self.k_drawn_freq[drawn] = self.k_drawn_freq.get(drawn, 0) + 1
@@ -290,27 +300,23 @@ class SlotHistogram:
         the realised mixture against THIS isolates the sampler, which is the half the project
         controls; `mixture_realised_maxdev` stays reported beside it so the corpus's own shortfall
         stays visible rather than being absorbed into a passing row.
+
+        Summed from PER-EXAMPLE allocations (`TierDraw.achievable`) and not redistributed here.
+        Doing it here — over corpus totals — was the first cut, and it read 0.0392 against a
+        sampler whose `sibling` and `random` fractions matched to five decimals: it left every
+        tier's headroom at zero by construction, so the deficit never moved and the whole of it
+        landed on `retrieval_hard` as an apparent sampler error.
         """
         total = sum(self.want_by_tier.values())
         if not total:
             return {}
-        got = {t: min(self.want_by_tier.get(t, 0), self.ceiling_by_tier.get(t, 0))
-               for t in self.want_by_tier}
-        deficit = total - sum(got.values())
-        # hardest-first, and only into a tier that has headroom left — `_redistribute`'s rule.
-        for t in ("retrieval_hard", "sibling", "random"):
-            if deficit <= 0:
-                break
-            room = self.ceiling_by_tier.get(t, 0) - got.get(t, 0)
-            take = min(deficit, max(0, room))
-            got[t] = got.get(t, 0) + take
-            deficit -= take
-        return {t: round(v / total, 6) for t, v in sorted(got.items())}
+        return {t: round(v / total, 6) for t, v in sorted(self.achievable_by_tier.items())}
 
     def as_dict(self) -> dict[str, Any]:
         return {"n_examples": self.n_examples,
                 "want_by_tier": dict(sorted(self.want_by_tier.items())),
                 "ceiling_by_tier": dict(sorted(self.ceiling_by_tier.items())),
+                "achievable_by_tier": dict(sorted(self.achievable_by_tier.items())),
                 "achievable_mix": self.achievable_mix(),
                 "k_freq": {str(c): self.k_freq.get(c, 0) for c in K_CHOICES},
                 "k_freq_maxdev": round(self.k_deviation(), 6),

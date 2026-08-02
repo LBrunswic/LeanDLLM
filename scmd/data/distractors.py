@@ -299,6 +299,30 @@ class TierDraw:
         """`min(want, eligible)` — the most slots this tier could have been given, this example."""
         return min(self.want.get(tier, 0), self.eligible.get(tier, 0))
 
+    def achievable(self, n: int) -> dict[str, int]:
+        """The allocation the corpus ALLOWS for this example: `[S8b].mixture_vs_achievable_maxdev`.
+
+        PER EXAMPLE, and that is the whole content of this method rather than an implementation
+        detail. Aggregating supply corpus-wide and redistributing once gives a different — and
+        flattering — answer: an example whose siblings ran out is credited with headroom that only
+        exists in some *other* example's hard-negative list. The first cut of this gate did exactly
+        that, and it read 0.0392 against a sampler whose `sibling` and `random` fractions match the
+        model to five decimals. The deficit is a per-example quantity because `_redistribute` is.
+
+        The rule mirrors `_redistribute` exactly: every tier takes `min(want, eligible)`, then the
+        slots still empty go hardest-first to whatever tier still has eligible names left over.
+        """
+        got = {t: self.ceiling(t) for t in self.want}
+        missing = n - sum(got.values())
+        for tier in (RETRIEVAL_HARD, SIBLING, RANDOM):
+            if missing <= 0:
+                break
+            spare = self.eligible.get(tier, 0) - got.get(tier, 0)
+            take = min(missing, max(0, spare))
+            got[tier] = got.get(tier, 0) + take
+            missing -= take
+        return got
+
     def tier_counts(self) -> dict[str, int]:
         out = {t: 0 for t in DISTRACTOR_TIERS}
         for t in self.tiers:
