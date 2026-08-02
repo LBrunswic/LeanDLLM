@@ -30,7 +30,8 @@ out of context.
 
 ### 3. Do not reimplement AFP or Kendall's τ from the name
 
-§9 explicitly warns against it. Transcribe from `references/pdf/2601.15593.pdf` §3, **with the quote
+§9 explicitly warns against it. Transcribe from `references/pdf/2601.15593.pdf` **§5.1** (NOT §3 —
+that is Preliminaries and defines neither; corrected 2026-08-02), **with the quote
 in the docstring**, and test against hand-computed orders.
 
 ---
@@ -98,7 +99,7 @@ pass** (`yu2026revise`) so that a flat curve here is a confirmation rather than 
 | do | don't |
 |---|---|
 | Run the gold oracle before any checkpoint is scored | Treat a low pass@1 as a model result before the oracle is 1.000 |
-| Enforce `n > k` at call time | Emit a naive value into a `pass@k` row |
+| Enforce `n > k` at call time, on a **variance** argument | Emit a naive value into a `pass@k` row, or cite Codex for the `n > k` rule — it says `n ≥ k` |
 | Transcribe AFP/τ with the quote in the docstring | Reimplement from the name |
 | Re-measure `verify_per_s` against the real substrate | Carry the 1–5 s/check estimate forward |
 | Report the admissibility-rejection rate beside pass@k | Assume the substrate made stage 2 unnecessary |

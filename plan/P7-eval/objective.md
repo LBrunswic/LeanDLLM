@@ -19,7 +19,14 @@ module that computes it.
 **Owns** `pass_at_k`, the eval harness, the five §9 ablations, the diagnostics, and the R4 gate
 machinery.
 
-**`pass_at_k(n, c, k)` with `n > k` enforced at call time.** A naive `n = k` value may **only** be
+**`pass_at_k(n, c, k)` with `n > k` enforced at call time — SCMD's rule, not Codex's.** Codex
+requires `n ≥ k` and says unbiasedness holds "with any number of samples n"; the `n = k` case is
+their Eq. (1) degenerating to the Kulal et al. empirical estimate, which the same appendix calls
+unbiased. This project refuses it on a **variance** argument instead: at `n = k` the estimate is 0 or
+1 per problem and says nothing about the sampling distribution, and a pass@32 quoted from it would
+read as a measurement. `[S14].n_gt_k_enforced` is pre-registered and stands; what was corrected
+(2026-08-02) is the justification, which cited Codex for a constraint Codex does not state. A naive
+`n = k` value may **only** be
 emitted through the separately-named `pass_at_k_naive`, and is **labelled in the store** so nothing
 downstream can quote it as unbiased.
 
@@ -38,9 +45,20 @@ env) → optional `RepairLoop` × 4 → record.
 edge cases exact; AFP and Kendall's τ against hand-computed orders; premise precision/recall on
 fixtures.
 
-**AFP and Kendall's τ are transcribed from `references/pdf/2601.15593.pdf` §3 with the quote in the
-docstring.** §9 explicitly warns against reimplementing them from the name — there is more than one
-thing called "average forward progress" and they do not agree.
+**AFP and Kendall's τ are transcribed from `references/pdf/2601.15593.pdf` §5.1, Eq. (6) and (7),
+with the quote in the docstring.** §9 warns against reimplementing them from the name, and the
+warning was better founded than its own wording: **AFP is Average Finalization *Parallelism***, and
+`grep -ic 'forward progress'` over the PDF returns **0** — earlier editions of this document called
+it "average forward progress", a name the paper never uses, and pointed at **§3**, which is the
+paper's Preliminaries and defines neither metric. Both corrected 2026-08-02.
+
+`AFP = n / T_eff` where `T_eff` counts the **distinct** steps that finalize at least one token.
+`τ = (C − D) / (n(n−1)/2)`, comparing token index `i` against finalization step `c_i` — surface
+position against when that position was unmasked, not two trajectories. **The paper states no tie
+handling**, and Eq. (7) is τ-a: parallel finalization guarantees ties, so `C + D < n(n−1)/2` and τ-a
+deflates below 1 whenever AFP > 1. S14 implements Eq. (7) as written and reports a tie-corrected
+variant beside it; the choice is recorded rather than defaulted, because the source does not make
+it.
 
 ---
 

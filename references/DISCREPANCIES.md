@@ -97,10 +97,19 @@ That is n = k = 32. `chen2021codex`, which defines the metric, explicitly reject
 > n ≥ k samples per task (in this paper, we use n = 200 and k ≤ 100) … and calculate the unbiased
 > estimator"
 
-The unbiased estimator needs **n > k**. At n = 64 for k = 32 the budget doubles to ~64,000 checks and
-2–4 hours. Either budget for n > k or state that pass@32 is the naive high-variance form. Since
-kernel checks cost 1–5 s each (vs Codex's cheap unit tests), this is a real cost decision, not a
-footnote.
+At n = 64 for k = 32 the budget doubles to ~64,000 checks and 2–4 hours. Since kernel checks cost
+1–5 s each (vs Codex's cheap unit tests), this is a real cost decision, not a footnote.
+
+**⚠ CORRECTED 2026-08-02 — this entry is where an error entered the repo, and it propagated.** It
+originally concluded "the unbiased estimator needs **n > k**", three lines under its own quote of
+Codex saying `n ≥ k`. That constraint is not in the paper: Appendix A says unbiasedness holds "with
+any number of samples n", classes the `n = k` degenerate case (Kulal et al.'s empirical estimate) as
+unbiased, and Codex's reference implementation evaluates it (`if n - c < k: return 1.0`). What Codex
+calls biased is the plug-in `1 − (1 − p̂)^k`. The claim reached `references/notes/chen2021codex.md`,
+`whitepaper.md` §9 at four sites, and `plan/P7-eval/`. All are repaired; the **operational**
+conclusion — budget n = 64 — stands, restated as the variance argument it always was. The lesson is
+the one this file exists for: an audit entry is prose, and prose that restates a quoted constraint
+can restate it wrong.
 
 ## 6. A3 — the strongest published challenge to C1/C2 is uncited ✅ APPLIED (as a §9 note)
 

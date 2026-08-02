@@ -1484,6 +1484,22 @@ required_measurements = ["passk.bruteforce_agree", "afp.fixture_exact", "tau.fix
 do_not_proceed_if = "`pass_at_k` does not raise when n <= k (`n_gt_k_enforced`)."
 [S14.thresholds]
 bruteforce_agree = 1.0            # exhaustive enumeration for all n <= 12
+# THE THRESHOLD DOES NOT MOVE; ITS JUSTIFICATION IS CORRECTED (2026-08-02). This gate was written
+# believing `chen2021codex` requires `n > k` for the estimator to be unbiased. It does not. The
+# paper says `n >= k` (§2.1), says unbiasedness holds "with any number of samples n" (Appendix A),
+# classes the `n = k` degenerate case — Kulal et al.'s empirical estimate — as unbiased in that same
+# sentence, and evaluates it in its own reference implementation (`if n - c < k: return 1.0`). What
+# Codex calls biased is the plug-in `1 - (1 - p_hat)^k`, "a consistent underestimate".
+#
+# The error entered at `references/DISCREPANCIES.md` §5 and propagated to the note, four sites in
+# whitepaper.md §9, and this phase's plan documents; all are repaired in the commit that added this
+# comment. The gate STAYS TRUE, on SCMD's own grounds rather than on a borrowed one: at `n = k` the
+# estimator returns 0 or 1 per problem and carries no information about the sampling distribution,
+# so a pass@32 quoted from it would read as a measurement and is not one. That is a VARIANCE
+# argument. It is the reason §9 budgets n = 64 for k = 32 at ~64,000 kernel checks, and it survives
+# the correction intact — which is why the threshold is not being touched. Moving a pre-registered
+# bar because its stated reason turned out to be wrong, when the bar is right for a different
+# reason, would be the WR-20 move with extra steps.
 n_gt_k_enforced = true
 
 [S15]

@@ -1281,7 +1281,8 @@ measured at `Lp = 32`, pending S9.)*
 
 **Primary metric: verified pass@k** via `harness.tools.ToolBus` against Lean 4.31.0 — not string match.
 Report pass@1, pass@8, pass@32, using the unbiased estimator of Chen et al. (`chen2021codex`),
-`pass@k = E[1 − C(n−c, k)/C(n, k)]`, which requires **n > k** samples per theorem.
+`pass@k = E[1 − C(n−c, k)/C(n, k)]`. Codex requires only **n ≥ k**; SCMD budgets **n = 64** for
+`k = 32` on a *variance* argument of its own, not a bias one — see the eval-cost paragraph below.
 
 **The baseline that decides the project.** An autoregressive decoder on the *same* premise encoder, same
 parameter count, same data, same wall-clock — three matched comparisons (equal params / equal FLOPs /
@@ -1315,9 +1316,11 @@ reads as architecture and efficiency rather than absolute state of the art.
 - Premise utilisation: precision/recall of pointer emissions against gold dependencies.
 - Robustness curves: pass@1 as a function of K, and of distractor tier mixture.
 - Parallelism/order: Average Finalization Parallelism and Kendall's τ of the unmasking order
-  (`zhong2026parallelism`, which introduces AFP — take the definition from its §3 rather than
-  reimplementing from the name), to see whether the model actually decodes non-sequentially or
-  collapses to left-to-right.
+  (`zhong2026parallelism`, which introduces AFP — take the definition from its **§5.1, Eq. (6) and
+  (7)**, rather than reimplementing from the name; AFP is Average Finalization *Parallelism* and the
+  phrase "average forward progress" occurs nowhere in the paper), to see whether the model actually
+  decodes non-sequentially or collapses to left-to-right. *(v1.2 correction: earlier editions of this
+  line said §3, which is the paper's Preliminaries and defines neither metric.)*
 - Repair yield: pass@1 before vs after each of the 4 REPL-guided repair rounds — this isolates C3.
 
 **The sufficiency ablations, which are honesty checks and not optional.**
@@ -1344,11 +1347,16 @@ R1's ablation can no longer express. §3.1's `automation-only` bucket is likewis
 headline premise-utilisation and reported separately.
 
 Eval cost: pass@32 over ~1,000 held-out theorems at n = k = 32 is ~32,000 kernel checks; at 1–5 s each
-across 24 cores that is 1–2 hours **[d]**, and it runs on CPU concurrently with GPU training. **But the
-unbiased estimator needs n > k** — at n = 64 for k = 32 this doubles to ~64,000 checks and 2–4 hours.
-Codex uses n = 200 for k ≤ 100; kernel checks are far more expensive than unit tests, so budget n = 64
-and accept the residual variance, or report pass@32 explicitly as the naive n = k form. Do not quote an
-unbiased pass@32 computed at n = k. *(v1.2: the 1–5 s/check figure predates the hypothesis-style
+across 24 cores that is 1–2 hours **[d]**, and it runs on CPU concurrently with GPU training. **SCMD
+budgets n = 64 for k = 32 anyway** — this doubles to ~64,000 checks and 2–4 hours. *(v1.2 correction:
+earlier editions justified this as "the unbiased estimator needs n > k". Codex says `n ≥ k` and that
+unbiasedness holds "with any number of samples n"; the `n = k` degenerate case is the Kulal et al.
+empirical estimate the same appendix calls unbiased, and Codex's own reference implementation
+evaluates it. The real objection to `n = k` is **variance**: the estimator returns 0 or 1 per problem
+and carries no information about the sampling distribution.)* Codex uses n = 200 for k ≤ 100; kernel
+checks are far more expensive than unit tests, so n = 64 is where this project buys variance
+reduction and stops. Do not quote a pass@32 computed at n = k as though it were well-sampled — it is
+unbiased and maximally noisy, which is a different complaint and the one that actually applies. *(v1.2: the 1–5 s/check figure predates the hypothesis-style
 substrate — each verification now elaborates a K-binder signature under `import Mathlib` — so the
 per-check cost is re-measured at S15 before this budget is trusted.)*
 
@@ -1518,7 +1526,7 @@ page rather than a search result.
 | *Fast-dLLM* (2505.22618) / *Fast-dLLM v2* (2509.26328) | `wu2025fastdllm`, `wu2025fastdllmv2` | parallel decoding and KV caching; v2 is Diffusion-Proof's AR-adapted base — evidence for "neither from scratch", and the R11 threat |
 | *Training Compute-Optimal LLMs* / Chinchilla (2203.15556) | `hoffmann2022chinchilla` | the ~20 tok/param ratio behind every N in §2.3 — fitted outside this regime |
 | *PaLM* (2204.02311) | `chowdhery2022palm` | definition of MFU used in §2.2 |
-| *Evaluating LLMs Trained on Code* / Codex (2107.03374) | `chen2021codex` | pass@k and its unbiased estimator — §9 needs n > k |
+| *Evaluating LLMs Trained on Code* / Codex (2107.03374) | `chen2021codex` | pass@k and its unbiased estimator (`n ≥ k`); §9 budgets n = 64 for k = 32 on a variance argument of its own |
 | *DeepSeek-Prover-V2* (2504.21801) | `ren2025deepseekproverv2` | AR state of the art on Lean 4 (88.9% MiniF2F) — scale context for §9 |
 | *LeanDojo* (2306.15626, NeurIPS 2023) / ReProver | `yang2023leandojo` | premise retrieval + AR tactic generation — the autoregressive incumbent; `novel_premises` split for §7.3 |
 | *REAL-Prover* (2505.20613) | `xin2025realprover` | premise-conditioned AR prior art; retrieval ablation +1.1 pts ProofNet / +12 FATE-M |

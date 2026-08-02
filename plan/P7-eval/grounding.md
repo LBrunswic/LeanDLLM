@@ -13,8 +13,8 @@
 
 | key | binds | local |
 |---|---|---|
-| `chen2021codex` | §9's pass@k estimator — the definition `bruteforce_agree` checks against, and the source of the "unbiased" claim a naive `n=k` value may not carry | [notes](../../references/notes/chen2021codex.md) · [pdf](../../references/pdf/2107.03374.pdf) |
-| `zhong2026parallelism` | **AFP and Kendall's τ, transcribed from §3 with the quote in the docstring**; §9 explicitly warns against reimplementing from the name. Also **R5**. | [notes](../../references/notes/zhong2026parallelism.md) · [pdf](../../references/pdf/2601.15593.pdf) |
+| `chen2021codex` | §9's pass@k estimator — the definition `bruteforce_agree` checks against. **It requires `n ≥ k`, not `n > k`**: SCMD's `n > k` rule is its own, on a variance argument, and citing this paper for it was an error corrected 2026-08-02. What Codex calls biased is the plug-in `1 − (1 − p̂)^k`. | [notes](../../references/notes/chen2021codex.md) · [pdf](../../references/pdf/2107.03374.pdf) |
+| `zhong2026parallelism` | **AFP and Kendall's τ, transcribed from §5.1 Eq. (6)/(7) with the quote in the docstring** (§3 is Preliminaries — the pointer was wrong until 2026-08-02, as was the name: AFP is Average Finalization *Parallelism*). Eq. (7) is τ-a and the paper states no tie handling. Also **R5**. | [notes](../../references/notes/zhong2026parallelism.md) · [pdf](../../references/pdf/2601.15593.pdf) |
 | `zhu2025premise` | §1.1, §9 — the **43.0%** LeanHammer calibration line, which is an **upper bound, not a realised score**, and whose premises are **kernel-level while ours are source-level** | [notes](../../references/notes/zhu2025premise.md) · [pdf](../../references/pdf/2506.07477.pdf) |
 | `yang2023leandojo` | §7.3's `novel_premises` split, evaluated here | [notes](../../references/notes/yang2023leandojo.md) · [pdf](../../references/pdf/2306.15626.pdf) |
 | `yu2026revise` | **preservation bias** — measured at S10, confirmed here as a flat repair curve | [notes](../../references/notes/yu2026revise.md) · [pdf](../../references/pdf/2606.01026.pdf) |
