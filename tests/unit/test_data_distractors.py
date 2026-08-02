@@ -276,3 +276,57 @@ def test_sample_distractors_fills_exactly_the_slots_gold_leaves():
     for k in (8, 16, 32, 64):
         d = sample_distractors(TARGET, GOLD, k=k, pools=POOLS, hard=HARD, progress=0.5)
         assert len(d) == k - len(GOLD)
+
+
+# ══ GAP-M2-012: the target's own file, and the supply the draw can see ═══════════════════════════
+def test_a_target_that_is_not_drawable_still_resolves_its_own_module():
+    """The defect P4's entry repaired: 108,165 of corpus_v2's 192,836 targets had no file.
+
+    A slot must be renderable, so only the premise universe is DRAWABLE; but `siblings_of` looks up
+    the TARGET's module, and a target no theorem cites is not in that universe. One mapping serving
+    both roles meant the lookup returned `()` and `min_pool` fell straight through to the namespace,
+    so §7.1's "same file" half was unavailable for 56% of the corpus with nothing reporting it.
+    """
+    module_of = {f"Mathlib.M0.lemma_{i}": "Mathlib.M0" for i in range(6)}
+    module_of["Mathlib.M0.uncited_target"] = "Mathlib.M0"       # declared there, cited by no one
+    pools = PremisePools.build(module_of, drawable=[n for n in module_of if "uncited" not in n])
+
+    assert "Mathlib.M0.uncited_target" not in pools.universe, "an uncited target is not drawable"
+    assert pools.module_of["Mathlib.M0.uncited_target"] == "Mathlib.M0", "but it has a file"
+    assert pools.siblings_of("Mathlib.M0.uncited_target") == pools.by_module["Mathlib.M0"]
+    assert "Mathlib.M0.uncited_target" not in pools.by_module["Mathlib.M0"], \
+        "a name that cannot be rendered must never reach a slot, however it was looked up"
+
+
+def test_drawable_defaults_to_every_key_so_old_callers_are_unchanged():
+    """`tools/measure/slot_closure.py` and `tools/fixtures.py` pass a premise universe and nothing
+    else. The repair must be invisible to them, or it is a second behaviour change riding along."""
+    module_of = {f"Mathlib.M{m}.lemma_{i}": f"Mathlib.M{m}" for m in range(3) for i in range(5)}
+    assert PremisePools.build(module_of) == PremisePools.build(module_of, drawable=module_of)
+
+
+def test_the_draw_records_what_it_asked_for_and_what_the_pool_offered():
+    """`mixture_vs_achievable_maxdev` is computed from these two, so they are the measurement.
+
+    Recorded during the draw rather than re-derived afterwards: `random` scans all of `universe`
+    per example, and a second pass to learn the eligible count would double the cost of the
+    corpus-scale pass to recover a number the draw already had in hand.
+    """
+    d = draw(TARGET, GOLD, n=20, weights=ONLY_SIBLING, pools=POOLS, hard=HARD)
+    assert d.want[SIBLING] == 20
+    # M0 holds 12 premises, one of which is the target itself
+    assert d.eligible[SIBLING] == 11
+    assert d.ceiling(SIBLING) == 11, "min(want, eligible) — a rich tier cannot bank credit"
+    assert d.shortfall[SIBLING] == 9
+    assert d.want[SIBLING] - d.shortfall[SIBLING] == d.ceiling(SIBLING)
+
+
+def test_the_ceiling_is_the_demand_when_the_pool_is_deep():
+    """The other side: a tier that can be filled reports its DEMAND as the ceiling, not the pool
+    size. Otherwise every deep tier would look like it was over-supplied and the achievable mixture
+    would exceed 1."""
+    d = draw(TARGET, GOLD, n=4, weights=ONLY_SIBLING, pools=POOLS, hard=HARD)
+    assert d.want[SIBLING] == 4
+    assert d.eligible[SIBLING] == 11
+    assert d.ceiling(SIBLING) == 4
+    assert d.shortfall[SIBLING] == 0

@@ -1136,6 +1136,7 @@ required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.le
                          "premise.under_lp_frac",
                          "assemble.slot_chi2", "assemble.k_freq_maxdev",
                          "assemble.dataloader_ex_per_s", "assemble.tier_mix_maxdev",
+                         "assemble.k_drawn_maxdev", "assemble.mixture_vs_achievable_maxdev",
                          "names.collision_count", "names.suffixed_frac",
                          "names.underscores_mean"]
 do_not_proceed_if = """
@@ -1184,6 +1185,37 @@ slot_obs_over_exp_maxdev = 0.10
 k_freq_maxdev = 0.0041            # 3 sigma binomial at p=0.25, n=100k
 curriculum_sum_tol = 1e-9
 dataloader_ex_per_s_min = 707.4
+
+# ═══ 0 · THE TWO ROWS P4'S ENTRY ADDED, AND WHY NEITHER FAILING ROW MOVED ════════════════════════
+# S8b landed RED on `k_freq_maxdev` (0.012705) and `tier_mix_maxdev` (0.0562), and GAP-M2-011 and
+# GAP-M2-012 both deferred "what should this row read?" to P4's entry, where the arity distribution
+# is pinned anyway. Decided here, BEFORE the pass that measures it, and the decision is to ADD
+# rather than to widen.
+#
+# THE TEST APPLIED, WRITTEN DOWN SO IT CAN BE CHECKED: would this change have been made if the rows
+# had PASSED? For the two keys below, yes — each gates a property the project controls and neither
+# was gated anywhere. For widening `k_freq_maxdev` to admit the sufficiency raise, or re-pointing it
+# at the drawn distribution, or re-weighting `CURRICULUM_END` against measured supply: no, and that
+# is exactly WR-20's move. So both corpus-facing rows keep their bounds and keep their RED. What
+# they say is true and worth saying — at K=64 mathlib cannot supply §7.1's mixture, and §3's
+# sufficiency guarantee makes the realised arity non-uniform — and both are §5.2 questions about
+# `K_MAX` and the endpoint rather than gates to loosen.
+#
+# `k_drawn_maxdev` is the SAMPLER's uniformity, which is what §7.1's `K ~ U{8,16,32,64}` actually
+# claims: measured 0.000545 (0.55 sigma) where the realised figure is 12.88 sigma. Same 3-sigma
+# bound, applied to the quantity that was always the claim. Report-only since S8; gating it costs
+# nothing and catches a biased `random.choice` or seed derivation, which the realised row cannot
+# isolate because the sufficiency raise dominates it.
+k_drawn_maxdev = 0.0041
+# `mixture_vs_achievable_maxdev` caps each tier at what its own pools OFFERED during the draw,
+# moves the deficit hardest-first exactly as `_redistribute` moves it, and asks whether the sampler
+# delivered that. GAP-M2-012 measured the supply: `sibling` ceilings at 0.203288 as shipped against
+# a demand of 0.250196, and the widest legal reading of §7.1's "same file / same namespace" reaches
+# 0.233219 — so `mixture_realised_maxdev = 0.0041` cannot be satisfied by any correct
+# implementation, which makes it a fact about mathlib rather than a gate on us. This row is a gate
+# on us, at the same budget. Supply is measured inside the draw (`_take` returns the eligible count
+# it already computed), so it cannot drift from what the draw actually saw.
+mixture_vs_achievable_maxdev = 0.0041
 
 # ═══ 1 · THE 3-TIER MIXTURE, AND THE GATE GAP-M2-005 HAS BEEN WAITING FOR ════════════════════════
 # `DISTRACTOR_TIERS` goes 4 -> 3: `near_miss` is withdrawn (every BASE slot must carry a TRUE

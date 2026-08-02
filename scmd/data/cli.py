@@ -988,10 +988,18 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     premise_rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
                      for n, (pp, src) in types.items()}
     premise_text = {n: n + r for n, r in premise_rests.items()}   # BM25 queries read the whole slot
-    module_of = _modules_of(records, set(premise_rests))
-    print(f"universe {len(premise_rests)} premises", file=sys.stderr, flush=True)
+    # THE TARGETS' MODULES TOO, and in the SAME pass — `records.jsonl` is 707 MB and a second walk
+    # to learn one column would cost more than the tier it feeds. `siblings_of` looks up the
+    # TARGET's module, and a target no theorem cites is not in the premise universe, so keying the
+    # map on the universe alone left 108,165 of 192,836 targets with no file at all (GAP-M2-012).
+    # `drawable` keeps the DRAW confined to the universe, which is the constraint that made the two
+    # sets look like one: a slot must be renderable, a lookup key need not be.
+    reader = ShardReader(shard_dir)
+    module_of = _modules_of(records, set(premise_rests) | set(reader.decls))
+    print(f"universe {len(premise_rests)} premises, {len(reader.decls)} targets",
+          file=sys.stderr, flush=True)
 
-    pools = PremisePools.build(module_of)
+    pools = PremisePools.build(module_of, drawable=set(premise_rests))
     if args.pure:
         from scmd.tok.pure import PureTokenizer
         tok = PureTokenizer.from_artifact(args.which)
@@ -1004,7 +1012,6 @@ def cmd_assemble(args: argparse.Namespace) -> int:
           f"max {name_pool.name_lp} tokens", file=sys.stderr, flush=True)
     print(f"slot tokens {len(slot_tokens)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
 
-    reader = ShardReader(shard_dir)
     deps_by_decl = load_deps(deps_path)
     n = min(args.examples, len(reader))
     examples = [{**reader.example(i), "deps": list(deps_by_decl.get(reader.decls[i], ()))}
@@ -1289,6 +1296,23 @@ def _mix_dev(h: dict[str, Any]) -> float:
                      for t, w in zip(DISTRACTOR_TIERS, CURRICULUM_END)), 4)
 
 
+def _achv_dev(h: dict[str, Any]) -> float:
+    """Max |realised - achievable|, over `DISTRACTOR_TIERS`. The sampler's own error.
+
+    Falls back to `_mix_dev` when the pass carried no supply figures — an artifact written before
+    the draw recorded them is judged by the only comparison it can support, rather than silently
+    scoring 0.0 and passing a gate it never measured.
+    """
+    from scmd.common.schemas import DISTRACTOR_TIERS
+
+    achievable = h.get("achievable_mix")
+    if not achievable:
+        return _mix_dev(h)
+    got = _mix(h)
+    return round(max(abs(got.get(t, 0.0) - float(achievable.get(t, 0.0)))
+                     for t in DISTRACTOR_TIERS), 4)
+
+
 def _sigma(n: int, p: float = 0.25) -> float:
     """One binomial sigma at `p` over `n` draws. So a deviation can be stated in sigmas of ITS OWN
     sample rather than of the one a threshold was written for."""
@@ -1305,6 +1329,12 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
     #: threshold was pre-registered for it and report-only everywhere else.
     mix_max = (float(gate["mixture_realised_maxdev"])
                if "mixture_realised_maxdev" in gate else None)
+    #: The two rows P4's entry ADDED rather than moved (GAP-M2-011, GAP-M2-012). Both isolate the
+    #: sampler from the corpus, and both carry the SAME 0.0041 the corpus-facing rows carry — the
+    #: point is which quantity the budget is spent on, not how much of it there is.
+    drawn_max = float(gate["k_drawn_maxdev"]) if "k_drawn_maxdev" in gate else None
+    achv_max = (float(gate["mixture_vs_achievable_maxdev"])
+                if "mixture_vs_achievable_maxdev" in gate else None)
 
     def row(key, measured, target, tol, source, ok=None):
         return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
@@ -1351,10 +1381,23 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             "the pre-registered bound decides, but passing a bound computed for a smaller sample is "
             "a weaker statement than 'within 3 sigma' and the two are not the same claim",
             kdev <= kdev_max),
-        row("assemble.k_drawn_maxdev", h1["k_drawn_maxdev"], "—", "report-only",
+        row("assemble.k_drawn_maxdev", h1["k_drawn_maxdev"],
+            drawn_max if drawn_max is not None else "—",
+            "<=" if drawn_max is not None else "report-only",
             f"the same deviation over what `choose_k` DREW, before the sufficiency correction: "
             f"{h1['k_drawn_freq']}. This is the number that measures the sampler, and it is the one "
-            "a bias in `random.choice` or in the seed derivation would move"),
+            "a bias in `random.choice` or in the seed derivation would move. "
+            + ("GATED at P4's entry (GAP-M2-011). The bound is NOT a new number and NOT a wider "
+               f"one: it is {drawn_max}, the same 3 sigma at p=0.25 that `k_freq_maxdev` carries, "
+               "now also applied to the quantity §7.1's `K ~ U{8,16,32,64}` is actually a claim "
+               "about. The realised row is left gated at its own bound and left RED — widening a "
+               "bar that fired, or swapping the gated row for this one, is the move WR-20 refuses, "
+               "and neither is needed to state the finding. Two rows, two questions: is the "
+               "sampler uniform (here) and does the corpus let the model see a uniform arity "
+               "(there, and it does not)"
+               if drawn_max is not None else
+               "Report-only: this stage's block carries no `k_drawn_maxdev`"),
+            drawn_max is None or float(h1["k_drawn_maxdev"]) <= drawn_max),
         row("assemble.dataloader_ex_per_s", rate, rate_min, ">=",
             (f"a real `DataLoader` with {tp['workers']} workers at batch {tp['batch']}{on}, over "
              f"{tp.get('n_multiproc', 0)} examples. Single-process on the same host is "
@@ -1446,6 +1489,37 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             f"the NAME_LP budget. The mathlib name it replaces costs 7.193 mean — so the slot "
             "surface is SHORTER for the name and the Lp ladder was measured with the budget, not "
             "with the mathlib figure"),
+        row("assemble.mixture_vs_achievable_maxdev", _achv_dev(h1),
+            achv_max if achv_max is not None else "—",
+            "<=" if achv_max is not None else "report-only",
+            f"max |realised - ACHIEVABLE| over the distractor tiers at the curriculum end. "
+            f"Achievable: {h1.get('achievable_mix')}, realised: {_mix(h1)}, nominal "
+            f"{tuple(CURRICULUM_END)}. "
+            + ("ADDED at P4's entry, not substituted (GAP-M2-012). The row above compares the "
+               "realised mixture against §7.1's endpoint and so asks two questions at once: does "
+               "the sampler ask for the right mixture, and can mathlib answer? The second is "
+               "measured and the answer is no — the `sibling` tier's supply ceiling is 0.203288 "
+               "as shipped against a demand of 0.250196, and the widest legal reading of \"same "
+               "file / same namespace\" reaches only 0.233219, so no correct implementation can "
+               "satisfy that bound. This row caps each tier at what its own pools offered, moves "
+               "the deficit hardest-first exactly as `_redistribute` moves it, and asks whether "
+               "the sampler delivered it. A firing HERE is ours. The row above stays gated, stays "
+               "RED, and stays the record that the corpus cannot supply §7.1's mixture at K=64 — "
+               "which is a §5.2 question about `K_MAX` and the endpoint, not a gate to widen. "
+               "Supply is measured in the draw itself, not re-derived: `_take` returns the "
+               "eligible count it already computed"
+               if achv_max is not None else
+               "Report-only: this stage's block carries no `mixture_vs_achievable_maxdev`"),
+            achv_max is None or _achv_dev(h1) <= achv_max),
+        row("assemble.tier_supply_ceiling", json.dumps(h1.get("achievable_mix") or {}), "—",
+            "report-only",
+            f"the mixture the corpus ALLOWS, over {sum((h1.get('want_by_tier') or {}).values())} "
+            f"distractor slots asked for. Per tier, asked vs suppliable: "
+            f"{ {t: [ (h1.get('want_by_tier') or {}).get(t), (h1.get('ceiling_by_tier') or {}).get(t) ] for t in DISTRACTOR_TIERS} }. "
+            "`min(want, eligible)` summed over the corpus, eligible measured at the moment of each "
+            "draw and therefore net of the harder tiers banned before it — so this is what the "
+            "pools could really have given, not an upper bound computed in isolation. "
+            "`tools/measure/sibling_supply.py` re-derives the same quantity independently"),
         row("assemble.tier_mix_start", json.dumps(h0["tier_mix"]), "—", "report-only",
             f"realised tier mixture at progress 0.0, against §7.1's nominal "
             f"{tuple(CURRICULUM_START)} over the distractor slots. `gold` is the true dependencies "

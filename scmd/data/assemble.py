@@ -94,6 +94,13 @@ class Assembled:
     #: a fact about mathlib's dependency tail, not about `choose_k`. Measured at seed 0 over 160,654
     #: examples: the drawn distribution is 0.32 sigma from uniform and the realised one 3.58.
     k_drawn: int = 0
+    #: tier -> slots the curriculum ASKED for, before any pool was consulted.
+    tier_want: dict[str, int] = field(default_factory=dict)
+    #: tier -> `min(want, eligible)`, the most this example's pools could have supplied. The pair is
+    #: carried up so the report can state the mixture's deviation against what the CORPUS allows and
+    #: not only against the nominal endpoint — GAP-M2-012, where the two differ by 0.0562 on
+    #: `sibling` and the difference is a fact about mathlib's module sizes.
+    tier_ceiling: dict[str, int] = field(default_factory=dict)
 
     @property
     def gold_slots(self) -> list[int]:
@@ -192,7 +199,8 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
 
     return Assembled(decl=decl, k=k, target=target, proof=repointed, premises=slotted_tokens,
                      names=slotted_names, slot_names=slotted_slot_names, tiers=slotted_tiers,
-                     slot_of=slot_of, k_drawn=drawn)
+                     slot_of=slot_of, k_drawn=drawn, tier_want=dict(d.want),
+                     tier_ceiling={t: d.ceiling(t) for t in d.want})
 
 
 # ══ the diagnostics S8 gates on ══════════════════════════════════════════════════════════════════
@@ -213,9 +221,19 @@ class SlotHistogram:
     n_k_raised: int = 0
     by_tier: dict[str, int] = field(default_factory=dict)
     n_examples: int = 0
+    #: tier -> slots asked for, and tier -> slots the pools could have supplied. Accumulated here
+    #: rather than measured in a second pass because the eligible count is a by-product of the draw
+    #: the draw already paid for: `random` scans all 100,853 universe names per example, so asking
+    #: again would double the pass to learn a number this loop had in hand.
+    want_by_tier: dict[str, int] = field(default_factory=dict)
+    ceiling_by_tier: dict[str, int] = field(default_factory=dict)
 
     def observe(self, a: Assembled) -> None:
         self.n_examples += 1
+        for t, w in (a.tier_want or {}).items():
+            self.want_by_tier[t] = self.want_by_tier.get(t, 0) + w
+        for t, c in (a.tier_ceiling or {}).items():
+            self.ceiling_by_tier[t] = self.ceiling_by_tier.get(t, 0) + c
         self.k_freq[a.k] = self.k_freq.get(a.k, 0) + 1
         drawn = a.k_drawn or a.k
         self.k_drawn_freq[drawn] = self.k_drawn_freq.get(drawn, 0) + 1
@@ -257,8 +275,43 @@ class SlotHistogram:
         exp = n / len(hist)
         return max(abs(o / exp - 1.0) for o in hist)
 
+    def achievable_mix(self) -> dict[str, float]:
+        """The mixture the corpus ALLOWS, over distractor slots — the nominal, corrected for supply.
+
+        `[S8b].mixture_realised_maxdev` compares the realised mixture against §7.1's endpoint and
+        so asks two questions at once: does the sampler ask for the right mixture, and can mathlib
+        answer? GAP-M2-012 measured the second as no — the `sibling` tier's supply ceiling is
+        0.2033 against a demand of 0.2502, and no legal reading of "same file / same namespace"
+        reaches it. A bound that cannot be satisfied by any correct implementation is not a gate on
+        the implementation.
+
+        So the achievable mixture is the nominal one with each tier capped at what its pools could
+        supply, and the deficit moved hardest-first exactly as `_redistribute` moves it. Comparing
+        the realised mixture against THIS isolates the sampler, which is the half the project
+        controls; `mixture_realised_maxdev` stays reported beside it so the corpus's own shortfall
+        stays visible rather than being absorbed into a passing row.
+        """
+        total = sum(self.want_by_tier.values())
+        if not total:
+            return {}
+        got = {t: min(self.want_by_tier.get(t, 0), self.ceiling_by_tier.get(t, 0))
+               for t in self.want_by_tier}
+        deficit = total - sum(got.values())
+        # hardest-first, and only into a tier that has headroom left — `_redistribute`'s rule.
+        for t in ("retrieval_hard", "sibling", "random"):
+            if deficit <= 0:
+                break
+            room = self.ceiling_by_tier.get(t, 0) - got.get(t, 0)
+            take = min(deficit, max(0, room))
+            got[t] = got.get(t, 0) + take
+            deficit -= take
+        return {t: round(v / total, 6) for t, v in sorted(got.items())}
+
     def as_dict(self) -> dict[str, Any]:
         return {"n_examples": self.n_examples,
+                "want_by_tier": dict(sorted(self.want_by_tier.items())),
+                "ceiling_by_tier": dict(sorted(self.ceiling_by_tier.items())),
+                "achievable_mix": self.achievable_mix(),
                 "k_freq": {str(c): self.k_freq.get(c, 0) for c in K_CHOICES},
                 "k_freq_maxdev": round(self.k_deviation(), 6),
                 "k_drawn_freq": {str(c): self.k_drawn_freq.get(c, 0) for c in K_CHOICES},

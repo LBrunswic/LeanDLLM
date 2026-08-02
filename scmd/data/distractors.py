@@ -69,7 +69,7 @@ is a finding about mathlib rather than about the allocator.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Final, Mapping, Sequence
+from typing import Any, Final, Iterable, Mapping, Sequence
 
 from scmd.common.rng import example_seed, python_random
 from scmd.common.schemas import (CURRICULUM_END, CURRICULUM_START, DISTRACTOR_TIERS,
@@ -182,7 +182,10 @@ class PremisePools:
 
     #: every name a `BASE` slot may contain — the premise universe, sorted for determinism.
     universe: tuple[str, ...]
-    #: premise -> the module that declares it. The `sibling` tier's first key.
+    #: name -> the module that declares it. The `sibling` tier's first key, and it is keyed by NAME
+    #: rather than by DRAWABLE name: a target has a module too, and `siblings_of` looks its own
+    #: module up. Keeping the two sets equal is what broke the tier for 56% of corpus_v2 —
+    #: GAP-M2-012, and `build`'s `drawable` argument is the repair.
     module_of: Mapping[str, str]
     #: module -> premises declared there, sorted. Same file, in mathlib's one-module-per-file layout.
     by_module: Mapping[str, tuple[str, ...]]
@@ -196,16 +199,38 @@ class PremisePools:
     #: not by reviving a name that meant something false.
 
     @staticmethod
-    def build(module_of: Mapping[str, str]) -> PremisePools:
+    def build(module_of: Mapping[str, str],
+              *, drawable: Iterable[str] | None = None) -> PremisePools:
+        """`module_of` may name more than can be DRAWN, and `drawable` says which those are.
+
+        THE TWO SETS ARE NOT THE SAME SET, and assuming they were is GAP-M2-012's inner defect.
+        A slot must be renderable, so only the premise universe is drawable; but `siblings_of`
+        looks up the TARGET's module, and a target no theorem cites is not in that universe. With
+        one mapping serving both roles the lookup returned `()` for 108,165 of corpus_v2's 192,836
+        targets, `min_pool` fell through to the namespace, and §7.1's "same file" half was silently
+        unavailable for 56% of the corpus. Measured over the whole corpus with
+        `tools/measure/sibling_supply.py` [m]: examples with NO eligible sibling 16,784 -> 2,885,
+        and the tier's supply ceiling 0.203288 -> 0.222107 against a demand of 0.250196.
+
+        It does not close the gap and it was never going to — no rule reaches 0.250196, the widest
+        legal reading of "same file / same namespace" ceilinging at 0.233219 — and it is NOT
+        monotone: 50,046 examples get a smaller pool, their file being thinner than the namespace
+        they reached by accident, against 40,507 that gain. That is why it is a decision taken at
+        P4's entry with the measurement in hand, and not a patch applied when the gate fired.
+
+        `drawable=None` keeps the old behaviour exactly, which is what every caller that has only
+        a premise universe still wants.
+        """
+        draw = set(module_of) if drawable is None else set(drawable)
         by_mod: dict[str, list[str]] = {}
         by_ns: dict[str, list[str]] = {}
-        for name in sorted(module_of):
-            by_mod.setdefault(module_of[name], []).append(name)
+        for name in sorted(draw):
+            by_mod.setdefault(module_of.get(name, ""), []).append(name)
             ns = name.rpartition(".")[0]
             if ns:
                 by_ns.setdefault(ns, []).append(name)
         return PremisePools(
-            universe=tuple(sorted(module_of)),
+            universe=tuple(sorted(draw)),
             module_of=dict(module_of),
             by_module={k: tuple(v) for k, v in by_mod.items()},
             by_namespace={k: tuple(v) for k, v in by_ns.items()})
@@ -247,6 +272,15 @@ class TierDraw:
 
     names: list[str] = field(default_factory=list)
     tiers: list[str] = field(default_factory=list)
+    #: per tier, what the curriculum ASKED for before any pool was consulted. With `shortfall` this
+    #: separates the two questions `[S8b].mixture_realised_maxdev` was conflating: did the sampler
+    #: ask for the nominal mixture (it does, 0.250196 for `sibling` against a nominal 0.25), and
+    #: could the corpus answer (it cannot). GAP-M2-012.
+    want: dict[str, int] = field(default_factory=dict)
+    #: per tier, how many names the pool offered that were not already banned — the SUPPLY, measured
+    #: at the moment of the draw and therefore net of the harder tiers taken before it. `min(want,
+    #: eligible)` summed over the corpus is the ceiling the realised mixture is judged against.
+    eligible: dict[str, int] = field(default_factory=dict)
     #: NO `texts` FIELD SINCE S8b — it carried the near-miss mutants' slot text, because a mutant
     #: name is in no environment. Every slot is now an ordinary premise name that `premise_text`
     #: can render, so a draw returns names and nothing else.
@@ -257,7 +291,13 @@ class TierDraw:
 
     def as_dict(self) -> dict[str, Any]:
         return {"n": len(self.names), "tiers": dict(self.tier_counts()),
-                "shortfall": dict(sorted(self.shortfall.items()))}
+                "shortfall": dict(sorted(self.shortfall.items())),
+                "want": dict(sorted(self.want.items())),
+                "eligible": dict(sorted(self.eligible.items()))}
+
+    def ceiling(self, tier: str) -> int:
+        """`min(want, eligible)` — the most slots this tier could have been given, this example."""
+        return min(self.want.get(tier, 0), self.eligible.get(tier, 0))
 
     def tier_counts(self) -> dict[str, int]:
         out = {t: 0 for t in DISTRACTOR_TIERS}
@@ -266,19 +306,25 @@ class TierDraw:
         return out
 
 
-def _take(pool: Sequence[str], k: int, *, banned: set[str], rng: Any) -> list[str]:
-    """`k` distinct names from `pool`, none of them banned. Reservoir-free, order-independent.
+def _take(pool: Sequence[str], k: int, *, banned: set[str],
+          rng: Any) -> tuple[list[str], int]:
+    """`(k distinct names from `pool` that are not banned, how many were eligible)`.
 
     Sampling WITHOUT replacement from the eligible subset rather than rejection-sampling the whole
     pool: a target whose module is mostly its own dependencies would otherwise loop for a long time
     and, on a small pool, could fail to terminate at all.
+
+    The eligible COUNT rides back with the names because it is the supply half of GAP-M2-012 and
+    the scan that produces it is the expensive one — `random` walks the whole 100,853-name universe
+    per example, so measuring supply in a second pass would double the pass's cost to learn a
+    number this loop already knows.
     """
     eligible = [p for p in pool if p not in banned]
     if not eligible:
-        return []
+        return [], 0
     if k >= len(eligible):
-        return list(eligible)
-    return rng.sample(eligible, k)
+        return list(eligible), len(eligible)
+    return rng.sample(eligible, k), len(eligible)
 
 
 def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
@@ -298,7 +344,7 @@ def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
     rng = python_random(example_seed(seed, epoch, example_id))
     banned = {target, *gold}
     counts = tier_counts(n, weights, rng)
-    got = TierDraw()
+    got = TierDraw(want=dict(counts))
 
     def add(tier: str, names: Sequence[str]) -> int:
         """Fill slots with `names`, skipping any already taken. Returns how many landed.
@@ -325,19 +371,20 @@ def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
     # weight and its place in the order.
     want = counts[RETRIEVAL_HARD]
     if want:
-        picked = _take(list(hard), want, banned=banned, rng=rng)
+        picked, got.eligible[RETRIEVAL_HARD] = _take(list(hard), want, banned=banned, rng=rng)
         got.shortfall[RETRIEVAL_HARD] = want - add(RETRIEVAL_HARD, picked)
 
     want = counts[SIBLING]
     if want:
-        picked = _take(pools.siblings_of(target), want, banned=banned, rng=rng)
+        picked, got.eligible[SIBLING] = _take(pools.siblings_of(target), want, banned=banned,
+                                              rng=rng)
         got.shortfall[SIBLING] = want - add(SIBLING, picked)
 
     # RANDOM LAST, and it absorbs its own shortfall only. The redistribution below is what fills
     # the rest — see the module docstring on why a short tier is not padded with `random`.
     want = counts[RANDOM]
     if want:
-        picked = _take(pools.universe, want, banned=banned, rng=rng)
+        picked, got.eligible[RANDOM] = _take(pools.universe, want, banned=banned, rng=rng)
         got.shortfall[RANDOM] = want - add(RANDOM, picked)
 
     missing = n - len(got)
@@ -371,7 +418,7 @@ def _redistribute(got: TierDraw, missing: int, *, target: str, banned: set[str],
         pool = (list(hard) if tier == RETRIEVAL_HARD
                 else pools.siblings_of(target) if tier == SIBLING
                 else pools.universe)
-        picked = _take(pool, missing, banned=banned, rng=rng)
+        picked, _n_elig = _take(pool, missing, banned=banned, rng=rng)
         for nm in picked:
             if nm in banned:
                 continue
