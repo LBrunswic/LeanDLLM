@@ -109,3 +109,34 @@ def test_the_sufficiency_row_still_fails_when_it_should():
     bad = {**DETAIL, "n_sufficiency_violations": 3}
     assert rows(bad)["shard.sufficiency_frac"]["verdict"] == "fail"
     assert rows()["shard.sufficiency_frac"]["verdict"] == "pass"
+
+
+# ══ WR-48: a breakdown that exists to explain drops must account for all of them ═════════════════
+def test_the_drop_breakdown_sums_to_the_total_it_states():
+    """S8b added a filter and did not add it to the itemisation, so the row read "Dropped 4,093"
+    and then listed 2,998 — the missing 1,095 being the new filter itself, i.e. the largest single
+    new reason invisible in the sentence whose whole job is to name reasons.
+
+    Checked by parsing the row's own prose rather than by re-adding the counters here, because the
+    defect was never in the arithmetic: every number was correct and one was absent. A test that
+    recomputed the sum from `detail` would have passed while the string stayed wrong.
+    """
+    import re
+
+    detail = {**DETAIL, "build": {**DETAIL["build"], "n_dropped": 36275 + 1095,
+                                  "n_self_cite": 958, "n_below_target": 137,
+                                  "n_position_impossible_deps": 1107}}
+    rows = {r["key"]: r for r in build_measurements(detail, GATE)}
+    src = rows["shard.n_examples"]["source"]
+
+    stated = int(re.search(r"Dropped ([\d,]+):", src).group(1).replace(",", ""))
+    # every "<n> <reason>" clause after the colon, excluding the parenthetical restatement
+    itemised = [int(x.replace(",", ""))
+                for x in re.findall(r"(?<![(\w])(\d[\d,]*)\s+(?=[a-zA-Z])",
+                                    src.split(":", 1)[1].split("(")[0])]
+    assert stated == 37370
+    assert sum(itemised) == stated, (
+        f"the breakdown itemises {sum(itemised)} of a stated {stated}: {itemised}. A drop reason "
+        "missing from the sentence that exists to list drop reasons is invisible exactly where a "
+        "reader goes to look for it.")
+    assert "position-impossible" in src, "S8b's own filter must appear by name"

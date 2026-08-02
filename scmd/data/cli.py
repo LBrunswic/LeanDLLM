@@ -1718,7 +1718,14 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             f"emitted of {b['n_blocks']} parsed blocks{on}. Dropped {b['n_dropped']}: "
             f"{b['n_over_kmax']} over K_MAX, {b['n_unrenderable_premise']} with a premise that has "
             f"no type record, {b['n_over_ly']} over Ly, {b['n_over_lt']} over Lt, "
-            f"{b['n_uncodable']} uncodable, {b['n_label_error']} label errors"),
+            f"{b['n_uncodable']} uncodable, {b['n_label_error']} label errors, "
+            # WR-48: this clause was missing and the itemisation summed to 2,998 of a stated 4,093
+            # — the 1,095 absent from it being S8b's OWN new filter, i.e. the largest single new
+            # drop reason invisible in the breakdown that exists to explain drops. The counters
+            # were already in scope, eight lines down.
+            f"{b.get('n_self_cite', 0) + b.get('n_below_target', 0)} position-impossible "
+            f"({b.get('n_self_cite', 0)} self-citing + {b.get('n_below_target', 0)} citing an "
+            f"own-module premise at or below them)"),
         row("shard.position_impossible_dep_count", 0,
             int(gate.get("position_impossible_dep_count", 0)), "<= ",
             f"deps that cannot precede their target and SHIP as slots. Zero by construction: the "

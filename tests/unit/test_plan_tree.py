@@ -105,3 +105,71 @@ def test_every_pre_registered_stage_is_claimed_by_exactly_one_phase():
     )
     doubled = {s: p for s, p in owners.items() if len(p) > 1}
     assert not doubled, f"stages claimed by more than one phase: {doubled}"
+
+
+# ══ WR-50: the tree restates stage state, and `SCOREBOARD.md` is the authority for it ════════════
+#: `| **S8b** | **A** | **BUILT** … RED on two rows … |` — stage, track, state. The state cell is
+#: everything after the second pipe, because it is prose and its shape is deliberately not fixed.
+STATE_ROW = re.compile(r"^\|\s*\*{0,2}(S(?:1[0-8]|[0-9])[bc]?)\*{0,2}\s*\|[^|]*\|(?P<state>[^|]*)\|")
+#: `| S8b | M2 dataset | RED | … |` — `tools/scoreboard.py index` writes it, status in column 3.
+BOARD_ROW = re.compile(r"^\|\s*(S(?:1[0-8]|[0-9])[bc]?)\s*\|[^|]*\|\s*(?P<status>\S+)\s*\|")
+
+
+def _scoreboard() -> dict[str, str]:
+    """stage -> computed status, from the one file `plan/plan.md` names as the authority."""
+    board = REPO / "reports" / "SCOREBOARD.md"
+    out = {}
+    for line in board.read_text(encoding="utf-8").splitlines():
+        if (m := BOARD_ROW.match(line)):
+            out[m.group(1)] = m.group("status")
+    assert len(out) >= 10, f"parsed only {len(out)} rows from SCOREBOARD.md"
+    return out
+
+
+def test_no_plan_document_calls_a_stage_green_that_the_scoreboard_does_not():
+    """The dangerous direction, and the one an executing agent acts on.
+
+    `plan/plan.md` tells whoever executes a stage to read three things, and two of them are prose in
+    this tree; the third is `SCOREBOARD.md`, which the plan's own authority table names as the
+    authority for whether a stage is green. Prose that says green over a computed RED sends an
+    agent into a phase whose dependency never passed — and `green` here is computed precisely so
+    that it cannot be asserted by writing it down.
+    """
+    board = _scoreboard()
+    checked, wrong = 0, []
+    for path in sorted(PLAN.glob("**/*.md")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = STATE_ROW.match(line)
+            if not m or m.group(1) not in board:
+                continue
+            checked += 1
+            state, status = m.group("state"), board[m.group(1)]
+            says_green = re.search(r"\bgreen\b", state) and not re.search(r"\bnot green\b", state)
+            if says_green and status != "green":
+                wrong.append(f"{path.relative_to(REPO)}: {m.group(1)} reads green, "
+                             f"SCOREBOARD computes {status} — '{state.strip()}'")
+    assert checked >= 5, f"only {checked} stage-state rows matched a SCOREBOARD row"
+    assert not wrong, "plan prose contradicts the computed scoreboard:\n  " + "\n  ".join(wrong)
+
+
+def test_a_phase_document_names_the_red_its_own_stage_landed_on():
+    """The completeness direction, on the document `stage-audit` audits the work against.
+
+    S8b is why this exists: it measured two failing rows, `plan/P3-dataset/objective.md` named one
+    of them, and `plan/plan.md`'s index row named neither — so the tree's own summary said "BUILT"
+    for a stage the scoreboard computes RED (WR-50, and WR-46 one level up). A phase's
+    `objective.md` is the acceptance criteria of record, so it is the file held to naming it; the
+    index row is held only to the weaker property above, because it is a one-line summary of a
+    whole phase and cannot carry every row.
+    """
+    board = _scoreboard()
+    missing = []
+    for path in sorted(PLAN.glob("*/objective.md")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = STATE_ROW.match(line)
+            if not m or board.get(m.group(1)) != "RED":
+                continue
+            if not re.search(r"\bRED\b", m.group("state")):
+                missing.append(f"{path.relative_to(REPO)}: {m.group(1)} is RED on SCOREBOARD and "
+                               f"its own phase document does not say so — '{m.group('state').strip()}'")
+    assert not missing, "\n  ".join(missing)
