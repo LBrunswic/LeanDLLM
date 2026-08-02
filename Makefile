@@ -21,7 +21,7 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review report-S8b sync-node1 bootstrap-node1
+        fixtures-review report-S8b s14-gate report-S14 sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -213,6 +213,17 @@ report-S7: ## S7's evidence chain: both passes' measurements, the suite, the rep
 assemble: ## S8: slot uniformity, the K draw, dataloader throughput. ~2 h at full corpus, CPU
 	$(PY) -m scmd.data.cli --pure assemble --stage $(or $(STAGE),S8) \
 	  --examples $(or $(EXAMPLES),160654) -w $(or $(WORKERS),6)
+
+# ── S14 ──────────────────────────────────────────────────────────────────────────────────────────
+# The one stage whose figures are host-independent: no $data_root, no Lean, no GPU. Exhaustive
+# enumeration to n = 12 and six hand-derived decoding orders.
+s14-gate: ## S14: the estimator against brute force, AFP/tau against the committed orders
+	$(PY) -m scmd.eval.cli s14-gate
+
+report-S14: ## S14's evidence chain: the arithmetic pass, the suite, the report
+	$(MAKE) s14-gate
+	$(MAKE) report STAGE=S14 MODULE=M7 TIERS=unit,cpu \
+	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --file measurements.json)
 
 report-S8b: ## S8b's evidence chain: f2 + shards + assemble, the suite, the report (node1)
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
