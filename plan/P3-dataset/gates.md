@@ -162,25 +162,42 @@ afterwards.
 
 ---
 
-## `[S8b]` — pretraining corpus freeze · Track A · **block must land BEFORE the code**
+## `[S8b]` — pretraining corpus freeze · Track A · **block landed before the code**
 
-Not yet in `gates.toml`. The commit that opens the stage adds this block first — the same
-bar-predates-instrument discipline WR-37 verified for `[S7b]`. What it pre-registers:
+In `gates.toml` as of 2026-08-02, ahead of every line of S8b implementation — the same
+bar-predates-instrument discipline WR-37 verified for `[S7b]`. Required tiers `unit, cpu, measure`;
+**no `lean` tier, and its absence is an assertion** — S8b is Lean-free by construction, and
+declaring a tier the stage cannot populate is `[S1]`'s lesson.
 
 | key | role |
 |---|---|
 | `sufficiency_frac` | 1.0, re-measured on `corpus_v2` — unchanged, no exceptions |
 | `leakage_count_max` | 0 on all three splits, re-measured |
-| `mixture_realised` (3σ band) | **gated** against the 3-tier endpoint `[0.10, 0.25, 0.65]` — the re-measure GAP-M2-005 has been waiting for |
-| `name_collision_max` | 0, over the **full 489k universe including the 130,180 ambient names** — S7c's correction to the gate's universe |
-| randomiser suffix-fraction band | around 0.0735 (cited-name morphology) — GAP-M2-003's surviving constraint, with the tell now guarded in both directions |
+| `mixture_realised_maxdev` | **gated at 0.0041** against the 3-tier endpoint `[0.10, 0.25, 0.65]` — the re-measure GAP-M2-005 has been waiting for. Not a new number: it is `k_freq_maxdev`'s 3σ binomial bound at p=0.25, n=100k. |
+| `name_collision_max` | 0. The **universe is specified once, in `[S7b]`** (488,820 public names, including the 130,180 ambient ones — S7c's correction); this block points at it and `test_gates_name_collision_universe.py` enforces that there is exactly one specification. |
+| `names_suffixed_frac` ± tol | 0.0735 ± 0.010, plus `names_underscores_mean` 1.888 ± 0.20 — cited-name morphology, re-derived `[m]` 2026-08-02. GAP-M2-003's surviving constraint, now carrying §9's argument: the inverted ablation pair must differ in memorability alone. |
+| `names_per_epoch` | **`false`** — the declared knob, decided: names are a pure function of `(corpus_id, example_id, slot)` with no epoch term, so C2's repetition argument keeps meaning what §7.2 measured. |
 | `position_impossible_dep_count` | 0 — the 958 self-cites + 135 below-target cites do not ship |
-| `premise_under_lp_frac_min` | 0.90 **on the mixed population** — the arbiter of the GAP-M2-001 bank join, and the `Lp` P4 re-pins against |
+| `premise_under_lp_frac_min` | 0.90 **on the mixed population** — the arbiter of the GAP-M2-001 bank join |
+| `lp_ladder` | `[64, 80, 96, 112, 128]`. **The rule is pre-registered, the value is not**: `lp_resolved` is the smallest rung clearing the bar and lands with the measurement. If no rung clears, the join is REFUSED and `corpus_v2` ships SOURCE-only. |
+| `shard_schema`, `config_schema`, `readers_refuse_v1` | 2, 2, true — the 3-tier major bump stated as a threshold so the report carries it |
 | `slot_chi2_max`, `k_freq_maxdev`, `dataloader_ex_per_s_min` | S8's assembly gates re-measured against `corpus_v2` |
-| per-epoch name re-randomisation | a **declared knob**, decided and recorded in the block's comment — it changes §7.2's repetition argument |
+| `default_draw_filtered`, `slot_text_style` | `false`, `"SOURCE"` — what does not change, pre-registered so it cannot drift |
 
-**`do_not_proceed_if`** inherits S6's and S8's clauses unchanged, and adds: the in-closure filter
-enabled on the default path, or `paraphrase.*` code present — either is Track B scope creep.
+**The mixture gate forces a construction change, and that is the point.** `tier_counts` allocates
+the integer remainder by largest fractional part, which is deterministic and *biased*: at K=8 the
+exact split `(0.5, 1.25, 3.25)` hands the remainder to `random`, over-serving the smallest weight at
+the small arities. Simulated over corpus_v1's real `|gold|` distribution and the real `choose_k`
+stream, allocator only **[d]**: largest-remainder `maxdev 0.0033`, stochastic rounding `0.0004`.
+Largest-remainder would *pass* — with 20% of the budget left for every real corpus effect, i.e. a
+gate measuring its own rounding rule. S8b moves the remainder onto the per-example rng, so
+`E[realised] = nominal` and a firing means a **pool** cannot supply the mixture. S6's `Lp`
+precedent: the threshold does not move, the thing it measures does.
+
+**`do_not_proceed_if`** inherits S6's and S8's clauses, and adds the Track A/Track B boundary with
+two live instruments: `test_the_default_draw_is_unfiltered` and
+`test_paraphrase_py_is_not_written_at_s8b` (`tests/unit/test_gates_s8b_scope.py`). Either firing is
+scope creep into a maintainer decision.
 
 ---
 

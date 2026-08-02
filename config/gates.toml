@@ -1120,6 +1120,199 @@ slot_closure_per_example_report_only = true
 # Mathlib→Mathlib edges are already public).
 slot_closure_visibility_upper_bound_report_only = true
 
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S8b]
+module = "M2"
+title = "Pretraining corpus freeze: corpus_v2 — 3-tier mixture, randomised slot names, the bank join"
+required_tiers = ["unit", "cpu", "measure"]
+# INHERITED ROWS ONLY, deliberately. `names.*` and `shard.position_impossible_dep_count` land in the
+# commits that implement them — the convention `[S7b]` established and states at its own foot: a
+# `required_measurement` naming code that does not exist makes INCOMPLETE the permanent state, which
+# is what `[S1]`'s removed `cpu` tier taught. The THRESHOLDS below are all here now, before any S8b
+# code, which is the half that cannot be repaired afterwards (WR-37).
+required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
+                         "shard.near_dup_frac", "premise.under_lp_frac",
+                         "assemble.slot_chi2", "assemble.k_freq_maxdev",
+                         "assemble.dataloader_ex_per_s"]
+do_not_proceed_if = """
+Any sufficiency violation on `corpus_v2`, even one (`sufficiency_frac`); or any split overlap
+(`leakage_count_max`); or a slot name collides with the public name table (`name_collision_max`);
+or a dependency that cannot precede its target still ships as a slot
+(`position_impossible_dep_count`); or `readers_refuse_v1` is false — a v1 shard read under the
+3-tier schema is a silently reweighted corpus, which is the failure `require_schema` exists to
+prevent.
+
+AND, because this stage is Track A and its whole justification is that it needs none of Track B's
+decisions: the in-closure slot filter enabled on the default path
+(`test_the_default_draw_is_unfiltered`), or `scmd/data/paraphrase.py` present in the tree
+(`test_paraphrase_py_is_not_written_at_s8b`). Either is scope creep into a maintainer decision,
+and either invalidates the reason this stage was allowed to run ahead of the fork.
+"""
+
+[S8b.thresholds]
+# ═══ WHY THIS STAGE EXISTS, IN ONE PARAGRAPH ═════════════════════════════════════════════════════
+# The 2026-08-02 reorganisation (`plan/plan.md`): every decision Track B is stuck on gates
+# VERIFICATION, not PRETRAINING. Pretraining consumes Lean statements as text and elaborates
+# nothing, so slot scope (S7c), the substrate fork (GAP-M2-008) and paraphrase soundness bind the
+# corpus the VERIFIER must accept — the eval and finetuning corpus — and not this one. So the
+# pretraining corpus freezes now, and P4/P5 and the multi-day pilot + matched-AR runs proceed while
+# Track B decides. This block is the bar that freeze has to clear.
+#
+# S8b IS LEAN-FREE BY CONSTRUCTION. Nothing here spawns a REPL: every input (S2's records, deps_v3,
+# the rendered bank, the BM25 pools) is already on disk. That is why `lean` is not a required tier
+# — declaring one this stage cannot populate is `[S1]`'s lesson — and it is also a claim, so the
+# absence of the tier is the assertion.
+
+# ── inherited from [S6], re-measured on corpus_v2, unchanged ─────────────────────────────────────
+# Restated rather than referenced, because a gate that resolves through another stage's block is a
+# gate whose value depends on edits made for another stage's reasons.
+sufficiency_frac = 1.0            # gold_deps subset of BASE, for every emitted example. No exceptions.
+leakage_count_max = 0
+holdout_file_count = 408          # byte-identical to the tokenizer's split, by construction
+near_dup_frac_max = 0.005
+novel_premises_test_frac = 0.05
+novel_premises_test_frac_tol = 0.005
+
+# ── inherited from [S8], re-measured on corpus_v2, unchanged ─────────────────────────────────────
+slot_chi2_df = 63
+slot_chi2_max = 111.9
+slot_obs_over_exp_maxdev = 0.10
+k_freq_maxdev = 0.0041            # 3 sigma binomial at p=0.25, n=100k
+curriculum_sum_tol = 1e-9
+dataloader_ex_per_s_min = 707.4
+
+# ═══ 1 · THE 3-TIER MIXTURE, AND THE GATE GAP-M2-005 HAS BEEN WAITING FOR ════════════════════════
+# `DISTRACTOR_TIERS` goes 4 -> 3: `near_miss` is withdrawn (every BASE slot must carry a TRUE
+# statement — the 2026-08-01 decision, `plan/P3-dataset/objective.md` §S7b). The endpoint is the one
+# pre-registered in `[S7b]` and is restated here because THIS is the block that gates it.
+mixture_endpoint = [0.10, 0.25, 0.65]
+# GATED, where `[S7b].mixture_realised_report_only` and `[S8]`'s `assemble.tier_mix_maxdev` were
+# report-only. 0.0041 is not a new number: it is `k_freq_maxdev`'s bound, 3 sigma binomial at
+# p = 0.25 over a nominal n = 100,000, and the realised pass draws ~4.6M distractor slots, so the
+# bound is generous against its own sample by design — what it has to catch is a STRUCTURAL miss,
+# not sampling noise.
+#
+# THE CONSTRUCTION HAS TO CHANGE TO MEET IT, AND THAT IS THE POINT (S6's `Lp` precedent: the
+# threshold does not move, the thing it measures does). `tier_counts` allocates the integer
+# remainder by LARGEST FRACTIONAL PART, which is deterministic and BIASED: at K=8 an example has
+# ~5 distractor slots and the exact split (0.5, 1.25, 3.25) hands the remainder to `random`, so the
+# smallest weight is systematically over-served at the small arities. Simulated over the real
+# |gold| distribution and the real `choose_k` stream on all 160,654 examples of corpus_v1, allocator
+# only, no pools [d]:
+#     largest-remainder   random .0983  sibling .2533  retrieval_hard .6484   maxdev 0.0033
+#     stochastic rounding random .1003  sibling .2501  retrieval_hard .6496   maxdev 0.0004
+# Largest-remainder would pass — with 20% of the budget left for every real corpus effect, which is
+# a gate measuring its own rounding rule. S8b moves the remainder to STOCHASTIC allocation off the
+# per-example rng (the `rng` argument `tier_counts` already takes and currently deletes, and whose
+# docstring already names the change as a one-liner), which makes E[realised] = nominal exactly and
+# leaves the whole 0.0041 to the question the gate is actually asking: can the corpus supply the
+# mixture? A firing then means a POOL cannot, which is a finding about mathlib and not about us.
+#
+# GAP-M2-005's 0.2618 is superseded here, and its supersession is EVIDENCE, not a pass: it measured
+# a mixture one of whose tiers no longer exists.
+mixture_realised_maxdev = 0.0041
+
+# ═══ 2 · RANDOMISED SLOT NAMES BECOME REAL DATA ══════════════════════════════════════════════════
+# Decided 2026-08-01 and moved here from `paraphrase.py`'s commit because nothing about it needs the
+# fork. Statement names must not be memorisable; only TACTIC names are, being the language's fixed
+# vocabulary. This turns §9's `opaque_names` ablation into the DEFAULT and inverts the informative
+# arm to REAL names — R1 stops being a risk to measure and becomes one the data cannot express.
+#
+# The collision bar is `[S7b]`'s `name_collision_max = 0` — its universe, its two-substrate
+# consequence and its measured root-level breakdown are specified once, there, and are not restated
+# here; `tests/unit/test_gates_name_collision_universe.py` enforces that there is exactly one such
+# specification and that this copy points at it. Zero, over the same 488,820 public names.
+name_collision_max = 0
+# MORPHOLOGY, and why it is gated rather than left to the generator's taste. GAP-M2-003 measured the
+# near-miss bank at 82.9% suffixed against mathlib's cited 7.35% — an 11x gap on one trailing
+# character, a name classifier reaching most of a tier without reading a type. The tier is withdrawn
+# and every slot name is now randomised, so the WITHIN-example version of that tell is
+# unexpressible. What survives is the ablation argument: §9's inverted pair is
+# randomised-names (default) against REAL names (informative arm), and if the two arms differ in
+# surface morphology as well as in memorability then the ablation measures two things at once and
+# R1's number means neither. So the generated distribution has to match the population it replaces.
+#
+# The target is the CITED population's LAST COMPONENT — cited, not declared, because a BASE slot is
+# drawn from what proofs cite (7.35% vs 5.50% suffixed: measuring against `declared` sets the bar
+# 1.85 pp too low); last component, because the randomiser emits UN-DOTTED identifiers (a dotted
+# name is not a legal binder, `T-a-dotted-name-is-not-a-binder`) and 85% of cited names are dotted.
+# Re-derived 2026-08-02 over all 110,181 cited names with `tools/measure/naming_rates.py` [m]:
+# suffixed 0.0735 (8,101), mean underscores in the last component 1.888, uppercase-initial 0.0339.
+#
+# The tolerances are wide on purpose and are NOT sampling bands: a generator that draws from the
+# empirical distribution lands inside them at ~12 sigma of its own sample (3 sigma at n = 100,000
+# emitted names is 0.0025 on the suffix rate). They are shaped to reject a generator that never
+# suffixes, or suffixes like the near-miss bank did, without turning a stylistic choice into a
+# failing build.
+names_suffixed_frac = 0.0735
+names_suffixed_frac_tol = 0.010
+names_underscores_mean = 1.888
+names_underscores_mean_tol = 0.20
+# THE PER-EPOCH KNOB, DECIDED AND RECORDED RATHER THAN DEFAULTED — it changes what §7.2's
+# repetition argument is about. C2 is that masked diffusion tolerates ~100 epochs of REPEATED data
+# (R_D* ~ 513); re-drawing slot names every epoch would mean the model never sees the same example
+# twice at the string level, which makes the corpus effectively 100x larger for the repetition
+# argument and silently converts C2's claim into an untested one. Names are therefore FIXED PER
+# EXAMPLE — a pure function of (corpus_id, example_id, slot) with no epoch term — so "the theorem
+# repeats while the instance does not" continues to mean what §7.2 measured it to mean: the
+# instance varies through the DRAW, which is per-epoch, and not through the strings.
+names_per_epoch = false
+
+# ═══ 3 · THE POSITION-IMPOSSIBLE DEP FILTER ══════════════════════════════════════════════════════
+# S7c's byproduct, and a defect in S3's resolver rather than in anything S8b builds: `deps_v3`
+# contains 958 targets citing THEMSELVES and 135 citing a premise declared BELOW them in their own
+# module. Both are impossible in the environment a proof elaborates in — a declaration is not in
+# scope for its own proof, and a later sibling is not in scope at all — and both ship as corpus
+# slots today. Zero, exactly, because a positional impossibility is not a rate: one such slot is one
+# example whose BASE could not be assembled in the scope the verifier uses, which is GAP-M2-001's
+# missing-slot argument arriving from the other direction.
+#
+# Graph-level and position-aware, no REPL: `(module, char_end)` from S2's records decides it.
+position_impossible_dep_count = 0
+
+# ═══ 4 · THE GAP-M2-001 BANK JOIN, DECIDED BY ITS OWN GATE ═══════════════════════════════════════
+# 34,978 of 196,929 parsed blocks (17.8%) are dropped today because a resolved dependency has no
+# `pp_type` in S2's SOURCE extraction. S7b's rendering pass produced those types — 9,263 of 9,328 at
+# 0.9930, defeq-checked rather than merely printed — and `27d5534` implemented the join. Streamed
+# against the real bank, 34,836 of the 34,978 (0.99594) recover; the authoritative figure is the
+# rebuild's own `shard.n_examples`.
+#
+# THE JOIN IS NOT FREE AND IS NOT PRE-DECIDED HERE. It buys ~22% more examples (§7.2's data ceiling
+# moves the right way) at the cost of a MIXED slot surface: a `pp_type` rendering makes every
+# implicit and every instance binder explicit, and at S6 it fit `Lp = 32` at 0.201 against SOURCE's
+# 0.611. So the arbiter is the F2 gate itself, re-measured on the mixed population, and the bar does
+# not move: 0.90, the same number `[S6]` carries.
+premise_under_lp_frac_min = 0.90
+# THE RULE IS PRE-REGISTERED, THE VALUE IS NOT — which is stronger than pre-registering a number,
+# because it cannot be met by choosing the ladder rung after seeing the curve. `lp_resolved` is the
+# SMALLEST rung clearing `premise_under_lp_frac_min` on the mixed population, and it lands in the
+# commit that measures it, citing this key. If no rung clears, the join is REFUSED and corpus_v2
+# ships SOURCE-only at Lp = 64 with the 34,978 blocks still dropped — dropping stays correct while
+# it stays a rounding error against §7.2's ceiling, which is the argument S6 already accepted.
+# `K_MAX` is not on this ladder: cutting it is a §5.2 decision and Track B's finetuning surface is
+# where the 128 / 8,320-tokens-per-example question actually lives.
+lp_ladder = [64, 80, 96, 112, 128]
+
+# ═══ 5 · THE SCHEMA MAJOR BUMP ═══════════════════════════════════════════════════════════════════
+# `DISTRACTOR_TIERS` is S0-frozen at four and the arity checker hard-fails, so 4 -> 3 is a deliberate
+# MAJOR bump of SHARD and CONFIG, and readers refuse v1 shards with no best-effort path — exactly
+# what the versioning rule requires and what `require_schema` already implements. Stated as a
+# threshold so the report carries it: a v1 shard read under a 3-tier build is a corpus reweighted in
+# silence, which is the one failure mode that looks healthy in every log line.
+shard_schema = 2
+config_schema = 2
+readers_refuse_v1 = true
+
+# ═══ 6 · WHAT DOES NOT CHANGE, PRE-REGISTERED SO IT CANNOT DRIFT ═════════════════════════════════
+# Slot text stays SOURCE-rendered and draws stay UNFILTERED. S7c priced the in-closure filtered draw
+# and it fails its own bar on both substrates (minted_full 0.947006, hypothesis_full 0.952118
+# against `slot_closure_per_example_usable_frac_min = 0.99` [m] node1) while collapsing the realised
+# mixture to 0.146/0.244/0.610 — so the filter is Track B's problem on Track B's corpus, and turning
+# it on here would both fail this block's `mixture_realised_maxdev` and quietly import a decision
+# this stage is forbidden to take.
+default_draw_filtered = false
+slot_text_style = "SOURCE"
+
 [S8]
 module = "M2"
 title = "Per-epoch assembler, dataset, ablation wrappers"

@@ -64,18 +64,52 @@ def _populations() -> tuple[int, int, int]:
     return premise, public, amb
 
 
-def _gate_comment_block() -> str:
-    """The contiguous `#` lines immediately above `name_collision_max = 0`."""
-    lines = (repo_root() / "config" / "gates.toml").read_text(encoding="utf-8").splitlines()
-    idx = [i for i, ln in enumerate(lines) if ln.startswith("name_collision_max")]
-    assert len(idx) == 1, f"expected exactly one `name_collision_max` key, found {len(idx)}"
-    i = idx[0] - 1
+def _comment_above(lines: list[str], i: int) -> str:
+    """The contiguous `#` lines immediately above line `i`."""
     block: list[str] = []
+    i -= 1
     while i >= 0 and lines[i].lstrip().startswith("#"):
         block.append(lines[i])
         i -= 1
-    assert block, "`name_collision_max` has no comment block — the threshold must say why it exists"
     return "\n".join(reversed(block))
+
+
+def _collision_blocks() -> list[str]:
+    """Every `name_collision_max` key's comment block, in file order."""
+    lines = (repo_root() / "config" / "gates.toml").read_text(encoding="utf-8").splitlines()
+    idx = [i for i, ln in enumerate(lines) if ln.startswith("name_collision_max")]
+    assert idx, "no `name_collision_max` key in gates.toml — the collision bar has been dropped"
+    blocks = [_comment_above(lines, i) for i in idx]
+    for n, b in enumerate(blocks):
+        assert b, (f"`name_collision_max` occurrence {n + 1} has no comment block — the threshold "
+                   "must say why it exists")
+    return blocks
+
+
+def _gate_comment_block() -> str:
+    """THE specification block: the one occurrence that states the universe it counts over.
+
+    More than one stage may gate collisions — `[S7b]` pre-registered it for the randomiser and
+    `[S8b]` gates it over the corpus the randomiser actually writes. What must NOT happen is two
+    copies of the specification, because the whole defect this file exists for was a comment that
+    drifted from the number it restated. So: exactly one block states the universe, and every other
+    occurrence must point at the stage that carries it instead of repeating it.
+    """
+    blocks = _collision_blocks()
+    spec = [b for b in blocks if _CHECKED_AGAINST.search(b)]
+    assert len(spec) == 1, (
+        f"{len(spec)} of the {len(blocks)} `name_collision_max` comment blocks state the universe "
+        "in the form `all N names`. Exactly one must: a second copy is a second thing to keep "
+        "true, and a comment drifting from the number it restates is the 2026-08-02 defect."
+    )
+    for b in blocks:
+        if b is spec[0]:
+            continue
+        assert "[S7b]" in b, (
+            "a `name_collision_max` occurrence neither states the universe nor names the block "
+            "that does. Point at `[S7b]` rather than restating its specification."
+        )
+    return spec[0]
 
 
 # ── the comment against the code ─────────────────────────────────────────────────────────────────
