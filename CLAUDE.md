@@ -86,16 +86,17 @@ bank renders in root `import Mathlib` scope — per-example usability of an unfi
 pre-registered 0.99 bar on **BOTH** substrates (minted_full 0.947006, hypothesis_full 0.952118,
 `[m]` node1, `tests/fixtures/slot_closure.json`). Every decision that keeps failing gates
 *verification*, not *pretraining* — so the plan is re-cut. **Track A** (Lean-free critical path):
-**S8b — the pretraining corpus freeze** (3-tier schema major bump, randomised slot names, the
-position-impossible dep filter for S7c's 958 self-cites + 135 below-target cites, the GAP-M2-001
-bank join decided by its `under_lp` gate; slot text stays SOURCE, draws stay unfiltered), then
-P4 → P5 → the multi-day pilot-40M + matched-AR runs on node1. **Track B**, concurrent with the GPU
-runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's **scope**
-decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's substrate
-layer. **R4 does not wait on the fork**: the kill-gate comparison verifies emitted proofs in each
-target's true prefix environment via S3's verifier (gold oracle 1.000), pointers decoded to real
-names. The fork gates the finetuning corpus and the deployment-realism arm (R12/R15), not the
-project.
+**S8b — the pretraining corpus freeze — is BUILT** (3-tier schema major bump, randomised slot
+names, the position-impossible dep filter for S7c's 958 self-cites + 137 below-target cites, the
+GAP-M2-001 bank join decided by its `under_lp` gate; slot text stays SOURCE, draws stay
+unfiltered). `corpus_v2` is **192,836 examples** at `Lp = 80`, `corpus_id 9831f3a0501bc66a`.
+**Next: P4 → P5 → the multi-day pilot-40M + matched-AR runs on node1.** **Track B**, concurrent
+with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
+**scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's
+substrate layer — **S14 is already green** and needed none of it. **R4 does not wait on the fork**:
+the kill-gate comparison verifies emitted proofs in each target's true prefix environment via S3's
+verifier (gold oracle 1.000), pointers decoded to real names. The fork gates the finetuning corpus
+and the deployment-realism arm (R12/R15), not the project.
 
 **Track B's first item is still the maintainer's substrate decision — now scope-first, and no
 longer blocking pretraining. GAP-M2-008 is MEASURED (2026-08-02) and its pre-registered fork
@@ -283,9 +284,9 @@ gap is the good direction for R2: the hard negatives are lexically closer to
 the target than the gold premises are, so the tier is not filterable by lexical score. `k1`/`b`
 should be re-decided at S16 against verified pass@1, which is the objective mean rank is a proxy for.
 
-**S6 moved `Lp` from 32 to 64, and that is the most expensive correction in the project.** A
-truncation budget cannot be sized from a mean. Over the 100,853 distinct premises any dep set
-cites, rendered as mathlib's own signature at ms16k **[m]**:
+**`Lp` went 32 → 64 at S6 and 64 → 80 at S8b, and it is the most expensive correction in the
+project.** A truncation budget cannot be sized from a mean. S6's curve, over the 100,853 distinct
+premises any dep set cites, rendered as mathlib's own signature at ms16k **[m]**:
 
 | `Lp` | 24 | **32** | 40 | 48 | 56 | **64** | 80 |
 |---|---|---|---|---|---|---|---|
@@ -293,12 +294,43 @@ cites, rendered as mathlib's own signature at ms16k **[m]**:
 | weighted by citation | 0.592 | 0.772 | 0.869 | 0.921 | 0.949 | 0.965 | 0.981 |
 
 GAP-F2-001 estimated 0.668; it is 0.611, and the fallback `gates.toml` named (`Lp→40`) reaches
-0.755. **Encoder length went 2,176 → 4,224 tokens/example, so §5.4's ms/step, epochs/day, peak VRAM
-and the 2.39-day / 21.5-hour headlines are superseded and pending re-measurement at S9 on node1.**
-They are marked as pending in §5.2/§5.4 rather than silently left standing.
+0.755. **S8b then re-measured on the MIXED population the corpus actually ships** — S2's SOURCE
+records plus S7b's verified bank where S2 has none (GAP-M2-001's join), with the randomised slot
+name charged at `NAME_LP = 8` rather than the mathlib name's 7.193-token mean. 110,116 of the
+110,181 cited premises, ms16k **[m]**:
 
-The corpus is at `$data_root/shards/corpus_v1` — **160,654 examples**, sufficiency 1.0, zero
-leakage on all three splits, `corpus_id 6776fcb5c8fd4521`. Re-derivable with `make shards` (node1).
+| `Lp` | 32 | 40 | 48 | 56 | **64** | **80** | 96 | 112 | 128 |
+|---|---|---|---|---|---|---|---|---|---|
+| distinct premises fitting | .512 | .687 | .794 | .858 | **.899** | **.944** | .964 | .976 | .983 |
+| weighted by citation | .652 | .798 | .872 | .913 | .941 | .967 | .981 | .987 | .992 |
+
+**64 gives 0.8994 against the 0.90 bar — a miss by 0.0006**, which is exactly the shape that invites
+rounding. `[S8b]` pre-registered the *rule* (the smallest rung of `lp_ladder` clearing 0.90) before
+the measurement, so the next rung is simply taken: **`Lp = 80`**. Nothing there was a judgement
+call, which is the whole value of pre-registering a rule rather than a value. **Encoder length went
+2,176 → 4,224 → 5,248 tokens/example**, so §5.4's ms/step, epochs/day, peak VRAM and the 2.39-day /
+21.5-hour headlines are superseded and pending re-measurement at **P4** on node1 against
+`corpus_v2`. They are marked as pending in §5.2/§5.4 rather than silently left standing.
+
+The pretraining corpus is at `$data_root/shards/corpus_v2` — **192,836 examples** (corpus_v1's
+160,654 plus the bank join's recovery, less the position filter's 1,095), sufficiency 1.0, zero
+leakage on all three splits, near-dup 0.002648, `novel_premises` 0.049998, `corpus_id
+9831f3a0501bc66a`. Re-derivable with `make shards` (node1); **corpus_v1 is kept**, because S6's and
+S8's committed reports were measured against it and `verify` re-derives them from the bytes on
+disk.
+
+**S14 is green (`1942c8a`) — the first P7 stage, and the only one whose figures are
+host-independent.** `pass_at_k` is Codex's estimator transcribed from Figure 3, agreeing with
+exhaustive enumeration at **1.0 over all 638 `(n,c,k)` with n ≤ 12** — the enumeration shares no
+algebra with either implementation, which is what makes 1.0 evidence rather than one expression
+compared to a rearrangement of itself. AFP and Kendall's τ come from `zhong2026parallelism`
+**§5.1 Eq. (6)/(7)** and are exact on six hand-derived decoding orders. Two corrections landed
+with it and are worth not re-making: **Codex says `n ≥ k`, not `n > k`**, and calls the `n = k`
+value *unbiased* — SCMD refuses it on a **variance** argument of its own; and **AFP is Average
+Finalization *Parallelism***, defined in §5.1, not the "average forward progress" of §3 that four
+repo documents named (the phrase occurs 0 times in the paper). Eq. (7) is τ-a with **no tie
+handling stated**, and parallel finalization guarantees ties, so τ-a deflates whenever AFP > 1;
+τ-b is reported beside it and the choice is recorded rather than defaulted.
 
 S4 and S5 are done and **GAP-TOK-001 is closed**. `scmd/tok/artifacts/{ms32k,ms16k}/tokenizer.json`
 are committed beside a `CARD.json` recording the split, alphabet and holdout figures; `legacy/` is
@@ -481,20 +513,22 @@ The legacy artifact stays vendored read-only and is pinned by a NEGATIVE test in
 4.8094 chars/token and **0 of 408** holdout files recovered, so the defect stays measurable instead
 of becoming a paragraph.
 
-**GAP-M2-001, opened at S6 and the one S7/S8 must act on.** 34,978 of 196,929 parsed blocks (17.8%)
-are dropped because at least one resolved dependency has no declaration record in S2's extraction,
-so there is no type to put in a BASE slot — 9,328 of the 110,181 cited premises are environment
-names (auto-generated projections, recursors, `to_additive` derivations) that a SOURCE extraction
-never produced a record for. The corpus is 160,654 against §3.2's 182,250, which moves §7.2's
-data-ceiling arithmetic. The fix is one `import Mathlib` REPL pass for those 9,328 types, the same
-shape as `env-names`. Dropping is correct until then: emitting an example with a missing slot would
-make §3's sufficiency guarantee false, which `sufficiency_frac = 1.0` exists to prevent.
-**Surveyed 2026-08-01: no external solution, and none is needed** (`references/SOLUTIONS.md` #1).
-`lean_src/DumpEnvNames.lean` already walks the whole `import Mathlib` environment and already binds
-`ci`; `DumpModuleDecls.lean` already does `ppExpr ci.type`. Joining them is a fourth TSV column. The
-real decisions are local: `render_premise`'s `_from_source` deletes a leading token and would mangle
-a `pp_type`, and a pp_type slot truncates far more often (0.201 fit at Lp=32 against source's 0.611),
-so `premise.under_lp_frac` must be re-measured on the mixed population.
+**GAP-M2-001 — the join LANDED at S8b (`fix-landed-at-S8b`).** 34,978 of 196,929 parsed blocks
+(17.8%) were dropped because at least one resolved dependency had no declaration record in S2's
+extraction — 9,328 of the 110,181 cited premises are environment names (auto-generated projections,
+recursors, `to_additive` derivations) that a SOURCE extraction never produced a record for. S7b's
+rendering pass produced 9,263 of those as defeq-verified binder types, and `build.py` now consults
+the bank through `premise_rest(style=HYP)` — **never** `_from_source`, which deletes a leading token
+and would mangle a rendered type. **corpus_v2 is 192,836 examples against corpus_v1's 160,654.**
+
+**The join was decided by a rule, not by preference, and the rule cost 24% of the encoder.** The
+mixed SOURCE/pp_type surface is longer, so `[S8b]` pre-registered `lp_ladder` and the arbiter
+`premise_under_lp_frac_min = 0.90` on the mixed population *before* measuring: 0.8994 at `Lp = 64`,
+0.9439 at 80. A miss by 0.0006 takes the next rung. The clause's other branch — refuse the join and
+ship SOURCE-only at 64 — is reached only if NO rung clears, and choosing it after seeing that it
+would keep the cheaper geometry is the move WR-20 refuses. **65 cited premises still have no usable
+rendering in either source**, and the blocks citing them are still dropped, for exactly the reason
+S6 dropped them.
 
 **GAP-M2-002, opened at S7, report-only.** The BM25 `k1`/`b` sweep has no interior optimum: `b` is
 capped at 1 by definition and the argmin sits there, and `k1` improves monotonically to the
