@@ -1,0 +1,1276 @@
+{
+  "evidence_id": "c1030590962d80b3",
+  "gaps": [
+    {
+      "blocks": [],
+      "fix": "The join is IMPLEMENTED and DECIDED at S8b, so what remains is bookkeeping rather than work. `build.py` consults S7b's bank through `premise_rest(style=HYP)` where S2's SOURCE extraction has no record, and corpus_v2 emits 192,836 examples against corpus_v1's 160,654 \u2014 the 34,978 dropped blocks recovered, less the 1,095 the position filter now drops and the residue whose deps the bank still cannot render. The cost was priced by the pre-registered ladder rather than argued: the mixed population gives 0.8994 at Lp=64 and 0.9439 at 80, so `lp_resolved = 80` and the encoder's dominant term goes 4,224 -> 5,248 tokens/example. What is NOT closed by this: 65 cited premises have no usable rendering in either source, and the blocks citing them are still dropped for exactly the reason S6 dropped them.",
+      "id": "GAP-M2-001",
+      "severity": "medium",
+      "state": "fix-landed-at-S8b",
+      "summary": "34,978 of 196,929 parsed blocks (17.8%) were dropped because a resolved dependency had no declaration record in S2's SOURCE extraction \u2014 9,328 of the 110,181 cited premises are environment names (auto-generated projections, recursors, `to_additive` derivations) a source extraction never produced a record for. S7b's rendering pass produced 9,263 of those types as defeq-verified binder types, and S8b joins them: corpus_v2 is 192,836 examples against corpus_v1's 160,654."
+    },
+    {
+      "blocks": [],
+      "fix": "Nothing to repair. GAP-M2-003's hazard was a WITHIN-example contrast \u2014 mutant slots 82.9% suffixed against gold slots at mathlib's 7.35%, a free classifier for the fake slot reachable without reading a type \u2014 and it is unexpressible once every slot name is generated. Its constraint survives with a different argument attached: \u00a79's inverted ablation pair is randomised names (the default) against REAL names (the informative arm), and if the two arms differ in surface morphology as well as in memorability then the ablation measures two things at once and R1's number means neither. `[S8b]`'s bands are that constraint, and they are met: 0.0791 suffixed against 0.0735 +/- 0.010 and 1.977 underscores against 1.888 +/- 0.20, zero collisions against all 488,820 public names.",
+      "id": "GAP-M2-003",
+      "severity": "low",
+      "state": "superseded-at-S7b",
+      "summary": "The withdrawn near-miss bank's mutant names ended 82.9% suffixed against mathlib's own 7.35% over the same 110,181 cited premises \u2014 an 11x gap on one trailing character. Superseded twice over: the tier is withdrawn AND every slot name is now randomised. The surviving constraint binds the randomiser, and S8b measures it.",
+      "superseded_by": "S8b's randomised slot names (`scmd/data/names.py`), whose realised morphology is gated in [S8b]"
+    },
+    {
+      "blocks": [],
+      "fix": "Re-measured against the 3-tier endpoint on corpus_v2 and GATED, which is what the supersession was waiting for. Two things had to change before the number could be a bar rather than a note. The near-miss tier is withdrawn, so the construction GAP-M2-005 measured \u2014 a tier asking for 30% of ~60 slots from a bank supplying 1.776 per example \u2014 no longer exists. And `tier_counts` moved its integer-remainder allocation from largest-fractional-part to a stochastic draw off the example's own rng: the old rule is deterministic and biased toward the smallest weight at small K, worth maxdev 0.0033 against a 0.0041 bound over the real arity mix, which is a gate measuring its own rounding rule. E[realised] = nominal now holds exactly, so a firing means a POOL could not supply the mixture.",
+      "id": "GAP-M2-005",
+      "severity": "medium",
+      "state": "superseded-at-S7b",
+      "summary": "The realised distractor mixture missed \u00a77.1's four-tier curriculum endpoint by 0.2618 on the near-miss tier. The sampler was not at fault: it asked for 0.30 and the corpus supplied 0.0382.",
+      "superseded_by": "S8b's 3-tier mixture, gated at [S8b].mixture_realised_maxdev = 0.0041"
+    },
+    {
+      "blocks": [],
+      "fix": "S3's resolver reads a module's names as ONE scope, so it can record a dep that could not have been in scope where the proof elaborated: `Finset.card_image_le` writes `card_map`, `Finset.card_map` is 38 lines BELOW it, so Lean bound `Multiset.card_map` while the resolver recorded the Finset one. S8b filters at the corpus rather than at the resolver, which is where the defect is: `build.py` drops the block WHOLE rather than removing the dep, because the dep record being wrong means the identifier the proof wrote resolved to something the dep set does not name \u2014 emitting the example minus that dep would leave the proof citing a premise with no slot. Repairing S3's resolver would be the deeper fix and belongs to M1, not here.",
+      "id": "GAP-M2-010",
+      "severity": "low",
+      "state": "open-filtered-at-S8b",
+      "summary": "S3's deps contain position-impossible entries: 958 targets citing THEMSELVES and 137 citing an own-module premise declared at or below them, 1,107 deps in all over 196,929 parsed blocks. Both are resolver defects rather than facts about mathlib, and both shipped as corpus slots from S6 until S8b. Found by S7c's `tools/measure/slot_closure.py` while it was measuring slot scope."
+    },
+    {
+      "blocks": [],
+      "fix": "The bar is NOT moved and the gated row is NOT swapped. Both would be choosing after seeing the result: `assemble.k_drawn_maxdev` already reports the sampler at 0.000545 and re-pointing the gate at it now is the move WR-20 refuses, one stage after S7 established the precedent for leaving a true red row red.\n\nWhat changed is the corpus, mechanically. GAP-M2-001's bank join recovers precisely the blocks that had an unrenderable premise, and a block with more deps is likelier to contain one, so the recovered population is dep-heavy by construction: the K-raise rate goes 678/160,654 (0.42%) at S8 to 3,006/192,836 (1.56%) here. S8 passed this bound at 0.003869 \u2014 3.58 sigma, just inside \u2014 which is the only reason the mis-specification was invisible then. It was never satisfiable in principle for any corpus with a dependency-size tail.\n\nRe-decide at P4's entry, where the arity distribution the model actually trains on is being pinned anyway: either gate the DRAWN distribution and report the realised one (the honest swap, made deliberately and in advance rather than in response to a firing), or keep the realised row and derive its bound from the measured raise rate rather than from a binomial that assumes no raising happens.",
+      "id": "GAP-M2-011",
+      "severity": "medium",
+      "state": "open-red-at-S8b",
+      "summary": "`[S8b].k_freq_maxdev = 0.0041` gates the REALISED K distribution, and \u00a73's sufficiency guarantee makes that distribution non-uniform by design: an example with 9 gold dependencies cannot have K=8, so K is raised. Measured on corpus_v2: realised maxdev 0.012705 against the bound, while `choose_k` alone \u2014 the sampler \u00a77.1's `K ~ U{8,16,32,64}` is a claim about \u2014 measures 0.000545, half a sigma from uniform. The gate therefore reads a corpus property, not a sampler one, and S8b is RED on it."
+    },
+    {
+      "blocks": [],
+      "fix": "The bound is not moved and the endpoint is not re-weighted; both would be choosing after seeing the result. The demand is correct \u2014 `tier_counts` asks for 0.250196 of the 5,392,230 distractor slots, which is the stochastic allocator doing exactly what `[S8b]` says it does \u2014 so what is short is supply.\n\nTHE SUPPLY CEILING IS MEASURED UNDER EVERY LEGAL READING OF \u00a77.1's \"same file / same namespace\", over all 192,836 examples at the endpoint, seed 0 epoch 0 [m] (`min(want, |eligible|)` summed and divided by the slot total; an upper bound, since the real draw also bans the `retrieval_hard` names taken before siblings):\n\n    rule                                          ceiling   floor on maxdev   examples with 0 eligible\n    as shipped                                   0.203288          0.046908                     16,784\n    + the target's real module (see below)       0.222107          0.028089                      2,885\n    + module and namespace unioned               0.233219          0.016977                      2,731\n\nNo rule clears 0.0041; the widest one leaves a floor of 0.016977, 4.1x the bound. A mathlib file holds 15.7 CITED premises on average (100,853 over 6,413 modules) and the tier asks for ~15 of them at K=64, so the pool does not scale with K while the demand does: the ceiling falls 0.223743 at K=8 to 0.194002 at K=64, and the share of examples that cannot fill the tier rises 0.108504 to 0.328692. 8.8% of targets have NO eligible sibling at all under the shipped rule.\n\nONE DEFECT INSIDE THE FINDING, MEASURED AND DELIBERATELY NOT FIXED HERE. `PremisePools.module_of` is keyed by the premise universe, so a target no theorem cites \u2014 108,165 of 192,836 \u2014 has no module entry, `siblings_of` looks up `\"\"`, and \u00a77.1's \"same file\" half silently degrades to \"same namespace\" for 56% of the corpus. Reading the target's module from S2's records instead takes the zero-eligible count 16,784 -> 2,885. It is NOT a free repair and that is why it is a decision rather than a patch: it is non-monotone, because a target whose file has >= 4 cited premises then uses the file where today it accidentally used the larger namespace \u2014 40,507 examples gain pool, 50,046 lose it, 99,569 are unchanged.\n\nRe-decide at P4's entry, with GAP-M2-011, because they are the same decision surface: the arity distribution is being pinned there, and both rows are consequences of K=64 being large relative to what one mathlib file holds. The three live options are (a) repair the module lookup and accept a smaller miss, (b) read \u00a77.1's slash as the disjunction it is written as and union the pools, (c) re-weight the endpoint against measured supply \u2014 legitimate only if pre-registered there, never in response to this firing.\n\nWHAT IT COSTS MEANWHILE, PRICED RATHER THAN HIDDEN: the shortfall is redistributed hardest-first, so the realised endpoint is 0.1003 / 0.1938 / 0.7060 against a nominal 0.10 / 0.25 / 0.65 \u2014 `sibling` short by 0.0562 and `retrieval_hard` long by 0.056, conserved to the last digit, which is `_redistribute` doing exactly what it says it does and is the evidence that the sampler is intact. 5.6 pp MORE `retrieval_hard`. The corpus is harder than nominal, not easier, so nothing downstream is flattered by it; what is diluted is the locality signal the sibling tier carries, which is a distractor-composition question and lands on \u00a79's premise precision rather than on sufficiency.",
+      "id": "GAP-M2-012",
+      "severity": "medium",
+      "state": "open-red-at-S8b",
+      "summary": "`[S8b].mixture_realised_maxdev = 0.0041` gates the realised distractor mixture \u2014 the row is `assemble.tier_mix_maxdev` \u2014 and the `sibling` tier cannot be filled: realised 0.1938 against a nominal 0.25 at the curriculum endpoint on corpus_v2, maxdev 0.0562. The sampler is not at fault \u2014 it ASKS for 0.250196 \u2014 and neither is the withdrawn near-miss tier this gate replaced. The pool is: a mathlib module holds 15.7 cited premises on average and the tier wants ~15 at K=64. This is the finding the gate was pre-registered to make, arriving as its own block predicted (\"a firing here means a POOL could not supply the mixture, which is a fact about mathlib\")."
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "Any sufficiency violation on `corpus_v2`, even one (`sufficiency_frac`); or any split overlap\n(`leakage_count_max`); or a slot name collides with the public name table (`name_collision_max`);\nor a dependency that cannot precede its target still ships as a slot\n(`position_impossible_dep_count`); or `readers_refuse_v1` is false \u2014 a v1 shard read under the\n3-tier schema is a silently reweighted corpus, which is the failure `require_schema` exists to\nprevent.\n\nAND, because this stage is Track A and its whole justification is that it needs none of Track B's\ndecisions: the in-closure slot filter enabled on the default path\n(`test_the_default_draw_is_unfiltered`), or `scmd/data/paraphrase.py` present in the tree\n(`test_paraphrase_py_is_not_written_at_s8b`). Either is scope creep into a maintainer decision,\nand either invalidates the reason this stage was allowed to run ahead of the fork.",
+    "required_measurements": [
+      "shard.n_examples",
+      "shard.sufficiency_frac",
+      "shard.leakage_count",
+      "shard.near_dup_frac",
+      "shard.position_impossible_dep_count",
+      "premise.under_lp_frac",
+      "assemble.slot_chi2",
+      "assemble.k_freq_maxdev",
+      "assemble.dataloader_ex_per_s",
+      "assemble.tier_mix_maxdev",
+      "names.collision_count",
+      "names.suffixed_frac",
+      "names.underscores_mean"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "measure"
+    ],
+    "thresholds": {
+      "config_schema": 2,
+      "curriculum_sum_tol": 1e-09,
+      "dataloader_ex_per_s_min": 707.4,
+      "default_draw_filtered": false,
+      "holdout_file_count": 408,
+      "k_freq_maxdev": 0.0041,
+      "leakage_count_max": 0,
+      "lp_ladder": [
+        64,
+        80,
+        96,
+        112,
+        128
+      ],
+      "lp_resolved": 80,
+      "mixture_endpoint": [
+        0.1,
+        0.25,
+        0.65
+      ],
+      "mixture_realised_maxdev": 0.0041,
+      "name_collision_max": 0,
+      "names_per_epoch": false,
+      "names_suffixed_frac": 0.0735,
+      "names_suffixed_frac_tol": 0.01,
+      "names_underscores_mean": 1.888,
+      "names_underscores_mean_tol": 0.2,
+      "near_dup_frac_max": 0.005,
+      "novel_premises_test_frac": 0.05,
+      "novel_premises_test_frac_tol": 0.005,
+      "position_impossible_dep_count": 0,
+      "premise_under_lp_frac_min": 0.9,
+      "readers_refuse_v1": true,
+      "shard_schema": 2,
+      "slot_chi2_df": 63,
+      "slot_chi2_max": 111.9,
+      "slot_obs_over_exp_maxdev": 0.1,
+      "slot_text_style": "SOURCE",
+      "sufficiency_frac": 1.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "assemble.batch_golden_sha",
+      "measured": "6ef324922a1b7cf3",
+      "source": "sha256 of `tests/fixtures/batch_golden.npz`, assembled at the pinned `(seed=0, epoch=7)` over eight fixed indices. Epoch 7 rather than 0 because epoch 0 is the curriculum's start, where the near-miss weight is 0.00 and the mixture exercises three tiers instead of four",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.dataloader_ex_per_s",
+      "measured": 1220.5,
+      "source": "a real `DataLoader` with 6 workers at batch 64 [node1], over 4032 examples. Single-process on the same host is 437.7 ex/s, which is the per-worker figure. The gate is 707.4 = 3x the pilot's measured 235.8 ex/s, so data is never the limit",
+      "target": 707.4,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.dataloader_single_process",
+      "measured": 437.7,
+      "source": "assembly + collate in one process, which is what each of the six workers runs. Kept beside the fleet figure because scaling is the claim: if the two are not ~6x apart, the workers are contending on something rather than assembling",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.epoch37_pure",
+      "measured": true,
+      "source": "epoch 37 built ALONE against epoch 37 built after epochs 0..36, over 200 examples: identical slot contents. \u00a77.2's data-ceiling argument and \u00a79's ablations both need an epoch to be reproducible from its NUMBER rather than from a replayed stream",
+      "target": true,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.k_drawn_maxdev",
+      "measured": 0.000545,
+      "source": "the same deviation over what `choose_k` DREW, before the sufficiency correction: {'8': 48186, '16': 48214, '32': 48314, '64': 48122}. This is the number that measures the sampler, and it is the one a bias in `random.choice` or in the seed derivation would move",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.k_freq_maxdev",
+      "measured": 0.012705,
+      "source": "max |P(K=c) - 1/4| over {8,16,32,64} in 192836 REALISED arities: {'8': 45759, '16': 49561, '32': 49322, '64': 48194}. \u00a77.1 varies K per example so the model generalises across BASE sizes rather than overfitting one arity. THE DEVIATION IS NOT THE SAMPLER. `choose_k` alone gives 0.000545 (0.55 sigma) over the same draws; the realised figure is 12.88 sigma because \u00a73's sufficiency guarantee RAISES K for the 3006 examples whose gold set does not fit the draw \u2014 an example with 9 dependencies cannot have K=8, so K=8 runs a deficit and K=16 a surplus. That is a fact about mathlib's dependency tail, not about the draw, and truncating instead would make \u00a73's guarantee false. Drawn: {'8': 48186, '16': 48214, '32': 48314, '64': 48122}. The bound 0.0041 is `gates.toml`'s 3 sigma at p=0.25 for n=100,000 and this pass drew 192836, where one sigma is 0.000986 \u2014 the pre-registered bound decides, but passing a bound computed for a smaller sample is a weaker statement than 'within 3 sigma' and the two are not the same claim",
+      "target": 0.0041,
+      "tol": "<=",
+      "verdict": "fail"
+    },
+    {
+      "key": "assemble.retrieval_hard_coverage",
+      "measured": 1.0,
+      "source": "targets with a non-empty BM25 hard-negative list: 192836 of 192836. 0 have no rendered statement to query by at all. THIS ROW EXISTS BECAUSE IT WAS ONCE 0.42 WITHOUT ANYONE KNOWING: the query was taken from the PREMISE universe, keyed by the names some dep set cites, so a target no theorem cites had no query, drew no hard negatives, and its shortfall was redistributed to the easier tiers in silence. A tier that is absent for most of the corpus is not a tier, and the realised mixture below is the only place it would have shown",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.slot_chi2",
+      "measured": 51.6282,
+      "source": "worst chi-square over K in {8,16,32,64} [node1] is K=64, seeded at 0 over 192836 examples at the END of the curriculum. df = K-1, and the threshold is chi2 < 111.9 at p = 0.001 for df = 63. \u00a77.1 makes slot uniformity mandatory: the named failure is the pointer head learning a position prior. All K: {'8': 1.314511, '16': 13.984102, '32': 25.807269, '64': 51.628176}",
+      "target": 111.9,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.slot_obs_over_exp_maxdev",
+      "measured": 0.0624,
+      "source": "max |observed/expected - 1| over every slot at every K: {'8': 0.006004, '16': 0.024373, '32': 0.031991, '64': 0.062431}. The chi-square can pass on a distribution with one badly-off slot; this cannot",
+      "target": 0.1,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.tier_mix_end",
+      "measured": "{\"gold\": 0.073781, \"random\": 0.092857, \"retrieval_hard\": 0.653907, \"sibling\": 0.179455}",
+      "source": "the same at progress 1.0, nominal (0.1, 0.25, 0.65). `sibling` is the tier that can run short \u2014 a thin module supplies nothing, which is why `siblings_of` falls back to the namespace \u2014 and `TierDraw.shortfall` records what moved. A shortfall is redistributed to the harder tiers rather than padded with `random`, so a gap here is the corpus and not the sampler",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "assemble.tier_mix_maxdev",
+      "measured": 0.0562,
+      "source": "max |realised - nominal| over 3 tiers at the END of the curriculum, nominal (0.1, 0.25, 0.65). Realised: {'random': 0.1003, 'retrieval_hard': 0.706, 'sibling': 0.1938}. GATED at [S8b].mixture_realised_maxdev. Two things had to change before this could be a bar rather than a note. The near-miss tier is WITHDRAWN \u2014 it asked for 30% of ~60 slots from a bank supplying 1.776 per example, so GAP-M2-005's 0.2618 measured a construction, not a sampler. And `tier_counts` now allocates its integer remainder STOCHASTICALLY off the example's own rng: largest-remainder is deterministic and biased toward the smallest weight at small K (at n=5 the exact split (0.5, 1.25, 3.25) hands the leftover to `random` every time), which over the real arity mix is maxdev 0.0033 against a 0.0041 bound \u2014 a gate measuring its own rounding rule. E[realised] = nominal now holds exactly, so a firing here means a POOL could not supply the mixture, which is a fact about mathlib",
+      "target": 0.0041,
+      "tol": "<=",
+      "verdict": "fail"
+    },
+    {
+      "key": "assemble.tier_mix_start",
+      "measured": "{\"gold\": 0.073781, \"random\": 0.648187, \"retrieval_hard\": 0.090385, \"sibling\": 0.187647}",
+      "source": "realised tier mixture at progress 0.0, against \u00a77.1's nominal (0.7, 0.25, 0.05) over the distractor slots. `gold` is the true dependencies and is not part of the mixture",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "names.collision_count",
+      "measured": 0,
+      "source": "randomised slot names colliding with the 488,820-name PUBLIC table \u2014 premise and ambient alike, since a collision only needs the name to EXIST. Pool of 65536 at seed 0. A collision is legal and SILENT under a hypothesis binder (it shadows the global, with no warning and no ambiguity even under `open`) and a hard redeclaration error under the minted fork, so zero is a memorisation bound in one arm and a legality bound in the other \u2014 and nothing in Lean will ever report one, which is why it is counted against a name table",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "names.suffixed_frac",
+      "measured": 0.079132,
+      "source": "the generated suffix rate against mathlib's CITED last components (7.35%, [m] over 110,181). GAP-M2-003 measured the withdrawn bank at 82.9% \u2014 a free classifier for the fake slot. Every name is generated now, so that version is unexpressible; what the band carries is \u00a79's argument, that the inverted ablation pair must differ in MEMORABILITY alone or R1's number means neither arm. Shape is drawn before words are chosen, because the collision filter is itself a morphology filter: short names are mathlib constants and get rejected, which skewed a first pool to 0.0938 / 2.281",
+      "target": 0.0735,
+      "tol": "+/- 0.01",
+      "verdict": "pass"
+    },
+    {
+      "key": "names.tokens_mean",
+      "measured": 3.080185,
+      "source": "mean tokens per generated name at ms16k, max 8 against the NAME_LP budget. The mathlib name it replaces costs 7.193 mean \u2014 so the slot surface is SHORTER for the name and the Lp ladder was measured with the budget, not with the mathlib figure",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "names.underscores_mean",
+      "measured": 1.977005,
+      "source": "mean underscores in a generated name against the cited population's 1.888. 10924 of the pool's draws had to widen by one word: there are only 245 single words in the vocabulary and most ARE mathlib constants, so the cited population's 18.28% one-word share is not reachable by any collision-free generator. Counted rather than absorbed, so a future drift long has a cause",
+      "target": 1.888,
+      "tol": "+/- 0.2",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_ms16k",
+      "measured": "{\"24\": 0.399611, \"32\": 0.610582, \"40\": 0.755089, \"48\": 0.843634, \"56\": 0.89571, \"64\": 0.928054, \"80\": 0.961726, \"96\": 0.976074, \"128\": 0.988687, \"160\": 0.993049, \"192\": 0.994794, \"256\": 0.996946}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_ms32k",
+      "measured": "{\"24\": 0.45367, \"32\": 0.660278, \"40\": 0.793234, \"48\": 0.868759, \"56\": 0.914727, \"64\": 0.941122, \"80\": 0.968162, \"96\": 0.980258, \"128\": 0.990432, \"160\": 0.993843, \"192\": 0.995568, \"256\": 0.997412}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms16k",
+      "measured": "{\"24\": 0.592451, \"32\": 0.772363, \"40\": 0.868987, \"48\": 0.92057, \"56\": 0.948827, \"64\": 0.965436, \"80\": 0.981209, \"96\": 0.988081, \"128\": 0.994558, \"160\": 0.996958, \"192\": 0.997726, \"256\": 0.998737}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms32k",
+      "measured": "{\"24\": 0.63507, \"32\": 0.802443, \"40\": 0.89027, \"48\": 0.934392, \"56\": 0.958072, \"64\": 0.971387, \"80\": 0.984297, \"96\": 0.990052, \"128\": 0.995518, \"160\": 0.997297, \"192\": 0.99808, \"256\": 0.998933}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac",
+      "measured": 0.943914,
+      "source": "110116 of 110181 cited premises [node1] on the MIXED population (100853 SOURCE + 9263 bank, 65 with no usable rendering), tokenised at ms16k against Lp=80 with NAME_LP=8 reserved for the randomised slot name. mean 40.444. Ladder: 32:0.5121 \u00b7 40:0.6872 \u00b7 48:0.7936 \u00b7 56:0.8583 \u00b7 64:0.8994 \u00b7 80:0.9439 \u00b7 96:0.9641 \u00b7 112:0.9757 \u00b7 128:0.9827 \u00b7 160:0.9894 \u00b7 192:0.9925 \u00b7 256:0.9957",
+      "target": 0.9,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k",
+      "measured": 0.76665,
+      "source": "the same figure at ms16k: mean 63.09, p90 112",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_raw",
+      "measured": 0.751986,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_source",
+      "measured": 0.961726,
+      "source": "mathlib's own signature at ms16k: mean 34.564, p50 28, p90 57, p99 135. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k",
+      "measured": 0.815077,
+      "source": "the same figure at ms32k: mean 57.028, p90 101",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_raw",
+      "measured": 0.799411,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_source",
+      "measured": 0.968162,
+      "source": "mathlib's own signature at ms32k: mean 32.16, p50 26, p90 54, p99 126. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_source_only",
+      "measured": 0.961726,
+      "source": "the SOURCE-only population at Lp=80 for comparison \u2014 100853 distinct premises, mean 34.564, p90 57. NOT the gated figure: it excludes the 9,263 premises the bank join recovers, which are the longer ones.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_mixed",
+      "measured": 0.967395,
+      "source": "the same weighted by citation count \u2014 how often a TRAINING example carries a truncated slot, as opposed to how much of the library can be presented at all. 32:0.6519 \u00b7 40:0.7984 \u00b7 48:0.8718 \u00b7 56:0.9129 \u00b7 64:0.9412 \u00b7 80:0.9674 \u00b7 96:0.9807 \u00b7 112:0.9872 \u00b7 128:0.9918 \u00b7 160:0.9953 \u00b7 192:0.9967 \u00b7 256:0.9982",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms16k",
+      "measured": 0.981209,
+      "source": "weighted by citation count over 412539 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms32k",
+      "measured": 0.984297,
+      "source": "weighted by citation count over 412539 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.universe_typed",
+      "measured": 100853,
+      "source": "premises with a pretty-printed type, of 110181 cited by any dep set. 9328 have none \u2014 a premise M1 resolved that S2's extraction never produced a declaration record for, e.g. ['AEMeasurable.add', 'AEMeasurable.tsum', 'AList.nodupKeys']",
+      "target": 110181,
+      "tol": "of",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.corpus_id",
+      "measured": "9831f3a0501bc66a",
+      "source": "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id and the build config. What makes '\u00a79's two arms saw the same data' checkable",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.holdout_file_count",
+      "measured": 9817,
+      "source": "declarations in the file split's holdout, from 408 files \u2014 the tokenizer's own seed-0 partition, called rather than reimplemented",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.leakage_count",
+      "measured": 0,
+      "source": "declarations on both sides of any of the three splits. `assert_no_leakage` raises during the build, so a non-zero value here cannot be reached \u2014 the number exists so the report states it rather than implying it",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.n_examples",
+      "measured": 192836,
+      "source": "emitted of 196929 parsed blocks [node1]. Dropped 4093: 26 over K_MAX, 139 with a premise that has no type record, 1171 over Ly, 1662 over Lt, 0 uncodable, 0 label errors",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac",
+      "measured": 0.002648,
+      "source": "26 of 9817 file-split test declarations have a training near-twin (normalised-statement Jaccard >= 0.9). Offenders listed in SUMMARY.json",
+      "target": 0.005,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac_pptype",
+      "measured": 0.005399,
+      "source": "the same check on the ELABORATOR's `pp_type` instead of the source signature: 53 of 9817. `pp_type` opens every statement in a namespace with the same instance-binder preamble, which for a long signature is most of the tokens \u2014 so unrelated theorems in one namespace score alike. The basis was changed after `pp_type` missed the gate, so both are reported; the source rendering is also the text the shard actually carries",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premise_violations",
+      "measured": 0,
+      "source": "test theorems in the novel_premises split whose premises are ALL seen in training \u2014 the split's own property, checked against the final partition",
+      "target": 0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premises_test_frac",
+      "measured": 0.049998,
+      "source": "9641 of 40045 eligible theorems, each citing >=1 premise cited exactly once corpus-wide, from 105567 distinct premises. This split IS constructed on declarations, so the plan's ~5% is judged here, against a bound `[S6.thresholds]` pre-registers rather than a literal in the emitter",
+      "target": 0.05,
+      "tol": "+/- 0.005",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.position_impossible_dep_count",
+      "measured": 0,
+      "source": "deps that cannot precede their target and SHIP as slots. Zero by construction: the filter drops the block whole, so the count in the corpus is the target. What was filtered: 958 self-citing blocks + 137 citing an own-module premise declared at or below them, 1107 deps in all. Both are S3 resolver defects \u2014 the resolver reads a module's names as ONE scope \u2014 found by S7c's slot_closure.py while it was measuring something else",
+      "target": 0,
+      "tol": "<= ",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.premise_truncated",
+      "measured": 13481,
+      "source": "premise slot WRITES cut at Lp=80, over 474740 dep-set memberships (2.84%). Per CITATION, not per premise: a premise over Lp is counted again at every example that names it. The distinct-premise figure is `premise.under_lp_frac` (0.928 fitting at Lp=64, so 7.2% not fitting) and the citation-weighted one is `premise.under_lp_weighted_ms16k` (0.965, so 3.5%) \u2014 three populations, three numbers, and only this one is a count",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.sufficiency_frac",
+      "measured": 1.0,
+      "source": "every gold dependency present as a slot, re-read from the SHARD rather than from the builder's memory. 0 violation(s); an example whose deps cannot all be presented is not emitted at all, which is the only honest route to 1.0",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.temporal_test_frac",
+      "measured": 0.029244,
+      "source": "newest 370 of 7409 files by `git log --diff-filter=A` creation date, cut at 2026-03-24T15:19:16Z; 0 file(s) undated and treated as oldest. REPORT-ONLY, and the denominator is why: the split holds out 5% of FILES and this is the fraction of DECLARATIONS that lands in them, which is lower because newer files are smaller. The plan's ~5% is met on the file basis stated above; judging it here would compare a criterion against a population it was never about",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M2",
+  "module_name": "dataset",
+  "plan_item": "Pretraining corpus freeze: corpus_v2 \u2014 3-tier mixture, randomised slot names, the bank join",
+  "provenance": {
+    "generated_at": "2026-08-02T22:19:58Z",
+    "git_dirty": true,
+    "git_head": "b84b740def0e63dd9a46c932803b2de9900f121e",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/schemas_golden.json": "79c3b7fe894b67f5badb8b0dbf6ca2c04d213e5178cc44f5144777867088547f"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "measure"
+            ]
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
+          }
+        },
+        "duration_s": 41.89,
+        "host": "node1",
+        "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-08-02T22:19:16Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S8b",
+  "status": "RED",
+  "status_reasons": [
+    "measurement assemble.k_freq_maxdev failed: 0.012705 vs 0.0041 (tol <=)",
+    "measurement assemble.tier_mix_maxdev failed: 0.0562 vs 0.0041 (tol <=)"
+  ],
+  "tests": {
+    "budget_violations": [],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 1.546,
+        "failed": 0,
+        "passed": 123,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 11.761,
+        "failed": 0,
+        "passed": 24,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 7.443,
+        "failed": 0,
+        "passed": 969,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_battery_member_parses_in_a_file_with_a_SMALL_IMPORT_CLOSURE",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_outcome_is_read_from_counts_and_not_from_lean_message_text",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_simp_does_not_truncate_the_battery",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_genuine_near_miss_survives_all_three_sides",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_mutant_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_that_is_not_PROVABLE_is_caught_by_side_three",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_that_is_not_a_statement_is_rejected_at_side_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutated_definition_is_rejected_because_theorem_requires_a_prop",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_side_three_is_skipped_when_the_conclusion_did_not_change",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_dropped_hypothesis_that_was_REDUNDANT_is_rejected_by_side_two",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_carrying_a_real_name_is_refused_before_any_command",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_mutant_name_the_pass_produces_is_absent_from_the_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_context_chain_makes_a_real_file_s_premises_elaborate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_observe_record_reads_the_jsonl_and_not_the_run",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_root_scope_is_what_makes_a_printed_type_re_parse",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_check_rejects_a_type_that_is_not_this_premises_type",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_noncomputable_is_load_bearing_because_a_premise_may_be_a_def",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_every_spread_premise_renders_and_the_first_rung_carries_most",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_a_rendering_that_needed_a_later_rung_still_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_dropping_instance_names_does_not_change_what_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_an_accepted_rendering_never_carries_an_elision_or_a_dagger",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_k_premises_from_k_files_elaborate_in_one_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_two_slots_printing_the_same_universe_name_stay_two_universes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_the_recorded_replies_were_produced_by_this_registry",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-variants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-census]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-generated-recursor-has-no-source]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-equation-lemmas-are-lazy]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-private-name-mangling]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-to-additive-pair]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-protected-open]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-dotted-decl-opens-namespace]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-original-drops-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-full-keeps-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-commits-on-progress]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-simp-alone-cannot-close-it]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-with-done-backtracks]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-unknown-tactic-is-a-parse-error]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-tactic-spans-are-nested]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-native-decide-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sorry-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-print-axioms-is-not-a-constant-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-default-simp-set-size]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-decide-constant-use]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-theorem-values-are-opaque-by-default]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-elaborator-introduces-unwritten-constants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-is-namespace-relative]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-proofs-elides-to-an-unparseable-marker]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-omits-binder-types-it-thinks-are-inferable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-hypothesis-universes-are-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-global-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-mathlib-is-in-scope-so-admissibility-is-not-structural]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-sanitizes-shadowed-names-with-a-dagger]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-dotted-name-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-keyword-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-binder-shadows-the-global-lemma]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-shadowing-under-open-is-not-ambiguous]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-an-explicit-class-binder-is-a-local-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sixty-four-unused-binders-are-warnings-only]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-private-theorem-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-section-variable-is-a-binder-and-as-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-is-the-def-not-an-opaque-variable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-the-minted-name-does-not-reach-the-real-name-in-a-goal]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-paraphrase-minted-theorem-carries-the-paraphrase-form]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-minted-universes-must-be-declared-under-autoimplicit-false]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-of-class-type-is-not-an-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-let-slot-in-the-statement-is-simp-unfoldable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-sixty-four-declaration-minted-prelude-is-warning-free]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_header_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_cache_makes_the_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_gold_proof_oracle_is_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_oracle_set_covers_both_proof_styles",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_corrupted_gold_proof_does_not_verify",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_sorry_never_verifies",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_correct_proof_that_reaches_outside_base_is_refused",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_false_goal_is_never_accepted",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_wrong_simp_only_rewrite_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_native_decide_proof_is_correct_and_not_verified",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_an_ordinary_proof_rests_only_on_the_declared_axioms",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_makes_a_simp_proofs_premises_explicit",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_is_idempotent_against_the_real_elaborator",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_because_the_filter_keeps_it_in_term_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_the_legacy_artifact_destroys_most_multi_line_proofs",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 115,
+      "passed": 1116,
+      "xfailed": 0,
+      "xpassed": 0
+    },
+    "xfails": []
+  },
+  "title": "Pretraining corpus freeze: corpus_v2 \u2014 3-tier mixture, randomised slot names, the bank join"
+}
