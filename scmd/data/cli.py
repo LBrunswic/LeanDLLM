@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
 from scmd.common.paths import load_host_config, repo_root
-from scmd.common.schemas import LP
+from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
 
 #: Where M2's measurement passes write, under `$data_root/`. One definition — the WR-21 lesson.
 DATA_SUBDIR = "data"
@@ -1017,6 +1018,19 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     n_no_query = sum(1 for ex in examples if ex["decl"] not in query_text)
     print(f"targets with a statement to query by: {len(query_text)} of {len(examples)}",
           file=sys.stderr, flush=True)
+    # THE CACHE MUST BE ABLE TO FILL THE TIER, or the gate measures our own provisioning.
+    # `retrieval_hard` draws only from this precomputed list, so a list shorter than the tier's
+    # maximum demand caps it silently and the shortfall redistributes — which is exactly what
+    # `mixture_realised_maxdev` then reports as a corpus finding. The demand is the endpoint weight
+    # at `K_MAX` with no gold slots: ceil(0.65 x 64) = 42 under the 3-tier endpoint, against the 24
+    # that sufficed while the weight was 0.35 (ceil(0.35 x 64) = 23). Derived, not chosen.
+    need = math.ceil(max(CURRICULUM_END) * K_MAX)
+    if args.hard_k and args.hard_k < need:
+        raise SystemExit(
+            f"--hard-k {args.hard_k} cannot fill the retrieval_hard tier: the curriculum endpoint "
+            f"{tuple(CURRICULUM_END)} asks for up to {need} of K_MAX={K_MAX} slots, so the tier "
+            f"would be capped by this cache rather than by the corpus and the realised mixture "
+            f"would miss its gate for a reason that is ours. Pass --hard-k {K_MAX}.")
     hard_by_decl = (_hard_lists(premise_text, examples, k=args.hard_k, query_text=query_text,
                                 cache=out_dir / "hard_negatives.json")
                     if args.hard_k else {})
@@ -1604,7 +1618,7 @@ def _frac(n: int, d: int) -> str:
 
 
 def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
-    from scmd.common.schemas import LP as geom_lp
+    from scmd.common.schemas import CURRICULUM_END, K_MAX, LP as geom_lp
 
     b = detail["build"]
     on = f" [{detail['host']}]" if detail.get("host") else ""
@@ -1707,7 +1721,13 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
     ]
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """The CLI's parser, separate from `main` so its DEFAULTS are testable.
+
+    They are worth testing. `--hard-k`'s default silently capped the `retrieval_hard` tier when the
+    curriculum endpoint moved 0.35 -> 0.65, and a default is exactly the kind of thing no
+    integration run exercises deliberately — every run just uses it.
+    """
     ap = argparse.ArgumentParser(prog="python -m scmd.data.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="")
@@ -1801,7 +1821,13 @@ def main(argv: list[str] | None = None) -> int:
     asm.add_argument("--which", default="ms16k", help="tokenizer artifact (the pilot's, §8.2)")
     asm.add_argument("--examples", type=int, default=20000)
     asm.add_argument("--throughput-examples", type=int, default=4000)
-    asm.add_argument("--hard-k", type=int, default=24, help="BM25 negatives cached per target")
+    # K_MAX, not a hand-picked depth: the `retrieval_hard` tier draws only from this list, and its
+    # endpoint weight is 0.65, so at K_MAX=64 it can ask for 42. 24 was sized for the four-tier
+    # endpoint's 0.35 and silently capped the tier when the weight moved (measured: realised
+    # retrieval_hard 0.5196 against 0.65, maxdev 0.1304, node1 corpus_v2).
+    asm.add_argument("--hard-k", type=int, default=K_MAX,
+                     help=f"BM25 negatives cached per target (default K_MAX={K_MAX}; must cover "
+                          "the curriculum endpoint's demand)")
     asm.add_argument("--batch", type=int, default=64)
     asm.add_argument("-w", "--workers", type=int, default=6,
                      help="DataLoader workers — the gate names 6")
@@ -1819,7 +1845,11 @@ def main(argv: list[str] | None = None) -> int:
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 
-    args = ap.parse_args(argv)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     return int(args.func(args))
 
 

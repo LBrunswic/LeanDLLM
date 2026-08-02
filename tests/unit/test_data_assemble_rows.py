@@ -82,3 +82,38 @@ def test_the_gated_row_says_what_had_to_change_before_it_could_be_a_bar():
                "assemble.tier_mix_maxdev")["source"]
     assert "WITHDRAWN" in src and "STOCHASTICALLY" in src
     assert "0.0033" in src, "state what the old allocator would have scored against this bound"
+
+
+# ── the tier's cache depth ───────────────────────────────────────────────────────────────────────
+
+def test_the_hard_negative_cache_must_cover_the_endpoints_demand():
+    """`retrieval_hard` draws ONLY from the precomputed BM25 list, so a short list caps the tier.
+
+    THE DEFECT, as a regression. `--hard-k` defaulted to 24, sized when the endpoint asked
+    `0.35 x 64 = 23` of the tier. The 3-tier endpoint moves that weight to 0.65, i.e. up to 42 at
+    `K_MAX`, and 24 silently capped it: measured on corpus_v2, realised `retrieval_hard` 0.5196
+    against a nominal 0.65, `mixture_realised_maxdev` 0.1304 against 0.0041. The shortfall
+    redistributed to `sibling` and `random`, so the gate reported a corpus finding for a number
+    that was entirely our own provisioning.
+
+    The depth is now DERIVED from the endpoint rather than chosen, which is what makes it survive
+    the next reweighting.
+    """
+    import math
+
+    from scmd.common.schemas import CURRICULUM_END, DISTRACTOR_TIERS, K_MAX
+
+    need = math.ceil(max(CURRICULUM_END) * K_MAX)
+    assert need == 42, (CURRICULUM_END, K_MAX)
+    assert K_MAX >= need, "the default cache depth must cover the demand it is derived from"
+    # And the widest tier is the one the demand is taken from.
+    assert DISTRACTOR_TIERS[CURRICULUM_END.index(max(CURRICULUM_END))] == "retrieval_hard"
+
+
+def test_the_assemble_parser_defaults_the_cache_to_k_max():
+    """Asserted on the parser, because the failure was a DEFAULT and defaults are what get used."""
+    from scmd.common.schemas import K_MAX
+    from scmd.data.cli import build_parser
+
+    args = build_parser().parse_args(["--pure", "assemble", "--stage", "S8b"])
+    assert args.hard_k == K_MAX, f"--hard-k defaults to {args.hard_k}, not K_MAX"
