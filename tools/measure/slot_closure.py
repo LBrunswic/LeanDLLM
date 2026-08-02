@@ -73,7 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scmd.common.paths import load_host_config                      # noqa: E402
 from scmd.data.cli import ASSEMBLE_DIR                              # noqa: E402
 from scmd.data.distractors import PremisePools                      # noqa: E402
-from scmd.lean.corpus import DEPS_DIR, HYPO_DIR                     # noqa: E402
+from scmd.lean.corpus import DEPS_DIR, EXTRACT_DIR, HYPO_DIR        # noqa: E402
 from scmd.lean.deps import lean_atoms                               # noqa: E402
 
 #: `public import X`, `public meta import X`, `import X`, `meta import X`, `import all X`.
@@ -239,6 +239,115 @@ def type_names(hyp_type: str, module_of: dict[str, str], cache: dict[str, tuple[
     return hit
 
 
+# ══ the filtered-draw simulation (Option 2 of the scope decision) ════════════════════════════════
+#
+# The default run above prices the UNFILTERED draw — the design as built. `--simulate-filtered-draw`
+# prices the closure-restricted draw instead: every distractor slot is filled only from premises
+# usable in the target's header env, so per-example usability reduces to the GOLD residue, which no
+# draw filter can reach. Two refinements the module-granularity run above cannot express:
+#
+#   * POSITION. The header env is the target's file CUT AT THE TARGET (`env_cache.py`'s
+#     `declaration_context`), so an own-module premise is usable only if it is declared ABOVE the
+#     target. `siblings_of` draws own-module first, and the graph gives every module its own bit —
+#     the committed sibling 0.9974 is therefore a module-granularity upper bound, and the cut is
+#     `char_start` from S2's records. An own-module name with NO source record (an env-generated
+#     projection/recursor) is treated as below the target: its parent command's position is not in
+#     the extraction, and "cannot prove it is above" must not count as usable.
+#   * THE FULL SLOT CONDITION, per substrate. A minted slot elaborates only if the witness constant
+#     resolves AND the slot's type text elaborates (`private noncomputable def s : T := @name` needs
+#     both) AND a rendering exists to write; a hypothesis binder needs the rendering and its type
+#     only. `witness_resolvable` alone — the column the unfiltered run reports — is therefore an
+#     upper bound for minted, and the conjunction is what the pre-registered bar binds on.
+
+def own_pos(p: str, tgt_mod: str, pos_of: dict[str, tuple[str, int]]) -> int | None:
+    """`p`'s char_start in the TARGET's module, falling back to its longest dotted prefix.
+
+    The fallback is the pinned KB fact "generated declarations DO carry source positions, pointing
+    at the parent command": `Foo.rec` / `Foo.mk` / `Foo.bar.eq_1` have no source record of their
+    own, but exist in the env exactly when their generating command has elaborated, and that
+    command is the longest prefix that IS a source declaration. Module-aware on purpose — a prefix
+    whose record lives in ANOTHER module is a namespace ancestor, not the generating command
+    (`Finset.sum_comm` walks to `Finset`, a structure declared elsewhere), and its position would
+    be compared against the wrong file. A `to_additive`-generated name shares no prefix with its
+    generating command at all, so it stays unpositioned and is counted, not guessed.
+    """
+    name = p
+    while name:
+        hit = pos_of.get(name)
+        if hit is not None:
+            return hit[1] if hit[0] == tgt_mod else None
+        cut = name.rfind(".")
+        name = name[:cut] if cut > 0 else ""
+    return None
+
+
+def slot_ok(p: str, tgt_mod: str, tgt_pos: int | None, vis: int, midx: dict[str, int],
+            module_of: dict[str, str], pos_of: dict[str, tuple[str, int]],
+            assume_above: bool = False) -> bool:
+    """Is the CONSTANT `p` nameable in the target's header env? (module + position, no rendering)
+
+    `assume_above` is the GOLD-side rule and must never be applied to a draw: a gold dep was used
+    by the target's own proof, so its generating command elaborated above the target and an
+    own-module name with no recoverable position is above BY CONSTRUCTION — the same argument
+    covers every constant in a gold dep's type expression, which existed in the env at the
+    target's position. A drawn distractor carries no such guarantee, so a draw keeps the
+    conservative default and an unpositioned own-module candidate stays dead. A KNOWN position at
+    or below the target still fails under either mode: that is a position-impossible dep record
+    (self-citation or S3's whole-module-scope mis-resolution), not an unknown.
+    """
+    pm = module_of.get(p)
+    if pm is None or pm not in midx:
+        return False
+    if pm == tgt_mod:
+        pp = own_pos(p, tgt_mod, pos_of)
+        if pp is None:
+            return assume_above
+        return tgt_pos is not None and pp < tgt_pos
+    return bool(vis >> midx[pm] & 1)
+
+
+def usable(p: str, *, substrate: str, tgt_mod: str, tgt_pos: int | None, vis: int,
+           midx: dict[str, int], module_of: dict[str, str], pos_of: dict[str, tuple[str, int]],
+           bank: dict[str, str], tcache: dict[str, tuple[str, ...]],
+           assume_above: bool = False) -> bool:
+    """The full per-slot condition: rendering exists, its type's constants resolve, and — minted
+    only — the witness constant resolves. `substrate` is "minted" or "hypothesis"."""
+    ty = bank.get(p)
+    if ty is None:
+        return False
+    if substrate == "minted" and not slot_ok(p, tgt_mod, tgt_pos, vis, midx, module_of, pos_of,
+                                             assume_above):
+        return False
+    # Identifiers whose module is outside the graph are skipped, not failed — the same rule the
+    # unfiltered `type_resolvable` column applies, so the two stay comparable.
+    return all(slot_ok(q, tgt_mod, tgt_pos, vis, midx, module_of, pos_of, assume_above)
+               for q in type_names(ty, module_of, tcache) if module_of[q] in midx)
+
+
+def load_positions(records_jsonl: Path) -> dict[str, tuple[str, int]]:
+    """full_name -> (module, char_start), streamed — the file carries sources and is ~700 MB.
+
+    The module rides along because a position is only comparable within its own file: `own_pos`'s
+    prefix fallback must reject a prefix whose record lives elsewhere.
+    """
+    out: dict[str, tuple[str, int]] = {}
+    with records_jsonl.open(encoding="utf-8") as fh:
+        for line in fh:
+            for d in json.loads(line).get("decls") or ():
+                if d.get("full_name") and d.get("char_start") is not None:
+                    out[d["full_name"]] = (d["module"], d["char_start"])
+    return out
+
+
+def _dist(xs: list[int]) -> dict[str, float | int]:
+    if not xs:
+        return {"n": 0}
+    s = sorted(xs)
+    return {"n": len(s), "mean": round(sum(s) / len(s), 2), "p10": s[len(s) // 10],
+            "p50": s[len(s) // 2], "p90": s[(len(s) * 9) // 10], "min": s[0],
+            "zero_frac": round(sum(1 for x in s if x == 0) / len(s), 6)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sample", type=int, default=2000)
@@ -247,6 +356,9 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--transitive-upper", action="store_true",
                     help="treat every import as public — a strict upper bound on visibility")
+    ap.add_argument("--simulate-filtered-draw", action="store_true",
+                    help="price Option 2: closure-restricted draws + the char_start sibling cut; "
+                         "gold residue over the FULL eligible population, fill health over --sample")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
 
@@ -346,6 +458,134 @@ def main() -> int:
             "mixture": mixture,
             "all_witnesses_resolve": f"{surv_w:.3e}",
             "all_types_resolve": f"{surv_t:.3e}",
+        }
+
+    if args.simulate_filtered_draw:
+        print("[6/6] filtered-draw simulation …", file=sys.stderr)
+        pos_of = load_positions(root / "corpus" / EXTRACT_DIR / "records.jsonl")
+
+        def ok(p: str, sub: str, tm: str, tp: int | None, vis: int,
+               assume_above: bool = False) -> bool:
+            return usable(p, substrate=sub, tgt_mod=tm, tgt_pos=tp, vis=vis, midx=midx,
+                          module_of=module_of, pos_of=pos_of, bank=bank, tcache=tcache,
+                          assume_above=assume_above)
+
+        # ── the gold residue, FULL population: the number the pre-registered bar binds on ────────
+        # Two DATASET defects surface here and are counted by name rather than folded in. A gold
+        # dep equal to the target itself, or declared strictly below it, is position-impossible:
+        # Lean cannot have resolved the proof's identifier to it — `Finset.card_image_le` writes
+        # `card_map`, `Finset.card_map` is 38 lines below, so Lean bound `Multiset.card_map` while
+        # S3's cheap resolver, reading the module's names as ONE scope, recorded the Finset one
+        # (`n_confirmed 0` on that record). The slots built from such deps are real corpus slots
+        # (`build.py` has no self/position filter), so they stay inside the usability figures; the
+        # counters are what makes the S3-resolver share of the residue attributable.
+        n_ex = m_full = h_full = w_only = rendered = 0
+        self_dep = below = no_pos = tgt_no_pos = 0
+        for name, mod, deps in eligible:
+            hit = pos_of.get(name)
+            tp = hit[1] if hit is not None and hit[0] == mod else None
+            if tp is None:
+                tgt_no_pos += 1
+            vis = visible[midx[mod]]
+            slots = [d for d in deps if module_of.get(d) in midx]   # ambient deps hold no BASE slot
+            if not slots:
+                continue
+            n_ex += 1
+            w = all(d != name and slot_ok(d, mod, tp, vis, midx, module_of, pos_of, True)
+                    for d in slots)
+            r = all(d in bank for d in slots)
+            h = all(d != name and ok(d, "hypothesis", mod, tp, vis, True) for d in slots)
+            m = all(d != name and ok(d, "minted", mod, tp, vis, True) for d in slots)
+            w_only += w
+            rendered += r
+            h_full += h
+            m_full += m
+            if name in slots:
+                self_dep += 1
+            own = [(d, own_pos(d, mod, pos_of)) for d in slots
+                   if d != name and module_of[d] == mod]
+            if any(p is None for _d, p in own):
+                no_pos += 1
+            elif tp is not None and any(p >= tp for _d, p in own):
+                below += 1
+
+        # ── fill health under the filter, sampled: does the mixture survive the restriction? ────
+        pm_count = [0] * len(mods)
+        for p, m in module_of.items():
+            if m in midx:
+                pm_count[midx[m]] += 1
+        mixture = {"retrieval_hard": 0.65, "sibling": 0.25, "random": 0.10}
+        k_slots = 64
+        sib_surv: list[int] = []
+        hard_surv: list[int] = []
+        vis_premises: list[int] = []
+        rand_hit = rand_try = 0
+        shares = {t: 0.0 for t in mixture}
+        unfillable = 0
+        for name, mod, deps in sample:
+            hit = pos_of.get(name)
+            tp = hit[1] if hit is not None and hit[0] == mod else None
+            vis = visible[midx[mod]]
+            banned = {name, *deps}
+            sib = sum(1 for x in pools.siblings_of(name)
+                      if x not in banned and ok(x, "minted", mod, tp, vis))
+            hrd = sum(1 for x in (hard.get(name) or ())
+                      if x not in banned and ok(x, "minted", mod, tp, vis))
+            nvis = sum(pm_count[i] for i in range(len(mods)) if vis >> i & 1)
+            for x in rng.sample(pools.universe, 100):
+                rand_try += 1
+                rand_hit += ok(x, "minted", mod, tp, vis)
+            sib_surv.append(sib)
+            hard_surv.append(hrd)
+            vis_premises.append(nvis)
+            n_gold = sum(1 for d in deps if module_of.get(d) in midx)
+            n_dist = max(k_slots - n_gold, 0)
+            want = {t: int(round(s * n_dist)) for t, s in mixture.items()}
+            want["random"] = max(n_dist - want["retrieval_hard"] - want["sibling"], 0)
+            take_h = min(want["retrieval_hard"], hrd)
+            take_s = min(want["sibling"] + (want["retrieval_hard"] - take_h), sib)
+            take_r = n_dist - take_h - take_s        # hardest-first, `_redistribute`'s order
+            if take_r > max(nvis - n_gold - take_h - take_s, 0):
+                unfillable += 1
+                take_r = max(nvis - n_gold - take_h - take_s, 0)
+            if n_dist:
+                shares["retrieval_hard"] += take_h / n_dist
+                shares["sibling"] += take_s / n_dist
+                shares["random"] += take_r / n_dist
+
+        def f(x: int) -> float:
+            return round(x / n_ex, 6) if n_ex else 0.0
+
+        out["filtered_draw"] = {
+            "filter": "minted-usable at selection; distractor slots usable by construction, "
+                      "so the per-example residue below is gold-only",
+            "gold_per_example": {
+                "rule": "own-module gold names with no recoverable position count as ABOVE (the "
+                        "proof used them, so their generating command precedes the target); a "
+                        "KNOWN at-or-below position and a self-dep count dead — those are "
+                        "position-impossible dep records, counted below",
+                "n": n_ex,
+                "minted_full": f(m_full),
+                "hypothesis_full": f(h_full),
+                "witness_only": f(w_only),
+                "all_rendered": f(rendered),
+                "self_dep_examples": self_dep,
+                "misresolved_below_dep_examples": below,
+                "own_module_dep_no_position_examples": no_pos,
+                "target_no_position": tgt_no_pos,
+            },
+            "distractor_fill": {
+                "n_sampled": len(sample),
+                "k_slots": k_slots,
+                "mixture": mixture,
+                "sibling_survivors": _dist(sib_surv),
+                "hard_survivors": _dist(hard_surv),
+                "hard_list_len": max((len(v) for v in hard.values()), default=0),
+                "visible_premises": _dist(vis_premises),
+                "random_acceptance_minted": round(rand_hit / rand_try, 6) if rand_try else 0.0,
+                "realised_mixture": {t: round(v / len(sample), 4) for t, v in shares.items()},
+                "unfillable_examples": unfillable,
+            },
         }
 
     txt = json.dumps(out, indent=2)
