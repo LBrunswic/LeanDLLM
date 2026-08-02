@@ -722,7 +722,12 @@ the verifier elaborates in — the hypothesis-style substrate makes both structu
 checked, and a slot that fails either is a slot that cannot be verified at all; or the rendering
 accepted for a slot is not DEFEQ to the premise it claims to present, which is the failure a
 parse-only check cannot see; or `Lp` is frozen against a rendering that has not cleared
-`hyp_standalone_frac_min`.
+`hyp_standalone_frac_min`; or the gold re-elaboration measurement (GAP-M2-008) comes back below
+`hyp_gold_elab_frac_min`, or its universe-rigidity class — the substrate-INEXPRESSIBLE
+failures — above `hyp_gold_universe_frac_max`. Either half of that last clause means the loss is
+material in R12's sense and the "exclude and count" branch is closed; the action R12 names —
+return to substitute-back, which forfeits `paraphrase` — is a FORK the maintainer decides, not a
+fix this stage may apply, so a firing here stops the stage rather than moving a bar.
 """
 [S7b.thresholds]
 # ═══ PRE-REGISTERED BEFORE THE MEASUREMENT, DELIBERATELY (WR-33, WR-34) ═══════════════════════════
@@ -764,6 +769,103 @@ hyp_lp_at_gate_report_only = true
 # last rung would meet `hyp_standalone_frac_min` and blow the token budget without either number
 # moving. Visible per commit.
 hyp_rung_mix_report_only = true
+
+# ═══ GOLD RE-ELABORATION — GAP-M2-008, PRE-REGISTERED BEFORE THE HARNESS EXISTS (WR-11) ═══════════
+# Committed while no code in this tree can produce any of these figures: the driver that builds
+# `theorem <name> (scmd_p0 : β₀) … <own binders> : goal := <proof with each dep occurrence written
+# as its slot's name>` and elaborates it is unwritten — `ls scmd/data/goldhyp.py` was run when this
+# block was written and returns nothing — so the bar predates the instrument, the property WR-11
+# established and WR-37 showed is worth stating exactly rather than approximately.
+#
+# WHAT IS MEASURED, AND IN WHICH SCOPE. The gold proof, re-elaborated against a hypothesis-style
+# target: slot binders built from the bank's DEFEQ-verified renderings (`renumber_universes` per
+# slot, the union declared by a `universe` command ahead of the declaration), inserted after the
+# declaration's name and before its own binders, and every dep occurrence in the proof rewritten to
+# its slot's name through the position-aware occurrence filter (GAP-M4-001's fix, 197/200). The
+# scope is the declaration's OWN context (`scmd.lean.env_cache.declaration_context`, which
+# re-applies mathlib's three options) — the scope the ledger entry names and the scope in which
+# S3's oracle measured these same proofs at 1.000, so the baseline is clean and every NEW failure
+# is attributable to the substrate transformation alone. NOT the bare `import Mathlib` root scope:
+# a mathlib source signature elaborates standalone at 7.7% (S7 [m]), so a root-scope pass would
+# charge the substrate for the target STATEMENT's own context dependence — a rendering problem
+# (GAP-M2-006's shape, target-side) that is not this measurement's question — and the header env
+# is also the project's deployment substrate (`env_cache`: the target must not exist in its own
+# verification environment). Binder names are neutral `scmd_p{i}`, exactly as the joint gate ran:
+# the randomised-name interaction belongs to the randomiser's own checks, and a collision failure
+# here would be attribution noise.
+#
+# THE POPULATION. Targets from the corpus join whose every resolved dep has a bank rendering — a
+# target citing an unrendered premise cannot be posed in the substrate at all, and that exclusion
+# is already priced by `hyp_standalone_frac_min`; the excluded remainder is counted report-only
+# beside the rate, never folded into the denominator.
+#
+# THE PROTOCOL, STATED BEFORE ANY RUN: (a) the 200-row gold-oracle fixture first — harness
+# shakeout against the S3 baseline of 1.000, no gate claim from it; (b) a stratified sample of
+# ~1,500, strata = |deps| bucket × whether any cited premise's rendering mentions a universe
+# variable (the `universes` field of its bank row), because the class the fork clause watches
+# concentrates there; (c) the full pass over every eligible target. The gate binds on the largest
+# population measured at claim time, and a stage claim quotes which.
+#
+# 0.95, and why it is looser than `hyp_standalone_frac_min`'s 0.99. The headline rate aggregates
+# four failure classes of which only one is substrate-inexpressibility; the other three (rw/motive
+# form-sensitivity, instance synthesis under `maxSynthPendingDepth 3` at K-scale, harness
+# substitution defects) are repairable in principle, and their split is unknown before the first
+# measurement — pinning the aggregate at 0.99 would pre-decide that split. The project's existing
+# per-cause exclusions are individually sub-1% (`Ly` tail 0.69%, `|deps| > K` 0.015%, bank
+# complement 0.74%); 0.95 tolerates an aggregate five times the largest of them while the fork
+# clause binds tighter on the one class no later fix can recover. Below 0.95 the substrate costs
+# more of the corpus than every existing exclusion combined by a factor of ~3, which is "material"
+# in R12's sense whatever the taxonomy says — the stage stops either way.
+hyp_gold_elab_frac_min = 0.95
+# 0.01, the fork clause's own instrument, and the strictest bound here because the class it counts
+# is the one NOTHING downstream can repair: a target whose gold proof applies one premise at two
+# universes is not rendered badly or verified slowly — it is not expressible (GAP-M2-008), so its
+# only disposition is exclusion, and `hyp_standalone_frac_min`'s comment already fixed what
+# exclusion tolerance means in this file: ~1% is the rate at which a drop stays a rounding error
+# against §7.2's data ceiling rather than a change to it. Above it, R12's "if small, exclude and
+# count" branch is closed and the substrate question reopens — for the maintainer.
+#
+# ATTRIBUTION IS A COMMITTED CLASSIFIER, NOT A JUDGMENT CALL AT READ TIME. Classes are derived
+# from Lean's error text by a unit-tested classifier committed with the harness and pinned against
+# the probe fixture's recorded strings (`K-hypothesis-universes-are-rigid`'s sort-mismatch shape,
+# "stuck at solving universe constraint", "universe level metavariable"). The classifier is
+# written to OVER-include into this gated class when a message is ambiguous: mis-attribution then
+# fires the fork early rather than never, which is the conservative direction under "I favor
+# sound solutions". The headline gate above is attribution-free either way.
+hyp_gold_universe_frac_max = 0.01
+# NOT pass/fail: reported, one key per remaining class, because a single aggregate would hide
+# which repairable problem dominates. `rw`/motive: the bank's rendering is DEFEQ to the premise's
+# type but not syntactically identical to the source form the gold proof was written against, and
+# `rw`/`simp only` care about form — the argument that rejected substitute-back, now measured on
+# the substrate that was chosen instead (R13 inherits this number's mechanism).
+hyp_gold_fail_rw_motive_report_only = true
+# Instance synthesis: an explicit class binder IS a local instance (probed, refuting the design's
+# expectation), so the open question is not reachability but `maxSynthPendingDepth 3` behaviour
+# with K slots' worth of local candidates in one scope — this class is that question, measured.
+hyp_gold_fail_instance_report_only = true
+# Harness: substitution defects (an occurrence the filter mis-classified, a slot type the file's
+# scope reads differently than root scope did) — ours to fix, never the substrate's cost, and the
+# one class whose non-emptiness re-runs the pass after a fix rather than moving any decision.
+hyp_gold_fail_harness_report_only = true
+# Whatever the classifier could not place. A large residue here is a classifier defect, visible
+# per commit rather than absorbed into a class that would then mean less.
+hyp_gold_fail_other_report_only = true
+# Targets excluded because a resolved dep has no bank rendering (the population clause above) —
+# the double-counting guard: this number is already inside `hyp_standalone_frac_min`'s complement
+# and must stay visible so the two exclusions are never summed as if independent.
+hyp_gold_excluded_no_rendering_report_only = true
+# THE CONTROL ARM, sample-tier only. For targets whose every dep occurrence is written as the full
+# atomic (undotted) name, bind the slots under the REAL names with the proof UNMODIFIED: the
+# shadowing probe (`T-a-binder-shadows-the-global-lemma`) guarantees the proof's references then
+# resolve to the binders, so this arm exercises the substrate with the substitution harness
+# removed from the loop — its failure rate minus the main arm's, over the same targets, is the
+# harness's measured contribution, at zero extra machinery.
+hyp_gold_control_real_names_report_only = true
+#
+# `[S7b].required_measurements` gains `hyp.gold_elab_frac` only in the commit that lands the
+# measured artifact and its measure-tier test — the convention the paraphrase block below
+# established, kept for the same reason: a required measurement no code can produce would make
+# every intervening report re-emission a session error rather than a pre-registration.
 
 # ═══ PARAPHRASE TIER — PRE-REGISTERED BEFORE `scmd/data/paraphrase.py` EXISTS (WR-37) ═════════════
 # The plan's S7b row names six acceptance clauses for the tier that replaces `near-miss`; they are
