@@ -99,6 +99,24 @@ def render_premise(name: str, pp_type: str, *, style: str = FLAT,
     return f"{name}{SEP}{body}"
 
 
+def premise_rest(name: str, pp_type: str, *, style: str = FLAT, stmt_source: str = "") -> str:
+    """`render_premise` minus its leading name — everything from the space before the binders on.
+
+    THE SLOT'S NAME IS NOT A PROPERTY OF THE PREMISE SINCE S8b. Names are randomised per example
+    (`scmd.data.names`), so the text that can be cached per premise is the REST, and the name is
+    prepended at assembly from the pool. Splitting it here rather than at the tokenizer is what
+    keeps `render_premise` the single definition of how a slot is written: this function is that
+    function, cut at a known offset.
+
+    The cut is exact because `render_premise` builds `f"{name}{SEP}{...}"` or `f"{name} {rest}"` —
+    the name is a prefix in every style, and `name` is a resolved full name that contains no space.
+    """
+    whole = render_premise(name, pp_type, style=style, stmt_source=stmt_source)
+    if not whole.startswith(name):
+        raise ValueError(f"{name}: rendering does not begin with the premise name — {whole[:60]!r}")
+    return whole[len(name):]
+
+
 def _check_hyp(name: str, hyp_type: str) -> str:
     """The bank's binder type, whitespace-flattened, with the two markers that cannot re-parse
     rejected rather than passed on.

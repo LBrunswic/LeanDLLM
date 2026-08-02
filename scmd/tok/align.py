@@ -65,7 +65,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Protocol, Sequence
 
-from scmd.tok.codec import CODEC, LayoutCodec
+from scmd.tok.codec import CODEC, LEAD, LayoutCodec
 
 
 class AlignError(ValueError):
@@ -406,6 +406,32 @@ def canonical_text(text: str, occurrences: Sequence[DepOccurrence], base_names: 
         at = o.char_end
     out.append(text[at:])
     return "".join(out)
+
+
+def encode_continuation(tokenizer: Any, text: str, *, codec: LayoutCodec = CODEC) -> list[int]:
+    """Encode `text` as a CONTINUATION of something already encoded, not as a fragment of its own.
+
+    `tokenizer.encode` applies the codec, and the codec prepends a LEAD space to every fragment —
+    deliberately, because every statement and proof in this corpus starts at position 0 and without
+    it each one pays the unmerged bare form of its first word (S4: worth 2.74% of the corpus's
+    tokens). A continuation is the one case where that is wrong: the LEAD would insert a space that
+    is not in the text.
+
+    S8b's use is the slot rendering. A slot is `<name><rest>` with the name randomised per example
+    (`scmd.data.names`), so `rest` is cached per premise and the name is prepended per slot:
+
+        pool.tokens[j] + encode_continuation(tok, premise_rest(...))
+
+    That concatenation is token-EXACT — equal to `encode(name + rest)` id for id — because the
+    Metaspace pre-tokenizer opens a new pre-token at every space, `rest` begins with one, and a
+    name contains none, so no BPE merge can cross the join. Pinned by
+    `test_the_name_and_the_rest_tokenise_as_the_whole`. This is `gold_labels`' technique — cut the
+    codec string, encode the pieces — applied one layer over.
+    """
+    encoded = codec.encode(text)
+    if not encoded.startswith(LEAD):
+        raise AlignError(f"codec output does not start with the LEAD space: {encoded[:8]!r}")
+    return list(tokenizer.encode_codec(encoded[len(LEAD):]))
 
 
 def gold_labels(text: str, occurrences: Sequence[DepOccurrence], slots: dict[str, int],
