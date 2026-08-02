@@ -75,5 +75,64 @@
       "all_witnesses_resolve": "2.427e-13",
       "all_types_resolve": "7.944e-10"
     }
+  },
+  "filtered_draw": {
+    "filter": "minted-usable at selection; distractor slots usable by construction, so the per-example residue below is gold-only",
+    "gold_per_example": {
+      "rule": "own-module gold names with no recoverable position count as ABOVE (the proof used them, so their generating command precedes the target); a KNOWN at-or-below position and a self-dep count dead \u2014 those are position-impossible dep records, counted below",
+      "n": 134184,
+      "minted_full": 0.947006,
+      "hypothesis_full": 0.952118,
+      "witness_only": 0.984655,
+      "all_rendered": 0.988933,
+      "self_dep_examples": 958,
+      "misresolved_below_dep_examples": 135,
+      "own_module_dep_no_position_examples": 4556,
+      "target_no_position": 0
+    },
+    "distractor_fill": {
+      "n_sampled": 5000,
+      "k_slots": 64,
+      "mixture": {
+        "retrieval_hard": 0.65,
+        "sibling": 0.25,
+        "random": 0.1
+      },
+      "sibling_survivors": {
+        "n": 5000,
+        "mean": 18.53,
+        "p10": 0,
+        "p50": 9,
+        "p90": 47,
+        "min": 0,
+        "zero_frac": 0.139
+      },
+      "hard_survivors": {
+        "n": 5000,
+        "mean": 8.98,
+        "p10": 0,
+        "p50": 9,
+        "p90": 19,
+        "min": 0,
+        "zero_frac": 0.2636
+      },
+      "hard_list_len": 24,
+      "visible_premises": {
+        "n": 5000,
+        "mean": 67647.24,
+        "p10": 14078,
+        "p50": 59216,
+        "p90": 139036,
+        "min": 9,
+        "zero_frac": 0.0
+      },
+      "random_acceptance_minted": 0.058052,
+      "realised_mixture": {
+        "retrieval_hard": 0.1461,
+        "sibling": 0.2436,
+        "random": 0.6097
+      },
+      "unfillable_examples": 4
+    }
   }
 }
