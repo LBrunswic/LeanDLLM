@@ -201,7 +201,7 @@ and carried rather than hoped away (§7.1): admissibility is **still a checker's
 hypothesis-style proof can ignore every binder and cite the global constant with only an
 unused-variable warning **[m]**; and a binder cannot be universe-polymorphic, so a target whose
 gold proof uses one premise at two universes cannot be posed in this substrate at all
-(GAP-M2-008 — the rate is S7b's decisive open measurement, §7.1).
+(GAP-M2-008 — measured 2026-08-02: the fork clause fired; §7.1).
 
 ### 3.1 Which dependencies? The one decision that defines the task
 
@@ -1016,6 +1016,26 @@ resolution scales through them — probed 2026-08-01, an explicit class binder `
 reachability but `maxSynthPendingDepth 3` behaviour with 64 slots' worth of candidates in one
 scope — and whether GAP-M4-001's occurrence filter can do the binder-name substitution at all.
 
+**Measured, 2026-08-02 — the fork clause FIRED** (`reports/gaps/S7b.json`; artifacts
+`goldhyp_v1` on node1; both keys pre-registered at `b9cdea8` before the harness existed). Over a
+1,500-target stratified sample elaborated in the S3-oracle scope, where the same proofs score
+1.000: gold re-elaboration **0.0721** (107/1,485) against `hyp_gold_elab_frac_min = 0.95`, and
+the gated universe-rigidity class alone **0.6633** against its 0.01 bound **[m]**. The rigidity
+is broader than the two-universe corner above: a slot's universe parameter is rigid against
+*every* target universe and every concrete level, and keeping the printed universe names instead
+of renumbering recovers nothing — zero verdict flips **[m]**. Two further substrate facts arrived
+with it: a `def` premise bound as a hypothesis is an **opaque variable**, not the definition
+(112 of 1,378 failures), and the bank's root-scope rendering guarantee does not transfer into the
+header environment. The harness is exonerated: the control arm — real names as binders, proof
+byte-unmodified — fails the same way at 85% universe-class, and the harness's own class is
+**0.0155** **[m]**. The subsidiaries resolved along the way: `rw` fires through a binder when
+universes permit (motive class 0.152 — form-sensitivity, not absence), instance resolution is a
+non-problem at these K (16/1,378), and the occurrence filter held. The full 134k pass was
+deliberately not run — the protocol conditions it on a clean sample. **The fork is open and this
+document does not take it**: substitute-back does not face the rigidity (a global constant
+instantiates freshly per use) but forfeits `paraphrase` (R12) — a fork, not a fix — and
+`paraphrase.py` stays unwritten until the substrate is re-decided.
+
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
 0.90 gate first at `Lp = 128` **[m]** (0.9337 of distinct premises at ms16k, 0.9649 weighted by
@@ -1297,7 +1317,7 @@ neither has a phase in §11, and neither may silently acquire one.
 | R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate — the gate itself has precedent, in `p_gen` (`see2017pointergen`) and the sentinel column (`merity2017pointersentinel`), the latter costing one extra `ptr_k` key and no output-dim change. What has no precedent, re-checked 2026-08-01, is **parallel** pointer emission under a `1/t`-weighted masked objective: every published copy mechanism is autoregressive, one pointer per step |
 | R10 | **`<pad>`/`<eos>` early termination** (§6) | proof length distribution collapses toward short outputs; truncation before `<eos>` is semantically due | exclude `<pad>` positions from confidence ranking, or unmask the tail last (`nie2025llada`) |
 | R11 | Cheap AR→diffusion adaptation outcompetes from-scratch | a premise-conditioned fine-tune of an adapted dLLM beats SCMD at a fraction of the cost | strategic, not technical: Fast-dLLM-V2 (`wu2025fastdllmv2`) converts an AR model with ~1B tokens, 500× less than training from scratch. R4 does not cover this |
-| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — S7b's decisive measurement, gate key pre-registered before it runs | if the rate is material, the substrate returns to substitute-back — which forfeits `paraphrase` (§7.1), so this is a fork, not a fix; if small, exclude and count |
+| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — **MEASURED 2026-08-02, FIRED**: 0.0721 elab, universe class 0.6633 vs 0.01, harness exonerated (§7.1) | the rate is material, so the fork is live: substitute-back — which forfeits `paraphrase` (§7.1), a fork, not a fix — or a redesign; the decision is the maintainer's and everything after S7b waits on it |
 | R13 | **`paraphrase` invalidates the gold label** — equivalence preserves provability, not the proof term (§7.1) | `paraphrase.label_valid_frac`: every paraphrased instance's gold proof re-elaborated against the paraphrased slot, same harness as R12 | repair the label through the pair's equivalence certificate, or withhold the paraphrase on that target; never ship an unverified label |
 | R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
 

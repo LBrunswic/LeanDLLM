@@ -15,10 +15,12 @@ measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — 
 **`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
 the first to audit S7, S8 and the two S7b design commits; the 2026-08-01 merge of `wr/integration`
 (four `wr/*` branches, second wave) then closed its findings, and the standing re-derived by
-counting the merged table is **44 findings · 43 closed · 1 open (WR-31, PARTIAL) · 0 in flight,
-none blocking.** All eleven committed reports re-derive (`EXIT=0`, with exactly ONE expected
-warning — `stale gate: nearmiss_refuted_frac_report_only True -> None` on the committed S7 RED
-report, which clears only when node1 re-runs `make report-S7` against the reconciled `[S7]` block).
+counting the merged table was **44 · 43 closed · 1 open (WR-31, PARTIAL)**; the overnight
+2026-08-02 passes then re-emitted S7 on node1 (`42c3ea7`, RED where the record is RED, its
+stale-gate warning cleared) and S5 four-tier on node1 (`bde7564`, green, the 197/200 in committed
+evidence), and **WR-31 closed on that evidence (`e0988db`): 44 findings · 44 closed · 0 open ·
+0 in flight, none blocking.** All eleven committed reports re-derive (`EXIT=0`, one expected
+warning — the S7b stale gate, which rides the GAP-M2-008 fork decision).
 The fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own parent had
 closed them, which is why a re-audit precedes any stage claim.
 
@@ -50,9 +52,10 @@ report, and the BM25 paragraph below carries the committed figures with their pa
 The durable half is `tests/unit/test_reports_gap_prose.py` — gap prose that restates a `k1` series
 or a recall claim is checked against the measurement rows it sits beside, so the next half-updated
 series is a red test rather than a paragraph a later reader must be warned about. The rest were
-record-level and are closed — WR-22, WR-24…WR-26, WR-29…WR-32, WR-36, WR-42, WR-43 — except
-**WR-31, PARTIAL and the one still open**: its ledger half transits S7b's measure-tier artifact
-gate. Read it before claiming a
+record-level and are closed — WR-22, WR-24…WR-26, WR-29…WR-32, WR-36, WR-42, WR-43 — including
+**WR-31, closed 2026-08-02** (`bde7564`/`e0988db`): its ledger half landed as committed evidence
+once `bbfd88f` marked inherited pre-contract runs historical and `539a3a3` fixed the emit
+ordering. Read WORK_REVIEW before claiming a
 stage, close findings in the commit that carries the evidence, and re-audit with the
 **`stage-audit`** skill (`.claude/skills/stage-audit/`), which re-runs every `Verify` command and
 checks each `Close by` clause was really satisfied rather than merely claimed.
@@ -118,9 +121,10 @@ which is the same scope that makes every mathlib lemma reachable by name. And **
 be universe-polymorphic**: a universe parameter is rigid inside its own declaration, so the same
 premise used at two universes in one term is clean as a global constant and a type mismatch as a
 binder. A target whose gold proof needs that cannot be written in hypothesis style at all. **The
-rate is unmeasured and it is S7b's decisive open measurement** — the gold proofs re-elaborated
-against hypothesis-style targets, which is the check that would send the substrate back to
-substitute-back if it fails.
+rate is MEASURED (2026-08-02) and the fork clause FIRED** — see the Next-action block above:
+gold re-elaboration 0.0721 on the stratified sample, universe class 0.6633 against the 0.01
+bound, harness exonerated at 0.0155. The check has answered; the substrate decision is the
+maintainer's.
 
 **S7b's rendering sub-step is DONE and GAP-M2-006 is CLOSED** (`reports/S7b-M2-dataset.md`,
 evidence `8f10a22088a17d8a`, green on all four tiers). `scmd/lean/hypo.py` renders every cited

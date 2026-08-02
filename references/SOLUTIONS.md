@@ -50,9 +50,10 @@ are not run again.
 | **BM25 as a library (S7)** | `retrieval-hard` needs a BM25 index and a `k1`/`b` sweep over ~100k documents. | **`rank_bm25` and `bm25s` would both be worse.** The in-repo BM25 splits `gather()` from `score_all()` specifically so a 50-cell grid is 25 re-weightings of one gather; `rank_bm25` has no such split. Two non-default choices are justified against measurements a library would never have made: the idf clamp is worth 4 terms of 198,322, and the document is `name : type` rather than prose. `mikula2024magnushammer` is a *different* tier — dense retrieval — and is documented as an option for later, not a replacement. **What the second pass found is not a library but a corroboration, and it arrived after the measurement rather than before it:** `meng2009relevance` (MePo, in Sledgehammer since 2009) scores a formal statement by `m/n` — matched symbols over *total* symbols, i.e. `b = 1` — and carries **no term-frequency saturation term at all**. GAP-M2-002 reports exactly that shape from the real premise universe: `b`'s argmin sits at the 1 boundary, and mean-rank-of-true-deps improves monotonically as `k1` rises, so the shipped `k1 = 20` effectively disables saturation. Two independent routes to the same instrument, seventeen years apart, and §7.1's stated reason (a repeated symbol is a repeated occurrence of the same object) is why. **Say "corroboration", not "prediction" — the sweep ran first**, and the distinction is WR-11's. MePo does *not* settle GAP-M2-002's open half (which end of the ranking distractors should be tuned for): its pass-mark selects the head, but it selects premises to *help* a prover, which is this tier's inverse. |
 
 Record-level problems are tracked in `../WORK_REVIEW.md`, not here. The first pass named **WR-27**
-and the eight MINOR findings around it; the 2026-08-01 `wr/*` waves closed them, and at the third
-pass the standing is **44 findings · 43 closed · 1 open** — WR-31, PARTIAL, its ledger half
-transiting S7b's measure-tier artifact gate. No literature bears on any of those.
+and the eight MINOR findings around it; the 2026-08-01 `wr/*` waves closed them, and WR-31 — the
+last one, its ledger half transiting S7b's measure-tier artifact gate — closed 2026-08-02 on
+`bde7564`'s four-tier S5 re-emission. Standing: **44 findings · 44 closed · 0 open**. No
+literature bears on any of those.
 
 ---
 
