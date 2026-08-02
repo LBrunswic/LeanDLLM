@@ -32,8 +32,9 @@ NEARMISS_DIR = "nearmiss_v1"
 #: measurement pass. `data-path` resolves both so the Makefile spells neither.
 ASSEMBLE_DIR = "assemble_v1"
 HYP_DIR = "hyp_v1"
+GOLDHYP_DIR = "goldhyp_v1"
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
-                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR}
+                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:
@@ -770,6 +771,113 @@ def nearmiss_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
 
 
 # ══ S8 — the per-epoch assembler ═════════════════════════════════════════════════════════════════
+def cmd_goldhyp(args: argparse.Namespace) -> int:
+    """GAP-M2-008: the gold proofs re-elaborated against hypothesis-style targets.
+
+    Three modes, in the pre-registered order, each writing its own directory so no later run
+    overwrites an earlier population's evidence:
+
+      --fixture     the 200-row gold-oracle fixture — the shakeout, no gate claim from it
+      --sample N    a stratified sample (|deps| bucket × universe-mentioning deps), control arm on
+      (neither)     the full pass over every eligible target, control arm off
+
+    The gate binds on the largest population measured at claim time; `measurements.json` in each
+    directory says which population produced it.
+    """
+    from scmd.data.goldhyp import (GOLDHYP_CHUNK, build_goldhyp, goldhyp_measurements,
+                                   goldhyp_targets, run_fixture, stratified_sample, summarise)
+    from scmd.lean.corpus import ARTIFACT_DIRS, read_fixture
+    from scmd.lean.hypo import load_bank
+    from scmd.lean.repl import LeanPaths
+
+    cfg, records, deps = _corpus_inputs(args)
+    bank_path = Path(args.bank) if args.bank else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"] / "hypo.jsonl"
+    if not bank_path.is_file():
+        raise SystemExit(f"no hypothesis bank at {bank_path}. Run `make hypo-bank` first — a slot "
+                         "cannot be built from a rendering that does not exist.")
+    bank = load_bank(bank_path)
+    paths = LeanPaths.from_host(cfg)
+    base_out = Path(args.out) if args.out else measure_dir("goldhyp", cfg.data_root)
+    t0 = time.time()
+
+    if args.fixture:
+        rows = read_fixture(repo_root() / "tests" / "fixtures" / "gold_oracle.jsonl")
+        out_dir = base_out / "fixture"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        print(f"fixture: {len(rows)} oracle rows, control arm on\nout: {out_dir}", flush=True)
+        rep = run_fixture(paths, rows, cfg.lean.mathlib_root, bank,
+                          on_result=lambda _r, res: print(
+                              f"  {'ok ' if res.get('ok') else res.get('skip') or res.get('class', 'CTX'):12s}"
+                              f" {res['full_name']}", flush=True) if args.verbose else None)
+        (out_dir / "ORACLE.json").write_text(json.dumps(rep, indent=2, sort_keys=True) + "\n",
+                                             encoding="utf-8")
+        stats_d, coverage = rep["stats"], None
+        population = f"the {len(rows)}-row gold-oracle fixture (shakeout)"
+        ms = goldhyp_measurements(_stats_from_dict(stats_d), _gate_thresholds("S7b"),
+                                  population=population, host=cfg.name)
+    else:
+        targets, coverage = goldhyp_targets(records, deps, bank_names=bank)
+        n_all = sum(len(v) for v in targets.values())
+        if args.sample:
+            targets = stratified_sample(targets, bank, args.sample, seed=args.seed)
+            out_dir = base_out / f"sample_{args.sample}_seed{args.seed}"
+            control = not args.no_control
+            population = (f"a stratified sample of "
+                          f"{sum(len(v) for v in targets.values())} of {n_all} eligible targets "
+                          f"(seed {args.seed})")
+        else:
+            out_dir = base_out / "full"
+            control = bool(args.control)
+            population = f"all {n_all} eligible targets"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        n = sum(len(v) for v in targets.values())
+        print(f"targets: {n} over {len(targets)} module(s); coverage {coverage}\n"
+              f"out: {out_dir}", flush=True)
+        stats_run = build_goldhyp(paths, out_dir, bank, targets=targets,
+                                  mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                                  limit=args.limit, resume=not args.no_resume, control=control,
+                                  chunk=args.chunk or GOLDHYP_CHUNK,
+                                  on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+        (out_dir / "RUN.json").write_text(json.dumps(stats_run.as_dict(), indent=2,
+                                                     sort_keys=True) + "\n", encoding="utf-8")
+        st = summarise(out_dir / "goldhyp.jsonl")
+        ms = goldhyp_measurements(st, _gate_thresholds("S7b"), population=population,
+                                  coverage=coverage, host=cfg.name)
+        stats_d = st.as_dict()
+
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:32s} {m['measured']!s:>12s} "
+              f"{m['tol']} {m['target']}")
+    detail = {"host": cfg.name, "out": str(out_dir), "population": population,
+              "coverage": coverage, "stats": stats_d, "bank": str(bank_path),
+              "wall_s": round(time.time() - t0, 1)}
+    (out_dir / "measurements.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": ms, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'} and {out_dir / 'SUMMARY.json'}")
+    # A FAILED gate here is the fork clause firing. Exit non-zero so nothing scripts past it —
+    # the substrate decision belongs to the maintainer (R12), not to whatever ran this.
+    return 1 if any(m["verdict"] == "fail" for m in ms) else 0
+
+
+def _stats_from_dict(d: dict[str, Any]) -> Any:
+    """Rehydrate `GoldHypStats` from `run_fixture`'s serialised form."""
+    from scmd.data.goldhyp import GoldHypStats
+
+    st = GoldHypStats()
+    for k in ("n_rows", "n_attempted", "n_ok", "n_failed", "n_context_failed",
+              "n_control", "n_control_ok"):
+        setattr(st, k, int(d.get(k) or 0))
+    st.by_class = dict(d.get("by_class") or {})
+    st.by_class_control = dict(d.get("by_class_control") or {})
+    st.skips = dict(d.get("skips") or {})
+    st.errors = dict(d.get("errors") or {})
+    return st
+
+
 def cmd_assemble(args: argparse.Namespace) -> int:
     """§7 step 5 over the real shard: slot uniformity, the `K` draw, and dataloader throughput."""
     from scmd.data.assemble import gold_slot_histogram
@@ -1470,6 +1578,28 @@ def main(argv: list[str] | None = None) -> int:
     nm.add_argument("--no-resume", action="store_true")
     nm.add_argument("--out", default="")
     nm.set_defaults(func=cmd_nearmiss)
+
+    gh = sub.add_parser("goldhyp", help="S7b: GAP-M2-008 — gold proofs against hypothesis-style "
+                                        "targets")
+    gh.add_argument("--records", default="")
+    gh.add_argument("--deps", default="")
+    gh.add_argument("--bank", default="", help="hypo.jsonl (default: the corpus artifact)")
+    gh.add_argument("--fixture", action="store_true",
+                    help="the 200-row gold-oracle fixture — the shakeout run")
+    gh.add_argument("--sample", type=int, default=0,
+                    help="stratified sample of ~N targets (0 = the full pass)")
+    gh.add_argument("--seed", type=int, default=0)
+    gh.add_argument("-w", "--workers", type=int, default=8)
+    gh.add_argument("--limit", type=int, default=0, help="stop after N chunks")
+    gh.add_argument("--chunk", type=int, default=0, help="targets per chunk (0 = GOLDHYP_CHUNK)")
+    gh.add_argument("--no-control", action="store_true",
+                    help="sample mode: skip the real-names control arm")
+    gh.add_argument("--control", action="store_true",
+                    help="full mode: run the control arm anyway (sample-tier by default)")
+    gh.add_argument("--no-resume", action="store_true")
+    gh.add_argument("--verbose", action="store_true")
+    gh.add_argument("--out", default="")
+    gh.set_defaults(func=cmd_goldhyp)
 
     asm = sub.add_parser("assemble", help="S8: slot uniformity, the K draw, dataloader throughput")
     asm.add_argument("--records", default="")

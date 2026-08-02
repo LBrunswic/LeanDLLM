@@ -236,6 +236,20 @@ hyp-gate: ## S7b: bank coverage, the rung mix, and the Lp a binder rendering imp
 hypo-fixtures: ## S7b: emit tests/fixtures/hypo_sample.jsonl (the cpu tier's committed renderings)
 	$(PY) -m scmd.lean.cli hypo-fixtures
 
+# GAP-M2-008. The substrate's decisive measurement: the gold proofs re-elaborated hypothesis-style,
+# in the declaration's own context (the scope S3's oracle measured at 1.000), slot binders from the
+# verified bank, occurrences rewritten to neutral names. The three targets are the pre-registered
+# protocol IN ORDER; the gate binds on the largest population measured at claim time, and a FAILING
+# exit here is the `[S7b]` fork clause firing — stop, the substrate decision is the maintainer's.
+goldhyp-oracle: ## S7b: GAP-M2-008 shakeout — the 200-row gold-oracle fixture, control arm on. Lean
+	$(PY) -m scmd.data.cli goldhyp --fixture
+
+goldhyp-sample: ## S7b: GAP-M2-008 stratified sample. N=1500, WORKERS=16, resumable
+	$(PY) -m scmd.data.cli goldhyp --sample $(or $(N),1500) -w $(or $(WORKERS),16)
+
+goldhyp: ## S7b: GAP-M2-008 full pass over every eligible target. WORKERS=16, resumable, hours
+	$(PY) -m scmd.data.cli goldhyp -w $(or $(WORKERS),16)
+
 report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
 	$(MAKE) report STAGE=S7b MODULE=M2 TIERS=unit,cpu,lean,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path hyp --file measurements.json) \
