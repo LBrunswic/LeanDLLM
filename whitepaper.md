@@ -1073,6 +1073,33 @@ population-scale interaction is unmeasured. What separates candidate from substr
 **the 1,500-target sample under a minted builder, its bar pre-registered before it runs** — same
 harness, same strata, same discipline that fired the fork.
 
+**Measured 2026-08-02, after the candidate paragraph above: the fork is not the live question,
+because BOTH substrates fail a population the GAP-M2-008 sample could not contain.** The sample
+bound gold deps only (`goldhyp.build_case` binds `row["deps"]` and nothing else), so it carried
+**no distractor slots** — ~2.6 gold slots per instance against the `K = 64` this section poses —
+and gold deps are inside their own target's import closure by construction. But an instance is
+verified in the target's **header environment**, and the bank above was rendered in the **root**
+`import Mathlib` scope: a premise whose defining module is outside the target's closure cannot be
+*named* there at all. Over 5,000 targets on node1 (`tools/measure/slot_closure.py`, visibility
+computed through the module system's `public import` re-export semantics), the fraction of drawn
+premises nameable in the target's header env **[m]**: gold **0.9977** (the control — a proof cites
+what its own file imports, which is what validates the instrument), `sibling` 0.9974,
+`retrieval-hard` **0.6486**, `random` **0.1794**; as a binder *type* instead of a minted witness
+the same tiers read 0.9869 / 0.9778 / 0.7444 / 0.2726 **[m]**. At `K = 64` under the
+`(0.10, 0.25, 0.65)` endpoint, P(every slot usable) is **2.4 × 10⁻¹³** minted and
+**7.9 × 10⁻¹⁰** hypothesis-style **[d]** — the fork chooses between ten and thirteen orders of
+magnitude below usable. The live question is therefore **what scope an instance is verified in**,
+and neither fork branch asks it; the options (verify in root scope, restrict tier draws to the
+target's closure, synthesise per-instance headers) are priced at S7c before any substrate re-run.
+`[S7c]` pre-registers `slot_closure_per_example_usable_frac_min = 0.99`, derived from §3's
+sufficiency guarantee rather than from the measurement — an example whose slot cannot be named
+where the verifier elaborates is an example that cannot be verified, the same argument that drops
+GAP-M2-001's blocks rather than emitting them. One hazard this scoping question does *not* carry:
+the minted substrate unions each witness's axiom closure into the target's, and the whole cited
+universe is measured clean — 110,181 of 110,181 premises have closures inside
+`{propext, Classical.choice, Quot.sound}`, no `sorryAx`, no `native_decide` axiom **[m]**
+(`tools/measure/premise_axioms.py`, node1, 95 s).
+
 **The rendering it needs does not exist yet, and that is a larger obstacle than the token budget
 (GAP-M2-006).** A hypothesis needs the fully-explicit form, and `Lp` re-derived on node1 clears the
 0.90 gate first at `Lp = 128` **[m]** (0.9337 of distinct premises at ms16k, 0.9649 weighted by
@@ -1354,9 +1381,10 @@ neither has a phase in §11, and neither may silently acquire one.
 | R9 | **Pointer/vocab logit competition** (§5.3) | pointer emissions collapse to ~0 or ~100% regardless of `BASE`; premise precision uninformative | rescale pointer logits at init; ablate a separate pointer-vs-vocab gate — the gate itself has precedent, in `p_gen` (`see2017pointergen`) and the sentinel column (`merity2017pointersentinel`), the latter costing one extra `ptr_k` key and no output-dim change. What has no precedent, re-checked 2026-08-01, is **parallel** pointer emission under a `1/t`-weighted masked objective: every published copy mechanism is autoregressive, one pointer per step |
 | R10 | **`<pad>`/`<eos>` early termination** (§6) | proof length distribution collapses toward short outputs; truncation before `<eos>` is semantically due | exclude `<pad>` positions from confidence ranking, or unmask the tail last (`nie2025llada`) |
 | R11 | Cheap AR→diffusion adaptation outcompetes from-scratch | a premise-conditioned fine-tune of an adapted dLLM beats SCMD at a fraction of the cost | strategic, not technical: Fast-dLLM-V2 (`wu2025fastdllmv2`) converts an AR model with ~1B tokens, 500× less than training from scratch. R4 does not cover this |
-| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — **MEASURED 2026-08-02, FIRED**: 0.0721 elab, universe class 0.6633 vs 0.01, harness exonerated (§7.1) | the rate is material, so the fork is live: substitute-back — which forfeits `paraphrase` (§7.1), a fork, not a fix — or the probe-confirmed **minted-globals** candidate (§7.1), pending its pre-registered sample re-run; the decision is the maintainer's and everything after S7b waits on it |
+| R12 | **Substrate cannot express universe-polymorphic gold proofs** (v1.2, §3/§7.1) | GAP-M2-008: gold proofs re-elaborated against hypothesis-style targets — **MEASURED 2026-08-02, FIRED**: 0.0721 elab, universe class 0.6633 vs 0.01, harness exonerated (§7.1) | the rate is material, so the fork is live: substitute-back — which forfeits `paraphrase` (§7.1), a fork, not a fix — or the probe-confirmed **minted-globals** candidate (§7.1), pending its pre-registered sample re-run; the decision is the maintainer's and everything after S7b waits on it — **and R15 now precedes it**: both branches assume a slot's premise can be mentioned in the verification scope, and at K=64 neither survives that assumption (§7.1) |
 | R13 | **`paraphrase` invalidates the gold label** — equivalence preserves provability, not the proof term (§7.1) | `paraphrase.label_valid_frac`: every paraphrased instance's gold proof re-elaborated against the paraphrased slot, same harness as R12 | repair the label through the pair's equivalence certificate, or withhold the paraphrase on that target; never ship an unverified label |
 | R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
+| R15 | **A slot's premise is not nameable in the verification scope** (v1.2, §7.1) — distractors are drawn without regard to the target's import closure, and both R12 fork branches assume they can be mentioned there | `slot_closure.per_example` — **MEASURED 2026-08-02 [m, node1]**: `random` 0.1794 / `retrieval-hard` 0.6486 nameable; K=64 per-example 2.4×10⁻¹³ minted, 7.9×10⁻¹⁰ hypothesis (§7.1); gate `slot_closure_per_example_usable_frac_min = 0.99` pre-registered from §3's sufficiency argument | decide the verification **scope** before re-running any substrate arm (root scope / closure-restricted draws / per-instance headers — priced at S7c); the R12 fork is downstream of this decision, not beside it |
 
 **R4 is the gate.** The pilot costs 21.5 hours (measured at `Lp = 32`; §5.4's supersession applies
 here too) and answers the research question. Do not start the
