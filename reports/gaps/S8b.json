@@ -47,6 +47,6 @@
   "id": "GAP-M2-012",
   "severity": "medium",
   "state": "open-red-at-S8b",
-  "summary": "`[S8b].mixture_realised_maxdev = 0.0041` gates the realised distractor mixture, and the `sibling` tier cannot be filled: realised 0.1938 against a nominal 0.25 at the curriculum endpoint on corpus_v2, maxdev 0.0562. The sampler is not at fault \u2014 it ASKS for 0.250196 \u2014 and neither is the withdrawn near-miss tier this gate replaced. The pool is: a mathlib module holds 15.7 cited premises on average and the tier wants ~15 at K=64. This is the finding the gate was pre-registered to make, arriving as its own block predicted (\"a firing here means a POOL could not supply the mixture, which is a fact about mathlib\")."
+  "summary": "`[S8b].mixture_realised_maxdev = 0.0041` gates the realised distractor mixture \u2014 the row is `assemble.tier_mix_maxdev` \u2014 and the `sibling` tier cannot be filled: realised 0.1938 against a nominal 0.25 at the curriculum endpoint on corpus_v2, maxdev 0.0562. The sampler is not at fault \u2014 it ASKS for 0.250196 \u2014 and neither is the withdrawn near-miss tier this gate replaced. The pool is: a mathlib module holds 15.7 cited premises on average and the tier wants ~15 at K=64. This is the finding the gate was pre-registered to make, arriving as its own block predicted (\"a firing here means a POOL could not supply the mixture, which is a fact about mathlib\")."
  }
 ]
