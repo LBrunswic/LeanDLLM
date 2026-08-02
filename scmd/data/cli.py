@@ -1332,7 +1332,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                                   novel_premise_violations, novel_premises_split, temporal_split)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
-    from scmd.tok.corpus import iter_blocks, load_deps
+    from scmd.tok.corpus import declaration_positions, iter_blocks, load_deps
 
     cfg = load_host_config(args.host or None)
     corpus = Path(cfg.corpus_root)
@@ -1385,14 +1385,23 @@ def cmd_build(args: argparse.Namespace) -> int:
                          build_config=cfgd)
 
     st = BuildStats()
+    # S7c's position census, turned into a filter. One extra streaming pass over records.jsonl
+    # (~700 MB) for `full_name -> (module, char_start)`: a dep is position-impossible when it IS
+    # the target or when it is declared at or below the target IN THE TARGET'S OWN MODULE, and
+    # neither can have been in scope when the proof elaborated.
+    pos_of = declaration_positions(records)
+    print(f"positions: {len(pos_of)} declarations", file=sys.stderr, flush=True)
+
     blocks = iter_blocks(records)
     if args.limit:
         import itertools
         blocks = itertools.islice(blocks, args.limit)
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
-        hyp_types=bank or None,
+        hyp_types=bank or None, pos_of=pos_of,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
+    print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
+          f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
 
     reader = ShardReader(out_dir)

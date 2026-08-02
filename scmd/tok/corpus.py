@@ -81,6 +81,25 @@ def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
                     yield d
 
 
+def declaration_positions(records_path: str | Path) -> dict[str, tuple[str, int]]:
+    """`full_name -> (module, char_start)` over EVERY declaration, not just the parsed theorems.
+
+    Streamed, because `records.jsonl` carries source text and is ~700 MB. Every declaration, because
+    a dep is frequently a `def` or a `lemma` whose proof S2 could not pair — `iter_blocks` would
+    skip exactly the premises the position filter has to place.
+
+    A position is only meaningful inside its own module, so the module rides along: comparing
+    `char_start` across files would order two declarations that were never in one scope.
+    """
+    out: dict[str, tuple[str, int]] = {}
+    with Path(records_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            for d in (json.loads(line).get("decls") or ()):
+                if d.get("full_name") and d.get("char_start") is not None:
+                    out[d["full_name"]] = (d.get("module") or "", int(d["char_start"]))
+    return out
+
+
 def load_deps(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     """`full_name -> deps`. ~110k distinct premises over 182k theorems; a dict is ~60 MB and fine."""
     out: dict[str, tuple[str, ...]] = {}

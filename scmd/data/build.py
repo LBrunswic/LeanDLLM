@@ -72,12 +72,22 @@ class BuildStats:
     #: against the bank's 9,263.
     n_recovered_via_bank: int = 0
     n_bank_premises: int = 0
+    #: S7c's byproduct, made actionable. A dep that cannot precede its target in the target's own
+    #: file is a resolver defect, not a premise: `n_self_cite` counts targets citing THEMSELVES and
+    #: `n_below_target` targets citing an own-module premise declared at or after them. Both are
+    #: dropped as whole blocks (see `build_examples`), and `n_position_impossible_deps` is the gated
+    #: figure — `[S8b].position_impossible_dep_count = 0` counts deps that SHIP, so a block that
+    #: never ships contributes none.
+    n_self_cite: int = 0
+    n_below_target: int = 0
+    n_position_impossible_deps: int = 0
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def n_dropped(self) -> int:
         return (self.n_over_kmax + self.n_unrenderable_premise + self.n_over_ly + self.n_over_lt
-                + self.n_uncodable + self.n_label_error)
+                + self.n_uncodable + self.n_label_error
+                + self.n_self_cite + self.n_below_target)
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
@@ -98,9 +108,42 @@ def target_text(decl: Mapping[str, Any]) -> str:
                           stmt_source=decl.get("stmt_source") or "")
 
 
+def position_impossible(target: str, module: str, char_start: Any, deps: Sequence[str],
+                        pos_of: Mapping[str, tuple[str, int]]) -> list[str]:
+    """The deps that cannot have been in scope when the target's proof elaborated.
+
+    Two shapes, both S3 resolver defects rather than facts about mathlib, and both found by S7c's
+    `slot_closure.py` while it was measuring something else:
+
+      * **self-citation** — a declaration is not in scope for its own proof. 958 targets.
+      * **below-target own-module** — a later sibling is not in scope at all. 135 targets. The
+        mechanism is worth keeping: `Finset.card_image_le` writes `card_map`, `Finset.card_map` is
+        38 lines BELOW it, so Lean bound `Multiset.card_map` — while S3's cheap resolver, reading a
+        module's names as ONE scope, recorded the Finset one.
+
+    A position is only comparable inside its own module, so a dep in another file is never
+    position-impossible here however it is ordered; and an own-module dep whose position is unknown
+    is NOT flagged, because "no record" is not "below" and this filter may only reject what it can
+    justify (S3's rule for the cheap verifier, applied one module over).
+    """
+    if char_start is None:
+        return [d for d in deps if d == target]
+    tp = int(char_start)
+    out = []
+    for d in deps:
+        if d == target:
+            out.append(d)
+            continue
+        hit = pos_of.get(d)
+        if hit is not None and hit[0] == module and hit[1] >= tp:
+            out.append(d)
+    return out
+
+
 def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping[str, Sequence[str]],
                    types: Mapping[str, tuple[str, str]], tokenizer: Any, geom: ShardGeometry,
                    stats: BuildStats, hyp_types: Mapping[str, str] | None = None,
+                   pos_of: Mapping[str, tuple[str, int]] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -108,9 +151,19 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
     consulted only where S2's `types` has no record — GAP-M2-001's join. S2's record keeps
     precedence because `SOURCE` is the rendering the corpus was measured and gated under; the bank
     fills the 9,328-name hole, it does not re-render the premises that never had one.
+
+    `pos_of` is `premise -> (module, char_start)` and turns on the position-impossible filter
+    (S8b). A block with such a dep is DROPPED WHOLE rather than having the dep removed, and that is
+    the conservative reading rather than the tidy one: the dep record is known wrong, so the
+    identifier the proof wrote resolved to something the dep set does not name, and emitting the
+    example minus that dep would leave the proof citing a premise with no slot — which is exactly
+    the missing-slot failure §3's sufficiency guarantee exists to prevent, arriving as a silent
+    label instead of a loud drop. 1,093 blocks of 160,654 is 0.68%, a rounding error against
+    §7.2's ceiling, which is the trade S6 already accepted for GAP-M2-001.
     """
     premise_cache: dict[str, list[int]] = {}
     bank = hyp_types or {}
+    positions = pos_of or {}
     for decl in blocks:
         stats.n_blocks += 1
         if on_progress and stats.n_blocks % 20000 == 0:
@@ -118,6 +171,18 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         name, proof = decl["full_name"], decl["proof_source"]
         deps = list(deps_by_name.get(name, ()))
         stats.n_deps_total += len(deps)
+
+        if pos_of is not None and deps:
+            bad = position_impossible(name, decl.get("module") or "", decl.get("char_start"),
+                                      deps, positions)
+            if bad:
+                stats.n_position_impossible_deps += len(bad)
+                if name in bad:
+                    stats.n_self_cite += 1
+                else:
+                    stats.n_below_target += 1
+                _note(stats, name, f"position-impossible dep {bad[0]!r} (S3 resolver defect)")
+                continue
 
         if len(deps) > geom.k_max:
             stats.n_over_kmax += 1
