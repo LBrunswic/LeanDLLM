@@ -870,10 +870,11 @@ def _stats_from_dict(d: dict[str, Any]) -> Any:
 
     st = GoldHypStats()
     for k in ("n_rows", "n_attempted", "n_ok", "n_failed", "n_context_failed",
-              "n_control", "n_control_ok"):
+              "n_control", "n_control_ok", "n_shared", "n_shared_ok"):
         setattr(st, k, int(d.get(k) or 0))
     st.by_class = dict(d.get("by_class") or {})
     st.by_class_control = dict(d.get("by_class_control") or {})
+    st.by_class_shared = dict(d.get("by_class_shared") or {})
     st.skips = dict(d.get("skips") or {})
     st.errors = dict(d.get("errors") or {})
     return st
