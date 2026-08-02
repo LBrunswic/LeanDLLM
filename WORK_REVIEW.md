@@ -253,7 +253,8 @@ the header env, so the third conjunct was inert. The 200/200 is a true measureme
 ---
 
 ### WR-03
-**`canon.yield` never measured; the corpus canonicalisation run has not happened.** · BLOCKER · S3 · **PARTIAL** (`canon.yield` 0.9333 measured; the corpus pass is deferred to S5 and recorded as a deviation)
+**`canon.yield` never measured; the corpus canonicalisation run has not happened.** · BLOCKER · S3 ·
+**CLOSED** (corpus pass: 10,846 attempts, yield 0.8649, 23,663 premises made explicit)
 
 S3's deliverable list is *"`deps.py`, `canon.py`, `ambient.py`, `verify.py`, `env_cache.py`;
 **corpus canonicalisation run**"*, and `canon.yield` is in `required_measurements`.
@@ -301,6 +302,17 @@ produces an artifact nothing reads). That is the `Close by`'s second sentence, s
 node1 at 15:37Z and was gone by 15:43Z, which is a smoke test being re-run, not evidence of a pass.
 **Do not read a `canon_trial/` artifact as the deliverable when it reappears:** the deliverable is a
 canonicalised corpus that a shard builder reads, and the gate for it is S5's.
+
+**Closed: the corpus pass ran, and its numbers live in the committed report rather than here.**
+`2a85254` (2026-07-31, *"S3(M1): the corpus canonicalisation run — 10,846 attempts, 23,663 premises
+made explicit"*) re-emitted `reports/S3-M1-lean.json` with all three canon rows re-measured over the
+corpus population, verdicts attached: `canon.yield` **0.8649** (9,381/10,846 whole-proof automation
+calls rewritten to an explicit form the REPL re-verified; per tactic aesop 182/222, simp
+9,122/10,536, simp_all 77/88), `canon.mean_delta` 2.1817 (mean |deps| 1.1161 → 3.2978),
+`canon.zero_frac_delta` −0.2438 (zero-dep 0.2918 → 0.0480 on that bucket). The artifact is
+`$data_root/corpus/canon_v1/canon.jsonl`, not a `canon_trial/` directory — the warning above was
+heeded. The summary table has carried this closure since; this paragraph is the body catching up to
+it, which is WR-23's defect class recurring and is recorded as such.
 
 ---
 
@@ -1282,7 +1294,8 @@ which is the only thing that covers the pass that has not been written yet.
 ---
 
 ### WR-22
-**The S3 commit attests a session that did not produce the S3 report.** · MINOR · S3 · OPEN
+**The S3 commit attests a session that did not produce the S3 report.** · MINOR · S3 ·
+**CLOSED** (`scoreboard.py trailer` — the block is generated, sessions named; history immutable)
 
 WR-16's `Close by`, satisfied in every other respect: *"one green `SCMD_TIERS=lean` session recorded
 under `reports/_raw/`, **cited by its own timestamp in the S3 report's attestation**."*
@@ -1528,7 +1541,8 @@ new measurements beside the old figures with re-derivation pointers; no `[m]` fi
 ---
 
 ### WR-26
-**`SCOREBOARD.md` shows S3 green with no mark for two substituted criteria and a deferred deliverable.** · MINOR · process · OPEN
+**`SCOREBOARD.md` shows S3 green with no mark for two substituted criteria and a deferred deliverable.** · MINOR · process ·
+**CLOSED** (generated `dev` column, counted from `gates.toml`'s `DEVIATION` blocks; unmarked disclosures surface once marked)
 
 This is WR-12's unanswered half, restated at the level it actually bites. WR-12 asked for the moved
 thresholds in one place and got a good table in `gates.toml`; the concern it was written for was
@@ -1869,7 +1883,8 @@ EXIT=0 (clause and comment edits do not touch the embedded gates).
 
 ### WR-30
 **The `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop
-one.** · MINOR · process · OPEN
+one.** · MINOR · process · **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2;
+schema-1 reports exempt; `CLAUDE.md` sentence corrected)
 
 Plan, honesty controls: *"**Capability attestation** — declaring a tier is not evidence it ran, so
 each tier emits something only the real dependency can produce."* The plan then names three:
@@ -2028,7 +2043,8 @@ closed.
 
 ### WR-32
 **The S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does
-not say it was re-emitted.** · MINOR · S4 · OPEN
+not say it was re-emitted.** · MINOR · S4 · **CLOSED** (`superseded` field +
+`scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`)
 
 Plan, on the commit convention: *"Linking with no forge uses three pieces because each fails
 differently: the **relative path**, the **blob hash** … and the **`evidence_id`** (ties the message to
@@ -2791,7 +2807,8 @@ where the S7b author will read it.
 
 ### WR-42
 **`737ce03` disclaims a lean run its own tree records — 23 probe tests green, uncredited.**
-· MINOR · S7b · OPEN
+· MINOR · S7b · **CLOSED** (`references/lean/INDEX.md` records 835p · 0f · 23 probe tests ·
+hyperlolipop 10:42:36Z; `737ce03` immutable)
 
 The project's rule is that a skipped Lean test is *"exactly the evidence a commit claims to carry,
 so it must never pass silently"*. `737ce03`'s trailer applies that rule to itself and, unusually,
@@ -2855,7 +2872,8 @@ contract is stated. The paragraph names this finding, so a future edition can tr
 
 ### WR-43
 **`eb55806`'s `Tests:` trailer says 689 passed; no session on either host reports 689.**
-· MINOR · S8 · OPEN
+· MINOR · S8 · **CLOSED** (`scoreboard.py trailer` + a commit-msg counts check; `eb55806` itself
+immutable)
 
 `.githooks/commit-msg` enforces the trailer's shape; the plan's honesty controls make its *content*
 a claim about a session that ran. `eb55806` claims *"689 passed · 0 failed · 0 xfailed · 0 xpassed,
