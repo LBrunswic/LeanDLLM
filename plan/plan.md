@@ -1,0 +1,300 @@
+# SCMD — the staged build plan
+
+**Ten phases along the module dependency DAG.** Each phase states an objective, its order, and what
+it depends on. Each phase carries four support documents so that the agent executing it does not
+have to rediscover what an earlier stage already paid for.
+
+This file is the **index and the scheduler**. It is deliberately short. Everything that would make
+it long lives in the phase directories.
+
+---
+
+## How to use this
+
+**If you are executing a stage**, read exactly three things and then start:
+
+1. this file's row for your phase — the objective, the order, what must be green before you begin;
+2. your phase's four support documents;
+3. `reports/SCOREBOARD.md` — the authoritative state of what is actually green.
+
+Reading more is not diligence. The support documents exist so that the caveats, the gate semantics
+and the grounding are already assembled for you; if something you need is missing from them, the
+fix is to add it there, not to go spelunking and leave the next agent to repeat the trip.
+
+**If you are auditing**, the `stage-audit` skill audits *the built work against these documents*.
+A phase document is a claim about what the work should be, and it is as auditable as the work.
+
+### The four support documents
+
+| file | answers | authority |
+|---|---|---|
+| `objective.md` | *What am I building, and what property must hold when I stop?* Module contract (owns / must not own), per-stage deliverables, the design decisions already taken and why. | **This is authoritative.** It is the plan text a stage is audited against. |
+| `caveats.md` | *What will bite me?* Hard-won facts, each with the mechanism, the cost when it was learned, and the rule that follows. Do / don't. | Digest. Every entry names the primary source. |
+| `gates.md` | *How is this stage judged?* Required tiers, required measurements, the `do_not_proceed_if` clause and what a firing **means** — stop, fork, or report-only. | **Digest only.** `config/gates.toml` is authoritative for every threshold. |
+| `grounding.md` | *What is this built on?* Whitepaper sections, `references/` bib keys, `references/lean/` notes and their probes, gap-ledger entries, re-derivation commands. | Pointers. |
+
+### Authority order — read this before copying a number anywhere
+
+The project has already been bitten by prose restating a measurement that later moved
+(`WORK_REVIEW` WR-40, and `tests/unit/test_reports_gap_prose.py` exists because of it). These
+documents are prose. So:
+
+| for | the authority is | never |
+|---|---|---|
+| a gate threshold | `config/gates.toml` | a number in `gates.md` |
+| whether a stage is green | `reports/SCOREBOARD.md` (computed) | a status word in `objective.md` |
+| a measured `[m]` figure | the committed `reports/<stage>-*.json` | a figure quoted in `caveats.md` |
+| a gap's state | `reports/gaps/<stage>.json` | a sentence in `grounding.md` |
+| what a paper says | `references/notes/<key>.md`, verbatim quote | a summary anywhere |
+| what Lean does | `references/lean/notes/*` + its probe | anything, including this plan |
+
+Numbers appear in these documents anyway, because a caveat with the number redacted is not a
+caveat. Every one is marked with where it came from, and it is a **snapshot**: if it disagrees with
+the authority, the authority wins and the document is stale — fix it in the same commit.
+
+---
+
+## The phases
+
+Order is strict **within a track**. A phase does not start before everything it depends on is
+`green` on `SCOREBOARD.md`. `green` is computed — required tiers executed, zero failures, zero
+XPASS, every capability attestation validating — and `INCOMPLETE` is not a milder green.
+
+**Reorganised 2026-08-02: pretraining first.** P3 split into two tracks at the artifact level —
+see [the reorganisation](#the-2026-08-02-reorganisation--pretraining-first) below for what moved
+and why the R4 gate survives the split intact.
+
+| # | phase | module | stages | objective — the property that must hold when the phase ends | depends on | state |
+|---|---|---|---|---|---|---|
+| **P0** | [harness](P0-harness/) | M0 `scmd.common` | S0, S0b | The repo can **judge itself**: frozen schemas, declared test tiers with capability attestation, a report generator no human can hand-edit past, and two hosts running provably the same code. | — | green |
+| **P1** | [lean](P1-lean/) | M1 `scmd.lean` | S1, S2, S3 | Lean is a **library**, not a subprocess: a poison-on-timeout REPL pool, the corpus extracted in its true prefix environment, dependencies resolved through the real environment with zero local hypotheses, and a two-stage verifier whose gold-proof oracle is 1.000. | P0 | green |
+| **P2** | [tokenizer](P2-tokenizer/) | M4 `scmd.tok` | S4, S5 | Lean **survives the round trip**: `decode(encode(p))` is byte-exact and re-elaborates clean, tactic spans align to token boundaries, and a pointer label renders the source it was cut from. | P1 | green |
+| **P3** | [dataset](P3-dataset/) | M2 `scmd.data` | S6, S7, S7b, S7c, **S8b**, S8 | An example is **sufficient, true and unfilterable**: `gold_deps ⊆ BASE` without exception, no split leakage, every slot a true statement, distractors not separable by lexical score, and per-epoch assembly pure in `(seed, epoch, id)`. | P1, P2 | **split** — Track A: S6/S8 green, **S8b is the next stage**; Track B: S7 RED on a withdrawn tier, S7b/S7c on the maintainer's scope + substrate decision |
+| **P4** | [model](P4-model/) | M3 `scmd.model` | S9, S10 | The architecture **is what the paper describes**: permutation invariance measured not asserted, pad slots inert, the `1/t` objective checked against a closed form, and repair that re-masks exactly one span. | P0, P2, **S8b** | Track A — after S8b |
+| **P5** | [train](P5-train/) | M5 `scmd.train` | S11, S12 | A 100-epoch run is **resumable and honest**: bitwise resume across a process boundary, grad accumulation correct under unequal token counts, and a crash-safe store whose logged grad norm is pre-clip. | S8b, P4 | Track A |
+| **P6** | [report](P6-report/) | M6 `scmd.report` | S13 | The dashboard and the committed report are **the same renderer**, byte-stable, read-only, and structurally unable to show green for an INCOMPLETE manifest. | P5 | Track A |
+| **P7** | [eval](P7-eval/) | M7 `scmd.eval` | S14, S15 | pass@k **measures the model, not the harness**: the estimator checked against brute force, `n > k` enforced, and the gold-proof oracle at 1.000 on **pretraining-substrate** targets before any checkpoint is scored. | P1, P2, P4, P5 *(S14: P0 only)* | Track B — built **while the pretraining runs occupy the GPU** |
+| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | joins the tracks |
+| **P9** | [main](P9-main/) | runs | S18 | main-150M trained and evaluated, reported against the 43.0% LeanHammer calibration line **with both of §9's qualifications attached**. | P8 (**passed**, no exceptions) | not started |
+
+### Dependency graph
+
+```
+P0 harness ─┬──────────────────────────────────────────────────────────────────► every phase
+            │   frozen schemas · tiers + attestation · scoreboard · host config
+            │
+            └─► P1 lean ─┬─► corpus_mini + verbatim infotree JSON ──► P2 P3 P4 P7
+                         │      (the edge that decouples every downstream test from live Lean)
+                         ├─► TacticSpan, stmt_canonical, DepResolution ──► P2 P3
+                         ├─► ReplPool, verify, EnvCache ─────────────────────► P7
+                         │
+                         └─► P2 tokenizer ─┬─► encode, align_spans, align_deps ──► P3
+                                           ├─► V, special ids, out_dim = V+K ────► P4
+                                           └─► decode, render_proof ────────────► P7
+                                                     │
+                              P3 Track A ◄───────────┘
+                              (S8b corpus_v2 — Lean-free)
+                                  │  ├─► batch_golden.npz ─────────────────────► P4
+                                  │  └─► ScmdDataset, collate, set_epoch ──────► P5
+                                  ▼
+                              P4 model ─┬─► SCMD, objectives, n_params ────────► P5
+                                        └─► samplers, RepairLoop ──────────────► P7
+                                  │
+                              P5 train ─┬─► metric store, ckpt_tiny ──────► P6 P7
+                                  │
+                              P6 report ◄── GateReport ◄── P7 eval
+                                                              │
+                                        ══ P8  R4 KILL GATE ══╡
+                                                              ▼
+                                                          P9 main
+
+   P3 Track B (concurrent with Track A's GPU runs — CPU/REPL work):
+       scope decision ─► substrate fork ─► paraphrase.py + finetune corpus ─► post-P9 finetuning
+                                        └─► P7 S15's substrate-appropriate verify layer (deferred)
+```
+
+P6's tests need only `METRIC_SCHEMA = 1` and a fixture sqlite, so it is the one phase buildable any
+time after P0. Under strict staging it is still built in DAG order, and that is deliberate: the
+value of strict order is that a green phase means its predecessors were green when it ran.
+
+---
+
+## The 2026-08-02 reorganisation — pretraining first
+
+**Why the plan was re-cut.** The substrate question did not converge — it deepened. GAP-M2-008
+fired the fork (hypothesis-style loses ~93% of targets to universe rigidity), the minted-globals
+candidate dissolved the rigidity at probe scale — and then S7c measured the question the gap's own
+sample could not ask, because that sample carried **no distractor slots**: an instance is verified
+in the target's **header env** while the bank renders in **root `import Mathlib` scope**, and a
+premise outside the target's import closure is simply not nameable there. Per-tier resolvability
+(node1, 5,000 targets, `[m]`): gold ~0.99 on both substrates, `retrieval_hard` 0.65/0.74,
+`random` 0.18/0.27 — P(all 64 slots usable) **2.4e-13** minted, **7.9e-10** hypothesis. Neither
+escape route survives its own measurement: verify-under-`import Mathlib` is dead three ways
+(statements elaborate in root scope at ~2.5%; 24.2% of corpus theorems are `@[simp]`, so `by simp`
+closes them name-free and corrupts R4), and the in-closure filtered draw clears the pre-registered
+`slot_closure_per_example_usable_frac_min = 0.99` on **neither** substrate — minted_full 0.947006,
+hypothesis_full 0.952118, full-population `[m]` node1 — while collapsing the realised mixture to
+0.146/0.244/0.610 against the 0.65/0.25/0.10 endpoint. Authority: `config/gates.toml` `[S7c]`,
+`tests/fixtures/slot_closure.json`, commits `d08a6f1`…`b35244c`.
+
+**The observation the re-cut rests on: every decision that keeps failing gates *verification*, not
+*pretraining*.** Pretraining consumes Lean statements as text — the shard, the tokenizer, the
+assembler. It never elaborates anything, so slot scope, substrate, and paraphrase soundness cannot
+block it; they bind the corpus the *verifier* must accept, which is the eval + finetuning corpus.
+And the R4 comparison itself is measurable without the fork: emitted proofs verify in each
+target's **true prefix environment** through S3's two-stage verifier, whose gold-proof oracle is
+already 1.000 — the substrate question was about making admissibility structural and paraphrase
+sound, and GAP-M2-009 already withdrew the structural-admissibility claim. So the kill gate runs
+on the pretraining substrate, and the fork gates the *finetuning* corpus and the
+deployment-realism arm (R12/R15), not the project.
+
+### Track A — pretraining. The critical path, Lean-free after S8b's gates are pre-registered.
+
+1. **S8b — pretraining corpus freeze** (`corpus_v2`). The S6/S8 re-entry executed now, minus
+   everything that waits on the fork: the 3-tier mixture schema major bump, **randomised slot
+   names** (the decided default; legality probes committed), the position-impossible dep filter
+   (S7c found 958 self-citing targets + 135 below-target cites shipping as slots), and the
+   GAP-M2-001 bank join decided by the `under_lp` gate on the mixed population. Slot text stays
+   **SOURCE-rendered**; draws stay **unfiltered** (the byte-stable default path — the in-closure
+   filter belongs to Track B). Detail: `P3-dataset/objective.md` §S8b.
+2. **P4 model** (S9, S10) — entry criterion now decided against `corpus_v2` at the `Lp` S8b
+   resolves; §5.4 re-pinned there. See `P4-model/objective.md`.
+3. **P5 train** (S11, S12), then **P6 report** (S13).
+4. **The pretraining runs**: pilot-40M **and the matched AR arm**, both on `corpus_v2`, multi-day
+   on node1. They start when P5 is green — **not** when P7 is; the probe-eval protocol joins the
+   run when P7 lands (it samples every 10 epochs, so days of lag cost little, and the cost is
+   accepted and recorded).
+
+### Track B — the Lean side, concurrent with Track A's GPU runs.
+
+CPU/REPL work; S12's core split (trainer 0–3, REPL pool 16–31, `MemoryHigh=32G`) was designed for
+exactly this coexistence on node1.
+
+1. **The maintainer's scope decision, then the substrate fork** — unchanged in substance, no
+   longer on the critical path. Live options and their measured state: `P3-dataset/objective.md`
+   §S7b/§S7c. `paraphrase.py` stays unwritten until both are taken.
+2. **P7 eval** — S14 (estimator, diagnostics) is pure Python and buildable any time after P0.
+   S15's harness lands in two layers: the **R4 layer** (verify on the pretraining substrate via
+   S3's verifier, pointer-decode to real names) blocks P8 and needs no fork; the
+   **substrate-appropriate layer** (rewritten targets, minted preludes or binder lists) waits on
+   Track B's decisions and is *not* an R4 precondition.
+3. **The finetuning corpus** (paraphrase tier, decided substrate, in-closure or synthesized-header
+   scope) — feeds the post-P9 Lean-reward finetuning step, and is where
+   `slot_closure_per_example_usable_frac_min = 0.99` must finally be cleared.
+
+### What the re-cut costs, priced rather than hidden
+
+- **The pretraining slot surface may differ from the eventual finetuning surface** (SOURCE
+  signatures vs a decided substrate's renderings, ~2.28× longer). That is a distribution shift
+  finetuning exists to absorb, and the bank join at S8b narrows it — but it is a real risk and it
+  is recorded here, not discovered later.
+- **Early probe-evals may be missed** if P7 lands after the pilot run starts. Accepted: the run's
+  durable record is the metric store, and pass@k on any epoch's EMA checkpoint is recomputable.
+- **C2's repetition argument must stay clean**: whether randomised names re-draw per epoch changes
+  what "repeated data" means, so S8b decides that knob explicitly (recommendation: fixed per
+  example) and records it.
+
+**The R4 gate at P8 still kills the project.** Nothing in this re-cut weakens it: the comparison
+is paired, pre-registered, and runs on the same corpus both arms trained on. Every Track A phase
+is a precondition for making that comparison mean something — that is what the order buys.
+
+---
+
+## Conventions that bind every phase
+
+These are enforced by hooks and tests, not by discipline. Each is stated once here rather than
+repeated in ten phase documents.
+
+**One commit per stage**, carrying `Plan item:`, `Tests:`, `Host:`, `Report:` trailers.
+`.githooks/commit-msg` checks the report path exists in the index and verifies `Host:` against
+`hostname` — you cannot commit `Host: node1` from the laptop.
+
+**Reports are generated, never written.** `make report STAGE=S1 MODULE=M1` runs the suite itself;
+no code path writes a report from anything but a live pytest session. `tools/scoreboard.py verify`
+re-derives every committed report and runs in `pre-commit`.
+
+**Tiers, not skips.** `SCMD_TIERS` selects. An unselected tier is *deselected at collection* and
+recorded as `not_run(tier-not-selected)`; a **selected** tier whose dependency is missing is a
+**session error**. The standard `skipif(not shutil.which(...))` idiom is exactly wrong here — it
+makes the suite green on a machine that can test nothing, and green is what gets committed.
+
+| tier | marker | needs | budget | runs on |
+|---|---|---|---|---|
+| unit | *(unmarked)* | stdlib + torch CPU | < 90 s | both hosts |
+| cpu | `cpu_int` | committed fixtures | < 5 min | both |
+| lean | `lean` | REPL @`0cc6026` + built mathlib | < 12 min | both |
+| gpu / gpu24 | `gpu`, `gpu24` | CUDA; `gpu` fits 16 GB | < 8 min | laptop / node1 |
+| measure | `measure` | full corpus or long GPU | unbounded | either host, attested |
+
+**`xfail(strict=True)` with a GAP id is the only way to record a known gap** — fixing it turns the
+suite red, which forces the report update.
+
+**Fixtures are never regenerated as a side effect of anything.** `make fixtures-review` refuses to
+write without `--accept "<reason>"`, which appends to `fixtures/CHANGELOG.md`.
+
+**A gate is not moved to fit a result.** Moving one needs a commit that says why, and `gates.toml`
+discloses it as a `DEVIATION` block that `SCOREBOARD.md` counts in its `dev` column.
+
+---
+
+## Where you are, and where node1 is
+
+You are almost certainly on the laptop `hyperlolipop` (RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no
+`/data`). node1 is remote at `ssh node1` (i9-14900K / 94 GB / RTX 4090 24 GB). The laptop **can**
+run the Lean tier; it **cannot** carry a throughput, MFU or peak-VRAM claim — those are the `gpu24`
+tier and the gate refuses an attestation from a card under 23 GB. `origin` is a bare repo on node1
+at `/data/git/LeanDLLM.git`, so a multi-day run records its own results with no network. Run
+`make doctor` first when anything looks wrong; an unknown host is a hard error by design.
+
+---
+
+## Frozen at S0
+
+`V ∈ {16384, 32768}` · `K_MAX = 64` · `D_MAX = 208` · `Lt = 128` · `Ly = 384` ·
+`Lp` **not frozen** *(32 at S0; 64 committed at S6; resolved for the pretraining corpus at S8b by
+the `under_lp` gate on the mixed population, then re-pinned into §5.4 at P4's entry; the 128 /
+8,320-tokens-per-example question belongs to Track B's finetuning corpus, not to pretraining)* ·
+specials `PAD=0 MASK=1 TARGET=2 BASE=3 PREMISE=4 PROOF=5 EOS=6 UNK=7` ·
+`PINNED_MATHLIB_REV = fabf563a…` · `PINNED_LEAN_TOOLCHAIN = leanprover/lean4:v4.31.0` ·
+`PINNED_REPL_COMMIT = 0cc6026` · `AMBIENT_VERSION = 1` · dashboard port `8787` ·
+`SHARD/METRIC/CKPT/CONFIG_SCHEMA = 1`.
+
+Versioning is enforced by tests: **additive-only** within a major, **readers refuse unknown
+majors** with no best-effort path, and **content-addressed identity everywhere** (`tokenizer_id`,
+`corpus_id`, `config_hash`, `shard_manifest_sha`, `git_sha`, `git_dirty` in every checkpoint and
+every run row) — which is what makes "the AR baseline saw the same data" checkable rather than
+promised. §9's whole argument rests on it.
+
+---
+
+## The three claims, and the gate
+
+- **C1** — with `BASE` given and sufficient, proving becomes *selection and arrangement over a
+  finite presented set*, the regime where discrete diffusion beats autoregression.
+- **C2** — masked diffusion tolerates ~100 epochs of repeated data (R_D\* ≈ 513) where AR saturates
+  far sooner, so the same 31.6M-token corpus supports a much larger diffusion model.
+- **C3** — masked diffusion makes *localised*, verifier-guided proof repair native rather than
+  bolted on.
+
+**R4 kills the project.** Do not start the 2.4-day main run until pilot-40M beats a matched
+autoregressive baseline on verified pass@1.
+
+---
+
+## Provenance
+
+This tree supersedes the single-document plan at
+`~/.claude/plans/read-the-whitepaper-design-warm-micali.md`, which is kept unmodified as the
+historical record — it is what the first six editions of `WORK_REVIEW.md` audited against, and
+rewriting it would invalidate those findings. Where the two disagree, **this tree is current** and
+the divergence should be recorded rather than silently resolved.
+
+Related, and not superseded by anything here:
+
+- `reports/SCOREBOARD.md` — computed state, authoritative.
+- `WORK_REVIEW.md` — the audit of built work against the plan.
+- `config/gates.toml` — pre-registered thresholds, authoritative.
+- `CLAUDE.md` — the operating brief: environment, repo map, enforced rules.
+- `whitepaper.md` (v1.1 → v1.2) — the spec every tolerance derives from.
+- `references/INDEX.md`, `references/lean/INDEX.md`, `references/SOLUTIONS.md` — read before
+  searching for a library or rediscovering a Lean fact.

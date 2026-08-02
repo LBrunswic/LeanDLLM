@@ -1,0 +1,74 @@
+# P9 — main run · runs
+
+> **Objective.** Train and evaluate main-150M, and report pass@1 against the 43.0% LeanHammer
+> calibration line **with both of §9's qualifications attached**.
+>
+> **Stage:** S18 · **Depends on:** P8 **passed** — no exceptions · **State:** not started
+
+This is the 2.4-day spend. It exists only if R4 passed.
+
+---
+
+## S18 — main-150M, 100 epochs, EMA, full eval
+
+**Builds.** Nothing. This is a run, and its deliverable is a report.
+
+**Exit criteria.**
+
+- **41.9 epochs/day ± 10%** — or the re-measured value if `Lp` moved, which it has. Re-pinned at P4.
+- 2.39 days wall clock.
+- VRAM within the re-pinned cap.
+- pass@1 reported against the **43.0%** LeanHammer calibration line, **carrying §9's two
+  qualifications**.
+
+---
+
+## The two qualifications, and why they are not optional
+
+**43.0% is an upper bound, not a realised score.** Quoting it as a target implies a comparison that
+was never made.
+
+**Its premises are kernel-level; ours are source-level.** The gap between those is not a detail —
+`references/lean/notes/sufficiency-source-vs-kernel.md` measures it: a `simp` proof whose source
+names **zero** premises consumes **16** constants, and the default simp set is **97,393 lemmas**,
+27% of the premise universe, reachable by one admissible token without occupying a `BASE` slot. That
+is **R7**, and it means the two numbers are counting different things.
+
+A report that puts our pass@1 next to 43.0% without both sentences is making a comparison the
+evidence does not support.
+
+---
+
+## What "done" means for this phase
+
+The run finishing is not the deliverable. The deliverable is:
+
+- a committed `reports/S18-*.{json,md}` re-deriving at `EXIT=0`;
+- the full `n = 64` campaign across all three splits;
+- the five §9 ablations, each run on both arms and reported as pairs;
+- the frozen dashboard for the run (`freeze()` → `report.html` + `report.md` + `manifest.json` +
+  `metrics-summary.csv`), verified by re-render-and-diff;
+- the whitepaper's remaining v1.2 amendments that ride with a measurement this run produces.
+
+---
+
+## Before starting: the preflight chain
+
+Every link runs before any GPU time is spent, and `scmd.eval.cli oracle` is the load-bearing one.
+
+```bash
+python -m scmd.lean.cli selfcheck --with-lean
+python -m scmd.tok.cli verify --holdout
+python -m scmd.data.cli stats --shards $SCMD_DATA/shards/<corpus_id>
+python -m scmd.model.cli invariance --tier pilot --dtype fp64,fp32,bf16
+python -m scmd.eval.cli oracle --n 200                 # must be 1.000
+python -m scmd.train.run --config configs/smoke.toml --steps 200
+python -m scmd.report.cli freeze --run <run_id> && python -m scmd.report.cli verify reports/runs/<run_id>
+```
+
+**Live** (`ssh -N -L 8787:127.0.0.1:8787 node1`): watch `tok/s` and `mfu` against §5.4's reference
+line, `vram_peak_gb`, `grad_norm` past warm-up, `loss_by_t[0]`, and `ptr_frac_pred` vs
+`ptr_frac_gold`.
+
+> A run whose MFU sits below the `[m]` reference line is an **environment** problem, and finding that
+> in hour 1 rather than hour 21 is the entire point of drawing the line.

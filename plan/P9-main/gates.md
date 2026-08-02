@@ -1,0 +1,58 @@
+# P9 — gate details
+
+> **`config/gates.toml` `[S18]` is authoritative.** Values below are snapshots.
+
+## `[S18]` — main-150M, 100 epochs, EMA, full eval
+
+| | |
+|---|---|
+| required tiers | `all` |
+| required measurements | `run.epochs_per_day`, `run.peak_vram_gb`, `eval.pass1_file`, `eval.pass1_novel_premises` |
+
+| key | role |
+|---|---|
+| `epochs_per_day` ± `epochs_per_day_tol_frac` | 41.9 ± 10% — **⚠ measured at `Lp = 32`; re-pin against P4** |
+| `peak_vram_gb_max` | 15.2 — **⚠ same** |
+| `leanhammer_calibration` | 0.43 — **a calibration line, not a threshold** |
+
+**`do_not_proceed_if`** — *"S17 did not pass — the four R4 conditions pinned by
+`test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 2.4-day spend."*
+
+The shortest and the most absolute clause in the file.
+
+---
+
+## `leanhammer_calibration` is not a pass/fail bar
+
+It is 43.0% from `zhu2025premise`, and §9 attaches two qualifications that must travel with it:
+
+1. **It is an upper bound, not a realised score.**
+2. **Its premises are kernel-level; ours are source-level.**
+
+Neither is a hedge. R7 measures the second gap directly — a `simp` proof whose source names zero
+premises consumes 16 constants, and the default simp set is 97,393 lemmas, 27% of the premise
+universe, free through one admissible token. The two numbers count different things, and a report
+that omits that is asserting a comparison the evidence does not support.
+
+The key exists so the line is **drawn on the chart with its caveats attached**, not so a run can pass
+or fail against it.
+
+---
+
+## Two measurements, both splits, and why `novel_premises` is required
+
+`eval.pass1_file` and `eval.pass1_novel_premises` are both required measurements. Reporting only the
+file split would let a memorisation result look like a generalisation result — the same asymmetry
+condition 3 of the R4 gate guards at P8, carried into the main run.
+
+---
+
+## What must re-derive before this phase is done
+
+```bash
+python tools/scoreboard.py verify reports/      # every committed report, EXIT=0
+```
+
+The run's own report, the frozen dashboard for the run, and every earlier report still re-deriving.
+`SCOREBOARD.md` is regenerated on every emit precisely so an earlier regression is visible while you
+work on a later stage.

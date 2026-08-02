@@ -81,7 +81,8 @@ the working thread's good faith. When you find no disclosure anywhere, say which
 | source | what it settles |
 |---|---|
 | `config/gates.toml` | the pre-registered thresholds, `required_tiers`, `required_measurements`, `do_not_proceed_if` |
-| the staged plan (path is named in `CLAUDE.md`) | module contracts, per-stage acceptance criteria, the test taxonomy and honesty controls |
+| `plan/plan.md` + the phase's `objective.md` | module contracts, per-stage acceptance criteria, the design decisions taken and why. **`objective.md` is the plan text a stage is audited against** — cite it by `plan/P<n>-<name>/objective.md` §S<stage>. Its sibling `caveats.md` / `gates.md` / `grounding.md` are digests and pointers: quote them as *claims* and check them against the authority (rule 4), exactly as you would `gates.toml`'s self-narration. A phase document that disagrees with `gates.toml`, `SCOREBOARD.md`, `reports/*.json` or `reports/gaps/*.json` is a **finding**, and the drift is the finding — not the number. |
+| `~/.claude/plans/read-the-whitepaper-design-warm-micali.md` | the superseded single-document plan, kept unmodified. Editions 1–6 of `WORK_REVIEW.md` were audited against it, so a finding that cites it stays valid; a **new** finding cites `plan/` instead. |
 | `reports/<stage>-<module>.json` + `.md` | what was claimed, and the computed `status` |
 | `reports/_raw/*.json` | what actually ran — the only record of a red that was later fixed |
 | `$data_root` artifacts on **both hosts** | `SUMMARY.json`, `measurements.json`, `run.log` from corpus passes |

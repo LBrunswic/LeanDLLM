@@ -9,8 +9,22 @@ Output: Lean proof source. Training instances are manufactured from mathlib4 by 
 source-level dependencies as `BASE`, and padding with distractors.
 
 Current state: **implementation in progress. S0…S6, S7b and S8 green; S7 RED on one gate that
-measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.** The staged plan lives at
-`~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18).
+measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.**
+
+**The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
+an objective, its order, its dependencies, and four support documents (`objective.md`,
+`caveats.md`, `gates.md`, `grounding.md`) so that whoever executes a stage does not rediscover what
+an earlier one paid for. **If you are executing a stage, read `plan/plan.md`'s row for your phase,
+that phase's four documents, and `SCOREBOARD.md` — then start.** `plan/plan.md` also carries the
+authority table: which file wins when a document and a measurement disagree (short version:
+`gates.toml` for thresholds, `SCOREBOARD.md` for status, `reports/*.json` for `[m]` figures,
+`reports/gaps/*.json` for gap state — never the prose).
+
+The single-document predecessor is kept unmodified at
+`~/.claude/plans/read-the-whitepaper-design-warm-micali.md` (19 stages, S0…S18). It is what the
+first six editions of `WORK_REVIEW.md` audited against, so rewriting it would invalidate those
+findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
+silently resolved.
 
 **`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
 the first to audit S7, S8 and the two S7b design commits; the 2026-08-01 merge of `wr/integration`
@@ -64,8 +78,28 @@ checks each `Close by` clause was really satisfied rather than merely claimed.
 built has since been WITHDRAWN by design.** S7 is red on one gate — `nearmiss.per_example` 1.776
 against a pre-registered 3.0 — and that gate measures a construction the project no longer builds.
 
-**Next action: the maintainer's substrate decision. GAP-M2-008 is MEASURED (2026-08-02) and its
-pre-registered fork clause FIRED.** Gold proofs re-elaborated hypothesis-style in the S3-oracle
+**Next action (reorganised 2026-08-02, `plan/plan.md`): pretraining first, on two tracks.** S7c
+measured the slot-scope question GAP-M2-008's sample could not ask (it carried no distractor
+slots): a distractor premise is usually not nameable in the target's **header env**, where the
+bank renders in root `import Mathlib` scope — per-example usability of an unfiltered K=64 draw is
+**2.4e-13** minted / **7.9e-10** hypothesis, and the in-closure filtered draw fails the
+pre-registered 0.99 bar on **BOTH** substrates (minted_full 0.947006, hypothesis_full 0.952118,
+`[m]` node1, `tests/fixtures/slot_closure.json`). Every decision that keeps failing gates
+*verification*, not *pretraining* — so the plan is re-cut. **Track A** (Lean-free critical path):
+**S8b — the pretraining corpus freeze** (3-tier schema major bump, randomised slot names, the
+position-impossible dep filter for S7c's 958 self-cites + 135 below-target cites, the GAP-M2-001
+bank join decided by its `under_lp` gate; slot text stays SOURCE, draws stay unfiltered), then
+P4 → P5 → the multi-day pilot-40M + matched-AR runs on node1. **Track B**, concurrent with the GPU
+runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's **scope**
+decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's substrate
+layer. **R4 does not wait on the fork**: the kill-gate comparison verifies emitted proofs in each
+target's true prefix environment via S3's verifier (gold oracle 1.000), pointers decoded to real
+names. The fork gates the finetuning corpus and the deployment-realism arm (R12/R15), not the
+project.
+
+**Track B's first item is still the maintainer's substrate decision — now scope-first, and no
+longer blocking pretraining. GAP-M2-008 is MEASURED (2026-08-02) and its pre-registered fork
+clause FIRED.** Gold proofs re-elaborated hypothesis-style in the S3-oracle
 scope (where the same proofs score 1.000): **0.0721** on a 1,500-target stratified sample
 (107/1,485; fixture shakeout 0.0496) against `hyp_gold_elab_frac_min = 0.95`, with the gated
 substrate class alone — universe rigidity — at **0.6633** against 0.01, both committed at
@@ -653,8 +687,8 @@ grounding of the universe rigidity and the precedent trail for the **minted-glob
 
 | key | paper | substantiates | local |
 |---|---|---|---|
-| `carneiro2019leantt` | The Type Theory of Lean (CMU thesis) | §7.1 fork — "no universe binding operations"; Lean→Coq duplicate-constants | [notes](references/notes/carneiro2019leantt.md) · *no pdf* |
-| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use instantiation of named premises; minted polymorphic Skolems | [notes](references/notes/clune2024duper.md) · *no pdf* |
+| `carneiro2019leantt` | The Type Theory of Lean (CMU thesis) | §7.1 fork — "no universe binding operations"; §2.8's per-instantiation duplicate constants (metatheory, not a substrate) | [notes](references/notes/carneiro2019leantt.md) · *no pdf* |
+| `clune2024duper` | Duper (ITP 2024) | §7.1 fork — per-use instantiation of named premises (its fallback; Skolems are internal clause symbols, never declarations) | [notes](references/notes/clune2024duper.md) · *no pdf* |
 | `qian2025leanauto` | Lean-auto (CAV 2025) | §7.1 fork — monomorphisation/erasure, both unavailable as a substrate | [notes](references/notes/qian2025leanauto.md) · [pdf](references/pdf/2505.14929.pdf) |
 | `blanchette2013enctypes` | Encoding Monomorphic and Polymorphic Types (LMCS 2016) | §7.1 fork — the taxonomy; "nonmodular" = the deployment constraint | [notes](references/notes/blanchette2013enctypes.md) · [pdf](references/pdf/1609.08916.pdf) |
 | `wang2023legoprover` | LEGO-Prover (ICLR 2024) | §7.1 fork — premises reified as named file-scope globals, never binders | [notes](references/notes/wang2023legoprover.md) · [pdf](references/pdf/2310.00656.pdf) |

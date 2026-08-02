@@ -1,0 +1,112 @@
+# P4 — model · M3 `scmd.model`
+
+> **Objective.** The architecture **is what the paper describes**, demonstrated rather than asserted:
+> permutation invariance measured to fp64 tolerance, pad slots structurally inert, the `1/t` objective
+> checked against a closed form, and repair that re-masks *exactly* one span and nothing else.
+>
+> **Stages:** S9, S10 · **Depends on:** P0, P2, **S8b** (Track A cut of P3 — the 2026-08-02
+> reorganisation; see `../plan.md`) · **State:** Track A — next after S8b
+
+---
+
+## Module contract — M3 `scmd.model`
+
+**Owns** every `nn.Module`, the objectives, the samplers, and the repair loop's tensor surgery.
+
+**Must not import M1.** `repair.py` takes an **injected `verify_fn` callback**. The model never
+learns that Lean exists.
+
+**`ScmdConfig.causal` is the only structural difference** between the diffusion model and the
+matched AR arm — which turns §9's "same premise encoder, same parameter count" from a claim into
+`assert scmd.n_params() == ar.n_params()`.
+
+---
+
+## Entry criterion — re-pin §5.4 at the `Lp` S8b resolved
+
+**Restated by the 2026-08-02 reorganisation.** The original entry criterion made this stage decide
+the `Lp` fork against the hypothesis-substrate numbers (mean 77.878 tokens/premise, gate first
+cleared at `Lp = 128`, encoder 8,320 tokens/example) and forbade freezing `Lp` before the substrate
+fork. That contingency is now **Track B's**: those numbers describe the *verifier-facing* premise
+surface, and the corpus this phase trains on is `corpus_v2` — SOURCE-rendered slots (plus the bank
+join's pp_type minority if S8b's `under_lp` gate admitted it), with `Lp` already resolved by that
+gate at S8b (64, or 80 if the mixed population failed 64).
+
+**What S9 does first instead:**
+
+- **Re-pin `[S9.thresholds]`'s ms/step and VRAM at S8b's frozen `Lp`, on node1, in the same
+  commit** — they were measured at `Lp = 32` and are superseded, not silently left standing. The
+  2.39-day / 21.5-hour headlines re-derive here; "the run takes days" becomes a measured statement
+  before the days are spent.
+- **Re-measure tokenizer fertility and `<unk>` over the real `corpus_v2` premise surface.** S4's
+  guarantees were measured on mathlib *source* text; **randomised names** (now in the pretraining
+  corpus, per S8b) and any joined pp_type renderings are a different distribution.
+
+**If Track B's substrate decision later lands on a surface needing `Lp = 128`**, that is a
+*finetuning-corpus* question — a schema bump and a §5.2 discussion at that boundary, priced in
+`../plan.md`'s reorganisation section as the slot-surface shift risk. It does not reach back into
+this phase.
+
+---
+
+## S9 — architecture
+
+**Builds.** `layers.py`, `encoder.py`, `scmd.py`, `heads.py`.
+
+### The six fixes to the `model.py` skeleton
+
+| # | fix | why |
+|---|---|---|
+| 1 | key-padding masks on encoder self-attention **and** cross-attention | GAP-M3-001: without them `K ~ U{8,16,32,64}` is unsound |
+| 2 | **masked-mean** pooling; empty slots pooled to zero **and** `-inf` in pointer logits | the skeleton pooled with `xp.mean(1)` over all 32 slots including `<pad>` and passed `kpm=None` at every call site. At K=8, 87% of pointer slots were pad noise competing for probability mass. |
+| 3 | `logits[..., MASK_ID] = -inf` unconditionally, plus carry-over unmasking | the SUBS re-verification §6 explicitly demands over the augmented output space |
+| 4 | **pin what §5.3 never states**: the decoder input at a resolved pointer position is `emb(PREMISE_ID) + ptr_in(pooled[k])` | identity-preserving and permutation-safe; costs `+d²` params, so **re-measure and re-report** 47.0 / 144.8 |
+| 5 | keep `pos_enc` shared across TARGET and premises; assert reflectively that **no parameter has a K-sized axis** | a K-indexed parameter silently breaks padding invariance and is invisible in a forward pass |
+| 6 | R9 init scaling | pointer mass must start in a sane band or the head never competes |
+
+### Exit criteria
+
+- **Permutation invariance**: CPU fp64 < 1e-12, GPU fp32 < 1e-5 over 200 seeded permutations
+  (measured 4.4e-7 / 5.0e-7 in the skeleton), bf16 **joint-argmax agreement == 1.0000**.
+- **Pad-slot invariance** at `K_eff=8` vs `K=8` (GAP-M3-001), and within-premise pad invariance.
+- No K-indexed parameter.
+- Causal-correct AR / bidirectional diffusion **by gradient**, not just by behaviour.
+- `logits[MASK_ID] == -inf`; `logits[V+k] == -inf` for `k ≥ K`.
+- **R9 init pointer mass ∈ [0.5, 2.0] × K/(V+K)**, argmax pointer rate ∈ [2e-4, 0.30].
+- Params **47.0 ± 1.0 / 144.8 ± 1.5 M** with a per-submodule breakdown.
+- ms/step within +25% of the re-pinned value and VRAM under the re-pinned cap — **node1 only**.
+
+---
+
+## S10 — objectives, noise, sampler, repair
+
+**Builds.** `objective.py`, `noise.py`, `sample.py`, `repair.py`.
+
+`MdlmObjective` — `1/t` masked CE over `[vocab; pointer]`, tactic-granular masking at `p_tac`.
+`ArObjective` is the matched arm. `ConfidenceSampler` — top-k confident per step, **`<pad>` excluded
+from ranking per R10**. `ArSampler`. `RepairLoop(rounds=4)`.
+
+### Exit criteria
+
+- `1/t` weight vs a **hand-written** value to 1e-6, and vs the closed-form NELBO within 2% over 1e5
+  samples.
+- Loss only on masked positions — unmasked logit gradients exactly 0.
+- `p_tac = 1.0` ⇒ **every span all-or-nothing**; `p_tac = 0` ⇒ masked fraction ≈ t within 3σ.
+- Carry-over never revises.
+- **R10 with an over-confident-on-`<pad>` stub** must not finalise the tail.
+- Repair re-masks **exactly** the enclosing span, all else bitwise unchanged, never spills, degrades
+  documented-ly on a bogus error position, terminates ≤ 4 rounds.
+- **Overfit 8 examples to loss < 0.05 in < 400 CPU steps with exact reconstruction.**
+- Every named parameter has a non-zero gradient.
+- **Preservation bias measured directly** — see below.
+
+### Preservation bias, measured here rather than inferred at S15
+
+Hand the model back its own **incorrect** output and report the fraction of incorrect tokens it
+reproduces. `yu2026revise` shows an MDM does exactly that unless post-trained to revise.
+
+The consequence for **C3** is precise and worth stating in the report: *"no second **model**"*
+survives; *"no second **training stage**"* does not.
+
+At S15 this shows only as a flat repair curve across four rounds — a diagnosis available after a
+full run. Here it is **one forward pass**.
