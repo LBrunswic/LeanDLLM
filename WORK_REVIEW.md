@@ -12,11 +12,11 @@ finding is derived from committed reports, `reports/_raw/*.json` session records
 `$data_root` on **both hosts**, and the source. Every `Verify` command below was executed verbatim
 during this pass.
 
-**Standing: 44 findings · 1 open · 0 in flight · 43 closed. None blocking.** The one open
-finding is [WR-31](#wr-31), **PARTIAL**: its ledger half is blocked until S7b's hyp bank is usable
-on this host, because S5's re-emission transits the measure-tier artifact gate. Re-derived by
-counting the merged table at the 2026-08-01 merge of `wr/integration`, not copied from either
-parent — both predate the merge, and each carried only its own half of the closures.
+**Standing: 44 findings · 0 open · 0 in flight · 44 closed. None blocking.** The last open
+finding, [WR-31](#wr-31), closed 2026-08-02: its ledger half landed through the full four-tier S5
+re-emission on node1 (`bde7564`, green, 1002 passed · 0 failed, evidence `973edaf3d6e08b50`),
+after `bbfd88f` and `539a3a3` removed the two harness collisions the closing attempt surfaced.
+Re-derived by counting the table at this closure, not copied forward — 44 rows, 44 **CLOSED**.
 
 > **Status recorded 2026-08-01 ~17:00 UTC, at `8890d99`.** The sixth edition was written against
 > `ff65c29` plus an uncommitted `[S7b]` block; the working thread has since acted on the finding
@@ -162,7 +162,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-28](#wr-28) | MINOR | S6 | `shard.premise_truncated` reads "cut at Lp=." and pairs a per-occurrence count with a distinct-premise percentage | **CLOSED** (`3698361`) |
 | [WR-29](#wr-29) | MINOR | S6 | the near-duplicate basis changed after `pp_type` missed the gate; absent from the table that says "every gate that has moved" | **CLOSED** (row 9 of the pre-registration table, with the Lp-vs-near-dup distinction stated under it) |
 | [WR-30](#wr-30) | MINOR | process | the `measure` tier has no capability attestation, and `CLAUDE.md` says a gate refuses a laptop one | **CLOSED** (`artifact_sha` attestation, enforced from `REPORT_SCHEMA` 2; schema-1 reports exempt; `CLAUDE.md` sentence corrected) |
-| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **PARTIAL** (both `CLAUDE.md` lines corrected; the ledger half is blocked — S5's re-emission now transits S7b's measure-tier artifact gate, absent on this host) |
+| [WR-31](#wr-31) | MINOR | S5 | `render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as 196,929 blocks | **CLOSED** (both `CLAUDE.md` lines corrected; the ledger sentence landed by full four-tier S5 re-emission on node1 — `bde7564`, green, evidence `973edaf3d6e08b50`) |
 | [WR-32](#wr-32) | MINOR | S4 | the S4 commit's `evidence_id` and test count resolve to nothing in the tree, and the report does not say it was re-emitted | **CLOSED** (`superseded` field + `scoreboard.py supersede`; the S4 report now names `2bfe6c5` and the dangling `f58b07fd7b63826d`) |
 | [WR-33](#wr-33) | MAJOR | process | `bm25.hard_over_random` was measured 16 minutes after the fourth edition's warning, with its gate still uncommitted | **CLOSED** (`3698361` — the record; the pre-registration itself is unrepairable and the comment says so) |
 | [WR-34](#wr-34) | MAJOR | S7 | the amended S7 near-miss criteria are prose-only while the bank pass consuming their window runs | **CLOSED** (`3698361`, pre-registration half only — enforcement is [WR-38](#wr-38)) |
@@ -1948,7 +1948,7 @@ the mechanism asking for exactly that one line. Pinned by
 
 ### WR-31
 **`render_exact_frac`'s population is 135,672 proofs; the gap ledger and `CLAUDE.md` restate it as
-196,929 blocks.** · MINOR · S5 · **PARTIAL** (2026-08-01)
+196,929 blocks.** · MINOR · S5 · **CLOSED** (2026-08-02)
 
 S5 acceptance criterion: *"`render_proof` on gold labels reproduces the canonicalised source for all
 182,250"*. The measurement is `tok.render_exact_frac = 1.0`, and its own `source` string is exact
@@ -2002,6 +2002,27 @@ GAP-M4-001 summary in `reports/gaps/S5.json` and re-run `make report STAGE=S5 MO
 TIERS=unit,cpu,lean,measure MEASUREMENTS=<align+repl merge> GAPS=reports/gaps/S5.json`. Note the
 collision itself outlives this finding: every S4/S5 re-emission now transits S7b's artifact gate on
 whatever host emits.
+
+**Closed 2026-08-02.** The ledger half landed the way the finding demanded — a full four-tier
+re-emission, on the host that holds every artifact the measure tier gates on.
+`reports/gaps/S5.json`'s GAP-M4-001 summary now ends *"unaffected at 1.0 over the 135,672 blocks
+that carry a premise, of 196,929 parsed — a proof citing no premise has no pointer label to
+render"*, and the emission that embeds it is committed at `bde7564`: node1, 1002 passed ·
+0 failed across unit/cpu/lean/measure, status green with zero reasons, evidence
+`973edaf3d6e08b50`, `verify` EXIT=0. The collision the PARTIAL note named was real and had a
+second half: a 2026-08-02 attempt on node1 — bank present, every S5 gate green, canonical
+197/200 — still came back RED, once because the WR-39 drift tripwire turns the one emission
+that repairs a ledger edit red, and once because an inherited schema-1 hyperlolipop run can
+never satisfy the schema-2 measure-attestation contract from another host. Both were fixed at
+the harness rather than stepped around: `539a3a3` (emit refuses ledger drift pre-write and
+stands the tripwire down for exactly the stage being emitted) and `bbfd88f` (an inherited
+pre-contract run is carried as `historical` evidence with WR-30's reasoning; the current run
+must still attest, and this one does — host + 5 artifact sha256s). The re-emitted report is
+also the first to carry `tok.repl_clean_canonical_frac` at 197/200 = 0.985, the
+occurrence-filter figure `03442e7` measured into `$data_root` and left pending exactly this
+emission; the gated `tok.repl_clean_frac` held at 200/200 live. Ledger, report and `CLAUDE.md`
+now agree on the population in the same committed tree — the WR-23 shape refused, then
+closed.
 
 ---
 
