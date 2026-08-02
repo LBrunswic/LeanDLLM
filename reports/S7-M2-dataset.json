@@ -1,5 +1,5 @@
 {
-  "evidence_id": "c194d50acbd22706",
+  "evidence_id": "44a1e929b189a5f4",
   "gaps": [
     {
       "blocks": [],
@@ -50,7 +50,7 @@
     }
   ],
   "gate": {
-    "do_not_proceed_if": "True dependencies appear in any row's hard-negative list; or near-misses are not FOUR-sidedly\nREPL-verified (\u00a77.1: a silently-correct near-miss is a real failure mode); or a near-miss is\naccepted whose own binder set is inconsistent, which is vacuously true and therefore passes the\nother three sides while presenting a degenerate fact as a premise.",
+    "do_not_proceed_if": "True dependencies appear in any row's hard-negative list (`gold_in_hard_negatives_max`, exact); or\nthe BM25 scorer disagrees with the brute-force reference beyond `bm25_vs_bruteforce_tol`. RESTATED\n2026-08-01 against the tiers that still exist (WR-44): until S7b this clause also demanded\nnear-misses \"FOUR-sidedly REPL-verified\" and rejected a mutant whose own binder set is\ninconsistent \u2014 a construction the project no longer builds. The bank ran three-sided, was measured,\nand was withdrawn with its tier; it is kept only as the paraphrase tier's raw material, and no\n`BASE` slot is built from a mutant. The inconsistent-binder check survives as\n`nearmiss_inconsistent_max`, whose live rationale is S7b's \u2014 see the comment beside the key.",
     "required_measurements": [
       "bm25.k1",
       "bm25.b",
@@ -73,7 +73,6 @@
       "hard_over_random_min": 0.0,
       "nearmiss_inconsistent_max": 0,
       "nearmiss_per_example_min": 3,
-      "nearmiss_refuted_frac_report_only": true,
       "primed_name_frac_report_only": true
     }
   },
@@ -235,9 +234,9 @@
   "module_name": "dataset",
   "plan_item": "BM25 hard negatives, near-miss bank",
   "provenance": {
-    "generated_at": "2026-08-01T04:51:10Z",
+    "generated_at": "2026-08-02T01:29:05Z",
     "git_dirty": true,
-    "git_head": "86ec885c3c3ecdec3523c260c8f0c82f11a0c16b",
+    "git_head": "3fa9de59fc601e3b6038621d2b28c14e77602dd8",
     "runs": [
       {
         "attestation": {
@@ -252,7 +251,8 @@
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
               "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
               "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
-              "tests/fixtures/schemas_golden.json": "8723c6f38fe852ef766d37cbf100a24dc8ad9e9e970bd13d5f140fa39a4445e7"
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/schemas_golden.json": "3d9cc5858571a64d96e70f925d77f773eb7c57507e14e1f1bb5cb7727ecbaebd"
             }
           },
           "host": {
@@ -268,20 +268,30 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.9,
+            "import_wall_s": 2.59,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v1/manifest.json": "abc940572fdd857a64922a79f1f3b456ec1f4b0ba2ff0957517c4997af3603a1",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
           }
         },
-        "duration_s": 575.65,
+        "duration_s": 592.96,
         "host": "node1",
         "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-01T04:41:35Z",
+        "started_at": "2026-08-02T01:19:12Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -297,7 +307,7 @@
       }
     ]
   },
-  "report_schema": 1,
+  "report_schema": 2,
   "stage": "S7",
   "status": "RED",
   "status_reasons": [
@@ -307,30 +317,30 @@
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 1.499,
+        "duration_s": 1.579,
         "failed": 0,
-        "passed": 103,
+        "passed": 121,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 536.87,
+        "duration_s": 517.738,
         "failed": 0,
-        "passed": 59,
+        "passed": 104,
         "xfailed": 0,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 9.774,
+        "duration_s": 11.915,
         "failed": 0,
-        "passed": 13,
+        "passed": 23,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 1.085,
+        "duration_s": 1.837,
         "failed": 0,
-        "passed": 571,
+        "passed": 747,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -341,7 +351,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 0,
-      "passed": 746,
+      "passed": 995,
       "xfailed": 0,
       "xpassed": 0
     },

@@ -1,6 +1,6 @@
 # S7 · M2 (dataset) — BM25 hard negatives, near-miss bank
 
-**Status: RED** · evidence_id `c194d50acbd22706` · git `86ec885c3c3e` (parent of the commit carrying this report)
+**Status: RED** · evidence_id `44a1e929b189a5f4` · git `3fa9de59fc60` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -14,11 +14,11 @@ Plan item: BM25 hard negatives, near-miss bank
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 571 | 0 | 0 | 0 | 1.1 |
-| cpu | 103 | 0 | 0 | 0 | 1.5 |
-| lean | 59 | 0 | 0 | 0 | 536.9 |
-| measure | 13 | 0 | 0 | 0 | 9.8 |
-| **total** | **746** | **0** | 0 | 0 | |
+| unit | 747 | 0 | 0 | 0 | 1.8 |
+| cpu | 121 | 0 | 0 | 0 | 1.6 |
+| lean | 104 | 0 | 0 | 0 | 517.7 |
+| measure | 23 | 0 | 0 | 0 | 11.9 |
+| **total** | **995** | **0** | 0 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
@@ -26,10 +26,11 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
 - tiers executed: `['unit', 'cpu', 'lean', 'measure']` (declared `['unit', 'cpu', 'lean', 'measure']`)
 - python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
-- pytest -q · 575.6s
-- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.9s · canary goal `x : ℝ
+- pytest -q · 593.0s
+- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.59s · canary goal `x : ℝ
 ⊢ 0 ≤ |x|`
-- cpu: 10 fixture(s) hashed
+- cpu: 11 fixture(s) hashed
+- measure: 5 $data_root artifact(s) hashed on node1
 
 ## Measurements
 
@@ -70,10 +71,14 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
 ## Do not proceed if
 
-> True dependencies appear in any row's hard-negative list; or near-misses are not FOUR-sidedly
-> REPL-verified (§7.1: a silently-correct near-miss is a real failure mode); or a near-miss is
-> accepted whose own binder set is inconsistent, which is vacuously true and therefore passes the
-> other three sides while presenting a degenerate fact as a premise.
+> True dependencies appear in any row's hard-negative list (`gold_in_hard_negatives_max`, exact); or
+> the BM25 scorer disagrees with the brute-force reference beyond `bm25_vs_bruteforce_tol`. RESTATED
+> 2026-08-01 against the tiers that still exist (WR-44): until S7b this clause also demanded
+> near-misses "FOUR-sidedly REPL-verified" and rejected a mutant whose own binder set is
+> inconsistent — a construction the project no longer builds. The bank ran three-sided, was measured,
+> and was withdrawn with its tier; it is kept only as the paraphrase tier's raw material, and no
+> `BASE` slot is built from a mutant. The inconsistent-binder check survives as
+> `nearmiss_inconsistent_max`, whose live rationale is S7b's — see the comment beside the key.
 
 ---
 
