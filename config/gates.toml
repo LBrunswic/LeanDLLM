@@ -1012,6 +1012,59 @@ paraphrase_operator_mix_report_only = true
 # `[S7b].required_measurements` gains `paraphrase.*` rows only in the commit that lands
 # `paraphrase.py` — the convention the block above established, kept.
 
+[S7c]
+module = "M2"
+title = "PROBATIONARY — slot scope: is a BASE slot's premise nameable where the verifier elaborates?"
+required_tiers = ["unit", "measure"]
+required_measurements = ["slot_closure.gold_witness_frac"]
+do_not_proceed_if = """
+The GAP-M2-008 substrate fork is DECIDED, or a minted builder is written, while
+`slot_closure_gold_witness_frac_min` has not been re-derived on node1 and the per-example
+usability of a full K=64 draw is still report-only. The fork chooses between two substrates that
+the laptop measurement says fail on the same population by ten orders of magnitude, so deciding it
+first would be answering the cheaper question; `test_the_gold_control_validates_the_instrument` is
+what keeps this block honest until node1 replaces the figures.
+"""
+
+[S7c.thresholds]
+# ═══ PROBATIONARY, AND PARTIAL ON PURPOSE ════════════════════════════════════════════════════════
+# This block is not a stage claim. It is opened because `tools/measure/slot_closure.py` found the
+# thing the GAP-M2-008 sample could not: `scmd/data/goldhyp.py` binds gold deps only, so the
+# 1,500-target sample that fired the fork carried NO distractor slots — ~2.6 gold slots per
+# instance, never the K=64 the substrate poses. Gold deps sit inside their own target's import
+# closure by construction, so that sample was structurally immune to the failure below.
+#
+# WHAT IS GATED, AND WHY ONLY THIS. Exactly one key, and it is the instrument's own CONTROL, not
+# any of its findings. A proof cites what its own file imports, so gold deps must resolve in the
+# target's header env at ~1.0; if they do not, the measurement is reading its own bug and every
+# other number in the block is void. Gating the control and reporting the findings is the honest
+# shape while the figures come from the laptop, whose host config forbids `[m]` — the inputs are
+# pinned (mathlib rev asserted equal to PINNED_MATHLIB_REV) and committed, but a magnitude that
+# will move a substrate decision is re-derived on node1 before it is gated. Raising any
+# report-only key below into a threshold needs a commit that says which host produced it.
+slot_closure_gold_witness_frac_min = 0.99
+# The findings, report-only pending node1. Laptop values 2026-08-02 over 2,000 targets seeded from
+# the 134,184 eligible, draws taken through the real `PremisePools`:
+#   witness resolvable (MINTED — `@real_name` must be a constant in that env):
+#     gold 0.9980 · sibling 0.9973 · retrieval_hard 0.6445 · random 0.1798
+#   type resolvable (HYPOTHESIS — only the slot's TYPE must elaborate there):
+#     gold 0.9872 · sibling 0.9768 · retrieval_hard 0.7427 · random 0.2806
+# At K=64 under the (0.10, 0.25, 0.65) endpoint that is 1.9e-13 minted and 8.5e-10 hypothesis.
+# The type column for sibling/random is computed over the CITED subsample the bank covers
+# (110,181 of the 358,640 premise universe) and is therefore optimistic for those two tiers.
+slot_closure_tier_witness_frac_report_only = true
+slot_closure_tier_type_frac_report_only = true
+# Per-example survival is a DERIVATION from the per-tier rates under a mixture, never measured
+# directly — a single number here would hide which tier carries it, and `DISTRACTOR_TIERS` is
+# still 4-tier-frozen while the pre-registered endpoint is 3-tier.
+slot_closure_per_example_report_only = true
+# Visibility follows the module system: `public import` re-exports, plain `import` does not, so
+# exported(N) = N ∪ ⋃ exported(public imports) and visible(M) = M ∪ ⋃ exported(all imports).
+# Reported because it is a modelling choice; measured NOT to be load-bearing (recomputing with
+# every import treated as re-exporting moves `random` 0.1798 → 0.1822, since 24,334 of 24,844
+# Mathlib→Mathlib edges are already public).
+slot_closure_visibility_upper_bound_report_only = true
+
 [S8]
 module = "M2"
 title = "Per-epoch assembler, dataset, ablation wrappers"

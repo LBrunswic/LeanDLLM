@@ -29,7 +29,10 @@ case "$SUBJECT" in
 esac
 
 # Subject must name the stage and module it resolves, e.g. `S3(M1): ...` or `S16(runs): ...`.
-if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S(1[0-8]|[0-9])b?\((M[0-7]|runs|gate)\): .+'; then
+# The letter suffix admits `b` and `c`: the plan inserts lettered phases where a stage turned out to
+# contain a separable question (S0b, S7b), and `[S7c]` — the slot-scope probation — is the third.
+# Widened deliberately rather than by naming the phase after a stage it is not.
+if ! printf '%s\n' "$SUBJECT" | grep -Eq '^S(1[0-8]|[0-9])[bc]?\((M[0-7]|runs|gate)\): .+'; then
   err "subject must be 'S<stage>(<module>): <headline>', e.g. 'S3(M1): dependency resolution ...'"
   err "  got: $SUBJECT"
 fi
