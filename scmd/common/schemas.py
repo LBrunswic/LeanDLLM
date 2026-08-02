@@ -35,8 +35,15 @@ from __future__ import annotations
 from typing import Any, Final, Mapping, Sequence
 
 # ══ schema versions ══════════════════════════════════════════════════════════════════════════════
-SHARD_SCHEMA: Final[int] = 1
-CONFIG_SCHEMA: Final[int] = 1
+#: v2 (2026-08-02, S8b): `DISTRACTOR_TIERS` goes 4 -> 3 — the `near_miss` tier is withdrawn, and
+#: every `BASE` slot now carries a TRUE statement. That is a MAJOR bump, not an additive one: the
+#: curriculum vectors change arity, so a v1 shard read by a v2 build is a corpus whose mixture has
+#: been silently reweighted — the one failure mode that looks healthy in every log line. Readers
+#: refuse it outright (`require_schema`), with no best-effort path, which is the versioning rule as
+#: written rather than as intended.
+SHARD_SCHEMA: Final[int] = 2
+#: v2 (2026-08-02, S8b): same bump, same reason — a run config carries the curriculum endpoints.
+CONFIG_SCHEMA: Final[int] = 2
 METRIC_SCHEMA: Final[int] = 1
 CKPT_SCHEMA: Final[int] = 1
 #: v2 (2026-08-01, WR-30): a report whose `measure` tier executed must carry a `measure`
@@ -142,13 +149,30 @@ def out_dim(vocab_size: int, k_max: int = K_MAX) -> int:
     return vocab_size + k_max
 
 
-# ══ distractor curriculum (§7.1) ═════════════════════════════════════════════════════════════════
+# ══ distractor curriculum (§7.1, v1.2) ═══════════════════════════════════════════════════════════
 #: Tier order is fixed here because the shard manifest, the curriculum weights and the per-epoch
 #: tier-mix diagnostics all index by it, and a reordering would silently relabel every report.
-DISTRACTOR_TIERS: Final[tuple[str, ...]] = ("random", "sibling", "retrieval_hard", "near_miss")
-#: §7.1: "mixture weights anneal from (0.70, 0.25, 0.05, 0.00) to (0.10, 0.25, 0.35, 0.30)".
-CURRICULUM_START: Final[tuple[float, ...]] = (0.70, 0.25, 0.05, 0.00)
-CURRICULUM_END: Final[tuple[float, ...]] = (0.10, 0.25, 0.35, 0.30)
+#:
+#: THREE TIERS SINCE S8b (2026-08-02), and the fourth is withdrawn rather than disabled.
+#: `near_miss` — a true dependency mutated into a FALSE statement — was built, measured (128,911
+#: verified mutants over 45,300 premises, 69.7 REPL-hours) and withdrawn for three reasons,
+#: ascending: the deployment distribution has no false premises, so a false distractor trains the
+#: shortcut "reject the one that looks wrong" that deployment never offers; a false statement has no
+#: slot semantics, because the non-theorems of real Lean practice (`by_contra`, `suffices`, a
+#: `sorry`-backed conjecture) always arrive in a STRUCTURAL role; and under a hypothesis-style
+#: substrate a false premise lets a model derive `False`, close any goal, and score on verified
+#: pass@1 without selecting anything — which corrupts R4 itself. `wu2025alchemy` is the same
+#: mutation with the inverse filter: it keeps the mutants that remain PROVABLE.
+#:
+#: The tier's withdrawal is what makes this a schema MAJOR bump; `scmd/data/nearmiss.py` and its
+#: 109 MB bank are kept, because the bank's equivalent pairs are the paraphrase tier's raw material.
+DISTRACTOR_TIERS: Final[tuple[str, ...]] = ("random", "sibling", "retrieval_hard")
+#: §7.1 v1.1 annealed `(0.70, 0.25, 0.05, 0.00)` to `(0.10, 0.25, 0.35, 0.30)`. v1.2 drops the
+#: fourth component — it was 0.00 at the start anyway — and moves its 0.30 endpoint weight onto
+#: `retrieval_hard`, leaving the other two where §7.1's anneal ended them. The endpoint is
+#: pre-registered in `config/gates.toml` `[S7b].mixture_endpoint` and gated at `[S8b]`.
+CURRICULUM_START: Final[tuple[float, ...]] = (0.70, 0.25, 0.05)
+CURRICULUM_END: Final[tuple[float, ...]] = (0.10, 0.25, 0.65)
 
 # ══ splits (§7.3) ════════════════════════════════════════════════════════════════════════════════
 #: All three are reported. `novel_premises` is the sharpest for SCMD: the pointer head's failure

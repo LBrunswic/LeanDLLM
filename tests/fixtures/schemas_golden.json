@@ -9,24 +9,21 @@
   "AMBIENT_VERSION": 1,
   "BASE_ID": 3,
   "CKPT_SCHEMA": 1,
-  "CONFIG_SCHEMA": 1,
+  "CONFIG_SCHEMA": 2,
   "CURRICULUM_END": [
     0.1,
     0.25,
-    0.35,
-    0.3
+    0.65
   ],
   "CURRICULUM_START": [
     0.7,
     0.25,
-    0.05,
-    0.0
+    0.05
   ],
   "DISTRACTOR_TIERS": [
     "random",
     "sibling",
-    "retrieval_hard",
-    "near_miss"
+    "retrieval_hard"
   ],
   "D_MAX": 208,
   "EOS_ID": 6,
@@ -130,7 +127,7 @@
   "PROOF_ID": 5,
   "PTR_IN_VOCAB": false,
   "REPORT_SCHEMA": 2,
-  "SHARD_SCHEMA": 1,
+  "SHARD_SCHEMA": 2,
   "SPECIAL_TOKENS": [
     "<pad>",
     "<mask>",

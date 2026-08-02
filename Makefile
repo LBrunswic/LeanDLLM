@@ -21,7 +21,7 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        sync-node1 bootstrap-node1
+        fixtures-review sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -42,6 +42,9 @@ test-gpu: ## add the GPU tier (16 GB-safe variants; gpu24 is node1 only)
 
 test-all: ## everything including `measure` — the gate run, node1
 	SCMD_TIERS=all $(PYTEST) -q
+
+fixtures-review: ## diff every regenerable fixture; ACCEPT="<why>" to write + log the reason
+	$(PY) tools/fixtures.py $(if $(ONLY),--only "$(ONLY)") $(if $(ACCEPT),--accept "$(ACCEPT)")
 
 # ── evidence ─────────────────────────────────────────────────────────────────────────────────────
 # `report` RUNS the suite; there is no path that writes a report from anything else.

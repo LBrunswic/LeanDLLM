@@ -16,10 +16,10 @@ WHY THE TOKENS ARE PRE-BUILT AND NOT TOKENISED HERE
 ───────────────────────────────────────────────────
 §7's table says steps 4–5 run every epoch, and the v1.2 amendment the plan schedules at this stage
 is "tokenise once, not per epoch". `SlotTokens` is built once per run: the gold slots come from the
-shard, the distractor slots from one pass over the premise universe, and the near-miss slots from
-the S7 bank (whose mutant names exist in no environment, so nothing else could render them). A BPE
-call on the per-epoch path would be ~60 of them per example per epoch — 160,654 × 60 × 100 over a
-run, which is not a constant factor on anything.
+shard and the distractor slots from one pass over the premise universe. (A fourth source, the S7
+near-miss bank, is gone with its tier: a mutant name exists in no environment, so nothing but the
+bank could render it.) A BPE call on the per-epoch path would be ~60 of them per example per
+epoch — 160,654 × 60 × 100 over a run, which is not a constant factor on anything.
 
 PADDING IS THE COLLATE'S JOB AND `<pad>` IS NOT A PREMISE
 ────────────────────────────────────────────────────────
@@ -128,19 +128,17 @@ class ScmdDataset:
 
 
 def build_slot_tokens(premise_text: Mapping[str, str], tokenizer: Any, *,
-                      bank: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
                       lp: int = LP) -> dict[str, list[int]]:
     """Tokenise every possible slot ONCE. The §7 v1.2 amendment, as a function.
 
-    Near-miss mutants are keyed by their mutant name and tokenised from the bank's `slot_text`,
-    because that name is in no environment and `premise_text` cannot contain it. Truncation to `lp`
-    happens here rather than per epoch: it is a property of the slot, not of the instance.
+    Truncation to `lp` happens here rather than per epoch: it is a property of the slot, not of the
+    instance.
+
+    The `bank` parameter is gone since S8b. It tokenised near-miss mutants from their `slot_text`,
+    because a mutant name is in no environment and `premise_text` could not contain it; the tier is
+    withdrawn, so every slot key is now an ordinary premise name.
     """
-    out = {n: list(tokenizer.encode(t))[:lp] for n, t in premise_text.items()}
-    for mutants in (bank or {}).values():
-        for m in mutants:
-            out[m["name"]] = list(tokenizer.encode(m["slot_text"]))[:lp]
-    return out
+    return {n: list(tokenizer.encode(t))[:lp] for n, t in premise_text.items()}
 
 
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
@@ -197,8 +195,11 @@ def golden_batch(reader: Any, **kw: Any) -> dict[str, Any]:
     the one thing a test can compare exactly. A golden file catches a change; the arithmetic tests
     beside it say whether the change was right. Neither replaces the other.
 
-    Epoch 7 rather than 0 because epoch 0 is the curriculum's start, where the near-miss weight is
-    0.00 and the mixture exercises three tiers instead of four.
+    Epoch 7 rather than 0 because epoch 0 is the curriculum's START, and a golden batch taken at an
+    endpoint pins the one point every off-by-one in `epoch_progress` agrees on. (Under the v1.1
+    four-tier mixture there was a second reason — epoch 0 held `near_miss` at 0.00, so it exercised
+    three tiers instead of four. That tier is withdrawn; the coordinate does not move, because
+    moving a pinned coordinate to match a change is what pinning it was meant to prevent.)
     """
     ds = ScmdDataset(reader, spec=EpochSpec(GOLDEN_SEED, GOLDEN_EPOCH), **kw)
     return collate([ds[i] for i in GOLDEN_INDICES], pad_id=0)

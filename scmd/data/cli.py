@@ -899,21 +899,16 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     premise_text = {n: render_premise(n, pp, style=SOURCE, stmt_source=src)
                     for n, (pp, src) in types.items()}
     module_of = _modules_of(records, set(premise_text))
-    bank: dict[str, Any] = {}
-    bank_path = measure_dir("nearmiss", cfg.data_root) / "nearmiss.jsonl"
-    if bank_path.is_file():
-        from scmd.data.nearmiss import load_bank
-        bank = load_bank(bank_path)
-    print(f"universe {len(premise_text)}; bank {len(bank)} premises", file=sys.stderr, flush=True)
+    print(f"universe {len(premise_text)} premises", file=sys.stderr, flush=True)
 
-    pools = PremisePools.build(module_of, bank=bank)
+    pools = PremisePools.build(module_of)
     if args.pure:
         from scmd.tok.pure import PureTokenizer
         tok = PureTokenizer.from_artifact(args.which)
     else:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
-    slot_tokens = build_slot_tokens(premise_text, tok, bank=bank)
+    slot_tokens = build_slot_tokens(premise_text, tok)
     print(f"slot tokens {len(slot_tokens)} in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
 
     reader = ShardReader(shard_dir)
@@ -970,14 +965,14 @@ def cmd_assemble(args: argparse.Namespace) -> int:
 
     detail: dict[str, Any] = {
         "host": cfg.name, "n_examples": n, "n_universe": len(premise_text),
-        "n_bank": len(bank), "seed": args.seed, "which": args.which,
+        "seed": args.seed, "which": args.which,
         "hist": hists, "epoch37_pure": pure, "throughput": rate,
         "batch": args.batch, "hard_k": args.hard_k,
         "n_no_query": n_no_query, "n_no_hard": n_no_hard,
         "golden_sha": __import__("scmd.common.ids", fromlist=["x"]).sha256_file(gpath)[:16],
         "wall_s": round(time.time() - t0, 1),
     }
-    ms = assemble_measurements(detail, _gate_thresholds("S8"))
+    ms = assemble_measurements(detail, _gate_thresholds(args.stage))
     return _emit(ms, detail, out_dir)
 
 
@@ -1158,8 +1153,15 @@ def _sigma(n: int, p: float = 0.25) -> float:
 
 
 def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    from scmd.common.schemas import CURRICULUM_END, CURRICULUM_START, DISTRACTOR_TIERS
+
     h0, h1 = detail["hist"]["0.0"], detail["hist"]["1.0"]
     on = f" [{detail['host']}]" if detail.get("host") else ""
+    #: `None` when the stage's own block does not gate the mixture — `[S8]` did not, `[S8b]` does.
+    #: Read from the gate rather than from the stage name, so the row is gated exactly where a
+    #: threshold was pre-registered for it and report-only everywhere else.
+    mix_max = (float(gate["mixture_realised_maxdev"])
+               if "mixture_realised_maxdev" in gate else None)
 
     def row(key, measured, target, tol, source, ok=None):
         return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
@@ -1246,28 +1248,33 @@ def assemble_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[
             "query, drew no hard negatives, and its shortfall was redistributed to the easier tiers "
             "in silence. A tier that is absent for most of the corpus is not a tier, and the "
             "realised mixture below is the only place it would have shown"),
-        row("assemble.tier_mix_maxdev", _mix_dev(h1), "—", "report-only",
-            "max |realised - nominal| over the four tiers at the END of the curriculum, where the "
-            f"nominal is §7.1's (0.10, 0.25, 0.35, 0.30). Realised: {_mix(h1)}. "
-            "THE NEAR-MISS TIER IS THE ONE THAT MISSES, and it misses by construction rather than "
-            "by sampling: §7.1's endpoint asks for 30% of ~60 distractor slots to be near-misses, "
-            "which is ~18 per example, and `nearmiss.per_example` measures 1.776 available. The "
-            "sampler asks for 0.30 and the corpus supplies what it has; `TierDraw.shortfall` "
-            "records the difference and `_redistribute` moves it to the harder tiers that can "
-            "still supply, which is why `retrieval_hard` overshoots. The plan's 'realised mixture "
-            "within 3 sigma of nominal' is therefore NOT met at the endpoint, and the reason is "
-            "GAP-M2-004 rather than anything in this module — no threshold for it is in "
-            "[S8.thresholds], so it is reported here rather than silently passing"),
+        row("assemble.tier_mix_maxdev", _mix_dev(h1), mix_max if mix_max is not None else "—",
+            "<=" if mix_max is not None else "report-only",
+            f"max |realised - nominal| over {len(DISTRACTOR_TIERS)} tiers at the END of the "
+            f"curriculum, nominal {tuple(CURRICULUM_END)}. Realised: {_mix(h1)}. "
+            + ("GATED at [S8b].mixture_realised_maxdev. Two things had to change before this could "
+               "be a bar rather than a note. The near-miss tier is WITHDRAWN — it asked for 30% of "
+               "~60 slots from a bank supplying 1.776 per example, so GAP-M2-005's 0.2618 measured "
+               "a construction, not a sampler. And `tier_counts` now allocates its integer "
+               "remainder STOCHASTICALLY off the example's own rng: largest-remainder is "
+               "deterministic and biased toward the smallest weight at small K (at n=5 the exact "
+               "split (0.5, 1.25, 3.25) hands the leftover to `random` every time), which over the "
+               "real arity mix is maxdev 0.0033 against a 0.0041 bound — a gate measuring its own "
+               "rounding rule. E[realised] = nominal now holds exactly, so a firing here means a "
+               "POOL could not supply the mixture, which is a fact about mathlib"
+               if mix_max is not None else
+               "Report-only: this stage's gate block carries no `mixture_realised_maxdev`"),
+            mix_max is None or _mix_dev(h1) <= mix_max),
         row("assemble.tier_mix_start", json.dumps(h0["tier_mix"]), "—", "report-only",
-            "realised tier mixture at progress 0.0, against §7.1's nominal (0.70, 0.25, 0.05, "
-            "0.00) over the distractor slots. `gold` is the true dependencies and is not part of "
-            "the mixture"),
+            f"realised tier mixture at progress 0.0, against §7.1's nominal "
+            f"{tuple(CURRICULUM_START)} over the distractor slots. `gold` is the true dependencies "
+            "and is not part of the mixture"),
         row("assemble.tier_mix_end", json.dumps(h1["tier_mix"]), "—", "report-only",
-            f"the same at progress 1.0, nominal (0.10, 0.25, 0.35, 0.30). The near-miss tier is "
-            f"drawn from a bank covering {detail['n_bank']} premises; where a target's own "
-            "dependencies have no verified mutant the shortfall is redistributed to the harder "
-            "tiers rather than padded with `random`, so a gap here is the corpus and not the "
-            "sampler"),
+            f"the same at progress 1.0, nominal {tuple(CURRICULUM_END)}. `sibling` is the tier "
+            "that can run short — a thin module supplies nothing, which is why `siblings_of` falls "
+            "back to the namespace — and `TierDraw.shortfall` records what moved. A shortfall is "
+            "redistributed to the harder tiers rather than padded with `random`, so a gap here is "
+            "the corpus and not the sampler"),
     ]
 
 
@@ -1615,6 +1622,11 @@ def main(argv: list[str] | None = None) -> int:
                      help="DataLoader workers — the gate names 6")
     asm.add_argument("--seed", type=int, default=0)
     asm.add_argument("--out", default="")
+    # Which block's thresholds judge this pass. S8 gates uniformity, the K draw and throughput;
+    # S8b gates all three again on corpus_v2 AND adds `mixture_realised_maxdev`, which S8
+    # deliberately did not carry. Naming the stage rather than hardcoding it is what lets one pass
+    # be judged by the block that was pre-registered for it.
+    asm.add_argument("--stage", default="S8b", choices=("S8", "S8b"))
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")

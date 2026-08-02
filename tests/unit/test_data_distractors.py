@@ -14,17 +14,22 @@ from __future__ import annotations
 import pytest
 
 from scmd.common.schemas import CURRICULUM_END, CURRICULUM_START, DISTRACTOR_TIERS, check_curriculum
-from scmd.data.distractors import (NEAR_MISS, RANDOM, RETRIEVAL_HARD, SIBLING, DistractorError,
+from scmd.data.distractors import (RANDOM, RETRIEVAL_HARD, SIBLING, DistractorError,
                                    PremisePools, curriculum_weights, draw, epoch_progress,
                                    sample_distractors, tier_counts)
 
+#: `(random, sibling, retrieval_hard)` — one tier at weight 1.0, for the per-tier tests.
+ONLY_RANDOM = (1.0, 0.0, 0.0)
+ONLY_SIBLING = (0.0, 1.0, 0.0)
+ONLY_HARD = (0.0, 0.0, 1.0)
 
-def _pools(n_modules: int = 8, per_module: int = 12, bank: dict | None = None) -> PremisePools:
+
+def _pools(n_modules: int = 8, per_module: int = 12) -> PremisePools:
     module_of = {}
     for m in range(n_modules):
         for i in range(per_module):
             module_of[f"Mathlib.M{m}.lemma_{i}"] = f"Mathlib.M{m}"
-    return PremisePools.build(module_of, bank=bank or {})
+    return PremisePools.build(module_of)
 
 
 POOLS = _pools()
@@ -51,15 +56,29 @@ def test_the_mixture_is_a_probability_vector_at_every_one_of_1001_points():
         assert len(w) == len(DISTRACTOR_TIERS)
 
 
-def test_the_hard_tiers_rise_and_the_easy_one_falls_monotonically():
-    """§7.1 anneals (0.70, 0.25, 0.05, 0.00) to (0.10, 0.25, 0.35, 0.30) — the shape, not just the
-    ends: a sign error in one component would still pass the sum check."""
+def test_the_hard_tier_rises_and_the_easy_one_falls_monotonically():
+    """§7.1 v1.2 anneals (0.70, 0.25, 0.05) to (0.10, 0.25, 0.65) — the shape, not just the ends: a
+    sign error in one component would still pass the sum check."""
     xs = [curriculum_weights(i / 100.0) for i in range(101)]
     idx = {t: i for i, t in enumerate(DISTRACTOR_TIERS)}
     assert all(a[idx["random"]] >= b[idx["random"]] - 1e-12 for a, b in zip(xs, xs[1:]))
-    for t in ("retrieval_hard", "near_miss"):
-        assert all(a[idx[t]] <= b[idx[t]] + 1e-12 for a, b in zip(xs, xs[1:])), t
+    assert all(a[idx["retrieval_hard"]] <= b[idx["retrieval_hard"]] + 1e-12
+               for a, b in zip(xs, xs[1:]))
     assert all(abs(x[idx["sibling"]] - 0.25) < 1e-9 for x in xs)
+
+
+def test_the_withdrawn_tier_is_gone_from_the_schema_and_not_merely_weighted_to_zero():
+    """A tier at weight 0.00 is a tier that can come back by editing one float. `near_miss` may not.
+
+    Every `BASE` slot must carry a TRUE statement, and the decisive reason is R4's: under a
+    hypothesis-style substrate a false premise lets a model derive `False`, close any goal, and
+    score on verified pass@1 without selecting anything. That is a property of the SCHEMA, so it is
+    asserted there — `DISTRACTOR_TIERS` is what the shard manifest, the curriculum and every
+    tier-mix diagnostic index by.
+    """
+    assert "near_miss" not in DISTRACTOR_TIERS
+    assert len(DISTRACTOR_TIERS) == len(CURRICULUM_START) == len(CURRICULUM_END) == 3
+    assert tuple(CURRICULUM_END) == (0.10, 0.25, 0.65)
 
 
 def test_progress_outside_the_unit_interval_is_an_error():
@@ -80,8 +99,8 @@ def test_the_last_epoch_reaches_the_end_mixture():
 # ── the split ────────────────────────────────────────────────────────────────────────────────────
 
 def test_tier_counts_sum_to_n_exactly_at_every_curriculum_point():
-    """Largest-remainder, so `n` slots are always exactly filled — a rounding shortfall would show
-    up as a silently smaller BASE."""
+    """The remainder is allocated stochastically, so `n` slots are still always exactly filled — a
+    rounding shortfall would show up as a silently smaller BASE."""
     import random
     rng = random.Random(0)
     for i in range(0, 101):
@@ -93,20 +112,62 @@ def test_tier_counts_sum_to_n_exactly_at_every_curriculum_point():
             assert all(v >= 0 for v in c.values())
 
 
-def test_tier_counts_are_deterministic_and_do_not_consume_the_rng():
-    """Two hosts building the same epoch must get the same counts, and the split must not shift the
-    stream the tiers then draw from."""
+def test_tier_counts_are_reproducible_from_the_examples_own_stream():
+    """Two hosts building the same `(seed, epoch, example_id)` must get the same counts.
+
+    The split now CONSUMES the rng — that is the S8b change, and it is why this test asserts
+    reproducibility from an identically seeded stream rather than that the stream is untouched.
+    Purity is unaffected: `draw` seeds from `(seed, epoch, example_id)` and nothing else, which
+    `test_the_draw_is_pure_in_seed_epoch_and_example_id` checks end to end.
+    """
     import random
-    a, b = random.Random(7), random.Random(7)
     w = curriculum_weights(0.5)
-    assert tier_counts(60, w, a) == tier_counts(60, w, b)
-    assert a.random() == b.random()
+    assert tier_counts(60, w, random.Random(7)) == tier_counts(60, w, random.Random(7))
+
+
+def test_every_tier_gets_its_floor_however_the_remainder_falls():
+    """Stochastic allocation may only move the REMAINDER. A tier whose exact share is 3.25 gets at
+    least 3 every time, or the noise the change introduces is unbounded rather than sub-unit."""
+    import random
+    rng = random.Random(3)
+    w = curriculum_weights(1.0)
+    for _ in range(200):
+        c = tier_counts(37, w, rng)
+        for t, x in zip(DISTRACTOR_TIERS, w):
+            assert c[t] >= int(37 * x), (t, c)
+            assert c[t] <= int(37 * x) + 1, (t, c)
+
+
+def test_the_remainder_allocation_is_unbiased_which_is_what_the_mixture_gate_rests_on():
+    """`E[count_t] = n·w_t` exactly. THE reason the allocator changed at S8b.
+
+    Largest-remainder is deterministic and biased: at n=5 with (0.10, 0.25, 0.65) the exact split
+    is (0.5, 1.25, 3.25) and the single leftover always goes to `random`, so the smallest weight is
+    over-served 100% of the time at exactly the arities where one slot is 20% of the example. Over
+    corpus_v1's real arity mix that is `maxdev 0.0033` against `[S8b].mixture_realised_maxdev`'s
+    0.0041 — a gate with 20% of its budget left for every real corpus effect, i.e. one measuring
+    its own rounding rule.
+
+    Asserted here on the small-n case that carries the bias, at a tolerance far tighter than the
+    0.10 the old allocator would produce and far looser than the gate's own budget.
+    """
+    import random
+    rng = random.Random(0)
+    w = (0.10, 0.25, 0.65)
+    n, trials = 5, 40_000
+    totals = {t: 0 for t in DISTRACTOR_TIERS}
+    for _ in range(trials):
+        for t, c in tier_counts(n, w, rng).items():
+            totals[t] += c
+    for t, x in zip(DISTRACTOR_TIERS, w):
+        got = totals[t] / (trials * n)
+        assert abs(got - x) < 0.005, (t, got, x)
 
 
 # ── the draw ─────────────────────────────────────────────────────────────────────────────────────
 
 def test_no_drawn_distractor_is_a_gold_dependency_or_the_target():
-    """`gold_in_hard_negatives_max = 0` generalised to all four tiers. A distractor that is the
+    """`gold_in_hard_negatives_max = 0` generalised to every tier. A distractor that is the
     answer is not a hard example — it is a corrupt label."""
     for p in (0.0, 0.25, 0.5, 0.75, 1.0):
         for ex in range(40):
@@ -115,24 +176,11 @@ def test_no_drawn_distractor_is_a_gold_dependency_or_the_target():
             assert not set(d.names) & {TARGET, *GOLD}, (p, ex, d.names)
 
 
-def test_two_gold_premises_whose_mutants_share_a_name_do_not_fill_two_slots():
-    """`mutant_name`'s free-name check is per PREMISE, so nothing upstream stops two gold premises
-    from carrying a mutant with the same name — `Set.mem_image` and `Set.mem_image_of_mem` both
-    rename toward `Set.mem_image'`. Found on the real corpus by the duplicate-slot check, after the
-    work was done: `banned` was updated after a batch rather than per name, so a batch could collide
-    with itself."""
-    bank = {GOLD[0]: [{"name": "clash", "op": "relation", "slot_text": "clash : A"}],
-            GOLD[1]: [{"name": "clash", "op": "converse", "slot_text": "clash : B"}]}
-    d = draw(TARGET, GOLD, n=6, weights=(0.0, 0.0, 0.0, 1.0), pools=_pools(bank=bank), hard=HARD)
-    assert d.names.count("clash") == 1
-    assert len(d) == 6 and len(set(d.names)) == 6
-
-
 def test_the_requested_count_is_not_shadowed_by_a_tier_tally():
     """`n = add(...)` inside `draw` rebound the function's own slot count, so the redistribution
-    computed `missing` from the near-miss tally and filled nothing. An empty bank at weight 1.0 is
-    the case that shows it."""
-    d = draw(TARGET, GOLD, n=12, weights=(0.0, 0.0, 0.0, 1.0), pools=POOLS, hard=HARD)
+    computed `missing` from one tier's tally and filled nothing. A tier that cannot supply at all,
+    at weight 1.0, is the case that shows it — an empty `hard` list now, an empty bank before."""
+    d = draw(TARGET, GOLD, n=12, weights=ONLY_HARD, pools=POOLS, hard=())
     assert len(d) == 12
 
 
@@ -172,7 +220,7 @@ def test_a_different_epoch_or_example_or_seed_gives_a_different_draw():
 
 
 def test_the_sibling_tier_draws_from_the_targets_own_module():
-    d = draw(TARGET, GOLD, n=40, weights=(0.0, 1.0, 0.0, 0.0), pools=POOLS, hard=HARD)
+    d = draw(TARGET, GOLD, n=40, weights=ONLY_SIBLING, pools=POOLS, hard=HARD)
     sibs = [n for n, t in zip(d.names, d.tiers) if t == SIBLING]
     assert sibs and all(n.startswith("Mathlib.M0.") for n in sibs)
 
@@ -187,39 +235,30 @@ def test_a_module_too_small_falls_back_to_the_namespace_rather_than_to_random():
 
 
 def test_the_retrieval_hard_tier_draws_only_from_the_precomputed_list():
-    d = draw(TARGET, GOLD, n=8, weights=(0.0, 0.0, 1.0, 0.0), pools=POOLS, hard=HARD)
+    d = draw(TARGET, GOLD, n=8, weights=ONLY_HARD, pools=POOLS, hard=HARD)
     picked = [n for n, t in zip(d.names, d.tiers) if t == RETRIEVAL_HARD]
     assert picked and set(picked) <= set(HARD)
 
 
-def test_a_near_miss_is_a_mutation_of_this_targets_own_dependency_and_carries_its_text():
-    """The tier's definition. A near-miss name does not exist in the environment, so the slot has
-    to carry TEXT — a name alone would render nothing."""
-    bank = {GOLD[0]: [{"name": "Mathlib.M1.lemma_1'", "op": "relation",
-                       "slot_text": "Mathlib.M1.lemma_1' : a < b"}]}
-    d = draw(TARGET, GOLD, n=4, weights=(0.0, 0.0, 0.0, 1.0), pools=_pools(bank=bank), hard=HARD)
-    nm = [n for n, t in zip(d.names, d.tiers) if t == NEAR_MISS]
-    assert nm == ["Mathlib.M1.lemma_1'"]
-    assert d.texts[nm[0]] == "Mathlib.M1.lemma_1' : a < b"
-
-
-def test_a_short_near_miss_tier_is_redistributed_to_the_HARDER_tiers_not_padded_with_random():
-    """25.8% of mathlib theorems have no dependency [m], so the hardest tier is the one that runs
-    out — and it runs out precisely on the targets that are easiest to distract from. Padding with
-    `random` would make the easiest tier absorb every shortfall."""
-    d = draw(TARGET, GOLD, n=20, weights=(0.0, 0.0, 0.0, 1.0), pools=POOLS, hard=HARD)
+def test_a_short_tier_is_redistributed_to_the_HARDER_tiers_not_padded_with_random():
+    """`sibling` is now the tier that can run out — a one-declaration module supplies nothing.
+    Padding with `random` would make the easiest tier absorb every shortfall, which is backwards:
+    a target whose module is thin is not thereby easier to distract from."""
+    thin = PremisePools.build({TARGET: "Mathlib.M0", **{g: "Mathlib.Elsewhere" for g in GOLD},
+                               **{f"Mathlib.Far.lemma_{i}": "Mathlib.Far" for i in range(50)}})
+    d = draw(TARGET, GOLD, n=20, weights=ONLY_SIBLING, pools=thin, hard=HARD)
     assert len(d) == 20
-    assert d.shortfall[NEAR_MISS] == 20
+    assert d.shortfall[SIBLING] == 20
     counts = d.tier_counts()
-    assert counts[NEAR_MISS] == 0
+    assert counts[SIBLING] == 0
     assert counts[RETRIEVAL_HARD] == len(HARD)      # every hard negative available, taken first
-    assert counts[RANDOM] < counts[RETRIEVAL_HARD] + counts[SIBLING]
+    assert counts[RANDOM] == 20 - len(HARD)
 
 
 def test_the_shortfall_is_recorded_rather_than_absorbed():
-    """S8 compares the realised mixture against a nominal, and the nominal has to account for what
-    the corpus could actually supply."""
-    d = draw(TARGET, GOLD, n=20, weights=(0.0, 0.0, 1.0, 0.0), pools=POOLS, hard=HARD[:3])
+    """`[S8b].mixture_realised_maxdev` compares the realised mixture against a nominal, and the
+    nominal has to account for what the corpus could actually supply."""
+    d = draw(TARGET, GOLD, n=20, weights=ONLY_HARD, pools=POOLS, hard=HARD[:3])
     assert d.shortfall[RETRIEVAL_HARD] == 17
     assert d.as_dict()["shortfall"][RETRIEVAL_HARD] == 17
 

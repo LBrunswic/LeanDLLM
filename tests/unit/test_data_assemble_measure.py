@@ -84,9 +84,13 @@ def test_the_committed_golden_batch_rebuilds_from_the_shard(built):
 
 
 def test_the_golden_coordinates_are_pinned_and_not_a_default(built):
-    """The artifact's whole value is that regenerating it is not a choice. Epoch 7 rather than 0
-    because epoch 0 is the curriculum's start, where the near-miss weight is 0.00 and the mixture
-    exercises three tiers instead of four."""
+    """The artifact's whole value is that regenerating it is not a choice.
+
+    Epoch 7 rather than 0 because epoch 0 is the curriculum's START, and a golden batch taken at an
+    endpoint pins the one point every off-by-one in `epoch_progress` agrees on. The coordinate did
+    NOT move when the fourth tier was withdrawn at S8b, deliberately: moving a pinned coordinate to
+    match a change is what pinning it was meant to prevent.
+    """
     assert (GOLDEN_SEED, GOLDEN_EPOCH) == (0, 7)
     assert len(GOLDEN_INDICES) == len(set(GOLDEN_INDICES)) == 8
 

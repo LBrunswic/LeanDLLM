@@ -20,10 +20,11 @@ amendment the plan schedules at this stage ("tokenise once, not per epoch").
 WHAT `slot_tokens` IS, AND WHY IT IS PASSED IN
 ─────────────────────────────────────────────
 Every slot's token sequence is precomputed: the gold ones travel in the shard, and the distractors'
-are built once per run into a lookup keyed by name. A near-miss slot is keyed by its mutant name and
-its text comes from the bank, because that name exists in no environment and nothing else could
-render it. Tokenising a distractor here would put a BPE call on the per-epoch path for 60-odd slots
-per example — the exact cost §7's "steps 4–5 run every epoch" cannot carry.
+are built once per run into a lookup keyed by name. Every key is now a real premise name — the
+withdrawn near-miss tier was the one case where a slot's key named nothing in any environment and
+its text had to come from the bank. Tokenising a distractor here would put a BPE call on the
+per-epoch path for 60-odd slots per example — the exact cost §7's "steps 4–5 run every epoch"
+cannot carry.
 
 THE UNIFORMITY GATE, AND WHY IT IS SEEDED
 ─────────────────────────────────────────
@@ -73,7 +74,7 @@ class Assembled:
     #: `k` token sequences, in slot order. Empty slots are absent, not padded: padding is the
     #: collate function's job and it needs `k` to know how much.
     premises: list[Sequence[int]]
-    #: slot -> the name occupying it. Gold, distractor, or a near-miss mutant name.
+    #: slot -> the name occupying it. Gold or distractor; every one a real premise name.
     names: list[str]
     #: slot -> tier, `"gold"` for a true dependency.
     tiers: list[str]

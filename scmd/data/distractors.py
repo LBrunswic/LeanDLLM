@@ -1,4 +1,4 @@
-"""§7.1's four tiers and the curriculum that mixes them. The per-epoch half of the data pipeline.
+"""§7.1's three tiers and the curriculum that mixes them. The per-epoch half of the data pipeline.
 
 §7 puts steps 1–3 once and steps 4–5 every epoch, and this is step 4. Everything here is a pure
 function of `(run_seed, epoch, example_id)` — never of worker id, iteration order or wall clock —
@@ -10,17 +10,22 @@ WHY THIS FILE IS THE EXPERIMENT AND NOT PLUMBING
 ────────────────────────────────────────────────
 "If distractors are uniform draws from 186,442 names, a topology lemma sits beside a `Nat` goal and
 the model learns a shallow topic filter, not proof combinatorics. **This is the single largest risk
-to the validity of the result.**" — §7.1. The four tiers exist to make the discrimination problem
-real, and each one fails differently:
+to the validity of the result.**" — §7.1. The tiers exist to make the discrimination problem real,
+and each one fails differently:
 
   * `random` — uniform over the premise universe. Easy negatives; teaches basic filtering. Cheap,
     and the tier the curriculum starts on.
   * `sibling` — same file, else same namespace. Shared vocabulary with no topic shortcut. This is
     the tier DPR calls "gold negatives" (positives of other queries) and it needs no index.
   * `retrieval_hard` — top-scoring non-dependencies under BM25 (S7, `scmd.data.bm25`). Looks
-    applicable.
-  * `near_miss` — a true dependency of THIS target, syntactically mutated and three-sidedly
-    REPL-verified (S7, `scmd.data.nearmiss`). Forces reading the type rather than the shape.
+    applicable, and carries the endpoint weight the withdrawn fourth tier used to.
+
+THE FOURTH TIER IS WITHDRAWN, NOT DISABLED (2026-08-01; `scmd.common.schemas.DISTRACTOR_TIERS`
+carries the argument in full). `near_miss` mutated a true dependency into a FALSE statement, and
+every `BASE` slot must now carry a TRUE one — decisively because under a hypothesis-style substrate
+a false premise lets a model derive `False` and score on verified pass@1 without selecting
+anything, which corrupts R4. `scmd.data.nearmiss` and its bank are kept as the paraphrase tier's
+raw material; nothing here draws from them.
 
 THE ONE INVARIANT EVERY TIER OBEYS, AND WHY IT IS CHECKED HERE RATHER THAN TRUSTED
 ─────────────────────────────────────────────────────────────────────────────────
@@ -33,7 +38,7 @@ property is about the ROWS and not about any one sampler.
 
 THE CURRICULUM IS INTERPOLATED ONCE AND CHECKED AT EVERY POINT
 ─────────────────────────────────────────────────────────────
-§7.1 anneals `(0.70, 0.25, 0.05, 0.00)` to `(0.10, 0.25, 0.35, 0.30)`. The classic bug is
+§7.1 v1.2 anneals `(0.70, 0.25, 0.05)` to `(0.10, 0.25, 0.65)`. The classic bug is
 interpolating each component independently against a mis-typed endpoint: the vector stays
 plausible, sums to something near 1, and quietly reweights the corpus for the whole run.
 `schemas.check_curriculum` is called on every vector this module produces, and S8's gate asks for
@@ -41,13 +46,24 @@ plausible, sums to something near 1, and quietly reweights the corpus for the wh
 
 A SHORT TIER IS REDISTRIBUTED, NOT PADDED WITH `random`
 ───────────────────────────────────────────────────────
-Near-misses are the tier that runs out: they are mutations of the target's OWN dependencies, and
-25.8% of mathlib theorems have none [m]. Falling back to `random` would mean the hardest tier
+`sibling` is now the tier that can run out — a one-declaration module supplies nothing, which is
+why `siblings_of` falls back to the namespace. Falling back to `random` would mean a harder tier
 silently becomes the easiest one exactly where the target is hardest to distract from, and the
 realised mixture would drift from the nominal one with nothing reporting it. Instead the shortfall
-is redistributed over the tiers that CAN still supply, in their curriculum proportions, and
-`TierDraw.shortfall` records how much moved — so S8's "realised mixture within 3σ of nominal" is
-measured against a nominal that accounts for what the corpus can actually offer.
+is redistributed over the tiers that CAN still supply, hardest-first, and `TierDraw.shortfall`
+records how much moved — so `[S8b].mixture_realised_maxdev` measures what the corpus can offer.
+
+THE INTEGER REMAINDER IS ALLOCATED STOCHASTICALLY, AND THAT IS A GATE DECISION
+─────────────────────────────────────────────────────────────────────────────
+`tier_counts` used to hand the remainder to the largest fractional part. That is deterministic and
+BIASED: at K=8 an example has ~5 distractor slots, the exact split `(0.5, 1.25, 3.25)` gives the
+remainder to `random`, and the smallest weight is over-served at exactly the arities where the
+rounding matters most. Simulated over corpus_v1's real `|gold|` distribution and the real
+`choose_k` stream, allocator only, no pools [d]: largest-remainder lands at `maxdev 0.0033` against
+`[S8b]`'s 0.0041 — passing, with 20% of the budget left for every real corpus effect, i.e. a gate
+measuring its own rounding rule. Stochastic allocation off the per-example rng lands at 0.0004 and
+makes `E[realised] = nominal` exactly, so a firing means a POOL could not supply the mixture, which
+is a finding about mathlib rather than about the allocator.
 """
 
 from __future__ import annotations
@@ -62,7 +78,6 @@ from scmd.common.schemas import (CURRICULUM_END, CURRICULUM_START, DISTRACTOR_TI
 RANDOM: Final[str] = "random"
 SIBLING: Final[str] = "sibling"
 RETRIEVAL_HARD: Final[str] = "retrieval_hard"
-NEAR_MISS: Final[str] = "near_miss"
 
 
 class DistractorError(ValueError):
@@ -113,26 +128,40 @@ def epoch_progress(epoch: int, n_epochs: int) -> float:
 
 
 def tier_counts(n: int, weights: Sequence[float], rng: Any) -> dict[str, int]:
-    """Split `n` slots over the tiers, exactly, with the remainder allocated by largest fraction.
+    """Split `n` slots over the tiers, exactly, with the remainder allocated STOCHASTICALLY.
 
-    Deterministic given `weights` — the remainder goes to the largest fractional parts, ties broken
-    by tier order — so two hosts building the same epoch get the same counts. `rng` is accepted and
-    unused for exactly one reason: a multinomial DRAW would also be defensible, and the signature
-    keeps that a one-line change rather than a call-site change. Largest-remainder is chosen because
-    S8's gate compares the realised mixture against the nominal within 3σ, and a deterministic split
-    makes that comparison about the SAMPLER rather than about a second layer of noise.
+    Still fully reproducible: `rng` is the example's own seeded stream, so two hosts building the
+    same `(seed, epoch, example_id)` get the same counts. What changes against largest-remainder is
+    the BIAS, not the determinism — see the module docstring. Each tier's floor is guaranteed and
+    the `n - Σfloor` leftovers are drawn without replacement with probability proportional to the
+    fractional parts, which makes `E[count_t] = n·w_t` exactly.
+
+    `rng` was already in this signature, unused, with a docstring saying a draw "would also be
+    defensible" and would be a one-line change. It was; this is it.
     """
-    del rng
     check_curriculum(weights)
     if n <= 0:
         return {t: 0 for t in DISTRACTOR_TIERS}
     exact = [n * float(w) for w in weights]
     base = [int(x) for x in exact]
-    left = n - sum(base)
-    order = sorted(range(len(DISTRACTOR_TIERS)),
-                   key=lambda i: (-(exact[i] - base[i]), i))
-    for i in order[:left]:
-        base[i] += 1
+    frac = [e - b for e, b in zip(exact, base)]
+    for _ in range(n - sum(base)):
+        total = sum(frac)
+        if total <= 0.0:            # every fractional part already spent
+            base[max(range(len(base)), key=lambda i: exact[i])] += 1
+            continue
+        x = rng.random() * total
+        acc = 0.0
+        for i in range(len(frac)):
+            acc += frac[i]
+            if x <= acc:
+                base[i] += 1
+                frac[i] = 0.0       # without replacement: a tier takes at most one leftover
+                break
+        else:                       # float accumulation fell short of `total`; take the last live
+            i = max(range(len(frac)), key=lambda j: frac[j])
+            base[i] += 1
+            frac[i] = 0.0
     return dict(zip(DISTRACTOR_TIERS, base))
 
 
@@ -153,12 +182,15 @@ class PremisePools:
     by_module: Mapping[str, tuple[str, ...]]
     #: namespace -> premises, sorted. The `sibling` fallback when a module is too small.
     by_namespace: Mapping[str, tuple[str, ...]]
-    #: premise -> verified near-miss slot texts (`scmd.data.nearmiss.load_bank`).
-    bank: Mapping[str, Sequence[Mapping[str, Any]]] = field(default_factory=dict)
+
+    #: NO `bank` FIELD SINCE S8b. It held the near-miss mutants, whose names exist in no
+    #: environment; the tier is withdrawn and every slot is now an ordinary premise name. When the
+    #: paraphrase tier lands it will need the same shape back — a slot whose TEXT is not the
+    #: premise's own rendering — and it should arrive as its own field with its own certificate,
+    #: not by reviving a name that meant something false.
 
     @staticmethod
-    def build(module_of: Mapping[str, str], *,
-              bank: Mapping[str, Sequence[Mapping[str, Any]]] | None = None) -> PremisePools:
+    def build(module_of: Mapping[str, str]) -> PremisePools:
         by_mod: dict[str, list[str]] = {}
         by_ns: dict[str, list[str]] = {}
         for name in sorted(module_of):
@@ -170,8 +202,7 @@ class PremisePools:
             universe=tuple(sorted(module_of)),
             module_of=dict(module_of),
             by_module={k: tuple(v) for k, v in by_mod.items()},
-            by_namespace={k: tuple(v) for k, v in by_ns.items()},
-            bank=dict(bank or {}))
+            by_namespace={k: tuple(v) for k, v in by_ns.items()})
 
     def siblings_of(self, name: str, *, min_pool: int = 4) -> tuple[str, ...]:
         """Same module, falling back to same namespace when the module is too small.
@@ -199,8 +230,9 @@ class TierDraw:
 
     names: list[str] = field(default_factory=list)
     tiers: list[str] = field(default_factory=list)
-    #: near-miss slots are TEXT, not names — they do not exist in the environment.
-    texts: dict[str, str] = field(default_factory=dict)
+    #: NO `texts` FIELD SINCE S8b — it carried the near-miss mutants' slot text, because a mutant
+    #: name is in no environment. Every slot is now an ordinary premise name that `premise_text`
+    #: can render, so a draw returns names and nothing else.
     shortfall: dict[str, int] = field(default_factory=dict)
 
     def __len__(self) -> int:
@@ -251,15 +283,14 @@ def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
     counts = tier_counts(n, weights, rng)
     got = TierDraw()
 
-    def add(tier: str, names: Sequence[str], texts: Mapping[str, str] | None = None) -> int:
+    def add(tier: str, names: Sequence[str]) -> int:
         """Fill slots with `names`, skipping any already taken. Returns how many landed.
 
-        `banned` is updated PER NAME rather than after the batch, because a batch can collide with
-        itself: two different gold premises can carry mutants with the same name — `Set.mem_image`
-        and `Set.mem_image_of_mem` both rename toward `Set.mem_image'`, and the free-name check in
-        `mutant_name` is per PREMISE, so nothing upstream prevents it. Updating `banned` after the
-        loop let both into one BASE, which the duplicate-slot check at the end of `draw` then
-        raised on — correctly, and only after the work was done.
+        `banned` is updated PER NAME rather than after the batch, because a batch could collide
+        with itself. That was load-bearing for the withdrawn near-miss tier — two gold premises
+        could carry mutants with the same generated name, and the free-name check was per PREMISE —
+        and it is kept because the invariant it protects (`draw` never returns a duplicate slot) is
+        about the ROWS, not about any one sampler.
         """
         n = 0
         for nm in names:
@@ -268,24 +299,13 @@ def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
             banned.add(nm)
             got.names.append(nm)
             got.tiers.append(tier)
-            if texts and nm in texts:
-                got.texts[nm] = texts[nm]
             n += 1
         return n
 
-    # NEAR-MISS FIRST, because it is the tier that runs out. Drawing it last would mean its
-    # shortfall is decided by what the other tiers happened to leave, which makes the realised
-    # mixture depend on draw order rather than on the corpus.
-    want = counts[NEAR_MISS]
-    if want:
-        cand = [(g, m) for g in gold for m in pools.bank.get(g, ())]
-        picked = cand if want >= len(cand) else rng.sample(cand, want)
-        # NOT `n` — that is this function's slot count, and shadowing it made `missing` below
-        # compute from the near-miss tally instead of from the request.
-        n_added = add(NEAR_MISS, [m["name"] for _g, m in picked],
-                      {m["name"]: m["slot_text"] for _g, m in picked})
-        got.shortfall[NEAR_MISS] = want - n_added
-
+    # HARDEST FIRST, because a tier drawn last has its shortfall decided by what the others
+    # happened to leave, which makes the realised mixture depend on draw order rather than on the
+    # corpus. `near_miss` used to lead for that reason; `retrieval_hard` inherits both its endpoint
+    # weight and its place in the order.
     want = counts[RETRIEVAL_HARD]
     if want:
         picked = _take(list(hard), want, banned=banned, rng=rng)
@@ -321,12 +341,10 @@ def _redistribute(got: TierDraw, missing: int, *, target: str, banned: set[str],
                   rng: Any) -> TierDraw:
     """Fill `missing` slots from the tiers that can still supply, in curriculum proportion.
 
-    Order is hardest-first among the tiers that are not exhausted, so a corpus that cannot supply
-    near-misses for a particular target gives up its slots to `retrieval_hard` before `sibling` and
-    to `sibling` before `random`. The alternative — pad with `random` — makes the easiest tier
-    absorb every shortfall, which is precisely backwards: it is easiest to run out of near-misses
-    on the targets with fewest dependencies, and those are the ones already easiest to distract
-    from.
+    Order is hardest-first among the tiers that are not exhausted, so a target whose module cannot
+    supply siblings gives its slots to `retrieval_hard` before `random`. The alternative — pad with
+    `random` — makes the easiest tier absorb every shortfall, which is precisely backwards: a
+    target in a thin module is not thereby easier to distract from.
     """
     order = [RETRIEVAL_HARD, SIBLING, RANDOM]
     del weights

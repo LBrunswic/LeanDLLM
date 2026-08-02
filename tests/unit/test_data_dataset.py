@@ -97,19 +97,26 @@ class FakeTok:
         return [ord(c) % 97 for c in s]
 
 
-def test_slot_tokens_cover_the_universe_and_the_bank_and_truncate_to_lp():
-    bank = {"Mathlib.M1.lemma_1": [{"name": "Mathlib.M1.lemma_1'", "op": "relation",
-                                    "slot_text": "Mathlib.M1.lemma_1' : a < b"}]}
-    out = build_slot_tokens({"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b"}, FakeTok(),
-                            bank=bank, lp=8)
-    assert set(out) == {"Mathlib.M1.lemma_1", "Mathlib.M1.lemma_1'"}
+def test_slot_tokens_cover_the_universe_and_truncate_to_lp():
+    out = build_slot_tokens({"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b",
+                             "Mathlib.M2.lemma_2": "Mathlib.M2.lemma_2 : b <= c"},
+                            FakeTok(), lp=8)
+    assert set(out) == {"Mathlib.M1.lemma_1", "Mathlib.M2.lemma_2"}
     assert all(len(v) <= 8 for v in out.values())
 
 
-def test_a_near_miss_slot_is_keyed_by_its_mutant_name_because_no_environment_has_it():
-    bank = {"g": [{"name": "g'", "op": "relation", "slot_text": "g' : X"}]}
-    out = build_slot_tokens({}, FakeTok(), bank=bank)
-    assert "g'" in out and out["g'"]
+def test_every_slot_key_is_a_name_the_premise_universe_can_render():
+    """The `bank` parameter is gone since S8b, and its absence is the assertion.
+
+    It existed because a near-miss mutant's name is in no environment, so `premise_text` could not
+    contain it and the slot had to be tokenised from the bank's own `slot_text`. That tier is
+    withdrawn: every slot is now an ordinary premise, so a key `premise_text` does not carry is a
+    slot nothing can render — the same failure GAP-M2-001 drops blocks to avoid.
+    """
+    import inspect
+    assert "bank" not in inspect.signature(build_slot_tokens).parameters
+    text = {"Mathlib.M1.lemma_1": "Mathlib.M1.lemma_1 : a <= b"}
+    assert set(build_slot_tokens(text, FakeTok())) == set(text)
 
 
 # ── collate ──────────────────────────────────────────────────────────────────────────────────────

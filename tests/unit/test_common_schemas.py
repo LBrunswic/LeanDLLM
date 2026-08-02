@@ -179,29 +179,34 @@ def test_require_schema_rejects_an_unknown_kind():
 
 
 def test_curriculum_endpoints_are_probability_vectors():
-    """§7.1's two endpoints, asserted exactly."""
+    """§7.1 v1.2's two endpoints, asserted exactly.
+
+    Three components since S8b, not four: `near_miss` is withdrawn (see `DISTRACTOR_TIERS`) and its
+    0.30 endpoint weight moves onto `retrieval_hard`, leaving the other two where §7.1's anneal
+    ended them. The endpoint is pre-registered in `[S7b].mixture_endpoint` and gated at `[S8b]`.
+    """
     S.check_curriculum(S.CURRICULUM_START)
     S.check_curriculum(S.CURRICULUM_END)
-    assert S.CURRICULUM_START == (0.70, 0.25, 0.05, 0.00)
-    assert S.CURRICULUM_END == (0.10, 0.25, 0.35, 0.30)
-    assert len(S.DISTRACTOR_TIERS) == len(S.CURRICULUM_START) == 4
+    assert S.CURRICULUM_START == (0.70, 0.25, 0.05)
+    assert S.CURRICULUM_END == (0.10, 0.25, 0.65)
+    assert len(S.DISTRACTOR_TIERS) == len(S.CURRICULUM_START) == 3
 
 
 def test_curriculum_direction_matches_the_stated_intent():
-    """The `random` tier must fall and `near_miss` must rise, or the curriculum is inverted."""
+    """The `random` tier must fall and `retrieval_hard` must rise, or the curriculum is inverted."""
     i_rand = S.DISTRACTOR_TIERS.index("random")
-    i_near = S.DISTRACTOR_TIERS.index("near_miss")
+    i_hard = S.DISTRACTOR_TIERS.index("retrieval_hard")
     assert S.CURRICULUM_END[i_rand] < S.CURRICULUM_START[i_rand]
-    assert S.CURRICULUM_END[i_near] > S.CURRICULUM_START[i_near]
+    assert S.CURRICULUM_END[i_hard] > S.CURRICULUM_START[i_hard]
     # §7.1 holds `sibling` constant at 0.25 across the anneal.
     i_sib = S.DISTRACTOR_TIERS.index("sibling")
     assert S.CURRICULUM_START[i_sib] == S.CURRICULUM_END[i_sib] == 0.25
 
 
 @pytest.mark.parametrize("bad", [
-    (0.7, 0.25, 0.05),                 # too few tiers
-    (0.7, 0.25, 0.05, 0.05),           # sums to 1.05
-    (0.8, 0.25, 0.05, -0.10),          # negative weight, sums to 1.0
+    (0.7, 0.30),                       # too few tiers
+    (0.7, 0.25, 0.10),                 # sums to 1.05
+    (0.8, 0.30, -0.10),                # negative weight, sums to 1.0
 ])
 def test_check_curriculum_rejects_bad_vectors(bad):
     """The negative-weight case is the one a naive `sum == 1` check would let through."""
