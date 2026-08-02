@@ -61,6 +61,7 @@ reason: this is M2's deliverable, and M1 must not import M2.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -72,6 +73,16 @@ BINDER_PREFIX: Final[str] = "scmd_p"
 
 MAIN_ARM: Final[str] = "main"
 CONTROL_ARM: Final[str] = "control"
+#: The DIAGNOSTIC arm, added 2026-08-02 after the fixture shakeout and clearly post-hoc: the main
+#: arm renumbers each slot's universes (`joint_scope`'s committed assembly rule), which makes every
+#: slot universe a DISTINCT rigid parameter from the target's own — so a premise applied at the
+#: target's `Type u_2` fails `su_i_j =?= u_2` BY CONSTRUCTION, whatever the premise. The shakeout
+#: measured that construction at 29 universe-classified failures plus `su_`-marked mismatches in
+#: the rw class. This arm keeps the PRINTED universe names instead (slots may identify with each
+#: other and with the target — the generality cost `renumber_universes` exists to avoid for
+#: CALLERS), so main − shared decomposes the headline into "the committed assembly's rigidity"
+#: and "rigidity no universe assembly can remove". Report-only; the gated keys read the main arm.
+SHARED_ARM: Final[str] = "shared"
 
 # ══ failure classes — the taxonomy `[S7b.thresholds]` pre-registered ═════════════════════════════
 #: substrate-inexpressible: universe rigidity. THE GATED CLASS (`hyp_gold_universe_frac_max`).
@@ -84,10 +95,19 @@ CLASS_RW_MOTIVE: Final[str] = "rw_motive"
 #: ours: substitution defects, parse errors, names that stopped resolving
 #: (`hyp_gold_fail_harness_report_only`).
 CLASS_HARNESS: Final[str] = "harness"
+#: a DEF premise bound as a hypothesis — added 2026-08-02 after the shakeout surfaced it as the
+#: bulk of `other` (21 of 36): a binder of a def's TYPE is an opaque variable, not the def, so
+#: `simp [slot]`/unfolding fails with "is not a proposition or let-declaration". Report-only
+#: (`hyp_gold_fail_def_premise_report_only`), and arguably a SECOND inexpressibility class beside
+#: the gated universe one — a Prop-typed hypothesis is as good as the constant by proof
+#: irrelevance, a def-typed one is a different object. The gated class is NOT widened by this:
+#: the fork fired on the pre-registered keys before this class existed.
+CLASS_DEF_PREMISE: Final[str] = "def_premise"
 #: what the classifier could not place (`hyp_gold_fail_other_report_only`).
 CLASS_OTHER: Final[str] = "other"
 FAILURE_CLASSES: Final[tuple[str, ...]] = (
-    CLASS_UNIVERSE, CLASS_INSTANCE, CLASS_RW_MOTIVE, CLASS_HARNESS, CLASS_OTHER)
+    CLASS_UNIVERSE, CLASS_INSTANCE, CLASS_RW_MOTIVE, CLASS_HARNESS, CLASS_DEF_PREMISE,
+    CLASS_OTHER)
 
 # ══ skip reasons — rows that never reached the REPL, counted rather than silent ══════════════════
 #: no deps: a zero-slot instance cannot fail the substrate, and including it would water the gate.
@@ -122,18 +142,27 @@ _INSTANCE_MARKERS: Final[tuple[str, ...]] = (
     "failed to synthesize", "maxsynthpendingdepth", "typeclass")
 _RW_MARKERS: Final[tuple[str, ...]] = (
     "motive is not type correct", "did not find instance of the pattern",
-    "simp made no progress", "type mismatch", "rewrite", "unfold")
+    "did not find an occurrence of the pattern",
+    "simp made no progress", "`simp` made no progress", "type mismatch", "rewrite", "unfold")
 _NAME_MARKERS: Final[tuple[str, ...]] = (
     "unknown identifier", "unknown constant", "ambiguous")
+#: A def premise bound as a hypothesis, used where only the DEF would do (a simp set, an unfold).
+_DEF_MARKERS: Final[tuple[str, ...]] = (
+    "is not a proposition or let-declaration",)
+#: A renumbered slot universe named in the message is universe rigidity whatever tactic surfaced
+#: it — the shakeout measured `Eq.{su_0_0 + 1}` mismatches landing in the rw class. Added
+#: 2026-08-02: a widening of the GATED class in its pre-registered over-inclusion direction.
+_SU_VAR: Final[re.Pattern[str]] = re.compile(r"\bsu_\d+_\d+\b")
 
 
 def classify_errors(messages: Sequence[str]) -> str:
     """One class for one failed elaboration, from every error message it produced.
 
-    Priority: parse (harness) → universe → instance → rw/motive → name (harness) → other. The
-    universe check runs before the tactic-shaped ones because the pre-registration commits to
-    over-including the gated class on ambiguity — mis-attribution then fires the fork early rather
-    than never, which is the conservative direction.
+    Priority: parse (harness) → def-premise → universe → instance → rw/motive → name (harness) →
+    other. The universe checks run before the tactic-shaped ones because the pre-registration
+    commits to over-including the gated class on ambiguity — mis-attribution then fires the fork
+    early rather than never, which is the conservative direction. A message naming a renumbered
+    `su_*` universe is the gated class whatever tactic surfaced it.
     """
     low = [" ".join(m.split()).lower() for m in messages]
 
@@ -142,7 +171,9 @@ def classify_errors(messages: Sequence[str]) -> str:
 
     if has(_PARSE_MARKERS):
         return CLASS_HARNESS
-    if has(_UNIVERSE_MARKERS):
+    if has(_DEF_MARKERS):
+        return CLASS_DEF_PREMISE
+    if has(_UNIVERSE_MARKERS) or any(_SU_VAR.search(m) for m in low):
         return CLASS_UNIVERSE
     if has(_INSTANCE_MARKERS):
         return CLASS_INSTANCE
@@ -226,7 +257,7 @@ def build_case(row: Mapping[str, Any], bank: Mapping[str, Any], *,
     preserved — with the `universe` declaration ahead of it all.
     """
     from scmd.data.premise import HYP, render_premise
-    from scmd.lean.hypo import renumber_universes
+    from scmd.lean.hypo import renumber_universes, universe_vars
     from scmd.lean.verify import Target
     from scmd.tok.align import canonical_text, dep_occurrences
 
@@ -245,9 +276,15 @@ def build_case(row: Mapping[str, Any], bank: Mapping[str, Any], *,
     for i, d in enumerate(deps):
         rendering = bank[d]
         hyp_type = rendering.hyp_type if hasattr(rendering, "hyp_type") else str(rendering)
-        ty, us = renumber_universes(hyp_type, i)
+        if arm == SHARED_ARM:
+            # The diagnostic: keep the PRINTED names, so slot universes may identify with each
+            # other and with the target's own — see `SHARED_ARM`'s comment.
+            ty, us = hyp_type, universe_vars(hyp_type)
+        else:
+            ty, us = renumber_universes(hyp_type, i)
         binders.append(f"({render_premise(names[i], ty, style=HYP)})")
         universes.extend(us)
+    universes = list(dict.fromkeys(universes))
 
     stmt = insert_binders(row["stmt_source"], " ".join(binders))
     if stmt is None:
@@ -290,6 +327,9 @@ class GoldHypStats:
     n_control: int = 0
     n_control_ok: int = 0
     by_class_control: dict[str, int] = field(default_factory=dict)
+    n_shared: int = 0
+    n_shared_ok: int = 0
+    by_class_shared: dict[str, int] = field(default_factory=dict)
     errors: dict[str, int] = field(default_factory=dict)
 
     @property
@@ -308,11 +348,16 @@ class GoldHypStats:
     def control_ok_frac(self) -> float:
         return round(self.n_control_ok / self.n_control, 6) if self.n_control else 0.0
 
+    @property
+    def shared_ok_frac(self) -> float:
+        return round(self.n_shared_ok / self.n_shared, 6) if self.n_shared else 0.0
+
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
         d["gold_elab_frac"] = self.gold_elab_frac
         d["universe_frac"] = self.universe_frac
         d["control_ok_frac"] = self.control_ok_frac
+        d["shared_ok_frac"] = self.shared_ok_frac
         d["errors"] = dict(sorted(self.errors.items(), key=lambda kv: -kv[1])[:20])
         return d
 
@@ -337,6 +382,14 @@ def observe_result(stats: GoldHypStats, res: Mapping[str, Any]) -> None:
         else:
             cls = str(res.get("class") or CLASS_OTHER)
             stats.by_class_control[cls] = stats.by_class_control.get(cls, 0) + 1
+        return
+    if arm == SHARED_ARM:
+        stats.n_shared += 1
+        if res.get("ok"):
+            stats.n_shared_ok += 1
+        else:
+            cls = str(res.get("class") or CLASS_OTHER)
+            stats.by_class_shared[cls] = stats.by_class_shared.get(cls, 0) + 1
         return
     stats.n_rows += 1
     stats.n_attempted += 1
@@ -373,11 +426,17 @@ def summarise(records_path: Any) -> GoldHypStats:
 
 # ══ the drivers ══════════════════════════════════════════════════════════════════════════════════
 def _elaborate(session: Any, env: int | None, case: GoldHypCase, *,
-               timeout_s: int) -> dict[str, Any]:
-    """One declaration through the REPL, with the verdict and its class."""
+               timeout_s: int, record_code: bool = False) -> dict[str, Any]:
+    """One declaration through the REPL, with the verdict and its class.
+
+    On failure the first error's POSITION and (optionally) the built source are recorded — a RED
+    measurement is only actionable if a reader can see the exact string Lean rejected and where,
+    which the shakeout's 200-char details were not enough for.
+    """
     t0 = time.perf_counter()
     reply = session.run(case.code, env=env, timeout_s=timeout_s)
-    msgs = [str(m.get("data", "")) for m in (getattr(reply, "errors", None) or ())]
+    errs = list(getattr(reply, "errors", None) or ())
+    msgs = [str(m.get("data", "")) for m in errs]
     n_sorries = len(getattr(reply, "sorries", None) or ())
     ok = bool(reply.ok) and not msgs and not n_sorries
     out: dict[str, Any] = {
@@ -392,16 +451,24 @@ def _elaborate(session: Any, env: int | None, case: GoldHypCase, *,
         elif n_sorries and not msgs:
             msgs = [f"{n_sorries} sorries in a gold proof"]
         out["class"] = classify_errors(msgs)
-        out["detail"] = " ".join(str(msgs[0]).split())[:200] if msgs else "?"
+        out["detail"] = " ".join(str(msgs[0]).split())[:400] if msgs else "?"
+        out["n_errors"] = len(msgs)
+        if errs and isinstance(errs[0], dict) and errs[0].get("pos"):
+            out["pos"] = errs[0]["pos"]
+        if record_code:
+            out["code"] = case.code[:6000]
     return out
 
 
 def _arms(control: bool) -> tuple[str, ...]:
-    return (MAIN_ARM, CONTROL_ARM) if control else (MAIN_ARM,)
+    """`control=True` selects the diagnostic arms too: the real-names control (pre-registered)
+    and the shared-universes decomposition (added 2026-08-02, post-shakeout, report-only)."""
+    return (MAIN_ARM, CONTROL_ARM, SHARED_ARM) if control else (MAIN_ARM,)
 
 
 def _case_rows(row: Mapping[str, Any], bank: Mapping[str, Any], *, control: bool,
-               session: Any, env: int | None, timeout_s: int) -> list[dict[str, Any]]:
+               session: Any, env: int | None, timeout_s: int,
+               record_code: bool = False) -> list[dict[str, Any]]:
     """Every arm of one target: build, elaborate, classify. One target must not cost the chunk."""
     out: list[dict[str, Any]] = []
     for arm in _arms(control):
@@ -417,7 +484,8 @@ def _case_rows(row: Mapping[str, Any], bank: Mapping[str, Any], *, control: bool
                         "n_deps": len(set(row["deps"]))})
             continue
         try:
-            out.append(_elaborate(session, env, case, timeout_s=timeout_s))
+            out.append(_elaborate(session, env, case, timeout_s=timeout_s,
+                                  record_code=record_code))
         except Exception as exc:  # noqa: BLE001
             out.append({"full_name": row["full_name"], "arm": arm, "ok": False,
                         "n_deps": case.n_deps, "class": CLASS_HARNESS,
@@ -452,7 +520,7 @@ def run_fixture(paths: Any, rows: Sequence[dict[str, Any]], mathlib_root: Any,
                              "detail": f"header env: {exc}"[:200]}]
             else:
                 res_list = _case_rows(row, bank, control=control, session=cyc.session,
-                                      env=env, timeout_s=timeout_s)
+                                      env=env, timeout_s=timeout_s, record_code=True)
             for res in res_list:
                 observe_result(stats, res)
                 results.append(res)
@@ -465,7 +533,7 @@ def run_fixture(paths: Any, rows: Sequence[dict[str, Any]], mathlib_root: Any,
 
 def goldhyp_one(session: Any, path: Any, rows: Sequence[dict[str, Any]],
                 bank: Mapping[str, Any], *, timeout_s: int = 600,
-                control: bool = False) -> dict[str, Any]:
+                control: bool = False, record_code: bool = False) -> dict[str, Any]:
     """Every target in one chunk, in each target's own declaration context. In a worker.
 
     The chain is `corpus.canon_one`'s, and its docstring is the reference for why it is a chain:
@@ -509,7 +577,7 @@ def goldhyp_one(session: Any, path: Any, rows: Sequence[dict[str, Any]],
             env = reply.env
 
         results.extend(_case_rows(row, bank, control=control, session=session,
-                                  env=env, timeout_s=timeout_s))
+                                  env=env, timeout_s=timeout_s, record_code=record_code))
     return {"file": str(path), "n_targets": len(rows), "results": results}
 
 
@@ -612,7 +680,7 @@ def build_goldhyp(paths: Any, out_dir: Any, bank: Mapping[str, Any], *,
                   targets: Mapping[str, list[dict[str, Any]]], mathlib_root: Any,
                   workers: int = 8, limit: int = 0, resume: bool = True,
                   recycle_after_jobs: int = 6, chunk: int = GOLDHYP_CHUNK,
-                  control: bool = False, timeout_s: int = 600,
+                  control: bool = False, timeout_s: int = 600, record_code: bool = False,
                   pool_factory: Any = None, progress_every: int = 25,
                   on_progress: Any = None) -> Any:
     """The pass over a target population. Same pool, resume and writer rules as every corpus pass:
@@ -656,7 +724,8 @@ def build_goldhyp(paths: Any, out_dir: Any, bank: Mapping[str, Any], *,
 
         def work(session: Any, job_timeout_s: int) -> tuple[Any, Any]:
             del job_timeout_s
-            rec = goldhyp_one(session, p, rows, bank, control=control, timeout_s=timeout_s)
+            rec = goldhyp_one(session, p, rows, bank, control=control, timeout_s=timeout_s,
+                              record_code=record_code)
             rec["module"] = key
             rec["ok"] = True
             session.retire()
@@ -711,6 +780,7 @@ def goldhyp_measurements(stats: GoldHypStats, gate: Mapping[str, Any], *,
     for cls, key in ((CLASS_RW_MOTIVE, "hyp.gold_fail_rw_motive"),
                      (CLASS_INSTANCE, "hyp.gold_fail_instance"),
                      (CLASS_HARNESS, "hyp.gold_fail_harness"),
+                     (CLASS_DEF_PREMISE, "hyp.gold_fail_def_premise"),
                      (CLASS_OTHER, "hyp.gold_fail_other")):
         ms.append({"key": key, "measured": stats.class_frac(cls), "target": "report-only",
                    "tol": "", "verdict": "pass",
@@ -727,4 +797,13 @@ def goldhyp_measurements(stats: GoldHypStats, gate: Mapping[str, Any], *,
                "verdict": "pass",
                "source": f"control arm: {stats.n_control_ok}/{stats.n_control} eligible targets "
                          f"clean under REAL binder names with the proof unmodified{on}"})
+    if stats.n_shared:
+        ms.append({"key": "hyp.gold_shared_universes",
+                   "measured": stats.shared_ok_frac, "target": "report-only", "tol": "",
+                   "verdict": "pass",
+                   "source": f"diagnostic arm (added 2026-08-02, post-shakeout): "
+                             f"{stats.n_shared_ok}/{stats.n_shared} clean with slot universes "
+                             f"KEPT as printed instead of renumbered — main vs this decomposes "
+                             f"the headline into the committed assembly's rigidity and rigidity "
+                             f"no universe assembly removes{on}"})
     return ms

@@ -838,6 +838,7 @@ def cmd_goldhyp(args: argparse.Namespace) -> int:
                                   mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
                                   limit=args.limit, resume=not args.no_resume, control=control,
                                   chunk=args.chunk or GOLDHYP_CHUNK,
+                                  record_code=bool(args.sample),
                                   on_progress=lambda m: print(m, file=sys.stderr, flush=True))
         (out_dir / "RUN.json").write_text(json.dumps(stats_run.as_dict(), indent=2,
                                                      sort_keys=True) + "\n", encoding="utf-8")

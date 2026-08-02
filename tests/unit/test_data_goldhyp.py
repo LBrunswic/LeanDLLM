@@ -17,6 +17,7 @@ import pytest
 
 from scmd.data.goldhyp import (
     BINDER_PREFIX,
+    CLASS_DEF_PREMISE,
     CLASS_HARNESS,
     CLASS_INSTANCE,
     CLASS_OTHER,
@@ -24,6 +25,7 @@ from scmd.data.goldhyp import (
     CLASS_UNIVERSE,
     CONTROL_ARM,
     MAIN_ARM,
+    SHARED_ARM,
     SKIP_CONTROL_INELIGIBLE,
     SKIP_NO_KEYWORD,
     SKIP_NO_RENDERING,
@@ -86,6 +88,26 @@ def test_over_inclusion_goes_toward_the_gated_class_and_nowhere_else():
                             "to have type\n  B\nof sort `Type 1`"]) == CLASS_UNIVERSE
     assert classify_errors(["Type mismatch\n  x\nhas type\n  Nat\nbut is expected to have type\n"
                             "  Int"]) == CLASS_RW_MOTIVE
+
+
+def test_a_renumbered_universe_named_in_the_message_is_the_gated_class():
+    """The shakeout measured `Eq.{su_0_0 + 1}` mismatches landing in the rw class: a message
+    naming a renumbered slot universe is rigidity whatever tactic surfaced it. Widened
+    2026-08-02, in the pre-registered over-inclusion direction and no other."""
+    assert classify_errors(["Type mismatch scmd_p0 ?m.13 has type Eq.{su_0_0 + 1} (associator "
+                            "?m.13) but is expected to have type Eq.{u_1 + 1}"]) == CLASS_UNIVERSE
+    assert classify_errors(["Application type mismatch: The argument scmd_p0 ?m.86 has type "
+                            "Membership.mem.{su_0_0, su_0_0} (closure s) x"]) == CLASS_UNIVERSE
+    # `su_` inside an ordinary word is not a slot universe
+    assert classify_errors(["Tactic `rewrite` failed: su_prose is not a thing"]) == CLASS_RW_MOTIVE
+
+
+def test_a_def_premise_bound_as_a_hypothesis_is_its_own_class():
+    """21 of the shakeout's 36 `other` failures: `simp [scmd_p0]` where the slot holds a DEF's
+    type — an opaque variable has no definition to unfold. Class added 2026-08-02, post-hoc and
+    report-only; the gated class is not widened by it."""
+    assert classify_errors(["Invalid argument: Variable `scmd_p0` is not a proposition or "
+                            "let-declaration"]) == CLASS_DEF_PREMISE
 
 
 def test_unknown_identifier_is_ours_and_the_rest_is_other():
@@ -180,6 +202,20 @@ def test_universes_are_renumbered_per_slot_and_declared_ahead():
     assert "Type u_1" not in case.code
 
 
+def test_the_shared_arm_keeps_printed_universes_and_lets_them_identify():
+    """The 2026-08-02 diagnostic: no renumbering, so two slots printed `Type u_1` share one
+    universe — the identification the main arm's assembly forbids and a gold application needs."""
+    bank = _bank(a="∀ {α : Type u_1}, α = α", b="∀ {β : Type u_1}, β = β")
+    case, skip = build_case(_row(deps=["a", "b"], proof_source="by exact a.trans b"), bank,
+                            arm=SHARED_ARM)
+    assert skip == "" and case is not None and case.arm == SHARED_ARM
+    assert case.code.splitlines()[0] == "universe u_1"
+    assert "su_" not in case.code
+    assert case.code.count("Type u_1") == 2
+    # occurrences are still rewritten — shared differs from main in universes ONLY
+    assert f"{BINDER_PREFIX}1" in case.code
+
+
 def test_the_control_arm_binds_real_names_and_leaves_the_proof_alone():
     bank = _bank(add_comm="∀ (n : ℕ), n + 0 = n")
     row = _row(deps=["add_comm"], proof_source="by exact add_comm x")
@@ -224,6 +260,9 @@ def _results():
         {"full_name": "f", "arm": MAIN_ARM, "context_failed": True, "detail": "why"},
         {"full_name": "a", "arm": CONTROL_ARM, "ok": True, "n_deps": 2},
         {"full_name": "b", "arm": CONTROL_ARM, "skip": SKIP_CONTROL_INELIGIBLE},
+        {"full_name": "a", "arm": SHARED_ARM, "ok": True, "n_deps": 2},
+        {"full_name": "b", "arm": SHARED_ARM, "ok": False, "class": CLASS_RW_MOTIVE,
+         "detail": "did not find an occurrence of the pattern"},
     ]
 
 
@@ -236,7 +275,9 @@ def test_denominator_discipline_context_failures_and_skips_stay_outside():
     assert st.n_context_failed == 1
     assert st.skips == {SKIP_ZERO_DEP: 1, SKIP_NO_RENDERING: 1}
     assert st.n_control == 1 and st.n_control_ok == 1
-    # a control-arm skip is not a control attempt and not a row
+    assert st.n_shared == 2 and st.n_shared_ok == 1
+    assert st.shared_ok_frac == 0.5
+    # a diagnostic-arm row is not a main-arm row, and a control-arm skip is neither
     assert st.n_rows == 6
 
 
@@ -264,8 +305,9 @@ def test_the_measurement_rows_carry_the_pre_registered_keys_and_can_fail(gates):
     assert ms["hyp.gold_universe_frac"]["target"] == float(th["hyp_gold_universe_frac_max"])
     # report-only rows are visible and never fail
     for key in ("hyp.gold_fail_rw_motive", "hyp.gold_fail_instance", "hyp.gold_fail_harness",
-                "hyp.gold_fail_other", "hyp.gold_excluded_no_rendering",
-                "hyp.gold_control_real_names"):
+                "hyp.gold_fail_def_premise", "hyp.gold_fail_other",
+                "hyp.gold_excluded_no_rendering", "hyp.gold_control_real_names",
+                "hyp.gold_shared_universes"):
         assert ms[key]["verdict"] == "pass" and ms[key]["target"] == "report-only"
     # and a clean pass passes both gates
     ok = GoldHypStats(n_rows=100, n_attempted=100, n_ok=100)

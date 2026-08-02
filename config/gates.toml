@@ -862,6 +862,30 @@ hyp_gold_excluded_no_rendering_report_only = true
 # harness's measured contribution, at zero extra machinery.
 hyp_gold_control_real_names_report_only = true
 #
+# ═══ ADDED 2026-08-02, AFTER THE FIXTURE SHAKEOUT — POST-HOC AND LABELLED AS SUCH ════════════════
+# The shakeout (200-row oracle population, no gate claim) came back 0.0496 / 0.2057 — BOTH
+# pre-registered gates failed, i.e. the fork clause fired on its committed numbers before either
+# key below existed. These two are VISIBILITY added for the maintainer's fork decision; neither
+# moves a bar, and the gated keys above are untouched.
+#
+# A DEF premise bound as a hypothesis is an opaque variable, not the def — `simp [slot]` answers
+# "Variable `scmd_p0` is not a proposition or let-declaration", 21 of the shakeout's 36
+# `other`-classified failures. Proof irrelevance makes a Prop-typed hypothesis as good as its
+# constant; nothing makes a def-typed one the def. Arguably a SECOND inexpressibility class
+# beside the gated universe one; counted separately so the gated class is not widened after the
+# fact.
+hyp_gold_fail_def_premise_report_only = true
+# The main arm renumbers slot universes per `joint_scope`'s committed assembly rule, which makes
+# every slot universe a rigid parameter DISTINCT from the target's own — so any premise applied
+# at a target universe fails by construction, whatever the premise. The diagnostic arm keeps the
+# printed names (slots may identify with each other and with the target — the generality cost
+# renumbering exists to avoid for CALLERS), and main-vs-shared decomposes the headline into "the
+# committed assembly's rigidity" and "rigidity no universe assembly can remove". The design note
+# `hypothesis-style.md` claimed renumbering "changes nothing inside the proof"; the shakeout
+# refuted that (identification is exactly what lets a gold application elaborate), and this arm
+# measures by how much.
+hyp_gold_shared_universes_report_only = true
+#
 # `[S7b].required_measurements` gains `hyp.gold_elab_frac` only in the commit that lands the
 # measured artifact and its measure-tier test — the convention the paraphrase block below
 # established, kept for the same reason: a required measurement no code can produce would make
