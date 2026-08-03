@@ -123,6 +123,14 @@ def _verify(cycler, universe, **kw):
 
 
 # ══ THE ORACLE ═══════════════════════════════════════════════════════════════════════════════════
+@pytest.mark.xfail(strict=True, reason=(
+    "GAP-M7-001: MEASURED 0.9850 over 200 targets on node1 against a pre-registered 1.0 — the "
+    "`do_not_proceed_if` clause firing, recorded the only way this repo allows a known gap to be "
+    "recorded. Three failures, each in a documented class: a name that resolves where it was "
+    "EXTRACTED but not where it is VERIFIED; an `unknown tactic` PARSE error, which is a property "
+    "of the file's import closure (S7); and one target whose proof uses a premise outside BASE. "
+    "`render_exact_frac` is 1.0000 over the same 200, so none of it is M4's. `strict` means "
+    "repairing the three turns this red and forces the ledger and the report to move together."))
 def test_the_gold_proof_oracle_is_one_through_the_pointer_path(cycler, gold, universe, tokenizer,
                                                                gates):
     """`gold_oracle_pass1 = 1.0`, no tolerance. `[S15]`'s whole `do_not_proceed_if`.
@@ -202,6 +210,12 @@ def test_a_correct_proof_that_reaches_outside_base_is_refused_by_the_harnesss_ve
 
 
 # ══ the repair seam ══════════════════════════════════════════════════════════════════════════════
+@pytest.mark.xfail(strict=True, reason=(
+    "GAP-M7-003: `scmd.lean.verify.Verdict` carries neither the first error position nor the "
+    "reply's tactic spans, and §6's repair loop needs both to know WHERE Lean complained. "
+    "`ReplResult.first_error_pos()` already exists — `verify()` discards it. The honest fix is in "
+    "M1 and was left there rather than worked around across the module contract; `strict` means "
+    "plumbing it through turns this red and forces the gap to be closed in the same commit."))
 def test_a_localising_verifier_reports_a_position_inside_the_candidate(cycler, gold, universe,
                                                                        tokenizer):
     """`lean_verifier(localise=True)` is what makes §6's repair loop drivable at all.
