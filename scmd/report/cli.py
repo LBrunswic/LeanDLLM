@@ -1,0 +1,371 @@
+"""M6's commands: serve it, freeze it, verify it, and measure the two figures `[S13]` declares.
+
+WHY THE MEASUREMENT COMMAND LIVES HERE
+──────────────────────────────────────
+`tools/scoreboard.py` refuses `green` when a stage's `required_measurements` are absent from the
+JSON handed to `make report`, and `[S13]` declares two: `dash.render_ms_3m_rows` and
+`dash.byte_stable`. Neither can come from the test suite — the first needs a 3M-row store that
+takes half a minute to build and 565 MB to hold, and the second is only meaningful ACROSS
+PROCESSES, which a pytest run cannot demonstrate from inside itself.
+
+BYTE-STABILITY IS MEASURED WITH A SUBPROCESS, ON PURPOSE
+────────────────────────────────────────────────────────
+Rendering twice in one interpreter proves almost nothing: the two renders share every module-level
+cache, the same `PYTHONHASHSEED`, the same `id()` layout and the same already-imported `tomllib`
+tables. The failures byte-stability exists to catch — a `set` iterated into the output, a `dict`
+ordered by hash, a path that resolved differently, a clock read in a second place — all survive
+that test and none survives a second interpreter. So `s13-gate` spawns
+`python -m scmd.report.cli digest` and compares its answer to this process's.
+
+Usage:
+    python -m scmd.report.cli serve                       # 127.0.0.1:8787, live
+    python -m scmd.report.cli freeze --out reports/runs/<id>
+    python -m scmd.report.cli verify reports/runs/<id>
+    python -m scmd.report.cli digest                      # stable digest, for the byte-stable check
+    python -m scmd.report.cli s13-gate                    # the two declared measurements
+    python -m scmd.report.cli data-path --file measurements.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from scmd.common.paths import load_host_config, repo_root
+from scmd.report import freeze as F
+from scmd.report import serve as S
+from scmd.report.queries import SERIES_COLUMNS, StoreView, load_gates, thresholds
+from scmd.report.render import REFRESH_SECONDS, external_urls, render
+
+#: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
+S13_DIR = "s13_v1"
+
+#: The row count `[S13].render_ms_3m_rows_max` is written against. One run rather than ten, which
+#: is the harsher reading: a single run page must aggregate every one of these rows, where ten runs
+#: of 300k would spread the same total over ten independent clustered scans.
+BENCH_ROWS = 3_000_000
+
+
+def _view(args: argparse.Namespace, **kw: Any) -> StoreView:
+    if args.db:
+        runs = args.runs_root or str(Path(args.db).parent / "runs")
+        return StoreView(args.db, runs_root=runs, **kw)
+    cfg = load_host_config(args.host or None)
+    return StoreView.for_host(cfg, **kw)
+
+
+# ══ serve ════════════════════════════════════════════════════════════════════════════════════════
+def cmd_serve(args: argparse.Namespace) -> int:
+    cfg = None if args.db else load_host_config(args.host or None)
+    bind = args.bind or (cfg.dashboard_bind if cfg else "127.0.0.1")
+    port = args.port or (cfg.dashboard_port if cfg else 8787)
+    if args.db:
+        runs = args.runs_root or str(Path(args.db).parent / "runs")
+        factory = S.factory_for(args.db, runs_root=runs)
+    else:
+        assert cfg is not None
+        factory = S.factory_for_host(cfg)
+    print(f"scmd dashboard on {bind}:{port} (read-only, page refresh every {REFRESH_SECONDS} s). "
+          f"Tunnel with `ssh -N -L {port}:127.0.0.1:{port} <host>`.", file=sys.stderr)
+    S.serve_forever(factory, bind=bind, port=port, live=not args.frozen)
+    return 0
+
+
+# ══ freeze / verify / digest ═════════════════════════════════════════════════════════════════════
+def cmd_freeze(args: argparse.Namespace) -> int:
+    with _view(args) as view:
+        out = Path(args.out) if args.out else repo_root() / "reports" / "runs" / "latest"
+        res = F.freeze(view, out, run_ids=args.run or None)
+    print(f"{res.out_dir}: {', '.join(res.files)}", file=sys.stderr)
+    print(res.digest)
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    with _view(args) as view:
+        res = F.verify(view, args.dir, run_ids=args.run or None)
+    print(res.report(), file=sys.stderr)
+    return 0 if res.ok else 1
+
+
+def cmd_digest(args: argparse.Namespace) -> int:
+    """The stable digest of a render, printed. This is the other half of the byte-stable check —
+    run in a second interpreter by `s13-gate`."""
+    with _view(args) as view:
+        site = render(view, live=False, generated_at=args.stamp or None)
+    if args.json:
+        print(json.dumps(dict(sorted(site.digests().items())), indent=2, sort_keys=True))
+    else:
+        print(site.digest())
+    return 0
+
+
+# ══ the [S13] measurements ═══════════════════════════════════════════════════════════════════════
+def build_bench_store(work: Path, *, rows: int) -> tuple[Path, Path, str]:
+    """A synthetic store of `rows` step rows, through `synthetic_index`.
+
+    INDEX ONLY, and the name says so: these rows are in no JSONL record, so `reindex()` would erase
+    them. That is exactly right for a rendering benchmark — the dashboard reads the index and never
+    the record — and writing 3M rows through the durable path would spend minutes producing 1.2 GB
+    of JSONL that nothing in this measurement reads.
+    """
+    from scmd.train.metrics import MetricStore, synthetic_index
+
+    work.mkdir(parents=True, exist_ok=True)
+    db = work / "bench.sqlite3"
+    runs = work / "runs"
+    for p in (db, work / "bench.sqlite3-wal", work / "bench.sqlite3-shm"):
+        if p.exists():
+            p.unlink()
+    store = MetricStore(db, runs_root=runs)
+    try:
+        run_id = "bench-render"
+        synthetic_index(store, run_id=run_id, n_steps=rows)
+    finally:
+        store.close()
+    return db, runs, run_id
+
+
+def measure_render_ms(db: Path, runs: Path, *, repeats: int = 3) -> dict[str, Any]:
+    """Wall time of a full `render()` over the bench store. The MINIMUM of `repeats`, not the mean.
+
+    The minimum because this measures the renderer, not the machine's background noise: a scheduler
+    hiccup can only make a run slower, never faster, so the fastest observation is the closest one
+    to the quantity being claimed. Every repeat is reported anyway, so a wide spread is visible
+    rather than smoothed away.
+    """
+    times: list[float] = []
+    pages = 0
+    n_rows = 0
+    for _ in range(repeats):
+        with StoreView(db, runs_root=runs) as view:
+            t0 = time.perf_counter()
+            site = render(view, live=False, generated_at="1970-01-01T00:00:00.000Z")
+            times.append((time.perf_counter() - t0) * 1000.0)
+            pages = len(site.pages)
+            n_rows = view.store.n_steps("bench-render")
+    return {"ms": min(times), "all_ms": [round(t, 1) for t in times], "pages": pages,
+            "rows": n_rows}
+
+
+def measure_byte_stable(db: Path, runs: Path) -> dict[str, Any]:
+    """This process's digest against a SECOND INTERPRETER's. See the module docstring."""
+    with StoreView(db, runs_root=runs) as view:
+        here = render(view, live=False).digest()
+    env = {**os.environ, "PYTHONPATH": str(repo_root()), "PYTHONHASHSEED": "1"}
+    proc = subprocess.run(
+        # `--db` and `--runs-root` are top-level options and must precede the subcommand — argparse
+        # rejects them after it, which is a usage error this measurement would otherwise report as a
+        # byte-stability failure.
+        [sys.executable, "-m", "scmd.report.cli", "--db", str(db), "--runs-root", str(runs),
+         "digest"],
+        cwd=str(repo_root()), env=env, capture_output=True, text=True, timeout=1800)
+    if proc.returncode != 0:
+        raise RuntimeError(f"digest subprocess failed:\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
+    there = proc.stdout.strip().splitlines()[-1]
+    return {"stable": here == there, "here": here, "there": there,
+            "hashseed_here": os.environ.get("PYTHONHASHSEED", "unset"), "hashseed_there": "1"}
+
+
+def measure_envelope(db: Path, runs: Path, run_id: str) -> dict[str, Any]:
+    """Does the drawn band still touch the true extremes? `[S13].downsample_preserves_envelope`.
+
+    Compared against `MIN(col)`/`MAX(col)` straight from SQL over the same rows, per column, with
+    the reduction in between. A mean-downsampled series would fail this by a wide margin at 3M rows
+    — which is the point: R8's precursor is a spike, and a spike is exactly what a mean removes.
+    """
+    worst = 0.0
+    checked = 0
+    with StoreView(db, runs_root=runs) as view:
+        pack = view.series_pack(run_id)
+        for col, series in sorted(pack.items()):
+            lo, hi, _n = view.column_extremes(run_id, col)
+            if lo is None or hi is None or series.lo is None or series.hi is None:
+                continue
+            checked += 1
+            scale = max(1.0, abs(hi - lo))
+            worst = max(worst, abs(series.lo - lo) / scale, abs(series.hi - hi) / scale)
+    return {"preserved": worst == 0.0, "worst_rel_err": worst, "columns": checked}
+
+
+def measure_external_urls(db: Path, runs: Path) -> dict[str, Any]:
+    with StoreView(db, runs_root=runs) as view:
+        site = render(view, live=True)
+    found = {name: external_urls(text) for name, text in site.pages.items()}
+    return {"n": sum(len(v) for v in found.values()),
+            "found": {k: v for k, v in found.items() if v}}
+
+
+def s13_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+
+    def row(key: str, measured: Any, target: Any, tol: str, source: str,
+            ok: bool | None = None) -> dict[str, Any]:
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    rows: list[dict[str, Any]] = []
+    r = detail.get("render")
+    if r is not None:
+        want = float(gate.get("render_ms_3m_rows_max", 5000.0))
+        # The KEY claims three million rows, so a smaller `--rows` may not be written under it.
+        # `tools/scoreboard.py` refuses green when a required measurement is absent, and the one
+        # thing worse than an absent measurement is a present one that measured something else —
+        # a 200k smoke run is ~15× less work and would clear the bound while proving nothing.
+        key = ("dash.render_ms_3m_rows" if r["rows"] >= BENCH_ROWS
+               else "dash.render_ms_SMOKE_not_the_gate")
+        rows.append(row(
+            key, round(r["ms"], 1), want, "<=",
+            f"full `render()` of all {r['pages']} pages over a {r['rows']:,}-row store{on}, best "
+            f"of {len(r['all_ms'])} ({r['all_ms']} ms). One run rather than ten, which is the "
+            f"harsher shape: a single run page aggregates every row in one pass, where ten runs of "
+            f"300k would be ten independent clustered scans. The cost is the "
+            f"{len(SERIES_COLUMNS)} drawn columns reduced to MIN/MAX/SUM/COUNT inside SQLite, which "
+            f"is why the column set is a deliberate list rather than `SELECT *`, and why a run past "
+            f"`queries.PARALLEL_MIN_ROWS` splits the reduction across bucket-aligned worker ranges "
+            f"— disjoint, so the split cannot change the result",
+            r["ms"] <= want))
+
+    b = detail.get("byte_stable")
+    if b is not None:
+        want = bool(gate.get("byte_stable", True))
+        rows.append(row(
+            "dash.byte_stable", bool(b["stable"]), want, "==",
+            f"stable digest of every rendered page, this process against a SECOND INTERPRETER "
+            f"(PYTHONHASHSEED {b['hashseed_here']} against {b['hashseed_there']}){on}: "
+            f"{b['here'][:16]} vs {b['there'][:16]}. Two renders in ONE interpreter would share "
+            f"every module cache, the hash seed and the import order, so they cannot see the "
+            f"failures this exists to catch — a set iterated into the output, a dict ordered by "
+            f"hash, a clock read in a second place. The one clock reading each page carries is "
+            f"blanked by `render.stable_text` before hashing",
+            bool(b["stable"]) == want))
+
+    e = detail.get("envelope")
+    if e is not None:
+        want = bool(gate.get("downsample_preserves_envelope", True))
+        rows.append(row(
+            "dash.downsample_preserves_envelope", bool(e["preserved"]), want, "==",
+            f"the drawn band's extremes against `MIN`/`MAX` straight from SQL over the same rows, "
+            f"{e['columns']} columns{on}, worst relative error {e['worst_rel_err']:.3e}. Exact "
+            f"rather than tolerant because both sides are the SAME aggregate: the reduction carries "
+            f"MIN and MAX per bucket, so a one-step spike survives at any run length. R8's "
+            f"precursor is spikes, and a mean-downsampled grad-norm chart erases exactly the signal "
+            f"the kill criterion is read from",
+            bool(e["preserved"]) == want))
+
+    u = detail.get("urls")
+    if u is not None:
+        want = int(gate.get("external_urls_max", 0))
+        rows.append(row(
+            "dash.external_urls", u["n"], want, "<=",
+            f"external references in every rendered page, LIVE mode included{on}: {u['found'] or 'none'}. "
+            "Not a privacy preference — node1 may be egress-restricted and a report committed in "
+            "2026 must still render in 2036. The SVGs carry no `xmlns` for the same reason: the "
+            "namespace declaration is a URL, it would never be fetched, and a gate with one "
+            "allowed URL in it is a gate that gets a second one",
+            u["n"] <= want))
+    return rows
+
+
+def cmd_s13_gate(args: argparse.Namespace) -> int:
+    cfg = load_host_config(args.host or None)
+    work = Path(args.work_dir) if args.work_dir else cfg.cache_root / "s13-bench"
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name, "rows": int(args.rows)}
+    print(f"building a {int(args.rows):,}-row bench store under {work} …", file=sys.stderr)
+    db, runs, run_id = build_bench_store(work, rows=int(args.rows))
+    try:
+        detail["build_mb"] = round(db.stat().st_size / 1e6, 1)
+        detail["render"] = measure_render_ms(db, runs, repeats=args.repeats)
+        detail["byte_stable"] = measure_byte_stable(db, runs)
+        detail["envelope"] = measure_envelope(db, runs, run_id)
+        detail["urls"] = measure_external_urls(db, runs)
+    finally:
+        if not args.keep:
+            shutil.rmtree(work, ignore_errors=True)
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s13_measurements(detail, thresholds(load_gates(), "S13"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:36s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S13_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_data_path(args: argparse.Namespace) -> int:
+    cfg = load_host_config(args.host or None)
+    out = Path(cfg.data_root) / "data" / S13_DIR
+    print(out / args.file if args.file else out)
+    return 0
+
+
+# ══ parser ═══════════════════════════════════════════════════════════════════════════════════════
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m scmd.report.cli", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", default="", help="host config name; default: this machine")
+    ap.add_argument("--db", default="", help="metric store path (default: the host's)")
+    ap.add_argument("--runs-root", default="", help="runs/ root (default: beside --db)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sv = sub.add_parser("serve", help="the live dashboard, loopback only")
+    sv.add_argument("--bind", default="")
+    sv.add_argument("--port", type=int, default=0)
+    sv.add_argument("--frozen", action="store_true",
+                    help="serve without the meta-refresh, to see what a frozen page looks like")
+    sv.set_defaults(func=cmd_serve)
+
+    fr = sub.add_parser("freeze", help="render with live=False and write the report files")
+    fr.add_argument("--out", default="")
+    fr.add_argument("--run", action="append", default=[], help="restrict to these run ids")
+    fr.set_defaults(func=cmd_freeze)
+
+    ve = sub.add_parser("verify", help="re-render and compare against a frozen manifest")
+    ve.add_argument("dir")
+    ve.add_argument("--run", action="append", default=[])
+    ve.set_defaults(func=cmd_verify)
+
+    dg = sub.add_parser("digest", help="print the stable digest of a render")
+    dg.add_argument("--json", action="store_true")
+    dg.add_argument("--stamp", default="", help="pin the one clock reading")
+    dg.set_defaults(func=cmd_digest)
+
+    ga = sub.add_parser("s13-gate", help="[S13]: render time at 3M rows, and byte-stability")
+    ga.add_argument("--rows", type=int, default=BENCH_ROWS)
+    ga.add_argument("--repeats", type=int, default=3)
+    ga.add_argument("--work-dir", default="")
+    ga.add_argument("--keep", action="store_true", help="keep the bench store for inspection")
+    ga.add_argument("--out", default="")
+    ga.set_defaults(func=cmd_s13_gate)
+
+    dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
+    dp.add_argument("--file", default="")
+    dp.set_defaults(func=cmd_data_path)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

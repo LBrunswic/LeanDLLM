@@ -22,7 +22,7 @@ export PYTHONNOUSERSITE = 1
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
-        s11-measure report-S11 s12-measure report-S12 \
+        s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 \
         sync-node1 bootstrap-node1
 
@@ -265,6 +265,22 @@ report-S11: ## S11's evidence chain: the suite and the report. Run `make s11-mea
 	$(MAKE) report STAGE=S11 MODULE=M5 TIERS=unit,cpu,gpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --file measurements.json) \
 	  GAPS=reports/gaps/S11.json
+
+# ── S13 ──────────────────────────────────────────────────────────────────────────────────────────
+# The only stage whose gate needs neither a GPU, a corpus, nor Lean: `[S13]` requires `unit, cpu`
+# and its two figures come from a synthetic store this pass builds itself.
+s13-measure: ## S13: render time on a 3M-row store, and byte-stability across two processes
+	$(PY) -m scmd.report.cli s13-gate
+
+report-S13: ## S13's evidence chain: the suite and the report. Run `make s13-measure` first
+	$(MAKE) report STAGE=S13 MODULE=M6 TIERS=unit,cpu \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --file measurements.json)
+
+serve: ## the live dashboard on 127.0.0.1:8787, read-only against $data_root's store
+	$(PY) -m scmd.report.cli serve
+
+freeze: ## render the committed report from a store: report.html + report.md + manifest.json
+	$(PY) -m scmd.report.cli freeze $(if $(OUT),--out $(OUT))
 
 # ── S12 ──────────────────────────────────────────────────────────────────────────────────────────
 # `train.mfu_reported` needs a real optimizer step on a real card, so `--mfu-from` takes a JSON a

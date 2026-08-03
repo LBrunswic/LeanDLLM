@@ -1,0 +1,123 @@
+/* The dashboard's whole stylesheet. Inlined into every page by `render._css()`.
+ *
+ * Two rules this file obeys and a test enforces:
+ *
+ *   1. NO CSS resource references of any kind — no web font, no background image, no `@import`,
+ *      and not the function whose name this file may not even spell, because `render.external_urls`
+ *      scans the RENDERED BYTES and this stylesheet is inlined into every one of them. (That is not
+ *      a hypothetical: the first version of this comment named it and failed the gate.) A report
+ *      that fetches something renders differently in a year and stops being evidence, and node1 may
+ *      have no egress at all (`[S13].external_urls_max = 0`).
+ *   2. Status colour comes from a CLASS, never from an inline style. `.badge.ok` is the only green
+ *      in the file, and nothing but `render._status_badge` can emit that class — which is what
+ *      makes "a green badge for an INCOMPLETE manifest" unreachable rather than merely tested.
+ *
+ * `__FONT_STACK__` is substituted at render time from `charts.FONT_STACK`, so the SVG text and the
+ * page text are one definition rather than two that drift.
+ */
+
+:root {
+  --bg: #12141a;
+  --panel: #191c24;
+  --line: #2b3040;
+  --ink: #d8dbe4;
+  --dim: #8b93a7;
+  --ok: #4ec97a;
+  --warn: #e0b341;
+  --bad: #e8615a;
+  --live: #56a8ff;
+  --band: #56a8ff44;
+  --mean: #8fd0ff;
+  --arm0: #56a8ff;
+  --arm1: #e0b341;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #fbfbfd; --panel: #ffffff; --line: #d9dce6; --ink: #1b1e26; --dim: #616a80;
+    --band: #2a72c722; --mean: #1d5fa8; --arm0: #1d5fa8; --arm1: #a5761b;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto; padding: 0 20px 64px; max-width: 1220px;
+  background: var(--bg); color: var(--ink);
+  font: 13px/1.55 __FONT_STACK__;
+}
+
+a { color: var(--live); }
+
+.nav {
+  position: sticky; top: 0; z-index: 5; padding: 8px 0; margin-bottom: 8px;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.nav .mode { float: right; color: var(--dim); }
+
+header h1 { font-size: 20px; margin: 18px 0 4px; }
+header .sub, .stamp { color: var(--dim); margin: 2px 0; }
+.reasons { color: var(--warn); margin: 8px 0; padding-left: 18px; }
+
+h2 { font-size: 15px; margin: 26px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 13px; margin: 16px 0 4px; }
+h4 { font-size: 12px; margin: 12px 0 4px; color: var(--dim); }
+
+.note { color: var(--dim); margin: 4px 0 10px; max-width: 100ch; }
+.empty { fill: var(--dim); color: var(--dim); font-style: italic; }
+
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; }
+th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line);
+         vertical-align: top; }
+th { color: var(--dim); font-weight: normal; }
+td { word-break: break-word; }
+table.risks td:last-child, table.ablations td:last-child { color: var(--dim); max-width: 60ch; }
+
+dl.kv { display: grid; grid-template-columns: 190px 1fr; gap: 1px 12px; margin: 8px 0; }
+dl.kv dt { color: var(--dim); }
+dl.kv dd { margin: 0; }
+
+.badge { display: inline-block; padding: 0 6px; border-radius: 3px; border: 1px solid var(--line);
+         font-size: 11px; }
+.badge.ok   { color: var(--ok);   border-color: var(--ok); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.badge.bad  { color: var(--bad);  border-color: var(--bad); }
+.badge.live { color: var(--live); border-color: var(--live); }
+.badge.info { color: var(--dim); }
+
+.num { font-variant-numeric: tabular-nums; }
+.ref { color: var(--dim); }
+.tier { display: inline-block; margin-right: 10px; }
+.notrun { display: inline-block; margin-right: 10px; color: var(--warn); }
+.notrun.lean { color: var(--bad); }
+
+.charts { display: block; }
+.chart, .mini { display: block; background: var(--panel); border: 1px solid var(--line);
+                border-radius: 4px; margin: 8px 0; max-width: 100%; }
+.minis { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini { margin: 0; }
+
+.plot { fill: transparent; stroke: var(--line); }
+.grid { stroke: var(--line); stroke-width: 1; }
+.band { fill: var(--band); stroke: none; }
+.mean { fill: none; stroke: var(--mean); stroke-width: 1.2; }
+.refline { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
+.refline.limit { stroke: var(--bad); }
+.reflabel { fill: var(--dim); font-size: 10px; }
+.ctitle, .minititle { fill: var(--ink); font-size: 11px; }
+.csub, .tick { fill: var(--dim); font-size: 10px; }
+.arm0 { stroke: var(--arm0); fill: var(--arm0); }
+.arm1 { stroke: var(--arm1); fill: var(--arm1); }
+.arm { fill: none; stroke-width: 1.4; }
+.armlabel { font-size: 10px; stroke: none; }
+circle.arm { stroke: none; }
+
+.verdict { border: 1px solid var(--line); border-left-width: 4px; border-radius: 4px;
+           padding: 8px 12px; margin: 10px 0; background: var(--panel); }
+.verdict.ok   { border-left-color: var(--ok); }
+.verdict.warn { border-left-color: var(--warn); }
+.verdict.bad  { border-left-color: var(--bad); }
+.verdict.info { border-left-color: var(--dim); }
+.caveats { color: var(--warn); max-width: 100ch; }
+
+code { color: var(--dim); }
