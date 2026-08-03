@@ -344,20 +344,28 @@ def resolve(token: str, scopes: Scopes, universe: NameUniverse, *,
     for p in scopes.namespace_prefixes:
         candidates.append((f"{p}.{token}", "namespace"))
     for o in reversed(scopes.opens):
-        # An `open` target is ITSELF resolved relative to the enclosing namespace: `open Limits`
-        # inside `namespace CategoryTheory` opens `CategoryTheory.Limits`, and a resolver offering
-        # only root `Limits.…` cannot reach what that file's proofs actually cite ([S15] failure 2:
-        # `Sigma.desc` under `open Limits` means `CategoryTheory.Limits.Sigma.desc` in the file,
-        # while the import-Mathlib dump also holds `CategoryTheory.Sigma.desc`, which the namespace
-        # rule ranks first — `prefer`, the elaborator's own answer, is what disambiguates). Both
-        # forms are offered rather than picking one: like `parse_opens`' `open scoped` decision,
-        # an extra candidate can only ADD a hit that must still name a real constant and survive
-        # `prefer`; resolving the open target exactly would need the namespace TABLE, not the
-        # constant table.
-        for p in scopes.namespace_prefixes:
-            candidates.append((f"{p}.{o}.{token}", "open"))
         candidates.append((f"{o}.{token}", "open"))
     candidates.append((token, "root"))
+    # An `open` target is ITSELF resolved relative to the enclosing namespace: `open Limits`
+    # inside `namespace CategoryTheory` opens `CategoryTheory.Limits`, and a resolver offering
+    # only root `Limits.…` cannot reach what that file's proofs actually cite ([S15] failure 2:
+    # `Sigma.desc` under `open Limits` means `CategoryTheory.Limits.Sigma.desc` in the file, while
+    # the import-Mathlib dump also holds `CategoryTheory.Sigma.desc`, which the namespace rule
+    # ranks first — `prefer`, the elaborator's own answer, is what disambiguates).
+    #
+    # Ranked LAST, below root, and the rank is a measured decision, not a style choice. Offered in
+    # open-rank position, these candidates flipped 19 of 200 regenerated-fixture rows' deps and
+    # broke admissibility on rows where the two sides' `prefer` differ in reach — extraction's
+    # comes from the source's tactic spans, stage 2's from the candidate's own elaboration, and a
+    # capture that only ONE side's `prefer` overrides puts the citation outside BASE
+    # (`DerivedCategory.Q`, `Complex.reCLM` — measured 2026-08-03). Ranked last, a relative-open
+    # candidate wins only when nothing else names a constant (pure added reach, identical on both
+    # sides) or when `prefer` selects it (the elaborator's answer, identical on both sides by
+    # construction). Resolving the open target exactly would need the namespace TABLE, not the
+    # constant table — this is the over-approximation that cannot outrank the table it extends.
+    for o in reversed(scopes.opens):
+        for p in scopes.namespace_prefixes:
+            candidates.append((f"{p}.{o}.{token}", "open"))
 
     hits: list[tuple[str, str]] = []
     for name, via in candidates:
