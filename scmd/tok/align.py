@@ -53,9 +53,11 @@ own documented-common shape), and demoting those would break §5.3's canonicalis
 `_is_tactic_head` decides lexically — start of line, or directly after `;`/`<;>`/`·`/`=>`/an
 alternative `|`/`(`/`{`/a tactic-combinator word — and its conservative direction is to DEMOTE
 (an unrewritten occurrence is elaboration-safe; a keyword rewritten into tactic-head position is a
-parse error). Measured over the 200-row gold fixture: 602 occurrences, exactly 1 keyword-shaped,
-and it is the one at a head — collateral there is zero, and corpus-wide it is a count
-(`non_term`), never a silence.
+parse error). Measured over the fixture `[S15]` fired on (2026-08-03): 602 occurrences, exactly 1
+keyword-shaped, and it is the one at a head — the guard's collateral there was zero, and
+corpus-wide it is a count (`non_term`), never a silence. That target is pinned in
+`tests/fixtures/oracle_regressions.jsonl` — the gold-oracle draw is code-dependent, the defect
+exemplars are not allowed to be.
 
 So `dep_occurrences` now classifies each matched atom's syntactic position, with three signals in
 strictly descending authority:
@@ -371,7 +373,8 @@ def _is_binding_before_assign(text: str, start: int, end: int) -> bool:
 
 def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     used_constants: Iterable[str] | None = None,
-                    term_spans: Iterable[tuple[int, int]] | None = None) -> DepAlignment:
+                    term_spans: Iterable[tuple[int, int]] | None = None,
+                    stmt_source: str = "") -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -382,9 +385,19 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     infotree pass emits. Both default to absent, under which the lexical position filter alone
     decides — the conservative direction, since an unrewritten occurrence is always
     elaboration-safe (GAP-M4-001).
+
+    `stmt_source` feeds `local_binders`: an atom that names a LOCAL is a term reference to the
+    local, not to the premise its text suffix-matches — `theorem ext' (h : f.f = g.f) : f = g :=
+    Hom.ext h` cites its own hypothesis, and rewriting `h` to `Hom.h` (the dep the suffix
+    matches) hands Lean the structure PROJECTION where the proof meant the binder ([S15]'s
+    re-run measured it as `Application type mismatch`). `local_binders` deliberately
+    over-collects, and here that is the safe direction twice over: a demoted occurrence is
+    unrewritten (elaboration-safe) and counted (`non_term`), never silent. Passed as the
+    statement text because statement binders bind inside the proof and the proof's own text
+    cannot reveal them.
     """
     from scmd.lean.ambient import NON_IDENTIFIER_TOKENS
-    from scmd.lean.deps import lean_atoms
+    from scmd.lean.deps import lean_atoms, local_binders
 
     by_suffix: dict[str, list[str]] = {}
     for d in deps:
@@ -395,6 +408,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
 
     used = frozenset(used_constants) if used_constants is not None else None
     spans_ok = {(a, b) for a, b in term_spans} if term_spans is not None else None
+    binders = local_binders(stmt_source, proof_source) if stmt_source else frozenset()
 
     occ: list[DepOccurrence] = []
     non_term: list[DepOccurrence] = []
@@ -413,6 +427,13 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             # never rewritten — the unrewritten text already elaborated. Position is required:
             # the same words in term position (`exact ext h`) are real references and keep
             # their pointers.
+            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
+                                          char_start=a.char_start, char_end=a.char_end))
+            continue
+        if a.text in binders:
+            # The atom names a LOCAL — the statement's or the proof's own binder — so it refers
+            # to the binder wherever it stands, and rewriting it substitutes a constant for a
+            # variable. Demoted before the ambiguity count for the same reason the keyword is.
             non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
                                           char_start=a.char_start, char_end=a.char_end))
             continue

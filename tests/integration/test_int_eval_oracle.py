@@ -42,6 +42,7 @@ from scmd.lean.repl import LeanPaths, ReplSession
 pytestmark = pytest.mark.lean
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "gold_oracle.jsonl"
+REGRESSIONS = Path(__file__).resolve().parent.parent / "fixtures" / "oracle_regressions.jsonl"
 
 
 @pytest.fixture(scope="module")
@@ -150,6 +151,25 @@ def test_the_gold_proof_oracle_is_one_through_the_pointer_path(cycler, gold, uni
         f"gold-proof oracle {res.rate:.4f} over {res.n} targets; every pass@k number afterwards "
         f"measures the harness rather than the model. Modes: {res.by_status}\n  "
         + "\n  ".join(str(f) for f in res.failures[:15]))
+
+
+def test_the_four_historic_defects_stay_repaired_on_their_original_targets(cycler, universe,
+                                                                           tokenizer, cfg):
+    """The gold-oracle DRAW is code-dependent — rows are the first `per_file` survivors of a
+    pipeline that has moved since the Jul-31 fixture — so the four proofs the pointer path once
+    broke are pinned in their own fixture, re-extracted with today's builder (GAP-TOK-001's
+    pattern: the defect stays measurable instead of becoming a paragraph). One row per repaired
+    mechanism: the tactic-keyword head (M4, `IsNonarchimedean.apply_sum_le`), the `Sigma.desc`
+    misresolution (M1, `exists_lift_of_mono`), the mis-ranged `TermInfo` ident (M1,
+    `linearIndependentAux`), and S5's case-alternative label (`exists_finsupp_...`). All four
+    must verify through the model's own pointer alphabet — a failure here is one of [S15]'s
+    three mechanisms regressing, by name."""
+    rows = prepare_targets(read_fixture(REGRESSIONS), Path(cfg.lean.mathlib_root))
+    assert len(rows) == 4, f"the regression fixture must carry exactly the four rows, got {len(rows)}"
+    res = gold_oracle(_rows(rows), _verify(cycler, universe), tokenizer=tokenizer,
+                      vocab_size=TOKENIZER_V)
+    assert res.render_exact_frac == 1.0, res.failures
+    assert res.rate == 1.0, res.failures
 
 
 def test_a_corrupted_gold_proof_scores_zero_through_the_same_path(cycler, gold, universe,

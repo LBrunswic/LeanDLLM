@@ -416,6 +416,25 @@ def test_a_mid_identifier_fragment_is_rejected_even_though_it_lexes():
     assert n_macro == 2
 
 
+def test_an_infotree_ident_after_a_term_dot_is_marked_dot_on_term():
+    """`[S15]`'s re-run measured the gap: the elaborator DOES emit `TermInfo` ident nodes for the
+    field of a generalised projection on a TERM — `(le_of_lt h).trans` — whatever the parser does
+    for `(f x).symm`. Unmarked, stage 2 resolved that `trans` to the ROOT premise `trans` and
+    rejected gold proofs as citing outside BASE. `ident_atoms` now applies the LEXER's own
+    dot-on-term rule, and `resolve_deps` already skips such atoms (`dot_on_local`, counted)."""
+    src = "exact (le_of_lt h).trans hxy"
+    idx = LineIndex(src)
+    nodes = [_node("TermInfo", "ident", 1, 19, 1, 24),    # `trans`, after a term-dot
+             _node("TermInfo", "ident", 1, 25, 1, 28)]    # `hxy`, ordinary
+    atoms, _ = ident_atoms(nodes, src, idx, char_start=0, char_end=len(src))
+    flags = {a.text: a.dot_on_term for a in atoms}
+    assert flags == {"trans": True, "hxy": False}
+    r = resolve_deps(full_name="T.foo", source_name="foo", module="M", atoms=atoms,
+                     universe=NameUniverse.from_rows([("trans", "Mathlib.Order.Defs", "t")]))
+    assert "trans" not in r.deps
+    assert "trans" in r.dot_on_local
+
+
 def test_an_identifier_before_a_projection_dot_is_still_maximal():
     """`Foo.bar.1` — the `.` after `bar` is a PROJECTION dot, not a name join (`lean_atoms` stops
     a name when no id-first character follows the dot), so the range covering `Foo.bar` is the

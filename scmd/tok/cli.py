@@ -330,7 +330,8 @@ def cmd_s5_measure(args: argparse.Namespace) -> int:
         # quantity ([S15]'s `oracle_agrees_with_tok_repl_canonical`).
         u = r.get("used_constants")
         occ = dep_occurrences(p, deps,
-                              used_constants=tuple(u) if u is not None else None).occurrences
+                              used_constants=tuple(u) if u is not None else None,
+                              stmt_source=r.get("stmt_source", "")).occurrences
         canon = dict(r)
         canon["proof_source"] = canonical_text(p, occ, deps, {d: i for i, d in enumerate(deps)})
         n_changed += canon["proof_source"] != p

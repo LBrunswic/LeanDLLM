@@ -222,7 +222,8 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # would claim elaborator knowledge nobody has.
         spans = decl.get("spans") or ()
         used = {c for sp in spans for c in (sp.get("used_constants") or ())} if spans else None
-        occ = dep_occurrences(proof, deps, used_constants=used).occurrences
+        occ = dep_occurrences(proof, deps, used_constants=used,
+                              stmt_source=decl.get("stmt_source") or "").occurrences
         try:
             ids = gold_labels(proof, occ, slots, tokenizer, geom.vocab_size, base_names=deps)
         except Exception as exc:

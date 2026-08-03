@@ -151,7 +151,8 @@ def render_roundtrip(rows: Sequence[Mapping[str, Any]], *, tokenizer: Any,
         slots = {d: i for i, d in enumerate(deps)}
         spec = TargetSpec(decl=r["full_name"], base_names=tuple(deps), gold_deps=tuple(deps))
         try:
-            al = dep_occurrences(r["proof_source"], deps, used_constants=_used_of(r))
+            al = dep_occurrences(r["proof_source"], deps, used_constants=_used_of(r),
+                                 stmt_source=r.get("stmt_source", ""))
             ids = gold_labels(r["proof_source"], al.occurrences, slots, tokenizer, vocab_size,
                               base_names=deps)
             source = render_candidate(ids, spec, vocab_size, tokenizer=tokenizer)

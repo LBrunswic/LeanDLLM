@@ -782,7 +782,8 @@ def _gold_ids(row: OracleRow, tokenizer: Any, vocab_size: int) -> tuple[list[int
 
     deps = list(row.spec.base_names)
     slots = {d: i for i, d in enumerate(deps)}
-    al = dep_occurrences(row.proof_source, deps, used_constants=row.used_constants)
+    al = dep_occurrences(row.proof_source, deps, used_constants=row.used_constants,
+                         stmt_source=row.spec.context.get("stmt_source", ""))
     ids = gold_labels(row.proof_source, al.occurrences, slots, tokenizer, vocab_size,
                       base_names=deps)
     canon = canonical_text(row.proof_source, al.occurrences, deps, slots)

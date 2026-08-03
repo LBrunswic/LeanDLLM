@@ -706,7 +706,20 @@ def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, 
                             toks = lean_atoms(text)
                             if (len(toks) == 1 and toks[0].text == text
                                     and _range_is_maximal(source, a, b)):
-                                out.append(Atom(text, a, bool(node.get("isBinder"))))
+                                # `dot_on_term`, by the LEXER's own rule (its lines above): an
+                                # admitted range directly after a `.` whose left side is not an
+                                # id character is generalised field notation on a TERM —
+                                # `(hf y hy).trans` — and the elaborator DOES emit ident nodes
+                                # there, whatever the parser does for the `(f x).symm` shape.
+                                # Measured at [S15]'s re-run: stage 2 resolved such a `trans` to
+                                # the ROOT premise `trans` and rejected gold proofs as citing
+                                # outside BASE. `resolve_deps` already skips `dot_on_term` atoms;
+                                # this makes the infotree path say what the lexer path says.
+                                prev = source[a - 1] if a else ""
+                                before = source[a - 2] if a >= 2 else ""
+                                dot = prev == "." and not (is_id_rest(before) or before == "»")
+                                out.append(Atom(text, a, bool(node.get("isBinder")),
+                                                dot_on_term=dot))
                             else:
                                 n_macro += 1
             walk(n.get("children") or (), depth + 1)

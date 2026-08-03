@@ -193,7 +193,8 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
             # clause; before it, this path measured a strictly weaker one).
             used = ({c for sp in spans for c in (_field(sp, "used_constants", ()) or ())}
                     if spans else None)
-            da = dep_occurrences(proof, deps, used_constants=used)
+            da = dep_occurrences(proof, deps, used_constants=used,
+                                 stmt_source=decl.get("stmt_source") or "")
             st.n_occurrences += len(da.occurrences)
             st.n_occurrences_full_name += da.n_full
             st.n_ambiguous_atoms += len(da.ambiguous)

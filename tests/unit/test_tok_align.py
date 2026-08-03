@@ -226,6 +226,27 @@ def test_a_tactic_keyword_at_a_tactic_head_never_matches_a_dep_suffix():
     assert len(da2.occurrences) == 1
 
 
+def test_an_atom_naming_a_statement_binder_is_never_rewritten():
+    """`[S15]`'s re-run measured this shape: `theorem ext' (h : f.f = g.f) : f = g := Hom.ext h`
+    cites its own hypothesis, the dep `...Hom.h` suffix-matches the bare `h`, and the rewrite
+    hands Lean the structure PROJECTION where the proof meant the binder (`Application type
+    mismatch`). With the statement text supplied, `local_binders` sees the binder and the
+    occurrence is demoted — unrewritten (elaboration-safe) and counted."""
+    stmt = "theorem ext' (h : f.f = g.f) : f = g"
+    proof = "Hom.ext h"
+    deps = ["CategoryTheory.Monad.Algebra.Hom.ext", "CategoryTheory.Monad.Algebra.Hom.h"]
+    da = dep_occurrences(proof, deps, stmt_source=stmt)
+    assert [(o.dep, o.written) for o in da.occurrences] == [
+        ("CategoryTheory.Monad.Algebra.Hom.ext", "Hom.ext")]
+    assert [o.written for o in da.non_term] == ["h"]
+    canon = canonical_text(proof, da.occurrences, deps, {d: i for i, d in enumerate(deps)})
+    assert canon == "CategoryTheory.Monad.Algebra.Hom.ext h"
+    # Without the statement, the proof text alone cannot reveal the binder — the old behaviour
+    # stands, which is why every call site now passes `stmt_source`.
+    da2 = dep_occurrences(proof, deps)
+    assert {o.written for o in da2.occurrences} == {"Hom.ext", "h"}
+
+
 def test_the_keyword_guard_is_positional_not_membership():
     """`ext` and `congr` are tactic keywords AND the written form of real premises. In term
     position they keep their pointers — demoting on membership alone would break §5.3's
@@ -315,8 +336,13 @@ def test_term_spans_are_authoritative_when_a_pass_supplies_them():
 
 def test_the_gold_shape_that_failed_at_s5_is_left_unrewritten(repo, fixture_sha):
     """The measured defect (tok.repl_clean_canonical_frac 196/200), pinned on the committed gold
-    row that produced `Invalid alternative name` — the canonical text now keeps its labels."""
-    fx = repo / "tests" / "fixtures" / "gold_oracle.jsonl"
+    row that produced `Invalid alternative name` — the canonical text now keeps its labels.
+
+    The row lives in `oracle_regressions.jsonl`, not the main draw: the gold-oracle DRAW is
+    code-dependent and this declaration fell out of it when the fixture was regenerated at the
+    S15 close. The defect exemplars are pinned in their own fixture precisely so a draw shift
+    cannot silently retire them (GAP-TOK-001's pattern)."""
+    fx = repo / "tests" / "fixtures" / "oracle_regressions.jsonl"
     fixture_sha(fx)
     row = next(json.loads(ln) for ln in fx.open(encoding="utf-8")
                if '"Submonoid.exists_finsupp_of_mem_closure_range"' in ln)
