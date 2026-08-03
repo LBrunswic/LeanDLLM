@@ -8,8 +8,15 @@ diffusion prover. Input: a `TARGET` Lean statement plus `BASE`, a list of premis
 Output: Lean proof source. Training instances are manufactured from mathlib4 by taking a theorem, its
 source-level dependencies as `BASE`, and padding with distractors.
 
-Current state: **implementation in progress. S0…S6, S7b and S8 green; S7 RED on one gate that
-measures a withdrawn construction. `reports/SCOREBOARD.md` is authoritative — read it first.**
+Current state (2026-08-03): **Track A's BUILD IS COMPLETE — P0…P6 all have every stage on the
+board, nineteen reports, `reports/SCOREBOARD.md` authoritative and read first.** Three stages are
+RED and each is RED on purpose, with its red rows named and routed: S7 (a gate measuring a
+withdrawn construction), S8b (two rows whose rules `[S8b]` §1b pre-registered) and S9 (one
+`xfail(strict)` row, GAP-M3-003, whose pilot tier — the arm R4 gates on — is 1.000000).
+**What remains before the pilot + matched-AR runs is HARDWARE, not code**: node1 died unexplained
+on 2026-08-03 and ran on one memory rank of four until its DIMMs were reseated, and R4 needs ~4.8
+days of continuous uptime. Memtest and a soak first. **P8 has NOT started and must not** —
+`[S15]`'s `do_not_proceed_if` has fired; read WR-58 before touching P7 or P8.
 
 **The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
@@ -165,7 +172,13 @@ pre-registered 0.99 bar on **BOTH** substrates (minted_full 0.947006, hypothesis
 names, the position-impossible dep filter for S7c's 958 self-cites + 137 below-target cites, the
 GAP-M2-001 bank join decided by its `under_lp` gate; slot text stays SOURCE, draws stay
 unfiltered). `corpus_v2` is **192,836 examples** at `Lp = 80`, `corpus_id 9831f3a0501bc66a`.
-**Next: P4 → P5 → the multi-day pilot-40M + matched-AR runs on node1.** **Track B**, concurrent
+**P4, P5 and P6 are now DONE (2026-08-03)** — S9 `5e8ff0e1f2342d8b`, S10 `76cc4ac9e416d7a0`,
+S11 `21ed65b768263c8a`, S12 `252767dd994af569`, S13 `9344630aac701f19`; WR-57 closed with all
+nineteen stages on the board. **Next on Track A is the multi-day pilot-40M + matched-AR pair
+itself, and its only remaining blocker is node1's hardware**: two memtest86+ passes then a soak
+under the Lean pool, because a box that died once unexplained has not earned 4.8 days of
+continuous measurement. **All computation runs on node1** — the laptop reboots thermally under a
+sustained suite and loses the run silently. **Track B**, concurrent
 with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
 **scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's
 substrate layer — **S14 is already green** and needed none of it. **R4 does not wait on the fork**:
