@@ -76,30 +76,70 @@ def _one_torch_thread():
     torch.set_num_threads(before)
 
 
-@pytest.fixture
-def host(tmp_path, monkeypatch):
+def _testbox(tmp_path, monkeypatch, *, tiers_allowed: str = '["tiny"]'):
     """A host config pointing entirely inside `tmp_path`, so nothing here can touch `$data_root`."""
     from scmd.common import paths as paths_mod
 
     d = tmp_path / "cfg" / "hosts"
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     (d / "testbox.toml").write_text(
         '[host]\nname = "testbox"\nrole = "dev"\n'
         f'[paths]\ndata_root = "{tmp_path / "data"}"\n'
         '[lean]\nenabled = false\n'
         '[gpu]\nindex = 0\nname = "NVIDIA GeForce RTX 4090"\nvram_gb = 24\n'
-        'tiers_allowed = ["tiny"]\n'
+        f'tiers_allowed = {tiers_allowed}\n'
         f'lock_path = "{tmp_path / "data" / "locks" / "gpu0.lock"}"\n',
         encoding="utf-8")
-    (tmp_path / "data").mkdir()
+    (tmp_path / "data").mkdir(exist_ok=True)
     monkeypatch.setenv(paths_mod.ENV_CONFIG_DIR, str(tmp_path / "cfg"))
     monkeypatch.setenv(paths_mod.ENV_HOST, "testbox")
     return paths_mod.load_host_config()
 
 
 @pytest.fixture
+def host(tmp_path, monkeypatch):
+    """The default testbox: `tiers_allowed = ["tiny"]` only.
+
+    Deliberately restrictive, and most tests want it that way — the allowlist is what stops a run on
+    the wrong box from producing a throughput or peak-VRAM number that looks comparable with
+    node1's, and several tests assert precisely that refusal.
+    """
+    return _testbox(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def host_pilot(tmp_path, monkeypatch):
+    """A testbox that allows the pilot tier. For the `gpu24` tests, and ONLY those.
+
+    The two tests that need it measure MFU and the grad-norm signature against a REAL step at the
+    shipped geometry, which is the one case where running `pilot40m` is the point rather than an
+    accident. They were written against `host` and so were refused by its allowlist — a refusal that
+    is correct in general and wrong for exactly these two, which is why this is a second fixture and
+    not a widening of the first.
+    """
+    return _testbox(tmp_path, monkeypatch, tiers_allowed='["tiny", "pilot40m", "ar40m"]')
+
+
+@pytest.fixture
 def store(host):
     st = M.MetricStore.for_host(host)
+    try:
+        yield st
+    finally:
+        st.close()
+
+
+@pytest.fixture
+def store_pilot(host_pilot):
+    """`store` for the `host_pilot` tests, and it exists for a reason worth stating.
+
+    Both host fixtures write the SAME `testbox.toml` under the same `tmp_path`, so a test asking for
+    `(host_pilot, store)` would get the permissive config written first and then overwritten by the
+    restrictive one when `store` pulled in `host` — the pilot tier would be refused again, for a
+    reason invisible in the test body. Pairing each host with its own store removes the ordering
+    dependency instead of relying on it.
+    """
+    st = M.MetricStore.for_host(host_pilot)
     try:
         yield st
     finally:
@@ -944,20 +984,27 @@ def test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder(host, sto
 
 
 @pytest.mark.gpu24
-def test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band(host, store):
+def test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band(host_pilot, store_pilot):
     """`[S12].mfu_le_one` against a real step on the real card, with the hand-written numerator.
 
     An MFU above 1 means the FLOP count is wrong, not that the card exceeded its own peak — so this
     is a check on `flops_per_example`, run where its inputs are real.
     """
     spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
-    spec = R.RunSpec.from_resolved({**spec.resolved, "data": {**spec.resolved["data"],
-                                                             "source": "synthetic",
-                                                             "n_examples": 1024}})
-    runner = R.build_runner(spec, host, store=store, take_lease=True, supervise=False)
+    # The warmup MUST shrink with the run. `pilot40m.toml` warms up over 2,000 steps against
+    # 301,400, and 1,024 synthetic examples at an effective batch of 64 is 16 steps/epoch — so the
+    # shipped warmup is longer than this probe's entire run and `RunSpec` refuses it, which is the
+    # check working rather than failing. Scaled here, not disabled: an MFU measured during a
+    # zero-LR warmup would be a real step doing no useful arithmetic.
+    spec = R.RunSpec.from_resolved({**spec.resolved,
+                                    "data": {**spec.resolved["data"], "source": "synthetic",
+                                             "n_examples": 1024},
+                                    "optim": {**spec.resolved["optim"], "warmup_steps": 4}})
+    runner = R.build_runner(spec, host_pilot, store=store_pilot, take_lease=True,
+                            supervise=False)
     try:
         runner.fit(12)
-        rows = list(store.step_rows(runner.run_id))[2:]
+        rows = list(store_pilot.step_rows(runner.run_id))[2:]
     finally:
         runner.close()
     assert rows and all(r.mfu <= 1.0 for r in rows)
@@ -966,17 +1013,19 @@ def test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band(host, stor
 
 
 @pytest.mark.gpu24
-def test_the_logged_grad_norm_series_reads_as_preclip(host, store):
+def test_the_logged_grad_norm_series_reads_as_preclip(host_pilot, store_pilot):
     """`[S12].grad_norm_is_preclip` through the store's OWN audit — the live instrument the stage's
     `do_not_proceed_if` names, run against a series this entrypoint produced."""
     spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
-    spec = R.RunSpec.from_resolved({**spec.resolved, "data": {**spec.resolved["data"],
-                                                             "source": "synthetic",
-                                                             "n_examples": 4096}})
-    runner = R.build_runner(spec, host, store=store, take_lease=True, supervise=False)
+    spec = R.RunSpec.from_resolved({**spec.resolved,
+                                    "data": {**spec.resolved["data"], "source": "synthetic",
+                                             "n_examples": 4096},
+                                    "optim": {**spec.resolved["optim"], "warmup_steps": 20}})
+    runner = R.build_runner(spec, host_pilot, store=store_pilot, take_lease=True,
+                            supervise=False)
     try:
         runner.fit(220)
-        audit = store.grad_norm_is_preclip(runner.run_id, min_steps=200)
+        audit = store_pilot.grad_norm_is_preclip(runner.run_id, min_steps=200)
     finally:
         runner.close()
     assert audit.verdict == "preclip", audit.reason

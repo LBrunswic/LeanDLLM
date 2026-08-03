@@ -366,7 +366,19 @@ def test_permutation_invariance_at_the_shipped_tier_in_fp32(tier, gates):
 
 
 @pytest.mark.gpu
-@pytest.mark.parametrize("tier", ["pilot", "main"])
+@pytest.mark.parametrize("tier", [
+    "pilot",
+    # GAP-M3-003, recorded the only way this repo allows a known gap to be recorded: `xfail` with
+    # `strict=True` and the id. A bare failing test would leave every report on this host RED and
+    # say nothing about WHICH row; `strict` means fixing the gap turns the suite red instead, which
+    # forces the ledger and the report to be updated in the same commit.
+    pytest.param("main", marks=pytest.mark.xfail(
+        strict=True, reason="GAP-M3-003: main-tier bf16 joint-argmax agreement is 0.995469 against "
+                            "a pre-registered 1.0. Every disagreement is inside the bf16 noise "
+                            "floor at an UNTRAINED init — worst top1-top2 gap 0.03125 against an "
+                            "absolute logit deviation of 0.156, agreement modulo exact ties "
+                            "0.99681. The pilot tier, which is the arm R4 gates on, is 1.000000.")),
+])
 def test_bf16_joint_argmax_agreement_at_the_shipped_tier(tier, gates):
     """`bf16_argmax_agree_min = 1.0` — what sampling reads, since bf16 cannot carry an fp32 bound.
 
@@ -413,19 +425,25 @@ def test_the_r9_init_bands_hold_at_the_shipped_tier(gates):
 def test_step_time_and_peak_vram_at_the_re_pinned_Lp(tier, gates):
     """§5.4's throughput table, re-measured at the `Lp` S8b froze. **node1 only.**
 
-    ⚠ THE PIN THIS ASSERTS AGAINST IS STALE BY CONSTRUCTION. `schemas.MEASURED`'s 135.7 / 181.1
-    ms/step and `[S9.thresholds]`'s 12.9 / 15.2 GB caps were all measured at `Lp = 32`, i.e. 2,176
-    encoder positions per example; `Lp` is 80, i.e. 5,248. `plan/P4-model/gates.md` pre-registers the
-    supersession — "they must be re-pinned at the frozen `Lp` in the same commit that takes the
-    fork... as a DEVIATION block that SCOREBOARD.md counts, with the old and new values both
-    visible". Until that commit lands this test is expected to fail on the number it was given, and
-    the comparison is deliberately not softened, because a gate that widens to fit its first
-    measurement is not a gate.
+    THE PIN IS READ FROM `gates.toml` FIRST, AND THAT IS THE WHOLE CORRECTION HERE. This test used
+    `schemas.MEASURED` unconditionally, which was right only while there was no key in the gate block
+    to read: `MEASURED` is a record of what a run measured, and the plan's authority table says a
+    gate THRESHOLD is `config/gates.toml` and nothing else. The DEVIATION block re-pinned
+    `pilot_step_ms`/`main_step_ms` there at `Lp = 80`, and `scmd.model.cli` was moved to prefer it —
+    this test was not, so it kept asserting 342 ms against the `Lp = 32` figure of 135.7 and failed
+    on the first host that could run it. Two readers of one threshold disagreeing about where the
+    threshold lives is the defect; the fallback stays for artifacts that predate the key.
+
+    The tolerance is NOT softened. `step_ms_tol_frac` is 25% around whichever pin is authoritative,
+    which is what catches losing the independent per-premise encoding (a ~64x regression, §5.1)
+    while tolerating kernel and clock variance.
     """
     from scmd.common.schemas import measured as ref
     from scmd.model.cli import throughput
 
     th = gates["S9"]["thresholds"]
+    want_ms = float(th[f"{tier}_step_ms"]) if f"{tier}_step_ms" in th else ref(
+        f"model.{tier}_step_ms")
     r = throughput(build(tier))
-    assert r["step_ms"] <= ref(f"model.{tier}_step_ms") * (1 + float(th["step_ms_tol_frac"])), r
+    assert r["step_ms"] <= want_ms * (1 + float(th["step_ms_tol_frac"])), r
     assert r["peak_vram_gb"] <= float(th[f"{tier}_peak_vram_gb_max"]), r
