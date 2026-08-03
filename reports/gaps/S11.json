@@ -1,42 +1,40 @@
 [
-  {
-    "id": "GAP-M5-001",
-    "severity": "medium",
-    "state": "open-measured-at-S11",
-    "blocks": [],
-    "test": "tests/unit/test_train_loop.py::test_the_shipped_corpus_supersedes_both_keys",
-    "summary": "`[S11.thresholds].steps_per_epoch = 2848` and `total_steps = 284800` describe a corpus that no longer ships. Both were derived in §8.1 from 182,250 examples/epoch, which is §3.2's v1 SOURCE-REGEX parse count; `corpus_v2` (`corpus_id 9831f3a0501bc66a`, `shard.n_examples` in `reports/S8b-M2-dataset.json`) is 192,836. Under the same rule the keys become ceil(192,836 / 64) = 3,014 and 3,014 x 100 = 301,400 — 5.83% more steps, and therefore 5.83% more wall-clock than every §5.4 headline derived from the old pair. `plan/P5-train/gates.md` anticipated exactly this and pre-registered the procedure: re-derive against the shipped `corpus_id` in the commit that runs this stage, as a disclosed supersession, not silently.",
-    "fix": "The RULE was what was pre-registered, so it is a function here rather than two literals: `scmd.train.loop.steps_per_epoch(n, effective_batch)` reproduces 2,848 from 182,250 (asserted) and yields 3,014 from the shipped 192,836 (asserted, with the count read out of the committed S8b report rather than trusted to a constant). `SPEC_STEPS_PER_EPOCH` / `SPEC_TOTAL_STEPS` and `STEPS_PER_EPOCH_V2` / `TOTAL_STEPS_V2` both exist, side by side, so a reader gets the superseded pair and the shipped pair rather than a number whose basis they have to reconstruct. `config/gates.toml` is deliberately NOT edited: moving a pre-registered threshold after measuring is the move WR-20 refuses, and the pre-registered pair is the record of what was predicted. THE DECISION IS THE MAINTAINER'S — re-pin the two rows in the commit that takes S11, as a DEVIATION block with both values visible, or carry this ledger entry. One consequence worth propagating either way: the derivation depends only on the EFFECTIVE batch of 64, so P4's re-measurement of the micro-batch at the 5,248-token encoder geometry (§8.1's 16x4, §8.2's 32x2) moves the split without moving a single step count."
-  },
-  {
-    "id": "GAP-M5-002",
-    "severity": "low",
-    "state": "fix-landed-at-S11",
-    "blocks": [],
-    "test": "tests/unit/test_train_ema.py::test_an_fp32_shadow_would_miss_the_pre_registered_bound",
-    "summary": "`[S11].ema_rel_err_max = 1e-6` is UNREACHABLE with the fp32 EMA shadow the checkpoint sizing in `plan/P5-train/objective.md` assumes. `s <- d·s + (1-d)·p` rounds twice per step and the error it injects decays only by `d`, so it accumulates to a steady state near `eps/(1-d)` — 1,000 ulp at `d = 0.999`. Measured on hyperlolipop over 1,000 values in [1, 2) converging to [3, 4) **[m]**: fp32 is 9.3e-08 at n=1, 6.6e-07 at n=10, 3.1e-06 at n=50, 3.9e-05 at n=2,000 and 6.5e-05 at n=20,000, so it crosses the pre-registered bound between step 10 and step 50 of a 284,800-step run and plateaus 65x above it. fp64 is 2.0e-16 / 4.8e-15 / 5.4e-14 over the same horizons.",
-    "fix": "The implementation was changed rather than the bar. `scmd.train.ema.SHADOW_DTYPE` is `torch.float64`, measured at 2.952e-15 (n=50) and 5.385e-14 (n=2,000) against the 1e-6 bound, and the fp32 figure is pinned as a NEGATIVE test so the decision stays a measurement that can be re-derived rather than a paragraph someone later tidies away to save 4 B/param. A Kahan-compensated fp32 shadow costs exactly the same 8 B/param and lands three orders of magnitude worse, so it is not a cheaper alternative. WHAT IS STILL OPEN IS A DOCUMENT, NOT A NUMBER: `plan/P5-train/objective.md` sizes checkpoints at 16 B/param — 752 MB pilot / 2,317 MB main, ~12.3 / 38.0 GB retained — and the real figures are 20 B/param: 940 MB pilot (47.0M params), 2,896 MB main (144.8M), 15.0 / 46.3 GB at a retention of 16. The resident figure that independently corroborates §5.4's VRAM moves from 20 to 24 B/param on the same arithmetic. Both are inside `$data_root`'s 413 GB allocation. `scmd/train/ckpt.py`'s docstring carries the corrected sizing; the plan document is the maintainer's to amend."
-  },
-  {
-    "id": "GAP-M5-003",
-    "severity": "medium",
-    "state": "open-at-S11",
-    "blocks": [
-      "S11"
-    ],
-    "test": "— (no emitter exists; `make report STAGE=S11` cannot supply `--measurements`)",
-    "summary": "`[S11].required_measurements` names `train.resume_bitwise`, `train.accum_rel_l2` and `train.ema_rel_err`, and nothing emits them. Per the `Makefile`'s own comment, required measurements are produced by a MEASUREMENT COMMAND rather than by the test suite — `scmd.lean.cli`, `scmd.tok.cli`, `scmd.data.cli` and `scmd.model.cli` each carry one — and `scmd/train/` has no `cli.py`. `tools/scoreboard.py` refuses `green` when a declared measurement is absent, so S11 can be suite-green and still not emittable as a stage.",
-    "fix": "Add `scmd/train/cli.py` with an `s11-gate` command that re-runs the three figures and writes a `measurements.json`, on the shape `scmd.model.cli s9-gate` already establishes. The arithmetic is done and lives in the tests, so the command is a transcription rather than a design: `train.accum_rel_l2` = 1.053e-07 (tiny linear, 10 vs 90) and 2.234e-07 (`Scmd` at `perm`, 64 examples split 10/90) against 1e-5 **[m]**; `train.ema_rel_err` = 2.952e-15 at n=50 and 5.385e-14 at n=2,000 against 1e-6 **[m]**; `train.resume_bitwise` = true, 0 of 287 tensors differing over 40 steps against 20 + checkpoint + a new interpreter + 20 **[m]**. It was left unwritten deliberately: this stage's scope was `loop.py`, `ema.py` and `ckpt.py`, and `run.py`/`daemon.py` — the other consumers of a train-side CLI — belong to S12 and to another agent."
-  },
-  {
-    "id": "GAP-M5-004",
-    "severity": "low",
-    "state": "open-at-S11",
-    "blocks": [
-      "S11"
-    ],
-    "test": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
-    "summary": "`[S11].required_tiers` includes `gpu24` and the tier has not run. S11 was built on hyperlolipop (RTX 4090 Laptop, 16 GB, torch 2.13.0+cu130) and `conftest.py`'s probe refuses `gpu24` from a card under 23.5 GB, deliberately. The `gpu` arm DID run there — bitwise resume across a real process boundary on CUDA with `use_deterministic_algorithms(True)`, and the bf16 accumulation gate at `accum_rel_l2_max_bf16` with the cosine assertion beside it — so what is unmeasured is specifically the claim at the 47.0M-parameter model that will run for 21.5 hours, not the claim itself.",
-    "fix": "Run `SCMD_TIERS=all python -m pytest tests/unit/test_train_loop.py` on node1. `test_resume_is_bitwise_at_the_pilot_tier` is written and marked; it drives 6 steps against 3 + checkpoint + a new interpreter + 3 at `build(\"pilot\")` on CUDA. Nothing about it is laptop-conditional — the same `_LOOP_SCRIPT` and the same `_assert_bitwise` comparison the CPU and `gpu` arms use, with `--tier pilot`. A determinism failure there would be a fact about a kernel the pilot geometry reaches and the reduced one does not, which is why `[S11]`'s `do_not_proceed_if` asks for a GPU degradation to be recorded as a named gap WITH THE OFFENDING KERNEL IDENTIFIED rather than as a tolerance."
-  }
+ {
+  "blocks": [],
+  "fix": "The RULE was what was pre-registered, so it is a function here rather than two literals: `scmd.train.loop.steps_per_epoch(n, effective_batch)` reproduces 2,848 from 182,250 (asserted) and yields 3,014 from the shipped 192,836 (asserted, with the count read out of the committed S8b report rather than trusted to a constant). `SPEC_STEPS_PER_EPOCH` / `SPEC_TOTAL_STEPS` and `STEPS_PER_EPOCH_V2` / `TOTAL_STEPS_V2` both exist, side by side, so a reader gets the superseded pair and the shipped pair rather than a number whose basis they have to reconstruct. `config/gates.toml` is deliberately NOT edited: moving a pre-registered threshold after measuring is the move WR-20 refuses, and the pre-registered pair is the record of what was predicted. THE DECISION IS THE MAINTAINER'S \u2014 re-pin the two rows in the commit that takes S11, as a DEVIATION block with both values visible, or carry this ledger entry. One consequence worth propagating either way: the derivation depends only on the EFFECTIVE batch of 64, so P4's re-measurement of the micro-batch at the 5,248-token encoder geometry (\u00a78.1's 16x4, \u00a78.2's 32x2) moves the split without moving a single step count.",
+  "id": "GAP-M5-001",
+  "severity": "medium",
+  "state": "open-measured-at-S11",
+  "summary": "`[S11.thresholds].steps_per_epoch = 2848` and `total_steps = 284800` describe a corpus that no longer ships. Both were derived in \u00a78.1 from 182,250 examples/epoch, which is \u00a73.2's v1 SOURCE-REGEX parse count; `corpus_v2` (`corpus_id 9831f3a0501bc66a`, `shard.n_examples` in `reports/S8b-M2-dataset.json`) is 192,836. Under the same rule the keys become ceil(192,836 / 64) = 3,014 and 3,014 x 100 = 301,400 \u2014 5.83% more steps, and therefore 5.83% more wall-clock than every \u00a75.4 headline derived from the old pair. `plan/P5-train/gates.md` anticipated exactly this and pre-registered the procedure: re-derive against the shipped `corpus_id` in the commit that runs this stage, as a disclosed supersession, not silently.",
+  "test": "tests/unit/test_train_loop.py::test_the_shipped_corpus_supersedes_both_keys"
+ },
+ {
+  "blocks": [],
+  "fix": "The implementation was changed rather than the bar. `scmd.train.ema.SHADOW_DTYPE` is `torch.float64`, measured at 2.952e-15 (n=50) and 5.385e-14 (n=2,000) against the 1e-6 bound, and the fp32 figure is pinned as a NEGATIVE test so the decision stays a measurement that can be re-derived rather than a paragraph someone later tidies away to save 4 B/param. A Kahan-compensated fp32 shadow costs exactly the same 8 B/param and lands three orders of magnitude worse, so it is not a cheaper alternative. WHAT IS STILL OPEN IS A DOCUMENT, NOT A NUMBER: `plan/P5-train/objective.md` sizes checkpoints at 16 B/param \u2014 752 MB pilot / 2,317 MB main, ~12.3 / 38.0 GB retained \u2014 and the real figures are 20 B/param: 940 MB pilot (47.0M params), 2,896 MB main (144.8M), 15.0 / 46.3 GB at a retention of 16. The resident figure that independently corroborates \u00a75.4's VRAM moves from 20 to 24 B/param on the same arithmetic. Both are inside `$data_root`'s 413 GB allocation. `scmd/train/ckpt.py`'s docstring carries the corrected sizing; the plan document is the maintainer's to amend.",
+  "id": "GAP-M5-002",
+  "severity": "low",
+  "state": "fix-landed-at-S11",
+  "summary": "`[S11].ema_rel_err_max = 1e-6` is UNREACHABLE with the fp32 EMA shadow the checkpoint sizing in `plan/P5-train/objective.md` assumes. `s <- d\u00b7s + (1-d)\u00b7p` rounds twice per step and the error it injects decays only by `d`, so it accumulates to a steady state near `eps/(1-d)` \u2014 1,000 ulp at `d = 0.999`. Measured on hyperlolipop over 1,000 values in [1, 2) converging to [3, 4) **[m]**: fp32 is 9.3e-08 at n=1, 6.6e-07 at n=10, 3.1e-06 at n=50, 3.9e-05 at n=2,000 and 6.5e-05 at n=20,000, so it crosses the pre-registered bound between step 10 and step 50 of a 284,800-step run and plateaus 65x above it. fp64 is 2.0e-16 / 4.8e-15 / 5.4e-14 over the same horizons.",
+  "test": "tests/unit/test_train_ema.py::test_an_fp32_shadow_would_miss_the_pre_registered_bound"
+ },
+ {
+  "blocks": [],
+  "fix": "Written on the shape `scmd.model.cli s9-gate` establishes, with `s11-measure` and `report-S11` added to the `Makefile` in the split form `test_makefile_report_recipes.py` enforces \u2014 the measurement pass is its own target, so a RED report stays emittable (WR-45).\n\nTHE GAP CALLED THIS TRANSCRIPTION AND IT DELIBERATELY IS NOT. Copying the figures the tests printed would have made the committed report a record of a past pytest run rather than a statement about the shipped code; every function recomputes its figure from `scmd.train.{loop,ema,ckpt}` at call time, so a regression moves the report even when nobody re-runs the suite. `tests/unit/test_train_cli.py` pins that property directly \u2014 two calls at different seeds must DIFFER, which a stored constant cannot do \u2014 along with the two failure modes that would quietly weaken the command: a skipped measurement must drop its row rather than emit a default (an emitted default turns a stage that measured nothing into a stage that passed), and a tightened bound must turn every row red.\n\nThe one duplication is the resume probe's script. It has to be a FILE because the measurement is only meaningful across a process boundary, and it is generated here rather than imported from the test module: `scmd/` importing `tests/` would invert the dependency, and a measurement command that needs the test suite installed is not a measurement command.",
+  "id": "GAP-M5-003",
+  "severity": "medium",
+  "state": "closed-at-S11",
+  "summary": "`[S11].required_measurements` names `train.resume_bitwise`, `train.accum_rel_l2` and `train.ema_rel_err`, and nothing emitted them: `scmd/train/` had no `cli.py`, so S11 could be suite-green and still not emittable as a stage. CLOSED \u2014 `scmd/train/cli.py` carries `s11-gate`, and all three rows PASS: accum 9.226e-08 against 1e-5, EMA 2.115e-15 against 1e-6, resume bitwise True with 0 tensors differing over 40 steps against 20 + checkpoint + a new interpreter + 20 [m] hyperlolipop.",
+  "test": "\u2014 (no emitter exists; `make report STAGE=S11` cannot supply `--measurements`)"
+ },
+ {
+  "blocks": [
+   "S11"
+  ],
+  "fix": "Run `SCMD_TIERS=all python -m pytest tests/unit/test_train_loop.py` on node1. `test_resume_is_bitwise_at_the_pilot_tier` is written and marked; it drives 6 steps against 3 + checkpoint + a new interpreter + 3 at `build(\"pilot\")` on CUDA. Nothing about it is laptop-conditional \u2014 the same `_LOOP_SCRIPT` and the same `_assert_bitwise` comparison the CPU and `gpu` arms use, with `--tier pilot`. A determinism failure there would be a fact about a kernel the pilot geometry reaches and the reduced one does not, which is why `[S11]`'s `do_not_proceed_if` asks for a GPU degradation to be recorded as a named gap WITH THE OFFENDING KERNEL IDENTIFIED rather than as a tolerance.",
+  "id": "GAP-M5-004",
+  "severity": "low",
+  "state": "open-at-S11",
+  "summary": "`[S11].required_tiers` includes `gpu24` and the tier has not run. S11 was built on hyperlolipop (RTX 4090 Laptop, 16 GB, torch 2.13.0+cu130) and `conftest.py`'s probe refuses `gpu24` from a card under 23.5 GB, deliberately. The `gpu` arm DID run there \u2014 bitwise resume across a real process boundary on CUDA with `use_deterministic_algorithms(True)`, and the bf16 accumulation gate at `accum_rel_l2_max_bf16` with the cosine assertion beside it \u2014 so what is unmeasured is specifically the claim at the 47.0M-parameter model that will run for 21.5 hours, not the claim itself.",
+  "test": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier"
+ }
 ]

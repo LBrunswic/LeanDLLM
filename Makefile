@@ -21,7 +21,8 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review s8b-measure report-S8b s9-measure report-S9 s14-gate report-S14 \
+        fixtures-review s8b-measure report-S8b s9-measure report-S9 s11-measure report-S11 \
+        s14-gate report-S14 \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -243,6 +244,17 @@ s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
 report-S9: ## S9's evidence chain: the suite and the report. Run `make s9-measure` first
 	$(MAKE) report STAGE=S9 MODULE=M3 TIERS=unit,cpu,gpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --file measurements.json)
+
+# ── S11 ──────────────────────────────────────────────────────────────────────────────────────────
+# `resume_bitwise` spawns three interpreters, so this is minutes rather than seconds and belongs
+# outside the report chain like every other measurement pass (WR-45).
+s11-measure: ## S11: grad-accum at unequal counts, EMA against the closed form, bitwise resume
+	$(PY) -m scmd.train.cli s11-gate
+
+report-S11: ## S11's evidence chain: the suite and the report. Run `make s11-measure` first
+	$(MAKE) report STAGE=S11 MODULE=M5 TIERS=unit,cpu,gpu,gpu24 \
+	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --file measurements.json) \
+	  GAPS=reports/gaps/S11.json
 
 s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)

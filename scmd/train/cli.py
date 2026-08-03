@@ -1,0 +1,412 @@
+"""M5's measurement command: the three figures `[S11]` declares, re-run rather than transcribed.
+
+WHY THIS FILE EXISTS AT ALL
+───────────────────────────
+`tools/scoreboard.py` refuses `green` when a stage's `required_measurements` are absent from the
+JSON handed to `make report`, and the `Makefile`'s own comment says where those come from: "produced
+by a MEASUREMENT command, not by the test suite: they take minutes to hours and write outside the
+repo". `scmd.lean.cli`, `scmd.tok.cli`, `scmd.data.cli` and `scmd.model.cli` each carry one; M5 had
+none, so S11 could be suite-green and still not emittable as a stage. That was GAP-M5-003.
+
+RE-RUN, NOT TRANSCRIBED, AND THE DIFFERENCE IS THE POINT
+────────────────────────────────────────────────────────
+The three figures already exist in `tests/unit/test_train_loop.py` and `test_train_ema.py`, and the
+gap that asked for this file called the work "transcription". Copying the numbers across would have
+made the report a record of what a test once printed. Every function below computes its figure from
+`scmd.train.{loop,ema,ckpt}` at call time, so a regression in the shipped code moves the report even
+when nobody re-runs pytest — which is the only arrangement under which the committed number is
+evidence about the code rather than about a past run.
+
+The one thing that is duplicated deliberately is the resume script. `resume_bitwise` is only
+meaningful across a process boundary — half the state that breaks a resume lives in interpreter
+-global RNG, and an object re-instantiated in the same process inherits it — so the measurement has
+to spawn interpreters, and the thing they run has to be a file. It is generated here rather than
+imported from the test module: `scmd/` importing `tests/` would invert the dependency, and a
+measurement command that only works when the test suite is installed is not a measurement command.
+
+Usage:
+    python -m scmd.train.cli s11-gate                 # all three, writes measurements.json
+    python -m scmd.train.cli s11-gate --skip-resume   # the two cheap ones, for a smoke run
+    python -m scmd.train.cli data-path --file measurements.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from scmd.common.paths import load_host_config, repo_root
+
+#: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
+S11_DIR = "s11_v1"
+
+#: The unequal split `[S11]`'s `do_not_proceed_if` names by number. Equal counts hide the defect
+#: entirely: `loss / accum_steps` is a mean of means, exact when the denominators match and off by
+#: O(1) when they do not, so a 50/50 fixture certifies a broken implementation.
+ACCUM_SPLIT = (10, 90)
+
+#: EMA update counts. The small one is where an fp32 shadow still looks fine; the large one is where
+#: it does not — its rounding decays only by `d` and plateaus near `eps/(1-d)`, so the error GROWS
+#: with n. Reporting one figure would have hidden which of the two regimes was measured.
+EMA_STEPS = (50, 2000)
+
+
+def _rel_l2(got: Any, want: Any) -> float:
+    import torch
+
+    return float(torch.linalg.vector_norm(got - want) / torch.linalg.vector_norm(want))
+
+
+# ══ train.accum_rel_l2 ═══════════════════════════════════════════════════════════════════════════
+def accum_rel_l2(split: tuple[int, int] = ACCUM_SPLIT, *, seed: int = 0) -> dict[str, Any]:
+    """Accumulated gradient against the same batch taken whole, at UNEQUAL masked counts.
+
+    A linear model and a sum-of-squares loss, because the gradient is then hand-checkable and the
+    figure isolates the accumulator's arithmetic from anything the architecture does. The real-model
+    version lives in the `cpu_int` tier; this is the one the gate reads, and the two agree to within
+    a factor of ~2 (1.05e-07 against 2.23e-07).
+    """
+    import torch
+    from torch import nn
+
+    from scmd.train.loop import Accumulator, MicroLoss
+
+    torch.manual_seed(seed)
+    model = nn.Linear(6, 5, bias=False)
+    rows = torch.randn(sum(split), 6, generator=torch.Generator().manual_seed(seed))
+
+    def flat_grad() -> Any:
+        return torch.cat([p.grad.reshape(-1) for p in model.parameters() if p.grad is not None])
+
+    def loss_for(x: Any, n_masked: int) -> MicroLoss:
+        return MicroLoss.from_positions(model(x).pow(2).sum(-1)[:n_masked])
+
+    # accumulated: two micro-batches, each contributing its own masked-token count to one denominator
+    model.zero_grad(set_to_none=True)
+    acc = Accumulator()
+    lo = 0
+    for n_masked in split:
+        ml = loss_for(rows[lo:lo + n_masked], n_masked)
+        ml.loss_sum.backward()
+        acc.add(ml, n_examples=n_masked)
+        lo += n_masked
+    accumulated = flat_grad() / acc.denom
+
+    model.zero_grad(set_to_none=True)
+    whole = loss_for(rows, sum(split))
+    whole.loss_sum.backward()
+    one_batch = flat_grad() / whole.denom
+
+    return {"rel_l2": _rel_l2(accumulated, one_batch), "split": list(split), "seed": seed,
+            "n_params": int(sum(p.numel() for p in model.parameters()))}
+
+
+# ══ train.ema_rel_err ════════════════════════════════════════════════════════════════════════════
+def ema_rel_err(steps: tuple[int, ...] = EMA_STEPS, *, decay: float = 0.9999,
+                seed: int = 0) -> dict[str, Any]:
+    """The shadow against `d^n · t0 + (1 - d^n) · t`, computed in float64.
+
+    A constant target, so the closed form is exact and any deviation is the recursion's own
+    accumulated rounding rather than a modelling choice. `[S11]`'s 1e-6 is unreachable in fp32 —
+    the error plateaus near `eps/(1-d)` and grows with `n` — which is why `ema.SHADOW_DTYPE` is
+    float64 and why both `n` are reported.
+    """
+    import torch
+    from torch import nn
+
+    from scmd.train.ema import Ema
+
+    out: dict[str, float] = {}
+    for n in steps:
+        torch.manual_seed(seed)
+        model = nn.Linear(8, 8, bias=False)
+        t0 = model.weight.detach().clone().to(torch.float64)
+        ema = Ema(model, decay=decay)
+        with torch.no_grad():
+            model.weight.fill_(1.0)
+        target = model.weight.detach().clone().to(torch.float64)
+        for _ in range(n):
+            ema.update(model)
+        want = decay ** n * t0 + (1.0 - decay ** n) * target
+        got = ema.shadow["weight"].to(torch.float64)
+        out[str(n)] = _rel_l2(got, want)
+    return {"by_n": out, "worst": max(out.values()), "decay": decay, "seed": seed}
+
+
+# ══ train.resume_bitwise ═════════════════════════════════════════════════════════════════════════
+#: One run of the loop, as a standalone script. Generated rather than imported: `scmd/` must not
+#: import `tests/`, and a measurement command that needs the test suite installed is not one.
+_LOOP_SCRIPT = '''
+"""One run of `scmd.train.loop`, so that `resume` can be tested across a process boundary."""
+import argparse
+import random
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from scmd.common.schemas import MASK_ID, N_SPECIAL
+from scmd.model.scmd import build
+from scmd.train.loop import MicroLoss, TrainConfig, Trainer
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--out", required=True)
+ap.add_argument("--steps", type=int, required=True)
+ap.add_argument("--device", default="cpu")
+ap.add_argument("--tier", default="perm")
+ap.add_argument("--resume", default="")
+args = ap.parse_args()
+
+# One thread, so a CPU reduction order cannot differ between the two runs; and every global stream
+# seeded explicitly, because numpy's legacy RandomState seeds itself from OS entropy on first use
+# and would otherwise differ between processes for reasons that have nothing to do with resume.
+torch.set_num_threads(1)
+random.seed(0)
+np.random.seed(0)
+torch.manual_seed(0)
+if args.device == "cuda":
+    torch.cuda.manual_seed_all(0)
+    torch.use_deterministic_algorithms(True)
+
+model = build(args.tier).to(args.device)
+cfg = TrainConfig(n_examples=64, micro_batch=2, accum_steps=2, epochs=4, seed=7, warmup_steps=5,
+                  peak_lr=1e-3, floor_lr=1e-4, ema_decay=0.9, tier=args.tier)
+
+
+def make_batch(indices):
+    """Pure function of the indices: a wrong dataloader cursor is then a wrong loss, not a shrug."""
+    g = torch.Generator().manual_seed(1000 + sum(i * i for i in indices))
+    b, c = len(indices), model.cfg
+    lens = torch.randint(max(1, c.lp // 2), c.lp + 1, (b, c.k_max), generator=g)
+    ids = lambda *s: torch.randint(N_SPECIAL, c.vocab_size, s, generator=g)
+    out = {"target": ids(b, c.lt), "target_mask": torch.ones(b, c.lt, dtype=torch.bool),
+           "premise": ids(b, c.k_max, c.lp), "premise_len": lens,
+           "premise_mask": torch.ones(b, c.k_max, dtype=torch.bool), "proof": ids(b, c.ly)}
+    return {k: v.to(args.device) for k, v in out.items()}
+
+
+def loss_fn(model, batch):
+    """§6's masked cross-entropy with `1/t` weighting. The mask is drawn from the GLOBAL torch RNG
+    on purpose: that is the stream a resume has to restore, and the one an in-process test keeps by
+    accident."""
+    c = model.cfg
+    y = batch["proof"]
+    b = y.shape[0]
+    t = torch.rand(b, 1, device=y.device) * 0.998 + 0.001
+    masked = torch.rand(b, c.ly, device=y.device) < t
+    masked[:, 0] = True                                    # every example contributes at least one
+    y_noisy = torch.where(masked, torch.full_like(y, MASK_ID), y)
+    logits = model(batch["target"], batch["premise"], y_noisy, target_mask=batch["target_mask"],
+                   premise_len=batch["premise_len"], premise_mask=batch["premise_mask"])
+    flat = masked.reshape(-1)
+    ce = F.cross_entropy(logits.reshape(-1, c.out_dim)[flat].float(), y.reshape(-1)[flat],
+                         reduction="none")
+    tt = t.expand(b, c.ly).reshape(-1)[flat]
+    return MicroLoss.from_positions(ce, weights=1.0 / tt, t=tt)
+
+
+trainer = Trainer(model=model, cfg=cfg, loss_fn=loss_fn, make_batch=make_batch,
+                  device=args.device)
+if args.resume:
+    trainer.resume(args.resume)
+trainer.fit(args.steps)
+trainer.save(args.out, run_id="s11-resume-probe", host="test")
+print(trainer.state_summary())
+'''
+
+
+def resume_bitwise(*, total: int = 40, device: str = "cpu",
+                   tier: str = "perm") -> dict[str, Any]:
+    """`total` steps straight, against `total/2` + checkpoint + A NEW INTERPRETER + `total/2`.
+
+    Three subprocesses rather than three objects. `torch.equal`, never `allclose`: a resumed run
+    that is merely CLOSE is a run that diverges over the remaining 300,000 steps, and the whole
+    point of the criterion is that it cannot be satisfied approximately.
+    """
+    import torch
+
+    from scmd.train import ckpt as C
+
+    half = total // 2
+    env = {**os.environ, "PYTHONPATH": str(repo_root()), "PYTHONHASHSEED": "0"}
+    with tempfile.TemporaryDirectory(prefix="scmd-s11-") as td:
+        tmp = Path(td)
+        script = tmp / "run_loop.py"
+        script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+        straight, split = tmp / "straight", tmp / "split"
+
+        def run(out: Path, steps: int, resume: str = "") -> None:
+            argv = [sys.executable, str(script), "--out", str(out), "--steps", str(steps),
+                    "--device", device, "--tier", tier]
+            if resume:
+                argv += ["--resume", resume]
+            proc = subprocess.run(argv, cwd=str(repo_root()), env=env, capture_output=True,
+                                  text=True, timeout=1800)
+            if proc.returncode != 0:
+                raise RuntimeError(f"{argv}\n{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}")
+
+        run(straight, total)
+        run(split, half)
+        run(split, half, resume=str(C.stem_for(split, half)))
+
+        left = C.load(C.stem_for(straight, total))
+        right = C.load(C.stem_for(split, total))
+        keys = sorted(set(left.tensors) | set(right.tensors))
+        differing = [k for k in keys
+                     if k not in left.tensors or k not in right.tensors
+                     or not torch.equal(left.tensors[k], right.tensors[k])]
+        lm, rm = left.meta, right.meta
+        fields = {
+            "step": lm.step == rm.step,
+            "lr": lm.lr == rm.lr,
+            "ema_n_updates": lm.ema_n_updates == rm.ema_n_updates,
+            "data_position": lm.data_position.as_dict() == rm.data_position.as_dict(),
+            "rng_torch_cpu": lm.rng.torch_cpu == rm.rng.torch_cpu,
+            "rng_python": lm.rng.python == rm.rng.python,
+            "rng_torch_cuda": lm.rng.torch_cuda == rm.rng.torch_cuda,
+            "opt_scalars": lm.opt_scalars == rm.opt_scalars,
+        }
+        return {"bitwise": not differing and all(fields.values()),
+                "n_tensors": len(keys), "n_differing": len(differing),
+                "first_differing": differing[:6], "fields": fields,
+                "steps": total, "device": device}
+
+
+# ══ the rows ═════════════════════════════════════════════════════════════════════════════════════
+def s11_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    rows: list[dict[str, Any]] = []
+
+    a = detail.get("accum")
+    if a is not None:
+        want = float(gate["accum_rel_l2_max_fp32"])
+        rows.append(row(
+            "train.accum_rel_l2", a["rel_l2"], want, "<=",
+            f"relative L2 between the accumulated gradient and the same batch taken whole, at "
+            f"masked counts {a['split'][0]} against {a['split'][1]}{on}, fp32, over "
+            f"{a['n_params']} parameters. UNEQUAL by design and named that way in `[S11]`'s "
+            "`do_not_proceed_if`: `loss / accum_steps` is a mean of means, exact when the "
+            "denominators match and off by O(1) when they do not, so an equal-count fixture is "
+            "worse than no fixture — it is green. The broken implementation measures 2.59e-01 here "
+            "and 1.13e-08 at 50/50",
+            a["rel_l2"] <= want))
+
+    e = detail.get("ema")
+    if e is not None:
+        want = float(gate["ema_rel_err_max"])
+        rows.append(row(
+            "train.ema_rel_err", e["worst"], want, "<=",
+            f"worst relative error of the EMA shadow against `d^n·t0 + (1-d^n)·t` in float64, at "
+            f"n in {sorted(int(k) for k in e['by_n'])} with decay {e['decay']}{on}: "
+            f"{ {k: f'{v:.3e}' for k, v in e['by_n'].items()} }. Both n are reported because the "
+            "regimes differ: an fp32 shadow's rounding decays only by `d` and plateaus near "
+            "eps/(1-d), so its error GROWS with n — 3.1e-06 at 50 and 6.5e-05 at 20,000, crossing "
+            "this bar around step 30 of a 284,800-step run. `ema.SHADOW_DTYPE` is float64 for that "
+            "reason, at 16 -> 20 B/param on every checkpoint",
+            e["worst"] <= want))
+
+    r = detail.get("resume")
+    if r is not None:
+        want = bool(gate["resume_bitwise"])
+        rows.append(row(
+            "train.resume_bitwise", r["bitwise"], want, "==",
+            f"{r['steps']} steps straight against {r['steps'] // 2} + checkpoint + A NEW "
+            f"INTERPRETER + {r['steps'] // 2}, on {r['device']}{on}: {r['n_differing']} of "
+            f"{r['n_tensors']} tensors differ under `torch.equal`, and every meta field agrees "
+            f"({', '.join(k for k, v in r['fields'].items() if v)}). Three subprocesses rather than "
+            "three objects, because half the state that breaks a resume lives in interpreter-global "
+            "RNG and an object re-instantiated in the same process inherits it. `torch.equal` and "
+            "never `allclose`: a resume that is merely CLOSE diverges over the remaining 300,000 "
+            f"steps. First differing, if any: {r['first_differing']}",
+            bool(r["bitwise"]) == want))
+    return rows
+
+
+def _gate_thresholds(stage: str = "S11") -> dict[str, Any]:
+    import tomllib
+
+    with (repo_root() / "config" / "gates.toml").open("rb") as fh:
+        return (tomllib.load(fh).get(stage) or {}).get("thresholds", {})
+
+
+def cmd_s11_gate(args: argparse.Namespace) -> int:
+    cfg = load_host_config(args.host or None)
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name}
+
+    detail["accum"] = accum_rel_l2(seed=args.seed)
+    detail["ema"] = ema_rel_err(seed=args.seed)
+    if args.skip_resume:
+        print("NOT measuring `train.resume_bitwise` (--skip-resume): the report will render "
+              "INCOMPLETE, which is the designed behaviour rather than a stage that renders green "
+              "while saying nothing about its own exit criterion.", file=sys.stderr)
+    else:
+        detail["resume"] = resume_bitwise(total=args.steps, device=args.device, tier=args.tier)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s11_measurements(detail, _gate_thresholds("S11"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:26s} {shown[:28]:>28s} "
+              f"{m['tol']} {m['target']}")
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S11_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_data_path(args: argparse.Namespace) -> int:
+    """Where the S11 pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+    cfg = load_host_config(args.host or None)
+    out = Path(cfg.data_root) / "data" / S11_DIR
+    print(out / args.file if args.file else out)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m scmd.train.cli", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", default="")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    g = sub.add_parser("s11-gate", help="[S11]: the three declared measurements, re-run")
+    g.add_argument("--seed", type=int, default=0)
+    g.add_argument("--steps", type=int, default=40, help="resume: straight run length")
+    g.add_argument("--device", default="cpu")
+    g.add_argument("--tier", default="perm", help="the resume probe's model tier")
+    g.add_argument("--skip-resume", action="store_true")
+    g.add_argument("--out", default="")
+    g.set_defaults(func=cmd_s11_gate)
+
+    dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
+    dp.add_argument("--file", default="")
+    dp.set_defaults(func=cmd_data_path)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
