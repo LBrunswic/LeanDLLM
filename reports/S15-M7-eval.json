@@ -1,0 +1,451 @@
+{
+  "evidence_id": "703b4dff30c1ce47",
+  "gaps": [
+    {
+      "blocks": [
+        "S15"
+      ],
+      "fix": "THE THREE FAILURES, EACH IN A CLASS THIS PROJECT HAS ALREADY DOCUMENTED \u2014 which is the useful part, because none of them is mysterious and none is a property of the model:\n\n1. `CategoryTheory.PreGaloisCategory.exists_lift_of_mono` \u2014 `incorrect`, \"Unknown identifier `CategoryTheory.Sigma.desc`\". A name the proof writes does not resolve in the target's header environment. Same shape as S3's dotted-namespace lesson and S7b's root-scope-vs-header-scope finding: a name that resolves where it was EXTRACTED need not resolve where it is VERIFIED.\n\n2. `IsNonarchimedean.apply_sum_le` \u2014 `incorrect`, \"unknown tactic\". S7 established this exactly: an unavailable tactic is a PARSE error, not a tactic failure, and availability is a property of the FILE's import closure. `norm_num`, `linarith`, `aesop` and friends are absent in a small-closure file.\n\n3. `Profinite.NobelingProof.GoodProducts.linearIndependentAux` \u2014 `inadmissible`, `outside_base: ['Profinite.NobelingProof.e']`. The proof uses a premise that is not in BASE, so \u00a73's sufficiency guarantee does not hold for this target \u2014 S3's resolver did not capture `e`.\n\nWHAT THIS DOES AND DOES NOT MEAN. It is NOT a regression against S3, whose gold-proof oracle is 1.000: S3 verifies the extracted proof directly, while S15 goes assemble -> `render_proof` -> verify over a different target sample, so the two measure different paths over different populations. The comparison to make next is the same 200 targets through both paths, which separates \"the eval path loses them\" from \"these three targets were always lost\". Failure 3 is the one that would be a corpus defect rather than a harness one, and it is a single target.\n\nTHE BAR IS NOT MOVED. 1.0 is what makes every later pass@k a statement about the model, and a harness that verifies 98.5% of GOLD proofs has a 1.5% floor of its own under every number it later reports. The options are to repair the three, or to characterise the population they come from and exclude it explicitly with the exclusion stated in the report \u2014 never to lower the threshold, because the threshold is the definition of the instrument being trustworthy.",
+      "id": "GAP-M7-001",
+      "severity": "high",
+      "state": "open-measured-at-S15",
+      "summary": "`eval.gold_oracle_pass1` is MEASURED and FAILS: **0.9850 over 200 targets** (197/200) against a pre-registered 1.0, on node1 with the pinned REPL, 560.7 s, 52 session recycles. That is `[S15]`'s `do_not_proceed_if` clause firing \u2014 \"every pass@k number afterwards measures the harness rather than the model\" \u2014 so P8's R4 gate does not proceed on this harness. The render half is EXACT at 1.0000 over the same 200, which localises all three failures downstream of M4: tokenise -> `render_proof` is not what is losing them."
+    },
+    {
+      "blocks": [
+        "S15"
+      ],
+      "fix": "Implement against `scmd.lean.pool.ReplPool` on node1 and take the figure there. `scmd.eval.gate.verify_throughput` RAISES `NotImplementedError` rather than approximating: a per-session rate multiplied by 16 is not a pool measurement, and `verify_per_s_min = 8.0` was pre-registered as a re-measurement precisely because the carried-forward 1-5 s/check estimate turned out to be wrong. Two things the measurement must respect, both already recorded elsewhere: the pool caps on RAM (`Pss`) and not on cores (`plan/P1-lean/caveats.md` \u00a72), so 16 is node1's number and not a constant; and the header-environment cache is what makes the rate reachable at all \u2014 13.78 s for `import Mathlib` against ~0.08 s reused \u2014 so the target ordering has to keep same-file targets adjacent, which `prepare_targets` already does by sorting on `(file, char_start)`.",
+      "id": "GAP-M7-002",
+      "severity": "medium",
+      "state": "open-not-measured-at-S15",
+      "summary": "`eval.verify_per_s` is NOT MEASURED and is deliberately unimplemented. It is a throughput claim about 16 concurrent REPL workers against the K-slot substrate, which is a node1 measurement in the same sense \u00a75.4's ms/step is: the dev laptop has 45 GB against node1's 94 and a different core split, so a number taken here would not be the number the gate asks for."
+    },
+    {
+      "blocks": [],
+      "fix": "One field on `scmd.lean.verify.Verdict`. The reply already has both \u2014 `ReplResult.first_error_pos()` exists and `reply.tactics` is what `scmd.lean.tactics.tactic_spans` consumes \u2014 and `verify()` discards them, keeping only `errors` as message strings (`str(m.get(\"data\"))[:300]`). Until then `scmd.eval.harness.lean_verifier(localise=True)` recovers them by elaborating the candidate a SECOND time, which is opt-in and off by default because it doubles the cost of every FAILING candidate; across a 64,000-sample campaign whose pass@1 is a few percent that is most of the budget `verify_per_s_min = 8.0` exists to protect. With `localise=False` the repair loop stops at `no-error-position` on every failure \u2014 `repair.py`'s documented degradation \u2014 and `EvalResult.repair_reasons` counts it per reason, so a flat repair curve at S15 is attributable rather than merely observed. The char->token adapter is already built and tested (`scmd.eval.harness.TokenLocaliser`, routed through M4's `align_spans`), so closing this is a field and a call site, not a design.",
+      "id": "GAP-M7-003",
+      "severity": "medium",
+      "state": "open-worked-around-at-S15",
+      "summary": "\u00a76's repair loop needs two things from a failed verdict \u2014 WHERE Lean complained and the candidate's tactic spans \u2014 and `scmd.lean.verify.Verdict` carries neither. Both are REPL products the reply already contains and `verify()` drops. C3's whole claim is the locality of the edit, so a repair arm driven from a verdict alone cannot localise anything and would report a flat curve for an infrastructural reason that looks exactly like preservation bias (`yu2026revise`)."
+    },
+    {
+      "blocks": [],
+      "fix": "Either add a `RealNames` wrapper to `scmd.data.ablate` and repoint `WRAPPER_OF[\"names_opaque\"]` at it, or rename the arm. Both are \u00a79 amendments and neither is S15's to take unilaterally: `schemas.ABLATIONS` is what `metrics.EvalKey` validates an eval row against, so renaming the arm invalidates every row already written under the old name, and `[S17]`'s `opaque_rel_drop_max` is pre-registered against the arm as it stands. What S15 does instead is record the divergence and keep the join in one place (`scmd.eval.ablations.WRAPPER_OF`, checked in both directions by `check_arm_names`), so whichever way it is resolved is a one-line change with a test behind it. The reading of the number is the part that must not be lost: under v1.2 a large move in EITHER direction is name-surface sensitivity \u2014 a rise says the model reads names it was never trained on, a fall says the randomised surface is load-bearing in a way randomisation was supposed to have removed \u2014 so `ArmResult.rel_drop` is signed and `scmd/eval/ablations.py`'s docstring states both readings.",
+      "id": "GAP-M7-004",
+      "severity": "low",
+      "state": "open-recorded-at-S15",
+      "summary": "The `names_opaque` arm has not been inverted for v1.2 and currently measures the v1.1 question. `plan/P7-eval/caveats.md` \u00a77: randomised names are now the DEFAULT, so the informative arm is REAL names and is expected to show \u2248 no change. `scmd.data.ablate.OpaqueNames` still does the v1.1 thing \u2014 it replaces each premise name with `P{j}` and keeps the type \u2014 which under v1.2 replaces one meaningless surface with another, and M2 has no wrapper for the real-name arm at all."
+    },
+    {
+      "blocks": [],
+      "fix": "Nothing to repair \u2014 what is recorded is the boundary of the cheap instrument. The gated form of the criterion (`admissible = False` on EVERY candidate) is measured at stage 2 by `test_deps_removed_on_gold_is_inadmissible_on_every_candidate` in `tests/integration/test_int_eval_oracle.py`, written and left unrun with the rest of the `lean` tier. The `cpu` row `eval.deps_removed_stage1_frac` is REPORT-ONLY and names its nine survivors on the row rather than averaging them away. Worth carrying forward: the figure and the nine names are IDENTICAL against the real 488,820-name environment table and against a synthetic universe built from the fixtures' own dependency sets, which is what makes 0.9362 a property of stage 1 rather than of the name table it was measured with \u2014 pinned by `test_the_stage1_floor_is_the_same_against_a_synthetic_universe`.",
+      "id": "GAP-M7-005",
+      "severity": "low",
+      "state": "open-recorded-at-S15",
+      "summary": "R1's floor is only 0.9362 checkable without a REPL. `plan/P7-eval/objective.md`'s exit criterion is that deps-removed on gold gives `admissible = False` on every candidate; measured through `verify.py` stage 1 over the 200 committed gold triples it is 132 of 141 eligible (59 targets cite nothing at all and cannot test R1 \u2014 25.8% of mathlib, so not a corner). The nine survivors are not a floor failure: stage 1 rejects only on names that resolved UNAMBIGUOUSLY and defers the rest to the elaborator, by design and for the reason its own docstring gives."
+    },
+    {
+      "blocks": [],
+      "fix": "`scmd.eval.gate.ablation_arms` MINTS one: a tiny `Scmd` (d=32, one encoder and one decoder layer, K=4, Ly=12, the full ms16k vocabulary so the real tokenizer and codec are exercised), saved and reloaded through `scmd.train.ckpt.save`/`load`/`restore` inside a temporary directory. That is strictly more than the criterion asks \u2014 it also proves the arms can be driven from a checkpoint rather than from a live model, which is what the probe protocol does inside a training run \u2014 and it blocks on nothing. The vocabulary is deliberately NOT reduced: a truncated `V` turns a real token id into an out-of-range embedding lookup, i.e. a probe failing on its own scaffolding. When S12 commits a real `ckpt_tiny`, point the pass at it and the row's source string stops saying `MINTED`.",
+      "id": "GAP-M7-006",
+      "severity": "low",
+      "state": "open-worked-around-at-S15",
+      "summary": "`plan/P7-eval/grounding.md` lists `ckpt_tiny` (S12) among the fixtures this stage consumes and it does not exist. The exit criterion \"the five \u00a79 ablations run end to end on `ckpt_tiny`\" would otherwise be unrunnable, and an unrunnable criterion is one nobody notices is unchecked."
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "The gold-proof oracle is below 1.000 (`gold_oracle_pass1`). If gold proofs do not verify, every\npass@k number afterwards measures the harness rather than the model.",
+    "required_measurements": [
+      "eval.gold_oracle_pass1",
+      "eval.verify_per_s"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "lean",
+      "gpu"
+    ],
+    "thresholds": {
+      "corrupted_gold_pass1": 0.0,
+      "gold_oracle_pass1": 1.0,
+      "naive_estimator_in_passk_rows": 0,
+      "verify_per_s_min": 8.0
+    }
+  },
+  "measurements": [
+    {
+      "key": "eval.gold_oracle_pass1",
+      "measured": 0.985,
+      "source": "197/200 human proofs verify AFTER a round trip through the model's own label alphabet [node1] \u2014 `dep_occurrences` -> `gold_labels` -> `render_proof` -> M1's two-stage `verify`, in the target's true prefix environment. Verdicts: inadmissible 1, incorrect 2, ok 197. 52 session recycles, 319.4s. This is a strictly larger claim than [S3]'s `verify.gold_oracle`, which verifies `proof_source` directly: it asserts that render -> verify is not silently rejecting valid proofs, which is why it is a `do_not_proceed_if` and not a threshold with a tolerance. Gold proofs AS EXTRACTED \u2014 the R4 layer; no rewritten targets, no minted prelude, no randomised name in the verified text",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "fail"
+    },
+    {
+      "key": "eval.corrupted_gold_pass1",
+      "measured": 0.0,
+      "source": "the same 200 proofs with an `exact scmd_absurd_nonsense_xyz_not_a_lemma` line appended [node1], through the same path. The oracle is only evidence if it can say no: a verifier that accepted everything would score 1.000 on the positive half and make every pass@k number afterwards free. Appended rather than truncated, so the candidate still PARSES and the failure is an elaboration failure \u2014 which is the failure a sampled proof actually makes",
+      "target": 0.0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.oracle_render_exact_frac",
+      "measured": 1.0,
+      "source": "200/200 gold proofs re-derived through the model's own label alphabet and compared to `canonical_text` [node1], at ms16k in 0.032s \u2014 the half of the oracle that needs no elaborator. A joint assertion about `dep_occurrences`, `gold_labels`, `render_proof` and the layout codec: if this were below 1.0 the oracle would fail for a reason having nothing to do with Lean, and finding that out on node1 after a REPL pass would be the expensive way. The comparison is the CANONICAL text, not the source, because one premise gets one slot serving every occurrence and mathlib writes the same premise two ways in one proof",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.naive_estimator_in_passk_rows",
+      "measured": 0,
+      "source": "all three enforcement points exercised [node1]: `pass_at_k` raises at n <= k (True), `pass_at_k_naive` returns a NaiveEstimate rather than a float (True), and a real `MetricStore` refuses estimator='naive' on a pass@k row (True; accepted=False). Three points for one rule, deliberately, because this is the number that gets quoted out of context \u2014 and the store is the layer a campaign actually writes through, so it is measured against a store rather than read off the source. Rows counted in no store yet",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.ablation_arms_complete",
+      "measured": 5,
+      "source": "\u00a79's five arms \u2014 headline, gold_only, deps_removed, base_shuffled, names_opaque \u2014 each traversing assemble -> sample -> render -> verify -> record at protocol 'probe' with n=4 [node1], from a MINTED tiny checkpoint (step 0) round-tripped through `scmd.train.ckpt`, because `ckpt_tiny` does not exist yet and blocking on it would stop the criterion being checked at all. The verifier is a stub deciding \u00a73's admissibility rule over the pointer ids, so no pass@k figure from this probe is emitted as a row. All 15 emitted rows carry their protocol (15) and all 5 pass@k rows carry the Codex estimator (5); `deps_removed` was reached only through an explicit acknowledgement. 4 distinct DATA conditions over the five arms ({'base_shuffled': '9466452722f7ddca', 'deps_removed': 'd29209916169af22', 'gold_only': '49a2a3282fa54a72', 'headline': '49a2a3282fa54a72', 'names_opaque': 'cc99a738932c4c53'}) \u2014 `gold_only` is the identity at this layer by construction (distractors arrive at assembly, which this probe does not run), so four is the expected count and five would mean something else moved. R1's floor is checked on the WIRING here: 5/5 gold proofs rendered through the pointer path are inadmissible against an emptied BASE. A random-init model's own candidates cannot test that \u2014 they name nothing \u2014 so the arm's own rejection rate is not the evidence and is not quoted",
+      "target": 5,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.deps_removed_stage1_frac",
+      "measured": 0.9362,
+      "source": "132/141 gold proofs are refused by `verify.py` STAGE 1 against an emptied BASE [node1] (59 of 200 targets cite nothing and cannot test R1 at all \u2014 25.8% of mathlib, so not a corner). REPORT-ONLY, and the reason is the finding: the exit criterion is `admissible = False` on EVERY candidate, and stage 1 rejects only on names that resolved UNAMBIGUOUSLY \u2014 it may fail to reject, never wrongly reject, and defers the rest to the elaborator. So the gated form of this criterion is a stage-2 claim. The 9 that survive stage 1 are named: CochainComplex.mappingCocone.inl_v_fst_f, CochainComplex.mappingCocone.inl_v_snd_v, Filter.hasBasis_cobounded_norm', Finsupp.sum_nonneg', Matrix.mulVec\u1d63_eq, Matrix.vecMul\u1d63_eq \u2026. Measured against synthetic universe from the fixtures' own dependency sets; the figure and the residue are identical against the real 488,820-name table, which is what makes it a property of stage 1 rather than of the table",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M7",
+  "module_name": "eval",
+  "plan_item": "Eval harness, five ablations, gate machinery",
+  "provenance": {
+    "generated_at": "2026-08-03T06:49:11Z",
+    "git_dirty": true,
+    "git_head": "6b06564fa411703cbae526ddcaa34e73669e4a97",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/schemas_golden.json": "79c3b7fe894b67f5badb8b0dbf6ca2c04d213e5178cc44f5144777867088547f"
+            }
+          },
+          "gpu": {
+            "capability": "8.9",
+            "device_name": "NVIDIA GeForce RTX 4090",
+            "matmul_tflops_4096_bf16": 151.0,
+            "torch": "2.10.0+cu128",
+            "torch_cuda": "12.8",
+            "vram_gb": 25.28
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean",
+              "gpu"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.78,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          }
+        },
+        "duration_s": 1075.15,
+        "host": "node1",
+        "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-08-03T06:31:15Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean",
+          "gpu"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean",
+          "gpu"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S15",
+  "status": "RED",
+  "status_reasons": [
+    "measurement eval.gold_oracle_pass1 failed: 0.985 vs 1.0 (tol >=)",
+    "1 required measurement(s) not reported: ['eval.verify_per_s']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured."
+  ],
+  "tests": {
+    "budget_violations": [
+      "lean: 911.4s > 720s budget"
+    ],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 33.298,
+        "failed": 0,
+        "passed": 193,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "gpu": {
+        "duration_s": 72.054,
+        "failed": 0,
+        "passed": 10,
+        "xfailed": 1,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 911.413,
+        "failed": 0,
+        "passed": 121,
+        "xfailed": 2,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 15.059,
+        "failed": 0,
+        "passed": 1479,
+        "xfailed": 0,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_committed_golden_batch_rebuilds_from_the_shard",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_golden_coordinates_are_pinned_and_not_a_default",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_committed_measurements_are_judged_by_the_block_that_produced_them",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_a_failing_row_is_named_by_an_open_gap_in_that_stages_ledger",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_assemble_measure.py::test_the_drawn_arity_is_uniform_even_where_the_realised_one_is_not",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_bank_covers_the_cited_universe_at_the_pre_registered_rate",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_no_accepted_rendering_carries_a_marker_that_cannot_be_parsed_back",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_every_accepted_rendering_survives_the_slot_renderer",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_every_row_names_a_rung_that_exists_and_a_premise_that_is_cited",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_committed_measurements_exist_and_match_this_checkouts_thresholds",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_hyp_measure.py::test_the_rung_mix_is_reported_because_coverage_alone_would_hide_the_cost",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_index_agrees_with_brute_force_over_the_real_premise_universe",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_no_gold_dependency_reaches_a_hard_negative_list_at_corpus_scale",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_hard_tier_outscores_the_random_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_committed_sweep_agrees_with_a_fresh_one",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_committed_measurements_exist_and_match_this_checkouts_thresholds",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_banks_figures_are_a_pure_function_of_its_jsonl",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_every_banked_mutant_survived_all_the_sides_that_applied",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_no_banked_mutant_carries_a_name_the_environment_already_has",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_data_measure.py::test_the_indexed_document_is_the_text_the_shard_carries",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_every_holdout_row_passes_its_pre_registered_threshold",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_the_card_beside_each_artifact_matches_a_fresh_measurement",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_measure.py::test_the_corpus_pass_is_present_and_its_rows_follow_from_its_own_counts",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_tok_split.py::test_the_real_split_is_7761_and_408_with_the_committed_hash",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 30,
+      "passed": 1803,
+      "xfailed": 3,
+      "xpassed": 0
+    },
+    "xfails": [
+      {
+        "gap_id": "GAP-M7-001",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_gold_proof_oracle_is_one_through_the_pointer_path"
+      },
+      {
+        "gap_id": "GAP-M7-003",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate"
+      },
+      {
+        "gap_id": "GAP-M3-003",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]"
+      }
+    ]
+  },
+  "title": "Eval harness, five ablations, gate machinery"
+}
