@@ -1,0 +1,982 @@
+"""S12's entrypoint — the refusals, the FLOP count, and the step that would have killed the run.
+
+Three of these tests exist because of a specific number rather than a general principle:
+
+  * **192,836 mod 64 = 4.** The last step of every epoch carries 4 examples, not 64, in ~4/64 of the
+    wall time — so a constant `flops_per_step` reports `mfu ≈ 6.1` there, and `metrics.mfu` RAISES
+    above 1.0. A 100-epoch run wired that way dies at step 3,014, and the failure is arithmetic that
+    no GPU is needed to reproduce (GAP-M5-005).
+  * **`4·d·(Lt² + K·Lp²)` vs `4·d·(Lt + K·Lp)²`** is 65× on the encoder-attention term, because §5.1
+    folds premises into the batch. Get that wrong and the MFU is 2.1× too small and nobody notices,
+    because a *low* MFU never raises anything.
+  * **3,014 and 301,400**, against `[S11.thresholds]`'s pre-registered 2,848 / 284,800. The rule was
+    pre-registered, not the values, so the rule is what is asserted here — and both pairs are
+    asserted, so the supersession stays a fact a reader can see rather than a number that moved.
+
+The rest are refusals, and each is tested on what it REFUSES rather than on what it accepts: a guard
+that has never been seen to fire is a guard nobody knows is wired.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+from typing import Any, Final
+
+import pytest
+
+from scmd.common import config as config_mod
+from scmd.model.scmd import TIERS
+from scmd.train import metrics as M
+from scmd.train import run as R
+
+REPO: Final[Path] = Path(__file__).resolve().parent.parent.parent
+CONFIGS: Final[Path] = REPO / "configs"
+
+#: `shard.n_examples` in `reports/S8b-M2-dataset.json`, `corpus_id 9831f3a0501bc66a`.
+CORPUS_V2_EXAMPLES: Final[int] = 192_836
+
+#: P4 on node1, 2026-08-02 [m]: pilot-40M at micro-batch 32 peaks at 21.95 GB and runs 341.9 ms per
+#: MICRO-batch. The unit is per micro-batch and not per optimizer step, which is not an assumption —
+#: it is the only reading under which the other two published figures hold:
+#:   3,014 steps/epoch x 2 micro/step x 0.3419 s = 2,060.9 s/epoch -> 41.92 epochs/day -> 2.385 days
+#: and it is the same unit §5.4's own table uses (2,848 x 4 x 0.1811 = 2,063 s/epoch = 41.9/day for
+#: main-150M at §8.1's 16x4; 2,848 x 2 x 0.1357 = 773 s = 111.8/day = 21.5 h for the pilot at 32x2).
+PILOT_MICRO32_MS: Final[float] = 341.9
+PILOT_STEP64_MS: Final[float] = 2 * PILOT_MICRO32_MS
+PILOT_PEAK_VRAM_GB: Final[float] = 21.95
+NODE1_PEAK_TFLOPS: Final[float] = 161.4
+
+
+# ══ fixtures ═════════════════════════════════════════════════════════════════════════════════════
+@pytest.fixture(scope="module", autouse=True)
+def _one_torch_thread():
+    """ONE thread, or this module alone blows the whole `cpu` tier's budget.
+
+    Measured on this laptop at `PERM` (d = 48): one forward+backward is **5,530 ms at torch's default
+    24 threads and 21 ms at 1** — a 263x penalty, plus 2.17 s against 0.20 s to build the model. The
+    work is genuinely tiny, so every op pays a full 24-thread fork-join barrier and gets nothing back,
+    and on a contended box the barriers serialise against every other process. The tests below run
+    ~55 optimizer steps between them; at the default that is roughly ten minutes and a hung suite,
+    and at one thread it is a few seconds.
+
+    `scmd/train/cli.py:170` and `test_train_loop.py:751` already do this for their subprocesses, for
+    a stronger reason — a CPU reduction order must not differ between two runs, or bitwise resume is
+    not testable. Here it is only speed, so the previous value is restored rather than assumed.
+
+    Module-scoped and autouse rather than a decorator on each test: the pathology is a property of
+    the process, and a test added later without the decorator would silently reintroduce it.
+    """
+    import torch
+
+    before = torch.get_num_threads()
+    torch.set_num_threads(1)
+    yield
+    torch.set_num_threads(before)
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """A host config pointing entirely inside `tmp_path`, so nothing here can touch `$data_root`."""
+    from scmd.common import paths as paths_mod
+
+    d = tmp_path / "cfg" / "hosts"
+    d.mkdir(parents=True)
+    (d / "testbox.toml").write_text(
+        '[host]\nname = "testbox"\nrole = "dev"\n'
+        f'[paths]\ndata_root = "{tmp_path / "data"}"\n'
+        '[lean]\nenabled = false\n'
+        '[gpu]\nindex = 0\nname = "NVIDIA GeForce RTX 4090"\nvram_gb = 24\n'
+        'tiers_allowed = ["tiny"]\n'
+        f'lock_path = "{tmp_path / "data" / "locks" / "gpu0.lock"}"\n',
+        encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    monkeypatch.setenv(paths_mod.ENV_CONFIG_DIR, str(tmp_path / "cfg"))
+    monkeypatch.setenv(paths_mod.ENV_HOST, "testbox")
+    return paths_mod.load_host_config()
+
+
+@pytest.fixture
+def store(host):
+    st = M.MetricStore.for_host(host)
+    try:
+        yield st
+    finally:
+        st.close()
+
+
+def _spec(**over: Any) -> R.RunSpec:
+    """A tiny synthetic spec. `PERM` — the narrowest model tier — so a step is milliseconds."""
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    cfg["run"]["model_tier"] = "perm"
+    cfg["run"]["tier"] = "tiny"
+    # 44 % 8 = 4 — the SAME remainder corpus_v2 has against an effective batch of 64,
+    # so the epoch's short final step is exercised at the shape it really occurs in.
+    cfg["data"]["n_examples"] = 44
+    cfg["optim"]["micro_batch"] = 4
+    cfg["optim"]["accum_steps"] = 2
+    cfg["optim"]["warmup_steps"] = 2
+    cfg["run"]["epochs"] = 4
+    for dotted, v in over.items():
+        table, _, key = dotted.rpartition(".")
+        (cfg[table] if table else cfg)[key] = v
+    return R.RunSpec.from_resolved(cfg)
+
+
+# ══ the shipped configs ══════════════════════════════════════════════════════════════════════════
+def test_every_shipped_config_resolves_into_a_runspec():
+    """A broken tier file must fail here, in seconds, and not at 03:00 when a run is launched."""
+    seen = {p.stem: R.RunSpec.load(p) for p in sorted(CONFIGS.glob("*.toml"))}
+    assert set(seen) >= {"base", "smoke", "tiny", "pilot40m", "ar40m", "main150m"}
+    for name, spec in seen.items():
+        assert spec.arm in R.ARMS, name
+        assert spec.model_tier in TIERS, name
+        assert spec.config_hash(), name
+
+
+def test_the_two_r4_arms_differ_in_exactly_the_arm():
+    """§9's comparison IS this assertion. `xue2025anyorder`: the AR/MDM comparison in the literature
+    is architecturally confounded, so a baseline differing in width, batch, schedule or corpus
+    measures the confound instead of the claim."""
+    pilot = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    ar = R.RunSpec.load(CONFIGS / "ar40m.toml")
+    assert R.matched_pair_diff(pilot, ar) == {}
+    assert (pilot.arm, ar.arm) == ("scmd", "ar")
+    assert pilot.tier != ar.tier, "the two runs need different directories and unit instances"
+    assert pilot.n_examples == ar.n_examples == CORPUS_V2_EXAMPLES
+    assert pilot.total_steps == ar.total_steps
+    # A different `arm` must change the config hash, or the store cannot tell the two runs apart.
+    assert pilot.config_hash() != ar.config_hash()
+
+
+def test_the_shipped_corpus_gives_3014_steps_per_epoch_and_301400_total():
+    """The RULE was pre-registered, not the pair — so the rule is asserted and both pairs are shown.
+
+    `[S11.thresholds]` carries 2,848 / 284,800, derived from §3.2's v1 source-regex count of 182,250.
+    `corpus_v2` ships 192,836. `gates.toml` is deliberately NOT edited (GAP-M5-001): moving a
+    pre-registered threshold after measuring is the move WR-20 refuses, and the old pair is the
+    record of what was predicted.
+    """
+    from scmd.train.loop import steps_per_epoch
+
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert spec.effective_batch == 64
+    assert spec.steps_per_epoch == steps_per_epoch(CORPUS_V2_EXAMPLES, 64) == 3_014
+    assert spec.total_steps == 3_014 * 100 == 301_400
+    assert steps_per_epoch(182_250, 64) == 2_848, "the superseded pair must still re-derive"
+    # The reason the short final step exists at all, and the number every MFU test below turns on.
+    assert CORPUS_V2_EXAMPLES % 64 == 4
+
+
+def test_the_micro_batch_split_moves_vram_and_not_a_single_step_count():
+    """`configs/pilot40m.toml` cuts micro 32 -> 16. The arithmetic it claims, asserted.
+
+    21.95 GB of 24 is 8.5% headroom on a card with a known lazy consumer (`ollama`). Resident is
+    20 B/param = 0.94 GB at 47.0M, activations are the rest, and activations are LINEAR in the
+    micro-batch because attention is quadratic in the SEQUENCE and the sequence does not move.
+    """
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert (spec.micro_batch, spec.accum_steps) == (16, 4), "§8.1's split"
+    resident_gb = 47.0e6 * 20 / 1e9
+    activations_at_32 = PILOT_PEAK_VRAM_GB - resident_gb
+    peak_at_16 = resident_gb + activations_at_32 / 2
+    assert peak_at_16 == pytest.approx(11.45, abs=0.05)
+    assert peak_at_16 < 24.0 * 0.55, "under half the card, which is what 'headroom' has to mean"
+    # And the schedule is untouched, because every count is a function of the EFFECTIVE batch.
+    assert spec.effective_batch == 64 and spec.total_steps == 301_400
+
+
+def test_a_config_key_nothing_reads_is_refused_rather_than_ignored():
+    """An override typo is caught by `apply_overrides`; a key misspelled in the TOML itself has no
+    override to catch and would silently do nothing for 2.4 days."""
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    cfg["optim"]["lr_peak"] = 3e-4
+    with pytest.raises(R.RunError, match="nothing reads"):
+        R.RunSpec.from_resolved(cfg)
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    cfg["optimiser"] = {"peak_lr": 3e-4}
+    with pytest.raises(R.RunError, match="top-level"):
+        R.RunSpec.from_resolved(cfg)
+
+
+def test_a_config_that_subsets_a_table_is_refused():
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    del cfg["optim"]["clip_norm"]
+    with pytest.raises(R.RunError, match="missing"):
+        R.RunSpec.from_resolved(cfg)
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    del cfg["hardware"]
+    with pytest.raises(R.RunError, match=r"no \[hardware\]"):
+        R.RunSpec.from_resolved(cfg)
+
+
+# ══ the module boundary ══════════════════════════════════════════════════════════════════════════
+def test_scmd_train_never_imports_scmd_lean():
+    """M5 -> M1 inverts the module DAG, and `ShardSource.from_host` is where it nearly happened.
+
+    It needs the versioned corpus directory names, which live in `scmd.lean.corpus` — so it asks
+    `scmd.data.cli._corpus_inputs`, the module that is allowed to know both. Checked in both
+    directions, as `test_model_repair.py` checks M3: the subprocess catches a top-level import, and
+    the AST catches one hidden inside a function body — which is exactly where this one would be,
+    inside the classmethod nobody runs in the `unit` tier.
+    """
+    import ast
+    import subprocess
+    import sys
+
+    root = REPO / "scmd" / "train"
+    probe = subprocess.run(
+        [sys.executable, "-c",
+         "import importlib, sys\n"
+         "for n in ('metrics','loop','ema','ckpt','cli','run','daemon'):\n"
+         "    importlib.import_module('scmd.train.' + n)\n"
+         "print([m for m in sys.modules if m.startswith('scmd.lean')])\n"],
+        cwd=str(REPO), capture_output=True, text=True, timeout=180)
+    assert probe.returncode == 0, probe.stderr[-2000:]
+    assert probe.stdout.strip() == "[]", f"importing scmd.train pulled in {probe.stdout.strip()}"
+
+    for path in sorted(root.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            mod = node.module if isinstance(node, ast.ImportFrom) else None
+            names = ([a.name for a in node.names]
+                     if isinstance(node, (ast.Import, ast.ImportFrom)) else [])
+            assert not (mod or "").startswith("scmd.lean"), f"{path.name} imports {mod}"
+            assert not any(n.startswith("scmd.lean") for n in names), f"{path.name}: {names}"
+
+
+def test_importing_scmd_stays_torch_free():
+    """`import scmd` must work on a bare interpreter: node1's Lean-only entrypoints run there, and a
+    package-scope tensor import would make the whole M1 interface unavailable on a box with no
+    torch. `run.py` and `daemon.py` both import torch INSIDE functions for that reason."""
+    import subprocess
+    import sys
+
+    probe = subprocess.run(
+        [sys.executable, "-c",
+         "import sys, scmd, scmd.train.daemon\n"
+         "print([m for m in sys.modules if m in ('torch', 'numpy', 'tokenizers')])\n"],
+        cwd=str(REPO), capture_output=True, text=True, timeout=180)
+    assert probe.returncode == 0, probe.stderr[-2000:]
+    assert probe.stdout.strip() == "[]", (
+        f"`import scmd.train.daemon` pulled in {probe.stdout.strip()} — and `finalize` runs from "
+        "`ExecStopPost` on a dying unit, where a two-second torch import is two seconds spent in "
+        "the least reliable moment of the run")
+
+
+# ══ the hand-written FLOP count ══════════════════════════════════════════════════════════════════
+def _independent_flops(cfg: Any) -> float:
+    """A second implementation, written from the parameter count rather than from layer geometry.
+
+    Deliberately structured differently from `flops_per_example`: it starts at `2 x params applied x
+    positions` — the identity a transformer FLOP count is usually quoted as — and adds the four
+    attention terms separately. If both were written the same way, agreement would only say the
+    expression was copied.
+    """
+    d, ly, lp, lt, k = cfg.d, cfg.ly, cfg.lp, cfg.lt, cfg.k_max
+    mem = lt + k * lp
+    per_enc_pos = 12 * d * d                       # `expected_params`'s encoder layer, per position
+    per_dec_ly = 14 * d * d                        # self qkvo + cross q,o + MLP
+    per_dec_mem = 2 * d * d                        # cross k,v, applied to the memory
+    proj = 2 * (per_enc_pos * mem * cfg.n_enc
+                + (per_dec_ly * ly + per_dec_mem * mem) * cfg.n_dec)
+    attn = (2 * 2 * d * (lt ** 2 + k * lp ** 2) * cfg.n_enc      # QK^T and A·V, per block
+            + 2 * 2 * d * ly ** 2 * cfg.n_dec
+            + 2 * 2 * d * ly * mem * cfg.n_dec)
+    head = 2 * d * cfg.vocab_size * ly + 2 * d * d * (2 * ly + k) + 2 * ly * k * d
+    return float(proj + attn + head)
+
+
+@pytest.mark.parametrize("tier", ["pilot", "main", "small", "perm"])
+def test_the_flop_count_agrees_with_an_independent_recount(tier):
+    """§2.2 wants a HAND-WRITTEN count, and a hand-written count needs a second pair of eyes."""
+    cfg = TIERS[tier]
+    got = R.flops_per_example(cfg)
+    assert got.forward == pytest.approx(_independent_flops(cfg), rel=1e-12)
+    assert got.total == pytest.approx(got.forward * 3.0, rel=1e-12)
+
+
+def test_encoder_attention_is_quadratic_per_slot_not_over_the_whole_memory():
+    """§5.1's reshape, priced. THE term to get wrong: the naive reading over-counts it 65x.
+
+    Premises are folded into the batch — `(B, K, Lp) -> (B·K, Lp)` — so nothing inside the encoder
+    stack can see another slot. That is what makes permutation invariance structural, and it is also
+    what makes `Lp = 80` affordable: the wrong reading puts the whole forward pass 2.1x too high,
+    which would report an MFU less than half the real one and never raise anything.
+    """
+    cfg = TIERS["pilot"]
+    f = R.flops_per_example(cfg)
+    mem = cfg.lt + cfg.k_max * cfg.lp
+    naive = 4.0 * cfg.d * mem ** 2 * cfg.n_enc
+    assert naive / f.enc_attn == pytest.approx(65.0, abs=1.0)
+    assert (f.forward - f.enc_attn + naive) / f.forward == pytest.approx(2.1, abs=0.1)
+
+
+def test_the_pilot_mfu_at_the_measured_step_time_is_a_plausible_ratio():
+    """A sanity band, not a gate: the gate is `mfu <= 1` at every logged step.
+
+    A count that is an order of magnitude wrong in either direction lands outside [0.1, 0.9], and a
+    count wrong by 65x on the encoder-attention term (the test above) lands at 0.18 — inside a naive
+    band and outside this one.
+    """
+    f = R.flops_per_example(TIERS["pilot"])
+    got = f.total * 64 / (PILOT_STEP64_MS / 1e3) / (NODE1_PEAK_TFLOPS * 1e12)
+    assert 0.10 < got < 0.90
+    assert got == pytest.approx(0.381, abs=0.02)
+
+
+def test_a_constant_flops_per_step_reports_mfu_above_one_on_the_epochs_short_step():
+    """GAP-M5-005, as arithmetic. This is why `build_runner` passes `sink=None`.
+
+    `IndexStream` stops at the epoch boundary, so with 192,836 examples and an effective batch of 64
+    the last step of every epoch carries 4 examples in ~4/64 of the wall time. `Trainer._log` scales
+    a CONSTANT `flops_per_step`, so it reports ~6.1 there — and `metrics.mfu` raises above 1.0, which
+    kills the run at step 3,014. Scaling by the examples the step actually carried makes the ratio
+    correct, not merely legal.
+    """
+    f = R.flops_per_example(TIERS["pilot"])
+    peak = NODE1_PEAK_TFLOPS * 1e12
+    short_examples = CORPUS_V2_EXAMPLES % 64
+    short_s = (PILOT_STEP64_MS / 1e3) * short_examples / 64
+
+    with pytest.raises(M.MfuAboveOne):
+        M.mfu(model_flops_per_step=f.total * 64, step_s=short_s, peak_flops=peak)
+    scaled = M.mfu(model_flops_per_step=f.total * short_examples, step_s=short_s, peak_flops=peak)
+    assert scaled == pytest.approx(0.381, abs=0.02), "the short step is as efficient as any other"
+
+
+# ══ `[S12]`'s declared measurements ══════════════════════════════════════════════════════════════
+def test_s12_measurements_emit_the_three_declared_keys_against_the_pre_registered_thresholds(gates):
+    """The rows `tools/scoreboard.py` needs, checked against `gates.toml` rather than literals.
+
+    `scoreboard.verify` refuses `green` when a `required_measurements` key is absent from the report
+    AND when any row's verdict is `fail`, so both halves matter: the key set has to be exactly the
+    three `[S12]` declares, and a value outside its bound has to come back `fail` rather than being
+    rounded into range. The COMMAND that produces `detail` does not exist yet (GAP-M5-008); this is
+    the arithmetic and the row text, committed beside the code that will call it.
+    """
+    g = gates["S12"]["thresholds"]
+    ok = {"host": "node1",
+          "store": {"write_overhead_frac": 0.0009, "query_ms": 3.2, "n_rows": 3_000_000,
+                    "n_writes": 2000, "step_ms": 683.8},
+          "mfu": {"max": 0.381, "n_steps": 220, "flops": 6.569e11, "step_ms": 683.8,
+                  "peak_tflops": NODE1_PEAK_TFLOPS}}
+    rows = R.s12_measurements(ok, g)
+    assert [r["key"] for r in rows] == list(gates["S12"]["required_measurements"])
+    assert all(r["verdict"] == "pass" for r in rows)
+    assert all(r["source"] and r["tol"] for r in rows), "a row with no source explains nothing"
+
+    over = {**ok, "store": {**ok["store"], "write_overhead_frac": g["write_overhead_frac_max"] * 2,
+                            "query_ms": g["query_ms_max"] + 1},
+            "mfu": {**ok["mfu"], "max": 1.0001}}
+    assert [r["verdict"] for r in R.s12_measurements(over, g)] == ["fail", "fail", "fail"]
+
+    # A missing half emits no rows for it, so the report renders INCOMPLETE rather than green while
+    # silent — which is what `scoreboard.verify`'s absent-measurement check is built on.
+    assert [r["key"] for r in R.s12_measurements({"mfu": ok["mfu"]}, g)] == ["train.mfu_reported"]
+    assert R.s12_measurements({}, g) == []
+
+
+# ══ the refusals ═════════════════════════════════════════════════════════════════════════════════
+def test_a_gate_run_may_not_use_synthetic_batches():
+    """Both routes to the flag, because only one of them is inside the spec.
+
+    `[run].gate` in the file is checked at parse; `--gate` on the command line is not in the resolved
+    config at all — deliberately, so the same file hashes the same however it was launched — and
+    would slip past a check that only looked at the spec.
+    """
+    with pytest.raises(R.RunError, match="synthetic"):
+        _spec(**{"run.gate": True})
+    with pytest.raises(R.RunError, match="synthetic"):
+        _spec().check_gate(True)                       # the `--gate` route
+    assert R.RunSpec.load(CONFIGS / "smoke.toml").config_hash() == \
+           R.RunSpec.load(CONFIGS / "smoke.toml").config_hash(), \
+        "--gate must not move config_hash, or one file becomes two experiments"
+
+
+def test_a_gate_run_must_declare_the_card_its_peak_belongs_to():
+    """An empty `hardware.gpu_name` is this repo's way of saying "the MFU here is not a §2.2 figure",
+    which is exactly what a gate run may not say. `configs/smoke.toml` and `tiny.toml` say it."""
+    for name in ("smoke", "tiny"):
+        assert R.RunSpec.load(CONFIGS / f"{name}.toml").gpu_name == ""
+    cfg = config_mod.resolve(CONFIGS / "pilot40m.toml")
+    cfg["run"]["gate"] = True
+    cfg["hardware"]["gpu_name"] = ""
+    with pytest.raises(R.RunError, match="hardware.gpu_name"):
+        R.RunSpec.from_resolved(cfg)
+
+
+def test_a_gate_run_from_a_dirty_tree_is_refused(host, store, monkeypatch):
+    """`metrics.open_run(gate=True)` is the refusal; this asserts `run.py` actually wires it.
+
+    A non-gate run from a dirty tree is normal and is recorded honestly as `git_dirty = 1` — the
+    asymmetry is the point, and testing only the refusal would leave the honest half unasserted.
+    """
+    monkeypatch.setattr(R, "git_dirty", lambda repo: True)
+    monkeypatch.setattr(R, "git_sha", lambda repo: "a" * 40)
+    spec = _spec()
+    prov = R.build_provenance(spec, host)
+    assert prov.git_dirty is True
+    with pytest.raises(M.DirtyTreeRefused, match="GATE"):
+        store.open_run(prov, gate=True)
+    assert store.open_run(prov, gate=False).run_id == prov.run_id
+
+
+def test_a_gate_run_whose_tree_names_no_commit_is_refused(host, store, monkeypatch):
+    monkeypatch.setattr(R, "git_dirty", lambda repo: False)
+    monkeypatch.setattr(R, "git_sha", lambda repo: "unknown")
+    with pytest.raises(M.DirtyTreeRefused, match="unknown"):
+        store.open_run(R.build_provenance(_spec(), host), gate=True)
+
+
+def test_a_tier_this_host_may_not_claim_is_refused_on_cuda_and_allowed_on_cpu(host):
+    """`config/hosts/hyperlolipop.toml` allows `tiny` only, and says why in the file: pilot-40M's
+    peak would FIT in 16 GB, and a peak-VRAM assertion measured on a laptop part at a 150 W cap is
+    not the assertion §2.2 makes. A CPU run claims nothing about a card and is exempt."""
+    spec = _spec(**{"run.tier": "pilot40m"})
+    with pytest.raises(R.RunError, match="does not allow tier"):
+        R.check_host_allows(spec, host, "cuda")
+    R.check_host_allows(spec, host, "cpu")
+    R.check_host_allows(_spec(**{"run.tier": "tiny"}), host, "cuda")
+
+
+def test_a_corpus_rebuild_that_moves_n_examples_is_refused(host):
+    """`data.n_examples` is declared so it lands inside `config_hash` and therefore inside every
+    checkpoint. The manifest is what actually ships. A silent disagreement is a run whose
+    `steps_per_epoch` was derived from a corpus it is not training on."""
+    shard = host.shard_root / "corpus_v2"
+    shard.mkdir(parents=True)
+    (shard / "manifest.json").write_text(
+        json.dumps({"n_examples": 192_836, "corpus_id": "9831f3a0501bc66a"}), encoding="utf-8")
+    spec = R.RunSpec.from_resolved({**config_mod.resolve(CONFIGS / "pilot40m.toml")})
+    ident = R.shard_identity(host, spec)
+    assert ident["corpus_id"] == "9831f3a0501bc66a" and len(ident["shard_manifest_sha"]) == 64
+
+    (shard / "manifest.json").write_text(
+        json.dumps({"n_examples": 182_250, "corpus_id": "6776fcb5c8fd4521"}), encoding="utf-8")
+    with pytest.raises(R.RunError, match="Refusing"):
+        R.shard_identity(host, spec)
+
+
+def test_a_refusal_prints_its_reason_rather_than_a_traceback(host, capsys):
+    """The reader is `journalctl -u scmd-train@pilot40m` at 3 a.m.
+
+    Every `RunError` here already says what is wrong and what to do; a stack trace above it buries
+    the message and adds nothing, because the frame that raised is never the interesting part of a
+    refusal. Exit 2, not 1, so a refusal can be told apart from a training divergence.
+    """
+    code = R.main(["--config", str(CONFIGS / "smoke.toml"), "--set", "optim.lr_peak=1e-3"])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "no such key" in err and "Traceback" not in err
+
+
+def test_dry_run_reports_a_missing_shard_instead_of_raising(host, capsys):
+    """`--dry-run` exists to inspect a config on whatever host you are on, and the laptop has no
+    `$data_root/shards` at all — so the one command whose job is "resolve and print" must not be the
+    one that cannot run here."""
+    assert R.main(["--config", str(CONFIGS / "pilot40m.toml"), "--dry-run"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert "unavailable" in out["shard"] and "no shard manifest" in out["shard"]["unavailable"]
+    assert out["spec"]["total_steps"] == 301_400
+    assert out["flops_per_example"]["total"] > 0
+
+
+def test_a_missing_shard_names_the_path_and_the_alternative(host):
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    with pytest.raises(R.RunError, match="no shard manifest"):
+        R.shard_identity(host, spec)
+
+
+# ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
+def test_the_provenance_row_carries_everything_the_matched_comparison_needs(host):
+    """"The AR baseline saw the same data" is checkable only if the identity is recorded when the
+    run STARTS. Every field in `REQUIRED_PROVENANCE` is populated here, and the four the plan names
+    explicitly — corpus_id, config_hash, git_sha, git_dirty — are asserted by name."""
+    prov = R.build_provenance(_spec(), host)
+    prov.check()
+    for f in M.REQUIRED_PROVENANCE:
+        assert str(getattr(prov, f)).strip(), f
+    assert prov.corpus_id.startswith("synthetic:")
+    assert len(prov.config_hash) == 64
+    assert isinstance(prov.git_dirty, bool)
+    assert prov.tokenizer_id.startswith("ms16k:")
+    assert prov.clip_norm == 1.0, "the pre-clip audit needs the threshold from the store alone"
+
+
+def test_the_run_id_carries_both_hashes_so_two_runs_are_distinguishable(host):
+    a = R.build_provenance(_spec(), host, stamp="20260803T000000Z")
+    b = R.build_provenance(_spec(**{"optim.peak_lr": 6e-4}), host, stamp="20260803T000000Z")
+    assert a.run_id != b.run_id, "two runs differing only in a hyperparameter must differ in `ls`"
+    assert a.run_id.startswith("tiny-scmd-20260803T000000Z-")
+    assert "/" not in a.run_id
+
+
+def test_the_synthetic_corpus_id_says_it_is_synthetic(host):
+    """A corpus id that looked like a real one would let a synthetic run be compared with a real one
+    in the `comparison` table, where nothing else records where the batches came from."""
+    assert R.build_provenance(_spec(), host).corpus_id.startswith("synthetic:")
+
+
+# ══ the batch source ═════════════════════════════════════════════════════════════════════════════
+def test_the_synthetic_source_is_pure_in_the_example_index():
+    """`IndexStream` hands out a permutation, so an example seeded per BATCH would depend on which
+    batch it landed in — and S11's bitwise-resume property would stop being testable through it."""
+    import torch
+
+    src = R.SyntheticSource(TIERS["perm"], n_examples=64, seed=0)
+    a = src([3, 7, 11])
+    b = src([11, 3, 7])
+    assert torch.equal(a["proof"][0], b["proof"][1])
+    assert torch.equal(a["premise"][2], b["premise"][0])
+
+
+def test_the_synthetic_source_ships_every_field_the_objective_requires():
+    """`scmd.model.objective.encode_batch` names the missing key's ROLE rather than raising a
+    KeyError, and GAP-M3-001's fix is that none of the three masks has a default anywhere in M3."""
+    src = R.SyntheticSource(TIERS["perm"], n_examples=16, seed=0)
+    batch = src([0, 1])
+    for key in ("target", "target_mask", "premise", "premise_len", "premise_mask", "proof"):
+        assert key in batch, key
+    cfg = TIERS["perm"]
+    assert batch["premise"].shape == (2, cfg.k_max, cfg.lp)
+    assert batch["proof"].shape == (2, cfg.ly)
+    # A pointer id must occur, or the pointer half of `[vocab ; K]` never sees a gradient.
+    assert (batch["proof"] >= cfg.vocab_size).any()
+    # `premise_mask` and `premise_len` must agree — a slot marked real with zero tokens pools to the
+    # zero vector and is indistinguishable from padding.
+    assert bool(((batch["premise_len"] > 0) == batch["premise_mask"]).all())
+
+
+# ══ the loop, end to end ═════════════════════════════════════════════════════════════════════════
+@pytest.mark.cpu_int
+def test_a_short_run_logs_every_step_with_a_legal_mfu_and_a_preclip_norm(host, store):
+    """The whole entrypoint on the smallest model there is. Four properties at once, on purpose:
+    every optimizer step produces exactly one row, `mfu <= 1` on all of them (including the epoch's
+    short final step), the logged norm is the pre-clip one, and `loss_by_t` keeps its ten buckets
+    with unsampled ones NULL rather than 0.0."""
+    spec = _spec()
+    assert spec.n_examples % spec.effective_batch != 0, "the short final step must actually occur"
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        runner.fit(spec.steps_per_epoch + 2)      # past at least one epoch boundary
+        rows = list(store.step_rows(runner.run_id))
+    finally:
+        runner.close()
+
+    assert [r.step for r in rows] == list(range(1, spec.steps_per_epoch + 3))
+    assert all(0.0 <= r.mfu <= 1.0 for r in rows)
+    assert all(len(r.loss_by_t) == M.N_T_BUCKETS for r in rows)
+    assert any(v is None for r in rows for v in r.loss_by_t), "an unsampled bucket is NULL, not 0.0"
+    assert all(r.grad_norm_postclip == pytest.approx(min(r.grad_norm_preclip, spec.clip_norm))
+               for r in rows), "the store's clip check, exercised rather than assumed"
+    # The short step is short in TOKENS and still legal in MFU — the two halves of GAP-M5-005.
+    short = [r for r in rows if r.step == spec.steps_per_epoch][0]
+    full = [r for r in rows if r.step == 1][0]
+    assert short.tokens < full.tokens
+    assert short.tokens == (spec.n_examples % spec.effective_batch) * runner.trainer.cfg.tokens_per_example
+
+
+@pytest.mark.cpu_int
+def test_set_epoch_reaches_the_source_before_any_index_is_taken(host, store, monkeypatch):
+    """Ordering rule 1, wired through `IndexStream.on_epoch_start`.
+
+    A sampler that skips it serves the same permutation every epoch and looks like a healthy run
+    with an unusually good training loss. `ScmdDataset` is per-epoch by construction, so the source
+    has to be TOLD; the callback is what guarantees it is told before `take()` hands out an index
+    from the new permutation. The recording source is patched in before construction, because the
+    first thing to check is that epoch 0 is announced too.
+    """
+    seen: list[tuple[str, int]] = []
+
+    class Recording(R.SyntheticSource):
+        def set_epoch(self, epoch: int) -> None:
+            seen.append(("set_epoch", int(epoch)))
+
+        def __call__(self, indices):
+            seen.append(("batch", len(indices)))
+            return super().__call__(indices)
+
+    monkeypatch.setattr(R, "SyntheticSource", Recording)
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        runner.fit(spec.steps_per_epoch + 1)
+    finally:
+        runner.close()
+
+    assert seen[0] == ("set_epoch", 0), "epoch 0 must be announced before the first batch"
+    roll = [i for i, (k, _) in enumerate(seen) if k == "set_epoch"][1]
+    assert seen[roll] == ("set_epoch", 1)
+    assert all(k == "batch" for k, _ in seen[1:roll]), "one roll, at the boundary, and only there"
+    assert seen[roll + 1][0] == "batch", "the new epoch's first index comes after its permutation"
+    # Epoch 0 is `steps_per_epoch - 1` full steps of `accum_steps` micro-batches, then one short
+    # step of a single micro-batch — the boundary `IndexStream` refuses to let a step straddle.
+    assert roll - 1 == (spec.steps_per_epoch - 1) * spec.accum_steps + 1
+
+
+@pytest.mark.cpu_int
+def test_a_nonfinite_step_is_recorded_and_updates_nothing(host, store):
+    """`[S12]`'s "a NaN loss aborts the step WITHOUT updating".
+
+    `Trainer._abort` writes the event through its sink, and `build_runner` gives it none — so this
+    also asserts that `Runner.fit` writes it instead. A silently-skipped step is a hole in the record
+    that looks like a measurement.
+    """
+    import torch
+
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        runner.fit(2)
+        before = [p.detach().clone() for p in runner.trainer.model.parameters()]
+        step_before = runner.trainer.step
+        real = runner.trainer.loss_fn
+
+        def poisoned(model, batch):
+            terms = real(model, batch)
+            return type(terms)(loss_sum=terms.loss_sum * float("nan"), denom=terms.denom,
+                               n_masked=terms.n_masked, bucket_sums=terms.bucket_sums,
+                               bucket_denoms=terms.bucket_denoms)
+
+        runner.trainer.loss_fn = poisoned
+        out = runner.trainer.run_step()
+        assert out.skipped and runner.trainer.step == step_before
+        assert all(torch.equal(a, b) for a, b in zip(before,
+                                                     runner.trainer.model.parameters()))
+        runner.handle.event("nonfinite_step", {"step": out.step, "reason": out.reason})
+        events = store.events(runner.run_id, kind="nonfinite_step")
+    finally:
+        runner.close()
+    assert len(events) == 1 and "non-finite" in json.loads(events[0]["payload_json"])["reason"]
+
+
+@pytest.mark.cpu_int
+def test_resume_restores_the_step_and_rolls_the_index_back_to_it(host, store):
+    """The two halves that must happen together.
+
+    `Trainer.resume` restores tensors, RNG and data position and refuses a drifted config;
+    `store.resume` deletes the INDEX rows above that step. Skip the second and the steps the crashed
+    process logged after its last checkpoint sit in the index beside the ones replacing them — two
+    rows per step, and a `latest()` that reads the abandoned trajectory. The JSONL keeps both, which
+    is the forensic half.
+    """
+    spec = _spec(**{"ckpt.every_steps": 4})
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    run_id = runner.run_id
+    try:
+        runner.fit(10)                     # checkpoints at 4 and 8; 9 and 10 are past the newest
+        assert store.n_steps(run_id) == 10
+    finally:
+        runner.close()
+
+    again = R.build_runner(spec, host, store=store, run_id=run_id, take_lease=False,
+                           supervise=False)
+    try:
+        at = again.resume_latest()
+        assert at == 8 and again.trainer.step == 8
+        assert store.n_steps(run_id) == 8, "the index must be rolled back to the checkpoint"
+        again.fit(2)
+        assert store.n_steps(run_id) == 10
+    finally:
+        again.close()
+
+    # The record keeps the superseded rows: "the run diverged after the crash" stays answerable.
+    recorded = [r for r in M.read_jsonl(store.record_path(run_id)).records if r["kind"] == "step"]
+    assert len(recorded) == 12
+    # Two events, two facts: the store's own `resume` (how many index rows it deleted) and
+    # `checkpoint_loaded` (which stem, and what it hashed to).
+    assert len(store.events(run_id, kind="resume")) == 1
+    loaded = store.events(run_id, kind="checkpoint_loaded")
+    assert len(loaded) == 1 and json.loads(loaded[0]["payload_json"])["step"] == 8
+
+
+@pytest.mark.cpu_int
+def test_a_restart_continues_the_same_run_rather_than_starting_a_second_one(host, store, tmp_path):
+    """`Restart=on-failure` + `--resume --run-id-file`, end to end.
+
+    Without reading the id file back, a restart mints a NEW run id, looks for checkpoints in a NEW
+    empty directory, finds none, and silently begins the 2.4-day run again from step 0 — with the
+    first run's 40 hours still on disk under a different name and nothing anywhere saying so. The
+    guard against reading a STALE id is the store's, not a heuristic: `config_hash` is immutable
+    provenance, so reopening that id under a changed config raises `ProvenanceDrift`.
+    """
+    import argparse
+
+    rid_file = tmp_path / "run" / "pilot40m.run_id"
+    spec = _spec(**{"ckpt.every_steps": 4})
+    first = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        first.fit(8)
+        rid_file.parent.mkdir(parents=True, exist_ok=True)
+        rid_file.write_text(first.run_id + "\n", encoding="utf-8")
+    finally:
+        first.close()
+
+    args = argparse.Namespace(run_id="", resume=True, run_id_file=str(rid_file))
+    assert R._run_id_for(args) == first.run_id
+    assert R._run_id_for(argparse.Namespace(run_id="", resume=False,
+                                            run_id_file=str(rid_file))) == "", (
+        "without --resume a fresh launch must mint a fresh id, or a new experiment silently "
+        "inherits the previous one's identity")
+
+    again = R.build_runner(spec, host, store=store, run_id=R._run_id_for(args), take_lease=False,
+                           supervise=False)
+    try:
+        assert again.run_id == first.run_id
+        assert again.resume_latest() == 8
+        again.fit(2)
+    finally:
+        again.close()
+    assert store.n_steps(first.run_id) == 10
+    assert len(store.runs()) == 1, "a restart must not create a second run row"
+
+
+@pytest.mark.cpu_int
+def test_reopening_a_run_id_under_a_changed_config_is_refused(host, store):
+    """The other half of the clause above: the stale-id hazard is caught by the store, loudly."""
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    run_id = runner.run_id
+    runner.close()
+    moved = _spec(**{"optim.peak_lr": 6e-4})
+    with pytest.raises(M.ProvenanceDrift, match="config_hash"):
+        R.build_runner(moved, host, store=store, run_id=run_id, take_lease=False, supervise=False)
+
+
+@pytest.mark.cpu_int
+def test_resuming_into_a_rebuilt_corpus_is_refused_by_both_layers(host, store, monkeypatch):
+    """Caveat 12 and the config-drift rule, on the axis that is easiest to miss — and it has TWO
+    guards, which is worth knowing because they fire in a surprising order.
+
+    `IndexStream.load_position` catches a corpus whose SIZE moved, through the epoch digest. A corpus
+    rebuilt to the same size with different contents has the same digest, so `corpus_id` carries the
+    difference: it is in `metrics.IMMUTABLE_PROVENANCE`, and it is folded into
+    `TrainConfig.resolved()` which `ckpt.require_same_config` compares.
+
+    The STORE fires first, and that is the better outcome than the one this test was written
+    expecting: `open_run` refuses before the checkpoint is even opened, so the refusal costs nothing
+    and lands before any VRAM is allocated. The checkpoint layer is the second guard and is asserted
+    here directly, because it is the one that protects a resume that bypasses the store.
+    """
+    from scmd.train import ckpt as ckpt_mod
+
+    spec = _spec(**{"ckpt.every_steps": 2})
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    run_id = runner.run_id
+    try:
+        runner.fit(2)
+        assert runner.trainer.cfg.corpus_id.startswith("synthetic:")
+        stored = ckpt_mod.load(ckpt_mod.latest_valid(runner.paths.ckpt)).meta.config_resolved
+        assert stored["corpus_id"] == runner.trainer.cfg.corpus_id, (
+            "the checkpoint must carry the corpus identity, or the second guard has nothing to "
+            "compare")
+    finally:
+        runner.close()
+
+    # The same shard name, the same example count, different bytes -> a different corpus_id.
+    monkeypatch.setattr(R, "shard_identity", lambda cfg, sp: {
+        "corpus_id": "deadbeefdeadbeef", "shard_manifest_sha": "sha1", "n_examples": sp.n_examples})
+
+    # Guard 1, the store, before anything is allocated.
+    with pytest.raises(M.ProvenanceDrift, match="corpus_id"):
+        R.build_runner(spec, host, store=store, run_id=run_id, take_lease=False, supervise=False)
+
+    # Guard 2, the checkpoint, for a resume that never consulted the store.
+    moved = {**stored, "corpus_id": "deadbeefdeadbeef"}
+    with pytest.raises(ckpt_mod.ConfigDrift, match="corpus_id"):
+        ckpt_mod.require_same_config(stored, moved)
+
+
+@pytest.mark.cpu_int
+def test_a_restart_before_the_first_checkpoint_rolls_the_index_to_zero(host, store):
+    """The crash `Restart=on-failure` actually catches, and the one that used to kill the restart.
+
+    A restart fires within seconds, so a crash in the first epoch is a crash BEFORE the first
+    checkpoint: `latest_valid` returns None, the trainer genuinely begins at step 0, and every row
+    the dead process logged is superseded. Without rolling the index to 0 the very next `log_step`
+    hits `AppendOnly` — "step 1 was already logged" — and the restart dies on its first step, in
+    exactly the situation a restart exists for. Found by running the unit's own
+    `--resume --run-id-file` sequence end to end, not by reading it.
+    """
+    spec = _spec(**{"ckpt.every_steps": 10_000})       # far beyond what the first run reaches
+    first = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    run_id = first.run_id
+    try:
+        first.fit(4)
+        assert store.n_steps(run_id) == 4
+    finally:
+        first.close()
+
+    again = R.build_runner(spec, host, store=store, run_id=run_id, take_lease=False,
+                           supervise=False)
+    try:
+        assert again.resume_latest() is None, "there is no checkpoint, and that must be reported"
+        assert store.n_steps(run_id) == 0, "the abandoned rows must leave the INDEX"
+        again.fit(3)                                   # would raise AppendOnly without the rollback
+    finally:
+        again.close()
+
+    assert [r.step for r in store.step_rows(run_id)] == [1, 2, 3]
+    discarded = store.events(run_id, kind="resume_from_scratch")
+    assert len(discarded) == 1
+    assert json.loads(discarded[0]["payload_json"])["steps_discarded"] == 4
+    # ...and the record keeps all seven, which is how "it restarted here" stays answerable.
+    recorded = [r for r in M.read_jsonl(store.record_path(run_id)).records if r["kind"] == "step"]
+    assert len(recorded) == 7
+
+
+@pytest.mark.cpu_int
+def test_the_run_does_not_mark_itself_finished(host, store):
+    """`ExecStopPost=finalize` writes the terminal status. A run that finished itself would make a
+    killed run and a completed one look the same, which is exactly what the unit's clause buys."""
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        with runner.handle:
+            runner.fit(2)
+    finally:
+        runner.close()
+    assert store.run(runner.run_id).status == "running"
+
+
+@pytest.mark.cpu_int
+def test_leaving_the_handle_with_an_exception_records_failed_and_the_exception(host, store):
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        with pytest.raises(ZeroDivisionError):
+            with runner.handle:
+                runner.fit(1)
+                raise ZeroDivisionError("a divergence with a name")
+    finally:
+        runner.close()
+    assert store.run(runner.run_id).status == "failed"
+    assert store.events(runner.run_id, kind="exception")
+
+
+@pytest.mark.cpu_int
+def test_the_start_event_records_the_realised_cpu_affinity_not_the_requested_one(host, store):
+    """`cpuset` is not delegated to node1's user slice, so a pin can fail with no exception. A unit
+    that silently fails to pin is a unit whose throughput figures are not reproducible — so the
+    REALISED set goes into the run's own record, where a report can read it."""
+    spec = _spec(**{"supervise.trainer_cpus": "0-1"})
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        payload = json.loads(store.events(runner.run_id, kind="start")[0]["payload_json"])
+    finally:
+        runner.close()
+    assert payload["cpu_affinity_requested"] == "0-1"
+    assert payload["cpu_affinity"], "an empty realised affinity would mean nothing was recorded"
+    assert payload["n_params"] > 0 and payload["flops_per_example"]["total"] > 0
+    assert payload["spec"]["steps_per_epoch"] == spec.steps_per_epoch
+
+
+@pytest.mark.cpu_int
+def test_the_training_loop_is_the_only_writer_and_it_drains_the_poll(host, store, monkeypatch):
+    """`Runner.fit` calls `Supervisor.pump()` per step — the seam that keeps the store single-writer.
+
+    `MetricStore` has one connection and `sqlite3` enforces `check_same_thread=True`, so the intruder
+    poll cannot write from its own thread. It enqueues; the loop drains. Without the `pump()` call
+    the queue fills silently and the whole intruder record is empty at exactly the hour it is needed.
+
+    The poll is driven by calling `tick()` DIRECTLY rather than by waiting out its interval. Sleeping
+    for a 60 s poll — or racing a shortened one — makes the test's runtime a function of the
+    scheduler, which is how a suite acquires a test that passes on a quiet box and hangs on a busy
+    one. What is under test is the wiring, and the wiring is exercised exactly the same way.
+    """
+    from scmd.train import daemon as D
+
+    monkeypatch.setattr(D, "compute_apps",
+                        lambda idx, **kw: [D.GpuProcess(999_999, "ollama", 8192.0)])
+    # An interval longer than the test can run, so the thread's own timer never fires and the only
+    # poll that happens is the one this test performs.
+    spec = _spec(**{"supervise.heartbeat_s": 0.0, "supervise.intruder_poll_s": 1e9})
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=True)
+    try:
+        assert runner.supervisor is not None and runner.supervisor.watch is not None
+        runner.supervisor.watch.tick()                 # one poll, deterministically
+        assert not runner.supervisor.queue.empty(), "the poll produced nothing to drain"
+        assert store.events(runner.run_id, kind="intruder") == [], (
+            "the poll thread must not reach the store: one connection, check_same_thread=True")
+        runner.fit(1)                                  # the loop's `pump()` is the only writer
+        events = store.events(runner.run_id, kind="intruder")
+    finally:
+        runner.close()
+    assert len(events) == 1, "one row per intruder, and it must have reached the store"
+    assert json.loads(events[0]["payload_json"])["vram_mb"] == 8192.0
+    assert store.run(runner.run_id).heartbeat_at is not None, "the beat rides the loop"
+
+
+# ══ node1 only ═══════════════════════════════════════════════════════════════════════════════════
+@pytest.mark.gpu24
+def test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder(host, store):
+    """`gpu24`, node1. The claim `configs/pilot40m.toml` makes, measured rather than derived.
+
+    §2.3's "VRAM — not binding" is FALSE at `Lp = 80`: P4 measured 21.95 GB of 24 at micro 32. The
+    config cuts to 16 and predicts ~11.45 GB. What has to hold is not the prediction to two decimals
+    but the property it was chosen for — enough headroom that `ollama` waking up is a recorded
+    intruder event rather than an OOM at hour 40.
+    """
+    import torch
+
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert spec.micro_batch == 16
+    src = R.SyntheticSource(TIERS["pilot"], n_examples=spec.effective_batch * 4, seed=0,
+                            device="cuda")
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import build as build_model
+
+    torch.cuda.reset_peak_memory_stats()
+    model = build_model("pilot").cuda()
+    obj = MdlmObjective(p_tac=0.0, seed=0)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-4)
+    for micro in range(spec.accum_steps):
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            terms = obj(model, src(range(micro * spec.micro_batch,
+                                         (micro + 1) * spec.micro_batch)))
+        terms.loss_sum.backward()
+    opt.step()
+    peak_gb = torch.cuda.max_memory_allocated() / 1e9
+    assert peak_gb < 16.0, (
+        f"peak {peak_gb:.2f} GB at micro 16 leaves under 8 GB on a 24 GB card; the config's "
+        "headroom argument does not survive, and the split needs re-deriving")
+
+
+@pytest.mark.gpu24
+def test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band(host, store):
+    """`[S12].mfu_le_one` against a real step on the real card, with the hand-written numerator.
+
+    An MFU above 1 means the FLOP count is wrong, not that the card exceeded its own peak — so this
+    is a check on `flops_per_example`, run where its inputs are real.
+    """
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    spec = R.RunSpec.from_resolved({**spec.resolved, "data": {**spec.resolved["data"],
+                                                             "source": "synthetic",
+                                                             "n_examples": 1024}})
+    runner = R.build_runner(spec, host, store=store, take_lease=True, supervise=False)
+    try:
+        runner.fit(12)
+        rows = list(store.step_rows(runner.run_id))[2:]
+    finally:
+        runner.close()
+    assert rows and all(r.mfu <= 1.0 for r in rows)
+    assert 0.10 < max(r.mfu for r in rows) < 0.90
+    assert all(r.vram_peak_gb is not None and r.vram_peak_gb < 24.0 for r in rows)
+
+
+@pytest.mark.gpu24
+def test_the_logged_grad_norm_series_reads_as_preclip(host, store):
+    """`[S12].grad_norm_is_preclip` through the store's OWN audit — the live instrument the stage's
+    `do_not_proceed_if` names, run against a series this entrypoint produced."""
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    spec = R.RunSpec.from_resolved({**spec.resolved, "data": {**spec.resolved["data"],
+                                                             "source": "synthetic",
+                                                             "n_examples": 4096}})
+    runner = R.build_runner(spec, host, store=store, take_lease=True, supervise=False)
+    try:
+        runner.fit(220)
+        audit = store.grad_norm_is_preclip(runner.run_id, min_steps=200)
+    finally:
+        runner.close()
+    assert audit.verdict == "preclip", audit.reason

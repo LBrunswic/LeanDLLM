@@ -1,0 +1,119 @@
+# The fields every run resolves. A tier file overrides; nothing invents a key.
+#
+# WHY THIS FILE IS ALSO THE SCHEMA
+# `scmd.common.config.apply_overrides` refuses `--set optim.lr_peak=3e-4` against a config whose key
+# is `optim.peak_lr`, because a silently-ignored override produces a 2.4-day run that used the
+# default learning rate while its report claimed otherwise. `scmd.train.run.RunSpec` repeats that
+# refusal one level up and checks every table below key-for-key — an unrecognised key in a committed
+# TOML has no override to typo, so nothing else would ever look at it.
+#
+# WHY `[hardware]` LIVES IN THE CONFIG AND NOT IN THE HOST TOML
+# It is the MFU denominator. §2.2's ratio is a comparison against ONE card's peak, so a run that
+# recorded 0.38 without recording which peak that was against has recorded nothing. Putting it here
+# folds it into `config_hash`, and therefore into every checkpoint's `config_resolved` and into the
+# provenance row — so an MFU can be re-derived from the record alone. `run.py` cross-checks the
+# declared `gpu_name` against the live device and REFUSES a mismatch for a gate run.
+
+schema_version = 2
+
+# ONE seed for the parameter init, the epoch permutation, the corruption draw and the distractor
+# sample. §9's matched comparison wants the two arms to differ in the arm and in nothing else, and
+# per-component seeds are how "and in nothing else" quietly stops being true.
+seed = 0
+
+[run]
+# 'scmd' (bidirectional decoder, §6's `1/t` masked cross-entropy) or 'ar' (§9's matched baseline:
+# THE SAME MODEL with `causal=True`, next-token cross-entropy). `ScmdConfig.matched_ar()` is the only
+# permitted difference, and `scmd.model.objective.require_arm` refuses the other pairing structurally.
+arm = "scmd"
+# The RUN tier. Checked against `config/hosts/<host>.toml`'s `gpu.tiers_allowed` whenever the run
+# will touch CUDA, which is what stops a well-meaning `--tier pilot40m` on the laptop from producing
+# a throughput number that looks comparable with node1's.
+tier = "smoke"
+# The MODEL tier: a key of `scmd.model.scmd.TIERS`. Separate from `run.tier` on purpose — `pilot40m`
+# and `ar40m` are two runs of the SAME architecture, and collapsing the two names would make the
+# matched pair look like two models.
+model_tier = "small"
+epochs = 100
+# 'auto' resolves to cuda when torch sees a card, else cpu. A gate run must land on cuda.
+device = "auto"
+# A gate run refuses a dirty tree and a synthetic corpus. `--gate` sets it; it is here so a tier file
+# that is only ever run as a gate can say so once.
+gate = false
+
+[data]
+# 'shards' reads `$data_root/shards/<shard>`; 'synthetic' draws batches of the right geometry from a
+# seed and touches no `$data_root` at all. Synthetic exists so the whole entrypoint — provenance,
+# lease, supervision, checkpoints, resume — is exercisable on a host with no corpus, and it is
+# REFUSED for a gate run: a gate number that did not come from the corpus is not about the corpus.
+source = "synthetic"
+shard = "corpus_v2"
+tokenizer = "ms16k"
+# Examples per epoch. Declared rather than read from the manifest, so it is inside `config_hash` and
+# therefore inside every checkpoint — and `run.py` CHECKS it against the shard's manifest and
+# refuses a mismatch, so a corpus rebuild is a loud error rather than a silent re-derivation of
+# `steps_per_epoch` halfway through a 100-epoch schedule.
+n_examples = 4096
+
+[optim]
+# §8.1 reaches an effective batch of 64 as 16 x 4; §8.2 as 32 x 2. Every step count is a function of
+# the EFFECTIVE batch alone, so the split is a VRAM decision and moving it moves no schedule.
+micro_batch = 16
+accum_steps = 4
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+clip_norm = 1.0
+# §8.1's `wd = 0.1`, applied to matrices only. The omission §8.1 does not state — no decay on
+# LayerNorm, bias or embeddings — is `scmd.train.loop.param_groups`, recorded there as a deviation.
+weight_decay = 0.1
+ema_decay = 0.999
+
+[objective]
+# §6's probability that one masking step operates on a whole TACTIC rather than on a token.
+# `scmd.model.noise.P_TAC` is 0.5 and this is 0.0, which is a DISCLOSED gap, not a preference:
+# `MdlmObjective` needs per-example `spans` and `scmd.data.dataset.collate` ships none, so a
+# non-zero value raises rather than silently masking token-wise. S5 paid 3.40% of the token budget
+# to make tactic boundaries exact for exactly this feature. GAP-M5-007.
+p_tac = 0.0
+
+[precision]
+# 'bf16' | 'fp32'. bf16 autocast with no GradScaler: bf16 has fp32's exponent range, so the scaler
+# exists to solve a problem (fp16 underflow) this dtype does not have, and a scaler in the loop is
+# one more thing that can silently skip an optimizer step.
+autocast = "bf16"
+
+[hardware]
+# node1's card and its MEASURED dense bf16 peak (§2.1 [m], 161.4 TFLOPS at 8192^2). Not the
+# datasheet number and not a sparsity figure: MFU against a peak the card cannot reach is a ratio
+# that flatters itself. A run on another part must override BOTH keys together.
+gpu_name = "NVIDIA GeForce RTX 4090"
+peak_tflops = 161.4
+
+[ckpt]
+# 0 means "once per epoch", resolved against the realised `steps_per_epoch` rather than written out,
+# so the cadence follows the corpus instead of quoting a superseded 2,848.
+every_steps = 0
+# 20 B/param resident -> 940 MB (pilot) / 2,896 MB (main) per checkpoint, so 16 retained is
+# 15.0 / 46.3 GB against the ~272 GB budget. GAP-M5-002 records the correction from the plan's
+# 16 B/param sizing.
+retain = 16
+
+[supervise]
+heartbeat_s = 60
+# `ollama` listens on 127.0.0.1:11434 and takes VRAM the instant anyone sends it a request. `flock`
+# is advisory and cannot stop it, so DETECTION is the achievable goal: an OOM at hour 40 of 57 with
+# a recorded intruder event is a 30-second diagnosis.
+intruder_poll_s = 60
+# node1's topology: 0-15 are 8 P-cores (HT), 16-31 are 16 E-cores. `cpuset` is NOT delegated to the
+# user slice, so the unit pins the trainer with `taskset` in `ExecStart` and `run.py` records the
+# REALISED affinity in the run's `start` event — a unit that silently fails to pin is a unit whose
+# throughput figures are not reproducible. Empty means "do not pin", which is what a smoke run wants.
+#
+# `loader_cpus` and `loader_workers` are DECLARED AND NOT YET ACTED ON (GAP-M5-011): `Runner` calls
+# the batch source synchronously inside the step, so there is no dataloader and no workers.
+# `scmd.train.daemon.loader_worker_init` is the pinning half, waiting for a prefetcher that should
+# be measured for before it is built.
+trainer_cpus = ""
+loader_cpus = ""
+loader_workers = 0

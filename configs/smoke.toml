@@ -1,0 +1,47 @@
+# The everywhere config: 200 steps, no card, no `$data_root`, no corpus.
+#
+# `plan/P5-train/grounding.md`'s re-derivation line is
+#
+#     python -m scmd.train.run --config configs/smoke.toml --steps 200
+#
+# and its whole value is that it runs on a machine that has nothing. What it exercises is not the
+# model — it is the ENTRYPOINT: provenance assembly, the store's refusals, the GPU lease, the
+# supervisor's threads, the checkpoint cadence, resume from the newest valid stem, and the terminal
+# status `ExecStopPost=finalize` writes. Every one of those is a place a 57-hour run dies, and none
+# of them needs a GPU to be wrong.
+
+include = "base.toml"
+
+[run]
+tier = "smoke"
+model_tier = "small"
+# CPU, explicitly. 'auto' would take the laptop's card whenever one is present and make this the one
+# config whose behaviour depends on which machine typed the command.
+device = "cpu"
+epochs = 2
+
+[data]
+source = "synthetic"
+n_examples = 1024
+
+[optim]
+# 4 x 2 = 8. Small enough that 200 steps is 1.6 epochs, so the epoch roll, the short final step and
+# the `set_epoch`-before-the-iterator ordering all actually happen inside the smoke run.
+micro_batch = 4
+accum_steps = 2
+warmup_steps = 20
+
+[precision]
+# fp32: CPU bf16 autocast is emulated, so it would measure the emulation rather than the loop.
+autocast = "fp32"
+
+[hardware]
+# EMPTY ON PURPOSE. An empty `gpu_name` is this repo's way of saying "the MFU in this run's record
+# is not a §2.2 figure" — `run.py` stamps that into the run's notes and REFUSES `gate = true`, so a
+# smoke number can never be mistaken for a throughput claim. The peak is inherited only because the
+# arithmetic needs a denominator.
+gpu_name = ""
+
+[ckpt]
+every_steps = 64
+retain = 3

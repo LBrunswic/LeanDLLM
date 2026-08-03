@@ -1,0 +1,31 @@
+# ar40m — R4's matched autoregressive arm. THE SAME MODEL, one flag different.
+#
+# THIS FILE OVERRIDES EXACTLY TWO KEYS, AND THAT IS THE POINT.
+# §9's comparison is the claim that two runs differ in the arm and in nothing else. `xue2025anyorder`
+# is the warning: the AR/MDM comparison in the literature is architecturally confounded, so a
+# baseline that differs in width, in batch, in schedule or in corpus measures the confound. Here the
+# baseline is `ScmdConfig.matched_ar()` — `causal = True` on the same decoder, the same parameter
+# count, the same tokenizer, the same shard, the same seed, the same 100 epochs, the same effective
+# batch of 64 and therefore the same 301,400 steps.
+#
+# `scmd.train.run.matched_pair_diff` asserts that mechanically: it returns the fields in which two
+# resolved specs differ, and `tests/unit/test_train_run.py` requires that set to be exactly
+# `{run.arm, run.tier}` for this pair. `run.tier` differs only because it names the run directory and
+# the systemd instance; nothing about the model or the data reads it.
+#
+# THE TWO ARMS CANNOT CO-RESIDE. At 11.45 GB peak each they would fit on paper (22.9 of 24 GB) and
+# they must not: that is 1.1 GB of headroom on a card with a known lazy consumer, and two processes
+# contending for SMs make each other's ms/step meaningless — which is the one number R4's
+# throughput-matching argument needs. `scmd.train.daemon.GpuLease` makes it structural: `flock`
+# LOCK_EX with LOCK_NB, so the second trainer fails immediately and loudly instead of sharing.
+# The arms run SEQUENTIALLY, ~2.4 days each.
+#
+# `muennighoff2023scaling` is why the AR arm's BEST-EPOCH checkpoint is reported beside its
+# epoch-100 one: AR saturation is near 4 epochs, so epoch 100 alone would understate the baseline
+# and flatter C2.
+
+include = "pilot40m.toml"
+
+[run]
+arm = "ar"
+tier = "ar40m"

@@ -1,0 +1,87 @@
+# SCMD training run, one instance per config: `scmd-train@pilot40m`, `scmd-train@ar40m`.
+#
+# INSTALL (node1; `python -m scmd.train.daemon units` prints these):
+#     mkdir -p ~/.config/systemd/user
+#     cp deploy/systemd/scmd-train@.service ~/.config/systemd/user/
+#     cp deploy/systemd/scmd-lean.slice     ~/.config/systemd/user/
+#     systemctl --user daemon-reload
+#     loginctl enable-linger $USER            # node1 has this already; without it a logout kills a
+#                                             # 2.4-day run and the journal says only "stopped"
+#     systemctl --user start scmd-train@pilot40m.service
+#
+# THE TWO ARMS RUN SEQUENTIALLY. Starting `scmd-train@ar40m` while `scmd-train@pilot40m` is up is
+# not prevented here — it is prevented by `flock` inside the trainer, which fails the second one
+# immediately with the first one's run id in the message. A systemd `Conflicts=` would stop the
+# WRONG thing (it would kill the running arm to start the new one).
+
+[Unit]
+Description=SCMD training run (%i)
+Documentation=file://%h/LeanDLLM/plan/P5-train/objective.md
+After=network-online.target
+
+# StartLimit* live in [Unit], not [Service], since systemd v229 — put in [Service] they are parsed
+# as unknown keys and the limit silently does not exist.
+#
+# Three restarts in ten minutes, then stop trying. A 2.4-day run that dies three times in ten
+# minutes is dying for a reason that will not fix itself, and an unbounded restart loop writes one
+# `run` row per attempt while burning the card.
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=simple
+WorkingDirectory=%h/LeanDLLM
+
+# `PYTHONNOUSERSITE=1` is MANDATORY on node1: a conda interpreter puts the user site directory AHEAD
+# of its own site-packages, and the orphaned ~/.local/lib/python3.13 tree from the pre-2026-07-30
+# venv is still on disk. Without this the run can import a torch that belongs to no interpreter.
+Environment=PYTHONNOUSERSITE=1
+Environment=PYTHONUNBUFFERED=1
+# One visible card. The lease excludes other TRAINERS; this stops a stray `cuda:1` from ever being
+# a thing the code could pick on a host that grows a second GPU.
+Environment=CUDA_VISIBLE_DEVICES=0
+
+# `taskset`, NOT `AllowedCPUs=`. `cpu memory pids` are delegated to node1's user slice and `cpuset`
+# is NOT, so `AllowedCPUs=` in a user unit fails silently and the unit's throughput figures stop
+# being reproducible. 0-3 are the P-cores the plan gives the trainer, and `run.py` records the
+# REALISED affinity in the run's `start` event so a pin that did not take is visible in the evidence.
+# The loader half of the split (`supervise.loader_cpus`) is systemd's blind spot — workers are
+# forked after ExecStart — and is not yet wired at all: GAP-M5-011.
+ExecStart=/usr/bin/taskset -c 0-3 %h/miniconda3/envs/scmd/bin/python -m scmd.train.run \
+    --config configs/%i.toml \
+    --resume \
+    --run-id-file %t/scmd/%i.run_id
+
+# THE CLAUSE THAT MAKES A STALE STATUS MEAN SOMETHING. Every stop of this unit writes a terminal
+# status, so `status='running'` on a dead unit is ALWAYS a real anomaly rather than an ambiguity —
+# which is what lets the dashboard's heartbeat-age panel be read as evidence. `-` so a finalize that
+# itself fails cannot turn a clean stop into a failed one. `$SERVICE_RESULT` is read inside, so a
+# signal is recorded as `killed` and a non-zero exit as `failed`; they are different facts.
+ExecStopPost=-%h/miniconda3/envs/scmd/bin/python -m scmd.train.daemon finalize \
+    --run-id-file %t/scmd/%i.run_id
+
+RuntimeDirectory=scmd
+RuntimeDirectoryPreserve=yes
+
+Restart=on-failure
+RestartSec=30
+
+# The trainer must checkpoint before it dies. `--resume` makes a lost tail cheap, but a SIGKILL 90 s
+# into a 940 MB atomic write leaves the `.done` marker absent, which `latest_valid` correctly refuses
+# — costing an epoch rather than the run.
+KillSignal=SIGTERM
+TimeoutStopSec=300
+
+# `cpu memory pids` ARE delegated, so these work where AllowedCPUs= does not. No MemoryMax: the OOM
+# killer taking the trainer is worse than swapping, and 94 GB against a ~36 GB working set means
+# reaching this is already a bug worth seeing rather than surviving.
+MemoryHigh=64G
+# NO `Nice=-5`. A `--user` unit cannot lower its own nice level without CAP_SYS_NICE, so systemd
+# either refuses the unit or logs a permission error and carries on unpinned depending on version —
+# and a directive that sometimes silently does nothing is the same defect as `AllowedCPUs=` here.
+# The trainer already owns cores 0-3 exclusively by `taskset`, which is the property that mattered.
+IOSchedulingClass=best-effort
+IOSchedulingPriority=2
+
+[Install]
+WantedBy=default.target

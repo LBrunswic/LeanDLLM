@@ -1,0 +1,58 @@
+# main-150M — the 2.4-day run. 144.8M params, ms32k, 100 epochs.
+#
+# **DO NOT START THIS RUN UNTIL R4 HAS PASSED.** `pilot40m` must beat `ar40m` on verified pass@1
+# first; everything else is downstream of that gate, and this config exists so the gate has
+# something concrete to unlock rather than so it can be run early.
+#
+# EVERY THROUGHPUT FIGURE FOR THIS TIER IS PENDING. §5.4's main-150M row — 181.1 ms per micro-batch,
+# 41.9 epochs/day, 13.8 GB peak, 2.39 days — was measured at `Lp = 32`, an encoder of 2,176 tokens
+# per example. The shipped geometry is `Lt + K x Lp = 128 + 64 x 80 = 5,248`, and the pilot's
+# re-measurement at that geometry came back 2.52x the published ms/step (341.9 against 135.7) and
+# 1.88x the published peak VRAM (21.95 against 11.7) at micro 32. Applying either ratio to this tier
+# would be a derived figure dressed as a measured one, so this file carries the plan's split and
+# refuses to predict: P4 must re-measure at `main` before the numbers below mean anything.
+#
+# The micro-batch is §8.1's 16, which is also what the pilot moved to — see `pilot40m.toml` for that
+# arithmetic. At 144.8M params the resident cost is 20 B/param = 2.90 GB, so the activation budget
+# on a 24 GB card is 21.1 GB and the same halving argument applies with less slack, not more.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "main150m"
+model_tier = "main"
+device = "auto"
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v2"
+# §8.1 pairs the main run with ms32k. `V + K_MAX = 32,832` still fits uint16, which
+# `ShardGeometry.check` asserts — the shard's own arrays depend on it.
+tokenizer = "ms32k"
+n_examples = 192836
+
+[optim]
+micro_batch = 16
+accum_steps = 4
+warmup_steps = 2000
+
+[precision]
+autocast = "bf16"
+
+[hardware]
+gpu_name = "NVIDIA GeForce RTX 4090"
+peak_tflops = 161.4
+
+[ckpt]
+# 2,896 MB each at 20 B/param, 16 retained = 46.3 GB.
+every_steps = 0
+retain = 16
+
+[supervise]
+heartbeat_s = 60
+intruder_poll_s = 60
+trainer_cpus = "0-3"
+loader_cpus = "4-11"
+loader_workers = 6

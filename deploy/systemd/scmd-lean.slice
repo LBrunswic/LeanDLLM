@@ -1,0 +1,28 @@
+# The cgroup the Lean REPL pool lives in, so a REPL leak throttles ITSELF.
+#
+# WHY A SLICE AND NOT A SERVICE. There is no REPL daemon to run — `scmd.lean.pool` is a library that
+# a measurement pass starts and stops. Shipping a `.service` whose `ExecStart` names no program
+# would be a unit that cannot be started, so what is shipped is the cgroup, and any Lean work joins
+# it explicitly:
+#
+#     systemd-run --user --slice=scmd-lean.slice --scope -- \
+#       taskset -c 16-31 ~/miniconda3/envs/scmd/bin/python -m scmd.lean.cli <pass>
+#
+# WHY 32G. `plan/P5-train/objective.md` sizes the pool at 8 sessions on the E-cores with
+# MemoryHigh=32G. `MemoryHigh` throttles and reclaims; it does not kill. That is the whole point: a
+# REPL pass that starts leaking is slowed inside its own cgroup instead of evicting a trainer that
+# is 40 hours into a 57-hour run. S2 measured what the alternative looks like — sixteen concurrent
+# heavy files reached 71 GB of 94 and blew every budget — and S3 measured the same failure from the
+# other side, where per-target context elaboration took node1 from 90 GB available to 2.
+#
+# NO `AllowedCPUs=`. `cpuset` is not delegated to node1's user slice; the E-core pinning is
+# `taskset -c 16-31` in the command above, and pinning done any other way silently does not happen.
+
+[Unit]
+Description=SCMD Lean REPL pool (memory-throttled, E-cores)
+Documentation=file://%h/LeanDLLM/plan/P5-train/caveats.md
+
+[Slice]
+MemoryHigh=32G
+CPUWeight=50
+IOWeight=50

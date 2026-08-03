@@ -1,0 +1,32 @@
+# The `tiny` tier: the smoke run, on the card.
+#
+# `tiny` is the ONLY tier both hosts allow (`config/hosts/*.toml`, `gpu.tiers_allowed`), which is
+# what makes it the right shape for a CUDA smoke: the lease, the intruder poll, autocast, the
+# `vram_peak_gb` column and the MFU arithmetic all run against a real device, and none of the
+# resulting numbers is comparable across hosts or claimed to be.
+
+include = "base.toml"
+
+[run]
+tier = "tiny"
+model_tier = "small"
+device = "auto"
+epochs = 4
+
+[data]
+source = "synthetic"
+n_examples = 4096
+
+[optim]
+micro_batch = 8
+accum_steps = 4
+warmup_steps = 50
+
+[hardware]
+# Left empty for the same reason as `smoke.toml`: `tiny` runs on either card, so no single peak is
+# the right denominator and the record must say so rather than pick one.
+gpu_name = ""
+
+[ckpt]
+every_steps = 128
+retain = 3

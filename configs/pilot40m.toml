@@ -1,0 +1,91 @@
+# pilot-40M — R4's SCMD arm. 47.0M params, corpus_v2, 100 epochs.
+#
+# THE MICRO-BATCH IS 16, AND THAT IS A CHANGE FROM THE PLAN. THE ARITHMETIC:
+#
+# P4 measured on node1 (2026-08-02): at micro-batch 32 the pilot peaks at **21.95 GB of 24** and runs
+# **341.9 ms per micro-batch**. Those figures are per MICRO-batch, not per optimizer step, and that
+# is not an assumption — it is the only reading under which the other two headline numbers hold:
+#
+#     3,014 steps/epoch x 2 micro/step x 0.3419 s = 2,060.9 s/epoch
+#     86,400 / 2,060.9                            =    41.92 epochs/day   (reported: 41.9)
+#     100 x 2,060.9 s                             =     2.385 days        (reported: 2.39)
+#
+# §5.4's own table uses the same unit, which is what pins it: 2,848 x 4 x 0.1811 s = 2,063 s/epoch =
+# 41.9 epochs/day for main-150M at §8.1's 16x4, and 2,848 x 2 x 0.1357 s = 773 s/epoch = 111.8
+# epochs/day = 21.5 h for pilot-40M at §8.2's 32x2. Both reproduce §5.4's published pairs exactly.
+#
+# **§2.3's "VRAM — not binding" is FALSE at `Lp = 80`.** 21.95 of 24 GB leaves 2.05 GB, which is 8.5%
+# — and the one thing this project KNOWS about node1's card is that `ollama` is a lazy consumer that
+# takes several GB the instant anyone sends it a request, which `flock` cannot prevent and the
+# intruder poll can only record. A 57-hour run with 8.5% headroom is a run that dies at hour 40 for a
+# reason that was foreseeable.
+#
+# So the split moves to §8.1's **16 x 4**. Resident weights + Adam moments + the float64 EMA shadow
+# is 20 B/param = 0.94 GB at 47.0M, so activations are 21.95 - 0.94 = 21.01 GB at micro 32 — and
+# activations are LINEAR in the micro-batch, because attention is quadratic in the SEQUENCE and the
+# sequence does not move. At micro 16:
+#
+#     activations  21.01 / 2  = 10.51 GB
+#     peak         0.94 + 10.51 = 11.45 GB  =  47.7% of 24 GB, 12.55 GB of headroom
+#
+# and the wall-clock does not move, because the EFFECTIVE batch does not move: the same 64 examples
+# cross the same kernels per optimizer step, so 3,014 x 4 x ~171 ms is the same ~2,061 s/epoch. What
+# it costs is twice the kernel launches for the same FLOPs — a few per cent, PENDING measurement in
+# the `gpu24` tier, recorded as GAP-M5-006 rather than asserted here.
+#
+# Neither `steps_per_epoch` (3,014) nor `total_steps` (301,400) changes, because both are functions
+# of the effective batch alone.
+
+include = "base.toml"
+
+[run]
+arm = "scmd"
+tier = "pilot40m"
+model_tier = "pilot"
+device = "auto"
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v2"
+# §8.2 pairs the pilot with ms16k.
+tokenizer = "ms16k"
+# `shard.n_examples` in `reports/S8b-M2-dataset.json`, `corpus_id 9831f3a0501bc66a`. `run.py` reads
+# the shard's own manifest and REFUSES a mismatch, so a rebuild cannot silently re-derive the
+# schedule underneath a run in progress. ceil(192,836 / 64) = 3,014 steps/epoch; x 100 = 301,400.
+# `[S11.thresholds]`'s 2,848 / 284,800 describe §3.2's v1 source-regex count of 182,250 and are
+# superseded — disclosed, not moved: GAP-M5-001.
+n_examples = 192836
+
+[optim]
+micro_batch = 16
+accum_steps = 4
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+
+[precision]
+autocast = "bf16"
+
+[hardware]
+gpu_name = "NVIDIA GeForce RTX 4090"
+peak_tflops = 161.4
+
+[ckpt]
+# One per epoch: 0 resolves against the realised `steps_per_epoch`, so the cadence follows the
+# corpus. 940 MB each, 16 retained = 15.0 GB.
+every_steps = 0
+retain = 16
+
+[supervise]
+heartbeat_s = 60
+intruder_poll_s = 60
+# The unit pins the trainer with `taskset -c 0-3` in `ExecStart` (`cpuset` is NOT delegated to
+# node1's user slice, so `AllowedCPUs=` silently fails), and `run.py` records the realised affinity
+# in the run's `start` event so a failed pin is visible in the evidence rather than only in a log.
+# The loader half of the plan's split — 6 workers on P-cores 4-11, leaving 12-15 for the next-epoch
+# index builder and the whole E-core half to `scmd-lean.slice` — is declared here and NOT YET WIRED:
+# GAP-M5-011, which asks for the measurement before the prefetcher.
+trainer_cpus = "0-3"
+loader_cpus = "4-11"
+loader_workers = 6

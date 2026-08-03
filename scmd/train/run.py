@@ -1,0 +1,1136 @@
+"""S12's run entrypoint: one process, one card, one record — and a number that names its commit.
+
+WHAT THIS FILE IS DEFENDING, IN ONE SENTENCE
+────────────────────────────────────────────
+R4's whole value is *attributability* — "the AR baseline saw the same data, on the same card, from
+this commit" — and every one of those clauses is a field that has to be captured at the moment the
+run starts, because none of them can be reconstructed afterwards from a loss curve.
+
+So this file is mostly refusals. It refuses a gate run from a dirty tree (`metrics.open_run`), a gate
+run on a synthetic corpus, a gate run whose declared card is not the card underneath it, a run on a
+tier this host is not allowed to claim, a config key nobody reads, and a second trainer on the one
+GPU. What is left over is a training loop, and `scmd.train.loop.Trainer` already is that.
+
+THE LOOP IS COMPOSED WITH, NOT SUBCLASSED — AND `sink=None` IS THE REASON
+────────────────────────────────────────────────────────────────────────
+`Trainer` accepts a metric sink and logs each step itself, using a CONSTANT `flops_per_step`. That
+constant is wrong on the last step of every epoch, and not harmlessly: `IndexStream` stops at the
+epoch boundary, so with 192,836 examples and an effective batch of 64 the final step of each epoch
+carries **4 examples, not 64**, in roughly 4/64 of the wall time. A constant numerator over a short
+denominator reports `mfu ≈ 6`, and `metrics.mfu` RAISES above 1.0 — so a 100-epoch run wired that way
+dies at step 3,014 with an exception about the FLOP count.
+
+This module therefore passes `sink=None` and builds the `StepRow` itself from the returned
+`StepOutcome`, scaling the hand-written FLOP count by the examples the step actually carried. Three
+things follow, and all three are why this is the right seam rather than a workaround: the MFU becomes
+*correct* rather than merely non-raising; `vram_peak_gb` (which §5.4 needs and `Trainer` never fills)
+gets logged; and the non-finite-step event survives, because `Trainer._abort` would have written it
+through the sink this file declines to give it. The defect itself is recorded as GAP-M5-005 rather
+than papered over, since the next caller to pass `sink=` will meet it.
+
+THE FLOP COUNT IS HAND-WRITTEN, TERM BY TERM, BECAUSE §2.2 ASKS FOR THAT
+───────────────────────────────────────────────────────────────────────
+`plan/P5-train/gates.md`: "MFU is checked against a hand-written FLOP count, not against a library's
+estimate", and the reason is that a profiler's estimate is a second implementation which can be wrong
+in the same direction as the first. `flops_per_example` names six terms and each is arithmetic
+anybody can check against `ScmdConfig`; `tests/unit/test_train_run.py` recomputes the total a second
+way, from parameter counts and sequence lengths, and the two must agree.
+
+One term is worth reading twice. §5.1 folds premises into the batch — `(B, K, Lp) -> (B·K, Lp)` —
+so the encoder's self-attention is quadratic in `Lp` **per slot**, not in `Lt + K·Lp`. That is
+`4·d·(Lt² + K·Lp²) = 3.5 GFLOP` against the `4·d·(Lt + K·Lp)² = 226 GFLOP` the naive reading gives:
+a 65× difference on the term, and 2.1× on the whole forward pass. Permutation invariance is not
+merely free here — it is what makes the geometry affordable at all.
+
+`Lp = 80` COSTS 2.5× AND THE CONFIG COMMENTS CARRY THE ARITHMETIC
+────────────────────────────────────────────────────────────────
+§5.4's throughput table was measured at `Lp = 32`, an encoder of 2,176 tokens per example; the
+shipped geometry is `Lt + K·Lp = 5,248`. P4 re-measured the pilot at 341.9 ms per micro-batch of 32
+and a peak of **21.95 GB of 24**, which is 8.5% headroom on a card with a known lazy consumer — so
+`configs/pilot40m.toml` moves the split to §8.1's 16×4 and shows its working. Nothing in that changes
+a step count, because every step count is a function of the EFFECTIVE batch alone.
+
+WHAT `run_id` HAS TO CARRY, AND WHY IT IS MINTED HERE
+────────────────────────────────────────────────────
+`<tier>-<arm>-<stamp>-<git8>-<cfg8>`. Both hashes are in the name because two runs differing only in
+a hyperparameter must be distinguishable in `ls`, in `git tag` and in a directory listing at hour 40
+— and because the systemd unit writes it to a file that `ExecStopPost=finalize` reads back, so the
+terminal status lands on the run that actually died rather than on the newest one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import os
+import socket
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final, Mapping, Sequence
+
+from scmd.common import config as config_mod
+from scmd.common.ids import git_dirty, git_sha, run_id as make_run_id, sha256_file, sha256_obj
+from scmd.common.ids import tokenizer_id as tokenizer_id_of
+from scmd.common.paths import HostConfig, load_host_config, repo_root
+from scmd.train import daemon as daemon_mod
+from scmd.train import metrics as metrics_mod
+
+#: The arms §9 compares. Anything else is a typo, and a typo here reaches the `comparison` table.
+ARMS: Final[tuple[str, ...]] = ("scmd", "ar")
+
+#: Every table a config may declare, and every key inside it. `RunSpec.from_resolved` refuses a key
+#: that is not here — an unrecognised key in a committed TOML has no override to typo, so nothing
+#: else in the pipeline would ever look at it and its author would never learn that.
+_SCHEMA: Final[dict[str, tuple[str, ...]]] = {
+    "run": ("arm", "tier", "model_tier", "epochs", "device", "gate"),
+    "data": ("source", "shard", "tokenizer", "n_examples"),
+    "optim": ("micro_batch", "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm",
+              "weight_decay", "ema_decay"),
+    "objective": ("p_tac",),
+    "precision": ("autocast",),
+    "hardware": ("gpu_name", "peak_tflops"),
+    "ckpt": ("every_steps", "retain"),
+    "supervise": ("heartbeat_s", "intruder_poll_s", "trainer_cpus", "loader_cpus",
+                  "loader_workers"),
+}
+_TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
+
+SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
+AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
+
+#: The fields that must be EQUAL between §9's two arms. `run.arm` and `run.tier` are the permitted
+#: difference; everything else being equal is what "matched" means, and `xue2025anyorder` is the
+#: warning that the AR/MDM comparisons in the literature are architecturally confounded.
+MATCHED_FIELDS: Final[tuple[str, ...]] = (
+    "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "micro_batch",
+    "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
+    "autocast",
+)
+
+
+class RunError(RuntimeError):
+    """Every refusal in this module. Raised before anything is allocated, wherever possible."""
+
+
+# ══ the hand-written FLOP count ══════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class FlopCount:
+    """Forward FLOPs for ONE example, term by term, plus the backward multiple.
+
+    Six named terms rather than one number, because `[S12].mfu_le_one` is a check on this arithmetic
+    and a check on a single opaque total tells whoever fails it nothing about which half is wrong.
+    Every matmul is counted as `2·M·N·K` FLOPs; the backward pass is `2×` the forward, which is the
+    standard accounting (one gradient-wrt-input matmul and one gradient-wrt-weight matmul per
+    forward matmul) and is a PARAMETER here so a report can state which convention it used.
+
+    **Rematerialisation is excluded by definition** (`chowdhery2022palm` §5, quoted in
+    `metrics.mfu`). If activation checkpointing is ever switched on, its recompute must not enter
+    this count, or the number stops being comparable with §2.2's table and with PaLM's own 46.2%.
+    """
+
+    #: `2 · 12d² · (Lt + K·Lp) · n_enc` — qkv+out (8d²/pos) and the MLP (16d²/pos), i.e. twice the
+    #: 12d² parameters per encoder layer that `ScmdConfig.expected_params` counts.
+    enc_proj: float
+    #: `4·d·(Lt² + K·Lp²)·n_enc`. THE TERM TO READ TWICE: §5.1 runs the encoder on each slot alone,
+    #: so this is quadratic in `Lp` per slot, not in `Lt + K·Lp`.
+    enc_attn: float
+    #: `2·(14d²·Ly + 2d²·(Lt + K·Lp))·n_dec` — self qkvo (4d²) + cross q,o (2d²) + MLP (8d²) at the
+    #: `Ly` decoder positions, and cross k,v (2d²) at every memory position.
+    dec_proj: float
+    #: `4·Ly²·d·n_dec`. Counted DENSE for both arms: a causal kernel may do half of it, but the term
+    #: is 0.8% of the forward pass and one accounting rule for two arms beats two rules for one.
+    dec_self_attn: float
+    #: `4·Ly·(Lt + K·Lp)·d·n_dec` — every proof position attends to every premise token, which is
+    #: §5.3's "the only route to the right slot is through the type", priced.
+    dec_cross_attn: float
+    #: Tied vocab logits `2·d·V·Ly`, `PointerHead`'s three `d×d` (`ptr_q`/`ptr_in` at `Ly`, `ptr_k`
+    #: at `K`) and the bilinear `2·Ly·K·d`.
+    out_head: float
+    backward_multiple: float = 2.0
+
+    @property
+    def forward(self) -> float:
+        return (self.enc_proj + self.enc_attn + self.dec_proj + self.dec_self_attn
+                + self.dec_cross_attn + self.out_head)
+
+    @property
+    def total(self) -> float:
+        """Forward + backward, per example. The numerator §2.2's ratio is built from."""
+        return self.forward * (1.0 + self.backward_multiple)
+
+    def as_dict(self) -> dict[str, Any]:
+        d = {k: float(v) for k, v in dataclasses.asdict(self).items()}
+        d["forward"] = self.forward
+        d["total"] = self.total
+        return d
+
+
+def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
+    """`ScmdConfig` -> the six terms. Pure arithmetic; imports nothing and allocates nothing."""
+    d = int(cfg.d)
+    dd = d * d
+    lt, ly, lp, k = int(cfg.lt), int(cfg.ly), int(cfg.lp), int(cfg.k_max)
+    mem = lt + k * lp
+    n_enc, n_dec = int(cfg.n_enc), int(cfg.n_dec)
+    v = int(cfg.vocab_size)
+    return FlopCount(
+        enc_proj=2.0 * 12 * dd * mem * n_enc,
+        enc_attn=4.0 * d * (lt * lt + k * lp * lp) * n_enc,
+        dec_proj=2.0 * (14 * dd * ly + 2 * dd * mem) * n_dec,
+        dec_self_attn=4.0 * ly * ly * d * n_dec,
+        dec_cross_attn=4.0 * ly * mem * d * n_dec,
+        out_head=2.0 * d * v * ly + 2.0 * dd * (2 * ly + k) + 2.0 * ly * k * d,
+        backward_multiple=float(backward_multiple),
+    )
+
+
+# ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
+def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str]) -> None:
+    unknown = sorted(set(got) - set(allowed))
+    if unknown:
+        raise RunError(
+            f"config table [{where}] has key(s) {unknown} that nothing reads (known: "
+            f"{sorted(allowed)}). Refusing rather than ignoring: an override typo is caught by "
+            "`apply_overrides`, but a key misspelled in the TOML itself has no override to catch "
+            "and would silently do nothing for the whole run.")
+    missing = sorted(set(allowed) - set(got))
+    if missing:
+        raise RunError(f"config table [{where}] is missing {missing}; `configs/base.toml` declares "
+                       "every field and a tier file overrides — it does not subset.")
+
+
+@dataclass(frozen=True)
+class RunSpec:
+    """One resolved run. Frozen, hashable through `resolved`, and the source of every derived count.
+
+    `resolved` is kept whole rather than reduced to these fields: it is what `config_hash` hashes,
+    what goes into every checkpoint's `config_resolved`, and what a reproduction reads — so it must
+    contain the comments' worth of settings even where this dataclass does not surface them.
+    """
+
+    seed: int
+    arm: str
+    tier: str
+    model_tier: str
+    epochs: int
+    device: str
+    gate: bool
+    source: str
+    shard: str
+    tokenizer: str
+    n_examples: int
+    micro_batch: int
+    accum_steps: int
+    peak_lr: float
+    floor_lr: float
+    warmup_steps: int
+    clip_norm: float
+    weight_decay: float
+    ema_decay: float
+    p_tac: float
+    autocast: str
+    gpu_name: str
+    peak_tflops: float
+    ckpt_every_steps: int
+    ckpt_retain: int
+    heartbeat_s: float
+    intruder_poll_s: float
+    trainer_cpus: str
+    loader_cpus: str
+    loader_workers: int
+    resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
+
+    # ── parsing ──────────────────────────────────────────────────────────────────────────────────
+    @staticmethod
+    def from_resolved(cfg: Mapping[str, Any]) -> RunSpec:
+        unknown_top = sorted(set(cfg) - set(_TOP_LEVEL) - set(_SCHEMA))
+        if unknown_top:
+            raise RunError(f"config has top-level key(s) {unknown_top} that nothing reads "
+                           f"(known: {sorted((*_TOP_LEVEL, *_SCHEMA))})")
+        for table, keys in _SCHEMA.items():
+            if table not in cfg:
+                raise RunError(f"config has no [{table}] table; `configs/base.toml` declares it")
+            _require_exact(table, cfg[table], keys)
+        r, dat, opt = cfg["run"], cfg["data"], cfg["optim"]
+        spec = RunSpec(
+            seed=int(cfg["seed"]), arm=str(r["arm"]), tier=str(r["tier"]),
+            model_tier=str(r["model_tier"]), epochs=int(r["epochs"]), device=str(r["device"]),
+            gate=bool(r["gate"]), source=str(dat["source"]), shard=str(dat["shard"]),
+            tokenizer=str(dat["tokenizer"]), n_examples=int(dat["n_examples"]),
+            micro_batch=int(opt["micro_batch"]), accum_steps=int(opt["accum_steps"]),
+            peak_lr=float(opt["peak_lr"]), floor_lr=float(opt["floor_lr"]),
+            warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
+            weight_decay=float(opt["weight_decay"]), ema_decay=float(opt["ema_decay"]),
+            p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
+            gpu_name=str(cfg["hardware"]["gpu_name"]),
+            peak_tflops=float(cfg["hardware"]["peak_tflops"]),
+            ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
+            heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
+            intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
+            trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
+            loader_cpus=str(cfg["supervise"]["loader_cpus"]),
+            loader_workers=int(cfg["supervise"]["loader_workers"]),
+            resolved=dict(cfg))
+        spec.check()
+        return spec
+
+    @staticmethod
+    def load(path: str | Path, overrides: Sequence[str] = ()) -> RunSpec:
+        return RunSpec.from_resolved(config_mod.resolve(path, overrides))
+
+    def check(self) -> None:
+        if self.arm not in ARMS:
+            raise RunError(f"run.arm {self.arm!r} must be one of {ARMS}; §9 has two arms and a "
+                           "third name would reach the comparison table as a third experiment")
+        if self.source not in SOURCES:
+            raise RunError(f"data.source {self.source!r} must be one of {SOURCES}")
+        if self.autocast not in AUTOCASTS:
+            raise RunError(f"precision.autocast {self.autocast!r} must be one of {AUTOCASTS}")
+        if self.micro_batch <= 0 or self.accum_steps <= 0 or self.n_examples <= 0:
+            raise RunError("optim.micro_batch, optim.accum_steps and data.n_examples must all be "
+                           "positive")
+        if self.peak_tflops <= 0:
+            raise RunError("hardware.peak_tflops must be positive: it is the MFU denominator")
+        if not 0.0 <= self.p_tac <= 1.0:
+            raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
+        if self.warmup_steps >= self.total_steps:
+            raise RunError(
+                f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
+                f"({self.total_steps} steps), so the cosine never runs and the floor is never "
+                "reached")
+        self.check_gate(self.gate)
+
+    def check_gate(self, gate: bool) -> None:
+        """The R4-grade refusals, as a function of the EFFECTIVE gate flag.
+
+        Separate from `check()` because the flag has two sources — `[run].gate` in the file and
+        `--gate` on the command line — and only the first is inside the spec. Folding `--gate` into
+        the resolved config instead would move `config_hash`, which would make the same file hash
+        differently depending on how it was launched; calling this again from `build_runner` with
+        `gate or spec.gate` keeps the hash a property of the config and the refusal a property of
+        the run. `metrics.open_run(gate=True)` is the third refusal (a dirty tree) and lives there
+        because the store is what has to be able to say a row was gate-grade.
+        """
+        if not gate:
+            return
+        if self.source != "shards":
+            raise RunError(
+                f"a gate run may not use data.source={self.source!r}. A number produced from "
+                "synthetic batches is a number about this file, not about corpus_v2.")
+        if not self.gpu_name:
+            raise RunError(
+                "a gate run must declare hardware.gpu_name. An empty name is this repo's way of "
+                "saying 'the MFU here is not a §2.2 figure', which a gate run may not say.")
+
+    # ── derived ──────────────────────────────────────────────────────────────────────────────────
+    @property
+    def effective_batch(self) -> int:
+        return self.micro_batch * self.accum_steps
+
+    @property
+    def steps_per_epoch(self) -> int:
+        from scmd.train.loop import steps_per_epoch as _spe
+        return _spe(self.n_examples, self.effective_batch)
+
+    @property
+    def total_steps(self) -> int:
+        return self.steps_per_epoch * self.epochs
+
+    @property
+    def ckpt_interval(self) -> int:
+        """`ckpt.every_steps`, with 0 meaning "once per epoch" resolved against the REALISED count.
+
+        Written as a rule rather than as a number so the cadence follows the corpus: a literal 2,848
+        in a config would still be there after `corpus_v2` moved the epoch to 3,014.
+        """
+        return self.ckpt_every_steps if self.ckpt_every_steps > 0 else self.steps_per_epoch
+
+    @property
+    def peak_flops(self) -> float:
+        return self.peak_tflops * 1e12
+
+    def config_hash(self) -> str:
+        return config_mod.hash_of(self.resolved)
+
+    def train_config(self, *, tokens_per_example: int, corpus_id: str = "") -> Any:
+        """The loop's frozen config. `corpus_id` is passed IN rather than read off the spec.
+
+        It is not a config field — it is the identity of the bytes the config points at — but it must
+        end up inside `TrainConfig.resolved()`, because that is what `ckpt.require_same_config`
+        compares on resume. Without it, resuming into a rebuilt corpus is a valid-looking run whose
+        loss curve describes a trajectory that never happened; with it, it is a hard error with a
+        diff. (`IndexStream.load_position` catches a changed `n_examples` through the epoch digest;
+        this catches a corpus rebuilt to the SAME size.)
+        """
+        from scmd.train.loop import TrainConfig
+        return TrainConfig(
+            n_examples=self.n_examples, micro_batch=self.micro_batch,
+            accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
+            peak_lr=self.peak_lr, floor_lr=self.floor_lr, warmup_steps=self.warmup_steps,
+            clip_norm=self.clip_norm, weight_decay=self.weight_decay, ema_decay=self.ema_decay,
+            tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
+            tier=self.tier)
+
+    def as_dict(self) -> dict[str, Any]:
+        d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
+        d.update(effective_batch=self.effective_batch, steps_per_epoch=self.steps_per_epoch,
+                 total_steps=self.total_steps, ckpt_interval=self.ckpt_interval,
+                 config_hash=self.config_hash())
+        return d
+
+
+def matched_pair_diff(a: RunSpec, b: RunSpec) -> dict[str, tuple[Any, Any]]:
+    """The `MATCHED_FIELDS` in which two specs differ. `{}` is what §9's comparison requires.
+
+    A function rather than a comment because "matched" is the load-bearing word in R4's claim, and
+    `tests/unit/test_train_run.py` asserts it over the two shipped configs. S16 should call it again
+    against the two runs that actually happened, since a `--set` on the command line can unmatch a
+    pair that the committed files match.
+    """
+    out: dict[str, tuple[Any, Any]] = {}
+    for f in MATCHED_FIELDS:
+        x, y = getattr(a, f), getattr(b, f)
+        if x != y:
+            out[f] = (x, y)
+    return out
+
+
+# ══ where a run lives ════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class RunPaths:
+    root: Path
+
+    @property
+    def ckpt(self) -> Path:
+        return self.root / "ckpt"
+
+    @property
+    def run_id_file(self) -> Path:
+        return self.root / "run_id"
+
+    def ensure(self) -> RunPaths:
+        self.ckpt.mkdir(parents=True, exist_ok=True)
+        return self
+
+
+def resolve_device(spec: RunSpec) -> str:
+    if spec.device != "auto":
+        return spec.device
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def check_host_allows(spec: RunSpec, cfg: HostConfig, device: str) -> None:
+    """A tier this host may not claim is a hard error — but only once CUDA is in play.
+
+    `config/hosts/hyperlolipop.toml` allows `tiny` and nothing else, with the reason written into the
+    file: pilot-40M's peak would *fit* in 16 GB, and a peak-VRAM assertion measured on a 16 GB laptop
+    part at a 150 W cap is not the assertion §2.2 makes. A CPU run is exempt because it claims
+    nothing about a card.
+    """
+    if device != "cuda":
+        return
+    allowed = tuple(cfg.gpu.tiers_allowed)
+    if spec.tier not in allowed:
+        raise RunError(
+            f"host {cfg.name} does not allow tier {spec.tier!r} on its GPU (allowed: {allowed}, "
+            f"from {cfg.source}). This is not a capability limit — it is what stops a run here from "
+            "producing a throughput or peak-VRAM number that looks comparable with node1's.")
+
+
+def check_declared_card(spec: RunSpec, device: str) -> dict[str, Any]:
+    """Compare `hardware.gpu_name` with the card underneath. Refused for a gate run, recorded always.
+
+    MFU is a ratio against ONE card's peak. Computing it against another card's is not an
+    approximation — it is a different quantity with the same name, and the only place that error can
+    be caught is here, before 2.4 days of it are written into a report.
+    """
+    out: dict[str, Any] = {"declared": spec.gpu_name, "device": device, "found": ""}
+    if device != "cuda":
+        out["note"] = ("no CUDA device: the MFU in this record is arithmetic about a model, not a "
+                       "measurement of a card")
+        if spec.gate:
+            raise RunError("a gate run must be on cuda; §5.4's figures are about node1's card")
+        return out
+    import torch
+    # Index 0 is right because the unit sets `CUDA_VISIBLE_DEVICES=0`: torch's ordinals are relative
+    # to that, so `cfg.gpu.index` selects which physical card is visible and torch always sees it
+    # as 0. Reading `cfg.gpu.index` here instead would be an out-of-range index the moment the unit
+    # does its job.
+    found = torch.cuda.get_device_properties(0).name
+    out["found"] = found
+    if spec.gpu_name and found != spec.gpu_name:
+        msg = (f"hardware.gpu_name is {spec.gpu_name!r} and the device is {found!r}. "
+               f"hardware.peak_tflops = {spec.peak_tflops} belongs to the declared card, so every "
+               "MFU this run logs would be a ratio against the wrong denominator.")
+        if spec.gate:
+            raise RunError(msg)
+        out["warning"] = msg
+    if not spec.gpu_name:
+        out["note"] = ("hardware.gpu_name is empty: this run's MFU is deliberately NOT a §2.2 "
+                       "figure, and a gate run is refused on that basis")
+    return out
+
+
+# ══ batch sources ════════════════════════════════════════════════════════════════════════════════
+class SyntheticSource:
+    """Batches of the right SHAPE from a seed. No `$data_root`, no tokenizer, no corpus.
+
+    It exists so the entrypoint — provenance, refusals, lease, supervision, checkpoints, resume,
+    finalize — is exercisable on a host with nothing installed, which is most hosts and every CI. It
+    is REFUSED for a gate run (`RunSpec.check`) because a number from here is about this class.
+
+    Determinism is per EXAMPLE INDEX, not per call: `IndexStream` hands out a permutation, so a
+    generator seeded once per batch would make example 7 depend on which batch it landed in, and the
+    bitwise-resume property S11 paid for would stop being testable through this source.
+    """
+
+    def __init__(self, model_cfg: Any, *, n_examples: int, seed: int = 0,
+                 device: str = "cpu") -> None:
+        self.cfg = model_cfg
+        self.n_examples = int(n_examples)
+        self.seed = int(seed)
+        self.device = device
+
+    def set_epoch(self, epoch: int) -> None:
+        """A no-op with a name: the epoch changes which INDICES arrive, and `__getitem__` here is
+        pure in the index, which is exactly the property `ScmdDataset` also guarantees."""
+
+    def _example(self, i: int) -> dict[str, Any]:
+        import torch
+
+        c = self.cfg
+        g = torch.Generator().manual_seed((self.seed * 1_000_003 + int(i)) & 0x7FFF_FFFF)
+        k = int(torch.randint(1, c.k_max + 1, (1,), generator=g).item())
+        n_t = int(torch.randint(c.lt // 2, c.lt + 1, (1,), generator=g).item())
+        n_y = int(torch.randint(c.ly // 2, c.ly + 1, (1,), generator=g).item())
+        target = torch.zeros(c.lt, dtype=torch.long)
+        target[:n_t] = torch.randint(8, c.vocab_size, (n_t,), generator=g)
+        tmask = torch.zeros(c.lt, dtype=torch.bool)
+        tmask[:n_t] = True
+        proof = torch.zeros(c.ly, dtype=torch.long)
+        proof[:n_y] = torch.randint(8, c.vocab_size, (n_y,), generator=g)
+        # ~8% of proof positions are POINTERS (`V + j`, j < k). Without them the pointer half of the
+        # output space never receives a gradient and a smoke run would train a model that cannot
+        # express the one thing §5.3 is about.
+        ptr = torch.rand(n_y, generator=g) < 0.08
+        proof[:n_y][ptr] = c.vocab_size + torch.randint(0, k, (int(ptr.sum()),), generator=g)
+        prem = torch.zeros(c.k_max, c.lp, dtype=torch.long)
+        plen = torch.zeros(c.k_max, dtype=torch.long)
+        pmask = torch.zeros(c.k_max, dtype=torch.bool)
+        for s in range(k):
+            n_p = int(torch.randint(max(1, c.lp // 4), c.lp + 1, (1,), generator=g).item())
+            prem[s, :n_p] = torch.randint(8, c.vocab_size, (n_p,), generator=g)
+            plen[s] = n_p
+            pmask[s] = True
+        return {"target": target, "target_mask": tmask, "proof": proof, "premise": prem,
+                "premise_len": plen, "premise_mask": pmask}
+
+    def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
+        import torch
+
+        rows = [self._example(i) for i in indices]
+        out = {k: torch.stack([r[k] for r in rows]) for k in rows[0]}
+        return {k: v.to(self.device) for k, v in out.items()}
+
+
+class ShardSource:
+    """The real one: `ScmdDataset` per epoch, `torch_collate` per batch.
+
+    Thin on purpose. Everything that makes a training example — the `K` draw, the tier mixture, the
+    randomised slot names, the pointer relabelling — is `scmd.data`'s, and re-deriving any of it here
+    would be a second implementation of the thing S8b measured. What this adds is the two seams the
+    loop needs: `set_epoch` (ordering rule 1, so the epoch's dataset exists before any index is read
+    from it) and index-list -> collated batch.
+
+    `from_host` is the assembly and is node1-only: it walks `records.jsonl` (707 MB) to build the
+    premise universe, which is minutes of work and needs `$data_root`. It is deliberately a separate
+    classmethod so that everything above it is testable with a fake reader.
+    """
+
+    def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu") -> None:
+        self.base = dataset
+        self.ds = dataset
+        self.pad_id = int(pad_id)
+        self.device = device
+        self.n_examples = len(dataset)
+
+    def set_epoch(self, epoch: int) -> None:
+        self.ds = self.base.epoch(int(epoch))
+
+    def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
+        from scmd.data.dataset import torch_collate
+
+        batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id)
+        keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
+                "premise_mask")
+        return {k: batch[k].to(self.device) for k in keep}
+
+    @classmethod
+    def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda") -> ShardSource:
+        """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
+
+        Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
+        `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
+        of them is a second thing that can disagree with the corpus.
+        """
+        from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
+                                   premise_universe)
+        from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens
+        from scmd.data.distractors import PremisePools
+        from scmd.data.premise import SOURCE, premise_rest
+        from scmd.data.shard import ShardReader
+        from scmd.tok.corpus import load_deps
+
+        reader = ShardReader(cfg.shard_root / spec.shard)
+        # M2 resolves the corpus paths, not M5. Two reasons, and the second is the binding one: the
+        # versioned directory names live in `scmd.lean.corpus` and a literal `deps_v3` here is the
+        # copy WR-21 was about — and **`scmd.train` must not import `scmd.lean`**, because M5 -> M1
+        # inverts the module DAG. `scmd.data.cli._corpus_inputs` already reads both from the one
+        # definition and raises naming whichever file is missing.
+        _cfg, records, deps_path = _corpus_inputs(
+            argparse.Namespace(host=cfg.name, records="", deps=""))
+        types, _cited = premise_universe(records, deps_path)
+        rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
+                 for n, (pp, src) in types.items()}
+        pools = PremisePools.build(_modules_of(records, set(rests) | set(reader.decls)),
+                                   drawable=set(rests))
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(spec.tokenizer)
+        names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
+        ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
+                         deps_by_decl=load_deps(deps_path), names=names,
+                         spec=EpochSpec(spec.seed, 0, spec.epochs))
+        return cls(ds, device=device)
+
+
+# ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
+def shard_identity(cfg: HostConfig, spec: RunSpec) -> dict[str, Any]:
+    """`corpus_id` and `shard_manifest_sha` — and the `n_examples` cross-check.
+
+    The check is the interesting half. `data.n_examples` is DECLARED in the config so it lands inside
+    `config_hash` and therefore inside every checkpoint; the manifest is what actually ships. A
+    mismatch means the corpus was rebuilt under a run whose `steps_per_epoch` was derived from the
+    old count, which is a silently different schedule — and 192,836 against 182,250 is a 5.83%
+    difference in wall clock that nothing downstream would query.
+    """
+    if spec.source == "synthetic":
+        digest = sha256_obj({"synthetic": True, "n": spec.n_examples, "seed": spec.seed,
+                             "model_tier": spec.model_tier})
+        return {"corpus_id": f"synthetic:{digest[:16]}",
+                "shard_manifest_sha": f"synthetic:{digest[:16]}", "n_examples": spec.n_examples}
+    manifest = cfg.shard_root / spec.shard / "manifest.json"
+    if not manifest.is_file():
+        raise RunError(f"no shard manifest at {manifest}. Run `make shards` on node1, or use "
+                       "data.source = 'synthetic' for a run that claims nothing about the corpus.")
+    meta = json.loads(manifest.read_text(encoding="utf-8"))
+    n = int(meta["n_examples"])
+    if n != spec.n_examples:
+        raise RunError(
+            f"{manifest} ships {n} examples and the config declares {spec.n_examples}. Refusing: "
+            f"steps_per_epoch is ceil(n / {spec.effective_batch}), so continuing would run "
+            f"{spec.steps_per_epoch} steps per epoch over a corpus that needs "
+            f"{-(-n // spec.effective_batch)}. Update data.n_examples in the same commit that "
+            "records why the corpus moved.")
+    return {"corpus_id": str(meta["corpus_id"]), "shard_manifest_sha": sha256_file(manifest),
+            "n_examples": n}
+
+
+def tokenizer_identity(spec: RunSpec) -> str:
+    """`<key>:<sha16>` of the artifact's bytes. The path comes from `scmd.tok.artifacts`, not from
+    a second spelling here — WR-21 is what a second copy of an artifact path costs."""
+    from scmd.tok.artifacts import artifact_path
+
+    try:
+        art = artifact_path(spec.tokenizer)
+    except KeyError as exc:
+        raise RunError(str(exc)) from exc
+    if not art.is_file():
+        raise RunError(f"no tokenizer artifact at {art}; data.tokenizer must name a committed one")
+    return f"{spec.tokenizer}:{tokenizer_id_of(art)[:16]}"
+
+
+def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
+                     n_params: int = 0, gpu_name: str = "",
+                     stamp: str | None = None) -> metrics_mod.RunProvenance:
+    """Everything §9's comparison rests on, captured before the first step.
+
+    `git_dirty` is RECORDED for every run and REFUSED only for a gate one (`metrics.open_run`): a
+    scratch run from a dirty tree is normal and honest, and a gate number from one is attributable to
+    nothing.
+    """
+    repo = repo_root()
+    sha = git_sha(repo)
+    dirty = git_dirty(repo)
+    ident = shard_identity(cfg, spec)
+    cfg_hash = spec.config_hash()
+    rid = run_id or make_run_id(
+        tier=spec.tier, arm=spec.arm,
+        stamp=stamp or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()),
+        git8=sha if sha != "unknown" else "nogit000", cfg8=cfg_hash)
+    notes = "" if spec.gpu_name else ("hardware.gpu_name is unset: the MFU in this run is "
+                                      "arithmetic, not a §2.2 measurement of a card")
+    return metrics_mod.RunProvenance(
+        run_id=rid, arm=spec.arm, tier=spec.tier, corpus_id=ident["corpus_id"],
+        config_hash=cfg_hash, tokenizer_id=tokenizer_identity(spec),
+        shard_manifest_sha=ident["shard_manifest_sha"], git_sha=sha, git_dirty=dirty,
+        host=cfg.name, clip_norm=spec.clip_norm, n_params=int(n_params), pid=os.getpid(),
+        gpu_name=gpu_name or spec.gpu_name, notes=notes)
+
+
+# ══ the run ══════════════════════════════════════════════════════════════════════════════════════
+@dataclass
+class Runner:
+    """Model + trainer + store + lease + supervisor, wired in the order each one must come.
+
+    The order is not incidental. The lease is taken FIRST, before the model exists: allocating 11 GB
+    and then discovering the card is busy costs the run that legitimately holds it an OOM. The store
+    row is opened before the first step, because a run that crashed in its first minute must still be
+    a row somebody can find. And the supervisor starts last, because a heartbeat for a run that has
+    not been registered has nothing to write against.
+    """
+
+    spec: RunSpec
+    host: HostConfig
+    store: metrics_mod.MetricStore
+    handle: metrics_mod.RunHandle
+    trainer: Any
+    source: Any
+    paths: RunPaths
+    flops: FlopCount
+    device: str
+    lease: Any = None
+    supervisor: Any = None
+    t0: float = field(default_factory=time.time)
+    n_logged: int = 0
+    n_skipped: int = 0
+
+    @property
+    def run_id(self) -> str:
+        return self.handle.run_id
+
+    # ── one step's record ────────────────────────────────────────────────────────────────────────
+    def _vram_peak_gb(self) -> float | None:
+        """The run's high-water mark, NOT this step's — and deliberately not reset per step.
+
+        §5.4's "peak VRAM" is a property of the run, and the peak often falls outside a step: a
+        checkpoint save, an eval, or the moment an intruder's allocation forces a cache flush. A
+        per-step reset would report a series whose maximum is smaller than the number the card
+        actually reached, which is the only number that matters on a 24 GB budget at `Lp = 80`.
+        """
+        if self.device != "cuda":
+            return None
+        import torch
+        return torch.cuda.max_memory_allocated() / 1e9
+
+    def step_row(self, out: Any) -> metrics_mod.StepRow:
+        """`StepOutcome` -> `StepRow`, with the FLOP count scaled to the EXAMPLES THIS STEP CARRIED.
+
+        See the module docstring: `Trainer._log` uses a constant `flops_per_step`, and the short
+        final step of every epoch (4 examples of 64 at `corpus_v2`) would then report `mfu ≈ 6` and
+        raise. Scaling by `out.n_examples` makes the ratio correct rather than merely legal, and it
+        is the one line that stops a 100-epoch run dying at step 3,014 (GAP-M5-005).
+        """
+        step_s = max(out.step_ms / 1e3, 1e-9)
+        tokens = out.n_examples * self.trainer.cfg.tokens_per_example
+        return metrics_mod.StepRow(
+            step=out.step, epoch=out.epoch, wall_s=time.time() - self.t0, loss=out.loss,
+            loss_by_t=list(out.loss_by_t),
+            grad_norm_preclip=out.grad_norm_preclip, grad_norm_postclip=out.grad_norm_postclip,
+            lr=out.lr,
+            mfu=metrics_mod.mfu(model_flops_per_step=self.flops.total * out.n_examples,
+                                step_s=step_s, peak_flops=self.spec.peak_flops),
+            tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s,
+            vram_peak_gb=self._vram_peak_gb())
+
+    # ── the loop ─────────────────────────────────────────────────────────────────────────────────
+    def fit(self, n_steps: int) -> int:
+        """`n_steps` optimizer steps, logged and checkpointed. Returns the step reached."""
+        target = self.trainer.step + int(n_steps)
+        while self.trainer.step < target:
+            out = self.trainer.run_step()
+            if self.supervisor is not None:
+                # The store has ONE connection and one writer, so the intruder poll's findings are
+                # drained HERE rather than written from its own thread — and the heartbeat rides
+                # along, which is what makes `heartbeat_at` mean "the loop completed a step" instead
+                # of "a timer is still running while the trainer is wedged". Before the skip check,
+                # so a run grinding through non-finite steps still beats while it does.
+                self.supervisor.pump()
+            if out.skipped:
+                # `Trainer._abort` writes this through its sink, and this file gives it none — so
+                # the event has to be written here or "a NaN loss aborts the step" leaves no trace.
+                self.n_skipped += 1
+                self.handle.event("nonfinite_step", {"step": out.step, "epoch": out.epoch,
+                                                     "reason": out.reason})
+                continue
+            self.handle.log_step(self.step_row(out))
+            self.n_logged += 1
+            if self.trainer.step % self.spec.ckpt_interval == 0:
+                self.checkpoint()
+        return self.trainer.step
+
+    def checkpoint(self) -> Path:
+        from scmd.train import ckpt as ckpt_mod
+
+        prov = self.store.run(self.run_id)
+        stem = self.trainer.save(self.paths.ckpt, run_id=self.run_id,
+                                 git_sha=prov.git_sha if prov else "",
+                                 git_dirty=bool(prov.git_dirty) if prov else False,
+                                 host=self.host.name)
+        dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain)
+        self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
+                                         "pruned": len(dropped)})
+        return stem
+
+    def resume_latest(self) -> int | None:
+        """Resume from the newest VALID checkpoint, and roll the index back to wherever we land.
+
+        Two halves, and skipping either produces a plausible run that is wrong. `Trainer.resume`
+        restores the tensors, the RNG and the data position together and refuses a drifted config;
+        `store.resume` deletes the index rows above that step, so the steps the crashed process
+        logged after its last checkpoint do not sit in the index beside the ones about to replace
+        them. The JSONL keeps both, which is the forensic half.
+
+        **THE ROLLBACK HAPPENS EVEN WHEN THERE IS NO CHECKPOINT, AND THAT CASE IS THE COMMON ONE.**
+        `Restart=on-failure` fires within seconds of a crash, and a crash in the first epoch is a
+        crash before the first checkpoint — so `latest_valid` returns `None`, the trainer genuinely
+        restarts at step 0, and every row the dead process logged is superseded. Without rolling the
+        index to 0 the very next `log_step` hits `AppendOnly` ("step 1 was already logged") and the
+        restart dies on its first step, in exactly the situation a restart exists for. Found by
+        running the unit's own `--resume --run-id-file` sequence end to end, not by reading it.
+        """
+        from scmd.train import ckpt as ckpt_mod
+
+        stem = ckpt_mod.latest_valid(self.paths.ckpt)
+        step = 0
+        meta = None
+        if stem is not None:
+            meta = self.trainer.resume(stem)
+            step = int(meta.step)
+        # `store.resume` writes its own `resume` event, about the INDEX (how many rows it deleted).
+        # The one below is about the BYTES — which stem was loaded, or that there were none. Two
+        # facts, two kinds: reusing `resume` for both would put two row shapes under one name.
+        rolled = self.handle.resume(step)
+        if stem is None:
+            self.handle.event("resume_from_scratch", {
+                "steps_discarded": rolled.steps_deleted, "evals_discarded": rolled.evals_deleted,
+                "detail": "no valid checkpoint under " + str(self.paths.ckpt) + "; the trainer "
+                          "restarts at step 0 and every row the previous process logged is "
+                          "superseded in the INDEX and kept in the record"})
+            return None
+        self.handle.event("checkpoint_loaded", {
+            "stem": stem.name, "step": step, "pt_sha256": meta.pt_sha256,
+            "steps_deleted": rolled.steps_deleted, "evals_deleted": rolled.evals_deleted})
+        return step
+
+    def close(self) -> None:
+        if self.supervisor is not None:
+            self.supervisor.stop()          # stops the poll thread, then drains what it left
+            self.supervisor = None
+        if self.lease is not None:
+            self.lease.release()
+            self.lease = None
+
+
+def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricStore,
+                 run_id: str = "", gate: bool = False, take_lease: bool = True,
+                 supervise: bool = True, stamp: str | None = None) -> Runner:
+    """Everything, in the one order that is correct. See `Runner`'s docstring for why it is that one.
+
+    `take_lease` and `supervise` exist for the unit tests and for `--dry-run`; production passes
+    neither, which is the only arrangement under which the default is the safe one.
+    """
+    import torch
+
+    from scmd.model.scmd import TIERS, build as build_model
+
+    spec.check_gate(gate or spec.gate)          # `--gate` is not in the spec; the refusals still are
+    device = resolve_device(spec)
+    check_host_allows(spec, cfg, device)
+    card = check_declared_card(spec, device)
+
+    if spec.model_tier not in TIERS:
+        raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
+    model_cfg = TIERS[spec.model_tier]
+    flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+
+    lease = None
+    if take_lease and device == "cuda":
+        lease = daemon_mod.GpuLease.for_host(cfg, run_id=run_id, arm=spec.arm, tier=spec.tier,
+                                             store=store)
+        lease.acquire()
+    try:
+        model = build_model(spec.model_tier, causal=(spec.arm == "ar")).to(device)
+        n_params = sum(p.numel() for p in model.parameters())
+        prov = build_provenance(spec, cfg, run_id=run_id, n_params=n_params,
+                                gpu_name=card.get("found") or spec.gpu_name, stamp=stamp)
+        handle = store.open_run(prov, gate=gate or spec.gate)
+
+        paths = RunPaths(cfg.run_dir(prov.run_id)).ensure()
+        paths.run_id_file.write_text(prov.run_id + "\n", encoding="utf-8")
+        if lease is not None:
+            # The lease was taken before the model existed and therefore before the run id did.
+            # `attach_run` writes the id into the document and the store row, so a second trainer's
+            # `GpuBusy` can name the holder — which is the only thing that message is for.
+            lease.attach_run(prov.run_id)
+
+        source = (SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
+                                  device=device)
+                  if spec.source == "synthetic"
+                  else ShardSource.from_host(cfg, spec, device=device))
+        loss_fn = _objective_for(spec)
+        tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
+                                 corpus_id=prov.corpus_id)
+        from scmd.train.loop import IndexStream, Trainer
+
+        stream = IndexStream(spec.n_examples, run_seed=spec.seed, epoch=0)
+        # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
+        # built, before `take()` can hand out an index from it.
+        stream.on_epoch_start.append(source.set_epoch)
+        source.set_epoch(0)
+        trainer = Trainer(
+            model=model, cfg=tcfg, loss_fn=loss_fn, make_batch=source, stream=stream,
+            device=device, sink=None,
+            autocast_dtype=(torch.bfloat16 if spec.autocast == "bf16" and device == "cuda"
+                            else None))
+
+        runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
+                        source=source, paths=paths, flops=flops, device=device, lease=lease)
+        handle.event("start", {
+            "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
+            "flops_per_example": flops.as_dict(),
+            "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
+            "cpu_affinity_requested": spec.trainer_cpus,
+            "python": sys.version.split()[0], "torch": torch.__version__,
+            "pid": os.getpid(), "hostname": socket.gethostname()})
+        if supervise:
+            runner.supervisor = daemon_mod.Supervisor(
+                handle, heartbeat_s=spec.heartbeat_s, intruder_poll_s=spec.intruder_poll_s,
+                gpu_index=cfg.gpu.index).start()
+        return runner
+    except BaseException:
+        if lease is not None:
+            lease.release()
+        raise
+
+
+def _objective_for(spec: RunSpec) -> Any:
+    from scmd.model.objective import ArObjective, MdlmObjective
+
+    if spec.arm == "ar":
+        return ArObjective()
+    return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed)
+
+
+# ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════
+def s12_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """`[S12].required_measurements`, in `scmd.train.cli.s11_measurements`'s row shape.
+
+    THE COMPUTATION IS HERE; THE COMMAND IS NOT (GAP-M5-008). `tools/scoreboard.py` refuses `green`
+    when a stage's `required_measurements` are absent from the JSON handed to `make report`, and the
+    natural home for an `s12-gate` subcommand is `scmd/train/cli.py`, which this stage was scoped out
+    of. Putting the arithmetic here means the missing half is three lines of wiring rather than the
+    work — and it means the row TEXT, which is where a report says what a number means, is committed
+    beside the code that produces it rather than written later from memory.
+
+    `detail` carries whatever was measured: `store` (`write_overhead_frac`, `query_ms`, `n_rows`) and
+    `mfu` (`max`, `n_steps`, `flops`, `step_ms`, `peak_tflops`). A missing key produces no row, which
+    is what makes the report render INCOMPLETE rather than green-while-silent.
+    """
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    rows: list[dict[str, Any]] = []
+
+    def row(key: str, measured: Any, target: Any, tol: str, source: str, ok: bool) -> dict[str, Any]:
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if ok else "fail"}
+
+    st = detail.get("store")
+    if st is not None:
+        want = float(gate["write_overhead_frac_max"])
+        rows.append(row(
+            "metrics.write_overhead_frac", st["write_overhead_frac"], want, "<=",
+            f"wall time inside the store as a fraction of a {st['step_ms']} ms step{on}, over "
+            f"{st['n_writes']} step rows. The record is one `os.write` of one complete line to an "
+            "O_APPEND fd and the index is one INSERT at `synchronous=NORMAL` under WAL; an fsync per "
+            "step would be a real fraction of the 0.68 ms this budget allows, which is why `fsync` "
+            "is a constructor flag defaulted off and priced rather than switched on by reflex",
+            float(st["write_overhead_frac"]) <= want))
+        want_ms = float(gate["query_ms_max"])
+        rows.append(row(
+            "metrics.query_ms", st["query_ms"], want_ms, "<=",
+            f"best of 5 `latest()` calls on a {st['n_rows']}-row store{on}. A property of the SCHEMA "
+            "rather than of the host: `step_metric` is `WITHOUT ROWID` with `PRIMARY KEY (run_id, "
+            "step)`, so the rows are clustered on the only access pattern anyone has, and the EAV "
+            "side is covered by `eval_latest`. Both halves are index seeks whose cost does not grow "
+            "with the table, which is why the row count is a parameter",
+            float(st["query_ms"]) <= want_ms))
+
+    mf = detail.get("mfu")
+    if mf is not None:
+        ok = bool(gate.get("mfu_le_one", True))
+        rows.append(row(
+            "train.mfu_reported", mf["max"], 1.0, "<=",
+            f"largest MFU over {mf['n_steps']} logged steps{on}, from a HAND-WRITTEN FLOP count of "
+            f"{mf['flops']:.4g} FLOPs/example (six named terms in `flops_per_example`, checked "
+            "against an independent recount in `test_train_run.py`) at "
+            f"{mf['step_ms']:.1f} ms/step against a {mf['peak_tflops']} TFLOPS peak. §2.2 takes the "
+            "definition from `chowdhery2022palm` and EXCLUDES rematerialisation; a value above 1 "
+            "means the FLOP count is wrong, not that the card exceeded its own peak, and "
+            "`metrics.mfu` raises rather than returning it. The numerator is scaled by the examples "
+            "each step actually carried, because the epoch's short final step carries 4 of 64 "
+            "(GAP-M5-005)",
+            (float(mf["max"]) <= 1.0) if ok else True))
+    return rows
+
+
+# ══ CLI ══════════════════════════════════════════════════════════════════════════════════════════
+def _run_id_for(args: argparse.Namespace) -> str:
+    """The run id this invocation continues, or `""` to mint a fresh one.
+
+    THE CLAUSE THAT MAKES `Restart=on-failure` WORK. The unit's `ExecStart` carries `--resume` and
+    `--run-id-file`, and without reading that file back a restart would mint a NEW id, look for
+    checkpoints in a NEW empty directory, find none, and silently begin a 2.4-day run again from
+    step 0 — with the first run's 40 hours still on disk under a different name.
+
+    Reading a stale file when the operator meant to start something different is refused rather than
+    obeyed, and by the store rather than by a heuristic here: `config_hash` is in
+    `IMMUTABLE_PROVENANCE`, so reopening that id under a changed config raises `ProvenanceDrift`
+    naming both hashes. Changing the config is the only way to mean "a different run", and it is
+    exactly what that check sees.
+    """
+    if args.run_id:
+        return str(args.run_id)
+    if args.resume and args.run_id_file:
+        p = Path(args.run_id_file)
+        if p.is_file() and p.read_text(encoding="utf-8").strip():
+            return p.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    spec = RunSpec.load(args.config, args.set or ())
+    cfg = load_host_config(args.host or None)
+
+    if args.dry_run:
+        from scmd.model.scmd import TIERS
+
+        # A missing shard is REPORTED here, not raised. `--dry-run` exists to inspect a config on
+        # whatever host you are on, and the laptop has no `$data_root/shards` at all — a traceback
+        # would make the one command whose job is "resolve and print" the one that cannot run.
+        try:
+            shard: dict[str, Any] = shard_identity(cfg, spec)
+        except RunError as exc:
+            shard = {"unavailable": str(exc)}
+        print(json.dumps({"spec": spec.as_dict(), "host": cfg.name,
+                          "device": resolve_device(spec), "shard": shard,
+                          "flops_per_example": flops_per_example(
+                              TIERS[spec.model_tier]).as_dict()},
+                         indent=2, sort_keys=True, default=str))
+        return 0
+
+    store = metrics_mod.MetricStore.for_host(cfg)
+    runner: Runner | None = None
+    try:
+        runner = build_runner(spec, cfg, store=store, run_id=_run_id_for(args),
+                              gate=bool(args.gate))
+        if args.run_id_file:
+            Path(args.run_id_file).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.run_id_file).write_text(runner.run_id + "\n", encoding="utf-8")
+        print(f"run {runner.run_id}  device={runner.device}  "
+              f"{spec.steps_per_epoch} steps/epoch x {spec.epochs} = {spec.total_steps}",
+              file=sys.stderr, flush=True)
+        if args.resume:
+            at = runner.resume_latest()
+            print(f"resumed at step {at}" if at is not None else "no checkpoint to resume from",
+                  file=sys.stderr, flush=True)
+        want = int(args.steps) if args.steps else (spec.total_steps - runner.trainer.step)
+        with runner.handle:
+            runner.fit(want)
+            runner.checkpoint()
+        print(f"step {runner.trainer.step}  logged {runner.n_logged}  "
+              f"skipped {runner.n_skipped}", file=sys.stderr, flush=True)
+        # NOT `finish_run` — `ExecStopPost=finalize` writes the terminal status, and a run that
+        # marked itself finished would make a killed run and a completed one look the same.
+        return 0
+    finally:
+        if runner is not None:
+            runner.close()
+        store.close()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m scmd.train.run", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", required=True, help="a file under configs/")
+    ap.add_argument("--host", default="")
+    ap.add_argument("--set", action="append", default=[], metavar="a.b=v",
+                    help="override a resolved key; a key that does not exist is an error")
+    ap.add_argument("--steps", type=int, default=0, help="0 = the config's total_steps")
+    ap.add_argument("--resume", action="store_true", help="continue from the newest valid ckpt")
+    ap.add_argument("--gate", action="store_true",
+                    help="R4-grade: refuses a dirty tree, a synthetic corpus and an unnamed card")
+    ap.add_argument("--run-id", default="", help="reuse an existing run id (with --resume)")
+    ap.add_argument("--run-id-file", default="",
+                    help="the unit's handle on this run: written at start, read back by "
+                         "ExecStopPost=finalize, and read back by --resume so a restart continues "
+                         "the run rather than starting a second one")
+    ap.add_argument("--dry-run", action="store_true", help="resolve and print, allocate nothing")
+    ap.set_defaults(func=cmd_run)
+    return ap
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """A refusal prints its reason and exits 2; it does not print a traceback.
+
+    The reader is `journalctl -u scmd-train@pilot40m` at 3 a.m., and every `RunError` in this file
+    already says what is wrong and what to do about it. A stack trace above that message buries it
+    and adds nothing — the frame that raised is never the interesting part of a refusal. Exit 2
+    rather than 1 so `Restart=on-failure` can be told apart from a training divergence if anyone
+    ever wants to; systemd restarts on both, and the run record says which.
+    """
+    from scmd.common.schemas import SchemaMismatch
+
+    args = build_parser().parse_args(list(argv) if argv is not None else None)
+    try:
+        return int(args.func(args))
+    except (RunError, config_mod.ConfigError, SchemaMismatch, daemon_mod.DaemonError,
+            metrics_mod.MetricError) as exc:
+        # Every one of these already says what is wrong and what to do about it. A `ConfigError` is
+        # here for the same reason as a `RunError`: `--set optim.lr_peak=3e-4` against a config whose
+        # key is `optim.peak_lr` is the failure `test_common_config.py` calls the sharpest in the
+        # repo, and its message names the available keys — which is the whole answer.
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+
+__all__ = [
+    "ARMS",
+    "FlopCount",
+    "MATCHED_FIELDS",
+    "RunError",
+    "RunPaths",
+    "RunSpec",
+    "Runner",
+    "ShardSource",
+    "SyntheticSource",
+    "build_provenance",
+    "build_runner",
+    "check_declared_card",
+    "check_host_allows",
+    "flops_per_example",
+    "matched_pair_diff",
+    "resolve_device",
+    "s12_measurements",
+    "shard_identity",
+    "tokenizer_identity",
+]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
