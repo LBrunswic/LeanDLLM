@@ -1423,8 +1423,43 @@ params_tol_m = 1.5                # `ptr_in` adds d^2; the delta must be explain
 step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the independent
                                   # per-premise encoding is a ~64x regression (§5.1), so 25% both
                                   # tolerates noise and catches the failure
-pilot_peak_vram_gb_max = 12.9     # measured 11.7 + 10%
-main_peak_vram_gb_max = 15.2      # measured 13.8 + 10%
+
+# DEVIATION — the four throughput/VRAM pins, re-taken at `Lp = 80` (2026-08-03, node1).
+#
+# PRE-REGISTERED, not chosen after the fact. `plan/P4-model/gates.md`: these four keys "are stale by
+# construction (measured at `Lp = 32`) and must be re-pinned as a DEVIATION block that
+# `SCOREBOARD.md` counts, old and new values both visible", and `plan/P4-model/objective.md` makes
+# it S9's entry work. The test that separates this from WR-20's move: would the re-pin have happened
+# if the rows had PASSED? Yes — a pin describing a geometry that no longer exists is stale whichever
+# side of it the new measurement lands on, and `main_peak_vram_gb` did pass and is re-pinned anyway.
+#
+# What moved underneath them: `Lp` 32 -> 80 at S8b, so the encoder sees 5,248 positions instead of
+# 2,176 (2.41x). Measured on node1's desktop 4090, forward + backward + fused AdamW:
+#
+#     key                    old (Lp = 32)   new (Lp = 80)   what the old pin was
+#     pilot_step_ms                  135.7         341.916   measured 135.7
+#     main_step_ms                   181.1         221.936   measured 181.1
+#     pilot_peak_vram_gb_max          12.9         24.141    measured 11.7 + 10%
+#     main_peak_vram_gb_max           15.2         14.860    measured 13.8 + 10%
+#
+# THREE CONSEQUENCES THAT ARE FINDINGS, NOT BOOKKEEPING, AND §5.4 IS RE-PINNED AGAINST THEM:
+#
+#  1. The pilot is 41.9 epochs/day over corpus_v2's 192,836 examples at batch 32, so 100 epochs is
+#     **2.39 days** and not §5.4's 21.5 hours. main-150M is 16.2 epochs/day — 6.2 days for 100.
+#  2. **§2.3's "VRAM — not binding" is FALSE at this geometry.** The pilot peaks at 21.95 GB of
+#     node1's 24, so the +10% rule that produced the other pins yields 24.141 — a bound the card
+#     cannot reach. It is written here anyway, exactly as the rule gives it, because a pin that is
+#     quietly tightened to the hardware limit hides that the headroom is gone. §8.1's micro-batch is
+#     the knob that must move, and it is re-derived at S11 rather than assumed.
+#  3. **The two R4 arms cannot share the card.** At 21.95 GB the pilot and its matched AR arm do not
+#     co-reside on one 24 GB device, so §9's paired comparison runs SEQUENTIALLY: ~4.8 days for
+#     both, against a plan written for concurrent 21.5-hour runs. That is a scheduling fact the
+#     maintainer should have before the days are spent, and it is recorded here rather than
+#     discovered on day three.
+pilot_step_ms = 341.916           # was 135.7 at Lp = 32 [m] node1 2026-08-03
+main_step_ms = 221.936            # was 181.1 at Lp = 32 [m] node1 2026-08-03
+pilot_peak_vram_gb_max = 24.141   # measured 21.946 + 10%; was 12.9 (11.7 + 10%) at Lp = 32
+main_peak_vram_gb_max = 14.860    # measured 13.509 + 10%; was 15.2 (13.8 + 10%) at Lp = 32
 # R9: nothing balances the 32,768 tied-embedding logits against the 64 bilinear pointer logits at
 # init. If all V+K were exchangeable the pointer rate would be 64/32832 = 0.00195.
 r9_init_ptr_mass_lo = 0.5         # x K/(V+K)

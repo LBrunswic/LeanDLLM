@@ -499,14 +499,27 @@ def s9_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
         advisory = bool(detail.get("advisory"))
         pre = "model.advisory_" if advisory else "model."
         frac = float(gate["step_ms_tol_frac"])
-        want_ms = ref(f"model.{tier}_step_ms")
+        # `gates.toml` FIRST, `schemas.MEASURED` only as the pre-S9 fallback. The plan's authority
+        # table says a gate threshold is `config/gates.toml` and nothing else; `MEASURED` is a
+        # record of what a run measured, which is a different kind of claim and was never meant to
+        # be the bound. Until the DEVIATION block landed there was no key here to read, so the
+        # skeleton's figure served as both — that is exactly the conflation the fallback ends.
+        repinned = f"{tier}_step_ms" in gate
+        want_ms = float(gate[f"{tier}_step_ms"]) if repinned else ref(f"model.{tier}_step_ms")
         want_gb = float(gate[f"{tier}_peak_vram_gb_max"])
-        stale = ("⚠ THE PIN IS STALE BY CONSTRUCTION: it was measured at Lp = 32 (2,176 encoder "
-                 f"positions) and this run is at Lp = {detail['lp']} ({t['mem_len']} positions). "
-                 "plan/P4-model/gates.md pre-registers the supersession — re-pin in the commit that "
-                 "takes these, as a DEVIATION block with the old and new values both visible. The "
-                 "comparison is not softened here, because a gate that widens to fit its first "
-                 "measurement is not a gate.")
+        stale = (
+            f"Pin re-taken at Lp = {detail['lp']} ({t['mem_len']} encoder positions) — the "
+            f"DEVIATION block in `[S9.thresholds]`, against the skeleton's "
+            f"{ref(f'model.{tier}_step_ms')} ms at Lp = 32 (2,176). Pre-registered by "
+            "plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side "
+            "the new measurement fell on."
+            if repinned else
+            "⚠ THE PIN IS STALE BY CONSTRUCTION: it was measured at Lp = 32 (2,176 encoder "
+            f"positions) and this run is at Lp = {detail['lp']} ({t['mem_len']} positions). "
+            "plan/P4-model/gates.md pre-registers the supersession — re-pin in the commit that "
+            "takes these, as a DEVIATION block with the old and new values both visible. The "
+            "comparison is not softened here, because a gate that widens to fit its first "
+            "measurement is not a gate.")
         rows.append(_row(
             f"{pre}{tier}_step_ms", t["step_ms"], want_ms, f"+{frac:.0%}",
             f"forward + backward + fused AdamW at batch {t['batch']}, {t['examples_per_s']:.1f} "
