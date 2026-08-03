@@ -57,6 +57,9 @@ from scmd.common.paths import load_host_config, repo_root
 
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S9_DIR = "s9_v1"
+#: S10's four rows write here. Its own directory, because the two passes share no harness and
+#: a report merging them would otherwise depend on which ran last.
+S10_DIR = "s10_v1"
 #: `corpus_v2`'s example count (S8b). Used only to turn ms/step into epochs/day; `--n-examples`
 #: overrides it. Named rather than inlined so the derived figure says which corpus it describes.
 N_EXAMPLES_CORPUS_V2 = 192_836
@@ -731,10 +734,42 @@ def cmd_s9_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
-def cmd_data_path(args: argparse.Namespace) -> int:
-    """Where the S9 pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+def cmd_s10_gate(args: argparse.Namespace) -> int:
+    """`[S10]`'s four rows. Separate from `s9-gate` because they share no harness with it."""
+    from scmd.model import s10_gate as g
+
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / S9_DIR
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name}
+    detail["nelbo"] = g.nelbo_rel_err(samples=args.samples, chunk=args.chunk)
+    detail["tactic"] = g.tactic_atomic()
+    detail["overfit"] = g.overfit_loss(steps=args.steps)
+    detail["repair"] = g.repair_locality()
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = g.s10_measurements(detail, _gate_thresholds("S10"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:28s} {shown[:28]:>28s} "
+              f"{m['tol']} {m['target']}")
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S10_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_data_path(args: argparse.Namespace) -> int:
+    """Where the pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+    cfg = load_host_config(args.host or None)
+    out = Path(cfg.data_root) / "data" / (S10_DIR if getattr(args, "stage", "S9") == "S10"
+                                          else S9_DIR)
     print(out / args.file if args.file else out)
     return 0
 
@@ -790,8 +825,16 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s9_gate)
 
+    s10 = sub.add_parser("s10-gate", help="[S10]: the four declared measurements, re-run")
+    s10.add_argument("--samples", type=int, default=100_000, help="NELBO Monte-Carlo draws")
+    s10.add_argument("--chunk", type=int, default=2000)
+    s10.add_argument("--steps", type=int, default=400, help="the overfit budget")
+    s10.add_argument("--out", default="")
+    s10.set_defaults(func=cmd_s10_gate)
+
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
+    dp.add_argument("--stage", default="S9", choices=("S9", "S10"))
     dp.set_defaults(func=cmd_data_path)
     return ap
 

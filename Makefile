@@ -21,7 +21,8 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review s8b-measure report-S8b s9-measure report-S9 s11-measure report-S11 \
+        fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
+        s11-measure report-S11 \
         s14-gate report-S14 \
         sync-node1 bootstrap-node1
 
@@ -244,6 +245,15 @@ s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
 report-S9: ## S9's evidence chain: the suite and the report. Run `make s9-measure` first
 	$(MAKE) report STAGE=S9 MODULE=M3 TIERS=unit,cpu,gpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --file measurements.json)
+
+# ── S10 ──────────────────────────────────────────────────────────────────────────────────────────
+# Four rows, all CPU: an equation each. The 1e5-sample Monte Carlo dominates the runtime (~3 min).
+s10-measure: ## S10: the NELBO identity, tactic atomicity, overfit-one-batch, repair locality
+	$(PY) -m scmd.model.cli s10-gate
+
+report-S10: ## S10's evidence chain: the suite and the report. Run `make s10-measure` first
+	$(MAKE) report STAGE=S10 MODULE=M3 TIERS=unit,cpu,gpu,lean \
+	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --stage S10 --file measurements.json)
 
 # ── S11 ──────────────────────────────────────────────────────────────────────────────────────────
 # `resume_bitwise` spawns three interpreters, so this is minutes rather than seconds and belongs
