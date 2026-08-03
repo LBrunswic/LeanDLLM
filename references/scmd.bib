@@ -1,9 +1,12 @@
 % scmd.bib — references for the SCMD whitepaper
-% Every entry has a note file in references/notes/<key>.md and — except robertson2009bm25 and
-% meng2009relevance, neither of which is an arXiv preprint — an archived PDF in
-% references/pdf/<arxiv-id>.pdf.
+% Every entry has a note file in references/notes/<key>.md and — except the six with no arXiv
+% preprint (robertson2009bm25, meng2009relevance, clune2024duper, carneiro2019leantt,
+% huang2020tfixup, wang2021posbert) — an archived PDF in references/pdf/<arxiv-id>.pdf.
+% Those six are NO_PDF in tests/unit/test_refs_library.py, and each names its public copy.
 % All arXiv IDs verified to resolve to the stated paper: Tiers A/B on 2026-07-29,
-% Tiers C and E on 2026-08-01. tests/unit/test_refs_library.py asserts the invariants.
+% Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on 2026-08-03 (three passes).
+% 248 entries. tests/unit/test_refs_library.py asserts the invariants;
+% tests/unit/test_refs_quotes.py checks every block quote against its archived PDF.
 
 % ===========================================================================
 % Tier A — cited in the whitepaper
@@ -532,3 +535,2008 @@
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2310.00656}
 }
+
+% ===========================================================================
+% Tier G — the P4/P5 build surface (added 2026-08-03)
+% Architecture, context length, diffusion-LM hyperparameters, pretraining design and the
+% matched AR-vs-diffusion comparison. 198 entries over three passes the same day —
+% 81, then 64, then 54 — all title-page verified; two are not on arXiv (see NO_PDF above).
+% Per lane: G.1 47, G.2 47, G.3 43, G.4 45, G.5 16.
+% ===========================================================================
+
+% ── Tier G.1 — Architecture — normalisation, activations, attention, init, tying, depth, cross-attention, output heads ──
+@inproceedings{ainslie2023gqa,
+  title        = {GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints},
+  author       = {Joshua Ainslie and James Lee-Thorp and Michiel de Jong and Yury Zemlyanskiy and Federico Lebron and Sumit Sanghai},
+  booktitle    = {EMNLP 2023},
+  year         = {2023},
+  eprint       = {2305.13245},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.13245}
+}
+
+@inproceedings{alayrac2022flamingo,
+  title        = {Flamingo: a Visual Language Model for Few-Shot Learning},
+  author       = {Jean-Baptiste Alayrac and Jeff Donahue and Pauline Luc and Antoine Miech and Iain Barr and Yana Hasson and Karel Lenc and Arthur Mensch and Katie Millican and Malcolm Reynolds and Roman Ring and Eliza Rutherford and Serkan Cabi and Tengda Han and Zhitao Gong and Sina Samangooei and Marianne Monteiro and Jacob Menick and Sebastian Borgeaud and Andrew Brock and Aida Nematzadeh and Sahand Sharifzadeh and Mikolaj Binkowski and Ricardo Barreira and Oriol Vinyals and Andrew Zisserman and Karen Simonyan},
+  booktitle    = {NeurIPS 2022},
+  year         = {2022},
+  eprint       = {2204.14198},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2204.14198}
+}
+
+@article{batley2026leviathan,
+  title        = {Leviathan: Decoupling Input and Output Representations in Language Models},
+  author       = {Reza T. Batley and Sourav Saha},
+  journal      = {arXiv preprint arXiv:2601.22040},
+  year         = {2026},
+  eprint       = {2601.22040},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2601.22040}
+}
+
+@inproceedings{gu2025attentionsink,
+  title        = {When Attention Sink Emerges in Language Models: An Empirical View},
+  author       = {Xiangming Gu and Tianyu Pang and Chao Du and Qian Liu and Fengzhuo Zhang and Cunxiao Du and Ye Wang and Min Lin},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2410.10781},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.10781}
+}
+
+@inproceedings{henry2020qknorm,
+  title        = {Query-Key Normalization for Transformers},
+  author       = {Alex Henry and Prudhvi Raj Dachapally and Shubham Pawar and Yuxuan Chen},
+  booktitle    = {Findings of EMNLP 2020},
+  year         = {2020},
+  eprint       = {2010.04245},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.04245}
+}
+
+@inproceedings{kim2025perilin,
+  title        = {Peri-LN: Revisiting Normalization Layer in the Transformer Architecture},
+  author       = {Jeonghoon Kim and Byeongchan Lee and Cheonbok Park and Yeontaek Oh and Beomjun Kim and Taehwan Yoo and Seongjin Shin and Dongyoon Han and Jinwoo Shin and Kang Min Yoo},
+  booktitle    = {ICML 2025},
+  year         = {2025},
+  eprint       = {2502.02732},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.02732}
+}
+
+@inproceedings{liu2024mobilellm,
+  title        = {MobileLLM: Optimizing Sub-billion Parameter Language Models for On-Device Use Cases},
+  author       = {Zechun Liu and Changsheng Zhao and Forrest Iandola and Chen Lai and Yuandong Tian and Igor Fedorov and Yunyang Xiong and Ernie Chang and Yangyang Shi and Raghuraman Krishnamoorthi and Liangzhen Lai and Vikas Chandra},
+  booktitle    = {ICML 2024},
+  year         = {2024},
+  eprint       = {2402.14905},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.14905}
+}
+
+@inproceedings{narang2021modifications,
+  title        = {Do Transformer Modifications Transfer Across Implementations and Applications?},
+  author       = {Sharan Narang and Hyung Won Chung and Yi Tay and William Fedus and Thibault Fevry and Michael Matena and Karishma Malkan and Noah Fiedel and Noam Shazeer and Zhenzhong Lan and Yanqi Zhou and Wei Li and Nan Ding and Jake Marcus and Adam Roberts and Colin Raffel},
+  booktitle    = {EMNLP 2021},
+  year         = {2021},
+  eprint       = {2102.11972},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.11972}
+}
+
+@article{rybakov2024stability,
+  title        = {Methods of Improving LLM Training Stability},
+  author       = {Oleg Rybakov and Mike Chrzanowski and Peter Dykas and Jinze Xue and Ben Lanir},
+  journal      = {arXiv preprint arXiv:2410.16682},
+  year         = {2024},
+  eprint       = {2410.16682},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.16682}
+}
+
+@article{shazeer2020glu,
+  title        = {GLU Variants Improve Transformer},
+  author       = {Noam Shazeer},
+  journal      = {arXiv preprint arXiv:2002.05202},
+  year         = {2020},
+  eprint       = {2002.05202},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2002.05202}
+}
+
+@article{stollenwerk2026oec,
+  title        = {Output Embedding Centering for Stable LLM Pretraining},
+  author       = {Felix Stollenwerk and Anna Lokrantz and Niclas Hertzberg},
+  journal      = {arXiv preprint arXiv:2601.02031},
+  year         = {2026},
+  eprint       = {2601.02031},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2601.02031}
+}
+
+@article{wang2022deepnet,
+  title        = {DeepNet: Scaling Transformers to 1,000 Layers},
+  author       = {Hongyu Wang and Shuming Ma and Li Dong and Shaohan Huang and Dongdong Zhang and Furu Wei},
+  journal      = {arXiv preprint arXiv:2203.00555},
+  year         = {2022},
+  eprint       = {2203.00555},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2203.00555}
+}
+
+@article{zhang2025redllm,
+  title        = {Encoder-Decoder or Decoder-Only? Revisiting Encoder-Decoder Large Language Model},
+  author       = {Biao Zhang and Yong Cheng and Siamak Shakeri and Xinyi Wang and Min Ma and Orhan Firat},
+  journal      = {arXiv preprint arXiv:2510.26622},
+  year         = {2025},
+  eprint       = {2510.26622},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.26622}
+}
+
+@article{zhao2026stilltransfer,
+  title        = {Most Transformer Modifications Still Do Not Transfer at 1-3B: A 2020-2026 Update to Narang et al. (2021) with Downstream Evaluation and a Noise Floor},
+  author       = {Yang Zhao and Jiahao Lu and Bin Huang and Guhua Zhang and Jie Zhou},
+  journal      = {arXiv preprint arXiv:2605.20798},
+  year         = {2026},
+  eprint       = {2605.20798},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.20798}
+}
+
+@inproceedings{gu2016copying,
+  title        = {Incorporating Copying Mechanism in Sequence-to-Sequence Learning},
+  author       = {Jiatao Gu and Zhengdong Lu and Hang Li and Victor O. K. Li},
+  booktitle    = {ACL 2016},
+  year         = {2016},
+  eprint       = {1603.06393},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1603.06393}
+}
+
+@article{turc2019wellread,
+  title        = {Well-Read Students Learn Better: On the Importance of Pre-training Compact Models},
+  author       = {Iulia Turc and Ming-Wei Chang and Kenton Lee and Kristina Toutanova},
+  journal      = {arXiv preprint arXiv:1908.08962},
+  year         = {2019},
+  eprint       = {1908.08962},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1908.08962}
+}
+
+@inproceedings{nguyen2019transformers,
+  title        = {Transformers without Tears: Improving the Normalization of Self-Attention},
+  author       = {Toan Q. Nguyen and Julian Salazar},
+  booktitle    = {IWSLT 2019},
+  year         = {2019},
+  eprint       = {1910.05895},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.05895}
+}
+
+@inproceedings{zhang2019rmsnorm,
+  title        = {Root Mean Square Layer Normalization},
+  author       = {Biao Zhang and Rico Sennrich},
+  booktitle    = {NeurIPS 2019},
+  year         = {2019},
+  eprint       = {1910.07467},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.07467}
+}
+
+@article{raffel2020t5,
+  title        = {Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer},
+  author       = {Colin Raffel and Noam Shazeer and Adam Roberts and Katherine Lee and Sharan Narang and Michael Matena and Yanqi Zhou and Wei Li and Peter J. Liu},
+  journal      = {Journal of Machine Learning Research 21(140)},
+  year         = {2020},
+  eprint       = {1910.10683},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.10683}
+}
+
+@inproceedings{xiong2020onlayernorm,
+  title        = {On Layer Normalization in the Transformer Architecture},
+  author       = {Ruibin Xiong and Yunchang Yang and Di He and Kai Zheng and Shuxin Zheng and Chen Xing and Huishuai Zhang and Yanyan Lan and Liwei Wang and Tie-Yan Liu},
+  booktitle    = {ICML 2020},
+  year         = {2020},
+  eprint       = {2002.04745},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2002.04745}
+}
+
+@inproceedings{levine2020depthwidth,
+  title        = {The Depth-to-Width Interplay in Self-Attention},
+  author       = {Yoav Levine and Noam Wies and Or Sharir and Hofit Bata and Amnon Shashua},
+  booktitle    = {NeurIPS 2020},
+  year         = {2020},
+  eprint       = {2006.12467},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2006.12467}
+}
+
+@inproceedings{chung2021rethinking,
+  title        = {Rethinking Embedding Coupling in Pre-trained Language Models},
+  author       = {Hyung Won Chung and Thibault F{\'e}vry and Henry Tsai and Melvin Johnson and Sebastian Ruder},
+  booktitle    = {ICLR 2021},
+  year         = {2021},
+  eprint       = {2010.12821},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.12821}
+}
+
+@inproceedings{izsak2021budget,
+  title        = {How to Train BERT with an Academic Budget},
+  author       = {Peter Izsak and Moshe Berchansky and Omer Levy},
+  booktitle    = {EMNLP 2021},
+  year         = {2021},
+  eprint       = {2104.07705},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.07705}
+}
+
+@inproceedings{so2021primer,
+  title        = {Primer: Searching for Efficient Transformers for Language Modeling},
+  author       = {David R. So and Wojciech Ma{\'n}ke and Hanxiao Liu and Zihang Dai and Noam Shazeer and Quoc V. Le},
+  booktitle    = {NeurIPS 2021},
+  year         = {2021},
+  eprint       = {2109.08668},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2109.08668}
+}
+
+@inproceedings{tay2022scale,
+  title        = {Scale Efficiently: Insights from Pre-training and Fine-tuning Transformers},
+  author       = {Yi Tay and Mostafa Dehghani and Jinfeng Rao and William Fedus and Samira Abnar and Hyung Won Chung and Sharan Narang and Dani Yogatama and Ashish Vaswani and Donald Metzler},
+  booktitle    = {ICLR 2022},
+  year         = {2022},
+  eprint       = {2109.10686},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2109.10686}
+}
+
+@article{shleifer2021normformer,
+  title        = {NormFormer: Improved Transformer Pretraining with Extra Normalization},
+  author       = {Sam Shleifer and Jason Weston and Myle Ott},
+  journal      = {arXiv preprint arXiv:2110.09456},
+  year         = {2021},
+  eprint       = {2110.09456},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2110.09456}
+}
+
+@article{wang2022magneto,
+  title        = {Foundation Transformers},
+  author       = {Hongyu Wang and Shuming Ma and Shaohan Huang and Li Dong and Wenhui Wang and Zhiliang Peng and Yu Wu and Payal Bajaj and Saksham Singhal and Alon Benhaim and Barun Patra and Zhun Liu and Vishrav Chaudhary and Xia Song and Furu Wei},
+  journal      = {arXiv preprint arXiv:2210.06423},
+  year         = {2022},
+  eprint       = {2210.06423},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2210.06423}
+}
+
+@inproceedings{geiping2023cramming,
+  title        = {Cramming: Training a Language Model on a Single GPU in One Day},
+  author       = {Jonas Geiping and Tom Goldstein},
+  booktitle    = {ICML 2023},
+  year         = {2023},
+  eprint       = {2212.14034},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2212.14034}
+}
+
+@inproceedings{portes2023mosaicbert,
+  title        = {MosaicBERT: A Bidirectional Encoder Optimized for Fast Pretraining},
+  author       = {Jacob Portes and Alexander Trott and Sam Havens and Daniel King and Abhinav Venigalla and Moin Nadeem and Nikhil Sardana and Daya Khudia and Jonathan Frankle},
+  booktitle    = {NeurIPS 2023},
+  year         = {2023},
+  eprint       = {2312.17482},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2312.17482}
+}
+
+@article{warner2024modernbert,
+  title        = {Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder for Fast, Memory Efficient, and Long Context Finetuning and Inference},
+  author       = {Benjamin Warner and Antoine Chaffin and Benjamin Clavi{\'e} and Orion Weller and Oskar Hallstr{\"o}m and Said Taghadouini and Alexis Gallagher and Raja Biswas and Faisal Ladhak and Tom Aarsen and Nathan Cooper and Griffin Adams and Jeremy Howard and Iacopo Poli},
+  journal      = {arXiv preprint arXiv:2412.13663},
+  year         = {2024},
+  eprint       = {2412.13663},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2412.13663}
+}
+
+@article{walsh2025olmo2,
+  title        = {2 OLMo 2 Furious},
+  author       = {Pete Walsh and Luca Soldaini and Dirk Groeneveld and Kyle Lo and Shane Arora and Akshita Bhagia and Yuling Gu and Shengyi Huang and Matt Jordan and Nathan Lambert and Dustin Schwenk and Oyvind Tafjord},
+  journal      = {arXiv preprint arXiv:2501.00656},
+  year         = {2025},
+  eprint       = {2501.00656},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2501.00656}
+}
+
+
+% ── third pass (2026-08-03): depth vs width at fixed parameters, head/layer/embedding sharing, warmup removal, vocabulary and pointer heads ──
+
+@inproceedings{michel2019heads,
+  title        = {Are Sixteen Heads Really Better than One?},
+  author       = {Paul Michel and Omer Levy and Graham Neubig},
+  booktitle    = {NeurIPS 2019},
+  year         = {2019},
+  eprint       = {1905.10650},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1905.10650}
+}
+
+@inproceedings{wang2019deeptransformer,
+  title        = {Learning Deep Transformer Models for Machine Translation},
+  author       = {Qiang Wang and Bei Li and Tong Xiao and Jingbo Zhu and Changliang Li and Derek F. Wong and Lidia S. Chao},
+  booktitle    = {ACL 2019},
+  year         = {2019},
+  eprint       = {1906.01787},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1906.01787}
+}
+
+@inproceedings{xiao2019sharedattention,
+  title        = {Sharing Attention Weights for Fast Transformer},
+  author       = {Tong Xiao and Yinqiao Li and Jingbo Zhu and Zhengtao Yu and Tongran Liu},
+  booktitle    = {IJCAI 2019},
+  year         = {2019},
+  eprint       = {1906.11024},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1906.11024}
+}
+
+@inproceedings{lan2020albert,
+  title        = {ALBERT: A Lite BERT for Self-supervised Learning of Language Representations},
+  author       = {Zhenzhong Lan and Mingda Chen and Sebastian Goodman and Kevin Gimpel and Piyush Sharma and Radu Soricut},
+  booktitle    = {ICLR 2020},
+  year         = {2020},
+  eprint       = {1909.11942},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1909.11942}
+}
+
+@inproceedings{fan2020layerdrop,
+  title        = {Reducing Transformer Depth on Demand with Structured Dropout},
+  author       = {Angela Fan and Edouard Grave and Armand Joulin},
+  booktitle    = {ICLR 2020},
+  year         = {2020},
+  eprint       = {1909.11556},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1909.11556}
+}
+
+@inproceedings{bhojanapalli2020lowrank,
+  title        = {Low-Rank Bottleneck in Multi-head Attention Models},
+  author       = {Srinadh Bhojanapalli and Chulhee Yun and Ankit Singh Rawat and Sashank J. Reddi and Sanjiv Kumar},
+  booktitle    = {ICML 2020},
+  year         = {2020},
+  eprint       = {2002.07028},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2002.07028}
+}
+
+@inproceedings{huang2020tfixup,
+  title        = {Improving Transformer Optimization Through Better Initialization},
+  author       = {Xiao Shi Huang and Felipe P{\'e}rez and Jimmy Ba and Maksims Volkovs},
+  booktitle    = {ICML 2020 (PMLR 119)},
+  year         = {2020},
+  url          = {https://proceedings.mlr.press/v119/huang20f.html}
+}
+
+@article{xu2021tradinglayers,
+  title        = {Probing Word Translations in the Transformer and Trading Decoder for Encoder Layers},
+  author       = {Hongfei Xu and Josef van Genabith and Qiuhui Liu and Deyi Xiong},
+  journal      = {arXiv preprint arXiv:2003.09586},
+  year         = {2021},
+  eprint       = {2003.09586},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2003.09586}
+}
+
+@inproceedings{yang2020sublayer,
+  title        = {On the Sub-layer Functionalities of Transformer Decoder},
+  author       = {Yilin Yang and Longyue Wang and Shuming Shi and Prasad Tadepalli and Stefan Lee and Zhaopeng Tu},
+  booktitle    = {Findings of EMNLP 2020},
+  year         = {2020},
+  eprint       = {2010.02648},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.02648}
+}
+
+@inproceedings{kasai2021deepshallow,
+  title        = {Deep Encoder, Shallow Decoder: Reevaluating Non-autoregressive Machine Translation},
+  author       = {Jungo Kasai and Nikolaos Pappas and Hao Peng and James Cross and Noah A. Smith},
+  booktitle    = {ICLR 2021},
+  year         = {2021},
+  eprint       = {2006.10369},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2006.10369}
+}
+
+@inproceedings{reid2021subformer,
+  title        = {Subformer: Exploring Weight Sharing for Parameter Efficiency in Generative Transformers},
+  author       = {Machel Reid and Edison Marrese-Taylor and Yutaka Matsuo},
+  booktitle    = {Findings of EMNLP 2021},
+  year         = {2021},
+  eprint       = {2101.00234},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2101.00234}
+}
+
+@article{takase2021sharing,
+  title        = {Lessons on Parameter Sharing across Layers in Transformers},
+  author       = {Sho Takase and Shun Kiyono},
+  journal      = {arXiv preprint arXiv:2104.06022},
+  year         = {2021},
+  eprint       = {2104.06022},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.06022}
+}
+
+@inproceedings{chang2023pointer,
+  title        = {Revisiting the Architectures like Pointer Networks to Efficiently Improve the Next Word Distribution, Summarization Factuality, and Beyond},
+  author       = {Haw-Shiuan Chang and Zonghai Yao and Alolika Gon and Hong Yu and Andrew McCallum},
+  booktitle    = {Findings of ACL 2023},
+  year         = {2023},
+  eprint       = {2305.12289},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.12289}
+}
+
+@inproceedings{tao2024scalingvocab,
+  title        = {Scaling Laws with Vocabulary: Larger Models Deserve Larger Vocabularies},
+  author       = {Chaofan Tao and Qian Liu and Longxu Dou and Niklas Muennighoff and Zhongwei Wan and Ping Luo and Min Lin and Ngai Wong},
+  booktitle    = {NeurIPS 2024},
+  year         = {2024},
+  eprint       = {2407.13623},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2407.13623}
+}
+
+@article{lee2026loopmdm,
+  title        = {Looped Diffusion Language Models},
+  author       = {Sanghyun Lee and Chunsan Hong and Seungryong Kim and Jonghyun Lee and Jongho Park and Dongmin Park},
+  journal      = {arXiv preprint arXiv:2605.26106},
+  year         = {2026},
+  eprint       = {2605.26106},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.26106}
+}
+
+@article{carballo2026recursivemdm,
+  title        = {Recursive Scaling in Masked Diffusion Models},
+  author       = {Alba Carballo-Castro and Julianna Piskorz and Paulius Rauba and Mihaela van der Schaar and Pascal Frossard},
+  journal      = {arXiv preprint arXiv:2606.18022},
+  year         = {2026},
+  eprint       = {2606.18022},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.18022}
+}
+
+% ── Tier G.2 — Context length — positional design, the many-short-sequences regime, retrieval position bias ──
+@inproceedings{ainslie2023colt5,
+  title        = {CoLT5: Faster Long-Range Transformers with Conditional Computation},
+  author       = {Joshua Ainslie and Tao Lei and Michiel de Jong and Santiago Ontañón and Siddhartha Brahma and Yury Zemlyanskiy and David Uthus and Mandy Guo and James Lee-Thorp and Yi Tay and Yun-Hsuan Sung and Sumit Sanghai},
+  booktitle    = {EMNLP 2023},
+  year         = {2023},
+  eprint       = {2303.09752},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2303.09752}
+}
+
+@inproceedings{chen2024densex,
+  title        = {Dense X Retrieval: What Retrieval Granularity Should We Use?},
+  author       = {Tong Chen and Hongwei Wang and Sihao Chen and Wenhao Yu and Kaixin Ma and Xinran Zhao and Hongming Zhang and Dong Yu},
+  booktitle    = {EMNLP 2024},
+  year         = {2024},
+  eprint       = {2312.06648},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2312.06648}
+}
+
+@inproceedings{cuconasu2024powerofnoise,
+  title        = {The Power of Noise: Redefining Retrieval for RAG Systems},
+  author       = {Florin Cuconasu and Giovanni Trappolini and Federico Siciliano and Simone Filice and Cesare Campagnano and Yoelle Maarek and Nicola Tonellotto and Fabrizio Silvestri},
+  booktitle    = {SIGIR 2024},
+  year         = {2024},
+  eprint       = {2401.14887},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2401.14887}
+}
+
+@inproceedings{dejong2023fido,
+  title        = {FiDO: Fusion-in-Decoder optimized for stronger performance and faster inference},
+  author       = {Michiel de Jong and Yury Zemlyanskiy and Joshua Ainslie and Nicholas FitzGerald and Sumit Sanghai and Fei Sha and William W. Cohen},
+  booktitle    = {Findings of ACL 2023},
+  year         = {2023},
+  eprint       = {2212.08153},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2212.08153}
+}
+
+@inproceedings{haviv2022nopos,
+  title        = {Transformer Language Models without Positional Encodings Still Learn Positional Information},
+  author       = {Adi Haviv and Ori Ram and Ofir Press and Peter Izsak and Omer Levy},
+  booktitle    = {Findings of EMNLP 2022},
+  year         = {2022},
+  eprint       = {2203.16634},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2203.16634}
+}
+
+@inproceedings{hofstatter2023fidlight,
+  title        = {FiD-Light: Efficient and Effective Retrieval-Augmented Text Generation},
+  author       = {Sebastian Hofstätter and Jiecao Chen and Karthik Raman and Hamed Zamani},
+  booktitle    = {SIGIR 2023},
+  year         = {2023},
+  eprint       = {2209.14290},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2209.14290}
+}
+
+@article{hsia2025ragged,
+  title        = {RAGGED: Towards Informed Design of Scalable and Stable RAG Systems},
+  author       = {Jennifer Hsia and Afreen Shaikh and Zhiruo Wang and Graham Neubig},
+  journal      = {arXiv preprint arXiv:2403.09040},
+  year         = {2025},
+  eprint       = {2403.09040},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.09040}
+}
+
+@inproceedings{izacard2021fid,
+  title        = {Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering},
+  author       = {Gautier Izacard and Edouard Grave},
+  booktitle    = {EACL 2021},
+  year         = {2021},
+  eprint       = {2007.01282},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2007.01282}
+}
+
+@inproceedings{jaegle2022perceiverio,
+  title        = {Perceiver IO: A General Architecture for Structured Inputs & Outputs},
+  author       = {Andrew Jaegle and Sebastian Borgeaud and Jean-Baptiste Alayrac and Carl Doersch and Catalin Ionescu and David Ding and Skanda Koppula and Daniel Zoran and Andrew Brock and Evan Shelhamer and Olivier Hénaff and Matthew M. Botvinick and Andrew Zisserman and Oriol Vinyals and João Carreira},
+  booktitle    = {ICLR 2022},
+  year         = {2022},
+  eprint       = {2107.14795},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2107.14795}
+}
+
+@inproceedings{kazemnejad2023nope,
+  title        = {The Impact of Positional Encoding on Length Generalization in Transformers},
+  author       = {Amirhossein Kazemnejad and Inkit Padhi and Karthikeyan Natesan Ramamurthy and Payel Das and Siva Reddy},
+  booktitle    = {NeurIPS 2023},
+  year         = {2023},
+  eprint       = {2305.19466},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.19466}
+}
+
+@inproceedings{ke2021tupe,
+  title        = {Rethinking Positional Encoding in Language Pre-training},
+  author       = {Guolin Ke and Di He and Tie-Yan Liu},
+  booktitle    = {ICLR 2021},
+  year         = {2021},
+  eprint       = {2006.15595},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2006.15595}
+}
+
+@article{lasri2022wordorder,
+  title        = {Word Order Matters when you Increase Masking},
+  author       = {Karim Lasri and Alessandro Lenci and Thierry Poibeau},
+  journal      = {arXiv preprint arXiv:2211.04427},
+  year         = {2022},
+  eprint       = {2211.04427},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2211.04427}
+}
+
+@article{liu2024lostinmiddle,
+  title        = {Lost in the Middle: How Language Models Use Long Contexts},
+  author       = {Nelson F. Liu and Kevin Lin and John Hewitt and Ashwin Paranjape and Michele Bevilacqua and Fabio Petroni and Percy Liang},
+  journal      = {arXiv preprint arXiv:2307.03172},
+  year         = {2024},
+  eprint       = {2307.03172},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2307.03172}
+}
+
+@inproceedings{press2022alibi,
+  title        = {Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation},
+  author       = {Ofir Press and Noah A. Smith and Mike Lewis},
+  booktitle    = {ICLR 2022},
+  year         = {2022},
+  eprint       = {2108.12409},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2108.12409}
+}
+
+@inproceedings{sinha2022curiousape,
+  title        = {The Curious Case of Absolute Position Embeddings},
+  author       = {Koustuv Sinha and Amirhossein Kazemnejad and Siva Reddy and Joelle Pineau and Dieuwke Hupkes and Adina Williams},
+  booktitle    = {Findings of EMNLP 2022},
+  year         = {2022},
+  eprint       = {2210.12574},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2210.12574}
+}
+
+@inproceedings{wang2025blockattention,
+  title        = {Block-Attention for Efficient Prefilling},
+  author       = {Yan Wang and Dongyang Ma and Deng Cai and Tian Lan},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2409.15355},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2409.15355}
+}
+
+@inproceedings{wang2025pine,
+  title        = {Eliminating Position Bias of Language Models: A Mechanistic Approach},
+  author       = {Ziqi Wang and Hanlin Zhang and Xiner Li and Kuan-Hao Huang and Chi Han and Shuiwang Ji and Sham M. Kakade and Hao Peng and Heng Ji},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2407.01100},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2407.01100}
+}
+
+@article{su2024roformer,
+  title        = {RoFormer: Enhanced Transformer with Rotary Position Embedding},
+  author       = {Jianlin Su and Yu Lu and Shengfeng Pan and Ahmed Murtadha and Bo Wen and Yunfeng Liu},
+  journal      = {Neurocomputing},
+  volume       = {568},
+  pages        = {127063},
+  year         = {2024},
+  eprint       = {2104.09864},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.09864}
+}
+
+@inproceedings{shaw2018relative,
+  title        = {Self-Attention with Relative Position Representations},
+  author       = {Peter Shaw and Jakob Uszkoreit and Ashish Vaswani},
+  booktitle    = {NAACL-HLT 2018},
+  year         = {2018},
+  eprint       = {1803.02155},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1803.02155}
+}
+
+@inproceedings{ruoss2023randomized,
+  title        = {Randomized Positional Encodings Boost Length Generalization of Transformers},
+  author       = {Anian Ruoss and Gr{\'e}goire Del{\'e}tang and Tim Genewein and Jordi Grau-Moya and R{\'o}bert Csord{\'a}s and Mehdi Bennani and Shane Legg and Joel Veness},
+  booktitle    = {ACL 2023},
+  year         = {2023},
+  eprint       = {2305.16843},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.16843}
+}
+
+@article{krell2022packing,
+  title        = {Efficient Sequence Packing without Cross-contamination: Accelerating Large Language Models without Impacting Performance},
+  author       = {Mario Michael Krell and Matej Kosec and Sergio P. Fonseca and Andrew Fitzgibbon},
+  journal      = {arXiv preprint arXiv:2107.02027},
+  year         = {2022},
+  eprint       = {2107.02027},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2107.02027}
+}
+
+@inproceedings{dao2022flashattention,
+  title        = {FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness},
+  author       = {Tri Dao and Daniel Y. Fu and Stefano Ermon and Atri Rudra and Christopher R{\'e}},
+  booktitle    = {NeurIPS 2022},
+  year         = {2022},
+  eprint       = {2205.14135},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.14135}
+}
+
+@inproceedings{dao2024flashattention2,
+  title        = {FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning},
+  author       = {Tri Dao},
+  booktitle    = {ICLR 2024},
+  year         = {2024},
+  eprint       = {2307.08691},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2307.08691}
+}
+
+@inproceedings{zhai2023bytetransformer,
+  title        = {ByteTransformer: A High-Performance Transformer Boosted for Variable-Length Inputs},
+  author       = {Yujia Zhai and Chengquan Jiang and Leyuan Wang and Xiaoying Jia and Shang Zhang and Zizhong Chen and Xin Liu and Yibo Zhu},
+  booktitle    = {IEEE IPDPS 2023},
+  year         = {2023},
+  eprint       = {2210.03052},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2210.03052}
+}
+
+@article{dong2024flexattention,
+  title        = {FlexAttention: A Programming Model for Generating Optimized Attention Kernels},
+  author       = {Juechu Dong and Boyuan Feng and Driss Guessous and Yanbo Liang and Horace He},
+  journal      = {arXiv preprint arXiv:2412.05496},
+  year         = {2024},
+  eprint       = {2412.05496},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2412.05496}
+}
+
+@inproceedings{zhao2024seqcomposition,
+  title        = {Analysing The Impact of Sequence Composition on Language Model Pre-Training},
+  author       = {Yu Zhao and Yuanbin Qu and Konrad Staniszewski and Szymon Tworkowski and Wei Liu and Piotr Mi{\l}o{\'s} and Yuxiang Wu and Pasquale Minervini},
+  booktitle    = {ACL 2024},
+  year         = {2024},
+  eprint       = {2402.13991},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.13991}
+}
+
+@inproceedings{ding2024truncations,
+  title        = {Fewer Truncations Improve Language Modeling},
+  author       = {Hantian Ding and Zijian Wang and Giovanni Paolini and Varun Kumar and Anoop Deoras and Dan Roth and Stefano Soatto},
+  booktitle    = {ICML 2024},
+  year         = {2024},
+  eprint       = {2404.10830},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.10830}
+}
+
+@inproceedings{hsieh2024foundinmiddle,
+  title        = {Found in the Middle: Calibrating Positional Attention Bias Improves Long Context Utilization},
+  author       = {Cheng-Yu Hsieh and Yung-Sung Chuang and Chun-Liang Li and Zifeng Wang and Long T. Le and Abhishek Kumar and James Glass and Alexander Ratner and Chen-Yu Lee and Ranjay Krishna and Tomas Pfister},
+  booktitle    = {Findings of ACL 2024},
+  year         = {2024},
+  eprint       = {2406.16008},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2406.16008}
+}
+
+@inproceedings{levy2024sametask,
+  title        = {Same Task, More Tokens: the Impact of Input Length on the Reasoning Performance of Large Language Models},
+  author       = {Mosh Levy and Alon Jacoby and Yoav Goldberg},
+  booktitle    = {ACL 2024},
+  year         = {2024},
+  eprint       = {2402.14848},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.14848}
+}
+
+@inproceedings{lu2022fantastically,
+  title        = {Fantastically Ordered Prompts and Where to Find Them: Overcoming Few-Shot Prompt Order Sensitivity},
+  author       = {Yao Lu and Max Bartolo and Alastair Moore and Sebastian Riedel and Pontus Stenetorp},
+  booktitle    = {ACL 2022},
+  year         = {2022},
+  eprint       = {2104.08786},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.08786}
+}
+
+@inproceedings{ratner2023pcw,
+  title        = {Parallel Context Windows for Large Language Models},
+  author       = {Nir Ratner and Yoav Levine and Yonatan Belinkov and Ori Ram and Inbal Magar and Omri Abend and Ehud Karpas and Amnon Shashua and Kevin Leyton-Brown and Yoav Shoham},
+  booktitle    = {ACL 2023},
+  year         = {2023},
+  eprint       = {2212.10947},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2212.10947}
+}
+
+@inproceedings{jin2025longcontextrag,
+  title        = {Long-Context LLMs Meet RAG: Overcoming Challenges for Long Inputs in RAG},
+  author       = {Bowen Jin and Jinsung Yoon and Jiawei Han and Sercan {\"O}. Ar{\i}k},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2410.05983},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.05983}
+}
+
+@inproceedings{wagstaff2019limitations,
+  title        = {On the Limitations of Representing Functions on Sets},
+  author       = {Edward Wagstaff and Fabian B. Fuchs and Martin Engelcke and Ingmar Posner and Michael A. Osborne},
+  booktitle    = {ICML 2019},
+  year         = {2019},
+  eprint       = {1901.09006},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1901.09006}
+}
+
+@inproceedings{wu2025positionbias,
+  title        = {On the Emergence of Position Bias in Transformers},
+  author       = {Xinyi Wu and Yifei Wang and Stefanie Jegelka and Ali Jadbabaie},
+  booktitle    = {ICML 2025},
+  year         = {2025},
+  eprint       = {2502.01951},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.01951}
+}
+
+
+% ── third pass (2026-08-03): position embeddings in bidirectional encoders, attention sinks and registers, set encoders, un-padding ──
+
+@inproceedings{wang2021posbert,
+  title        = {On Position Embeddings in {BERT}},
+  author       = {Wang, Benyou and Shang, Lifeng and Lioma, Christina and Jiang, Xin and Yang, Hao and Liu, Qun and Simonsen, Jakob Grue},
+  booktitle    = {9th International Conference on Learning Representations (ICLR 2021)},
+  year         = {2021},
+  url          = {https://openreview.net/forum?id=onxoVA9FxMw}
+}
+
+@inproceedings{he2021deberta,
+  title        = {DeBERTa: Decoding-enhanced BERT with Disentangled Attention},
+  author       = {He, Pengcheng and Liu, Xiaodong and Gao, Jianfeng and Chen, Weizhu},
+  booktitle    = {ICLR 2021},
+  year         = {2021},
+  eprint       = {2006.03654},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2006.03654}
+}
+
+@inproceedings{sinha2021maskedorder,
+  title        = {Masked Language Modeling and the Distributional Hypothesis: Order Word Matters Pre-training for Little},
+  author       = {Sinha, Koustuv and Jia, Robin and Hupkes, Dieuwke and Pineau, Joelle and Williams, Adina and Kiela, Douwe},
+  booktitle    = {EMNLP 2021},
+  year         = {2021},
+  eprint       = {2104.06644},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.06644}
+}
+
+@inproceedings{clark2019bertattention,
+  title        = {What Does BERT Look At? An Analysis of BERT's Attention},
+  author       = {Clark, Kevin and Khandelwal, Urvashi and Levy, Omer and Manning, Christopher D.},
+  booktitle    = {BlackboxNLP Workshop @ ACL 2019},
+  year         = {2019},
+  eprint       = {1906.04341},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1906.04341}
+}
+
+@inproceedings{kobayashi2020attention,
+  title        = {Attention is Not Only a Weight: Analyzing Transformers with Vector Norms},
+  author       = {Kobayashi, Goro and Kuribayashi, Tatsuki and Yokoi, Sho and Inui, Kentaro},
+  booktitle    = {EMNLP 2020},
+  year         = {2020},
+  eprint       = {2004.10102},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2004.10102}
+}
+
+@inproceedings{bondarenko2023quantizable,
+  title        = {Quantizable Transformers: Removing Outliers by Helping Attention Heads Do Nothing},
+  author       = {Bondarenko, Yelysei and Nagel, Markus and Blankevoort, Tijmen},
+  booktitle    = {NeurIPS 2023},
+  year         = {2023},
+  eprint       = {2306.12929},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2306.12929}
+}
+
+@inproceedings{darcet2024registers,
+  title        = {Vision Transformers Need Registers},
+  author       = {Darcet, Timoth{\'e}e and Oquab, Maxime and Mairal, Julien and Bojanowski, Piotr},
+  booktitle    = {ICLR 2024},
+  year         = {2024},
+  eprint       = {2309.16588},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2309.16588}
+}
+
+@article{mutisya2026attentionsinks,
+  title        = {Attention Sinks in Massively Multilingual Neural Machine Translation: Discovery, Analysis, and Mitigation},
+  author       = {Mutisya, Hillary and Mugane, John},
+  journal      = {arXiv preprint arXiv:2605.01229},
+  year         = {2026},
+  eprint       = {2605.01229},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.01229}
+}
+
+@inproceedings{schlatt2025setencoder,
+  title        = {Set-Encoder: Permutation-Invariant Inter-Passage Attention for Listwise Passage Re-Ranking with Cross-Encoders},
+  author       = {Schlatt, Ferdinand and Fr{\"o}be, Maik and Scells, Harrisen and Zhuang, Shengyao and Koopman, Bevan and Zuccon, Guido and Stein, Benno and Potthast, Martin and Hagen, Matthias},
+  booktitle    = {ECIR 2025},
+  year         = {2025},
+  eprint       = {2404.06912},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.06912}
+}
+
+@article{zeng2022boosting,
+  title        = {Boosting Distributed Training Performance of the Unpadded BERT Model},
+  author       = {Zeng, Jinle and Li, Min and Wu, Zhihua and Liu, Jiaqi and Liu, Yuang and Yu, Dianhai and Ma, Yanjun},
+  journal      = {arXiv preprint arXiv:2208.08124},
+  year         = {2022},
+  eprint       = {2208.08124},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2208.08124}
+}
+
+@inproceedings{ivanov2021datamovement,
+  title        = {Data Movement Is All You Need: A Case Study on Optimizing Transformers},
+  author       = {Ivanov, Andrei and Dryden, Nikoli and Ben-Nun, Tal and Li, Shigang and Hoefler, Torsten},
+  booktitle    = {MLSys 2021},
+  year         = {2021},
+  eprint       = {2007.00072},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2007.00072}
+}
+
+@inproceedings{zhang2024raft,
+  title        = {RAFT: Adapting Language Model to Domain Specific RAG},
+  author       = {Zhang, Tianjun and Patil, Shishir G. and Jain, Naman and Shen, Sheng and Zaharia, Matei and Stoica, Ion and Gonzalez, Joseph E.},
+  booktitle    = {COLM 2024},
+  year         = {2024},
+  eprint       = {2403.10131},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.10131}
+}
+
+@article{chowdhury2026middleatbirth,
+  title        = {Lost in the Middle at Birth: An Exact Theory of Transformer Position Bias},
+  author       = {Chowdhury, Borun D},
+  journal      = {arXiv preprint arXiv:2603.10123},
+  year         = {2026},
+  eprint       = {2603.10123},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2603.10123}
+}
+
+% ── Tier G.3 — Diffusion-LM hyperparameters — schedules, time sampling, loss weighting, masking, decoding ──
+@inproceedings{austin2021d3pm,
+  title        = {Structured Denoising Diffusion Models in Discrete State-Spaces},
+  author       = {Jacob Austin and Daniel D. Johnson and Jonathan Ho and Daniel Tarlow and Rianne van den Berg},
+  booktitle    = {NeurIPS 2021},
+  year         = {2021},
+  eprint       = {2107.03006},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2107.03006}
+}
+
+@inproceedings{chao2025mdmprime,
+  title        = {Beyond Masked and Unmasked: Discrete Diffusion Models via Partial Masking},
+  author       = {Chen-Hao Chao and Wei-Fang Sun and Hanwen Liang and Chun-Yi Lee and Rahul G. Krishnan},
+  booktitle    = {NeurIPS 2025},
+  year         = {2025},
+  eprint       = {2505.18495},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.18495}
+}
+
+@article{dieleman2022cdcd,
+  title        = {Continuous diffusion for categorical data},
+  author       = {Sander Dieleman and Laurent Sartran and Arman Roshannai and Nikolay Savinov and Yaroslav Ganin and Pierre H. Richemond and Arnaud Doucet and Robin Strudel and Chris Dyer and Conor Durkan and Curtis Hawthorne and Rémi Leblond and Will Grathwohl and Jonas Adler},
+  journal      = {arXiv preprint arXiv:2211.15089},
+  year         = {2022},
+  eprint       = {2211.15089},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2211.15089}
+}
+
+@article{fujinuma2026infilling,
+  title        = {Unlocking Prompt Infilling Capability for Diffusion Language Models},
+  author       = {Yoshinari Fujinuma and Keisuke Sakaguchi},
+  journal      = {arXiv preprint arXiv:2604.03677},
+  year         = {2026},
+  eprint       = {2604.03677},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.03677}
+}
+
+@article{jia2025stablemdm,
+  title        = {Bringing Stability to Diffusion: Decomposing and Reducing Variance of Training Masked Diffusion Models},
+  author       = {Mengni Jia and Mengyu Zhou and Yihao Liu and Xiaoxi Jiang and Guanjun Jiang},
+  journal      = {arXiv preprint arXiv:2511.18159},
+  year         = {2025},
+  eprint       = {2511.18159},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2511.18159}
+}
+
+@inproceedings{kim2025tokenordering,
+  title        = {Train for the Worst, Plan for the Best: Understanding Token Ordering in Masked Diffusions},
+  author       = {Jaeyeon Kim and Kulin Shah and Vasilis Kontonis and Sham Kakade and Sitan Chen},
+  booktitle    = {ICML 2025 (venue not printed on the arXiv title page)},
+  year         = {2025},
+  eprint       = {2502.06768},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.06768}
+}
+
+@inproceedings{kingma2021vdm,
+  title        = {Variational Diffusion Models},
+  author       = {Diederik P. Kingma and Tim Salimans and Ben Poole and Jonathan Ho},
+  booktitle    = {NeurIPS 2021},
+  year         = {2021},
+  eprint       = {2107.00630},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2107.00630}
+}
+
+@inproceedings{nichol2021improvedddpm,
+  title        = {Improved Denoising Diffusion Probabilistic Models},
+  author       = {Alex Nichol and Prafulla Dhariwal},
+  booktitle    = {ICML 2021 (venue not printed on the arXiv title page)},
+  year         = {2021},
+  eprint       = {2102.09672},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.09672}
+}
+
+@inproceedings{ou2024radd,
+  title        = {Your Absorbing Discrete Diffusion Secretly Models the Conditional Distributions of Clean Data},
+  author       = {Jingyang Ou and Shen Nie and Kaiwen Xue and Fengqi Zhu and Jiacheng Sun and Zhenguo Li and Chongxuan Li},
+  booktitle    = {ICLR 2025},
+  year         = {2024},
+  eprint       = {2406.03736},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2406.03736}
+}
+
+@article{peng2025pathplanning,
+  title        = {Path Planning for Diffusion Language Model Sampling},
+  author       = {Fred Zhangzhi Peng and Zachary Bezemek and Sawan Patel and Jarrid Rector-Brooks and Sherwood Yao and Avishek Joey Bose and Alexander Tong and Pranam Chatterjee},
+  journal      = {arXiv preprint arXiv:2502.03540},
+  year         = {2025},
+  eprint       = {2502.03540},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.03540}
+}
+
+@inproceedings{schiff2025guidance,
+  title        = {Simple Guidance Mechanisms for Discrete Diffusion Models},
+  author       = {Yair Schiff and Subham Sekhar Sahoo and Hao Phung and Guanghan Wang and Alexander Rush and Volodymyr Kuleshov and Hugo Dalla-Torre and Sam Boshar and Bernardo P. de Almeida and Thomas Pierrot},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2412.10193},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2412.10193}
+}
+
+@article{sedykh2026stepsched,
+  title        = {Not All Denoising Steps Are Equal: Model Scheduling for Faster Masked Diffusion Language Models},
+  author       = {Ivan Sedykh and Nikita Sorokin and Valentin Malykh},
+  journal      = {arXiv preprint arXiv:2604.02340},
+  year         = {2026},
+  eprint       = {2604.02340},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.02340}
+}
+
+@inproceedings{shi2024md4,
+  title        = {Simplified and Generalized Masked Diffusion for Discrete Data},
+  author       = {Jiaxin Shi and Kehang Han and Zhe Wang and Arnaud Doucet and Michalis K. Titsias},
+  booktitle    = {NeurIPS 2024 (venue not printed on the arXiv title page)},
+  year         = {2024},
+  eprint       = {2406.04329},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2406.04329}
+}
+
+@article{shi2025reweighted,
+  title        = {Demystifying Diffusion Objectives: Reweighted Losses are Better Variational Bounds},
+  author       = {Jiaxin Shi and Michalis K. Titsias},
+  journal      = {arXiv preprint arXiv:2511.19664},
+  year         = {2025},
+  eprint       = {2511.19664},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2511.19664}
+}
+
+@article{wang2026blockwise,
+  title        = {On the Trainability of Masked Diffusion Language Models via Blockwise Locality},
+  author       = {Yuxiang Wang and Yu Xiang and Baojian Zhou and Qifang Zhao and Keyue Jiang and Yanghua Xiao and Xiaoxiao Xu},
+  journal      = {arXiv preprint arXiv:2604.24832},
+  year         = {2026},
+  eprint       = {2604.24832},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.24832}
+}
+
+@inproceedings{zheng2024timeagnostic,
+  title        = {Masked Diffusion Models are Secretly Time-Agnostic Masked Models and Exploit Inaccurate Categorical Sampling},
+  author       = {Kaiwen Zheng and Yongxin Chen and Hanzi Mao and Ming-Yu Liu and Jun Zhu and Qinsheng Zhang},
+  booktitle    = {ICLR 2025},
+  year         = {2024},
+  eprint       = {2409.02908},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2409.02908}
+}
+
+@inproceedings{ghazvininejad2019maskpredict,
+  title        = {Mask-Predict: Parallel Decoding of Conditional Masked Language Models},
+  author       = {Marjan Ghazvininejad and Omer Levy and Yinhan Liu and Luke Zettlemoyer},
+  booktitle    = {EMNLP-IJCNLP 2019},
+  year         = {2019},
+  eprint       = {1904.09324},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1904.09324}
+}
+
+@inproceedings{zheng2024rdm,
+  title        = {A Reparameterized Discrete Diffusion Model for Text Generation},
+  author       = {Lin Zheng and Jianbo Yuan and Lei Yu and Lingpeng Kong},
+  booktitle    = {COLM 2024},
+  year         = {2024},
+  eprint       = {2302.05737},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2302.05737}
+}
+
+@inproceedings{lou2024sedd,
+  title        = {Discrete Diffusion Modeling by Estimating the Ratios of the Data Distribution},
+  author       = {Aaron Lou and Chenlin Meng and Stefano Ermon},
+  booktitle    = {ICML 2024 (Best Paper)},
+  year         = {2024},
+  eprint       = {2310.16834},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2310.16834}
+}
+
+@inproceedings{gong2023diffuseq,
+  title        = {DiffuSeq: Sequence to Sequence Text Generation with Diffusion Models},
+  author       = {Shansan Gong and Mukai Li and Jiangtao Feng and Zhiyong Wu and Lingpeng Kong},
+  booktitle    = {ICLR 2023},
+  year         = {2023},
+  eprint       = {2210.08933},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2210.08933}
+}
+
+@article{ye2024dinoiser,
+  title        = {DINOISER: Diffused Conditional Sequence Learning by Manipulating Noises},
+  author       = {Jiasheng Ye and Zaixiang Zheng and Yu Bao and Lihua Qian and Mingxuan Wang},
+  journal      = {Transactions of the Association for Computational Linguistics (TACL) 2024},
+  year         = {2024},
+  eprint       = {2302.10025},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2302.10025}
+}
+
+@article{joshi2020spanbert,
+  title        = {SpanBERT: Improving Pre-training by Representing and Predicting Spans},
+  author       = {Mandar Joshi and Danqi Chen and Yinhan Liu and Daniel S. Weld and Luke Zettlemoyer and Omer Levy},
+  journal      = {Transactions of the Association for Computational Linguistics (TACL) 2020},
+  year         = {2020},
+  eprint       = {1907.10529},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1907.10529}
+}
+
+@inproceedings{lewis2020bart,
+  title        = {BART: Denoising Sequence-to-Sequence Pre-training for Natural Language Generation, Translation, and Comprehension},
+  author       = {Mike Lewis and Yinhan Liu and Naman Goyal and Marjan Ghazvininejad and Abdelrahman Mohamed and Omer Levy and Ves Stoyanov and Luke Zettlemoyer},
+  booktitle    = {ACL 2020},
+  year         = {2020},
+  eprint       = {1910.13461},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.13461}
+}
+
+@inproceedings{tay2023ul2,
+  title        = {UL2: Unifying Language Learning Paradigms},
+  author       = {Yi Tay and Mostafa Dehghani and Vinh Q. Tran and Xavier Garcia and Jason Wei and Xuezhi Wang and Hyung Won Chung and Siamak Shakeri and Dara Bahri and Tal Schuster and Huaixiu Steven Zheng and Denny Zhou and Neil Houlsby and Donald Metzler},
+  booktitle    = {ICLR 2023},
+  year         = {2023},
+  eprint       = {2205.05131},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.05131}
+}
+
+@inproceedings{levine2021pmimasking,
+  title        = {PMI-Masking: Principled masking of correlated spans},
+  author       = {Yoav Levine and Barak Lenz and Opher Lieber and Omri Abend and Kevin Leyton-Brown and Moshe Tennenholtz and Yoav Shoham},
+  booktitle    = {ICLR 2021 (spotlight)},
+  year         = {2021},
+  eprint       = {2010.01825},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.01825}
+}
+
+@inproceedings{chen2023analogbits,
+  title        = {Analog Bits: Generating Discrete Data using Diffusion Models with Self-Conditioning},
+  author       = {Ting Chen and Ruixiang Zhang and Geoffrey Hinton},
+  booktitle    = {ICLR 2023},
+  year         = {2023},
+  eprint       = {2208.04202},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2208.04202}
+}
+
+@article{kim2026confidenceshortcut,
+  title        = {The Confidence Shortcut: A Reasoning Failure Mode of Masked Diffusion Models},
+  author       = {Dueun Kim and Albert No},
+  journal      = {arXiv preprint arXiv:2605.29123},
+  year         = {2026},
+  eprint       = {2605.29123},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.29123}
+}
+
+@inproceedings{benhamu2025ebsampler,
+  title        = {Accelerated Sampling from Masked Diffusion Models via Entropy Bounded Unmasking},
+  author       = {Heli Ben-Hamu and Itai Gat and Daniel Severo and Niklas Nolte and Brian Karrer},
+  booktitle    = {NeurIPS 2025},
+  year         = {2025},
+  eprint       = {2505.24857},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.24857}
+}
+
+@article{kim2025rainbowpadding,
+  title        = {Rainbow Padding: Mitigating Early Termination in Instruction-Tuned Diffusion LLMs},
+  author       = {Bumjun Kim and Dongjae Jeon and Dueun Kim and Wonje Jeung and Albert No},
+  journal      = {arXiv preprint arXiv:2510.03680},
+  year         = {2025},
+  eprint       = {2510.03680},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.03680}
+}
+
+@article{li2026granularity,
+  title        = {When to Plan, When to Polish: Noise Level as a Granularity Axis for Diffusion Language Models},
+  author       = {Peihong Li and Yuanjie Shi and Yan Yan},
+  journal      = {arXiv preprint arXiv:2606.21802},
+  year         = {2026},
+  eprint       = {2606.21802},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.21802}
+}
+
+
+% ── third pass (2026-08-03): self-conditioning, remasking and planned decoding, discrete-diffusion code generation, induction ──
+
+@inproceedings{zhou2020understanding,
+  title        = {Understanding Knowledge Distillation in Non-autoregressive Machine Translation},
+  author       = {Chunting Zhou and Jiatao Gu and Graham Neubig},
+  booktitle    = {ICLR 2020},
+  year         = {2020},
+  eprint       = {1911.02727},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1911.02727}
+}
+
+@inproceedings{huang2022datransformer,
+  title        = {Directed Acyclic Transformer for Non-Autoregressive Machine Translation},
+  author       = {Fei Huang and Hao Zhou and Yang Liu and Hang Li and Minlie Huang},
+  booktitle    = {ICML 2022},
+  year         = {2022},
+  eprint       = {2205.07459},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.07459}
+}
+
+@inproceedings{singh2023codefusion,
+  title        = {CodeFusion: A Pre-trained Diffusion Model for Code Generation},
+  author       = {Mukul Singh and Jos{\'e} Cambronero and Sumit Gulwani and Vu Le and Carina Negreanu and Gust Verbruggen},
+  booktitle    = {EMNLP 2023},
+  year         = {2023},
+  eprint       = {2310.17680},
+  archivePrefix= {arXiv},
+  note         = {arXiv version withdrawn by the authors; archived PDF is the ACL Anthology version of record},
+  url          = {https://aclanthology.org/2023.emnlp-main.716/}
+}
+
+@article{cardei2026selfcond,
+  title        = {Simple Self-Conditioning Adaptation for Masked Diffusion Models},
+  author       = {Michael Cardei and Huu Binh Ta and Ferdinando Fioretto},
+  journal      = {arXiv preprint arXiv:2604.26985},
+  year         = {2026},
+  eprint       = {2604.26985},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.26985}
+}
+
+@inproceedings{liu2025ddpd,
+  title        = {Think While You Generate: Discrete Diffusion with Planned Denoising},
+  author       = {Sulin Liu and Juno Nam and Andrew Campbell and Hannes St{\"a}rk and Yilun Xu and Tommi Jaakkola and Rafael G{\'o}mez-Bombarelli},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2410.06264},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.06264}
+}
+
+@article{frkovic2026remasking,
+  title        = {Re-evaluating Confidence Remasking in Masked Diffusion Language Models},
+  author       = {Stipe Frkovic and Metod Jazbec and Dan Zhang and Christian A. Naesseth and Ilija Bogunovic and Eric Nalisnick},
+  journal      = {arXiv preprint arXiv:2606.12232},
+  year         = {2026},
+  eprint       = {2606.12232},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.12232}
+}
+
+@article{huang2026uncode,
+  title        = {Empirical Analysis of Decoding Biases in Masked Diffusion Models},
+  author       = {Pengcheng Huang and Tianming Liu and Zhenghao Liu and Yukun Yan and Shuo Wang and Tong Xiao and Zulong Chen and Maosong Sun},
+  journal      = {arXiv preprint arXiv:2508.13021},
+  year         = {2026},
+  eprint       = {2508.13021},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2508.13021}
+}
+
+@inproceedings{he2023diffusionbert,
+  title        = {DiffusionBERT: Improving Generative Masked Language Models with Diffusion Models},
+  author       = {Zhengfu He and Tianxiang Sun and Kuanning Wang and Xuanjing Huang and Xipeng Qiu},
+  booktitle    = {ACL 2023},
+  year         = {2023},
+  eprint       = {2211.15029},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2211.15029}
+}
+
+@inproceedings{clark2020electra,
+  title        = {ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators},
+  author       = {Kevin Clark and Minh-Thang Luong and Quoc V. Le and Christopher D. Manning},
+  booktitle    = {ICLR 2020},
+  year         = {2020},
+  eprint       = {2003.10555},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2003.10555}
+}
+
+@article{nie2026illada,
+  title        = {Improved Large Language Diffusion Models},
+  author       = {Shen Nie and Qiyang Min and Shaoxuan Xu and Zihao Huang and Yuxuan Song and Yong Shan and Yankai Lin and Wayne Xin Zhao and Chongxuan Li and Ji-Rong Wen},
+  journal      = {arXiv preprint arXiv:2606.25331},
+  year         = {2026},
+  eprint       = {2606.25331},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.25331}
+}
+
+@article{yao2026prediff,
+  title        = {PreDiff-LM: Pretrained Discrete Masked Diffusion Language Modeling with Hybrid Attention},
+  author       = {Zhengtao Yao and Runhao Li and Xupeng Chen and Jiayi Cheng and Chenqian Le and Michael Yue and Jesson Wang and Siheng Wang and Guang Yang and Haoyan Xu and Chenhao Wei and Zhengqing Yuan and Youran Shen and Yanfang Ye and Junhao Dong},
+  journal      = {arXiv preprint arXiv:2607.25157},
+  year         = {2026},
+  eprint       = {2607.25157},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2607.25157}
+}
+
+@inproceedings{piskorz2026masks,
+  title        = {Masks Can Be Distracting: On Context Comprehension in Diffusion Language Models},
+  author       = {Julianna Piskorz and Cristina Pinneri and Alvaro H. C. Correia and Motasem Alfarra and Risheek Garrepalli and Christos Louizos},
+  booktitle    = {ICML 2026},
+  year         = {2026},
+  eprint       = {2511.21338},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2511.21338}
+}
+
+@article{catruna2026induction,
+  title        = {Induction in Both Directions: A Mechanistic Analysis of In-Context Learning in Masked Diffusion Language Models},
+  author       = {Andy Catruna and Emilian Radoi},
+  journal      = {arXiv preprint arXiv:2607.15893},
+  year         = {2026},
+  eprint       = {2607.15893},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2607.15893}
+}
+
+% ── Tier G.4 — Pretraining design — optimiser, schedule, batch, HP transfer, stability, repetition ──
+@article{ajroldi2025averaging,
+  title        = {When, Where and Why to Average Weights?},
+  author       = {Niccolò Ajroldi and Antonio Orvieto and Jonas Geiping},
+  journal      = {arXiv preprint arXiv:2502.06761},
+  year         = {2025},
+  eprint       = {2502.06761},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.06761}
+}
+
+@inproceedings{bergsma2025d2z,
+  title        = {Straight to Zero: Why Linearly Decaying the Learning Rate to Zero Works Best for LLMs},
+  author       = {Shane Bergsma and Nolan Dey and Gurpreet Gosal and Gavia Gray and Daria Soboleva and Joel Hestness},
+  booktitle    = {ICLR 2025 (Cerebras Systems)},
+  year         = {2025},
+  eprint       = {2502.15938},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.15938}
+}
+
+@inproceedings{dangelo2024weightdecay,
+  title        = {Why Do We Need Weight Decay in Modern Deep Learning?},
+  author       = {Francesco D'Angelo and Maksym Andriushchenko and Aditya Varre and Nicolas Flammarion},
+  booktitle    = {NeurIPS 2024 (EPFL)},
+  year         = {2024},
+  eprint       = {2310.04415},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2310.04415}
+}
+
+@inproceedings{hagele2024cooldown,
+  title        = {Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations},
+  author       = {Alexander Hägele and Elie Bakouch and Atli Kosson and Loubna Ben Allal and Leandro Von Werra and Martin Jaggi},
+  booktitle    = {NeurIPS 2024 (EPFL · Hugging Face)},
+  year         = {2024},
+  eprint       = {2405.18392},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.18392}
+}
+
+@inproceedings{hu2024minicpm,
+  title        = {MiniCPM: Unveiling the Potential of Small Language Models with Scalable Training Strategies},
+  author       = {Shengding Hu and Yuge Tu and Xu Han and Chaoqun He and Ganqu Cui and Xiang Long and Zhi Zheng and Yewei Fang and Yuxiang Huang and Weilin Zhao and Xinrong Zhang and Zheng Leng Thai and Kaihuo Zhang and Chongyi Wang and Yuan Yao and Chenyang Zhao and Jie Zhou and Jie Cai and Zhongwu Zhai and Ning Ding and Chao Jia and Guoyang Zeng and Dahai Li and Zhiyuan Liu and Maosong Sun},
+  booktitle    = {COLM 2024 (Tsinghua University · Modelbest)},
+  year         = {2024},
+  eprint       = {2404.06395},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.06395}
+}
+
+@inproceedings{kosson2024warmup,
+  title        = {Analyzing & Reducing the Need for Learning Rate Warmup in GPT Training},
+  author       = {Atli Kosson and Bettina Messmer and Martin Jaggi},
+  booktitle    = {NeurIPS 2024 (EPFL)},
+  year         = {2024},
+  eprint       = {2410.23922},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.23922}
+}
+
+@article{li2025steplaw,
+  title        = {Predictable Scale: Part I, Step Law – Optimal Hyperparameter Scaling Law in Large Language Model Pre-training},
+  author       = {Houyi Li and Wenzhen Zheng and Hanshan Zhang and Zili Wang and YuanTao Fan and Shijie Xuyang and Ning Ding and Zhenyu Ding and Qiufeng Wang and Shuigeng Zhou and Haoying Wang and Xiangyu Zhang and Daxin Jiang},
+  journal      = {arXiv preprint arXiv:2503.04715},
+  year         = {2025},
+  eprint       = {2503.04715},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2503.04715}
+}
+
+@article{lingle2024mutransfer,
+  title        = {An Empirical Study of µP Learning Rate Transfer},
+  author       = {Lucas Lingle},
+  journal      = {arXiv preprint arXiv:2404.05728},
+  year         = {2024},
+  eprint       = {2404.05728},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2404.05728}
+}
+
+@article{mccandlish2018noisescale,
+  title        = {An Empirical Model of Large-Batch Training},
+  author       = {Sam McCandlish and Jared Kaplan and Dario Amodei and OpenAI Dota Team},
+  journal      = {arXiv preprint arXiv:1812.06162},
+  year         = {2018},
+  eprint       = {1812.06162},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1812.06162}
+}
+
+@inproceedings{takase2025spike,
+  title        = {Spike No More: Stabilizing the Pre-training of Large Language Models},
+  author       = {Sho Takase and Shun Kiyono and Sosuke Kobayashi and Jun Suzuki},
+  booktitle    = {COLM 2025 (SB Intuitions · Tohoku University)},
+  year         = {2025},
+  eprint       = {2312.16903},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2312.16903}
+}
+
+@inproceedings{wang2025adamwwd,
+  title        = {How to set AdamW's weight decay as you scale model and dataset size},
+  author       = {Xi Wang and Laurence Aitchison},
+  booktitle    = {ICML 2025 (Johns Hopkins University · University of Bristol)},
+  year         = {2025},
+  eprint       = {2405.13698},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.13698}
+}
+
+@article{wen2025optimizers,
+  title        = {Fantastic Pretraining Optimizers and Where to Find Them},
+  author       = {Kaiyue Wen and David Hall and Tengyu Ma and Percy Liang},
+  journal      = {arXiv preprint arXiv:2509.02046},
+  year         = {2025},
+  eprint       = {2509.02046},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.02046}
+}
+
+@inproceedings{wettig2023masking,
+  title        = {Should You Mask 15% in Masked Language Modeling?},
+  author       = {Alexander Wettig and Tianyu Gao and Zexuan Zhong and Danqi Chen},
+  booktitle    = {EACL 2023 (Princeton University)},
+  year         = {2023},
+  eprint       = {2202.08005},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2202.08005}
+}
+
+@inproceedings{wortsman2023proxies,
+  title        = {Small-scale proxies for large-scale Transformer training instabilities},
+  author       = {Mitchell Wortsman and Peter J. Liu and Lechao Xiao and Katie Everett and Alex Alemi and Ben Adlam and John D. Co-Reyes and Izzeddin Gur and Abhishek Kumar and Roman Novak and Jeffrey Pennington and Jascha Sohl-dickstein and Kelvin Xu and Jaehoon Lee and Justin Gilmer and Simon Kornblith},
+  booktitle    = {ICLR 2024 (Google DeepMind)},
+  year         = {2023},
+  eprint       = {2309.14322},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2309.14322}
+}
+
+@inproceedings{xue2023repeat,
+  title        = {To Repeat or Not To Repeat: Insights from Scaling LLM under Token-Crisis},
+  author       = {Fuzhao Xue and Yao Fu and Wangchunshu Zhou and Zangwei Zheng and Yang You},
+  booktitle    = {NeurIPS 2023},
+  year         = {2023},
+  eprint       = {2305.13230},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2305.13230}
+}
+
+@article{yang2022mutransfer,
+  title        = {Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer},
+  author       = {Greg Yang and Edward J. Hu and Igor Babuschkin and Szymon Sidor and Xiaodong Liu and David Farhi and Nick Ryder and Jakub Pachocki and Weizhu Chen and Jianfeng Gao},
+  journal      = {arXiv preprint arXiv:2203.03466},
+  year         = {2022},
+  eprint       = {2203.03466},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2203.03466}
+}
+
+@inproceedings{zhang2024criticalbatch,
+  title        = {How Does Critical Batch Size Scale in Pre-training?},
+  author       = {Hanlin Zhang and Depen Morwani and Nikhil Vyas and Jingfeng Wu and Difan Zou and Udaya Ghai and Dean Foster and Sham Kakade},
+  booktitle    = {ICLR 2025 (Harvard · Kempner Institute · UC Berkeley · HKU · Amazon)},
+  year         = {2024},
+  eprint       = {2410.21676},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.21676}
+}
+
+@inproceedings{loshchilov2019adamw,
+  title        = {Decoupled Weight Decay Regularization},
+  author       = {Ilya Loshchilov and Frank Hutter},
+  booktitle    = {ICLR 2019 (University of Freiburg)},
+  year         = {2019},
+  eprint       = {1711.05101},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1711.05101}
+}
+
+@inproceedings{marek2025smallbatch,
+  title        = {Small Batch Size Training for Language Models: When Vanilla SGD Works, and Why Gradient Accumulation Is Wasteful},
+  author       = {Martin Marek and Sanae Lotfi and Aditya Somasundaram and Andrew Gordon Wilson and Micah Goldblum},
+  booktitle    = {NeurIPS 2025 (New York University · Columbia University)},
+  year         = {2025},
+  eprint       = {2507.07101},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2507.07101}
+}
+
+@inproceedings{ma2021warmup,
+  title        = {On the Adequacy of Untuned Warmup for Adaptive Optimization},
+  author       = {Jerry Ma and Denis Yarats},
+  booktitle    = {AAAI 2021 (University of Chicago · New York University · Facebook AI Research)},
+  year         = {2021},
+  eprint       = {1910.04209},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.04209}
+}
+
+@inproceedings{busbridge2023scaleema,
+  title        = {How to Scale Your EMA},
+  author       = {Dan Busbridge and Jason Ramapuram and Pierre Ablin and Tatiana Likhomanenko and Eeshan Gunesh Dhekane and Xavier Suau and Russ Webb},
+  booktitle    = {NeurIPS 2023 (Apple)},
+  year         = {2023},
+  eprint       = {2307.13813},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2307.13813}
+}
+
+@article{moralesbrotons2024ema,
+  title        = {Exponential Moving Average of Weights in Deep Learning: Dynamics and Benefits},
+  author       = {Daniel Morales-Brotons and Thijs Vogels and Hadrien Hendrikx},
+  journal      = {Transactions on Machine Learning Research (EPFL · Inria Grenoble)},
+  year         = {2024},
+  eprint       = {2411.18704},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2411.18704}
+}
+
+@inproceedings{micikevicius2018mixed,
+  title        = {Mixed Precision Training},
+  author       = {Paulius Micikevicius and Sharan Narang and Jonah Alben and Gregory Diamos and Erich Elsen and David Garcia and Boris Ginsburg and Michael Houston and Oleksii Kuchaiev and Ganesh Venkatesh and Hao Wu},
+  booktitle    = {ICLR 2018 (NVIDIA · Baidu Research)},
+  year         = {2018},
+  eprint       = {1710.03740},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1710.03740}
+}
+
+@article{zamirai2021bfloat16,
+  title        = {Revisiting BFloat16 Training},
+  author       = {Pedram Zamirai and Jian Zhang and Christopher R. Aberger and Christopher De Sa},
+  journal      = {arXiv preprint arXiv:2010.06192},
+  year         = {2021},
+  eprint       = {2010.06192},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.06192}
+}
+
+@article{kumar2024precision,
+  title        = {Scaling Laws for Precision},
+  author       = {Tanishq Kumar and Zachary Ankner and Benjamin F. Spector and Blake Bordelon and Niklas Muennighoff and Mansheej Paul and Cengiz Pehlevan and Christopher Ré and Aditi Raghunathan},
+  journal      = {arXiv preprint arXiv:2411.04330},
+  year         = {2024},
+  eprint       = {2411.04330},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2411.04330}
+}
+
+@article{chen2026augmentation,
+  title        = {Demystifying Training-Time Augmentation for Data-Constrained Language Model Pretraining},
+  author       = {Michael K. Chen and Xikun Zhang and Fan Bai and Zhengding Hu and Zhen Wang},
+  journal      = {arXiv preprint arXiv:2606.16246},
+  year         = {2026},
+  eprint       = {2606.16246},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.16246}
+}
+
+@article{hernandez2022repeated,
+  title        = {Scaling Laws and Interpretability of Learning from Repeated Data},
+  author       = {Danny Hernandez and Tom Brown and Tom Conerly and Nova DasSarma and Dawn Drain and Sheer El-Showk and Nelson Elhage and Zac Hatfield-Dodds and Tom Henighan and Tristan Hume and Scott Johnston and Ben Mann and Chris Olah and Catherine Olsson and Dario Amodei and Nicholas Joseph and Jared Kaplan and Sam McCandlish},
+  journal      = {arXiv preprint arXiv:2205.10487},
+  year         = {2022},
+  eprint       = {2205.10487},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.10487}
+}
+
+@inproceedings{sellam2022multiberts,
+  title        = {The MultiBERTs: BERT Reproductions for Robustness Analysis},
+  author       = {Thibault Sellam and Steve Yadlowsky and Ian Tenney and Jason Wei and Naomi Saphra and Alexander D'Amour and Tal Linzen and Jasmijn Bastings and Iulia Turc and Jacob Eisenstein and Dipanjan Das and Ellie Pavlick},
+  booktitle    = {ICLR 2022 (Google Research)},
+  year         = {2022},
+  eprint       = {2106.16163},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2106.16163}
+}
+
+@article{picard2021seed,
+  title        = {torch.manual\_seed(3407) is all you need: On the influence of random seeds in deep learning architectures for computer vision},
+  author       = {David Picard},
+  journal      = {arXiv preprint arXiv:2109.08203},
+  year         = {2021},
+  eprint       = {2109.08203},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2109.08203}
+}
+
+@article{gupta2023rewarm,
+  title        = {Continual Pre-Training of Large Language Models: How to (re)warm your model?},
+  author       = {Kshitij Gupta and Benjamin Thérien and Adam Ibrahim and Mats L. Richter and Quentin Anthony and Eugene Belilovsky and Irina Rish and Timothée Lesort},
+  journal      = {arXiv preprint arXiv:2308.04014},
+  year         = {2023},
+  eprint       = {2308.04014},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2308.04014}
+}
+
+@article{ibrahim2024continual,
+  title        = {Simple and Scalable Strategies to Continually Pre-train Large Language Models},
+  author       = {Adam Ibrahim and Benjamin Thérien and Kshitij Gupta and Mats L. Richter and Quentin Anthony and Timothée Lesort and Eugene Belilovsky and Irina Rish},
+  journal      = {Transactions on Machine Learning Research (Mila · Université de Montréal · Concordia · EleutherAI)},
+  year         = {2024},
+  eprint       = {2403.08763},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2403.08763}
+}
+
+@article{liu2025muon,
+  title        = {Muon is Scalable for LLM Training},
+  author       = {Jingyuan Liu and Jianlin Su and Xingcheng Yao and Zhejun Jiang and Guokun Lai and Yulun Du and Yidao Qin and Weixin Xu and Enzhe Lu and Junjie Yan and Yanru Chen and Huabin Zheng and Yibo Liu and Shaowei Liu and Bohong Yin and Weiran He and Han Zhu and Yuzhi Wang and Jianzhou Wang and Mengnan Dong and Zheng Zhang and Yongsheng Kang and Hao Zhang and Xinran Xu and Yutao Zhang and Yuxin Wu and Xinyu Zhou and Zhilin Yang},
+  journal      = {arXiv preprint arXiv:2502.16982},
+  year         = {2025},
+  eprint       = {2502.16982},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.16982}
+}
+
+@article{choi2019comparisons,
+  title        = {On Empirical Comparisons of Optimizers for Deep Learning},
+  author       = {Dami Choi and Christopher J. Shallue and Zachary Nado and Jaehoon Lee and Chris J. Maddison and George E. Dahl},
+  journal      = {arXiv preprint arXiv:1910.05446},
+  year         = {2019},
+  eprint       = {1910.05446},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1910.05446}
+}
+
+
+% ── third pass (2026-08-03): schedules without a step count, post-hoc EMA, gradient clipping and scaling exponents, dropout under repetition ──
+
+@article{naveriani2026asrdlm,
+  title        = {Diffusion Language Models for Speech Recognition},
+  author       = {Davyd Naveriani and Albert Zeyer and Ralf Schlüter and Hermann Ney},
+  journal      = {arXiv preprint arXiv:2604.14001 (RWTH Aachen University · AppTek)},
+  year         = {2026},
+  eprint       = {2604.14001},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.14001}
+}
+
+@inproceedings{morishita2017minibatch,
+  title        = {An Empirical Study of Mini-Batch Creation Strategies for Neural Machine Translation},
+  author       = {Makoto Morishita and Yusuke Oda and Graham Neubig and Koichiro Yoshino and Katsuhito Sudoh and Satoshi Nakamura},
+  booktitle    = {First Workshop on Neural Machine Translation (WNMT), ACL 2017 (NTT · NAIST · Carnegie Mellon University)},
+  year         = {2017},
+  eprint       = {1706.05765},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1706.05765}
+}
+
+@inproceedings{karras2024posthocema,
+  title        = {Analyzing and Improving the Training Dynamics of Diffusion Models},
+  author       = {Tero Karras and Miika Aittala and Jaakko Lehtinen and Janne Hellsten and Timo Aila and Samuli Laine},
+  booktitle    = {CVPR 2024 (NVIDIA · Aalto University)},
+  year         = {2024},
+  eprint       = {2312.02696},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2312.02696}
+}
+
+@article{orvieto2025secretsauce,
+  title        = {In Search of Adam's Secret Sauce},
+  author       = {Antonio Orvieto and Robert M. Gower},
+  journal      = {arXiv preprint arXiv:2505.21829 (ELLIS Institute Tübingen / MPI-IS · Flatiron Institute)},
+  year         = {2025},
+  eprint       = {2505.21829},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.21829}
+}
+
+@article{shen2024powerscheduler,
+  title        = {Power Scheduler: A Batch Size and Token Number Agnostic Learning Rate Scheduler},
+  author       = {Yikang Shen and Matthew Stallone and Mayank Mishra and Gaoyuan Zhang and Shawn Tan and Aditya Prasad and Adriana Meza Soria and David D. Cox and Rameswar Panda},
+  journal      = {arXiv preprint arXiv:2408.13359 (IBM Research)},
+  year         = {2024},
+  eprint       = {2408.13359},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2408.13359}
+}
+
+@article{defazio2024linear,
+  title        = {Optimal Linear Decay Learning Rate Schedules and Further Refinements},
+  author       = {Aaron Defazio and Ashok Cutkosky and Harsh Mehta and Konstantin Mishchenko},
+  journal      = {arXiv preprint arXiv:2310.07831 (Meta FAIR · Boston University · Google Research · Samsung AI Center)},
+  year         = {2024},
+  eprint       = {2310.07831},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2310.07831}
+}
+
+@inproceedings{singh2025infiniteschedule,
+  title        = {Beyond Cosine Decay: On the effectiveness of Infinite Learning Rate Schedule for Continual Pre-training},
+  author       = {Vaibhav Singh and Paul Janson and Paria Mehrbod and Adam Ibrahim and Irina Rish and Eugene Belilovsky and Benjamin Thérien},
+  booktitle    = {CoLLAs 2025 (Mila · Concordia University · Université de Montréal)},
+  year         = {2025},
+  eprint       = {2503.02844},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2503.02844}
+}
+
+@inproceedings{hochlehnert2025soberlook,
+  title        = {A Sober Look at Progress in Language Model Reasoning: Pitfalls and Paths to Reproducibility},
+  author       = {Andreas Hochlehnert and Hardik Bhatnagar and Vishaal Udandarao and Samuel Albanie and Ameya Prabhu and Matthias Bethge},
+  booktitle    = {COLM 2025 (Tübingen AI Center, University of Tübingen · University of Cambridge)},
+  year         = {2025},
+  eprint       = {2504.07086},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2504.07086}
+}
+
+@article{kumar2025zclip,
+  title        = {ZClip: Adaptive Spike Mitigation for LLM Pre-Training},
+  author       = {Abhay Kumar and Louis Owen and Nilabhra Roy Chowdhury and Fabian Güra},
+  journal      = {arXiv preprint arXiv:2504.02507 (BluOrion)},
+  year         = {2025},
+  eprint       = {2504.02507},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2504.02507}
+}
+
+@inproceedings{everett2024exponents,
+  title        = {Scaling Exponents Across Parameterizations and Optimizers},
+  author       = {Katie Everett and Lechao Xiao and Mitchell Wortsman and Alexander A. Alemi and Roman Novak and Peter J. Liu and Izzeddin Gur and Jascha Sohl-Dickstein and Leslie Pack Kaelbling and Jaehoon Lee and Jeffrey Pennington},
+  booktitle    = {ICML 2024 (Google DeepMind · MIT)},
+  year         = {2024},
+  eprint       = {2407.05872},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2407.05872}
+}
+
+@inproceedings{agarwal2021precipice,
+  title        = {Deep Reinforcement Learning at the Edge of the Statistical Precipice},
+  author       = {Rishabh Agarwal and Max Schwarzer and Pablo Samuel Castro and Aaron Courville and Marc G. Bellemare},
+  booktitle    = {NeurIPS 2021 (Google Research, Brain Team · Mila, Université de Montréal)},
+  year         = {2021},
+  eprint       = {2108.13264},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2108.13264}
+}
+
+@inproceedings{liu2025dropdropout,
+  title        = {Drop Dropout on Single-Epoch Language Model Pretraining},
+  author       = {Houjun Liu and John Bauer and Christopher D. Manning},
+  booktitle    = {Findings of ACL 2025 (Stanford University)},
+  year         = {2025},
+  eprint       = {2505.24788},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2505.24788}
+}
+
+% ── Tier G.5 — Scaling and the matched comparison — allocation, loss→task transfer, R4 methodology ──
+@inproceedings{card2020power,
+  title        = {With Little Power Comes Great Responsibility},
+  author       = {Dallas Card and Peter Henderson and Urvashi Khandelwal and Robin Jia and Kyle Mahowald and Dan Jurafsky},
+  booktitle    = {EMNLP 2020},
+  year         = {2020},
+  eprint       = {2010.06595},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.06595}
+}
+
+@article{feng2025theoreticalmdm,
+  title        = {Theoretical Benefit and Limitation of Diffusion Language Model},
+  author       = {Guhao Feng and Yihan Geng and Jian Guan and Wei Wu and Liwei Wang and Di He},
+  journal      = {arXiv preprint arXiv:2502.09622},
+  year         = {2025},
+  eprint       = {2502.09622},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2502.09622}
+}
+
+@article{gao2025whatmakes,
+  title        = {What Makes Diffusion Language Models Super Data Learners?},
+  author       = {Zitian Gao and Haoming Luo and Ran Tao and Lynx Chen and Joey Zhou and Jason Klein Liu and Bryan Dai},
+  journal      = {arXiv preprint arXiv:2510.04071},
+  year         = {2025},
+  eprint       = {2510.04071},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.04071}
+}
+
+@inproceedings{kim2026infinitecompute,
+  title        = {Pre-training under infinite compute},
+  author       = {Konwoo Kim and Suhas Kotha and Percy Liang and Tatsunori Hashimoto},
+  booktitle    = {ICLR 2026 (Oral)},
+  year         = {2026},
+  eprint       = {2509.14786},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.14786}
+}
+
+@article{lourie2025unreliable,
+  title        = {Scaling Laws Are Unreliable for Downstream Tasks: A Reality Check},
+  author       = {Nicholas Lourie and Michael Y. Hu and Kyunghyun Cho},
+  journal      = {arXiv preprint arXiv:2507.00885},
+  year         = {2025},
+  eprint       = {2507.00885},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2507.00885}
+}
+
+@article{miller2024errorbars,
+  title        = {Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations},
+  author       = {Evan Miller},
+  journal      = {arXiv preprint arXiv:2411.00640},
+  year         = {2024},
+  eprint       = {2411.00640},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2411.00640}
+}
+
+@article{mollersen2025multiplicity,
+  title        = {Accounting for multiplicity in machine learning benchmark performance},
+  author       = {Kajsa Møllersen and Einar Holsbø},
+  journal      = {arXiv preprint arXiv:2303.07272},
+  year         = {2025},
+  eprint       = {2303.07272},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2303.07272}
+}
+
+@article{ni2025quokka,
+  title        = {Training Optimal Large Diffusion Language Models},
+  author       = {Jinjie Ni and Qian Liu and Chao Du and Longxu Dou and Hang Yan and Zili Wang and Tianyu Pang and Michael Qizhe Shieh},
+  journal      = {arXiv preprint arXiv:2510.03280},
+  year         = {2025},
+  eprint       = {2510.03280},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.03280}
+}
+
+@article{ni2025superdata,
+  title        = {Diffusion Language Models are Super Data Learners},
+  author       = {Jinjie Ni and Qian Liu and Longxu Dou and Chao Du and Zili Wang and Hang Yan and Tianyu Pang and Michael Qizhe Shieh},
+  journal      = {arXiv preprint arXiv:2511.03276},
+  year         = {2025},
+  eprint       = {2511.03276},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2511.03276}
+}
+
+@inproceedings{nie2025smdm,
+  title        = {Scaling up Masked Diffusion Models on Text},
+  author       = {Shen Nie and Fengqi Zhu and Chao Du and Tianyu Pang and Qian Liu and Guangtao Zeng and Min Lin and Chongxuan Li},
+  booktitle    = {ICLR 2025},
+  year         = {2025},
+  eprint       = {2410.18514},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.18514}
+}
+
+@article{olausson2026twotemperatures,
+  title        = {A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models},
+  author       = {Theo X. Olausson and Metod Jazbec and Xi Wang and Armando Solar-Lezama and Christian A. Naesseth and Stephan Mandt and Eric Nalisnick},
+  journal      = {arXiv preprint arXiv:2604.09921},
+  year         = {2026},
+  eprint       = {2604.09921},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2604.09921}
+}
+
+@article{peng2025dlmefficiency,
+  title        = {How Efficient Are Diffusion Language Models? A Critical Examination of Efficiency Evaluation Practices},
+  author       = {Han Peng and Peiyu Liu and Zican Dong and Daixuan Cheng and Junyi Li and Yiru Tang and Shuo Wang and Wayne Xin Zhao},
+  journal      = {arXiv preprint arXiv:2510.18480},
+  year         = {2025},
+  eprint       = {2510.18480},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2510.18480}
+}
+
+@article{sahoo2026scalingbeyond,
+  title        = {Scaling Beyond Masked Diffusion Language Models},
+  author       = {Subham Sekhar Sahoo and Jean-Marie Lemercier and Zhihan Yang and Justin Deschenaux and Jingyu Liu and John Thickstun and Ante Jukić},
+  journal      = {arXiv preprint arXiv:2602.15014},
+  year         = {2026},
+  eprint       = {2602.15014},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2602.15014}
+}
+
+@article{vicentino2026controlled,
+  title        = {Autoregressive vs. Masked Diffusion Language Models: A Controlled Comparison},
+  author       = {Caio Vicentino},
+  journal      = {arXiv preprint arXiv:2603.22075},
+  year         = {2026},
+  eprint       = {2603.22075},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2603.22075}
+}
+
+@inproceedings{vonruette2026dlmscaling,
+  title        = {Scaling Behavior of Discrete Diffusion Language Models},
+  author       = {Dimitri von Rütte and Janis Fluri and Omead Pooladzandi and Bernhard Schölkopf and Thomas Hofmann and Antonio Orvieto},
+  booktitle    = {ICLR 2026},
+  year         = {2026},
+  eprint       = {2512.10858},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2512.10858}
+}
+
+@article{xu2026dataconstrained,
+  title        = {Data-Constrained Language Model Pretraining: Improved Regularization and Scaling Laws},
+  author       = {Zhiwei Xu and Shihao Wu and Hanseul Cho and Wei Hu and Yixin Wang},
+  journal      = {arXiv preprint arXiv:2606.06888},
+  year         = {2026},
+  eprint       = {2606.06888},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.06888}
+}
+

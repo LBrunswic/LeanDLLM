@@ -463,3 +463,137 @@ near-miss tier's precedent (item 10's neighbours, the karpukhin bullet's correct
 dispositions — hypothesis rejection retained, `refuted_frac` withdrawn, Alchemy re-read as
 `paraphrase`'s direct precedent — are recorded in `SOLUTIONS.md` and §7.1, not by rewriting them
 here.
+
+---
+
+## Tier G's own quote audit — seven withdrawals (2026-08-03)
+
+Tier G's 81 notes were written by five parallel research agents and then checked as a whole against
+the archived PDFs with `test_refs_quotes.py`'s own normaliser: **822 fragments, 24 initially
+failing**. Most were formatting — an agent's connective prose nested inside a `>` block, or a
+`pdftotext` layout artifact (footnote marker, figure caption or page header falling mid-sentence),
+both repaired with the `[bracket]` insertion convention. **Seven were substantive and the claim was
+withdrawn, not repaired.** They are recorded here because a corrected note hides its own history,
+and because two of these have already been reported to the maintainer and must be retractable.
+
+| # | key | defect | disposition |
+|---|---|---|---|
+| G-1 | `wortsman2023proxies` | **Fabricated.** *"a variety of optimizer and model interventions are sufficient to enable stable training at high learning rates. However, some of these interventions may be less effective at scale."* Occurs **zero** times in the PDF, and its second clause points the **wrong way** — the abstract says mitigations employed at large scales are *"equally effective in this regime"*. The note had flagged its own quote "(paraphrase location)" and shipped it inside a `>` block anyway. | Deleted; replaced with two real abstract sentences. The correction is *favourable* to SCMD: large-scale stability interventions do transfer down. |
+| G-2 | `henry2020qknorm` | **Misattribution.** The note read *"**this** technique contributes about 0.3 BLEU for an average improvement of 1.1 BLEU"* as QK-Norm's own result. The paper says *"**each** technique"*, in a §2 *Background* passage describing **Nguyen & Salazar (2019)**'s FixNorm/PreNorm/ScaleNorm. One word converted prior work's result into the citing paper's. | Deleted. **Standing finding: this paper never isolates QK-Norm** — its headline +0.928 BLEU is the joint effect of QK-Norm *and* a ScaleNorm→LayerNorm swap, with no arm varying one alone. Any "QK-Norm is worth X BLEU" claim is unsupported by it. |
+| G-3 | `liu2024mobilellm` | **Wrong magnitude, units and scale.** Claimed SwiGLU worth "+1.3% at 125M *and* 350M". §2.2.1 reports it only at **125M**, as **+1.3 points** on the 8-task zero-shot reasoning average (42.6 → 43.9). | Quote corrected; the 350M half withdrawn entirely. |
+| G-4 | `zhang2025redllm` | **Reversed.** Quoted as *"matching the number of parameters … is arguably unfair"*; the paper says *"**Doubling** model parameters for RedLLM … is arguably unfair"* — the opposite objection. | Corrected. The downstream claim (param-matched and compute-matched verdicts invert) survives, re-sourced to the §5 passage that actually states it. |
+| G-5 | `cuconasu2024powerofnoise` | **Three words inserted** — "relevant and *directly relevant and* distracting", manufacturing a three-way distinction the paper does not draw. | Corrected to "relevant and distracting". |
+| G-6 | `dieleman2022cdcd` | **Wrong sentence ending** — "…which is *the most useful*" for the paper's "…which is **also relatively straightforward to learn**". Attribution also wrong (§6.4 *Step spacing*, not an unnamed appendix). | Corrected. |
+| G-7 | `card2020power` | **Gloss presented as a quote** — *"power analysis should be done prospectively"*; the word *prospectively* occurs in the PDF only inside a bibliography entry's title. | Deleted. The position **is** the paper's and is re-sourced from fn. 2 and Appendix A. |
+
+Two further items were recorded in their notes rather than withdrawn: `chen2024densex` prints
+**"Con-Retriever"** where the note had silently corrected it to "Contriever" (restored as-printed,
+with the identification noted); and `peng2025pathplanning` **contradicts itself** on the trained
+planner's size — §4.5 says 108M, five lines later "the 8M P2 planner", and Table S4 is headed
+"P2 (Trained Planner, 8M)". Neither number can be carried as settled.
+
+**The rate is the point.** Five careful agents, each instructed to fetch the PDF and verify the
+title page, still produced a ~3% fragment failure rate and four substantive defects across 81
+papers. `test_refs_quotes.py` — written 2026-08-02 after the `blanchette2013enctypes` audit — is
+what caught every one of them, and it caught them *before* the tier was committed rather than an
+edition later.
+
+### The second pass — no withdrawals, and why (2026-08-03)
+
+Tier G was deepened the same day by 64 further entries (17 architecture, 17 context, 14
+diffusion-hyperparameter, 16 pretraining), by four agents holding disjoint file territory. **Zero
+withdrawals**: every fragment in all 64 notes reproduced against its archived PDF on the first run
+of `test_refs_quotes.py` after the bib merge, and the full library now stands at **191 passing
+quote tests over 194 notes**.
+
+Two procedural differences account for it, and both are cheap enough to keep. The agents were
+instructed to run `pdftotext … | grep` **before** writing a quote rather than to write and then
+check, and each was shown the table above — a defect table naming a *fabricated* quote in one's own
+lane reads differently from an instruction to be careful. Three agents independently built local
+replicas of the test's normaliser to check their own work before handing it over, and each caught
+one or two of its own transcription errors (a dropped "We therefore", a word split across a page
+break, `×` typed as `x` twice) — those were repaired against the PDF rather than around it, which
+is the distinction that matters.
+
+**One caveat on reading this as a method result:** the first pass wrote 81 notes on unclaimed ground
+while the second answered specific pre-stated questions against a library that already existed. The
+second task is easier to verify as you go. The rate is evidence that the procedure helps, not that
+the failure mode is retired.
+
+**A cost this incurred:** `test_refs_quotes.py` now runs **190 s** against the `unit` tier's 90 s
+budget, which the suite reports as `TIER BUDGET EXCEEDED` on every run. It is a real signal about a
+real regression in suite latency, and leaving it to fire indefinitely trains the reader to ignore
+tier warnings. Either the budget is raised deliberately for this tier or the per-PDF `pdftotext`
+extraction is cached on disk — **an unactioned recurring warning is the thing this repo's own
+conventions exist to prevent.**
+
+### The third pass and its review — no withdrawals, three corrections to *this repo's own prose* (2026-08-03)
+
+The third pass added **54** entries (16 architecture, 13 context, 13 diffusion, 12 pretraining) and
+was then reviewed lane-by-lane by four further agents whose brief was consolidation, not
+acquisition. **Quote verification came back clean again**: 1,813 fragments re-checked across the
+four lanes (G.1 394, G.2 422, G.3 442, G.4 555), **0 unreproducible**, and `test_refs_quotes.py`
+now covers all 248 keys — **243 passing quote tests, 2,155 fragments, 233 quoting notes.**
+
+**The review's actual yield was not misquotation. It was three false claims in prose this repo
+wrote about its sources** — a class no quote test can see, because every one of them sits in a
+paraphrase, an index column, or a summary sentence rather than in a block quote.
+
+1. **§6 misattributed its own masking rationale.** It read that Pythagoras-Prover "reports this is
+   what keeps training stable on long Lean proofs". That phrase is the paper's, but it belongs to
+   its §2.2 *data-filtering* scheme; its Appendix C.3 says the opposite about masking —
+   *"Tactic-based masking therefore inherits the same L- and t-dependence and amplifies it by
+   roughly s̄, so the instability is, if anything, more pronounced."* The block quote §6 uses was
+   accurate; the sentence framing it inverted the source. **Corrected in §6.** Second-order
+   consequence: **`p_tac = 0.5` was presented as adopted and is SCMD's own construction** —
+   Pythagoras Eq. (1) masks every tactic with probability `t` and has no mixture, and the library's
+   only granularity measurement (`chao2025mdmprime`) runs the opposite way. Recorded as an open P4
+   decision rather than an inherited default.
+2. **`tay2022scale`'s `Small 32EL` does not hold "the worst pre-training perplexity in the table".**
+   Table 4's `Ppl (C4)` is a log likelihood: 32EL is −1.897 and both `Small` (−2.021) and `Mini-8L`
+   (−2.056) are below it. The upstream/downstream inversion is real — 32EL at 143M beats 223M
+   `Base` downstream, 79.81 vs 79.16, on the worse loss of the two — but the superlative was false.
+   **Corrected in `INDEX.md`, `CLAUDE.md` and the note**, which now carries the table extract so the
+   claim is checkable in place.
+3. **`chao2025mdmprime`'s `substantiates` column read as supporting `p_tac = 0.5`** when the paper
+   measures the opposite direction. **Corrected in `INDEX.md` and `CLAUDE.md`.**
+
+Two further corrections were made inside notes by the reviewers and are recorded there with dated
+blocks: `chang2023pointer`'s Table 2 had its two perplexity column headers swapped (values right,
+labels wrong), and `tay2022scale`'s finding was restated as above.
+
+**Two derived-prose defects are logged, not yet applied**, because each is arithmetic this repo
+performed rather than a transcription of a source:
+
+- **`stollenwerk2026oec`'s "50×" pointer/vocab logit-ratio figure assumes a bare bilinear form**,
+  while §5.3 specifies `⟨W_q h, W_k pool(β)⟩/√d`. Under the specified head the ratio at
+  initialisation is **2.21× at d=512 and 1.80× at d=768**, and it *falls* with width rather than
+  being independent of it. A P4 that corrected for 50× would over-correct by roughly 23×.
+- **The R4 gate is underpowered against its own thresholds.** With `gates.toml`'s
+  `n_theorems_min = 1000`, `mcnemar_p_max = 0.01` and `pass1_gap_pp_min = 2.0`, McNemar's minimum
+  detectable effect at 80% power is 3.42 pp at discordance ψ=0.10 and 4.83 pp at ψ=0.20, so the
+  achieved power *at the gate's own 2 pp floor* is **28% and 12%** respectively. The two clauses are
+  jointly satisfiable only for ψ ≤ 3.4%. Reaching 80% power at 2 pp needs n ≈ 2,900 (ψ=0.10) to
+  5,800 (ψ=0.20). **This is a threshold question and therefore the maintainer's**, not a
+  documentation fix: choosing n or the effect floor *after* seeing this arithmetic is the move
+  WR-20 refuses unless the reasoning is committed with it. Measure ψ at the 20-epoch smoke first —
+  it is the only unknown, and it is cheap.
+
+**One correction to the second pass's own note above, measured 2026-08-03 after the third merge.**
+It recorded that `test_refs_quotes.py` "now runs **190 s** against the `unit` tier's 90 s budget".
+That does not reproduce. With the library 28% larger than when it was written (248 entries, 242
+PDFs), the measured figures are:
+
+| | seconds |
+|---|---|
+| `test_refs_quotes.py`, summed test durations | **33.2** |
+| whole `unit` tier, summed test durations | **95.5** |
+| `conftest.TIER_BUDGET_S["unit"]` | 90.0 |
+
+So the warning is real but it is **not the quote suite's** — that suite is 35% of the tier and the
+tier is over by 5.5 s, which no single file explains. The 190 s figure was probably a cold-page-cache
+or cold-`pdftotext` measurement; the test caches extraction per eprint for the session, so a second
+run inside one process is much cheaper than the first. **The recommendation stands and its target
+moves**: either raise the `unit` budget deliberately, or shave the tier broadly — caching
+`pdftotext` output on disk would buy at most ~33 s of the 95.5 s and is no longer the obvious lever.
+An unactioned recurring warning is still the thing this repo's conventions exist to prevent.

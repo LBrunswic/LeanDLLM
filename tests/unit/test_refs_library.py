@@ -38,14 +38,35 @@ REFS = REPO / "references"
 #: `carneiro2019leantt` a CMU thesis distributed as a GitHub release — neither has an arXiv
 #: preprint, so neither can live at `pdf/<eprint>.pdf` without orphaning the file under
 #: `test_every_archived_pdf_is_claimed_by_a_bib_entry`; each note names and quotes its public copy.
-NO_PDF = frozenset({"robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt"})
+#: Tier G third-pass additions (2026-08-03): `huang2020tfixup` is PMLR v119 only and
+#: `wang2021posbert` is an ICLR 2021 OpenReview paper whose every OpenReview endpoint now returns
+#: HTTP 403 — its note names the Wayback Machine command that recovers the same PDF. Both were
+#: quote-checked against those copies; neither is reachable at `pdf/<eprint>.pdf`, and neither is
+#: covered by `test_refs_quotes.py`, which is the standing cost of a NO_PDF row.
+NO_PDF = frozenset({
+    "robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt",
+    "huang2020tfixup", "wang2021posbert",
+})
 
 #: Anti-vacuity floor. Every assertion below is a set comparison, and a regex that silently stops
 #: matching turns all of them into `set() == set()`, which passes while checking nothing. This is
 #: the guard: the parsers must find at least the library that existed when they were written.
-#: Raised 39 -> 45 when Tier E landed, 45 -> 50 when Tier F landed at the S7b substrate fork.
+#: Raised 39 -> 45 when Tier E landed, 45 -> 50 when Tier F landed at the S7b substrate fork,
+#: and 50 -> 130 when Tier G landed the P4/P5 build surface (2026-08-03) — 81 notes were produced
+#: and two lanes independently wrote up arXiv:2410.18514, so the merged tier is 80.
+#: 130 -> 194 when Tier G's second pass deepened the same four lanes by 64, and 194 -> 248 when its
+#: third pass added 54 more (16 architecture, 13 context, 13 diffusion, 12 pretraining).
 #: Raise it with the library, never lower it.
-MIN_KEYS = 50
+MIN_KEYS = 248
+
+#: Anti-vacuity floor for the coverage matrix specifically. It used to be `MIN_KEYS - 5`, which
+#: assumed the matrix names very nearly every reference — true at 50 entries and false from Tier G
+#: on, because that tier's 81 entries answer *build decisions* and many bear on no §-level claim
+#: the matrix indexes. The matrix is a subset BY DESIGN (see
+#: `test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist`, which asserts subset,
+#: not equality), so its floor is now its own number. Raise it when the matrix grows; never lower
+#: it to make a failing run pass.
+MIN_COVERAGE_KEYS = 60
 
 #: `@type{key,` at column 0 with the comma at end of line — the file's own convention.
 BIB_ENTRY = re.compile(r"^@(\w+)\{([A-Za-z][A-Za-z0-9]*),$", re.MULTILINE)
@@ -121,7 +142,7 @@ def test_the_library_is_not_empty_and_every_parser_found_something():
     # The coverage matrix is a SUBSET by design — `ren2025deepseekproverv2` and `xin2025realprover`
     # are §1.1 prior-art rows with no claim to bound — so it gets a proportionate floor rather than
     # the exact one. Still enough to catch a parser that stopped matching entirely.
-    assert len(_coverage_keys()) >= MIN_KEYS - 5, "the coverage-matrix parser stopped matching"
+    assert len(_coverage_keys()) >= MIN_COVERAGE_KEYS, "the coverage-matrix parser stopped matching"
 
 
 # ── bib ↔ notes ↔ pdf ────────────────────────────────────────────────────────────────────────────
