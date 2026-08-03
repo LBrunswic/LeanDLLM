@@ -146,8 +146,15 @@ the block-diffusion scale-up path (§6, R6). Tracked as **R8** in §10.
 
 ### 2.3 The three ceilings
 
-- **VRAM — not binding.** 732M fits in 17.1 GB with plain 16 B/param AdamW **[m]**. Extrapolated cap
-  ≈ 1.0B plain, ≈ 1.8B with 8-bit Adam, ≈ 2.5B adding activation checkpointing. Irrelevant at our tier.
+- **VRAM — ~~not binding~~ BINDING at `Lp = 80` (v1.2, refuted at P4).** The generic figure below is
+  unaltered and still true of what it measures: 732M fits in 17.1 GB with plain 16 B/param AdamW
+  **[m]**, extrapolated cap ≈ 1.0B plain, ≈ 1.8B with 8-bit Adam, ≈ 2.5B adding activation
+  checkpointing. What made it *irrelevant at our tier* was `Lp = 32`. At the `Lp = 80` this project
+  ships, pilot-40M peaks at **21.946 GB** of node1's 25.281 GB at micro-batch 32 **[m]**, and
+  main-150M does not fit at micro-batch 16 at all — it was measured at **8** (§5.4). Two things
+  follow and neither is a tuning detail: the micro-batch is now the knob (§8.1, GAP-M5-006), and
+  §9's two R4 arms cannot co-reside on one card, so the paired comparison runs sequentially. A
+  ceiling stated as "irrelevant at our tier" is a claim about a geometry, not about a model size.
 - **Compute — not binding.** ~8.2e18 FLOP/day at the measured 95 TFLOPS **[d]**; Chinchilla-optimal
   N ≈ 1.4B for a month of wall-clock, ≈ 800M after a 3× masked-diffusion overhead.
 - **Unique data — binding.** 31.6M tokens **[m]**. At diffusion's ~100-epoch repetition tolerance the
@@ -287,6 +294,28 @@ thing to try. Under `open Nat`, the token `succ_le_of_lt` elaborates to a node r
 context the source was written in and hands back the token. Resolution therefore runs Lean's own rule
 — namespace prefixes longest-first, then `open`ed namespaces excluding `protected` names, then root —
 against a name table dumped from the environment (**536,783 rows, 6.7 s** **[m]**).
+
+**And that name table is the wrong environment (v1.2, measured 2026-08-03 — the finding behind
+`[S15]`'s fired stop clause).** Lean's rule is implemented faithfully; what is not faithful is the
+*environment it is run against*. The table is dumped from `import Mathlib`, and a declaration is
+elaborated — and later verified — in its own file's import closure. Where a name exists in the
+former and not the latter, longest-prefix priority can select a constant the file cannot see.
+Measured on the case that exposed it: two constants end in `Sigma.desc`, and the same source, under
+the same namespaces and the same `open`s, selects `CategoryTheory.Limits.Sigma.desc` under the
+target's own import (**correct** — it is the coproduct the proof means) and
+`CategoryTheory.Sigma.desc` under `import Mathlib`, where a nearer namespace match exists. Both are
+correct Lean; only one is the right question. Probes
+`E-resolution-is-relative-to-the-import-closure` and `E-import-mathlib-offers-a-nearer-namespace-match`
+pin the pair, and `references/lean/notes/syntax-and-parsing.md` carries the derivation.
+
+Three consequences, ascending. It puts a floor under the gold-proof oracle, which is what §9's
+harness rests on. It means **`deps` can contain a name the target's own file cannot mention**, which
+is a statement about §3's sufficiency guarantee and not only about a harness — a premise the file
+cannot name is not one its proof could have used. And it is the same asymmetry S7b measured on the
+pretty-printer, one layer down: **SCMD extracts in one environment and verifies in another**, and
+every place those two differ is a place to check rather than to assume. The rate is **not yet
+measured corpus-wide**; the cheap instrument is to count resolved deps that are absent from their
+own target's import closure, which needs no Lean beyond the closure itself.
 
 **47.8% of mathlib proofs are term-mode** **[m]** — 87,417 of 182,904 carry no `by` block at all, and
 therefore no tactic spans and no `usedConstants`. Any dependency extractor built on tactic spans
@@ -627,8 +656,9 @@ the source signature is what §3.2's 28.9 measured and what is adopted.
 
 Encoder length is therefore **128 + 64×64 = 4,224** tokens/example, not 2,176: the dominant term
 doubles. **§5.4's ms/step, epochs/day, peak-VRAM and the "100 epochs in 21.5 h" headline were all
-measured at 2,176 and are pending re-measurement at S9 on node1.** They are not corrected here
-because nothing outside a GPU run can correct them.
+measured at 2,176 and were re-measured at P4 on node1 (2026-08-03), at the `Lp = 80` the next
+paragraph resolves rather than at this intermediate 64.** They are not corrected here because
+nothing outside a GPU run can correct them; §5.4 carries the result.
 
 **Measured at S7b — the hypothesis-style rendering moves `Lp` again, and the decision is
 deliberately still open.** Over all 109,370 verified renderings at ms16k: mean **77.878** tokens,
@@ -662,8 +692,10 @@ ms16k **[m]**:
 rounding a bar to fit a result. Because the *rule* was pre-registered rather than a value, the next
 rung is simply taken: **`Lp = 80`**, at 0.9439 (0.9674 citation-weighted). Encoder length is
 therefore **128 + 64×80 = 5,248** tokens/example, and **§5.4's ms/step, epochs/day, peak-VRAM and
-the "100 epochs in 21.5 h" headline are re-pinned against this geometry at P4 on node1**, not
-against 2,176 and not against 4,224. The shard is `corpus_v2` — 192,836 examples,
+the "100 epochs in 21.5 h" headline were re-pinned against this geometry at P4 on node1
+(2026-08-03)** — not against 2,176 and not against 4,224. The result is §5.4's second table: pilot
+341.593 ms / 21.946 GB at micro 32, main 221.848 ms / 13.512 GB at micro 8 **[m]**, i.e. 42.0 and
+16.2 epochs/day, so the pilot's 100 epochs is 2.38 days and main's is 6.19 days. The shard is `corpus_v2` — 192,836 examples,
 `corpus_id 9831f3a0501bc66a` — and `corpus_v1` is kept, because S6's and S8's committed reports
 were measured against it.
 
@@ -695,6 +727,18 @@ Three properties follow, and they are the architectural core of the proposal:
 3. **The output space is literally "select and arrange over the presented set"** — claim C1 made
    mechanical.
 
+**The inverse direction is where the cost sits, and §9's harness is measured on it (v1.2).** Emitting
+a pointer splices a name *in*; building the training label requires deciding, for each occurrence of
+a premise name already written in the source, whether that occurrence is a **term reference** — and
+then rewriting it to the resolved full name, because one slot renders one string. That rewrite
+touches **69.1%** of proofs **[m]**. Deciding it by matching text is what `dep_occurrences` does, and
+the position filter has now been extended three times (case-alternative labels after `|`, the name
+half of `name := value`, and tactic heads) because a text matcher keeps finding new positions. The
+filter that is right by construction rather than by enumeration is the elaborator's own `TermInfo`
+nodes — a tactic keyword produces none. §9's gold-proof oracle is the measurement that keeps this
+honest, and at S15 it read **0.985**, so the cost is real rather than hypothetical; see §3.1 for the
+second mechanism behind that number and `references/lean/notes/syntax-and-parsing.md` for all three.
+
 *(v1.2: the rendered name is the slot's randomised name, not the premise's mathlib name — §7.1.
 Property 2 was a design intent in v1.1 and is a structural fact in v1.2. Note what the redesign
 does to the pointer's target: with names randomised and the gold slot possibly holding a
@@ -713,17 +757,18 @@ by a different bilinear form, and nothing balances their scales at initialisatio
 > **These figures were measured at `Lp = 32`, and `Lp` has moved twice since: S6 moved it to 64
 > and S8b resolved it at 80 for the pretraining corpus, by a rule pre-registered before the curve
 > was measured (§5.2).** Encoder length went 2,176 → 4,224 → **5,248** tokens/example, so every
-> `ms/step`, `ex/s`, `epoch`, `epochs/day` and `peak VRAM` below — the 2.39-day and 21.5-hour
-> headlines that follow from them, the derived 226k tok/s figure and its ~1.9× comparison, and every
-> place §8, §10 and §11 quote those headlines — are **superseded and pending re-measurement at P4
-> on node1, against `corpus_v2` at `Lp = 80`**. (S7b's hypothesis-style rendering clears its own
-> coverage gate first at 128, for 8,320 tokens/example; that is the *verifier-facing* surface and
-> belongs to the finetuning corpus, not to the run these figures size.)
-> They are left in place, unaltered, because they are `[m]` figures of a real run and this project
-> does not edit those; what changed is the configuration they describe. Parameter counts are
-> unaffected: no dimension in the table depends on `Lp`. §2.3's "VRAM — not binding" and §8.1's
-> micro-batch were likewise established at 2,176 tokens/example and are re-established at S9, not
-> assumed.
+> `ms/step`, `ex/s`, `epoch`, `epochs/day` and `peak VRAM` in the first table below — the 2.39-day
+> and 21.5-hour headlines that followed from them, the derived 226k tok/s figure and its ~1.9×
+> comparison, and every place §8, §10 and §11 quoted those headlines — were superseded.
+> **P4 re-measured them on node1 on 2026-08-03 and the second table is the result; the pending
+> marker is discharged.** (S7b's hypothesis-style rendering clears its own coverage gate first at
+> 128, for 8,320 tokens/example; that is the *verifier-facing* surface and belongs to the finetuning
+> corpus, not to the run these figures size.)
+> The `Lp = 32` row is left in place, unaltered, because it is an `[m]` figure of a real run and
+> this project does not edit those; what changed is the configuration it describes. Parameter counts
+> are unaffected: no dimension in either table depends on `Lp`. §2.3's "VRAM — not binding" and
+> §8.1's micro-batch were likewise established at 2,176 tokens/example, and the re-measurement below
+> refutes the first and moves the second.
 
 `K=64, Lp=32, Lt=128, Ly=384`; params counted, throughput measured, 182,250 examples/epoch **[m]**:
 
@@ -737,7 +782,50 @@ The architecture processes 88.3 × 2,560 = **226k tokens/s** at 145M **[d]**, ag
 generic dense 111M model at seq 1024 **[m]** — ~1.9× better, because most tokens traverse only the
 6-layer encoder over short sequences. Peak VRAM never exceeds 15.5 GB, leaving headroom for larger K.
 
-**Headline: a complete 100-epoch main run is 2.39 days. The pilot is 21.5 hours.** **[d]**
+**Headline at `Lp = 32`: a complete 100-epoch main run is 2.39 days. The pilot is 21.5 hours.**
+**[d]** — superseded by the row below, which moves both figures down one tier.
+
+#### Re-measured at `Lp = 80` — P4 on `node1`, 2026-08-03 (`reports/S9-M3-model.json`)
+
+`K=64, Lp=80, Lt=128, Ly=384`; 5,248 encoder positions/example; forward + backward + fused AdamW
+under bf16 autocast at the largest batch that fits, over `corpus_v2`'s **192,836** examples **[m]**:
+
+| tier | params | batch | ms/step | ex/s | epoch | epochs/day | peak VRAM | 100 epochs |
+|---|---|---|---|---|---|---|---|---|
+| **pilot** | **47.216M** | 32 | **341.593** | 93.7 | 34.31 min | **42.0** | **21.946 GB** | **2.38 days** **[d]** |
+| **main** | **145.353M** | **8** | **221.848** | 36.1 | 89.13 min | **16.2** | **13.512 GB** | **6.19 days** **[d]** |
+
+**Four things this table says that the `Lp = 32` one does not, each a consequence rather than a
+bookkeeping change.**
+
+1. **The pilot is 2.66× slower per step and the headline moves from 21.5 hours to 2.38 days.** The
+   encoder grew 2.41× in positions (2,176 → 5,248) and the step time grew 2.52×, so the cost is
+   very nearly linear in `Lp` — the geometry, not an implementation defect. §5.2 records the
+   independent check: at SCMD's real cross-attention shape a `BlockMask` over the encoder buys
+   1.42× on the operator in bf16 and 1.00× on peak memory, so the 341.6 ms is not a masking
+   artifact waiting to be optimised away.
+2. **`2.39 days` and `41.9 epochs/day` are now the *pilot's* numbers, and main's are `6.19 days`
+   and `16.2`.** The same two figures moved down one tier. Any sentence elsewhere in this document
+   or in the plan tree that pairs them with **main-150M** is reading the superseded table; §8, §10
+   and §11 are corrected against this row rather than left to be reconciled by a reader.
+3. **main-150M's micro-batch halved, 16 → 8, and that is why its peak VRAM *fell*.** The
+   measurement takes the largest batch in `(32, 16, 8, 4, 2, 1)` that fits; main no longer fits at
+   16. So 13.512 GB against the old 13.8 GB is not an improvement — it is the same card holding
+   half as much work, and §8.1's "effective batch 64" must now be reached with twice the gradient
+   accumulation on the main tier. This is the knob §2.3 said would have to move, already moved,
+   and it is recorded here because a VRAM figure that falls while the model gets bigger reads as
+   good news until you see the batch column.
+4. **§2.3's "VRAM — not binding" is false at this geometry, and the two R4 arms cannot share the
+   card.** The pilot peaks at 21.946 GB of node1's 25.281 GB (decimal GB, the unit
+   `torch.cuda.max_memory_allocated` reports; 23.545 GiB), so 2 × 21.946 = 43.9 GB does not
+   co-reside. §9's paired comparison therefore runs **sequentially** — ~4.8 days for both pilot
+   arms — against a plan written for concurrent 21.5-hour runs. That is a scheduling fact, and it
+   belongs before the days are spent rather than on day three.
+
+Derived at this geometry **[d]**: 36.06 ex/s × (5,248 + 384) = **203k tokens/s** at 145M, against the
+same 122k tok/s reference — **~1.66×**, down from 1.9×, because the encoder's share of the work grew
+while the decoder's did not. The `[m]` inputs are the committed rows above; the arithmetic is
+`epochs_per_day = 86,400 · batch / (ms/step × 10⁻³ × 192,836)`.
 
 ---
 
@@ -848,7 +936,7 @@ the gold slot that is not a tier at all:
 | tier | source | purpose |
 |---|---|---|
 | `random` | uniform over the library | easy negatives, teaches basic filtering |
-| `sibling` | same file / same namespace | shared vocabulary, no topic shortcut |
+| `sibling` | same file / same namespace — **but see the amendment below: this document defines the tier twice, incompatibly** | shared vocabulary, no topic shortcut |
 | `retrieval-hard` | top-scoring non-dependencies under BM25 over statement text | *looks* applicable |
 
 | transformation | source | purpose |
@@ -857,6 +945,38 @@ the gold slot that is not a tier at all:
 
 Curriculum over the run: mixture weights anneal from `(0.70, 0.25, 0.05)` to `(0.10, 0.25, 0.65)`,
 with the `paraphrase` rate a separate knob annealed from `0.00` to `p` over the same schedule.
+
+**Amendment (v1.2, forced by S8b's RED `assemble.tier_mix_maxdev`): a mixture specified as a
+*fraction of K* is only satisfiable by pools that scale with K, and `sibling` is the one tier that
+does not.** This section defines the tier twice and the two definitions are different tiers. The row
+above says *"same file / same namespace"* — a **locality predicate**, whose pool is one file and is
+therefore O(1) in K. The precedent paragraph below maps it to DPR's type (3), *"positive passages
+paired with other questions"* — **gold-of-other-queries**, whose pool is the entire cited-premise
+universe (110,181 names) and is unbounded in K. `scmd/data/distractors.py` asserts both in one
+docstring sentence, which is how the contradiction survived.
+
+The demand is linear in K and the supply is not, so the endpoint cannot be met at `K = 64`. Measured
+over `corpus_v2`'s 5,392,230 distractor slots **[m]**: demand **0.250196**, realised **0.211033**
+after S8b repaired the module lookup (the shortfall was 0.0562 before it and is **0.0390** after),
+and the widest legal reading of *"same file / same namespace"* ceilings at **0.233219** — a floor of
+**0.016977** on the miss, 4.1× the gate's own budget. **No correct implementation clears it**, which
+is why `assemble.tier_mix_maxdev` stays RED and is a fact about mathlib rather than a gate to widen;
+the gate on *us* is `assemble.mixture_vs_achievable_maxdev`, which asks whether the sampler delivered
+what its pools offered, and reads **0.0 exactly** over the same 5.39M slots **[m]**.
+
+Which definition §7.1 means is a **specification decision, and it is not taken here.** The DPR
+reading dissolves the shortfall by construction and forfeits *"no topic shortcut"*, which is the
+tier's stated purpose. A middle reading — the target's module **unioned with the modules it imports
+directly** — keeps locality and raises the constant: mathlib's import graph has 24,844 Mathlib→Mathlib
+edges over 8,169 modules, a mean out-degree of **3.04**, so the neighbourhood is ~4 modules and is
+*still* O(1) in K — it does not "scale with K", and any claim that it does belongs only to the DPR
+reading — but ~4 × 15.7 cited premises is ~63 against a ~15.4-slot demand at `K = 64`, so the
+constant clears where one file cannot. Its cost is measured elsewhere in this section: gold
+dependencies lie in the target's import closure *by construction*, so widening `sibling` to that
+neighbourhood puts the tier exactly where usable-but-uncited alternatives concentrate — the
+`qu2021rocketqa` false-negative surface below. That lands on §9's premise precision and on how R2 is
+read, never on sufficiency. The ladder and its arbiter are pre-registered in `[S8b]`
+(`sibling_scope_ladder`) so the rung is taken by rule rather than after seeing which one clears.
 
 (v1.1's endpoint gave the withdrawn tier 0.30 and `retrieval-hard` 0.35; the withdrawal reallocates
 that mass to `retrieval-hard`, whose endpoint nearly doubles — which is why `qu2021rocketqa`'s
@@ -956,6 +1076,10 @@ select negative examples is often overlooked but could be decisive" — and uses
 almost one-to-one onto the first three above: Random, BM25 ("top passages returned by BM25 which don't
 contain the answer but match most question tokens"), and Gold (positives of *other* queries ≈ our
 `sibling`). BM25 itself is Robertson & Zaragoza (`robertson2009bm25`).
+*(v1.2: **this "≈" is the second of the two incompatible definitions** the amendment above names.
+DPR's type (3) draws from the whole positive universe and is unbounded in K; the tier table's "same
+file / same namespace" is a locality predicate bounded by one file. The mapping is a fair reading of
+DPR and an unfair reading of the row above it, and GAP-M2-012 is the measured consequence.)*
 
 The `paraphrase` transformation has a direct precedent, and after the v1.2 withdrawal it is no longer
 an inverted one: Alchemy (`wu2025alchemy`) mutates each mathlib statement using another mathlib
@@ -1005,6 +1129,38 @@ distractor substituted for the gold premise, and a success is a demonstrated fal
 Also mandatory: **shuffle `BASE` per example** (else the pointer head learns position priors — true
 dependencies must be uniform over slots) and **vary K per example**, `K ~ U{8, 16, 32, 64}` with padding,
 so the model generalises across `BASE` sizes rather than overfitting one arity.
+
+**`K ~ U{8,16,32,64}` is a claim about the DRAW, and the arity the model sees is a different
+distribution — one this document can write down (v1.2, measured at S8b).** §3's sufficiency
+guarantee is not negotiable: `gold_deps ⊆ BASE` for every example, so a target with 9 dependencies
+cannot be presented at `K = 8`. The draw is therefore *raised* to the smallest rung that fits, and
+the realised law follows in closed form. Writing `a = P(|gold| ≤ 8)`, `b = P(8 < |gold| ≤ 16)`,
+`c = P(16 < |gold| ≤ 32)`, `d = P(|gold| > 32)` over the emitted corpus **[d]**:
+
+```
+P(K=8) = a/4      P(K=16) = (a+2b)/4      P(K=32) = (a+b+3c)/4      P(K=64) = (1+3d)/4
+```
+
+— because a class-`j` example is raised exactly when the draw falls below its rung, which happens
+with probability `j/4`. Two consequences that are not bookkeeping:
+
+- **The realised arity cannot be uniform while the guarantee holds, and its deviation from uniform
+  is fixed by one corpus property.** The `K = 8` bucket's deficit is `P(|gold| > 8)/4` and is the
+  largest deviation for any steeply-decaying tail (mathlib's: `2·P(>16) = 0.0219` against
+  `P(>8) = 0.050452`, so `K = 8` wins with 2.3× margin — but the maximum is a max over all four
+  expressions, not a theorem about `K = 8`, and a flatter tail would move it to `K = 32`).
+  Measured on `corpus_v2`: predicted maxdev **0.012613** against a realised **0.012705** **[m]**,
+  and predicted 2,986 raises against 3,006 **[m]** — 0.66%.
+- **The same law explains why the pre-join corpus looked fine.** On `corpus_v1` the tail is
+  `P(>8) = 0.015462` **[m]**, so the law predicts **0.003865** and S8 measured **0.003869** **[m]**
+  — agreement to 4×10⁻⁶ on a second population. GAP-M2-001's bank join raised the tail 3.26× and
+  the deviation followed it. Nothing about the sampler changed between the two, which is the point:
+  a bound written against uniformity was never measuring the sampler, in either direction.
+
+The design question this leaves open is **§5.2's, not §7.1's** — whether `K_MAX` should be 64 at
+all given that ~1.6% of targets are forced to the top rung — and it is answered against verified
+pass@1 at S16. Truncating `BASE` to hold the draw would make §3's guarantee false, which is the one
+promise the task makes, so it is not among the options.
 
 **And randomise the names (v1.2, 2026-08-01).** Every `BASE` slot carries a *randomised,
 Lean-conventional* name rather than the premise's real one. Statement names must not be memorisable;
@@ -1198,8 +1354,8 @@ arrived as a side effect: 9,263 of the 9,328 typeless premises rendered with a t
 rendering: the §5.2 fork (accept 8,320 / cut `K_MAX` / move the gate — S9's entry criterion),
 **GAP-M2-008** (the substrate's decisive measurement, above), and the `paraphrase` half of
 `[S7b]`'s gate, which must be pre-registered before `paraphrase.py` exists. §5.4's ms/step,
-epochs/day and peak-VRAM figures remain PENDING; they have now been superseded twice without being
-re-measured.
+epochs/day and peak-VRAM figures were superseded twice and **have now been re-measured** at P4
+(2026-08-03, node1) against the `Lp = 80` the pretraining corpus ships; §5.4 carries both rows.
 
 Hypothesis-style is also what makes reason 3 above bite, which is why "every slot is true" and
 "names are randomised" are one decision rather than two.
@@ -1230,15 +1386,32 @@ is the paper's own constant, not a rescaling. Re-derivation:
 `log₁₀(C) = (log₁₀(U) + 1.050)/0.460 = 2.174·log₁₀(U) + 2.283` → `C = 10^2.283 · U^2.174 = 191.7 · U^2.174`.
 Then `192 × (3.16e7)^2.174 = 3.87e18` and `1.33e19 / 3.87e18 = 3.44`.
 
-> **The arithmetic above is superseded and pending S9, in both of its inputs.** 182,250 is the v1
-> parse count; the committed shard is **160,654** examples (GAP-M2-001 dropped 17.8% of blocks for
-> missing premise types; S7b's rendering pass recovered 9,263 of the 9,328 missing types, and the
-> count returns toward 182,904 when the join lands and the corpus is rebuilt). And 2,560
-> tokens/example was `Lp = 32`; the committed shard is at 64 (4,608) and the hypothesis rendering
-> clears its gate at 128 (8,704). Presentations, FLOPs and the `C_crit` multiple are re-derived at
-> S9 when the §5.2 decision fixes `Lp` — the direction is that cost rises up to ~3× and the run
-> moves *further* past the crossover, but no re-derived number is quoted before the decision that
-> fixes its inputs.
+> **The arithmetic above was superseded in both of its inputs, and both are now settled (v1.2,
+> 2026-08-03).** 182,250 was the v1 parse count; GAP-M2-001's join landed at S8b and the shipped
+> shard is **`corpus_v2`, 192,836 examples**. And 2,560 tokens/example was `Lp = 32`; `Lp` is
+> resolved at **80**, so an example is `Lt 128 + K·Lp 5,120 + Ly 384 =` **5,632** tokens. (The
+> hypothesis rendering clears its own gate at 128, for 8,704 — that is the verifier-facing surface
+> and belongs to the finetuning corpus, §5.2.) Re-derived **[d]**:
+>
+> ```
+> presentations/epoch  192,836 × 5,632   = 1.086e9      (was 4.666e8, ×2.33)
+> 100-epoch run                          = 1.086e11     (was 4.666e10)
+> total training cost  1.086e11 × 2.85e8 = 3.10e19 FLOPs
+> C_crit multiple      3.10e19 / 3.87e18 = 8.0×         (was 3.44×)
+> ```
+>
+> **The 2.85e8 FLOP/presentation is recovered, not recomputed, and that is stated rather than
+> hidden.** The original pair prints its result and not its formula, so the constant here is
+> `1.33e19 / 4.666e10 = 2.850e8` — the value the superseded line must have used. Carrying it forward
+> assumes the per-presentation cost is unchanged by the geometry, which is very nearly right and not
+> exactly right: `Lp` grows the encoder's share of the work, and §5.4's measured throughput fell by
+> less than the token count rose (2.52× step time against 2.33× presentations). So **8.0× is a
+> floor on the multiple under the stated assumption**, and anyone republishing it should re-derive
+> the constant from §5.4's measured ms/step and node1's 161 TFLOPS rather than inherit it.
+>
+> The direction is what the superseded box predicted: cost rises and the run moves *further* past
+> the crossover. Read it with §7.2's own two limits — `C_crit` is a validation-loss crossover and R4
+> is verified pass@1, and the fits are natural-language.
 
 **Two limits on how much this predicts.** `C_crit` is defined by equal **validation loss**, whereas the
 R4 gate is **verified pass@1** — crossing the threshold does not entail winning the gate. And the fits
@@ -1301,22 +1474,50 @@ The tokenizer is trained on the training files only **[m]** — already the case
 | | grad clip | 1.0 | |
 | | precision | bf16 autocast, fp32 master | 13.8 GB peak **[m]** |
 | | EMA | 0.999 | evaluate the EMA weights |
-| batch | micro-batch | 16 examples | measured max at this tier **[m]** |
+| batch | micro-batch | 16 examples | measured max at this tier **[m]** — *at `Lp = 32`; **8** at `Lp = 80`, below* |
 | | grad accum | 4 → **64 effective** | 2,848 optimizer steps/epoch **[d]** |
 | schedule | epochs | 100 | diffusion repetition budget (§1, C2) |
-| | wall-clock | **2.39 days** | 41.9 epochs/day **[m]** |
+| | wall-clock | **2.39 days** | 41.9 epochs/day **[m]** — *see the collision note below* |
 | | total optimizer steps | 284,800 **[d]** | |
 | sampling | denoise steps | 32 (eval) / 64 (final) | confidence-ordered unmasking |
 | | repair rounds | 4 | REPL-guided re-masking (§6) |
+
+**The `Lp = 80` companion rows for the four that moved (P4, node1, 2026-08-03) — and the collision
+this table is the reason WR-53 exists for.** Every row above is kept as measured; these are added
+beside them, not over them:
+
+| row | above, at `Lp = 32` | at `Lp = 80` |
+|---|---|---|
+| micro-batch | 16 | **8** — 32 and 16 both raised `OutOfMemoryError` on node1 **[m]** |
+| grad accum | 4 → 64 effective | **8** → 64 effective; the effective batch is unchanged |
+| peak VRAM | 13.8 GB **[m]** | **13.512 GB [m]** — *lower because the micro-batch halved* |
+| wall-clock | 2.39 days · 41.9 epochs/day | **6.19 days · 16.2 epochs/day** **[m/d]** |
+| optimizer steps/epoch | 2,848 **[d]** | **3,014 [d]** = ⌈192,836 / 64⌉ (GAP-M5-001) |
+| total optimizer steps | 284,800 **[d]** | **301,400 [d]** |
+
+> **Read `2.39 days` and `41.9 epochs/day` twice.** At `Lp = 32` they are **main-150M's** figures,
+> which is what the row above says. At `Lp = 80` they are **pilot-40M's** (§5.4). The same two
+> numbers moved down one tier, so a sentence quoting them without its `Lp` is ambiguous rather than
+> merely stale — and `configs/main150m.toml` still specifies `micro_batch = 16`, which P4 measured
+> as not fitting. That config has to move to 8 × 8 before this tier runs at all.
 
 ### 8.2 pilot-40M (run this first)
 
 Identical except: d=512, heads=8, n_enc=4, n_dec=6, vocab=16,384 (47.0M **[m]**); peak LR 6e-4;
 micro-batch 32, accum 2 (64 effective); **111.8 epochs/day**, 100 epochs in **21.5 hours** **[m/d]**.
 
+**At `Lp = 80` (P4, node1, 2026-08-03):** **42.0 epochs/day**, 100 epochs in **2.38 days**
+**[m/d]**, peak **21.946 GB** of 25.281 at micro-batch 32. The micro-batch moves **32 → 16** with
+accum 2 → 4 (`configs/pilot40m.toml`, GAP-M5-006) because 21.946 GB leaves 13% of the card, not
+because 32 failed to fit; the resulting peak is *projected* at 11.45 GB by linear activation
+scaling and is **not yet measured** — GAP-M5-006 is `open-not-yet-under-test` and its two `gpu24`
+tests are written and unrun.
+
 A 20-epoch smoke test is 4.3 hours, so several configurations fit in a day and the AR-vs-diffusion
-question is answerable inside a week. *(Both wall-clock figures inherit §5.4's supersession:
-measured at `Lp = 32`, pending S9.)*
+question is answerable inside a week. **At `Lp = 80` that becomes 11.4 hours [d]** — so *two*
+configurations fit in a day rather than several, and the week becomes ~1.5–2 weeks (§11). The
+20-epoch smoke is `[S16]`, and what it now protects is 2.38 days per arm rather than 21.5 hours,
+which makes the stage worth more than when it was specified, not less.
 
 ---
 
@@ -1443,10 +1644,13 @@ neither has a phase in §11, and neither may silently acquire one.
 | R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
 | R15 | **A slot's premise is not nameable in the verification scope** (v1.2, §7.1) — distractors are drawn without regard to the target's import closure, and both R12 fork branches assume they can be mentioned there | `slot_closure.per_example` — **MEASURED 2026-08-02 [m, node1]**: `random` 0.1794 / `retrieval-hard` 0.6486 nameable; K=64 per-example 2.4×10⁻¹³ minted, 7.9×10⁻¹⁰ hypothesis (§7.1); gate `slot_closure_per_example_usable_frac_min = 0.99` pre-registered from §3's sufficiency argument | decide the verification **scope** before re-running any substrate arm (root scope / closure-restricted draws / per-instance headers — priced at S7c); the R12 fork is downstream of this decision, not beside it |
 
-**R4 is the gate.** The pilot costs 21.5 hours (measured at `Lp = 32`; §5.4's supersession applies
-here too) and answers the research question. Do not start the
-2.4-day main run until the pilot beats its matched AR baseline on verified pass@1. Note the caveat in
-§9: the specified baseline is fixed-order AR, which is the weaker of the two available tests.
+**R4 is the gate.** The pilot costs **2.38 days** per arm at `Lp = 80` **[m/d]** — 21.5 hours was
+the `Lp = 32` figure — and answers the research question. Do not start the **6.19-day** main run
+until the pilot beats its matched AR baseline on verified pass@1. Note the caveat in
+§9: the specified baseline is fixed-order AR, which is the weaker of the two available tests. And
+note what the re-measurement did to the gate's economics: the thing R4 protects got 2.6× more
+expensive, while R4 itself got 2.6× more expensive too and can no longer run its two arms
+concurrently (§2.3).
 
 ---
 
@@ -1456,13 +1660,18 @@ here too) and answers the research question. Do not start the
 |---|---|---|
 | P0 | Extraction + canonicalisation + distractor sampler; shards on `/data`; deps-removed ablation harness. *v1.2: not closed — remaining are `paraphrase.py` with its certificates, the name randomiser, the GAP-M2-001 join, the schema major bump and the corpus rebuild (§7.1); the rendering pass itself measured 49.4 min on node1 **[m]*** | 2–3 days CPU as scoped in v1.1; re-costed at S7b |
 | P1 | Tokenizer frozen at 32k **and** 16k, layout-codec retrain, byte-exact round-trip | done at S4 |
-| P2 | pilot-40M + matched AR baseline, 100 epochs each | 2 × 21.5 h |
+| P2 | pilot-40M + matched AR baseline, 100 epochs each | ~~2 × 21.5 h~~ → **2 × 57.2 h = 4.77 days**, run **sequentially** **[m/d]** |
 | P3 | **Gate on R4 + the sufficiency ablations** | 1 day eval |
-| P4 | main-150M, 100 epochs, EMA, full eval | 2.4 days |
-| P5 | Only if P4 clears: synthetic saturation data → stretch-372M | 5.6 days/run |
+| P4 | main-150M, 100 epochs, EMA, full eval | ~~2.4 days~~ → **6.19 days** **[m/d]** |
+| P5 | Only if P4 clears: synthetic saturation data → stretch-372M | 5.6 days/run — **still `Lp = 32`; P4 measured no stretch tier** |
 
-Total to a defensible yes/no on the central claim: **~1 week**, of which 43 hours is GPU *(both
-totalled at `Lp = 32`; §5.4's supersession applies, re-totalled at S9)*.
+Total to a defensible yes/no on the central claim: ~~**~1 week**, of which 43 hours is GPU~~ →
+**~1.5–2 weeks, of which 114.4 hours is GPU** **[d]**, re-totalled against P4's `Lp = 80`
+measurement (§5.4). Two things behind the change, both stated rather than absorbed: the per-arm cost
+went 21.5 h → 57.2 h, and the two P2 arms no longer fit on one card together (§2.3), so the 2× is
+serial rather than parallel. **The P5 row is deliberately not scaled** — the stretch tier's 18.0
+epochs/day is an `Lp = 32` measurement and P4 ran `throughput` for the pilot and main tiers only, so
+multiplying it here would be a derived number dressed as a measured one.
 
 Two things this table deliberately excludes, named so they cannot drift in: the retriever that
 deployment needs and the accept-either Lean-reward finetuning step (§7.1, §9) have **no phase

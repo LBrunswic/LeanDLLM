@@ -31,6 +31,8 @@
 | [ambient-reach](../../references/lean/notes/ambient-reach.md) | **R3** — the default simp set is 97,393 lemmas, 27% of the premise universe, free through one admissible token |
 | [hypothesis-style](../../references/lean/notes/hypothesis-style.md) | GAP-M2-009 — why `verify.py`'s admissibility stage stays |
 | [minted-globals](../../references/lean/notes/minted-globals.md) | the fork candidate; if it wins, `verify()` builds a minted prelude rather than a binder list |
+| [syntax-and-parsing](../../references/lean/notes/syntax-and-parsing.md) | **why `eval.gold_oracle_pass1` reads 0.985 and P8 is stopped** — the three mechanisms behind the three failing gold proofs, two of them M1's. Probes `E-resolution-is-relative-to-the-import-closure`, `E-import-mathlib-offers-a-nearer-namespace-match` |
+| [infotrees](../../references/lean/notes/infotrees.md) | `TermInfo` is the only filter that is right by construction; and the codepoint offset convention every span here inherits |
 
 ## Gap ledger
 
@@ -38,7 +40,8 @@
 |---|---|---|
 | **GAP-M2-008** | `open-measured-at-S7b` | **decides whether the oracle can reach 1.000 at all** |
 | **GAP-M2-009** | open, recorded | admissibility stage stays; report its rejection rate |
-| **GAP-M4-001** | open | the position-aware occurrence filter that does the binder-name substitution the oracle needs |
+| **GAP-M4-001** | `fix-implemented-at-S7b` | **this is `[S15]`'s stop clause.** Its three residuals ARE S15's three failing gold proofs, and `eval.gold_oracle_pass1` = `tok.repl_clean_canonical_frac` = 197/200. Its `blocks` field must gain `S15` — a node1 job, since the report and the ledger are coupled by test |
+| **GAP-M7-001** | `open-measured-at-S15` | two of its sentences are refuted by files already in the repo: the populations are IDENTICAL (one fixture), and failure 3 is a harness artifact rather than a corpus defect. Corrected in the same re-emission |
 
 ## Re-derivation
 

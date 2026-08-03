@@ -30,7 +30,16 @@ SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # l
 citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
 `make lean-probes-force`.
 
-**Probe suite last verified green: 2026-08-02T10:51Z on `node1`.** At `a3ef0d7` plus the
+**Probe suite last verified green: 2026-08-03 on `hyperlolipop`.** With the two
+`syntax-and-parsing` probes added for `[S15]`'s fired stop clause: **49 passed · 0 failed** — all 49
+`tests/integration/test_int_lean_probes.py` tests, the 48 probes plus the registry check — with
+`test_lean_kb` 12 passed. `make lean-probes-force` re-recorded the fixture and the diff is **+30 / -2
+lines**: the 46 prior observations are byte-identical and the two new ones are pure additions, so
+nothing about Lean moved. The new pair carries its own second header
+(`import Mathlib.CategoryTheory.Galois.Action`) because the claim it pins is precisely that the
+answer depends on which environment asks — the sweep is 14.2 s with both headers.
+
+Previous green: 2026-08-02T10:51Z on `node1`. At `a3ef0d7` plus the
 minted-globals pass (recorded and committed in the same commit, per the no-local-Lean rule):
 **47 passed · 0 failed** — all **47** `tests/integration/test_int_lean_probes.py` tests, the 46
 probes plus the registry check — with `test_lean_kb` 12 passed and `make lean-probes` in the same
@@ -68,6 +77,7 @@ replies from a second host.
 | [infotrees](notes/infotrees.md) | S2's extraction; **GAP-M4-001**; GAP-M1-002 | `T-infotree-original-drops-roots`, `T-infotree-full-keeps-roots`, `T-tactic-spans-are-nested` |
 | [tactic-framework](notes/tactic-framework.md) | S7's battery; `canon.py`; S15's repair | `T-unknown-tactic-is-a-parse-error`, `T-first-commits-on-progress`, `T-simp-alone-cannot-close-it`, `T-first-with-done-backtracks` |
 | [pretty-printing](notes/pretty-printing.md) | **GAP-M2-006** — `scmd/lean/hypo.py`; GAP-M2-001's render decision | `T-pp-is-namespace-relative`, `T-pp-proofs-elides-to-an-unparseable-marker`, `T-pp-omits-binder-types-it-thinks-are-inferable`, `T-pp-sanitizes-shadowed-names-with-a-dagger` |
+| [syntax-and-parsing](notes/syntax-and-parsing.md) | **GAP-M4-001** and **`[S15]`'s fired stop clause** — which written atoms are term references, and in which environment | `E-resolution-is-relative-to-the-import-closure`, `E-import-mathlib-offers-a-nearer-namespace-match` |
 | [binder-names](notes/binder-names.md) | **S7b's name randomiser** — the `paraphrase.py` contract's legality rules; GAP-M2-003's fix-shape; L-6 | `T-a-dotted-name-is-not-a-binder`, `T-a-keyword-is-not-a-binder`, `T-a-binder-shadows-the-global-lemma`, `T-shadowing-under-open-is-not-ambiguous` |
 
 ### N — mathlib conventions
@@ -75,9 +85,10 @@ replies from a second host.
 | note | grounds | evidence |
 |---|---|---|
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
+| [library-structure](notes/library-structure.md) | **GAP-M2-012** — the `sibling` tier's supply; §7.3's splits; the import closure the verifier runs in | `tools/measure/{sibling_supply,slot_closure}.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
 
-## The twelve findings these passes produced
+## The fifteen findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe:
 
@@ -134,17 +145,36 @@ Facts nothing in the repo recorded before, each with its probe:
     (`def` and `abbrev` alike), so goal-side unfolds convert from illegal to directionally failed
     (`minted-globals`).
 
+13. **A tactic keyword can suffix-match a dependency, and the set that says so is already in the
+    repo.** `dep_occurrences` matches a dep by any dotted suffix, so the dep `Finset.induction` is
+    matched by the bare tactic keyword `induction`; `NON_IDENTIFIER_TOKENS` (132 tokens) contains it
+    and `resolve_deps` already skips those, while the occurrence matcher never asks. One membership
+    test, and exactly 1 of 602 occurrences on the gold fixture is affected (`syntax-and-parsing`).
+14. **Name resolution is a property of the ENVIRONMENT, not of the name and the scopes.** The same
+    source, the same namespaces and the same `open`s select two DIFFERENT constants under the
+    target's own import closure and under `import Mathlib` — because `import Mathlib` supplies a
+    nearer namespace match that the file cannot see. SCMD resolves against a whole-mathlib name dump
+    and verifies in the file's prefix environment, so `deps` can carry a name the target cannot
+    mention. This is S7b's pretty-printer asymmetry one layer down, and it is unmeasured corpus-wide
+    (`syntax-and-parsing`).
+15. **An infotree `ident` range is not guaranteed to be identifier-aligned.** A `TermInfo` node can
+    report a one-character range sitting *inside* a longer identifier; `ident_atoms`'s macro guard
+    admits it, because a one-character slice does lex as one atom. The missing condition is
+    maximality — reject when a neighbouring character is an identifier char or `.` — and it rejects
+    exactly the 5 spurious fragments and nothing else on the target that exposed it
+    (`syntax-and-parsing`).
+
 Open questions, including the two that could change a shipped behaviour, are in
 [OPEN.md](OPEN.md).
 
 ## Not yet written
 
-Five topics with named consumers and no note. Listed so the gap is visible rather than implied:
+Three topics with named consumers and no note. Listed so the gap is visible rather than implied.
+(`syntax-and-parsing` and `library-structure` were on this list and are now written — `[S15]`'s
+fired stop clause and `[S8b]`'s RED `tier_mix_maxdev` forced them.)
 
 | topic | consumer |
 |---|---|
 | `type-theory` | §3's formal statement of "a proof exists" — universes, impredicative `Prop`, proof irrelevance, quotients |
-| `syntax-and-parsing` | S4/S5's layout codec, S8's labels — syntax categories, `ident` vs atom, dot-notation, indentation sensitivity |
 | `simp-and-automation` | `canon.py` — simp sets, `simp only`, discrimination trees, `norm_num` extensions, why `exact?` must never be admissible |
 | `errors-and-positions` | S15's repair loop — severity, the codepoint convention, mapping an error to a tactic span |
-| `library-structure` | the `sibling` tier, the splits — namespaces, `variable`/`open` scoping, deprecation aliases |

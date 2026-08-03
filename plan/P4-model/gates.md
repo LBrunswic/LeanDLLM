@@ -19,7 +19,7 @@
 | `bf16_argmax_agree_min` | 1.0 — what sampling sees; bf16 cannot meet an fp32 bound, so the property is restated rather than dropped |
 | `pilot_params_m`, `main_params_m`, `params_tol_m` | 47.0 / 144.8 ± 1.5. **Fix 4 adds `+d²`** — re-measure and re-report rather than assuming the skeleton's counts. |
 | `step_ms_tol_frac` | +25% |
-| `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` | 12.9 / 15.2 |
+| `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` | **24.141 / 14.860** — re-pinned at P4 (2026-08-03); were 12.9 / 15.2 at `Lp = 32` |
 | `r9_init_ptr_mass_lo/hi` | [0.5, 2.0] × K/(V+K) |
 | `r9_init_ptr_argmax_lo/hi` | [2e-4, 0.30] |
 
@@ -27,14 +27,28 @@
 what the paper describes); or GAP-M3-001 is unresolved, since `K ~ U{8,16,32,64}` is unsound without
 a cross-attention key-padding mask.
 
-### ⚠ The four throughput/VRAM keys are stale by construction
+### The four throughput/VRAM keys were stale by construction — **RE-PINNED 2026-08-03**
 
 `pilot_step_ms`, `main_step_ms`, `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` were all measured
-at **`Lp = 32`**. `Lp` is 64 as committed at S6, and the S7b hypothesis gate clears first at 128.
+at **`Lp = 32`**. `Lp` went to 64 at S6 and was **resolved at 80 at S8b** (this section's "64 as
+committed at S6" was one move behind; the S7b hypothesis gate clearing at 128 describes the
+verifier-facing surface, not this run).
 
-**They must be re-pinned at the frozen `Lp` in the same commit that takes the fork.** This is a
-disclosed, pre-registered supersession — not a threshold being moved to fit a result — and it should
-land as a `DEVIATION` block that `SCOREBOARD.md` counts, with the old and new values both visible.
+**They had to be re-pinned at the frozen `Lp` in the same commit that takes the fork**, as a
+disclosed, pre-registered supersession — not a threshold moved to fit a result — landing as a
+`DEVIATION` block that `SCOREBOARD.md` counts, with the old and new values both visible. That is
+what `[S9.thresholds]` now carries: 341.916 / 221.936 / 24.141 / 14.860.
+
+**The instruction covered `[S16]` and `[S18]` too, and that half landed later** (WORK_REVIEW WR-53).
+Both now carry their own `DEVIATION` blocks — 42.0 epochs/day and 24.141 GB for the pilot smoke,
+16.2 and 14.863 for main. A re-pin that visits only the stage doing the measuring leaves the gates
+downstream of it asserting a geometry nobody runs, and `[S16]` is the last cheap checkpoint before a
+multi-day spend, so it is the worst place to leave one.
+
+**One consequence worth carrying out of this stage.** `throughput()` takes the largest batch in
+`(32, 16, 8, 4, 2, 1)` that fits, and main-150M came back at **8** — 32 and 16 both OOM'd. So
+main's VRAM row *fell* while the model stayed the same size, and `configs/main150m.toml`'s
+`micro_batch = 16` does not run at this geometry.
 
 `gpu24` is **node1-only**: the tier refuses an attestation from a card under 23 GB.
 

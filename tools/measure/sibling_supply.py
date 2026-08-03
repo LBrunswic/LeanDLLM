@@ -1,7 +1,7 @@
 """Can the `sibling` tier be filled? The supply side of `[S8b].mixture_realised_maxdev`.
 
-GAP-M2-012: the realised mixture misses §7.1's endpoint by 0.0562 on `sibling` — 0.1938 against a
-nominal 0.25 — and `[S8b]`'s own block says what that means before anyone measures it: "a firing
+GAP-M2-012: the realised mixture misses §7.1's endpoint by 0.0390 on `sibling` — 0.211033 against a
+nominal 0.25, and 0.0562 / 0.1938 before P4's entry repaired the module lookup — and `[S8b]`'s own block says what that means before anyone measures it: "a firing
 here means a POOL could not supply the mixture, which is a fact about mathlib". This is the script
 that checks the claim rather than repeating it, and it separates the two candidate causes.
 

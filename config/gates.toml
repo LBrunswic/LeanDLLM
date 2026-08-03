@@ -40,7 +40,8 @@ required_measurements = ["env.torch_version", "env.torch_location", "env.gpu_vra
 do_not_proceed_if = """
 node1's environment does not resolve torch 2.10.0+cu128 from the environment it owns
 (`torch_version`, `torch_owned_by_env`). Whitepaper §2.2's MFU table and §5.4's ms/step, epochs/day
-and the "2.39 days" headline were all measured against that exact build; a different one moves
+and the wall-clock headline were all measured against that exact build, and re-measured against it
+again at P4 on 2026-08-03 -- which is what makes the two comparable; a different one moves
 ms/step by 5-20% and makes every downstream [m]/[d] figure unfalsifiable. Also: the unit tier must
 produce IDENTICAL counts on both hosts (`unit_counts_match_across_hosts`), or the two are not
 running the same code.
@@ -609,8 +610,10 @@ premise_under_lp_frac_min = 0.90
 #
 # THE COST, WHICH IS NOT SMALL. Encoder length is `Lt + K x Lp`: the dominant term doubles from
 # 2,048 to 4,096 tokens per example. §5.4's ms/step, epochs/day, peak-VRAM and the pilot's "100
-# epochs in 21.5 h" were all measured at 2,176 total and are now PENDING re-measurement at S9 on
-# node1. They are marked as pending in §5.2 and §5.4 rather than left standing.
+# epochs in 21.5 h" were all measured at 2,176 total and were RE-MEASURED at P4 on node1
+# (2026-08-03), at the `Lp = 80` S8b resolved rather than at this intermediate 64: pilot 341.593 ms
+# / 21.946 GB / 42.0 epochs/day, main 221.848 ms / 13.512 GB / 16.2. The pilot's "21.5 h" is now
+# 2.38 days. §5.2 and §5.4 carry the new rows beside the old ones.
 #
 # The occurrence-weighted curve is reported beside the gated one and reaches 0.90 at Lp=48. It is
 # the better predictor of how often a TRAINING example carries a truncated slot, and it is NOT what
@@ -657,7 +660,7 @@ gold_in_hard_negatives_max = 0
 nearmiss_per_example_min = 3
 # NOT a pass/fail: reported. A LARGE gold-vs-hard BM25 gap means the tier is lexically filterable,
 # which is R2's signature ("distractors trivially separable"). It must be visible per commit rather
-# than discovered after a 21.5 h run.
+# than discovered after a multi-day run (21.5 h was the pilot at `Lp = 32`; it is 2.38 days at 80).
 discriminability_gap_report_only = true
 # TRANSCRIBED FROM THE PLAN'S S7 ROW, which asks for "`score(retrieval-hard) > score(random)`" beside
 # the gap. The direction is the whole reason the tier exists — if the top-scoring non-dependencies do
@@ -1187,7 +1190,8 @@ curriculum_sum_tol = 1e-9
 dataloader_ex_per_s_min = 707.4
 
 # ═══ 0 · THE TWO ROWS P4'S ENTRY ADDED, AND WHY NEITHER FAILING ROW MOVED ════════════════════════
-# S8b landed RED on `k_freq_maxdev` (0.012705) and `tier_mix_maxdev` (0.0562), and GAP-M2-011 and
+# S8b landed RED on `k_freq_maxdev` (0.012705) and `tier_mix_maxdev` (0.0562 as landed; the
+# committed report reads **0.0390** after this entry's `drawable` repair), and GAP-M2-011 and
 # GAP-M2-012 both deferred "what should this row read?" to P4's entry, where the arity distribution
 # is pinned anyway. Decided here, BEFORE the pass that measures it, and the decision is to ADD
 # rather than to widen.
@@ -1247,6 +1251,112 @@ mixture_endpoint = [0.10, 0.25, 0.65]
 # GAP-M2-005's 0.2618 is superseded here, and its supersession is EVIDENCE, not a pass: it measured
 # a mixture one of whose tiers no longer exists.
 mixture_realised_maxdev = 0.0041
+
+# ═══ 1b · THE RULE FOR THE TWO RED ROWS, PRE-REGISTERED BEFORE THE PASS THAT WOULD MEET IT ═══════
+# Added 2026-08-03, at P4's entry, with NO measurement of either new quantity in hand on this host.
+# That ordering is the whole point and it is the `lp_ladder` shape: write the rule, then measure,
+# then take what the rule gives. Neither row below moves `k_freq_maxdev` or `mixture_realised_maxdev`
+# — both keep their bounds and keep their RED, because widening a bar that fired is WR-20's move and
+# because what they say is TRUE and worth continuing to say.
+#
+# ── 1b.1 · `k_freq_maxdev` asserts a law §3 makes FALSE, and the true law is a closed form ───────
+# The row compares the realised K histogram against UNIFORM. It cannot be met: §3's sufficiency
+# guarantee raises K to the smallest rung fitting `|gold|` (`scmd/data/assemble.py`, `choose_k`), so
+# writing a = P(|gold| <= 8), b = P(8 < |gold| <= 16), c = P(16 < |gold| <= 32), d = P(|gold| > 32),
+# the realised law is exactly
+#
+#     P(8) = a/4     P(16) = (a+2b)/4     P(32) = (a+b+3c)/4     P(64) = (1+3d)/4
+#
+# because a class-j example is raised exactly when the draw falls below its rung, with probability
+# j/4. The deviations from 1/4 are then -P(>8)/4, +[P(>8) - 2P(>16)]/4, +[2P(>16) - 3P(>32)]/4 and
+# +3P(>32)/4 — they sum to zero, as they must.
+#
+# TWO NUMBERS THAT MAKE THIS A MEASUREMENT AND NOT AN ARGUMENT, both re-derivable with no Lean, no
+# GPU and no node1 (join `shards/<corpus>/decls.txt` to `corpus/deps_v3/deps.jsonl`):
+#   * corpus_v2  P(>8) = 0.050452 -> predicted maxdev 0.012613 against a MEASURED 0.012705 [m],
+#                and predicted 2,986 raises against a measured 3,006 [m]. Gap 0.000092, inside
+#                `k_drawn_maxdev`'s own 0.000545.
+#   * corpus_v1  P(>8) = 0.015462 [m] -> predicted 0.003865 against S8's committed 0.003869 [m].
+#                Agreement to 4e-6, on a SECOND population and on the far side of a gate firing.
+# So S8's green was never the gate working: 0.0041 requires P(>8) < 0.0164, corpus_v1's tail was
+# 0.015462, and GAP-M2-001's bank join raised it 3.26x. Nothing about the sampler changed.
+#
+# THE ROW THAT TESTS WHAT WE ACTUALLY CONTROL. `assemble.k_freq_vs_predicted_maxdev` is
+# max over the four rungs of |realised_freq(c) - P(c)|, with P(c) evaluated at the PINNED tail below.
+# It fires if `choose_k` breaks, OR if the raise logic breaks, OR if the dependency tail moves away
+# from the pinned value — which is exactly what happened between S8 and S8b and which nothing
+# caught. `k_drawn_maxdev` catches only the first of the three.
+#
+# NOT A NEW NUMBER: 0.0041 is 3 sigma binomial at p = 0.25 over n = 100,000, the same constant
+# `k_freq_maxdev`, `k_drawn_maxdev` and `mixture_vs_achievable_maxdev` all carry, and it predates
+# every S8b measurement. At n = 192,836 it is 4.16 sigma of its own sample, so it is conservative
+# rather than tuned. THE PREDICTED SENSITIVITY, stated before the pass so it can be checked
+# afterwards: the row fires when the true tail drifts from the pinned one by 4 x 0.0041 = 0.0164 in
+# P(>8), and the S8 -> S8b drift was 0.034978, which would have read 0.008744 — 2.1x the bound, RED.
+k_freq_vs_predicted_maxdev = 0.0041
+# THE TAIL IS AN INPUT TO THAT BOUND, NOT A BOUND. It is a deterministic property of committed
+# bytes, not a draw, so it is gated as EXACT EQUALITY conditional on `corpus_id`: at a fixed corpus
+# any deviation is a real change (a rebuild, a filter change, a resolver change) and belongs RED.
+# Re-pinning it requires a new `corpus_id`, the same discipline `lp_resolved` carries.
+#
+# LEFT UNSET DELIBERATELY. The values must be measured over the EMITTED corpus — `SlotHistogram`
+# already receives `|gold|` per example — and not over `deps_v3`, whose join leaves 13,915 targets
+# unmatched and is why the raise prediction above is 0.66% out rather than exact. They are pinned in
+# the commit that runs the pass on node1, and until then `assemble.k_freq_vs_predicted_maxdev` is
+# report-only. Writing the rule now and the numbers later is the ONLY ordering that keeps this from
+# being WR-20's move: a bound derived inside the same pass that measures its input can never fire.
+# gold_size_tail = { gt8 = ..., gt16 = ..., gt32 = ... }   # pin on node1, with corpus_id
+# gold_size_tail_corpus_id = "9831f3a0501bc66a"
+#
+# ONE TRAP, RECORDED BECAUSE THE OBVIOUS SIMPLIFICATION IS WRONG. `plan/P4-model/objective.md`
+# offered "derive its bound from the measured raise rate". The raise rate is (b + 2c + 3d)/4 and the
+# deviation needs (b + c + d)/4 — different linear functionals of the same tail. On corpus_v2,
+# 4 x 3006/192836 = 0.015588 against the true P(>8) = 0.050452, so a bound built on the raise count
+# would be 23.6% too loose. The full tail triple is required; the raise count is not a substitute.
+# And the maximum deviation is NOT always the K=8 rung: it is whenever 2P(>16) > P(>8) + 3P(>32)
+# the K=32 rung instead. Mathlib's tail decays steeply so K=8 wins here by 2.3x, but the row must
+# take the max over all four expressions rather than assume the argmax.
+#
+# ── 1b.2 · `sibling`'s SCOPE is a specification question, and the ladder is pre-registered ───────
+# `mixture_realised_maxdev` cannot be met either, and for a different reason: §7.1 specifies the
+# mixture as a FRACTION OF K while `sibling` draws from a pool that does not grow with K. Demand is
+# 0.250196 of 5,392,230 slots [m]; the in-draw ceiling is 0.211033 [m] after P4's `drawable` repair,
+# and the widest reading of "same file / same namespace" reaches 0.233219 — a floor of 0.016977 on
+# the miss, 4.14x this bound. No correct implementation clears it, which makes the row a fact about
+# mathlib rather than a gate on us; `mixture_vs_achievable_maxdev` is the gate on us and reads 0.0.
+#
+# The project's own record carries TWO INCOMPATIBLE DEFINITIONS of the tier — whitepaper §7.1's
+# "same file / same namespace" (a locality predicate, O(1) in K) and the same document's DPR mapping
+# to `karpukhin2020dpr`'s type (3), "positive passages paired with other questions", which draws
+# from the whole cited-premise universe and is unbounded in K. `scmd/data/distractors.py` asserts
+# both in one docstring sentence. That is the root of GAP-M2-012 and it is a §7.1 specification
+# defect, not a measurement problem; the mathlib constant is only its magnitude.
+#
+# THE LADDER, in increasing pool size, with the arbiter fixed in advance. Take the FIRST rung whose
+# measured in-draw ceiling reaches the demand within `mixture_realised_maxdev`:
+sibling_scope_ladder = ["file", "file_or_namespace", "import_nbhd_d1", "cited_universe"]
+sibling_scope = "file_or_namespace"   # what ships; the first two rungs are MEASURED not to clear
+# Rung 3 is the target's module unioned with the modules it imports directly. It does NOT "scale
+# with K" — 24,844 Mathlib->Mathlib edges over 8,169 modules is a mean out-degree of 3.04, so the
+# neighbourhood is ~4 modules and stays O(1) — but ~4 x 15.7 cited premises is ~63 against a ~15.4
+# slot demand at K = 64, so the CONSTANT clears where "same file" cannot. Rung 4 is the DPR reading
+# and dissolves the shortfall by construction, at the cost of the "no topic shortcut" property that
+# is the tier's stated purpose.
+#
+# WHAT RUNG 3 COSTS, PRE-REGISTERED SO IT IS NOT DISCOVERED AFTERWARDS. Gold deps are inside the
+# target's import closure BY CONSTRUCTION, so widening `sibling` to that neighbourhood puts the tier
+# exactly where usable-but-uncited alternatives concentrate — `qu2021rocketqa`'s false negatives.
+# That lands on §9's premise precision and on how R2 is read, never on `sufficiency_frac`. It also
+# overlaps `retrieval_hard`, which is drawn FIRST and bans its picks, so the in-draw ceiling will
+# rise by less than the isolated ceiling does. Both effects are measured before a rung is taken, and
+# the measurement needs a fourth rule in `tools/measure/sibling_supply.py` plus a committed module
+# graph — the graph currently lives only in `tools/measure/slot_closure.py`, recomputed from the
+# mathlib tree, and an M2 module may not read that tree, so it becomes an M1 artifact folding into
+# `corpus_id` exactly as the bank's sha256 does.
+#
+# WHAT MAY NOT HAPPEN: choosing a rung after seeing which one clears 0.0041, or re-weighting
+# `CURRICULUM_END` toward measured supply. The ladder above is the pre-registration; the arbiter is
+# the existing bound; the first clearing rung is taken whichever it turns out to be.
 
 # ═══ 2 · RANDOMISED SLOT NAMES BECOME REAL DATA ══════════════════════════════════════════════════
 # Decided 2026-08-01 and moved here from `paraphrase.py`'s commit because nothing about it needs the
@@ -1446,11 +1556,17 @@ step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the
 #
 #  1. The pilot is 41.9 epochs/day over corpus_v2's 192,836 examples at batch 32, so 100 epochs is
 #     **2.39 days** and not §5.4's 21.5 hours. main-150M is 16.2 epochs/day — 6.2 days for 100.
-#  2. **§2.3's "VRAM — not binding" is FALSE at this geometry.** The pilot peaks at 21.95 GB of
-#     node1's 24, so the +10% rule that produced the other pins yields 24.141 — a bound the card
-#     cannot reach. It is written here anyway, exactly as the rule gives it, because a pin that is
-#     quietly tightened to the hardware limit hides that the headroom is gone. §8.1's micro-batch is
-#     the knob that must move, and it is re-derived at S11 rather than assumed.
+#  2. **§2.3's "VRAM — not binding" is FALSE at this geometry.** The pilot peaks at 21.946 GB, so
+#     the +10% rule that produced the other pins yields 24.141. It is written here exactly as the
+#     rule gives it, because a pin quietly tightened to the hardware limit hides that the headroom
+#     is gone. §8.1's micro-batch is the knob that must move, and it is re-derived at S11 rather
+#     than assumed.
+#     CORRECTED 2026-08-03 (WORK_REVIEW WR-54): this said "a bound the card cannot reach", which is
+#     true in GiB and FALSE in the unit the row is measured and written in. `max_memory_allocated()
+#     / 1e9` is decimal GB, and node1's card reports 25,280,839,680 bytes = **25.281 GB** (23.545
+#     GiB) — so the pin sits ~1.14 GB below the device's own capacity and **the gate can fire.**
+#     Reading it as vacuous is the failure this file has spent four audit editions on; a run that
+#     comes back at 24.5 GB is the card being full, not an instrument fault.
 #  3. **The two R4 arms cannot share the card.** At 21.95 GB the pilot and its matched AR arm do not
 #     co-reside on one 24 GB device, so §9's paired comparison runs SEQUENTIALLY: ~4.8 days for
 #     both, against a plan written for concurrent 21.5-hour runs. That is a scheduling fact the
@@ -1521,7 +1637,13 @@ warm-up", and a post-clip norm is capped at 1.0 by construction, which makes a k
 undetectable.
 """
 [S12.thresholds]
-write_overhead_frac_max = 0.005   # < 0.5% of a 135.7 ms step
+write_overhead_frac_max = 0.005   # < 0.5% of a step. The comment said 135.7 ms (Lp = 32); P4
+                                  # re-measured the pilot at 341.593 ms, so the same fraction now
+                                  # buys 2.5x more absolute slack. Left at 0.005 deliberately — the
+                                  # bound is a FRACTION of a step and the claim it makes (the store
+                                  # is not on the critical path) is unchanged by the step getting
+                                  # slower; tightening it because the step grew would be measuring
+                                  # the geometry, not the store.
 query_ms_max = 50.0               # latest-value-per-metric on a 3M-row store
 mfu_le_one = true                 # asserted at every logged step; catches most FLOP formula errors
 grad_norm_is_preclip = true
@@ -1584,6 +1706,60 @@ corrupted_gold_pass1 = 0.0
 verify_per_s_min = 8.0            # 16 workers -> 64,000 checks in <= 2.2 h, inside §9's 2-4 h budget
 naive_estimator_in_passk_rows = 0
 
+# ═══ WHY THIS BAR DID NOT MOVE WHEN IT FIRED, AND WHAT THE FIRING TURNED OUT TO BE ══════════════
+# `gold_oracle_pass1` measured 0.985 (197/200) and stopped P8. The bar stays at 1.0: it is not a
+# quality target, it is the DEFINITION of the instrument being trustworthy, and a harness that
+# verifies 98.5% of GOLD proofs puts a 1.5% floor under every pass@k it later reports — a floor that
+# does not cancel between the R4 arms, because it correlates with the corpus's own naming style
+# (the rewrite touches 69.1% of proofs, `tok.canonicalised_proof_frac`).
+#
+# WHAT THE THREE FAILURES ARE. Re-derived 2026-08-03 against a live REPL and the env table, and the
+# derivation is in `references/lean/notes/syntax-and-parsing.md` with two probes. They are
+# GAP-M4-001's three named residuals, on the same 200-row fixture S3's own oracle scores 1.000 on —
+# `eval.gold_oracle_pass1` and `tok.repl_clean_canonical_frac` are the SAME 197/200. Three distinct
+# mechanisms, in two modules, and NONE of them is the model:
+#   1. M4  `IsNonarchimedean.apply_sum_le` — the tactic keyword `induction` suffix-matches the dep
+#          `Finset.induction` and is rewritten into tactic-head position; an unknown tactic is a
+#          PARSE error. `NON_IDENTIFIER_TOKENS` already contains it and `resolve_deps` already skips
+#          those tokens; `dep_occurrences` never asks. 1 of 602 occurrences on the fixture.
+#   2. M1  `CategoryTheory.PreGaloisCategory.exists_lift_of_mono` — a MISRESOLUTION, not an
+#          unprintable name. Two constants end in `Sigma.desc`; under the target's own import
+#          closure the written name means the coproduct one, and under `import Mathlib` a nearer
+#          namespace match exists and wins. SCMD resolves against a whole-mathlib dump and verifies
+#          in the file's prefix environment.
+#   3. M1  `Profinite.NobelingProof.GoodProducts.linearIndependentAux` — NOT stage-1 conservatism
+#          (`admissibility()` returns clean on both texts; the verdict says `decided_at='stage2'`).
+#          A `TermInfo` ident node reports a one-character range INSIDE a longer identifier and
+#          `ident_atoms`'s macro guard admits it, so `resolve('e')` finds a real premise the source
+#          never writes.
+# The consequence for planning: P8's precondition is blocked on three small characterised defects
+# with named owners, not on an unknown and not on the corpus. It is NOT blocked on "an
+# offsets-emitting pass", which `references/SOLUTIONS.md` proposed and which closes only (1).
+#
+# ── the identity that must not be allowed to drift again, pre-registered ────────────────────────
+# `[S5]`'s `tok.repl_clean_canonical_frac` and this stage's `eval.gold_oracle_pass1` are ONE
+# QUANTITY: same fixture, same `dep_occurrences` configuration, same `canonical_text`, same
+# verifier, and the eval path's extra round trip through `render_proof` is separately measured exact
+# (`eval.oracle_render_exact_frac = 1.0`). At `[S5]` the row is report-only and reads `pass`; here
+# it is a `do_not_proceed_if`. So the number that now stops the project sat as a PASSING row for two
+# days while S8b, S9, S11 and S12 were built above it. That is not a criticism of `[S5]` — S5 cannot
+# run the eval path — it is an argument for asserting the identity instead of maintaining two rows.
+oracle_agrees_with_tok_repl_canonical = true   # when both reports attest the same
+                                  # `gold_oracle.jsonl` sha256, `eval.gold_oracle_pass1` and
+                                  # `tok.repl_clean_canonical_frac` must be EQUAL. Cheap, no REPL:
+                                  # a cross-report check in `scoreboard.py verify`. This is
+                                  # WORK_REVIEW WR-58's `Close by` in gate form.
+# Report-only, so the next emission PRINTS the decomposition instead of leaving a reader to infer it
+# from three target names. One row per mechanism above, counted over the 200.
+oracle_fail_by_mechanism_report_only = true
+# ONE CONFIGURATION DIFFERENCE TO CLOSE IN THE SAME COMMIT, because it makes the two rows not quite
+# the same measurement today: `scmd/data/build.py` calls `dep_occurrences(..., used_constants=...)`
+# and all three oracle paths call it with neither `used_constants` nor `term_spans`. The oracle
+# therefore measures a strictly WEAKER filter than the corpus is built with, so 197/200 is a lower
+# bound on the corpus's own rate. Closing it means the gold fixture carrying the same inputs, which
+# changes its sha256 and therefore both attestations — one commit, both reports.
+oracle_uses_the_corpus_filter_configuration = true
+
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S16]
 module = "runs"
@@ -1593,13 +1769,71 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.grad_nor
                          "run.ptr_frac_pred", "run.pass1_nonzero"]
 do_not_proceed_if = """
 Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline,
-`r8_sustained_ratio_max`) — fix it before spending 21.5 h; or R9 fires (pointer emission collapsed
-to ~0 or ~100%).
+`r8_sustained_ratio_max`) — fix it before spending 2.4 DAYS on the pilot (re-pinned below: the
+"21.5 h" this clause was written against was the `Lp = 32` figure and is now 2.38 days); or R9 fires
+(pointer emission collapsed to ~0 or ~100%).
 """
 [S16.thresholds]
-epochs_per_day = 111.8            # §8.2 [m]
+# DEVIATION — the two run-shape pins, re-taken at `Lp = 80` from P4's measurement (node1,
+# 2026-08-03). Same block shape, same justification and the same ORDER as `[S9]`'s: this re-pin was
+# instructed three times before P4 ran and landed only in `[S9]`, which is WORK_REVIEW WR-53.
+#
+# PRE-REGISTERED, not chosen after the fact. `plan/P8-gate/gates.md` carries the instruction with a
+# warning marker on the line itself — "111.8 +/- 15% — measured at `Lp = 32`; re-pin against P4" —
+# `plan/P8-gate/objective.md` repeats it and `plan/P8-gate/caveats.md` a third time, all committed
+# before P4 measured anything. The test that separates this from WR-20's move: would the re-pin have
+# happened if the rows had PASSED? Yes, and this block is the proof — the old pins FAIL by 2.7x, so
+# the direction of the surprise is irrelevant to whether the instruction is discharged. `[S9]`'s
+# block states the general form: a pin describing a geometry that no longer exists is stale
+# whichever side of it the new measurement lands on.
+#
+# The source rows are `model.pilot_step_ms` = 341.593 and `model.pilot_peak_vram_gb` = 21.946 in
+# `reports/S9-M3-model.json`, at batch 32 over corpus_v2's 192,836 examples. The two keys here are
+# DERIVED from them and are not independent measurements:
+#     epochs_per_day = 86,400 * 32 / (0.341593 * 192,836) = 41.97
+#     peak_vram_gb_max = 21.946 * 1.10 = 24.141        (the same +10% rule as every other VRAM pin)
+#
+#     key                  old (Lp = 32)   new (Lp = 80)   what the old pin was
+#     epochs_per_day               111.8            42.0   measured 111.8 at Lp = 32, §8.2 [m]
+#     peak_vram_gb_max              12.9          24.141   measured 11.7 + 10% at Lp = 32
+#
+# TWO CONSEQUENCES FOR WHAT THIS STAGE IS FOR, RECORDED BECAUSE THEY CHANGE THE STAGE'S VALUE:
+#
+#  1. S16 exists to catch a problem cheaply BEFORE the long run, and the long run just got 2.7x
+#     longer — so the stage is worth MORE than when it was written, not less. What it protects is
+#     2.38 days per pilot arm, and §9's paired comparison needs two arms sequentially (`[S9]`
+#     consequence 3: 2 x 21.946 GB does not co-reside on a 25.281 GB card), so the exposure S16
+#     guards is ~4.8 days.
+#  2. `peak_vram_gb_max = 24.141` is a LIVE bound, not a vacuous one. node1's card reports
+#     25,280,839,680 bytes = 25.281 GB under the decimal convention this row is measured in
+#     (`torch.cuda.max_memory_allocated() / 1e9`, `scmd/model/cli.py`), i.e. 23.545 GiB. The pin
+#     therefore sits ~1.14 GB below the device's own reported capacity and a run that drifts up by
+#     10% fires it. It is written exactly as the +10% rule gives it, because a pin quietly tightened
+#     to the hardware limit hides that the headroom is gone — but nothing here should be read as
+#     saying the row cannot fail. (This corrects the same parenthetical in `[S9]`, which called the
+#     equivalent bound "a bound the card cannot reach": true in GiB, false in the unit the row is
+#     measured and written in. WORK_REVIEW WR-54.)
+#
+#  3. THE PIN IS LOOSE FOR THE RUN THIS STAGE ACTUALLY LAUNCHES, DELIBERATELY, AND HERE IS WHY.
+#     `configs/pilot40m.toml` moves the split to §8.1's micro-16 x accum-4 (GAP-M5-006), and 24.141
+#     is the micro-**32** measurement. Carrying the OLD pin instead would have been worse than
+#     stale, it would have been right by coincidence: GAP-M5-006 projects micro-16 at 11.45 GB by
+#     linear activation scaling, so 11.45 + 10% = 12.595 sits BELOW the standing 12.9 and a micro-16
+#     smoke would have passed a bound describing a different `Lp`, a different micro-batch and a
+#     different card occupancy. A gate that passes for the wrong reason surfaces nothing, which is
+#     strictly worse than one that is loose and says so.
+#     So: the hard bound is the only `[m]` this project has (micro 32), and the micro-16 projection
+#     is carried beside it as report-only until it is measured. GAP-M5-006 is
+#     `open-not-yet-under-test` and its two `gpu24` tests are written and unrun; the commit that
+#     runs them is the commit that tightens this row.
+pilot_micro16_peak_vram_gb_projected = 12.595   # report-only. 11.45 + 10%; PROJECTED, not [m] —
+                                  # GAP-M5-006 scales activations linearly from the micro-32
+                                  # measurement (21.946 - 0.94 resident, halved, + 0.94). It is
+                                  # here so the number the run will actually produce is on the
+                                  # board rather than in a ledger, and it gates nothing.
+epochs_per_day = 42.0             # was 111.8 (§8.2 [m], Lp = 32); [d] from S9's 341.593 ms [m] node1
 epochs_per_day_tol_frac = 0.15
-peak_vram_gb_max = 12.9
+peak_vram_gb_max = 24.141         # measured 21.946 + 10%; was 12.9 (11.7 + 10%) at Lp = 32
 grad_norm_settled_by_step = 5000
 r8_sustained_ratio_max = 5.0
 pass1_min = 0.0000001             # any non-zero proves the pipeline end to end
@@ -1652,12 +1886,47 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_f
                          "eval.pass1_novel_premises"]
 do_not_proceed_if = """
 S17 did not pass — the four R4 conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`.
-No exceptions — this is the 2.4-day spend.
+No exceptions — this is the 6.2-day spend (re-pinned below: "2.4 days" was the `Lp = 32` figure for
+main-150M and is now the PILOT's number).
 """
 [S18.thresholds]
-epochs_per_day = 41.9             # §5.4 [m], or the re-measured value if Lp moved at S6
+# DEVIATION — the two run-shape pins, re-taken at `Lp = 80` from P4's measurement (node1,
+# 2026-08-03). The `[S16]` block above states the pre-registration argument in full and it applies
+# unchanged here; `plan/P9-main/gates.md`, `plan/P9-main/objective.md` and `plan/P9-main/caveats.md`
+# carry the same warning marker for these two keys. WORK_REVIEW WR-53.
+#
+# The source rows are `model.main_step_ms` = 221.84751 and `model.main_peak_vram_gb` = 13.51160 in
+# `reports/S9-M3-model.json`. Both keys here are DERIVED from them:
+#     epochs_per_day = 86,400 * 8 / (0.22184751 * 192,836) = 16.16
+#     peak_vram_gb_max = 13.51160 * 1.10 = 14.863
+#
+#     key                  old (Lp = 32)   new (Lp = 80)   what the old pin was
+#     epochs_per_day                41.9            16.2   measured 41.9 at Lp = 32, §5.4 [m]
+#     peak_vram_gb_max              15.2          14.863   measured 13.8 + 10% at Lp = 32
+#
+# 14.863 AND NOT `[S9]`'s 14.860, AND THE 0.003 GB IS WORTH ONE SENTENCE. `[S9]`'s pin was taken
+# from the 2026-08-02 pre-emit run, which read 13.509; the committed report row is 13.51160, and
+# `plan/plan.md`'s authority table makes `reports/*.json` the authority for an `[m]` figure. So this
+# block derives from the committed row and `[S9]`'s pin is left exactly as it was written — a pin is
+# not a measurement, S9's report passes against it either way (13.512 <= 14.860), and silently
+# re-deriving a committed stage's target to match a later block is the edit that makes a re-derived
+# report stop re-deriving. `test_gate_thresholds_reference_the_measured_values` asserts the +10%
+# rule against the `_p4` rows, which is what found the difference.
+#
+# THE VRAM PIN FELL AND THAT IS NOT GOOD NEWS — READ THE BATCH COLUMN. P4's throughput pass takes
+# the largest batch in (32, 16, 8, 4, 2, 1) that fits, and main-150M no longer fits at 16: it was
+# measured at batch **8**, half of §5.4's. So 13.512 GB against the old 13.8 GB is the same card
+# holding half as much work, not a model that got cheaper. Two consequences the run has to carry:
+# §8.1's effective batch of 64 now needs 8x accumulation on this tier rather than 4x, and the
+# 16.2 epochs/day above already includes the halving — 100 epochs is **6.19 days**, against the
+# 2.39 days §5.4 stated for this tier at `Lp = 32`.
+#
+# WHY THIS ONE IS TIGHTER THAN `[S16]`'s: the tolerance is 10% rather than 15% because the main run
+# is the spend this whole gate chain exists to authorise, and a 10% drift over 6.19 days is 15
+# hours. The tolerance was 10% before this re-pin and is not moved by it.
+epochs_per_day = 16.2             # was 41.9 (§5.4 [m], Lp = 32); [d] from S9's 221.848 ms [m] node1
 epochs_per_day_tol_frac = 0.10
-peak_vram_gb_max = 15.2
+peak_vram_gb_max = 14.863         # measured 13.512 + 10%; was 15.2 (13.8 + 10%) at Lp = 32
 # Calibration only, never a pass/fail: LeanHammer given ground-truth premises. BOTH §9
 # qualifications travel with this number — it is a reported upper bound rather than a realised score
 # (realised: 33.3% / 37.3%), and its premise sets are kernel-level while SCMD's are source-level.

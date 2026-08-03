@@ -1,5 +1,5 @@
 {
- "n_probes": 46,
+ "n_probes": 48,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -55,6 +55,20 @@
    "n_sorries": 0,
    "outcome": "clean"
   },
+  "E-import-mathlib-offers-a-nearer-namespace-match": {
+   "messages": [
+    {
+     "data": "@Sigma.desc : {I : Type u_1} →\n  {C : I → Type u_4} →\n    [inst : (i : I) → Category.{u_2, u_4} (C i)] →\n      {D : Type u_5} → [inst_1 : Category.{u_3, u_5} D] → ((i : I) → C i ⥤ D) → (i : I) × C i ⥤ D",
+     "severity": "info"
+    },
+    {
+     "data": "@CategoryTheory.Sigma.desc : {I : Type u_1} →\n  {C : I → Type u_4} →\n    [inst : (i : I) → CategoryTheory.Category.{u_2, u_4} (C i)] →\n      {D : Type u_5} →\n        [inst_1 : CategoryTheory.Category.{u_3, u_5} D] →\n          ((i : I) → CategoryTheory.Functor (C i) D) → CategoryTheory.Functor ((i : I) × C i) D",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
   "E-private-name-mangling": {
    "messages": [
     {
@@ -74,6 +88,20 @@
    ],
    "n_sorries": 0,
    "outcome": "clean"
+  },
+  "E-resolution-is-relative-to-the-import-closure": {
+   "messages": [
+    {
+     "data": "@Sigma.desc : {β : Type u_1} →\n  {C : Type u_3} →\n    [inst : Category.{u_2, u_3} C] → {f : β → C} → [inst_1 : HasCoproduct f] → {P : C} → ((b : β) → f b ⟶ P) → (∐ f ⟶ P)",
+     "severity": "info"
+    },
+    {
+     "data": "Unknown identifier `CategoryTheory.Sigma.desc`",
+     "severity": "error"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "error"
   },
   "E-to-additive-pair": {
    "messages": [
@@ -645,6 +673,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "c5298d46d51b7d97fb6c314ec744a6ef18d616b3b16beda4c3429c55070f30d3",
+ "registry_digest": "a36e0e0d49c8beb5e9f72aa3f80fc964ff1e677af5a63c9fc9532cda9b464622",
  "schema": "lean_probes/1"
 }

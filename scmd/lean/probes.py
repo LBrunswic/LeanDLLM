@@ -310,6 +310,46 @@ PROBES: Final[tuple[Probe, ...]] = (
         source="open Nat in\n#check @add_comm",
         observe="messages_no_pos",
     ),
+    # ── the S15 pair: the SAME source, the SAME scopes, two different environments ──────────────
+    # These two probes are one claim and must be read together. `Sigma.desc` is written by
+    # `CategoryTheory.PreGaloisCategory.exists_lift_of_mono` in
+    # `Mathlib/CategoryTheory/Galois/Full.lean`, whose only import is `...Galois.Action`. Under that
+    # closure the name means the COPRODUCT `CategoryTheory.Limits.Sigma.desc`; under `import
+    # Mathlib` a nearer namespace match exists and wins. Resolution is not a property of the name
+    # and the scopes — it is a property of the ENVIRONMENT, and SCMD extracts in one and verifies in
+    # another. This is the mechanism behind `[S15]`'s fired stop clause.
+    Probe(
+        id="E-resolution-is-relative-to-the-import-closure",
+        note="syntax-and-parsing",
+        header="import Mathlib.CategoryTheory.Galois.Action",
+        asks="In the target's OWN closure, what does `Sigma.desc` mean, and does "
+             "`CategoryTheory.Sigma.desc` exist at all?",
+        source=(
+            "namespace CategoryTheory\n"
+            "namespace PreGaloisCategory\n"
+            "open Limits Functor\n"
+            "#check @Sigma.desc\n"
+            "end PreGaloisCategory\n"
+            "end CategoryTheory\n"
+            "#check @CategoryTheory.Sigma.desc"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-import-mathlib-offers-a-nearer-namespace-match",
+        note="syntax-and-parsing",
+        asks="Under `import Mathlib`, does the same source pick a DIFFERENT constant?",
+        source=(
+            "namespace CategoryTheory\n"
+            "namespace PreGaloisCategory\n"
+            "open Limits Functor\n"
+            "#check @Sigma.desc\n"
+            "end PreGaloisCategory\n"
+            "end CategoryTheory\n"
+            "#check @CategoryTheory.Sigma.desc"
+        ),
+        observe="messages_no_pos",
+    ),
     Probe(
         id="E-dotted-decl-opens-namespace",
         note="names-and-visibility",

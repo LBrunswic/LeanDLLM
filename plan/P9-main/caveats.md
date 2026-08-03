@@ -23,10 +23,19 @@ source-level**. R7 measures that second gap directly: a `simp` proof naming zero
 
 ---
 
-### 3. Every throughput pin in this row predates the `Lp` move
+### 3. Every throughput pin in this row predated the `Lp` move — **DISCHARGED at P4, 2026-08-03**
 
-41.9 epochs/day and the VRAM cap were measured at `Lp = 32`. `Lp` is 64 as committed at S6 and the
-S7b gate clears first at 128. **Re-pin against P4's re-measurement**, as a disclosed supersession.
+41.9 epochs/day and the VRAM cap were measured at `Lp = 32`. `Lp` went to 64 at S6 and was **resolved
+at 80 at S8b** (this entry's "64 as committed at S6" was itself one move behind; the S7b gate
+clearing at 128 describes the *verifier-facing* surface, not this run). P4 re-measured on node1 and
+`[S18]` carries the `DEVIATION` block: **16.2 epochs/day**, **14.863 GB**.
+
+**Two things this row now has to carry that it did not before.** The pins were measured at
+micro-batch **8**, because main-150M no longer fits at 16 — so `configs/main150m.toml`'s
+`micro_batch = 16` is not merely suboptimal, it OOMs, and the fix is 8 × 8 for the same 64 effective.
+And **2.39 days is no longer this tier's number**; it is pilot-40M's at `Lp = 80`. This tier is
+**6.19 days**. The two figures swapped tiers, which is the most confusable outcome a re-pin can
+have, so check the `Lp` on any sentence quoting either.
 
 ---
 

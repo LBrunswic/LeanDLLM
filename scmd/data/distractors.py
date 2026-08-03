@@ -246,12 +246,20 @@ class PremisePools:
         reason is here. `module_of` is keyed by the PREMISE UNIVERSE, so a target no theorem cites
         — 108,165 of corpus_v2's 192,836 — has no entry, the lookup below returns `()`, and "same
         file" degrades to "same namespace" for 56% of the corpus. Reading the target's module from
-        S2's records takes the zero-eligible count 16,784 -> 2,885 and the ceiling 0.203288 ->
-        0.222107, against a demand of 0.250196 — so it narrows the miss and cannot close it, which
-        is why it is scheduled at P4's entry beside GAP-M2-011 rather than patched here. It is also
-        NOT monotone: 50,046 examples would get a SMALLER pool, their file being thinner than the
-        namespace they reach today by accident. `tools/measure/sibling_supply.py` re-derives all of
-        it.
+        S2's records takes the zero-eligible count 16,784 -> 2,885 and the ISOLATED ceiling
+        0.203288 -> 0.222107, against a demand of 0.250196 — so it narrows the miss and cannot close
+        it. LANDED at P4's entry (`build`'s `drawable`), taken as a decision with the measurement in
+        hand rather than as a patch when the gate fired, because it is NOT monotone: 50,046 examples
+        get a SMALLER pool, their file being thinner than the namespace they reached by accident,
+        against 40,507 that gain. The IN-DRAW ceiling — what the committed report states, and not the
+        same number — is 0.211033, and the realised miss is 0.0390.
+        `tools/measure/sibling_supply.py` re-derives all of it.
+
+        The tier's SCOPE is a §7.1 specification question rather than a supply accident: the mixture
+        is a fraction of K while this pool is one file, and §7.1 defines the tier twice — as this
+        locality predicate and as DPR's gold-of-other-queries, which is unbounded in K. The rungs and
+        the arbiter are pre-registered in `[S8b].sibling_scope_ladder`; the treatment is
+        `references/lean/notes/library-structure.md`.
         """
         pool = self.by_module.get(self.module_of.get(name, ""), ())
         if len(pool) >= min_pool:

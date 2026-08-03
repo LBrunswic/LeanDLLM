@@ -6,7 +6,7 @@
 |---|---|
 | §2.1 | the software row — **amended at S12**: split per-figure, because as written it describes no host that exists |
 | §2.2 | the MFU definition and table; the reference line the dashboard draws |
-| §5.4 | ms/step, epochs/day, peak VRAM, the 2.39-day headline — **PENDING** since `Lp` moved; re-measured at P4 and confirmed here |
+| §5.4 | ms/step, epochs/day, peak VRAM — re-measured at P4 (2026-08-03) and confirmed here. The 2.39-day headline is now **pilot-40M's**; main-150M is 6.19 days |
 | §8.1 | the optimiser spec. **Its omission is pinned here**: no weight decay on LayerNorm, bias or embeddings, recorded as a deviation. |
 | §9 | the matched comparison — which rests on content-addressed identity being in every checkpoint and run row |
 | §10 | **R8** (length-driven instability) — `loss_by_t` and the pre-clip grad norm are its only detectors |

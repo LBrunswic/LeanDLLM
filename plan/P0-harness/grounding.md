@@ -6,7 +6,7 @@
 |---|---|
 | §2.1 | the software row — *amended at S12, because as written it describes no host that exists* |
 | §2.2 | the MFU table, measured under torch 2.10.0+cu128 — the reason `[S0b]` pins the build |
-| §5.4 | ms/step, epochs/day, "2.39 days" — same pin, same reason |
+| §5.4 | ms/step, epochs/day, wall-clock — same pin, same reason. Re-measured at P4 at `Lp = 80`; "2.39 days" is now the pilot's, main is 6.19 |
 | §9 | the matched-comparison argument, which rests entirely on content-addressed identity being in every checkpoint and run row |
 
 ## In-repo authorities

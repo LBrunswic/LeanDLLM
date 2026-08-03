@@ -26,15 +26,90 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** Sixth edition, 2026-08-01 15:25 UTC,
-the first to audit S7, S8 and the two S7b design commits; the 2026-08-01 merge of `wr/integration`
-(four `wr/*` branches, second wave) then closed its findings, and the standing re-derived by
-counting the merged table was **44 · 43 closed · 1 open (WR-31, PARTIAL)**; the overnight
-2026-08-02 passes then re-emitted S7 on node1 (`42c3ea7`, RED where the record is RED, its
-stale-gate warning cleared) and S5 four-tier on node1 (`bde7564`, green, the 197/200 in committed
-evidence), and **WR-31 closed on that evidence (`e0988db`): 44 findings · 44 closed · 0 open ·
-0 in flight, none blocking.** All eleven committed reports re-derive (`EXIT=0`, one expected
-warning — the S7b stale gate, which rides the GAP-M2-008 fork decision).
+**`WORK_REVIEW.md` audits the built work against that plan.** **Ninth edition, 2026-08-03 07:20
+UTC** — the first to audit the S9/S11/S12/S15 emissions, at `d273b3d`. Standing:
+**59 findings · 49 closed · 10 open · 0 in flight.** Nothing is filed BLOCKER, but **`[S15]`'s
+`do_not_proceed_if` has fired** and P8 is stopped on it. All seventeen committed reports re-derive
+(`EXIT=0`, one expected warning — the S7b stale gate), and **no threshold moved at all** in the 11
+commits since the eighth edition, under a fired stop clause: `git diff eee5a03..HEAD --
+config/gates.toml` is empty.
+
+**WR-58 is the finding to read before touching P7 or P8, and it is not a criticism of S15.** S15
+measured its own stop clause honestly and stopped. What no document connects is that its three
+failing targets are **GAP-M4-001's three named residuals, one for one** — `IsNonarchimedean.apply_sum_le`
+(the tactic keyword `induction` suffix-matching the dep `Finset.induction`),
+`CategoryTheory.PreGaloisCategory.exists_lift_of_mono` (`CategoryTheory.Sigma.desc`, a resolved full
+name that will not parse back inside its own namespace) and
+`Profinite.NobelingProof.GoodProducts.linearIndependentAux` (stage-1 conservatism citing
+`Profinite.NobelingProof.e`). They are rows of the **same 200-target fixture** S3's oracle scores
+1.000 on, and `eval.gold_oracle_pass1 = 0.985` is the identical 197/200 that S7b measured as
+`tok.repl_clean_canonical_frac` and the S5 report committed as a **report-only `pass`**. So P8 is
+blocked on an M4/M1 pass whose fix `references/SOLUTIONS.md` already surveyed — the offsets-emitting
+pass behind `term_spans`; `ident_atoms` is at `scmd/lean/deps.py:581` — **not on an unknown and not
+on the corpus**. Two claims in GAP-M7-001's prose are refuted by files already in the repo: the
+populations are identical, and failure 3 is the harness artifact GAP-M4-001 diagnosed rather than a
+corpus defect.
+
+**Unblocking pass, 2026-08-03 — read this before the ninth edition's list below.** WR-53, WR-54 and
+WR-59 are **CLOSED** and standing is **59 findings · 52 closed · 7 open**. `[S16]` and `[S18]` are
+re-pinned against P4 in `[S9]`'s DEVIATION shape (**42.0 ± 15% / 24.141**, **16.2 ± 10% / 14.863**),
+with six `_p4` companion rows in `schemas.py` so no `[m]` figure moved. **The collision to
+internalise: "2.39 days / 41.9 epochs/day" was main-150M's at `Lp = 32` and is pilot-40M's at 80** —
+main is **6.19 days / 16.2**, measured at micro-batch **8** because 16 OOMs, so
+`configs/main150m.toml` needs 8 × 8. **WR-58 is narrowed and its own mechanism reading is corrected
+on two of three**: S15's three failing gold proofs are three *different* mechanisms in two modules —
+a tactic keyword M4 already has the token set for (1 of 602 occurrences), a **misresolution** caused
+by resolving against an `import Mathlib` dump while verifying in the file's closure, and a `TermInfo`
+range covering one character *inside* an identifier (**not** stage-1 conservatism). The
+offsets-emitting pass closes only the first, so `references/SOLUTIONS.md`'s row is corrected. Two new
+KB notes — `syntax-and-parsing` and `library-structure`, both previously listed as named gaps — and
+two new probes, 49 green live. S8b's two REDs now carry pre-registered rules (`[S8b]` §1b: the
+`k_freq` closed form, and `sibling_scope_ladder`) plus a §7.1 amendment naming the tier's two
+incompatible definitions. **Nothing was widened and no `[m]` was altered; the two gap ledgers are
+untouched because their reports are coupled to them by test and re-emitting needs a REPL host.**
+
+**Six more stand from the ninth edition.** **WR-53** was the one to move before S16 —
+`[S16].epochs_per_day = 111.8 ± 15%` gating the 20-epoch smoke run against P4's measured **41.9**;
+it is now closed. Its context, kept because the reasoning still reads:
+`plan/P8-gate/{gates,objective,caveats}.md` ordered that re-pin three times before P4 ran; §5.4's
+stale *main* row reads "2.39 days / 41.9 epochs/day", which are now the **pilot's** numbers. Then:
+S10 and S13 still have no `SCOREBOARD.md` row (**WR-57**); the `dev` column counts DEVIATION *lines*
+so `[S9]` reads 2 for one block (**WR-59**); `pilot_peak_vram_gb_max = 24.141` is called "a bound
+the card cannot reach" when node1's card is 25.281 GB under the row's own unit (**WR-54**); a P4
+entry criterion in two plan documents was never executed (**WR-55** — the audit ran the half that
+could bite: `corpus_v2` has **0 `<unk>` in 21,240,825 tokens**); WR-46's guard reads one measurement
+artifact (**WR-56**); and WR-48, WR-50, WR-51 are unchanged.
+
+**What came through clean.** S9's structural claim is intact with four orders of margin
+(`perm_rel_err_fp64` 2.48e-14 against 1e-12), `k_axis_params = 0`, `ar_arm_params_match = True`, and
+its one RED row is `xfail(strict=True)` with its gap id. S11 and S12 are green from node1 with
+`gpu24` executed — bitwise resume across a process, MFU 0.366032 from a real step. And the bar was
+not moved when moving it would have unblocked the project.
+
+**One warning aimed at P4 was checked first and does not land.** The Tier G note says the encoder
+*"must not be built as a 5,248-token sequence with a boolean mask … check this before model size if
+the re-pinned ms/step comes back large"*, and it did come back large. But `scmd/model/encoder.py`
+is already the `(B·K, Lp)` reshape the note recommends, and the mask that remains is a broadcast
+key-padding mask, not the itemized document mask `dong2024flexattention`'s 5.49–8.00× is scoped to.
+Measured at SCMD's real cross-attention shape: **1.42× on the operator in bf16, 1.00× on peak
+memory**. The 341.9 ms and 21.95 GB are properties of the geometry.
+
+**The audit's own contribution is the section "Two reds, one decision surface", and P4's entry
+should read it before choosing.** `k_freq_maxdev` has a **closed form** — `E[maxdev] =
+P(|gold| > 8)/4` — which predicts corpus_v2's measured 0.012705 to within 0.000092 and its 3,006
+raises to 0.7%; the current 0.0041 would need `P(|gold|>8) < 0.0164` against a measured 0.050452, so
+it was never satisfiable and S8's pass was the pre-join tail, not the gate working. And the sibling
+shortfall is **coupled to S7c**: `sibling` has near-gold slot resolvability (0.9974 witness / 0.9778
+type, because a same-file premise is in the target's import closure by construction), so
+redistributing its shortfall to `retrieval_hard` costs another **6.39×** in per-example usability —
+which makes widening `sibling` to the *import neighbourhood* the one repair that helps both tracks.
+`references/notes/karpukhin2020dpr.md` maps the tier to DPR's *gold-of-other-queries*, which is
+unbounded in K; `whitepaper.md:810` defines it as *same file / same namespace*, which is O(1) in K.
+**A mixture specified as a fraction of K is only satisfiable by pools that scale with K** — that is
+GAP-M2-012's root, and it is a §7.1 specification question, not a fact about mathlib.
+
+**S14's headline re-derived independently in that audit** (638 triples, 0 mismatches; all six
+decoding orders exact including τ-b).
 The fifth edition shipped in `737ce03` still marking WR-27/28 `IN FLIGHT` after its own parent had
 closed them, which is why a re-audit precedes any stage claim.
 
@@ -309,8 +384,10 @@ rounding. `[S8b]` pre-registered the *rule* (the smallest rung of `lp_ladder` cl
 the measurement, so the next rung is simply taken: **`Lp = 80`**. Nothing there was a judgement
 call, which is the whole value of pre-registering a rule rather than a value. **Encoder length went
 2,176 → 4,224 → 5,248 tokens/example**, so §5.4's ms/step, epochs/day, peak VRAM and the 2.39-day /
-21.5-hour headlines are superseded and pending re-measurement at **P4** on node1 against
-`corpus_v2`. They are marked as pending in §5.2/§5.4 rather than silently left standing.
+21.5-hour headlines were superseded and **were re-measured at P4** on node1 against `corpus_v2`
+(2026-08-03): pilot 341.593 ms / 21.946 GB / 42.0 epochs/day at micro-32, main 221.848 ms /
+13.512 GB / 16.2 at micro-**8**. §5.4 carries the new table beside the `Lp = 32` one, and `[S16]`
+and `[S18]` were re-pinned with it (WR-53).
 
 The pretraining corpus is at `$data_root/shards/corpus_v2` — **192,836 examples** (corpus_v1's
 160,654 plus the bank join's recovery, less the position filter's 1,095), sufficiency 1.0, zero
@@ -442,8 +519,16 @@ on node1: 15.09× at 24 workers, ~0.74 GB marginal Pss per worker — CPU-bound,
 be preserved at `references/whitepaper.v1.1.orig.md`, as v1.0 already is). No `[m]` figure is ever
 altered — new measurements are added as new rows with their own provenance.
 
-Target hardware is `node1` (i9-14900K / 94 GB / 1× RTX 4090 24 GB, 161 TFLOPS BF16 measured).
-Two tiers: **pilot-40M** (47.0M params, 100 epochs in 21.5 h) and **main-150M** (144.8M, 2.39 days).
+Target hardware is `node1` (i9-14900K / 94 GB / 1× RTX 4090, nominally 24 GB and **25.281 GB as the
+card reports it** in the decimal unit every VRAM row is measured in, 161 TFLOPS BF16 measured).
+Two tiers, **re-measured at P4 on 2026-08-03 at `Lp = 80`** — the `Lp = 32` figures in parentheses
+are what the plan was written against: **pilot-40M** (47.0M pinned / 47.216M measured, **2.38 days**
+for 100 epochs at **42.0 epochs/day**, peak **21.946 GB** at micro-batch 32 — was 21.5 h at 111.8)
+and **main-150M** (144.8M / 145.353M, **6.19 days** at **16.2 epochs/day**, 13.512 GB at micro-batch
+**8** — was 2.39 days at 41.9). **Read the tier on any quoted headline: "2.39 days / 41.9
+epochs/day" was main's at `Lp = 32` and is the pilot's at 80**, and main-150M no longer fits at
+micro-batch 16 at all, so `configs/main150m.toml` must move to 8 × 8. §2.3's "VRAM — not binding" is
+refuted at this geometry, and the two R4 arms cannot co-reside on one card.
 
 ### Where you are, and where node1 is
 
@@ -578,7 +663,7 @@ invalidated by retraining the artifact it was measured on. S6 re-measures it.
 
 ### The gate
 
-**R4 kills the project.** Do not start the 2.4-day main run until pilot-40M beats a matched
+**R4 kills the project.** Do not start the **6.19-day** main run until pilot-40M beats a matched
 autoregressive baseline on verified pass@1. Everything else is downstream of that.
 
 ---

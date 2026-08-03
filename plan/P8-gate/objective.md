@@ -7,8 +7,9 @@
 > **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** not started
 
 > ## ═══ SEAM ═══
-> **R4 kills the project.** Do not start the 2.4-day main run until pilot-40M beats a matched AR
-> baseline on verified pass@1. Everything else is downstream of this.
+> **R4 kills the project.** Do not start the **6.19-day** main run until pilot-40M beats a matched AR
+> baseline on verified pass@1. Everything else is downstream of this. *(2.4 days was `Lp = 32`;
+> re-pinned against P4, 2026-08-03 — and at `Lp = 80` "2.39 days" is the **pilot's** number.)*
 
 ---
 
@@ -17,8 +18,8 @@
 **Purpose.** Prove the pipeline end to end and catch the two risks that are cheap to catch now and
 expensive to catch at hour 21.
 
-**Exit criteria.** 111.8 epochs/day ± 15% *(re-pinned against P4's re-measurement — the figure was
-measured at `Lp = 32`)*; no OOM; VRAM within the re-pinned cap; loss decreasing by epoch 5;
+**Exit criteria.** **42.0 epochs/day ± 15%** *(re-pinned against P4's re-measurement, 2026-08-03,
+node1; was 111.8 at `Lp = 32`)*; no OOM; VRAM within the re-pinned cap; loss decreasing by epoch 5;
 **grad norm settled below its warm-up peak by step 5,000** (R8) and `loss_by_t[0]` stable;
 `ptr_frac_pred` inside the R9 band throughout; **20-epoch pass@1 > 0** — any non-zero value proves
 the pipeline end to end.

@@ -98,8 +98,9 @@ class Assembled:
     tier_want: dict[str, int] = field(default_factory=dict)
     #: tier -> `min(want, eligible)`, the most this example's pools could have supplied. The pair is
     #: carried up so the report can state the mixture's deviation against what the CORPUS allows and
-    #: not only against the nominal endpoint — GAP-M2-012, where the two differ by 0.0562 on
-    #: `sibling` and the difference is a fact about mathlib's module sizes.
+    #: not only against the nominal endpoint — GAP-M2-012, where the two differ by 0.0390 on
+    #: `sibling` (0.0562 before P4's entry repaired the module lookup) and the difference is a fact
+    #: about mathlib's module sizes.
     tier_ceiling: dict[str, int] = field(default_factory=dict)
     #: tier -> the allocation the corpus ALLOWS once this example's own deficit is redistributed
     #: hardest-first. Per example, because `_redistribute` is per example — see `TierDraw.achievable`.

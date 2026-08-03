@@ -15,9 +15,12 @@ This is the 2.4-day spend. It exists only if R4 passed.
 
 **Exit criteria.**
 
-- **41.9 epochs/day ± 10%** — or the re-measured value if `Lp` moved, which it has. Re-pinned at P4.
-- 2.39 days wall clock.
-- VRAM within the re-pinned cap.
+- **16.2 epochs/day ± 10%** — the escape clause on the old pin ("*or the re-measured value if `Lp`
+  moved, which it has*") fired, and P4 took it on 2026-08-03. Was 41.9 at `Lp = 32`.
+- **6.19 days wall clock.** *(2.39 days was this tier's `Lp = 32` figure and is now **pilot-40M's**
+  at `Lp = 80` — the same number one tier down. Do not read it off an older sentence.)*
+- VRAM within the re-pinned cap (**14.863**), **at micro-batch 8** — 16 and 32 both OOM'd at P4, so
+  `configs/main150m.toml` must move to 8 × 8 for the same 64 effective before this tier runs.
 - pass@1 reported against the **43.0%** LeanHammer calibration line, **carrying §9's two
   qualifications**.
 

@@ -61,6 +61,12 @@ MODULE_NAMES = {
 GREEN, INCOMPLETE, RED = "green", "INCOMPLETE", "RED"
 
 
+#: A `DEVIATION` block header: the word opening a comment line. A quotation of the word mid-sentence
+#: inside a justification does not match, which is the whole point (WR-59) — `[S9]`'s block quotes
+#: the plan document that ordered it, and `[S16]`/`[S18]` name each other.
+DEVIATION_HEADER = re.compile(r"\s*#\s*DEVIATION\b")
+
+
 # ══ helpers ══════════════════════════════════════════════════════════════════════════════════════
 def load_gates() -> dict[str, Any]:
     with GATES.open("rb") as fh:
@@ -73,10 +79,19 @@ def _gate_deviations() -> dict[str, int]:
     A `DEVIATION` block records a plan criterion that was substituted rather than met as written —
     disclosed at length where the threshold lives (WR-05), and until WR-26 visible nowhere a
     scoreboard reader looks. The blocks are comments, so `tomllib` cannot see them; this reads
-    lines instead: a `[S3...]` header names the stage, and each line containing `DEVIATION` under
-    it counts one. Robust by construction against concurrent edits to the file — an unreadable
-    file counts nothing, a malformed line is just a line — because this feeds `render_index`,
-    which `verify` re-derives on every reports-touching commit.
+    lines instead: a `[S3...]` header names the stage, and a **block header** under it counts one.
+    Robust by construction against concurrent edits to the file — an unreadable file counts
+    nothing, a malformed line is just a line — because this feeds `render_index`, which `verify`
+    re-derives on every reports-touching commit.
+
+    **A block HEADER, not an occurrence** (WR-59). The first version counted every line containing
+    the word, and `[S9]`'s single block quotes `plan/P4-model/gates.md` ordering the re-pin *"as a
+    DEVIATION block that `SCOREBOARD.md` counts"* — so the counter counted the instruction to count,
+    and the S9 row read 2 for one disclosure. That is not a cosmetic slip: the `dev` column's whole
+    value is that the number is trustworthy without opening this file, and a count inflatable by
+    prose is also deflatable by prose. The blocks are already distinguishable, because a header
+    starts its comment line and a quotation never does, so the fix is to anchor the match. Every
+    justification that names a sibling block — and `[S16]` and `[S18]` both do — depends on it.
     """
     try:
         text = GATES.read_text(encoding="utf-8")
@@ -87,7 +102,7 @@ def _gate_deviations() -> dict[str, int]:
     for line in text.splitlines():
         if (m := re.match(r"\s*\[([A-Za-z0-9]+)", line)):
             stage = m.group(1)
-        elif "DEVIATION" in line and stage:
+        elif DEVIATION_HEADER.match(line) and stage:
             counts[stage] = counts.get(stage, 0) + 1
     return counts
 

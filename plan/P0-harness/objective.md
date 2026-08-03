@@ -74,7 +74,8 @@ layout; the project **conda** environment.
   same code.
 
 **Why the torch pin is a gate and not a preference.** §2.2's MFU table and §5.4's ms/step,
-epochs/day and the "2.39 days" headline were all measured against that exact build. A different one
+epochs/day and the wall-clock headline were all measured against that exact build — and re-measured
+against it again at P4 on 2026-08-03, which is what makes the two comparable. A different one
 moves ms/step by 5–20% and makes every downstream `[m]`/`[d]` figure unfalsifiable.
 
 **The environment moved once, and the revision strengthened the gate.** The original threshold

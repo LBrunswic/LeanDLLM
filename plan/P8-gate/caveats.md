@@ -100,14 +100,25 @@ are visible is not a rule.
 
 R8 fires on a sustained grad norm > 5× the post-warm-up baseline; R9 fires when pointer emission
 collapses to ~0 or ~100%. Both are visible in the 20-epoch smoke. **Fix them before spending
-21.5 h**, which is what the S16 gate exists for.
+2.38 days** (21.5 h was `Lp = 32` — see §11 below), which is what the S16 gate exists for.
 
 ---
 
-### 11. Throughput pins here were measured at `Lp = 32`
+### 11. The throughput pins here were measured at `Lp = 32` — **DISCHARGED at P4, 2026-08-03**
 
-111.8 epochs/day and the VRAM cap both predate S6's `Lp` move. **Re-pin against P4's
-re-measurement** — as a disclosed supersession, not a quiet edit.
+111.8 epochs/day and the VRAM cap both predated S6's `Lp` move, and this entry ordered the re-pin.
+It landed as a `DEVIATION` block in `[S16.thresholds]`, old and new values both visible, and the
+same for `[S18]`: **42.0 epochs/day** and **24.141 GB** for the pilot, **16.2** and **14.863** for
+main. Kept as a record rather than deleted, because the pin that was predicted to be stale is the
+evidence that the re-pin was not chosen after seeing which way it fell — it fell 2.7× the wrong way.
+
+**What the re-pin left open, and it is the one number in this phase still not measured.** The pin is
+the micro-**32** measurement while `configs/pilot40m.toml` runs micro-**16** (GAP-M5-006). Carrying
+the old 12.9 would have been worse than stale: micro-16 projects to 11.45 GB, so 12.595 with the
++10% rule, *below* 12.9 — the smoke would have passed a bound describing a different `Lp`, a
+different micro-batch and a different card occupancy. So the gated bound is the only `[m]` there is
+and the projection rides beside it report-only. GAP-M5-006 is `open-not-yet-under-test` and its two
+`gpu24` tests are written and unrun; the commit that runs them tightens the row.
 
 ---
 
@@ -123,3 +134,89 @@ re-measurement** — as a disclosed supersession, not a quiet edit.
 | Commit the rule with `declared_at` before the curves exist | Write the rule after |
 | Escalate a decision the data cannot make, and say so | Pick under noise |
 | Re-pin throughput against the frozen `Lp` | Carry a `Lp = 32` figure into a `Lp = 128` run |
+
+---
+
+### 12. "Matched" at `wd = 0.1` measures regularisation, not paradigm — and the verdict inverts
+
+**This is the most serious caveat on this page.** `xu2026dataconstrained` runs exactly this
+comparison at 257M: *"With wd = 0.1, we reproduce the finding that dLLM (3.60) outperforms
+multi-epoch AR (3.88). Large weight decay dramatically improves both: it reduces AR loss to 3.42
+and, when ported to dLLM, reduces dLLM loss to 3.48."*
+
+**The winner changes on the single hyperparameter §8.1 holds equal across both arms.** At the
+default, diffusion wins; tuned, AR wins. `gao2025whatmakes` (wd 0.1 "fails to prevent overfitting")
+and `kim2026infinitecompute` (optimal wd 0.8–3.2, optimal epochs 8–16) reach the same place
+independently. Running both arms for 100 epochs at wd 0.1 trains the AR arm far past its own
+optimum — a handicap dressed as a control.
+
+Two things compound it. `torch.optim.AdamW` applies `η·λ·s_t`, so "wd 0.1" is not even constant
+*within* a run — it decays with the cosine (`wang2025adamwwd`, `lingle2024mutransfer`, which
+measures this breaking LR transfer). And `yang2022mutransfer` Table 1: **regularisation
+hyperparameters are not μTransferable**, so a value tuned on pilot-40M cannot be carried to
+main-150M.
+
+**Rule.** Each arm gets its **own** tuned weight decay and its **own** epoch count, selected on
+validation and **pre-registered before the gate runs**. §9 already requires the AR arm's best-epoch
+checkpoint beside its epoch-100 one (`muennighoff2023scaling`); this extends the same logic from
+epochs to regularisation. Equal hyperparameters are not a matched comparison — they are an
+unmatched one that looks tidy.
+
+---
+
+### 13. The gate states a threshold and no statistical power
+
+`n_theorems_min = 1,000` and `n_samples = 64` are set; no power calculation is attached to either.
+
+`miller2024errorbars`: detecting a **5-point** pass@1 gap at 80% power needs ~500–1,000 verified
+targets. `pass1_gap_pp_min` is **2.0 pp** — a *smaller* effect than that — so 1,000 theorems is
+likely underpowered for the threshold the gate actually asserts. And `card2020power`: McNemar's
+power lives entirely in the **discordant** cell, so two arms deliberately sharing corpus, tokenizer
+and premise encoder minimise the very quantity the test consumes. **The project's matching
+discipline and its statistical power pull against each other**, and nothing currently records that.
+
+**Rule.** Compute and pre-register the MDE at `n_theorems_min` × `n_samples` **before S16**, and
+raise `n` or `K` until MDE ≤ `pass1_gap_pp_min`. Resampling is the cheap axis — `miller2024errorbars`
+measures K=1→10 cutting MDE 13.2% → 7.5%, and K proofs reuse one REPL environment, so this is
+compute the project already has. An underpowered **pass** is not the safe direction: Type-M error
+means a barely-significant result systematically *overstates* the effect it reports, and R4's pass
+is what authorises a 2.4-day run.
+
+Add `wang2026blockwise` (4M–134M, from scratch, 8 seeds, "frequent optimization failures") and the
+gate needs **≥3 seeds per arm** before a single-seed difference means anything.
+
+---
+
+### 14. One checkpoint samples a curve that changes sign
+
+`ni2025superdata` finds AR ahead early and diffusion late, with the crossover arriving **later for
+smaller models** and later on generative benchmarks than on multiple-choice. At 47M, SCMD sits ~21×
+below anything measured there.
+
+**Rule.** Report pass@1 for both arms at several epoch checkpoints, not only at 100. `inconclusive`
+is already a first-class verdict in `[S16]`; a comparison read at one point of a curve known to
+invert is precisely what it exists for.
+
+**The counterweight, which points the other way:** `ni2025quokka`'s data-constrained fit — whose
+grid *contains* SCMD's point — puts the optimum near **62M parameters and ~297 epochs** for ~31.6M
+unique tokens, making 100 epochs ~3× too *few*, with the authors' own caveat that the fit
+"tend[s] to overshoot epochs and underestimate model size". So the epoch budget is not clearly
+wrong; it is unexamined, and the gate currently assumes it.
+
+---
+
+### 15. NELBO is not a proxy for pass@1, in either direction
+
+`zhao2026stilltransfer`: two variants sat within **2–3% of baseline loss while dropping 6–16
+downstream points**. `lourie2025unreliable`: predictable scaling in only **39% of 46 tasks**.
+`feng2025theoreticalmdm`: sequence-level correctness needs denoising steps **linear** in sequence
+length, and SCMD runs 32–64 at `Ly = 384`.
+
+**Rule.** Never substitute a loss comparison for the gate, including inside S16's smoke. This is
+already the project's position on `C_crit` (a validation-loss crossover against a pass@1 gate); the
+above turns that from an argument into a measurement.
+
+Related, and it lands on C3 rather than R4: `olausson2026twotemperatures` finds confidence-ordered
+unmasking **maximises pass@1 while flattening pass@k**. SCMD's sampler is therefore tuned *for* the
+gate's metric and *against* the repair rounds C3 rests on. `repair_rounds_headline = 0` already
+separates the two measurements; this says the sampler choice is not neutral between them either.

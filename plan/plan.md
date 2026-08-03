@@ -292,7 +292,22 @@ the divergence should be recorded rather than silently resolved.
 Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
-- `WORK_REVIEW.md` — the audit of built work against the plan.
+- `WORK_REVIEW.md` — the audit of built work against the plan. **Ninth edition, 2026-08-03 at
+  `d273b3d`: 59 findings, 10 open.** Nothing filed BLOCKER, but **`[S15]`'s `do_not_proceed_if` has
+  fired** and P8 is stopped on it. **Read WR-58 before touching P7 or P8**: S15's three failing gold
+  proofs are GAP-M4-001's three named residuals, on the same 200-target fixture S3 scores 1.000 on,
+  and `eval.gold_oracle_pass1 = 0.985` is the same 197/200 the S5 report committed as a report-only
+  `pass`.
+  **Updated 2026-08-03 by the unblocking pass. Standing: 59 findings, 52 closed, 7 open.** WR-53,
+  WR-54 and WR-59 are closed — `[S16]`/`[S18]` re-pinned against P4, the `dev` column fixed, and
+  §5.4 plus this tree restated (note the collision: "2.39 days / 41.9 epochs/day" was **main's** at
+  `Lp = 32` and is the **pilot's** at 80). WR-58 is narrowed and **its own mechanism reading is
+  corrected on two of three** — the three failures are three different mechanisms in two modules,
+  and the offsets pass closes only one; `plan/P7-eval/gates.md` carries the table and
+  `references/lean/notes/syntax-and-parsing.md` the derivation with two new probes. S8b's two RED
+  rows now have pre-registered rules (`[S8b]` §1b) and a §7.1 amendment behind them; see
+  `references/lean/notes/library-structure.md`. Still open: WR-48, WR-50, WR-51, WR-55, WR-56,
+  WR-57 and the narrowed WR-58.
 - `config/gates.toml` — pre-registered thresholds, authoritative.
 - `CLAUDE.md` — the operating brief: environment, repo map, enforced rules.
 - `whitepaper.md` (v1.1 → v1.2) — the spec every tolerance derives from.

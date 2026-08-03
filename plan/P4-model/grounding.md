@@ -7,7 +7,7 @@
 | §5.1 | permutation invariance — the architecture's central structural claim; `pos_enc` shared, no K-indexed parameter |
 | §5.2 | **the `Lp` decision**, taken here |
 | §5.3 | the pointer head; "the only route to the right slot is through the type". **Amended at S9**: the pointer-input embedding is pinned (§5.3 never states it), and "exact" becomes exact-in-fp32 / argmax-stable-in-bf16. |
-| §5.4 | throughput, VRAM, epochs/day — **currently PENDING**, re-measured here |
+| §5.4 | throughput, VRAM, epochs/day — **re-measured here 2026-08-03**; §5.4 now carries an `Lp = 80` table beside the `Lp = 32` one |
 | §6 | the `1/t` forward process, tactic-granular masking, SUBS re-verification, carry-over unmasking |
 | §8.1 | the optimiser spec, and its omission of the no-weight-decay rule (pinned at P5) |
 | §9 | the matched AR arm: same premise encoder, same parameter count |

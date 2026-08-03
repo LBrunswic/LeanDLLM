@@ -56,18 +56,45 @@ moving its bar or by swapping the gated row for the passing row beside it — S7
 is the precedent, and after a firing that choice is WR-20's move. Decide both **in advance of the
 re-measure**, in the commit that re-pins `[S9.thresholds]`:
 
-- **GAP-M2-011 — what `k_freq_maxdev` should read.** §3's sufficiency guarantee raises `K` for the
-  3,006 examples whose gold set does not fit the draw, so the REALISED distribution cannot be
-  uniform; `choose_k` alone is 0.000545 against the realised 0.012705. Either gate the drawn
-  distribution and report the realised one, or keep the realised row and derive its bound from the
-  measured raise rate instead of from a binomial that assumes no raising.
-- **GAP-M2-012 — the `sibling` tier's supply.** It cannot be filled at 0.25: the measured ceiling
-  is 0.203288 as shipped, 0.222107 with the target's real module, 0.233219 with file and namespace
-  unioned (`tools/measure/sibling_supply.py`, `[m]` node1) — no rule clears 0.0041. The live
-  options are to repair the module lookup (which is non-monotone: 50,046 examples lose pool), to
-  read §7.1's slash as the disjunction it is written as, or to re-weight the endpoint against
-  measured supply. **Re-weighting is legitimate only if pre-registered here**, never in response
-  to the firing.
+- **GAP-M2-011 — what `k_freq_maxdev` should read. DECIDED 2026-08-03, and the second branch below
+  was under-determined.** §3's sufficiency guarantee raises `K` for the 3,006 examples whose gold
+  set does not fit the draw, so the REALISED distribution cannot be uniform; `choose_k` alone is
+  0.000545 against the realised 0.012705. The two branches were: gate the drawn distribution and
+  report the realised one (**taken at S8b** — `k_drawn_maxdev`, passing), or *"derive its bound from
+  the measured raise rate"*. **The raise rate is the wrong functional.** It is `(b+2c+3d)/4` and the
+  deviation needs `(b+c+d)/4`; on corpus_v2 that is 0.015588 against a true `P(>8)` of 0.050452, so
+  a bound built on the raise count would be **23.6% too loose**. What the row needs is the whole
+  gold-size tail, and with it the deviation is a **closed form** — `[S8b]` §1b.1 writes it out and
+  `k_freq_vs_predicted_maxdev` gates against it at the unchanged 0.0041. Two checks that make it a
+  measurement rather than an argument: it predicts corpus_v2's 0.012705 to 0.000092, and
+  corpus_v1's committed 0.003869 to **4e-6**, so S8's green was the pre-join tail rather than the
+  gate working. Note also that the max deviation is **not always the `K = 8` rung** — it moves to
+  `K = 32` whenever `2P(>16) > P(>8) + 3P(>32)` — so the row takes a max over all four expressions.
+- **GAP-M2-012 — the `sibling` tier's supply. The first option below has LANDED; the framing was
+  wrong.** It cannot be filled at 0.25: the measured ceiling is 0.203288 as shipped, 0.222107 with
+  the target's real module, 0.233219 with file and namespace unioned
+  (`tools/measure/sibling_supply.py`, `[m]` node1) — no rule clears 0.0041, the widest leaving a
+  floor of 0.016977. **Repairing the module lookup is done** (`PremisePools.build`'s `drawable`):
+  zero-eligible examples 16,784 → 2,885, in-draw ceiling → **0.211033**, realised miss
+  **0.0562 → 0.0390**. It is still non-monotone (50,046 examples lose pool, 40,507 gain), which is
+  why it was taken as a decision with the measurement in hand. The live options are now: accept and
+  keep RED; reorder the draw so `sibling` precedes `retrieval_hard` (worth **0.011074**, 28.3% of
+  the remaining miss — worth taking if a widening lands anyway, not worth taking alone); widen the
+  tier's **definition**; or re-weight the endpoint.
+  **The root cause is a §7.1 specification defect and it is now written down**: the mixture is a
+  *fraction of K* while `sibling`'s pool is one file, and §7.1 defines the tier twice — as that
+  locality predicate and as DPR's unbounded gold-of-other-queries.
+  `[S8b].sibling_scope_ladder` pre-registers the rungs and the arbiter, `lp_ladder`-style, so the
+  rung is taken by rule. **Re-weighting the endpoint is legitimate only if pre-registered here**,
+  never in response to the firing — and note the `import_nbhd_d1` rung does **not** "scale with K"
+  (mean out-degree 3.04, so ~4 modules and still O(1)); it buys a constant factor of ~4, which is
+  enough at `K = 64` and is a different claim. Its cost is that gold deps are in the import closure
+  by construction, so the tier moves into `qu2021rocketqa`'s false-negative zone — §9's premise
+  precision, never sufficiency. Both effects are measured before a rung is taken, and the
+  measurement needs a fourth rule in `sibling_supply.py` plus the module graph as a committed **M1**
+  artifact (it currently lives only in `tools/measure/slot_closure.py`, recomputed from the mathlib
+  tree, and M2 may not read that tree). Full treatment:
+  `references/lean/notes/library-structure.md`.
 
 Both bind what the model trains on, and neither needs a corpus rebuild: the distractor draw runs
 per epoch at assembly, so `corpus_v2`'s bytes and `corpus_id` are untouched by either choice. What

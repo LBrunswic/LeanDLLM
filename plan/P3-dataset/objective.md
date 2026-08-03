@@ -15,7 +15,7 @@
 | S7 | B | **committed RED** on a gate measuring a withdrawn construction |
 | S7b | B | rendering half green; **substrate half stopped by the fired fork clause** |
 | S7c | B | probationary — the slot-scope measurement; instrument control gated and PASSING, findings `[m]` on node1 |
-| **S8b** | **A** | **BUILT** (2026-08-02) — `corpus_v2`, 192,836 examples at `Lp = 80`, `corpus_id 9831f3a0501bc66a`. RED on **two** rows, both corpus properties rather than sampler ones: `k_freq_maxdev` (GAP-M2-011) and `tier_mix_maxdev` (GAP-M2-012, the `sibling` pool short by 0.0562). Both re-decide at P4's entry. |
+| **S8b** | **A** | **BUILT** (2026-08-02) — `corpus_v2`, 192,836 examples at `Lp = 80`, `corpus_id 9831f3a0501bc66a`. RED on **two** rows, both corpus properties rather than sampler ones: `k_freq_maxdev` (GAP-M2-011) and `tier_mix_maxdev` (GAP-M2-012, the `sibling` pool short by **0.0390** — 0.0562 before P4's entry repaired the module lookup). Both re-decide at P4's entry. |
 | S8 | A | green — its 3-tier re-entry executes inside S8b |
 
 ---
@@ -76,9 +76,10 @@ mathlib's own signature at ms16k **[m]**:
 | weighted by citation | 0.592 | 0.772 | 0.869 | 0.921 | 0.949 | 0.965 | 0.981 |
 
 GAP-F2-001 estimated 0.668; it is 0.611, and the fallback `gates.toml` named (`Lp → 40`) reaches
-only 0.755. Encoder length went **2,176 → 4,224 tokens/example**, so §5.4's ms/step, epochs/day,
-peak VRAM and the 2.39-day / 21.5-hour headlines are **superseded and pending re-measurement at
-P4** — marked pending in §5.2/§5.4 rather than silently left standing.
+only 0.755. Encoder length went **2,176 → 4,224 → 5,248 tokens/example** (S8b resolved `Lp` at 80),
+so §5.4's ms/step, epochs/day, peak VRAM and the 2.39-day / 21.5-hour headlines were superseded and
+**were re-measured at P4** on 2026-08-03: pilot 341.593 ms / 21.946 GB / 42.0 epochs/day, main
+221.848 ms / 13.512 GB / 16.2 — so the pilot's 100 epochs is 2.38 days and main's is 6.19.
 
 **Re-enters:** the 3-tier mixture is a **schema major bump**, so the shard rebuilds.
 
@@ -380,14 +381,29 @@ repaired.** Every other row passed — sufficiency 1.0, zero leakage, `position_
 - **`assemble.k_freq_maxdev` 0.012705 against 0.0041 — GAP-M2-011.** The gate reads the REALISED
   arity distribution, which §3's sufficiency guarantee makes non-uniform by design; `choose_k`
   alone, which is what §7.1's `K ~ U{8,16,32,64}` claims, is 0.000545.
-- **`assemble.tier_mix_maxdev` 0.0562 against 0.0041 — GAP-M2-012.** The `sibling` tier cannot be
-  filled: realised 0.1938 against a nominal 0.25. The sampler asks for 0.250196 and the corpus
-  cannot answer — a mathlib file holds 15.7 cited premises on average and the tier wants ~15 of
-  them at K=64. Measured under every legal reading of §7.1's "same file / same namespace"
-  (`tools/measure/sibling_supply.py`, `[m]` node1): the ceiling is 0.203288 as shipped, 0.222107
-  with the target's real module, 0.233219 with the two unioned — **no rule clears the bound**, the
-  widest leaving a floor of 0.016977. This is the firing `[S8b]`'s own block predicted in advance:
-  "a firing here means a POOL could not supply the mixture, which is a fact about mathlib".
+  **The realised law is a closed form, derived at P4's entry** (`[S8b]` §1b.1, whitepaper §7.1):
+  with `a = P(|gold| ≤ 8)` and so on, `P(8) = a/4`, `P(16) = (a+2b)/4`, `P(32) = (a+b+3c)/4`,
+  `P(64) = (1+3d)/4`, so the deviation is fixed by the gold-size tail alone. It predicts corpus_v2's
+  0.012705 to **0.000092** and corpus_v1's committed 0.003869 to **4e-6** — which shows S8's green
+  was the pre-join tail (`P(>8) = 0.015462`), not the gate working, since 0.0041 requires
+  `P(>8) < 0.0164` and the bank join raised it 3.26×. `assemble.k_freq_vs_predicted_maxdev` is
+  pre-registered at the same 0.0041 against that law and tests the sampler, the raise path and the
+  tail together.
+- **`assemble.tier_mix_maxdev` 0.0390 against 0.0041 — GAP-M2-012.** (0.0562 before P4's entry
+  repaired the module lookup; the committed report reads **0.0390** and prose quoting 0.0562 as
+  current is stale.) The `sibling` tier cannot be filled: realised **0.211033** against a nominal
+  0.25. The sampler asks for 0.250196 and the corpus cannot answer. Measured under every legal
+  reading of §7.1's "same file / same namespace" (`tools/measure/sibling_supply.py`, `[m]` node1):
+  the ceiling is 0.203288 as shipped before the repair, 0.222107 with the target's real module,
+  0.233219 with the two unioned — **no rule clears the bound**, the widest leaving a floor of
+  0.016977. This is the firing `[S8b]`'s own block predicted in advance: "a firing here means a POOL
+  could not supply the mixture, which is a fact about mathlib".
+  **The root cause is a §7.1 specification defect, not a fact about mathlib alone**: the mixture is
+  specified as a *fraction of K* while `sibling`'s pool is one file and does not grow with K — and
+  §7.1 defines the tier twice, as that locality predicate and as DPR's unbounded
+  gold-of-other-queries. `[S8b].sibling_scope_ladder` pre-registers the rungs
+  (`file` → `file_or_namespace` → `import_nbhd_d1` → `cited_universe`) and the arbiter, so the
+  choice is made by rule. Full treatment: `references/lean/notes/library-structure.md`.
 
 Neither bar is moved and neither gated row is swapped for the passing row beside it — both would be
 choosing after seeing the result, and S7's committed-RED row is the precedent. **Both re-decide at

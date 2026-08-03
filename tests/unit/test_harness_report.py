@@ -599,10 +599,21 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     assert gates["S11"]["thresholds"]["steps_per_epoch"] == measured("sched.steps_per_epoch")
     assert gates["S11"]["thresholds"]["total_steps"] == measured("sched.total_steps")
     assert gates["S9"]["thresholds"]["pilot_params_m"] == pytest.approx(47.0)
+    # Re-pointed at the `_p4` rows when `[S16]`/`[S18]` were re-pinned at `Lp = 80` (WR-53). The
+    # `Lp = 32` rows are still in `MEASURED` and still assert §5.4's committed table; what this pair
+    # checks is that a gate pin and the measurement it came from cannot drift apart, and after P4
+    # the measurement each pin comes from is the `_p4` one.
     assert gates["S16"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.pilot_epochs_per_day"))
+        pytest.approx(measured("model.pilot_epochs_per_day_p4"))
     assert gates["S18"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.main_epochs_per_day"))
+        pytest.approx(measured("model.main_epochs_per_day_p4"))
+    # The VRAM caps are the same measurements plus the project's standing +10% rule, which is what
+    # makes them pins rather than measurements. Asserting the rule keeps the arithmetic honest: a
+    # cap edited without its measurement, or a measurement re-taken without its cap, goes red here.
+    assert gates["S16"]["thresholds"]["peak_vram_gb_max"] == \
+        pytest.approx(measured("model.pilot_peak_vram_gb_p4") * 1.10, rel=1e-4)
+    assert gates["S18"]["thresholds"]["peak_vram_gb_max"] == \
+        pytest.approx(measured("model.main_peak_vram_gb_p4") * 1.10, rel=1e-4)
 
 
 def test_a_declared_measurement_that_was_never_taken_blocks_green():
@@ -738,6 +749,35 @@ def test_gate_deviations_counts_blocks_per_stage_from_the_raw_text(monkeypatch, 
     monkeypatch.setattr(sb, "GATES", g)
     # [S1.thresholds] attributes to S1: the regex stops at the first non-alphanumeric character.
     assert sb._gate_deviations() == {"S1": 2}
+
+
+def test_a_deviation_quoted_inside_a_justification_does_not_count(monkeypatch, tmp_path):
+    """WR-59. The first version counted every LINE containing the word.
+
+    `[S9]`'s single block quotes `plan/P4-model/gates.md` ordering the re-pin "as a DEVIATION block
+    that `SCOREBOARD.md` counts" — so the counter counted the instruction to count, and the S9 row
+    rendered `dev = 2` for one disclosure. A count inflatable by prose is also deflatable by prose,
+    and the `dev` column's whole value (WR-26) is that it can be trusted without opening the file.
+    A block header opens its comment line; a quotation never does.
+    """
+    g = tmp_path / "gates.toml"
+    g.write_text("[S9]\nx = 1\n"
+                 "# DEVIATION — the four throughput pins, re-taken at Lp = 80.\n"
+                 "# `plan/P4-model/gates.md`: these keys must be re-pinned as a DEVIATION block\n"
+                 "# that `SCOREBOARD.md` counts, old and new values both visible.\n"
+                 "y = 2\n", encoding="utf-8")
+    monkeypatch.setattr(sb, "GATES", g)
+    assert sb._gate_deviations() == {"S9": 1}
+
+
+def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
+    """Pinned against the real file, so the next stage that quotes the word cannot move the column.
+
+    Four disclosures, one each: S3's substituted exactness fixture (WR-05) and the three `Lp = 80`
+    re-pins — `[S9]` at P4, then `[S16]` and `[S18]`, which P4's instruction covered and which
+    WR-53 found unvisited.
+    """
+    assert sb._gate_deviations() == {"S3": 1, "S9": 1, "S16": 1, "S18": 1}
 
 
 def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):

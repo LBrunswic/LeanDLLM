@@ -11,12 +11,13 @@
 
 | key | role |
 |---|---|
-| `epochs_per_day` ± `epochs_per_day_tol_frac` | 41.9 ± 10% — **⚠ measured at `Lp = 32`; re-pin against P4** |
-| `peak_vram_gb_max` | 15.2 — **⚠ same** |
+| `epochs_per_day` ± `epochs_per_day_tol_frac` | **16.2 ± 10%** — re-pinned against P4 (2026-08-03, node1); was 41.9 at `Lp = 32`. **41.9 is now the *pilot's* number**, so a sentence quoting it without its `Lp` is ambiguous, not merely stale |
+| `peak_vram_gb_max` | **14.863** — re-pinned; was 15.2. Measured at micro-batch **8**: main-150M no longer fits at 16, so `configs/main150m.toml`'s `micro_batch = 16` must become 8 × 8 before this tier runs |
 | `leanhammer_calibration` | 0.43 — **a calibration line, not a threshold** |
 
 **`do_not_proceed_if`** — *"S17 did not pass — the four R4 conditions pinned by
-`test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 2.4-day spend."*
+`test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 6.2-day spend."*
+*(2.4 days was the `Lp = 32` figure; re-pinned with the two rows above.)*
 
 The shortest and the most absolute clause in the file.
 

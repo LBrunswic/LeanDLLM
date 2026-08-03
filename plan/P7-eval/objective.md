@@ -101,7 +101,21 @@ pointer-and-vocab tokens, and the harness **decodes pointers to the real constan
 verifying in the target's **true prefix environment** through M1's two-stage gate. That is the
 scope where S3's gold oracle already scores 1.000, and admissibility (`cites ⊆ BASE ∪ ambient`) is
 stage 1's existing job. **The 200-fixture oracle for this layer runs on gold proofs as extracted**
-— no rewriting, no substrate assembly.
+— no substrate assembly.
+
+> **Corrected 2026-08-03: "no rewriting" was wrong, and it is the sentence S15's RED is measured
+> against.** The R4 layer decodes pointers to real names, so the oracle must exercise the label
+> pipeline — and building a label requires `canonical_text`, which rewrites each written premise
+> occurrence to its resolved full name (69.1% of proofs are touched). An oracle that skipped the
+> rewrite would score 1.000 trivially by re-measuring S3 and would test nothing R4 depends on.
+> S15's implementation is right and this sentence was not. What "as extracted" correctly excludes is
+> the *substrate* half — binder telescopes, minted preludes, randomised names surviving into the
+> verified text — which stays deferred behind Track B.
+>
+> The rewrite is exactly where the 0.985 comes from: see `gates.md` for the three mechanisms and
+> `references/lean/notes/syntax-and-parsing.md` for the derivation. Two of the three are M1's, so
+> **this phase cannot close its own stop clause alone** — which is the practical reason the
+> correction matters more than the wording does.
 
 **The substrate-appropriate layer, deferred behind Track B.** `verify()` constructing rewritten
 targets — binder lists or minted preludes with randomised names surviving *into the verified

@@ -340,6 +340,28 @@ MEASURED: Final[Mapping[str, float]] = {
     "model.main_peak_vram_gb": 13.8,
     "model.pilot_epochs_per_day": 111.8,
     "model.main_epochs_per_day": 41.9,
+    # §5.4 again, re-measured at P4 on node1 at `Lp = 80` (2026-08-03, `reports/S9-M3-model.json`).
+    # The `Lp = 32` rows above are kept exactly as the `_s4`/`_s5` pairs above are kept: they are the
+    # provenance of §5.4's committed table and of every headline derived from it, and the project
+    # does not edit an `[m]` figure. What changed underneath them is the geometry — the encoder went
+    # 2,176 -> 5,248 positions — and the examples/epoch denominator, 182,250 -> corpus_v2's 192,836.
+    #
+    # READ THE BATCH BEFORE COMPARING A VRAM ROW. `throughput()` takes the largest batch in
+    # (32, 16, 8, 4, 2, 1) that fits. The pilot still fits at 32; main-150M no longer fits at 16 and
+    # was measured at **8**, so `main_peak_vram_gb_p4` being LOWER than the `Lp = 32` row is the same
+    # card holding half as much work, not a cheaper model.
+    #
+    # The two `epochs_per_day_p4` rows are `[d]`, not `[m]`: 86,400 * batch / (step_s * 192,836),
+    # evaluated on the two `step_ms_p4` measurements beside them. They are here rather than derived
+    # at read time because `[S16]` and `[S18]` gate against them and
+    # `test_gate_thresholds_reference_the_measured_values` is what keeps a gate pin and its
+    # provenance from drifting apart.
+    "model.pilot_step_ms_p4": 341.5931969999974,
+    "model.main_step_ms_p4": 221.84751199999937,
+    "model.pilot_peak_vram_gb_p4": 21.946239488,
+    "model.main_peak_vram_gb_p4": 13.51159808,
+    "model.pilot_epochs_per_day_p4": 42.0,
+    "model.main_epochs_per_day_p4": 16.2,
     # §8.1 derived schedule
     "sched.steps_per_epoch": 2848,
     "sched.total_steps": 284800,

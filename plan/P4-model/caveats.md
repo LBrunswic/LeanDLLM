@@ -84,11 +84,16 @@ a card under 23 GB**, deliberately.
 
 ---
 
-### 8. Every `Lp`-derived figure in the whitepaper is currently marked superseded
+### 8. Every `Lp`-derived figure in the whitepaper was marked superseded — **DISCHARGED here**
 
-§5.1, §5.2, §5.4, §7.2 and §8 all carry supersession markers, and **the re-measurements ride with
-this stage**. §5.4's ms/step, epochs/day, peak VRAM and the 2.39-day / 21.5-hour headlines are
-PENDING, not standing.
+§5.1, §5.2, §5.4, §7.2 and §8 all carried supersession markers, and **the re-measurements rode with
+this stage**. They landed 2026-08-03: §5.4 carries a second table at `Lp = 80` beside the `Lp = 32`
+one, §7.2's token-presentation arithmetic is re-derived at 192,836 × 5,632, §8.1/§8.2 carry
+companion rows, and §2.3's "VRAM — not binding" is **refuted** rather than re-measured.
+
+**The trap this left behind, and it is the reason to read the `Lp` on any quoted headline:** at
+`Lp = 32`, "2.39 days / 41.9 epochs/day" was **main-150M**; at `Lp = 80` it is **pilot-40M**. The
+same pair moved down one tier, so a stale sentence is ambiguous rather than obviously wrong.
 
 > **Do** re-measure and add new rows with their own provenance.
 > **Don't** alter a figure marked **[m]**. Ever. New measurements are new rows.
