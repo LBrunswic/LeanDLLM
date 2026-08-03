@@ -1,0 +1,897 @@
+"""S11's training loop: four orderings, one accumulation rule, and no scheduler state.
+
+THE FAILURE THIS WHOLE PHASE IS BUILT AROUND
+────────────────────────────────────────────
+A run that silently diverges after a crash produces a loss curve describing a trajectory that never
+happened, and nothing downstream can detect it. Every design decision in this file is downstream of
+that sentence: the accumulation is exact rather than approximately right, the LR is a closed form
+rather than an object with state, the data position is a digest rather than a counter, and a
+non-finite loss stops the step instead of poisoning the moments.
+
+THE ACCUMULATION RULE, WHICH IS THE ONE THING NOT TO GET WRONG
+─────────────────────────────────────────────────────────────
+The loss of a batch is a SUM over masked positions divided by the number of them:
+
+    L(batch) = Σ_i w_i · ce_i / Σ_i w_i          (w_i = 1 under uniform weighting, 1/t under §6's)
+
+Split that batch into micro-batches and the familiar `loss = loss / accum_steps; loss.backward()`
+computes a MEAN OF MEANS, which equals the true value if and only if every micro-batch carries the
+same Σw. Masked-token counts are drawn per example, so they never do. The error is O(1), it
+silently reweights the corpus — under `1/t` weighting, towards whichever micro-batches happened to
+draw large `t` — and it passes the obvious test, because the obvious test uses equal counts.
+`[S11]`'s `do_not_proceed_if` names this explicitly and the gate is measured at 10 vs 90.
+
+What this loop does instead: each micro-batch backprops its own **unnormalised sum**, the loop adds
+up the denominators, and after the last micro-batch every gradient is scaled by `1/Σ denom` in one
+pass. That is exact — `∇(Σ_m S_m / D) = (1/D) Σ_m ∇S_m` holds because `D` is a count, not a function
+of the parameters — and it needs no foreknowledge of the split, which a pre-scaled version would.
+
+THE FOUR ORDERINGS, EACH OF WHICH IS A TEST
+───────────────────────────────────────────
+1. **`set_epoch` before the epoch's iterator.** `IndexStream` refuses to hand out indices before an
+   epoch is set, because the classic sampler bug is not a wrong order — it is the SAME order every
+   epoch, which looks like a healthy run with a suspiciously good training loss.
+2. **Clip on unscaled grads, after accumulation.** Clipping a micro-batch clips a quantity that is
+   not the update, and clipping before `GradScaler.unscale_` clips the scale factor.
+3. **EMA once per optimizer step**, not per micro-batch — at `accum = 4` the latter runs the average
+   4× fast, shortening its horizon from 1,000 steps to 250 with nothing anywhere looking wrong. The
+   loop asserts `ema.n_updates == step` after every step rather than trusting the call site.
+4. **LR from a step-indexed closed form**, so a resume needs no scheduler state at all. There is no
+   `scheduler.state_dict()` in the checkpoint because there is no scheduler; `lr(step)` is a
+   function, and a function cannot be restored wrong.
+
+`steps_per_epoch` AND `total_steps` ARE RE-DERIVED, AND THE SUPERSESSION IS DISCLOSED
+────────────────────────────────────────────────────────────────────────────────────
+`[S11.thresholds]` pre-registers `steps_per_epoch = 2848` and `total_steps = 284800`, both derived
+in §8.1 from **182,250** examples/epoch — which was §3.2's *v1* source-regex parse count. The corpus
+this loop actually trains on is `corpus_v2` (`corpus_id 9831f3a0501bc66a`), **192,836** examples
+(`shard.n_examples`, `reports/S8b-M2-dataset.json`). Both keys therefore move, and they move here
+rather than silently:
+
+    pre-registered   ceil(182,250 / 64) = 2,848        2,848 × 100 = 284,800
+    corpus_v2        ceil(192,836 / 64) = 3,014        3,014 × 100 = 301,400   (+5.83%)
+
+The *rule* is unchanged — `ceil(examples / effective_batch)`, 100 epochs — and it is the rule that
+was pre-registered in substance, so `steps_per_epoch()` is a function here and the two constants are
+its two instantiations. `EFFECTIVE_BATCH` stays 64: §8.1 reaches it as micro 16 × accum 4 and §8.2
+as 32 × 2, and P4's re-measurement of the micro-batch at the new 5,248-token encoder geometry moves
+the split without moving the product — which is exactly why the derivation is written against the
+effective batch and not against the micro-batch.
+
+WEIGHT DECAY: A DISCLOSED DEVIATION FROM §8.1
+────────────────────────────────────────────
+§8.1 says `wd = 0.1` and says nothing about which parameters it applies to. This loop excludes
+LayerNorm gains and biases, every bias, and every `nn.Embedding` — the convention §8.1 omits, pinned
+in `plan/P5-train/objective.md` as a deviation to record rather than to assume. One consequence
+worth stating out loud because it is not obvious: the vocab head is TIED to the token embedding
+(`scmd.model.Scmd.decode` does `F.linear(x, encoder.emb.weight)`), so excluding embeddings also
+leaves the output projection undecayed. That is a real choice, not an oversight; the alternative —
+decaying a table that is also an embedding — is the one GPT-2's own code makes, and either can be
+defended. What cannot be defended is not knowing which one is running, so `param_groups()` returns
+the split and `TrainConfig.resolved()` carries it into every checkpoint.
+
+WHAT THIS MODULE DELIBERATELY DOES NOT OWN
+──────────────────────────────────────────
+**The objective.** `loss_fn` is injected. §9's matched comparison is two arms differing in one flag,
+and the AR arm's loss is not the diffusion NELBO — a loop that owned the objective would need a
+branch in it, and that branch is where "matched" quietly stops being true. S10 supplies both:
+`scmd.model.objective.MdlmObjective.terms` and `ArObjective.terms` satisfy `LossFn` as they stand,
+because `LossTerms` carries the same five fields `MicroLoss` does. The contract is stated here
+anyway, in `MicroLoss`, so that the accumulation gate can be measured against an objective simple
+enough to have a hand-derived answer — and so that a future objective has something to conform to
+rather than a call site to imitate.
+
+**The DataLoader.** `IndexStream` owns the epoch's *composition* — the permutation, its digest, and
+the cursor — because that is what has to be in the checkpoint. Materialising indices into tensors is
+`make_batch`, and the six-worker `DataLoader` that will call it belongs to S12's `run.py` along with
+the GPU lease, the systemd units and the intruder poll.
+
+**The store.** `scmd.train.metrics` is the sink and it is complete; this loop hands it a `StepRow`
+per step, with the PRE-clip gradient norm, because a post-clip norm is capped at the threshold by
+construction and makes R8 undetectable.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import math
+import sys
+import time
+from array import array
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final, Protocol
+
+import torch
+from torch import Tensor, nn
+
+from scmd.common.ids import config_hash as _config_hash
+from scmd.common.rng import epoch_seed as _epoch_seed
+from scmd.common.rng import python_random
+from scmd.common.schemas import K_MAX, LP, LT, LY
+from scmd.train import ckpt as ckpt_mod
+from scmd.train import metrics as metrics_mod
+from scmd.train.ckpt import DataPosition
+from scmd.train.ema import Ema
+
+# ══ the schedule's arithmetic ════════════════════════════════════════════════════════════════════
+#: §8.1 reaches 64 as micro 16 × accum 4, §8.2 as 32 × 2. Every derived count below is a function of
+#: the EFFECTIVE batch, so P4's re-measurement of the micro-batch at the 5,248-token geometry moves
+#: the split without moving a single step count.
+EFFECTIVE_BATCH: Final[int] = 64
+#: §8.1's 100 epochs — C2's repetition budget, `prabhudesai2025diffusion`'s regime.
+EPOCHS: Final[int] = 100
+
+#: What `[S11.thresholds]` was pre-registered against: §3.2's v1 source-regex parse count.
+SPEC_EXAMPLES: Final[int] = 182_250
+SPEC_STEPS_PER_EPOCH: Final[int] = 2_848
+SPEC_TOTAL_STEPS: Final[int] = 284_800
+
+#: What ships. `shard.n_examples` in `reports/S8b-M2-dataset.json`, whose `corpus_id` is below;
+#: `tests/unit/test_train_loop.py` reads both out of the committed report rather than trusting this
+#: line, so the disclosure cannot rot into a comment that used to be true.
+CORPUS_V2_EXAMPLES: Final[int] = 192_836
+CORPUS_V2_ID: Final[str] = "9831f3a0501bc66a"
+
+
+def steps_per_epoch(n_examples: int, effective_batch: int = EFFECTIVE_BATCH) -> int:
+    """`ceil(n / batch)` — the last step of an epoch is short, and it is still a step.
+
+    Truncating instead (`n // batch`) would drop up to 63 examples every epoch, 6,300 over the run,
+    chosen by nothing but the shuffle. `IndexStream` produces exactly this many steps per epoch by
+    construction: it stops at the epoch boundary rather than letting one optimizer step straddle two
+    epochs, which is what makes this closed form and the loop's behaviour the same number.
+    """
+    if n_examples <= 0 or effective_batch <= 0:
+        raise ValueError(f"n_examples and effective_batch must be positive, got {n_examples}, "
+                         f"{effective_batch}")
+    return -(-int(n_examples) // int(effective_batch))
+
+
+def total_steps(n_examples: int, *, epochs: int = EPOCHS,
+                effective_batch: int = EFFECTIVE_BATCH) -> int:
+    return steps_per_epoch(n_examples, effective_batch) * int(epochs)
+
+
+#: The two instantiations, side by side, so the supersession is a value someone can import rather
+#: than a paragraph they have to find.
+STEPS_PER_EPOCH_V2: Final[int] = steps_per_epoch(CORPUS_V2_EXAMPLES)          # 3,014
+TOTAL_STEPS_V2: Final[int] = total_steps(CORPUS_V2_EXAMPLES)                  # 301,400
+
+
+# ══ learning rate ════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class LrSchedule:
+    """§8.1's warmup + cosine, as a pure function of the step index.
+
+    Two boundary values are pre-registered and both are exact here rather than approached:
+    `lr(warmup_steps) == peak` (`[S11].lr_at_warmup_end = 3e-4`) and `lr(total) == floor`
+    (`lr_floor = 3e-5`). Past `total` it stays at the floor rather than turning back up, which is
+    what a naive `cos` on an unclamped progress does after an over-run.
+
+    Warm-up is `(step + 1) / warmup`, not `step / warmup`. The difference is one step and it is not
+    cosmetic: at `lr = 0` the first optimizer step is a no-op that still advances Adam's own step
+    counter, so the bias correction spends the rest of the run correcting for a step that did
+    nothing.
+    """
+
+    peak: float
+    floor: float
+    warmup_steps: int
+    total_steps: int
+
+    def __post_init__(self) -> None:
+        if self.warmup_steps < 0 or self.total_steps <= 0:
+            raise ValueError(f"warmup_steps >= 0 and total_steps > 0 required, got "
+                             f"{self.warmup_steps}, {self.total_steps}")
+        if self.warmup_steps >= self.total_steps:
+            raise ValueError(
+                f"warmup ({self.warmup_steps}) must be shorter than the run ({self.total_steps}); "
+                "otherwise the cosine never runs and the floor is never reached")
+        if not 0 < self.floor <= self.peak:
+            raise ValueError(f"require 0 < floor <= peak, got floor={self.floor}, peak={self.peak}")
+
+    def lr(self, step: int) -> float:
+        s = int(step)
+        if s < 0:
+            raise ValueError(f"step must be non-negative, got {s}")
+        if s < self.warmup_steps:
+            return self.peak * (s + 1) / self.warmup_steps
+        progress = (s - self.warmup_steps) / max(1, self.total_steps - self.warmup_steps)
+        progress = min(1.0, progress)
+        return self.floor + 0.5 * (self.peak - self.floor) * (1.0 + math.cos(math.pi * progress))
+
+    def as_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+# ══ optimizer ════════════════════════════════════════════════════════════════════════════════════
+def param_groups(model: nn.Module, *, weight_decay: float) -> list[dict[str, Any]]:
+    """§8.1's `wd = 0.1`, applied to matrices only — the deviation the plan asks to be recorded.
+
+    Membership is decided by MODULE TYPE and tensor rank, never by name matching: a `no_decay` list
+    built from substrings like `"norm"` or `"bias"` misses `pos_dec.weight` (an embedding whose name
+    says neither) and catches `self.normaliser` (a weight matrix whose name says one). The rank test
+    covers every bias and gain, the module test covers embeddings, and `PointerHead.balance` — R9's
+    scalar — falls out on rank alone.
+    """
+    if weight_decay < 0.0:
+        raise ValueError(f"weight_decay must be non-negative, got {weight_decay}")
+    exempt_ids = {
+        id(p)
+        for m in model.modules() if isinstance(m, (nn.Embedding, nn.LayerNorm, nn.GroupNorm))
+        for p in m.parameters(recurse=False)
+    }
+    decay: list[Tensor] = []
+    no_decay: list[Tensor] = []
+    for _, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        (no_decay if (p.dim() < 2 or id(p) in exempt_ids) else decay).append(p)
+    groups = [{"params": decay, "weight_decay": float(weight_decay), "scmd_group": "decay"},
+              {"params": no_decay, "weight_decay": 0.0, "scmd_group": "no_decay"}]
+    return [g for g in groups if g["params"]]
+
+
+def build_optimizer(model: nn.Module, cfg: TrainConfig, *,
+                    fused: bool | None = None) -> torch.optim.AdamW:
+    """§8.1's AdamW: `β = (0.9, 0.95)`, `eps = 1e-8`, `wd = 0.1`, fused on CUDA.
+
+    `fused` defaults to "yes if every parameter is on CUDA" — the kernel refuses CPU tensors, and a
+    hard-coded `fused=True` would make this function unusable in exactly the tier the unit tests run
+    in. It changes throughput, not arithmetic.
+    """
+    groups = param_groups(model, weight_decay=cfg.weight_decay)
+    if fused is None:
+        fused = torch.cuda.is_available() and all(p.is_cuda for p in model.parameters())
+    return torch.optim.AdamW(groups, lr=cfg.peak_lr, betas=tuple(cfg.betas), eps=cfg.eps,
+                             fused=bool(fused))
+
+
+# ══ config ═══════════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class TrainConfig:
+    """Everything a step depends on, resolved. Frozen, hashable, and stored inline in every meta.
+
+    `resolved()` carries the DERIVED counts as well as the inputs. They are redundant by
+    construction, which is the point: a change to the derivation in this file then shows up as a
+    config drift on the next resume instead of as a run whose second half used a different
+    `total_steps` than its first.
+    """
+
+    n_examples: int
+    micro_batch: int = 32
+    accum_steps: int = 2
+    epochs: int = EPOCHS
+    seed: int = 0
+    peak_lr: float = 3e-4
+    floor_lr: float = 3e-5
+    warmup_steps: int = 2_000
+    clip_norm: float = 1.0
+    weight_decay: float = 0.1
+    betas: tuple[float, float] = (0.9, 0.95)
+    eps: float = 1e-8
+    ema_decay: float = 0.999
+    #: §5.4's basis: one example presents `Lt + K·Lp` encoder tokens and `Ly` decoder positions.
+    #: 5,248 + 384 at the shipped geometry. Used only for `tok/s`, never for the loss.
+    tokens_per_example: int = LT + K_MAX * LP + LY
+    corpus_id: str = ""
+    arm: str = "scmd"
+    tier: str = "pilot40m"
+    max_nonfinite_streak: int = 5
+
+    def __post_init__(self) -> None:
+        if self.micro_batch <= 0 or self.accum_steps <= 0:
+            raise ValueError("micro_batch and accum_steps must be positive")
+        if self.n_examples <= 0:
+            raise ValueError("n_examples must be positive")
+
+    @property
+    def effective_batch(self) -> int:
+        return self.micro_batch * self.accum_steps
+
+    @property
+    def steps_per_epoch(self) -> int:
+        return steps_per_epoch(self.n_examples, self.effective_batch)
+
+    @property
+    def total_steps(self) -> int:
+        return self.steps_per_epoch * self.epochs
+
+    def schedule(self) -> LrSchedule:
+        return LrSchedule(peak=self.peak_lr, floor=self.floor_lr,
+                          warmup_steps=self.warmup_steps, total_steps=self.total_steps)
+
+    def resolved(self) -> dict[str, Any]:
+        d = dataclasses.asdict(self)
+        d["betas"] = list(self.betas)
+        d["derived"] = {"effective_batch": self.effective_batch,
+                        "steps_per_epoch": self.steps_per_epoch,
+                        "total_steps": self.total_steps}
+        return d
+
+    def config_hash(self) -> str:
+        return _config_hash(self.resolved())
+
+
+# ══ the data position ════════════════════════════════════════════════════════════════════════════
+class DataPositionDrift(ValueError):
+    """A resume whose re-derived epoch index does not match the one the checkpoint recorded."""
+
+
+class EpochNotSet(RuntimeError):
+    """Indices were requested before `set_epoch`. Ordering rule 1, as an exception."""
+
+
+class IndexStream:
+    """The epoch's composition and the cursor into it — the half of resume that is not tensors.
+
+    The permutation is a pure function of `(run_seed, epoch)` via `scmd.common.rng.epoch_seed`, so
+    epoch 37 built alone equals epoch 37 built after epochs 0..36 and a resume needs no replay. The
+    digest over that permutation is what makes the guarantee CHECKABLE: `load_position` re-derives
+    the index and refuses to continue if the digest moved, which is what would happen if the corpus
+    were rebuilt, `n_examples` changed, or the seed were edited between the crash and the restart.
+
+    Iteration stops at the epoch boundary. An optimizer step therefore never straddles two epochs,
+    which is what makes the realised step count exactly `ceil(n / effective_batch)`.
+    """
+
+    def __init__(self, n_examples: int, *, run_seed: int | str = 0, epoch: int | None = None):
+        if n_examples <= 0:
+            raise ValueError(f"n_examples must be positive, got {n_examples}")
+        self.n_examples = int(n_examples)
+        self.run_seed = run_seed
+        self._epoch: int | None = None
+        self._index: list[int] = []
+        self._sha: str = ""
+        self._cursor: int = 0
+        self.examples_seen: int = 0
+        #: Called with the new epoch number the moment the permutation is built — S12's `run.py`
+        #: rebuilds its `DataLoader` here, which is the real-world form of "set_epoch first".
+        self.on_epoch_start: list[Callable[[int], None]] = []
+        if epoch is not None:
+            self.set_epoch(epoch)
+
+    # ── epochs ───────────────────────────────────────────────────────────────────────────────────
+    def set_epoch(self, epoch: int) -> None:
+        """Build epoch `n`'s permutation and reset the cursor. Call before iterating, always."""
+        if epoch < 0:
+            raise ValueError(f"epoch must be non-negative, got {epoch}")
+        seed = _epoch_seed(self.run_seed, int(epoch))
+        index = list(range(self.n_examples))
+        python_random(seed).shuffle(index)
+        self._epoch = int(epoch)
+        self._index = index
+        self._sha = index_digest(index)
+        self._cursor = 0
+        for cb in self.on_epoch_start:
+            cb(self._epoch)
+
+    def next_epoch(self) -> None:
+        self.set_epoch(0 if self._epoch is None else self._epoch + 1)
+
+    # ── reading ──────────────────────────────────────────────────────────────────────────────────
+    @property
+    def epoch(self) -> int:
+        if self._epoch is None:
+            raise EpochNotSet(
+                "no epoch is set. `set_epoch(n)` must run BEFORE the epoch's iterator — a sampler "
+                "that skips it serves the same permutation every epoch and looks like a healthy "
+                "run with an unusually good training loss.")
+        return self._epoch
+
+    @property
+    def cursor(self) -> int:
+        return self._cursor
+
+    @property
+    def epoch_seed(self) -> int:
+        return _epoch_seed(self.run_seed, self.epoch)
+
+    @property
+    def index_sha256(self) -> str:
+        _ = self.epoch                                  # raises if unset, deliberately
+        return self._sha
+
+    @property
+    def exhausted(self) -> bool:
+        return self._epoch is not None and self._cursor >= self.n_examples
+
+    def take(self, n: int) -> tuple[int, ...]:
+        """Up to `n` example ids, never crossing the epoch boundary. Empty when the epoch is done."""
+        if self._epoch is None:
+            raise EpochNotSet("set_epoch(n) before taking indices")
+        end = min(self._cursor + int(n), self.n_examples)
+        out = tuple(self._index[self._cursor:end])
+        self._cursor = end
+        self.examples_seen += len(out)
+        return out
+
+    def steps_this_epoch(self, effective_batch: int) -> int:
+        return steps_per_epoch(self.n_examples, effective_batch)
+
+    # ── checkpoint interop ───────────────────────────────────────────────────────────────────────
+    def position(self) -> DataPosition:
+        return DataPosition(epoch=self.epoch, epoch_seed=self.epoch_seed,
+                            sampler_index_sha256=self.index_sha256, cursor=self._cursor,
+                            examples_seen=self.examples_seen)
+
+    def load_position(self, pos: DataPosition) -> None:
+        """Rebuild the epoch, CHECK the digest, then seek. The check is the field's whole purpose."""
+        self.set_epoch(pos.epoch)
+        if self._sha != pos.sampler_index_sha256:
+            raise DataPositionDrift(
+                f"epoch {pos.epoch} re-derives to index {self._sha} but the checkpoint recorded "
+                f"{pos.sampler_index_sha256}. The corpus, `n_examples` ({self.n_examples}) or the "
+                f"run seed ({self.run_seed!r}) changed since the checkpoint was written, so "
+                "resuming would continue on a different epoch composition — a valid-looking run "
+                "whose loss curve describes a trajectory that never happened.")
+        if not 0 <= pos.cursor <= self.n_examples:
+            raise DataPositionDrift(f"cursor {pos.cursor} is outside [0, {self.n_examples}]")
+        self._cursor = int(pos.cursor)
+        self.examples_seen = int(pos.examples_seen)
+
+
+def index_digest(index: Sequence[int]) -> str:
+    """sha256 over an epoch's permutation, byte order included in the domain.
+
+    `array('Q')` is native-endian, so the digest of the same permutation would differ between a
+    little- and a big-endian host. Rather than pretend otherwise, the byte order is hashed IN: two
+    hosts that disagree produce visibly different digests and the resume refuses, instead of
+    agreeing by luck on one corpus size and not another.
+    """
+    h = hashlib.sha256(f"scmd/index/v1/{sys.byteorder}/{len(index)}/".encode())
+    h.update(array("Q", index).tobytes())
+    return h.hexdigest()
+
+
+# ══ the objective's contract ═════════════════════════════════════════════════════════════════════
+#: §6's `1/t` weighting spans three orders of magnitude over `t ~ U(0.001, 0.999)`, and R8's exact
+#: signature is bucket 0 diverging while the aggregate stays flat. Ten buckets, matching
+#: `metrics.N_T_BUCKETS`, which owns the column names.
+N_T_BUCKETS: Final[int] = metrics_mod.N_T_BUCKETS
+
+
+def t_bucket(t: float) -> int:
+    """`t ∈ [0, 1)` -> `0..9`. Bucket 0 is `t < 0.1`, where `1/t` weights hardest and R8 shows."""
+    return min(N_T_BUCKETS - 1, max(0, int(float(t) * N_T_BUCKETS)))
+
+
+@dataclass(frozen=True)
+class MicroLoss:
+    """One micro-batch's contribution. A SUM and its denominator — never a mean.
+
+    `loss_sum` is `Σ_i w_i · ce_i` over this micro-batch's masked positions and is the tensor the
+    loop calls `.backward()` on. `denom` is `Σ_i w_i`, the additive quantity the whole batch's loss
+    is divided by. Both halves have to be additive across micro-batches or the accumulation cannot
+    be exact, which is why this is a sum and a count rather than the mean a loss function usually
+    returns: an implementation that returns a mean here reproduces exactly the `loss / accum_steps`
+    defect `[S11]`'s `do_not_proceed_if` is about, and no assertion in this file can see it.
+
+    `bucket_sums` / `bucket_denoms` carry the same decomposition per `t` bucket, so the loop can
+    report `loss_by_t` without the objective having to know about the metric store's schema.
+    """
+
+    loss_sum: Tensor
+    denom: float
+    n_masked: int
+    bucket_sums: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
+    bucket_denoms: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
+
+    def check(self) -> None:
+        if not isinstance(self.loss_sum, Tensor) or self.loss_sum.dim() != 0:
+            raise ValueError(f"loss_sum must be a 0-dim tensor, got {type(self.loss_sum).__name__} "
+                             f"{getattr(self.loss_sum, 'shape', None)}")
+        if self.denom <= 0:
+            raise ValueError(
+                f"denom must be positive, got {self.denom}. A micro-batch with no masked position "
+                "contributes nothing and must not be yielded at all — dividing by it would put a "
+                "NaN into the accumulated gradient.")
+        if len(self.bucket_sums) != N_T_BUCKETS or len(self.bucket_denoms) != N_T_BUCKETS:
+            raise ValueError(f"bucket vectors must have {N_T_BUCKETS} entries")
+
+    @property
+    def mean(self) -> float:
+        return float(self.loss_sum.detach()) / self.denom
+
+    @staticmethod
+    def from_positions(losses: Tensor, *, weights: Tensor | None = None,
+                       t: Tensor | None = None) -> MicroLoss:
+        """Build from per-masked-position losses (and optional `1/t` weights and per-position `t`).
+
+        `losses` is already restricted to masked positions — a flat vector, not a padded grid — so
+        no mask has to be re-derived here and a position cannot be counted twice.
+        """
+        if losses.dim() != 1:
+            raise ValueError(f"losses must be a flat vector over masked positions, got "
+                             f"{tuple(losses.shape)}")
+        w = torch.ones_like(losses) if weights is None else weights
+        if w.shape != losses.shape:
+            raise ValueError(f"weights {tuple(w.shape)} must match losses {tuple(losses.shape)}")
+        terms = losses * w
+        sums = [0.0] * N_T_BUCKETS
+        denoms = [0.0] * N_T_BUCKETS
+        if t is not None:
+            if t.shape != losses.shape:
+                raise ValueError(f"t {tuple(t.shape)} must match losses {tuple(losses.shape)}")
+            idx = (t.detach().float() * N_T_BUCKETS).long().clamp_(0, N_T_BUCKETS - 1)
+            bs = torch.zeros(N_T_BUCKETS, dtype=torch.float64)
+            bd = torch.zeros(N_T_BUCKETS, dtype=torch.float64)
+            bs.index_add_(0, idx.cpu(), terms.detach().double().cpu())
+            bd.index_add_(0, idx.cpu(), w.detach().double().cpu())
+            sums, denoms = bs.tolist(), bd.tolist()
+        return MicroLoss(loss_sum=terms.sum(), denom=float(w.detach().double().sum()),
+                         n_masked=int(losses.numel()),
+                         bucket_sums=tuple(sums), bucket_denoms=tuple(denoms))
+
+
+class LossFn(Protocol):
+    """`loss_fn(model, batch) -> MicroLoss`. The seam S10's objective plugs into."""
+
+    def __call__(self, model: nn.Module, batch: Any) -> MicroLoss: ...
+
+
+class MakeBatch(Protocol):
+    """`make_batch(indices) -> batch`. S12's `run.py` wires the real `DataLoader` in here."""
+
+    def __call__(self, indices: tuple[int, ...]) -> Any: ...
+
+
+class Accumulator:
+    """Adds micro-batches up. Holds floats, not graph nodes — `backward` already happened."""
+
+    def __init__(self) -> None:
+        self.loss_sum = 0.0
+        self.denom = 0.0
+        self.n_masked = 0
+        self.n_micro = 0
+        self.n_examples = 0
+        self.bucket_sums = [0.0] * N_T_BUCKETS
+        self.bucket_denoms = [0.0] * N_T_BUCKETS
+
+    def add(self, ml: MicroLoss, *, n_examples: int) -> None:
+        self.loss_sum += float(ml.loss_sum.detach())
+        self.denom += float(ml.denom)
+        self.n_masked += int(ml.n_masked)
+        self.n_micro += 1
+        self.n_examples += int(n_examples)
+        for i in range(N_T_BUCKETS):
+            self.bucket_sums[i] += float(ml.bucket_sums[i])
+            self.bucket_denoms[i] += float(ml.bucket_denoms[i])
+
+    @property
+    def loss(self) -> float:
+        return self.loss_sum / self.denom if self.denom else float("nan")
+
+    def loss_by_t(self) -> list[float | None]:
+        """Per-bucket means, `None` where nothing landed.
+
+        `None` and not `0.0`: with a micro-batch of 16-32 some buckets get no sample in a given
+        step, and a zero there paints a LOW loss into bucket 0 — which is precisely the bucket R8 is
+        read from. `metrics.StepRow` stores it as SQL NULL for the same reason.
+        """
+        return [s / d if d > 0 else None for s, d in zip(self.bucket_sums, self.bucket_denoms)]
+
+
+# ══ clipping ═════════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class ClipResult:
+    preclip: float
+    postclip: float
+    clipped: bool
+
+
+def grad_global_norm(params: Iterable[nn.Parameter]) -> float:
+    """The L2 norm over every gradient, computed in fp32 regardless of the parameter dtype.
+
+    In fp32 because this number is R8's detector and bf16 has ~3 decimal digits: a norm accumulated
+    in bf16 saturates and stops being a signal exactly when it starts being interesting.
+    """
+    norms = [torch.linalg.vector_norm(p.grad.detach().float())
+             for p in params if p.grad is not None]
+    if not norms:
+        return 0.0
+    return float(torch.linalg.vector_norm(torch.stack(norms)))
+
+
+def clip_grads_(params: Iterable[nn.Parameter], max_norm: float,
+                *, preclip: float | None = None) -> ClipResult:
+    """Clip in place; return the pre-clip norm, the post-clip norm, and whether anything happened.
+
+    Two properties `[S11]` asks for, and how each is obtained:
+
+      * **exact** — the scale is `max_norm / preclip` with no epsilon, so the resulting norm IS
+        `max_norm`. torch's own `clip_grad_norm_` divides by `preclip + 1e-6`, which lands a hair
+        under and makes `metrics.StepRow`'s `postclip == min(preclip, clip)` check a near-miss at
+        clip 1.0 rather than an identity.
+      * **a no-op below threshold** — the multiplication is SKIPPED, not performed with a
+        coefficient of 1.0. `torch.equal` on the gradients then holds by construction rather than by
+        an appeal to floating-point identity, and 145M parameters are not walked at the ~99% of
+        steps that do not clip.
+    """
+    params = list(params)
+    norm = grad_global_norm(params) if preclip is None else float(preclip)
+    if not math.isfinite(norm) or norm <= max_norm:
+        return ClipResult(preclip=norm, postclip=norm, clipped=False)
+    scale = max_norm / norm
+    with torch.no_grad():
+        for p in params:
+            if p.grad is not None:
+                p.grad.mul_(scale)
+    return ClipResult(preclip=norm, postclip=float(max_norm), clipped=True)
+
+
+# ══ one step's record ════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class StepOutcome:
+    """What one call to `run_step` did. `skipped` is a first-class result, not an exception."""
+
+    step: int
+    epoch: int
+    loss: float
+    loss_by_t: tuple[float | None, ...]
+    grad_norm_preclip: float
+    grad_norm_postclip: float
+    lr: float
+    n_examples: int
+    n_masked: int
+    denom: float
+    micro_batches: int
+    step_ms: float
+    clipped: bool
+    skipped: bool = False
+    reason: str = ""
+
+
+class TrainingDiverged(RuntimeError):
+    """Consecutive non-finite steps past `max_nonfinite_streak`. Better than an infinite loop."""
+
+
+# ══ the loop ═════════════════════════════════════════════════════════════════════════════════════
+class Trainer:
+    """Model + optimizer + EMA + schedule + stream, stepped in the one order that is correct.
+
+    Everything it owns is checkpointable, and `resume()` is the only supported way to continue a
+    run: it restores the tensors, the RNG and the data position together, because restoring any two
+    of the three is a resume that passes an in-process test and diverges in a real one.
+    """
+
+    def __init__(self, *, model: nn.Module, cfg: TrainConfig, loss_fn: LossFn,
+                 make_batch: MakeBatch, optimizer: torch.optim.Optimizer | None = None,
+                 ema: Ema | None = None, stream: IndexStream | None = None,
+                 schedule: LrSchedule | None = None, sink: Any | None = None,
+                 flops_per_step: float | None = None, peak_flops: float | None = None,
+                 scaler: Any | None = None, autocast_dtype: torch.dtype | None = None,
+                 device: torch.device | str | None = None) -> None:
+        self.model = model
+        self.cfg = cfg
+        self.loss_fn = loss_fn
+        self.make_batch = make_batch
+        self.opt = optimizer if optimizer is not None else build_optimizer(model, cfg)
+        self.ema = ema if ema is not None else Ema(model, decay=cfg.ema_decay)
+        self.stream = stream if stream is not None else IndexStream(cfg.n_examples,
+                                                                    run_seed=cfg.seed, epoch=0)
+        self.schedule = schedule if schedule is not None else cfg.schedule()
+        self.scaler = scaler
+        self.autocast_dtype = autocast_dtype
+        self.device = torch.device(device) if device is not None else next(model.parameters()).device
+        self.step = 0
+        self.nonfinite_streak = 0
+        self.n_skipped = 0
+        self._t0 = time.time()
+        self._params = [p for p in model.parameters() if p.requires_grad]
+
+        if sink is not None and (flops_per_step is None or peak_flops is None):
+            raise ValueError(
+                "a metric sink needs `flops_per_step` and `peak_flops`: `metrics.StepRow` requires "
+                "an MFU at every step, and logging 0.0 for 'not measured' is indistinguishable in "
+                "the record from a step that really was that inefficient. §2.2 wants a HAND-WRITTEN "
+                "FLOP count here, not a library's estimate.")
+        self.sink = sink
+        self.flops_per_step = flops_per_step
+        self.peak_flops = peak_flops
+
+    # ── one optimizer step ───────────────────────────────────────────────────────────────────────
+    def run_step(self) -> StepOutcome:
+        t_start = time.perf_counter()
+        if self.stream.exhausted:
+            # Ordering rule 1: the new epoch's permutation is built here, before anything reads an
+            # index from it — never lazily inside the iterator that is already running.
+            self.stream.next_epoch()
+        epoch = self.stream.epoch
+        lr = self.schedule.lr(self.step)
+
+        self.opt.zero_grad(set_to_none=True)
+        acc = Accumulator()
+        for _ in range(self.cfg.accum_steps):
+            idx = self.stream.take(self.cfg.micro_batch)
+            if not idx:
+                break                                   # epoch boundary: this step is a short one
+            ml = self._micro_loss(idx)
+            ml.check()
+            if not math.isfinite(float(ml.loss_sum.detach())):
+                return self._abort(acc, epoch, lr, t_start, "non-finite loss")
+            self._backward(ml.loss_sum)
+            acc.add(ml, n_examples=len(idx))
+
+        if acc.n_micro == 0:
+            raise RuntimeError("the epoch yielded no examples; `IndexStream` should have rolled it")
+
+        if self.scaler is not None:
+            # Ordering rule 2, first half: unscale before anything reads or rescales a gradient.
+            self.scaler.unscale_(self.opt)
+
+        # The accumulation rule: one pass, scaling by 1/Σdenom. NOT 1/n_micro, and not applied
+        # per micro-batch — see the module docstring for why the difference is O(1) and silent.
+        inv = 1.0 / acc.denom
+        with torch.no_grad():
+            for p in self._params:
+                if p.grad is not None:
+                    p.grad.mul_(inv)
+
+        preclip = grad_global_norm(self._params)
+        if not math.isfinite(preclip):
+            return self._abort(acc, epoch, lr, t_start, "non-finite gradient")
+
+        clip = clip_grads_(self._params, self.cfg.clip_norm, preclip=preclip)
+        for group in self.opt.param_groups:
+            group["lr"] = lr
+        if self.scaler is not None:
+            self.scaler.step(self.opt)
+            self.scaler.update()
+        else:
+            self.opt.step()
+        # Ordering rule 3: AFTER the optimizer, once per optimizer step. The assertion is not
+        # decoration — it is the only thing standing between a correct EMA and one running 4× fast.
+        self.ema.update(self.model)
+        self.step += 1
+        if self.ema.n_updates != self.step:
+            raise RuntimeError(
+                f"EMA has {self.ema.n_updates} updates at step {self.step}: it is being advanced "
+                "somewhere other than here, which shortens its horizon by the accumulation factor "
+                "and shows up in no metric.")
+        self.nonfinite_streak = 0
+
+        out = StepOutcome(
+            step=self.step, epoch=epoch, loss=acc.loss, loss_by_t=tuple(acc.loss_by_t()),
+            grad_norm_preclip=clip.preclip, grad_norm_postclip=clip.postclip, lr=lr,
+            n_examples=acc.n_examples, n_masked=acc.n_masked, denom=acc.denom,
+            micro_batches=acc.n_micro, step_ms=(time.perf_counter() - t_start) * 1e3,
+            clipped=clip.clipped)
+        self._log(out)
+        return out
+
+    def fit(self, n_steps: int) -> list[StepOutcome]:
+        """`n_steps` OPTIMIZER steps. A skipped step does not count towards them."""
+        done: list[StepOutcome] = []
+        target = self.step + int(n_steps)
+        while self.step < target:
+            done.append(self.run_step())
+        return done
+
+    # ── the parts `run_step` is made of ──────────────────────────────────────────────────────────
+    def _micro_loss(self, idx: tuple[int, ...]) -> MicroLoss:
+        batch = self.make_batch(idx)
+        if self.autocast_dtype is None:
+            return self.loss_fn(self.model, batch)
+        with torch.autocast(device_type=self.device.type, dtype=self.autocast_dtype):
+            return self.loss_fn(self.model, batch)
+
+    def _backward(self, loss_sum: Tensor) -> None:
+        (self.scaler.scale(loss_sum) if self.scaler is not None else loss_sum).backward()
+
+    def _abort(self, acc: Accumulator, epoch: int, lr: float, t_start: float,
+               reason: str) -> StepOutcome:
+        """A non-finite step updates NOTHING: no parameters, no moments, no EMA, no step counter.
+
+        The gradients are dropped rather than clipped into range — a NaN that reaches `opt.step()`
+        propagates into Adam's second moment and poisons every subsequent step, so the run would not
+        recover even once the offending batch was past. The cursor is deliberately NOT rewound:
+        re-feeding the batch that just produced a NaN produces the same NaN forever.
+        """
+        self.opt.zero_grad(set_to_none=True)
+        self.n_skipped += 1
+        self.nonfinite_streak += 1
+        if self.nonfinite_streak > self.cfg.max_nonfinite_streak:
+            raise TrainingDiverged(
+                f"{self.nonfinite_streak} consecutive non-finite steps at step {self.step} "
+                f"({reason}). Stopping: a run that only produces NaNs is not a run to keep feeding.")
+        out = StepOutcome(
+            step=self.step, epoch=epoch, loss=acc.loss if acc.denom else float("nan"),
+            loss_by_t=tuple(acc.loss_by_t()), grad_norm_preclip=float("nan"),
+            grad_norm_postclip=float("nan"), lr=lr, n_examples=acc.n_examples,
+            n_masked=acc.n_masked, denom=acc.denom, micro_batches=acc.n_micro,
+            step_ms=(time.perf_counter() - t_start) * 1e3, clipped=False, skipped=True,
+            reason=reason)
+        if self.sink is not None:
+            self.sink.event("nonfinite_step", {"step": self.step, "reason": reason,
+                                               "epoch": epoch})
+        return out
+
+    def _log(self, out: StepOutcome) -> None:
+        if self.sink is None:
+            return
+        step_s = max(out.step_ms / 1e3, 1e-9)
+        tokens = out.n_examples * self.cfg.tokens_per_example
+        row = metrics_mod.StepRow(
+            step=out.step, epoch=out.epoch, wall_s=time.time() - self._t0, loss=out.loss,
+            loss_by_t=list(out.loss_by_t),
+            # PRE-clip, and the field is named for it. A post-clip norm is capped at `clip_norm` by
+            # construction, which does not weaken R8's detector — it deletes it.
+            grad_norm_preclip=out.grad_norm_preclip, grad_norm_postclip=out.grad_norm_postclip,
+            lr=out.lr, mfu=metrics_mod.mfu(model_flops_per_step=float(self.flops_per_step),
+                                           step_s=step_s, peak_flops=float(self.peak_flops)),
+            tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s)
+        self.sink.log_step(row)
+
+    # ── checkpoints ──────────────────────────────────────────────────────────────────────────────
+    def save(self, directory: str | Path, **provenance: Any) -> Path:
+        """Write the checkpoint for the CURRENT state. Named by the step it can be resumed at."""
+        return ckpt_mod.save(
+            ckpt_mod.stem_for(directory, self.step), model=self.model, optimizer=self.opt,
+            ema=self.ema, step=self.step, epoch=self.stream.epoch,
+            lr=self.schedule.lr(self.step), data_position=self.stream.position(),
+            config_resolved=self.cfg.resolved(), **provenance)
+
+    def resume(self, stem: str | Path, *, map_location: Any = None) -> ckpt_mod.CheckpointMeta:
+        """Restore tensors, RNG and data position, refusing a config that has drifted.
+
+        The order matters: the config is checked BEFORE anything is mutated, so a refused resume
+        leaves the trainer exactly as it found it rather than half-loaded.
+        """
+        loaded = ckpt_mod.load(stem, map_location=map_location or self.device)
+        ckpt_mod.require_same_config(loaded.meta.config_resolved, self.cfg.resolved())
+        meta = ckpt_mod.restore(loaded, model=self.model, optimizer=self.opt, ema=self.ema,
+                                rng=True)
+        self.stream.load_position(meta.data_position)
+        self.step = int(meta.step)
+        self.nonfinite_streak = 0
+        return meta
+
+    # ── reading the trainer ──────────────────────────────────────────────────────────────────────
+    @property
+    def lr(self) -> float:
+        return self.schedule.lr(self.step)
+
+    def state_summary(self) -> dict[str, Any]:
+        return {"step": self.step, "epoch": self.stream.epoch, "lr": self.lr,
+                "cursor": self.stream.cursor, "index_sha256": self.stream.index_sha256,
+                "ema_updates": self.ema.n_updates, "skipped": self.n_skipped,
+                "config_hash": self.cfg.config_hash()}
+
+
+__all__ = [
+    "CORPUS_V2_EXAMPLES",
+    "CORPUS_V2_ID",
+    "EFFECTIVE_BATCH",
+    "EPOCHS",
+    "N_T_BUCKETS",
+    "SPEC_EXAMPLES",
+    "SPEC_STEPS_PER_EPOCH",
+    "SPEC_TOTAL_STEPS",
+    "STEPS_PER_EPOCH_V2",
+    "TOTAL_STEPS_V2",
+    "Accumulator",
+    "ClipResult",
+    "DataPositionDrift",
+    "EpochNotSet",
+    "IndexStream",
+    "LossFn",
+    "LrSchedule",
+    "MakeBatch",
+    "MicroLoss",
+    "StepOutcome",
+    "TrainConfig",
+    "Trainer",
+    "TrainingDiverged",
+    "build_optimizer",
+    "clip_grads_",
+    "grad_global_norm",
+    "index_digest",
+    "param_groups",
+    "steps_per_epoch",
+    "t_bucket",
+    "total_steps",
+]

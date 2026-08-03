@@ -1,0 +1,830 @@
+"""S11's loop — the four orderings, the accumulation rule, and a resume that crosses a real process.
+
+WHAT IS BEING DEFENDED, AND WHY EACH TEST IS SHAPED THE WAY IT IS
+────────────────────────────────────────────────────────────────
+`[S11]`'s `do_not_proceed_if` names two failures, and both are failures that PASS the obvious test:
+
+  * **`loss / accum_steps`** matches a single batch exactly when the micro-batches carry equal
+    masked-token counts. So the accumulation tests here use 10 against 90, and one of them
+    (`test_the_broken_implementation_passes_at_equal_counts`) runs the broken version at both counts
+    to show the gate is measuring something the equal-count test cannot see. That test is the
+    justification for the threshold, kept beside it.
+  * **an in-process resume** re-instantiates objects inside an interpreter that still holds the RNG
+    the first half advanced, so it agrees with the uninterrupted run for reasons that have nothing
+    to do with the checkpoint. The bitwise test therefore runs three real subprocesses — 40 steps,
+    against 20 + checkpoint + a NEW INTERPRETER + 20 — and the objective it trains under draws its
+    masks from the global torch RNG on purpose, so an unrestored stream shows up as divergence
+    rather than as a field nobody compared.
+
+The comparison surface is the checkpoint itself: both runs finish by writing one, and the test
+compares every tensor with `torch.equal`, plus `step`, the EMA shadow, the RNG hex, the dataloader
+cursor and the LR out of the meta. That is `[S11]`'s exit criterion transcribed, and it has the
+useful property that anything the checkpoint fails to carry cannot silently pass.
+
+THE STEP COUNTS ARE CHECKED AGAINST THE CORPUS THAT SHIPS, NOT THE ONE §8.1 ASSUMED
+──────────────────────────────────────────────────────────────────────────────────
+`[S11.thresholds]` pre-registers 2,848 / 284,800 from **182,250** examples — §3.2's v1 source-regex
+parse count. `corpus_v2` ships **192,836**. Both pairs are asserted below, the shipped figure is read
+out of `reports/S8b-M2-dataset.json` rather than trusted to a constant, and the supersession is
+disclosed rather than resolved by quietly using whichever number passes.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+import torch.nn.functional as F  # noqa: E402
+from torch import nn  # noqa: E402
+
+from scmd.model.scmd import build  # noqa: E402
+from scmd.train import ckpt as C  # noqa: E402
+from scmd.train import loop as L  # noqa: E402
+from scmd.train.loop import (  # noqa: E402
+    Accumulator,
+    DataPositionDrift,
+    EpochNotSet,
+    IndexStream,
+    LrSchedule,
+    MicroLoss,
+    TrainConfig,
+    Trainer,
+    TrainingDiverged,
+    build_optimizer,
+    clip_grads_,
+    grad_global_norm,
+    index_digest,
+    param_groups,
+    steps_per_epoch,
+    t_bucket,
+    total_steps,
+)
+
+REPO: Final[Path] = Path(__file__).resolve().parent.parent.parent
+S8B_REPORT: Final[Path] = REPO / "reports" / "S8b-M2-dataset.json"
+
+
+# ══ helpers ══════════════════════════════════════════════════════════════════════════════════════
+def _tiny_cfg(**kw) -> TrainConfig:
+    base = {"n_examples": 32, "micro_batch": 2, "accum_steps": 2, "epochs": 4, "seed": 3,
+            "warmup_steps": 4, "peak_lr": 1e-3, "floor_lr": 1e-4, "ema_decay": 0.9}
+    base.update(kw)
+    return TrainConfig(**base)
+
+
+def _linear() -> nn.Module:
+    torch.manual_seed(0)
+    return nn.Linear(6, 5, bias=False)
+
+
+def _linear_loss(model: nn.Module, batch) -> MicroLoss:
+    """Sum of squared outputs over `batch.n_masked` rows — a loss with a hand-checkable gradient."""
+    x, n_masked = batch
+    per_row = model(x).pow(2).sum(-1)[:n_masked]
+    return MicroLoss.from_positions(per_row)
+
+
+def _rows(n: int, *, seed: int = 0) -> torch.Tensor:
+    return torch.randn(n, 6, generator=torch.Generator().manual_seed(seed))
+
+
+def _flat_grad(model: nn.Module) -> torch.Tensor:
+    return torch.cat([p.grad.reshape(-1) for p in model.parameters() if p.grad is not None])
+
+
+def _rel_l2(got: torch.Tensor, want: torch.Tensor) -> float:
+    return float(torch.linalg.vector_norm(got - want) / torch.linalg.vector_norm(want))
+
+
+# ══ the LR closed form ═══════════════════════════════════════════════════════════════════════════
+def _main_schedule(gates) -> LrSchedule:
+    """§8.1's schedule at the PRE-REGISTERED horizon, so the gate's two values are what is asserted."""
+    th = gates["S11"]["thresholds"]
+    return LrSchedule(peak=th["lr_at_warmup_end"], floor=th["lr_floor"], warmup_steps=2000,
+                      total_steps=th["total_steps"])
+
+
+def test_lr_at_the_end_of_warmup_is_the_pre_registered_peak(gates):
+    """`[S11].lr_at_warmup_end = 3e-4` at step 2,000 — §8.1's `warmup = 2,000 optimizer steps`."""
+    sched = _main_schedule(gates)
+    peak = gates["S11"]["thresholds"]["lr_at_warmup_end"]
+    assert sched.lr(2000) == pytest.approx(peak, rel=1e-12)
+    assert sched.lr(1999) == pytest.approx(peak, rel=1e-12), (
+        "the last warm-up step and the first cosine step must agree, or the schedule has a "
+        "discontinuity at exactly the point every run passes through")
+
+
+def test_the_floor_is_reached_exactly_and_never_left(gates):
+    """`[S11].lr_floor = 3e-5`. Past the end it STAYS there: an unclamped cosine turns back up, and
+    a run that over-shoots its own `total_steps` would then start warming again."""
+    th = gates["S11"]["thresholds"]
+    sched = _main_schedule(gates)
+    assert sched.lr(th["total_steps"]) == pytest.approx(th["lr_floor"], rel=1e-12)
+    assert sched.lr(th["total_steps"] + 50_000) == pytest.approx(th["lr_floor"], rel=1e-12)
+
+
+def test_the_warm_up_never_starts_at_zero(gates):
+    """`step / warmup` gives `lr(0) = 0`: a no-op first step that still advances Adam's counter, so
+    the bias correction spends the run correcting for a step that did nothing."""
+    sched = _main_schedule(gates)
+    assert sched.lr(0) > 0
+    assert sched.lr(0) == pytest.approx(sched.peak / 2000, rel=1e-12)
+
+
+def test_the_schedule_rises_then_falls_monotonically(gates):
+    sched = _main_schedule(gates)
+    warm = [sched.lr(s) for s in range(0, 2000, 97)]
+    assert warm == sorted(warm)
+    tail = [sched.lr(s) for s in range(2000, sched.total_steps, 4001)]
+    assert tail == sorted(tail, reverse=True)
+
+
+def test_a_warmup_longer_than_the_run_is_refused():
+    with pytest.raises(ValueError, match="shorter than the run"):
+        LrSchedule(peak=3e-4, floor=3e-5, warmup_steps=2000, total_steps=1000)
+
+
+def test_the_lr_is_a_function_of_the_step_and_needs_no_state(tmp_path):
+    """Ordering rule 4. There is no scheduler in the checkpoint because there is no scheduler."""
+    cfg = _tiny_cfg()
+    tr = _trainer(cfg)
+    tr.fit(3)
+    stem = tr.save(tmp_path)
+    meta = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert "scheduler" not in json.dumps(meta).lower(), (
+        "a scheduler in the checkpoint is a scheduler that can be restored wrong; the LR is `lr(step)`")
+    assert meta["lr"] == pytest.approx(cfg.schedule().lr(3))
+
+
+# ══ the step counts, and the supersession ════════════════════════════════════════════════════════
+def test_the_pre_registered_step_counts_re_derive_from_182250(gates):
+    """The RULE is what was pre-registered: `ceil(examples / 64)`, 100 epochs. Check it reproduces
+    both published values before using it on a different corpus."""
+    th = gates["S11"]["thresholds"]
+    assert L.SPEC_EXAMPLES == 182_250
+    assert steps_per_epoch(L.SPEC_EXAMPLES, L.EFFECTIVE_BATCH) == th["steps_per_epoch"] == 2848
+    assert total_steps(L.SPEC_EXAMPLES) == th["total_steps"] == 284_800
+
+
+def test_the_shipped_corpus_supersedes_both_keys(gates):
+    """The DISCLOSED supersession: `corpus_v2` is 192,836, so 2,848 -> 3,014 and 284,800 -> 301,400.
+
+    The shipped count is read out of the committed S8b report rather than trusted to the constant in
+    `loop.py`, so the disclosure cannot rot into a comment that used to be true. `gates.toml` is
+    deliberately NOT edited — the pre-registered pair stays as the record of what was predicted, and
+    this test is the record of what it became.
+    """
+    report = json.loads(S8B_REPORT.read_text(encoding="utf-8"))
+    figures = {m["key"]: m["measured"] for m in report["measurements"]}
+    assert L.CORPUS_V2_EXAMPLES == figures["shard.n_examples"] == 192_836
+    assert L.CORPUS_V2_ID == figures["shard.corpus_id"] == "9831f3a0501bc66a"
+
+    assert L.STEPS_PER_EPOCH_V2 == steps_per_epoch(192_836, 64) == 3014
+    assert L.TOTAL_STEPS_V2 == 301_400
+    th = gates["S11"]["thresholds"]
+    assert th["steps_per_epoch"] != L.STEPS_PER_EPOCH_V2, "the supersession must be real, not equal"
+    assert th["total_steps"] != L.TOTAL_STEPS_V2
+
+
+def test_steps_per_epoch_rounds_up_because_a_short_last_step_is_still_a_step():
+    """`n // batch` would drop up to 63 examples an epoch, 6,300 over the run, chosen by nothing."""
+    assert steps_per_epoch(64, 64) == 1
+    assert steps_per_epoch(65, 64) == 2
+    assert steps_per_epoch(127, 64) == 2
+    with pytest.raises(ValueError):
+        steps_per_epoch(0, 64)
+
+
+def test_the_step_counts_depend_only_on_the_effective_batch():
+    """P4 re-measures the micro-batch at the 5,248-token geometry; §8.1's 16x4 and §8.2's 32x2 are
+    the same run, and the derivation has to say so."""
+    assert _tiny_cfg(micro_batch=16, accum_steps=4).effective_batch == 64
+    a = TrainConfig(n_examples=192_836, micro_batch=16, accum_steps=4)
+    b = TrainConfig(n_examples=192_836, micro_batch=32, accum_steps=2)
+    assert a.steps_per_epoch == b.steps_per_epoch == 3014
+    assert a.total_steps == b.total_steps == 301_400
+
+
+# ══ the epoch stream ═════════════════════════════════════════════════════════════════════════════
+def test_indices_before_set_epoch_are_refused():
+    """Ordering rule 1. The classic sampler bug is not a wrong order — it is the SAME order every
+    epoch, which looks like a healthy run with a suspiciously good training loss."""
+    stream = IndexStream(10)
+    with pytest.raises(EpochNotSet):
+        stream.take(4)
+    with pytest.raises(EpochNotSet):
+        _ = stream.epoch
+
+
+def test_epoch_37_built_alone_equals_epoch_37_built_after_the_others():
+    """§7.2's data-ceiling argument needs an epoch reproducible from its NUMBER, not from a replay."""
+    alone = IndexStream(64, run_seed=5, epoch=37)
+    walked = IndexStream(64, run_seed=5, epoch=0)
+    for _ in range(37):
+        walked.next_epoch()
+    assert walked.epoch == 37
+    assert walked.index_sha256 == alone.index_sha256
+
+
+def test_consecutive_epochs_are_different_permutations():
+    a = IndexStream(64, run_seed=5, epoch=0)
+    b = IndexStream(64, run_seed=5, epoch=1)
+    assert a.index_sha256 != b.index_sha256
+    assert sorted(a.take(64)) == sorted(b.take(64)) == list(range(64))
+
+
+def test_the_index_digest_hashes_order_and_not_only_membership():
+    assert index_digest([0, 1, 2]) != index_digest([2, 1, 0])
+    assert index_digest([0, 1, 2]) == index_digest([0, 1, 2])
+
+
+def test_a_resume_whose_epoch_composition_moved_is_refused():
+    """Without this check a resume restarts at example 41,000 of a DIFFERENTLY ORDERED epoch — which
+    is worse than restarting the epoch, because it is undetectable."""
+    pos = IndexStream(100, run_seed=1, epoch=2).position()
+    with pytest.raises(DataPositionDrift, match="re-derives"):
+        IndexStream(101, run_seed=1).load_position(pos)        # the corpus was rebuilt
+    with pytest.raises(DataPositionDrift, match="re-derives"):
+        IndexStream(100, run_seed=2).load_position(pos)        # the seed was edited
+
+
+def test_the_cursor_survives_a_position_round_trip():
+    a = IndexStream(64, run_seed=1, epoch=3)
+    a.take(20)
+    b = IndexStream(64, run_seed=1)
+    b.load_position(a.position())
+    assert b.cursor == 20 and b.epoch == 3
+    assert b.take(10) == a.take(10)
+
+
+def test_the_realised_step_count_per_epoch_equals_the_closed_form():
+    """An optimizer step never straddles two epochs, so the loop's behaviour and `ceil(n/batch)` are
+    the same number — including the short last step, which carries fewer micro-batches."""
+    cfg = _tiny_cfg(n_examples=10, micro_batch=2, accum_steps=3, epochs=2, warmup_steps=1)
+    assert cfg.steps_per_epoch == 2                             # ceil(10 / 6)
+    tr = _trainer(cfg)
+    outs = tr.fit(4)
+    assert [o.epoch for o in outs] == [0, 0, 1, 1]
+    assert [o.n_examples for o in outs] == [6, 4, 6, 4]
+    assert [o.micro_batches for o in outs] == [3, 2, 3, 2]
+
+
+# ══ the objective's contract ═════════════════════════════════════════════════════════════════════
+def test_a_micro_batch_with_no_masked_position_is_refused():
+    """Dividing by a zero denominator puts a NaN in the accumulated gradient; such a micro-batch
+    must not be yielded at all."""
+    with pytest.raises(ValueError, match="denom must be positive"):
+        MicroLoss(loss_sum=torch.tensor(0.0), denom=0.0, n_masked=0).check()
+
+
+def test_a_non_scalar_loss_is_refused():
+    with pytest.raises(ValueError, match="0-dim"):
+        MicroLoss(loss_sum=torch.zeros(3), denom=1.0, n_masked=3).check()
+
+
+@pytest.mark.parametrize("t,want", [(0.0, 0), (0.0999, 0), (0.1, 1), (0.55, 5), (0.999, 9),
+                                    (1.0, 9)])
+def test_t_bucket_edges(t, want):
+    """Bucket 0 is `t < 0.1`, where `1/t` weights hardest and R8 is read."""
+    assert t_bucket(t) == want
+
+
+def test_an_unsampled_t_bucket_is_none_and_never_zero():
+    """A `0.0` there paints a LOW loss into the bucket R8 is read from. `metrics.StepRow` stores it
+    as SQL NULL for the same reason."""
+    losses = torch.tensor([1.0, 2.0])
+    ml = MicroLoss.from_positions(losses, t=torch.tensor([0.05, 0.05]))
+    acc = Accumulator()
+    acc.add(ml, n_examples=2)
+    by_t = acc.loss_by_t()
+    assert by_t[0] == pytest.approx(1.5)
+    assert all(v is None for v in by_t[1:])
+
+
+# ══ the accumulation rule — the gate ═════════════════════════════════════════════════════════════
+def _accumulate(model: nn.Module, splits: list[int], *, broken: bool) -> torch.Tensor:
+    """Gradient of the whole batch, accumulated over micro-batches with the given masked counts.
+
+    `broken` is `loss / accum_steps` — the mean-of-means implementation the gate exists to exclude.
+    """
+    model.zero_grad(set_to_none=True)
+    denom = 0.0
+    for i, n_masked in enumerate(splits):
+        ml = _linear_loss(model, (_rows(n_masked, seed=i), n_masked))
+        (ml.loss_sum / (ml.denom * len(splits)) if broken else ml.loss_sum).backward()
+        denom += ml.denom
+    grad = _flat_grad(model)
+    return grad if broken else grad / denom
+
+
+def _one_batch(model: nn.Module, splits: list[int]) -> torch.Tensor:
+    """The same examples in ONE batch — the reference the accumulation must reproduce."""
+    model.zero_grad(set_to_none=True)
+    rows = torch.cat([_rows(n, seed=i) for i, n in enumerate(splits)])
+    ml = _linear_loss(model, (rows, rows.shape[0]))
+    (ml.loss_sum / ml.denom).backward()
+    return _flat_grad(model)
+
+
+def test_accumulation_with_unequal_masked_counts_matches_one_batch(gates):
+    """`[S11].accum_rel_l2_max_fp32` at the counts the gate names: 10 against 90."""
+    tol = gates["S11"]["thresholds"]["accum_rel_l2_max_fp32"]
+    model = _linear()
+    got = _rel_l2(_accumulate(model, [10, 90], broken=False), _one_batch(model, [10, 90]))
+    assert got <= tol, f"accumulated gradient differs by {got:.3e} > {tol}"
+
+
+def test_the_broken_implementation_passes_at_equal_counts_and_fails_at_10_vs_90(gates):
+    """The justification for the threshold, kept beside it.
+
+    `loss / accum_steps` is a MEAN OF MEANS: exact when the micro-batches carry equal denominators
+    and off by O(1) when they do not. An equal-count test is therefore worse than no test — it is
+    green. Under §6's `1/t` weighting the same defect silently reweights the corpus toward whichever
+    micro-batches drew large `t`.
+    """
+    tol = gates["S11"]["thresholds"]["accum_rel_l2_max_fp32"]
+    model = _linear()
+    equal = _rel_l2(_accumulate(model, [50, 50], broken=True), _one_batch(model, [50, 50]))
+    unequal = _rel_l2(_accumulate(model, [10, 90], broken=True), _one_batch(model, [10, 90]))
+    assert equal <= tol, "the broken version is expected to be exact at equal counts"
+    assert unequal > 100 * tol, (
+        f"the broken version measured {unequal:.3e} at 10 vs 90; if this is now small, the gate has "
+        "stopped discriminating and needs re-deriving rather than the assertion relaxing")
+
+
+@pytest.mark.cpu_int
+def test_accumulation_at_the_gate_with_the_real_model(gates):
+    """The same gate against `scmd.model.Scmd` and a `1/t`-weighted masked cross-entropy.
+
+    One batch of 64 examples, 100 masked positions, split 10 / 90 across two micro-batches of 32 —
+    `[S11]`'s wording, at the architecture it will run on. The tiny-linear version above isolates
+    the arithmetic; this one says the arithmetic survives contact with a model whose gradient flows
+    through an encoder, a pointer head and a tied output projection.
+    """
+    tol = gates["S11"]["thresholds"]["accum_rel_l2_max_fp32"]
+    torch.manual_seed(0)
+    model = build("perm")
+    batch = _model_batch(model, tuple(range(64)))
+    mask = torch.zeros(64, model.cfg.ly, dtype=torch.bool)
+    mask[:32].reshape(-1)[:10] = True                            # 10 masked in the first half
+    mask[32:].reshape(-1)[:90] = True                            # 90 in the second
+    assert int(mask[:32].sum()) == 10 and int(mask[32:].sum()) == 90
+
+    def grads(slices: list[slice]) -> torch.Tensor:
+        model.zero_grad(set_to_none=True)
+        denom = 0.0
+        for sl in slices:
+            ml = _model_loss(model, {k: v[sl] for k, v in batch.items()}, mask[sl])
+            ml.loss_sum.backward()
+            denom += ml.denom
+        return _flat_grad(model) / denom
+
+    accumulated = grads([slice(0, 32), slice(32, 64)])
+    one_batch = grads([slice(0, 64)])
+    got = _rel_l2(accumulated, one_batch)
+    assert got <= tol, f"accumulated gradient differs by {got:.3e} > {tol}"
+
+
+# ══ clipping ═════════════════════════════════════════════════════════════════════════════════════
+def _with_grads(scale: float) -> nn.Module:
+    model = _linear()
+    model.weight.grad = torch.full_like(model.weight, scale)
+    return model
+
+
+def test_clip_is_exact_above_the_threshold():
+    """The scale is `max_norm / preclip` with no epsilon, so the resulting norm IS `max_norm` —
+    which is also what `metrics.StepRow`'s `postclip == min(preclip, clip)` check needs."""
+    model = _with_grads(1.0)
+    before = grad_global_norm(model.parameters())
+    res = clip_grads_(model.parameters(), 1.0)
+    assert res.clipped and res.preclip == pytest.approx(before)
+    assert res.postclip == 1.0
+    assert grad_global_norm(model.parameters()) == pytest.approx(1.0, rel=1e-6)
+    assert res.postclip == pytest.approx(min(res.preclip, 1.0))
+
+
+def test_clip_below_the_threshold_is_a_bitwise_no_op():
+    """SKIPPED, not multiplied by 1.0: `torch.equal` then holds by construction rather than by an
+    appeal to a floating-point identity, and 145M parameters are not walked at the ~99% of steps
+    that do not clip."""
+    model = _with_grads(1e-3)
+    before = model.weight.grad.clone()
+    res = clip_grads_(model.parameters(), 1.0)
+    assert not res.clipped
+    assert res.preclip == res.postclip
+    assert torch.equal(model.weight.grad, before)
+
+
+def test_a_non_finite_gradient_norm_does_not_clip():
+    model = _with_grads(1.0)
+    model.weight.grad[0, 0] = float("inf")
+    res = clip_grads_(model.parameters(), 1.0)
+    assert not res.clipped and math.isinf(res.preclip)
+
+
+def test_the_clip_sees_the_accumulated_gradient_not_a_micro_batch(monkeypatch):
+    """Ordering rule 2. Clipping a micro-batch clips a quantity that is not the update."""
+    cfg = _tiny_cfg(micro_batch=2, accum_steps=4, clip_norm=1e9)
+    tr = _trainer(cfg)
+    out = tr.run_step()
+    assert out.micro_batches == 4
+
+    # The same four micro-batches accumulated by hand, normalised once, and measured.
+    model2 = _linear()
+    model2.load_state_dict(_linear().state_dict())
+    stream = IndexStream(cfg.n_examples, run_seed=cfg.seed, epoch=0)
+    denom = 0.0
+    for _ in range(4):
+        idx = stream.take(cfg.micro_batch)
+        ml = _linear_loss(model2, _make_batch(idx))
+        ml.loss_sum.backward()
+        denom += ml.denom
+    with torch.no_grad():
+        for p in model2.parameters():
+            p.grad.mul_(1.0 / denom)
+    assert out.grad_norm_preclip == pytest.approx(grad_global_norm(model2.parameters()), rel=1e-6)
+
+
+# ══ the loop's orderings ═════════════════════════════════════════════════════════════════════════
+def _make_batch(indices):
+    """A batch that is a pure function of the indices, so a wrong cursor is a wrong loss."""
+    n = len(indices)
+    g = torch.Generator().manual_seed(1000 + sum(i * i for i in indices))
+    return torch.randn(n, 6, generator=g), n
+
+
+def _trainer(cfg: TrainConfig, **kw) -> Trainer:
+    return Trainer(model=_linear(), cfg=cfg, loss_fn=_linear_loss, make_batch=_make_batch, **kw)
+
+
+def test_the_ema_advances_once_per_optimizer_step_not_per_micro_batch():
+    """Ordering rule 3. At `accum = 4` a per-micro-batch EMA runs 4x fast, shortening its horizon
+    from 1,000 steps to 250 with nothing anywhere looking wrong."""
+    tr = _trainer(_tiny_cfg(accum_steps=4))
+    tr.fit(3)
+    assert tr.step == 3
+    assert tr.ema.n_updates == 3
+
+
+def test_a_non_finite_loss_aborts_the_step_without_updating():
+    """`[S12]`'s criterion, implemented here: no parameters, no moments, no EMA, no step counter.
+
+    A NaN that reaches `opt.step()` propagates into Adam's second moment and poisons every
+    subsequent step, so the run would not recover even once the offending batch was past.
+    """
+    cfg = _tiny_cfg()
+    tr = _trainer(cfg)
+    tr.fit(1)
+    before = [p.detach().clone() for p in tr.model.parameters()]
+    ema_before = {k: v.clone() for k, v in tr.ema.shadow.items()}
+
+    def poisoned(model, batch):
+        ml = _linear_loss(model, batch)
+        return MicroLoss(loss_sum=ml.loss_sum * float("nan"), denom=ml.denom,
+                         n_masked=ml.n_masked)
+
+    tr.loss_fn = poisoned
+    out = tr.run_step()
+    assert out.skipped and "non-finite" in out.reason
+    assert tr.step == 1 and tr.ema.n_updates == 1 and tr.n_skipped == 1
+    for p, was in zip(tr.model.parameters(), before):
+        assert torch.equal(p.detach(), was)
+        assert p.grad is None, "the poisoned gradients must be dropped, not carried into the next step"
+    for k, v in tr.ema.shadow.items():
+        assert torch.equal(v, ema_before[k])
+
+
+def test_a_run_of_non_finite_steps_raises_rather_than_spinning():
+    tr = _trainer(_tiny_cfg(max_nonfinite_streak=3))
+    tr.loss_fn = lambda model, batch: MicroLoss(loss_sum=torch.tensor(float("nan")), denom=1.0,
+                                                n_masked=1)
+    with pytest.raises(TrainingDiverged, match="consecutive non-finite"):
+        tr.fit(10)
+
+
+def test_the_cursor_is_not_rewound_by_a_skipped_step():
+    """Re-feeding the batch that just produced a NaN produces the same NaN forever."""
+    tr = _trainer(_tiny_cfg())
+    tr.loss_fn = lambda model, batch: MicroLoss(loss_sum=torch.tensor(float("inf")), denom=1.0,
+                                                n_masked=1)
+    tr.run_step()
+    assert tr.stream.cursor == tr.cfg.micro_batch
+
+
+# ══ §8.1's optimizer, and its recorded deviation ═════════════════════════════════════════════════
+def test_weight_decay_excludes_norms_biases_and_embeddings():
+    """§8.1 says `wd = 0.1` and says nothing about WHICH parameters — the omission the plan pins.
+
+    Membership is decided by module type and tensor rank, never by name: a substring list would miss
+    `pos_dec.weight` (an embedding whose name says neither `norm` nor `bias`) and catch a weight
+    matrix whose name happens to contain one.
+    """
+    model = build("perm")
+    groups = {g["scmd_group"]: {id(p) for p in g["params"]}
+              for g in param_groups(model, weight_decay=0.1)}
+    named = dict(model.named_parameters())
+
+    for name, p in named.items():
+        if p.dim() < 2:
+            assert id(p) in groups["no_decay"], f"{name} is rank {p.dim()} and must not be decayed"
+    for mod_name, mod in model.named_modules():
+        if isinstance(mod, (nn.Embedding, nn.LayerNorm)):
+            for p in mod.parameters(recurse=False):
+                assert id(p) in groups["no_decay"], f"{mod_name} is a {type(mod).__name__}"
+
+    # The consequence worth stating: the vocab head is TIED to the token embedding, so excluding
+    # embeddings leaves the output projection undecayed too. That is a choice, not an oversight.
+    assert id(named["encoder.emb.weight"]) in groups["no_decay"]
+    assert groups["decay"], "the decay group must not be empty — every matrix would be exempt"
+
+
+def test_the_optimizer_is_adamw_with_8_1s_betas_and_eps():
+    cfg = _tiny_cfg()
+    opt = build_optimizer(_linear(), cfg, fused=False)
+    assert isinstance(opt, torch.optim.AdamW)
+    assert opt.param_groups[0]["betas"] == (0.9, 0.95)
+    assert opt.param_groups[0]["eps"] == 1e-8
+
+
+# ══ resume ═══════════════════════════════════════════════════════════════════════════════════════
+def test_a_config_drift_resume_is_a_hard_error_with_a_diff(tmp_path):
+    """`[S11]`'s last exit criterion. A warning in a log nobody reads is how one loss curve comes to
+    describe two experiments."""
+    cfg = _tiny_cfg(micro_batch=2)
+    tr = _trainer(cfg)
+    tr.fit(2)
+    stem = tr.save(tmp_path)
+
+    drifted = _trainer(_tiny_cfg(micro_batch=4))
+    with pytest.raises(C.ConfigDrift) as exc:
+        drifted.resume(stem)
+    assert "micro_batch: 2 -> 4" in str(exc.value)
+    assert "derived.effective_batch: 4 -> 8" in str(exc.value), (
+        "the derived counts are in the config on purpose: a change to the derivation must show as "
+        "drift too")
+    assert drifted.step == 0, "a refused resume must leave the trainer untouched, not half-loaded"
+
+
+def test_an_in_process_resume_restores_step_cursor_ema_and_lr(tmp_path):
+    """The cheap half of the resume criterion. The expensive half — a real process boundary — is
+    `test_resume_is_bitwise_across_a_new_process`, and it exists because THIS test passes even when
+    the RNG is not restored at all."""
+    cfg = _tiny_cfg()
+    tr = _trainer(cfg)
+    tr.fit(5)
+    stem = tr.save(tmp_path)
+    want = tr.state_summary()
+
+    fresh = _trainer(cfg)
+    meta = fresh.resume(stem)
+    assert meta.step == 5
+    assert fresh.state_summary() == want
+    assert fresh.lr == pytest.approx(cfg.schedule().lr(5))
+
+
+# ══ the real thing: a new interpreter ════════════════════════════════════════════════════════════
+def _run(script: Path, out: Path, steps: int, *, device: str = "cpu", resume: str = "",
+         tier: str = "perm") -> None:
+    env = {**os.environ, "PYTHONPATH": str(REPO), "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+    argv = [sys.executable, str(script), "--out", str(out), "--steps", str(steps),
+            "--device", device, "--tier", tier]
+    if resume:
+        argv += ["--resume", resume]
+    proc = subprocess.run(argv, cwd=str(REPO), env=env, capture_output=True, text=True, timeout=1800)
+    assert proc.returncode == 0, f"{argv}\n{proc.stdout[-3000:]}\n{proc.stderr[-3000:]}"
+
+
+def _assert_bitwise(a: Path, b: Path) -> None:
+    """`[S11]`'s exit criterion, field by field. `torch.equal`, never `allclose`.
+
+    The checkpoint is the comparison surface because anything it fails to carry cannot silently pass
+    here — a resume that dropped the EMA or the cursor would show up as a missing key, not as an
+    agreement.
+    """
+    left, right = C.load(a), C.load(b)
+    assert set(left.tensors) == set(right.tensors)
+    differing = [k for k, v in left.tensors.items() if not torch.equal(v, right.tensors[k])]
+    assert not differing, (
+        f"{len(differing)} of {len(left.tensors)} tensors differ, first {differing[:6]}. A resumed "
+        "run that is CLOSE is a run that will diverge over the remaining 300,000 steps.")
+
+    lm, rm = left.meta, right.meta
+    assert (lm.step, rm.step) == (40, 40) or lm.step == rm.step
+    assert lm.lr == rm.lr, "the LR is a closed form of the step; a difference means the step moved"
+    assert lm.ema_n_updates == rm.ema_n_updates
+    assert lm.data_position.as_dict() == rm.data_position.as_dict(), "dataloader cursor / epoch index"
+    assert lm.rng.torch_cpu == rm.rng.torch_cpu, (
+        "the torch RNG stream diverged: the resumed run drew different masks, which is exactly the "
+        "failure an in-process resume cannot see")
+    assert lm.rng.python == rm.rng.python
+    assert lm.rng.torch_cuda == rm.rng.torch_cuda
+    assert lm.opt_scalars == rm.opt_scalars
+
+
+@pytest.mark.cpu_int
+def test_resume_is_bitwise_across_a_new_process(tmp_path):
+    """40 steps, against 20 + checkpoint + A NEW INTERPRETER + 20. `[S11].resume_bitwise`.
+
+    Three subprocesses, not three objects: half the state that breaks a resume lives in
+    interpreter-global RNG, and an object re-instantiated in the same process inherits it. The
+    objective the script trains under draws its masks from the global torch stream on purpose, so an
+    unrestored RNG diverges the loss instead of hiding in a field nobody compared.
+    """
+    script = tmp_path / "run_loop.py"
+    script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+    straight, split = tmp_path / "straight", tmp_path / "split"
+
+    _run(script, straight, 40)
+    _run(script, split, 20)
+    _run(script, split, 20, resume=str(C.stem_for(split, 20)))
+
+    _assert_bitwise(C.stem_for(straight, 40), C.stem_for(split, 40))
+
+
+@pytest.mark.gpu
+def test_accumulation_in_bf16_on_the_card(gates):
+    """`[S11].accum_rel_l2_max_bf16` — the same gate at the dtype §8.1 actually trains in.
+
+    bf16 has 8 mantissa bits, so exactness is not on offer and the bound is 2e-2 rather than 1e-5.
+    That makes the relative L2 alone a weak statement, which is why `gates.md` asks for the COSINE
+    beside it: a gradient that is 1% shorter and one that is 1% rotated are different failures, and
+    only the second changes what the optimizer does. Both are asserted.
+    """
+    th = gates["S11"]["thresholds"]
+    torch.manual_seed(0)
+    model = build("perm").cuda()
+    batch = _model_batch(model, tuple(range(64)), device="cuda")
+    mask = torch.zeros(64, model.cfg.ly, dtype=torch.bool, device="cuda")
+    mask[:32].reshape(-1)[:10] = True
+    mask[32:].reshape(-1)[:90] = True
+
+    def grads(slices):
+        model.zero_grad(set_to_none=True)
+        denom = 0.0
+        for sl in slices:
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                ml = _model_loss(model, {k: v[sl] for k, v in batch.items()}, mask[sl])
+            ml.loss_sum.backward()
+            denom += ml.denom
+        return _flat_grad(model) / denom
+
+    accumulated, one_batch = grads([slice(0, 32), slice(32, 64)]), grads([slice(0, 64)])
+    rel = _rel_l2(accumulated, one_batch)
+    cos = float(F.cosine_similarity(accumulated[None], one_batch[None]))
+    assert rel <= th["accum_rel_l2_max_bf16"], f"bf16 accumulation differs by {rel:.3e}"
+    assert cos > 0.9999, f"the accumulated gradient is rotated: cosine {cos:.6f}"
+
+
+@pytest.mark.gpu
+def test_resume_is_bitwise_across_a_new_process_on_the_card(tmp_path):
+    """The same claim with the CUDA RNG in play — the stream an unrestored `torch.cuda` state moves.
+
+    Fewer steps than the CPU arm: the property is about what crosses the boundary, and it either
+    crosses at step 10 or it does not cross at all.
+    """
+    script = tmp_path / "run_loop.py"
+    script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+    straight, split = tmp_path / "straight", tmp_path / "split"
+
+    _run(script, straight, 10, device="cuda")
+    _run(script, split, 5, device="cuda")
+    _run(script, split, 5, device="cuda", resume=str(C.stem_for(split, 5)))
+
+    _assert_bitwise(C.stem_for(straight, 10), C.stem_for(split, 10))
+
+
+@pytest.mark.gpu24
+def test_resume_is_bitwise_at_the_pilot_tier(tmp_path):
+    """The gate card's arm: the same property at the 47.0M-parameter model that will run for 21.5 h.
+
+    `gpu24` because the pilot tier's activations do not fit the laptop's 16 GB part, and because a
+    resume claim made at `perm` scale is a claim about the loop rather than about the run.
+    """
+    script = tmp_path / "run_loop.py"
+    script.write_text(_LOOP_SCRIPT, encoding="utf-8")
+    straight, split = tmp_path / "straight", tmp_path / "split"
+
+    _run(script, straight, 6, device="cuda", tier="pilot")
+    _run(script, split, 3, device="cuda", tier="pilot")
+    _run(script, split, 3, device="cuda", tier="pilot", resume=str(C.stem_for(split, 3)))
+
+    _assert_bitwise(C.stem_for(straight, 6), C.stem_for(split, 6))
+
+
+#: A whole run of the loop in a fresh interpreter. Kept here rather than in `scmd/` because it is a
+#: TEST HARNESS: `run.py` is S12's, owns the DataLoader, the GPU lease and the supervisor, and this
+#: script must stay small enough to read in one screen while being a real use of the public API.
+_LOOP_SCRIPT: Final[str] = '''
+"""One run of `scmd.train.loop`, so that `resume` can be tested across a process boundary."""
+import argparse
+import random
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from scmd.common.schemas import MASK_ID, N_SPECIAL
+from scmd.model.scmd import build
+from scmd.train.loop import MicroLoss, TrainConfig, Trainer
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--out", required=True)
+ap.add_argument("--steps", type=int, required=True)
+ap.add_argument("--device", default="cpu")
+ap.add_argument("--tier", default="perm")
+ap.add_argument("--resume", default="")
+args = ap.parse_args()
+
+# One thread, so a CPU reduction order cannot differ between the two runs; and every global stream
+# seeded explicitly, because numpy's legacy RandomState seeds itself from OS entropy on first use
+# and would otherwise differ between processes for reasons that have nothing to do with resume.
+torch.set_num_threads(1)
+random.seed(0)
+np.random.seed(0)
+torch.manual_seed(0)
+if args.device == "cuda":
+    torch.cuda.manual_seed_all(0)
+    torch.use_deterministic_algorithms(True)
+
+model = build(args.tier).to(args.device)
+cfg = TrainConfig(n_examples=64, micro_batch=2, accum_steps=2, epochs=4, seed=7, warmup_steps=5,
+                  peak_lr=1e-3, floor_lr=1e-4, ema_decay=0.9, tier=args.tier)
+
+
+def make_batch(indices):
+    """Pure function of the indices: a wrong dataloader cursor is then a wrong loss, not a shrug."""
+    g = torch.Generator().manual_seed(1000 + sum(i * i for i in indices))
+    b, c = len(indices), model.cfg
+    lens = torch.randint(max(1, c.lp // 2), c.lp + 1, (b, c.k_max), generator=g)
+    ids = lambda *s: torch.randint(N_SPECIAL, c.vocab_size, s, generator=g)
+    out = {"target": ids(b, c.lt), "target_mask": torch.ones(b, c.lt, dtype=torch.bool),
+           "premise": ids(b, c.k_max, c.lp), "premise_len": lens,
+           "premise_mask": torch.ones(b, c.k_max, dtype=torch.bool), "proof": ids(b, c.ly)}
+    return {k: v.to(args.device) for k, v in out.items()}
+
+
+def loss_fn(model, batch):
+    """§6's masked cross-entropy with `1/t` weighting. The mask is drawn from the GLOBAL torch RNG
+    on purpose: that is the stream a resume has to restore, and the one an in-process test keeps by
+    accident."""
+    c = model.cfg
+    y = batch["proof"]
+    b = y.shape[0]
+    t = torch.rand(b, 1, device=y.device) * 0.998 + 0.001
+    masked = torch.rand(b, c.ly, device=y.device) < t
+    masked[:, 0] = True                                    # every example contributes at least one
+    y_noisy = torch.where(masked, torch.full_like(y, MASK_ID), y)
+    logits = model(batch["target"], batch["premise"], y_noisy, target_mask=batch["target_mask"],
+                   premise_len=batch["premise_len"], premise_mask=batch["premise_mask"])
+    flat = masked.reshape(-1)
+    ce = F.cross_entropy(logits.reshape(-1, c.out_dim)[flat].float(), y.reshape(-1)[flat],
+                         reduction="none")
+    tt = t.expand(b, c.ly).reshape(-1)[flat]
+    return MicroLoss.from_positions(ce, weights=1.0 / tt, t=tt)
+
+
+trainer = Trainer(model=model, cfg=cfg, loss_fn=loss_fn, make_batch=make_batch,
+                  device=args.device)
+if args.resume:
+    trainer.resume(args.resume)
+trainer.fit(args.steps)
+trainer.save(args.out, run_id="s11-resume-probe", host="test")
+print(trainer.state_summary())
+'''
+
+
+# ── the real model, for the cpu-tier accumulation gate ───────────────────────────────────────────
+def _model_batch(model, indices, *, device: str = "cpu"):
+    g = torch.Generator().manual_seed(1000 + sum(i * i for i in indices))
+    from scmd.common.schemas import N_SPECIAL
+    b, c = len(indices), model.cfg
+    def ids(*s):
+        return torch.randint(N_SPECIAL, c.vocab_size, s, generator=g)
+    out = {"target": ids(b, c.lt), "target_mask": torch.ones(b, c.lt, dtype=torch.bool),
+           "premise": ids(b, c.k_max, c.lp),
+           "premise_len": torch.full((b, c.k_max), c.lp, dtype=torch.long),
+           "premise_mask": torch.ones(b, c.k_max, dtype=torch.bool), "proof": ids(b, c.ly)}
+    return {k: v.to(device) for k, v in out.items()}
+
+
+def _model_loss(model, batch, mask) -> MicroLoss:
+    from scmd.common.schemas import MASK_ID
+    c = model.cfg
+    y = batch["proof"]
+    y_noisy = torch.where(mask, torch.full_like(y, MASK_ID), y)
+    logits = model(batch["target"], batch["premise"], y_noisy, target_mask=batch["target_mask"],
+                   premise_len=batch["premise_len"], premise_mask=batch["premise_mask"])
+    flat = mask.reshape(-1)
+    ce = F.cross_entropy(logits.reshape(-1, c.out_dim)[flat].float(), y.reshape(-1)[flat],
+                         reduction="none")
+    return MicroLoss.from_positions(ce)

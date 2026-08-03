@@ -1,0 +1,352 @@
+"""The checkpoint format — the properties that make a resumed run one run.
+
+Four of these are `[S11]` exit criteria and each is asserted on what the code DOES:
+
+  * the `.pt` is tensors-only, so it loads under `weights_only=True` — checked by loading it that
+    way, not by reading the call site;
+  * the meta carries the RNG hex, `data_position` (`epoch_seed` and `sampler_index_sha256`) and
+    `config_resolved` inline — checked by reproducing a random draw from the file alone;
+  * the atomic write survives `kill -9` — checked with a real `SIGKILL` at a real point in the
+    sequence, in a real subprocess, because a mocked filesystem tears the line the test author
+    chose to tear;
+  * a config-drift resume is a hard error WITH A DIFF — checked on the message, since a hard error
+    that does not say what moved sends the reader to the wrong file.
+
+The negative cases are the point of the format. A `.pt` with no `.done`, a `.done` that disagrees
+with the bytes, and a meta from a different save are three different corruptions with three
+different messages, and `latest_valid` has to walk past all of them to the last good checkpoint.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Final
+
+import pytest
+import torch
+from torch import nn
+
+from scmd.train import ckpt as C
+from scmd.train.ckpt import (
+    CorruptCheckpoint,
+    DataPosition,
+    IncompleteCheckpoint,
+    RngSnapshot,
+    config_diff,
+    is_valid,
+    latest_valid,
+    load,
+    require_same_config,
+    save,
+    stem_for,
+    validate,
+)
+from scmd.train.ema import Ema
+
+REPO: Final[Path] = Path(__file__).resolve().parent.parent.parent
+
+CONFIG: Final[dict] = {"micro_batch": 32, "accum_steps": 2, "lr": {"peak": 3e-4, "floor": 3e-5},
+                       "betas": [0.9, 0.95]}
+
+
+def _pieces(seed: int = 0):
+    torch.manual_seed(seed)
+    model = nn.Sequential(nn.Linear(4, 6), nn.LayerNorm(6), nn.Linear(6, 3))
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, betas=(0.9, 0.95))
+    ema = Ema(model, decay=0.99)
+    # Two real steps, so the optimizer state is populated: an optimizer with an EMPTY state
+    # round-trips trivially and would let a broken moment save pass.
+    for _ in range(2):
+        model(torch.randn(5, 4)).pow(2).sum().backward()
+        opt.step()
+        opt.zero_grad(set_to_none=True)
+        ema.update(model)
+    return model, opt, ema
+
+
+def _position(epoch: int = 3) -> DataPosition:
+    return DataPosition(epoch=epoch, epoch_seed=123456789, sampler_index_sha256="ab" * 32,
+                        cursor=640, examples_seen=192_836 * epoch + 640)
+
+
+def _save(tmp: Path, step: int = 20, seed: int = 0, **kw) -> Path:
+    model, opt, ema = _pieces(seed)
+    return save(stem_for(tmp, step), model=model, optimizer=opt, ema=ema, step=step, epoch=3,
+                lr=2.5e-4, data_position=_position(), config_resolved=CONFIG, **kw)
+
+
+# ══ the two halves ═══════════════════════════════════════════════════════════════════════════════
+def test_the_pt_is_tensors_only_and_loads_under_weights_only(tmp_path):
+    """`weights_only=False` on torch >= 2.6 is an arbitrary-code-execution surface per read."""
+    stem = _save(tmp_path)
+    raw = torch.load(stem.with_suffix(".pt"), map_location="cpu", weights_only=True)
+    assert isinstance(raw, dict)
+    offenders = {k: type(v).__name__ for k, v in raw.items() if not isinstance(v, torch.Tensor)}
+    assert not offenders, f"non-tensor entries in the .pt: {offenders}"
+    assert {k.split("/")[0] for k in raw} == {"model", "ema", "opt"}
+
+
+def test_the_meta_carries_rng_data_position_and_the_config_inline(tmp_path):
+    """Reproduction must not need a checkout: the config is IN the file, not a path to one."""
+    stem = _save(tmp_path)
+    meta = json.loads(stem.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    assert meta["config_resolved"] == json.loads(json.dumps(CONFIG))
+    assert meta["data_position"]["epoch_seed"] == 123456789
+    assert meta["data_position"]["sampler_index_sha256"] == "ab" * 32
+    assert meta["data_position"]["cursor"] == 640
+    assert meta["rng"]["torch_cpu"] and meta["rng"]["python"]
+    assert meta["step"] == 20 and meta["epoch"] == 3
+    assert meta["torch_version"] == torch.__version__
+
+
+def test_the_done_marker_is_the_sha256_of_the_pt(tmp_path):
+    stem = _save(tmp_path)
+    from scmd.common.ids import sha256_file
+    assert stem.with_suffix(".done").read_text().strip() == sha256_file(stem.with_suffix(".pt"))
+    assert validate(stem) == sha256_file(stem.with_suffix(".pt"))
+
+
+# ══ the negative cases ═══════════════════════════════════════════════════════════════════════════
+def test_a_pt_without_its_done_marker_is_refused(tmp_path):
+    """A file existing is not a file being complete — the whole reason `.done` is written last."""
+    stem = _save(tmp_path)
+    stem.with_suffix(".done").unlink()
+    assert not is_valid(stem)
+    with pytest.raises(IncompleteCheckpoint, match="marker"):
+        validate(stem)
+
+
+def test_a_truncated_pt_is_caught_by_the_marker(tmp_path):
+    stem = _save(tmp_path)
+    pt = stem.with_suffix(".pt")
+    pt.write_bytes(pt.read_bytes()[: len(pt.read_bytes()) // 2])
+    with pytest.raises(CorruptCheckpoint, match="hashes to"):
+        validate(stem)
+
+
+def test_a_meta_from_a_different_save_is_refused(tmp_path):
+    """The meta carries the `.pt`'s sha, so a mismatched PAIR is detectable — not just a bad file.
+
+    The two saves are seeded differently on purpose: `_pieces` is deterministic, so two saves of the
+    same seed produce byte-identical `.pt` files whose metas are interchangeable, and the test would
+    pass while asserting nothing.
+    """
+    a = _save(tmp_path, step=10, seed=0)
+    b = _save(tmp_path, step=20, seed=1)
+    a.with_suffix(".meta.json").write_bytes(b.with_suffix(".meta.json").read_bytes())
+    with pytest.raises(CorruptCheckpoint, match="different saves"):
+        validate(a)
+
+
+def test_a_newer_schema_is_refused_rather_than_partly_understood(tmp_path):
+    stem = _save(tmp_path)
+    meta = json.loads(stem.with_suffix(".meta.json").read_text())
+    meta["schema"] = C.CKPT_SCHEMA + 1
+    stem.with_suffix(".meta.json").write_text(json.dumps(meta))
+    with pytest.raises(CorruptCheckpoint, match="newer than"):
+        validate(stem)
+
+
+def test_latest_valid_walks_back_past_the_interrupted_write(tmp_path):
+    """The newest stem is the one that was being written when the power went. Answer with the one
+    before it, automatically — nobody should be deleting files by hand at hour 40."""
+    good = _save(tmp_path, step=10)
+    torn = _save(tmp_path, step=20)
+    torn.with_suffix(".done").unlink()
+    assert latest_valid(tmp_path) == good
+
+
+# ══ RNG ══════════════════════════════════════════════════════════════════════════════════════════
+def test_rng_snapshot_reproduces_python_and_torch_draws():
+    """Captured, drawn from, restored, drawn again — the same numbers, or resume is not bitwise."""
+    import random
+
+    snap = RngSnapshot.capture()
+    first = (random.random(), torch.randn(4).tolist())
+    _ = (random.random(), torch.randn(4))                      # move both streams on
+    snap.restore()
+    assert (random.random(), torch.randn(4).tolist()) == first
+
+
+def test_rng_snapshot_reproduces_numpy_draws():
+    """numpy's global MT19937 rides along: `scmd.data.collate` is numpy and the pipeline is one
+    `np.random` call away from being part of the trajectory."""
+    # numpy's presence is a platform fact and not this test's subject — `RngSnapshot` records
+    # `numpy: None` when it is absent, by design, and that path is what the other tests exercise.
+    np = pytest.importorskip("numpy", reason="numpy is a platform fact, not this test's subject")
+    snap = RngSnapshot.capture()
+    assert snap.numpy is not None
+    first = np.random.random(3).tolist()
+    np.random.random(3)
+    snap.restore()
+    assert np.random.random(3).tolist() == first
+
+
+def test_a_cuda_snapshot_is_not_restored_onto_a_different_device_count():
+    """Truncating an N-device state onto one device leaves the rest on an unrelated stream."""
+    snap = RngSnapshot(python=RngSnapshot.capture().python, python_gauss=None,
+                       torch_cpu=RngSnapshot.capture().torch_cpu,
+                       torch_cuda=("00" * 16, "00" * 16, "00" * 16, "00" * 16))
+    with pytest.raises(C.CheckpointError, match="CUDA RNG"):
+        snap.restore()
+
+
+# ══ restore ══════════════════════════════════════════════════════════════════════════════════════
+def test_restore_returns_the_optimizer_moments_bitwise(tmp_path):
+    """`torch.equal`, not `allclose`: a moment that is close continues a different trajectory."""
+    model, opt, ema = _pieces()
+    stem = save(stem_for(tmp_path, 7), model=model, optimizer=opt, ema=ema, step=7, epoch=0,
+                lr=1e-4, data_position=_position(0), config_resolved=CONFIG)
+    want = {i: {k: (v.clone() if isinstance(v, torch.Tensor) else v) for k, v in s.items()}
+            for i, s in opt.state_dict()["state"].items()}
+
+    fresh_model, fresh_opt, fresh_ema = _pieces(seed=1)         # different weights AND moments
+    meta = C.restore(load(stem), model=fresh_model, optimizer=fresh_opt, ema=fresh_ema)
+
+    assert meta.step == 7
+    for name, p in model.named_parameters():
+        assert torch.equal(dict(fresh_model.named_parameters())[name], p)
+    got = fresh_opt.state_dict()["state"]
+    assert set(got) == set(want)
+    for i, entries in want.items():
+        for k, v in entries.items():
+            if isinstance(v, torch.Tensor):
+                assert torch.equal(got[i][k], v), f"optimizer state {i}/{k} is not bitwise equal"
+            else:
+                assert got[i][k] == v
+    for k, v in ema.shadow.items():
+        assert torch.equal(fresh_ema.shadow[k], v)
+    assert fresh_ema.n_updates == ema.n_updates
+
+
+def test_restore_refuses_a_model_the_checkpoint_is_not_of(tmp_path):
+    stem = _save(tmp_path)
+    with pytest.raises(RuntimeError, match="state_dict"):
+        C.restore(load(stem), model=nn.Sequential(nn.Linear(4, 6)))
+
+
+def test_betas_survive_the_json_round_trip_as_a_tuple(tmp_path):
+    """JSON has no tuples, and a `param_groups` entry that changes type across a resume surfaces
+    three modules away from where it happened."""
+    stem = _save(tmp_path)
+    model, opt, _ = _pieces(seed=2)
+    C.restore(load(stem), model=model, optimizer=opt)
+    assert opt.param_groups[0]["betas"] == (0.9, 0.95)
+
+
+# ══ config drift ═════════════════════════════════════════════════════════════════════════════════
+def test_config_drift_is_a_hard_error_that_names_the_field():
+    old = {"micro_batch": 32, "lr": {"peak": 3e-4}}
+    new = {"micro_batch": 16, "lr": {"peak": 3e-4}}
+    with pytest.raises(C.ConfigDrift) as exc:
+        require_same_config(old, new)
+    assert "micro_batch: 32 -> 16" in str(exc.value)
+    assert "lr.peak" not in str(exc.value), "unchanged keys must not be in the diff"
+
+
+def test_config_drift_reports_added_and_removed_keys():
+    lines = config_diff({"a": 1}, {"b": 2})
+    assert any("a: 1 -> '<absent>'" in ln for ln in lines)
+    assert any("b: '<absent>' -> 2" in ln for ln in lines)
+
+
+def test_an_identical_config_round_tripped_through_json_does_not_drift(tmp_path):
+    """The tuple/list asymmetry would otherwise make every resume a false positive."""
+    stem = _save(tmp_path)
+    meta = load(stem).meta
+    require_same_config(meta.config_resolved, CONFIG)
+
+
+# ══ retention ════════════════════════════════════════════════════════════════════════════════════
+def test_prune_keeps_the_last_n_and_any_pinned_step(tmp_path):
+    """§9 wants the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the AR
+    arm — and the best epoch is not known until it has been passed."""
+    for step in (10, 20, 30, 40):
+        _save(tmp_path, step=step)
+    gone = C.prune(tmp_path, keep_last=2, keep_steps=(10,))
+    assert [s.name for s in gone] == ["step_00000020"]
+    assert [s.name for s in C.list_checkpoints(tmp_path)] == [
+        "step_00000010", "step_00000030", "step_00000040"]
+    for suffix in (".pt", ".meta.json", ".done"):
+        assert not (tmp_path / f"step_00000020{suffix}").exists()
+
+
+# ══ the write order ══════════════════════════════════════════════════════════════════════════════
+def test_the_directory_is_fsynced_before_the_done_marker_is_written(tmp_path, monkeypatch):
+    """`os.replace` is atomic for readers; the directory ENTRY still lives in the page cache.
+
+    Skipping the directory fsync survives every test that does not cut the power, which is exactly
+    why the order is asserted here rather than trusted to the comment beside it.
+    """
+    seen: list[str] = []
+    real = C._fsync_dir
+    monkeypatch.setattr(C, "_fsync_dir", lambda d: (seen.append("fsync_dir"), real(d))[1])
+    stem = stem_for(tmp_path, 5)
+    model, opt, ema = _pieces()
+
+    def hook(phase: str) -> None:
+        seen.append(phase)
+        if phase == "before_done":
+            assert stem.with_suffix(".pt").exists(), "the tensors must land before the marker"
+            assert not stem.with_suffix(".done").exists()
+
+    save(stem, model=model, optimizer=opt, ema=ema, step=5, epoch=0, lr=1e-4,
+         data_position=_position(0), config_resolved=CONFIG, _fault_hook=hook)
+    assert seen.index("fsync_dir") < seen.index("before_done")
+    assert seen.index("after_pt_fsync") < seen.index("after_replace") < seen.index("after_done")
+
+
+@pytest.mark.cpu_int
+@pytest.mark.parametrize("phase,expect_pt", [("after_pt_fsync", False), ("after_replace", True)])
+def test_an_atomic_write_survives_kill_9(tmp_path, phase, expect_pt):
+    """A real `SIGKILL` at a real point. Two points, because they fail differently.
+
+    Killed before `os.replace`, the final `.pt` never appears at all. Killed after it, the `.pt` is
+    there and even complete — and it is still not a checkpoint, because nothing vouches for it. Both
+    must leave the PREVIOUS checkpoint as `latest_valid`, which is the property a resume depends on.
+    """
+    script = tmp_path / "kill_at.py"
+    script.write_text(_KILL_SCRIPT, encoding="utf-8")
+    _save(tmp_path, step=10)                                    # the good one to fall back to
+
+    # PYTHONPATH rather than `cwd`: a script run by path puts the SCRIPT's directory on `sys.path`,
+    # not the working directory, so `cwd=REPO` alone leaves `scmd` unimportable.
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    proc = subprocess.run([sys.executable, str(script), str(tmp_path), phase],
+                          cwd=str(REPO), env=env, capture_output=True, text=True, timeout=180)
+    assert proc.returncode == -9, f"expected SIGKILL, got {proc.returncode}: {proc.stderr[-2000:]}"
+
+    torn = stem_for(tmp_path, 20)
+    assert torn.with_suffix(".pt").exists() is expect_pt
+    assert not torn.with_suffix(".done").exists()
+    assert not is_valid(torn)
+    assert latest_valid(tmp_path) == stem_for(tmp_path, 10)
+
+
+#: Run in a fresh interpreter so the kill is a real process death, not an exception someone caught.
+_KILL_SCRIPT: Final[str] = '''
+import os, signal, sys
+import torch
+from torch import nn
+from scmd.train.ckpt import DataPosition, save, stem_for
+from scmd.train.ema import Ema
+
+out, phase = sys.argv[1], sys.argv[2]
+model = nn.Sequential(nn.Linear(4, 6), nn.LayerNorm(6), nn.Linear(6, 3))
+opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+model(torch.randn(5, 4)).pow(2).sum().backward()
+opt.step()
+
+def hook(seen):
+    if seen == phase:
+        os.kill(os.getpid(), signal.SIGKILL)
+
+save(stem_for(out, 20), model=model, optimizer=opt, ema=Ema(model), step=20, epoch=3, lr=1e-4,
+     data_position=DataPosition(epoch=3, epoch_seed=1, sampler_index_sha256="cd" * 32),
+     config_resolved={"k": 1}, _fault_hook=hook)
+raise SystemExit("the fault hook did not fire at " + phase)
+'''
