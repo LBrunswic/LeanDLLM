@@ -1,0 +1,54 @@
+[
+  {
+    "blocks": [
+      "S15"
+    ],
+    "fix": "Run `python -m scmd.eval.cli s15-gate --with-lean` (or `python -m scmd.eval.cli oracle --n 200`) on a host with the pinned REPL and enough RAM for a 200-target `SessionCycler` pass. The implementation is complete and committed: `scmd.eval.gate.run_oracle` drives `scmd.eval.harness.gold_oracle`, which is `dep_occurrences -> gold_labels -> render_proof(base_names=REAL names) -> scmd.lean.verify.verify` in the target's true prefix environment, and `tests/integration/test_int_eval_oracle.py` is written and left UNRUN. The `cpu` half is already measured and green: `eval.oracle_render_exact_frac = 1.0` over all 200 committed triples at ms16k, so if the Lean pass comes back below 1.000 the loss is in the elaborator or in the dependency sets and NOT in M4's label machinery — which is the distinction S3's oracle cannot make. No cheaper instrument exists and none was substituted: `verify.py` stage 1 may only fail to reject, never wrongly reject, so a stage-1-only oracle would score 1.000 against a verifier that accepts everything. `s15_measurements` therefore emits no row at all rather than a placeholder, and the stage renders INCOMPLETE.",
+    "id": "GAP-M7-001",
+    "severity": "high",
+    "state": "open-not-measured-at-S15",
+    "summary": "`eval.gold_oracle_pass1` and `eval.corrupted_gold_pass1` are NOT MEASURED. Both need a live REPL, and S15 was built on the laptop `hyperlolipop` while node1 was down with a hardware fault — a 200-target pass needs the pinned toolchain plus headroom the 45 GB dev host does not have alongside the rest of the suite. `[S15]`'s `do_not_proceed_if` is the gold-proof oracle being below 1.000, so this gap is the stage's own stop condition sitting unevaluated: every pass@k number produced before it is taken measures the harness as much as the model, and nothing downstream of R4 may be read until it is."
+  },
+  {
+    "blocks": [
+      "S15"
+    ],
+    "fix": "Implement against `scmd.lean.pool.ReplPool` on node1 and take the figure there. `scmd.eval.gate.verify_throughput` RAISES `NotImplementedError` rather than approximating: a per-session rate multiplied by 16 is not a pool measurement, and `verify_per_s_min = 8.0` was pre-registered as a re-measurement precisely because the carried-forward 1-5 s/check estimate turned out to be wrong. Two things the measurement must respect, both already recorded elsewhere: the pool caps on RAM (`Pss`) and not on cores (`plan/P1-lean/caveats.md` §2), so 16 is node1's number and not a constant; and the header-environment cache is what makes the rate reachable at all — 13.78 s for `import Mathlib` against ~0.08 s reused — so the target ordering has to keep same-file targets adjacent, which `prepare_targets` already does by sorting on `(file, char_start)`.",
+    "id": "GAP-M7-002",
+    "severity": "medium",
+    "state": "open-not-measured-at-S15",
+    "summary": "`eval.verify_per_s` is NOT MEASURED and is deliberately unimplemented. It is a throughput claim about 16 concurrent REPL workers against the K-slot substrate, which is a node1 measurement in the same sense §5.4's ms/step is: the dev laptop has 45 GB against node1's 94 and a different core split, so a number taken here would not be the number the gate asks for."
+  },
+  {
+    "blocks": [],
+    "fix": "One field on `scmd.lean.verify.Verdict`. The reply already has both — `ReplResult.first_error_pos()` exists and `reply.tactics` is what `scmd.lean.tactics.tactic_spans` consumes — and `verify()` discards them, keeping only `errors` as message strings (`str(m.get(\"data\"))[:300]`). Until then `scmd.eval.harness.lean_verifier(localise=True)` recovers them by elaborating the candidate a SECOND time, which is opt-in and off by default because it doubles the cost of every FAILING candidate; across a 64,000-sample campaign whose pass@1 is a few percent that is most of the budget `verify_per_s_min = 8.0` exists to protect. With `localise=False` the repair loop stops at `no-error-position` on every failure — `repair.py`'s documented degradation — and `EvalResult.repair_reasons` counts it per reason, so a flat repair curve at S15 is attributable rather than merely observed. The char->token adapter is already built and tested (`scmd.eval.harness.TokenLocaliser`, routed through M4's `align_spans`), so closing this is a field and a call site, not a design.",
+    "id": "GAP-M7-003",
+    "severity": "medium",
+    "state": "open-worked-around-at-S15",
+    "summary": "§6's repair loop needs two things from a failed verdict — WHERE Lean complained and the candidate's tactic spans — and `scmd.lean.verify.Verdict` carries neither. Both are REPL products the reply already contains and `verify()` drops. C3's whole claim is the locality of the edit, so a repair arm driven from a verdict alone cannot localise anything and would report a flat curve for an infrastructural reason that looks exactly like preservation bias (`yu2026revise`)."
+  },
+  {
+    "blocks": [],
+    "fix": "Either add a `RealNames` wrapper to `scmd.data.ablate` and repoint `WRAPPER_OF[\"names_opaque\"]` at it, or rename the arm. Both are §9 amendments and neither is S15's to take unilaterally: `schemas.ABLATIONS` is what `metrics.EvalKey` validates an eval row against, so renaming the arm invalidates every row already written under the old name, and `[S17]`'s `opaque_rel_drop_max` is pre-registered against the arm as it stands. What S15 does instead is record the divergence and keep the join in one place (`scmd.eval.ablations.WRAPPER_OF`, checked in both directions by `check_arm_names`), so whichever way it is resolved is a one-line change with a test behind it. The reading of the number is the part that must not be lost: under v1.2 a large move in EITHER direction is name-surface sensitivity — a rise says the model reads names it was never trained on, a fall says the randomised surface is load-bearing in a way randomisation was supposed to have removed — so `ArmResult.rel_drop` is signed and `scmd/eval/ablations.py`'s docstring states both readings.",
+    "id": "GAP-M7-004",
+    "severity": "low",
+    "state": "open-recorded-at-S15",
+    "summary": "The `names_opaque` arm has not been inverted for v1.2 and currently measures the v1.1 question. `plan/P7-eval/caveats.md` §7: randomised names are now the DEFAULT, so the informative arm is REAL names and is expected to show ≈ no change. `scmd.data.ablate.OpaqueNames` still does the v1.1 thing — it replaces each premise name with `P{j}` and keeps the type — which under v1.2 replaces one meaningless surface with another, and M2 has no wrapper for the real-name arm at all."
+  },
+  {
+    "blocks": [],
+    "fix": "Nothing to repair — what is recorded is the boundary of the cheap instrument. The gated form of the criterion (`admissible = False` on EVERY candidate) is measured at stage 2 by `test_deps_removed_on_gold_is_inadmissible_on_every_candidate` in `tests/integration/test_int_eval_oracle.py`, written and left unrun with the rest of the `lean` tier. The `cpu` row `eval.deps_removed_stage1_frac` is REPORT-ONLY and names its nine survivors on the row rather than averaging them away. Worth carrying forward: the figure and the nine names are IDENTICAL against the real 488,820-name environment table and against a synthetic universe built from the fixtures' own dependency sets, which is what makes 0.9362 a property of stage 1 rather than of the name table it was measured with — pinned by `test_the_stage1_floor_is_the_same_against_a_synthetic_universe`.",
+    "id": "GAP-M7-005",
+    "severity": "low",
+    "state": "open-recorded-at-S15",
+    "summary": "R1's floor is only 0.9362 checkable without a REPL. `plan/P7-eval/objective.md`'s exit criterion is that deps-removed on gold gives `admissible = False` on every candidate; measured through `verify.py` stage 1 over the 200 committed gold triples it is 132 of 141 eligible (59 targets cite nothing at all and cannot test R1 — 25.8% of mathlib, so not a corner). The nine survivors are not a floor failure: stage 1 rejects only on names that resolved UNAMBIGUOUSLY and defers the rest to the elaborator, by design and for the reason its own docstring gives."
+  },
+  {
+    "blocks": [],
+    "fix": "`scmd.eval.gate.ablation_arms` MINTS one: a tiny `Scmd` (d=32, one encoder and one decoder layer, K=4, Ly=12, the full ms16k vocabulary so the real tokenizer and codec are exercised), saved and reloaded through `scmd.train.ckpt.save`/`load`/`restore` inside a temporary directory. That is strictly more than the criterion asks — it also proves the arms can be driven from a checkpoint rather than from a live model, which is what the probe protocol does inside a training run — and it blocks on nothing. The vocabulary is deliberately NOT reduced: a truncated `V` turns a real token id into an out-of-range embedding lookup, i.e. a probe failing on its own scaffolding. When S12 commits a real `ckpt_tiny`, point the pass at it and the row's source string stops saying `MINTED`.",
+    "id": "GAP-M7-006",
+    "severity": "low",
+    "state": "open-worked-around-at-S15",
+    "summary": "`plan/P7-eval/grounding.md` lists `ckpt_tiny` (S12) among the fixtures this stage consumes and it does not exist. The exit criterion \"the five §9 ablations run end to end on `ckpt_tiny`\" would otherwise be unrunnable, and an unrunnable criterion is one nobody notices is unchecked."
+  }
+]

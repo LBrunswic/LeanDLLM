@@ -1,19 +1,34 @@
-"""M7's measurement passes. `[S14]`'s three required rows, and nothing that needs a GPU.
+"""M7's measurement passes.
 
     python -m scmd.eval.cli s14-gate            # passk.bruteforce_agree, afp/tau.fixture_exact
+    python -m scmd.eval.cli s15-gate            # [S15]'s CPU rows; --with-lean adds the oracle
+    python -m scmd.eval.cli oracle --n 200      # the gold-proof oracle. MUST be 1.000
 
-WHY S14 HAS A PASS AT ALL, WHEN ITS TESTS ALREADY ASSERT THE SAME THINGS
-───────────────────────────────────────────────────────────────────────
+WHY A STAGE HAS A PASS AT ALL, WHEN ITS TESTS ALREADY ASSERT THE SAME THINGS
+───────────────────────────────────────────────────────────────────────────
 `gates.toml` declares `required_measurements` per stage and `tools/scoreboard.py` refuses `green`
 without them, so a stage's headline figures have to arrive as measurement ROWS and not only as
 green tests. The two are not redundant: a test says a property held, a row says what the number
 WAS, and the report is what a later reader audits. `bruteforce_agree = 1.0` is worth nothing as a
 sentence and everything as a row that names 638 triples.
 
-Unlike every other measurement pass in this repo, this one reads no `$data_root` artifact and
-spawns no Lean. S14 is arithmetic: exhaustive enumeration up to `n = 12`, and six hand-derived
-decoding orders committed at `tests/fixtures/decode_orders.json`. That is why `[S14]` requires only
-`unit, cpu` — and why its figures are host-independent in a way no other stage's are.
+S14 IS HOST-INDEPENDENT AND S15 IS NOT, AND THE DIFFERENCE IS THE POINT
+──────────────────────────────────────────────────────────────────────
+S14 reads no `$data_root` artifact and spawns no Lean — exhaustive enumeration up to `n = 12` and
+six hand-derived decoding orders — which is why `[S14]` requires only `unit, cpu`.
+
+`[S15]` requires `unit, cpu, lean, gpu`, and its two REQUIRED rows both need a live REPL. So
+`s15-gate` splits: the CPU rows are always taken, and `--with-lean` adds `eval.gold_oracle_pass1`
+and `eval.corrupted_gold_pass1`. Without it the pass writes the rows it took and OMITS the two it
+did not, and `scoreboard.py` renders the stage INCOMPLETE. That is the honest state. Emitting a
+placeholder — or the key with a `not-measured` verdict, which would satisfy the
+required-measurement check — would turn `[S15]`'s `do_not_proceed_if` into a decoration, and that
+clause is the one that says whether every pass@k number afterwards measures the model or the
+harness.
+
+`eval.verify_per_s` has no flag at all: it is a claim about 16 REPL workers and
+`scmd.eval.gate.verify_throughput` raises rather than approximating it from one session. See
+`reports/gaps/S15.json`.
 """
 
 from __future__ import annotations
@@ -30,6 +45,9 @@ from scmd.common.paths import load_host_config, repo_root
 FIXTURE = "decode_orders.json"
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S14_DIR = "s14_v1"
+#: stage -> its pass directory. A mapping rather than a per-command literal, so `data-path` and the
+#: writer cannot disagree about where a stage's `measurements.json` lives.
+_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1"}
 #: `[S14]`'s exhaustive bound. Enumeration is C(n, k) subsets per triple, so this is the largest n
 #: where the brute force is cheap; `passk.BRUTEFORCE_N_MAX` is the same number and owns it.
 TOL: float = 1e-12
@@ -180,7 +198,131 @@ def cmd_s14_gate(args: argparse.Namespace) -> int:
         print(f"  {m['verdict'].upper():4s} {m['key']:28s} {m['measured']!s:>10s} "
               f"{m['tol']} {m['target']}")
 
-    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S14_DIR
+    return _write(cfg, args, ms, detail, stage="S14")
+
+
+# ══ [S15] ════════════════════════════════════════════════════════════════════════════════════════
+GOLD_FIXTURE = "gold_oracle.jsonl"
+
+
+def _gold_rows(path: str) -> list[dict[str, Any]]:
+    p = Path(path) if path else repo_root() / "tests" / "fixtures" / GOLD_FIXTURE
+    if not p.is_file():
+        raise SystemExit(f"missing {p}")
+    return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def _tokenizer() -> Any:
+    """The shipped `ms16k` artifact, through whichever backend this host has.
+
+    `LeanTokenizer` where `tokenizers` is installed, `PureTokenizer` on node1 where it deliberately
+    is not. They are parity-tested id-for-id on every committed fixture, so which one runs is a
+    property of the host and never of the number.
+    """
+    from scmd.eval.gate import TOKENIZER_KEY
+
+    try:
+        from scmd.tok.hf import LeanTokenizer
+
+        return LeanTokenizer.from_artifact(TOKENIZER_KEY)
+    except ImportError:
+        from scmd.tok.pure import PureTokenizer
+
+        return PureTokenizer.from_artifact(TOKENIZER_KEY)
+
+
+def _lean_bits(cfg: Any) -> tuple[Any, Any, Any]:
+    """`(LeanPaths, mathlib_root, NameUniverse)` — everything the Lean rows need, resolved once."""
+    from pathlib import Path as _P
+
+    from scmd.lean.ambient import NameUniverse, dump_env_names
+    from scmd.lean.repl import LeanPaths, ReplSession
+
+    paths = LeanPaths.from_host(cfg)
+    table = _P(cfg.data_root) / "lean" / "env_names_v1.tsv"
+    if not table.is_file():
+        # One `import Mathlib` and 6.7 s, exactly as the `lean` tier's own fixture does it. The
+        # oracle must not depend on a corpus pass having been run on this host, or the stage's
+        # `do_not_proceed_if` becomes unrunnable anywhere the extraction has not happened.
+        table.parent.mkdir(parents=True, exist_ok=True)
+        with ReplSession(paths) as s:
+            r = s.import_mathlib()
+            dump_env_names(s, r.env, table)
+    return paths, _P(cfg.lean.mathlib_root), NameUniverse.load(table)
+
+
+def cmd_s15_gate(args: argparse.Namespace) -> int:
+    from scmd.eval import gate as g
+
+    t0 = time.time()
+    cfg = load_host_config(args.host or None)
+    rows = _gold_rows(args.gold)
+    tok = _tokenizer()
+
+    detail: dict[str, Any] = {
+        "host": cfg.name,
+        "render": g.render_roundtrip(rows, tokenizer=tok, vocab_size=g.TOKENIZER_V),
+        "floor": g.stage1_floor(rows),
+        "naive": g.naive_estimator(store_path=args.store or None),
+        "arms": g.ablation_arms(seed=args.seed, n=args.arm_n),
+        "corruption": __import__("scmd.eval.harness", fromlist=["x"]).CORRUPTION,
+    }
+    if args.with_lean:
+        # The two required rows. Reached only by an explicit flag, because a pass that spawns a
+        # REPL by default is one that cannot be run on a laptop while node1 is busy — and because
+        # `--with-lean` in the shell history is the record of what produced the number.
+        paths, mathlib_root, universe = _lean_bits(cfg)
+        kw = dict(paths=paths, mathlib_root=mathlib_root, universe=universe, tokenizer=tok,
+                  vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb)
+        detail["oracle"] = g.run_oracle(rows[:args.n], **kw)
+        detail["corrupted"] = g.run_oracle(rows[:args.n], corrupt=True, **kw)
+
+    ms = g.s15_measurements(detail, _gate_thresholds("S15"))
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:36s} {m['measured']!s:>10s} "
+              f"{m['tol']} {m['target']}")
+    missing = [k for k in ("eval.gold_oracle_pass1", "eval.verify_per_s")
+               if k not in {m["key"] for m in ms}]
+    if missing:
+        # Loud, and it names what is absent. `scoreboard.py` will refuse `green` for exactly this
+        # reason; saying so here means the operator learns it from the pass rather than from a
+        # report they emitted expecting green.
+        print(f"NOT MEASURED: {missing} — see reports/gaps/S15.json for what each one needs",
+              file=sys.stderr)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    return _write(cfg, args, ms, detail, stage="S15")
+
+
+def cmd_oracle(args: argparse.Namespace) -> int:
+    """`python -m scmd.eval.cli oracle --n 200` — `plan/P7-eval/gates.md`'s last pre-GPU link.
+
+    Prints the rate and RETURNS NON-ZERO below 1.000. The exit code is the point: this command sits
+    in a shell chain before `scmd.train.run`, and a chain that continues past a failed oracle spends
+    GPU days measuring the harness.
+    """
+    from scmd.eval import gate as g
+
+    cfg = load_host_config(args.host or None)
+    rows = _gold_rows(args.gold)[:args.n]
+    paths, mathlib_root, universe = _lean_bits(cfg)
+    res = g.run_oracle(rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
+                       tokenizer=_tokenizer(), vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb,
+                       corrupt=args.corrupt)
+    want = float(_gate_thresholds("S15")["corrupted_gold_pass1" if args.corrupt
+                                          else "gold_oracle_pass1"])
+    ok = (res["rate"] <= want) if args.corrupt else (res["rate"] >= want)
+    print(f"gold_oracle{' (corrupted)' if args.corrupt else ''} = {res['rate']:.4f} "
+          f"over {res['n']} targets, render-exact {res['render_exact_frac']:.4f}, "
+          f"{res['wall_s']}s, {res['n_recycles']} recycles")
+    for f in res["failures"][:15]:
+        print(f"  {f}")
+    return 0 if ok else 1
+
+
+def _write(cfg: Any, args: argparse.Namespace, ms: list[dict[str, Any]],
+           detail: dict[str, Any], *, stage: str) -> int:
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / _STAGE_DIR[stage]
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "measurements.json").write_text(json.dumps(ms, indent=2, sort_keys=True) + "\n",
                                                encoding="utf-8")
@@ -192,14 +334,14 @@ def cmd_s14_gate(args: argparse.Namespace) -> int:
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
-    """Where the S14 pass writes. The `Makefile` asks this instead of spelling a directory (WR-21).
+    """Where a pass writes. The `Makefile` asks this instead of spelling a directory (WR-21).
 
     The same convention `scmd.data.cli data-path` follows, and for the same reason: a path written
     twice is a path that can differ, and the way it differs is that a report is emitted with no
     measurements and renders INCOMPLETE for a reason nobody can see from the output.
     """
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / S14_DIR
+    out = Path(cfg.data_root) / "data" / _STAGE_DIR[args.stage]
     print(out / args.file if args.file else out)
     return 0
 
@@ -216,8 +358,31 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s14_gate)
 
+    s15 = sub.add_parser("s15-gate", help="[S15]: the CPU rows; --with-lean adds the oracle")
+    s15.add_argument("--gold", default="", help=f"path to {GOLD_FIXTURE}")
+    s15.add_argument("--n", type=int, default=200, help="oracle targets (--with-lean only)")
+    s15.add_argument("--arm-n", type=int, default=4, help="samples per target in the arm probe")
+    s15.add_argument("--seed", type=int, default=0)
+    s15.add_argument("--store", default="", help="an existing metrics.sqlite3 to count pass@k rows")
+    s15.add_argument("--rss-gb", type=float, default=6.0, help="SessionCycler recycle threshold")
+    s15.add_argument("--with-lean", action="store_true",
+                     help="spawn a REPL and take eval.gold_oracle_pass1 / corrupted_gold_pass1")
+    s15.add_argument("--out", default="")
+    s15.set_defaults(func=cmd_s15_gate)
+
+    orc = sub.add_parser("oracle", help="[S15]'s do_not_proceed_if: the gold-proof oracle. Needs Lean")
+    orc.add_argument("--n", type=int, default=200)
+    orc.add_argument("--gold", default="", help=f"path to {GOLD_FIXTURE}")
+    orc.add_argument("--rss-gb", type=float, default=6.0)
+    orc.add_argument("--corrupt", action="store_true",
+                     help="the negative half: the same proofs made wrong, which must score 0.000")
+    orc.set_defaults(func=cmd_oracle)
+
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
+    dp.add_argument("--stage", default="S14", choices=sorted(_STAGE_DIR),
+                    help="which stage's pass directory. Defaults to S14 so the existing "
+                         "`report-S14` recipe keeps meaning what it meant")
     dp.set_defaults(func=cmd_data_path)
     return ap
 

@@ -23,7 +23,7 @@ export PYTHONNOUSERSITE = 1
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
-        s14-gate report-S14 \
+        s14-gate report-S14 s15-measure s15-oracle report-S15 \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -265,6 +265,21 @@ report-S11: ## S11's evidence chain: the suite and the report. Run `make s11-mea
 	$(MAKE) report STAGE=S11 MODULE=M5 TIERS=unit,cpu,gpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --file measurements.json) \
 	  GAPS=reports/gaps/S11.json
+
+# ── S15 ──────────────────────────────────────────────────────────────────────────────────────────
+# The CPU rows run anywhere. The ORACLE does not: `[S15]`'s `do_not_proceed_if` is the gold-proof
+# oracle at 1.000, which needs a live REPL, and it is a separate target so that a host without one
+# emits an INCOMPLETE report rather than a green stage that never checked its own instrument.
+s15-measure: ## S15: the CPU rows (ablations, estimator hygiene, admissibility)
+	$(PY) -m scmd.eval.cli s15-gate
+
+s15-oracle: ## S15's do_not_proceed_if: 200 gold proofs through the real verifier. Needs Lean
+	$(PY) -m scmd.eval.cli oracle --n $(or $(N),200)
+
+report-S15: ## S15's evidence chain: the suite and the report. Run `make s15-measure` first
+	$(MAKE) report STAGE=S15 MODULE=M7 TIERS=unit,cpu,lean,gpu \
+	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S15 --file measurements.json) \
+	  GAPS=reports/gaps/S15.json
 
 # ── S13 ──────────────────────────────────────────────────────────────────────────────────────────
 # The only stage whose gate needs neither a GPU, a corpus, nor Lean: `[S13]` requires `unit, cpu`
