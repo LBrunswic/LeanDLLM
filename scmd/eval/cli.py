@@ -360,8 +360,11 @@ def build_parser() -> argparse.ArgumentParser:
     s15.add_argument("--with-lean", action="store_true",
                      help="spawn a REPL and take eval.gold_oracle_pass1 / corrupted_gold_pass1 / "
                           "eval.verify_per_s")
-    s15.add_argument("--workers", type=int, default=16,
-                     help="ReplPool sessions for eval.verify_per_s — 16 is node1's figure")
+    s15.add_argument("--workers", type=int, default=8,
+                     help="ReplPool sessions for eval.verify_per_s. 8, not the corpus pass's "
+                          "16: a verification worker retains its elaborated environments "
+                          "(anonymous, unshared) where a corpus worker is dominated by shared "
+                          "oleans — 16 here OOMed node1 on 2026-08-03")
     s15.add_argument("--candidates-per-target", type=int, default=32,
                      help="per-target candidate batch the header cache amortises over; §9 runs "
                           "~320, so the default can only understate the campaign's rate")

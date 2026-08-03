@@ -4,6 +4,14 @@
 **`[S15]`'s fired `do_not_proceed_if`** (`eval.gold_oracle_pass1` 0.985); `ident_atoms`
 (`scmd/lean/deps.py`) and `verify.py`'s stage 2; S4/S5's pointer labels.
 
+**Status (2026-08-03): all three mechanisms below are REPAIRED** — §1 by the positional
+keyword guard in `dep_occurrences` (`_is_tactic_head`), §2 by namespace-relative open
+candidates in `resolve` with `prefer` deciding (plus the fixture builder counting
+closure-unnameable deps, `deps_not_in_closure` — this note's §2 count, measured), §3 by
+`ident_atoms`' maximality rule — and `eval.gold_oracle_pass1` = `tok.repl_clean_canonical_frac` = 1.000000
+over the regenerated fixture, the identity now enforced in `scoreboard.py verify`. The
+derivations below are kept as written.
+
 SCMD rewrites a proof before it verifies it. §5.3 gives a premise one slot rendering one string, so
 an abbreviated occurrence in the source has to be expanded to the name the slot carries — that is
 `canonical_text`, and 69.1% of proofs are touched by it (`tok.canonicalised_proof_frac`). The

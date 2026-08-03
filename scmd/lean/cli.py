@@ -209,8 +209,21 @@ def cmd_gold_fixtures(args: argparse.Namespace) -> int:
         return 2
     universe = NameUniverse.load(names)
     out = Path(args.out)
-    info = build_gold(lambda: ReplSession(paths), Path(paths.mathlib_root), universe, out,
-                      n_targets=args.n, seed=args.seed, max_files=args.max_files)
+    if args.names_from:
+        # The draw is an INPUT, not a product of the walk — see `build_gold_named`. Re-extracting
+        # the committed set is the ONLY mode that keeps a regression fixture comparable to itself
+        # across an extractor change, which is exactly when it is needed.
+        from scmd.lean.fixtures import build_gold_named
+
+        src = [json.loads(ln) for ln in Path(args.names_from).open(encoding="utf-8") if ln.strip()]
+        by_file: dict[str, list[str]] = {}
+        for r in src:
+            by_file.setdefault(r["file"], []).append(r["full_name"])
+        info = build_gold_named(lambda: ReplSession(paths), Path(paths.mathlib_root), universe,
+                                out, names_by_file=by_file)
+    else:
+        info = build_gold(lambda: ReplSession(paths), Path(paths.mathlib_root), universe, out,
+                          n_targets=args.n, seed=args.seed, max_files=args.max_files)
     for k, v in info.items():
         print(f"  {k:16s} {v}")
     return 0 if info["n_targets"] >= args.n else 1
@@ -939,6 +952,11 @@ def main(argv: list[str] | None = None) -> int:
     gf.add_argument("-n", type=int, default=200, help="how many (TARGET, BASE, gold proof) triples")
     gf.add_argument("--seed", type=int, default=0)
     gf.add_argument("--max-files", type=int, default=120)
+    gf.add_argument("--names-from", default="",
+                    help="a gold_oracle.jsonl whose (file, full_name) pairs FIX the draw; "
+                         "everything else is re-derived. Use this to re-extract the committed "
+                         "set after an extractor change — a fixture whose membership moves "
+                         "with the code cannot separate the two ([S15])")
     gf.add_argument("--names", default="", help="the name table from `env-names`")
     gf.set_defaults(func=cmd_gold_fixtures)
 

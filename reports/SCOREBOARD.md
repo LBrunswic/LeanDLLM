@@ -14,11 +14,11 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S2 | M1 lean | green | — | 454p | `unit,cpu,lean` | hyperlolipop,node1 | `fe72a2a302415c23` | [S2-M1-lean.md](S2-M1-lean.md) |
 | S3 | M1 lean | green | 1 | 896p 23nr | `unit,cpu,lean` | hyperlolipop | `21329aa72a887e42` | [S3-M1-lean.md](S3-M1-lean.md) |
 | S4 | M4 tokenizer | green | — | 561p 45nr | `unit,cpu,measure` | hyperlolipop | `96e5429ece8c47cb` | [S4-M4-tokenizer.md](S4-M4-tokenizer.md) |
-| S5 | M4 tokenizer | green | — | 1002p | `unit,cpu,lean,measure` | hyperlolipop,node1 | `973edaf3d6e08b50` | [S5-M4-tokenizer.md](S5-M4-tokenizer.md) |
+| S5 | M4 tokenizer | green | — | 2037p 1x 17nr | `unit,cpu,lean,measure` | hyperlolipop,node1 | `b033f606ceb4280f` | [S5-M4-tokenizer.md](S5-M4-tokenizer.md) |
 | S6 | M2 dataset | green | — | 687p 59nr | `unit,cpu,measure` | hyperlolipop,node1 | `d96dfee592a3b6cb` | [S6-M2-dataset.md](S6-M2-dataset.md) |
 | S7 | M2 dataset | RED | — | 995p | `unit,cpu,lean,measure` | node1 | `44a1e929b189a5f4` | [S7-M2-dataset.md](S7-M2-dataset.md) |
 | S7b | M2 dataset | green | — | 925p | `unit,cpu,lean,measure` | hyperlolipop | `7126cd2aaace35fd` | [S7b-M2-dataset.md](S7b-M2-dataset.md) |
-| S8 | M2 dataset | green | — | 758p 59nr | `unit,cpu,measure` | hyperlolipop | `2bc6cef718308be5` | [S8-M2-dataset.md](S8-M2-dataset.md) |
+| S8 | M2 dataset | green | — | 758p 59nr | `unit,cpu,measure` | hyperlolipop | `26498b612a07ab25` | [S8-M2-dataset.md](S8-M2-dataset.md) |
 | S8b | M2 dataset | RED | — | 1128p 115nr | `unit,cpu,measure` | node1 | `ce7e67f7e3bb1cb2` | [S8b-M2-dataset.md](S8b-M2-dataset.md) |
 | S9 | M3 model | RED | 1 | 1688p 1x 147nr | `unit,cpu,gpu,gpu24` | node1 | `5e8ff0e1f2342d8b` | [S9-M3-model.md](S9-M3-model.md) |
 | S10 | M3 model | green | — | 2003p 3x 30nr | `unit,cpu,lean,gpu` | node1 | `76cc4ac9e416d7a0` | [S10-M3-model.md](S10-M3-model.md) |
@@ -26,4 +26,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S12 | M5 training | green | — | 1678p 158nr | `unit,cpu,gpu24` | node1 | `252767dd994af569` | [S12-M5-training.md](S12-M5-training.md) |
 | S13 | M6 dashboard | green | — | 1870p 166nr | `unit,cpu` | hyperlolipop | `9344630aac701f19` | [S13-M6-dashboard.md](S13-M6-dashboard.md) |
 | S14 | M7 eval | green | — | 1078p 138nr | `unit,cpu` | hyperlolipop | `e150563f23149c17` | [S14-M7-eval.md](S14-M7-eval.md) |
-| S15 | M7 eval | RED | — | 1803p 3x 30nr | `unit,cpu,lean,gpu` | node1 | `703b4dff30c1ce47` | [S15-M7-eval.md](S15-M7-eval.md) |
+| S15 | M7 eval | green | — | 2023p 2x 30nr | `unit,cpu,lean,gpu` | node1 | `007df00205ffc447` | [S15-M7-eval.md](S15-M7-eval.md) |

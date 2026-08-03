@@ -13,10 +13,28 @@ board, nineteen reports, `reports/SCOREBOARD.md` authoritative and read first.**
 RED and each is RED on purpose, with its red rows named and routed: S7 (a gate measuring a
 withdrawn construction), S8b (two rows whose rules `[S8b]` §1b pre-registered) and S9 (one
 `xfail(strict)` row, GAP-M3-003, whose pilot tier — the arm R4 gates on — is 1.000000).
-**What remains before the pilot + matched-AR runs is HARDWARE, not code**: node1 died unexplained
-on 2026-08-03 and ran on one memory rank of four until its DIMMs were reseated, and R4 needs ~4.8
-days of continuous uptime. Memtest and a soak first. **P8 has NOT started and must not** —
-`[S15]`'s `do_not_proceed_if` has fired; read WR-58 before touching P7 or P8.
+**What remains is the pilot + matched-AR pair itself** — R4 needs ~4.8 days of continuous
+uptime on node1 (the 2026-08-03 crash was the maintainer's own tinkering, not an unexplained
+fault — stated 2026-08-03). **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
+**(1) A verification REPL worker is not a corpus REPL worker, and 16 of them OOM node1.**
+`recommend_workers` measures the CORPUS pool at 13.98 GB total for 16, because mathlib's ~5.8 GB of
+oleans are mmapped and SHARED (marginal Pss 0.87 GB). A verification worker instead RETAINS every
+header environment it elaborates — anonymous memory, shared with nothing — and 16 of them killed a
+worker at `anon-rss 8.3 GB` plus user `systemd` units. **8 workers is the figure, and it is also
+2x FASTER**: 30.789 checks/s at peak 10 GB against 15.5-23.7/s at peak ~80 GB. Past the memory
+cliff, more workers is slower, and the throughput row is what says so.
+**(2) The gold-oracle DRAW was code-dependent.** Regenerating `gold_oracle.jsonl` after an
+extractor change produced 200 declarations sharing ZERO rows with the committed set — and a control
+build at the change's parent reproduced the NEW draw, so the drift was latent, not caused by it. A
+moving draw silently voids every test keyed to declaration NAMES (`test_v2_containment_in_v1`
+paired nothing). The draw is now an INPUT: `gold-fixtures --names-from <committed fixture>`
+re-extracts exactly the committed set. Use it for any future regeneration.
+
+**S15 is GREEN and `[S15]`'s fired `do_not_proceed_if` is
+RESOLVED (2026-08-03)**: SIX mechanisms are repaired, the gold oracle reads 1.000000
+over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verify_per_s` is
+measured against a real 16-worker pool, and WR-58 is CLOSED (standing 59 · 54 closed · 5
+open). **P8 may start** — read `plan/P8-gate/`'s four documents first.
 
 **The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
@@ -41,7 +59,7 @@ UTC** — the first to audit the S9/S11/S12/S15 emissions, at `d273b3d`. Standin
 commits since the eighth edition, under a fired stop clause: `git diff eee5a03..HEAD --
 config/gates.toml` is empty.
 
-**WR-58 is the finding to read before touching P7 or P8, and it is not a criticism of S15.** S15
+**WR-58 is CLOSED (2026-08-03) — the three mechanisms are repaired, both rows re-measured together at 1.000000, and the identity is enforced in `scoreboard.py verify`. The paragraph below is its history, kept because the mechanism story still teaches — and it was never a criticism of S15.** S15
 measured its own stop clause honestly and stopped. What no document connects is that its three
 failing targets are **GAP-M4-001's three named residuals, one for one** — `IsNonarchimedean.apply_sum_le`
 (the tactic keyword `induction` suffix-matching the dep `Finset.induction`),

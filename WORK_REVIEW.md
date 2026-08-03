@@ -13,9 +13,12 @@ one measurement taken by this audit (`canonical_text` against `proof_source` on 
 targets, no Lean), and the source. Every `Verify` command below was executed verbatim during this
 pass.
 
-**Standing: 59 findings · 6 open · 0 in flight · 53 closed.** Nothing is filed BLOCKER, but
-**`[S15]`'s `do_not_proceed_if` has fired** and the working thread has stopped P8 on it — see
-[WR-58](#wr-58) for what the three failures actually are.
+**Standing: 59 findings · 5 open · 0 in flight · 54 closed.** Nothing is filed BLOCKER.
+`[S15]`'s `do_not_proceed_if` fired at the ninth edition and is **RESOLVED** (2026-08-03):
+the three mechanisms are repaired, `eval.gold_oracle_pass1` and
+`tok.repl_clean_canonical_frac` are re-measured TOGETHER at 1.000000 over the regenerated
+fixture, and the identity between the two rows is enforced by `scoreboard.py verify` — see
+[WR-58](#wr-58), CLOSED.
 
 > **Updated 2026-08-03 by the P4/P6 emission pass. [WR-57](#wr-57) is CLOSED, both halves.** S13
 > (`9344630aac701f19`) and S10 (`76cc4ac9e416d7a0`) emitted, so **`SCOREBOARD.md` now has a row for
@@ -152,7 +155,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-55](#wr-55) | MINOR | S9 | the P4 entry criterion "re-measure fertility and `<unk>` over corpus_v2" is in two plan documents and nowhere else | **OPEN** |
 | [WR-56](#wr-56) | MINOR | process | WR-46's guard is scoped to the assemble artifact; six new stages ship measurement passes it cannot see | **OPEN** |
 | [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
-| [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **OPEN** — narrowed, and the finding's own mechanism reading was wrong on 2 of 3: see the note below |
+| [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **CLOSED** (2026-08-03) — three mechanisms repaired in two modules, both rows re-measured together at 1.000000, identity enforced in `scoreboard.py verify` |
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |
 
 ---
@@ -3915,7 +3918,7 @@ routed. `[S7c]`'s comment is the model.
 ---
 
 ### WR-58
-**`[S15]`'s stop clause is GAP-M4-001 — the same three targets, already measured at S7b as 197/200 and committed in the S5 report as a report-only `pass`.** · MAJOR · S15 · **OPEN**
+**`[S15]`'s stop clause is GAP-M4-001 — the same three targets, already measured at S7b as 197/200 and committed in the S5 report as a report-only `pass`.** · MAJOR · S15 · **CLOSED** (2026-08-03)
 
 `config/gates.toml` `[S15]`, the `do_not_proceed_if`:
 
@@ -4094,6 +4097,49 @@ refutes); GAP-M4-001's `blocks` field gaining `S15`, so the ledger the plan name
 gap state says which gate it holds; and then the offsets-emitting pass behind `term_spans`, after
 which `eval.gold_oracle_pass1` and `tok.repl_clean_canonical_frac` should be re-measured **together**
 and agree — that agreement is the check that the two rows are one quantity.
+
+> **CLOSED 2026-08-03.** The `Close by` is discharged with one deliberate substitution.
+> GAP-M7-001 is rewritten with its two refuted sentences dropped and GAP-M4-001 named as
+> root cause; GAP-M4-001's ledgers now SAY which gate the gap held — as closing prose
+> rather than a live `blocks` entry, because both gaps close in the same commit and a
+> closed gap must not render live blockage. The third clause asked for the offsets-emitting
+> pass; the unblocking pass had already corrected that remedy (it closes only mechanism 1),
+> and what landed instead is the three-changes-in-two-modules shape: the positional keyword
+> guard in `dep_occurrences` (M4 — positional, because `ext` and `congr` are tactic
+> keywords AND real premises' written forms in term position), namespace-relative open
+> candidates in `resolve` with `prefer` deciding (M1 — the one place BOTH the extraction
+> and stage 2 apply; a fixture-local repair was tried and refuted before running, because
+> stage 2 could not have re-derived it), and `ident_atoms`' maximality rule (M1). Plus the
+> configuration parity: fixture rows carry `used_constants` and every oracle path passes
+> it. The two rows were then re-measured TOGETHER from node1 over the regenerated fixture —
+> both 1.000000 — and the agreement is enforced from here on by `cross_report_problems` in
+> `scoreboard.py verify`. GAP-M7-002 closed alongside: `eval.verify_per_s` measured against
+> a real 16-worker `ReplPool`. One regeneration finding, disclosed in GAP-M7-001's closing
+> prose: the gold-oracle DRAW is code-dependent — the regenerated fixture shares ZERO rows
+> with the Jul-31 one, a drift a control build at the fix commits' parent proves
+> pre-existing — so the four historically-failing targets are pinned in
+> `tests/fixtures/oracle_regressions.jsonl` and verified by a dedicated lean-tier test,
+> the way `legacy/` pins GAP-TOK-001 — and the draw itself is now an INPUT
+> (`gold-fixtures --names-from`), so the committed 200 are re-extracted rather than re-drawn.
+>
+> **Three defects were found by the EMISSION rather than by the measurement pass, which is the
+> argument for emitting rather than reporting a number.** (a) The suite built `OracleRow` without
+> `uncertain` while the measurement built it with — 0.995 against 1.000 over one fixture, the same
+> configuration-drift class this finding is about, in the test harness; both now go through one
+> builder. (b) `Finset.lcm_dvd`'s entire proof is `lcm_dvd_iff.2`, a TERM whose single atom sits at
+> offset 0 — a "tactic head" by any positional test — so the stage-1 defer swallowed the only
+> citation and an EMPTIED base looked admissible, breaking R1's floor; the defer is now scoped to
+> tactic-mode proofs. (c) `verify_throughput` at 16 workers OOMed node1, and 8 workers measured
+> **30.789 checks/s at peak 10 GB** against 15.5-23.7/s at ~80 GB — the eval budget's worker curve
+> was backwards past the memory cliff.
+>
+> **One thing is deliberately NOT closed: GAP-M1-003.** The repaired atom rules are on the corpus
+> extraction path, so a fresh `resolve-deps` no longer reproduces `deps_v3/deps.jsonl` — measured
+> against a control at the parent commit, same 200-declaration draw: **7/200 declarations, +18/-0
+> dep entries, purely additive**. Every committed artifact still re-derives from its own bytes;
+> what closing it costs is an extraction, `make shards`, and S6/S8b re-emitted under a new
+> `corpus_id` that P4/P5/P6 attested against. That is a pilot-schedule decision, recorded with its
+> number rather than taken.
 
 ---
 

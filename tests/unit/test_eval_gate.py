@@ -101,11 +101,15 @@ def test_a_corrupted_proof_that_verifies_fails_the_negative_row(thresholds):
 def test_verify_throughput_groups_by_consecutive_header_and_preserves_order(gold_rows):
     """GAP-M7-002's implementation contract, at the piece a REPL-free host can hold.
 
-    One pool job per CONSECUTIVE same-header run in `prepare_targets` order: the header env is paid
-    once per group — the amortisation `verify_per_s_min = 8.0` was budgeted against — and a dict
-    keyed by header would both coalesce distinct files sharing a header string and destroy the
-    order the cache depends on. The figure itself is node1's and only node1's; what is pinned here
-    is that the measurement's shape cannot silently degrade into per-target header payments.
+    One pool job per CONSECUTIVE same-header run in `prepare_targets` order, with a dict keyed by
+    header refused: it would coalesce distinct files sharing a header string and destroy the order
+    the cache depends on.
+
+    The headers here are FABRICATED, and the note that costs nothing to write and something to
+    rediscover: on real data every group is one target, because a header is the file cut AT the
+    declaration, so two targets in one file never share one (measured at [S15]: 200 targets, 200
+    groups). The amortisation the 8.0/s budget rests on is therefore the one inside a job — one
+    environment, `candidates_per_target` checks — which is the campaign's own shape.
     """
     rows = G._oracle_rows([{**r, "header": f"import H{i // 3}"}
                            for i, r in enumerate(gold_rows[:12])])
@@ -190,7 +194,7 @@ def test_r1s_floor_is_checked_on_the_wiring_and_not_on_a_random_init_model(cpu_d
 
 # ══ stage 1's floor over the real fixtures ═══════════════════════════════════════════════════════
 def test_the_stage1_floor_is_reported_with_its_residue_named(cpu_detail, thresholds):
-    """0.9078 of the eligible gold proofs, and the thirteen that survive stage 1 are NAMED on the row.
+    """0.9504 of the eligible gold proofs, and the seven that survive stage 1 are NAMED on the row.
 
     Report-only, and the reason is the finding: stage 1 rejects only on names that resolved
     unambiguously — it may fail to reject, never wrongly reject — so the gated form of "admissible =
@@ -199,7 +203,7 @@ def test_the_stage1_floor_is_reported_with_its_residue_named(cpu_detail, thresho
     """
     f = cpu_detail["floor"]
     assert f["n"] == 200 and f["n_eligible"] == 141 and f["n_no_deps"] == 59
-    assert f["n_inadmissible"] == 128 and round(f["frac"], 4) == 0.9078
+    assert f["n_inadmissible"] == 134 and round(f["frac"], 4) == 0.9504
     row = next(m for m in G.s15_measurements(cpu_detail, thresholds)
                if m["key"] == "eval.deps_removed_stage1_frac")
     assert row["tol"] == "report-only"

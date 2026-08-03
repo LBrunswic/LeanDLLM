@@ -478,6 +478,63 @@ def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe:
                                          for r in rows)}
 
 
+def build_gold_named(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
+                     out_path: Path, *, names_by_file: dict[str, list[str]]) -> dict[str, Any]:
+    """Re-extract EXACTLY the named declarations, with today's rules. The draw is an input.
+
+    WHY THE DRAW MUST BE PINNED, MEASURED THE EXPENSIVE WAY
+    ──────────────────────────────────────────────────────
+    `build_gold` selects the first `per_file` survivors of a walk, so its membership is a function
+    of the extraction code. At [S15] that stopped being theoretical: regenerating after the atom-rule
+    repairs produced 200 declarations sharing **zero** rows with the committed set, and a control
+    build at the repairs' parent commit reproduced the NEW draw exactly — so the drift predated the
+    repairs and had been latent since the fixture was written.
+
+    A moving draw destroys the evidence keyed to it. `test_v2_containment_in_v1_is_recorded_rather_
+    than_assumed` compares each declaration's v2 deps against a committed v1 extract BY NAME and
+    silently paired nothing; the zero-dependency and dep-count pins in `test_data_goldhyp`,
+    `test_eval_diagnostics` and `test_eval_passk` all moved for a reason that was the sample rather
+    than the code. A regression fixture whose membership depends on the code it regresses cannot
+    separate the two.
+
+    So the draw is now an INPUT: the committed fixture's own `(file, full_name)` pairs are re-fed
+    here and everything else — deps, `used_constants`, `deps_uncertain` — is re-derived. What moves
+    between two runs is then attributable to the extraction alone, which is what the control
+    experiment had to be built by hand to answer.
+    """
+    rows: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for rel in sorted(names_by_file):
+        want = set(names_by_file[rel])
+        session = session_factory()
+        try:
+            got = {r["full_name"]: r for r in
+                   _file_rows(session, Path(mathlib_root) / rel, Path(mathlib_root), universe)}
+        finally:
+            try:
+                session.close()
+            except Exception:  # noqa: BLE001 — a session that will not close is not a fixture error
+                pass
+        for n in sorted(want):
+            if n in got:
+                rows.append(got[n])
+            else:
+                missing.append(n)
+
+    rows.sort(key=lambda x: x["full_name"])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("".join(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n"
+                                for r in rows), encoding="utf-8")
+    n_tac = sum(1 for r in rows if r["has_tactic_proof"])
+    return {"n_targets": len(rows), "n_requested": sum(len(v) for v in names_by_file.values()),
+            "n_missing": len(missing), "missing": missing[:20],
+            "n_files_used": len(names_by_file), "path": str(out_path),
+            "bytes": out_path.stat().st_size, "n_tactic": n_tac, "n_term": len(rows) - n_tac,
+            "mean_deps": round(sum(len(r["deps"]) for r in rows) / max(1, len(rows)), 3),
+            "zero_dep": sum(1 for r in rows if not r["deps"]),
+            "n_deps_not_in_closure": sum(len(r.get("deps_not_in_closure", ())) for r in rows)}
+
+
 # ══ S3: the canonicalisation sample ══════════════════════════════════════════════════════════════
 def build_canon_sample(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
                        out_path: Path, *, n_targets: int = 150, seed: int = 7,

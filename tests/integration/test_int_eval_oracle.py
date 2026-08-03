@@ -102,11 +102,16 @@ def _spec(row) -> TargetSpec:
 
 
 def _rows(gold) -> list[OracleRow]:
-    return [OracleRow(spec=_spec(r), proof_source=r["proof_source"],
-                      has_tactic_proof=bool(r["has_tactic_proof"]),
-                      used_constants=(tuple(r["used_constants"])
-                                      if r.get("used_constants") is not None else None))
-            for r in gold]
+    """Through `gate._oracle_rows`, never a local copy.
+
+    A second construction here is precisely the defect [S15] spent itself on: this file built rows
+    without `uncertain`, so the test path rewrote occurrences the measurement path left alone and
+    the two disagreed by one target — a gate that read 1.000 and a suite that read 0.995 over the
+    same fixture. One builder makes that unrepresentable.
+    """
+    from scmd.eval.gate import _oracle_rows
+
+    return _oracle_rows(gold)
 
 
 @pytest.fixture(scope="module")

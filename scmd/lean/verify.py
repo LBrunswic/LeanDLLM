@@ -280,6 +280,32 @@ def _resolve(atoms: Sequence[Atom], target: Target, universe: NameUniverse,
                         extra_binders=binders)
 
 
+def _is_tactic_mode(proof: str) -> bool:
+    """Is this candidate a TACTIC block? Only there can a word stand in tactic-head position."""
+    return proof.lstrip().startswith("by")
+
+
+def _challengeable(atoms: Sequence[Atom], text: str, *, tactic_mode: bool) -> list[Atom]:
+    """The atoms this verifier is willing to REJECT on. Never a rewrite — only a challenge.
+
+    A single word at a tactic head is deferred: `trans ⨅ (y), …` lexes an atom that resolves
+    unambiguously to the root premise `trans`, and rejecting on it scored three GOLD proofs
+    inadmissible against their own BASE ([S15]). S3's rule for this stage is that it may only
+    reject what it can justify, and a keyword-position word is not justification.
+
+    `tactic_mode` is what keeps that from eating the other side, and it was measured too: the whole
+    proof of `Finset.lcm_dvd` is `lcm_dvd_iff.2`, a TERM whose single atom sits at offset 0 — a
+    "head" by any positional test — and deferring it left the candidate citing nothing, so an
+    EMPTIED base looked admissible and R1's floor broke. A term proof has no tactic head, so the
+    defer does not apply to one. Dotted atoms are exempt in both modes: a tactic head is never a
+    dotted name.
+    """
+    if not tactic_mode:
+        return list(atoms)
+    return [a for a in atoms
+            if "." in a.text or not is_tactic_head(text, a.char_start, paren_heads=False)]
+
+
 def admissibility(proof: str, target: Target, base: Iterable[str],
                   universe: NameUniverse) -> tuple[bool, tuple[str, ...]]:
     """STAGE 1. Cheap, no REPL, and allowed to be wrong only by being too permissive.
@@ -312,9 +338,7 @@ def admissibility(proof: str, target: Target, base: Iterable[str],
     (`is_tactic_head`), dotted atoms exempt — a tactic head is never a dotted name.
     """
     binders = local_binders(target.stmt_source, proof)
-    atoms = [a for a in lean_atoms(proof)
-             if "." in a.text
-             or not is_tactic_head(proof, a.char_start, paren_heads=False)]
+    atoms = _challengeable(lean_atoms(proof), proof, tactic_mode=_is_tactic_mode(proof))
     r = _resolve(atoms, target, universe, binders)
     outside = tuple(sorted((set(r.deps) - set(r.ambiguous)) - set(base)))
     return (not outside), outside
@@ -440,9 +464,7 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
     # elaboration context reports is not justification. Extraction keeps such atoms (an extra
     # BASE entry is harmless); the verifier defers on them (a phantom `outside_base` kills a
     # correct proof). Dotted atoms are exempt — a tactic head is never a dotted name.
-    atoms = [a for a in atoms
-             if "." in a.text or not is_tactic_head(code, a.char_start,
-                                                    paren_heads=False)]
+    atoms = _challengeable(atoms, code, tactic_mode=_is_tactic_mode(proof))
     if atoms:
         # The statement's binders are in scope inside the proof but are not in the proof's own atom
         # window, so the elaborator has to name them here too — `theorem foo (map_mul : …) := map_mul`
@@ -453,9 +475,8 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
     else:
         # No infotree (a candidate that does not parse at all elaborates nothing). Fall back to the
         # lexer so a syntactically broken proof cannot be reported admissible by default.
-        fallback = [a for a in lean_atoms(proof)
-                    if "." in a.text
-                    or not is_tactic_head(proof, a.char_start, paren_heads=False)]
+        fallback = _challengeable(lean_atoms(proof), proof,
+                                  tactic_mode=_is_tactic_mode(proof))
         cited = set(_resolve(fallback, target, universe,
                              local_binders(target.stmt_source, proof), used).deps)
     outside = tuple(sorted(cited - set(base_set)))

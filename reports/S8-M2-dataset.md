@@ -1,6 +1,6 @@
 # S8 · M2 (dataset) — Per-epoch assembler, dataset, ablation wrappers
 
-**Status: green** · evidence_id `2bc6cef718308be5` · git `3698361c20a0` (parent of the commit carrying this report)
+**Status: green** · evidence_id `26498b612a07ab25` · git `3698361c20a0` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -51,7 +51,11 @@ Deselected by tier, not skipped. A not-run test is never a pass.
 
 - **GAP-M2-005** (medium) blocks [] — The realised distractor mixture misses §7.1's curriculum endpoint by 0.2618 on the near-miss tier: nominal (0.10 random, 0.25 sibling, 0.35 retrieval_hard, 0.30 near_miss) against realised (0.2149, 0.2627, 0.4841, 0.0382). The plan's S8 clause 'realised mixture within 3 sigma of nominal' is not met, and no threshold for it exists in [S8.thresholds], so it is reported rather than silently passing. The sampler is not at fault: it asks for 0.30 and the corpus supplies 0.0382. §7.1's endpoint wants 30% of ~60 distractor slots to be near-misses — about 18 per example — and `nearmiss.per_example` measures 1.776 available. `TierDraw.shortfall` records the difference and `_redistribute` moves it to the harder tiers that can still supply, which is why retrieval_hard overshoots to 0.4841 and random to 0.2149.
 - **GAP-M2-003** (medium) blocks [] — 82.9% of verified near-miss mutants carry a DISAMBIGUATORS suffix against 7.44% of the 110,181 cited premises in mathlib itself — an 11x gap on a single trailing character, so a name classifier reaches most of the tier without reading a type. Restated here because S8 is the stage that SAMPLES the slots and is therefore the stage that can act on it; measured and filed at S7.
-- **GAP-M4-001** (medium) blocks [] — `dep_occurrences` matches a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Measured: tok.repl_clean_canonical_frac 196/200. The string property is unaffected (render_exact_frac 1.0 over 196,929 blocks).
+
+## Gaps closed at this stage
+
+- **GAP-M4-001** (medium) — `dep_occurrences` matches a premise by TEXT, so it also matches an identifier that is not a term reference, and expanding a case-alternative label to its full name breaks the proof — `| one =>` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Measured: tok.repl_clean_canonical_frac 196/200. The string property is unaffected (render_exact_frac 1.0 over 196,929 blocks).
+  - closed by: —
 
 ## Do not proceed if
 

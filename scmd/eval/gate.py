@@ -47,16 +47,18 @@ Three of them are load-bearing on their own, and none of them is a proxy for the
 ───────────────────────────────────────────────────────────────────────────
 `plan/P7-eval/objective.md`'s exit criterion is "Deps-removed on gold ⇒ `admissible = False` on
 **every** candidate". Measured here against `verify.py`'s stage 1 over the 200 committed gold
-triples it is **0.9078** (128 of 141 with a non-empty dependency set), and the thirteen that survive are
+triples it is **0.9504** (134 of 141 with a non-empty dependency set), and the seven that survive are
 not a floor failure: stage 1 "rejects only on names that resolved UNAMBIGUOUSLY" and defers
 everything else to the elaborator, by design and for the reason its own docstring gives — a wrong
 rejection is a false verdict no later stage revisits. So the exit criterion is a stage-2 claim, the
-stage-1 figure is reported beside it as the part that is checkable without a REPL, and the
-thirteen declarations are named on the row rather than averaged away — four more than at the
-first emission, because stage 1 now also defers on single words at a tactic head, the class
-that wrongly rejected three GOLD proofs at [S15]'s re-measurement.
+stage-1 figure is reported beside it as the part that is checkable without a REPL, and the seven
+declarations are named on the row rather than averaged away. The rate moved at [S15]
+(0.9362 -> 0.9504 over the SAME 141 eligible declarations, the draw now pinned by name) and the
+move is not a quality change: stage 1 now defers on a single word at a tactic head inside a
+TACTIC proof — the class that wrongly rejected three GOLD proofs — so two of the nine former
+survivors are challenged elsewhere and the residue shrinks.
 
-The figure is identical (0.9078, same thirteen names) against the real environment table
+The figure is identical (0.9504, same seven names) against the real environment table
 and against a synthetic universe built from the fixtures' own dependency sets, which is what makes
 it a property of stage 1 rather than of the name table it was measured with.
 """
@@ -554,12 +556,18 @@ def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: A
 def _header_groups(oracle_rows: Sequence[Any]) -> list[list[Any]]:
     """CONSECUTIVE same-header runs, order preserved — one group is one pool job.
 
-    Consecutive rather than a dict keyed by header, because `prepare_targets` sorts on
-    `(file, char_start)` and that adjacency is the whole point: the header environment is paid once
-    per group and reused for every target in it, which is the amortisation `verify_per_s_min = 8.0`
-    was budgeted against. A dict would coalesce two files that happen to share a header string into
-    one oversized job and destroy the order the cache depends on inside it — same env either way,
-    but the job-size distribution is what the pool schedules on.
+    ON REAL DATA EVERY GROUP IS ONE TARGET, and that is not a defect: a `header` is
+    `declaration_context(src, char_start, ...)`, i.e. the file cut AT that declaration, so two
+    targets in one file have different headers by construction and no grouping can merge them.
+    Measured at [S15]: 200 targets, 200 groups. The function stays because the property it encodes
+    is still the right one — if a future fixture ever carries repeated headers, the environment is
+    paid once for them, and consecutive-run grouping preserves the `(file, char_start)` order
+    `prepare_targets` establishes, which a dict keyed by header would destroy.
+
+    So the amortisation the `verify_per_s_min = 8.0` budget actually rests on is the one INSIDE a
+    job: one header environment, then `candidates_per_target` checks against it. That is also what
+    the real campaign does — §9 verifies n samples per target in the target's own context — which
+    is why the measured rate transfers.
     """
     groups: list[list[Any]] = []
     for r in oracle_rows:
@@ -571,23 +579,47 @@ def _header_groups(oracle_rows: Sequence[Any]) -> list[list[Any]]:
 
 
 def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any,
-                      universe: Any, workers: int = 16, candidates_per_target: int = 32,
+                      universe: Any, workers: int = 8, candidates_per_target: int = 32,
                       job_timeout_s: int = 1800) -> dict[str, Any]:
     """`eval.verify_per_s` — verifications per second at `workers` REPL sessions, via `ReplPool`.
 
     A RE-measurement, not a carry-forward: `plan/P7-eval/caveats.md` §4 — the 1-5 s/check estimate
-    predates the K-slot substrate, which adds K slot elaborations to every check. And the pool caps
-    on RAM rather than on cores (`plan/P1-lean/caveats.md` §2), so `workers` is what the host can
-    actually hold and 16 is node1's figure, not a constant.
+    predates the K-slot substrate, which adds K slot elaborations to every check.
+
+    WHY `workers` IS 8 HERE AND 16 FOR THE CORPUS PASS — MEASURED BY OOMING NODE1
+    ────────────────────────────────────────────────────────────────────────────
+    `recommend_workers` measures the corpus pool at 13.98 GB TOTAL for 16 workers, because mathlib's
+    ~5.8 GB of oleans are mmapped and shared, so marginal Pss falls to ~0.87 GB/worker. Reading that
+    as "16 is node1's number" and passing it here drove a **global OOM** (2026-08-03): the kernel
+    killed a worker holding `anon-rss 8.3 GB`, and user `systemd` units with it.
+
+    Shared-page arithmetic does not apply to VERIFICATION. A corpus worker elaborates a file and
+    hands back a record; a verification worker RETAINS every environment it elaborates — S3's
+    lesson, one layer over — and a header environment is a per-declaration elaboration of the file
+    prefix, which is ANONYMOUS memory and shares with nothing. Measured at the OOM: 6.6-8.9 GB RSS
+    per worker, 8.3 GB of it anonymous, against the corpus pool's 0.87 GB marginal.
+
+    AND 8 IS FASTER, WHICH IS THE PART WORTH REMEMBERING. Re-measured on a quiet node1 after the
+    fix: **30.789 checks/s at 8 workers, peak 10 GB** — against 15.5-23.7/s at 16, peak ~80 GB. The
+    over-provisioned pool was not merely unsafe, it was HALF THE SPEED, because the workers were
+    competing for memory they did not have. "More workers is faster" is exactly backwards past the
+    cliff, and the throughput number is what says so.
+
+    Two changes, because worker count alone would only move the cliff: the count is 8, and each job
+    RETIRES its session when it finishes. The pool can only recycle BETWEEN jobs, and one job here
+    is `candidates_per_target` verifications in one session — so without the retire, a worker
+    accumulates a job's worth of environments and the `recycle_after_rss_gb` guard never gets a
+    chance to fire inside it.
 
     Measured against `scmd.lean.pool.ReplPool` and never approximated from one session — a
     per-session rate multiplied by 16 is not a pool measurement (GAP-M7-002). The shape mirrors the
     campaign the gate protects, in the direction that can only understate the rate:
 
-      * one JOB per header group, targets in `prepare_targets` order, so same-file targets stay
-        adjacent and the header environment is paid once per group — the same amortisation the
-        real campaign gets, but over `candidates_per_target` candidates instead of §9's ~320 per
-        target, so the header's share here is LARGER than the campaign's;
+      * one JOB per header group — in practice one per TARGET, since a header is the file cut at
+        the declaration (see `_header_groups`) — so each job pays one header environment and then
+        runs `candidates_per_target` checks against it. That is the campaign's own shape, over 32
+        candidates instead of §9's ~320, so the header's share here is LARGER than the campaign's
+        and the rate is a floor;
       * per target, one gold candidate and `candidates_per_target - 1` corrupted ones
         (`corrupt_proof` appends an unknown `exact`, so the candidate parses and fails in
         elaboration — the failure a sampled proof actually makes, and the dominant candidate class
@@ -624,6 +656,11 @@ def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_
                     v = vf(c, row.spec)
                     n += 1
                     n_verified += bool(v.verified)
+            # Retire the session rather than hand it back: it now holds one environment per
+            # target in this group, all anonymous, and the pool's RSS guard is only consulted
+            # BETWEEN jobs. Retiring is what keeps N workers at N environments instead of N x jobs
+            # (the 2026-08-03 OOM; see the docstring).
+            session.retire()
             # The per-check outcomes are the value; the pool classifies infrastructure only, the
             # same convention as `hypo.py`'s chunk driver.
             return (ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}),

@@ -1,12 +1,12 @@
 {
-  "evidence_id": "973edaf3d6e08b50",
+  "evidence_id": "b033f606ceb4280f",
   "gaps": [
     {
       "blocks": [],
-      "fix": "IMPLEMENTED at S7b, and the named defect is repaired: `dep_occurrences` (scmd/tok/align.py) now classifies each matched atom's syntactic position. A case-alternative label (directly after `|`, reaching `=>` through pattern-shaped text) and the NAME half of `name := value` after `(`/`{`/`,` (named argument, structure-instance field) go to `non_term` \u2014 counted, never rewritten, which is always elaboration-safe. Two further signals, ascending authority: the declaration's own `used_constants` (S2 stores it per tactic span; a case label is NEVER in it, a constructor written in a match pattern always is \u2014 wired in scmd/data/build.py, where labels are built), and `term_spans`, the parameter the future offsets-emitting infotree pass plugs into as the authoritative filter (`ident_atoms` selects on TermInfo and a case label produces no TermInfo node; `DepResolution.as_dict()` emits no offsets yet). RE-MEASURED over the 200 gold proofs against a live REPL (make tok-repl, node1): tok.repl_clean_canonical_frac 197/200, from 196/200 \u2014 the one `Invalid alternative name` failure (Submonoid.exists_finsupp_of_mem_closure_range) is gone, and the three residual failures are the SAME three that failed before the filter, each now characterised in $data_root/tok/repl_v1/SUMMARY.json [node1]: (1) `induction s using Finset.induction` \u2014 the written TACTIC KEYWORD `induction` suffix-matches the dep `Finset.induction` and is rewritten into tactic-head position (`unknown tactic`); the same defect class in a position the lexical filter does not yet cover, and the one the term_spans pass subsumes, since a tactic keyword produces no TermInfo ident node. (2) `CategoryTheory.Sigma.desc` \u2014 a resolved full name the declaration's own scope will not parse back (`Unknown identifier`), an exception to \u00a75.3's 'fully-qualified names always resolve' on the REWRITE side, not a position defect. (3) Profinite.NobelingProof.GoodProducts.linearIndependentAux \u2014 Lean raises NO error on the rewritten text, but the cheap verifier's stage 1 rejects it citing `Profinite.NobelingProof.e`, a token the original never writes: a verifier-conservatism artifact on rewritten text (S3's rule that stage 1 may only reject what it can justify bears on it). NOT closed while any residual failure is of the gap's own class \u2014 (1) is. What remains: the offsets-emitting pass behind `term_spans`, and reading (2)/(3) before widening the lexical filter. The committed S5 report's measurement row keeps the pre-fix 196/200 its run measured; the re-measured figure enters the report at the next full `make report-S5` on a host where S5's four tiers run green.",
+      "fix": "IMPLEMENTED at S7b, and the named defect is repaired: `dep_occurrences` (scmd/tok/align.py) now classifies each matched atom's syntactic position. A case-alternative label (directly after `|`, reaching `=>` through pattern-shaped text) and the NAME half of `name := value` after `(`/`{`/`,` (named argument, structure-instance field) go to `non_term` \u2014 counted, never rewritten, which is always elaboration-safe. Two further signals, ascending authority: the declaration's own `used_constants` (S2 stores it per tactic span; a case label is NEVER in it, a constructor written in a match pattern always is \u2014 wired in scmd/data/build.py, where labels are built), and `term_spans`, the parameter the future offsets-emitting infotree pass plugs into as the authoritative filter (`ident_atoms` selects on TermInfo and a case label produces no TermInfo node; `DepResolution.as_dict()` emits no offsets yet). RE-MEASURED over the 200 gold proofs against a live REPL (make tok-repl, node1): tok.repl_clean_canonical_frac 197/200, from 196/200 \u2014 the one `Invalid alternative name` failure (Submonoid.exists_finsupp_of_mem_closure_range) is gone, and the three residual failures are the SAME three that failed before the filter, each now characterised in $data_root/tok/repl_v1/SUMMARY.json [node1]: (1) `induction s using Finset.induction` \u2014 the written TACTIC KEYWORD `induction` suffix-matches the dep `Finset.induction` and is rewritten into tactic-head position (`unknown tactic`); the same defect class in a position the lexical filter does not yet cover, and the one the term_spans pass subsumes, since a tactic keyword produces no TermInfo ident node. (2) `CategoryTheory.Sigma.desc` \u2014 a resolved full name the declaration's own scope will not parse back (`Unknown identifier`), an exception to \u00a75.3's 'fully-qualified names always resolve' on the REWRITE side, not a position defect. (3) Profinite.NobelingProof.GoodProducts.linearIndependentAux \u2014 Lean raises NO error on the rewritten text, but the cheap verifier's stage 1 rejects it citing `Profinite.NobelingProof.e`, a token the original never writes: a verifier-conservatism artifact on rewritten text (S3's rule that stage 1 may only reject what it can justify bears on it). NOT closed while any residual failure is of the gap's own class \u2014 (1) is. What remains: the offsets-emitting pass behind `term_spans`, and reading (2)/(3) before widening the lexical filter. The committed S5 report's measurement row keeps the pre-fix 196/200 its run measured; the re-measured figure enters the report at the next full `make report-S5` on a host where S5's four tiers run green.\n\nCLOSED at S15 (2026-08-03): the three residuals are repaired \u2014 (1) the tactic-keyword suffix match, by `dep_occurrences`'s positional keyword guard (`_is_tactic_head`; M4); (2) the `CategoryTheory.Sigma.desc` entry, re-understood as a MISRESOLUTION against the import-Mathlib dump \u2014 two constants end in `Sigma.desc`, and the target's own closure holds only the coproduct one, so 'a resolved full name the declaration's own scope will not parse back' was the wrong reading (the scope parses it fine; the constant is not there) \u2014 repaired by namespace-relative open candidates in `resolve` with `prefer` selecting the elaborator's own answer, the one place both the extraction and stage 2 apply (M1; the fixture builder additionally counts closure-unnameable deps as `deps_not_in_closure`, repairing nothing row-locally); and (3) the `Profinite.NobelingProof.e` citation, re-understood as a mis-ranged `TermInfo` ident admitted by `ident_atoms`' macro guard (`decided_at='stage2'` \u2014 NOT stage-1 conservatism), repaired by the maximality rule (M1). While open, this gap held `[S15]`'s `do_not_proceed_if` \u2014 `eval.gold_oracle_pass1` 0.985 IS `tok.repl_clean_canonical_frac` 197/200, one quantity over one fixture (WORK_REVIEW WR-58) \u2014 a hold the `blocks` field never recorded. Re-measured TOGETHER at the S15/S5 re-emission: both 1.000000, and the agreement is enforced from here on by `scoreboard.py verify` (`oracle_agrees_with_tok_repl_canonical`). `term_spans` stays the slot for the future offsets-emitting pass, which remains worthwhile for corpus-wide labels but is no longer what anything waits on.",
       "id": "GAP-M4-001",
       "severity": "medium",
-      "state": "fix-implemented-at-S7b",
+      "state": "closed-at-S15",
       "summary": "dep_occurrences matches a premise by TEXT, so it also matches an identifier that is not a term reference. \u00a75.3 gives a premise one slot rendering one string, so an abbreviated occurrence must be expanded to the resolved full name \u2014 and expanding a case-alternative label breaks the proof: `induction hx using Submonoid.closure_induction with | one => ...` becomes `| Submonoid.one =>` and Lean answers `Invalid alternative name`. Structure-instance fields and named arguments have the same shape. Measured as tok.repl_clean_canonical_frac over the 200 gold proofs; tok.render_exact_frac (the string property) is unaffected at 1.0 over the 135,672 blocks that carry a premise, of 196,929 parsed \u2014 a proof citing no premise has no pointer label to render.",
       "test": "tests/unit/test_tok_align.py (the position-filter shapes + the gold fixture row) \u00b7 tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_because_the_filter_keeps_it_in_term_position (lean) \u00b7 make tok-repl \u2014 tok.repl_clean_canonical_frac"
     }
@@ -36,7 +36,7 @@
   "measurements": [
     {
       "key": "tok.canonicalised_proof_frac",
-      "measured": 0.691064,
+      "measured": 0.672571,
       "source": "proofs whose text the canonicalisation changes. \u00a75.3 gives a premise one slot serving every occurrence, so a pointer renders one string and an abbreviated occurrence must be expanded to the resolved name. Fully-qualified names always resolve in TERM position \u2014 and `tok.repl_clean_canonical_frac` measures where that is not enough: expanding a case-alternative label breaks the proof (GAP-M4-001)",
       "target": "\u2014",
       "tol": "report-only",
@@ -44,7 +44,7 @@
     },
     {
       "key": "tok.dep_ambiguous_atoms",
-      "measured": 1280,
+      "measured": 897,
       "source": "written atoms matching two or more of this theorem's own deps. Not resolved here: which atom named which premise is M1's judgement against the real environment, and a second resolver could disagree with the first",
       "target": "\u2014",
       "tol": "report-only",
@@ -52,7 +52,7 @@
     },
     {
       "key": "tok.dep_unwritten",
-      "measured": 20695,
+      "measured": 51566,
       "source": "deps named by no atom in the proof, of 474740 total. Expected non-zero \u2014 canonicalisation adds premises to a `simp only [...]` list and `usedConstants` can confirm a dep the lexer never saw as an identifier",
       "target": "\u2014",
       "tol": "report-only",
@@ -60,8 +60,8 @@
     },
     {
       "key": "tok.dep_written_full_frac",
-      "measured": 0.514843,
-      "source": "523956 premise occurrences [node1]: how often the source writes the RESOLVED full name rather than a namespace-abbreviated form. \u00a75.3 presents BASE slots by full name, so this is the size of S6's choice between emitting the written form and the resolved one",
+      "measured": 0.523568,
+      "source": "473220 premise occurrences [node1]: how often the source writes the RESOLVED full name rather than a namespace-abbreviated form. \u00a75.3 presents BASE slots by full name, so this is the size of S6's choice between emitting the written form and the resolved one",
       "target": "\u2014",
       "tol": "report-only",
       "verdict": "pass"
@@ -108,8 +108,8 @@
     },
     {
       "key": "tok.repl_clean_canonical_frac",
-      "measured": 0.985,
-      "source": "197/200 with every TERM-position premise occurrence rewritten to its resolved full name \u2014 the text a pointer label renders back to. 98 of 200 proofs are changed by that rewrite. Non-term identifiers (a case label, a structure field, a named argument) are excluded by GAP-M4-001's position filter and left as written, which is always elaboration-safe",
+      "measured": 1.0,
+      "source": "200/200 with every TERM-position premise occurrence rewritten to its resolved full name \u2014 the text a pointer label renders back to. 93 of 200 proofs are changed by that rewrite. Non-term identifiers (a case label, a structure field, a named argument) are excluded by GAP-M4-001's position filter and left as written, which is always elaboration-safe",
       "target": "\u2014",
       "tol": "report-only",
       "verdict": "pass"
@@ -143,9 +143,9 @@
   "module_name": "tokenizer",
   "plan_item": "Span/dep alignment, pointer rendering, corpus verification",
   "provenance": {
-    "generated_at": "2026-08-02T02:47:32Z",
+    "generated_at": "2026-08-03T22:36:29Z",
     "git_dirty": true,
-    "git_head": "b606c786d896af435c3fa8db2b1e156db01aa1c7",
+    "git_head": "0dd4108e0ad1183179530a8409819cd6cedc1306",
     "runs": [
       {
         "attestation": {
@@ -211,7 +211,9 @@
         "attestation": {
           "cpu": {
             "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
               "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
               "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
               "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
               "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
@@ -219,9 +221,10 @@
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
               "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
-              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
               "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
-              "tests/fixtures/schemas_golden.json": "3d9cc5858571a64d96e70f925d77f773eb7c57507e14e1f1bb5cb7727ecbaebd"
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "3ed1ee8696c15835b4d467cccb03b0d541208634fd0b3267e35a726abde7ea13"
             }
           },
           "host": {
@@ -237,7 +240,7 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.89,
+            "import_wall_s": 2.91,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
@@ -246,21 +249,21 @@
             "artifact_sha256": {
               "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
               "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
-              "/data/scmd/shards/corpus_v1/manifest.json": "abc940572fdd857a64922a79f1f3b456ec1f4b0ba2ff0957517c4997af3603a1",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
               "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
               "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
             },
             "host": "node1"
           }
         },
-        "duration_s": 614.46,
+        "duration_s": 1096.4,
         "host": "node1",
         "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-02T02:37:17Z",
+        "started_at": "2026-08-03T22:18:12Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -281,48 +284,158 @@
   "status": "green",
   "status_reasons": [],
   "tests": {
-    "budget_violations": [],
+    "budget_violations": [
+      "lean: 942.7s > 720s budget"
+    ],
     "by_tier": {
       "cpu": {
-        "duration_s": 1.704,
+        "duration_s": 34.366,
         "failed": 0,
-        "passed": 121,
+        "passed": 199,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 536.362,
+        "duration_s": 942.736,
         "failed": 0,
-        "passed": 104,
-        "xfailed": 0,
+        "passed": 126,
+        "xfailed": 1,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 12.354,
+        "duration_s": 11.838,
         "failed": 0,
-        "passed": 23,
+        "passed": 24,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 2.05,
+        "duration_s": 39.159,
         "failed": 0,
-        "passed": 754,
+        "passed": 1688,
         "xfailed": 0,
         "xpassed": 0
       }
     },
     "failures": [],
-    "not_run": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_noise_is_bitwise_identical_on_cuda_because_the_generator_stays_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_loss_agrees_between_cpu_and_cuda_to_float32_tolerance",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_sampler_decodes_the_same_proof_on_cuda_as_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_r10_rule_holds_on_cuda_too",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_the_r9_init_bands_hold_at_the_shipped_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_accumulation_in_bf16_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      }
+    ],
     "totals": {
       "errors": 0,
       "failed": 0,
-      "not_run": 0,
-      "passed": 1002,
-      "xfailed": 0,
+      "not_run": 17,
+      "passed": 2037,
+      "xfailed": 1,
       "xpassed": 0
     },
-    "xfails": []
+    "xfails": [
+      {
+        "gap_id": "GAP-M7-003",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate"
+      }
+    ]
   },
   "title": "Span/dep alignment, pointer rendering, corpus verification"
 }

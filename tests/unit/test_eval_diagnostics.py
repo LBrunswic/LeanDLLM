@@ -272,8 +272,13 @@ def test_the_micro_average_sums_counts_rather_than_averaging_ratios():
 
 @pytest.mark.cpu_int
 def test_premise_precision_and_recall_over_the_committed_gold_dependency_sets(repo, fixture_sha):
-    """The metric against the 200 real dep sets S15's oracle will score — 556 dependencies, of
+    """The metric against the 200 real dep sets S15's oracle will score — 573 dependencies, of
     which 59 targets have none.
+
+    556 until [S15]. The DRAW is unchanged and now pinned by name (`gold-fixtures --names-from`);
+    the +17 is the extraction's own additive delta — `TermInfo` ranges snapped to the lexer's atoms
+    and `open` targets resolved relative to the enclosing namespace both RECOVER citations the
+    older rules dropped, and neither loses one.
 
     Three arms, each a property the metric must have and none of them a threshold:
       * predicting exactly the gold set is 1.0/1.0 micro;
@@ -287,20 +292,20 @@ def test_premise_precision_and_recall_over_the_committed_gold_dependency_sets(re
     rows = [json.loads(ln) for ln in fx.read_text(encoding="utf-8").splitlines() if ln.strip()]
     gold = [list(r["deps"]) for r in rows]
     assert len(gold) == 200
-    assert sum(len(g) for g in gold) == 556
+    assert sum(len(g) for g in gold) == 573
     assert sum(1 for g in gold if not g) == 59
 
     perfect = micro_average(premise_prf(g, g) for g in gold)
-    assert perfect.n_correct == perfect.n_gold == perfect.n_pred == 556
+    assert perfect.n_correct == perfect.n_gold == perfect.n_pred == 573
     assert perfect.precision == 1.0 and perfect.recall == 1.0
 
     dropped = micro_average(premise_prf(g[:-1], g) for g in gold)
     assert dropped.precision == 1.0, "dropping a true premise cannot make a selection imprecise"
-    assert dropped.recall == pytest.approx((556 - 141) / 556), "one lost per non-empty target"
+    assert dropped.recall == pytest.approx((573 - 141) / 573), "one lost per non-empty target"
 
     padded = micro_average(premise_prf([*g, "scmd_not_a_premise"], g) for g in gold)
     assert padded.recall == 1.0, "adding a name cannot lose a true one"
-    assert padded.precision == pytest.approx(556 / (556 + 200))
+    assert padded.precision == pytest.approx(573 / (573 + 200))
 
     undefined = [g for g in gold if premise_prf(g, g).recall is None]
     assert len(undefined) == 59, "macro-averaging recall must drop or impute 29.5% of these rows"
