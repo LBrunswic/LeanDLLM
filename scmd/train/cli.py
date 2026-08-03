@@ -46,6 +46,9 @@ from scmd.common.paths import load_host_config, repo_root
 
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S11_DIR = "s11_v1"
+#: S12's three rows write here — its own directory, so a report merging the two M5 passes cannot
+#: depend on which ran last.
+S12_DIR = "s12_v1"
 
 #: The unequal split `[S11]`'s `do_not_proceed_if` names by number. Equal counts hide the defect
 #: entirely: `loss / accum_steps` is a mean of means, exact when the denominators match and off by
@@ -374,10 +377,81 @@ def cmd_s11_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
-def cmd_data_path(args: argparse.Namespace) -> int:
-    """Where the S11 pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+def _latest_ms(store: Any, run_id: str) -> float:
+    """One `latest()` call, in milliseconds. Best-of-5 is what the gate reads — the metric is a
+    schema property, and a single sample measures whatever else the box was doing."""
+    t = time.perf_counter()
+    store.latest(run_id)
+    return (time.perf_counter() - t) * 1000.0
+
+
+def cmd_s12_gate(args: argparse.Namespace) -> int:
+    """`[S12]`'s three rows. GAP-M5-008's wiring: the arithmetic lives in `run.s12_measurements`.
+
+    `train.mfu_reported` needs a real optimizer step on a real card, so it is emitted only when one
+    ran. On a host without CUDA the row is DROPPED rather than defaulted — `scoreboard.py` computes
+    `green` from the declared measurements being present, so a default would turn a stage that
+    measured nothing into a stage that passed.
+    """
+    from scmd.train import metrics as M
+    from scmd.train.metrics import MetricStore
+    from scmd.train.run import s12_measurements
+
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / S11_DIR
+    t0 = time.time()
+    detail: dict[str, Any] = {"host": cfg.name}
+
+    with tempfile.TemporaryDirectory(prefix="scmd-s12-") as td:
+        tmp = Path(td)
+        # WRITE OVERHEAD comes from a REAL run of the store — `synthetic_run` exercises the JSONL
+        # append and the SQLite insert on the path the trainer uses. QUERY LATENCY comes from
+        # `synthetic_index`, which writes the index only: the bound is a property of the SCHEMA
+        # (`WITHOUT ROWID`, clustered on `(run_id, step)`), so what it needs is rows, not history.
+        writes = MetricStore(tmp / "w.sqlite3", runs_root=tmp / "runs-w")
+        M.synthetic_run(writes, run_id="s12-write", n_steps=args.write_steps, seed=0)
+        st = writes.write_stats()
+
+        reads = MetricStore(tmp / "r.sqlite3", runs_root=tmp / "runs-r")
+        M.synthetic_index(reads, run_id="bench", n_steps=args.rows)
+        best_ms = min(_latest_ms(reads, "bench") for _ in range(5))
+
+        detail["store"] = {
+            "write_overhead_frac": writes.write_overhead_frac(args.step_ms),
+            "query_ms": round(best_ms, 4),
+            "n_rows": args.rows, "n_writes": int(st.n_writes), "step_ms": args.step_ms,
+        }
+
+    if args.mfu_from:
+        detail["mfu"] = json.loads(Path(args.mfu_from).read_text(encoding="utf-8"))
+    else:
+        print("NOT measuring `train.mfu_reported`: it needs a real optimizer step on a real card. "
+              "The report will render INCOMPLETE, which is the designed behaviour rather than a "
+              "stage that renders green while silent about its own throughput.", file=sys.stderr)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s12_measurements(detail, _gate_thresholds("S12"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:30s} {shown[:28]:>28s} "
+              f"{m['tol']} {m['target']}")
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S12_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_data_path(args: argparse.Namespace) -> int:
+    """Where the pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+    cfg = load_host_config(args.host or None)
+    out = Path(cfg.data_root) / "data" / (S12_DIR if getattr(args, "stage", "S11") == "S12"
+                                          else S11_DIR)
     print(out / args.file if args.file else out)
     return 0
 
@@ -397,8 +471,17 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s11_gate)
 
+    g12 = sub.add_parser("s12-gate", help="[S12]: store overhead, query latency, reported MFU")
+    g12.add_argument("--rows", type=int, default=200_000, help="query-benchmark rows")
+    g12.add_argument("--write-steps", type=int, default=2000, help="write-overhead steps")
+    g12.add_argument("--step-ms", type=float, default=135.7, help="the step the overhead is against")
+    g12.add_argument("--mfu-from", default="", help="JSON with a real run's mfu detail (node1)")
+    g12.add_argument("--out", default="")
+    g12.set_defaults(func=cmd_s12_gate)
+
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
+    dp.add_argument("--stage", default="S11", choices=("S11", "S12"))
     dp.set_defaults(func=cmd_data_path)
     return ap
 

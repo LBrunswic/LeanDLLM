@@ -22,7 +22,7 @@ export PYTHONNOUSERSITE = 1
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
-        s11-measure report-S11 \
+        s11-measure report-S11 s12-measure report-S12 \
         s14-gate report-S14 \
         sync-node1 bootstrap-node1
 
@@ -265,6 +265,18 @@ report-S11: ## S11's evidence chain: the suite and the report. Run `make s11-mea
 	$(MAKE) report STAGE=S11 MODULE=M5 TIERS=unit,cpu,gpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --file measurements.json) \
 	  GAPS=reports/gaps/S11.json
+
+# ── S12 ──────────────────────────────────────────────────────────────────────────────────────────
+# `train.mfu_reported` needs a real optimizer step on a real card, so `--mfu-from` takes a JSON a
+# node1 run wrote. Without it the row is DROPPED and the report renders INCOMPLETE, which is the
+# designed behaviour: a stage that measured nothing must not be able to render green.
+s12-measure: ## S12: store write overhead and query latency (add --mfu-from on node1)
+	$(PY) -m scmd.train.cli s12-gate --rows $(or $(ROWS),200000) $(if $(MFU),--mfu-from $(MFU))
+
+report-S12: ## S12's evidence chain: the suite and the report. Run `make s12-measure` first
+	$(MAKE) report STAGE=S12 MODULE=M5 TIERS=unit,cpu,gpu24 \
+	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --stage S12 --file measurements.json) \
+	  GAPS=reports/gaps/S12.json
 
 s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)
