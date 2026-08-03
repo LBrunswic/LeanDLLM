@@ -292,37 +292,6 @@ def load(out_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 
 # ══ S3: the gold-proof oracle set ════════════════════════════════════════════════════════════════
-class _ExcludingUniverse:
-    """`universe` with some names removed — the re-resolution table for `_file_rows`' closure check.
-
-    `resolve` ranks candidates against a table dumped from `import Mathlib`, and a candidate that
-    exists there but NOT in the target file's import closure can outrank the one the file means
-    (`[S15]` failure 2 of 3: `Sigma.desc` under `namespace CategoryTheory` resolves to the
-    sigma-category `CategoryTheory.Sigma.desc` in the dump, while in the file's own environment that
-    constant does not exist and the coproduct `CategoryTheory.Limits.Sigma.desc` wins — both are
-    correct Lean; SCMD was asking in the wrong environment). Removing the names the live session
-    says are absent and resolving again is Lean's own rule run against the closure's effective
-    table, one exclusion at a time.
-    """
-
-    def __init__(self, universe: Any, excluded: frozenset[str]) -> None:
-        self._u = universe
-        self._x = excluded
-
-    def __contains__(self, name: str) -> bool:
-        return name not in self._x and name in self._u
-
-    def is_protected(self, name: str) -> bool:
-        return self._u.is_protected(name)
-
-    def is_premise(self, name: str) -> bool:
-        return name not in self._x and self._u.is_premise(name)
-
-    @property
-    def private_modules(self) -> Any:
-        return self._u.private_modules
-
-
 def _in_env(session: Any, env: Any, name: str, cache: dict[str, bool]) -> bool:
     """Does `name` denote a constant in this session's `env`? One `#check @name`, cached per file."""
     hit = cache.get(name)
@@ -342,14 +311,18 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     between them would show up as a gold oracle that passes on a set the canonicalisation sample
     would have failed.
 
-    Two things this asserts beyond resolution itself, both `[S15]` lessons:
+    Two things this adds beyond resolution itself, both `[S15]` lessons:
 
-      * every resolved dep is NAMEABLE in the file's environment — a dep in `used_constants` is
-        there by construction (the elaborator consumed it in this very file); the rest are asked
-        with one `#check @name` each, and an absent one is excluded from the table and the
-        declaration re-resolved (`_ExcludingUniverse`). A `deps` entry the target's file cannot
-        mention is not a premise that file's proof could have used, so leaving it would understate
-        `BASE` correctness exactly where §3's sufficiency guarantee needs it;
+      * every resolved dep NOT in `used_constants` is asked of the live session — one
+        `#check @name` in the file's own environment — and the absent ones are COUNTED on the row
+        (`deps_not_in_closure`), never repaired here. The repair that is safe lives in `resolve`
+        itself (namespace-relative open candidates + `prefer`), because it is the one both the
+        extraction and `verify`'s stage 2 apply: any row-local rewrite of `deps` that stage 2
+        cannot re-derive from the same written token would break the two sides' agreement and turn
+        a phantom BASE entry into an `inadmissible` gold proof. A non-empty count is
+        `references/lean/notes/syntax-and-parsing.md` §2's unmeasured number, measured — a `deps`
+        entry the target's file cannot name is not a premise that file's proof could have used,
+        and it bears on §3's sufficiency guarantee, not only on this harness;
       * the row carries `used_constants` (the union over the declaration's spans) whenever spans
         exist, so every consumer of the fixture can call `dep_occurrences` with the SAME inputs
         `scmd.data.build` uses — the oracle must not measure a weaker filter than the corpus is
@@ -381,19 +354,8 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
         r = resolve_deps(full_name=d.full_name, source_name=d.source_name, module=module,
                          atoms=atoms, universe=universe, opens=d.opens,
                          prefix_source=d.prefix_source, used_constants=used)
-        # The closure-existence loop. Bounded: each pass excludes at least one name or stops, and a
-        # token has finitely many resolution candidates.
-        dropped: list[str] = []
-        for _ in range(4):
-            unknown = [dep for dep in r.deps
-                       if dep not in used and not _in_env(session, reply.env, dep, env_has)]
-            if not unknown:
-                break
-            dropped.extend(unknown)
-            r = resolve_deps(full_name=d.full_name, source_name=d.source_name, module=module,
-                             atoms=atoms,
-                             universe=_ExcludingUniverse(universe, frozenset(dropped)),
-                             opens=d.opens, prefix_source=d.prefix_source, used_constants=used)
+        not_in_closure = [dep for dep in r.deps
+                          if dep not in used and not _in_env(session, reply.env, dep, env_has)]
         rows.append({
             "full_name": d.full_name, "source_name": d.source_name, "module": module,
             "file": str(path.relative_to(Path(mathlib_root))),
@@ -403,7 +365,7 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
             "opens": list(d.opens), "deps": list(r.deps),
             "has_tactic_proof": d.has_tactic_proof, "is_private": d.is_private,
             **({"used_constants": sorted(used)} if d.spans else {}),
-            **({"deps_dropped_not_in_closure": dropped} if dropped else {}),
+            **({"deps_not_in_closure": not_in_closure} if not_in_closure else {}),
             # Only for callers auditing the extractor against the elaborator (WR-07). Kept out of the
             # committed fixtures: it is derivable, and 200 copies of it is fixture weight, not evidence.
             **({"confirmed": list(r.confirmed)} if with_confirmed else {}),
@@ -510,7 +472,7 @@ def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe:
             "zero_dep": sum(1 for r in rows if not r["deps"]),
             # The count `references/lean/notes/syntax-and-parsing.md` §2 asked for, over this draw:
             # deps the import-Mathlib table offered that the target's own closure cannot name.
-            "n_deps_not_in_closure": sum(len(r.get("deps_dropped_not_in_closure", ()))
+            "n_deps_not_in_closure": sum(len(r.get("deps_not_in_closure", ()))
                                          for r in rows)}
 
 
