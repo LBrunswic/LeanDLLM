@@ -351,6 +351,21 @@ PROBES: Final[tuple[Probe, ...]] = (
         observe="messages_no_pos",
     ),
     Probe(
+        id="E-open-ambiguity-is-resolved-by-elaboration",
+        note="syntax-and-parsing",
+        asks=("When an `open` puts a second constant of the same suffix in scope, does the OPENED "
+              "one win by scope rank — or does Lean try both and keep what elaborates?"),
+        source=(
+            "open ENNReal in\n"
+            "example (a b c : ℝ) (h : a - b = a - c) : True := by\n"
+            "  have := sub_right_inj.mp h\n"
+            "  trivial\n"
+            "#check @ENNReal.sub_right_inj\n"
+            "#check @sub_right_inj"
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
         id="E-dotted-decl-opens-namespace",
         note="names-and-visibility",
         asks="Does a dotted declaration NAME open its own namespace for the body? (S3's rule)",

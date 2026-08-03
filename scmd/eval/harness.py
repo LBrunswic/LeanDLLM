@@ -727,6 +727,10 @@ class OracleRow:
     #: corpus is built with rather than a strictly weaker one ([S15]'s configuration-difference
     #: clause in `config/gates.toml`).
     used_constants: tuple[str, ...] | None = None
+    #: Deps M1 resolved ambiguously and could not confirm — left as written rather than
+    #: rewritten, because Lean disambiguates an overload by elaboration and scope ranking is a
+    #: coin flip there ([S15]).
+    uncertain: tuple[str, ...] | None = None
 
 
 @dataclass
@@ -783,7 +787,8 @@ def _gold_ids(row: OracleRow, tokenizer: Any, vocab_size: int) -> tuple[list[int
     deps = list(row.spec.base_names)
     slots = {d: i for i, d in enumerate(deps)}
     al = dep_occurrences(row.proof_source, deps, used_constants=row.used_constants,
-                         stmt_source=row.spec.context.get("stmt_source", ""))
+                         stmt_source=row.spec.context.get("stmt_source", ""),
+                         uncertain=row.uncertain)
     ids = gold_labels(row.proof_source, al.occurrences, slots, tokenizer, vocab_size,
                       base_names=deps)
     canon = canonical_text(row.proof_source, al.occurrences, deps, slots)

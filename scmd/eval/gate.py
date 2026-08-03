@@ -124,6 +124,12 @@ def _used_of(row: Mapping[str, Any]) -> tuple[str, ...] | None:
     return tuple(u) if u is not None else None
 
 
+def _uncertain_of(row: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """The row's ambiguous-and-unconfirmed deps, absent when the extraction found none."""
+    u = row.get("deps_uncertain")
+    return tuple(u) if u is not None else None
+
+
 # ══ the render half of the oracle — no Lean ══════════════════════════════════════════════════════
 def render_roundtrip(rows: Sequence[Mapping[str, Any]], *, tokenizer: Any,
                      vocab_size: int) -> dict[str, Any]:
@@ -154,7 +160,8 @@ def render_roundtrip(rows: Sequence[Mapping[str, Any]], *, tokenizer: Any,
         spec = TargetSpec(decl=r["full_name"], base_names=tuple(deps), gold_deps=tuple(deps))
         try:
             al = dep_occurrences(r["proof_source"], deps, used_constants=_used_of(r),
-                                 stmt_source=r.get("stmt_source", ""))
+                                 stmt_source=r.get("stmt_source", ""),
+                                 uncertain=_uncertain_of(r))
             ids = gold_labels(r["proof_source"], al.occurrences, slots, tokenizer, vocab_size,
                               base_names=deps)
             source = render_candidate(ids, spec, vocab_size, tokenizer=tokenizer)
@@ -500,7 +507,7 @@ def _oracle_rows(prepared: Sequence[Mapping[str, Any]]) -> list[Any]:
                                            "value_sep": r.get("value_sep", " := ")}),
                   proof_source=r["proof_source"],
                   has_tactic_proof=bool(r.get("has_tactic_proof", True)),
-                  used_constants=_used_of(r))
+                  used_constants=_used_of(r), uncertain=_uncertain_of(r))
         for r in prepared]
 
 

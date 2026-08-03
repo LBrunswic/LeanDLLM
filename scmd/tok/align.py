@@ -335,7 +335,8 @@ def _is_binding_before_assign(text: str, start: int, end: int) -> bool:
 def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                     used_constants: Iterable[str] | None = None,
                     term_spans: Iterable[tuple[int, int]] | None = None,
-                    stmt_source: str = "") -> DepAlignment:
+                    stmt_source: str = "",
+                    uncertain: Iterable[str] | None = None) -> DepAlignment:
     """Where each dep is written AS A TERM. Textual, deliberately — see the module docstring.
 
     Uses M1's `lean_atoms`, so comments, string literals and dot-notation on a term are handled by
@@ -356,6 +357,16 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     unrewritten (elaboration-safe) and counted (`non_term`), never silent. Passed as the
     statement text because statement binders bind inside the proof and the proof's own text
     cannot reveal them.
+
+    `uncertain` are deps M1 resolved AMBIGUOUSLY and could not confirm — the token named two real
+    constants and `usedConstants` settled neither, so the winner came from scope ranking. Lean does
+    not resolve an overload that way: it elaborates the alternatives and keeps what typechecks
+    (`E-open-ambiguity-is-resolved-by-elaboration`), so scope ranking is a coin flip there.
+    Measured at [S15]: under `open ENNReal`, `sub_right_inj` was rewritten to
+    `ENNReal.sub_right_inj` and the gold proof stopped elaborating, while the same ranking is
+    RIGHT for `Finset.lcm_dvd_iff` two rows away — no heuristic separates them. So an uncertain
+    occurrence is left as written, which is elaboration-safe by construction: that text already
+    elaborated. 3 of 930 occurrences on the oracle fixture.
     """
     from scmd.lean.ambient import NON_IDENTIFIER_TOKENS
     from scmd.lean.deps import is_tactic_head, lean_atoms, local_binders
@@ -370,6 +381,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     used = frozenset(used_constants) if used_constants is not None else None
     spans_ok = {(a, b) for a, b in term_spans} if term_spans is not None else None
     binders = local_binders(stmt_source, proof_source) if stmt_source else frozenset()
+    unsure = frozenset(uncertain) if uncertain is not None else frozenset()
 
     occ: list[DepOccurrence] = []
     non_term: list[DepOccurrence] = []
@@ -389,6 +401,13 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             # the same words in term position (`exact ext h`) are real references and keep
             # their pointers.
             non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
+                                          char_start=a.char_start, char_end=a.char_end))
+            continue
+        if hits[0] in unsure and a.text != hits[0]:
+            # An ambiguous, unconfirmed resolution. Only the ABBREVIATED occurrence is demoted:
+            # a fully-written name is what it says regardless of what the token would resolve to,
+            # so rewriting it is the identity and cannot change the proof's meaning.
+            non_term.append(DepOccurrence(dep=hits[0], written=a.text,
                                           char_start=a.char_start, char_end=a.char_end))
             continue
         if a.text in binders:

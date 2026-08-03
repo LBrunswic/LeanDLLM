@@ -584,6 +584,11 @@ class DepResolution:
                 "n_unresolved": len(self.unresolved), "n_confirmed": len(self.confirmed),
                 "n_unconfirmed": len(self.unconfirmed), "n_atoms": self.n_atoms,
                 "n_ambiguous": self.n_ambiguous, "n_binders": len(self.binders),
+                # The NAMES, not just the count: an occurrence whose resolution was a
+                # coin flip must not be rewritten, and the only module that can know which
+                # those are is this one ([S15], `E-open-ambiguity-is-resolved-by-elaboration`).
+                "ambiguous": list(self.ambiguous),
+                "unconfirmed": list(self.unconfirmed),
                 "shadowed": list(self.shadowed), "n_dot_on_local": len(self.dot_on_local)}
 
 

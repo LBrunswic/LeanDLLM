@@ -150,6 +150,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    types: Mapping[str, tuple[str, str]], tokenizer: Any, geom: ShardGeometry,
                    stats: BuildStats, hyp_types: Mapping[str, str] | None = None,
                    pos_of: Mapping[str, tuple[str, int]] | None = None,
+                   uncertain_by_name: Mapping[str, Sequence[str]] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -157,6 +158,14 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
     consulted only where S2's `types` has no record — GAP-M2-001's join. S2's record keeps
     precedence because `SOURCE` is the rendering the corpus was measured and gated under; the bank
     fills the 9,328-name hole, it does not re-render the premises that never had one.
+
+    `uncertain_by_name` is `decl -> deps M1 resolved ambiguously and could not confirm`, from S3's
+    record (`DepResolution.as_dict`'s `ambiguous` minus `confirmed`). Those occurrences are left as
+    WRITTEN rather than rewritten to the resolved name: Lean disambiguates an overload by
+    elaboration, not by scope rank, so the rank is a coin flip exactly there ([S15];
+    `E-open-ambiguity-is-resolved-by-elaboration`). Absent from an extraction that predates the
+    field, under which the filter is unchanged — the one configuration difference between this pass
+    and the oracle's, recorded rather than silent.
 
     `pos_of` is `premise -> (module, char_start)` and turns on the position-impossible filter
     (S8b). A block with such a dep is DROPPED WHOLE rather than having the dep removed, and that is
@@ -222,8 +231,11 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # would claim elaborator knowledge nobody has.
         spans = decl.get("spans") or ()
         used = {c for sp in spans for c in (sp.get("used_constants") or ())} if spans else None
+        # `deps_uncertain` arrives from S3's record once an extraction carries it
+        # (`DepResolution.as_dict`); until then it is absent and the filter is unchanged.
         occ = dep_occurrences(proof, deps, used_constants=used,
-                              stmt_source=decl.get("stmt_source") or "").occurrences
+                              stmt_source=decl.get("stmt_source") or "",
+                              uncertain=(uncertain_by_name or {}).get(name)).occurrences
         try:
             ids = gold_labels(proof, occ, slots, tokenizer, geom.vocab_size, base_names=deps)
         except Exception as exc:

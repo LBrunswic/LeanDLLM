@@ -365,6 +365,8 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
             "opens": list(d.opens), "deps": list(r.deps),
             "has_tactic_proof": d.has_tactic_proof, "is_private": d.is_private,
             **({"used_constants": sorted(used)} if d.spans else {}),
+            **({"deps_uncertain": sorted(set(r.ambiguous) - set(r.confirmed))}
+               if set(r.ambiguous) - set(r.confirmed) else {}),
             **({"deps_not_in_closure": not_in_closure} if not_in_closure else {}),
             # Only for callers auditing the extractor against the elaborator (WR-07). Kept out of the
             # committed fixtures: it is derivable, and 200 copies of it is fixture weight, not evidence.

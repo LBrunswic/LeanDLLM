@@ -247,6 +247,30 @@ def test_an_atom_naming_a_statement_binder_is_never_rewritten():
     assert {o.written for o in da2.occurrences} == {"Hom.ext", "h"}
 
 
+def test_an_ambiguous_unconfirmed_resolution_is_left_as_written():
+    """[S15]'s last failure. Under `open ENNReal` both `ENNReal.sub_right_inj` and root
+    `sub_right_inj` exist; SCMD's scope ranking picked the opened one, and rewriting the written
+    short form to it stopped the gold proof elaborating. Lean does not rank — it elaborates the
+    alternatives and keeps what typechecks — and no heuristic separates this from
+    `Finset.lcm_dvd_iff` two rows away, where the same ranking is RIGHT. So an occurrence whose
+    dep M1 flagged ambiguous-and-unconfirmed is left as written: elaboration-safe by construction,
+    and counted."""
+    text = "by simpa only [heqa, sub_right_inj] using h"
+    deps = ["ENNReal.sub_right_inj"]
+    da = dep_occurrences(text, deps, uncertain=["ENNReal.sub_right_inj"])
+    assert da.occurrences == []
+    assert [o.written for o in da.non_term] == ["sub_right_inj"]
+    canon = canonical_text(text, da.occurrences, deps, {d: i for i, d in enumerate(deps)})
+    assert canon == text
+    # Without the flag the rewrite happens — the rule is driven by M1's judgement, not guessed here.
+    assert [o.written for o in dep_occurrences(text, deps).occurrences] == ["sub_right_inj"]
+    # A FULLY-WRITTEN occurrence is untouched: it is what it says, so rewriting it is the identity
+    # and cannot change the proof's meaning.
+    full = "by simpa only [ENNReal.sub_right_inj] using h"
+    da2 = dep_occurrences(full, deps, uncertain=["ENNReal.sub_right_inj"])
+    assert [o.written for o in da2.occurrences] == ["ENNReal.sub_right_inj"]
+
+
 def test_the_keyword_guard_is_positional_not_membership():
     """`ext` and `congr` are tactic keywords AND the written form of real premises. In term
     position they keep their pointers — demoting on membership alone would break §5.3's
