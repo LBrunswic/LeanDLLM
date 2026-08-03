@@ -82,9 +82,45 @@ constant just is not there. And it is not an `open`-handling bug: under `import 
 environment and verifies in another.** S7b's answer there was to print in the scope that will parse
 the string back. The answer here is the same shape — **resolve against the declaration's own import
 closure**, or, as the cheaper guard that would have caught it on the day, *check that every resolved
-dep is nameable in the target's closure and count the ones that are not*. That count is unmeasured,
-and it bears on §3's sufficiency guarantee rather than only on this harness: a `deps` entry the
-target's file cannot mention is not a premise that file's proof could have used.
+dep is nameable in the target's closure and count the ones that are not*. It bears on §3's
+sufficiency guarantee rather than only on this harness: a `deps` entry the target's file cannot
+mention is not a premise that file's proof could have used.
+
+**Both landed at [S15], and the count came back 0.** `resolve` now offers each `open` target
+relative to the enclosing namespace as well as at the root — `open Limits` inside `namespace
+CategoryTheory` opens `CategoryTheory.Limits`, so the coproduct constant is reachable at all — with
+those candidates ranked LAST, below root, and `prefer` selecting among them. The rank is measured,
+not stylistic: offered in open-rank position they flipped 19 of 200 rows and broke admissibility
+wherever the two sides' `prefer` differ in reach. And `build_gold` asks the live session
+`#check @name` for every dep `usedConstants` does not confirm, reporting `deps_not_in_closure` per
+row: **0 over the regenerated 200**.
+
+## 2b · An `open` can make a token AMBIGUOUS, and Lean does not break the tie by scope
+
+The subtler half of the same surface, and the one that survived every fix above.
+`BoundedVariationOn.vectorMeasure_singleton` sits in a file that really does `open ENNReal`, and
+**two** constants end in `sub_right_inj`:
+
+| name | statement |
+|---|---|
+| `sub_right_inj` | `∀ {G} [AddGroup G] {a b c : G}, a - b = a - c ↔ b = c` |
+| `ENNReal.sub_right_inj` | `∀ {a b c : ENNReal}, a ≠ ⊤ → b ≤ a → c ≤ a → (a - b = a - c ↔ b = c)` |
+
+SCMD's resolver ranks `open` above root and picks the `ENNReal` one. Lean picks the root one — and
+`E-open-ambiguity-is-resolved-by-elaboration` shows why: the probe elaborates
+`open ENNReal in example (a b c : ℝ) … := by have := sub_right_inj.mp h` and it is **clean**. An
+ambiguous identifier in Lean is not resolved by scope rank at all; the alternatives are elaborated
+and the one that typechecks survives. Scope rank is a coin flip exactly where the token is
+overloaded.
+
+That is invisible until something REWRITES the token: the source elaborates fine, and it was the
+canonicalisation to the full name that broke the gold proof (bisected occurrence by occurrence — 28
+rewrites, reverted one at a time, and only this one clears it). No heuristic separates the cases —
+root-preference fixes this row and breaks `Finset.lcm_dvd_iff` two rows away, where the namespace
+ranking is right. So the rule is the conservative one this repo uses everywhere else: **an
+occurrence whose dep M1 flagged ambiguous AND could not confirm is left as WRITTEN**, which is
+elaboration-safe by construction, and counted. Priced first: 930 rewritten occurrences on the
+fixture, 91 with more than one real-constant candidate, 12 that `usedConstants` does not settle.
 
 ## 3 · An infotree `ident` range is not guaranteed to be identifier-aligned
 

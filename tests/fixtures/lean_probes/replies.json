@@ -1,5 +1,5 @@
 {
- "n_probes": 48,
+ "n_probes": 49,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -63,6 +63,20 @@
     },
     {
      "data": "@CategoryTheory.Sigma.desc : {I : Type u_1} →\n  {C : I → Type u_4} →\n    [inst : (i : I) → CategoryTheory.Category.{u_2, u_4} (C i)] →\n      {D : Type u_5} →\n        [inst_1 : CategoryTheory.Category.{u_3, u_5} D] →\n          ((i : I) → CategoryTheory.Functor (C i) D) → CategoryTheory.Functor ((i : I) × C i) D",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-open-ambiguity-is-resolved-by-elaboration": {
+   "messages": [
+    {
+     "data": "@ENNReal.sub_right_inj : ∀ {a b c : ENNReal}, a ≠ ⊤ → b ≤ a → c ≤ a → (a - b = a - c ↔ b = c)",
+     "severity": "info"
+    },
+    {
+     "data": "@sub_right_inj : ∀ {G : Type u_1} [inst : AddGroup G] {a b c : G}, a - b = a - c ↔ b = c",
      "severity": "info"
     }
    ],
@@ -673,6 +687,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "a36e0e0d49c8beb5e9f72aa3f80fc964ff1e677af5a63c9fc9532cda9b464622",
+ "registry_digest": "43b3019c5704deb4d969c0b73aa4f4eaa5d1c0dd0fa1457cb038b19b6a412945",
  "schema": "lean_probes/1"
 }
