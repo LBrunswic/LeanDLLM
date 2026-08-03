@@ -377,6 +377,52 @@ def cmd_s11_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def measured_mfu(*, steps: int = 12, tier: str = "pilot40m",
+                 n_examples: int = 1024) -> dict[str, Any]:
+    """`train.mfu_reported` from a REAL optimizer step on the real card.
+
+    §2.2 takes the definition from `chowdhery2022palm` and excludes rematerialisation, and the
+    numerator is a HAND-WRITTEN FLOP count — six named terms in `run.flops_per_example`, checked
+    against an independent recount in `test_train_run.py`. So a value above 1.0 means the count is
+    wrong, not that the card beat its own peak, and `metrics.mfu` raises rather than returning it.
+
+    The warmup is scaled to the probe. `pilot40m.toml` warms up over 2,000 steps against 301,400,
+    and 1,024 synthetic examples at an effective batch of 64 is 16 steps/epoch — so the shipped
+    warmup is longer than this run and `RunSpec` refuses it, correctly. Scaled rather than disabled:
+    an MFU measured inside a zero-LR warmup is a real step doing no useful arithmetic.
+
+    The first two rows are dropped. They carry CUDA context creation and the first allocator growth,
+    which belong to starting a process rather than to a step, and including them understates the
+    figure by more than the band is wide.
+    """
+    import tempfile as _tf
+
+    from scmd.common.paths import load_host_config as _load
+    from scmd.train import metrics as M
+    from scmd.train import run as R
+
+    cfg = _load(None)
+    spec = R.RunSpec.load(repo_root() / "configs" / f"{tier}.toml")
+    spec = R.RunSpec.from_resolved({
+        **spec.resolved,
+        "data": {**spec.resolved["data"], "source": "synthetic", "n_examples": n_examples},
+        "optim": {**spec.resolved["optim"], "warmup_steps": max(2, steps // 3)},
+    })
+    with _tf.TemporaryDirectory(prefix="scmd-mfu-") as td:
+        store = M.MetricStore(Path(td) / "m.sqlite3", runs_root=Path(td) / "runs")
+        runner = R.build_runner(spec, cfg, store=store, take_lease=True, supervise=False)
+        try:
+            runner.fit(steps)
+            rows = list(store.step_rows(runner.run_id))[2:]
+        finally:
+            runner.close()
+    fl = R.flops_per_example(spec.resolved)
+    return {"max": max(r.mfu for r in rows), "n_steps": len(rows),
+            "flops": float(fl.total if hasattr(fl, "total") else fl),
+            "step_ms": float(sum(r.step_ms for r in rows) / len(rows)),
+            "peak_tflops": float(spec.resolved["hardware"]["peak_tflops"]), "tier": tier}
+
+
 def _latest_ms(store: Any, run_id: str) -> float:
     """One `latest()` call, in milliseconds. Best-of-5 is what the gate reads — the metric is a
     schema property, and a single sample measures whatever else the box was doing."""
@@ -421,7 +467,9 @@ def cmd_s12_gate(args: argparse.Namespace) -> int:
             "n_rows": args.rows, "n_writes": int(st.n_writes), "step_ms": args.step_ms,
         }
 
-    if args.mfu_from:
+    if args.run_mfu:
+        detail["mfu"] = measured_mfu(steps=args.mfu_steps)
+    elif args.mfu_from:
         detail["mfu"] = json.loads(Path(args.mfu_from).read_text(encoding="utf-8"))
     else:
         print("NOT measuring `train.mfu_reported`: it needs a real optimizer step on a real card. "
@@ -475,7 +523,10 @@ def build_parser() -> argparse.ArgumentParser:
     g12.add_argument("--rows", type=int, default=200_000, help="query-benchmark rows")
     g12.add_argument("--write-steps", type=int, default=2000, help="write-overhead steps")
     g12.add_argument("--step-ms", type=float, default=135.7, help="the step the overhead is against")
-    g12.add_argument("--mfu-from", default="", help="JSON with a real run's mfu detail (node1)")
+    g12.add_argument("--mfu-from", default="", help="JSON with a real run's mfu detail")
+    g12.add_argument("--run-mfu", action="store_true",
+                     help="take train.mfu_reported from a real short run. node1 only")
+    g12.add_argument("--mfu-steps", type=int, default=12)
     g12.add_argument("--out", default="")
     g12.set_defaults(func=cmd_s12_gate)
 
