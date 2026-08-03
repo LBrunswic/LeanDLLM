@@ -1,0 +1,38 @@
+[
+  {
+    "id": "GAP-M3-001",
+    "severity": "high",
+    "state": "closed-at-S9",
+    "blocks": [],
+    "test": "tests/unit/test_model_encoder.py::test_pad_slots_are_structurally_inert",
+    "summary": "The inherited M3 skeleton pooled premises with `xp.mean(1)` over all `K_MAX` slots including `<pad>`, and passed `kpm=None` at every one of its four attention call sites. At K=8 that is 56 of 64 pointer keys made of the padding embedding, competing for probability mass against 8 real premises — so `K ~ U{8, 16, 32, 64}` was not a curriculum over BASE sizes but a curriculum over how much padding to ignore.",
+    "fix": "Fixes 1 and 2 of the six. `scmd.model.layers.MultiHeadAttention.forward` takes `key_padding_mask` as a REQUIRED keyword with no default — the defect was never a missing capability, it was four call sites taking a default, so there is no default left to take. `scmd.model.encoder.SetEncoder` derives the per-token mask from `premise_len`, feeds it to the encoder's self-attention, pools with `layers.masked_mean` (empty slots exactly zero), and assembles `mem_mask` over `[Lt ; K·Lp]` for the decoder's cross-attention; `scmd.model.heads.PointerHead.logits` puts `-inf` on every absent slot, which is the other half of fix 2 (a zero-pooled slot is a perfectly good bilinear key). Two secondary failures fixed with it: a fully-padded slot's self-attention is a row of `-inf` whose softmax is NaN, and `0 * NaN` is NaN — so a dead row is given a permissive mask and its output zeroed explicitly; and a real slot with zero tokens now raises rather than pooling to the same zero vector padding does. Measured: padded-to-K_MAX against tight, fp64, K_eff in {8, 16, 32}, relative deviation < 1e-12 (`model.pad_slot_rel_err`), including on the real `batch_golden.npz` rows whose `K` is 8."
+  },
+  {
+    "id": "GAP-M3-002",
+    "severity": "medium",
+    "state": "open-measured-at-S9",
+    "blocks": ["S9"],
+    "test": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32 — model.perm_rel_err_fp32",
+    "summary": "`perm_rel_err_fp32_max = 1e-5` no longer discriminates at the shipped geometry, and the measurement straddles it: worst over 200 permutations x seeds {0, 1, 2} at the pilot tier is 1.081e-5 (9.745e-6 at seed 0, 1.077e-5 at seed 1, 1.081e-5 at seed 2) on an RTX 4090 Laptop; the main tier is 8.161e-6 at seed 0. The threshold was pre-registered against 4.4e-7 / 5.0e-7, measured at `Lp = 32` on the skeleton. The split says where all of it is — vocab half 2.0e-6, pointer half 1.08e-5 — and fp64 is 1e-15, so this is arithmetic and not a coupling between slots.",
+    "fix": "Two things moved under the threshold, both disclosed rather than absorbed. (1) `Lp` went 32 -> 80 at S8b, so the decoder cross-attends over 5,248 memory keys instead of 2,176; that accounts for the vocab half going 4.4e-7 -> 2.0e-6. (2) Fix 6 raised the pointer logits from a maximum near 0.06 to near 1.5 — a ~21x rescale of the logit AND of its rounding error — so a metric that normalises by the GLOBAL maximum logit now sees a pointer-half error that was always present and previously divided by a 21x larger denominator. The pointer half's own relative error is a 512-term dot product with ~22x cancellation between its terms; it is intrinsic to a bilinear score in fp32 at d = 512 and is not reducible without changing what training sees. THE DECISION IS THE MAINTAINER'S and it is the same one `plan/P4-model/gates.md` pre-registers for the four throughput keys: re-pin at the frozen `Lp` in the commit that takes S9, as a DEVIATION block with the old and new values both visible. `config/gates.toml` is deliberately not edited here — moving a threshold after seeing the measurement is the move WR-20 refuses. If the row is re-pinned, `model.perm_rel_err_fp32_vocab` (2.0e-6) is the figure comparable to the pre-registered 4.4e-7, and the pointer half wants its own bound."
+  },
+  {
+    "id": "GAP-M3-003",
+    "severity": "medium",
+    "state": "open-measured-at-S9",
+    "blocks": ["S9"],
+    "test": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier — model.main_bf16_argmax_agree",
+    "summary": "`bf16_argmax_agree_min = 1.0` holds at the pilot tier (1.000000) and FAILS at the main tier: 0.994401 over 200 permutations x seeds {0, 1, 2}, 430 disagreeing positions of 76,800, under autocast bf16 with fp32 master weights. Every disagreement is inside the bf16 noise floor at an UNTRAINED init — the worst top1-top2 gap at a disagreeing position is 0.03125 against an absolute logit deviation of 0.156, and agreement counting exact ties as agreement is 0.996940.",
+    "fix": "Same two causes as GAP-M3-002 and one more: at random init the joint logits are near-uniform by construction, so ties at bf16's ~8-bit mantissa are frequent, and `argmax` breaks a tie by INDEX — which permuting slots reorders. The pre-registered 1.0 was measured at `Lp = 32` with an uncalibrated pointer head, where both the noise floor and the pointer half's competitiveness were smaller. Three live options, none taken here: re-pin the row at the shipped geometry; restate the property as agreement-modulo-ties (a metric chosen after seeing the result, hence reported only as a diagnostic, `model.main_bf16_argmax_agree_modulo_ties`); or measure it on a TRAINED checkpoint at S11+, where the logits are sharp and the tie rate is not a property of the init. §9's shuffled-BASE ablation runs on a trained model, so the third is the one that matches what the claim is for — but it cannot be taken at S9, which is why the row is reported RED rather than deferred silently."
+  },
+  {
+    "id": "GAP-M3-004",
+    "severity": "low",
+    "state": "open-at-S9",
+    "blocks": [],
+    "test": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp — model.{pilot,main}_{step_ms,peak_vram_gb}",
+    "summary": "The four throughput/VRAM rows are UNMEASURED: `plan/P4-model/caveats.md` §7 and the `gpu24` tier both refuse a figure from a card under 23.5 GB, and S9 was built on `hyperlolipop` (RTX 4090 Laptop, 16 GB, torch 2.13.0+cu130). `scmd.model.cli s9-gate` therefore emits six of the ten required rows and the report renders INCOMPLETE, which is the designed behaviour rather than a stage that renders green while saying nothing about the numbers it exists to produce.",
+    "fix": "Run `python -m scmd.model.cli s9-gate` on node1. The thresholds it will be compared against are STALE BY CONSTRUCTION — `schemas.MEASURED`'s 135.7 / 181.1 ms/step and `[S9.thresholds]`'s 12.9 / 15.2 GB caps were measured at `Lp = 32` (2,176 encoder positions), and `Lp` is 80 (5,248). `plan/P4-model/gates.md` pre-registers the supersession: re-pin in the commit that takes them, as a DEVIATION block with the old and new values both visible. Advisory laptop figures can be produced with `--advisory-throughput`, which emits them under `model.advisory_*` — a prefix `required_measurements` can never match, so a laptop number cannot close a node1 gate by accident."
+  }
+]

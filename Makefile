@@ -21,7 +21,8 @@ export PYTHONNOUSERSITE = 1
 .DEFAULT_GOAL := help
 .PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
-        fixtures-review s8b-measure report-S8b s14-gate report-S14 sync-node1 bootstrap-node1
+        fixtures-review s8b-measure report-S8b s9-measure report-S9 s14-gate report-S14 \
+        sync-node1 bootstrap-node1
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -231,6 +232,17 @@ s14-gate: ## S14: the estimator against brute force, AFP/tau against the committ
 report-S14: ## S14's evidence chain: the suite and the report. Run `make s14-gate` first
 	$(MAKE) report STAGE=S14 MODULE=M7 TIERS=unit,cpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --file measurements.json)
+
+# ── S9 ───────────────────────────────────────────────────────────────────────────────────────────
+# Two of S9's ten rows are `gpu24` and cannot be taken anywhere but node1: `conftest.py` fails the
+# session under 23 GB of VRAM rather than skipping, so a throughput or peak-VRAM claim cannot be
+# made from the laptop's 16 GB card by accident. The other eight are CPU arithmetic and run on both.
+s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
+	$(PY) -m scmd.model.cli s9-gate
+
+report-S9: ## S9's evidence chain: the suite and the report. Run `make s9-measure` first
+	$(MAKE) report STAGE=S9 MODULE=M3 TIERS=unit,cpu,gpu,gpu24 \
+	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --file measurements.json)
 
 s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)

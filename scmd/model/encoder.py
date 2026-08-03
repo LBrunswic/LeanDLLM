@@ -1,0 +1,168 @@
+"""§5.1's set encoder: one weight-shared stack, applied to the TARGET and to each `BASE` slot alone.
+
+THE STRUCTURAL CLAIM, AND WHY THE SHAPE IS THE PROOF
+────────────────────────────────────────────────────
+§5.1 says the architecture is permutation-invariant in `BASE`. That is not a property this module
+achieves by adding a symmetriser — it is a property of a `reshape`. Premises are folded into the
+batch (`(B, K, Lp) -> (B·K, Lp)`), the encoder stack runs, and nothing inside it can see another
+slot. Order therefore cannot enter, and the only residual disagreement between two orderings is
+floating-point reduction order in the decoder's cross-attention sum — which is why the gate is
+`1e-12` in fp64 rather than `0`, and why bf16 is restated as *joint-argmax agreement* instead of
+being dropped (`plan/P4-model/caveats.md` §2).
+
+`chen2024premiseorder` is the reason this is worth paying for: LLM provers lose accuracy when the
+same premises arrive in a different order, and §9's shuffled-`BASE` ablation is supposed to measure
+*zero* effect for SCMD. It can only measure zero if zero is structural.
+
+WHAT MAKES A SLOT REAL, IN THREE PLACES THAT MUST AGREE
+───────────────────────────────────────────────────────
+`scmd.data.dataset.collate` ships `premise_len` (int per slot) *beside* `premise_mask` (bool per
+slot) because a masked mean needs the count and recomputing it from the mask is the kind of thing
+that silently disagrees. This module uses both and CHECKS they agree: a slot marked real with zero
+tokens would pool to the zero vector and be indistinguishable from padding, which is the failure
+GAP-M3-001 describes arriving through the front door instead.
+
+The three consumers of "real", all fixed here:
+
+  * the encoder's own self-attention over a slot's `Lp` positions — `key_padding_mask` from
+    `premise_len`, so a 31-token premise does not attend to 49 `<pad>`;
+  * the pooled pointer key — `masked_mean` over the same mask, empty slots exactly zero (fix 2);
+  * the decoder's cross-attention memory — `mem_mask` over `[Lt ; K·Lp]`, so a padded slot
+    contributes nothing to any proof position (fix 1).
+
+WHY THE MEMORY IS `[TARGET ; PREMISES]` AND NOT A POOLED SUMMARY
+────────────────────────────────────────────────────────────────
+§5.3: "the only route to the right slot is through the type". Cross-attention sees every premise
+TOKEN, not a per-slot summary; the pooled vector exists only as the pointer head's key. A memory of
+`K` pooled vectors would be cheaper and would make the pointer head's job into a nearest-neighbour
+lookup over a representation the decoder never reads — the model would then be selecting over
+summaries, and §9's premise-precision numbers would be about the summariser.
+
+The cost is stated because it is the dominant term in the whole design: `Lt + K·Lp` is
+`128 + 64·80 = 5,248` cross-attention keys per example at the `Lp` S8b froze (`schemas.LP`), up from
+2,176 at the `Lp = 32` §5.4's throughput table was measured against. That is why the four
+throughput/VRAM keys in `[S9.thresholds]` are marked stale by construction.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import torch
+from torch import Tensor, nn
+
+from scmd.model.layers import EncoderLayer, lengths_to_mask, masked_mean
+
+
+@dataclass(frozen=True)
+class Encoded:
+    """What the decoder and the pointer head need, and nothing else.
+
+    Kept as a dataclass rather than a tuple because `mem` and `mem_mask` must travel together —
+    every bug this module exists to prevent is a `mem` that reached an attention call without its
+    mask, and a tuple invites `mem, _ = encode(...)`.
+    """
+
+    #: `(B, Lt + K·Lp, d)` — the TARGET's tokens followed by every slot's tokens, in slot order.
+    mem: Tensor
+    #: `(B, Lt + K·Lp)` bool, `True == real key`.
+    mem_mask: Tensor
+    #: `(B, K, d)` — the masked-mean pointer key per slot. Exactly zero for a padded slot.
+    pooled: Tensor
+    #: `(B, K)` bool — which slots exist for this example. The pointer head turns `False` into `-inf`.
+    slot_mask: Tensor
+
+    @property
+    def batch(self) -> int:
+        return int(self.mem.shape[0])
+
+    @property
+    def k(self) -> int:
+        return int(self.pooled.shape[1])
+
+
+class SetEncoder(nn.Module):
+    """The shared encoder stack, the shared positional table, and the two-valued segment embedding.
+
+    ONE stack for both roles, as in the skeleton, distinguished by `seg`: the TARGET is a statement
+    and so is every premise, and giving them separate stacks would double the encoder's parameters
+    to express a distinction one embedding already makes.
+
+    `pos_enc` is shared across the TARGET and the premises (fix 5), sized `max(Lt, Lp)`. Sharing is
+    the invariance-preserving choice: a *premise-index* positional embedding — the natural thing to
+    add if one forgets what the module is for — gives O(1) relative error on the permutation test,
+    which is five orders above the fp32 tolerance and is exactly what that tolerance discriminates.
+    A *within-premise* position table is fine and necessary; a *per-slot* one is not, and
+    `Scmd.k_axis_offenders` refuses any parameter with a `K`-sized axis so the mistake cannot be made
+    silently (`plan/P4-model/caveats.md` §3: it is invisible until `K` changes).
+    """
+
+    def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
+                 final_norm: bool = True) -> None:
+        super().__init__()
+        self.d, self.lt, self.lp = d, lt, lp
+        self.emb = nn.Embedding(vocab_size, d)
+        self.pos_enc = nn.Embedding(max(lt, lp), d)
+        self.seg = nn.Embedding(2, d)          # 0 = TARGET, 1 = BASE premise
+        self.layers = nn.ModuleList([EncoderLayer(d, h) for _ in range(n_layers)])
+        # Disclosed deviation from the skeleton (2·d parameters). Pre-norm stacks leave their output
+        # unnormalised; the decoder can absorb that through its own pre-norms, but the POOLED vector
+        # is the pointer head's key and its scale would otherwise be a function of `n_layers`. That
+        # would make fix 6's init band a property of encoder depth rather than of the head.
+        self.final_norm = nn.LayerNorm(d) if final_norm else nn.Identity()
+
+    def forward(self, target: Tensor, target_mask: Tensor, premise: Tensor,
+                premise_len: Tensor, premise_mask: Tensor) -> Encoded:
+        """`(B, Lt)`, `(B, Lt)`, `(B, K, Lp)`, `(B, K)`, `(B, K)` -> `Encoded`.
+
+        Every argument is required. `target_mask` and `premise_mask` are bool with `True == real`;
+        `premise_len` is the token count per slot and must be positive exactly where `premise_mask`
+        is `True`.
+        """
+        b, k, lp = premise.shape
+        if premise_len.shape != (b, k) or premise_mask.shape != (b, k):
+            raise ValueError(
+                f"premise is {tuple(premise.shape)} but premise_len is "
+                f"{tuple(premise_len.shape)} and premise_mask is {tuple(premise_mask.shape)}"
+            )
+        if target_mask.shape != target.shape:
+            raise ValueError(f"target {tuple(target.shape)} vs mask {tuple(target_mask.shape)}")
+        if lp != self.lp:
+            raise ValueError(f"premise slot width {lp} != Lp {self.lp}")
+        tok_mask = lengths_to_mask(premise_len, lp) & premise_mask.unsqueeze(-1)
+        if bool(((premise_len > 0) != premise_mask).any()):
+            # A slot marked real with zero tokens pools to the zero vector, which is exactly what a
+            # PADDED slot pools to — so the two become indistinguishable downstream and the pointer
+            # head is asked to select between a premise and an absence. `scmd.data.assemble` raises
+            # on a distractor with no tokens for the same reason; this is the same invariant checked
+            # where the tensors are, because a hand-built batch never goes through `assemble`.
+            raise ValueError(
+                "premise_mask disagrees with premise_len > 0. A real slot with no tokens is "
+                "indistinguishable from padding once pooled; fix the batch, not the mask."
+            )
+
+        if target.shape[1] > self.pos_enc.num_embeddings:
+            raise ValueError(
+                f"target is {target.shape[1]} tokens but pos_enc holds "
+                f"{self.pos_enc.num_embeddings} (max(Lt, Lp)); §5.2 sizes Lt at {self.lt}"
+            )
+        pos = torch.arange(target.shape[1], device=target.device)
+        xt = self.emb(target) + self.pos_enc(pos) + self.seg.weight[0]
+        pos_p = torch.arange(lp, device=premise.device)
+        xp = (self.emb(premise.reshape(b * k, lp))
+              + self.pos_enc(pos_p) + self.seg.weight[1])
+
+        flat_tok_mask = tok_mask.reshape(b * k, lp)
+        for layer in self.layers:
+            xt = layer(xt, key_padding_mask=target_mask)
+            # The premise pass is a SEPARATE call on a tensor whose batch axis is `B·K`: nothing in
+            # the layer can see across slots, so slot order cannot enter. That is §5.1, and it is a
+            # property of this reshape rather than of any symmetrisation.
+            xp = layer(xp, key_padding_mask=flat_tok_mask)
+        xt = self.final_norm(xt)
+        xp = self.final_norm(xp)
+
+        pooled = masked_mean(xp, flat_tok_mask, dim=1).view(b, k, self.d)
+        mem = torch.cat([xt, xp.view(b, k * lp, self.d)], dim=1)
+        mem_mask = torch.cat([target_mask, flat_tok_mask.view(b, k * lp)], dim=1)
+        return Encoded(mem=mem, mem_mask=mem_mask, pooled=pooled, slot_mask=premise_mask)

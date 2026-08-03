@@ -1,0 +1,792 @@
+"""M3's measurement passes. `[S9]`'s ten required rows, and nothing that reads a corpus artifact.
+
+    python -m scmd.model.cli params                                  # the two tiers' counts
+    python -m scmd.model.cli invariance --tier pilot --dtypes fp64,fp32,bf16
+    python -m scmd.model.cli r9-init --tier pilot
+    python -m scmd.model.cli throughput --tier pilot                 # node1 only
+    python -m scmd.model.cli s9-gate                                 # all of the above, merged
+
+WHY S9 HAS A MEASUREMENT PASS AT ALL, WHEN ITS TESTS ASSERT THE SAME PROPERTIES
+──────────────────────────────────────────────────────────────────────────────
+`gates.toml` declares `required_measurements` per stage and `tools/scoreboard.py` refuses `green`
+without them, so a stage's headline figures have to arrive as measurement ROWS and not only as green
+tests. The two are not redundant: a test says permutation invariance held, a row says the relative
+error WAS 3e-16 in fp64 and 4e-7 in fp32 — and the second is what tells a later reader that the
+tolerance discriminates rather than merely passes.
+
+This pass reads no `$data_root` artifact and spawns no Lean. It needs a host config only to name the
+host in the provenance string and to resolve where the pass writes.
+
+WHAT CAN AND CANNOT BE MEASURED OFF node1
+─────────────────────────────────────────
+Six of the ten rows are host-independent — the two parameter counts, the three invariance figures,
+and the R9 init mass. The other four (`*_step_ms`, `*_peak_vram_gb`) are **node1-only by design**:
+`plan/P4-model/caveats.md` §7 refuses a throughput or peak-VRAM figure from a different GPU part
+with a different power cap and a different torch build, and the `gpu24` tier refuses an attestation
+from a card under 23 GB. So on any other host `s9-gate` emits SIX rows and the report renders
+INCOMPLETE, which is the designed behaviour — "the stage is INCOMPLETE until they are measured", not
+a stage that renders green while saying nothing about the numbers it exists to produce.
+
+`--advisory-throughput` runs the benchmark anyway and emits it under `model.advisory_*` keys, which
+`required_measurements` can never match. That is a deliberate dead end: an advisory figure is for
+sizing a batch on a laptop, and it must not be able to satisfy a gate by accident.
+
+⚠ THE FOUR THROUGHPUT/VRAM THRESHOLDS ARE STALE BY CONSTRUCTION
+───────────────────────────────────────────────────────────────
+`[S9.thresholds]`'s `pilot_step_ms`/`main_step_ms` (via `schemas.MEASURED`) and the two VRAM caps
+were measured at **`Lp = 32`**. `Lp` is 80 as of S8b, so the encoder is 5,248 memory positions per
+example against 2,176 — the dominant term more than doubled. `plan/P4-model/gates.md` pre-registers
+the supersession: they must be re-pinned in the commit that takes them, as a `DEVIATION` block with
+the old and new values both visible. This pass computes the verdict against the CURRENT pin and will
+therefore report `fail` until that commit lands. It does not soften the comparison, because a gate
+that quietly widens to fit its first measurement is not a gate.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import socket
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from scmd.common.paths import load_host_config, repo_root
+
+#: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
+S9_DIR = "s9_v1"
+#: `corpus_v2`'s example count (S8b). Used only to turn ms/step into epochs/day; `--n-examples`
+#: overrides it. Named rather than inlined so the derived figure says which corpus it describes.
+N_EXAMPLES_CORPUS_V2 = 192_836
+#: The `gpu24` tier's rule, restated here because this CLI is not pytest: `conftest._probe_gpu`
+#: refuses a card whose VRAM + 0.5 is below 24. Duplicating the *number* would be the defect
+#: `MIN_SIBLING_POOL` documents, so the arithmetic is duplicated and the 24 is not.
+GPU24_MIN_VRAM_GB = 24.0
+
+DTYPES = ("fp64", "fp32", "bf16")
+
+
+def _torch_dtype(name: str):
+    import torch
+
+    return {"fp64": torch.float64, "fp32": torch.float32, "bf16": torch.bfloat16}[name]
+
+
+def _gate_thresholds(stage: str = "S9") -> dict[str, Any]:
+    import tomllib
+
+    with (repo_root() / "config" / "gates.toml").open("rb") as fh:
+        return tomllib.load(fh)[stage].get("thresholds", {})
+
+
+def _resolve_device(name: str) -> str:
+    import torch
+
+    if name and name != "auto":
+        return name
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def _gpu_info(device: str) -> dict[str, Any]:
+    import torch
+
+    if not device.startswith("cuda"):
+        return {"device": device, "torch": torch.__version__}
+    p = torch.cuda.get_device_properties(0)
+    return {"device": device, "torch": torch.__version__, "torch_cuda": torch.version.cuda,
+            "gpu": p.name, "vram_gb": round(p.total_memory / 1e9, 2),
+            "gpu24_eligible": p.total_memory / 1e9 + 0.5 >= GPU24_MIN_VRAM_GB}
+
+
+# ══ synthetic batches ════════════════════════════════════════════════════════════════════════════
+def synthetic_batch(cfg: Any, *, examples: int, ly: int | None = None, seed: int = 0,
+                    device: str = "cpu", k: int | None = None) -> dict[str, Any]:
+    """A batch at the shipped geometry with `k` real slots per example (default: all of them).
+
+    Synthetic rather than the golden batch because these measurements are about the ARCHITECTURE:
+    permutation invariance and the R9 init band are properties of the shapes and the weights, not of
+    mathlib's token distribution, and a synthetic batch can hold `K` fixed at 64 — which the golden
+    batch cannot, since `choose_k` draws it. The golden batch is what the TESTS use, so both are
+    exercised and neither is the only input.
+    """
+    import torch
+
+    from scmd.common.schemas import MASK_ID, N_SPECIAL
+
+    g = torch.Generator(device="cpu").manual_seed(seed)
+    b, kk = examples, (cfg.k_max if k is None else k)
+    ly = cfg.ly if ly is None else ly
+
+    def ids(*shape: int):
+        return torch.randint(N_SPECIAL, cfg.vocab_size, shape, generator=g, dtype=torch.long)
+
+    lens = torch.zeros(b, cfg.k_max, dtype=torch.long)
+    lens[:, :kk] = torch.randint(max(1, cfg.lp // 2), cfg.lp + 1, (b, kk), generator=g)
+    prem = torch.zeros(b, cfg.k_max, cfg.lp, dtype=torch.long)
+    prem[:, :kk] = ids(b, kk, cfg.lp)
+    out = {
+        "target": ids(b, cfg.lt),
+        "target_mask": torch.ones(b, cfg.lt, dtype=torch.bool),
+        "premise": prem,
+        "premise_len": lens,
+        "premise_mask": lens > 0,
+        "y_noisy": torch.full((b, ly), MASK_ID, dtype=torch.long),
+    }
+    return {name: t.to(device) for name, t in out.items()}
+
+
+def _forward(model: Any, batch: dict[str, Any]):
+    return model(batch["target"], batch["premise"], batch["y_noisy"],
+                 target_mask=batch["target_mask"], premise_len=batch["premise_len"],
+                 premise_mask=batch["premise_mask"])
+
+
+# ══ permutation invariance (§5.1) ════════════════════════════════════════════════════════════════
+def permutation_invariance(model: Any, *, perms: int, dtype: str, device: str, seed: int = 0,
+                           chunk: int = 8, examples: int = 1) -> dict[str, Any]:
+    """§5.1's structural claim, measured over `perms` seeded slot permutations.
+
+    Returns the relative error (max absolute deviation over max absolute reference, both restricted
+    to finite entries) and the joint-argmax agreement. BOTH are reported at every dtype, because
+    `plan/P4-model/caveats.md` §2 restates the claim per precision rather than dropping it: fp64 is
+    the real claim, fp32 is what training sees, and bf16 cannot meet an fp32 bound so the property
+    becomes argmax stability — which is what §9's shuffled-`BASE` ablation actually needs.
+
+    The comparison is not "the outputs are equal". Permuting the slots MUST permute the pointer
+    logits, so the vocab half is compared directly and the pointer half is compared against the
+    reference GATHERED through the same permutation. A model that ignored `BASE` entirely would pass
+    a naive equality check and fail this one.
+
+    THE TWO HALVES ARE REPORTED SEPARATELY AS WELL AS TOGETHER, and the reason is fix 6. The
+    headline `rel_err` normalises by the global maximum logit, which the vocab half sets; the
+    skeleton's 4.4e-7 was measured with an UNCALIBRATED pointer head whose logits maxed out around
+    0.06, so its numerical error was invisible in that metric. After the R9 solve the pointer logits
+    max out near 1.5 — a 21x rescale of both the logit and its rounding error — so the same global
+    metric now sees it. `rel_err_ptr` normalises the pointer half by its own scale, which is the
+    figure comparable across calibrations.
+    """
+    import contextlib
+
+    import torch
+
+    cfg = model.cfg
+    # bf16 means AUTOCAST, not a parameter cast, because that is what bf16 means everywhere else in
+    # this project: §5.4's benchmark runs under `torch.autocast(dtype=bfloat16)` with fp32 master
+    # weights, and P5 will train that way. A model whose LayerNorms and residual adds are also bf16
+    # is a different model, and restating the invariance claim for it would answer a question
+    # nothing downstream asks.
+    autocast = dtype == "bf16"
+    model = model.to(device=device, dtype=torch.float32 if autocast else _torch_dtype(dtype)).eval()
+    ctx: Any = (torch.autocast(device.split(":")[0], dtype=torch.bfloat16) if autocast
+                else contextlib.nullcontext())
+    base = synthetic_batch(cfg, examples=examples, seed=seed, device=device)
+    g = torch.Generator(device="cpu").manual_seed(seed + 1)
+    perm_list = [torch.randperm(cfg.k_max, generator=g).to(device) for _ in range(perms)]
+
+    with torch.no_grad(), ctx:
+        ref = _forward(model, base).to(torch.float64)
+    v = cfg.vocab_size
+    # `MASK_ID` is -inf in both, so it is excluded rather than producing `inf - inf = nan`.
+    fin_v = torch.isfinite(ref[..., :v])
+    fin_p = torch.isfinite(ref[..., v:])
+    scale_v = float(ref[..., :v][fin_v].abs().max())
+    scale_p = float(ref[..., v:][fin_p].abs().max())
+    denom = max(scale_v, scale_p)
+    ref_argmax = ref.argmax(-1)
+
+    # `top2` is only used to characterise the bf16 disagreements below: at bf16 an argmax
+    # disagreement is almost always an exact TIE broken by index, and a tie broken differently is not
+    # an invariance failure. Reported, never substituted for the strict figure.
+    top2 = ref[0].topk(2, dim=-1).values
+    ref_gap = top2[:, 0] - top2[:, 1]
+    ref_max = ref[0].max(-1).values
+
+    worst = worst_v = worst_p = 0.0
+    agree_num = agree_den = tie_agree = 0
+    tie_gaps: list[float] = []
+    for start in range(0, perms, chunk):
+        block = perm_list[start:start + chunk]
+        n = len(block)
+        # The identity permutation rides in every chunk as row 0, so the reference and the permuted
+        # outputs go through the SAME batch shape and therefore the same kernel. Without it the
+        # figure would also carry whatever a B=1 GEMM does differently from a B=8 one, which is a
+        # fact about cuBLAS tiling and not about §5.1.
+        idx = torch.arange(cfg.k_max, device=device)
+        batch = {key: val.repeat(n + 1, *([1] * (val.dim() - 1))) for key, val in base.items()}
+        for i, p in enumerate([idx, *block]):
+            batch["premise"][i] = base["premise"][0][p]
+            batch["premise_len"][i] = base["premise_len"][0][p]
+            batch["premise_mask"][i] = base["premise_mask"][0][p]
+        with torch.no_grad(), ctx:
+            out = _forward(model, batch).to(torch.float64)
+        local = out[0]
+        for i, p in enumerate(block, start=1):
+            # new slot j holds old slot p[j], so the reference pointer logits are gathered through p
+            want = torch.cat([local[:, :v], local[:, v:][:, p]], dim=-1)
+            got = out[i]
+            m = torch.isfinite(want) & torch.isfinite(got)
+            d = (got - want).abs()
+            worst = max(worst, float(d[m].max()))
+            worst_v = max(worst_v, float(d[..., :v][m[..., :v]].max()))
+            worst_p = max(worst_p, float(d[..., v:][m[..., v:]].max()))
+            canon = got.argmax(-1)
+            canon = torch.where(canon >= v, v + p[(canon - v).clamp(min=0)], canon)
+            same = canon == ref_argmax[0]
+            agree_num += int(same.sum())
+            agree_den += int(canon.numel())
+            # A disagreement is "modulo ties" if the token the permuted run chose is ALSO a
+            # maximiser of the reference logits — i.e. the two runs picked different members of a
+            # tie, which `argmax` resolves by index and permuting slots reorders.
+            chosen = ref[0].gather(-1, canon.unsqueeze(-1)).squeeze(-1)
+            tie_agree += int((same | (chosen == ref_max)).sum())
+            tie_gaps += ref_gap[~same].tolist()
+    return {"dtype": dtype, "perms": perms, "device": device, "k": cfg.k_max,
+            "autocast": autocast,
+            "rel_err": worst / denom if denom else worst, "abs_err": worst, "ref_scale": denom,
+            "rel_err_vocab": worst_v / scale_v if scale_v else worst_v,
+            "rel_err_ptr": worst_p / scale_p if scale_p else worst_p,
+            "scale_vocab": scale_v, "scale_ptr": scale_p,
+            "argmax_agree": agree_num / agree_den if agree_den else float("nan"),
+            "argmax_agree_modulo_ties": tie_agree / agree_den if agree_den else float("nan"),
+            "disagreement_top_gap_max": max(tie_gaps) if tie_gaps else 0.0,
+            "disagreements": agree_den - agree_num}
+
+
+def pad_slot_invariance(model: Any, *, k_eff: int, device: str, seed: int = 0) -> dict[str, Any]:
+    """GAP-M3-001 as a number: `K_eff` real slots padded to `K_MAX` must equal `K_eff` slots alone.
+
+    The two calls differ ONLY in how many `<pad>` slots trail the real ones — same premises, same
+    lengths, same target, same proof. Without a cross-attention key-padding mask and a masked-mean
+    pool they differ by O(1), which is what makes `K ~ U{8, 16, 32, 64}` unsound: an example drawn at
+    `K = 8` would be a different example depending on the padding it happens to carry.
+    """
+    import torch
+
+    cfg = model.cfg
+    model = model.to(device=device).eval()
+    padded = synthetic_batch(cfg, examples=1, seed=seed, device=device, k=k_eff)
+    tight = {key: val.clone() for key, val in padded.items()}
+    tight["premise"] = padded["premise"][:, :k_eff]
+    tight["premise_len"] = padded["premise_len"][:, :k_eff]
+    tight["premise_mask"] = padded["premise_mask"][:, :k_eff]
+    with torch.no_grad():
+        a = _forward(model, padded).to(torch.float64)
+        b = _forward(model, tight).to(torch.float64)
+    a = torch.cat([a[..., :cfg.vocab_size], a[..., cfg.vocab_size:cfg.vocab_size + k_eff]], -1)
+    m = torch.isfinite(a) & torch.isfinite(b)
+    denom = float(b[m].abs().max())
+    err = float((a[m] - b[m]).abs().max())
+    return {"k_eff": k_eff, "abs_err": err, "rel_err": err / denom if denom else err,
+            "device": device}
+
+
+# ══ R9 (fix 6) ═══════════════════════════════════════════════════════════════════════════════════
+def r9_init(model: Any, *, examples: int, device: str, seed: int = 0,
+            chunk: int = 4) -> dict[str, Any]:
+    """The realised init pointer mass and argmax rate, pooled over `examples` fresh examples.
+
+    POOLED OVER EXAMPLES, and that is the whole design of this measurement. The per-example argmax
+    rate at init has median 0.0000 and maximum 0.1198 over 32 pilot examples **[m]**: the rank-1
+    common term in the bilinear form shifts an example's pointer logits together, so one example
+    answers "is this example competitive", not "does the head compete". The per-example quantiles are
+    reported beside the pooled figure for exactly that reason.
+    """
+    import torch
+
+    from scmd.model.heads import exchangeable_pointer_mass, pointer_mass
+
+    cfg = model.cfg
+    model = model.to(device=device).eval()
+    mass_sum, argmax_sum, n = 0.0, 0, 0
+    per_example: list[float] = []
+    for start in range(0, examples, chunk):
+        b = min(chunk, examples - start)
+        batch = synthetic_batch(cfg, examples=b, seed=seed + start, device=device)
+        with torch.no_grad():
+            joint = _forward(model, batch)
+        mass_sum += float(pointer_mass(joint, cfg.vocab_size).sum())
+        hit = joint.argmax(-1) >= cfg.vocab_size
+        argmax_sum += int(hit.sum())
+        per_example += [float(row.to(torch.float64).mean()) for row in hit]
+        n += int(hit.numel())
+    per_example.sort()
+    exch = exchangeable_pointer_mass(cfg.vocab_size, cfg.k_max)
+    return {
+        "examples": examples, "positions": n, "device": device,
+        "ptr_mass": mass_sum / n, "ptr_mass_ratio": (mass_sum / n) / exch,
+        "ptr_argmax_rate": argmax_sum / n, "exchangeable": exch,
+        "per_example_median": per_example[len(per_example) // 2],
+        "per_example_max": per_example[-1],
+        "calibration": dict(model.r9_calibration),
+    }
+
+
+# ══ throughput (node1 only) ══════════════════════════════════════════════════════════════════════
+def throughput(model: Any, *, batches: tuple[int, ...] = (32, 16, 8, 4, 2, 1), iters: int = 10,
+               warmup: int = 3, n_examples: int = N_EXAMPLES_CORPUS_V2) -> dict[str, Any]:
+    """One optimiser step, timed, at the largest batch that fits. §5.4's table, re-measured.
+
+    The same shape as the skeleton's benchmark — AdamW, autocast bf16, forward + backward + step —
+    so the new number and the superseded one describe the same work. What changed underneath is
+    `Lp`: 32 -> 80, so the encoder is 5,248 memory positions per example against 2,176.
+    """
+    import torch
+    import torch.nn.functional as F
+
+    cfg = model.cfg
+    model = model.to(device="cuda").train()
+    for b in batches:
+        try:
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats()
+            batch = synthetic_batch(cfg, examples=b, seed=0, device="cuda")
+            labels = torch.randint(0, cfg.out_dim, (b, cfg.ly), device="cuda")
+            opt: Any = torch.optim.AdamW(model.parameters(), lr=3e-4, fused=True)
+
+            def step(opt: Any = opt, batch: Any = batch, labels: Any = labels) -> None:
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    logits = _forward(model, batch)
+                    loss = F.cross_entropy(logits.reshape(-1, cfg.out_dim).float(),
+                                           labels.reshape(-1))
+                loss.backward()
+                opt.step()
+                opt.zero_grad(set_to_none=True)
+
+            for _ in range(warmup):
+                step()
+            torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            for _ in range(iters):
+                step()
+            torch.cuda.synchronize()
+            el = (time.perf_counter() - t0) / iters
+            peak = torch.cuda.max_memory_allocated() / 1e9
+            del opt
+            torch.cuda.empty_cache()
+            return {"batch": b, "step_ms": el * 1e3, "examples_per_s": b / el,
+                    "peak_vram_gb": peak, "epochs_per_day": 86400.0 / (n_examples / (b / el)),
+                    "epoch_min": (n_examples / (b / el)) / 60.0, "n_examples": n_examples,
+                    "mem_len": cfg.mem_len}
+        except torch.OutOfMemoryError:
+            torch.cuda.empty_cache()
+            continue
+    raise RuntimeError(f"no batch size in {batches} fit on this card")
+
+
+# ══ rows ═════════════════════════════════════════════════════════════════════════════════════════
+def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
+         ok: bool | None = None) -> dict[str, Any]:
+    return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+            "verdict": "pass" if (ok is None or ok) else "fail"}
+
+
+def s9_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every row `[S9]` requires that this run could take, plus the report-only ones it should."""
+    from scmd.common.schemas import measured as ref
+
+    on = f" [{detail['host']}]" if detail.get("host") else ""
+    rows: list[dict[str, Any]] = []
+
+    inv_all = detail.get("invariance", {})
+    primary = detail.get("invariance_tiers", ["pilot"])[0]
+    for tier, inv in inv_all.items():
+        lead = tier == primary
+        pre = "model." if lead else f"model.{tier}_"
+        for dt, key, bound in (("fp64", "perm_rel_err_fp64", "perm_rel_err_fp64_max"),
+                               ("fp32", "perm_rel_err_fp32", "perm_rel_err_fp32_max")):
+            if dt not in inv:
+                continue
+            r = inv[dt]
+            want = float(gate[bound])
+            rows.append(_row(
+                pre + key, r["rel_err"], want, "<",
+                f"§5.1 over {r['perms']} seeded slot permutations at K={r['k']} x seeds "
+                f"{r['seeds']} (WORST case, never the first: the figure straddles its bound, and "
+                f"one seed would let whoever runs it choose the answer — per seed "
+                f"{ {k: round(v['rel_err'], 12) for k, v in r['per_seed'].items()} }), tier {tier}, "
+                f"{dt} on {r['device']}{on}. Max |Δ| over max |ref|, the pointer half compared "
+                "against the reference GATHERED through the same permutation — a model that ignored "
+                "BASE would pass a naive equality check and fail this one, and the identity "
+                "permutation rides in every chunk so the reference goes through the same kernel. "
+                f"Split by half: vocab {r['rel_err_vocab']:.3e} (scale {r['scale_vocab']:.3f}), "
+                f"pointer {r['rel_err_ptr']:.3e} (scale {r['scale_ptr']:.3f}) — essentially ALL of "
+                "it is in the pointer half. That is fix 6 becoming visible rather than a "
+                "regression: the pointer half's OWN relative error is a 512-term dot product with "
+                "~22x cancellation and was always this size, but the skeleton's 4.4e-7 divided it "
+                "by the vocab scale while the pointer logits maxed near 0.06. The R9 solve makes "
+                "them competitive (max ~1.5), so the same global metric now sees them",
+                r["rel_err"] < want))
+        if "bf16" in inv:
+            r, want = inv["bf16"], float(gate["bf16_argmax_agree_min"])
+            rows.append(_row(
+                pre + "bf16_argmax_agree", r["argmax_agree"], want, ">=",
+                f"joint-argmax agreement over {r['perms']} permutations x seeds {r['seeds']} under "
+                f"AUTOCAST bf16 (fp32 master weights — what §5.4's benchmark and P5's training "
+                f"actually run; a full parameter cast is a different model) on {r['device']}{on}, "
+                f"tier {tier}. Relative error {r['rel_err']:.3e}, three to four orders above what "
+                "fp32 gives, which is why the property is restated as argmax stability rather than "
+                "dropped. This is the form §9's shuffled-BASE ablation needs: sampling reads an "
+                f"argmax, not a logit. {r['disagreements']} disagreeing positions; agreement modulo "
+                f"exact ties {r['argmax_agree_modulo_ties']:.6f}; worst top1-top2 gap at a "
+                f"disagreeing position {r['disagreement_top_gap_max']:.5f} against an absolute "
+                f"logit deviation of {r['abs_err']:.4f} — every disagreement is inside the bf16 "
+                "noise floor at an UNTRAINED init, where the logits are near-uniform by "
+                "construction. Reported, never substituted: the pre-registered row is the strict one",
+                r["argmax_agree"] >= want))
+            rows.append(_row(
+                pre + "bf16_argmax_agree_modulo_ties", r["argmax_agree_modulo_ties"], 1.0,
+                "report-only",
+                "the same comparison counting a disagreement as agreement when the permuted run's "
+                "choice is ALSO a maximiser of the reference logits — i.e. the two runs picked "
+                "different members of a tie, which `argmax` resolves by index and permuting slots "
+                "reorders. A DIAGNOSTIC of why the strict row reads what it reads, chosen after "
+                "seeing the result and therefore report-only"))
+    tol_m = float(gate["params_tol_m"])
+    for tier in ("pilot", "main"):
+        p = detail.get("params", {}).get(tier)
+        if not p:
+            continue
+        want = float(gate[f"{tier}_params_m"])
+        skel = ref(f"model.{tier}_params_m")
+        got = p["params_m"]
+        rows.append(_row(
+            f"model.{tier}_params_m", got, want, f"+/-{tol_m}",
+            f"{p['params']:,} parameters, tied embedding counted once, against the skeleton's "
+            f"{skel} M. The delta is +{(got - skel) * 1e6:,.0f}: fix 4's `ptr_in` d² = "
+            f"{p['breakdown_delta']['ptr_in']:,} (pre-registered — '`ptr_in` adds d²; the delta must "
+            f"be explained in the report'), the encoder's final LayerNorm 2d = "
+            f"{p['breakdown_delta']['enc_final_norm']:,} (a DISCLOSED seventh deviation: without it "
+            "the pooled pointer key's scale is a function of n_enc, so R9's init band would be a "
+            "property of encoder depth), and R9's scalar `balance` = 1. Formula-checked against "
+            f"`ScmdConfig.expected_params()`{on}",
+            abs(got - want) <= tol_m))
+        rows.append(_row(f"model.{tier}_params_breakdown", json.dumps(p["breakdown"]), "—",
+                         "report-only",
+                         "parameters by top-level submodule — [S9]'s exit criterion asks for the "
+                         "counts 'with a per-submodule breakdown', because a headline moving by "
+                         "0.6 M means nothing and 0.6 M moving IN `ptr` is fix 4 landing where it "
+                         "was predicted to"))
+
+    r9 = detail.get("r9")
+    if r9:
+        exch = r9["exchangeable"]
+        lo, hi = float(gate["r9_init_ptr_mass_lo"]), float(gate["r9_init_ptr_mass_hi"])
+        alo, ahi = float(gate["r9_init_ptr_argmax_lo"]), float(gate["r9_init_ptr_argmax_hi"])
+        rows.append(_row(
+            "model.r9_init_ptr_mass", r9["ptr_mass"], exch, f"x[{lo}, {hi}]",
+            f"mean softmax mass on the K pointer logits at init, over {r9['examples']} fresh "
+            f"examples / {r9['positions']} positions at the {detail['r9_tier']} tier on "
+            f"{r9['device']}{on} — ratio {r9['ptr_mass_ratio']:.4f} to the exchangeable point "
+            f"K/(V+K) = {exch:.6f}. Solved for at construction by `heads.r9_calibrate`: a scale on "
+            "`ptr_q` and the scalar `balance`, because a scale ALONE moves the mass the wrong way "
+            "whenever the bilinear form's rank-1 common term is negative",
+            lo * exch <= r9["ptr_mass"] <= hi * exch))
+        rows.append(_row(
+            "model.r9_init_ptr_argmax", r9["ptr_argmax_rate"], exch, f"[{alo}, {ahi}]",
+            f"fraction of the same {r9['positions']} positions whose argmax is a pointer. R9's two "
+            "named failures are ~0 and ~100% and both are outside the band. Per-example median "
+            f"{r9['per_example_median']:.4f}, max {r9['per_example_max']:.4f} — the rate is an "
+            "EXAMPLE-level property at init, which is why the calibration batch holds several "
+            "examples and why the pooled figure is the one reported",
+            alo <= r9["ptr_argmax_rate"] <= ahi))
+
+    for tier in ("pilot", "main"):
+        t = detail.get("throughput", {}).get(tier)
+        if not t:
+            continue
+        advisory = bool(detail.get("advisory"))
+        pre = "model.advisory_" if advisory else "model."
+        frac = float(gate["step_ms_tol_frac"])
+        want_ms = ref(f"model.{tier}_step_ms")
+        want_gb = float(gate[f"{tier}_peak_vram_gb_max"])
+        stale = ("⚠ THE PIN IS STALE BY CONSTRUCTION: it was measured at Lp = 32 (2,176 encoder "
+                 f"positions) and this run is at Lp = {detail['lp']} ({t['mem_len']} positions). "
+                 "plan/P4-model/gates.md pre-registers the supersession — re-pin in the commit that "
+                 "takes these, as a DEVIATION block with the old and new values both visible. The "
+                 "comparison is not softened here, because a gate that widens to fit its first "
+                 "measurement is not a gate.")
+        rows.append(_row(
+            f"{pre}{tier}_step_ms", t["step_ms"], want_ms, f"+{frac:.0%}",
+            f"forward + backward + fused AdamW at batch {t['batch']}, {t['examples_per_s']:.1f} "
+            f"ex/s, {t['epochs_per_day']:.1f} epochs/day over corpus_v2's {t['n_examples']:,} "
+            f"examples{on}. {stale}",
+            None if advisory else t["step_ms"] <= want_ms * (1 + frac)))
+        rows.append(_row(
+            f"{pre}{tier}_peak_vram_gb", t["peak_vram_gb"], want_gb, "<=",
+            f"`torch.cuda.max_memory_allocated` over the timed steps at batch {t['batch']}{on}. "
+            f"{stale}",
+            None if advisory else t["peak_vram_gb"] <= want_gb))
+
+    pad = detail.get("pad_slot")
+    if pad:
+        rows.append(_row(
+            "model.pad_slot_rel_err", max(p["rel_err"] for p in pad), 0.0, "report-only",
+            "GAP-M3-001 as a number: worst relative deviation between K_eff real slots padded to "
+            f"K_MAX and the same K_eff slots alone, over K_eff in {[p['k_eff'] for p in pad]}{on}. "
+            "Not gated by [S9.thresholds] and reported because it is the gap's own statement — "
+            "K ~ U{8, 16, 32, 64} is unsound at anything above float noise"))
+    if "k_axis_offenders" in detail:
+        bad = detail["k_axis_offenders"]
+        rows.append(_row("model.k_axis_params", len(bad), 0, "==",
+                         "fix 5, reflectively over named_parameters() and named_buffers() at both "
+                         f"tiers: {bad if bad else 'none'}. A K-indexed parameter trains fine at "
+                         "K=64 and silently breaks padding invariance at K=8, and it is invisible "
+                         "in a forward pass", not bad))
+    if "arms_match" in detail:
+        rows.append(_row("model.ar_arm_params_match", detail["arms_match"], True, "==",
+                         "§9's matched baseline: `ScmdConfig.causal` reaches a mask and never a "
+                         "shape, so the diffusion and AR arms have identical parameter counts. "
+                         "`xue2025anyorder` is why this is checked rather than asserted — the "
+                         "AR/MDM comparison is architecturally confounded unless the arms match",
+                         bool(detail["arms_match"])))
+    return rows
+
+
+# ══ commands ═════════════════════════════════════════════════════════════════════════════════════
+def _params_detail(tier: str) -> dict[str, Any]:
+    from dataclasses import replace
+
+    from scmd.model.scmd import TIERS, Scmd
+
+    cfg = TIERS[tier]
+    model = Scmd(replace(cfg, r9_calibrate=False))       # counts do not depend on the calibration
+    d = cfg.d
+    return {"params": model.n_params(), "params_m": round(model.n_params() / 1e6, 6),
+            "expected": cfg.expected_params(), "breakdown": model.param_breakdown(),
+            "breakdown_delta": {"ptr_in": d * d,
+                                "enc_final_norm": 2 * d if cfg.enc_final_norm else 0,
+                                "r9_balance": 1},
+            "k_axis_offenders": model.k_axis_offenders(), "mem_len": cfg.mem_len}
+
+
+def cmd_params(args: argparse.Namespace) -> int:
+    detail = {t: _params_detail(t) for t in args.tiers.split(",")}
+    for tier, d in detail.items():
+        print(f"{tier:6s} {d['params']:>12,}  ({d['params_m']:.4f} M)  "
+              f"formula {'OK' if d['params'] == d['expected'] else 'MISMATCH'}  "
+              f"mem_len {d['mem_len']}")
+        for name, n in sorted(d["breakdown"].items(), key=lambda kv: -kv[1]):
+            print(f"         {name:<12s} {n:>12,}")
+    return 0
+
+
+def invariance_over_seeds(tier: str, *, dtype: str, perms: int, device: str,
+                          seeds: tuple[int, ...], chunk: int) -> dict[str, Any]:
+    """`permutation_invariance` at each seed, reduced to the WORST case.
+
+    Worst rather than first, and the reason is the measurement's own marginality: at the pilot tier
+    the fp32 figure is 9.745e-6 at seed 0 and 1.081e-5 at seed 2, straddling the pre-registered
+    1e-5. A single seed would let whoever runs it choose the answer, which is the move WR-20 refuses
+    even when nobody intends it. The figure is already a max over 200 permutations and 6.3M logits,
+    so taking a max over seeds too is the same statistic on a larger sample rather than a new one.
+    """
+    from scmd.model.scmd import build
+
+    runs = []
+    for seed in seeds:
+        model = build(tier)
+        t0 = time.perf_counter()
+        r = permutation_invariance(model, perms=perms, dtype=dtype, device=device, seed=seed,
+                                   chunk=chunk)
+        r["seed"] = seed
+        r["wall_s"] = round(time.perf_counter() - t0, 2)
+        runs.append(r)
+        del model
+    worst = max(runs, key=lambda r: r["rel_err"])
+    out = dict(worst)
+    out["seeds"] = list(seeds)
+    out["rel_err"] = max(r["rel_err"] for r in runs)
+    out["rel_err_vocab"] = max(r["rel_err_vocab"] for r in runs)
+    out["rel_err_ptr"] = max(r["rel_err_ptr"] for r in runs)
+    out["argmax_agree"] = min(r["argmax_agree"] for r in runs)
+    out["argmax_agree_modulo_ties"] = min(r["argmax_agree_modulo_ties"] for r in runs)
+    out["disagreements"] = sum(r["disagreements"] for r in runs)
+    out["disagreement_top_gap_max"] = max(r["disagreement_top_gap_max"] for r in runs)
+    out["per_seed"] = {r["seed"]: {"rel_err": r["rel_err"], "argmax_agree": r["argmax_agree"]}
+                       for r in runs}
+    out["wall_s"] = round(sum(r["wall_s"] for r in runs), 2)
+    return out
+
+
+def _seeds(spec: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in spec.split(",") if x.strip())
+
+
+def cmd_invariance(args: argparse.Namespace) -> int:
+    device = _resolve_device(args.device)
+    out: dict[str, Any] = {}
+    for dt in args.dtypes.split(","):
+        out[dt] = invariance_over_seeds(args.tier, dtype=dt, perms=args.perms, device=device,
+                                        seeds=_seeds(args.seeds), chunk=args.chunk)
+        r = out[dt]
+        print(f"{dt:5s} perms={r['perms']:<4d} rel_err={r['rel_err']:.3e} "
+              f"(vocab {r['rel_err_vocab']:.2e} / ptr {r['rel_err_ptr']:.2e}) "
+              f"argmax_agree={r['argmax_agree']:.6f} "
+              f"(mod ties {r['argmax_agree_modulo_ties']:.6f}, "
+              f"{r['disagreements']} disagreeing, worst top1-top2 gap "
+              f"{r['disagreement_top_gap_max']:.5f}) [{r['wall_s']}s on {device}]")
+    print(json.dumps(out, indent=2, sort_keys=True), file=sys.stderr)
+    return 0
+
+
+def cmd_r9_init(args: argparse.Namespace) -> int:
+    from scmd.model.scmd import build
+
+    model = build(args.tier)
+    r = r9_init(model, examples=args.examples, device=_resolve_device(args.device), seed=args.seed)
+    print(json.dumps(r, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_throughput(args: argparse.Namespace) -> int:
+    from scmd.model.scmd import build
+
+    info = _gpu_info(_resolve_device(args.device))
+    if not info.get("gpu24_eligible") and not args.advisory:
+        raise SystemExit(
+            f"throughput and peak-VRAM figures are node1-only: {info}. plan/P4-model/caveats.md §7 "
+            "refuses a figure from a different GPU part with a different power cap and a different "
+            "torch build, and the gpu24 tier refuses an attestation from a card under 23.5 GB. "
+            "Re-run with --advisory to emit it under `model.advisory_*`, which no gate can match."
+        )
+    r = throughput(build(args.tier), n_examples=args.n_examples)
+    print(json.dumps({**r, **info}, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_s9_gate(args: argparse.Namespace) -> int:
+    from scmd.common.schemas import LP
+    from scmd.model.scmd import build
+
+    t0 = time.time()
+    cfg_host = load_host_config(args.host or None)
+    device = _resolve_device(args.device)
+    gpu = _gpu_info(device)
+    inv_tiers = [t for t in args.invariance_tiers.split(",") if t]
+    detail: dict[str, Any] = {
+        "host": cfg_host.name, "hostname": socket.gethostname(), "python": platform.python_version(),
+        "lp": LP, "device": device, "gpu": gpu, "advisory": bool(args.advisory_throughput),
+        "invariance_tiers": inv_tiers, "r9_tier": args.r9_tier,
+    }
+
+    tiers = tuple(t for t in args.tiers.split(",") if t)
+    detail["params"] = {t: _params_detail(t) for t in tiers}
+    detail["k_axis_offenders"] = sorted(
+        {o for d in detail["params"].values() for o in d["k_axis_offenders"]})
+    diff = build(tiers[0])
+    detail["arms_match"] = diff.n_params() == build(tiers[0], causal=True).n_params()
+    del diff
+
+    detail["invariance"] = {
+        tier: {dt: invariance_over_seeds(tier, dtype=dt, perms=args.perms, device=device,
+                                         seeds=_seeds(args.seeds), chunk=args.chunk)
+               for dt in args.dtypes.split(",")}
+        for tier in inv_tiers}
+
+    model = build(args.r9_tier)
+    detail["r9"] = r9_init(model, examples=args.r9_examples, device=device, seed=args.seed)
+    detail["pad_slot"] = [pad_slot_invariance(model, k_eff=k, device=device, seed=args.seed)
+                          for k in (8, 16, 32)]
+    del model
+
+    if device.startswith("cuda") and (gpu.get("gpu24_eligible") or args.advisory_throughput):
+        detail["throughput"] = {t: throughput(build(t), n_examples=args.n_examples) for t in tiers}
+    else:
+        print(f"NOT measuring throughput/VRAM: {gpu}. Those four rows are node1-only "
+              "(plan/P4-model/caveats.md §7); the report will render INCOMPLETE, which is the "
+              "designed behaviour rather than a stage that renders green saying nothing.",
+              file=sys.stderr)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    rows = s9_measurements(detail, _gate_thresholds("S9"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:34s} {shown[:28]:>28s} "
+              f"{m['tol']} {m['target']}")
+
+    out_dir = Path(args.out) if args.out else Path(cfg_host.data_root) / "data" / S9_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True, default=str)
+        + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_data_path(args: argparse.Namespace) -> int:
+    """Where the S9 pass writes. The `Makefile` asks this instead of spelling a directory (WR-21)."""
+    cfg = load_host_config(args.host or None)
+    out = Path(cfg.data_root) / "data" / S9_DIR
+    print(out / args.file if args.file else out)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="python -m scmd.model.cli", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", default="")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("params", help="parameter counts and per-submodule breakdown")
+    p.add_argument("--tiers", default="pilot,main")
+    p.set_defaults(func=cmd_params)
+
+    i = sub.add_parser("invariance", help="§5.1 over N seeded slot permutations, per dtype")
+    i.add_argument("--tier", default="pilot")
+    i.add_argument("--dtypes", default=",".join(DTYPES))
+    i.add_argument("--perms", type=int, default=200)
+    i.add_argument("--seeds", default="0,1,2", help="worst case is reported, never the first")
+    i.add_argument("--chunk", type=int, default=8)
+    i.add_argument("--device", default="auto")
+    i.set_defaults(func=cmd_invariance)
+
+    r = sub.add_parser("r9-init", help="fix 6: realised init pointer mass and argmax rate")
+    r.add_argument("--tier", default="pilot")
+    r.add_argument("--examples", type=int, default=32)
+    r.add_argument("--seed", type=int, default=100)
+    r.add_argument("--device", default="auto")
+    r.set_defaults(func=cmd_r9_init)
+
+    t = sub.add_parser("throughput", help="ms/step and peak VRAM — node1 only")
+    t.add_argument("--tier", default="pilot")
+    t.add_argument("--device", default="auto")
+    t.add_argument("--n-examples", type=int, default=N_EXAMPLES_CORPUS_V2)
+    t.add_argument("--advisory", action="store_true",
+                   help="emit under model.advisory_* on a card no gate accepts")
+    t.set_defaults(func=cmd_throughput)
+
+    g = sub.add_parser("s9-gate", help="[S9]: every row the host can take, merged")
+    g.add_argument("--tiers", default="pilot,main")
+    g.add_argument("--invariance-tiers", default="pilot,main",
+                   help="the FIRST supplies [S9]'s unqualified rows; the rest get model.<tier>_*")
+    g.add_argument("--r9-tier", default="pilot")
+    g.add_argument("--dtypes", default=",".join(DTYPES))
+    g.add_argument("--perms", type=int, default=200)
+    g.add_argument("--r9-examples", type=int, default=32)
+    g.add_argument("--seed", type=int, default=0, help="the R9 and pad-slot passes")
+    g.add_argument("--seeds", default="0,1,2", help="the invariance pass; worst case is reported")
+    g.add_argument("--chunk", type=int, default=8)
+    g.add_argument("--device", default="auto")
+    g.add_argument("--n-examples", type=int, default=N_EXAMPLES_CORPUS_V2)
+    g.add_argument("--advisory-throughput", action="store_true")
+    g.add_argument("--out", default="")
+    g.set_defaults(func=cmd_s9_gate)
+
+    dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
+    dp.add_argument("--file", default="")
+    dp.set_defaults(func=cmd_data_path)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
