@@ -344,6 +344,18 @@ def resolve(token: str, scopes: Scopes, universe: NameUniverse, *,
     for p in scopes.namespace_prefixes:
         candidates.append((f"{p}.{token}", "namespace"))
     for o in reversed(scopes.opens):
+        # An `open` target is ITSELF resolved relative to the enclosing namespace: `open Limits`
+        # inside `namespace CategoryTheory` opens `CategoryTheory.Limits`, and a resolver offering
+        # only root `Limits.…` cannot reach what that file's proofs actually cite ([S15] failure 2:
+        # `Sigma.desc` under `open Limits` means `CategoryTheory.Limits.Sigma.desc` in the file,
+        # while the import-Mathlib dump also holds `CategoryTheory.Sigma.desc`, which the namespace
+        # rule ranks first — `prefer`, the elaborator's own answer, is what disambiguates). Both
+        # forms are offered rather than picking one: like `parse_opens`' `open scoped` decision,
+        # an extra candidate can only ADD a hit that must still name a real constant and survive
+        # `prefer`; resolving the open target exactly would need the namespace TABLE, not the
+        # constant table.
+        for p in scopes.namespace_prefixes:
+            candidates.append((f"{p}.{o}.{token}", "open"))
         candidates.append((f"{o}.{token}", "open"))
     candidates.append((token, "root"))
 

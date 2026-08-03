@@ -339,6 +339,31 @@ def test_a_dotted_full_name_is_one_atom_and_is_written():
     assert not any(a.dot_on_term for a in atoms)
 
 
+def test_an_open_is_resolved_relative_to_the_enclosing_namespace_too():
+    """`[S15]` failure 2's whole shape, at the resolution layer. `open Limits` inside
+    `namespace CategoryTheory` opens `CategoryTheory.Limits` — Lean resolves the open target
+    itself relative to the namespace stack — so the written `Sigma.desc` must be able to reach
+    `CategoryTheory.Limits.Sigma.desc`. The import-Mathlib dump ALSO holds
+    `CategoryTheory.Sigma.desc`, which the namespace rule ranks first (faithfully: Lean itself
+    picks it under `import Mathlib`, probe `E-import-mathlib-offers-a-nearer-namespace-match`);
+    `prefer` — the elaborator's own answer from the file's true environment — is what selects the
+    coproduct one. Without the relative-open candidate, `prefer` has nothing to select."""
+    from scmd.lean.ambient import NameUniverse
+
+    u2 = NameUniverse.from_rows([
+        ("CategoryTheory.Sigma.desc", "Mathlib.CategoryTheory.Sigma.Basic", "t"),
+        ("CategoryTheory.Limits.Sigma.desc", "Mathlib.CategoryTheory.Limits.Shapes", "t"),
+    ])
+    scopes = Scopes(namespace="CategoryTheory.PreGaloisCategory", opens=("Limits", "Functor"))
+    # Faithful ranking without `prefer`: the nearer namespace match wins, as Lean's does.
+    r = resolve("Sigma.desc", scopes, u2)
+    assert r is not None and r.name == "CategoryTheory.Sigma.desc" and r.n_candidates == 2
+    # And the elaborator's own answer disambiguates — this is the S3/S15 configuration.
+    r = resolve("Sigma.desc", scopes, u2,
+                prefer=frozenset({"CategoryTheory.Limits.Sigma.desc"}))
+    assert r is not None and r.name == "CategoryTheory.Limits.Sigma.desc"
+
+
 def test_a_term_projection_never_reaches_the_dependency_set(u):
     r = resolve_deps(full_name="Function.update_smul", source_name="update_smul",
                      module="Mathlib.Algebra.Group.Action.Pi",
