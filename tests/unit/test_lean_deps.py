@@ -373,6 +373,37 @@ def test_macro_expansion_nodes_are_dropped_because_notation_writes_no_identifier
     assert n_macro == 1
 
 
+def test_a_mid_identifier_fragment_is_rejected_even_though_it_lexes():
+    """`[S15]` failure 3 of 3: a `TermInfo` `ident` whose range is ONE character INSIDE
+    `Profinite.isClosed_proj` — the final `e` of `Profinite`. The slice has no whitespace and lexes
+    as a single atom equal to itself, so the macro guard admits it, and `resolve('e')` under the
+    right namespace finds a real premise the source never writes. Maximality rejects it: an id
+    character or a name-joining `.` directly beside the range proves the lexer would have kept
+    going."""
+    src = "exact Profinite.isClosed_proj h"
+    idx = LineIndex(src)
+    nodes = [_node("TermInfo", "ident", 1, 14, 1, 15),    # `e` — inside `Profinite`
+             _node("TermInfo", "ident", 1, 16, 1, 29),    # `isClosed_proj` — a whole COMPONENT,
+                                                          # but the `.` before it joins a name
+             _node("TermInfo", "ident", 1, 6, 1, 29)]     # the whole dotted name — kept
+    atoms, n_macro = ident_atoms(nodes, src, idx, char_start=0, char_end=len(src))
+    assert [a.text for a in atoms] == ["Profinite.isClosed_proj"]
+    assert n_macro == 2
+
+
+def test_an_identifier_before_a_projection_dot_is_still_maximal():
+    """`Foo.bar.1` — the `.` after `bar` is a PROJECTION dot, not a name join (`lean_atoms` stops
+    a name when no id-first character follows the dot), so the range covering `Foo.bar` is the
+    whole written identifier and must be kept. The blunt rule "reject any `.` neighbour" would
+    systematically drop real references in front of `.1`/`.2`."""
+    src = "exact Foo.bar.1 h"
+    idx = LineIndex(src)
+    nodes = [_node("TermInfo", "ident", 1, 6, 1, 13)]     # `Foo.bar`, right neighbour `.1`
+    atoms, n_macro = ident_atoms(nodes, src, idx, char_start=0, char_end=len(src))
+    assert [a.text for a in atoms] == ["Foo.bar"]
+    assert n_macro == 0
+
+
 def test_only_nodes_inside_the_requested_range_are_returned():
     src = "theorem t : P := by exact foo"
     idx = LineIndex(src)

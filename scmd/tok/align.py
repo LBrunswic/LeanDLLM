@@ -41,6 +41,22 @@ A fully-qualified name always resolves in TERM position, and only there. In
 
 `one` is a case-alternative LABEL: rewriting it to `Submonoid.one` makes Lean answer `Invalid
 alternative name`. Structure-instance fields and named arguments (`(h := …)`) have the same shape.
+A tactic keyword AT A TACTIC HEAD is the cheapest case of the same defect: a dep is matched by any
+dotted suffix, so `Finset.induction` is matched by the bare word `induction` — and `induction`
+heading a tactic is the TACTIC, not a term. Rewritten, `induction s using Finset.induction with`
+becomes `Finset.induction s using ...`, and an unknown tactic is a PARSE error no `first`
+combinator can catch (S7's lesson; `[S15]`'s failure 1 of 3). The guard is
+`scmd.lean.ambient.NON_IDENTIFIER_TOKENS` — the set `resolve_deps` already skips — AND the head
+position, never membership alone: `ext` and `congr` are tactic keywords that are ALSO the written
+form of real premises in term position (`exact ext h` beside `refine Set.ext ?_` is this module's
+own documented-common shape), and demoting those would break §5.3's canonicalisation corpus-wide.
+`_is_tactic_head` decides lexically — start of line, or directly after `;`/`<;>`/`·`/`=>`/an
+alternative `|`/`(`/`{`/a tactic-combinator word — and its conservative direction is to DEMOTE
+(an unrewritten occurrence is elaboration-safe; a keyword rewritten into tactic-head position is a
+parse error). Measured over the 200-row gold fixture: 602 occurrences, exactly 1 keyword-shaped,
+and it is the one at a head — collateral there is zero, and corpus-wide it is a count
+(`non_term`), never a silence.
+
 So `dep_occurrences` now classifies each matched atom's syntactic position, with three signals in
 strictly descending authority:
 
@@ -294,6 +310,45 @@ def _is_alternative_label(text: str, start: int, end: int) -> bool:
     return False
 
 
+#: Words that can directly precede a tactic on the SAME line — `by`, the flow keywords, and the
+#: combinators that take a tactic argument bare. `exact`/`refine`/`apply` are deliberately absent:
+#: what follows them is a TERM, and `exact ext h` is a real premise reference.
+_TACTIC_HEAD_WORDS = frozenset({
+    "by", "then", "else", "do", "try", "repeat", "repeat'", "iterate",
+    "all_goals", "any_goals", "focus",
+})
+
+
+def _is_tactic_head(text: str, start: int) -> bool:
+    """Does `text[start:...]` stand where a TACTIC begins?
+
+    Lexical, and deliberately biased toward True on ambiguous punctuation (`(`, `{`, an
+    alternative `|`): demoting a term there costs one pointer and is counted; rewriting a tactic
+    head breaks the proof with a parse error. The `|` predecessor excludes `<|`/`||`, exactly as
+    `_is_alternative_label` does — `exact comp <| congr x` is a term pipeline, not an alternative.
+    """
+    from scmd.lean.deps import is_id_rest
+
+    i = start - 1
+    while i >= 0 and text[i] in " \t":
+        i -= 1
+    if i < 0 or text[i] == "\n":
+        return True                       # first token of the proof, or of its line
+    c = text[i]
+    if c in ";·({":
+        return True
+    if c == "|":
+        return not (i > 0 and text[i - 1] in "|<")
+    if c == ">":
+        return text[i - 2:i + 1] == "<;>" or text[i - 1:i + 1] == "=>"
+    if is_id_rest(c):
+        j = i
+        while j >= 0 and is_id_rest(text[j]):
+            j -= 1
+        return text[j + 1:i + 1] in _TACTIC_HEAD_WORDS
+    return False
+
+
 def _is_binding_before_assign(text: str, start: int, end: int) -> bool:
     """Is `text[start:end]` the NAME half of `name := value` in an argument or field position?
 
@@ -328,6 +383,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     decides — the conservative direction, since an unrewritten occurrence is always
     elaboration-safe (GAP-M4-001).
     """
+    from scmd.lean.ambient import NON_IDENTIFIER_TOKENS
     from scmd.lean.deps import lean_atoms
 
     by_suffix: dict[str, list[str]] = {}
@@ -349,6 +405,16 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
             continue
         hits = by_suffix.get(a.text)
         if not hits:
+            continue
+        if a.text in NON_IDENTIFIER_TOKENS and _is_tactic_head(proof_source, a.char_start):
+            # A keyword-shaped atom HEADING a tactic is the tactic, however many deps its text
+            # suffix-matches — rewriting it is an unknown-tactic PARSE error ([S15] failure 1).
+            # Decided before the ambiguity count so it cannot pollute `ambiguous` either, and
+            # never rewritten — the unrewritten text already elaborated. Position is required:
+            # the same words in term position (`exact ext h`) are real references and keep
+            # their pointers.
+            non_term.append(DepOccurrence(dep=sorted(set(hits))[0], written=a.text,
+                                          char_start=a.char_start, char_end=a.char_end))
             continue
         if len(set(hits)) > 1:
             ambiguous.append(a.text)

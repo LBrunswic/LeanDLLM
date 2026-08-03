@@ -872,6 +872,66 @@ def _gate_drift(report: dict[str, Any]) -> str:
     return "; ".join(diffs[:4]) + (" ..." if len(diffs) > 4 else "")
 
 
+#: The one fixture two stages measure the SAME quantity over ([S15]'s identity clause).
+GOLD_FIXTURE_REL = "tests/fixtures/gold_oracle.jsonl"
+
+
+def _attested_gold_shas(report: dict[str, Any]) -> set[str]:
+    """Every sha256 the report's LATEST run attests for the gold-oracle fixture, across tiers."""
+    runs = ((report.get("provenance") or {}).get("runs")) or []
+    if not runs:
+        return set()
+    out: set[str] = set()
+    for att in (runs[-1].get("attestation") or {}).values():
+        sha = ((att or {}).get("fixture_sha256") or {}).get(GOLD_FIXTURE_REL)
+        if sha:
+            out.add(sha)
+    return out
+
+
+def _measured_value(report: dict[str, Any], key: str) -> Any:
+    for m in report.get("measurements", []):
+        if m.get("key") == key:
+            return m.get("measured")
+    return None
+
+
+def cross_report_problems(by_stage: dict[str, dict[str, Any]]) -> list[str]:
+    """`[S15]`'s `oracle_agrees_with_tok_repl_canonical`, enforced where both reports exist.
+
+    `tok.repl_clean_canonical_frac` (S5) and `eval.gold_oracle_pass1` (S15) are ONE quantity —
+    same fixture, same `dep_occurrences` configuration, same canonical text, same verifier, and the
+    eval path's extra round trip is separately measured exact. The number that stopped P8 sat as a
+    PASSING report-only row for two days because the two rows were maintained independently; this
+    is the assertion of the identity instead. Enforced only when S15's own embedded gate carries
+    the clause (a report predating it is judged by the gate it attests against, exactly as
+    `compute_status` does) and when both reports' latest runs attest the SAME fixture bytes —
+    across two fixture generations the identity is real but not checkable from the reports alone.
+    """
+    s5, s15 = by_stage.get("S5"), by_stage.get("S15")
+    if s5 is None or s15 is None:
+        return []
+    if not (s15.get("gate", {}).get("thresholds", {})
+            .get("oracle_agrees_with_tok_repl_canonical")):
+        return []
+    a5, a15 = _attested_gold_shas(s5), _attested_gold_shas(s15)
+    if len(a5) > 1 or len(a15) > 1:
+        return [f"gold-oracle fixture attested with CONFLICTING sha256s inside one run: "
+                f"S5 {sorted(a5)}, S15 {sorted(a15)}"]
+    if not a5 or not a15 or a5 != a15:
+        return []
+    v5 = _measured_value(s5, "tok.repl_clean_canonical_frac")
+    v15 = _measured_value(s15, "eval.gold_oracle_pass1")
+    if v5 is None or v15 is None:
+        return []
+    if float(v5) != float(v15):
+        return [f"oracle_agrees_with_tok_repl_canonical: S15's eval.gold_oracle_pass1 = {v15} but "
+                f"S5's tok.repl_clean_canonical_frac = {v5}, over the same attested fixture "
+                f"{sorted(a5)[0][:16]}… — one quantity, two rows ([S15]'s identity clause); "
+                f"re-emit the stale report rather than reconciling by hand"]
+    return []
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     root = Path(args.path)
     jsons = sorted(p for p in root.glob("*.json") if p.name != "scoreboard.json")
@@ -927,9 +987,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
             note = f"  ⚠ stale gate: {drift}"
         print(f"ok   {jp.name}  [{obj['status']}]  {obj['evidence_id']}{note}")
 
+    objs = []
+    for p in jsons:
+        try:
+            objs.append(json.loads(p.read_text(encoding="utf-8")))
+        except json.JSONDecodeError:
+            pass  # already a FAIL above
+    for prob in cross_report_problems({o.get("stage"): o for o in objs}):
+        print(f"FAIL cross-report: {prob}")
+        bad += 1
+
     idx = REPORTS / "SCOREBOARD.md"
     if idx.exists():
-        objs = [json.loads(p.read_text(encoding="utf-8")) for p in jsons]
         if idx.read_text(encoding="utf-8") != render_index(objs):
             print("FAIL SCOREBOARD.md is stale — run `scoreboard.py index`.")
             bad += 1

@@ -102,7 +102,10 @@ def _spec(row) -> TargetSpec:
 
 def _rows(gold) -> list[OracleRow]:
     return [OracleRow(spec=_spec(r), proof_source=r["proof_source"],
-                      has_tactic_proof=bool(r["has_tactic_proof"])) for r in gold]
+                      has_tactic_proof=bool(r["has_tactic_proof"]),
+                      used_constants=(tuple(r["used_constants"])
+                                      if r.get("used_constants") is not None else None))
+            for r in gold]
 
 
 @pytest.fixture(scope="module")
@@ -123,14 +126,12 @@ def _verify(cycler, universe, **kw):
 
 
 # ══ THE ORACLE ═══════════════════════════════════════════════════════════════════════════════════
-@pytest.mark.xfail(strict=True, reason=(
-    "GAP-M7-001: MEASURED 0.9850 over 200 targets on node1 against a pre-registered 1.0 — the "
-    "`do_not_proceed_if` clause firing, recorded the only way this repo allows a known gap to be "
-    "recorded. Three failures, each in a documented class: a name that resolves where it was "
-    "EXTRACTED but not where it is VERIFIED; an `unknown tactic` PARSE error, which is a property "
-    "of the file's import closure (S7); and one target whose proof uses a premise outside BASE. "
-    "`render_exact_frac` is 1.0000 over the same 200, so none of it is M4's. `strict` means "
-    "repairing the three turns this red and forces the ledger and the report to move together."))
+# GAP-M7-001 CLOSED: the xfail(strict) that recorded the 0.9850 measurement is removed in the same
+# commit that repairs its three mechanisms — the tactic-keyword head guard in `dep_occurrences`
+# (M4), the closure-existence re-resolution in the fixture builder (M1, the `Sigma.desc`
+# misresolution), and `ident_atoms`' maximality guard (M1, the mid-identifier `TermInfo` range) —
+# plus the configuration difference: every oracle path now passes the fixture's `used_constants`,
+# so this measures the filter the corpus is built with.
 def test_the_gold_proof_oracle_is_one_through_the_pointer_path(cycler, gold, universe, tokenizer,
                                                                gates):
     """`gold_oracle_pass1 = 1.0`, no tolerance. `[S15]`'s whole `do_not_proceed_if`.

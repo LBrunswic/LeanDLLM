@@ -26,9 +26,13 @@ required-measurement check — would turn `[S15]`'s `do_not_proceed_if` into a d
 clause is the one that says whether every pass@k number afterwards measures the model or the
 harness.
 
-`eval.verify_per_s` has no flag at all: it is a claim about 16 REPL workers and
-`scmd.eval.gate.verify_throughput` raises rather than approximating it from one session. See
-`reports/gaps/S15.json`.
+`eval.verify_per_s` rides the same flag: `--with-lean` also runs
+`scmd.eval.gate.verify_throughput`, which measures against `scmd.lean.pool.ReplPool` at
+`--workers` sessions (16 is node1's figure, not a constant — the pool caps on RAM, not cores) and
+is never approximated from one session. `--candidates-per-target` sets the per-target batch the
+header cache amortises over; the default 32 is one tenth of §9's ~320, which can only understate
+the campaign's rate. See `reports/gaps/S15.json` (GAP-M7-002) for why this was once deliberately
+unimplemented.
 """
 
 from __future__ import annotations
@@ -257,6 +261,9 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
                   vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb)
         detail["oracle"] = g.run_oracle(rows[:args.n], **kw)
         detail["corrupted"] = g.run_oracle(rows[:args.n], corrupt=True, **kw)
+        detail["throughput"] = g.verify_throughput(
+            rows[:args.n], paths=paths, mathlib_root=mathlib_root, universe=universe,
+            workers=args.workers, candidates_per_target=args.candidates_per_target)
 
     ms = g.s15_measurements(detail, _gate_thresholds("S15"))
     for m in ms:
@@ -347,7 +354,13 @@ def build_parser() -> argparse.ArgumentParser:
     s15.add_argument("--store", default="", help="an existing metrics.sqlite3 to count pass@k rows")
     s15.add_argument("--rss-gb", type=float, default=6.0, help="SessionCycler recycle threshold")
     s15.add_argument("--with-lean", action="store_true",
-                     help="spawn a REPL and take eval.gold_oracle_pass1 / corrupted_gold_pass1")
+                     help="spawn a REPL and take eval.gold_oracle_pass1 / corrupted_gold_pass1 / "
+                          "eval.verify_per_s")
+    s15.add_argument("--workers", type=int, default=16,
+                     help="ReplPool sessions for eval.verify_per_s — 16 is node1's figure")
+    s15.add_argument("--candidates-per-target", type=int, default=32,
+                     help="per-target candidate batch the header cache amortises over; §9 runs "
+                          "~320, so the default can only understate the campaign's rate")
     s15.add_argument("--out", default="")
     s15.set_defaults(func=cmd_s15_gate)
 

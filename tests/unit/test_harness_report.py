@@ -858,3 +858,59 @@ def test_strip_commit_comments_drops_the_appended_diff():
     msg = "S8(M2): x\n\nTests: 1 passed\n# comment\ndiff --git a/x b/x\n758 passed\n"
     stripped = sb._strip_commit_comments(msg)
     assert "758 passed" not in stripped and "# comment" not in stripped
+
+
+# ── [S15]'s cross-report identity clause ─────────────────────────────────────────────────────────
+def _oracle_rep(stage, key, value, sha, with_clause=False, runs=None):
+    thresholds = {"oracle_agrees_with_tok_repl_canonical": True} if with_clause else {}
+    if runs is None:
+        runs = [{"attestation": {"cpu": {"fixture_sha256": {sb.GOLD_FIXTURE_REL: sha}}}}]
+    return {"stage": stage, "gate": {"thresholds": thresholds},
+            "measurements": [{"key": key, "measured": value}],
+            "provenance": {"runs": runs}}
+
+
+def test_the_oracle_identity_fails_when_the_two_rows_disagree_over_one_fixture():
+    """`tok.repl_clean_canonical_frac` and `eval.gold_oracle_pass1` are ONE quantity — same
+    fixture, same `dep_occurrences` configuration, same verifier. The number that stopped P8 sat
+    as a PASSING report-only row for two days because the rows were maintained independently;
+    this is the identity asserted instead ([S15]'s `oracle_agrees_with_tok_repl_canonical`)."""
+    s5 = _oracle_rep("S5", "tok.repl_clean_canonical_frac", 0.985, "aa")
+    s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "aa", with_clause=True)
+    probs = sb.cross_report_problems({"S5": s5, "S15": s15})
+    assert len(probs) == 1 and "one quantity" in probs[0]
+
+
+def test_the_oracle_identity_passes_when_the_rows_agree():
+    s5 = _oracle_rep("S5", "tok.repl_clean_canonical_frac", 1.0, "aa")
+    s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "aa", with_clause=True)
+    assert sb.cross_report_problems({"S5": s5, "S15": s15}) == []
+
+
+def test_the_oracle_identity_is_not_comparable_across_two_fixture_generations():
+    """A re-generated fixture changes both attestations; until BOTH stages re-emit against the
+    same bytes the identity is real but not checkable from the reports alone — and failing here
+    would punish exactly the commit that regenerates honestly."""
+    s5 = _oracle_rep("S5", "tok.repl_clean_canonical_frac", 0.985, "aa")
+    s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "bb", with_clause=True)
+    assert sb.cross_report_problems({"S5": s5, "S15": s15}) == []
+
+
+def test_the_oracle_identity_is_judged_by_the_embedded_gate_not_todays():
+    """A report predating the clause is judged by the gate it attests against — the same
+    philosophy as `compute_status`, and the reason adding the clause to gates.toml did not
+    retroactively fail the committed pair."""
+    s5 = _oracle_rep("S5", "tok.repl_clean_canonical_frac", 0.985, "aa")
+    s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "aa", with_clause=False)
+    assert sb.cross_report_problems({"S5": s5, "S15": s15}) == []
+
+
+def test_the_oracle_identity_reads_the_latest_run_only():
+    """Run history legitimately attests older fixture bytes; the report's current evidence is its
+    newest run, and an old run's sha must neither enable nor suppress the check."""
+    old = {"attestation": {"cpu": {"fixture_sha256": {sb.GOLD_FIXTURE_REL: "aa"}}}}
+    new = {"attestation": {"cpu": {"fixture_sha256": {sb.GOLD_FIXTURE_REL: "bb"}}}}
+    s5 = _oracle_rep("S5", "tok.repl_clean_canonical_frac", 0.99, "ignored", runs=[old, new])
+    s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "bb", with_clause=True)
+    probs = sb.cross_report_problems({"S5": s5, "S15": s15})
+    assert len(probs) == 1, "the NEW sha matches, so the disagreement must be visible"

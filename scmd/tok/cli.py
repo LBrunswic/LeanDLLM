@@ -325,7 +325,12 @@ def cmd_s5_measure(args: argparse.Namespace) -> int:
         variants["detokenised"].append(detok)
 
         deps = list(r.get("deps") or ())
-        occ = dep_occurrences(p, deps).occurrences
+        # The fixture's `used_constants` where it carries one — the SAME `dep_occurrences`
+        # configuration `scmd.data.build` uses, so this row and `eval.gold_oracle_pass1` stay ONE
+        # quantity ([S15]'s `oracle_agrees_with_tok_repl_canonical`).
+        u = r.get("used_constants")
+        occ = dep_occurrences(p, deps,
+                              used_constants=tuple(u) if u is not None else None).occurrences
         canon = dict(r)
         canon["proof_source"] = canonical_text(p, occ, deps, {d: i for i, d in enumerate(deps)})
         n_changed += canon["proof_source"] != p

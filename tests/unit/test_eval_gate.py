@@ -92,12 +92,39 @@ def test_a_corrupted_proof_that_verifies_fails_the_negative_row(thresholds):
     assert G.s15_measurements(detail, thresholds)[0]["verdict"] == "fail"
 
 
-def test_verify_throughput_raises_rather_than_approximating_a_pool_from_one_session():
-    """`verify_per_s_min = 8.0` was pre-registered as a RE-measurement precisely because the
-    carried-forward 1-5 s/check estimate turned out to be wrong. A per-session rate multiplied by 16
-    is not a pool measurement, and shipping one would repeat the mistake the gate exists to catch."""
-    with pytest.raises(NotImplementedError, match="16 REPL workers"):
-        G.verify_throughput([], paths=None, mathlib_root=None, universe=None)
+def test_verify_throughput_groups_by_consecutive_header_and_preserves_order(gold_rows):
+    """GAP-M7-002's implementation contract, at the piece a REPL-free host can hold.
+
+    One pool job per CONSECUTIVE same-header run in `prepare_targets` order: the header env is paid
+    once per group — the amortisation `verify_per_s_min = 8.0` was budgeted against — and a dict
+    keyed by header would both coalesce distinct files sharing a header string and destroy the
+    order the cache depends on. The figure itself is node1's and only node1's; what is pinned here
+    is that the measurement's shape cannot silently degrade into per-target header payments.
+    """
+    rows = G._oracle_rows([{**r, "header": f"import H{i // 3}"}
+                           for i, r in enumerate(gold_rows[:12])])
+    groups = G._header_groups(rows)
+    assert [len(g) for g in groups] == [3, 3, 3, 3]
+    flat = [r.spec.decl for g in groups for r in g]
+    assert flat == [r.spec.decl for r in rows], "grouping must not reorder targets"
+    # Two files with the SAME header string stay two jobs — adjacency, not identity, is the key.
+    rows2 = G._oracle_rows([{**gold_rows[0], "header": "import A"},
+                            {**gold_rows[1], "header": "import B"},
+                            {**gold_rows[2], "header": "import A"}])
+    assert [len(g) for g in G._header_groups(rows2)] == [1, 1, 1]
+
+
+def test_the_oracle_rows_carry_the_fixtures_used_constants_or_none(gold_rows):
+    """[S15]'s configuration-difference clause: the oracle must run `dep_occurrences` with the
+    SAME inputs `scmd.data.build` passes. A row without the key stays `None` — never an empty set,
+    which would claim elaborator knowledge nobody has (build.py's own convention)."""
+    with_u = dict(gold_rows[0], used_constants=["Nat.succ"], header="h")
+    without = {k: v for k, v in dict(gold_rows[1], header="h").items()
+               if k != "used_constants"}
+    rows = G._oracle_rows([with_u, without])
+    assert rows[0].used_constants == ("Nat.succ",)
+    assert rows[1].used_constants is None
+    assert G._used_of(with_u) == ("Nat.succ",) and G._used_of(without) is None
 
 
 # ══ the rows this host CAN take ══════════════════════════════════════════════════════════════════

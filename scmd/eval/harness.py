@@ -721,6 +721,12 @@ class OracleRow:
     spec: TargetSpec
     proof_source: str
     has_tactic_proof: bool = True
+    #: The declaration's elaborator-reported constant set, where the fixture carries it. `None`
+    #: (never an empty set) when the declaration had no tactic spans — the same convention as
+    #: `scmd.data.build`, so the oracle exercises the SAME `dep_occurrences` configuration the
+    #: corpus is built with rather than a strictly weaker one ([S15]'s configuration-difference
+    #: clause in `config/gates.toml`).
+    used_constants: tuple[str, ...] | None = None
 
 
 @dataclass
@@ -776,7 +782,7 @@ def _gold_ids(row: OracleRow, tokenizer: Any, vocab_size: int) -> tuple[list[int
 
     deps = list(row.spec.base_names)
     slots = {d: i for i, d in enumerate(deps)}
-    al = dep_occurrences(row.proof_source, deps)
+    al = dep_occurrences(row.proof_source, deps, used_constants=row.used_constants)
     ids = gold_labels(row.proof_source, al.occurrences, slots, tokenizer, vocab_size,
                       base_names=deps)
     canon = canonical_text(row.proof_source, al.occurrences, deps, slots)

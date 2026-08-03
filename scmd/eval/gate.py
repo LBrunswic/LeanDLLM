@@ -110,6 +110,18 @@ def load_tokenizer(key: str = TOKENIZER_KEY) -> Any:
         return PureTokenizer.from_artifact(key)
 
 
+def _used_of(row: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """The fixture row's `used_constants`, `None` when the declaration was spanless.
+
+    One definition for every oracle path, because the whole point ([S15]'s configuration-difference
+    clause) is that `dep_occurrences` here runs with the SAME inputs `scmd.data.build` passes —
+    an oracle measuring a strictly weaker filter than the corpus is built with produces a number
+    that is not comparable to the corpus's own.
+    """
+    u = row.get("used_constants")
+    return tuple(u) if u is not None else None
+
+
 # ══ the render half of the oracle — no Lean ══════════════════════════════════════════════════════
 def render_roundtrip(rows: Sequence[Mapping[str, Any]], *, tokenizer: Any,
                      vocab_size: int) -> dict[str, Any]:
@@ -139,7 +151,7 @@ def render_roundtrip(rows: Sequence[Mapping[str, Any]], *, tokenizer: Any,
         slots = {d: i for i, d in enumerate(deps)}
         spec = TargetSpec(decl=r["full_name"], base_names=tuple(deps), gold_deps=tuple(deps))
         try:
-            al = dep_occurrences(r["proof_source"], deps)
+            al = dep_occurrences(r["proof_source"], deps, used_constants=_used_of(r))
             ids = gold_labels(r["proof_source"], al.occurrences, slots, tokenizer, vocab_size,
                               base_names=deps)
             source = render_candidate(ids, spec, vocab_size, tokenizer=tokenizer)
@@ -465,6 +477,30 @@ def _arm_batch(examples: Sequence[Any]) -> dict[str, Any]:
 
 
 # ══ the two Lean rows — implemented, and NOT run from this host ══════════════════════════════════
+def _oracle_rows(prepared: Sequence[Mapping[str, Any]]) -> list[Any]:
+    """`OracleRow`s from prepared fixture rows — ONE construction for every REPL-facing pass here.
+
+    `run_oracle` and `verify_throughput` must verify the same triples the same way; two copies of
+    this comprehension would let them drift, and a drift is exactly the class of defect [S15]'s
+    configuration-difference clause exists to forbid.
+    """
+    from scmd.eval.harness import OracleRow, TargetSpec
+
+    return [
+        OracleRow(spec=TargetSpec(decl=r["full_name"], base_names=tuple(r["deps"]),
+                                  gold_deps=tuple(r["deps"]),
+                                  context={"full_name": r["full_name"],
+                                           "source_name": r["source_name"], "module": r["module"],
+                                           "stmt_source": r["stmt_source"], "header": r["header"],
+                                           "prefix_source": r.get("prefix_source", ""),
+                                           "opens": tuple(r.get("opens", ())),
+                                           "value_sep": r.get("value_sep", " := ")}),
+                  proof_source=r["proof_source"],
+                  has_tactic_proof=bool(r.get("has_tactic_proof", True)),
+                  used_constants=_used_of(r))
+        for r in prepared]
+
+
 def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any, universe: Any,
                tokenizer: Any, vocab_size: int, rss_gb: float = 6.0,
                corrupt: bool = False) -> dict[str, Any]:
@@ -485,22 +521,11 @@ def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: A
     reached the point where the REPL closed its output stream and every target after that reported
     `error` for a reason having nothing to do with its proof.
     """
-    from scmd.eval.harness import OracleRow, TargetSpec, gold_oracle, lean_verifier
+    from scmd.eval.harness import gold_oracle, lean_verifier
     from scmd.lean.corpus import SessionCycler, prepare_targets
 
     prepared = prepare_targets(rows, mathlib_root)
-    oracle_rows = [
-        OracleRow(spec=TargetSpec(decl=r["full_name"], base_names=tuple(r["deps"]),
-                                  gold_deps=tuple(r["deps"]),
-                                  context={"full_name": r["full_name"],
-                                           "source_name": r["source_name"], "module": r["module"],
-                                           "stmt_source": r["stmt_source"], "header": r["header"],
-                                           "prefix_source": r.get("prefix_source", ""),
-                                           "opens": tuple(r.get("opens", ())),
-                                           "value_sep": r.get("value_sep", " := ")}),
-                  proof_source=r["proof_source"],
-                  has_tactic_proof=bool(r.get("has_tactic_proof", True)))
-        for r in prepared]
+    oracle_rows = _oracle_rows(prepared)
 
     with SessionCycler(paths, rss_gb=rss_gb) as cyc:
         def verify(source: str, spec: TargetSpec) -> Any:
@@ -516,25 +541,106 @@ def run_oracle(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: A
     return out
 
 
+def _header_groups(oracle_rows: Sequence[Any]) -> list[list[Any]]:
+    """CONSECUTIVE same-header runs, order preserved — one group is one pool job.
+
+    Consecutive rather than a dict keyed by header, because `prepare_targets` sorts on
+    `(file, char_start)` and that adjacency is the whole point: the header environment is paid once
+    per group and reused for every target in it, which is the amortisation `verify_per_s_min = 8.0`
+    was budgeted against. A dict would coalesce two files that happen to share a header string into
+    one oversized job and destroy the order the cache depends on inside it — same env either way,
+    but the job-size distribution is what the pool schedules on.
+    """
+    groups: list[list[Any]] = []
+    for r in oracle_rows:
+        if groups and groups[-1][0].spec.context["header"] == r.spec.context["header"]:
+            groups[-1].append(r)
+        else:
+            groups.append([r])
+    return groups
+
+
 def verify_throughput(rows: Sequence[Mapping[str, Any]], *, paths: Any, mathlib_root: Any,
-                      universe: Any, workers: int = 16) -> dict[str, Any]:
-    """`eval.verify_per_s` — verifications per second at `workers` REPL sessions.
+                      universe: Any, workers: int = 16, candidates_per_target: int = 32,
+                      job_timeout_s: int = 1800) -> dict[str, Any]:
+    """`eval.verify_per_s` — verifications per second at `workers` REPL sessions, via `ReplPool`.
 
     A RE-measurement, not a carry-forward: `plan/P7-eval/caveats.md` §4 — the 1-5 s/check estimate
     predates the K-slot substrate, which adds K slot elaborations to every check. And the pool caps
     on RAM rather than on cores (`plan/P1-lean/caveats.md` §2), so `workers` is what the host can
     actually hold and 16 is node1's figure, not a constant.
 
-    Deliberately NOT implemented against `SessionCycler`: a throughput claim about 16 workers has to
-    be measured with 16 workers, and `scmd.lean.pool` is the module that owns them.
+    Measured against `scmd.lean.pool.ReplPool` and never approximated from one session — a
+    per-session rate multiplied by 16 is not a pool measurement (GAP-M7-002). The shape mirrors the
+    campaign the gate protects, in the direction that can only understate the rate:
+
+      * one JOB per header group, targets in `prepare_targets` order, so same-file targets stay
+        adjacent and the header environment is paid once per group — the same amortisation the
+        real campaign gets, but over `candidates_per_target` candidates instead of §9's ~320 per
+        target, so the header's share here is LARGER than the campaign's;
+      * per target, one gold candidate and `candidates_per_target - 1` corrupted ones
+        (`corrupt_proof` appends an unknown `exact`, so the candidate parses and fails in
+        elaboration — the failure a sampled proof actually makes, and the dominant candidate class
+        of a low-pass@1 campaign);
+      * the wall clock covers the whole `pool.map`, including any restart or recycle the pool had
+        to pay; a job the pool could not complete contributes its time and none of its checks.
+
+    Session spawn is outside the window (`pool.warmup()`), as it is amortised to nothing over the
+    2.2-hour campaign the gate budgets for.
     """
-    raise NotImplementedError(
-        "eval.verify_per_s is a node1 measurement: 16 REPL workers, real header environments, and "
-        "the K-slot substrate. It is deliberately unimplemented rather than approximated from a "
-        "single session — a per-session rate multiplied by 16 is not a pool measurement, and "
-        "`verify_per_s_min = 8.0` was pre-registered as a re-measurement precisely because the "
-        "carried-forward estimate was the thing that turned out to be wrong. "
-        "See reports/gaps/S15.json (GAP-M7-002).")
+    from scmd.eval.harness import corrupt_proof
+    from scmd.lean.corpus import prepare_targets
+    from scmd.lean.env_cache import EnvCache
+    from scmd.lean.pool import Job, PoolConfig, ReplPool
+    from scmd.lean.repl import ReplOutcome, ReplResult
+
+    prepared = prepare_targets(rows, mathlib_root)
+    groups = _header_groups(_oracle_rows(prepared))
+    m = max(1, int(candidates_per_target))
+
+    def make_job(gi: int, group: list[Any]) -> Job:
+        def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
+            del timeout_s
+            from scmd.eval.harness import lean_verifier
+
+            cache = EnvCache(session, max_envs=2)
+            vf = lean_verifier(session=session, cache=cache, universe=universe)
+            n = n_verified = 0
+            for row in group:
+                cands = [row.proof_source] + [
+                    corrupt_proof(row.proof_source, has_tactic_proof=row.has_tactic_proof)
+                    for _ in range(m - 1)]
+                for c in cands:
+                    v = vf(c, row.spec)
+                    n += 1
+                    n_verified += bool(v.verified)
+            # The per-check outcomes are the value; the pool classifies infrastructure only, the
+            # same convention as `hypo.py`'s chunk driver.
+            return (ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}),
+                    {"n": n, "n_verified": n_verified, "n_targets": len(group)})
+
+        return Job(key=f"vgroup-{gi:03d}", work=work, timeout_s=job_timeout_s)
+
+    jobs = [make_job(i, g) for i, g in enumerate(groups)]
+    cfg = PoolConfig(n_workers=workers, warm="none")
+    n = n_verified = n_targets = n_failed_jobs = 0
+    with ReplPool(cfg, paths) as pool:
+        warm = pool.warmup()
+        t0 = time.perf_counter()
+        for res in pool.map(jobs):
+            if res.ok and res.value:
+                n += res.value["n"]
+                n_verified += res.value["n_verified"]
+                n_targets += res.value["n_targets"]
+            else:
+                n_failed_jobs += 1
+        wall = time.perf_counter() - t0
+        stats = pool.stats.as_dict()
+
+    return {"per_s": (n / wall) if wall > 0 else 0.0, "n": n, "wall_s": round(wall, 1),
+            "workers": workers, "n_targets": n_targets, "n_groups": len(groups),
+            "candidates_per_target": m, "n_verified": n_verified,
+            "n_failed_jobs": n_failed_jobs, "warmup": warm, "pool": stats}
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════

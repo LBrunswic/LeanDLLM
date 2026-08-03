@@ -203,6 +203,60 @@ def test_a_case_alternative_label_is_not_an_occurrence_and_is_counted():
     assert "| mul x y" in canon and "| Submonoid.mul " not in canon
 
 
+def test_a_tactic_keyword_at_a_tactic_head_never_matches_a_dep_suffix():
+    """`[S15]` failure 1 of 3: the dep `Finset.induction` is suffix-matched by the bare word
+    `induction` heading its tactic. Rewritten, `induction s using Finset.induction with`
+    becomes `Finset.induction s using ...` — an unknown tactic, which is a PARSE error no `first`
+    combinator can catch (S7). `NON_IDENTIFIER_TOKENS` is the set `resolve_deps` already skips;
+    this asserts `dep_occurrences` now asks it too, AT THE HEAD ONLY. The `using`-position full
+    name is still a term and is still rewritten (to itself)."""
+    text = "by\n  induction s using Finset.induction with\n  | empty => simp"
+    deps = ["Finset.induction"]
+    da = dep_occurrences(text, deps)
+    assert [(o.dep, o.written) for o in da.occurrences] == [
+        ("Finset.induction", "Finset.induction")]
+    assert [o.written for o in da.non_term] == ["induction"]
+    canon = canonical_text(text, da.occurrences, deps, {d: i for i, d in enumerate(deps)})
+    assert canon == text, "the tactic head must not be prefixed"
+    # `usedConstants` legitimately CONTAINS Finset.induction — the proof really uses it — and the
+    # keyword guard must still win: membership in the constant set says nothing about whether THIS
+    # written atom is a term.
+    da2 = dep_occurrences(text, deps, used_constants={"Finset.induction"})
+    assert [o.written for o in da2.non_term] == ["induction"]
+    assert len(da2.occurrences) == 1
+
+
+def test_the_keyword_guard_is_positional_not_membership():
+    """`ext` and `congr` are tactic keywords AND the written form of real premises. In term
+    position they keep their pointers — demoting on membership alone would break §5.3's
+    canonicalisation on this module's own documented-common shape (`Set.ext` beside bare `ext`).
+    At a head — line start, `;`, `<;>`, `·`, `=>`, a combinator word — they are the tactic."""
+    # Term positions: after `exact`, inside a simp list, after `<|`.
+    da = dep_occurrences("exact ext h", ["Set.ext"])
+    assert [o.written for o in da.occurrences] == ["ext"] and da.non_term == []
+    da = dep_occurrences("simp [ext, foo]", ["Set.ext"])
+    assert [o.written for o in da.occurrences] == ["ext"] and da.non_term == []
+    da = dep_occurrences("exact comp <| congr x", ["Function.congr"])
+    assert [o.written for o in da.occurrences] == ["congr"] and da.non_term == []
+    # Head positions: `;`, `<;>`, `·`, same-line `by`, `try`.
+    for text in ("simp; ext\n", "cases h <;> ext", "· ext\n· rfl", "by ext x", "try ext"):
+        da = dep_occurrences(text, ["Set.ext"])
+        assert da.occurrences == [] and [o.written for o in da.non_term] == ["ext"], text
+
+
+def test_a_keyword_shaped_atom_does_not_pollute_the_ambiguity_count():
+    """Two deps sharing the `.induction` suffix would previously have made the bare keyword an
+    `ambiguous` atom — a count that means "M1 must decide", which is wrong twice over for a token
+    that is not a term reference at all."""
+    text = "by\n  induction s using Finset.induction with\n  | empty => simp"
+    deps = ["Finset.induction", "Multiset.induction"]
+    da = dep_occurrences(text, deps)
+    assert da.ambiguous == []
+    assert [o.written for o in da.non_term] == ["induction"]
+    assert [(o.dep, o.written) for o in da.occurrences] == [
+        ("Finset.induction", "Finset.induction")]
+
+
 def test_the_used_constants_signal_keeps_a_constructor_pattern_and_drops_a_label():
     """A constructor written in a match pattern IS in `usedConstants` and expands legally; a case
     label never is. The same shape, told apart by the elaborator's own weak signal."""

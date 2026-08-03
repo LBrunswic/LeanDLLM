@@ -578,6 +578,31 @@ def resolve_deps(*, full_name: str, source_name: str, module: str, atoms: Sequen
 # ══ identifier tokens from an infotree ═══════════════════════════════════════════════════════════
 
 
+def _range_is_maximal(source: str, a: int, b: int) -> bool:
+    """Is `[a, b)` a whole written identifier, or a fragment of a longer one?
+
+    The neighbour tests are `lean_atoms`' own continuation rules, applied outward instead of
+    forward: an id character directly beside the range, or a `.` that joins two name components
+    (`Foo.bar` — but not the projection dot of `x.1`, where no identifier follows), proves the
+    lexer would have kept going and the range is mid-name. Guillemet components (`«...»`) join
+    through the same dot rule, so `»` counts as an id boundary on the left and `«` on the right.
+    """
+    if a > 0:
+        prev = source[a - 1]
+        if is_id_rest(prev) or prev == "»":
+            return False
+        if prev == "." and a >= 2 and (is_id_rest(source[a - 2]) or source[a - 2] == "»"):
+            return False
+    if b < len(source):
+        nxt = source[b]
+        if is_id_rest(nxt) or nxt == "«":
+            return False
+        if nxt == "." and b + 1 < len(source) and (is_id_first(source[b + 1])
+                                                   or source[b + 1] == "«"):
+            return False
+    return True
+
+
 def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, *,
                 char_start: int, char_end: int,
                 max_depth: int = 60) -> tuple[list[Atom], int]:
@@ -606,6 +631,23 @@ def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, 
     The test is that the source slice lexes as exactly one atom spanning the whole slice, which is
     what "an identifier was written here" means. It is decided from the source rather than from
     `elaborator == none`, so it does not depend on an undocumented field.
+
+    THE MAXIMALITY GUARD, AND WHY THE LEX TEST ALONE IS NOT IT (`[S15]` failure 3 of 3)
+    ──────────────────────────────────────────────────────────────────────────────────
+    An `ident` range is not guaranteed to be identifier-ALIGNED: measured on
+    `Profinite.NobelingProof.GoodProducts.linearIndependentAux`, a node reports `[1044, 1045)` — the
+    single character `e` INSIDE `Profinite.NobelingProof.isClosed_proj`. `e` contains no whitespace
+    and lexes as one atom equal to the slice, so the macro guard admits it, and `resolve('e')` under
+    that namespace finds `Profinite.NobelingProof.e` — a real premise the source never writes. The
+    missing condition is that the range be maximal: a neighbour that CONTINUES an identifier under
+    the lexer's own rules (`is_id_rest` beside it, or a `.` that joins two name components) proves
+    the slice is a fragment of a longer written name. The `.` tests mirror `lean_atoms` exactly —
+    a `.` continues a name only between id characters — so `x` before the projection `.1`, where the
+    `.` does NOT continue an identifier, is still the whole written atom and is kept. Checked
+    against the full node dump of both elaborations of that target: the rule rejects exactly the
+    five mis-ranged fragments the canonical run produces (`P`, `r`, `nit`, `N`, `e`) and none of the
+    source run's 68. `n_macro_dropped` counts both guards — every count is "a node whose range does
+    not cover a written identifier".
 
     Duplicates are real and dropped by `(start, end, is_binder)`: the same node is reported once per
     elaboration attempt. Ordering follows the source, not the tree.
@@ -642,7 +684,8 @@ def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, 
                                 n_macro += 1
                                 continue
                             toks = lean_atoms(text)
-                            if len(toks) == 1 and toks[0].text == text:
+                            if (len(toks) == 1 and toks[0].text == text
+                                    and _range_is_maximal(source, a, b)):
                                 out.append(Atom(text, a, bool(node.get("isBinder"))))
                             else:
                                 n_macro += 1

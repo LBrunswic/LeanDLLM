@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from scmd.common.schemas import K_MAX, LY
-from scmd.tok.align import align_spans, canonical_text, dep_occurrences, gold_labels
+from scmd.tok.align import _field, align_spans, canonical_text, dep_occurrences, gold_labels
 from scmd.tok.codec import CODEC
 from scmd.tok.render import render_proof
 
@@ -187,7 +187,13 @@ def run(records_path: str | Path, deps_path: str | Path, tokenizers: dict[str, A
             st.n_over_kmax += 1
             deps = ()
         if deps:
-            da = dep_occurrences(proof, deps)
+            # The declaration's own `usedConstants` where spans carry it, `None` for a spanless
+            # block — byte-for-byte the convention of `scmd.data.build`, so what this pass measures
+            # is the filter the corpus is actually built with (the [S15] configuration-difference
+            # clause; before it, this path measured a strictly weaker one).
+            used = ({c for sp in spans for c in (_field(sp, "used_constants", ()) or ())}
+                    if spans else None)
+            da = dep_occurrences(proof, deps, used_constants=used)
             st.n_occurrences += len(da.occurrences)
             st.n_occurrences_full_name += da.n_full
             st.n_ambiguous_atoms += len(da.ambiguous)
