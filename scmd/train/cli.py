@@ -416,9 +416,14 @@ def measured_mfu(*, steps: int = 12, tier: str = "pilot40m",
             rows = list(store.step_rows(runner.run_id))[2:]
         finally:
             runner.close()
-    fl = R.flops_per_example(spec.resolved)
+    # `flops_per_example` takes a `ScmdConfig`, not the resolved dict: the six terms are properties
+    # of the ARCHITECTURE, and reading them off the run config would let a mistyped tier name
+    # silently produce a plausible denominator for a different model.
+    from scmd.model.scmd import TIERS
+
+    fl = R.flops_per_example(TIERS[spec.model_tier])
     return {"max": max(r.mfu for r in rows), "n_steps": len(rows),
-            "flops": float(fl.total if hasattr(fl, "total") else fl),
+            "flops": float(fl.total),
             "step_ms": float(sum(r.step_ms for r in rows) / len(rows)),
             "peak_tflops": float(spec.resolved["hardware"]["peak_tflops"]), "tier": tier}
 
