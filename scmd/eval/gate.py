@@ -47,14 +47,16 @@ Three of them are load-bearing on their own, and none of them is a proxy for the
 ───────────────────────────────────────────────────────────────────────────
 `plan/P7-eval/objective.md`'s exit criterion is "Deps-removed on gold ⇒ `admissible = False` on
 **every** candidate". Measured here against `verify.py`'s stage 1 over the 200 committed gold
-triples it is **0.9362** (132 of 141 with a non-empty dependency set), and the nine that survive are
+triples it is **0.9078** (128 of 141 with a non-empty dependency set), and the thirteen that survive are
 not a floor failure: stage 1 "rejects only on names that resolved UNAMBIGUOUSLY" and defers
 everything else to the elaborator, by design and for the reason its own docstring gives — a wrong
 rejection is a false verdict no later stage revisits. So the exit criterion is a stage-2 claim, the
-stage-1 figure is reported beside it as the part that is checkable without a REPL, and the nine
-declarations are named on the row rather than averaged away.
+stage-1 figure is reported beside it as the part that is checkable without a REPL, and the
+thirteen declarations are named on the row rather than averaged away — four more than at the
+first emission, because stage 1 now also defers on single words at a tactic head, the class
+that wrongly rejected three GOLD proofs at [S15]'s re-measurement.
 
-The figure is identical (0.9362, same nine names) against the real 488,820-name environment table
+The figure is identical (0.9078, same thirteen names) against the real environment table
 and against a synthetic universe built from the fixtures' own dependency sets, which is what makes
 it a property of stage 1 rather than of the name table it was measured with.
 """

@@ -190,7 +190,7 @@ def test_r1s_floor_is_checked_on_the_wiring_and_not_on_a_random_init_model(cpu_d
 
 # ══ stage 1's floor over the real fixtures ═══════════════════════════════════════════════════════
 def test_the_stage1_floor_is_reported_with_its_residue_named(cpu_detail, thresholds):
-    """0.9362 of the eligible gold proofs, and the nine that survive stage 1 are NAMED on the row.
+    """0.9078 of the eligible gold proofs, and the thirteen that survive stage 1 are NAMED on the row.
 
     Report-only, and the reason is the finding: stage 1 rejects only on names that resolved
     unambiguously — it may fail to reject, never wrongly reject — so the gated form of "admissible =
@@ -199,7 +199,7 @@ def test_the_stage1_floor_is_reported_with_its_residue_named(cpu_detail, thresho
     """
     f = cpu_detail["floor"]
     assert f["n"] == 200 and f["n_eligible"] == 141 and f["n_no_deps"] == 59
-    assert f["n_inadmissible"] == 132 and round(f["frac"], 4) == 0.9362
+    assert f["n_inadmissible"] == 128 and round(f["frac"], 4) == 0.9078
     row = next(m for m in G.s15_measurements(cpu_detail, thresholds)
                if m["key"] == "eval.deps_removed_stage1_frac")
     assert row["tol"] == "report-only"

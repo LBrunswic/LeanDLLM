@@ -303,9 +303,19 @@ def admissibility(proof: str, target: Target, base: Iterable[str],
 
     So stage 1 now rejects only on names that resolved UNAMBIGUOUSLY. Everything else is deferred to
     stage 2, at a cost of one REPL call, which is the trade the whole design is built on.
+
+    A third leak of the same class, found by [S15]'s re-measurement: a single word AT A TACTIC
+    HEAD. `trans ⨅ (y), …` lexes an atom `trans`, which resolves — unambiguously! — to the root
+    premise `trans`, and stage 1 rejected three gold proofs for citing a constant they never
+    reference: the word is the TACTIC. Ambiguity was the wrong lens; the atom is not ambiguous,
+    it is not a term at all, and stage 1 cannot know which without parsing. Deferred by position
+    (`is_tactic_head`), dotted atoms exempt — a tactic head is never a dotted name.
     """
     binders = local_binders(target.stmt_source, proof)
-    r = _resolve(lean_atoms(proof), target, universe, binders)
+    atoms = [a for a in lean_atoms(proof)
+             if "." in a.text
+             or not is_tactic_head(proof, a.char_start, paren_heads=False)]
+    r = _resolve(atoms, target, universe, binders)
     outside = tuple(sorted((set(r.deps) - set(r.ambiguous)) - set(base)))
     return (not outside), outside
 
@@ -430,7 +440,9 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
     # elaboration context reports is not justification. Extraction keeps such atoms (an extra
     # BASE entry is harmless); the verifier defers on them (a phantom `outside_base` kills a
     # correct proof). Dotted atoms are exempt — a tactic head is never a dotted name.
-    atoms = [a for a in atoms if "." in a.text or not is_tactic_head(code, a.char_start)]
+    atoms = [a for a in atoms
+             if "." in a.text or not is_tactic_head(code, a.char_start,
+                                                    paren_heads=False)]
     if atoms:
         # The statement's binders are in scope inside the proof but are not in the proof's own atom
         # window, so the elaborator has to name them here too — `theorem foo (map_mul : …) := map_mul`
@@ -442,7 +454,8 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
         # No infotree (a candidate that does not parse at all elaborates nothing). Fall back to the
         # lexer so a syntactically broken proof cannot be reported admissible by default.
         fallback = [a for a in lean_atoms(proof)
-                    if "." in a.text or not is_tactic_head(proof, a.char_start)]
+                    if "." in a.text
+                    or not is_tactic_head(proof, a.char_start, paren_heads=False)]
         cited = set(_resolve(fallback, target, universe,
                              local_binders(target.stmt_source, proof), used).deps)
     outside = tuple(sorted(cited - set(base_set)))

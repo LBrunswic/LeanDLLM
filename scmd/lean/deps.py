@@ -233,15 +233,19 @@ _TACTIC_HEAD_WORDS: Final[frozenset[str]] = frozenset({
 })
 
 
-def is_tactic_head(text: str, start: int) -> bool:
+def is_tactic_head(text: str, start: int, *, paren_heads: bool = True) -> bool:
     """Does `text[start:...]` stand where a TACTIC begins?
 
-    Lexical, and deliberately biased toward True on ambiguous punctuation (`(`, `{`, an
-    alternative `|`): the callers use it to WITHHOLD an action — M4 withholds a rewrite, stage 2
-    withholds a rejection — and in both, a false positive costs a counted demotion while a false
-    negative breaks a proof or rejects a gold one. The `|` predecessor excludes `<|`/`||`, exactly
-    as the alternative-label scan does — `exact comp <| congr x` is a term pipeline, not an
-    alternative.
+    Lexical, and its bias is chosen PER CALLER through `paren_heads`, because the two callers pay
+    for mistakes in opposite coins. M4's rewrite guard withholds a REWRITE: a false positive costs
+    one counted pointer, a false negative is an unknown-tactic parse error — so it keeps `(` and
+    `{` as heads (`(induction s; simp)` is a real tactic shape). The verifier withholds a
+    REJECTION: there a `(`-head would let `exact Finset.card_pos (le_trans a b)` cite past BASE
+    unchallenged, so it passes `paren_heads=False` and defers only on the strong markers — line
+    start, `;`, `<;>`, `·`, `=>`, an alternative `|`, a combinator word — the positions the
+    measured gold-proof rejections actually came from. The `|` predecessor excludes `<|`/`||`,
+    exactly as the alternative-label scan does — `exact comp <| congr x` is a term pipeline, not
+    an alternative.
     """
     i = start - 1
     while i >= 0 and text[i] in " \t":
@@ -249,8 +253,10 @@ def is_tactic_head(text: str, start: int) -> bool:
     if i < 0 or text[i] == "\n":
         return True                       # first token of the proof, or of its line
     c = text[i]
-    if c in ";·({":
+    if c in ";·":
         return True
+    if c in "({":
+        return paren_heads
     if c == "|":
         return not (i > 0 and text[i - 1] in "|<")
     if c == ">":
