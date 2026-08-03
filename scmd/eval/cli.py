@@ -212,25 +212,6 @@ def _gold_rows(path: str) -> list[dict[str, Any]]:
     return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
-def _tokenizer() -> Any:
-    """The shipped `ms16k` artifact, through whichever backend this host has.
-
-    `LeanTokenizer` where `tokenizers` is installed, `PureTokenizer` on node1 where it deliberately
-    is not. They are parity-tested id-for-id on every committed fixture, so which one runs is a
-    property of the host and never of the number.
-    """
-    from scmd.eval.gate import TOKENIZER_KEY
-
-    try:
-        from scmd.tok.hf import LeanTokenizer
-
-        return LeanTokenizer.from_artifact(TOKENIZER_KEY)
-    except ImportError:
-        from scmd.tok.pure import PureTokenizer
-
-        return PureTokenizer.from_artifact(TOKENIZER_KEY)
-
-
 def _lean_bits(cfg: Any) -> tuple[Any, Any, Any]:
     """`(LeanPaths, mathlib_root, NameUniverse)` — everything the Lean rows need, resolved once."""
     from pathlib import Path as _P
@@ -257,7 +238,7 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
     t0 = time.time()
     cfg = load_host_config(args.host or None)
     rows = _gold_rows(args.gold)
-    tok = _tokenizer()
+    tok = g.load_tokenizer()
 
     detail: dict[str, Any] = {
         "host": cfg.name,
@@ -307,7 +288,7 @@ def cmd_oracle(args: argparse.Namespace) -> int:
     rows = _gold_rows(args.gold)[:args.n]
     paths, mathlib_root, universe = _lean_bits(cfg)
     res = g.run_oracle(rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
-                       tokenizer=_tokenizer(), vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb,
+                       tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb,
                        corrupt=args.corrupt)
     want = float(_gate_thresholds("S15")["corrupted_gold_pass1" if args.corrupt
                                           else "gold_oracle_pass1"])

@@ -55,7 +55,7 @@ costs one extra elaboration per FAILING candidate — stated because at 64,000 c
 budget), and the default leaves them empty. A repair round with no position stops at
 `no-error-position` and a repair round with no spans stops at `no-enclosing-span` — both are
 `repair.py`'s documented degradations, both are counted per reason, and neither is a silent flat
-curve. GAP-M7-001 records the one-field fix in M1 that would remove the extra elaboration.
+curve. GAP-M7-003 records the one-field fix in M1 that would remove the extra elaboration.
 
 `repair.py`'s contract is a TOKEN index into the `Ly` block; Lean reports a `(line, column)` in the
 rendered source. That adapter is the caller's side of the seam by construction, and it lives in
@@ -873,7 +873,7 @@ def lean_verifier(*, session: Any, cache: Any, universe: Any, timeout_s: int = 3
 
     `localise=False` by default, and the reason is a price rather than a preference.
     `scmd.lean.verify.Verdict` carries no error position and no tactic spans (see the module
-    docstring and GAP-M7-001), so recovering them means elaborating the candidate a SECOND time with
+    docstring and GAP-M7-003), so recovering them means elaborating the candidate a SECOND time with
     `all_tactics=True` — one extra REPL round trip per FAILING candidate. Across a 64,000-sample
     campaign whose pass@1 is a few percent that is most of the budget `verify_per_s_min = 8.0`
     exists to protect, so it is opt-in and the repair arm reports `no-error-position` without it.
@@ -904,7 +904,7 @@ def _localise(session: Any, cache: Any, target: Any, source: str, *,
     `render` appends the candidate VERBATIM, so the proof is the last `len(source)` characters of
     the rendered declaration and rebasing is one subtraction. That is the whole reason this can be
     done here rather than inside M1 — but it costs a full extra elaboration, which is why
-    `lean_verifier` makes it opt-in and GAP-M7-001 records the field M1 would have to carry for it
+    `lean_verifier` makes it opt-in and GAP-M7-003 records the field M1 would have to carry for it
     to be free.
 
     `strict=False` on `tactic_spans`: the strict check is an oracle for OUR offset arithmetic

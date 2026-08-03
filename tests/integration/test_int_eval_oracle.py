@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 from scmd.common.paths import load_host_config
-from scmd.eval.gate import TOKENIZER_KEY, TOKENIZER_V
+from scmd.eval.gate import TOKENIZER_V, load_tokenizer
 from scmd.eval.harness import (CORRUPTION, OracleRow, TargetSpec, corrupt_proof, gold_oracle,
                                lean_verifier)
 from scmd.lean.ambient import NameUniverse, dump_env_names
@@ -73,14 +73,12 @@ def universe(cfg, paths, tmp_path_factory) -> NameUniverse:
 
 @pytest.fixture(scope="module")
 def tokenizer():
-    try:
-        from scmd.tok.hf import LeanTokenizer
+    """Whichever backend this host has, through the same helper the measurement pass uses.
 
-        return LeanTokenizer.from_artifact(TOKENIZER_KEY)
-    except ImportError:
-        from scmd.tok.pure import PureTokenizer
-
-        return PureTokenizer.from_artifact(TOKENIZER_KEY)
+    node1 has no `tokenizers` by design, so a test that hardcoded `LeanTokenizer` would make the
+    oracle unrunnable on the one machine that can afford to run it.
+    """
+    return load_tokenizer()
 
 
 @pytest.fixture(scope="module")
@@ -209,7 +207,7 @@ def test_a_localising_verifier_reports_a_position_inside_the_candidate(cycler, g
     """`lean_verifier(localise=True)` is what makes §6's repair loop drivable at all.
 
     `scmd.lean.verify.Verdict` carries neither the first error position nor the reply's tactic
-    spans (GAP-M7-001), so recovering them costs a SECOND elaboration — which is why it is opt-in.
+    spans (GAP-M7-003), so recovering them costs a SECOND elaboration — which is why it is opt-in.
     What this asserts is the rebasing: the position must land inside the candidate, not inside the
     statement `Target.render` prepends before it, and the tactic spans must slice back to text the
     candidate actually contains.

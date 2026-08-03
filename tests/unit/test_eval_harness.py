@@ -454,7 +454,7 @@ def test_the_repair_loop_is_driven_through_the_injected_verifier_and_stays_local
 
 
 def test_a_verifier_that_localises_nothing_makes_the_repair_stop_named_rather_than_silent():
-    """The default `lean_verifier` carries no position (GAP-M7-001), so every repair round would
+    """The default `lean_verifier` carries no position (GAP-M7-003), so every repair round would
     otherwise end in a flat curve with no attribution. `no-error-position` is the recorded reason,
     and a flat curve at S15 has to be attributable rather than merely observed."""
     import torch
@@ -496,6 +496,37 @@ def test_two_examples_decoding_to_the_same_proof_are_not_scored_against_one_base
     h.run(_Wants(gold), _e2e_batch(2, gold), [_spec("A"), _spec("B", base=("Nat.foo",), gold=())],
           verify, protocol=protocol)
     assert set(seen) == {"A", "B"}, f"a cached verdict crossed targets: {seen}"
+
+
+# ══ the import surface ═══════════════════════════════════════════════════════════════════════════
+@pytest.mark.parametrize("module", ["scmd.eval.harness", "scmd.eval.ablations"])
+def test_importing_the_harness_pulls_in_neither_lean_nor_a_tensor_library(module):
+    """M7 is where M1 and M3 meet, and the meeting has to happen at CALL time rather than at import.
+
+    Two things depend on it. `scmd.eval.gate`'s CPU rows — the render round trip, the estimator
+    hygiene, R1's stage-1 floor — must run on a host with no Lean toolchain, which is where S15 was
+    built. And `scmd.eval.harness` is imported by the probe protocol inside a training run, where
+    dragging in a REPL module at import is a surprise nobody budgeted for.
+
+    So `scmd.lean`, torch and the tokenizer backends are all function-local, and this asserts it in
+    a FRESH interpreter — pytest has already imported torch in-process, so `sys.modules` here would
+    say nothing at all.
+    """
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = (f"import {module}, sys, json\n"
+            "print(json.dumps(sorted({m.split('.')[0] for m in sys.modules} | "
+            "{m for m in sys.modules if m.startswith('scmd.')})))\n")
+    proc = subprocess.run([sys.executable, "-c", code], cwd=str(Path(__file__).parents[2]),
+                          capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    got = set(json.loads(proc.stdout.strip().splitlines()[-1]))
+    leaked = sorted(got & {"torch", "numpy", "tokenizers"})
+    leaked += sorted(m for m in got if m.startswith("scmd.lean") or m.startswith("scmd.model"))
+    assert not leaked, f"{module} pulled in {leaked} at import time"
 
 
 # ══ fixtures ═════════════════════════════════════════════════════════════════════════════════════
