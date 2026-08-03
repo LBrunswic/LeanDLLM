@@ -74,6 +74,7 @@ the one that matters.
 
 from __future__ import annotations
 
+from bisect import bisect_right as _bisect_right
 from dataclasses import dataclass
 from typing import Any, Final, Iterable, Iterator, Sequence
 
@@ -221,6 +222,45 @@ def lean_atoms(src: str) -> list[Atom]:
             continue
         i += 1
     return out
+
+
+#: Words that can directly precede a tactic on the SAME line — `by`, the flow keywords, and the
+#: combinators that take a tactic argument bare. `exact`/`refine`/`apply` are deliberately absent:
+#: what follows them is a TERM, and `exact ext h` is a real premise reference.
+_TACTIC_HEAD_WORDS: Final[frozenset[str]] = frozenset({
+    "by", "then", "else", "do", "try", "repeat", "repeat'", "iterate",
+    "all_goals", "any_goals", "focus",
+})
+
+
+def is_tactic_head(text: str, start: int) -> bool:
+    """Does `text[start:...]` stand where a TACTIC begins?
+
+    Lexical, and deliberately biased toward True on ambiguous punctuation (`(`, `{`, an
+    alternative `|`): the callers use it to WITHHOLD an action — M4 withholds a rewrite, stage 2
+    withholds a rejection — and in both, a false positive costs a counted demotion while a false
+    negative breaks a proof or rejects a gold one. The `|` predecessor excludes `<|`/`||`, exactly
+    as the alternative-label scan does — `exact comp <| congr x` is a term pipeline, not an
+    alternative.
+    """
+    i = start - 1
+    while i >= 0 and text[i] in " \t":
+        i -= 1
+    if i < 0 or text[i] == "\n":
+        return True                       # first token of the proof, or of its line
+    c = text[i]
+    if c in ";·({":
+        return True
+    if c == "|":
+        return not (i > 0 and text[i - 1] in "|<")
+    if c == ">":
+        return text[i - 2:i + 1] == "<;>" or text[i - 1:i + 1] == "=>"
+    if is_id_rest(c):
+        j = i
+        while j >= 0 and is_id_rest(text[j]):
+            j -= 1
+        return text[j + 1:i + 1] in _TACTIC_HEAD_WORDS
+    return False
 
 
 # ══ resolution ═══════════════════════════════════════════════════════════════════════════════════
@@ -598,80 +638,46 @@ def resolve_deps(*, full_name: str, source_name: str, module: str, atoms: Sequen
 # ══ identifier tokens from an infotree ═══════════════════════════════════════════════════════════
 
 
-def _range_is_maximal(source: str, a: int, b: int) -> bool:
-    """Is `[a, b)` a whole written identifier, or a fragment of a longer one?
-
-    The neighbour tests are `lean_atoms`' own continuation rules, applied outward instead of
-    forward: an id character directly beside the range, or a `.` that joins two name components
-    (`Foo.bar` — but not the projection dot of `x.1`, where no identifier follows), proves the
-    lexer would have kept going and the range is mid-name. Guillemet components (`«...»`) join
-    through the same dot rule, so `»` counts as an id boundary on the left and `«` on the right.
-    """
-    if a > 0:
-        prev = source[a - 1]
-        if is_id_rest(prev) or prev == "»":
-            return False
-        if prev == "." and a >= 2 and (is_id_rest(source[a - 2]) or source[a - 2] == "»"):
-            return False
-    if b < len(source):
-        nxt = source[b]
-        if is_id_rest(nxt) or nxt == "«":
-            return False
-        if nxt == "." and b + 1 < len(source) and (is_id_first(source[b + 1])
-                                                   or source[b + 1] == "«"):
-            return False
-    return True
-
-
 def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, *,
                 char_start: int, char_end: int,
                 max_depth: int = 60) -> tuple[list[Atom], int]:
-    """`TermInfo` `ident` nodes inside `[char_start, char_end)`. Returns `(atoms, n_macro_dropped)`.
+    """`TermInfo` `ident` nodes inside `[char_start, char_end)`, SNAPPED to the lexer's atoms.
+    Returns `(atoms, n_macro_dropped)`.
 
-    This is the authoritative token stream: the parser decided what is an identifier, so there are no
-    comment, string-literal or char-literal edge cases, and `isBinder` is the elaborator's own
-    statement about which occurrences bind rather than refer.
-
-    THE MACRO GUARD, AND WHY IT IS §3.1(a) RATHER THAN A CLEAN-UP
-    ─────────────────────────────────────────────────────────────
+    THE DIVISION OF AUTHORITY, LEARNED THE EXPENSIVE WAY AT [S15]
+    ────────────────────────────────────────────────────────────
     A node's `stx.kind` describes the syntax AFTER macro expansion while its `range` points at the
-    surface syntax that produced it. Measured on `Mathlib/Logic/Lemmas.lean`, that yields `ident`
-    nodes reading:
+    surface syntax that produced it, and [S15]'s re-measurements established that the range is
+    trustworthy about WHERE a term reference happened and untrustworthy about its EXTENT — in both
+    directions at once:
 
-        pp `Iff`        range covering `((a ↔ b) ↔ c) ↔ (a ↔ (b ↔ c))`
-        pp `Iff.intro`  range covering `⟨fun h ↦ ⟨h _, h _⟩, by rintro ⟨h₁, h₀⟩ p; …⟩`
-        pp `And.intro`  range covering `⟨h _, h _⟩`
-        pp `dite`       range covering `by_cases hp : p`
+      * a range can be a FRAGMENT of the written identifier — one character inside
+        `Profinite.NobelingProof.isClosed_proj`, whose slice `e` lexes cleanly and resolves to a
+        real premise the source never writes (the original failure 3);
+      * a fragment can also be the ONLY node a citation gets — `cast_ne_zero` reported without its
+        `Nat.` component, `Q` without its `.map` — so REJECTING non-aligned ranges silently drops
+        real deps and re-breaks the oracle from the recall side (measured: `Nat.cast_ne_zero`,
+        `DerivedCategory.Q` vanished from BASE and stage 2 rejected their own gold proofs);
+      * and a range can cover a whole macro expansion — `Iff` over `((a ↔ b) ↔ c) ↔ …`,
+        `Iff.intro` over an entire `⟨…⟩` proof body — where NO identifier is written at all.
 
-    Taking those at face value put whole proof bodies into the token stream. Dropping them is not a
-    tidy-up, it is the definition: §3.1(a) counts "the identifiers **written** in the proof text",
-    and `a ↔ b` writes no identifier — `Iff` arrives through notation. Those constants are core and
-    therefore ambient anyway, so nothing a model must select is lost.
+    So the rule is neither accept-as-is nor reject: the LEXER is the authority on what identifier
+    is written at a position, and the node only attests that a term reference happened there. A
+    node whose range falls inside exactly one lexer atom SNAPS to that atom — full text, the
+    atom's own `dot_on_term` flag (`(hf y hy).trans` stays generalised field notation, exactly as
+    the lexer path says) — and a node whose range spans no atom or more than one is the macro
+    artefact, dropped and counted. §3.1(a) is preserved by construction: every emitted atom IS an
+    identifier the source writes.
 
-    The test is that the source slice lexes as exactly one atom spanning the whole slice, which is
-    what "an identifier was written here" means. It is decided from the source rather than from
-    `elaborator == none`, so it does not depend on an undocumented field.
+    `isBinder` is trusted only when the range matches the atom EXACTLY: a mis-ranged node's flag
+    describes the pretty-printed entity, not the surface atom, and one wrongly-marked binder
+    poisons every occurrence of that name via the shadow set.
 
-    THE MAXIMALITY GUARD, AND WHY THE LEX TEST ALONE IS NOT IT (`[S15]` failure 3 of 3)
-    ──────────────────────────────────────────────────────────────────────────────────
-    An `ident` range is not guaranteed to be identifier-ALIGNED: measured on
-    `Profinite.NobelingProof.GoodProducts.linearIndependentAux`, a node reports `[1044, 1045)` — the
-    single character `e` INSIDE `Profinite.NobelingProof.isClosed_proj`. `e` contains no whitespace
-    and lexes as one atom equal to the slice, so the macro guard admits it, and `resolve('e')` under
-    that namespace finds `Profinite.NobelingProof.e` — a real premise the source never writes. The
-    missing condition is that the range be maximal: a neighbour that CONTINUES an identifier under
-    the lexer's own rules (`is_id_rest` beside it, or a `.` that joins two name components) proves
-    the slice is a fragment of a longer written name. The `.` tests mirror `lean_atoms` exactly —
-    a `.` continues a name only between id characters — so `x` before the projection `.1`, where the
-    `.` does NOT continue an identifier, is still the whole written atom and is kept. Checked
-    against the full node dump of both elaborations of that target: the rule rejects exactly the
-    five mis-ranged fragments the canonical run produces (`P`, `r`, `nit`, `N`, `e`) and none of the
-    source run's 68. `n_macro_dropped` counts both guards — every count is "a node whose range does
-    not cover a written identifier".
-
-    Duplicates are real and dropped by `(start, end, is_binder)`: the same node is reported once per
-    elaboration attempt. Ordering follows the source, not the tree.
+    Duplicates are real (one node per elaboration attempt) and dedup is by the SNAPPED span, so
+    several fragments of one atom emit it once. Ordering follows the source, not the tree.
     """
+    lex = [t for t in lean_atoms(source) if char_start <= t.char_start and t.char_end <= char_end]
+    starts = [t.char_start for t in lex]
     out: list[Atom] = []
     seen: set[tuple[int, int, bool]] = set()
     n_macro = 0
@@ -693,35 +699,20 @@ def ident_atoms(nodes: Sequence[dict[str, Any]], source: str, index: LineIndex, 
                     except Exception:  # noqa: BLE001 — a node we cannot place is not fatal
                         a = b = -1
                     if 0 <= a < b and char_start <= a and b <= char_end:
-                        key = (a, b, bool(node.get("isBinder")))
-                        if key not in seen:
-                            seen.add(key)
-                            text = source[a:b]
-                            # An identifier contains no whitespace, so the cheap test settles the
-                            # common macro artefact (`⟨fun h ↦ …⟩` reported as `Iff.intro`) without
-                            # lexing a slice that can be a whole proof body.
-                            if any(c.isspace() for c in text):
-                                n_macro += 1
-                                continue
-                            toks = lean_atoms(text)
-                            if (len(toks) == 1 and toks[0].text == text
-                                    and _range_is_maximal(source, a, b)):
-                                # `dot_on_term`, by the LEXER's own rule (its lines above): an
-                                # admitted range directly after a `.` whose left side is not an
-                                # id character is generalised field notation on a TERM —
-                                # `(hf y hy).trans` — and the elaborator DOES emit ident nodes
-                                # there, whatever the parser does for the `(f x).symm` shape.
-                                # Measured at [S15]'s re-run: stage 2 resolved such a `trans` to
-                                # the ROOT premise `trans` and rejected gold proofs as citing
-                                # outside BASE. `resolve_deps` already skips `dot_on_term` atoms;
-                                # this makes the infotree path say what the lexer path says.
-                                prev = source[a - 1] if a else ""
-                                before = source[a - 2] if a >= 2 else ""
-                                dot = prev == "." and not (is_id_rest(before) or before == "»")
-                                out.append(Atom(text, a, bool(node.get("isBinder")),
-                                                dot_on_term=dot))
-                            else:
-                                n_macro += 1
+                        i = _bisect_right(starts, a) - 1
+                        t = lex[i] if i >= 0 else None
+                        if t is None or a < t.char_start or b > t.char_end:
+                            n_macro += 1
+                            continue
+                        exact = (a == t.char_start and b == t.char_end)
+                        key = (t.char_start, t.char_end,
+                               exact and bool(node.get("isBinder")))
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        out.append(Atom(t.text, t.char_start,
+                                        exact and bool(node.get("isBinder")),
+                                        dot_on_term=t.dot_on_term))
             walk(n.get("children") or (), depth + 1)
 
     walk(nodes, 0)

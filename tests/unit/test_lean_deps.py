@@ -398,22 +398,28 @@ def test_macro_expansion_nodes_are_dropped_because_notation_writes_no_identifier
     assert n_macro == 1
 
 
-def test_a_mid_identifier_fragment_is_rejected_even_though_it_lexes():
-    """`[S15]` failure 3 of 3: a `TermInfo` `ident` whose range is ONE character INSIDE
-    `Profinite.isClosed_proj` — the final `e` of `Profinite`. The slice has no whitespace and lexes
-    as a single atom equal to itself, so the macro guard admits it, and `resolve('e')` under the
-    right namespace finds a real premise the source never writes. Maximality rejects it: an id
-    character or a name-joining `.` directly beside the range proves the lexer would have kept
-    going."""
+def test_a_mid_identifier_fragment_snaps_to_the_written_atom():
+    """`[S15]` failure 3 of 3, and its recall-side twin. A `TermInfo` `ident` range of ONE
+    character inside `Profinite.isClosed_proj` lexes cleanly and `resolve('e')` finds a real
+    premise the source never writes — but REJECTING non-aligned ranges was measured to drop real
+    deps too (`cast_ne_zero` reported without its `Nat.`, `Q` without its `.map`, the only node
+    those citations got). So a fragment SNAPS to the enclosing lexer atom: the lexer is the
+    authority on what identifier is written at a position, the node only attests a term reference
+    happened there. All three nodes here — the fragment, the component, the whole name — emit the
+    ONE written atom, once."""
     src = "exact Profinite.isClosed_proj h"
     idx = LineIndex(src)
     nodes = [_node("TermInfo", "ident", 1, 14, 1, 15),    # `e` — inside `Profinite`
-             _node("TermInfo", "ident", 1, 16, 1, 29),    # `isClosed_proj` — a whole COMPONENT,
-                                                          # but the `.` before it joins a name
-             _node("TermInfo", "ident", 1, 6, 1, 29)]     # the whole dotted name — kept
+             _node("TermInfo", "ident", 1, 16, 1, 29),    # `isClosed_proj` — a component
+             _node("TermInfo", "ident", 1, 6, 1, 29)]     # the whole dotted name
     atoms, n_macro = ident_atoms(nodes, src, idx, char_start=0, char_end=len(src))
     assert [a.text for a in atoms] == ["Profinite.isClosed_proj"]
-    assert n_macro == 2
+    assert n_macro == 0
+    # A node spanning MORE than one written atom is the macro artefact and is still dropped:
+    # `Iff` reported over `a ↔ b` writes no identifier.
+    nodes2 = [_node("TermInfo", "ident", 1, 6, 1, 31)]    # `Profinite.isClosed_proj h`
+    atoms2, n_macro2 = ident_atoms(nodes2, src, idx, char_start=0, char_end=len(src))
+    assert atoms2 == [] and n_macro2 == 1
 
 
 def test_an_infotree_ident_after_a_term_dot_is_marked_dot_on_term():

@@ -83,7 +83,8 @@ from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
 from scmd.lean.ambient import NameUniverse
-from scmd.lean.deps import (Atom, Scopes, ident_atoms, lean_atoms, local_binders, namespace_of,
+from scmd.lean.deps import (Atom, Scopes, ident_atoms, is_tactic_head, lean_atoms,
+                            local_binders, namespace_of,
                             parse_opens)
 from scmd.lean.tactics import LineIndex
 
@@ -420,6 +421,16 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
     used = {c for t in reply.tactics for c in (t.get("usedConstants") or ())}
     atoms, _n_macro = ident_atoms(reply.infotree, code, idx,
                                   char_start=proof_start, char_end=len(code))
+    # A single-word atom AT A TACTIC HEAD is deferred, and the asymmetry with extraction is
+    # deliberate. [S15]'s re-measurement caught the shape: elaborating a declaration in isolation
+    # emits `TermInfo` ident nodes the whole-file elaboration does not — `trans ⨅ (y), …` produced
+    # a node for the TACTIC word `trans`, which resolves to the root premise `trans` and rejected
+    # a gold proof for citing a constant its extraction never saw. S3's rule for this stage is
+    # that it may only reject what it can justify, and a keyword-position atom that only ONE
+    # elaboration context reports is not justification. Extraction keeps such atoms (an extra
+    # BASE entry is harmless); the verifier defers on them (a phantom `outside_base` kills a
+    # correct proof). Dotted atoms are exempt — a tactic head is never a dotted name.
+    atoms = [a for a in atoms if "." in a.text or not is_tactic_head(code, a.char_start)]
     if atoms:
         # The statement's binders are in scope inside the proof but are not in the proof's own atom
         # window, so the elaborator has to name them here too — `theorem foo (map_mul : …) := map_mul`
@@ -430,7 +441,9 @@ def verify(proof: str, target: Target, base: Sequence[str], *, session: Any, cac
     else:
         # No infotree (a candidate that does not parse at all elaborates nothing). Fall back to the
         # lexer so a syntactically broken proof cannot be reported admissible by default.
-        cited = set(_resolve(lean_atoms(proof), target, universe,
+        fallback = [a for a in lean_atoms(proof)
+                    if "." in a.text or not is_tactic_head(proof, a.char_start)]
+        cited = set(_resolve(fallback, target, universe,
                              local_binders(target.stmt_source, proof), used).deps)
     outside = tuple(sorted(cited - set(base_set)))
     admissible = not outside
