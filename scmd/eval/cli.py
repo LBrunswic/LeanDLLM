@@ -251,6 +251,10 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
         "naive": g.naive_estimator(store_path=args.store or None),
         "arms": g.ablation_arms(seed=args.seed, n=args.arm_n),
         "corruption": __import__("scmd.eval.harness", fromlist=["x"]).CORRUPTION,
+        # [S15.thresholds] `oracle_uses_the_corpus_filter_configuration`: how many fixture rows
+        # carry the elaborator's constant set. The rows without it are spanless declarations.
+        "fixture": {"n": len(rows),
+                    "n_with_used": sum(1 for r in rows if r.get("used_constants") is not None)},
     }
     if args.with_lean:
         # The two required rows. Reached only by an explicit flag, because a pass that spawns a

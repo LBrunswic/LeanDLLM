@@ -72,8 +72,14 @@ def test_the_lean_rows_appear_exactly_when_their_detail_does(thresholds):
               "throughput": {"per_s": 9.1, "n": 200, "wall_s": 22.0, "workers": 16}}
     rows = {m["key"]: m for m in G.s15_measurements(detail, thresholds)}
     assert set(rows) == {"eval.gold_oracle_pass1", "eval.corrupted_gold_pass1",
-                         "eval.verify_per_s"}
+                         "eval.verify_per_s",
+                         # pre-registered by [S15.thresholds] oracle_fail_by_mechanism_report_only:
+                         # the emission prints the decomposition, one row per mechanism plus
+                         # `other` so no failure hides in an unnamed bucket
+                         "eval.oracle_fail_keyword_head", "eval.oracle_fail_misresolution",
+                         "eval.oracle_fail_misranged_ident", "eval.oracle_fail_other"}
     assert all(r["verdict"] == "pass" for r in rows.values())
+    assert all(rows[k]["measured"] == 0 for k in rows if k.startswith("eval.oracle_fail_"))
 
 
 def test_an_oracle_below_one_fails_the_row_with_no_tolerance(thresholds):

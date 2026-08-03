@@ -684,6 +684,48 @@ def s15_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
             "sampled proof actually makes",
             c["rate"] <= want))
 
+    if o is not None and gate.get("oracle_fail_by_mechanism_report_only"):
+        # Pre-registered with the identity clause: the emission PRINTS the decomposition instead
+        # of leaving a reader to infer it from target names. One row per mechanism of [S15]'s
+        # firing, plus `other` so no failure hides in an unnamed bucket — the four counts must sum
+        # to the failure total. All-zero is the expected shape after the three fixes; a non-zero
+        # `other` is a NEW mechanism, not a recurrence.
+        fails = [f for f in o.get("failures", ()) if f.get("status") != "render-mismatch"]
+        n1 = sum(1 for f in fails if any("unknown tactic" in str(e) for e in f.get("errors", ())))
+        n2 = sum(1 for f in fails
+                 if any("Unknown identifier" in str(e) or "unknown identifier" in str(e)
+                        for e in f.get("errors", ())))
+        n3 = sum(1 for f in fails if f.get("status") == "inadmissible"
+                 and f.get("outside_base"))
+        other = len(fails) - n1 - n2 - n3
+        for key, n, what in (
+                ("eval.oracle_fail_keyword_head", n1,
+                 "a tactic keyword rewritten into tactic-head position (M4: `dep_occurrences`'s "
+                 "`_is_tactic_head` guard is the fix)"),
+                ("eval.oracle_fail_misresolution", n2,
+                 "a dep resolved against the import-Mathlib dump that the target's own closure "
+                 "cannot name (M1: the fixture builder's closure-existence re-resolution is the "
+                 "fix)"),
+                ("eval.oracle_fail_misranged_ident", n3,
+                 "an `ident` range inside a longer identifier admitted by the macro guard (M1: "
+                 "`ident_atoms`' maximality rule is the fix)"),
+                ("eval.oracle_fail_other", other,
+                 "failures matching NONE of the three characterised mechanisms — a non-zero here "
+                 "is a NEW defect class, to be characterised before any bar moves")):
+            rows.append(row(key, n, "—", "report-only",
+                            f"of {o['n']} targets: {what}. Decomposition pre-registered by "
+                            "[S15.thresholds] `oracle_fail_by_mechanism_report_only`"))
+
+    fx = detail.get("fixture")
+    if fx is not None:
+        rows.append(row(
+            "eval.oracle_used_constants_rows", fx["n_with_used"], "—", "report-only",
+            f"{fx['n_with_used']}/{fx['n']} fixture rows carry `used_constants`, and every oracle "
+            "path passes it to `dep_occurrences` — the SAME configuration `scmd.data.build` "
+            "builds the corpus with ([S15.thresholds] `oracle_uses_the_corpus_filter_"
+            "configuration`). Rows without it are spanless (term-mode) declarations, for which "
+            "build.py passes None too — an empty set would claim elaborator knowledge nobody has"))
+
     t = detail.get("throughput")
     if t is not None:
         want = float(gate["verify_per_s_min"])
