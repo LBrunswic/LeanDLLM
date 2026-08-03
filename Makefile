@@ -244,7 +244,8 @@ s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
 
 report-S9: ## S9's evidence chain: the suite and the report. Run `make s9-measure` first
 	$(MAKE) report STAGE=S9 MODULE=M3 TIERS=unit,cpu,gpu,gpu24 \
-	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --file measurements.json)
+	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --file measurements.json) \
+	  GAPS=reports/gaps/S9.json
 
 # ── S10 ──────────────────────────────────────────────────────────────────────────────────────────
 # Four rows, all CPU: an equation each. The 1e5-sample Monte Carlo dominates the runtime (~3 min).
@@ -253,7 +254,8 @@ s10-measure: ## S10: the NELBO identity, tactic atomicity, overfit-one-batch, re
 
 report-S10: ## S10's evidence chain: the suite and the report. Run `make s10-measure` first
 	$(MAKE) report STAGE=S10 MODULE=M3 TIERS=unit,cpu,gpu,lean \
-	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --stage S10 --file measurements.json)
+	  MEASUREMENTS=$$($(PY) -m scmd.model.cli data-path --stage S10 --file measurements.json) \
+	  GAPS=reports/gaps/S9.json
 
 # ── S11 ──────────────────────────────────────────────────────────────────────────────────────────
 # `resume_bitwise` spawns three interpreters, so this is minutes rather than seconds and belongs
