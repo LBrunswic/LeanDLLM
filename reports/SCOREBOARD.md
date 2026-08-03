@@ -20,4 +20,6 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S7b | M2 dataset | green | — | 925p | `unit,cpu,lean,measure` | hyperlolipop | `7126cd2aaace35fd` | [S7b-M2-dataset.md](S7b-M2-dataset.md) |
 | S8 | M2 dataset | green | — | 758p 59nr | `unit,cpu,measure` | hyperlolipop | `2bc6cef718308be5` | [S8-M2-dataset.md](S8-M2-dataset.md) |
 | S8b | M2 dataset | RED | — | 1128p 115nr | `unit,cpu,measure` | node1 | `ce7e67f7e3bb1cb2` | [S8b-M2-dataset.md](S8b-M2-dataset.md) |
+| S9 | M3 model | RED | 2 | 1688p 1x 147nr | `unit,cpu,gpu,gpu24` | node1 | `5e8ff0e1f2342d8b` | [S9-M3-model.md](S9-M3-model.md) |
+| S11 | M5 training | green | — | 1688p 1x 147nr | `unit,cpu,gpu,gpu24` | node1 | `21ed65b768263c8a` | [S11-M5-training.md](S11-M5-training.md) |
 | S14 | M7 eval | green | — | 1078p 138nr | `unit,cpu` | hyperlolipop | `e150563f23149c17` | [S14-M7-eval.md](S14-M7-eval.md) |
