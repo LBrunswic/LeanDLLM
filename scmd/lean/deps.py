@@ -215,9 +215,26 @@ def lean_atoms(src: str) -> list[Atom]:
                 # parser emits no `ident` node for it; without this the lexer emits `symm`, which
                 # resolves to the real root premise `symm` and makes a correct proof inadmissible
                 # against its own gold `BASE` — measured on 5 of 200 oracle targets.
+                #
+                # A NUMERIC PROJECTION is the same case one hop later, and the docstring's own
+                # example (`⟨a, b⟩.1.le`) was not what the first rule implemented: in `hx.2.trans`
+                # the char before the dot is `2`, which is `is_id_rest`, so the dot read as
+                # name-joining — but the NAME stopped at `.2` (a digit cannot start a component),
+                # so everything after it arrives through the term. Measured at [S15]: the phantom
+                # root-premise citation `trans`, and `differentiableAt` after `.1.` rewritten into
+                # an invalid field. A digit RUN whose left end is a `.` (or the string start) is a
+                # projection; a run attached to an identifier (`bar2.`) still joins.
                 prev = src[start - 1] if start else ""
-                before = src[start - 2] if start >= 2 else ""
-                dot = prev == "." and not (is_id_rest(before) or before == "»")
+                dot = False
+                if prev == ".":
+                    j = start - 2
+                    while j >= 0 and src[j].isascii() and src[j].isdigit():
+                        j -= 1
+                    if j == start - 2:                       # no digit run: the original rule
+                        before = src[j] if j >= 0 else ""
+                        dot = not (is_id_rest(before) or before == "»")
+                    else:                                    # digit run: projection iff `.`-led
+                        dot = j < 0 or src[j] == "."
                 out.append(Atom(src[start:i], start, dot_on_term=dot))
             continue
         i += 1
@@ -250,6 +267,11 @@ def is_tactic_head(text: str, start: int, *, paren_heads: bool = True) -> bool:
     i = start - 1
     while i >= 0 and text[i] in " \t":
         i -= 1
+    if i >= 0 and text[i] == "@":
+        # `@` is transparent: `| @cons b N ihN =>` is a pattern whose label hides behind it
+        # (measured at [S15]: stage 1 resolved that `cons` to `Multiset.cons` and rejected a gold
+        # proof), while `exact @foo` keeps `exact` as the decider exactly as without the `@`.
+        return is_tactic_head(text, i, paren_heads=paren_heads)
     if i < 0 or text[i] == "\n":
         return True                       # first token of the proof, or of its line
     c = text[i]

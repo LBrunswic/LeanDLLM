@@ -19,8 +19,9 @@ from pathlib import Path
 import pytest
 
 from scmd.lean.ambient import NameUniverse
-from scmd.lean.deps import (Atom, Scopes, ident_atoms, is_id_first, is_id_rest, lean_atoms,
-                            local_binders, namespace_of, parse_opens, resolve, resolve_deps)
+from scmd.lean.deps import (Atom, Scopes, ident_atoms, is_id_first, is_id_rest, is_tactic_head,
+                            lean_atoms, local_binders, namespace_of, parse_opens, resolve,
+                            resolve_deps)
 from scmd.lean.tactics import LineIndex
 
 ROWS = [
@@ -330,6 +331,31 @@ def test_a_leading_dot_constructor_is_not_a_written_name():
     """`.intro` resolves through the EXPECTED type; nothing names a constant."""
     atoms = {a.text: a for a in lean_atoms("exact .intro h")}
     assert atoms["intro"].dot_on_term
+
+
+def test_a_numeric_projection_dot_is_a_term_dot():
+    """The docstring's own `⟨a, b⟩.1.le` case, implemented at last. In `hx.2.trans` the char
+    before the dot is `2` — `is_id_rest`, so the first rule read the dot as name-joining — but the
+    NAME stopped at `.2` (a digit cannot start a component), so `.trans` arrives through the term.
+    Measured at [S15]: a phantom root-premise citation `trans`, and `differentiableAt` after
+    `.1.` rewritten into an invalid field. A digit run attached to an identifier (`bar2.`) still
+    joins."""
+    atoms = {a.text: a for a in lean_atoms("exact (hx.2.trans hcb).le")}
+    assert atoms["hx"].dot_on_term is False
+    assert atoms["trans"].dot_on_term is True
+    assert atoms["le"].dot_on_term is True
+    atoms = {a.text: a for a in lean_atoms("exact bar2.baz h")}
+    assert "bar2.baz" in atoms and atoms["bar2.baz"].dot_on_term is False
+
+
+def test_an_at_sign_is_transparent_to_the_tactic_head_test():
+    """`| @cons b N ihN =>` is a pattern whose label hides behind the `@` — stage 1 resolved that
+    `cons` to `Multiset.cons` and rejected a gold proof — while `exact @foo` keeps `exact` as the
+    decider exactly as without the `@`."""
+    t = "  | @cons b N ihN =>"
+    assert is_tactic_head(t, t.index("cons"))
+    t2 = "exact @Finset.card_pos h"
+    assert not is_tactic_head(t2, t2.index("Finset"), paren_heads=False)
 
 
 def test_a_dotted_full_name_is_one_atom_and_is_written():
