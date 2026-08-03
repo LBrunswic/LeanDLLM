@@ -13,9 +13,17 @@ one measurement taken by this audit (`canonical_text` against `proof_source` on 
 targets, no Lean), and the source. Every `Verify` command below was executed verbatim during this
 pass.
 
-**Standing: 59 findings · 7 open · 0 in flight · 52 closed.** Nothing is filed BLOCKER, but
+**Standing: 59 findings · 6 open · 0 in flight · 53 closed.** Nothing is filed BLOCKER, but
 **`[S15]`'s `do_not_proceed_if` has fired** and the working thread has stopped P8 on it — see
 [WR-58](#wr-58) for what the three failures actually are.
+
+> **Updated 2026-08-03 by the P4/P6 emission pass. [WR-57](#wr-57) is CLOSED, both halves.** S13
+> (`9344630aac701f19`) and S10 (`76cc4ac9e416d7a0`) emitted, so **`SCOREBOARD.md` now has a row for
+> every stage the project has built** — nineteen — and **P4 and P6 are complete**. The plan's
+> phase-start rule is reconciled with the rule Track A actually ran under, and P8's `state` cell
+> says **STOPPED** rather than "joins the tracks". Track A's build is finished; what remains before
+> the pilot + matched-AR runs is hardware, not code — node1 needs memtest and a soak
+> (`node1-crash-loop-and-ram-loss`) before it carries ~4.8 days of continuous measurement.
 
 > **Updated 2026-08-03 by the unblocking pass**, which acted on this edition rather than only
 > recording it. **WR-53, WR-54 and WR-59 are CLOSED** — `[S16]` and `[S18]` re-pinned against P4 in
@@ -143,7 +151,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-54](#wr-54) | MINOR | S9 | the DEVIATION block calls `pilot_peak_vram_gb_max = 24.141` "a bound the card cannot reach"; under its own unit the card is 25.281 GB | **CLOSED** (parenthetical restated against the measured 25.281 GB in `[S9]`, and `[S16]` states the same in its own block) |
 | [WR-55](#wr-55) | MINOR | S9 | the P4 entry criterion "re-measure fertility and `<unk>` over corpus_v2" is in two plan documents and nowhere else | **OPEN** |
 | [WR-56](#wr-56) | MINOR | process | WR-46's guard is scoped to the assemble artifact; six new stages ship measurement passes it cannot see | **OPEN** |
-| [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **OPEN** — narrowed to **S10 and S13** (S9, S11, S12, S15 emitted from node1) |
+| [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
 | [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **OPEN** — narrowed, and the finding's own mechanism reading was wrong on 2 of 3: see the note below |
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |
 
@@ -3796,7 +3804,40 @@ per-artifact version is worth keeping as well, since it runs where the pass runs
 ---
 
 ### WR-57
-**Six stages are committed with no `SCOREBOARD.md` row, and the plan's phase-start rule reads `green`.** · MINOR · process · **OPEN — narrowed to S10 and S13**
+**Six stages are committed with no `SCOREBOARD.md` row, and the plan's phase-start rule reads `green`.** · MINOR · process · **CLOSED 2026-08-03**
+
+> **CLOSED — both halves, at `2f8b122` / `159d13b` / this commit.** The last two emissions landed:
+> **S13 green `9344630aac701f19`** (`unit, cpu`; 933.7 ms on a 3M-row store against a 5,000 ms bound,
+> byte-stable) and **S10 green `76cc4ac9e416d7a0`** (`unit, cpu, lean, gpu` on node1; 2003 passed, 3
+> xfailed-strict). `SCOREBOARD.md` now carries a row for **every stage the project has built** —
+> nineteen of them — so the instrument `plan/plan.md` names as authoritative no longer omits 22
+> commits' worth of work.
+>
+> The blocker on S13 was exactly what `e06fa4c` said it was, and it dissolved on its own: *"`make
+> report` runs the whole suite, and the tree is currently red on `test_refs_library.py` against a
+> CONCURRENT session's uncommitted references work"*. That session merged at `b63d8ce` and the
+> ninth edition's own pass at `7c9276f`; the emission then cost nothing but running it. Worth
+> keeping as the mechanism rather than the anecdote: **an unrelated session's uncommitted files can
+> block an unrelated stage's report**, because `make report` runs the whole suite by design and
+> that design is what makes a report unfakeable.
+>
+> **S10's four rows reproduced bit for bit on both hosts** — 0.001041 / 1 / 0.003633 / 1 — so the
+> stage's gate is host-independent, which the gate never asked for and which is worth having on the
+> record given how much of this project's evidence is node1-only. (The laptop's own emission never
+> finished: it rebooted thermally mid-suite. All computation moved to node1 by the maintainer's
+> instruction on the same day.)
+>
+> **The second half — the reconciliation — is now written**, which was the part that could cost
+> someone a day. `plan/plan.md`'s phase section states the rule Track A actually ran under: a RED
+> dependency does not stop a phase provided (1) no `do_not_proceed_if` fired, and (2) every red row
+> is named and routed forward to a phase that will decide it, in a document rather than in a commit
+> message. Both conditions are shown for the two real cases (P4 on a RED S8b, P5 on a RED S9). And
+> the distinction the finding asked for is drawn in the same breath: **a fired stop clause is not a
+> colour and does stop the phase**, so P8's `state` cell now reads *"STOPPED — not started"* with
+> `[S15]`'s fired clause named, instead of *"joins the tracks"*. P4, P5 and P6's cells carry their
+> evidence ids rather than the word "Track A".
+> **Verify:** `grep -c "^| S" reports/SCOREBOARD.md` → 19; `ls reports/ | grep -cE "^S[0-9]+b?-.*\.md$"` → 19;
+> `grep -n "does not stop a phase" plan/plan.md`; `grep -n "STOPPED" plan/plan.md`
 
 > **Four of the six emitted at the ninth edition.** `d69dc30` (S9, RED, `5e8ff0e1f2342d8b`),
 > `14d0b83` (S11, green, `21ed65b768263c8a`), `50ce57f` (S12, green, `252767dd994af569`) and

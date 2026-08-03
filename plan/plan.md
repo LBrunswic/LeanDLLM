@@ -60,6 +60,28 @@ Order is strict **within a track**. A phase does not start before everything it 
 `green` on `SCOREBOARD.md`. `green` is computed — required tiers executed, zero failures, zero
 XPASS, every capability attestation validating — and `INCOMPLETE` is not a milder green.
 
+**And that is not the rule Track A actually ran under, so here is the one that was**
+([WR-57](../WORK_REVIEW.md#wr-57)). P4 started on a RED S8b and P5 on a RED S9. Each of those
+decisions was sound and each was disclosed where its threshold lives, but the reconciliation was
+written nowhere, so an agent reading the three documents this file tells it to read concluded that
+P4 through P7 had never started. **A RED dependency does not stop a phase**, provided both of the
+following hold — and the burden is on the *starting* phase to show them, in a document rather than
+in a commit message:
+
+1. **No `do_not_proceed_if` clause fired.** A stage's colour and its stage *gate* are different
+   instruments. `[S8b]`'s clause names sufficiency, leakage, name collisions, position-impossible
+   deps, `readers_refuse_v1`, the in-closure filter and `paraphrase.py`; neither of the two rows
+   that fired is in it, so nothing was overridden.
+2. **Every red row is named and routed forward** to a phase that will decide it.
+   `plan/P4-model/objective.md` routed both of S8b's, and `[S8b]` §1b decided them at P4's entry by
+   **adding** rows rather than widening the two that fired — which is the WR-20 test, applied.
+
+**A fired `do_not_proceed_if` is the other thing entirely, and it does stop the phase.** `[S15]`'s
+has fired, so **P8 has not started and must not** until it is resolved or explicitly overridden.
+The `state` column below records that; the `objective` column never does, because an objective is
+what a phase is *for*, not where it is. `SCOREBOARD.md` remains the authority for any stage's
+colour, and `WORK_REVIEW.md` for whether a stop clause is live.
+
 **Reorganised 2026-08-02: pretraining first.** P3 split into two tracks at the artifact level —
 see [the reorganisation](#the-2026-08-02-reorganisation--pretraining-first) below for what moved
 and why the R4 gate survives the split intact.
@@ -70,11 +92,11 @@ and why the R4 gate survives the split intact.
 | **P1** | [lean](P1-lean/) | M1 `scmd.lean` | S1, S2, S3 | Lean is a **library**, not a subprocess: a poison-on-timeout REPL pool, the corpus extracted in its true prefix environment, dependencies resolved through the real environment with zero local hypotheses, and a two-stage verifier whose gold-proof oracle is 1.000. | P0 | green |
 | **P2** | [tokenizer](P2-tokenizer/) | M4 `scmd.tok` | S4, S5 | Lean **survives the round trip**: `decode(encode(p))` is byte-exact and re-elaborates clean, tactic spans align to token boundaries, and a pointer label renders the source it was cut from. | P1 | green |
 | **P3** | [dataset](P3-dataset/) | M2 `scmd.data` | S6, S7, S7b, S7c, **S8b**, S8 | An example is **sufficient, true and unfilterable**: `gold_deps ⊆ BASE` without exception, no split leakage, every slot a true statement, distractors not separable by lexical score, and per-epoch assembly pure in `(seed, epoch, id)`. | P1, P2 | **split** — Track A: S6/S8 green, **S8b BUILT** (`corpus_v2`, 192,836 examples at `Lp = 80`); Track B: S7 RED on a withdrawn tier, S7b/S7c on the maintainer's scope + substrate decision |
-| **P4** | [model](P4-model/) | M3 `scmd.model` | S9, S10 | The architecture **is what the paper describes**: permutation invariance measured not asserted, pad slots inert, the `1/t` objective checked against a closed form, and repair that re-masks exactly one span. | P0, P2, **S8b** | Track A — after S8b |
-| **P5** | [train](P5-train/) | M5 `scmd.train` | S11, S12 | A 100-epoch run is **resumable and honest**: bitwise resume across a process boundary, grad accumulation correct under unequal token counts, and a crash-safe store whose logged grad norm is pre-clip. | S8b, P4 | Track A |
-| **P6** | [report](P6-report/) | M6 `scmd.report` | S13 | The dashboard and the committed report are **the same renderer**, byte-stable, read-only, and structurally unable to show green for an INCOMPLETE manifest. | P5 | Track A |
+| **P4** | [model](P4-model/) | M3 `scmd.model` | S9, S10 | The architecture **is what the paper describes**: permutation invariance measured not asserted, pad slots inert, the `1/t` objective checked against a closed form, and repair that re-masks exactly one span. | P0, P2, **S8b** | **built** (2026-08-03) — S10 `76cc4ac9e416d7a0`; S9 RED on one row (GAP-M3-003, `xfail(strict)`, pilot tier 1.000000), started on a RED S8b under the two-condition rule above |
+| **P5** | [train](P5-train/) | M5 `scmd.train` | S11, S12 | A 100-epoch run is **resumable and honest**: bitwise resume across a process boundary, grad accumulation correct under unequal token counts, and a crash-safe store whose logged grad norm is pre-clip. | S8b, P4 | **done** (2026-08-03) — S11 `21ed65b768263c8a`, S12 `252767dd994af569`, both from node1 with `gpu24` executed |
+| **P6** | [report](P6-report/) | M6 `scmd.report` | S13 | The dashboard and the committed report are **the same renderer**, byte-stable, read-only, and structurally unable to show green for an INCOMPLETE manifest. | P5 | **done** (2026-08-03) — S13 `9344630aac701f19`, 933.7 ms on 3M rows |
 | **P7** | [eval](P7-eval/) | M7 `scmd.eval` | S14, S15 | pass@k **measures the model, not the harness**: the estimator checked against brute force, `n > k` enforced, and the gold-proof oracle at 1.000 on **pretraining-substrate** targets before any checkpoint is scored. | P1, P2, P4, P5 *(S14: P0 only)* | **S14 green** (2026-08-02, `1942c8a`); S15 waits on P4/P5 — Track B, built **while the pretraining runs occupy the GPU** |
-| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | joins the tracks |
+| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | **STOPPED — not started.** `[S15]`'s `do_not_proceed_if` has fired (`eval.gold_oracle_pass1` 0.9850 against 1.0); see [WR-58](../WORK_REVIEW.md#wr-58) for the three characterised failures before touching this |
 | **P9** | [main](P9-main/) | runs | S18 | main-150M trained and evaluated, reported against the 43.0% LeanHammer calibration line **with both of §9's qualifications attached**. | P8 (**passed**, no exceptions) | not started |
 
 ### Dependency graph
