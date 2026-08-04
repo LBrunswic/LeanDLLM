@@ -441,7 +441,7 @@ def _collate(assembled: Sequence[Any], pad_id: int, device: str) -> dict[str, An
 
 
 def _tokenizer(artifact: str) -> Any:
-    from scmd.tok.tokenizer import LeanTokenizer
+    from scmd.tok.hf import LeanTokenizer
 
     return LeanTokenizer.from_artifact(artifact)
 
