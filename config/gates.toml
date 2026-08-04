@@ -1583,6 +1583,62 @@ r9_init_ptr_mass_hi = 2.0
 r9_init_ptr_argmax_lo = 2e-4      # R9's named failures are ~0 and ~100%; both fail this band
 r9_init_ptr_argmax_hi = 0.30
 
+# ── ADOPTING A FUNCTION-PRESERVING IMPLEMENTATION CHANGE ──────────────────────────────────────────
+# Pre-registered 2026-08-04, BEFORE any default is flipped and before the ported code has been timed
+# on node1. That ordering is the whole point, and it is worth being precise about what is and is not
+# pre-registered here, because an exploratory sweep already ran.
+#
+# WHAT IS NOT NEW: `references/gpu/` measured `torch.compile` + a FlexAttention `BlockMask` on the
+# decoder cross-attention at 1.494x (pilot) and 1.355x (main), via a MONKEYPATCH in
+# `tools/measure/arch_bench.py`. Those numbers exist and are committed. Writing a rule after seeing
+# them would be post-hoc if the rule were about quality.
+#
+# WHY IT IS NOT POST-HOC ANYWAY: this rule selects on EQUIVALENCE AND SPEED, never on quality. A
+# variant either computes the same function to `perm_rel_err_fp32_max` and passes S9's whole
+# invariance suite, or it is not adopted — and no quality threshold anywhere in this file is set
+# from a throughput figure. Having seen 1.494x cannot bias a criterion that does not read it.
+# `impl_adopt_min_speedup` IS disclosed as chosen after the fact; it is a maintenance-cost floor, and
+# at 1.05 against a measured 1.36-1.49 it is not the binding constraint on anything.
+#
+# WHAT IS GENUINELY UNMEASURED, AND IS WHY THIS IS A REAL PRE-REGISTRATION: the PORTED
+# implementation in `scmd/model/` is not the monkeypatch. It builds its `BlockMask` from the model's
+# own `mem_mask` once per step, threads it through `n_dec` layers, and is reached through the
+# config. Its step time on node1 has never been taken, and it may not reproduce the patch's figure.
+# This rule is what that measurement will be read against.
+#
+# NO NEW STAGE. `doc/gpu-efficiency-bench.md` §8 drafts a `[S9b]` block for this, and it is NOT
+# taken up: adding a stage obliges a report and a `SCOREBOARD.md` row, and putting a stage into
+# `plan/plan.md` is a structural decision that belongs to the maintainer, not to the commit that
+# happens to need a rule. Everything Stage A needs already exists in `[S9]` — `perm_rel_err_fp32_max`
+# IS the equivalence bar, and the invariance suite IS the regression check. Stage B (geometry) is
+# untouched and stays unrun; nothing here prices or chooses a geometry.
+impl_equiv_rel_err_max = 1e-5     # = perm_rel_err_fp32_max, deliberately the same number
+# THE BAR IS AN fp32 BAR AND MUST BE APPLIED TO AN fp32 COMPUTATION. Measured on node1 2026-08-04 at
+# the real cross-attention shape (B=8, h=8, Ly=384, S=5,120, hd=64, realistic per-slot mask):
+# flex against the dense-mask path is 1.276e-06 in fp32 and 4.213e-05 in bf16 [m]. The bf16 figure
+# is reduction-order noise over a 5,120-length sum, not a different function — `[S9]` already has a
+# separate instrument for the bf16 question (`bf16_argmax_agree`, RED at 0.995469, GAP-M3-003).
+# Reading this row against a bf16 comparison would refuse a correct implementation 4x over.
+impl_equiv_dtype = "fp32"
+impl_adopt_min_speedup = 1.05     # disclosed as chosen after seeing 1.494x; a maintenance floor
+impl_must_pass_s9_invariance = true   # the WHOLE suite under the new path, not a subset
+impl_must_pass_s11_resume = true  # fusion changes reduction order, so bitwise resume is not implied
+                                  # by equivalence and must be re-demonstrated. This is the row that
+                                  # forbids `max-autotune`: it selects kernels by compile-time
+                                  # benchmarking, so a cold Inductor cache after a restart can choose
+                                  # differently — 1.02x against a guarantee P5 committed to.
+impl_default_off_until_measured = true  # code lands inert; the commit that flips a default is the
+                                  # commit that carries node1's measurement of the PORTED path and
+                                  # re-derives [S16]/[S18] epochs_per_day in the same breath.
+# THE RE-PIN IS PART OF THE RULE, NOT AN AFTERTHOUGHT. `epochs_per_day` is [d] from ms/step, so the
+# adopted stack takes [S16] 42.0 -> 62.58 (+49.0%, band [35.7, 48.3]) and [S18] 16.2 -> 21.81
+# (+34.6%, band [14.6, 17.8]) [d]. BOTH LAND OUTSIDE THEIR OWN TOLERANCE — a pin would go RED
+# because the model got FASTER. So the flip and the re-derivation are one commit, in the disclosed
+# shape [S9] already uses below, or the flip does not happen. (This sentence is deliberately not
+# wrapped so that the word above starts a comment line: `_gate_deviations` anchors on
+# `^#\s*DEVIATION`, and WR-59 is what happens when a justification's line break makes a quotation
+# look like a block header. The test caught this paragraph on its first draft.)
+
 [S10]
 module = "M3"
 title = "Objectives, noise schedule, sampler, repair loop"

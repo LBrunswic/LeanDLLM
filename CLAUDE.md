@@ -702,6 +702,56 @@ autoregressive baseline on verified pass@1. Everything else is downstream of tha
 
 ---
 
+## GPU knowledge base
+
+**`references/gpu/` is the place to look before spending a day making the run faster.** Twelve
+notes, **23 findings**, three archived primary sources, all measured on node1's card and pinned to
+it (AD102 · cc 8.9 · driver 610.43.02 · torch 2.10.0+cu128). Read `references/gpu/INDEX.md` first,
+and `notes/optimizations.md` — **the register** — before touching any of it: every proposed speedup
+is scored there on four axes, of which *three are not speed* (does it change the computed values,
+does it break P5's bitwise resume, can it be applied to only one arm of R4).
+
+Its failure mode is **transfer**, not staleness: a figure taken on the laptop's RTX 4090 *Laptop* is
+a different part and is wrong here in a way that reads as right. Claims are pinned the same way the
+Lean KB pins them — structural facts from `torch.cuda`, behavioural ones by a probe in
+`tools/measure/gpu_probes.py` recorded in `tests/fixtures/gpu_probes/replies.json`, SCMD's own step
+by `tools/measure/arch_bench.py`. **Neither tool is a gate**: `scmd/model/cli.py throughput` remains
+the only pass that can satisfy a `required_measurement`.
+
+Six things it found that must not be rediscovered:
+
+- **`torch.compile` (default) + a FlexAttention `BlockMask` on the DECODER CROSS-ATTENTION is
+  1.494× at the pilot tier and 1.355× at main**, measured at both, plus **1.66 GB** of peak VRAM
+  back. Main-150M 6.19 → 4.58 days; the R4 pilot pair 4.76 → 3.20. Adopt the two **together** —
+  flex is reached through Inductor and was never measured without compile. Not `max-autotune`: it
+  buys 1.02× and picks kernels by compile-time benchmarking, a bitwise-resume hazard.
+- **The expensive mask is the cross-attention one, and this KB said the opposite first.** Removing
+  the *encoder* self-attention mask is worth **nothing** (0.964×) — the `(B·K, Lp)` reshape already
+  deleted it — while removing the *cross-attention* mask is worth 1.294×, of which flex recovers
+  1.252×. The old block-alignment arithmetic (`Lp = 80` does not divide 128) was about the mask that
+  is not the expensive one.
+- **FP8 is a 1.72× REGRESSION end-to-end** despite being a real 2.01× on a GEMM, and its
+  characteristic divergence appears after ~200B tokens against SCMD's 108.6 B — so `[S16]`'s smoke
+  run **cannot** clear it and a pass there is a null result. Check that a change's failure mode is
+  reachable inside the test before trusting the test.
+- **A training step does not thermally decay** (drift 0.9948 over 30 min), so R4's calendar needs no
+  sustained haircut — this *reverses* the 4.9% the GEMM probe implied.
+- **The largest unclaimed win is packing, at 1.866×**, because ~35% of every training FLOP is spent
+  on `<pad>` (mean premise 34.483 tokens in an 80-token slot). Its one risk is unmeasured: `compile`
+  is contributing 1.19× *because* every shape is static, and real `cu_seqlens` packing is not.
+- **A benchmark sharing the card reads exactly like a thermal curve, and the power column is the
+  tell** — more watts for less of your work means the watts are someone else's. This has now bitten
+  twice: once on the thermal probe, and once on the whole A–D probe group, whose committed fixture
+  was ~2.2× slow until the owed second draw caught it (finding 23). **Every ratio survived both
+  times**, which is why the KB argues from ratios. `test_gpu_kb.py` now makes the idle attestation a
+  checked property: a draw with no `foreign_compute_apps` key is un-attested by construction.
+
+`references/gpu/OPEN.md` carries what it could not settle. `doc/gpu-efficiency-bench.md` is the
+unrun two-stage kernel program (Stage A adopts function-preserving work under an fp32 1e-5
+equivalence check; Stage B **prices** geometry and chooses nothing), and `doc/techreport/` is the
+30-page design review whose §7–§8 hold 16 ranked proposals — **all of them the maintainer's, by
+their own framing rule.**
+
 ## Lean knowledge base
 
 **`references/lean/` is the place to look before rediscovering a Lean fact.** Every stage so far
