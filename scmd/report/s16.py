@@ -116,6 +116,36 @@ def arm_detail(view: Any, run_id: str) -> dict[str, Any]:
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════
+def matched_from_runs(a: Mapping[str, Any], b: Mapping[str, Any]) -> dict[str, Any]:
+    """Diff two RUNS on the fields §9's comparison holds equal. `(differences, unchecked)`.
+
+    `matched_pair_diff` takes two `RunSpec`s and there is no `RunSpec` here: `RunRow` stores a
+    `config_hash` and not the config, and the checkpoint's `config_resolved` is `TrainConfig`'s, not
+    `RunSpec`'s. So this diffs what the runs actually recorded, and — the part that matters — RETURNS
+    THE FIELDS IT COULD NOT CHECK rather than quietly reporting a clean diff over a subset.
+
+    `model_tier`, `source`, `shard`, `tokenizer`, `autocast`, `compile_model` and
+    `flex_cross_attention` are in `MATCHED_FIELDS` and not in `TrainConfig`; three of them are
+    covered indirectly by the store's `corpus_id`, `tokenizer_id` and `shard_manifest_sha`, which are
+    diffed here too. The remainder are named in `unchecked` and the row says so.
+    """
+    from scmd.train.run import MATCHED_FIELDS
+
+    ca, cb = dict(a.get("config_resolved") or {}), dict(b.get("config_resolved") or {})
+    ra, rb = dict(a.get("row") or {}), dict(b.get("row") or {})
+    diff: dict[str, Any] = {}
+    for f in MATCHED_FIELDS:
+        if f in ca and f in cb:
+            if ca[f] != cb[f]:
+                diff[f] = [ca[f], cb[f]]
+    for f in ("corpus_id", "tokenizer_id", "shard_manifest_sha"):
+        if ra.get(f) is not None and rb.get(f) is not None and ra[f] != rb[f]:
+            diff[f] = [ra[f], rb[f]]
+    unchecked = sorted(f for f in MATCHED_FIELDS if f not in ca or f not in cb)
+    return {"diff": diff, "unchecked": unchecked,
+            "checked": sorted(f for f in MATCHED_FIELDS if f in ca and f in cb)}
+
+
 def s16_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
     """`(detail, [S16.thresholds]) -> rows`. Pure, so a test can feed it a synthetic arm.
 
@@ -243,13 +273,17 @@ def s16_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
                 "from the diffusion arm's and the two rates are not comparable across arms"))
 
     # ── the matched-pair check, which an instruction already asked for ───────────────────────────
-    diff = detail.get("matched_diff")
-    if diff is not None:
+    m = detail.get("matched")
+    if m is not None:
+        diff, unchecked = m["diff"], m["unchecked"]
         rows.append(_row(
             "run.arms_matched_fields_differ", len(diff), 0, "==",
-            f"`matched_pair_diff` over the two runs that ACTUALLY happened rather than over the two "
-            f"config files: {diff or 'no field differs'}. `scmd/train/run.py` says 'S16 should call "
-            "it again' and until this row nothing did",
+            f"the two runs that ACTUALLY happened, not the two config files — `scmd/train/run.py` "
+            f"says 'S16 should call it again' and until this row nothing did. Differs: "
+            f"{diff or 'nothing'}. Checked {len(m['checked'])} of "
+            f"{len(m['checked']) + len(unchecked)} matched fields; NOT checkable from a run's own "
+            f"record: {unchecked or 'none'} — `RunRow` stores a `config_hash` and not the config, "
+            "and the checkpoint carries `TrainConfig`'s resolved view rather than `RunSpec`'s",
             len(diff) == 0))
 
     return rows

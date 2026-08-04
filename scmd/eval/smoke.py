@@ -1,0 +1,158 @@
+"""`[S16].run.pass1_nonzero` — sample a trained checkpoint and let Lean judge the result.
+
+WHAT THIS IS AND IS NOT. `pass1_min = 1e-7`: *"any non-zero proves the pipeline end to end"*. So the
+question is whether a checkpoint can produce a proof that verifies — encode, denoise, resolve
+pointers to real mathlib names, render, elaborate — not how good the model is. `[S17]`'s campaign
+(n=64 over 1,000 theorems, five ablations, three splits) answers that one and costs three orders
+more. The probe's shape is pre-registered in `[S16.thresholds]` — `pass1_probe_targets`,
+`pass1_probe_draws`, `pass1_probe_split` — and READ from there rather than passed, because a probe
+widened until it returns non-zero is not evidence that the pipeline works.
+
+THE TARGETS ARE NOT HELD OUT, AND THE ROW SAYS SO. GAP-RUNS-004: `corpus_v2`'s manifest reads
+`split = "all"` and `ShardSource.from_host` builds a dataset over the whole shard, so the smoke
+trained on the `file`-split test side too. That is harmless for a pipeline check and fatal for
+`[S17]` conditions 1 and 3, and the difference is the whole reason the source string names it.
+
+THE DRAW IS AN INPUT, NOT AN OUTPUT. Regenerating `gold_oracle.jsonl` after an extractor change once
+produced 200 declarations sharing ZERO rows with the committed set, and a control build at the
+change's parent reproduced the NEW draw — the drift was latent. Every test keyed to declaration
+names silently paired nothing. So this pass writes the names it drew, `--names-from` re-draws exactly
+a committed list, and the fixture is the pin.
+
+ONE SESSION, CYCLED — NOT A POOL. S15 measured 200 targets → 200 header groups: a `header` is the
+file cut AT the declaration, so two targets in one file have different headers by construction and no
+grouping merges them. The `EnvCache` therefore amortises WITHIN a target (one header environment,
+then `n` draws against it) and never across. Pooling would also reintroduce the failure the S15 close
+paid for: a verification worker RETAINS every header environment it elaborates, and 16 of them killed
+node1 at `anon-rss 8.3 GB`.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+#: Targets per forward pass. `EvalHarness.run` draws `n` sequential trajectories over the WHOLE
+#: batch, and 200 targets x 64 slots x 80 tokens of encoder is not a batch that fits. Sized to the
+#: `EnvCache` LRU it will be verified against rather than to the card, since the REPL is the budget.
+CHUNK: int = 16
+
+
+def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, str]], *,
+                  split: str, n: int, seed: int = 0,
+                  names_from: Sequence[str] | None = None) -> list[int]:
+    """Shard ROW indices to probe. `names_from` pins the draw; otherwise it is seeded and recorded.
+
+    Returns rows, not names, because `decls.txt` repeats nine names over corpus_v2 and a name is
+    therefore not a key. When `names_from` is given, each name is resolved to its FIRST occurrence
+    and a name that is no longer in the shard is an error rather than a silent drop — that is the
+    whole point of pinning it.
+    """
+    from scmd.data.splits import split_indices
+
+    if names_from is not None:
+        first: dict[str, int] = {}
+        for i, d in enumerate(decls):
+            first.setdefault(d, i)
+        missing = [nm for nm in names_from if nm not in first]
+        if missing:
+            raise ValueError(
+                f"{len(missing)} pinned probe target(s) are not in this shard, e.g. {missing[:3]}. "
+                "A draw that silently shrinks is the gold-oracle failure again: re-extract with "
+                "`--names-from` against the shard the fixture was cut from, or re-pin deliberately.")
+        return [first[nm] for nm in names_from]
+
+    from scmd.common.rng import python_random
+
+    pool = list(split_indices(decls, assignment, side="test", splits=(split,)))
+    if len(pool) < n:
+        raise ValueError(f"split {split!r} has {len(pool)} test rows, fewer than the "
+                         f"pre-registered {n}. Widening the draw needs a commit that says why.")
+    rng = python_random(seed)
+    return sorted(rng.sample(pool, n))
+
+
+def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda") -> Any:
+    """`(model, ema, meta)` from a run's newest valid checkpoint, ready to sample under EMA weights.
+
+    §8.1 evaluates the EMA weights, so the caller must sample inside `ema.average_parameters(model)`
+    — this returns the pieces rather than the context manager because the harness needs the model
+    object for several chunks and re-entering per chunk would restore and re-average each time.
+
+    `ema_decay` comes from the meta and is not defaulted: `restore` refuses a drifted decay, and
+    passing today's default against a checkpoint written under another would raise for a reason that
+    reads like corruption.
+    """
+    from scmd.model.scmd import build as build_model
+    from scmd.train import ckpt as ckpt_mod
+    from scmd.train.ema import Ema
+    from scmd.train.run import RunPaths
+
+    stem = ckpt_mod.latest_valid(RunPaths(cfg.run_dir(run_id)).ckpt)
+    if stem is None:
+        raise FileNotFoundError(
+            f"no valid checkpoint for run {run_id!r} under {cfg.run_dir(run_id) / 'ckpt'}. The row "
+            "is DROPPED rather than defaulted, which renders the stage INCOMPLETE.")
+    loaded = ckpt_mod.load(stem, map_location=device)
+    arm = str(loaded.meta.config_resolved.get("arm", "scmd"))
+    model = build_model(model_tier, causal=(arm == "ar")).to(device)
+    ema = Ema(model, decay=float(loaded.meta.ema_decay))
+    ckpt_mod.restore(loaded, model=model, ema=ema, optimizer=None, rng=False)
+    model.eval()
+    return model, ema, loaded.meta
+
+
+def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> dict[str, Any]:
+    """`full_name -> the Lean context `lean_verifier` needs`, for an arbitrary set of declarations.
+
+    Seven of the eight keys are in S2's `records.jsonl`; `header` is not, and is built by
+    `prepare_targets` — `declaration_context(src, char_start, prefix_source)`, the file cut at the
+    declaration.
+
+    **The decl-level `"file"` in `records.jsonl` is ABSOLUTE** (`Decl.to_json` writes
+    `str(self.file)` and `corpus_files` yields absolute paths) while `prepare_targets` does
+    `Path(mathlib_root) / r["file"]`. Joining an absolute path onto a root discards the root, so on
+    this host it happens to work and on any other it silently reads the wrong tree — or nothing.
+    `scmd/lean/fixtures.py` relativises for exactly this reason; so does this.
+    """
+    from scmd.lean.corpus import prepare_targets
+    from scmd.tok.corpus import iter_blocks
+
+    want = set(decls)
+    rows: list[dict[str, Any]] = []
+    for d in iter_blocks(records):
+        if d.get("full_name") not in want:
+            continue
+        f = Path(str(d.get("file", "")))
+        try:
+            rel = f.relative_to(mathlib_root)
+        except ValueError:
+            rel = f
+        rows.append({**d, "file": str(rel)})
+    prepared = prepare_targets(rows, mathlib_root)
+    keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",
+            "opens", "value_sep")
+    return {r["full_name"]: {k: r.get(k) for k in keys} for r in prepared}
+
+
+def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl_rev: str,
+                  names: Sequence[str], held_out: bool, run_id: str) -> dict[str, Any]:
+    """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance."""
+    n_ver = sum(1 for t in result.targets for c in t.candidates if c.verified)
+    return {
+        "pass_at_1": float(result.pass_at_k(1)),
+        "n_verified": int(n_ver),
+        "n_candidates": int(result.n_candidates),
+        "n_targets": int(n_targets),
+        "split": split,
+        "n_draws": int(n_draws),
+        "repl_rev": repl_rev,
+        "run_id": run_id,
+        # The caveat rides WITH the number, not beside it. GAP-RUNS-004.
+        "held_out": bool(held_out),
+        "targets": list(names),
+    }
+
+
+__all__ = ["CHUNK", "contexts_for", "load_eval_model", "pass1_payload", "probe_targets"]

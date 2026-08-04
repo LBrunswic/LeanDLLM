@@ -1,0 +1,116 @@
+"""`[S16].run.pass1_nonzero`'s pieces, on a laptop: the draw, the payload, the path relativisation.
+
+The live pass needs a checkpoint, the 707 MB corpus and a REPL, so what is testable here is
+everything that decides WHAT gets probed and HOW the number is reported — which is where the failures
+that matter live. A probe that silently drops targets, or that reports a figure without the caveat
+that its targets were trained on, is worse than one that does not run.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from scmd.eval.smoke import pass1_payload, probe_targets
+
+
+def _assignment(names, *, test_side=()):
+    return {n: {"file": "test" if n in test_side else "train",
+                "temporal": "train", "novel_premises": "train"} for n in names}
+
+
+# ── the draw ─────────────────────────────────────────────────────────────────────────────────────
+def test_the_draw_is_seeded_and_reproducible():
+    """Two calls at one seed give one draw. The probe records the names it drew so the next run can
+    pin them, which is the half that stops the gold-oracle failure repeating."""
+    decls = [f"D{i}" for i in range(100)]
+    a = _assignment(decls, test_side={f"D{i}" for i in range(0, 100, 2)})
+    first = probe_targets(decls, a, split="file", n=10, seed=0)
+    assert first == probe_targets(decls, a, split="file", n=10, seed=0)
+    assert first != probe_targets(decls, a, split="file", n=10, seed=1)
+    assert len(first) == 10
+    assert all(decls[i].endswith(("0", "2", "4", "6", "8")) for i in first), \
+        "every drawn row must be on the TEST side of the named split"
+
+
+def test_a_pinned_draw_refuses_to_shrink_silently():
+    """`--names-from` exists because regenerating `gold_oracle.jsonl` once produced 200 declarations
+    sharing ZERO rows with the committed set, and every test keyed to names paired nothing.
+
+    A pinned name that is no longer in the shard is an ERROR. Dropping it would make the probe
+    quietly measure fewer targets than it reports, which is the same failure with a smaller number.
+    """
+    decls = ["A", "B", "C"]
+    a = _assignment(decls)
+    assert probe_targets(decls, a, split="file", n=2, names_from=["C", "A"]) == [2, 0], \
+        "a pinned draw keeps the ORDER it was pinned in"
+    with pytest.raises(ValueError, match="not in this shard"):
+        probe_targets(decls, a, split="file", n=2, names_from=["A", "GONE"])
+
+
+def test_a_pinned_name_resolves_to_its_first_row_because_names_repeat():
+    """`decls.txt` carries 9 duplicate names over corpus_v2. A pinned draw has to be deterministic
+    about which row a repeated name means, and `first` is the only choice that is stable under a
+    shard that grows."""
+    decls = ["dup", "X", "dup"]
+    assert probe_targets(decls, _assignment(decls), split="file", n=1, names_from=["dup"]) == [0]
+
+
+def test_a_split_with_too_few_test_rows_is_refused_rather_than_quietly_shortened():
+    """`pass1_probe_targets` is pre-registered. Returning 40 targets when 200 were declared would
+    report a probe nobody registered, and widening after a zero is the move WR-20 refuses."""
+    decls = ["A", "B", "C"]
+    with pytest.raises(ValueError, match="fewer than the pre-registered"):
+        probe_targets(decls, _assignment(decls, test_side={"A"}), split="file", n=200)
+
+
+# ── the payload ──────────────────────────────────────────────────────────────────────────────────
+class _Cand:
+    def __init__(self, ok):
+        self.verified = ok
+
+
+class _Target:
+    def __init__(self, oks):
+        self.candidates = [_Cand(o) for o in oks]
+        self.n = len(oks)
+
+    def pass_at_k(self, k):
+        return 1.0 if any(c.verified for c in self.candidates) else 0.0
+
+
+class _Result:
+    def __init__(self, targets):
+        self.targets = targets
+
+    @property
+    def n_candidates(self):
+        return sum(t.n for t in self.targets)
+
+    def pass_at_k(self, k):
+        return sum(t.pass_at_k(k) for t in self.targets) / len(self.targets)
+
+
+def test_the_payload_carries_the_seven_keys_the_row_builder_reads():
+    """`scmd/report/s16.py` destructures these by name; a renamed key is a dropped row, which is an
+    INCOMPLETE stage with no visible cause."""
+    res = _Result([_Target([False, True, False, False]), _Target([False] * 4)])
+    p = pass1_payload(res, n_targets=2, split="file", n_draws=4, repl_rev="0cc6026deadbeef",
+                      names=["A", "B"], held_out=False, run_id="s16-scmd-lr3e4")
+    for k in ("pass_at_1", "n_verified", "n_candidates", "n_targets", "split", "n_draws",
+              "repl_rev"):
+        assert k in p, k
+    assert p["n_verified"] == 1 and p["n_candidates"] == 8 and p["pass_at_1"] == 0.5
+    json.dumps(p)
+
+
+def test_the_payload_records_the_contamination_rather_than_leaving_it_to_prose():
+    """GAP-RUNS-004: `corpus_v2`'s manifest reads `split = "all"`, so the smoke trained on the
+    `file`-split test side. `pass1_min` is a pipeline check and survives that; a reader who takes
+    the number for a held-out figure does not. The caveat travels IN the artifact."""
+    p = pass1_payload(_Result([_Target([True])]), n_targets=1, split="file", n_draws=4,
+                      repl_rev="r", names=["A"], held_out=False, run_id="r0")
+    assert p["held_out"] is False
+    assert p["targets"] == ["A"], "the draw is recorded so the next run can pin it"
+    assert p["run_id"] == "r0", "a figure that does not name its checkpoint is not evidence"

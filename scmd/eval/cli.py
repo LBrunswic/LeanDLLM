@@ -42,7 +42,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from scmd.common.paths import load_host_config, repo_root
 
@@ -325,6 +325,120 @@ def _write(cfg: Any, args: argparse.Namespace, ms: list[dict[str, Any]],
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
 
 
+def cmd_s16_pass1(args: argparse.Namespace) -> int:
+    """`[S16]`'s fifth row. Needs a checkpoint, the corpus and a live REPL — node1 only.
+
+    Reads its own shape from `[S16.thresholds]` rather than from flags: `pass1_probe_targets`,
+    `pass1_probe_draws` and `pass1_probe_split` were pre-registered before this code existed, and a
+    probe whose `n` is a command-line argument is one that can be widened until it returns non-zero.
+    """
+    import dataclasses
+    import time
+
+    from scmd.data.splits import load_assignment
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
+    from scmd.eval.harness import (PROBE, EvalHarness, EvalResult, lean_verifier,
+                                   specs_from_assembled)
+    from scmd.eval.smoke import CHUNK, contexts_for, load_eval_model, pass1_payload, probe_targets
+    from scmd.lean.corpus import SessionCycler
+    from scmd.lean.repl import repl_revision
+    from scmd.model.sample import ArSampler, ConfidenceSampler, SamplerConfig
+    from scmd.train.run import RunSpec, ShardSource
+
+    cfg = load_host_config(args.host or None)
+    gate = _gate_thresholds("S16")
+    n_targets = int(gate["pass1_probe_targets"])
+    n_draws = int(gate["pass1_probe_draws"])
+    split = str(gate["pass1_probe_split"])
+    t0 = time.time()
+
+    spec = RunSpec.load(Path(args.config))
+    src = ShardSource.from_host(cfg, spec, device=args.device)
+    reader = src.base.reader
+    assignment = load_assignment(cfg.shard_root / spec.shard)
+
+    names_from = None
+    if args.names_from:
+        raw = Path(args.names_from).read_text(encoding="utf-8")
+        names_from = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
+                      if args.names_from.endswith(".jsonl") else json.loads(raw))
+    rows = probe_targets(reader.decls, assignment, split=split, n=n_targets, seed=spec.seed,
+                         names_from=names_from)
+    names = [reader.decls[i] for i in rows]
+    print(f"probing {len(rows)} `{split}`-test targets at n={n_draws}", file=sys.stderr)
+
+    paths, mathlib_root, universe = _lean_bits(cfg)
+    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+    missing = [n for n in names if n not in contexts]
+    if missing:
+        raise SystemExit(f"{len(missing)} probe target(s) have no Lean context, e.g. {missing[:3]}")
+
+    model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
+                                       device=args.device)
+    arm = str(meta.config_resolved.get("arm", "scmd"))
+    sampler = (ArSampler() if arm == "ar"
+               else ConfidenceSampler(SamplerConfig(steps=int(_gate_thresholds("S17")
+                                                              .get("denoise_steps", 32)))))
+    # `PROBE` is `n = 4` already; `[S16]` pins the same number, so the protocol is `PROBE` with the
+    # pre-registered `n` substituted rather than a fourth protocol nobody declared.
+    protocol = dataclasses.replace(PROBE, n=n_draws, ks=(1,))
+    tok = _tokenizer(spec.tokenizer)
+    harness = EvalHarness(sampler, tokenizer=tok, vocab_size=tok.vocab_size)
+
+    ds = src.base.epoch(0)
+    merged = EvalResult(protocol=protocol)
+    with SessionCycler(paths, rss_gb=args.rss_gb) as cyc:
+        def verify(source: str, spec_: Any) -> Any:
+            cyc.fresh()
+            return lean_verifier(session=cyc.session, cache=cyc.cache, universe=universe)(
+                source, spec_)
+
+        with ema.average_parameters(model):
+            for lo in range(0, len(rows), CHUNK):
+                idx = rows[lo:lo + CHUNK]
+                assembled = [ds[i] for i in idx]
+                batch = _collate(assembled, src.pad_id, args.device)
+                specs = specs_from_assembled(assembled, contexts)
+                res = harness.run(model, batch, specs, verify, protocol=protocol)
+                merged.targets.extend(res.targets)
+                done = len(merged.targets)
+                print(f"  {done}/{len(rows)} targets · pass@1 so far "
+                      f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
+
+    payload = pass1_payload(merged, n_targets=len(rows), split=split, n_draws=n_draws,
+                            repl_rev=repl_revision(paths), names=names,
+                            held_out=False, run_id=args.run)
+    payload["wall_s"] = round(time.time() - t0, 1)
+    payload["n_recycles"] = cyc.n_recycles
+    out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / "pass1.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
+          f"{payload['n_candidates']}) -> {out}", file=sys.stderr)
+    return 0
+
+
+def _collate(assembled: Sequence[Any], pad_id: int, device: str) -> dict[str, Any]:
+    """`Assembled` -> the six keys `encode_batch` needs, on `device`.
+
+    `torch_collate` and never `collate`: it promotes the shard's `int32` ids to `int64`, without
+    which the forward pass runs and the loss dies — GAP-M5-009's actual manifestation.
+    """
+    from scmd.data.dataset import torch_collate
+
+    b = torch_collate(list(assembled), pad_id=pad_id)
+    keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
+            "premise_mask")
+    return {k: b[k].to(device) for k in keep}
+
+
+def _tokenizer(artifact: str) -> Any:
+    from scmd.tok.tokenizer import LeanTokenizer
+
+    return LeanTokenizer.from_artifact(artifact)
+
+
 def cmd_data_path(args: argparse.Namespace) -> int:
     """Where a pass writes. The `Makefile` asks this instead of spelling a directory (WR-21).
 
@@ -378,6 +492,20 @@ def build_parser() -> argparse.ArgumentParser:
     orc.add_argument("--corrupt", action="store_true",
                      help="the negative half: the same proofs made wrong, which must score 0.000")
     orc.set_defaults(func=cmd_oracle)
+
+    p1 = sub.add_parser("s16-pass1",
+                        help="[S16].run.pass1_nonzero: sample a checkpoint, verify in Lean. node1")
+    p1.add_argument("--run", required=True, help="the run id whose newest checkpoint is sampled")
+    p1.add_argument("--config", default="configs/pilot40m.toml",
+                    help="the config the run was launched with — the eval must assemble examples "
+                         "exactly as the training did")
+    p1.add_argument("--names-from", default="",
+                    help="a committed JSON/JSONL of target names; pins the draw (the gold-oracle "
+                         "lesson). Without it the draw is seeded and RECORDED in the output")
+    p1.add_argument("--device", default="cuda")
+    p1.add_argument("--rss-gb", type=float, default=6.0)
+    p1.add_argument("--out", default="", help="where to write pass1.json")
+    p1.set_defaults(func=cmd_s16_pass1)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

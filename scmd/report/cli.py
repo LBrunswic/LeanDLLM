@@ -311,6 +311,31 @@ def cmd_s13_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def _arm_record(cfg: Any, view: Any, run_id: str) -> dict[str, Any]:
+    """`{row, config_resolved}` for one arm — the store's registry row plus the checkpoint's config.
+
+    The checkpoint is where the resolved config actually lives (`CheckpointMeta.config_resolved`),
+    and it is read here rather than in `s16.py` so the row builder stays pure and testable without a
+    `$data_root`. A run with no readable checkpoint contributes `{}` and its fields land in
+    `unchecked` rather than in a clean diff.
+    """
+    row = view.store.run(run_id)
+    out: dict[str, Any] = {"row": {} if row is None else {
+        "corpus_id": row.corpus_id, "tokenizer_id": row.tokenizer_id,
+        "shard_manifest_sha": row.shard_manifest_sha, "arm": row.arm, "config_hash": row.config_hash}}
+    try:
+        from scmd.train import ckpt as ckpt_mod
+        from scmd.train.run import RunPaths
+
+        stem = ckpt_mod.latest_valid(RunPaths(cfg.run_dir(run_id)).ckpt)
+        out["config_resolved"] = {} if stem is None else dict(
+            ckpt_mod.load(stem, map_location="cpu").meta.config_resolved or {})
+    except Exception as exc:                         # a missing checkpoint is a real state, not a bug
+        print(f"  no checkpoint config for {run_id}: {exc}", file=sys.stderr)
+        out["config_resolved"] = {}
+    return out
+
+
 def cmd_s16_gate(args: argparse.Namespace) -> int:
     """`[S16]`'s five rows, read out of the store the smoke runs wrote.
 
@@ -334,13 +359,14 @@ def cmd_s16_gate(args: argparse.Namespace) -> int:
         if args.ar_run:
             # The instruction at `scmd/train/run.py`'s `matched_pair_diff`: "S16 should call it
             # again" — against the two runs that actually happened, not the two config files.
-            from scmd.train.run import RunSpec, matched_pair_diff
+            # NOT `matched_pair_diff` itself: it takes two `RunSpec`s and neither run has one.
+            # `RunRow` stores a `config_hash` and not the config; the resolved view that IS stored
+            # lives in the checkpoint meta and is `TrainConfig`'s. `matched_from_runs` diffs what the
+            # runs recorded and reports which matched fields it could not reach.
+            from scmd.report.s16 import matched_from_runs
 
-            a, b = view.store.run(args.run), view.store.run(args.ar_run)
-            if a is not None and b is not None and a.config_resolved and b.config_resolved:
-                detail["matched_diff"] = matched_pair_diff(
-                    RunSpec.from_resolved(a.config_resolved),
-                    RunSpec.from_resolved(b.config_resolved))
+            detail["matched"] = matched_from_runs(_arm_record(cfg, view, args.run),
+                                                  _arm_record(cfg, view, args.ar_run))
     finally:
         view.close()
 

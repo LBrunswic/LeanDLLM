@@ -200,11 +200,63 @@ def test_the_matched_pair_is_rechecked_against_the_runs_that_happened(gates):
     """`scmd/train/run.py`'s `matched_pair_diff` carries the instruction "S16 should call it again",
     and until this row nothing did. Comparing the two CONFIG FILES proves the files match; comparing
     the two RUNS proves the comparison §9 defends as matched actually was."""
-    assert _by(s16_measurements(_detail(matched_diff={}), _gate(gates)),
+    clean = {"diff": {}, "unchecked": [], "checked": ["seed", "peak_lr"]}
+    assert _by(s16_measurements(_detail(matched=clean), _gate(gates)),
                "run.arms_matched_fields_differ")["verdict"] == "pass"
-    row = _by(s16_measurements(_detail(matched_diff={"peak_lr": (3e-4, 6e-4)}), _gate(gates)),
+    dirty = {"diff": {"peak_lr": [3e-4, 6e-4]}, "unchecked": [], "checked": ["peak_lr"]}
+    row = _by(s16_measurements(_detail(matched=dirty), _gate(gates)),
               "run.arms_matched_fields_differ")
     assert row["verdict"] == "fail" and "peak_lr" in row["source"]
+
+
+def test_the_matched_row_names_the_fields_it_could_not_check(gates):
+    """A clean diff over a SUBSET reads exactly like a clean diff over all of it.
+
+    `matched_pair_diff` takes two `RunSpec`s and neither run has one — `RunRow` stores a
+    `config_hash` and not the config, and the checkpoint's `config_resolved` is `TrainConfig`'s,
+    which is missing seven of the eighteen `MATCHED_FIELDS`. So the row reports its own coverage;
+    without that, "0 fields differ" would be a claim about a comparison nobody made.
+    """
+    m = {"diff": {}, "unchecked": ["compile_model", "flex_cross_attention", "shard"],
+         "checked": ["seed", "peak_lr", "epochs"]}
+    row = _by(s16_measurements(_detail(matched=m), _gate(gates)),
+              "run.arms_matched_fields_differ")
+    assert row["verdict"] == "pass"
+    assert "Checked 3 of 6" in row["source"]
+    for f in m["unchecked"]:
+        assert f in row["source"], f
+
+
+def test_matched_from_runs_diffs_the_recorded_config_and_reports_its_coverage():
+    """The real function, against the shape a checkpoint and a registry row actually carry."""
+    from scmd.report.s16 import matched_from_runs
+    from scmd.train.run import MATCHED_FIELDS
+
+    base = {"seed": 0, "peak_lr": 3e-4, "epochs": 100, "micro_batch": 16, "accum_steps": 4,
+            "warmup_steps": 2000, "clip_norm": 1.0, "weight_decay": 0.1, "ema_decay": 0.999,
+            "floor_lr": 3e-5, "n_examples": 192836}
+    row = {"corpus_id": "c0", "tokenizer_id": "ms16k", "shard_manifest_sha": "s0"}
+
+    same = matched_from_runs({"config_resolved": base, "row": row},
+                             {"config_resolved": dict(base), "row": dict(row)})
+    assert same["diff"] == {}
+    assert set(same["checked"]) == set(base) & set(MATCHED_FIELDS)
+    assert set(same["unchecked"]) == set(MATCHED_FIELDS) - set(base)
+    assert same["unchecked"], "TrainConfig cannot see every matched field; saying so is the point"
+
+    moved = matched_from_runs({"config_resolved": base, "row": row},
+                              {"config_resolved": {**base, "peak_lr": 6e-4}, "row": dict(row)})
+    assert moved["diff"] == {"peak_lr": [3e-4, 6e-4]}
+
+    # A store-level identity difference is caught too — three matched fields are only visible there.
+    corpus = matched_from_runs({"config_resolved": base, "row": row},
+                               {"config_resolved": dict(base), "row": {**row, "corpus_id": "c1"}})
+    assert corpus["diff"] == {"corpus_id": ["c0", "c1"]}
+
+    # A run with no readable checkpoint contributes nothing rather than a spurious clean diff.
+    absent = matched_from_runs({"config_resolved": {}, "row": row},
+                               {"config_resolved": dict(base), "row": dict(row)})
+    assert absent["checked"] == [] and len(absent["unchecked"]) == len(MATCHED_FIELDS)
 
 
 def test_every_row_is_json_serialisable_and_no_key_repeats(gates):

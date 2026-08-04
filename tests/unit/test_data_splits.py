@@ -236,3 +236,63 @@ def test_operators_are_content_and_survive_normalisation():
     assert "≤" in " ".join(le) and "<" in " ".join(lt)
     assert shingles("Alpha (a : T) : a") == shingles("Alpha (z : T) : z"), \
         "binder names still normalise away"
+
+
+# ── reading the splits back: the trainer and the eval probe share ONE definition ─────────────────
+def test_split_indices_is_positional_because_decl_names_repeat():
+    """`decls.txt` has 9 duplicate names over corpus_v2's 192,836 rows, and `write_splits`
+    partitions `set(reader.decls)` — so name -> row is one-to-many.
+
+    A `{name: index}` dict keeps the LAST occurrence and drops the rest, which silently removes rows
+    from the training set and, worse, can put a row on the eval side of a split it was trained on.
+    This is the test that says the implementation scans positions.
+    """
+    from scmd.data.splits import split_indices
+
+    decls = ["A", "dup", "B", "dup", "C", "dup"]
+    assignment = {"A": {"file": "train"}, "B": {"file": "test"}, "C": {"file": "train"},
+                  "dup": {"file": "train"}}
+    train = split_indices(decls, assignment, side="train", splits=("file",))
+    assert train == (0, 1, 3, 4, 5), "every occurrence of a repeated name must be placed"
+    assert split_indices(decls, assignment, side="test", splits=("file",)) == (2,)
+    assert len(train) + 1 == len(decls)
+
+
+def test_the_train_side_is_the_intersection_of_every_split():
+    """R4 scores ONE checkpoint on all three splits, so a row is trainable only if it is train-side
+    in all three. Holding out `file` alone leaves `novel_premises` test rows in training and
+    `[S17]` condition 3 measures nothing."""
+    from scmd.data.splits import SPLIT_NAMES, split_indices
+
+    decls = ["a", "b", "c", "d"]
+    assignment = {
+        "a": {"file": "train", "temporal": "train", "novel_premises": "train"},
+        "b": {"file": "train", "temporal": "train", "novel_premises": "test"},
+        "c": {"file": "test", "temporal": "train", "novel_premises": "train"},
+        "d": {"file": "train", "temporal": "test", "novel_premises": "train"},
+    }
+    assert split_indices(decls, assignment, side="train", splits=SPLIT_NAMES) == (0,)
+    assert split_indices(decls, assignment, side="train", splits=("file",)) == (0, 1, 3)
+    # `test` is per-split, not the complement of the intersection: an eval on `file` wants the rows
+    # `file` calls test, whatever the other two say.
+    assert split_indices(decls, assignment, side="test", splits=("file",)) == (2,)
+
+
+def test_a_declaration_with_no_assignment_is_dropped_rather_than_guessed():
+    """`write_splits` covers the decls that were emitted. A row it does not mention is not silently
+    trainable — a guess here would put an unpartitioned example on both sides of the comparison."""
+    from scmd.data.splits import split_indices
+
+    decls = ["known", "stranger"]
+    assignment = {"known": {"file": "train"}}
+    assert split_indices(decls, assignment, side="train", splits=("file",)) == (0,)
+    assert split_indices(decls, assignment, side="test", splits=("file",)) == ()
+
+
+def test_an_unknown_split_name_is_refused():
+    from scmd.data.splits import SplitError, split_indices
+
+    with pytest.raises(SplitError, match="unknown split"):
+        split_indices(["a"], {"a": {"file": "train"}}, splits=("holdout",))
+    with pytest.raises(SplitError, match="side must be"):
+        split_indices(["a"], {"a": {"file": "train"}}, side="eval", splits=("file",))

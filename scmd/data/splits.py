@@ -343,3 +343,58 @@ def near_duplicate_pairs(split: Split, statements: Mapping[str, str], *, thresho
             if len(res.offenders) < max_offenders:
                 res.offenders.append({"test": d, "train": best, "jaccard": round(best_j, 4)})
     return res
+
+
+# ══ reading the splits back ══════════════════════════════════════════════════════════════════════
+# `write_splits` (`scmd.data.build`) has had no reader since it was written. These are it, and they
+# live here rather than in M5 or M7 because BOTH need them — the trainer to hold the test side out,
+# the eval probe to draw from it — and two readers of one file is how the model ends up training on
+# what it is scored against while both call-sites look correct.
+def load_assignment(shard_dir: str | Path) -> dict[str, dict[str, str]]:
+    """`splits.json`'s `assignment`: declaration -> {split -> "train" | "test"}."""
+    import json
+
+    p = Path(shard_dir) / "splits.json"
+    if not p.exists():
+        raise SplitError(
+            f"no splits.json beside {shard_dir}. It is written by `scmd.data.cli build` next to the "
+            "shard; a shard without one cannot be held out from, and guessing a partition here "
+            "would be a second definition of the thing §7.3 measures.")
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    return dict(doc.get("assignment", {}))
+
+
+def split_indices(decls: Sequence[str], assignment: Mapping[str, Mapping[str, str]], *,
+                  side: str = "train",
+                  splits: Sequence[str] = SPLIT_NAMES) -> tuple[int, ...]:
+    """Shard ROW indices whose declaration is on `side` of EVERY split in `splits`.
+
+    **Positional over `decls`, never through a `{name: index}` dict, and that is not a style
+    preference.** `decls.txt` carries 9 duplicate declaration names over corpus_v2's 192,836 rows —
+    `aux` three times, `SimpleGraph.aux`, `inv_eq_of_mul`, `Fin.instNeZeroHAddNatOfNat`, two
+    `CategoryTheory.Abelian.instIsStableUnder*`, `instCommutativeMax`, `instAssociativeMax` — and
+    `write_splits` partitions `set(reader.decls)`, so the map from name to row is one-to-many. A
+    dict keyed by name silently drops nine rows and attributes them to the wrong side.
+
+    **`side="train"` means train on ALL of them, and that is what R4 needs.** `[S17]` scores one
+    checkpoint on `file`, `temporal` and `novel_premises`, so a row is trainable only if it is
+    train-side in every one. Holding out `file` alone leaves `novel_premises` test rows in the
+    training set and condition 3 goes on measuring nothing. Over corpus_v2 the intersection is
+    168,807 rows — 12.46% held out, not the ~5% any single split suggests.
+
+    `side="test"` is the complement PER SPLIT, not the complement of the intersection: an eval on
+    `file` wants rows that are `file`-test, whatever the other two say.
+    """
+    if side not in ("train", "test"):
+        raise SplitError(f"side must be 'train' or 'test', got {side!r}")
+    unknown = [s for s in splits if s not in SPLIT_NAMES]
+    if unknown:
+        raise SplitError(f"unknown split(s) {unknown}; known: {SPLIT_NAMES}")
+    out = []
+    for i, d in enumerate(decls):
+        a = assignment.get(d)
+        if a is None:
+            continue
+        if all(a.get(s) == side for s in splits):
+            out.append(i)
+    return tuple(out)
