@@ -202,3 +202,67 @@ def test_an_ablation_is_applied_before_assembly_and_never_by_default():
     assert ds().ablation is None
     with pytest.raises(AblationError):
         DepsRemoved()
+
+
+# ── the M2 -> M3 dtype contract, which nothing crossed until S16 ─────────────────────────────────
+def _assembled(decl: str, *, k: int = 3, lt: int = 6, ly: int = 8, lp: int = 5, v: int = 40):
+    from scmd.data.assemble import Assembled
+
+    return Assembled(
+        decl=decl, k=k,
+        target=[7, 8, 9, 10][:lt],
+        # A pointer LABEL at position 2 — `V + slot`. Without one the augmented output space is
+        # never exercised and a broken pointer half passes.
+        proof=[11, 12, v + 1, 13][:ly],
+        premises=[[20 + i, 21 + i] for i in range(k)],
+        names=[f"Mathlib.P{i}" for i in range(k)],
+        slot_names=[f"scmd_p{i}" for i in range(k)],
+        tiers=["random"] * k, slot_of=list(range(k)))
+
+
+def test_torch_collate_hands_torch_the_dtypes_torch_can_compute_with():
+    """`collate` stores ids as `int32`; `F.cross_entropy` has no integer kernel below 64 bits.
+
+    Nothing in the repo tested `torch_collate` at all — `ShardSource` is its only caller and no test
+    runs one, while `scmd.train.run.SyntheticSource` builds torch tensors directly and hands the
+    loop `int64`. So the whole M5 suite exercised a dtype the real corpus never produces, and the
+    real one died 12 steps into a 7.6-hour run with "nll_loss_forward_no_reduce_cuda_kernel_index
+    not implemented for 'Int'". GAP-M5-009 predicted this shape and named the cost: it surfaces at
+    run launch on node1.
+    """
+    torch = pytest.importorskip("torch")
+
+    from scmd.data.dataset import torch_collate
+
+    batch = torch_collate([_assembled("A"), _assembled("B")], pad_id=0)
+    for key in ("target", "proof", "premise", "premise_len", "k"):
+        assert batch[key].dtype == torch.int64, f"{key} is {batch[key].dtype}, not int64"
+    for key in ("target_mask", "proof_mask", "premise_mask"):
+        assert batch[key].dtype == torch.bool, f"{key} is {batch[key].dtype}, not bool"
+    assert batch["decls"] == ["A", "B"], "the non-array field must survive untouched"
+
+
+def test_a_real_collated_batch_reaches_a_loss():
+    """The contract the dtype test above is a proxy for, exercised end to end.
+
+    Embedding lookups accept `int32`, so a forward pass runs and only the LOSS fails — which is
+    precisely why a shape check could not have caught this and why the assertion has to be that a
+    number comes out. `MdlmObjective` is the objective both R4 arms train under.
+    """
+    torch = pytest.importorskip("torch")
+
+    from scmd.data.dataset import torch_collate
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import Scmd, ScmdConfig
+
+    v, k, lt, ly, lp = 40, 3, 6, 8, 5
+    model = Scmd(ScmdConfig(vocab_size=v, d=16, h=2, n_enc=1, n_dec=1, lt=lt, ly=ly, lp=lp,
+                            k_max=k, init_seed=0))
+    batch = torch_collate([_assembled("A", k=k, v=v), _assembled("B", k=k, v=v)],
+                          pad_id=0, lt=lt, ly=ly, lp=lp, k_max=k)
+    terms = MdlmObjective(p_tac=0.0, seed=0)(model, batch)
+    terms.check()
+    assert torch.isfinite(terms.loss_sum)
+    assert terms.n_masked > 0
+    assert terms.ptr_pred_n is not None and terms.ptr_gold_n is not None, \
+        "R9's counts must survive the real collate path too"

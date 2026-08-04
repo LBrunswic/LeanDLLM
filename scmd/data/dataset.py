@@ -233,8 +233,30 @@ def write_golden(path: Any, batch: Mapping[str, Any]) -> Any:
 
 
 def torch_collate(batch: Sequence[Assembled], **kw: Any) -> dict[str, Any]:
-    """`collate` with the arrays handed to torch. Import-local so `scmd.data` stays torch-free."""
+    """`collate` with the arrays handed to torch. Import-local so `scmd.data` stays torch-free.
+
+    **THE ID ARRAYS ARE PROMOTED TO int64 HERE, AND THIS IS THE SEAM WHERE THAT BELONGS.** `collate`
+    stores ids as `int32`, which is the right size for a 192,836 x 64 x 80 premise array and is
+    `scmd.data`'s choice to make. torch is not so free: `F.cross_entropy` has no integer kernel below
+    64 bits and dies with *"nll_loss_forward_no_reduce_cuda_kernel_index not implemented for
+    'Int'"*. Embedding lookups accept `int32`, so a forward pass runs and only the LOSS fails —
+    which is why this survived every unit test: `scmd.train.run.SyntheticSource` builds torch
+    tensors directly and hands the loop `int64`, so the whole M5 suite exercises a dtype the real
+    corpus never produces. GAP-M5-009 predicted exactly this shape ("a wrong keyword, a renamed
+    helper, a missing artifact — but it surfaces at run launch on node1"); found at S16's pre-flight,
+    12 steps into a run whose full length is 7.6 hours.
+
+    Masks stay `bool`. Only the integer arrays move, and `int64` is what every torch op that INDEXES
+    with them requires.
+    """
     import torch
 
     out = collate(batch, **kw)
-    return {k: (torch.from_numpy(v) if hasattr(v, "dtype") else v) for k, v in out.items()}
+
+    def to_torch(v: Any) -> Any:
+        if not hasattr(v, "dtype"):
+            return v
+        t = torch.from_numpy(v)
+        return t.long() if t.dtype in (torch.int8, torch.int16, torch.int32) else t
+
+    return {k: to_torch(v) for k, v in out.items()}
