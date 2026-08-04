@@ -1,0 +1,177 @@
+\section{The Lean corpus and task construction}\label{sec:corpus}
+
+\subsection{From mathlib to dependency-resolved proof pairs}
+
+The raw material is mathlib4 at Lean \code{v4.31.0} (\code{fabf563a}): 8{,}169 \code{.lean} files,
+\meas{\num{94723694}} characters, \meas{\num{248902}} declarations (v2 extraction), of which
+\meas{\num{183524}} are theorem/lemma headers parsed into \meas{\num{182904}} (statement, proof)
+pairs. Extraction runs the Lean REPL with \code{infotree:\,"full"} (the cheaper mode returns
+\emph{zero} declaration roots), unwraps nested \code{set\_option\,\dots\,in} declarations
+(5.2\% of headers would otherwise be lost), and recovers \code{private} declarations, which are
+legitimate targets but never premises.
+
+Dependencies are resolved per theorem by the elaborator, giving each target its source-level
+premise set: mean $|deps|$ \meas{2.5955}, $K{=}64$ coverage \meas{0.99985}, zero local hypotheses
+in any \code{deps} set, and a gold-proof verification oracle of \meas{1.000} over 200 targets. A
+canonicalisation pass rewrites automation-implicit citations into explicit ones
+(\num{10846} attempts, yield \meas{0.8649}, \num{23663} premises made explicit), reducing the
+zero-dependency bucket from 0.2918 to \meas{0.0480} on the attempted population --- the mechanism
+behind those zero-dep proofs being one \code{simp} token away from 97{,}393 default-simp-set
+lemmas is measured, not assumed.
+
+\subsection{Tokenizer}
+
+Two byte-pair vocabularies are committed, \code{ms32k} and \code{ms16k} (main and pilot tiers),
+with a layout codec that makes whitespace lossless: a newline-plus-indent token family and
+Metaspace for interior spaces, both occurring zero times in mathlib itself. Round-trip is exact:
+\meas{408/408} holdout files and \meas{\num{393857}/\num{393857}} corpus texts recovered,
+\meas{0} \code{<unk>}. Compression is \meas{4.0888} (ms32k) and \meas{3.8206} (ms16k) characters
+per token against the legacy artifact's 4.8094 --- the legacy tokenizer recovered \meas{0} of 408
+files, a defect kept pinned by a negative test. Tactic-boundary alignment (needed by
+\cref{sec:objective}'s span masking) reaches \meas{0.9967} after deliberately spending 3.40\% of
+the token budget isolating pre-token-final \code{)}, \code{;}, \code{⟩}; pointer labels are built
+by cutting the codec string at the premise occurrence and encoding the pieces, which makes the
+gold-label render exact by construction (\meas{1.0} over the \num{135672} blocks that carry a
+premise).
+
+\subsection{The training instance}\label{sec:corpus-instance}
+
+One instance is a triple:
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+component & length & content & corruption \\
+\midrule
+\textsc{target} & $L_t = 128$ & the statement to prove & never masked \\
+\textsc{base} & $K = 64$ slots $\times$ $L_p = 80$ & premise statements, randomised names & never masked \\
+proof $y$ & $L_y = 384$ & Lean proof source + \code{<eos>}/\code{<pad>} tail & diffusion target \\
+\bottomrule
+\end{tabular}
+\end{center}
+The encoder therefore sees $128 + 64 \times 80 = \num{5248}$ tokens per example; the decoder 384.
+$L_t$ and $L_y$ come from measured percentiles ($p99 = 89$ and $p99 = 336$; the proof tail
+excluded by $L_y{=}384$ is \meas{0.69\%} at ms16k, re-confirmed on shipped artifacts at S5).
+Slot \emph{names} are randomised Lean-conventional identifiers: statement names must not be
+memorisable, only tactic names are, which turns the whitepaper's \code{opaque\_names} ablation
+into the training default and closes the name-memorisation channel by construction
+(\cref{sec:eval}). The name generator is bound to match the \emph{cited}-premise suffix
+distribution (7.35\% suffixed), the surviving constraint of the withdrawn near-miss tier, whose
+mutant names ended 82.9\% suffixed --- an 11$\times$ tell reachable without reading a type.
+
+\subsection{How \texorpdfstring{$L_p = 80$}{Lp = 80} was decided}\label{sec:corpus-lp}
+
+$L_p$ is the most-corrected constant in the project (32 at S0, 64 at S6, 80 at S8b) and its
+history is the clearest illustration of the pre-registration discipline. A truncation budget
+cannot be sized from a mean: at $L_p{=}32$, 39\% of distinct premises were type-truncated, and the
+whitepaper's own claim is that the only route to the right slot is through the type. S8b measured
+the population the corpus actually ships --- S2's \textsc{source} renderings joined with S7b's
+defeq-verified bank where S2 has no record, randomised slot name charged at $\mathrm{NAME}_{L_p} = 8$
+--- over \meas{\num{110116}} of the \num{110181} cited premises:
+
+\begin{table}[htbp]
+\centering\small
+\caption{Fraction of cited premises fitting in $L_p$ (mixed population, ms16k; measured at S8b).}
+\label{tab:lp-ladder}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+$L_p$ & 32 & 40 & 48 & 56 & \textbf{64} & \textbf{80} & 96 & 112 & 128 \\
+\midrule
+distinct premises & .512 & .687 & .794 & .858 & \textbf{.899} & \textbf{.944} & .964 & .976 & .983 \\
+weighted by citation & .652 & .798 & .872 & .913 & .941 & .967 & .981 & .987 & .992 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gate \gategate{S8b} pre-registered the \emph{rule} --- take the smallest rung of the ladder
+clearing \code{premise\_under\_lp\_frac\_min} $= 0.90$ --- before the measurement. $L_p{=}64$
+came in at 0.8994, a miss by 0.0006, ``exactly the shape that invites rounding''; because the rule
+was registered rather than the value, the next rung was taken mechanically: $L_p = 80$ at 0.9439.
+The cost was accepted with it: encoder length went $2{,}176 \to 4{,}224 \to \num{5248}$
+tokens/example, and every throughput figure measured at the old geometries is marked superseded
+(\cref{sec:arch-throughput}). The hypothesis-style rendering that clears its own gate only at
+$L_p{=}128$ (8{,}320-token encoder) is scoped to the \emph{finetuning} surface, not pretraining.
+
+\subsection{Distractors, and why every slot is true}\label{sec:corpus-distractors}
+
+Non-gold slots are drawn from three tiers, following the hard-negative construction lineage of
+\textcite{karpukhin2020dpr}: \code{random} (uniform over the premise universe), \code{sibling}
+(same file / same namespace), and \code{retrieval-hard} --- top-scoring \emph{non}-dependencies
+under BM25 \parencite{robertson2009bm25} over statement text. The BM25 parameterisation is itself
+a measured artifact: the $k_1$/$b$ sweep has no interior optimum on this corpus (Lean has no
+stopwords, no synonyms, no rhetorical repetition, so term-frequency saturation is simply wrong),
+mean rank of true dependencies improves monotonically to the no-saturation limit, and the shipped
+$k_1{=}20, b{=}1$ is the flattest point of a plateau (\gapid{GAP-M2-002}, report-only; the
+2009 ITP filter MePo \parencite{meng2009relevance} has no $k_1$ at all, corroborating the shape).
+Two properties worth carrying: the head and tail of the ranking \emph{disagree} (recall@10 peaks
+at $k_1{=}3$), and the gold$\leftrightarrow$hard gap is \emph{negative}
+(\meas{$-21.82$} at the shipped setting) --- hard negatives are lexically closer to the target
+than the gold premises are, so the tier is not filterable by lexical score, the good direction for
+risk R2.
+
+A fourth ``tier'' is a transformation, not a distractor: \code{paraphrase} presents the gold
+premise restated in a \emph{provably-equivalent} form, in place of the original --- one slot, one
+right answer, because pretraining assumes a unique preferred solution. It replaces a fully built,
+measured, and then \emph{withdrawn} \code{near-miss} tier (mutating a premise into a false one;
+\num{128911} verified mutants over 69.7 REPL-hours). The withdrawal reasons escalate: deployment
+has no false premises, so a false distractor trains a shortcut deployment never offers; a false
+statement has no slot semantics; and under a hypothesis-style substrate a false premise lets the
+model derive \code{False}, close any goal, and score on verified pass@1 without selecting
+anything --- corrupting R4 itself. \textcite{wu2025alchemy} is the same mutation run with the
+\emph{inverse} filter (keep the mutants that remain provable), and
+\textcite{xin2024deepseekprover}'s hypothesis-rejection check (prove \code{False} from a slot's
+own binders) is retained as the guard against any future operator reintroducing the failure.
+Every \textsc{base} slot in the shipped corpus is a true statement.
+
+The tier mixture anneals over training from $(0.70, 0.25, 0.05)$ to $(0.10, 0.25, 0.65)$
+(random, sibling, retrieval-hard), with the paraphrase rate a separate knob annealed from 0 to a
+cap bounded by measured certificate coverage (risk R14). Distractor draws are resampled
+\emph{every epoch}, so the theorem repeats across epochs but the instance does not --- a fact that
+returns in \cref{sec:gaps-data} because the repetition-tolerance literature fitted verbatim
+repetition.
+
+\subsection{The shipped corpus}\label{sec:corpus-shipped}
+
+\code{corpus\_v2}: \meas{\num{192836}} examples (\code{corpus\_id 9831f3a0501bc66a}), sufficiency
+1.0, zero premise leakage on all three splits, near-duplicate rate \meas{0.002648},
+\code{novel\_premises} fraction \meas{0.049998}. It contains \num{32182} more examples than
+\code{corpus\_v1} because the \gapid{GAP-M2-001} join landed: \num{9263} of the \num{9328} cited
+premises that source extraction could never see (auto-generated projections, recursors,
+\code{to\_additive} derivations) were rendered by the S7b bank with defeq-verified types
+(\meas{0.9930}), recovering \num{34836} of the \num{34978} dropped blocks; 65 cited premises
+still have no usable rendering in either source and their blocks stay dropped. A
+position-impossible dependency filter removes \num{1095} examples whose ``dependencies'' are
+self-citations or below-target citations. Splits are threefold and all reported: file/namespace
+(whole files, 5\% $=$ 408 files, byte-identical to the tokenizer split by construction), temporal
+(theorems added after a fixed mathlib date), and LeanDojo-style \code{novel\_premises}
+\parencite{yang2023leandojo} --- the sharpest split for a pointer-head model, since its failure
+mode is exactly memorised premise$\leftrightarrow$goal associations.
+
+\subsection{Two red rows, deferred deliberately}\label{sec:corpus-open}
+
+S8b is committed \textcolor{red}{RED} on two assembly gates, and the plan routes both to P4's
+entry rather than resolving them by moving a bar. \gapid{GAP-M2-011}: the drawn-$K$ frequency
+deviation has a closed form, $\mathbb{E}[\mathrm{maxdev}] = P(|gold| > 8)/4$, which predicts the
+measured 0.012705 to within $10^{-4}$; the pre-registered 0.0041 bound would require
+$P(|gold|{>}8) < 0.0164$ against a measured 0.050452 --- \emph{the bound was never satisfiable},
+and S8's earlier pass was the pre-join tail, not the gate working. \gapid{GAP-M2-012}: the
+\code{sibling} pool is $O(1)$ in $K$ (same file/namespace) while the mixture is specified as a
+fraction of $K$ --- a specification question, not a fact about mathlib; measured sibling supply
+ceilings sit at 0.20--0.23 against a 0.25 endpoint. The pre-registered options (gate the drawn
+distribution and report the realised one; derive the bound from the measured raise rate; re-weight
+the mixture \emph{pre-registered in advance}) are on file in \code{plan/P4-model/objective.md}.
+
+\begin{litverdict}{corpus and task construction (\cref{sec:gaps-data}, \cnum{C-16})}
+\textbf{Confirms:} training \emph{with} distractors flattens the quality-vs-item-count
+degradation that retrieval-augmented models show at eval \parencite{jin2025longcontextrag}; a
+plausible-but-irrelevant clause is genuinely costly (up to 65\% elsewhere,
+\cite{mirzadeh2025gsmsymbolic}), so the distractor curriculum is aimed at a real failure;
+premise-order sensitivity of standard LMs (over 30\% loss, \cite{chen2024premiseorder}) motivates
+the structural invariance of \cref{sec:arch}. \textbf{Challenges:} top-scoring BM25
+non-dependencies are not reliably non-premises (\cite{qu2021rocketqa}: 70\% of top-ranked
+unlabelled passages were positives), and the tier now fills $\sim$two-thirds of endpoint slots
+--- deferred to S16, sampled per $k_1$; $K$ is never free even with position and distraction
+controlled \parencite{levy2024sametask}; and truncating over-length premises is the
+hallucination-correlated direction \parencite{ding2024truncations}, which is what the 0.90
+under-$L_p$ gate exists to bound.
+\end{litverdict}

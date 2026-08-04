@@ -1,0 +1,65 @@
+\section{Per-hyperparameter provenance}\label{app:provenance}
+
+Every row of the training recipe (\cref{tab:recipe}) and the load-bearing architecture choices,
+each with its literature verdict. \emph{Verdicts}: \textbf{supported} (independent evidence for
+the value as set); \textbf{contested} (credible evidence both ways --- see the cited C-row);
+\textbf{contradicted} (the weight of evidence is against the value as set);
+\textbf{inconsistent} (the value conflicts with another line of the same recipe);
+\textbf{untested} (no source bears on it at SCMD's regime).
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\textwidth}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.0cm}p{7.4cm}@{}}
+\caption{Provenance of each design value.}\label{tab:provenance}\\
+\toprule
+parameter & value & verdict & basis \\
+\midrule
+\endfirsthead
+\multicolumn{4}{@{}l}{\emph{\dots continued}}\\
+\toprule
+parameter & value & verdict & basis \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+optimizer & AdamW, fused & supported & the field default at this scale \parencite{loshchilov2019adamw,wen2025optimizers}; Muon's gains straddle SCMD's tied-head boundary awkwardly \parencite{liu2025muon} \\
+$\beta_1$ & 0.9 & supported & unchallenged in every source \\
+$\beta_2$ & 0.95 & inconsistent & implies warmup $\approx$40 \parencite{ma2021warmup}; 21--43$\times$ shorter token-memory than the recipe it came from \parencite{marek2025smallbatch}; validated as-is only by \textcite{wortsman2023proxies} (\cnum{C-11}) $\to$ \hyperref[find:f5]{F-5} \\
+$\epsilon$ & $10^{-8}$ & supported & matches the proxy-study defaults \parencite{wortsman2023proxies}; rankings are tuning-protocol-dominated anyway \parencite{choi2019comparisons} \\
+weight decay & 0.1, both arms & contradicted & flips R4's sign when tuned per arm \parencite{xu2026dataconstrained}; ``fails to prevent overfitting'' at 120 epochs \parencite{gao2025whatmakes}; optimum $\sim$30$\times$ larger in SCMD's regime \parencite{kim2026infinitecompute}; defended only as an EMA timescale under D2Z \parencite{bergsma2025d2z} and under repetition \parencite{ni2025quokka} (\cnum{C-6}) $\to$ \hyperref[find:f1]{F-1} \\
+wd coupling & PyTorch coupled & inconsistent & coupled decay anneals to $\sim$0 exactly where its role should peak \parencite{wortsman2023proxies,bergsma2025d2z} (\cnum{C-7}) $\to$ \hyperref[find:f8]{F-8} \\
+wd exemptions & none on norm/bias/emb & supported & ``standard practice'' \parencite{bergsma2025d2z} \\
+peak LR & $6\mathrm{e}{-4}$ / $3\mathrm{e}{-4}$ & untested & closed-form optima exist but are AR-fitted \parencite{li2025steplaw}; transfer needs $\mu$P or D2Z \parencite{yang2022mutransfer,lingle2024mutransfer,bergsma2025d2z}; infinite-compute optimum is $5\times$ higher \parencite{kim2026infinitecompute} \\
+schedule & cosine $\to 3\mathrm{e}{-5}$ & contradicted & third of five measured; gap widens at SCMD's step count and batch \parencite{bergsma2025d2z}; WSD preferred by the closest-regime run \parencite{chen2026augmentation,hagele2024cooldown} (\cnum{C-8}) $\to$ \hyperref[find:f7]{F-7} \\
+final LR & $3\mathrm{e}{-5}$; ratios differ by tier & contested & loss improves toward zero, downstream can worsen \parencite{hagele2024cooldown}; the 1/20-vs-1/10 tier split has no recorded reason \\
+warmup & 2{,}000 steps & inconsistent & five incompatible answers spanning 40--75k (\cnum{C-10}; \cite{ma2021warmup,chen2026augmentation,wortsman2023proxies,bergsma2025d2z,zhang2024criticalbatch}); consistent with $\beta_2 \approx 0.999$, not 0.95 $\to$ \hyperref[find:f5]{F-5} \\
+grad clip & 1.0, logged pre-clip & supported & matches the proxy-study default \parencite{wortsman2023proxies}; pre-clip logging is R8's detector by construction \parencite{takase2025spike} \\
+micro-batch $\times$ accum & $32{\times}2$ / $16{\times}4$ & contested & recommended against on one device/one replica \parencite{marek2025smallbatch}; but VRAM now binds (\gategate{S9} deviation) and the accumulation loop is the free $B_{\mathrm{simple}}$ estimator \parencite{mccandlish2018noisescale} \\
+effective batch & 64 examples & supported & $B \ll B_{\mathrm{noise}}$ near-certain \parencite{mccandlish2018noisescale}; $\sim$9$\times$ under fitted CBS, and CBS transfers across the tier step \parencite{zhang2024criticalbatch} \\
+dropout, encoder & 0.0 & contradicted & the sign of dropout flips under repetition ($-0.9 \to +1.2$; optimum 0.2--0.3) in a T5 encoder-decoder \parencite{xue2023repeat}; counterweight: per-epoch resampling is unmeasured augmentation (risk~j) \\
+dropout, decoder & 0.1 & contested & bottom of the repeated-data range \parencite{xue2023repeat}; MLP dropout 0.1--0.3 ``very significant'' on the AR side \parencite{gao2025whatmakes}; NaN cell with wd \parencite{xue2023repeat} $\to$ \hyperref[find:f1]{F-1} \\
+EMA & 0.999, evaluated & contested & $\sim$16$\times$ short at batch 64 and shorter than the epoch period \parencite{busbridge2023scaleema}; inside the optimal-window band of \textcite{hagele2024cooldown} (\cnum{C-9}) $\to$ \hyperref[find:f6]{F-6} \\
+precision & bf16 $+$ fp32 masters & supported & \parencite{micikevicius2018mixed,zamirai2021bfloat16,kumar2024precision}; fp64 EMA shadow stricter than required \\
+epochs & 100, both arms & contradicted & $\sim$3$\times$ under the diffusion optimum \parencite{ni2025quokka}, $\sim$6$\times$ over the AR one \parencite{kim2026infinitecompute,chen2026augmentation} (\cnum{C-4}/\cnum{C-5}) $\to$ \hyperref[find:f2]{F-2} \\
+$t$-sampling & i.i.d.\ $U(0.001, 0.999)$ & contradicted & Pareto-worst unbiased sampler \parencite{jia2025stablemdm}; MDLM itself stratifies \parencite{kingma2021vdm,sahoo2024mdlm}; floor contested from both sides \parencite{ye2024dinoiser,nie2026illada} $\to$ \hyperref[find:f15]{F-15} \\
+schedule $\alpha_t = 1 - t$ & linear & supported & evaluation-invariant \parencite{shi2024md4}; strongest and most stable in the DLM law's own sweep \parencite{ni2025quokka}; properly named the mutual-information schedule \parencite{austin2021d3pm} \\
+loss weight & $1/t$, masked positions & supported & exact NELBO under the linear schedule \parencite{sahoo2024mdlm}; contested as a \emph{training} weight \parencite{shi2025reweighted,piskorz2026masks} --- kept, with the reweighting question left to evidence at pilot scale \\
+$p_{\mathrm{tac}}$ & 0.5 tactic-span masking & untested & rests on one stability report \parencite{leang2026pythagoras}; no DLM source supports coarser-than-token masking \parencite{chao2025mdmprime}; spans absent from shipped shards (\gapid{GAP-M5-007}) \\
+conditioning & \textsc{target}/\textsc{base} never masked & contested & precedented \parencite{nie2025smdm,leang2026pythagoras} but forfeits CFG and prompt-denoising for one flag \parencite{fujinuma2026infilling} $\to$ \hyperref[find:f14]{F-14} \\
+denoise steps & 32 eval / 64 final & supported & inside the measured accuracy-plateau range for confidence decoding \parencite{nie2025llada,wu2025fastdllm}; entropy-bounded early stopping is a known 5$\times$ NFE lever \parencite{benhamu2025ebsampler} \\
+confidence decoding & top-$k$ per step & contested & dependency-safe under uniform-mask training \parencite{kim2026confidenceshortcut}; the transmission mechanism for pad collapse \parencite{kim2025rainbowpadding} (\cnum{C-14}) $\to$ \hyperref[find:f13]{F-13}; collapses diversity at high $k$ \parencite{olausson2026twotemperatures} \\
+repair & $\le 4$ re-mask rounds & supported & locality gated exactly; preservation-bias probe pre-built \parencite{yu2026revise,wang2025remdm} \\
+$K$ & 64 & supported & coverage 0.99985; item-count cost bounded by distractor training \parencite{jin2025longcontextrag,levy2024sametask} \\
+$L_p$ & 80 & supported & pre-registered rule on the measured mixed population (\cref{sec:corpus-lp}) \\
+$L_t$, $L_y$ & 128, 384 & supported & measured percentiles; tail re-confirmed at S5 \\
+vocab & 16{,}384 / 32{,}768 & supported & measured wash against 65k; pointer head removes the rare-name pressure \\
+tying & vocab head $\leftrightarrow$ embedding & contested & untying is $+0.4$ average via \emph{shape} decoupling, which the tie forbids \parencite{chung2021rethinking,batley2026leviathan}; embedding scale factor unrecorded --- one of two stability conditions \parencite{takase2025spike} \\
+positional & learned absolute, per stack & contradicted & worst-of-six on invariance \parencite{ruoss2023randomized}; worst-converging at 125M \parencite{haviv2022nopos}; matters most at 50\% masking \parencite{lasri2022wordorder}; nulls come from saturated tasks (\cnum{C-13}; \cite{kazemnejad2023nope}) $\to$ \hyperref[find:f12]{F-12} \\
+norm & LayerNorm, pre-norm & supported & five nulls vs RMSNorm \parencite{zhang2019rmsnorm,warner2024modernbert,narang2021modifications}; pre-norm's gradient argument \parencite{xiong2020onlayernorm}; known magnitude mismatch has cheap fixes if R8 fires \parencite{shleifer2021normformer,kim2025perilin} \\
+MLP & $4\times d$, GELU & contested & GLU variants win small but consistently \parencite{shazeer2020glu,portes2023mosaicbert}; squared-ReLU free \parencite{so2021primer}; ModernBERT reaches depth by \emph{narrowing} FFN to $1.5\times d$ \parencite{warner2024modernbert} $\to$ feeds \hyperref[find:f9]{F-9}'s re-matching \\
+depth & 4$+$6 / 6$+$8 layers & contested & five fits say deeper (\cnum{C-1}); the one matched-objective ablation is flat \parencite{narang2021modifications} $\to$ \hyperref[find:f9]{F-9} \\
+pointer init & default bilinear & contradicted & $50\times$ logit-scale ratio at every width \parencite{stollenwerk2026oec}; calibration exists, analytic init should be default $\to$ \hyperref[find:f11]{F-11} \\
+timestep input & unspecified & inconsistent & the spec is silent; redundancy proven \parencite{ou2024radd,zheng2024timeagnostic}, counter-example recorded \parencite{he2023diffusionbert}; the module breaks parameter matching \parencite{vicentino2026controlled} $\to$ \hyperref[find:f15]{F-15} \\
+seeds & unspecified & inconsistent & no training seed appears anywhere in \S8/\S9; single-seed comparisons measure artifacts \parencite{sellam2022multiberts,picard2021seed} $\to$ \hyperref[find:f3]{F-3} \\
+\end{longtable}
+\endgroup

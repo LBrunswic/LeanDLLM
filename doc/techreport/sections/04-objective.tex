@@ -1,0 +1,119 @@
+\section{Diffusion objective and sampling}\label{sec:objective}
+
+\subsection{Forward process and conditioning}
+
+SCMD adopts absorbing-state (masked) diffusion in the MDLM parameterisation
+\parencite{sahoo2024mdlm}, whose lineage runs through D3PM \parencite{austin2021d3pm}. Per
+training example: sample $t \sim U(0.001, 0.999)$, then mask each \emph{proof} token
+independently with probability $t$. \textsc{target} and \textsc{base} are never corrupted --- they
+are clean conditioning, as in Pythagoras-Prover's fixed input block
+\parencite{leang2026pythagoras}; the noise mask is supported only on the decoder's $L_y = 384$
+proof positions. This purity is a deliberate choice with a measured cost in the literature
+(\cref{sec:gaps-objective}): a never-masked condition is also a condition the model cannot
+denoise, complete, or be guided against \parencite{fujinuma2026infilling,nie2025smdm}.
+
+\subsection{The loss, and the one thing SCMD must check that MDLM does not}
+
+The continuous-time NELBO reduces to weighted cross-entropy on masked positions, over the joint
+$[\,\text{vocab};\text{pointer}\,]$ space:
+\begin{equation}
+\mathcal{L} \;=\; \mathbb{E}_{t}\,\mathbb{E}_{q}\Big[\tfrac{1}{t}
+\textstyle\sum_{i\,:\,y_t^i = \texttt{<mask>}} -\log p_\theta\big(y_0^i \,\big|\, y_t,
+\textsc{target}, \textsc{base}\big)\Big].
+\end{equation}
+Where the gold token is a premise reference, the gold label is the \emph{pointer slot}, not the
+name's text tokens. The $1/t$ weight is not a heuristic: MDLM's continuous-time bound carries
+weight $\alpha'_t / (1 - \alpha_t)$, and under the linear schedule $\alpha_t = 1 - t$ this is
+exactly $1/t$. The derivation is transcribed in the whitepaper; what SCMD adds is a re-check of
+the SUBS parameterisation's two assumptions over the \emph{augmented} output space --- zero
+probability on \code{<mask>} including from pointer slots, and carry-over unmasking that never
+revises --- both committed as S10 tests rather than prose. The S10 emission measures the
+implemented loss against a hand-written closed form at relative error \meas{0.001041}
+(gate $\leq 0.02$), and the one-batch overfit probe converges to \meas{0.0036}
+(gate $\leq 0.05$) --- the loss is wired to the parameters it claims to train.
+
+\subsection{Tactic-granular masking}\label{sec:objective-ptac}
+
+With probability $p_{\mathrm{tac}} = 0.5$ an example is masked at \emph{tactic} granularity:
+whole Lean tactics are masked as units, spans taken from the REPL's syntax tree, never regex.
+The justification is Pythagoras-Prover's stability finding, quoted in the whitepaper: ``a whole
+tactic is therefore either masked in full or kept intact; partial masking inside a tactic does
+not occur'' \parencite{leang2026pythagoras} --- a strict generalisation of token masking. The
+gate is absolute: \code{tactic\_atomic\_frac} $= 1.0$, measured \meas{1.0} at S10. Two honest
+caveats travel with this. First, the S5 tokenizer work is what makes the gate reachable at all
+--- without isolating pre-token-final closers, span alignment was 0.9609 against the required
+0.995; the shipped 0.9967 costs 3.40\% of the token budget. Second, the shipped
+\code{corpus\_v2} shards do not yet carry tactic spans, so span masking is implemented and gated
+but cannot be switched on against the shipped corpus until a span-bearing rebuild lands
+(\gapid{GAP-M5-007}) --- pilot runs before that rebuild train with token masking only,
+$p_{\mathrm{tac}}$ effectively 0.
+
+\subsection{Length handling}
+
+$L_y = 384$ is fixed, with a learned \code{<eos>} and a \code{<pad>} tail; the excluded proof
+tail is \meas{0.69\%} at ms16k, so the risk of the fixed budget stands down at the pilot (R6).
+The scale-up path for long proofs is block diffusion --- blocks of 64, autoregressive across
+blocks \parencite{arriola2025blockdiffusion} --- and the whitepaper prices it honestly: BD3-LM's
+central finding is high gradient variance requiring data-driven noise schedules, and blockwise AR
+factorisation reintroduces left-to-right dependence across blocks, partially surrendering the
+bidirectional-repair property C3 rests on.
+
+\subsection{Sampling}\label{sec:objective-sampling}
+
+Generation runs 32 (eval) or 64 (final) denoising steps with confidence-ordered unmasking ---
+top-$k$ most-confident positions finalised per step, equivalently LLaDA's low-confidence
+remasking \parencite{nie2025llada}; Fast-dLLM \parencite{wu2025fastdllm} is the named reference
+for making it cheap. As specified the sampler is the remasking-\emph{disabled} special case of
+the path-planning family \parencite{peng2025pathplanning,wang2025remdm}; the only remasking in
+the spec is verifier-guided (below). The known hazard is \code{<pad>}: a fixed $L_y$ with a
+learned tail is exactly the configuration where confidence schedules truncate early
+(risk R10) --- and the strongest measurement of that failure mode, together with the finding
+that SCMD's currently specified mitigation overshoots, is deferred to
+\cref{sec:gaps-objective}. The sampler is exonerated on a different axis: under uniform random
+masking at training time, confidence decoding does \emph{not} learn to violate dependency order
+at SCMD's scale \parencite{kim2026confidenceshortcut}.
+
+\subsection{Verifier-guided repair (C3, operationally)}\label{sec:objective-repair}
+
+Sample a candidate proof; verify. On failure, Lean returns an error \emph{position}; map it to
+the enclosing tactic span, re-mask exactly that span, and re-denoise conditioned on the surviving
+proof and the error message, up to $r = 4$ rounds. Same forward process, no second model ---
+where Diffusion-Proof needed a 7B corrector and Baldur a separately fine-tuned repair model
+\parencite{wang2026diffusionproof,first2023baldur}, the claim here is the absence of a second
+model and the locality of the edit. Locality is gated exactly:
+\code{repair\_locality\_exact} $= 1.0$, measured \meas{1.0} at S10, with rounds capped at 4. The
+verifier enters through an injected protocol (\code{VerifyFn}, \code{scmd/model/repair.py:108})
+so the model package never imports the Lean layer. One bounded risk is pre-instrumented rather
+than assumed away: \emph{preservation bias} --- a masked diffusion model handed back its own
+output tends to reproduce its own incorrect tokens \parencite{yu2026revise} --- would appear as
+a flat repair-yield curve across rounds, and the probe for it ships in
+\code{scmd/model/sample.py} (S10's surface) so it is measured before S15 interprets repair
+yield.
+
+\subsection{What the specification does not say}
+
+\S6 of the whitepaper specifies no timestep-embedding mechanism and no self-conditioning; the
+model is written as $p_\theta(y_0^i \mid y_t, \textsc{target}, \textsc{base})$ with $t$ entering
+only the loss weight. The literature now bears on both omissions in both directions ---
+time-conditioning is provably redundant for masked diffusion \parencite{ou2024radd,
+zheng2024timeagnostic} yet a from-scratch absorbing model \emph{without} it degraded badly once
+\parencite{he2023diffusionbert}, and self-conditioning is worth large generative-perplexity
+margins that are invisible to likelihood \parencite{chen2023analogbits,cardei2026selfcond}.
+Position taken in \cref{sec:gaps-objective}.
+
+\begin{litverdict}{objective and sampler (\cref{sec:gaps-objective}, \cnum{C-3}, \cnum{C-12}, \cnum{C-14}, \cnum{C-16})}
+\textbf{Confirms:} the linear schedule is a safe default --- the NELBO is schedule-invariant at
+evaluation \parencite{shi2024md4,kingma2021vdm}, and absorbing-state beats uniform noise at
+small scale (\cnum{C-3}; \cite{ni2025quokka}); the $1/t$ weight is the exact continuous-time
+NELBO under it \parencite{sahoo2024mdlm}; confidence decoding is safe on dependency ordering
+provided training masking stays uniform \parencite{kim2026confidenceshortcut}.
+\textbf{Challenges:} i.i.d.\ $t \sim U(0.001,0.999)$ is the Pareto-worst unbiased time sampler
+--- MDLM itself uses a low-discrepancy stratification SCMD dropped \parencite{jia2025stablemdm,
+kingma2021vdm}; no published diffusion-LM result supports coarser-than-token masking, so
+$p_{\mathrm{tac}}$ rests on one paper's stability report \parencite{chao2025mdmprime,
+leang2026pythagoras}; the $1/t$ weight is contested as a training weight
+\parencite{shi2025reweighted} and implicated in MDLM locality bias \parencite{piskorz2026masks};
+clean conditioning forfeits capabilities that cost one training-time flag
+\parencite{fujinuma2026infilling,nie2025smdm}; and the \code{<pad>} pathology is measured to be
+worse than R10 states, with R10's own mitigation rejected \parencite{kim2025rainbowpadding}.
+\end{litverdict}

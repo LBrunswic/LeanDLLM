@@ -1,0 +1,263 @@
+{
+  "_pinned": {
+    "host": "node1",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "compute_capability": "8.9",
+    "driver": "610.43.02",
+    "vbios": "95.02.18.80.95",
+    "torch": "2.10.0+cu128",
+    "cuda": "12.8",
+    "python": "3.13.14",
+    "taken_utc": "2026-08-03 (E), 2026-08-04 (A-D, F)"
+  },
+  "_note": "Replies behind references/gpu/. A-D and F RE-TAKEN 2026-08-04T08:24Z on a card the tool attested idle (foreign_compute_apps empty); the 2026-08-03 A-D draw is kept as the *-CONTAMINATED entries. It is superseded because its _hosts block carries NO idle attestation (unlike E's), it is stamped 79 s before the contaminated E attempt, and every SDPA timing in it is ~2.2x slow while its two `math` rows read null -- memory pressure, not a capability. Two independent clean draws agree to 0.3% on every SDPA row. EVERY RATIO SURVIVED: D-mask-cost.speedup 23.577 -> 23.700. E-thermal-sustain-CONTAMINATED is the 16:46-16:51Z attempt kept deliberately: it is the evidence for sustained.md section 3, not a measurement of the card.",
+  "probes": {
+    "A-device-properties": {
+      "name": "NVIDIA GeForce RTX 4090",
+      "compute_capability": "8.9",
+      "sm_count": 128,
+      "total_memory_bytes": 25280839680,
+      "total_memory_gb_decimal": 25.281,
+      "total_memory_gib": 23.545,
+      "l2_cache_bytes": 75497472,
+      "l2_cache_mib": 72.0,
+      "regs_per_sm": 65536,
+      "shared_mem_per_sm_bytes": 102400,
+      "shared_mem_per_block_optin_bytes": 101376,
+      "max_threads_per_sm": 1536,
+      "warp_size": 32,
+      "sm_clock_khz": 2565000,
+      "mem_clock_khz": 10501000,
+      "mem_bus_width_bits": 384,
+      "theoretical_bandwidth_gb_s": 1008.1,
+      "driver": "610.43.02",
+      "power_limit_w": "450.00",
+      "vbios": "95.02.18.80.95"
+    },
+    "A-occupancy-ceiling": {
+      "max_threads_per_sm": 1536,
+      "max_warps_per_sm": 48,
+      "a100_max_threads_per_sm": 2048,
+      "ratio_vs_a100": 0.75,
+      "regs_per_thread_at_full_occupancy": 42,
+      "resident_threads_whole_gpu": 196608
+    },
+    "B-gemm-peaks": {
+      "bf16_tflops": 164.23,
+      "fp16_tflops": 163.38,
+      "tf32_tflops": 86.62,
+      "fp32_tflops": 56.42,
+      "fp16_over_bf16": 0.9948,
+      "bf16_over_tf32": 1.8961,
+      "tf32_over_fp32": 1.5352,
+      "bf16_over_fp32": 2.9109,
+      "shape": 8192
+    },
+    "B-gemm-size-curve": {
+      "bf16_tflops_by_n": {
+        "512": 38.6,
+        "1024": 115.94,
+        "2048": 143.56,
+        "4096": 146.11,
+        "8192": 163.87,
+        "16384": 159.99
+      }
+    },
+    "B-alignment": {
+      "bf16_tflops_by_inner_dim": {
+        "80": 71.39,
+        "81": 55.88,
+        "96": 83.23,
+        "127": 83.22,
+        "128": 119.86
+      },
+      "lp": 80,
+      "lp_mod_8": 0
+    },
+    "C-hbm-bandwidth": {
+      "achieved_gb_s": 919.2,
+      "theoretical_gb_s": 1008.1,
+      "efficiency": 0.9119,
+      "working_set_mib": 1024.0
+    },
+    "C-l2-cliff": {
+      "gb_s_by_total_working_set_mib": {
+        "8": 2295.5,
+        "16": 3009.0,
+        "32": 3557.5,
+        "48": 3781.7,
+        "64": 3863.2,
+        "72": 2557.8,
+        "96": 923.5,
+        "128": 878.5,
+        "256": 920.6,
+        "1024": 919.4
+      },
+      "l2_mib": 72.0
+    },
+    "D-sdpa-backends": {
+      "ms_by_shape_and_backend": {
+        "encoder_slot_reshaped_B32K64_Lp80": {
+          "flash": 0.7381,
+          "mem_eff": 0.7248,
+          "math": 9.4452
+        },
+        "decoder_self_B32_Ly384": {
+          "flash": 0.0666,
+          "mem_eff": 0.0811,
+          "math": 1.8547
+        },
+        "cross_B32_Ly384_to_5120": {
+          "flash": 0.82,
+          "mem_eff": 1.0056,
+          "math": 23.2292
+        }
+      },
+      "dtype": "bfloat16",
+      "head_dim": 64
+    },
+    "D-mask-cost": {
+      "reshaped_flash_ms": 0.2002,
+      "flat_masked_mem_eff_ms": 4.7458,
+      "speedup": 23.7,
+      "mask_bytes_mib": 200.0,
+      "ideal_ratio_dense_over_blockdiag": 64,
+      "batch": 8,
+      "k": 64,
+      "lp": 80
+    },
+    "D-sdpa-backends-CONTAMINATED": {
+      "ms_by_shape_and_backend": {
+        "encoder_slot_reshaped_B32K64_Lp80": {
+          "flash": 1.605,
+          "mem_eff": 1.6033,
+          "math": null
+        },
+        "decoder_self_B32_Ly384": {
+          "flash": 0.1432,
+          "mem_eff": 0.2375,
+          "math": 4.1
+        },
+        "cross_B32_Ly384_to_5120": {
+          "flash": 1.8497,
+          "mem_eff": 2.2829,
+          "math": null
+        }
+      },
+      "dtype": "bfloat16",
+      "head_dim": 64
+    },
+    "D-mask-cost-CONTAMINATED": {
+      "reshaped_flash_ms": 0.4347,
+      "flat_masked_mem_eff_ms": 10.2494,
+      "speedup": 23.577,
+      "mask_bytes_mib": 200.0,
+      "ideal_ratio_dense_over_blockdiag": 64,
+      "batch": 8,
+      "k": 64,
+      "lp": 80
+    },
+    "E-thermal-sustain": {
+      "duration_s": 420,
+      "n_samples": 2575,
+      "tflops_median_first_10s": 160.68,
+      "tflops_median_last_60s": 152.74,
+      "sustained_over_burst": 0.9506,
+      "power_w_median_first_10s": 419.88,
+      "power_w_median_last_60s": 398.51,
+      "tflops_min": 74.18,
+      "tflops_max": 166.24,
+      "contention_suspected": false,
+      "foreign_compute_apps_at_end": []
+    },
+    "E-thermal-sustain-CONTAMINATED": {
+      "duration_s": 300,
+      "tflops_first": 58.58,
+      "tflops_last": 155.5,
+      "sustained_over_burst": 2.6545,
+      "tflops_min": 58.58,
+      "tflops_max": 160.65
+    },
+    "F-fp16-accumulate": {
+      "available": true,
+      "fp16_accum_False": 160.55,
+      "fp16_accum_True": 258.02,
+      "bf16_fp32accum_tflops": 161.57,
+      "speedup_from_fp16_accum": 1.6071,
+      "vendor_dense_fp16_fp16accum_tflops": 330.3,
+      "vendor_dense_fp16_fp32accum_tflops": 165.15
+    },
+    "F-fp8-scaled-mm": {
+      "available": true,
+      "fp8_tflops_fast_accum_False": 326.65,
+      "fp8_tflops_fast_accum_True": 294.99,
+      "bf16_tflops": 163.52,
+      "fp8_over_bf16": 1.9976,
+      "vendor_dense_fp8_tflops": 660.6,
+      "vendor_sparse_fp8_tflops": 1321.2,
+      "shape": 8192
+    },
+    "F-l2-persistence": {
+      "l2_total_bytes": 75497472,
+      "libcudart": "libcudart.so.12",
+      "persisting_l2_max_bytes": 51904512,
+      "access_policy_max_window_bytes": 134213632,
+      "persisting_frac_of_l2": 0.6875
+    }
+  },
+  "_hosts": {
+    "E": {
+      "host": "node1",
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vram_gb_decimal": 25.281,
+      "driver": "610.43.02",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "python": "3.13.14",
+      "utc": "2026-08-03T16:56:35Z",
+      "foreign_compute_apps": []
+    },
+    "E-contaminated": {
+      "host": "node1",
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vram_gb_decimal": 25.281,
+      "driver": "610.43.02",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "python": "3.13.14",
+      "utc": "2026-08-03T16:46:19Z"
+    },
+    "A-D-contaminated": {
+      "host": "node1",
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vram_gb_decimal": 25.281,
+      "driver": "610.43.02",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "python": "3.13.14",
+      "utc": "2026-08-03T16:45:00Z"
+    },
+    "A-D": {
+      "host": "node1",
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vram_gb_decimal": 25.281,
+      "driver": "610.43.02",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "python": "3.13.14",
+      "utc": "2026-08-04T08:25:33Z",
+      "foreign_compute_apps": []
+    },
+    "F": {
+      "host": "node1",
+      "gpu": "NVIDIA GeForce RTX 4090",
+      "vram_gb_decimal": 25.281,
+      "driver": "610.43.02",
+      "torch": "2.10.0+cu128",
+      "cuda": "12.8",
+      "python": "3.13.14",
+      "utc": "2026-08-04T08:25:33Z",
+      "foreign_compute_apps": []
+    }
+  }
+}

@@ -1,0 +1,114 @@
+\section{Training recipe and infrastructure}\label{sec:training}
+
+\subsection{The recipe}\label{sec:training-recipe}
+
+\Cref{tab:recipe} transcribes the full recipe --- whitepaper \S8.1/\S8.2 as implemented in
+\code{scmd/train/\allowbreak loop.py}. Values are design choices unless tagged; the provenance of every row
+against the literature is Appendix~\ref{app:provenance}.
+
+\begin{table}[htbp]
+\centering\small
+\begin{threeparttable}
+\caption{Training recipe, both tiers. One column where the tiers agree.}\label{tab:recipe}
+\begin{tabular}{@{}lll@{}}
+\toprule
+& pilot-40M & main-150M \\
+\midrule
+optimizer & \multicolumn{2}{l}{AdamW (fused), $\beta = (0.9, 0.95)$, $\epsilon = 10^{-8}$, wd $= 0.1$} \\
+wd exemptions & \multicolumn{2}{l}{none on LayerNorm, bias, embeddings --- pinned as a disclosed deviation\tnote{a}} \\
+peak LR & $6 \times 10^{-4}$ & $3 \times 10^{-4}$ \\
+schedule & \multicolumn{2}{l}{cosine to $3 \times 10^{-5}$ floor; step-indexed closed form, no stateful scheduler} \\
+warmup & \multicolumn{2}{l}{2{,}000 optimizer steps, linear $(s{+}1)/2000$} \\
+grad clip & \multicolumn{2}{l}{1.0, on unscaled grads after accumulation; \emph{logged} norm is pre-clip} \\
+micro-batch $\times$ accum & $32 \times 2$ & $16 \times 4$ as configured\tnote{d} \\
+effective batch & \multicolumn{2}{l}{64 examples} \\
+dropout & \multicolumn{2}{l}{0.0 encoder / 0.1 decoder} \\
+EMA & \multicolumn{2}{l}{0.999, updated once per optimizer step; \emph{evaluate the EMA weights}} \\
+precision & \multicolumn{2}{l}{bf16 autocast, fp32 master weights; EMA shadow in float64\tnote{b}} \\
+epochs & \multicolumn{2}{l}{100 (the C2 repetition budget)} \\
+steps/epoch & \multicolumn{2}{l}{\derived{2848} on the superseded 182{,}250-example basis; 3{,}014 against \code{corpus\_v2}\tnote{c}} \\
+diffusion & \multicolumn{2}{l}{$t \sim U(0.001, 0.999)$, linear schedule, $1/t$ weight, $p_{\mathrm{tac}} = 0.5$} \\
+sampling & \multicolumn{2}{l}{32 steps (eval) / 64 (final), confidence-ordered; 4 repair rounds} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] \S8.1 does not state the exemption; \code{loop.py:211} pins it by module type and tensor
+  rank (never name matching) and records it as a deviation from the paper.
+\item[b] A measured decision: the fp32-vs-fp64 shadow error table lives in \code{ema.py}, at a
+  cost of 16 $\to$ 20 bytes/param.
+\item[c] \gapid{GAP-M5-001}: \code{gates.toml} still pins $2848/\num{284800}$ derived from the v1
+  parse count; the shipped corpus gives $\lceil \num{192836}/64 \rceil = 3014$ and \num{301400}
+  ($+5.83\%$ wall-clock). The ledger routes the re-pin to the commit that takes S11 --- the
+  constants sit side by side in \code{loop.py:160} and the decision is explicitly the
+  maintainer's.
+\item[d] The S9 re-measure at $L_p = 80$ found main-150M no longer fits at micro-batch 16 --- it
+  was measured at 8 (\cref{tab:repin}), so reaching the 64-example effective batch needs
+  $8 \times 8$ there; the re-derivation is \gapid{GAP-M5-006} and the config deliberately
+  refuses to predict it.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Correctness guarantees, gated}\label{sec:training-guarantees}
+
+P5's property statement is that a 100-epoch run is \emph{resumable and honest}, and each clause
+is a measured gate rather than a convention (\gategate{S11}, \gategate{S12}, all green):
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{Bitwise resume across a process boundary.} Train 40 steps; train 20, checkpoint,
+  restart in a \emph{new process}, train 20 more: parameters must satisfy \code{torch.equal},
+  not \code{allclose}. Measured \meas{exact}. The checkpoint format is tensors-only
+  (\code{weights\_only=True}) plus a sidecar meta file carrying RNG state and a
+  \code{sampler\_index\_sha256} --- ``the single most consequential field in the file'' --- with
+  an atomic write sequence that fsyncs both the file and its directory.
+\item \textbf{Accumulation correct under unequal masked-token counts.} A \code{loss/accum\_steps}
+  implementation passes the equal-count test and silently reweights the corpus under $1/t$
+  weighting; the gate uses \emph{unequal} counts and bounds relative $\ell_2$ at $10^{-5}$ in
+  fp32, measured \meas{$9.2 \times 10^{-8}$}.
+\item \textbf{EMA against a closed form.} $d^n t_0 + (1 - d^n) t$ in float64, gate $10^{-6}$,
+  measured \meas{$2.1 \times 10^{-15}$}; the trainer cross-checks update count against step.
+\item \textbf{Crash-safe metrics.} Append-only JSONL is the record; SQLite (WAL) is a rebuildable
+  index. Write overhead measured \meas{0.02\%} against a 0.5\% gate; queries \meas{0.012\,ms}
+  against 50\,ms over a 3M-row store. \code{loss\_by\_t} is stored in ten $t$-buckets --- R8's
+  only early detector --- and the logged gradient norm is gated to be \emph{pre-clip}, because a
+  post-clip norm is capped at 1.0 by construction and would make R8's kill criterion
+  undetectable.
+\item \textbf{The comparison is pre-registered in the store itself.} A \code{comparison} table
+  row carries the R4 decision rule with a \code{declared\_at} timestamp and a rule hash; the API
+  refuses to declare against a run that already finished and refuses to re-declare with a changed
+  rule; \code{inconclusive} is a first-class verdict beside \code{a\_wins}/\code{b\_wins}.
+\end{itemize}
+
+\subsection{Operations on \code{node1}}
+
+The runs live on a single machine (i9-14900K, 94\,GB, one RTX~4090; \meas{161.4}\,TFLOPS bf16 at
+spec). The environment is a conda env pinned by the project (a venv does not own its Python; a
+2026-07-30 system update proved it), with \code{PYTHONNOUSERSITE=1} mandatory. Supervision is
+\code{systemd --user} with CPU pinning via \code{taskset}: trainer on cores 0--3, loader 4--11,
+index builder 12--15, and a REPL pool on 16--31 under \code{MemoryHigh=32G} --- the split that
+lets Track~B's Lean work coexist with a multi-day GPU run. A \code{flock}-based GPU lease with an
+intruder watch keeps the card single-tenant. Every \code{measure}-tier run attests host and the
+sha256 of every artifact it read, and the commit hook refuses a \code{Host:} trailer that does not
+match the machine that ran the tests. Not yet exercised: \code{ShardSource.from\_host} --- the
+only path that feeds \code{corpus\_v2} to the trainer --- has never run end-to-end
+(\gapid{GAP-M5-009}), and S11's \code{gpu24} tier attestation is still outstanding
+(\gapid{GAP-M5-004}); both are P5-entry items, and the micro-batch re-derivation forced by the
+21.95\,GB pilot peak (\gapid{GAP-M5-006}) sits beside them.
+
+\begin{litverdict}{training recipe (\cref{sec:gaps-optim}, \cnum{C-6}--\cnum{C-12})}
+\textbf{Confirms:} grad clip 1.0, bf16 autocast with fp32 masters, and the no-decay-on-norms
+exemption are the standard, well-supported configuration
+\parencite{wortsman2023proxies,micikevicius2018mixed,zamirai2021bfloat16,kumar2024precision};
+effective batch 64 is defensible --- almost certainly below the gradient-noise scale
+\parencite{mccandlish2018noisescale}, with fitted critical batch size transferring pilot$\to$main
+essentially unchanged \parencite{zhang2024criticalbatch}. \textbf{Challenges:} the recipe is
+internally inconsistent in three places --- warmup 2{,}000 implies $\beta_2 \approx 0.999$ while
+the spec says 0.95 (a 50$\times$ disagreement, \cnum{C-10}/\cnum{C-11};
+\cite{ma2021warmup,marek2025smallbatch}); EMA 0.999 at batch 64 is $\sim$16$\times$ shorter than
+the same decay at the batch it was quoted for, and shorter than one epoch's distractor-resampling
+period (\cnum{C-9}; \cite{busbridge2023scaleema}); and wd $= 0.1$ under PyTorch's coupled AdamW
+decays with the LR to $\sim$0 exactly where its role should peak (\cnum{C-6}/\cnum{C-7};
+\cite{wortsman2023proxies,bergsma2025d2z}). The cosine-to-floor schedule is the measured
+third-best of five, with the gap widening at exactly SCMD's step count and batch size
+\parencite{bergsma2025d2z,hagele2024cooldown}.
+\end{litverdict}

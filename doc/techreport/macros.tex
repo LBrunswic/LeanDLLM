@@ -1,0 +1,33 @@
+% Status tags, mirroring the repo's own convention (whitepaper.md preamble):
+% [m] measured on this repo's corpus or on node1; [d] derived, derivation shown;
+% PENDING = awaits a measurement at a named stage; superseded figures keep their
+% value struck through with a pointer to the superseding figure.
+\newcommand{\meas}[1]{#1\textsuperscript{\,\textcolor{measgreen}{[m]}}}
+\newcommand{\derived}[1]{#1\textsuperscript{\,\textcolor{derivblue}{[d]}}}
+\newcommand{\pend}{\textcolor{pendamber}{\textsc{pending}}}
+\newcommand{\pendat}[1]{\textcolor{pendamber}{\textsc{pending} (#1)}}
+\newcommand{\superseded}[2]{\textcolor{gray}{\sout{#1}}\,{\footnotesize$\to$\,#2}}
+
+% Cross-reference helpers.
+\newcommand{\gategate}[1]{\texttt{[#1]}}                       % a gates.toml block
+% \textsc is pointless on all-caps+digit labels and requests the missing T1/lmr/bx/sc shape
+% inside bold box titles, so both label macros set their text plain.
+\newcommand{\cnum}[1]{\hyperref[app:contradictions]{#1}}       % contradiction ledger row
+\newcommand{\wrfind}[1]{#1}                                     % a WORK_REVIEW finding
+\newcommand{\gapid}[1]{\texttt{#1}}                             % a gap-ledger id
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\shortcite}[1]{\textcite{#1}}
+
+% Literature-verdict box, closing each design section.
+\newtcolorbox{litverdict}[1]{%
+  breakable,enhanced,colback=boxgrey,colframe=boxframe,
+  boxrule=0.4pt,arc=1.5pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\small,title={Literature verdict --- #1},
+  coltitle=black,colbacktitle=boxgrey!60!white,attach boxed title to top left={yshift=-2mm,xshift=4mm},
+  boxed title style={boxrule=0.4pt,arc=1pt}}
+
+% Working-rule box (WR-20 framing).
+\newtcolorbox{wrbox}[1]{%
+  breakable,enhanced,colback=white,colframe=wrframe,
+  boxrule=0.6pt,arc=1.5pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\small,title={#1},coltitle=white,colbacktitle=wrframe}

@@ -1,0 +1,177 @@
+\section{Architecture}\label{sec:arch}
+
+\subsection{Shape}
+
+SCMD is an encoder-decoder with two output heads:
+
+\begin{center}\small
+\begin{tabular}{@{}l@{\;\;}l@{}}
+\textsc{target}, \textsc{base} $\beta_1 \dots \beta_K$
+  & $\xrightarrow{\;\text{shared bidir.\ encoder, per statement}\;}$ memory \\[3pt]
+$y_t$ (masked proof)
+  & $\xrightarrow{\;\text{bidir.\ decoder, cross-attending memory}\;}$
+    $[\,\text{vocab head } V \;;\; \text{pointer head } K\,]$ \\
+\end{tabular}
+\end{center}
+
+Every statement --- the target and each of the $K$ premises --- passes through the \emph{same}
+encoder stack \emph{independently}; their final states are concatenated into a memory of
+$L_t + K \cdot L_p = \num{5248}$ positions that the decoder cross-attends. Both stacks are
+bidirectional; there is no causal mask anywhere in the diffusion model, and the matched AR
+baseline of \cref{sec:eval} is obtained by flipping exactly one configuration field
+(\code{ScmdConfig.matched\_ar()} $=$ \code{replace(self, causal=True)},
+\code{scmd/model/scmd.py:157}), which is what makes the two arms architecturally comparable.
+
+\subsection{Permutation invariance by construction}\label{sec:arch-invariance}
+
+No premise is encoded in the context of another: there is no cross-premise attention and no
+premise-index positional embedding. In the implementation the property falls out of a reshape
+rather than a symmetrisation: premises are folded into the batch axis, $(B, K, L_p) \to
+(B \cdot K, L_p)$, and run through the shared stack (\code{scmd/model/encoder.py:152}) --- order
+cannot enter because no premise's computation ever sees another premise's index. Cross-attention
+over the concatenated states is then permutation-equivariant over keys, so the decoder's output
+is \emph{exactly} invariant to reordering \textsc{base}. The lineage is Deep Sets
+\parencite{zaheer2017deepsets} for the framing and the Set Transformer's attention route
+\parencite{lee2019settransformer} for the mechanism; the motivation is measured elsewhere ---
+LLMs lose over 30\% to premise permutation alone \parencite{chen2024premiseorder}, and standard
+positional treatments of multi-item contexts carry strong position biases
+\parencite{liu2024lostinmiddle,wu2025positionbias}.
+
+The claim is gated, not asserted: \gategate{S9} requires relative error under permutation below
+$10^{-12}$ in fp64 (measured \meas{$2.5 \times 10^{-16}$}) and $10^{-5}$ in fp32 (measured
+$\sim\!5 \times 10^{-7}$ on \code{node1}; the laptop measurement sits at $1.081 \times 10^{-5}$,
+a host sensitivity recorded as \gapid{GAP-M3-002}). In bf16 the elementwise form cannot carry the
+claim ($\sim\!5 \times 10^{-3}$); the operational form --- joint argmax agreement under
+permutation --- is gated at exactly $1.0$ and is the one \emph{red} row of S9: the main tier
+measured \meas{0.9955} on both hosts (\gapid{GAP-M3-003}, argued to be an untrained-init tie
+artifact; the resolution belongs to P4, not to this report).
+
+The cost is stated with the design: two premises useful only \emph{composed} cannot be
+represented jointly at encode time --- all composition must happen in decoder cross-attention.
+The named fallback if this bites is an ISAB-style encoder with a few inducing points
+\parencite{lee2019settransformer}, at the price of exact invariance becoming approximate
+(\cnum{C-15}).
+
+The affordability arithmetic that justifies $K{=}64$: encoding \textsc{base} as one flat sequence
+costs $(L_t + K L_p)^2$ attention pair-ops per layer; as $K$ independent slots it costs
+$K \cdot L_p^2$. At the shipped $L_p = 80$ that is
+$\derived{5248^2 \approx 27.5\mathrm{M}}$ versus $\derived{64 \times 80^2 \approx 0.41\mathrm{M}}$
+--- a $\sim$67$\times$ ratio, form unchanged from the whitepaper's $L_p{=}32$ and $L_p{=}128$
+evaluations of the same expression. Cross-attention from the short decoder stays linear in $K$.
+
+\subsection{The pointer head}\label{sec:arch-pointer}
+
+At every decoder position the output distribution is a \emph{single softmax over the
+concatenation} $[\,\text{vocab logits } (V) \;;\; \text{pointer logits } (K)\,]$. Pointer logits
+are bilinear against a pooled per-premise encoder state,
+$\langle W_q h_t,\, W_k\,\mathrm{pool}(\beta_i)\rangle / \sqrt{d}$, with absent slots masked to
+$-\infty$ (\code{scmd/model/heads.py}). Emitting \code{<ptr:i>} splices premise $i$'s (randomised)
+name into the proof and generation continues, so \code{<ptr:17>.mp h} renders as a normal Lean
+term. The \code{<ptr:*}\code{>} symbols live in the output space only --- a measured property of both
+committed tokenizers, not a convention.
+
+Three properties motivate the head: a premise never needs to be in-vocabulary, so unseen lemmas
+and user-local \code{have}s are usable without retraining; pointer logits depend only on the
+\emph{encoded statement}, and with slot names randomised (\cref{sec:corpus-instance}) the correct
+emission is a semantic match on a type, not a lexical copy; and the output space is literally
+``select and arrange over the presented set'' --- claim C1 made mechanical. The single-softmax
+form has a nine-year precedent in CopyNet \parencite{gu2016copying}; what has no precedent is
+\emph{parallel} pointer emission mixed with vocab tokens under a $1/t$-weighted masked objective
+--- every published copy mechanism is autoregressive, one pointer per step
+\parencite{vinyals2015pointer,see2017pointergen,merity2017pointersentinel}. That untested surface
+is risk R9, and \gategate{S9} pre-registers an init-time band for it: pointer mass within
+$[0.5, 2.0] \times K/(V{+}K)$ and pointer argmax rate within $[2\times10^{-4}, 0.30]$, with a
+calibration routine (\code{\_calibrate\_pointer}) that solves the scale-and-balance problem
+against both bands at initialisation. Two structural constraints are enforced on every forward
+pass rather than assumed: no position may assign probability to \code{<mask>} over the augmented
+space (\code{logits[MASK\_ID]} $= -\infty$), and carry-over unmasking never revises an already
+unmasked position --- both are S10 test criteria, required by the SUBS parameterisation the
+objective inherits (\cref{sec:objective}).
+
+\subsection{Geometries}\label{sec:arch-geom}
+
+\begin{table}[htbp]
+\centering\small
+\begin{threeparttable}
+\caption{Model tiers. Parameter counts are measured and not $L_p$-dependent.}\label{tab:tiers}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+tier & $d$ & heads & $n_{\mathrm{enc}}$ & $n_{\mathrm{dec}}$ & vocab & params \\
+\midrule
+pilot & 512 & 8 & 4 & 6 & \num{16384} & \meas{47.0\,M}\tnote{a} \\
+main & 768 & 12 & 6 & 8 & \num{32768} & \meas{144.8\,M} \\
+stretch & 1024 & 16 & 8 & 14 & \num{32768} & \meas{371.8\,M} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] The S9 emission measures 47.2156\,M / 145.3532\,M against pinned 47.0/144.8 with
+  tolerance 1.5\,M --- the delta is the pointer head's $d^2$ input projection, explained in the
+  gate's own comment.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Common to all tiers: head dimension 64; MLP $4\times d$ with GELU; pre-norm LayerNorm; learned
+absolute positional embeddings in \emph{separate} encoder/decoder tables, with no cross-premise
+positions; the output vocab head tied to the token embedding (the pointer head is separate --- the
+origin of R9's scale question); dropout 0.0 encoder / 0.1 decoder. The 32{,}768 vocabulary is a
+measured wash against 65k ($+5.4\%$ compression for $+25$\,M embedding parameters and double the
+output-head FLOPs), revisit at $\geq$400\,M.
+
+\subsection{Measured cost at the shipped geometry}\label{sec:arch-throughput}
+
+Every throughput and VRAM figure in the whitepaper's \S5.4 table was measured at $L_p{=}32$
+(encoder 2{,}176) and is superseded; the S9 entry re-pin re-measured the four binding numbers on
+\code{node1} at $L_p{=}80$ as a disclosed DEVIATION block, old and new values both visible
+(\code{config/gates.toml} \gategate{S9}):
+
+\begin{table}[htbp]
+\centering\small
+\caption{S9 re-pin, \code{node1}, forward+backward+fused AdamW \meas{(2026-08-03)}.}
+\label{tab:repin}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+key & \textcolor{gray}{$L_p{=}32$ (superseded)} & $L_p{=}80$ \\
+\midrule
+pilot ms/step (micro-batch 32) & 135.7 & \meas{341.916} \\
+main ms/step (micro-batch 16 $\to$ 8) & 181.1 & \meas{221.936} \\
+pilot peak VRAM & 11.7\,GB & \meas{21.946\,GB} \\
+main peak VRAM & 13.8\,GB & \meas{13.509\,GB} \\
+\bottomrule
+\end{tabular}
+\smallskip
+
+\noindent\footnotesize main-150M no longer fits at micro-batch 16 at this geometry --- the
+measurement takes the largest of $(32, 16, 8, \dots)$ that fits, which is now 8. Its lower peak
+VRAM is the same card holding half the work per step, not headroom; \S8.1's 64-example effective
+batch needs twice the accumulation on this tier (\gapid{GAP-M5-006}).\normalsize
+\end{table}
+
+Three consequences are recorded in the deviation block as findings, not bookkeeping:
+(1)~the pilot runs 41.9 epochs/day over \code{corpus\_v2} at batch 32, so 100 epochs is
+\textbf{2.39 days}, not the superseded 21.5-hour headline; main-150M is 16.2 epochs/day, 6.2
+days. (2)~\emph{VRAM is now binding}: the pilot peaks at 21.95 of 24\,GB, the whitepaper's
+``VRAM --- not binding'' is false at this geometry, and the micro-batch is the knob that must
+move, re-derived at S11 rather than assumed (\gapid{GAP-M5-006}). (3)~\emph{the two R4 arms
+cannot share the card}: the paired comparison runs sequentially, $\sim$4.8 days for both.
+The decoder cross-attention is implemented today as dense SDPA over the full 5{,}248-key memory
+with a boolean \code{mem\_mask} (\code{scmd/model/layers.py:237}); the encoder self-attention
+already uses the $(B \cdot K, L_p)$ fold. What that asymmetry costs, and the one 64\%-lever
+available at sampling time, is the subject of \cref{sec:gaps-arch}.
+
+\begin{litverdict}{architecture (\cref{sec:gaps-arch}, \cnum{C-1}, \cnum{C-13}, \cnum{C-15})}
+\textbf{Confirms:} the $(B \cdot K, L_p)$ fold is exactly the shape the attention-kernel
+literature recommends over an itemized boolean mask \parencite{dong2024flexattention}; the
+set-conditioned encoder is Fusion-in-Decoder's architecture with a diffusion decoder
+\parencite{izacard2021fid}; LayerNorm-vs-RMSNorm is settled as a wash at this scale
+\parencite{zhang2019rmsnorm,warner2024modernbert,narang2021modifications}; the single-softmax
+copy head has the CopyNet precedent \parencite{gu2016copying}. \textbf{Challenges:} five
+independent fits say a 149\,M model at $d{=}768$ wants $\sim$20+ layers, not 14
+(\cnum{C-1}; \cite{warner2024modernbert,liu2024mobilellm,tay2022scale}), against one flat
+matched-objective ablation \parencite{narang2021modifications}; the decoder-side cross-attention
+is 29\% of forward FLOPs and 95\% of sampling cost at this shape, with layer-sparse
+cross-attention a measured 64\% lever \parencite{dejong2023fido}; a standard-init bilinear
+pointer scorer produces logits $\sim$50$\times$ the vocab head's at step~0 at every width
+\parencite{stollenwerk2026oec}; and learned absolute positions are the worst-performing option
+measured on permutation-invariant tasks (\cnum{C-13}; \cite{ruoss2023randomized,haviv2022nopos,ke2021tupe}).
+\end{litverdict}

@@ -1,0 +1,418 @@
+\section{Gap analysis: what the literature changes, and what it confirms}\label{sec:gaps}
+
+This section answers the two questions directly: \emph{are we missing something}, and \emph{can
+the design be improved}. Findings are numbered F-1\dots F-15, ordered by decision surface and,
+within each surface, by stakes. Each ends with a concrete proposal, its cost, and the artifact it
+touches; \cref{sec:recs} collects them in one table. Contradictory evidence is never silently
+resolved --- every tension carries its ledger number (Appendix~\ref{app:contradictions}).
+
+\subsection{What the literature confirms}\label{sec:gaps-confirms}
+
+Not everything surveyed is a correction; the following choices came back \emph{supported}, and
+re-deriving them at P4 would be wasted work:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{LayerNorm over RMSNorm}: five independent null results at or near this scale;
+  ModernBERT chose LayerNorm for kernel availability \parencite{warner2024modernbert,
+  zhang2019rmsnorm,narang2021modifications}.
+\item \textbf{The $(B \cdot K, L_p)$ encoder fold} is exactly the itemized-mask-free shape the
+  kernel literature prescribes \parencite{dong2024flexattention,krell2022packing} --- already
+  implemented (\code{encoder.py:152}).
+\item \textbf{Grad clip 1.0, bf16 autocast + fp32 masters, no decay on norms/bias/embeddings}:
+  standard and repeatedly validated \parencite{wortsman2023proxies,micikevicius2018mixed,
+  zamirai2021bfloat16,kumar2024precision}; the fp64 EMA shadow is stricter than anything the
+  literature demands.
+\item \textbf{Linear schedule, absorbing state, $1/t$ weight}: schedule choice is
+  evaluation-invariant \parencite{shi2024md4,kingma2021vdm}; absorbing beats uniform at small
+  scale (\cnum{C-3}; \cite{ni2025quokka}, with \cite{vonruette2026dlmscaling} dissenting only
+  outside SCMD's regime); the weight is the exact NELBO under the linear schedule
+  \parencite{sahoo2024mdlm}.
+\item \textbf{Confidence-ordered decoding} does not learn dependency-order violations when
+  training masking is uniform \parencite{kim2026confidenceshortcut} --- the hazard it does carry
+  is padding, F-13.
+\item \textbf{Effective batch 64} is below the gradient-noise scale with near-certainty
+  \parencite{mccandlish2018noisescale}, and critical batch size transfers pilot$\to$main
+  essentially unchanged (exponent 0.087, \cite{zhang2024criticalbatch}).
+\item \textbf{Clean conditioning and the matched-arm construction} follow the strongest published
+  MDM scaling work \parencite{nie2025smdm}, which uses exactly SCMD's architectural match (no
+  causal mask in the one flag, same tokenizer both arms).
+\item \textbf{$K{=}64$ with distractor training}: training on the perturbed distribution is the
+  regime where item count degrades least \parencite{jin2025longcontextrag,
+  cuconasu2024powerofnoise}.
+\end{itemize}
+
+\subsection{R4 comparison validity}\label{sec:gaps-r4}
+
+The four findings here outrank everything else in this report: they concern whether the kill
+gate measures the architecture or an artifact. All four fixes are pre-registrable now because
+S16/S17 have not run.
+
+\phantomsection\label{find:f1}
+\paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide
+R4's sign.}
+\textcite{xu2026dataconstrained}, at 140M/257M/664M on 100--400M unique tokens, reproduces the
+published diffusion-beats-AR result at $\mathrm{wd} = 0.1$ (diffusion ahead by 0.28 nats) and
+\emph{reverses} it by tuning the AR arm's weight decay alone (AR ahead by 0.06): ``the
+previously reported AR--dLLM gap is largely explained by insufficient AR regularization.''
+\textcite{gao2025whatmakes}, at 0.6B over 120 epochs --- the closest epoch count in the
+literature to SCMD's 100 --- gives the concrete prescription: on a multi-epoch AR arm,
+$\mathrm{wd} = 0.1$ ``fails to prevent overfitting'', the working range is $0.3$--$0.5$ with MLP
+dropout $0.1$--$0.3$. \textcite{kim2026infinitecompute} (fixed small corpus, compute free ---
+SCMD's exact regime) finds optimal wd $30\times$ larger than 0.1 and insists the value must be
+\emph{tuned}, not copied. SCMD's \S8.1 fixes $\mathrm{wd} = 0.1$ \emph{identically for both
+arms} --- exactly the confound configuration. Two counterweights keep this from being a simple
+edit: \textcite{ni2025quokka} finds weight decay worth keeping under heavy repetition on the
+\emph{diffusion} side, and \textcite{xue2023repeat} reports a NaN when dropout and weight decay
+combine in a T5 encoder-decoder on repeated data --- so the AR arm's regularisation needs its own
+search \emph{with instrumented stability}, not a copied cell. This is open finding
+\wrfind{WR-51} in the project's own review.
+\textbf{Proposal} (amendment to un-run S16/S17): pre-register per-arm regularisation --- a small
+smoke-tier grid over the AR arm's $\{$wd, MLP dropout$\}$ with the diffusion arm's kept as
+specified; record the grid and selection rule in \gategate{S16} \emph{before} any 100-epoch run;
+add \textcite{wortsman2023proxies}'s two instability precursors (max attention logit, $\log Z$)
+to the store so the NaN cell is detected, not discovered. Cost: a handful of 20-epoch smoke runs.
+
+\phantomsection\label{find:f2}
+\paragraph{F-2 --- The two arms' optimal epoch counts differ by an order of magnitude, and the
+sign of the comparison crosses during training.}
+AR optima in this regime: 8--16 epochs, \emph{falling} with model size
+\parencite{kim2026infinitecompute}; the closest published run to SCMD's (150M, 100 epochs, fixed
+corpus) has its unaugmented AR baseline bottoming at epoch 16 and degrading monotonically after
+\parencite{chen2026augmentation}; the only head-to-head at SCMD's scale has AR overfitting at
+step 14k while the MDLM is still improving at 20k \parencite{vicentino2026controlled}. Diffusion
+optima: $\sim$297 epochs fitted at SCMD's data scale \parencite{ni2025quokka}. Worse,
+\textcite{ni2025superdata} finds the sign of (diffusion $-$ AR) \emph{changes during training},
+crossing later for smaller models and later still on functional-correctness metrics --- which is
+what verified pass@1 is. Reading R4 once, at epoch 100, samples a curve at a point the design has
+not justified.
+\textbf{Proposal} (amendment to un-run S16/S17): evaluate both arms at a pre-registered
+checkpoint ladder (the store already checkpoints; the eval slice is CPU-concurrent); the
+whitepaper's own ``report the AR arm's best-epoch checkpoint'' becomes a gate clause rather than
+prose; pre-register the read-out rule (diffusion at 100 vs AR at its best epoch) in the
+\code{comparison} row's rule hash. The testable prediction the closest-run paper supplies: the
+diffusion advantage should appear as \emph{still improving at 100}, not \emph{lower loss at 16}
+\parencite{chen2026augmentation}. Cost: eval passes on checkpoints already being written.
+
+\phantomsection\label{find:f3}
+\paragraph{F-3 --- The gate is statistically underpowered in three independent ways, each with a
+cheap fix.}
+(a)~\emph{Eval size}: resolving a 5\,pp pass@1 gap at 80\% power needs $n \approx 314$--$785$
+verified targets \parencite{miller2024errorbars}; \gategate{S17}'s $n \ge 1000$ covers that ---
+but the gate's own effect-size floor is 2\,pp, and at 2\,pp the required $n$ scales by
+$(5/2)^2 \approx 6$, so a true 2--3\,pp win is likely to land \code{inconclusive}. The gate
+should know its own minimum detectable effect rather than discover it.
+(b)~\emph{The paired test's power lives in the discordant cell} \parencite{card2020power}: two
+arms sharing a corpus, tokenizer and encoder will agree on most theorems, and high agreement
+starves McNemar exactly when the matching is most careful; Type-M error makes an underpowered
+\emph{pass} as dangerous as an underpowered fail on a go/no-go gate.
+(c)~\emph{Seed}: a legitimately retrained checkpoint of the same procedure falls outside a
+25-seed range on 2 of 10 tasks in both directions \parencite{sellam2022multiberts}; measured
+diffusion run-to-run spread under identical setups is 3.1 points on GSM8K
+\parencite{jia2025stablemdm}; and seed effects at small scale are several sigma wide
+\parencite{picard2021seed}. One pretraining seed per arm estimates a property of two artifacts,
+not two procedures.
+\textbf{Proposal} (amendment to un-run S17): add \code{mde\_pp\_max} --- computed from the
+measured agreement rate, asserted $\le$ \code{pass1\_gap\_pp\_min} --- so an underpowered
+configuration fails loudly; add \code{n\_seeds\_min} $= 2$ per arm (cost is real: one extra
+sequential pilot pair $\approx$ 4.8 days at the re-pinned step time --- schedule it, or
+pre-register single-seed as a disclosed limitation); cluster standard errors by mathlib file
+(same-file theorems are not independent draws); resample $K$ draws per target at eval (nearly
+free, same REPL environment). The store's \code{inconclusive} verdict already exists ---
+\code{mde\_pp\_max} gives it teeth.
+
+\phantomsection\label{find:f4}
+\paragraph{F-4 --- Validation NELBO must not select checkpoints, arms, or architectures.}
+Diffusion NELBO and AR NLL are different objectives and not comparable
+(\cnum{C-18}; \cite{vicentino2026controlled,xu2026dataconstrained}); loss and downstream
+quality \emph{invert} under encoder-depth scaling in exactly SCMD's architecture family
+\parencite{tay2022scale}; a 65$\times$ perplexity difference can cost 3.4 accuracy points
+\parencite{wettig2023masking}; and every diffusion scaling law in the library fits validation
+loss while R4's gate is verified pass@1 --- the same objection \code{DISCREPANCIES.md} records
+against $C_{\mathrm{crit}}$ (\cref{sec:gaps-data}).
+\textbf{Proposal} (new pre-registered line): every checkpoint-selection or early-stop rule in
+S16/S17 names verified pass@1 on a held-out dev slice as its criterion; NELBO curves are logged
+(they are R8's detector) but may not decide anything. One sentence in the gate; zero cost.
+
+\subsection{Optimizer internal consistency}\label{sec:gaps-optim}
+
+The recipe of \cref{tab:recipe} is not wrong by any single line; it is \emph{assembled from
+recipes that disagree about the step size their constants assume}. Three internal inconsistencies
+follow, each measured against a closed-form rule.
+
+\phantomsection\label{find:f5}
+\paragraph{F-5 --- $\beta_2 = 0.95$ and warmup $= 2{,}000$ come from different recipes and
+disagree by $50\times$.}
+The untuned-warmup rule $2/(1{-}\beta_2)$ \parencite{ma2021warmup} returns 40 steps at
+$\beta_2 = 0.95$ and 2{,}000 at $\beta_2 \approx 0.999$: the two spec values cannot have come
+from the same recipe. Independently, holding the second-moment half-life fixed \emph{in tokens}
+\parencite{marek2025smallbatch}: $\beta_2 = 0.95$ at GPT-3's 524k tokens/step is a 7.09M-token
+memory; at SCMD's 24{,}576 tokens/step it is 0.33M --- a $21$--$43\times$ shorter memory than the
+recipe it was copied from, estimated from $\approx$0.47\% of one epoch, and this is the unstable
+direction that paper documents. Restoring the anchor gives $\beta_2 \approx 0.9976$--$0.9988$.
+The one dissent: \textcite{wortsman2023proxies} use exactly 0.95/1e-8/clip-1.0 as defaults at
+2.4M--300M (\cnum{C-11}).
+\textbf{Proposal} (amendment at P5 entry, before any run): raise $\beta_2$ to $\approx 0.998$
+and keep warmup at 2{,}000 --- the option two independent rules converge on. One line in
+\code{loop.py:238} and the configs; pin in the same commit that re-pins \gategate{S9} per the
+plan's standing instruction. The alternative (keep 0.95, cut warmup to $\sim$40--200) is coherent
+but single-rule.
+
+\phantomsection\label{find:f6}
+\paragraph{F-6 --- The EMA cannot average across the period of SCMD's own data augmentation.}
+EMA decay scales exponentially with batch \parencite{busbridge2023scaleema}: $\rho = 0.999$
+quoted at batch 1024 corresponds to $0.999937$ at batch 64 ($\sim$16k-step horizon); SCMD's
+0.999 is a $\sim$1{,}000-step horizon. SCMD resamples distractors and names every epoch, so its
+training distribution has period 2{,}848--3{,}014 steps --- \emph{longer than the EMA horizon},
+which therefore tracks whatever slot mixture the current epoch presents instead of averaging
+across the cycle. The horizon is also inside the 2{,}000-step warmup, so the EMA is
+initialisation-dominated when LR peaks. Countervailing: 0.999 sits inside the optimal
+uniform-window band of \textcite{hagele2024cooldown} (\cnum{C-8}/\cnum{C-9}), and the best EMA
+checkpoint is often not the last one \parencite{moralesbrotons2024ema}.
+\textbf{Proposal} (new pre-registered measurement, P4/P5): maintain an EMA \emph{ladder}
+$\{0.999, 0.9995, 0.9999, 0.99995\}$ in the pilot --- one weight copy each ($\approx$0.94\,GB
+fp32 at pilot), answering the scaling question empirically in one run --- with the selection rule
+(EMA validation on the dev slice, by F-4 in its pass@1 form where affordable) registered before
+the run. Decline StraTS: \textcite{jia2025stablemdm} explicitly recommends against combining it
+with EMA (\cnum{C-12}), and SCMD keeps the EMA.
+
+\phantomsection\label{find:f7}
+\paragraph{F-7 --- The LR schedule is the measured third-best of five, and SCMD sits at the far
+end of both axes that widen the gap; WSD also has an operational advantage cosine lacks.}
+Measured ranking: linear decay-to-zero $>$ WSD $>$ cosine-to-10\% $>$ inverse-sqrt $>$ constant
+\parencite{bergsma2025d2z}, with the D2Z margin growing with step count (SCMD: $\sim$301k) and
+with gradient noise (SCMD's $\sim$12k supervised positions/step is two orders below that paper's
+step size). D2Z also makes the peak LR transferable --- exactly what a tune-at-47M/run-at-145M
+plan needs. The alternative, constant $+$ (1$-$\!$\sqrt{\cdot}$) cooldown over 5--20\% of steps,
+matches cosine at 124--210M and can be initiated retrospectively from a checkpoint
+\parencite{hagele2024cooldown} --- one trunk plus short cooldowns replaces $N$ independent runs,
+directly relevant to fitting pilot, matched-AR and ablation arms into one GPU-week; its trap is
+that a cooldown run wants roughly \emph{half} the cosine's peak LR. \textcite{chen2026augmentation},
+the closest run to SCMD's, chose WSD for a reason that is operational on \code{node1} (a machine
+with a known flaky-DIMM history): \emph{the schedule does not commit to a step count} --- which
+also dissolves the \gapid{GAP-M5-001} steps-per-epoch re-pin instead of re-deriving it. Two
+further loose ends the sources flag: the final-LR knob has a loss$\leftrightarrow$downstream
+disagreement at the zero end, and SCMD's two tiers currently use different decay ratios (1/20 vs
+1/10) with no recorded reason.
+\textbf{Proposal} (amendment at P5 entry): adopt constant$+$cooldown (WSD) with a
+(1$-$\!$\sqrt{\cdot}$) cooldown of $\sim$10--20\% of steps for the pilot phase, peak LR re-tuned
+on smoke runs ($\approx$half the cosine values as the starting grid); pre-register the final-LR
+value separately from the shape. If cosine is kept, record why the two tiers' floors differ. The
+schedule is a step-indexed closed form in \code{loop.py:165} either way --- the swap is cheap;
+the peak-LR re-tune is the real cost (smoke tier).
+
+\phantomsection\label{find:f8}
+\paragraph{F-8 --- Weight decay's timing is currently the opposite of its stated role, and the
+run lacks four free instruments.}
+PyTorch's \code{AdamW} couples the decay to the LR schedule: $\theta \leftarrow \theta -
+s_t \eta (\Delta - \lambda\theta)$, so wd $= 0.1$ decays with the cosine and is effectively
+$\sim$0 by the end of the run --- while the timescale account that defends 0.1 wants weight
+decay's role to be \emph{late} (\cnum{C-7}; \cite{wortsman2023proxies,bergsma2025d2z}), and
+0.1-coupled is not comparable to the 1e-4-independent convention. Separately, weight decay does
+\emph{stability} work (output-logit divergence occurs without it at every scale), so zeroing it
+in response to \textcite{xue2023repeat}'s NaN cell would be the wrong move --- the decoupling
+tool is a z-loss or logit centering, with the caveat that the often-copied coefficient $10^{-4}$
+is measured three orders below optimum at exactly SCMD's scale \parencite{stollenwerk2026oec}.
+\textbf{Proposal} (new pre-registered lines, P5 entry): (i) state the coupling convention
+explicitly in the run config and gate it (either switch to independent decay or record that 0.1
+means coupled-and-annealed); (ii) add four near-free instruments to the store before any long
+run: max attention logit and $\log Z$ (the two measured divergence precursors,
+\cite{wortsman2023proxies}), the gradient-noise-scale estimator $B_{\mathrm{simple}}$ (SCMD's
+micro-batch$\times$accumulation loop already computes both norms it needs, one extra
+\code{.norm()} per micro-step \parencite{mccandlish2018noisescale} --- measured with and without
+$1/t$ weighting, which otherwise confounds it), and the generated-length distribution (F-13's
+detector). All are report-only columns; none moves a bar.
+
+\subsection{Architecture}\label{sec:gaps-arch}
+
+\phantomsection\label{find:f9}
+\paragraph{F-9 --- Five fits say the model is too shallow at fixed parameters; the one
+matched-objective ablation is flat; the resolution is a cheap encoder-depth arm, not a
+re-design.}
+At $d{=}768$/$\sim$149M, ModernBERT spends the budget on 22 layers \parencite{warner2024modernbert};
+MobileLLM fits 24--30 layers optimal at 135M \parencite{liu2024mobilellm}; iso-parameter depth
+adds $+1.93$ GLUE under a denoising encoder-decoder objective \parencite{raffel2020t5};
+bidirectional masked LMs reproduce it at pilot size \parencite{turc2019wellread}; and
+\textcite{tay2022scale}'s \emph{Small 32EL} --- scaling \emph{only the encoder} --- beats a
+223M baseline at 143M \emph{while holding the worst pretraining perplexity in its table}, an
+upstream/downstream inversion that independently corroborates F-4. Against all five:
+\textcite{narang2021modifications}, the only depth ablation matched to SCMD on both architecture
+and objective (223M encoder-decoder, masked denoising), is flat over 6$\to$24 layers
+(\cnum{C-1}); Cramming's ``shape buys nothing'' is reconciled by its own single-pass setting ---
+its mechanism (slower model sees fewer tokens) does not bind a fixed corpus revisited 100$\times$
+\parencite{geiping2023cramming}; and the depth dividend is usually explained as sequential
+computation under AR decode, which SCMD's 32--64 parallel refinement steps partly substitute
+\parencite{kasai2021deepshallow}. Depth also raises LR sensitivity \parencite{wortsman2023proxies}
+and ``too deep at small width'' is a measured failure mode \parencite{levine2020depthwidth}.
+\textbf{Proposal} (new pre-registered P4 measurement arm): one encoder-deep pilot variant
+(e.g.\ $n_{\mathrm{enc}} 4 \to 8$--$12$ at pilot width, parameters re-matched by narrowing the
+FFN as ModernBERT does), smoke tier first, full pilot only if the smoke delta and the re-costed
+step time justify it. Do not touch main-150M's geometry on fits alone --- the counter-evidence is
+the best-matched study in the set.
+
+\phantomsection\label{find:f10}
+\paragraph{F-10 --- The decoder's cross-attention is the flagged implementation shape, it
+dominates sampling cost, and a measured 64\% lever exists.}
+The encoder self-attention already uses the recommended fold; the decoder cross-attends 5{,}248
+keys through dense SDPA with a boolean \code{mem\_mask} (\code{layers.py:237}) --- the shape
+\textcite{dong2024flexattention} measures at $5.49$--$8.00\times$ slower than a block-sparse
+mask, with the materialised mask itself 27.5\,MB/example. The plan's own trigger (``check this
+before model size if the re-pinned ms/step comes back large'') fired: 341.9\,ms against 135.7.
+Half the memory is padding by construction (mean premise 34.5 tokens against $L_p = 80$), and
+the single-GPU setting removes the standard objection to variable-length attention
+\parencite{krell2022packing}. On the sampling side, \textcite{dejong2023fido} redoes the FLOP
+accounting at exactly this shape: cross-attention is 29\% of the forward pass and \emph{95\% of
+sampling cost is the decoder}; layer-sparse cross-attention (cross-attend every 2nd--3rd decoder
+layer) cuts 24\% of forward and 64\% of sampling FLOPs, while multi-query attention buys nothing
+here because the decoder is compute-bound. Sampling cost is 32--64 full decoder passes per
+candidate at $n = 64$ candidates per theorem --- it prices the R4 eval as much as training.
+\textbf{Proposal} (P4 entry, before the model-size decision): benchmark the cross-attention as
+\code{flex\_attention}/BlockMask and as varlen-packed memory against the current dense path on
+\code{node1}, and pre-register an LSA-2 variant as a P4 arm alongside F-9's depth arm (the two
+compose: deeper decoder with sparse cross-attention is the FiDO-recommended shape). Touches
+\code{layers.py}/\code{encoder.py}; kernel work measured in days; the S9 step-time pins would be
+re-pinned as a disclosed deviation in the same commit, exactly as the $L_p$ re-pin was.
+
+\phantomsection\label{find:f11}
+\paragraph{F-11 --- The pointer head's init has a width-independent $50\times$ scale defect; the
+existing calibration should become a check, not the fix.}
+With a tied $N(0, 0.02^2)$ embedding, vocab logits scale as $\sigma_e \sqrt{d}$ while a
+default-init bilinear pointer scorer's scale as $\sigma_w d$: the ratio is $1/\sigma_e = 50$
+at every width, so the defect is invisible to a width sweep \parencite{stollenwerk2026oec} ---
+the analytic form of exactly the R9 hazard \gategate{S9} pre-registered bands for. The repo
+already ships an empirical fix (\code{\_calibrate\_pointer} solves scale and balance against
+both bands at init); the analytic init $\sigma_w = 0.02/\sqrt{d}$ makes the calibrated state the
+\emph{default} and the calibration a regression check. Two adjacent facts from the same sources:
+$\mu$-centering beats z-loss and is hyperparameter-insensitive, but its derivation covers only
+the vocab branch --- per-branch treatment is the safe reading; and the number of \emph{usable}
+slots varies per example while all 64 pointer logits sit inside the shared normaliser --- a mass
+term measured by nobody \parencite{gu2016copying}.
+\textbf{Proposal} (new pre-registered lines, P4): set $\sigma_w = 0.02/\sqrt{d}$ at init and
+keep the R9 bands unchanged as the acceptance check; add a report-only column for softmax mass
+on non-usable slots. One-line init change; zero risk to committed evidence.
+
+\phantomsection\label{find:f12}
+\paragraph{F-12 --- Learned absolute positions are the worst-measured option for exactly this
+model family; flagged, not urgent.}
+On a permutation-invariant task the learned absolute table is the worst of six encodings
+\parencite{ruoss2023randomized}; it is also the worst-converging option at 125M
+\parencite{haviv2022nopos}, position information matters \emph{more} at SCMD's $\sim$50\% mean
+mask rate \parencite{lasri2022wordorder}, and untying position from content (TUPE) reports a
+$3.3\times$ pretraining-step reduction at BERT scale \parencite{ke2021tupe}. The counterweights:
+the null results come from tasks that saturate (\cnum{C-13}; \cite{kazemnejad2023nope}), SCMD's
+slots already carry \emph{no} cross-premise positions (the position-bias term cancels rather
+than averages, \cite{hsieh2024foundinmiddle}), and its sequences are short. \textbf{Proposal}
+(optional P4 smoke arm only): a TUPE-style untied variant if, and only if, smoke budget remains
+after F-9/F-10; otherwise record the choice as reviewed-and-kept. Related cheap option, same
+priority tier: FiD's train-at-$K{=}16$/finetune-at-$K{=}64$ curriculum is a measured $2.89\times$
+training-compute saving \parencite{izacard2021fid} if F-3's seed budget makes wall-clock binding
+--- the finetune leg is non-optional.
+
+\subsection{Objective, sampler, padding}\label{sec:gaps-objective}
+
+\phantomsection\label{find:f13}
+\paragraph{F-13 --- The padding failure is measured, worse than risk R10 states, and R10's own
+mitigation is measured-and-rejected; the working remedy expires at P4.}
+\textcite{kim2025rainbowpadding} is the only study whose subject is the padding token in a
+fixed-length masked-diffusion decoder under confidence-ordered decoding --- SCMD's exact
+three-way combination. From the padding convention alone: MATH accuracy 0.9\% vs 34.3\%, mean
+response length 1.4 tokens; the collapse is complete in the one-block regime, which is SCMD's
+(all 384 positions denoised together); every mechanism clause holds here (99.3\% of proofs
+shorter than $L_y$, padding the easiest prediction, confidence ordering unmasking it first,
+committed tail biasing what precedes it). SCMD's specified mitigation --- exclude \code{<pad>}
+from confidence ranking --- is the strong form of a heuristic the paper measures and rejects:
+it over-generates, which in Lean is \code{no goals to prove}, a verification failure. The
+working remedy is seven \emph{cyclic} pad symbols (random padding does not work), costing seven
+vocabulary entries and no architecture --- but it changes the special-token set, hence
+\code{corpus\_id}, hence it must ride the same P4 rebuild window that \gapid{GAP-M5-007}'s
+tactic spans already require. \textbf{Proposal} (P4 corpus/tokenizer rebuild, pre-registered):
+adopt cyclic padding in the span-bearing rebuild; amend R10's action text; add the
+generated-length distribution to the smoke-tier report (F-8's fourth instrument) so the
+pathology is visible either way.
+
+\phantomsection\label{find:f14}
+\paragraph{F-14 --- Clean conditioning forfeits two capabilities that cost one training-time
+flag.}
+SCMD's model has zero density on an all-masked \textsc{base}, so unsupervised
+classifier-free guidance --- worth $+0.05$ to $+7.2$ points, largest exactly where the answer is
+tightly determined by the condition, and winning at matched compute by halving sampling steps ---
+is foreclosed \parencite{nie2025smdm}; and a never-masked condition is a condition the model
+cannot complete, though ``training practices, not architectural limitations, are the primary
+bottleneck'' \parencite{fujinuma2026infilling} --- the deployment case where a retriever returns
+fewer than $K$ usable slots is a partially-specified \textsc{base}. The honest counterweights:
+CFG sharpens the conditional distribution and \emph{reduces diversity} --- the wrong direction
+for pass@$k$ at $k > 1$ --- and nobody has measured what conditioning dropout costs on the
+primary objective. \textbf{Proposal} (P5 entry, pre-registered): a $\sim$10\% condition-dropout
+flag (drop to all-mask per example), with CFG itself left as an eval-time option reported
+separately from the headline; pre-register the dropout rate before the pilot so the choice is
+never post-hoc.
+
+\phantomsection\label{find:f15}
+\paragraph{F-15 --- Three zero-to-low-cost sampler/objective items.}
+(i)~\emph{Float64 Gumbel}: standard float32 Gumbel sampling truncates the noise tail and lowers
+the effective temperature; any pass@$k$ at $k > 1$ is then measured at an unintended temperature.
+The fix is casting the sampling path to float64 \parencite{zheng2024timeagnostic}; zero cost.
+(ii)~\emph{Timestep conditioning}: the spec never says how $t$ enters the network; the position
+this report takes is \emph{specify none, explicitly} --- masked-diffusion time-conditioning is
+provably redundant given the mask pattern \parencite{ou2024radd,zheng2024timeagnostic}, and the
+timestep module is precisely what made parameter-matching impossible in the one published
+head-to-head (31.6\% parameter mismatch, \cite{vicentino2026controlled}); the counter-evidence
+\parencite{he2023diffusionbert} is from a weaker parameterisation and is recorded, not adopted.
+(iii)~\emph{Time sampling}: i.i.d.\ $t \sim U(0.001, 0.999)$ is the Pareto-worst unbiased time
+sampler \parencite{jia2025stablemdm}, and MDLM itself --- the parameterisation SCMD adopts ---
+uses per-batch low-discrepancy stratification \parencite{kingma2021vdm,sahoo2024mdlm}; adopting
+it is spec-faithfulness, not a change, and is orthogonal to declining StraTS-with-EMA
+(\cnum{C-12}). All three are P4/P5-entry lines; none touches committed evidence.
+
+\subsection{Data and compute bookkeeping}\label{sec:gaps-data}
+
+Three accounting items do not change the design but change what its numbers mean.
+
+\textbf{The corpus token count is stale against the shipped tokenizers.} The
+\meas{31.6\,M}-token figure (94.7M chars $\div \approx 3.0$ chars/token) predates S4; at ms16k's
+measured \meas{3.8206} chars/token the same characters are $\approx$24.8M tokens
+\derived{(shown here; not a repo figure)}. Every anchor derived from $U = 3.16 \times 10^7$ ---
+the $C_{\mathrm{crit}} \approx 3.9 \times 10^{18}$ crossover, the ``$\sim$3.4$\times$ past
+crossover'' multiple, the Chinchilla-matched $N \approx 158$M --- moves with it. The whitepaper
+does not re-derive it and does not mark it superseded; it should be re-derived in the P4
+re-derivation pass (one CPU make target). Two standing limits transfer unchanged:
+$C_{\mathrm{crit}}$ is a validation-loss crossover while R4 is pass@1, and the repetition fits
+behind C2 were made on verbatim-repeated natural language, where SCMD resamples distractors and
+names every epoch --- $\approx$98\% of encoder tokens are a fresh draw per epoch, a
+data-augmentation regime no source measures; it plausibly moves SCMD toward the
+plentiful-data end, and it weakens the fits' authority in both directions
+\parencite{prabhudesai2025diffusion,muennighoff2023scaling,hernandez2022repeated}.
+
+\textbf{100 epochs is simultaneously $\sim$3$\times$ under the diffusion optimum and
+$\sim$6$\times$ over the AR one} (\cnum{C-5}): the diffusion-fitted law interpolates
+$N_{\mathrm{opt}} \approx 62$M and $\approx$297 epochs at SCMD's unique-token count --- under
+which the pilot is within $\sim$25\% of optimal size and the risk at 100 epochs is
+\emph{under}-training \parencite{ni2025quokka} --- while the AR-side infinite-compute study puts
+the optimum at 8--16 epochs falling with size, and argues the monotone form of the $R_D^*$ law
+SCMD cites is partly an artifact of dropping overfitting runs \parencite{kim2026infinitecompute}.
+The bet the design is making should be stated in \S7.2 of the whitepaper in exactly these terms:
+\emph{100 epochs is chosen for the diffusion arm's regime, and the AR arm gets its own optimum}
+(F-1/F-2). One accounting caveat for anyone comparing to the diffusion law: SCMD pays a
+5{,}248-position encoder per 384-token loss window, so its FLOPs-per-loss-token is
+$\sim$30$\times$ a plain DLM's --- the law's epoch column transfers, its FLOPs column does not
+\parencite{ni2025quokka}.
+
+\textbf{The residual C2 rests on is isolated by nobody} (\cnum{C-17}): diffusion's data
+efficiency ($>$3$\times$, \cite{ni2025superdata}) versus AR-with-tuned-regularisation
+(5.17$\times$ from regularisation$+$ensembling, \cite{kim2026infinitecompute};
+``primarily stems from token dropout'', \cite{gao2025whatmakes}) have never been run against
+each other. R4, with F-1's per-arm regularisation, is precisely the experiment that isolates it
+--- which is an argument for the fixes, not against the gate.
+
+\subsection{Limitations of this analysis}\label{sec:gaps-limits}
+
+The findings above rest on the project's note files --- careful secondary readings with verbatim
+quotes, but secondary readings nonetheless; seven fabricated-or-wrong quotes were caught and
+withdrawn by the library's own audit, which is evidence the remainder is cleaner, not clean.
+Eighteen cross-note contradictions are recorded (Appendix~\ref{app:contradictions}); where this
+report takes a side it says so. Most of the surveyed evidence comes from decoder-only AR models
+at $\ge$1B parameters on single-pass natural-language corpora; SCMD is a $\le$145M
+encoder-decoder masked-diffusion model on a fixed formal corpus at 100 epochs --- nearly every
+transfer crosses at least one of those gaps, and the closest-regime sources
+\parencite{chen2026augmentation,vicentino2026controlled,ni2025quokka} are single-seed,
+non-peer-reviewed, or both. That is exactly why every proposal above is framed as a
+pre-registered measurement rather than an edit.

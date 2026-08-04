@@ -22,6 +22,28 @@
 # are `NO_PDF` in tests/unit/test_refs_library.py.
 references/pdf/*.pdf
 
+# ── the GPU knowledge base's primary sources (3 files, ~5.6 MB) ─────────────────────────────────
+# These are the `[local]` rows of references/gpu/sources.md — the ones whose quotes re-derive
+# offline instead of resting on a WebFetch transcription. That distinction is load-bearing there:
+# one fetched source in the same file returned compute-capability 8.0's numbers for 8.9, and
+# another claimed the 4090 "lacks dedicated FP8 Tensor Cores" against this repo's own 329 TFLOPS
+# measurement. Kept here rather than under references/pdf/ because that directory is a bibliography
+# whose every file must be claimed by a `scmd.bib` entry (tests/unit/test_refs_library.py), and
+# these are vendor documentation and background reading, not bibliography entries.
+#
+#   nvidia-ada-gpu-architecture-v2.02.pdf  3.7 MB  S-1. The only authority for node1's card as a
+#     card: Table 1 gives "128 SMs / 73728 KB L2 / 1008 GB/sec / 660.6 Tensor TFLOPS (FP8)", and its
+#     footnote that 1321.2 is "Using Sparsity feature" is what stops the sparse number being quoted
+#     as dense — a mistake already made in public (sources.md, the cuBLASLt thread).
+#   2310.18313-fp8-lm.pdf                  1.0 MB  S-12. The precision-decoupling rule: master
+#     weights need high precision, the first Adam moment tolerates FP8, the second does not.
+#   2405.18710-to-fp8-and-back-again.pdf   0.9 MB  S-14. "18 of 188" BF16 runs diverged on seed
+#     alone — a live risk to R4's one-run-per-arm design, and the reason it is archived rather than
+#     linked.
+#
+# Quotes re-derive with:  pdftotext -q [-layout] references/gpu/pdf/<file> - | grep -n '<phrase>'
+references/gpu/pdf/*.pdf
+
 # ── tokenizer artifacts: source, not build products ──────────────────────────────────────────────
 # A tokenizer is the definition of the model's input and output alphabet. `tokenizer_id` is the
 # sha256 of these bytes and appears in every shard manifest, every checkpoint and every run row, so

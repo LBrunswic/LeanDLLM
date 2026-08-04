@@ -1,0 +1,53 @@
+\documentclass[11pt,a4paper]{article}
+% Report identity (update on regeneration).
+\newcommand{\reportcommit}{d273b3d}
+\newcommand{\reportdate}{2026-08-03}
+\input{preamble}
+\input{macros}
+
+\title{\textbf{SCMD: Set-Conditioned Masked Diffusion for Lean Proof Synthesis}\\[0.6em]
+\large A technical account of the pretraining design, and a literature-grounded review}
+\author{LeanDLLM project\thanks{Generated from the repository at commit \texttt{\reportcommit}; the
+authoritative artifacts remain \code{config/gates.toml}, \code{reports/}, and \code{whitepaper.md}.
+This report transcribes, it does not measure.}}
+\date{\reportdate}
+
+\hypersetup{pdftitle={SCMD technical report},pdfauthor={LeanDLLM project}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+SCMD is a from-scratch masked-diffusion prover for Lean~4: given a target statement and a
+sufficiency-guaranteed premise set \textsc{base}, it generates Lean proof source by iterative
+demasking over a joint vocabulary-plus-pointer output space. This report documents the system as
+built at commit \texttt{\reportcommit} --- the mathlib-derived corpus and its distractor
+construction, the permutation-invariant set encoder and pointer head, the MDLM-style objective with
+tactic-granular masking, the full training recipe, and the pre-registered R4 kill gate that decides
+whether the project proceeds --- and then reviews every load-bearing design choice against the
+145-entry literature pass assembled in \code{references/} (Tier~G). The review confirms several
+choices, identifies internal inconsistencies in the optimizer configuration, and argues that the
+largest risks are not in the model but in the R4 comparison itself: baseline regularisation,
+epoch-count matching, and statistical power. Each finding ends in a concrete, pre-registerable
+proposal; all decisions remain the maintainer's.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-corpus}
+\input{sections/03-architecture}
+\input{sections/04-objective}
+\input{sections/05-training}
+\input{sections/06-evaluation}
+\input{sections/07-gaps}
+\input{sections/08-recommendations}
+
+\appendix
+\input{sections/A-provenance}
+\input{sections/B-contradictions}
+
+\printbibliography[heading=bibintoc]
+
+\end{document}

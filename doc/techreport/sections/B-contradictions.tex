@@ -1,0 +1,41 @@
+\section{Contradiction ledger}\label{app:contradictions}
+
+Eighteen places where the assembled literature disagrees with itself about an SCMD-relevant
+choice. Recorded, not resolved; where \cref{sec:gaps} takes a side, the stance column says which
+and why in one clause. C-numbers are cited throughout the report.
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\textwidth}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{2.6cm}p{6.4cm}@{}}
+\caption{Cross-source contradictions bearing on SCMD.}\label{tab:contradictions}\\
+\toprule
+\# & tension & affects & stance taken \\
+\midrule
+\endfirsthead
+\multicolumn{4}{@{}l}{\emph{\dots continued}}\\
+\toprule
+\# & tension & affects & stance taken \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+C-1 & five depth fits \parencite{liu2024mobilellm,turc2019wellread,tay2022scale,raffel2020t5,warner2024modernbert} vs shape-buys-nothing \parencite{geiping2023cramming} and a flat matched-objective ablation \parencite{narang2021modifications} & depth (F-9) & Cramming's mechanism is single-pass and does not transfer; the flat matched ablation keeps this a measurement, not an edit \\
+C-2 & diffusion allocation: smaller-models-more-data \parencite{ni2025quokka} vs parameter-heavier-than-Chinchilla \parencite{vonruette2026dlmscaling} & tier sizing & recorded; no side taken --- the two laws were published within two months and disagree on the sign \\
+C-3 & absorbing beats uniform \parencite{ni2025quokka} vs uniform out-scales when token-bound \parencite{vonruette2026dlmscaling} & noise type & absorbing kept: von R\"utte's own text says uniform is subpar at small scale, and 47M is small \\
+C-4 & AR optimum 8--16 epochs \parencite{kim2026infinitecompute,chen2026augmentation,vicentino2026controlled} vs diffusion optimum $\sim$297 \parencite{ni2025quokka} & R4 matching (F-2) & both taken as true $\Rightarrow$ ``100 epochs both arms'' is not a matched comparison; per-arm readout proposed \\
+C-5 & 100 epochs is under-training \parencite{ni2025quokka} and overfitting \parencite{kim2026infinitecompute} simultaneously & epoch budget & the design's bet is stated: 100 is a diffusion-regime choice; the AR arm gets its own optimum \\
+C-6 & wd 0.1 defended \parencite{bergsma2025d2z,ni2025quokka} vs condemned \parencite{gao2025whatmakes,xu2026dataconstrained,kim2026infinitecompute,wortsman2023proxies} & R4 validity (F-1) & the defences are conditional (D2Z timescale; diffusion-side repetition) and do not cover the AR arm --- per-arm tuning proposed \\
+C-7 & wd's role should be late \parencite{bergsma2025d2z} vs coupled AdamW makes it vanish late \parencite{wortsman2023proxies} vs destabilises with dropout \parencite{xue2023repeat} & wd timing (F-8) & convention made explicit and instrumented; no value change proposed for the diffusion arm \\
+C-8 & Constant$+$EWA matches decay \parencite{zhang2024criticalbatch} vs EMA lost to SWA lost to explicit cooldown \parencite{hagele2024cooldown} & schedule (F-7) & consistent iff averaging substitutes for decay only at low gradient noise --- SCMD's batch is small, so SCMD needs the decay \\
+C-9 & EMA 0.999 inside the optimal-window band \parencite{hagele2024cooldown} vs $\sim$16$\times$ too short by the scaling rule \parencite{busbridge2023scaleema} & EMA (F-6) & measured, not argued: the in-run EMA ladder answers it for one weight-copy per rung \\
+C-10 & warmup: 40 \parencite{ma2021warmup}, 100 \parencite{chen2026augmentation}, 2{,}000 (spec), 5{,}000 \parencite{wortsman2023proxies}, 30k \parencite{bergsma2025d2z}, 75k \parencite{zhang2024criticalbatch} & warmup (F-5) & keep 2{,}000 and make $\beta_2$ consistent with it --- the pairing two rules independently produce \\
+C-11 & $\beta_2 = 0.95$ validated as a default \parencite{wortsman2023proxies} vs a 21--43$\times$-short memory at SCMD's batch \parencite{marek2025smallbatch} & $\beta_2$ (F-5) & the token-anchored argument wins because it is batch-aware and every anchor points the same direction \\
+C-12 & StraTS is free variance reduction \parencite{jia2025stablemdm} vs the same paper recommends against it beside EMA & time sampling (F-15) & EMA kept, StraTS declined; MDLM's own low-discrepancy stratification adopted instead \\
+C-13 & positional encoding ``does not matter'' \parencite{kazemnejad2023nope} vs learned-absolute worst-of-six \parencite{ruoss2023randomized,haviv2022nopos} vs position matters more at high mask rates \parencite{lasri2022wordorder} & positions (F-12) & the nulls come from saturated tasks and cannot resolve a difference; still optional-tier because SCMD's sequences are short and slots carry no cross-premise positions \\
+C-14 & confidence sampler exonerated on dependency order \parencite{kim2026confidenceshortcut} vs it is the transmission mechanism for pad collapse \parencite{kim2025rainbowpadding} & sampler (F-13) & both right: safe on ordering, unsafe on padding mass --- fix the padding, keep the sampler \\
+C-15 & query-prepending preserves invariance at 2.6$\times$ FLOPs \parencite{izacard2021fid} vs meaningful block positions worth $\sim$2 points \parencite{wang2025blockattention} vs positions on an invariant dimension are a liability \parencite{ruoss2023randomized} & set encoding & consistent under the narrow reading: position helps only where the dimension is not invariant on both sides; SCMD's slot axis is, so no slot positions --- as built \\
+C-16 & plausible-but-wrong replacement regularises better than \code{<mask>} \parencite{chen2026augmentation} vs absorbing beats uniform on pretrain loss \parencite{ni2025quokka} & forward process & different measurands (regularisation-under-repetition vs loss-at-scale), never run against each other; report-only \\
+C-17 & diffusion is a super data learner \parencite{ni2025superdata,prabhudesai2025diffusion} vs so is a properly regularised AR model \parencite{gao2025whatmakes,xu2026dataconstrained,kim2026infinitecompute} & C2 itself & the residual is isolated by nobody; R4 with F-1's per-arm regularisation is the isolating experiment \\
+C-18 & overfit validation loss need not mean capability loss \parencite{ni2025superdata} vs loss and downstream invert \parencite{tay2022scale,wettig2023masking}; ELBO and NLL not comparable \parencite{vicentino2026controlled,xu2026dataconstrained} & every loss-based readout (F-4) & converges rather than conflicts on the operational rule: nothing is selected on NELBO \\
+\end{longtable}
+\endgroup

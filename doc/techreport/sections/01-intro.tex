@@ -1,0 +1,104 @@
+\section{Introduction}\label{sec:intro}
+
+\subsection{The system in one paragraph}
+
+SCMD (\emph{Set-Conditioned Masked Diffusion}) is a from-scratch, Lean-in/Lean-out prover. Its
+input is a \textsc{target} Lean statement together with \textsc{base}, a list of $K$ premise
+statements carrying a \emph{sufficiency guarantee}: a proof of \textsc{target} exists using only
+\textsc{base} members plus a frozen ambient theory $A$. Its output is Lean proof source, produced
+by iterative demasking rather than left-to-right generation. Training instances are manufactured
+from mathlib4: a theorem becomes \textsc{target}, its source-level dependencies become the gold
+premises, and the remaining slots are padded with distractors (\cref{sec:corpus}). The model is a
+permutation-invariant premise encoder, a bidirectional masked-diffusion proof decoder, and a
+pointer head that lets the proof cite a presented premise by slot rather than by name
+(\cref{sec:arch}).
+
+The design rests on three claims:
+
+\begin{description}[leftmargin=2.2em,style=nextline]
+\item[C1 --- selection over a presented set.] With \textsc{base} given and sufficient, proving
+  becomes selection and arrangement over a finite presented set --- the regime where discrete
+  diffusion has beaten autoregression \parencite{ye2025beyond,sun2023difusco}.
+\item[C2 --- repetition tolerance.] Masked diffusion tolerates $\sim$100 epochs of repeated data
+  (fitted $R_D^*\!\approx\!513$, \cite{prabhudesai2025diffusion}) where autoregressive training
+  saturates far sooner ($R_D^*\!\approx\!15.4$ in \cite{muennighoff2023scaling};
+  $\approx\!31.9$ in Prabhudesai et al.'s own AR re-fit), so the same
+  \meas{31.6\,M}-token corpus supports a much larger diffusion model.
+\item[C3 --- native local repair.] Masked diffusion makes localised, verifier-guided proof repair
+  native --- re-mask exactly the failing tactic span and re-denoise --- rather than bolted on
+  through a second model \parencite{first2023baldur,wang2026diffusionproof,zhang2026reflective}.
+\end{description}
+
+\subsection{The gate that decides everything}\label{sec:intro-gate}
+
+The project pre-registers a kill gate, \textbf{R4}: the 40M-parameter pilot must beat a matched
+autoregressive baseline --- same premise encoder, same parameter count, same data, same wall-clock
+--- on \emph{verified} pass@1 before the multi-day main run is allowed to start. The gate's four
+conditions, their ordering, and their thresholds are committed in \code{config/gates.toml}
+\gategate{S17} and are quoted in \cref{sec:eval}. Much of \cref{sec:gaps} concerns whether this
+comparison, as currently specified, can be trusted in either direction.
+
+\subsection{Where the project stands}\label{sec:intro-status}
+
+Implementation follows a staged plan (\code{plan/plan.md}) along the module dependency graph. The
+2026-08-02 reorganisation put \emph{pretraining first, on two tracks}: Track~A is the Lean-free
+critical path (corpus freeze $\to$ model $\to$ training loop $\to$ the pilot-vs-AR runs on
+\code{node1}); Track~B (substrate scope, paraphrase corpus, deployment realism) runs concurrently
+on CPU/REPL and gates the finetuning surface, not the project. \Cref{tab:status} is the scoreboard
+snapshot at commit \code{\reportcommit}; status is \emph{computed} from executed tiers and
+measured gates, never asserted.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Stage status at \code{\reportcommit} (\code{reports/SCOREBOARD.md}).}\label{tab:status}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{6.8cm}@{}}
+\toprule
+stage & module & status & note \\
+\midrule
+S0--S6 & harness/Lean/tok/data & green & \\
+S7 & M2 dataset & \textcolor{red}{RED} & sole failing gate measures the withdrawn near-miss tier \\
+S7b, S8 & M2 dataset & green & \\
+S8b (corpus freeze) & M2 dataset & \textcolor{red}{RED} & \code{k\_freq\_maxdev} 0.0127 vs 0.0041; \code{tier\_mix} 0.039 vs 0.0041\tnote{a} \\
+S9 (architecture) & M3 model & \textcolor{red}{RED} & \code{main\_bf16\_argmax\_agree} 0.9955 vs 1.0 (\gapid{GAP-M3-003}) \\
+S10 (objective) & M3 model & green & \\
+S11, S12 (training) & M5 train & green & \\
+S13 (dashboard) & M6 report & green & \\
+S14 (pass@k) & M7 eval & green & estimator exact on all 638 checked triples \\
+S15 (R4 harness) & M7 eval & green & \code{gold\_oracle\_pass1} 1.0; \code{verify\_per\_s} 31.055\tnote{b} \\
+S16--S18 (runs, gate) & runs/gate & --- & not started; \emph{clear} to start \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] Both rows are deliberately deferred to P4's entry as \gapid{GAP-M2-011}/\gapid{GAP-M2-012}
+  rather than re-thresholded after the fact; see \cref{sec:corpus-open}.
+\item[b] This row and S10/S13 moved \emph{after} this report's commit \code{\reportcommit}: S15's
+  fired stop clause was resolved on 2026-08-04 (six mechanisms, \wrfind{WR-58} closed) and S10/S13
+  were emitted, closing \wrfind{WR-57}. The table is updated here because a reader of the PDF has no
+  other signal; by this report's own authority order, \code{reports/SCOREBOARD.md} is what settles it.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{How to read this report}\label{sec:intro-read}
+
+This report transcribes the repository's own marking convention. A figure tagged with a
+superscript \textcolor{measgreen}{[m]} was \emph{measured} on this repo's corpus or on the target
+machine \code{node1} and is never edited once published; \textcolor{derivblue}{[d]} marks a
+\emph{derived} quantity whose derivation is shown at its source; \pend{} stands in place of any
+number that awaits a measurement at a named stage --- this report never quotes a number for an
+unrun stage. \superseded{struck}{ref} marks a published measurement whose geometry has since
+moved, kept visible with a pointer to what re-measures it. Where documents disagree, the authority
+order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} for status,
+\code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
+--- never the prose, including the prose of this report.
+
+\begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
+The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,
+\emph{after} seeing the measurement it governs. Every recommendation in
+\cref{sec:gaps,sec:recs} is therefore framed as one of exactly two admissible kinds:
+(i)~a \emph{new} pre-registered line beside an existing gate whose evidence is already committed,
+or (ii)~an amendment to the pre-registration of a stage that has \emph{not yet run}. No proposal
+in this report weakens a bar that has committed evidence. All of them are proposals; the decision
+is the maintainer's.
+\end{wrbox}

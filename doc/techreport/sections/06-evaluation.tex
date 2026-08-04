@@ -1,0 +1,128 @@
+\section{Evaluation and the R4 gate}\label{sec:eval}
+
+\subsection{Verified pass@k}
+
+The primary metric is \emph{verified} pass@k against Lean 4.31.0 --- never string match, and
+stricter than ``no error'': $\text{verified} = \text{closed} \wedge \text{admissible} \wedge
+\text{axioms\_ok}$, so a proof that cites outside \textsc{base}$\cup A$, or smuggles an axiom
+only \code{\#print axioms} can see, does not count. The estimator is Codex's unbiased
+$\mathrm{pass@}k = \mathbb{E}[1 - \binom{n-c}{k}/\binom{n}{k}]$ \parencite{chen2021codex};
+SCMD budgets $n = 64$ for $k \le 32$ on a variance argument (Codex requires only $n \ge k$; at
+$n = k$ the estimator is unbiased but returns 0/1 per problem). S14 validated the implementation
+the strong way: agreement \meas{1.0} with exhaustive enumeration over all 638 $(n, c, k)$ triples
+with $n \le 12$, where the enumeration shares no algebra with either implementation --- and the
+gate bans the naive $c/n$ estimator from ever appearing in a pass@k row. Decoding-order
+diagnostics --- Average Finalization Parallelism and Kendall's $\tau$ --- are taken from
+\textcite{zhong2026parallelism} Eq.~(6)/(7) exactly, with $\tau_b$ reported beside $\tau_a$
+because parallel finalization guarantees ties and $\tau_a$ deflates whenever $\mathrm{AFP} > 1$;
+both are exact on six hand-derived decoding orders (measured at S14). The 1--5\,s/kernel-check budget that
+sized the eval schedule predates the hypothesis-style substrate and is \pendat{S15}.
+
+\subsection{The harness, and its two open rows}
+
+The S15 harness decodes pointers to real names, renders candidates, and verifies each in the
+target's true prefix environment via S3's verifier. Its committed state is
+\textcolor{red}{RED} on exactly the honest rows: the gold-proof oracle --- feed the harness the
+gold proofs and demand \meas{1.000} --- measured \meas{0.985} (197/200) against a gate that
+refuses anything below exactly 1.0, and \code{verify\_per\_s} is deliberately unmeasured: the
+throughput probe raises \code{NotImplementedError} rather than approximate a number a REPL must
+produce (\gapid{GAP-M7-001}, \gapid{GAP-M7-002}). Corrupted-gold rejection is gated at exactly
+0.0 pass. The harness also pre-computes the stage-1 floor for the deps-removed arm
+(\meas{0.9362} of candidate citations already rejectable without Lean), so the collapse row
+cannot be quietly produced by a cheap filter alone.
+
+\subsection{The ablation battery}\label{sec:eval-ablations}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The \S9 ablation battery --- ``honesty checks and not optional''.}\label{tab:ablations}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+arm & construction & expected \\
+\midrule
+gold-only & \textsc{base} $=$ gold deps, $K = |deps|$ & ceiling \\
+headline & gold deps $+$ distractors & headline \\
+deps-removed & gold deps \emph{withheld} from \textsc{base} & \textbf{collapse toward 0} \\
+shuffled & \textsc{base} permuted at eval & identical outputs \\
+real-names & randomised names replaced by real mathlib names, types intact & no significant change \\
+paraphrase-pair & gold slot verbatim instead of paraphrased, and vice versa & bounded, reported as a pair \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Deps-removed is the load-bearing row: if performance does not collapse when the true dependencies
+are withheld, the model is reciting mathlib and every other number is void (risk R1). Because
+training names are randomised, the classic \code{opaque\_names} arm is the \emph{default} and the
+informative direction is inverted --- the real-names arm doubles as the train/deploy shift
+measurement. Premise utilisation is scored slot-indexed, never name-matched, and the
+admissibility-rejection rate is reported beside pass@k so a global-citing proof cannot hide
+inside the headline. The graded-sufficiency curve --- pass@1 with gold deps progressively
+withheld --- doubles as the deployment prediction, at no extra training cost.
+
+\subsection{The matched AR baseline}\label{sec:eval-baseline}
+
+The baseline is an autoregressive decoder on the \emph{same} premise encoder, same parameter
+count, same data, same wall-clock --- one configuration flag away from the diffusion arm
+(\cref{sec:arch}), so the single pilot pair realises all three matchings (equal params, FLOPs,
+epochs) at once. Two caveats are written into the gate itself rather than left to the report:
+the baseline is \emph{fixed-order} AR, and \textcite{du2026a3} argues an any-order arm would be
+the stronger test --- ``a PASS here is a pass against the WEAKER of the two available tests''
+is in \gategate{S17}'s own refusal clause; and a matched-schedule AR arm at epoch 100 may be far
+past its optimum \parencite{muennighoff2023scaling}, so the fair C2 comparison also reports the
+AR arm's best-epoch checkpoint --- a checkpoint, not a second run. What else this comparison
+needs before it can be trusted is \cref{sec:gaps-r4}.
+
+\subsection{The gate, verbatim}\label{sec:eval-gate}
+
+\gategate{S17} pins four conditions in an \emph{order} that is itself gated (a run failing
+condition~1 must not report ``3 of 4 met''):
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{R4 kill-gate thresholds (\code{config/gates.toml} \gategate{S17}).}\label{tab:r4}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\# & condition & threshold \\
+\midrule
+1 & deps-removed collapses (else: stop, fix splits) & $\le 0.20 \times$ headline \emph{and} $\le 5$\,pp absolute \\
+2 & diffusion beats AR, paired on the same theorems & McNemar $p \le 0.01$ \emph{and} gap $\ge 2$\,pp \\
+3 & the win survives the sharpest split & \code{novel\_premises} gap $\ge 0$\,pp \\
+4 & remaining ablations & shuffle-identical $\ge 0.995$; real-names rel.\ drop $\le 0.25$ \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Protocol: $\ge \num{1000}$ theorems, $n = 64$ samples per theorem, 32 denoise steps, repair
+  rounds $= 0$ in the headline (repair yield reported separately, per the C3 diagnostic).
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+S18 --- the 6.2-day main run (\gategate{S9} re-pin; 2.4 days was the $L_p{=}32$ figure) ---
+carries a one-line refusal: S17 did not pass, no exceptions.
+
+\subsection{External calibration}
+
+The standing external number is LeanHammer's \textbf{43.0\%} with ground-truth premises
+\parencite{zhu2025premise}, and two qualifications must travel with it: the paper reports it as a
+performance \emph{upper bound} (realised systems score 33.3--37.3\%), and its ground truth is
+kernel-level dependencies where SCMD's sufficiency is source-level --- not the same assumption.
+DeepSeek-Prover-V2's 88.9\% on MiniF2F \parencite{ren2025deepseekproverv2} is listed as scale
+context only, so SCMD's contribution reads as architecture and efficiency, not absolute state of
+the art.
+
+\begin{litverdict}{evaluation and R4 (\cref{sec:gaps-r4}, \cnum{C-4}, \cnum{C-5}, \cnum{C-17}, \cnum{C-18})}
+\textbf{Confirms:} pairing on identical theorems with McNemar is the right shape --- unpaired
+SEs would demand a $\sim$6\,pp gap \parencite{card2020power}; gating on a downstream metric with
+a noise floor rather than on loss is what the modification-transfer literature prescribes
+\parencite{zhao2026stilltransfer,tay2022scale}. \textbf{Challenges:} the gate pre-registers a
+direction and a threshold but no $n$, no resampling count, and no minimum detectable effect
+\parencite{miller2024errorbars}; a single pretraining seed per arm estimates a property of two
+artifacts, not two procedures \parencite{sellam2022multiberts,picard2021seed,jia2025stablemdm};
+the two arms' optimal epoch counts differ by an order of magnitude and the sign of
+(diffusion $-$ AR) crosses \emph{during} training (\cnum{C-4}/\cnum{C-5};
+\cite{kim2026infinitecompute,chen2026augmentation,ni2025superdata}); and the shared
+regularisation recipe is the one hyperparameter measured to flip the verdict
+(\cnum{C-6}; \cite{xu2026dataconstrained}). Every one of these has a pre-registerable fix
+(\cref{sec:gaps-r4}).
+\end{litverdict}

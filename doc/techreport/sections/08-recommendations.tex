@@ -1,0 +1,46 @@
+% The whole section lives on the landscape pages: its only content is the two-page rotated
+% table, and a portrait page carrying just the heading and this paragraph would be ~85% blank.
+\begin{landscape}
+\section{Ranked recommendations}\label{sec:recs}
+
+\Cref{tab:recs} collects every proposal from \cref{sec:gaps}, ranked. No row re-argues its case
+--- the evidence lives in its finding. \emph{Framing} states which of the two WR-20-admissible
+kinds each proposal is (\cref{sec:intro-read}); every row is a proposal for the maintainer's
+decision, none is applied by this report.
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\linewidth}
+\begin{longtable}{@{}clp{5.5cm}p{3.3cm}p{4.0cm}p{3.2cm}l@{}}
+\caption{Ranked recommendations. ``un-run stage'' $=$ amendment to the pre-registration of a
+stage that has not run; ``new line'' $=$ new pre-registered line beside committed
+evidence.}\label{tab:recs}\\
+\toprule
+\# & finding & recommendation & cost & touches & evidence & framing \\
+\midrule
+\endfirsthead
+\multicolumn{7}{@{}l}{\emph{\dots continued}}\\
+\toprule
+\# & finding & recommendation & cost & touches & evidence & framing \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+1 & \hyperref[find:f1]{F-1} & per-arm regularisation for R4: smoke-grid the AR arm's \{wd, MLP dropout\}, diffusion arm as specified; instrument the NaN cell & a few 20-epoch smoke runs & \gategate{S16}/\gategate{S17} pre-registration; run configs & \cite{xu2026dataconstrained,gao2025whatmakes,kim2026infinitecompute}; \wrfind{WR-51} & un-run stage \\
+2 & \hyperref[find:f2]{F-2} & evaluate both arms on a pre-registered checkpoint ladder; AR best-epoch clause in the gate; read-out rule in the \code{comparison} hash & eval passes on existing checkpoints & \gategate{S17}; \code{comparison} rule & \cite{kim2026infinitecompute,chen2026augmentation,ni2025superdata,vicentino2026controlled} & un-run stage \\
+3 & \hyperref[find:f3]{F-3} & \code{mde\_pp\_max} $\le$ \code{pass1\_gap\_pp\_min}; \code{n\_seeds\_min} $= 2$/arm or disclosed single-seed; clustered SEs by file; per-target $K$ resampling & $\sim$4.8 d per extra seed pair; rest cheap & \gategate{S17.thresholds} & \cite{miller2024errorbars,card2020power,sellam2022multiberts,jia2025stablemdm} & un-run stage \\
+4 & \hyperref[find:f5]{F-5} & $\beta_2 \to \approx 0.998$, keep warmup 2{,}000 & one config line & \code{loop.py}; configs; \gategate{S9} re-pin commit & \cite{ma2021warmup,marek2025smallbatch} & un-run stage (P5 entry) \\
+5 & \hyperref[find:f10]{F-10} & benchmark \code{flex\_attention}/varlen cross-attention; pre-register an LSA-2 decoder arm & days of kernel work; step-time re-pin & \code{layers.py}, \code{encoder.py}; \gategate{S9} deviation & \cite{dong2024flexattention,dejong2023fido,krell2022packing} & new line $+$ disclosed re-pin \\
+6 & \hyperref[find:f13]{F-13} & cyclic (7-symbol) padding in the P4 span-bearing corpus rebuild; amend R10's action; length-distribution diagnostic & 7 vocab entries $+$ the rebuild already owed & tokenizer special tokens; \code{corpus\_id}; R10 text & \cite{kim2025rainbowpadding} & un-run stage (P4 rebuild) \\
+7 & \hyperref[find:f11]{F-11} & pointer init $\sigma_w = 0.02/\sqrt{d}$; calibration becomes acceptance check; report-only unusable-slot mass & one line & \code{scmd.py:239,278}; R9 bands unchanged & \cite{stollenwerk2026oec,gu2016copying} & new line \\
+8 & \hyperref[find:f7]{F-7} & WSD / constant$+$(1$-$$\sqrt{\cdot}$) cooldown for the pilot phase; peak LR re-tuned at $\approx$half; final LR its own knob & smoke-tier LR re-tune & \code{loop.py} closed form; configs; \gapid{GAP-M5-001} dissolves & \cite{bergsma2025d2z,hagele2024cooldown,chen2026augmentation} & un-run stage (P5 entry) \\
+9 & \hyperref[find:f6]{F-6} & EMA ladder $\{0.999, 0.9995, 0.9999, 0.99995\}$ in the pilot, selection rule pre-registered; decline StraTS & $\approx$0.94\,GB VRAM & \code{ema.py}; run config & \cite{busbridge2023scaleema,moralesbrotons2024ema,jia2025stablemdm} & new line \\
+10 & \hyperref[find:f14]{F-14} & $\sim$10\% condition-dropout flag at training; CFG eval-time only, reported separately & one flag; unmeasured objective cost & \code{noise.py}/\code{loop.py}; P5 pre-registration & \cite{nie2025smdm,fujinuma2026infilling} & un-run stage (P5 entry) \\
+11 & \hyperref[find:f8]{F-8} & state wd coupling convention; add four instruments: max attn logit, $\log Z$, $B_{\mathrm{simple}}$ (with/without $1/t$), generated-length distribution & near-zero (report-only columns) & metric store; run config & \cite{wortsman2023proxies,mccandlish2018noisescale,bergsma2025d2z} & new line \\
+12 & \hyperref[find:f4]{F-4} & checkpoint/arm selection only ever on verified pass@1 (dev slice); NELBO logged, never decisive & one sentence in the gate & \gategate{S16}/\gategate{S17} & \cnum{C-18}; \cite{tay2022scale,vicentino2026controlled} & un-run stage \\
+13 & \hyperref[find:f9]{F-9} & one encoder-deep pilot variant (params re-matched via narrower FFN), smoke first & smoke run $+$ maybe one pilot & P4 measurement plan & \cnum{C-1}; \cite{warner2024modernbert,tay2022scale,narang2021modifications} & new line \\
+14 & \hyperref[find:f15]{F-15} & float64 Gumbel; specify \emph{no} timestep module explicitly; MDLM low-discrepancy $t$ per batch & zero to trivial & \code{sample.py}; \code{noise.py}; whitepaper \S6 & \cite{zheng2024timeagnostic,ou2024radd,jia2025stablemdm} & new line \\
+15 & \hyperref[find:f12]{F-12} & optional: TUPE-untied positions smoke arm; FiD $K{=}16{\to}64$ curriculum if wall-clock binds & smoke budget only & P4 optional arms & \cite{ke2021tupe,ruoss2023randomized,izacard2021fid} & new line (optional) \\
+16 & \cref{sec:gaps-data} & re-derive the corpus token count $U$ against the shipped tokenizers before quoting any $C_{\mathrm{crit}}$/$N$ anchor & one CPU make target & whitepaper \S2.3/\S7.2 & \cite{ni2025quokka,prabhudesai2025diffusion} & new line \\
+\end{longtable}
+\endgroup
+\end{landscape}
