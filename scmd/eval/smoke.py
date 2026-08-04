@@ -139,7 +139,18 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
 def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl_rev: str,
                   names: Sequence[str], held_out: bool, run_id: str) -> dict[str, Any]:
     """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance."""
-    n_ver = sum(1 for t in result.targets for c in t.candidates if c.verified)
+    cands = [c for t in result.targets for c in t.candidates]
+    n_ver = sum(1 for c in cands if c.verified)
+    # WHY A ZERO IS OTHERWISE UN-ACTIONABLE. `pass1_min = 1e-7` asks one bit, and at 20 epochs the
+    # honest expectation is that the bit is 0 — at which point "the model cannot prove anything yet",
+    # "the renderer emits something Lean will not parse" and "the verifier never ran" are
+    # indistinguishable and have completely different remedies. The breakdown separates them, and it
+    # is the same reason `[S16]` pre-registers a train-side control beside the gated figure.
+    status: dict[str, int] = {}
+    for c in cands:
+        v = getattr(c, "verdict", None)
+        status[str(getattr(v, "status", "none"))] = status.get(
+            str(getattr(v, "status", "none")), 0) + 1
     return {
         "pass_at_1": float(result.pass_at_k(1)),
         "n_verified": int(n_ver),
@@ -152,6 +163,13 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
         # The caveat rides WITH the number, not beside it. GAP-RUNS-004.
         "held_out": bool(held_out),
         "targets": list(names),
+        "breakdown": {
+            "status": dict(sorted(status.items())),
+            "render_errors": sum(1 for c in cands if getattr(c, "render_error", False)),
+            "inadmissible": sum(1 for c in cands if getattr(c, "inadmissible", False)),
+            "correct_but_inadmissible": sum(
+                1 for c in cands if getattr(c, "correct_but_inadmissible", False)),
+        },
     }
 
 

@@ -114,3 +114,55 @@ def test_the_payload_records_the_contamination_rather_than_leaving_it_to_prose()
     assert p["held_out"] is False
     assert p["targets"] == ["A"], "the draw is recorded so the next run can pin it"
     assert p["run_id"] == "r0", "a figure that does not name its checkpoint is not evidence"
+
+
+def test_the_payload_separates_the_three_ways_a_zero_can_happen():
+    """A pass@1 of 0 is the honest expectation at 20 epochs, and on its own it is un-actionable.
+
+    "The model cannot prove anything yet", "the renderer emits something Lean will not parse" and
+    "the verifier never ran" are indistinguishable from the headline figure and have completely
+    different remedies. This is the same objection `pass1_min` itself invites, one level down.
+    """
+    class _V:
+        def __init__(self, status):
+            self.status = status
+
+    class _C:
+        def __init__(self, status, *, render_error=False, inadmissible=False):
+            self.verified = status == "verified"
+            self.verdict = _V(status)
+            self.render_error = render_error
+            self.inadmissible = inadmissible
+            self.correct_but_inadmissible = False
+
+    class _T:
+        def __init__(self, cs):
+            self.candidates = cs
+            self.n = len(cs)
+
+        def pass_at_k(self, k):
+            return 1.0 if any(c.verified for c in self.candidates) else 0.0
+
+    class _R:
+        def __init__(self, ts):
+            self.targets = ts
+
+        @property
+        def n_candidates(self):
+            return sum(t.n for t in self.targets)
+
+        def pass_at_k(self, k):
+            return sum(t.pass_at_k(k) for t in self.targets) / len(self.targets)
+
+    res = _R([_T([_C("error"), _C("render-error", render_error=True),
+                  _C("inadmissible", inadmissible=True), _C("error")])])
+    p = pass1_payload(res, n_targets=1, split="file", n_draws=4, repl_rev="r", names=["A"],
+                      held_out=False, run_id="r0")
+    assert p["pass_at_1"] == 0.0
+    b = p["breakdown"]
+    assert b["status"] == {"error": 2, "inadmissible": 1, "render-error": 1}
+    assert b["render_errors"] == 1 and b["inadmissible"] == 1
+    # A zero where every candidate is a render error is a HARNESS reading, not a model reading.
+    allbad = _R([_T([_C("render-error", render_error=True)] * 4)])
+    assert pass1_payload(allbad, n_targets=1, split="file", n_draws=4, repl_rev="r", names=["A"],
+                         held_out=False, run_id="r0")["breakdown"]["render_errors"] == 4
