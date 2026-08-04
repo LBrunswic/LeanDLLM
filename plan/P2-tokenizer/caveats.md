@@ -100,5 +100,5 @@ calls the pure lexer `lean_atoms` instead. It is a call-site change, not a searc
 | Assert pure ↔ HF parity id-for-id on every committed fixture | Assume a second implementation agrees because it was written from the same spec |
 | Keep the legacy artifact pinned by a **negative** test in both directions | Delete a defective artifact — a deleted defect becomes a paragraph |
 | Cut the codec string at the occurrence to build a label | Substitute into a tokenisation |
-| Re-measure fertility when the *distribution* changes (rendered premises ≠ source text) | Carry an S4 figure into a stage that encodes something else |
+| Re-measure fertility when the *distribution* changes (rendered premises ≠ source text) — **not done at P4; discharged instead, WR-55**: `<unk>` is 0 in 21,240,825 corpus_v2 tokens and structurally so, and `[S8b]`'s `lp_ladder` measured what fertility proxies for | Carry an S4 figure into a stage that encodes something else — S4's **3.8206** chars/token is the 408-file **source** holdout and is still the only fertility figure in the repo |
 | Raise on an ambiguous layout | Round-trip silently through a lossy normalisation |

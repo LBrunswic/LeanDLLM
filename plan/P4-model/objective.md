@@ -38,9 +38,31 @@ gate at S8b (64, or 80 if the mixed population failed 64).
   commit** — they were measured at `Lp = 32` and are superseded, not silently left standing. The
   2.39-day / 21.5-hour headlines re-derive here; "the run takes days" becomes a measured statement
   before the days are spent.
-- **Re-measure tokenizer fertility and `<unk>` over the real `corpus_v2` premise surface.** S4's
-  guarantees were measured on mathlib *source* text; **randomised names** (now in the pretraining
-  corpus, per S8b) and any joined pp_type renderings are a different distribution.
+- ~~**Re-measure tokenizer fertility and `<unk>` over the real `corpus_v2` premise surface.**~~
+  **DISCHARGED 2026-08-04 without a measurement pass — WR-55.** The reasoning was right: S4's
+  guarantees were measured on mathlib *source* text, and **randomised names** (now in the
+  pretraining corpus, per S8b) plus joined pp_type renderings are a different distribution. But
+  P4 ran and this criterion never did — no `fertility` symbol exists anywhere in `scmd/`, `tests/`,
+  `tools/`, `config/`, `reports/`, `CLAUDE.md` or `whitepaper.md` — so recording that it was
+  discharged is the honest close, not claiming it was met.
+
+  **The `<unk>` half is answered by the shipped corpus, exactly and on the real surface.** Counted
+  over `corpus_v2`'s own arrays **[m]**: `premise.u16` **0 `<unk>` in 10,046,071 tokens**,
+  `proof.u16` **0 in 4,934,147**, `target.u16` **0 in 6,260,607** — 21,240,825 tokens, zero. And it
+  is structural rather than lucky: `NamePool.build` rejects any candidate name exceeding
+  `max_name_tokens`, so a randomised name that did not tokenise cleanly could never have entered the
+  pool in the first place.
+
+  **The fertility half is subsumed by a gate that already fired.** What fertility on this surface
+  would have been *for* is sizing `Lp`, and `[S8b]` measured that directly on the mixed population
+  the corpus ships — `premise_under_lp_frac` 0.8994 at 64, 0.9439 at 80 — against a rule
+  pre-registered before the numbers existed. A chars/token figure is a proxy for the quantity that
+  ladder measured outright, so re-measuring the proxy would inform nothing the arbiter did not
+  already decide.
+
+  What is genuinely **not** measured, and is recorded rather than implied: no chars/token figure
+  exists for the rendered-premise distribution, so S4's **3.8206** (ms16k, 408-file source holdout)
+  is the only fertility number in the repo and must not be quoted as if it described corpus_v2.
 
 **If Track B's substrate decision later lands on a surface needing `Lp = 128`**, that is a
 *finetuning-corpus* question — a schema bump and a §5.2 discussion at that boundary, priced in

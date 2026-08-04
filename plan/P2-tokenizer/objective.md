@@ -88,9 +88,15 @@ verify after `decode(encode(p))`. *(Snapshot; `reports/S5-M4-tokenizer.json` is 
 
 ## What re-enters this phase later
 
-- **P4/S9 entry criterion** — tokenizer fertility and `<unk>` are re-measured over the **rendered
-  premise surface**. S4's guarantees were measured on mathlib *source* text; randomised names and
-  ladder renderings are a different distribution.
+- ~~**P4/S9 entry criterion** — tokenizer fertility and `<unk>` are re-measured over the **rendered
+  premise surface**.~~ **DISCHARGED 2026-08-04 (WR-55), not executed.** P4 ran without it. The
+  `<unk>` half is answered exactly by the shipped corpus — **0 in 21,240,825 tokens** across
+  `premise`/`proof`/`target`, and structurally so, because `NamePool.build` rejects a candidate name
+  over `max_name_tokens`. The fertility half is subsumed by `[S8b]`'s `lp_ladder`, which measured
+  the quantity fertility would have been a proxy for, on the mixed population, against a
+  pre-registered rule. Full reasoning and the one thing still unmeasured (no chars/token figure
+  exists for the rendered surface, so S4's 3.8206 describes source text only) are at
+  `plan/P4-model/objective.md`.
 - **`Lp`** is not this phase's to freeze, but this phase's tokenizer is what it is measured in. See
   `../P3-dataset/objective.md` and `../P4-model/gates.md`.
 - **GAP-M4-001** — `dep_occurrences` matches a premise by TEXT, so it also matches an identifier

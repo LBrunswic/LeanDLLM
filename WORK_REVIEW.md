@@ -4,6 +4,13 @@
 **S9 RED, S11 green, S12 green, S15 RED — and `[S15]`'s `do_not_proceed_if` has FIRED**
 (`eval.gold_oracle_pass1` 0.9850 against a pre-registered 1.0) ·
 **ninth edition, audited 2026-08-03 07:20 UTC**
+
+> **This header describes the state at `b63d8ce` and is superseded on two counts (2026-08-04).**
+> `[S15]`'s stop clause is **RESOLVED** and S15 is **green** (`15bd9989b0d809f8`); S10 and S13 are
+> emitted. The correction was already inline below and in [WR-58](#wr-58) — it is repeated here
+> because the first four lines of this file are what a reader sees, and they said RED. An edition
+> header is a snapshot and stays one; `reports/SCOREBOARD.md` is what settles status, by this
+> project's own authority table.
 **Reviewed against:** `plan/plan.md`, `plan/P7-eval/objective.md` and `plan/P4-model/objective.md`
 (the plan text a stage is audited against), `config/gates.toml`, `reports/gaps/*.json`, the
 committed reports, node1's `$data_root` artifacts, and `references/SOLUTIONS.md` under pass 8.
@@ -13,7 +20,13 @@ one measurement taken by this audit (`canonical_text` against `proof_source` on 
 targets, no Lean), and the source. Every `Verify` command below was executed verbatim during this
 pass.
 
-**Standing: 59 findings · 5 open · 0 in flight · 54 closed.** Nothing is filed BLOCKER.
+**Standing: 61 findings · 6 open · 0 in flight · 55 closed.** Nothing is filed BLOCKER.
+Two landed 2026-08-04 outside an edition, both found by reading `configs/` against the documents
+that pin it: [WR-60](#wr-60) (the pilot runs at half §8.2's peak LR, undisclosed) **OPEN**, and
+[WR-61](#wr-61) (main-150M shipped a micro-batch that OOMs and contradicts its own gate) **CLOSED**.
+Their shared class is that **no control in this project re-derives a config against the gate whose
+thresholds were measured against it** — `verify` checks reports against gates, and `configs/` is an
+input to every measurement that is checked by review alone.
 `[S15]`'s `do_not_proceed_if` fired at the ninth edition and is **RESOLVED** (2026-08-03):
 the three mechanisms are repaired, `eval.gold_oracle_pass1` and
 `tok.repl_clean_canonical_frac` are re-measured TOGETHER at 1.000000 over the regenerated
@@ -157,6 +170,8 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
 | [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **CLOSED** (2026-08-03) — three mechanisms repaired in two modules, both rows re-measured together at 1.000000, identity enforced in `scoreboard.py verify` |
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |
+| [WR-60](#wr-60) | MAJOR | S16 | `configs/pilot40m.toml` runs at **half** §8.2's specified pilot peak LR, and no file in the repo records the deviation | **OPEN** — disclosed at the config site 2026-08-04; the value is deliberately unchanged |
+| [WR-61](#wr-61) | MAJOR | S18 | `configs/main150m.toml` shipped `micro_batch = 16`, which OOMs on node1 and contradicts its own gate; three other documents said 8 | **CLOSED** (2026-08-04) — moved to 8 × 8, effective batch unchanged at 64 |
 
 ---
 
@@ -4208,6 +4223,95 @@ distinguishable, since a header is `# DEVIATION` at the start of a comment line 
 mid-sentence — plus a unit test pinning `{'S3': 1, 'S9': 1}` so the next stage that quotes the word
 inside a justification does not move the column. Cheapest correct cut: anchor the match to
 `^#\s*DEVIATION`.
+
+---
+
+### WR-60
+**`configs/pilot40m.toml` runs at half §8.2's specified pilot peak LR, and no file in the repo records the deviation.** · MAJOR · S16 · **OPEN** (found 2026-08-04, disclosed at the config site the same day)
+
+`whitepaper.md:1506`, §8.2, specifying the pilot tier against §8.1's main-tier row:
+
+> Identical except: d=512, heads=8, n_enc=4, n_dec=6, vocab=16,384 (47.0M **[m]**); **peak LR 6e-4**;
+> micro-batch 32, accum 2 (64 effective)
+
+Observed. `configs/pilot40m.toml:63` reads `peak_lr = 3e-4` — which is not a considered pilot value
+but `configs/base.toml:63`'s §8.1 **main-tier** number, inherited and never overridden. The tier's
+other §8.2 departures are all present and several are commented at length; this one is absent.
+
+**And it is absent everywhere, not merely here.** The string `6e-4` occurs in no file under
+`configs/`, `scmd/`, `plan/`, in `config/gates.toml`, in any `reports/*.md`, or in this file. Nor
+does `peak_lr` appear in any committed report. So the pilot arm — **the arm R4's kill gate runs on**
+— is configured at half its specified learning rate, and nothing anywhere says so or says why.
+
+Why MAJOR rather than MINOR, when the number may well be the better one. Two reasons, neither about
+the value. **R4 reads a negative result as a fact about masked diffusion.** §9's whole design is that
+the two arms differ in one flag; an undisclosed halving on the SCMD side is not a matched-pair defect
+(the AR arm inherits the same `base.toml`) but it is a *readability* defect — a reader reconciling
+the run against §8.2 finds a factor of two and no explanation, which is exactly the position WR-11
+and WR-20 exist to prevent anyone being in. And **it is the one hyperparameter `[S16]` could still
+settle cheaply**: a peak-LR point at the 20-epoch smoke tier is affordable, and after the pilot it
+is not.
+
+The literature does not obviously favour §8.2, which is why the value is left alone.
+`wen2025optimizers` Figure 1 names peak LR 6e-4 — from the GPT-3 recipe, SCMD's exact §8.2 value —
+as the **under-tuned baseline** it measures up to a 2× speedup against. `li2025steplaw` pushes the
+other way: `references/DISCREPANCIES.md` already records SCMD's 6e-4/3e-4 pair as *"2x-10x below
+Step Law's prediction on every reading of D"*. And `shleifer2021normformer`'s 125M rows move
+perplexity by **0.02** across a 5× peak-LR change, which is the reason to suspect it matters less
+than the factor of two suggests. Three sources, three directions: this is a decision to make and
+record, not a defect to patch.
+
+**Verify:**
+```bash
+sed -n '1506p' whitepaper.md                       # "peak LR 6e-4"
+grep -n 'peak_lr' configs/pilot40m.toml            # 3e-4
+grep -rn '6e-4' configs/ scmd/ plan/ config/gates.toml reports/*.md WORK_REVIEW.md
+```
+The third command returns nothing but this entry and the disclosure comment it prompted.
+
+**Close by:** the maintainer choosing among (a) restore 6e-4, (b) keep 3e-4 as a recorded decision
+with its reasoning, or (c) pre-register a peak-LR point in `[S16]`'s smoke tier and take the answer
+from it — and the choice landing in `configs/pilot40m.toml` beside the existing disclosure, in the
+same commit as the `β2`/`warmup` question `configs/base.toml` now records. Closing this by editing
+the number alone, without recording which of the three was chosen, re-creates the finding.
+
+---
+
+### WR-61
+**`configs/main150m.toml` shipped `micro_batch = 16`, which OOMs on node1 and contradicts its own gate.** · MAJOR · S18 · **CLOSED (2026-08-04)**
+
+> **Closed by moving the file to 8 × 8.** The effective batch is unchanged at 64, so `steps_per_epoch`
+> stays 3,014 and `total_steps` 301,400 — both functions of the effective batch alone — and no
+> threshold, schedule or derived calendar figure moves. The header now carries the arithmetic and the
+> reason 16 is *not* being restored under `torch.compile`.
+
+P4 measured this tier at the shipped `Lp = 80` geometry and could not run micro-16 at all; the
+measurement that exists is micro-**8**, 221.848 ms, 13.512 GB. Three committed documents state the
+consequence — `config/gates.toml:1929-1935` (*"main-150M no longer fits at 16 … §8.1's effective
+batch of 64 now needs 8× accumulation on this tier rather than 4×"*), whitepaper §8.1's companion
+table, and `CLAUDE.md` — and `[S18]`'s own `epochs_per_day` derivation,
+`86,400 × 8 / (0.22184751 × 192,836) = 16.16`, uses the 8 literally.
+
+The config was the one place it never landed. Run as written it would have died at launch, or — had
+it fitted — peaked near 23.10 GB against a committed `main_peak_vram_gb_max` of **14.860**, blowing
+its own pin by 55%.
+
+**What makes this worth a finding rather than a typo** is that the project's controls were all
+looking the other way. `tools/scoreboard.py verify` re-derives *reports* against *gates*; nothing
+re-derives a *config* against either. Four documents agreed and the fifth — the only one a run
+actually reads — disagreed, and no test could see it. The class is live: `configs/` is an input to
+every measurement and is checked by nothing but review.
+
+**Verify:**
+```bash
+git show 6c59d5d:configs/main150m.toml | grep -n 'micro_batch\|accum_steps'   # 16 / 4
+sed -n '1929,1935p' config/gates.toml                                          # "no longer fits at 16"
+python -c "print(86400*8/(0.22184751*192836))"                                 # 16.16 — the pin's own 8
+```
+
+**Close by:** *(done)* the config reading `micro_batch = 8`, `accum_steps = 8`. The remaining
+generalisation — a check that every `configs/*.toml` agrees with the `[S*]` block whose thresholds
+were measured against it — is filed as the open half of this finding's class and is not claimed here.
 
 ---
 

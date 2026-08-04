@@ -1891,6 +1891,50 @@ n_samples = 64
 denoise_steps = 32
 repair_rounds_headline = 0        # repair yield reported separately, per §9's C3 diagnostic
 
+# ── the gate's own power, pre-registered — added 2026-08-04, WR-51 ────────────────────────────────
+# WITH NO MEASUREMENT OF EITHER ARM IN HAND, WHICH IS WHAT MAKES IT A PRE-REGISTRATION. S16, S17 and
+# S18 have not run; nothing here re-emits a report and nothing here moves a bar with evidence behind
+# it.
+#
+# THE PROBLEM. Rows (2) above pair two arms on the same 1,000 theorems and demand `mcnemar_p <= 0.01`
+# AND a `pass1_gap_pp >= 2.0` effect-size floor. Those two are not independent: McNemar's power lives
+# entirely in the DISCORDANT cell, so the more successfully §9 matches the arms, the fewer theorems
+# disagree and the less power the test has — the gate loses sensitivity exactly when its own matching
+# is working. Computed from the measured agreement rates in `references/DISCREPANCIES.md`, the
+# minimum detectable effect at 80% power is 3.42 pp at psi = 0.10 and 4.83 pp at psi = 0.20 [d].
+# Against the gate's own 2 pp floor that is 28% and 12% achieved power; 80% at 2 pp would need
+# n ~ 2,900-5,800 against `n_theorems_min = 1000`.
+#
+# So a TRUE 2-3 pp win — the size C1 actually predicts — most likely returns `inconclusive`, and the
+# gate would read that as "diffusion did not beat AR". Worse in the other direction: Type-M
+# exaggeration makes an underpowered PASS as misleading as an underpowered fail, because the only
+# effects large enough to clear an underpowered test are the overestimated ones. `card2020power` and
+# `miller2024errorbars` are the sources; `mollersen2025multiplicity` is why reading five ablations
+# and R4 off one run against one eval set compounds it.
+#
+# THE ROW BELOW IS REPORT-ONLY ON PURPOSE, and that is the cheapest cut its finding names rather than
+# a hedge. Making `mde_pp` a hard bound would require choosing `n_theorems_min` and `n_seeds_min`
+# now, and the seed count is a live disagreement between two pre-registration documents that costs
+# ~4.8 days of GPU per extra seed pair (see below). What this row does buy: the store's
+# `inconclusive` verdict already exists, and a computed MDE printed beside the verdict is what stops
+# `inconclusive` being read as `no effect`. The report must carry it next to `mcnemar_p`.
+gate_mde_pp_report_only = true    # MDE at 80% power from the REALISED discordant rate, not assumed
+gate_mde_pp_alpha = 0.01          # the same alpha as `mcnemar_p_max`, so the two describe one test
+gate_mde_pp_power = 0.80
+# Report-only companions that make the MDE readable rather than a bare number. The discordant rate
+# is the input the MDE is most sensitive to and is unknowable before the run.
+gate_discordant_frac_report_only = true
+gate_pass1_ci_report_only = true  # a paired interval on the gap, so the sign is visible when p > alpha
+#
+# NOT PINNED HERE, DELIBERATELY: `n_seeds_min`. `doc/techreport/sections/07-gaps.tex` F-3 proposes
+# 2 per arm (`sellam2022multiberts`, `jia2025stablemdm`, `picard2021seed`); `plan/P8-gate/caveats.md`
+# says ">= 3 seeds per arm before a single-seed difference means anything" (`wang2026blockwise`).
+# Two pre-registration documents disagree, and at ~4.8 days per extra seed pair the difference is
+# real money. Pinning either one here would settle a maintainer's budget question by typing, which is
+# the move this file exists to prevent. Whichever is chosen, R4's CURRENT single-seed-per-arm design
+# must be pre-registered as a disclosed limitation if it stands — `lee2024fp8` measured 18 of 188
+# BF16 runs diverging on seed alone, so one run per arm can be one divergence away from meaningless.
+
 [S18]
 module = "runs"
 title = "main-150M, 100 epochs, EMA, full eval"

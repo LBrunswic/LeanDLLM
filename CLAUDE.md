@@ -187,16 +187,19 @@ pre-registered 0.99 bar on **BOTH** substrates (minted_full 0.947006, hypothesis
 `[m]` node1, `tests/fixtures/slot_closure.json`). Every decision that keeps failing gates
 *verification*, not *pretraining* — so the plan is re-cut. **Track A** (Lean-free critical path):
 **S8b — the pretraining corpus freeze — is BUILT** (3-tier schema major bump, randomised slot
-names, the position-impossible dep filter for S7c's 958 self-cites + 137 below-target cites, the
+names, the position-impossible dep filter, which drops **1,095** blocks over the corpus_v2 build's
+own 196,929 parsed — 958 self-citing + **137** citing an own-module premise declared at or below the
+target (S7c measured the second at **135** over its 134,184 eligible targets; two populations, and
+only this line ever paired S7c's name with the corpus's number — WR-48), the
 GAP-M2-001 bank join decided by its `under_lp` gate; slot text stays SOURCE, draws stay
 unfiltered). `corpus_v2` is **192,836 examples** at `Lp = 80`, `corpus_id 9831f3a0501bc66a`.
 **P4, P5 and P6 are now DONE (2026-08-03)** — S9 `5e8ff0e1f2342d8b`, S10 `76cc4ac9e416d7a0`,
 S11 `21ed65b768263c8a`, S12 `252767dd994af569`, S13 `9344630aac701f19`; WR-57 closed with all
 nineteen stages on the board. **Next on Track A is the multi-day pilot-40M + matched-AR pair
-itself, and its only remaining blocker is node1's hardware**: two memtest86+ passes then a soak
-under the Lean pool, because a box that died once unexplained has not earned 4.8 days of
-continuous measurement. **All computation runs on node1** — the laptop reboots thermally under a
-sustained suite and loses the run silently. **Track B**, concurrent
+itself.** Its hardware blocker is **withdrawn**: the 2026-08-03 death was the maintainer's own
+tinkering, not an unexplained fault, so no memtest gate stands (stated 2026-08-03; this paragraph
+contradicted the one above it until 2026-08-04). **All computation runs on node1** — the laptop
+reboots thermally under a sustained suite and loses the run silently. **Track B**, concurrent
 with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
 **scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's
 substrate layer — **S14 is already green** and needed none of it. **R4 does not wait on the fork**:

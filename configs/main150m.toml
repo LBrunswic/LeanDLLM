@@ -12,9 +12,31 @@
 # would be a derived figure dressed as a measured one, so this file carries the plan's split and
 # refuses to predict: P4 must re-measure at `main` before the numbers below mean anything.
 #
-# The micro-batch is §8.1's 16, which is also what the pilot moved to — see `pilot40m.toml` for that
-# arithmetic. At 144.8M params the resident cost is 20 B/param = 2.90 GB, so the activation budget
-# on a 24 GB card is 21.1 GB and the same halving argument applies with less slack, not more.
+# THE MICRO-BATCH IS 8, NOT §8.1's 16, AND AS WRITTEN THIS FILE WOULD HAVE OOMed AT LAUNCH.
+#
+# P4 measured this tier on node1 at the shipped `Lp = 80` geometry and could not run it at 16 at
+# all. The measurement that exists is **micro-batch 8: 221.848 ms, 13.512 GB peak**, and every
+# figure downstream is pinned to it — `[S9.thresholds].main_step_ms = 221.936`,
+# `main_peak_vram_gb_max = 14.860` (13.509 + 10%), and `[S18].epochs_per_day = 16.2`, whose
+# derivation `86,400 x 8 / (0.22184751 x 192,836) = 16.16` uses the **8** literally.
+# `config/gates.toml:1929-1935` states the conclusion outright — "main-150M no longer fits at 16 …
+# §8.1's effective batch of 64 now needs 8x accumulation on this tier rather than 4x" — and so does
+# whitepaper §8.1's companion table and CLAUDE.md. This file was the one place it never landed, so
+# it sat at 16 x 4 while three other documents said 8 x 8: a config that contradicts its own gate.
+#
+# The effective batch does not move, so NOTHING downstream of it moves: 8 x 8 = 64, `steps_per_epoch`
+# stays 3,014 and `total_steps` 301,400, both functions of the effective batch alone.
+#
+# WHY NOT 16 NOW THAT `torch.compile` RESCUES IT. The GPU knowledge base measures this tier at
+# micro-16 under the adopted stack at **311.4 ms / 23.10 GB / MFU 0.634** — 6.1% faster per example
+# than micro-8, because examples/s rises monotonically with the micro-batch and the 72 MiB L2 cliff
+# does not surface in a training step (`references/gpu/notes/memory.md`, finding 21). It is left at
+# 8 anyway, for two reasons that are not about speed. 23.10 of node1's 25.281 GB is **91.4%**, and
+# this project's own +10% VRAM pin rule would put the bound at 25.41 GB — past the card, so the
+# figure could not be pinned by the rule every other VRAM row uses. And a 4.6-day run with 2.2 GB of
+# headroom is the configuration `pilot40m.toml` already argues against: `ollama` takes several GB the
+# instant anyone sends it a request, `flock` cannot prevent it, and the intruder poll can only record
+# it afterwards. 6.1% of 4.6 days is 6.7 hours; the run is worth more. Revisit with the maintainer.
 
 include = "base.toml"
 
@@ -34,8 +56,8 @@ tokenizer = "ms32k"
 n_examples = 192836
 
 [optim]
-micro_batch = 16
-accum_steps = 4
+micro_batch = 8
+accum_steps = 8
 warmup_steps = 2000
 
 [precision]
