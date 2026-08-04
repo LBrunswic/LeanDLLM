@@ -39,7 +39,7 @@ import sys
 import time
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
@@ -896,6 +896,81 @@ def _measured_value(report: dict[str, Any], key: str) -> Any:
     return None
 
 
+#: Basenames a measurement PASS writes rather than reads. They embed `detail["wall_s"]`
+#: (`scmd/tok/cli.py`'s `_write_pass`, `scmd/data/cli.py`'s `cmd_build`), so re-running a pass
+#: changes their bytes with no input change at all. That is a STALENESS fact, not a tampering one,
+#: and it is warned rather than failed for the same reason `_gate_drift` is: conflating the two
+#: through one channel trains the reader to ignore both.
+#:
+#: A DENY-list of outputs, never an allow-list of inputs. An allow-list silently stops covering the
+#: next input nobody remembers to add — which is the exact failure being fixed here. A deny-list
+#: fails loudly and wrongly when a future output appears, and gets fixed in the commit that adds it.
+REGENERATED_ARTIFACT_NAMES: Final[frozenset[str]] = frozenset({"measurements.json", "SUMMARY.json"})
+
+
+def _attested_artifacts(report: dict[str, Any]) -> dict[str, set[str]]:
+    """`$data_root path -> {sha256}` over EVERY run the report carries, across tiers.
+
+    All runs, not `runs[-1]` as `_attested_gold_shas` takes: `build_report` keeps one row per HOST,
+    so the list is the current emission plus other hosts' current evidence, never a re-emission
+    history. Two runs of one report disagreeing about one path means that report's figures came
+    from two corpora, which is a finding in itself.
+    """
+    out: dict[str, set[str]] = {}
+    for run in ((report.get("provenance") or {}).get("runs")) or []:
+        for att in (run.get("attestation") or {}).values():
+            for path, sha in (((att or {}).get("artifact_sha256")) or {}).items():
+                out.setdefault(path, set()).add(sha)
+    return out
+
+
+def cross_report_artifact_problems(
+        by_stage: dict[str, dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """A `$data_root` path attested by more than one report must carry the same bytes in all of them.
+
+    THE CONVENTION THIS GIVES TEETH TO is the versioned artifact directory. `deps_v3`, `extract_v2`,
+    `corpus_v2` — the suffix is load-bearing (`scmd.lean.corpus`'s WR-21 note: "it must never be
+    what an unargumented command reads"), and a versioned name is a PROMISE that its contents are
+    frozen. Nothing enforced that promise. So corpus_v1 and corpus_v2 are two paths and never
+    conflict, a rebuild that bumps the version is invisible here, and a rebuild that overwrites in
+    place is exactly the silent swap this catches.
+
+    It is deliberately NOT a substitute for `deps_sha` in `corpus_id`: that stops a NEW corpus from
+    impersonating the old one, and this catches an OLD report whose inputs moved after the fact.
+    Nor does it catch a report that mixes generations WITHIN one emission — S7 merging a fresh
+    `bm25/measurements.json` with a stale `nearmiss/measurements.json` attests one deps sha for
+    both, and every report would agree. That case needs the stale rows marked at the source.
+
+    Returns `(problems, warnings)`; see `REGENERATED_ARTIFACT_NAMES` for the split.
+    """
+    seen: dict[str, dict[str, set[str]]] = {}
+    for stage, report in by_stage.items():
+        for path, shas in _attested_artifacts(report).items():
+            for sha in shas:
+                seen.setdefault(path, {}).setdefault(sha, set()).add(str(stage))
+
+    problems: list[str] = []
+    warnings: list[str] = []
+    for path in sorted(seen):
+        by_sha = seen[path]
+        if len(by_sha) < 2:
+            continue
+        rows = ", ".join(f"{sha[:16]}… by {'/'.join(sorted(st))}"
+                         for sha, st in sorted(by_sha.items()))
+        if Path(path).name in REGENERATED_ARTIFACT_NAMES:
+            warnings.append(
+                f"{path} is attested with different bytes ({rows}) — it is a measurement pass's own "
+                f"output and carries `wall_s`, so this is one report reading a re-run the other has "
+                f"not caught up with, not a changed input")
+            continue
+        problems.append(
+            f"{path} is attested as {rows}. A versioned artifact directory is a promise its "
+            f"contents are frozen; two reports deriving figures from different bytes at one path "
+            f"means one of them describes a corpus that no longer exists. Re-emit the stale stage, "
+            f"or bump the directory version so the two corpora are two paths")
+    return problems, warnings
+
+
 def cross_report_problems(by_stage: dict[str, dict[str, Any]]) -> list[str]:
     """`[S15]`'s `oracle_agrees_with_tok_repl_canonical`, enforced where both reports exist.
 
@@ -993,9 +1068,16 @@ def cmd_verify(args: argparse.Namespace) -> int:
             objs.append(json.loads(p.read_text(encoding="utf-8")))
         except json.JSONDecodeError:
             pass  # already a FAIL above
-    for prob in cross_report_problems({o.get("stage"): o for o in objs}):
+    staged = {o.get("stage"): o for o in objs}
+    for prob in cross_report_problems(staged):
         print(f"FAIL cross-report: {prob}")
         bad += 1
+    art_problems, art_warnings = cross_report_artifact_problems(staged)
+    for prob in art_problems:
+        print(f"FAIL cross-report: {prob}")
+        bad += 1
+    for note in art_warnings:
+        print(f"⚠    cross-report: {note}")
 
     idx = REPORTS / "SCOREBOARD.md"
     if idx.exists():

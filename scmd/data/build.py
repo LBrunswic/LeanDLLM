@@ -39,7 +39,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterator, Mapping, Sequence
+from typing import Any, Callable, Final, Iterator, Mapping, Sequence
 
 from scmd.common.ids import corpus_id as _corpus_id
 from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY
@@ -87,6 +87,17 @@ class BuildStats:
     n_self_cite: int = 0
     n_below_target: int = 0
     n_position_impossible_deps: int = 0
+    #: The don't-rewrite-an-uncertain-resolution rule, counted — because until [S15] it was wired
+    #: into the ORACLE and not into this builder, and the absence was invisible.
+    #: `deps_carry_uncertain` is a property of the ARTIFACT (did the extraction emit the name
+    #: lists?) and is what separates "nothing was uncertain" from "this pass could not tell";
+    #: `n_uncertain_decls` counts declarations the rule had something to say about and
+    #: `n_uncertain_left_as_written` the occurrences it actually left alone. A build reporting
+    #: `deps_carry_uncertain = False` is shipping rewrites `gates.toml`'s
+    #: `oracle_uses_the_corpus_filter_configuration` asserts the two sides agree on.
+    deps_carry_uncertain: bool = False
+    n_uncertain_decls: int = 0
+    n_uncertain_left_as_written: int = 0
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -160,12 +171,23 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
     fills the 9,328-name hole, it does not re-render the premises that never had one.
 
     `uncertain_by_name` is `decl -> deps M1 resolved ambiguously and could not confirm`, from S3's
-    record (`DepResolution.as_dict`'s `ambiguous` minus `confirmed`). Those occurrences are left as
-    WRITTEN rather than rewritten to the resolved name: Lean disambiguates an overload by
-    elaboration, not by scope rank, so the rank is a coin flip exactly there ([S15];
-    `E-open-ambiguity-is-resolved-by-elaboration`). Absent from an extraction that predates the
-    field, under which the filter is unchanged — the one configuration difference between this pass
-    and the oracle's, recorded rather than silent.
+    record. Those occurrences are left as WRITTEN rather than rewritten to the resolved name: Lean
+    disambiguates an overload by elaboration, not by scope rank, so the rank is a coin flip exactly
+    there ([S15]; `E-open-ambiguity-is-resolved-by-elaboration`).
+
+    IT IS `ambiguous ∩ unconfirmed`, AND AN EARLIER EDITION OF THIS LINE SAID "`ambiguous` MINUS
+    `confirmed`", WHICH WOULD SILENTLY OVER-DEMOTE BY AN ORDER OF MAGNITUDE. `as_dict` emits
+    `ambiguous` and **`unconfirmed`** — there is no `confirmed` key in a `deps.jsonl` row, so a
+    literal implementation subtracts an ABSENT key, i.e. the empty set, and hands every ambiguous
+    resolution to the rule instead of the unconfirmed ones. The two spellings are equivalent where
+    it matters (`deps = confirmed ⊎ unconfirmed`, so they differ only by ambiguous AMBIENT names,
+    which can never be `hits[0]` inside `dep_occurrences` because `by_suffix` is built over `deps`
+    alone) — but only one of them is a key that exists. `scmd.tok.corpus.load_uncertain` is the one
+    reader and it takes the intersection.
+
+    Absent from an extraction that predates the field, under which the filter is unchanged. That is
+    NOT silent: `BuildStats.deps_carry_uncertain` records whether the artifact offered the field at
+    all, so a build cannot claim the rule without having run it.
 
     `pos_of` is `premise -> (module, char_start)` and turns on the position-impossible filter
     (S8b). A block with such a dep is DROPPED WHOLE rather than having the dep removed, and that is
@@ -231,11 +253,17 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # would claim elaborator knowledge nobody has.
         spans = decl.get("spans") or ()
         used = {c for sp in spans for c in (sp.get("used_constants") or ())} if spans else None
-        # `deps_uncertain` arrives from S3's record once an extraction carries it
-        # (`DepResolution.as_dict`); until then it is absent and the filter is unchanged.
-        occ = dep_occurrences(proof, deps, used_constants=used,
-                              stmt_source=decl.get("stmt_source") or "",
-                              uncertain=(uncertain_by_name or {}).get(name)).occurrences
+        # The uncertain set arrives from S3's record via `scmd.tok.corpus.load_uncertain`. Counted
+        # rather than merely applied: `(uncertain_by_name or {}).get(name)` swallows an absent
+        # artifact field and an absent declaration identically, and a rule nobody can see run is a
+        # rule nobody notices is off.
+        unsure = (uncertain_by_name or {}).get(name)
+        al = dep_occurrences(proof, deps, used_constants=used,
+                             stmt_source=decl.get("stmt_source") or "", uncertain=unsure)
+        occ = al.occurrences
+        if unsure:
+            stats.n_uncertain_decls += 1
+            stats.n_uncertain_left_as_written += al.n_uncertain
         try:
             ids = gold_labels(proof, occ, slots, tokenizer, geom.vocab_size, base_names=deps)
         except Exception as exc:
@@ -333,8 +361,34 @@ def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geo
                     n_examples=0, split=split, seed=seed, extra=dict(build_config))
 
 
+def corpus_input_shas(*, records: str | Path, deps: str | Path,
+                      hyp_bank: str | Path | None = None) -> dict[str, str]:
+    """The `$data_root` artifacts whose BYTES decide what the shard arrays contain.
+
+    ONE definition, consumed at build time by `scmd.data.cli.cmd_build` and at run start by
+    `scmd.train.run.shard_identity`. Two spellings of this set is the WR-21 failure in a new place,
+    and its failure mode here is a guard that checks a subset of what the builder used.
+
+    Named keys rather than one digest over the set (`scmd.common.ids.sha256_files`), deliberately:
+    when a manifest stops matching, the operator needs to be told WHICH input moved, and a single
+    collapsed hash makes that a bisection. `sha256_file` streams, which matters — `records.jsonl`
+    is ~700 MB.
+
+    The bank is the only conditional member, because its absence is a real buildable world
+    (GAP-M2-001's pre-join corpus). `records.jsonl` and `deps.jsonl` are mandatory: `cmd_build`
+    exits without either.
+    """
+    from scmd.common.ids import sha256_file
+
+    out = {"records_sha": sha256_file(records), "deps_sha": sha256_file(deps)}
+    if hyp_bank is not None and Path(hyp_bank).is_file():
+        out["hyp_bank_sha"] = sha256_file(hyp_bank)
+    return out
+
+
 def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
-                    hyp_bank_sha: str = "") -> dict[str, Any]:
+                    hyp_bank_sha: str = "", deps_sha: str = "",
+                    records_sha: str = "") -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -343,12 +397,73 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
     the bank decides which blocks exist and what ~9k slots say, so two builds against different
     bank bytes are different corpora — while a build with no bank keeps the S6 config
     byte-identical, which is what keeps `corpus_id 6776fcb5c8fd4521` re-derivable.
+
+    `deps_sha` AND `records_sha` CLOSE THE HOLE THE DOCSTRING'S FIRST SENTENCE ALREADY CLAIMED WAS
+    CLOSED. `deps.jsonl` decides the gold label set of every example and, with `records.jsonl`, the
+    premise universe; `records.jsonl` additionally supplies every slot's TEXT, every target
+    statement and the position filter. Neither was folded, so two shards built from different
+    corpora shared one `corpus_id` — and `corpus_id` is what `ProvenanceDrift`, `require_same_config`
+    and §9's "the two arms saw the same data" all reduce to. Folding `deps` and not `records` would
+    give an id that moves when the gold set moves but not when the statements do, which is a worse
+    invariant than either extreme, so both go in.
+
+    FOLDED ONLY WHEN NON-EMPTY, mirroring `hyp_bank_sha`, and that is measured rather than
+    stylistic: `sha256_obj` hashes canonical JSON, so an absent key and an empty one are different
+    digests. An UNCONDITIONAL fold moves corpus_v1's published id off `6776fcb5c8fd4521` even with
+    empty values, breaking the re-derivability contract this docstring states and
+    `tests/unit/test_data_corpus_identity.py` now checks. `cmd_build` always passes them, so every
+    future build is honest while both published ids stay re-derivable from their frozen configs.
     """
     cfg: dict[str, Any] = {"lp": geom.lp, "lt": geom.lt, "ly": geom.ly, "k_max": geom.k_max,
                            "premise_style": premise_style, "labels": "dep_indexed_v1"}
     if hyp_bank_sha:
         cfg["hyp_bank_sha"] = hyp_bank_sha
+    if deps_sha:
+        cfg["deps_sha"] = deps_sha
+    if records_sha:
+        cfg["records_sha"] = records_sha
     return cfg
+
+
+#: THE CORPORA THAT SHIPPED, AND THE EXACT INPUT VECTORS THAT PRODUCE THEIR PUBLISHED IDS.
+#:
+#: Frozen literals, not calls to `build_config_of` — that function describes what THIS checkout
+#: builds and these describe what was built, which is the `SPEC_* / CORPUS_V2_*` supersession shape
+#: from `scmd.train.loop`. Today's builder can produce neither and must not be able to: corpus_v1
+#: predates the S8b `Lp` 64 -> 80 re-pin, and both predate the input digests.
+#:
+#: `tests/unit/test_data_corpus_identity.py` hashes each through `scmd.common.ids.corpus_id` and
+#: asserts the published 16-char id. That is the FIRST check anywhere that either id re-derives —
+#: `build_config_of`'s docstring has asserted it since `27d5534` and nothing verified it, so the
+#: claim was one edit away from being false at any time. It also pins the tokenizer artifact: the
+#: ids only re-derive while `scmd/tok/artifacts/ms16k/tokenizer.json` holds the bytes they were
+#: built with.
+#:
+#: corpus_v2's `hyp_bank_sha` appears in NO other committed file — it lived only in
+#: `$data_root/shards/corpus_v2/manifest.json` on node1, whose own sha256 (`097cc57878f72668…`) is
+#: attested in `reports/S8b-M2-dataset.json`, so this transcription is itself checkable. Recording
+#: it here is what makes `9831f3a0501bc66a` re-derivable from the repo at all.
+LEGACY_CORPORA: Final[dict[str, dict[str, Any]]] = {
+    "6776fcb5c8fd4521": {          # corpus_v1 — reports/S6-M2-dataset.json
+        "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+        "repl_commit": "0cc6026",
+        "ambient_version": 1,
+        "tokenizer_key": "ms16k",
+        "build_config": {"lp": 64, "lt": 128, "ly": 384, "k_max": 64,
+                         "premise_style": "source", "labels": "dep_indexed_v1"},
+    },
+    "9831f3a0501bc66a": {          # corpus_v2 — reports/S8b-M2-dataset.json
+        "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+        "repl_commit": "0cc6026",
+        "ambient_version": 1,
+        "tokenizer_key": "ms16k",
+        "build_config": {
+            "hyp_bank_sha":
+                "46bef4750502a0693b6272c273917ef29a86b567a3f9157e29e89bc8ce695eba",
+            "k_max": 64, "labels": "dep_indexed_v1", "lp": 80, "lt": 128, "ly": 384,
+            "premise_style": "source"},
+    },
+}
 
 
 def write_splits(out_dir: str | Path, splits: Sequence[Any]) -> dict[str, Any]:

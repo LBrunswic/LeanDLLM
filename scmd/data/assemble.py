@@ -52,6 +52,15 @@ _K_STREAM: Final[int] = 0x4b
 _PERM_STREAM: Final[int] = 0x50
 
 
+class CorpusDriftError(ValueError):
+    """The live `deps.jsonl` disagrees with the shard that was built from it.
+
+    Its own class rather than a `DistractorError`, because the operator action is different: a
+    distractor fault is a lookup to repair, and this is a corpus to rebuild (or an artifact to
+    restore). Raised only from `assemble`, which is the one place the two sources meet.
+    """
+
+
 def choose_k(seed: int, epoch: int, example_id: int,
              choices: Sequence[int] = K_CHOICES) -> int:
     """`K ~ U{8, 16, 32, 64}` (§7.1), pure in `(seed, epoch, example_id)`.
@@ -141,6 +150,39 @@ def assemble(example: Any, *, pools: PremisePools, slot_tokens: Mapping[str, Seq
     proof = list(getattr(example, "proof", None) or example["proof"])
     target = list(getattr(example, "target", None) or example["target"])
 
+    # THE LIVE ARTIFACT AND THE BAKED SHARD MUST AGREE, AND UNTIL NOW NOTHING CHECKED THAT THEY DID.
+    #
+    # `deps` comes from the LIVE `deps.jsonl` — `ScmdDataset.__getitem__` fills it from
+    # `deps_by_decl`, which `ShardSource.from_host` loads off disk at run start. `gold_tokens` is
+    # the array the SHARD baked at build time, and the shard persists no dep NAMES to check it
+    # against (`ShardReader.example` returns decl/target/proof/premises). The two are zipped by
+    # index below, and `slot_of` re-points the proof's baked `V + j` labels through the LIVE
+    # `len(deps)`.
+    #
+    # So a `deps.jsonl` regenerated under an already-built shard silently changes what the model is
+    # trained on, while `corpus_id`, `shard_manifest_sha` and `config_hash` all stay bit-identical —
+    # `corpus_id` does not fold the deps artifact (`scmd.data.build.build_config_of`). A gained
+    # entry surfaced as an `IndexError` from inside the slot loop, blaming the wrong thing; a lost
+    # or merely REORDERED one produced no error at all and mislabelled every pointer in the proof.
+    # That is the exact configuration a corpus rebuild leaves behind when the shard is not rebuilt
+    # with it.
+    if len(deps) != len(gold_tokens):
+        raise CorpusDriftError(
+            f"{decl}: the live deps.jsonl lists {len(deps)} dependencies and the shard baked "
+            f"{len(gold_tokens)} premise slots. Refusing: the two are paired by index and the "
+            f"proof's pointer labels are re-pointed through the live count, so continuing would "
+            f"train on labels that name the wrong premise. Rebuild the shard against this "
+            f"deps.jsonl (`make shards`), or restore the artifact the shard was built from.")
+
+    # THE COUNT AGREEING DOES NOT MEAN THE ORDER DID, and that half is deliberately NOT checked
+    # here. Comparing each gold slot against `slot_tokens[deps[i]]` would catch a reordering, but it
+    # would also make the lookup authoritative for gold slots — and this module's contract is the
+    # opposite ("the gold ones travel in the shard, and the distractors' are built once per run into
+    # a lookup", above). It would additionally fire on the ~9k premises GAP-M2-001's bank join
+    # recovered, which are rendered from the bank at build time and are absent from the train-time
+    # premise universe. Reordering is caught once per run instead, by `deps_sha` in
+    # `scmd.train.run.shard_identity`, which compares the artifact's BYTES and costs nothing per
+    # example.
     if k is None:
         k = choose_k(seed, epoch, example_id)
     drawn = k

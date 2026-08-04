@@ -611,14 +611,46 @@ class ShardSource:
 
 
 # ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
-def shard_identity(cfg: HostConfig, spec: RunSpec) -> dict[str, Any]:
-    """`corpus_id` and `shard_manifest_sha` — and the `n_examples` cross-check.
+def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dict[str, Any]:
+    """`corpus_id` and `shard_manifest_sha` — and the `n_examples` and corpus-input cross-checks.
 
-    The check is the interesting half. `data.n_examples` is DECLARED in the config so it lands inside
-    `config_hash` and therefore inside every checkpoint; the manifest is what actually ships. A
-    mismatch means the corpus was rebuilt under a run whose `steps_per_epoch` was derived from the
+    The checks are the interesting half. `data.n_examples` is DECLARED in the config so it lands
+    inside `config_hash` and therefore inside every checkpoint; the manifest is what actually ships.
+    A mismatch means the corpus was rebuilt under a run whose `steps_per_epoch` was derived from the
     old count, which is a silently different schedule — and 192,836 against 182,250 is a 5.83%
     difference in wall clock that nothing downstream would query.
+
+    THE SECOND CHECK IS THE CORPUS ITSELF, AND `n_examples` IS NOT A PROXY FOR IT.
+    `ShardSource.from_host` reads `records.jsonl` and `deps.jsonl` LIVE — `premise_universe` for
+    every slot's text, `_modules_of` for the distractor pools, `load_deps` for the gold sets — so
+    the artifacts on disk decide what the model trains on at every epoch, not just what the shard
+    baked. A `deps.jsonl` that gains one entry for one theorem and loses one from another leaves
+    `n_examples` exactly fixed while moving the labels of two examples, and until `deps_sha` entered
+    `corpus_id` (`scmd.data.build.build_config_of`) NOTHING compared them: `corpus_id` was equal,
+    `shard_manifest_sha` was equal, `config_hash` was equal, and `ProvenanceDrift` compares an id
+    that did not move. §9's "the two arms saw the same data" reduces to exactly this comparison, and
+    the arms run days apart.
+
+    THE THREE CASES FOLLOW `git_dirty`'s DOCTRINE (`build_provenance`): recorded for every run,
+    refused for the one whose whole value is attributability.
+
+      present and equal   -> proceed, and the digests are returned beside `corpus_id`
+      present and DIFFER  -> `RunError`, gate or not. There is no honest reading of this one.
+      ABSENT              -> recorded, and refused only for a gate run. Every shard built before
+                             this change has no `deps_sha` in its manifest, corpus_v2 included, so
+                             refusing outright would stop `configs/pilot40m.toml` from running on
+                             the day this landed — a guard that blocks the shipped config on day one
+                             is a guard that gets reverted.
+
+    `gate` is passed by the caller rather than read off `spec`, because `--gate` is not in the spec
+    (`build_runner` computes `gate or spec.gate`) and `configs/base.toml` declares `gate = false`.
+
+    WHAT THIS DOES NOT DO, stated because the neighbouring claim is easy to assume: the digests are
+    RETURNED but not written into the run row — `build_provenance` reads only `corpus_id` and
+    `shard_manifest_sha` from here. So each arm is checked against the corpus on disk at its own
+    start, and the CROSS-ARM assertion (§9's "the two arms saw the same data", which needs both
+    arms' digests compared at verdict time in `metrics.decide_comparison`) is not delivered by this
+    function. Per-run agreement is not the matched-pair claim; it is what makes it obtainable.
     """
     if spec.source == "synthetic":
         digest = sha256_obj({"synthetic": True, "n": spec.n_examples, "seed": spec.seed,
@@ -638,8 +670,62 @@ def shard_identity(cfg: HostConfig, spec: RunSpec) -> dict[str, Any]:
             f"{spec.steps_per_epoch} steps per epoch over a corpus that needs "
             f"{-(-n // spec.effective_batch)}. Update data.n_examples in the same commit that "
             "records why the corpus moved.")
-    return {"corpus_id": str(meta["corpus_id"]), "shard_manifest_sha": sha256_file(manifest),
-            "n_examples": n}
+    ident = {"corpus_id": str(meta["corpus_id"]), "shard_manifest_sha": sha256_file(manifest),
+             "n_examples": n}
+    ident.update(_corpus_input_check(cfg, meta, manifest, gate=gate))
+    return ident
+
+
+def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path, *,
+                        gate: bool) -> dict[str, Any]:
+    """Re-hash the artifacts this host now holds and compare against what the shard recorded.
+
+    Resolved through `scmd.data.cli._corpus_inputs` rather than by spelling the versioned directory
+    names here: they live in `scmd.lean.corpus`, `scmd.train` must not import `scmd.lean` (M5 -> M1
+    inverts the module DAG), and a literal `deps_v3` in this file is the copy WR-21 was about.
+    `ShardSource.from_host` takes the same route for the same reason.
+    """
+    want = {k: v for k, v in (meta.get("extra") or {}).items()
+            if k in ("records_sha", "deps_sha", "hyp_bank_sha")}
+    if not want:
+        # A pre-contract shard, corpus_v2 included. Decided BEFORE the artifacts are touched: a
+        # scratch run on a laptop with no `$data_root` must not be made to hash a corpus it does not
+        # have in order to learn that the shard recorded nothing about it.
+        if gate:
+            raise RunError(
+                f"{manifest} records no corpus input digests, so this gate run cannot show that "
+                f"its corpus is the one the shard was built from. `deps.jsonl` and `records.jsonl` "
+                f"are read live at every epoch, so a rebuild since the shard was written would "
+                f"change the labels with `corpus_id`, `shard_manifest_sha` and `config_hash` all "
+                f"unchanged. Rebuild the shard (`make shards`) so its manifest carries them, or "
+                f"drop --gate for a run that claims nothing about §9's matched pair.")
+        return {"corpus_inputs": "unrecorded"}
+
+    import argparse as _argparse
+
+    from scmd.data.build import corpus_input_shas
+    from scmd.data.cli import _corpus_inputs, hypo_bank_path  # noqa: PLC2701
+
+    try:
+        _c, records, deps_path = _corpus_inputs(
+            _argparse.Namespace(host=cfg.name, records="", deps=""))
+    except SystemExit as exc:
+        raise RunError(f"cannot resolve the corpus inputs this shard names: {exc}") from exc
+
+    bank = hypo_bank_path(cfg) if "hyp_bank_sha" in want else None
+    live = corpus_input_shas(records=records, deps=deps_path, hyp_bank=bank)
+
+    drift = {k: (want[k], live.get(k, "<absent>")) for k in want if want[k] != live.get(k)}
+    if drift:
+        rows = "; ".join(f"{k}: shard {a[:16]} != host {b[:16]}"
+                         for k, (a, b) in sorted(drift.items()))
+        raise RunError(
+            f"{manifest} was built from different corpus bytes than this host now holds — {rows}. "
+            f"Refusing: `premise_universe` and `load_deps` are read live at every epoch, so this "
+            f"run's slots and gold sets would come from the files on disk while `corpus_id`, "
+            f"`shard_manifest_sha` and `config_hash` all describe the corpus the shard was built "
+            f"from. Rebuild the shard (`make shards`), or restore the artifacts the manifest names.")
+    return {"corpus_inputs": "verified", **want}
 
 
 def tokenizer_identity(spec: RunSpec) -> str:
@@ -657,7 +743,7 @@ def tokenizer_identity(spec: RunSpec) -> str:
 
 
 def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
-                     n_params: int = 0, gpu_name: str = "",
+                     n_params: int = 0, gpu_name: str = "", gate: bool = False,
                      stamp: str | None = None) -> metrics_mod.RunProvenance:
     """Everything §9's comparison rests on, captured before the first step.
 
@@ -668,7 +754,7 @@ def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
     repo = repo_root()
     sha = git_sha(repo)
     dirty = git_dirty(repo)
-    ident = shard_identity(cfg, spec)
+    ident = shard_identity(cfg, spec, gate=gate)
     cfg_hash = spec.config_hash()
     rid = run_id or make_run_id(
         tier=spec.tier, arm=spec.arm,
@@ -869,7 +955,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         model = build_model(spec.model_tier, causal=(spec.arm == "ar")).to(device)
         n_params = sum(p.numel() for p in model.parameters())
         prov = build_provenance(spec, cfg, run_id=run_id, n_params=n_params,
-                                gpu_name=card.get("found") or spec.gpu_name, stamp=stamp)
+                                gpu_name=card.get("found") or spec.gpu_name,
+                                gate=gate or spec.gate, stamp=stamp)
         handle = store.open_run(prov, gate=gate or spec.gate)
 
         paths = RunPaths(cfg.run_dir(prov.run_id)).ensure()

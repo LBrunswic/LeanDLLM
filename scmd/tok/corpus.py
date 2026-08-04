@@ -111,6 +111,59 @@ def load_deps(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def load_uncertain(deps_path: str | Path) -> dict[str, tuple[str, ...]]:
+    """`full_name -> deps M1 resolved AMBIGUOUSLY and could not confirm`, for the rewrite filter.
+
+    A sibling of `load_deps` rather than a change to it, and not a widening of its return type: the
+    two are consumed by different layers. `load_deps` feeds `deps_by_decl` at TRAIN time, where the
+    labels are already baked and uncertainty has nothing left to decide; this feeds
+    `build_examples`' `uncertain_by_name` at BUILD time, which is the only place the decision is
+    still open.
+
+    The set is `ambiguous ∩ unconfirmed`, and the intersection is load-bearing. A row carries
+    `ambiguous` and `unconfirmed`, never `confirmed` (`scmd.lean.deps.DepResolution.as_dict`), so
+    the "ambiguous minus confirmed" spelling subtracts a key that does not exist and hands the rule
+    every ambiguous resolution instead of the unsettled ones.
+
+    RETURNS AN EMPTY DICT FOR AN EXTRACTION THAT PREDATES THE FIELD, and that is indistinguishable
+    here from an extraction where nothing was uncertain — which is why `build_examples` records
+    whether the artifact offered the field at all rather than inferring it from the count.
+    """
+    out: dict[str, tuple[str, ...]] = {}
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            for r in (rec.get("decls") or ()):
+                amb, unc = r.get("ambiguous"), r.get("unconfirmed")
+                if not amb or not unc:
+                    continue
+                both = frozenset(amb) & frozenset(unc)
+                if both:
+                    out[r["full_name"]] = tuple(sorted(both))
+    return out
+
+
+def deps_carry_uncertainty(deps_path: str | Path, *, probe: int = 4096) -> bool:
+    """Does this `deps.jsonl` emit the `ambiguous`/`unconfirmed` NAME lists at all?
+
+    Separate from `load_uncertain` because "no row was uncertain" and "this artifact cannot say"
+    are different facts that produce the same empty dict, and only the second one means a build is
+    shipping rewrites the oracle would have refused. Reads the head of the file — the fields are a
+    property of the emitting code, not of the module — so it costs nothing on a 100 MB artifact.
+    """
+    seen = 0
+    with Path(deps_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            for r in (rec.get("decls") or ()):
+                if "ambiguous" in r and "unconfirmed" in r:
+                    return True
+                seen += 1
+                if seen >= probe:
+                    return False
+    return False
+
+
 def proof_offset(decl: dict[str, Any]) -> int:
     """Where `proof_source` starts in the file the spans were resolved against.
 

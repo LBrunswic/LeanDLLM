@@ -26,4 +26,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S12 | M5 training | green | — | 1678p 158nr | `unit,cpu,gpu24` | node1 | `252767dd994af569` | [S12-M5-training.md](S12-M5-training.md) |
 | S13 | M6 dashboard | green | — | 1870p 166nr | `unit,cpu` | hyperlolipop | `9344630aac701f19` | [S13-M6-dashboard.md](S13-M6-dashboard.md) |
 | S14 | M7 eval | green | — | 1078p 138nr | `unit,cpu` | hyperlolipop | `e150563f23149c17` | [S14-M7-eval.md](S14-M7-eval.md) |
-| S15 | M7 eval | green | — | 2023p 2x 30nr | `unit,cpu,lean,gpu` | node1 | `007df00205ffc447` | [S15-M7-eval.md](S15-M7-eval.md) |
+| S15 | M7 eval | green | — | 2056p 2x 30nr | `unit,cpu,lean,gpu` | node1 | `15bd9989b0d809f8` | [S15-M7-eval.md](S15-M7-eval.md) |

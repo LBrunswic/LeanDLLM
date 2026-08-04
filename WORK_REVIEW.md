@@ -4133,13 +4133,21 @@ and agree — that agreement is the check that the two rows are one quantity.
 > **30.789 checks/s at peak 10 GB** against 15.5-23.7/s at ~80 GB — the eval budget's worker curve
 > was backwards past the memory cliff.
 >
-> **One thing is deliberately NOT closed: GAP-M1-003.** The repaired atom rules are on the corpus
+> **One thing is deliberately NOT closed: GAP-M1-004** (filed as GAP-M1-003 and **renumbered**, see
+> below). The repaired atom rules are on the corpus
 > extraction path, so a fresh `resolve-deps` no longer reproduces `deps_v3/deps.jsonl` — measured
 > against a control at the parent commit, same 200-declaration draw: **7/200 declarations, +18/-0
 > dep entries, purely additive**. Every committed artifact still re-derives from its own bytes;
 > what closing it costs is an extraction, `make shards`, and S6/S8b re-emitted under a new
 > `corpus_id` that P4/P5/P6 attested against. That is a pilot-schedule decision, recorded with its
 > number rather than taken.
+>
+> **The id was a collision, and the renumber is the correction.** `reports/S1-M1-lean.json` has
+> carried `GAP-M1-003` since `9247994` for an unrelated finding — pool speedup is sublinear, 98% at
+> 4 workers falling to 63% at 24, severity low, state `accepted-with-measurement`. S1 predates the
+> per-stage ledger convention (`plan/P1-lean/grounding.md`: "S1–S3 opened no ledger of their own"),
+> so nothing cross-checks ids across reports and two live gaps sat under one id, each rendering
+> under `## Open gaps` in a different report. The S15 entry is now **GAP-M1-004**.
 
 ---
 

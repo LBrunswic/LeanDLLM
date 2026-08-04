@@ -23,7 +23,7 @@ export PYTHONNOUSERSITE = 1
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
-        s14-gate report-S14 s15-measure s15-oracle report-S15 \
+        s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -275,10 +275,18 @@ report-S11: ## S11's evidence chain: the suite and the report. Run `make s11-mea
 s15-measure: ## S15: the CPU rows (ablations, estimator hygiene, admissibility)
 	$(PY) -m scmd.eval.cli s15-gate
 
-s15-oracle: ## S15's do_not_proceed_if: 200 gold proofs through the real verifier. Needs Lean
+# NEITHER TARGET ABOVE OR BELOW PRODUCES `[S15]`'s TWO REQUIRED ROWS, and both look as if they do.
+# `s15-measure` takes the CPU rows and prints `NOT MEASURED: [...]` for the other two;
+# `s15-oracle` runs the oracle for its EXIT CODE and writes nothing (`cmd_oracle` prints and
+# returns). So a node1 emit that runs both still emits a report missing
+# `eval.gold_oracle_pass1` and `eval.verify_per_s`. This target is the one that measures them.
+s15-lean: ## S15's two required rows: the oracle, the corrupted arm, and verify throughput. Needs Lean
+	$(PY) -m scmd.eval.cli s15-gate --with-lean
+
+s15-oracle: ## S15's do_not_proceed_if as a CHAIN GUARD: non-zero below 1.000. Writes nothing
 	$(PY) -m scmd.eval.cli oracle --n $(or $(N),200)
 
-report-S15: ## S15's evidence chain: the suite and the report. Run `make s15-measure` first
+report-S15: ## S15's evidence chain: the suite and the report. Run `make s15-lean` first
 	$(MAKE) report STAGE=S15 MODULE=M7 TIERS=unit,cpu,lean,gpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S15 --file measurements.json) \
 	  GAPS=reports/gaps/S15.json

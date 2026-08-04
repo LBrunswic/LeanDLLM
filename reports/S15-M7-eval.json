@@ -1,5 +1,5 @@
 {
-  "evidence_id": "007df00205ffc447",
+  "evidence_id": "15bd9989b0d809f8",
   "gaps": [
     {
       "blocks": [],
@@ -52,12 +52,12 @@
     },
     {
       "blocks": [],
-      "fix": "NOTHING IS WRONG WITH THE COMMITTED ARTIFACTS AND NOTHING RE-DERIVES DIFFERENTLY FROM THEM. `deps_v3/deps.jsonl` is the bytes S6/S8b built `corpus_v2` from and the bytes `deps-summary` re-derives S3's committed figures from; every report that quotes them still re-derives exactly. What changed is what a NEW extraction would produce.\n\nWHAT IT COSTS TO LEAVE IT. The additive direction is the safe one for \u00a73's sufficiency as measured (sufficiency is `gold_deps subset BASE` with both sides drawn from the same `deps.jsonl`, so corpus_v2 is self-consistent at 1.0 and stays so). It is NOT free at EVAL time: `verify` resolves a candidate's atoms with today's rules, so a candidate citing one of the recovered premises resolves to a constant `corpus_v2`'s BASE does not carry, and the verdict is `inadmissible` for a reason that is the corpus's age rather than the model's error. Bounded by the same measurement: 3.5% of declarations, additively, ~0.09 premises per declaration.\n\nWHAT CLOSING IT COSTS, WHICH IS WHY IT IS NOT CLOSED HERE. One full `resolve-deps` pass over the 8,169 files with `infotree: full`, then `make shards`, then S6/S8b re-emitted against a NEW `corpus_id` \u2014 and P4/P5/P6 attested measurements against `corpus_v2` specifically (`[S16]`'s `epochs_per_day` is derived from `n_examples`), so their reports move with it. That is a maintainer decision about the pilot's schedule, not an agent's: it is disclosed here with the number so the choice is made on evidence rather than discovered by the next audit.\n\nTHE SAME EXTRACTION SHOULD CARRY `ambiguous`/`unconfirmed`, which `DepResolution.as_dict` now emits and which `build_examples` already accepts (`uncertain_by_name`): today's `deps.jsonl` predates the field, so the corpus builds without the don't-rewrite-an-uncertain-resolution rule that the oracle path uses. Measured exposure on the oracle fixture: 12 of 930 rewritten occurrences carry an ambiguous, unconfirmed resolution.",
-      "id": "GAP-M1-003",
+      "fix": "WHAT LANDED IN CODE, AND WHY IT IS NOT THE CLOSURE. Closing this gap means re-extracting and rebuilding; what landed instead is everything that makes the rebuild SAFE and the drift VISIBLE, none of which existed before.\n\n1. `scmd.data.assemble` refuses a live dep list that disagrees with the shard's baked premise count (`CorpusDriftError`). `deps` reaches the assembler from the LIVE `deps.jsonl` (`ScmdDataset` fills it from `deps_by_decl`) and `premises` is what the shard baked; they are paired BY INDEX and `slot_of` re-points the proof's baked `V + j` labels through the live count. A gained entry surfaced as an `IndexError` blaming the distractor lookup; a lost one produced no error at all and mislabelled every pointer in the proof. Neither the gap nor the review named this; it is the sharpest consequence of the drift.\n\n2. `deps_sha` and `records_sha` enter `corpus_id` (`build_config_of`), so a corpus built from different bytes is a different corpus. It was not so before: `corpus_id` folded geometry, tokenizer, mathlib rev, ambient version and the hypothesis bank, and NOT the two artifacts that decide every gold label set, every slot's text and the premise universe. Folded CONDITIONALLY, which is measured rather than stylistic \u2014 an unconditional fold moves corpus_v1's published id off `6776fcb5c8fd4521` even with empty values.\n\n3. `shard_identity` re-hashes the artifacts at run start and compares them to the manifest: equal proceeds, DIFFERENT raises, ABSENT is recorded and refused only for a gate run (`git_dirty`'s doctrine \u2014 every shard built before this change, corpus_v2 included, records nothing). This is what makes \u00a79's 'the two arms saw the same data' checkable at all: `ShardSource.from_host` reads `deps.jsonl` and `records.jsonl` LIVE at every epoch, so the arms could train on different data 2.4 days apart with `corpus_id`, `shard_manifest_sha` and `config_hash` all bit-identical.\n\n4. Both published corpus ids now RE-DERIVE from frozen input vectors (`build.LEGACY_CORPORA`, `tests/unit/test_data_corpus_identity.py`). No test asserted either before, and corpus_v2's was not re-derivable from the repo at all \u2014 its `hyp_bank_sha` lived only in `$data_root/shards/corpus_v2/manifest.json` on node1 (whose own sha256 `097cc57878f72668\u2026` is attested in `reports/S8b-M2-dataset.json`, so the transcription is checkable).\n\n5. `scoreboard.py verify` fails when one `$data_root` path is attested with different bytes by two reports, warning rather than failing for a measurement pass's own outputs (they carry `wall_s`). It gives the versioned-artifact-directory convention its first enforcement. It is vacuous on today's committed set \u2014 all six attested paths agree \u2014 and it does NOT catch a report that mixes generations within one emission.\n\nWHAT CLOSING IT STILL COSTS is unchanged: one `resolve-deps` pass over the 8,169 files (99 min measured), then canon, hypo-bank, tok-align, shards, f2-gate, bm25 and assemble, then S3/S5/S7b/S8b re-emitted and the `n_examples` and `epochs_per_day` pins re-derived. Version-bump the artifact directories rather than deleting: `make deps` is a NO-OP on a complete `deps.jsonl` and `--no-resume` opens in APPEND mode, and canon's and hypo-bank's resume keys are index-derived so one added name shifts every later chunk silently.\n\nPRE-FLIGHT, RUN 2026-08-04, AND IT CLEARS EVERY GATE IT WAS BUILT TO TEST. On the same 200-module sample: `deps.confirmed_frac_tactic` **0.848350** against a 0.80 floor (above the corpus's own 0.844); `k64_coverage_v2` **0.999506** against 0.99614; `zero_frac_v2` **0.231390** against 0.112093; and `deps.mean_v2` 2.733136, a drift of **0.648923** against a 0.75 ceiling \u2014 DOWN from the committed 0.669, because additive deps raise the mean and drift is measured from v1's 7.785. **`lp_resolved` cannot leave 80**: the rung falls below 0.90 only if the cited universe gains >= 5,373 distinct premises AND every one exceeds 80 tokens, and the probe finds 12 new distinct names, **N_hat = 490** \u2014 an 11x margin. The S9/S16/S18 re-pricing cascade is off the risk register.\n\nAND THE EXPOSURE THE UNCERTAIN RULE COVERS IS ~3x WHAT EITHER ESTIMATE PREDICTED, which is the pre-flight's other result. Measured on the same 200-module sample: **304 of 4,047 declarations (7.5%) carry an ambiguous-and-unconfirmed dep**, and the rule leaves **334 of 10,852 occurrences (0.0308)** as written \u2014 scaling to **~16,100 occurrences** over the corpus's 523,956. Planning estimates extrapolated from the 200-row gold fixture (6 of 557) and landed at 0.8k-3.3k and 1.7k-6.8k; the fixture is a biased sample and both understated. Read it as coin flips, not errors: an occurrence the rule demotes is one where scope ranking decided an overload Lean would have decided by elaboration, and the ranked winner is sometimes right. corpus_v2 currently makes ~16,100 of those calls, and `deps_carry_uncertainty` reports **False** for the shipped `deps_v3` and **True** for the probe \u2014 so the two sides converge only at the rebuild.",
+      "id": "GAP-M1-004",
       "severity": "medium",
       "state": "open-measured-at-S15",
-      "summary": "[S15]'s repairs changed M1's ATOM RULES, and those rules are on the corpus extraction path \u2014 so a fresh `resolve-deps` no longer reproduces the committed `corpus/deps_v3/deps.jsonl`. Measured on the one sample where both sides exist: a control extraction at 9b658c1 (the fix commits' parent) against today's, SAME 200-declaration draw, same files, same env table. **7 of 200 declarations change (0.0350), and the change is PURELY ADDITIVE: 884 -> 902 dep entries, +18 / -0**, mean |deps| 4.4200 -> 4.5100. The recovered citations are what the old rules dropped \u2014 a `TermInfo` node reporting only a FRAGMENT of a written name (now snapped to the lexer's atom) and a token reachable only through an `open` resolved relative to the enclosing namespace.",
-      "test": "tools/measure \u2014 the control-vs-current comparison quoted in the summary; tests/unit/test_lean_deps.py pins the new atom rules; tests/integration/test_int_eval_oracle.py's regression fixture pins the four targets the old rules failed"
+      "summary": "RENUMBERED FROM GAP-M1-003, WHICH WAS ALREADY TAKEN: `reports/S1-M1-lean.json` has carried GAP-M1-003 since `9247994` for an unrelated finding (pool speedup is sublinear, severity low, `accepted-with-measurement`). S1 predates the per-stage ledger convention, so nothing cross-checked ids across reports and two live gaps sat under one id, each rendering under `## Open gaps` in a different report. No durable guard was added, and the reason is worth the line: a gap id LEGITIMATELY spans stages (GAP-M2-001 runs S6/S7b/S8b, GAP-F2-001 runs S0/S1/S4/S6), so uniqueness-per-stage flags every carried-forward gap; and severity-agreement flags this collision but also GAP-M2-003, whose grade moved legitimately across S7/S8/S8b. Neither separates a collision from a carry-forward without a false positive, so the hazard is recorded here rather than given a check that would have to be weakened to pass.\n\n[S15]'s repairs changed M1's ATOM RULES, and those rules are on the corpus extraction path \u2014 so a fresh `resolve-deps` no longer reproduces the committed `corpus/deps_v3/deps.jsonl`. RE-MEASURED ON A UNIFORM SAMPLE (2026-08-04, node1, `resolve-deps --sample 200 --sample-seed 0`, all 200 modules): **25 of 4,047 declarations change (0.0062)**, dep entries **11,003 -> 11,061 (+59 / -1)**, mean |deps| 2.7188 -> 2.7331.\n\nTWO CORRECTIONS TO THIS ENTRY'S OWN FIRST EDITION, both in the direction of a smaller and less tidy defect. (1) The headline **7 of 200 declarations (0.0350)** was measured on the GOLD-ORACLE draw, which is theorems-with-proofs and therefore a dense, biased sample; on a uniform file sample the rate is **0.0062**, 5.6x lower. (2) It is **NOT purely additive** \u2014 the uniform sample loses one dep entry as well as gaining 59.",
+      "test": "tests/unit/test_data_assemble.py (the live/baked refusal) \u00b7 tests/unit/test_data_corpus_identity.py (both published ids re-derive) \u00b7 tests/unit/test_train_run.py (the run-start guard, three cases) \u00b7 tests/unit/test_harness_report.py (the cross-report artifact check) \u00b7 `resolve-deps --sample 200 --sample-seed 0` + tools/measure \u2014 the pre-flight"
     }
   ],
   "gate": {
@@ -86,7 +86,7 @@
     {
       "key": "eval.gold_oracle_pass1",
       "measured": 1.0,
-      "source": "200/200 human proofs verify AFTER a round trip through the model's own label alphabet [node1] \u2014 `dep_occurrences` -> `gold_labels` -> `render_proof` -> M1's two-stage `verify`, in the target's true prefix environment. Verdicts: ok 200. 52 session recycles, 438.4s. This is a strictly larger claim than [S3]'s `verify.gold_oracle`, which verifies `proof_source` directly: it asserts that render -> verify is not silently rejecting valid proofs, which is why it is a `do_not_proceed_if` and not a threshold with a tolerance. Gold proofs AS EXTRACTED \u2014 the R4 layer; no rewritten targets, no minted prelude, no randomised name in the verified text",
+      "source": "200/200 human proofs verify AFTER a round trip through the model's own label alphabet [node1] \u2014 `dep_occurrences` -> `gold_labels` -> `render_proof` -> M1's two-stage `verify`, in the target's true prefix environment. Verdicts: ok 200. 52 session recycles, 335.7s. This is a strictly larger claim than [S3]'s `verify.gold_oracle`, which verifies `proof_source` directly: it asserts that render -> verify is not silently rejecting valid proofs, which is why it is a `do_not_proceed_if` and not a threshold with a tolerance. Gold proofs AS EXTRACTED \u2014 the R4 layer; no rewritten targets, no minted prelude, no randomised name in the verified text",
       "target": 1.0,
       "tol": ">=",
       "verdict": "pass"
@@ -141,8 +141,8 @@
     },
     {
       "key": "eval.verify_per_s",
-      "measured": 30.789,
-      "source": "6400 verifications in 207.9s at 8 REPL workers [node1]. A RE-measurement and not a carry-forward: the 1-5 s/check estimate predates the K-slot substrate, and the pool caps on RAM rather than on cores",
+      "measured": 31.055,
+      "source": "6400 verifications in 206.1s at 8 REPL workers [node1]. A RE-measurement and not a carry-forward: the 1-5 s/check estimate predates the K-slot substrate, and the pool caps on RAM rather than on cores",
       "target": 8.0,
       "tol": ">=",
       "verdict": "pass"
@@ -150,7 +150,7 @@
     {
       "key": "eval.oracle_render_exact_frac",
       "measured": 1.0,
-      "source": "200/200 gold proofs re-derived through the model's own label alphabet and compared to `canonical_text` [node1], at ms16k in 0.058s \u2014 the half of the oracle that needs no elaborator. A joint assertion about `dep_occurrences`, `gold_labels`, `render_proof` and the layout codec: if this were below 1.0 the oracle would fail for a reason having nothing to do with Lean, and finding that out on node1 after a REPL pass would be the expensive way. The comparison is the CANONICAL text, not the source, because one premise gets one slot serving every occurrence and mathlib writes the same premise two ways in one proof",
+      "source": "200/200 gold proofs re-derived through the model's own label alphabet and compared to `canonical_text` [node1], at ms16k in 0.062s \u2014 the half of the oracle that needs no elaborator. A joint assertion about `dep_occurrences`, `gold_labels`, `render_proof` and the layout codec: if this were below 1.0 the oracle would fail for a reason having nothing to do with Lean, and finding that out on node1 after a REPL pass would be the expensive way. The comparison is the CANONICAL text, not the source, because one premise gets one slot serving every occurrence and mathlib writes the same premise two ways in one proof",
       "target": 1.0,
       "tol": ">=",
       "verdict": "pass"
@@ -184,9 +184,9 @@
   "module_name": "eval",
   "plan_item": "Eval harness, five ablations, gate machinery",
   "provenance": {
-    "generated_at": "2026-08-03T21:17:02Z",
+    "generated_at": "2026-08-04T01:24:45Z",
     "git_dirty": true,
-    "git_head": "0dd4108e0ad1183179530a8409819cd6cedc1306",
+    "git_head": "06e0666e93319970fd037c12554e4ac9b3be794d",
     "runs": [
       {
         "attestation": {
@@ -229,20 +229,20 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 277.61,
+            "import_wall_s": 2.65,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
           }
         },
-        "duration_s": 1380.18,
+        "duration_s": 1027.64,
         "host": "node1",
         "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-03T20:54:01Z",
+        "started_at": "2026-08-04T01:07:36Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -264,34 +264,34 @@
   "status_reasons": [],
   "tests": {
     "budget_violations": [
-      "lean: 893.1s > 720s budget"
+      "lean: 839.3s > 720s budget"
     ],
     "by_tier": {
       "cpu": {
-        "duration_s": 43.781,
+        "duration_s": 33.409,
         "failed": 0,
         "passed": 199,
         "xfailed": 0,
         "xpassed": 0
       },
       "gpu": {
-        "duration_s": 73.54,
+        "duration_s": 72.087,
         "failed": 0,
         "passed": 10,
         "xfailed": 1,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 893.087,
+        "duration_s": 839.279,
         "failed": 0,
         "passed": 126,
         "xfailed": 1,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 41.678,
+        "duration_s": 38.816,
         "failed": 0,
-        "passed": 1688,
+        "passed": 1721,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -483,7 +483,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 30,
-      "passed": 2023,
+      "passed": 2056,
       "xfailed": 2,
       "xpassed": 0
     },

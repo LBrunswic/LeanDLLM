@@ -27,6 +27,7 @@ from typing import Any, Final
 import pytest
 
 from scmd.common import config as config_mod
+from scmd.data import build as build_mod
 from scmd.model.scmd import TIERS
 from scmd.train import metrics as M
 from scmd.train import run as R
@@ -498,6 +499,85 @@ def test_a_corpus_rebuild_that_moves_n_examples_is_refused(host):
         R.shard_identity(host, spec)
 
 
+def _shard_with(host, extra=None, n=192_836):
+    shard = host.shard_root / "corpus_v2"
+    shard.mkdir(parents=True, exist_ok=True)
+    meta = {"n_examples": n, "corpus_id": "9831f3a0501bc66a"}
+    if extra is not None:
+        meta["extra"] = extra
+    (shard / "manifest.json").write_text(json.dumps(meta), encoding="utf-8")
+    return R.RunSpec.from_resolved({**config_mod.resolve(CONFIGS / "pilot40m.toml")})
+
+
+def test_a_pre_contract_shard_is_recorded_for_a_scratch_run_and_refused_for_a_gate_one(host):
+    """`git_dirty`'s doctrine, applied to the corpus: recorded for every run, refused for the one
+    whose whole value is attributability.
+
+    Every shard built before the input digests landed has no `deps_sha` — corpus_v2 included — so
+    refusing outright would stop `configs/pilot40m.toml` from running on the day this landed, and a
+    guard that blocks the shipped config on day one is a guard that gets reverted. The decision is
+    taken BEFORE any artifact is hashed, so a laptop with no `$data_root` can still resolve a
+    scratch run rather than being made to hash a corpus it does not have.
+    """
+    spec = _shard_with(host)
+    assert R.shard_identity(host, spec)["corpus_inputs"] == "unrecorded"
+    with pytest.raises(R.RunError, match="records no corpus input digests"):
+        R.shard_identity(host, spec, gate=True)
+
+
+def test_a_shard_built_from_different_deps_than_this_host_holds_is_refused(host, tmp_path,
+                                                                           monkeypatch):
+    """The hole `corpus_id` could not see, and the reason `n_examples` is not a proxy for it.
+
+    `ShardSource.from_host` reads `deps.jsonl` and `records.jsonl` LIVE — `premise_universe` for
+    every slot's text, `_modules_of` for the distractor pools, `load_deps` for the gold sets — so a
+    `deps.jsonl` that gains one entry for one theorem and loses one from another leaves
+    `n_examples` exactly fixed while moving the labels of two examples. Before `deps_sha` entered
+    `corpus_id` nothing compared them: `corpus_id`, `shard_manifest_sha` and `config_hash` were all
+    equal and `ProvenanceDrift` compares an id that did not move.
+    """
+    records, deps = tmp_path / "records.jsonl", tmp_path / "deps.jsonl"
+    records.write_bytes(b"records\n")
+    deps.write_bytes(b"deps\n")
+    monkeypatch.setattr("scmd.data.cli._corpus_inputs", lambda a: (None, records, deps))
+
+    live = build_mod.corpus_input_shas(records=records, deps=deps)
+    assert R.shard_identity(host, _shard_with(host, extra=dict(live)))["corpus_inputs"] == "verified"
+
+    deps.write_bytes(b"deps, regenerated\n")            # the artifact moved under the shard
+    with pytest.raises(R.RunError, match="different corpus bytes"):
+        R.shard_identity(host, _shard_with(host, extra=dict(live)))
+
+
+def test_the_corpus_refusal_names_which_input_moved(host, tmp_path, monkeypatch):
+    """Named keys rather than one collapsed digest over the set: when a manifest stops matching,
+    the operator needs to be told WHICH input moved, or the fix is a bisection."""
+    records, deps = tmp_path / "records.jsonl", tmp_path / "deps.jsonl"
+    records.write_bytes(b"records\n")
+    deps.write_bytes(b"deps\n")
+    monkeypatch.setattr("scmd.data.cli._corpus_inputs", lambda a: (None, records, deps))
+    stale = dict(build_mod.corpus_input_shas(records=records, deps=deps))
+    stale["deps_sha"] = "0" * 64
+
+    with pytest.raises(R.RunError) as exc:
+        R.shard_identity(host, _shard_with(host, extra=stale))
+    assert "deps_sha" in str(exc.value) and "records_sha" not in str(exc.value)
+    assert "make shards" in str(exc.value)
+
+
+def test_the_corpus_digests_are_not_config_keys_and_the_arms_stay_matched(host):
+    """A declared hash is a hash the operator can edit to satisfy the check, so the comparison must
+    be artifact-to-shard and never artifact-to-config. Keeping them out of `_SCHEMA` is also what
+    keeps `matched_pair_diff(pilot40m, ar40m)` empty — R4's matched pair is asserted mechanically
+    over `MATCHED_FIELDS`, and a new declared `data` key would join that tuple's neighbourhood and
+    have to be kept equal by hand across two files."""
+    assert "deps_sha" not in R._SCHEMA["data"] and "records_sha" not in R._SCHEMA["data"]
+    assert "deps_sha" not in R.MATCHED_FIELDS and "records_sha" not in R.MATCHED_FIELDS
+    pilot = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    ar = R.RunSpec.load(CONFIGS / "ar40m.toml")
+    assert R.matched_pair_diff(pilot, ar) == {}
+
+
 def test_a_refusal_prints_its_reason_rather_than_a_traceback(host, capsys):
     """The reader is `journalctl -u scmd-train@pilot40m` at 3 a.m.
 
@@ -815,7 +895,7 @@ def test_resuming_into_a_rebuilt_corpus_is_refused_by_both_layers(host, store, m
         runner.close()
 
     # The same shard name, the same example count, different bytes -> a different corpus_id.
-    monkeypatch.setattr(R, "shard_identity", lambda cfg, sp: {
+    monkeypatch.setattr(R, "shard_identity", lambda cfg, sp, gate=False: {
         "corpus_id": "deadbeefdeadbeef", "shard_manifest_sha": "sha1", "n_examples": sp.n_examples})
 
     # Guard 1, the store, before anything is allocated.

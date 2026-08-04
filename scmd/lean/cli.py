@@ -802,6 +802,16 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
 
     universe = NameUniverse.load(names)
     files = corpus_files(paths.mathlib_root)
+    if args.sample:
+        # A SEEDED DRAW, because `--limit` is not one. `--limit N` slices `corpus_files()` in its
+        # own order, which is alphabetical — so it is a `Mathlib/Algebra/…` prefix, and any figure
+        # extrapolated from it is a figure about the front of the alphabet. This exists so a
+        # 200-file probe can predict what a full pass will measure before 99 minutes are spent on
+        # it; a probe that cannot be extrapolated from is not worth the four minutes either.
+        import random
+
+        files = sorted(random.Random(args.sample_seed).sample(files, min(args.sample, len(files))))
+        print(f"sample:   {len(files)} files, seed {args.sample_seed}", flush=True)
     print(f"corpus:   {len(files)} files\nnames:    {names} ({universe.n_public} public, "
           f"{universe.n_premises} Mathlib-defined)\nout:      {records}\n"
           f"pool:     {args.workers} workers, recycle every {args.recycle} files", flush=True)
@@ -981,6 +991,11 @@ def main(argv: list[str] | None = None) -> int:
     rd = sub.add_parser("resolve-deps", help="source-level deps for every proof (S3's gate)")
     rd.add_argument("-w", "--workers", type=int, default=16)
     rd.add_argument("--limit", type=int, default=0)
+    rd.add_argument("--sample", type=int, default=0,
+                    help="resolve a SEEDED RANDOM sample of N files instead of the corpus. "
+                         "--limit takes an alphabetical prefix and cannot be extrapolated from; "
+                         "this can. Use with --out to a scratch dir.")
+    rd.add_argument("--sample-seed", type=int, default=0)
     rd.add_argument("--out", default="", help="output dir (default `corpus-path deps`)")
     rd.add_argument("--names", default="", help="the name table from `env-names`")
     rd.add_argument("--no-resume", action="store_true")

@@ -265,6 +265,12 @@ class DepAlignment:
     #: arguments, structure-instance fields. Counted, never silent — and never rewritten, because
     #: expanding one is what broke 4 of the 200 gold proofs (`Invalid alternative name`).
     non_term: list[DepOccurrence] = field(default_factory=list)
+    #: Of `non_term`, the ones the UNCERTAIN rule demoted — kept separately because `non_term`
+    #: mixes three causes (position, local binder, uncertainty) and a caller counting "what
+    #: uncertainty cost" by filtering `non_term` on the dep name would also collect the other two
+    #: wherever they land on the same dep. Reported by the corpus build as
+    #: `n_uncertain_left_as_written`.
+    n_uncertain: int = 0
 
     @property
     def n_full(self) -> int:
@@ -366,7 +372,15 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     `ENNReal.sub_right_inj` and the gold proof stopped elaborating, while the same ranking is
     RIGHT for `Finset.lcm_dvd_iff` two rows away — no heuristic separates them. So an uncertain
     occurrence is left as written, which is elaboration-safe by construction: that text already
-    elaborated. 3 of 930 occurrences on the oracle fixture.
+    elaborated.
+
+    Reach, re-derived from the COMMITTED fixture rather than quoted from the run that motivated the
+    rule: **6 of 557 occurrences, over the 7 of 200 declarations whose row carries
+    `deps_uncertain`**. An earlier edition of this line read "3 of 930", which is neither — 930 was
+    a differently-generated fixture, and 3 counted only the genuinely multi-candidate subset while
+    the shipped rule fires on `hits[0] in unsure`, a strictly wider set. Both halves of the figure
+    move with the draw ([S15]: the gold-oracle draw is code-dependent), so it is stated against the
+    bytes in the tree and is re-derivable with no Lean.
     """
     from scmd.lean.ambient import NON_IDENTIFIER_TOKENS
     from scmd.lean.deps import is_tactic_head, lean_atoms, local_binders
@@ -386,6 +400,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
     occ: list[DepOccurrence] = []
     non_term: list[DepOccurrence] = []
     ambiguous: list[str] = []
+    n_uncertain = 0
     seen: set[str] = set()
     for a in lean_atoms(proof_source):
         if a.dot_on_term:
@@ -404,6 +419,7 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
                                           char_start=a.char_start, char_end=a.char_end))
             continue
         if hits[0] in unsure and a.text != hits[0]:
+            n_uncertain += 1
             # An ambiguous, unconfirmed resolution. Only the ABBREVIATED occurrence is demoted:
             # a fully-written name is what it says regardless of what the token would resolve to,
             # so rewriting it is the identity and cannot change the proof's meaning.
@@ -442,7 +458,8 @@ def dep_occurrences(proof_source: str, deps: Iterable[str], *,
         else:
             non_term.append(o)
     return DepAlignment(occurrences=occ, ambiguous=ambiguous,
-                        unwritten=[d for d in deps if d not in seen], non_term=non_term)
+                        unwritten=[d for d in deps if d not in seen], non_term=non_term,
+                        n_uncertain=n_uncertain)
 
 
 # ══ gold labels ══════════════════════════════════════════════════════════════════════════════════

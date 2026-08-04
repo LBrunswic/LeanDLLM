@@ -1758,6 +1758,19 @@ oracle_fail_by_mechanism_report_only = true
 # therefore measures a strictly WEAKER filter than the corpus is built with, so 197/200 is a lower
 # bound on the corpus's own rate. Closing it means the gold fixture carrying the same inputs, which
 # changes its sha256 and therefore both attestations — one commit, both reports.
+#
+# THE `used_constants` HALF IS CLOSED AND THE DIRECTION HAS SINCE INVERTED ON A SECOND PARAMETER.
+# The regenerated fixture carries `used_constants` (130 of 200 rows) and `deps_uncertain` (7 of 200),
+# and every oracle path now passes both — while `cmd_build` passed `uncertain_by_name` NOWHERE, so
+# the corpus shipped without the don't-rewrite-an-uncertain-resolution rule the oracle applies. On
+# that parameter the oracle is STRICTLY STRONGER, which makes `eval.gold_oracle_pass1 = 1.0` an
+# UPPER bound on the corpus's own rate rather than the lower bound this comment reasons about. Both
+# readings are only safe while the sign is known, which is the whole content of this key.
+#
+# Wired at GAP-M1-004: `scmd.tok.corpus.load_uncertain` reads the artifact, `cmd_build` passes it,
+# and `BuildStats.deps_carry_uncertain` reports whether the extraction could express the rule at
+# all — measured `False` for the shipped `deps_v3` and `True` for a fresh extraction, so the two
+# sides converge only at the rebuild. Until then the sign is documented rather than assumed.
 oracle_uses_the_corpus_filter_configuration = true
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════

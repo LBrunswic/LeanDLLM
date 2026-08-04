@@ -19,7 +19,8 @@ from __future__ import annotations
 import pytest
 
 from scmd.common.schemas import K_CHOICES
-from scmd.data.assemble import (Assembled, SlotHistogram, assemble, choose_k, gold_slot_histogram)
+from scmd.data.assemble import (Assembled, CorpusDriftError, SlotHistogram, assemble, choose_k,
+                                gold_slot_histogram)
 from scmd.data.distractors import DistractorError, PremisePools, TierDraw
 from scmd.data.names import NamePool
 
@@ -186,6 +187,50 @@ def test_a_distractor_with_no_tokens_is_an_error_and_never_a_dropped_slot():
     downstream would measure this lookup instead of the sampler."""
     with pytest.raises(DistractorError, match="no token sequence"):
         assemble(example(), pools=POOLS, slot_tokens={}, vocab_size=V, names=NAMES, k=8)
+
+
+def test_more_live_deps_than_the_shard_baked_is_refused_and_never_an_index_error():
+    """The live `deps.jsonl` and the shard's baked slots are paired BY INDEX, and nothing else
+    checks they agree.
+
+    `deps` reaches `assemble` from the artifact on disk (`ScmdDataset` fills it from
+    `deps_by_decl`); `premises` is what the shard baked. `corpus_id` does not fold the deps
+    artifact, so a regenerated `deps.jsonl` under a built shard leaves `corpus_id`,
+    `shard_manifest_sha` and `config_hash` bit-identical while the labels move. This is the
+    measured case: [S15]'s atom repairs are additive, +18 dep entries over 200 declarations.
+    Before the guard it surfaced as an `IndexError` from inside the slot loop, which blames the
+    lookup rather than the corpus.
+    """
+    ex = example()
+    ex["deps"] = [*ex["deps"], "Mathlib.M3.lemma_3"]          # the artifact gained one
+    with pytest.raises(CorpusDriftError, match="3 dependencies and the shard baked 2"):
+        assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, k=8)
+
+
+def test_fewer_live_deps_than_the_shard_baked_is_refused_with_no_error_of_its_own():
+    """The silent direction, and the reason the check is an equality rather than a bound.
+
+    With fewer live deps the slot loop simply never reads the trailing baked arrays: `K` is filled,
+    every id is in range, the shapes are right, and the proof's `V + j` labels are re-pointed
+    through the SHORTER list — so the model trains on pointers naming the wrong premise with
+    nothing raised anywhere. That is the failure mode this module's docstring already names for the
+    relabel, arriving through the corpus instead of through the permutation.
+    """
+    ex = example()
+    ex["deps"] = ex["deps"][:1]
+    with pytest.raises(CorpusDriftError, match="1 dependencies and the shard baked 2"):
+        assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, k=8)
+
+
+def test_the_refusal_names_the_rebuild_rather_than_the_symptom():
+    """An operator hitting this has a corpus to rebuild, not a lookup to repair — which is why it
+    is its own error class and not a `DistractorError`."""
+    ex = example()
+    ex["deps"] = ex["deps"][:1]
+    with pytest.raises(CorpusDriftError) as exc:
+        assemble(ex, pools=POOLS, slot_tokens=TOKENS, vocab_size=V, names=NAMES, k=8)
+    assert "make shards" in str(exc.value)
+    assert not isinstance(exc.value, DistractorError)
 
 
 def test_slots_are_truncated_to_lp_when_asked():

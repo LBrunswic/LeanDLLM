@@ -914,3 +914,83 @@ def test_the_oracle_identity_reads_the_latest_run_only():
     s15 = _oracle_rep("S15", "eval.gold_oracle_pass1", 1.0, "bb", with_clause=True)
     probs = sb.cross_report_problems({"S5": s5, "S15": s15})
     assert len(probs) == 1, "the NEW sha matches, so the disagreement must be visible"
+
+
+# ── the corpus-input attestation, across reports ─────────────────────────────────────────────────
+def _art_rep(stage, artifacts, tier="measure"):
+    """A report attesting `path -> sha` for `$data_root` artifacts on one run."""
+    return {"stage": stage, "gate": {"thresholds": {}}, "measurements": [],
+            "provenance": {"runs": [{"attestation": {tier: {"artifact_sha256": dict(artifacts)}}}]}}
+
+
+DEPS = "/data/scmd/corpus/deps_v3/deps.jsonl"
+
+
+def test_two_reports_attesting_one_input_artifact_with_different_bytes_fail():
+    """The silent swap. `deps.jsonl` decides every example's gold set, and a rebuild in place
+    leaves both reports byte-identical — `evidence_id` still verifies, `status` still recomputes,
+    the `.md` still re-renders — so `verify` printed `ok` for every stage over a corpus that no
+    longer existed."""
+    a = _art_rep("S5", {DEPS: "f6902cf1" + "0" * 56})
+    b = _art_rep("S8b", {DEPS: "a41c9e02" + "0" * 56})
+    probs, warns = sb.cross_report_artifact_problems({"S5": a, "S8b": b})
+    assert warns == [] and len(probs) == 1
+    assert DEPS in probs[0] and "S5" in probs[0] and "S8b" in probs[0]
+
+
+def test_two_corpora_under_versioned_directories_are_two_paths_and_never_conflict():
+    """corpus_v1 and corpus_v2 are attested at DIFFERENT paths because the artifact directories are
+    versioned. The check enforces the promise a versioned name makes; it does not punish a rebuild
+    that keeps that promise — which is what makes it safe to leave on."""
+    a = _art_rep("S6", {"/data/scmd/shards/corpus_v1/manifest.json": "aa" * 32})
+    b = _art_rep("S8b", {"/data/scmd/shards/corpus_v2/manifest.json": "bb" * 32})
+    assert sb.cross_report_artifact_problems({"S6": a, "S8b": b}) == ([], [])
+
+
+def test_a_regenerated_measurement_output_warns_rather_than_failing():
+    """`SUMMARY.json` and `measurements.json` embed `detail["wall_s"]`, so re-running a pass changes
+    their bytes with no input change. Obsolete is not tampered — `_gate_drift`'s distinction — and
+    failing here would make every honest re-run a FAIL, which is how a check gets disabled."""
+    p = "/data/scmd/tok/roundtrip_v1/SUMMARY.json"
+    a, b = _art_rep("S5", {p: "aa" * 32}), _art_rep("S7", {p: "bb" * 32})
+    probs, warns = sb.cross_report_artifact_problems({"S5": a, "S7": b})
+    assert probs == [] and len(warns) == 1 and "wall_s" in warns[0]
+
+
+def test_a_report_that_never_read_the_artifact_neither_enables_nor_suppresses_the_check():
+    """Only paths attested by two or more reports are compared, so re-emitting one stage can never
+    break a stage that did not touch the file."""
+    a = _art_rep("S5", {DEPS: "aa" * 32})
+    b = _art_rep("S14", {})
+    assert sb.cross_report_artifact_problems({"S5": a, "S14": b}) == ([], [])
+
+
+def test_a_run_carrying_no_artifact_map_is_not_judged_by_this_contract():
+    """Schema-1 reports (S6, S8) and runs inherited from before WR-30 carry no `artifact_sha256` at
+    all. A missing map contributes no keys, so no branch is needed and no report predating the
+    contract can be failed by it."""
+    a = {"stage": "S6", "gate": {"thresholds": {}}, "measurements": [],
+         "provenance": {"runs": [{"attestation": {"cpu": {"fixture_sha256": {"x": "aa"}}}}]}}
+    b = _art_rep("S8b", {DEPS: "bb" * 32})
+    assert sb.cross_report_artifact_problems({"S6": a, "S8b": b}) == ([], [])
+
+
+def test_a_report_whose_two_runs_disagree_about_one_input_is_a_problem_by_itself():
+    """`build_report` keeps one run row per HOST, so the list is the current emission plus other
+    hosts' current evidence — never a re-emission history. Two of them disagreeing means this
+    report's own figures came from two corpora."""
+    rep = {"stage": "S5", "gate": {"thresholds": {}}, "measurements": [],
+           "provenance": {"runs": [
+               {"attestation": {"measure": {"artifact_sha256": {DEPS: "aa" * 32}}}},
+               {"attestation": {"measure": {"artifact_sha256": {DEPS: "bb" * 32}}}}]}}
+    probs, _ = sb.cross_report_artifact_problems({"S5": rep})
+    assert len(probs) == 1 and DEPS in probs[0]
+
+
+def test_the_committed_reports_pass_the_input_artifact_check():
+    """A cross-report check that has never been run against the committed set is a check whose
+    first execution is in someone else's pre-commit hook."""
+    objs = [json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(sb.REPORTS.glob("*.json")) if p.name != "scoreboard.json"]
+    probs, _ = sb.cross_report_artifact_problems({o.get("stage"): o for o in objs})
+    assert probs == []

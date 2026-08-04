@@ -526,6 +526,20 @@ def _corpus_inputs(args: argparse.Namespace) -> tuple[Any, Path, Path]:
     return cfg, records, deps
 
 
+def hypo_bank_path(cfg: Any) -> Path:
+    """Where S7b's verified binder-type bank lives on this host.
+
+    A function rather than a literal at each caller, for the reason `_corpus_inputs` is one: the
+    versioned directory name lives in `scmd.lean.corpus` and every copy of it is a copy waiting to
+    go stale (WR-21, and `test_no_versioned_artifact_dir_is_written_twice_in_the_source` is the
+    enforcement). It is exported rather than private because `scmd.train.run` needs it to re-hash
+    the bank at run start and **must not import `scmd.lean`** — M5 -> M1 inverts the module DAG.
+    """
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    return Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"] / "hypo.jsonl"
+
+
 def _bm25_queries(deps_path: Path, statements: dict[str, str], *, n: int, seed: int) -> list[Any]:
     """`n` (target, statement, gold deps) rows, sampled from the declarations that HAVE deps.
 
@@ -1553,14 +1567,15 @@ def cmd_build(args: argparse.Namespace) -> int:
     """The once-only corpus build. Shards, splits, and every S6 gate that reads them."""
     from scmd.data.ablate import ABLATIONS
     from scmd.data.build import (SHARD_SUBDIR, BUILD_DIR, BuildStats, build_config_of,
-                                 build_examples, build_manifest, sufficiency_violations,
-                                 target_text, write_splits)
+                                 build_examples, build_manifest, corpus_input_shas,
+                                 sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
     from scmd.data.splits import (assert_no_leakage, file_split, near_duplicate_pairs,
                                   novel_premise_violations, novel_premises_split, temporal_split)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
-    from scmd.tok.corpus import declaration_positions, iter_blocks, load_deps
+    from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
+                                 load_deps, load_uncertain)
 
     cfg = load_host_config(args.host or None)
     corpus = Path(cfg.corpus_root)
@@ -1577,6 +1592,22 @@ def cmd_build(args: argparse.Namespace) -> int:
     types, _cited = premise_universe(records, deps_path)
     print(f"deps {len(deps_by_name)} declarations, {len(types)} renderable premises",
           file=sys.stderr, flush=True)
+
+    # The don't-rewrite-an-uncertain-resolution rule, wired to the artifact. Until [S15] the ORACLE
+    # passed `uncertain=` and this builder did not, which inverts what
+    # `[S15].oracle_uses_the_corpus_filter_configuration` asserts: an oracle STRONGER than the
+    # corpus makes `eval.gold_oracle_pass1` an upper bound on the corpus's rate rather than a lower
+    # one. Reported either way — an extraction that predates the field cannot express the rule, and
+    # that is a fact about the artifact the build must state rather than absorb.
+    carries = deps_carry_uncertainty(deps_path)
+    uncertain_by_name = load_uncertain(deps_path) if carries else {}
+    if carries:
+        print(f"deps carry ambiguous/unconfirmed: {len(uncertain_by_name)} declarations with an "
+              f"uncertain resolution", file=sys.stderr, flush=True)
+    else:
+        print(f"WARNING: {deps_path} predates the ambiguous/unconfirmed name lists — building "
+              f"WITHOUT the don't-rewrite-an-uncertain-resolution rule the oracle path applies. "
+              f"Re-run `resolve-deps` to close the configuration gap.", file=sys.stderr, flush=True)
 
     # GAP-M2-001's join: consult the hypothesis bank as well as S2's records before dropping a
     # block. An EXPLICIT --hypo-bank that does not exist is a hard error; the default location is
@@ -1607,7 +1638,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(args.which)
     geom = ShardGeometry(vocab_size=ARTIFACTS[args.which].vocab_size)
-    cfgd = build_config_of(geom, hyp_bank_sha=bank_sha)
+    # The corpus's INPUTS enter its identity. `bank_sha` is recomputed here through the shared
+    # helper rather than reusing the one hashed above, so the manifest records the same three
+    # digests `shard_identity` will re-hash at run start from the one definition.
+    shas = corpus_input_shas(records=records, deps=deps_path,
+                             hyp_bank=bank_path if bank else None)   # `bank_path` == hypo_bank_path
+    print(f"corpus inputs: records {shas['records_sha'][:16]} deps {shas['deps_sha'][:16]}"
+          + (f" bank {shas['hyp_bank_sha'][:16]}" if "hyp_bank_sha" in shas else " (no bank)"),
+          file=sys.stderr, flush=True)
+    cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
+                           deps_sha=shas["deps_sha"], records_sha=shas["records_sha"])
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
                          build_config=cfgd)
@@ -1624,12 +1664,16 @@ def cmd_build(args: argparse.Namespace) -> int:
     if args.limit:
         import itertools
         blocks = itertools.islice(blocks, args.limit)
+    st.deps_carry_uncertain = carries
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
-        hyp_types=bank or None, pos_of=pos_of,
+        hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
+    print(f"uncertain resolutions: {st.n_uncertain_left_as_written} occurrences left as written "
+          f"over {st.n_uncertain_decls} declarations "
+          f"(artifact carries the field: {st.deps_carry_uncertain})", file=sys.stderr, flush=True)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
 
     reader = ShardReader(out_dir)
@@ -1669,6 +1713,11 @@ def cmd_build(args: argparse.Namespace) -> int:
         "corpus_id": man.corpus_id, "tokenizer_id": man.tokenizer_id,
         "hypo_bank": str(bank_path) if bank else "", "hypo_bank_sha": bank_sha,
         "n_bank_names": len(bank),
+        # The three input digests that now enter `corpus_id`, recorded beside it so a published id
+        # is re-derivable from the report rather than only from `$data_root`. corpus_v2's
+        # `hyp_bank_sha` was NOT recorded anywhere committed, which is why its id could not be
+        # re-derived from the repo at all.
+        "corpus_input_shas": shas,
         "n_examples": man.n_examples, "build": st.as_dict(),
         "splits": doc["splits"], "sufficiency_violations": suff[:20],
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
