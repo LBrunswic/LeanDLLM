@@ -22,6 +22,8 @@
 \usepackage[style=authoryear-comp,backend=biber,maxcitenames=2,maxbibnames=8,giveninits=true,uniquename=false,uniquelist=false]{biblatex}
 \usepackage{tcolorbox}
 \tcbuselibrary{breakable,skins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
 \usepackage[colorlinks=true,linkcolor=linkblue,citecolor=citegreen,urlcolor=linkblue]{hyperref}
 \usepackage[capitalise,noabbrev]{cleveref}
 
@@ -56,6 +58,10 @@
 \definecolor{boxgrey}{RGB}{245,245,242}
 \definecolor{boxframe}{RGB}{120,120,120}
 \definecolor{wrframe}{RGB}{150,60,20}
+% Roadmap strip: done / partial / the kill gate / not started.
+\definecolor{rmdone}{RGB}{20,110,50}
+\definecolor{rmpart}{RGB}{180,110,10}
+\definecolor{rmgate}{RGB}{170,30,30}
 
 % siunitx: group digits in \num.
 \sisetup{group-separator={,},group-minimum-digits=4}

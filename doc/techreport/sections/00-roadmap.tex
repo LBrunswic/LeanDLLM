@@ -1,0 +1,81 @@
+% Page-one front matter: the ten-phase plan and the project's position on it.
+% States are transcribed from `plan/plan.md`'s phase table and `reports/SCOREBOARD.md`; the
+% latter is authoritative for any stage's colour. Update this block whenever a phase moves.
+\phantomsection\addcontentsline{toc}{section}{Roadmap, and where the project stands}
+% Tighter than \section*'s default skips: this block has to share page one with the abstract.
+\vspace{0.6em}
+{\noindent\large\bfseries Roadmap, and where the project stands\par}\label{sec:roadmap}
+
+\vspace{-0.2em}
+\begin{center}
+\begin{tikzpicture}[
+  ph/.style   ={draw, rounded corners=1.6pt, minimum width=1.26cm, minimum height=0.54cm,
+                font=\footnotesize\bfseries, inner sep=1pt},
+  done/.style ={ph, fill=rmdone!14,  draw=rmdone!75!black,  text=rmdone!60!black},
+  part/.style ={ph, fill=rmpart!16,  draw=rmpart!80!black,  text=rmpart!55!black},
+  gate/.style ={ph, fill=rmgate!12,  draw=rmgate, line width=1.1pt, text=rmgate},
+  todo/.style ={ph, fill=black!5,    draw=black!32,         text=black!48},
+  lbl/.style  ={font=\tiny\ttfamily, text=black!55, inner sep=1pt},
+  hop/.style  ={draw=black!35, line width=0.5pt}
+]
+\foreach \i/\nm/\sty in {0/P0/done, 1/P1/done, 2/P2/done, 3/P3/part, 4/P4/part,
+                         5/P5/done, 6/P6/done, 7/P7/done, 8/P8/gate, 9/P9/todo} {
+  \node[\sty] (n\i) at (\i*1.545, 0) {\nm};
+}
+\foreach \i [evaluate=\i as \j using int(\i+1)] in {0,1,2,3,4,5,6} {
+  \draw[hop] (n\i.east) -- (n\j.west);
+}
+\draw[hop, double, double distance=1pt] (n7.east) -- (n8.west);
+\draw[hop] (n8.east) -- (n9.west);
+\foreach \i/\tx in {0/harness, 1/lean, 2/tok, 3/data, 4/model,
+                    5/train, 6/report, 7/eval, 8/{\textbf{R4 gate}}, 9/main} {
+  \node[lbl, below=1.2pt of n\i] {\tx};
+}
+\node[font=\scriptsize\bfseries, text=rmgate, above=2.2pt of n8] {you are here};
+\draw[-{Latex[length=1.4mm]}, rmgate, line width=0.7pt]
+  ($(n8.north)+(0,0.28)$) -- (n8.north);
+\end{tikzpicture}
+\end{center}
+\vspace{-0.9em}
+
+{\scriptsize\noindent
+\textcolor{rmdone}{$\blacksquare$}\,green \enspace
+\textcolor{rmpart}{$\blacksquare$}\,built, red rows routed forward \enspace
+\textcolor{rmgate}{$\blacksquare$}\,the kill gate \enspace
+\textcolor{black!45}{$\blacksquare$}\,not started \enspace
+(\code{SCOREBOARD.md} settles a stage's colour).\par}
+
+\vspace{0.3em}
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+% Explicit widths, not tabularx: its X column would not shrink below the state column's demand and
+% the table overhung the right margin by 17pt. These four add to 15.1 cm inside a 15.8 cm block.
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{9.4cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+& phase & the property that must hold when the phase ends & state \\
+\midrule
+P0 & harness   & the repo can judge itself: frozen schemas, tiers with attestation, a report no hand can edit past & \textcolor{rmdone}{green} \\
+P1 & lean      & Lean is a library, not a subprocess; deps resolved in the real environment & \textcolor{rmdone}{green} \\
+P2 & tokenizer & Lean survives the round trip; spans align to token boundaries & \textcolor{rmdone}{green} \\
+P3 & dataset   & every example sufficient, true and unfilterable --- \code{corpus\_v2}, \num{192836} examples at $L_p{=}80$ & \textcolor{rmpart}{Track A frozen}; Track B on the substrate fork \\
+P4 & model     & the architecture \emph{is} what the paper describes: invariance measured, pad slots inert & \textcolor{rmpart}{built} --- S9 RED on one \code{xfail} row (\gapid{GAP-M3-003}) \\
+P5 & train     & a 100-epoch run is resumable and honest --- bitwise across a process boundary & \textcolor{rmdone}{done} \\
+P6 & report    & dashboard and committed report are one renderer, byte-stable & \textcolor{rmdone}{done} \\
+P7 & eval      & pass@k measures the model, not the harness & \textcolor{rmdone}{done} \\
+\midrule
+\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{next --- clear to start}} \\
+\midrule
+P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{4.52 d}} \\
+\bottomrule
+\end{tabular}\par}
+
+\vspace{0.35em}
+
+{\scriptsize\noindent\textbf{What remains, in order.} \gategate{S16}'s 20-epoch smoke on both arms;
+then the pilot and its matched AR baseline \textbf{sequentially} --- $2 \times 20.289$\,GB does not
+fit one 25.281\,GB card --- for \textbf{3.15 days}; then \gategate{S17} reads R4, which
+\textbf{kills the project} if the pilot does not beat that arm on \emph{verified} pass@1. Track~B
+(substrate scope, \code{paraphrase.py}, the finetuning corpus) runs concurrently on CPU/REPL and
+gates the finetuning surface, not the gate.\par}
