@@ -30,6 +30,7 @@ np = pytest.importorskip("numpy")
 
 from scmd.common.schemas import K_CHOICES, K_MAX, LP, LT, LY, MASK_ID  # noqa: E402
 from scmd.model.cli import synthetic_batch  # noqa: E402
+from scmd.model.layers import flex_attention_available  # noqa: E402
 from scmd.model.scmd import MAIN, PERM, PILOT, SMALL, TIERS, Scmd, ScmdConfig, build  # noqa: E402
 
 GOLDEN = Path(__file__).resolve().parent.parent / "fixtures" / "batch_golden.npz"
@@ -447,3 +448,207 @@ def test_step_time_and_peak_vram_at_the_re_pinned_Lp(tier, gates):
     r = throughput(build(tier))
     assert r["step_ms"] <= want_ms * (1 + float(th["step_ms_tol_frac"])), r
     assert r["peak_vram_gb"] <= float(th[f"{tier}_peak_vram_gb_max"]), r
+
+
+# ── the two speed knobs (O-1, O-14) ──────────────────────────────────────────────────────────────
+# `references/gpu/notes/optimizations.md` §4b measures them together at 1.494x (pilot) / 1.355x
+# (main), and §4b also states the property these tests are about: "neither changes the data, the
+# sampling, or the optimiser". This module can check the stronger half of that on a CPU — that
+# neither changes the VALUE the model computes, at `[S9]`'s own fp32 tolerance — and none of it
+# needs a card, which is why it lives in the fast tier rather than behind `gpu24` with the ms/step.
+def _small_batch(cfg, examples=2, seed=7):
+    return synthetic_batch(cfg, examples=examples, seed=seed, device="cpu")
+
+
+def _forward(model, batch):
+    with torch.no_grad():
+        return model(batch["target"], batch["premise"], batch["y_noisy"],
+                     target_mask=batch["target_mask"], premise_len=batch["premise_len"],
+                     premise_mask=batch["premise_mask"])
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_flex_cross_attention_changes_no_value_the_model_computes(gates):
+    """O-14 end to end, against the PRE-REGISTERED `[S9.thresholds].impl_equiv_rel_err_max`.
+
+    Read from `gates.toml`, not written here, and both halves of the rule are used: the bar is 1e-5
+    and `impl_equiv_dtype` is `"fp32"`. The dtype is load-bearing — the same comparison measures
+    1.276e-06 in fp32 and 4.213e-05 in bf16 at the real cross-attention shape [m], because the sum
+    is 5,120 terms long and reduction order is what a different kernel changes. `[S9]` prices the
+    bf16 question separately (`bf16_argmax_agree`), so applying this row to a bf16 comparison would
+    refuse a correct implementation 4x over.
+
+    The logits are the right place to measure rather than the attention output: a mask defect the
+    cross-attention absorbed would still have to survive the pointer head and
+    `apply_output_constraints`, and here that does not have to be argued.
+    """
+    assert gates["S9"]["thresholds"]["impl_equiv_dtype"] == "fp32"
+    bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
+    model = build("small")
+    batch = _small_batch(model.cfg)
+    dense = _forward(model, batch)
+    model.use_flex_cross_attention(True)
+    assert model.flex_cross_attention is True
+    flex = _forward(model, batch)
+    # `apply_output_constraints` writes `-inf` into `<mask>` and into every absent slot, so the
+    # comparison is two claims and not one: the `-inf` PATTERN must be identical (those are the
+    # stage's two hard rules, and a kernel has no business moving them), and the finite entries must
+    # agree numerically. Differencing them together gives `-inf - -inf = nan` and asserts nothing.
+    fin = torch.isfinite(dense)
+    assert torch.equal(fin, torch.isfinite(flex)), "the -inf output rules moved with the kernel"
+    assert dense.dtype is torch.float32, "the pre-registered bar is an fp32 bar"
+    rel = float((flex[fin] - dense[fin]).abs().max() / dense[fin].abs().max())
+    assert rel < bar, rel
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_block_mask_is_built_ONCE_PER_ENCODE_and_shared_by_every_decoder_layer():
+    """The one thing a port of this can get wrong without any test noticing.
+
+    `tools/measure/arch_bench.py` builds exactly one `BlockMask` per step and shares it across all
+    `n_dec` decoder layers, and comments that it does — the memory mask does not change between
+    layers, so a per-layer build prices `n_dec` constructions against a measurement that priced one.
+    `create_block_mask` is not cheap (it evaluates `mask_mod` over the full `(B, Ly, mem_len)` grid),
+    so this is a real regression and not a stylistic one, and nothing about the OUTPUT would change
+    if it happened.
+    """
+    import scmd.model.scmd as S
+
+    calls: list[object] = []
+    real = S.cross_attention_block_mask
+
+    def counting(mem_mask, **kw):
+        bm = real(mem_mask, **kw)
+        calls.append(bm)
+        return bm
+
+    model = build("small").use_flex_cross_attention(True)
+    batch = _small_batch(model.cfg)
+    seen: list[object] = []
+    real_layer_fwd = type(model.dec[0]).forward
+
+    def recording(self, x, *, mem, mem_mask, mem_block_mask=None):
+        seen.append(mem_block_mask)
+        return real_layer_fwd(self, x, mem=mem, mem_mask=mem_mask, mem_block_mask=mem_block_mask)
+
+    S.cross_attention_block_mask = counting
+    type(model.dec[0]).forward = recording
+    try:
+        _forward(model, batch)
+    finally:
+        S.cross_attention_block_mask = real
+        type(model.dec[0]).forward = real_layer_fwd
+
+    assert len(calls) == 1, f"{len(calls)} BlockMask constructions for one forward pass"
+    assert len(seen) == model.cfg.n_dec
+    assert all(s is calls[0] for s in seen), "the decoder layers did not share one BlockMask"
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_enabling_flex_moves_no_parameter_and_no_checkpoint_key():
+    """Which is what makes it safe to apply to a matched pair at all — and what makes a checkpoint
+    written under it loadable without it. `use_flex_cross_attention` sets one bool."""
+    a, b = build("small"), build("small").use_flex_cross_attention(True)
+    assert a.n_params() == b.n_params()
+    assert list(a.state_dict()) == list(b.state_dict())
+    assert b.summary()["flex_cross_attention"] is True
+    assert a.summary()["flex_cross_attention"] is False
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_a_short_proof_block_rebuilds_the_block_mask_rather_than_falling_back_to_dense(gates):
+    """A `BlockMask` is keyed by QUERY length and `encode` builds the one for the full `Ly`.
+
+    Nothing real produces a shorter proof block — training masks all `Ly` slots and the sampler
+    predicts all of them, `<pad>` included — but `_calibrate_pointer` and tests do, and the two
+    options there are "rebuild" and "quietly take the dense kernel". This file does not do the
+    second: a run whose record says flex and whose kernel was dense is 1.25x slower than it claims.
+    """
+    bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
+    model = build("small").use_flex_cross_attention(True)
+    batch = _small_batch(model.cfg)
+    enc = model.encode(batch["target"], batch["premise"], target_mask=batch["target_mask"],
+                       premise_len=batch["premise_len"], premise_mask=batch["premise_mask"])
+    short = batch["y_noisy"][:, : model.cfg.ly // 3]
+    with torch.no_grad():
+        logits = model.decode(enc, short)
+        model.use_flex_cross_attention(False)
+        dense = model.decode(model.encode(
+            batch["target"], batch["premise"], target_mask=batch["target_mask"],
+            premise_len=batch["premise_len"], premise_mask=batch["premise_mask"]), short)
+    assert logits.shape[1] == short.shape[1]
+    # `-inf` is the output rules, not a failure: only the finite half is a number to compare.
+    fin = torch.isfinite(dense)
+    assert torch.equal(fin, torch.isfinite(logits))
+    assert float((logits[fin] - dense[fin]).abs().max() / dense[fin].abs().max()) < bar
+
+
+def test_max_autotune_is_refused_by_name_and_the_reason_is_in_the_message():
+    """1.02x, bought with compile-time kernel benchmarking — so kernel selection becomes a function
+    of machine timing, and a cold Inductor cache after a restart can select differently. That is a
+    bitwise-resume hazard against a guarantee P5 committed to and S11/S12 demonstrated. Refused in
+    code rather than left out of a config comment, so it cannot arrive through `--set`."""
+    from scmd.model.scmd import COMPILE_MODES, compile_model
+
+    assert "max-autotune" not in COMPILE_MODES and "default" in COMPILE_MODES
+    with pytest.raises(ValueError, match="max-autotune"):
+        compile_model(build("small"), mode="max-autotune")
+
+
+def test_torch_compile_of_the_module_would_not_reach_the_training_path():
+    """The reason `compile_model` compiles METHODS and not the module, pinned as a fact about torch.
+
+    `scmd.model.objective.encode_batch` calls `model.encode(...)` and every objective then calls
+    `model.decode(...)`; `forward()` is never on the training path. `OptimizedModule.__getattr__`
+    forwards attribute access to `_orig_mod`, so `torch.compile(model).encode` is the plain eager
+    method — a run wrapped, unchanged in speed, and recorded as compiled. And `OptimizedModule`
+    prefixes every `state_dict()` key with `_orig_mod.`, which would make a compiled run's
+    checkpoints unloadable by an uncompiled process. Both are asserted here so that "compile the
+    module" cannot be reintroduced as a simplification.
+    """
+    model = build("small")
+    wrapped = torch.compile(model)
+    assert wrapped.encode.__func__ is Scmd.encode, (
+        "torch.compile now compiles attribute-accessed methods; compile_model can be simplified"
+    )
+    assert all(k.startswith("_orig_mod.") for k in wrapped.state_dict())
+    assert not any(k.startswith("_orig_mod.") for k in model.state_dict())
+
+
+@pytest.mark.cpu_int
+def test_compile_model_really_compiles_and_moves_no_value_and_no_checkpoint_key(gates):
+    """O-1, actually run rather than stubbed — the only test here that pays Inductor.
+
+    Three claims, and the first is the one a stub cannot make: `compile_model` produces a callable
+    that Inductor really lowered, not a wrapper. It is asserted through `torch._dynamo`'s own
+    counter rather than by timing, because a timing assertion on a laptop CPU is a flake.
+
+    The second is the equivalence, at the same pre-registered fp32 bar the flex path is held to:
+    fusion changes reduction order and nothing else, so the logits move by ~1e-7 and the `-inf`
+    output rules do not move at all. The third is that `state_dict()` keys are untouched — which is
+    what `torch.compile(model)` would NOT give (`_orig_mod.` on every key) and is what keeps P5's
+    resume interchangeable across the flag.
+
+    **Flex is deliberately NOT enabled here.** `flex_attention` under Inductor's CPU backend raises
+    `LoweringException: ValueError: not enough values to unpack` on torch 2.13 — the fused path is a
+    CUDA path, and the composition of O-1 and O-14 is therefore a `gpu24` measurement on node1 and
+    not something this host can claim. The uncompiled flex tests above still check the arithmetic.
+    """
+    from torch import _dynamo as dynamo
+
+    from scmd.model.scmd import compile_model
+
+    bar = float(gates["S9"]["thresholds"]["impl_equiv_rel_err_max"])
+    model = build("small")
+    batch = _small_batch(model.cfg, examples=1)
+    dense = _forward(model, batch)
+    before = int(dynamo.utils.counters["stats"]["unique_graphs"])
+    compile_model(model, mode="default")
+    got = _forward(model, batch)
+    assert int(dynamo.utils.counters["stats"]["unique_graphs"]) > before, (
+        "compile_model wrapped the methods without Inductor ever lowering a graph")
+    fin = torch.isfinite(dense)
+    assert torch.equal(fin, torch.isfinite(got)), "the -inf output rules moved under compile"
+    assert float((got[fin] - dense[fin]).abs().max() / dense[fin].abs().max()) < bar
+    assert not any(k.startswith("_orig_mod.") for k in model.state_dict())
+    assert model.summary()["compile_mode"] == "default"

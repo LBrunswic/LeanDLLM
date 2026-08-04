@@ -651,7 +651,13 @@ def _install_patches(var: Variant, cfg: Any):
         # block. Everything on the Q side already divides 128 at its default.
         _XA["kopts"] = None if _bs >= 128 else {"BLOCK_N": _bs, "BLOCK_N1": _bs}
 
-        def flex_fwd(self, x, *, mem=None, key_padding_mask, _o=orig_fwd):
+        # `block_mask=None` is accepted and IGNORED. The shipped `MultiHeadAttention.forward` grew
+        # that keyword when this measurement was ported into `scmd/model/` — `DecoderLayer` now
+        # passes it unconditionally — so a patch whose signature does not accept it dies with a
+        # TypeError on the first cross-attention call. It is ignored rather than honoured because
+        # this patch IS the reference implementation of the same thing: `_XA["bm"]` is the mask the
+        # sweep built, and reading the model's would measure the port instead of the patch.
+        def flex_fwd(self, x, *, mem=None, key_padding_mask, block_mask=None, _o=orig_fwd):
             if not self.cross or _XA.get("bm") is None:
                 return _o(self, x, mem=mem, key_padding_mask=key_padding_mask)
             b_, t_, c_ = x.shape

@@ -5,6 +5,12 @@ call site passed `None`, and a forward pass with `None` looks exactly like a for
 So these tests are about what a mask MUST change and about the two ways a correct mask still goes
 wrong: a fully-masked row is `NaN` rather than zero, and `True` means the opposite thing in the two
 conventions that could plausibly be meant.
+
+The last section is about the SECOND kernel path — the FlexAttention `BlockMask` on the decoder's
+cross-attention (`references/gpu/notes/optimizations.md` O-14). A faster kernel that computes a
+slightly different function is the same class of defect one layer down, so it is held to `[S9]`'s
+own fp32 tolerance, and the call-site restriction (cross only, because the encoder's mask is
+measured at 0.964x) is a refusal rather than a comment.
 """
 
 from __future__ import annotations
@@ -14,15 +20,34 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from scmd.model.layers import (  # noqa: E402
+    CROSS_ATTN_BLOCK_SIZE,
     MASK_TRUE_MEANS_REAL,
     DecoderLayer,
     EncoderLayer,
+    FlexAttentionUnavailable,
     MultiHeadAttention,
+    cross_attention_block_mask,
+    flex_attention_available,
     lengths_to_mask,
     masked_mean,
 )
 
 D, H = 16, 4
+
+#: `[S9.thresholds].impl_equiv_rel_err_max`, read from `config/gates.toml` by the `gates` fixture
+#: rather than written here. It is deliberately the same number as `perm_rel_err_fp32_max`: "the two
+#: kernels agree" and "the two premise orders agree" are the same kind of claim — that a change of
+#: implementation detail did not change the computed value — and two tolerances would mean one of
+#: them was chosen. The dtype is half the rule (`impl_equiv_dtype = "fp32"`): the same comparison
+#: measures 1.276e-06 in fp32 and 4.213e-05 in bf16 at the real cross-attention shape, and the
+#: second is reduction-order noise over a 5,120-term sum that `[S9]` prices with a different
+#: instrument (`bf16_argmax_agree`). Every tensor below is fp32 for that reason.
+def _bar(gates) -> float:
+    th = gates["S9"]["thresholds"]
+    assert th["impl_equiv_dtype"] == "fp32", (
+        "the equivalence bar is pre-registered as an fp32 bar; comparing in bf16 measures a "
+        "5,120-term reduction order and would refuse a correct implementation 4x over")
+    return float(th["impl_equiv_rel_err_max"])
 
 
 def _seeded(fn, seed: int = 0):
@@ -223,3 +248,198 @@ def test_the_decoder_layer_masks_its_memory_but_not_its_own_positions():
         "a non-causal decoder must see its own later positions; if it does not, the proof block has "
         "been masked as if it were padding"
     )
+
+
+# ── the FlexAttention cross-attention path (O-14) ────────────────────────────────────────────────
+# `references/gpu/notes/attention.md` §1/§3: the encoder's self-attention mask costs NOTHING (0.964x
+# to remove it — a loss) and the decoder's cross-attention mask costs 1.294x, of which a `BlockMask`
+# recovers 1.252x. So there is one fast path, it is the cross one, and the tests below are about the
+# two things a second kernel can quietly get wrong: computing a different function, and computing
+# the same function on the wrong call site.
+#
+# These run UNCOMPILED, which torch warns about — the unfused path materialises the full score
+# matrix. That is the right way round for a test: it is the same arithmetic, it runs on CPU, and it
+# means the equivalence claim does not depend on Inductor having been available.
+
+
+def _rel_err(a, b):
+    return float((a - b).abs().max() / b.abs().max())
+
+
+def _cross_inputs(seed: int = 0, b: int = 3, t: int = 24, s: int = 400):
+    #: fp32 explicitly, because the pre-registered bar is an fp32 bar (`impl_equiv_dtype`) and
+    #: torch's default dtype is a global anything can move.
+    torch.manual_seed(seed)
+    x = torch.randn(b, t, D, dtype=torch.float32)
+    mem = torch.randn(b, s, D, dtype=torch.float32)
+    mask = torch.zeros(b, s, dtype=torch.bool)
+    mask[0, :137] = True                 # a partial block boundary, deliberately not a multiple
+    mask[1, :s] = True                   # fully real
+    mask[2, :1] = True                   # one real key, so the softmax is a single term
+    return x, mem, mask
+
+
+def test_flex_attention_is_either_available_or_says_so_by_name():
+    """No third state. `flex_attention_available()` is for a report row and for this test; nothing
+    in the model may consult it to choose a path, because a dense kernel taken silently under a
+    config that asked for flex is a run 1.25x slower than its own record says."""
+    if flex_attention_available():
+        from scmd.model.layers import flex_attention_ops
+        create_block_mask, flex = flex_attention_ops()
+        assert callable(create_block_mask) and callable(flex)
+    else:                                                   # pragma: no cover - torch < 2.5
+        with pytest.raises(FlexAttentionUnavailable, match="flex_attention"):
+            cross_attention_block_mask(torch.ones(1, 8, dtype=torch.bool), q_len=4)
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_flex_path_and_the_dense_path_compute_the_same_cross_attention(gates):
+    """The port's whole claim, in fp32 at `[S9]`'s own `perm_rel_err_fp32_max = 1e-5`.
+
+    Not `allclose` with default tolerances and not bitwise: the two kernels sum the same terms in a
+    different order, which is exactly the residual §5.1's invariance gate is written around. What
+    the bar excludes is a DIFFERENT function — an off-by-one in the mask, an inverted convention, a
+    block that was skipped when it should not have been — all of which are O(1), five orders above.
+    """
+    x, mem, mask = _cross_inputs()
+    att = _seeded(lambda: MultiHeadAttention(D, H, cross=True))
+    bm = cross_attention_block_mask(mask, q_len=x.shape[1])
+    with torch.no_grad():
+        dense = att(x, mem=mem, key_padding_mask=mask)
+        flex = att(x, mem=mem, key_padding_mask=mask, block_mask=bm)
+    assert _rel_err(flex, dense) < _bar(gates), _rel_err(flex, dense)
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_flex_path_zeroes_a_dead_row_exactly_as_the_dense_path_does(gates):
+    """The module's fix 1, on the second kernel.
+
+    A row with no real key at all is handed a permissive mask so the softmax stays finite, and its
+    output is then discarded. Both halves have to be on the flex path too — the `BlockMask` is built
+    from the same `mem_mask | ~alive`, so the kernel never meets a query with no live KV block, and
+    `alive` still zeroes the row afterwards. Without the first half the kernel divides by an empty
+    softmax denominator; without the second the batch carries a meaningless-but-finite row that
+    `masked_mean` and the pointer logits would then read.
+    """
+    x, mem, mask = _cross_inputs()
+    mask[1] = False                                          # example 1 has no memory at all
+    att = _seeded(lambda: MultiHeadAttention(D, H, cross=True))
+    bm = cross_attention_block_mask(mask, q_len=x.shape[1])
+    with torch.no_grad():
+        dense = att(x, mem=mem, key_padding_mask=mask)
+        flex = att(x, mem=mem, key_padding_mask=mask, block_mask=bm)
+    assert torch.isfinite(flex).all(), "a dead row produced NaN on the flex path"
+    assert torch.equal(flex[1], torch.zeros_like(flex[1]))
+    assert torch.equal(dense[1], torch.zeros_like(dense[1]))
+    assert _rel_err(flex, dense) < _bar(gates)
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_encoder_self_attention_refuses_a_block_mask():
+    """0.964x, measured. Removing the encoder's mask is a 3.6% LOSS, because §5.1's `(B·K, Lp)`
+    reshape already turned the slot boundary into a batch boundary and left no block-diagonal to
+    skip. So the fast kernel on a self-attention buys nothing and costs; it is refused rather than
+    accepted, because in a diff it reads as a speedup being applied more widely."""
+    att = MultiHeadAttention(D, H)
+    mask = torch.ones(2, 12, dtype=torch.bool)
+    bm = cross_attention_block_mask(mask, q_len=12)
+    with pytest.raises(ValueError, match="CROSS"):
+        att(torch.randn(2, 12, D), key_padding_mask=mask, block_mask=bm)
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_block_mask_is_built_at_the_measured_block_size_and_does_not_need_to_divide_Lp():
+    """128 on both axes, and `Lp = 80` does not divide it — which is fine and is a correction.
+
+    The earlier prediction that a non-dividing block would recover only "16.01x of the 64.65x
+    ideal" was arithmetic about the ENCODER's slot block-diagonal. The mask that actually costs is
+    a cross-attention *padding* mask, whose structure is contiguous valid-prefix runs, and 128 vs 64
+    measured 0.41% apart — inside run-to-run noise (`attention.md` §3).
+    """
+    assert CROSS_ATTN_BLOCK_SIZE == 128
+    mask = torch.ones(2, 5 * 80, dtype=torch.bool)          # 400 keys: not a multiple of 128
+    bm = cross_attention_block_mask(mask, q_len=24)
+    assert bm.BLOCK_SIZE == (128, 128)
+    assert tuple(bm.shape) == (2, 1, 24, 400)
+
+
+def test_a_non_bool_memory_mask_cannot_become_a_block_mask():
+    """The same refusal `_alive_rows` makes, one layer earlier: a float mask read as `True == real`
+    would build a `BlockMask` that permits every key with a non-zero score."""
+    with pytest.raises(TypeError, match="bool"):
+        cross_attention_block_mask(torch.ones(2, 8), q_len=4)
+    with pytest.raises(ValueError, match=r"\(B, S\)"):
+        cross_attention_block_mask(torch.ones(2, 3, 8, dtype=torch.bool), q_len=4)
+
+
+@pytest.mark.skipif(not flex_attention_available(), reason="torch has no flex_attention")
+def test_the_eager_cpu_flex_path_materialises_the_matrix_this_change_exists_to_avoid():
+    """A FACT ABOUT TORCH, pinned so it is re-checked instead of remembered — and the pin had to be
+    rewritten once already, which is the more useful half of the story.
+
+    THE FIRST DRAFT PINNED THE WRONG HOST'S TORCH. It asserted
+    `NotImplementedError: FlexAttention does not support backward on CPU`, which is what the laptop's
+    **torch 2.13.0+cu130** raises. node1 runs **2.10.0+cu128**, where the same call RUNS and produces
+    a finite gradient — so the test went red on the one machine whose behaviour matters. Measured on
+    both hosts the same day **[m]**:
+
+    | | laptop 2.13.0+cu130 | node1 2.10.0+cu128 |
+    |---|---|---|
+    | eager CPU backward | `NotImplementedError` | runs, `grad` finite |
+    | Inductor CPU lowering, small shape | works | works |
+    | eager CPU forward warns it materialises | yes | yes |
+
+    Two corrections fall out. The claim that *"Inductor's CPU backend does not lower flex_attention"*
+    is **false at this shape on both hosts** — whatever raised `LoweringException` in the model-level
+    composition is shape- or graph-specific and is not a property of the CPU backend, so it must not
+    be written down as one. And backward availability is a **version** fact, not a platform fact, so
+    it cannot carry the CUDA refusal: a pin that is version-dependent turns a torch upgrade into a
+    red suite for no defect.
+
+    WHAT DOES CARRY THE REFUSAL is the row below, and it holds on both hosts because it is what torch
+    itself says: an uncompiled `flex_attention` *"will use an unfused implementation that materializes
+    the full scores matrix instead of generating a fused kernel"*. That is precisely the cost this
+    whole change exists to delete — a materialised `(Ly, K·Lp)` score matrix is the 200 MiB object
+    `references/gpu/` finding 6 measures the `(B·K, Lp)` reshape against. So the eager CPU path is not
+    a degraded fast path, it is the slow path wearing the fast path's name, and
+    `scmd.train.run.build_runner` is right to refuse it on a non-CUDA device whether or not backward
+    happens to work there.
+
+    **If this test fails, torch has fused the CPU path** — a note to update and a refusal to revisit,
+    not a test to delete.
+    """
+    import warnings
+
+    from torch.nn.attention import flex_attention as _fa
+
+    x, mem, mask = _cross_inputs()
+    att = _seeded(lambda: MultiHeadAttention(D, H, cross=True))
+    bm = cross_attention_block_mask(mask, q_len=x.shape[1])
+
+    # `_warn_once` is per PROCESS, not per call: torch keeps a `_WARNINGS_SHOWN` set and stays
+    # silent forever after the first hit. Under `pytest` some earlier test in the same process has
+    # usually already spent it, so a naive `catch_warnings` here records nothing and the assertion
+    # below passes or fails on test ORDER rather than on torch's behaviour. Snapshot and restore it
+    # rather than clearing it outright, so this test cannot suppress a warning another one is
+    # waiting for.
+    shown = set(_fa._WARNINGS_SHOWN)
+    try:
+        _fa._WARNINGS_SHOWN.clear()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with torch.no_grad():
+                att(x, mem=mem, key_padding_mask=mask, block_mask=bm)
+    finally:
+        _fa._WARNINGS_SHOWN.clear()
+        _fa._WARNINGS_SHOWN.update(shown)
+    said = [str(w.message) for w in caught]
+    assert any("materializes the full scores matrix" in m for m in said), (
+        "torch no longer warns that the uncompiled CPU flex path materialises the full score "
+        f"matrix. If it has been fused, build_runner's non-CUDA refusal can be revisited. Got: "
+        f"{said}")
+
+    # The dense path on the same inputs is differentiable, so nothing this module does to the graph
+    # is responsible for whatever the flex path's backward does on a given torch.
+    x.requires_grad_(True)
+    att(x, mem=mem, key_padding_mask=mask).sum().backward()
+    assert x.grad is not None and torch.isfinite(x.grad).all()

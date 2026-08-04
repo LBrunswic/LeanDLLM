@@ -147,6 +147,13 @@ def store_pilot(host_pilot):
         st.close()
 
 
+def _flex_available() -> bool:
+    """Whether this torch can provide a FlexAttention `BlockMask`. `scmd.model.layers` owns the
+    answer; asking it here rather than re-deriving keeps one definition of "available"."""
+    from scmd.model.layers import flex_attention_available
+    return flex_attention_available()
+
+
 def _spec(**over: Any) -> R.RunSpec:
     """A tiny synthetic spec. `PERM` — the narrowest model tier — so a step is milliseconds."""
     cfg = config_mod.resolve(CONFIGS / "smoke.toml")
@@ -1109,3 +1116,107 @@ def test_the_logged_grad_norm_series_reads_as_preclip(host_pilot, store_pilot):
     finally:
         runner.close()
     assert audit.verdict == "preclip", audit.reason
+
+
+# ══ `[perf]` — the GPU knowledge base's adopted stack, O-1 and O-14 ══════════════════════════════
+def test_both_perf_knobs_ship_OFF_so_landing_the_code_moves_no_measured_number():
+    """Every throughput and peak-VRAM pin in `config/gates.toml` was taken with both off.
+
+    `references/gpu/notes/optimizations.md` §4b moves the pilot 342.27 -> 229.09 ms and main
+    222.70 -> 164.34, so flipping a default and re-pinning `[S16]`/`[S18]` is a `[S9]`-shaped
+    DEVIATION commit that carries node1's evidence — and it should happen ONCE, not once per knob.
+    Until then the code is present and inert, and that is what this asserts.
+    """
+    for name in ("base", "smoke", "tiny", "pilot40m", "ar40m", "main150m"):
+        spec = R.RunSpec.load(CONFIGS / f"{name}.toml")
+        assert spec.compile_model is False, name
+        assert spec.flex_cross_attention is False, name
+
+
+def test_flex_without_compile_is_refused_because_it_has_never_been_measured():
+    """FlexAttention is reached THROUGH Inductor. Uncompiled it falls back to an unfused
+    implementation that materialises the full score matrix — torch says so itself — which is the
+    exact cost O-14 exists to delete. §4b: "adopt the two together, not separately … there is no
+    measurement of flex without compile". So the pairing is refused before anything is allocated,
+    rather than producing a run that is slower than its own record and no louder about it."""
+    with pytest.raises(R.RunError, match="compile_model = true"):
+        _spec(**{"perf.flex_cross_attention": True})
+    # The other three corners are all legal: off/off ships, compile alone is O-1 (1.20x pilot), and
+    # both on is the adopted stack.
+    for compile_on, flex_on in ((False, False), (True, False), (True, True)):
+        spec = _spec(**{"perf.compile_model": compile_on,
+                        "perf.flex_cross_attention": flex_on})
+        assert (spec.compile_model, spec.flex_cross_attention) == (compile_on, flex_on)
+
+
+def test_the_perf_knobs_are_matched_fields_and_an_unmatched_pair_is_visible():
+    """R4 plans ONE RUN PER ARM. Neither knob changes the data, the sampling, the optimiser or a
+    parameter — but fusion changes reduction order, so a compiled arm and an eager arm differ
+    numerically, and `lee2024fp8` counted 18 of 188 bf16 runs diverging. Matching them costs nothing
+    (`ar40m.toml` includes `pilot40m.toml`, so both arms inherit one `[perf]`) and removes a
+    question a 2-point result would otherwise have to survive."""
+    assert "compile_model" in R.MATCHED_FIELDS
+    assert "flex_cross_attention" in R.MATCHED_FIELDS
+    assert R.matched_pair_diff(R.RunSpec.load(CONFIGS / "pilot40m.toml"),
+                               R.RunSpec.load(CONFIGS / "ar40m.toml")) == {}
+    a = _spec(**{"perf.compile_model": True})
+    b = _spec()
+    assert R.matched_pair_diff(a, b) == {"compile_model": (True, False)}
+
+
+def test_the_perf_table_is_schema_checked_like_every_other_table():
+    """`[perf]` is not a free-form escape hatch: an unread key in it is refused exactly as one in
+    `[optim]` is, because a misspelled key in a committed TOML has no override to typo."""
+    assert R._SCHEMA["perf"] == ("compile_model", "flex_cross_attention")
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    cfg["perf"]["max_autotune"] = True
+    with pytest.raises(R.RunError, match="nothing reads"):
+        R.RunSpec.from_resolved(cfg)
+    cfg = config_mod.resolve(CONFIGS / "smoke.toml")
+    del cfg["perf"]["compile_model"]
+    with pytest.raises(R.RunError, match="missing"):
+        R.RunSpec.from_resolved(cfg)
+
+
+def test_build_runner_calls_compile_after_to_device_and_never_with_max_autotune(host, store,
+                                                                                 monkeypatch):
+    """The wiring, at the narrowest tier. The point is that `perf.*` reaches the MODEL and not just
+    the record: a config key that lands in `config_hash` and nowhere else is the "no error, no
+    speedup" failure with a paper trail.
+
+    `compile_model` is stubbed rather than run — Inductor on a laptop CPU is ~5 s for a first call
+    at this tier and this is the `unit` budget — so what is asserted is that `build_runner` calls
+    it, with the default mode, on a model whose parameters are already on the run's device.
+    `tests/unit/test_model_scmd.py` runs the real compile and checks the equivalence.
+    """
+    pytest.importorskip("torch")
+    import scmd.model.scmd as S
+
+    seen: list[Any] = []
+
+    def stub(model, *, mode):
+        seen.append((str(next(model.parameters()).device), mode))
+        return model
+
+    monkeypatch.setattr(S, "compile_model", stub)
+    runner = R.build_runner(_spec(**{"perf.compile_model": True}), host, store=store,
+                            take_lease=False, supervise=False)
+    try:
+        assert seen == [("cpu", "default")], seen
+    finally:
+        runner.close()
+
+
+def test_flex_on_a_non_cuda_run_is_refused_by_name_rather_than_by_torch(host, store):
+    """FlexAttention has no CPU backward, and Inductor has no CPU lowering for it either.
+
+    Both are live facts about torch 2.13, pinned in `tests/unit/test_model_layers.py`. Without this
+    refusal a `perf.flex_cross_attention = true` run on a CPU host dies at its first forward with
+    `LoweringException: ValueError: not enough values to unpack` — an error that names neither the
+    config key nor the reason. `run.py` knows both, so it says both, before anything is allocated.
+    """
+    pytest.importorskip("torch")
+    with pytest.raises(R.RunError, match="needs a CUDA device"):
+        R.build_runner(_spec(**{"perf.flex_cross_attention": True, "perf.compile_model": True,
+                                "run.device": "cpu"}),
+                       host, store=store, take_lease=False, supervise=False)

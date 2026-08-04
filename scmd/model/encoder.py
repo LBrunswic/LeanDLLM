@@ -47,6 +47,7 @@ throughput/VRAM keys in `[S9.thresholds]` are marked stale by construction.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import torch
 from torch import Tensor, nn
@@ -71,6 +72,14 @@ class Encoded:
     pooled: Tensor
     #: `(B, K)` bool — which slots exist for this example. The pointer head turns `False` into `-inf`.
     slot_mask: Tensor
+    #: The optional FlexAttention `BlockMask` over `mem_mask`, or `None` for the dense kernel path.
+    #: A THIRD view of the same fact, and it travels here for the same reason `mem_mask` does: the
+    #: one bug this dataclass exists to prevent is a `mem` reaching an attention call without the
+    #: mask that goes with it. `Scmd.encode` fills it when `perf.flex_cross_attention` is on, which
+    #: is once per encode — once per training step, and once per repair loop rather than once per
+    #: denoising step. Typed `Any` because `torch.nn.attention.flex_attention.BlockMask` does not
+    #: exist before torch 2.5 and this module must import on the bare interpreter.
+    mem_block_mask: Any | None = None
 
     @property
     def batch(self) -> int:
@@ -131,6 +140,14 @@ class SetEncoder(nn.Module):
             raise ValueError(f"premise slot width {lp} != Lp {self.lp}")
         tok_mask = lengths_to_mask(premise_len, lp) & premise_mask.unsqueeze(-1)
         if bool(((premise_len > 0) != premise_mask).any()):
+            # THIS LINE IS A GRAPH BREAK UNDER `torch.compile`, AND IT IS LEFT IN. `bool(...)` on a
+            # device tensor is a data-dependent Python branch: dynamo cannot trace it, so it splits
+            # `Scmd.encode`'s graph here and the call syncs the stream. It was already a sync in the
+            # eager path — the cost is not new, only newly visible in dynamo's log — and the guard is
+            # load-bearing (see below). If node1's `[S16]` run shows the break costing real time, the
+            # honest fixes are to hoist the check into `scmd.data.dataset.collate`, where the batch is
+            # built once and on the CPU, or to make it a debug-mode assertion; NOT to delete it.
+            #
             # A slot marked real with zero tokens pools to the zero vector, which is exactly what a
             # PADDED slot pools to — so the two become indistinguishable downstream and the pointer
             # head is asked to select between a premise and an absence. `scmd.data.assemble` raises

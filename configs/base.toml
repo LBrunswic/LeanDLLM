@@ -83,6 +83,68 @@ p_tac = 0.0
 # one more thing that can silently skip an optimizer step.
 autocast = "bf16"
 
+[perf]
+# THE GPU KNOWLEDGE BASE'S ADOPTED STACK — `references/gpu/notes/optimizations.md` rows O-1 and
+# O-14. BOTH DEFAULT OFF, and flipping either default is a separate commit that carries node1's
+# evidence beside it: every throughput and peak-VRAM pin in `config/gates.toml` was taken with both
+# off, so landing the code and moving the numbers in one commit would leave nothing to compare.
+#
+# Measured together at both tiers, node1, 2026-08-03 [m]:
+#
+#                       pilot (micro-32)      main-150M (micro-8)
+#     baseline          342.27 ms · MFU 0.374   222.70 ms · MFU 0.444
+#     + compile         287.95    · 0.445       193.52    · 0.511
+#     + compile + flex  229.09    · 0.559       164.34    · 0.602
+#     total             1.494x                  1.355x
+#
+# plus **1.66 GB of peak VRAM back** at the pilot tier (21.95 -> 20.29), which is what matters
+# against `peak_vram_gb_max = 24.141` and 8.5% headroom on a card with a known lazy consumer.
+# Calendar, if the pins are re-taken: main 6.19 -> 4.59 days, epochs/day 16.2 -> 21.9.
+#
+# WHAT GATES THEM. Fusion changes reduction order, so neither is bitwise-equal to eager and
+# **S11's resume test has to be re-run under them** before a 6-day run trusts a restart. Neither
+# touches the data, the sampling or the optimiser, so `[S16]`'s 20-epoch smoke run — SCMD and AR,
+# R8 and R9 detectors, ~11 h — is the vehicle, and it is enough: unlike O-4 (FP8), the failure mode
+# these can have is early and therefore reachable inside the test. Both are `MATCHED_FIELDS`, so
+# R4's two arms cannot disagree about them.
+
+# O-1. `torch.compile`, mode "default" — 1.20x pilot / 1.15x main on its own. NOT `max-autotune`,
+# which is 1.02x on top and selects kernels by benchmarking them at compile time: a cold Inductor
+# cache after a restart can select differently, which is a bitwise-resume hazard against a guarantee
+# P5 committed to and S11/S12 demonstrated. The mode is not a config key for that reason —
+# `scmd.model.scmd.COMPILE_MODES` refuses `max-autotune` in code, so it cannot arrive by typo.
+compile_model = false
+# O-14. FlexAttention `BlockMask` on the DECODER CROSS-ATTENTION only — 1.25x on top of compile.
+# The encoder gets nothing and must not: removing its self-attention mask measures **0.964x**, a
+# 3.6% LOSS, because §5.1's `(B·K, Lp)` reshape already turned the slot boundary into a batch
+# boundary and left no block-diagonal to skip. The cross-attention mask is the whole prize (1.294x
+# to remove entirely; the BlockMask recovers 1.252x of it, 88.9%).
+#
+# REQUIRES `compile_model = true` and `run.py` REFUSES the pair without it: uncompiled,
+# `flex_attention` falls back to an unfused implementation that materialises the full score matrix,
+# which is the cost this row exists to delete. There is also no measurement of flex without compile.
+#
+# AND IT REQUIRES A CUDA DEVICE, also refused rather than left to torch — but NOT for the reason
+# that is easy to write down. Measured on both hosts 2026-08-04 [m], the two obvious justifications
+# are both wrong: CPU backward raises `NotImplementedError` on the laptop's torch 2.13.0+cu130 and
+# RUNS FINE on node1's 2.10.0+cu128, so it is a VERSION fact and not a platform one; and Inductor's
+# CPU backend lowers `flex_attention` on both. A refusal resting on either would be a red suite on
+# the next torch bump.
+#
+# What actually carries it holds on both hosts and is what torch itself says: an uncompiled
+# `flex_attention` "will use an unfused implementation that materializes the full scores matrix
+# instead of generating a fused kernel". A materialised `(Ly, K·Lp)` score matrix is precisely the
+# object this row exists to delete — `references/gpu/` finding 6 prices its boolean sibling at
+# 200 MiB at batch 8. So the CPU path is not a degraded fast path, it is the slow path wearing the
+# fast path's name. Pinned by `test_the_eager_cpu_flex_path_materialises_the_matrix_this_change_`
+# `exists_to_avoid`, so the day torch fuses it the refusal is a red test rather than a stale comment.
+#
+# The BlockMask's measured sparsity at this geometry is **0.0000** — with 20-60 real tokens in an
+# 80-position slot no 128-wide key block is ever empty, so every block is computed. The 1.25x is
+# kernel quality, not block skipping, which is why 128 and 64 land 0.41% apart and why narrowing
+# the block to chase sparsity would be chasing something that is not there.
+flex_cross_attention = false
+
 [hardware]
 # node1's card and its MEASURED dense bf16 peak (§2.1 [m], 161.4 TFLOPS at 8192^2). Not the
 # datasheet number and not a sparsity figure: MFU against a peak the card cannot reach is a ratio

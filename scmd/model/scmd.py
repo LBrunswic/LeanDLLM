@@ -62,6 +62,43 @@ WHAT S10 SHOULD CALL
 `encode()` once per example and `decode()` per denoising step. `forward()` is `encode`+`decode` and
 exists for the single-shot case; a repair loop that calls it four times re-encodes `BASE` four times
 for nothing, and `BASE` is 5,120 of the 5,248 memory positions.
+
+THE TWO SPEED KNOBS, WHY THEY ARE NOT `ScmdConfig` FIELDS, AND WHAT THEY COST
+────────────────────────────────────────────────────────────────────────────
+`use_flex_cross_attention()` and `compile_model()` are the GPU knowledge base's adopted stack —
+`references/gpu/notes/optimizations.md` rows **O-14** and **O-1**, measured together at both tiers
+on node1 **[m]**:
+
+                        pilot (micro-32)      main-150M (micro-8)
+    baseline            342.27 ms · 0.374     222.70 ms · 0.444
+    + compile           287.95   · 0.445      193.52   · 0.511
+    + compile + flex    229.09   · 0.559      164.34   · 0.602
+    total               1.494x                1.355x
+
+plus **1.66 GB of peak VRAM back** at the pilot tier (21.95 -> 20.29), against a
+`peak_vram_gb_max = 24.141` with 8.5% headroom. Both are OFF by default here and off in
+`configs/base.toml`; turning them on is `perf.flex_cross_attention` / `perf.compile_model`.
+
+**Neither is a `ScmdConfig` field, deliberately.** `ScmdConfig` is "everything that defines a
+model" — it decides the parameter count, the R9 calibration and, through `matched_ar()`, the ONE
+field §9's two arms are permitted to differ in. A kernel choice defines no parameter and no value
+the model is supposed to compute; putting it in the frozen config would make two runs of the same
+architecture look like two architectures, and would put a non-model field next to `causal` in the
+dataclass whose whole job is that `causal` is alone there. They are runtime attributes on the
+built module instead, set by `scmd.train.run.build_runner` from the resolved config, and matched
+across the arms by `MATCHED_FIELDS` rather than by `ScmdConfig` equality.
+
+**They are not free of numerics, and the register says so.** Fusion changes reduction order, so
+neither is bitwise-equal to eager and S11's resume test has to be re-run under them. What they do
+not change is the data, the sampling, the optimiser or any parameter — which is why
+`optimizations.md` §6 puts them first and settles them on `[S16]`'s 20-epoch smoke run rather than
+by a bespoke check.
+
+**R9's calibration runs on the DENSE path**, because it happens inside `__init__` and both knobs are
+turned on afterwards. That is correct rather than merely convenient: the two paths agree to better
+than `[S9]`'s own `perm_rel_err_fp32_max = 1e-5`, and a calibration that depended on which kernel
+was compiled would make `test_two_constructions_of_the_same_config_are_bitwise_identical` a
+statement about Inductor.
 """
 
 from __future__ import annotations
@@ -85,7 +122,7 @@ from scmd.model.heads import (
     r9_calibrate,
     split_ptr_in_ids,
 )
-from scmd.model.layers import DecoderLayer
+from scmd.model.layers import DecoderLayer, cross_attention_block_mask, flex_attention_ops
 
 
 @dataclass(frozen=True)
@@ -220,6 +257,10 @@ class Scmd(nn.Module):
         self.ptr = PointerHead(cfg.d)
         #: What the R9 calibration did. Populated by `_init_parameters`; read by the report.
         self.r9_calibration: dict[str, float] = {}
+        #: O-14, off by default. A plain attribute rather than a `ScmdConfig` field — see the module
+        #: docstring — and set only through `use_flex_cross_attention`, which checks that this torch
+        #: can actually provide the kernel before it says yes.
+        self.flex_cross_attention: bool = False
         self._init_parameters()
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
@@ -320,11 +361,42 @@ class Scmd(nn.Module):
                 "cal_k": float(k), "cal_positions": float(batch["y_noisy"].numel()),
                 "exchangeable_mass": exch}
 
+    # ── the speed knobs (see the module docstring) ───────────────────────────────────────────────
+    def use_flex_cross_attention(self, enabled: bool = True) -> Scmd:
+        """O-14: route the decoder's cross-attention through a FlexAttention `BlockMask`.
+
+        Returns `self`, so a construction site reads as one expression. Checks availability EAGERLY
+        rather than at the first forward pass: `flex_attention_ops()` raises
+        `FlexAttentionUnavailable` naming the torch version, and finding that out at step 1 of a
+        six-day run — or, worse, not finding it out because something caught it into a dense
+        fall-back — is the failure this whole path is written against.
+
+        Changes no parameter and no shape, so `n_params()`, `state_dict()` and the `matched_ar()`
+        relationship are all untouched. Cross-attention is never causal in either arm, so the two
+        arms take the identical code path here; `MATCHED_FIELDS` nonetheless keeps the setting equal
+        between them, because a kill gate should not have to argue that a kernel difference was
+        harmless.
+        """
+        if enabled:
+            flex_attention_ops()            # raises here, or not at all
+        self.flex_cross_attention = bool(enabled)
+        return self
+
     # ── the forward path ─────────────────────────────────────────────────────────────────────────
     def encode(self, target: Tensor, premise: Tensor, *, target_mask: Tensor,
                premise_len: Tensor, premise_mask: Tensor) -> Encoded:
-        """The half that does not change between denoising steps. Call it once per repair loop."""
-        return self.encoder(target, target_mask, premise, premise_len, premise_mask)
+        """The half that does not change between denoising steps. Call it once per repair loop.
+
+        The `BlockMask` is built HERE, once, and reaches every one of the `n_dec` decoder layers as
+        the same object. That is what `tools/measure/arch_bench.py` measured — it builds one per
+        step and shares it — and building one per layer instead would price `n_dec` constructions
+        against a measurement that priced one.
+        """
+        enc = self.encoder(target, target_mask, premise, premise_len, premise_mask)
+        if self.flex_cross_attention:
+            enc = replace(enc, mem_block_mask=cross_attention_block_mask(
+                enc.mem_mask, q_len=self.cfg.ly))
+        return enc
 
     def decoder_input(self, enc: Encoded, y_noisy: Tensor) -> Tensor:
         """Fix 4, made explicit: what the decoder reads at each of the `Ly` proof positions.
@@ -356,8 +428,17 @@ class Scmd(nn.Module):
             # and behaviour alone cannot distinguish "position 7 does not affect position 3" from
             # "position 7 happened not to change the argmax".
             x = x + y_perturb
+        bm = enc.mem_block_mask
+        if bm is not None and int(bm.shape[-2]) != x.shape[1]:
+            # A `BlockMask` is keyed by QUERY length, and `encode` built the one for the full `Ly`
+            # because that is the only length any real path uses: training masks all `Ly` proof
+            # slots and the sampler predicts all of them, `<pad>` included. A short proof block
+            # comes only from `_calibrate_pointer` (which runs before either knob is on) and from
+            # tests. Rebuilding is the graceful degradation; falling through to the dense kernel
+            # here would be the silent one, and this file does not do those.
+            bm = cross_attention_block_mask(enc.mem_mask, q_len=x.shape[1])
         for layer in self.dec:
-            x = layer(x, mem=enc.mem, mem_mask=enc.mem_mask)
+            x = layer(x, mem=enc.mem, mem_mask=enc.mem_mask, mem_block_mask=bm)
         return self.nf(x)
 
     def decode(self, enc: Encoded, y_noisy: Tensor, *,
@@ -436,6 +517,12 @@ class Scmd(nn.Module):
             "out_dim": self.cfg.out_dim,
             "causal": self.cfg.causal,
             "r9": dict(self.r9_calibration),
+            # Not config, but a report that quotes a step time has to be able to say which kernels
+            # produced it — `optimizations.md` §4b moves the pilot 342.27 -> 229.09 ms and every
+            # throughput pin in `gates.toml` with it.
+            "flex_cross_attention": bool(self.flex_cross_attention),
+            "compiled": bool(getattr(self, "_compiled_mode", "")),
+            "compile_mode": str(getattr(self, "_compiled_mode", "")),
         }
 
 
@@ -454,4 +541,75 @@ def build(tier: str, *, causal: bool = False, **overrides: Any) -> Scmd:
     return Scmd(cfg.matched_ar() if causal else cfg)
 
 
-__all__ = ["MAIN", "PERM", "PILOT", "SMALL", "TIERS", "Encoded", "Scmd", "ScmdConfig", "build"]
+#: `torch.compile` modes this repo will use. `max-autotune` is NOT here and its absence is a
+#: decision: it buys **1.02x** over default and selects kernels by BENCHMARKING them at compile
+#: time, so a cold Inductor cache after a restart can select differently — a bitwise-resume hazard
+#: against a guarantee P5 committed to and S11/S12 already demonstrated (bitwise resume across a
+#: process, MFU 0.366032 from a real step). `references/gpu/notes/optimizations.md` §4: "take
+#: `compile` default (1.20x) and leave `max-autotune` (1.02x on top) alone until someone has shown
+#: resume is bitwise under it. That is not a large sacrifice: 2%."
+COMPILE_MODES: Final[tuple[str, ...]] = ("default", "reduce-overhead")
+
+
+def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
+    """O-1: `torch.compile` the two entry points, returning the SAME `Scmd` instance.
+
+    **`torch.compile(model)` is the obvious call and it would compile nothing that runs.** The
+    training path never enters `forward()`: `scmd.model.objective.encode_batch` calls
+    `model.encode(...)` and every objective then calls `model.decode(...)`, and
+    `torch._dynamo.eval_frame.OptimizedModule.__getattr__` forwards attribute access straight to
+    `_orig_mod` — so `compiled.encode` is the plain eager bound method. The run would be wrapped,
+    unchanged in speed, and its record would say `compile = true`. That is the "no error, no
+    speedup" shape `references/gpu/notes/optimizations.md` §3 refuses for FP8 on Ada, arriving
+    through a different door. Asserted rather than believed, in
+    `test_torch_compile_of_the_module_would_not_reach_the_training_path`, so that "compile the
+    module" cannot come back as a simplification.
+
+    **And `OptimizedModule` renames every checkpoint key.** Its `state_dict()` is prefixed
+    `_orig_mod.`, so a compiled run's checkpoints would not load into an uncompiled process and
+    `ckpt.require_same_config`'s neighbour — the tensors — would fail for a reason that has nothing
+    to do with the run. Compiling the two METHODS leaves `state_dict()` byte-identical, which keeps
+    P5's resume interchangeable across the flag.
+
+    Compiling `encode` and `decode` separately rather than `forward` costs the fusion across the
+    encode/decode seam (a `cat` and the decoder's input embedding) and buys three things: the
+    training path is actually compiled, the repair loop's `encode`-once/`decode`-many split stays
+    compiled on both halves, and `forward()` — which calls both — is compiled by composition.
+
+    TWO THINGS SEEN ON THE LAPTOP THAT NODE1 SHOULD EXPECT. (1) `SetEncoder.forward` carries a
+    data-dependent `bool(...)` guard — the "a real slot with no tokens is refused" check — and
+    dynamo **graph-breaks** there. It was already a stream sync in the eager path, so the cost is
+    newly visible rather than newly incurred, and the guard is kept; the note is at the line itself.
+    (2) `flex_attention` under Inductor's **CPU** backend raises `LoweringException: ValueError: not
+    enough values to unpack` on torch 2.13, so O-1 and O-14 cannot be composed on a CPU at all. The
+    fused flex path is a CUDA path; the uncompiled one is arithmetic-equivalent and is what the unit
+    tests check.
+
+    ONE KNOWN DIVERGENCE FROM WHAT WAS MEASURED, AND IT IS UNSETTLED ON THIS HOST. `encode` is
+    compiled as a whole, so `create_block_mask` runs INSIDE its graph, where
+    `tools/measure/arch_bench.py` built it outside in the step function — and outside is the
+    arrangement 229.09 ms was taken in. A standalone probe compiles `create_block_mask` +
+    `flex_attention` together on CPU and agrees with eager to 2.3e-07, so the construct is not
+    hostile to dynamo; but the MODEL-level composition cannot be checked here at all, because
+    Inductor's CPU backend does not lower `flex_attention` (see (2) above). **So this is the one
+    thing about the port that only node1 can answer.** If `[S16]` shows a graph break or a
+    recompile storm at that call, the fix is one line — compile `model.encoder.forward` instead of
+    `model.encode`, which puts the `BlockMask` build back outside every compiled region and leaves
+    the encoder stack inside it.
+    """
+    import torch
+
+    if mode not in COMPILE_MODES:
+        raise ValueError(
+            f"compile mode {mode!r} is not one of {COMPILE_MODES}. 'max-autotune' is excluded on "
+            "purpose: 1.02x, bought with compile-time kernel benchmarking that makes kernel "
+            "selection a function of machine timing and therefore a bitwise-resume hazard.")
+    model.encode = torch.compile(model.encode, mode=mode)       # type: ignore[method-assign]
+    model.decode = torch.compile(model.decode, mode=mode)       # type: ignore[method-assign]
+    #: Read by `summary()`, so a throughput row can name the kernels that produced it.
+    model._compiled_mode = mode                                 # type: ignore[attr-defined]
+    return model
+
+
+__all__ = ["COMPILE_MODES", "MAIN", "PERM", "PILOT", "SMALL", "TIERS", "Encoded", "Scmd",
+           "ScmdConfig", "build", "compile_model"]

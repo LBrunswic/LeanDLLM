@@ -50,6 +50,24 @@ and a peak of **21.95 GB of 24**, which is 8.5% headroom on a card with a known 
 `configs/pilot40m.toml` moves the split to §8.1's 16×4 and shows its working. Nothing in that changes
 a step count, because every step count is a function of the EFFECTIVE batch alone.
 
+`[perf]` IS TWO KERNEL CHOICES, BOTH OFF, AND BOTH MATCHED ACROSS THE ARMS
+─────────────────────────────────────────────────────────────────────────
+`perf.compile_model` (O-1) and `perf.flex_cross_attention` (O-14) are the GPU knowledge base's
+adopted stack — 1.494x pilot / 1.355x main measured together on node1, plus 1.66 GB of peak VRAM
+back. They ship **off**, because every throughput and peak-VRAM pin in `config/gates.toml` was
+taken with them off and `[S9.thresholds].impl_default_off_until_measured` says the commit that
+flips a default is the commit that carries node1's measurement of the PORTED path — not of the
+monkeypatch it was ported from.
+
+Two refusals come with them. Flex without compile is refused (`check`), because FlexAttention is
+reached through Inductor and the uncompiled fall-back materialises the full score matrix, which is
+the cost the row exists to delete. And `max-autotune` is not reachable from a config at all:
+`scmd.model.scmd.COMPILE_MODES` excludes it, so 2% cannot be bought with a compile-time
+kernel-benchmarking step that makes bitwise resume a function of machine timing.
+
+Both are in `MATCHED_FIELDS`. The register rates their arm-symmetry exposure as low and one could
+argue they need not be — the reasoning for matching them anyway is written at the tuple.
+
 WHAT `run_id` HAS TO CARRY, AND WHY IT IS MINTED HERE
 ────────────────────────────────────────────────────
 `<tier>-<arm>-<stamp>-<git8>-<cfg8>`. Both hashes are in the name because two runs differing only in
@@ -91,6 +109,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
               "weight_decay", "ema_decay"),
     "objective": ("p_tac",),
     "precision": ("autocast",),
+    "perf": ("compile_model", "flex_cross_attention"),
     "hardware": ("gpu_name", "peak_tflops"),
     "ckpt": ("every_steps", "retain"),
     "supervise": ("heartbeat_s", "intruder_poll_s", "trainer_cpus", "loader_cpus",
@@ -104,10 +123,22 @@ AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
 #: The fields that must be EQUAL between §9's two arms. `run.arm` and `run.tier` are the permitted
 #: difference; everything else being equal is what "matched" means, and `xue2025anyorder` is the
 #: warning that the AR/MDM comparisons in the literature are architecturally confounded.
+#: `perf.compile_model` and `perf.flex_cross_attention` ARE matched fields, and the reasoning is
+#: worth keeping because the easy answer is the other one. Neither changes a parameter, a shape, the
+#: data, the sampling or the optimiser, and the cross-attention FlexAttention path is structurally
+#: identical in the two arms (cross-attention is never causal in either — `DecoderLayer`). So the
+#: register rates their arm-symmetry exposure as low, and one could argue they need not be matched.
+#: They are matched anyway for two reasons. First, fusion changes reduction order, so a compiled arm
+#: and an eager arm differ numerically — small, but R4 plans ONE RUN PER ARM against a noise floor
+#: nobody has measured, and `lee2024fp8` counted 18 of 188 bf16 runs diverging. An unforced
+#: numerical difference between the arms is one more thing a 2-point result would have to survive
+#: being asked about. Second, matching them costs exactly nothing: `configs/ar40m.toml` includes
+#: `pilot40m.toml`, so both arms already inherit whatever `[perf]` says, and putting the keys here
+#: turns "they happen to agree" into "they are checked to agree".
 MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
-    "autocast",
+    "autocast", "compile_model", "flex_cross_attention",
 )
 
 
@@ -232,6 +263,8 @@ class RunSpec:
     ema_decay: float
     p_tac: float
     autocast: str
+    compile_model: bool
+    flex_cross_attention: bool
     gpu_name: str
     peak_tflops: float
     ckpt_every_steps: int
@@ -265,6 +298,8 @@ class RunSpec:
             warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
             weight_decay=float(opt["weight_decay"]), ema_decay=float(opt["ema_decay"]),
             p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
+            compile_model=bool(cfg["perf"]["compile_model"]),
+            flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
             gpu_name=str(cfg["hardware"]["gpu_name"]),
             peak_tflops=float(cfg["hardware"]["peak_tflops"]),
             ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
@@ -296,6 +331,16 @@ class RunSpec:
             raise RunError("hardware.peak_tflops must be positive: it is the MFU denominator")
         if not 0.0 <= self.p_tac <= 1.0:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
+        if self.flex_cross_attention and not self.compile_model:
+            raise RunError(
+                "perf.flex_cross_attention = true needs perf.compile_model = true. FlexAttention "
+                "is reached THROUGH Inductor: uncompiled, `flex_attention` falls back to an "
+                "unfused implementation that materialises the full score matrix — torch warns "
+                "about this itself — which is the exact 1.25x this row exists to buy, spent. "
+                "`references/gpu/notes/optimizations.md` §4b measured the two together and says so: "
+                "'adopt the two together, not separately … there is no measurement of flex without "
+                "compile'. The unfused path is still correct and the unit tests exercise it "
+                "directly; it is a training configuration this file will not start.")
         if self.warmup_steps >= self.total_steps:
             raise RunError(
                 f"optim.warmup_steps ({self.warmup_steps}) is not shorter than the run "
@@ -934,7 +979,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     """
     import torch
 
-    from scmd.model.scmd import TIERS, build as build_model
+    from scmd.model.scmd import TIERS, build as build_model, compile_model as compile_model_fn
 
     spec.check_gate(gate or spec.gate)          # `--gate` is not in the spec; the refusals still are
     device = resolve_device(spec)
@@ -954,6 +999,30 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
     try:
         model = build_model(spec.model_tier, causal=(spec.arm == "ar")).to(device)
         n_params = sum(p.numel() for p in model.parameters())
+        # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
+        # memory mask lives on, and `torch.compile` should see the parameters where they will be
+        # trained rather than trace a CPU graph and re-trace it. Both are counted BEFORE this point:
+        # neither changes a parameter, which is the property that makes them safe to apply to a
+        # matched pair at all, and `n_params` is read again by the report.
+        if spec.flex_cross_attention:
+            if device != "cuda":
+                # FlexAttention has **no CPU backward** — torch raises `NotImplementedError:
+                # FlexAttention does not support backward on CPU` at the first `loss.backward()` —
+                # and under Inductor's CPU backend the forward does not lower either
+                # (`LoweringException: ValueError: not enough values to unpack`, torch 2.13). Both
+                # are checked live in `tests/unit/`. The 1.25x is a CUDA kernel figure in any case.
+                # Refused here rather than left to torch: this entrypoint knows the config key's
+                # name and torch's message does not, and a run that dies at step 1 with an
+                # unattributable Inductor error is an hour of someone's evening.
+                raise RunError(
+                    f"perf.flex_cross_attention = true needs a CUDA device and this run resolved "
+                    f"to {device!r}. FlexAttention has no CPU backward (torch raises "
+                    "NotImplementedError at the first loss.backward()) and does not lower on "
+                    "Inductor's CPU backend either. The forward path IS exercised on CPU by the "
+                    "unit tests, which run under `no_grad`; a TRAINING run cannot.")
+            model.use_flex_cross_attention(True)
+        if spec.compile_model:
+            model = compile_model_fn(model, mode="default")
         prov = build_provenance(spec, cfg, run_id=run_id, n_params=n_params,
                                 gpu_name=card.get("found") or spec.gpu_name,
                                 gate=gate or spec.gate, stamp=stamp)
