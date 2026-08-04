@@ -26,7 +26,9 @@ from scmd.model.cli import (  # noqa: E402
     GPU24_MIN_VRAM_GB,
     N_EXAMPLES_CORPUS_V2,
     _params_detail,
+    _perf_provenance,
     build_parser,
+    invariance_over_seeds,
     pad_slot_invariance,
     r9_init,
     s9_measurements,
@@ -233,3 +235,60 @@ def test_the_parser_exposes_every_documented_subcommand():
                                 "data-path"}
     ns = ap.parse_args(["invariance", "--tier", "pilot", "--dtypes", "fp64,fp32,bf16"])
     assert ns.tier == "pilot" and ns.dtypes == "fp64,fp32,bf16" and ns.perms == 200
+
+
+# ── the two `[perf]` switches reach every pass that pins a row (WORK_REVIEW WR-63/WR-64) ──────────
+# `[S9.thresholds]` pre-registered six `impl_*` conditions on 2026-08-04 before the ported code
+# existed. Two of them — `impl_must_pass_s9_invariance` and `impl_must_pass_s11_resume` — were not
+# discharged by the flip, and the reason was not an oversight anyone could see: the passes that
+# produce those rows built the model with a bare `build(tier)` and had no flag to pass. The
+# throughput pass had exactly this defect and was fixed in the same commit that flipped the
+# defaults; these tests exist so the other two cannot regress into it.
+
+def test_the_invariance_pass_can_be_taken_under_the_adopted_stack():
+    """`impl_must_pass_s9_invariance` asks for "the WHOLE suite under the new path, not a subset".
+
+    Before this wiring the condition was unsatisfiable by any invocation, and the evidence was in
+    the committed report: across the flip that moved `[S9]`'s four throughput rows by 1.5x, all six
+    invariance rows came back BYTE-IDENTICAL — which is only possible if they were taken on the
+    unoptimised path, since the flex-vs-dense difference is 1.276e-06 and not zero.
+
+    The assertion is that the switch is PLUMBED, not that the number is unchanged. It is not: at the
+    `perm` tier on CPU the fp32 figure measures 6.668e-07 bare and 4.584e-07 compiled [m]. That is
+    the whole point — a measurement that cannot move under a change cannot be evidence about it.
+    """
+    kw = dict(dtype="fp32", perms=4, device="cpu", seeds=(0,), chunk=2)
+    bare = invariance_over_seeds("perm", **kw)
+    compiled = invariance_over_seeds("perm", compile_model=True, **kw)
+    assert bare["rel_err"] > 0 and compiled["rel_err"] > 0
+    # Both are float noise at this tier; what matters is that the second ran at all and that the
+    # pass reports the same shape either way, so `s9-gate` can emit a row from either.
+    assert set(bare) == set(compiled)
+    assert bare["rel_err"] < 1e-4 and compiled["rel_err"] < 1e-4
+
+
+def test_the_invariance_pass_enforces_the_same_pairing_rule_as_the_run_path():
+    """Uncompiled, `flex_attention` falls back to materialising the full score matrix — the object
+    the flag exists to delete. `RunSpec.check` and `_built_for_throughput` both refuse the pair;
+    a third caller that silently allowed it would measure a path nothing runs and call it adopted."""
+    with pytest.raises(SystemExit, match="requires --compile-model"):
+        invariance_over_seeds("perm", dtype="fp32", perms=2, device="cpu", seeds=(0,), chunk=2,
+                              flex_cross_attention=True)
+
+
+@pytest.mark.parametrize("perf,expect", [
+    ({"compile_model": True, "flex_cross_attention": True}, "ADOPTED STACK"),
+    ({"compile_model": False, "flex_cross_attention": False}, "UNOPTIMISED"),
+    ({"compile_model": True, "flex_cross_attention": False}, "PARTIAL"),
+])
+def test_a_throughput_row_names_the_perf_configuration_it_was_taken_under(perf, expect):
+    """WR-63's second half. The 2026-08-04 re-pin moved these rows to the adopted stack and their
+    source strings named only the PREVIOUS re-pin (`Lp = 32 -> 80`), so a committed 226 ms figure
+    carried nothing to say it is unreachable under `configs/base.toml`'s defaults.
+
+    All three states are named, including "unoptimised": a row that is silent when the flags are off
+    makes the silence ambiguous the next time someone forgets to pass them."""
+    s = _perf_provenance({"perf": perf})
+    assert expect in s
+    other = {"ADOPTED STACK", "UNOPTIMISED", "PARTIAL"} - {expect}
+    assert not any(o in s for o in other), s

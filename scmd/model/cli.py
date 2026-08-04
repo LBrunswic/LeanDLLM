@@ -385,6 +385,32 @@ def _row(key: str, measured: Any, target: Any, tol: Any, source: str,
             "verdict": "pass" if (ok is None or ok) else "fail"}
 
 
+def _perf_provenance(detail: dict[str, Any]) -> str:
+    """Which `[perf]` switches the timed model was built with — IN THE ROW, not in a commit message.
+
+    WORK_REVIEW WR-63. The 2026-08-04 re-pin moved `[S9]`'s four throughput/VRAM rows to the adopted
+    stack (225.533 / 161.995 ms), and the committed source strings said only *"Pin re-taken at
+    Lp = 80"* — they named the PREVIOUS re-pin and not the one that produced the number. A reader of
+    `reports/S9-M3-model.md` therefore saw a 226 ms figure with nothing to say it is unreachable
+    under `configs/base.toml`'s defaults, and `verify` cannot help: it re-renders the report from its
+    own JSON, so a provenance the measurement never recorded is one no re-derivation can recover.
+
+    Stated for BOTH settings rather than only when a switch is on: "unoptimised" is as much a fact
+    about a number as "adopted stack" is, and a row that is silent when the flags are off makes the
+    silence ambiguous the next time someone forgets to pass them.
+    """
+    perf = detail.get("perf") or {}
+    c, f = bool(perf.get("compile_model")), bool(perf.get("flex_cross_attention"))
+    if c and f:
+        return (f"ADOPTED STACK — `[perf].compile_model` (mode {perf.get('compile_mode', 'default')!r}) "
+                "+ `[perf].flex_cross_attention`, the pair `configs/{pilot40m,main150m}.toml` ship")
+    if c or f:
+        return (f"PARTIAL perf configuration — compile_model={c}, flex_cross_attention={f}; no run "
+                "config ships this pair, so this row describes a path nothing runs")
+    return ("UNOPTIMISED path — both `[perf]` switches OFF, i.e. `configs/base.toml`'s defaults and "
+            "NOT what `configs/{pilot40m,main150m}.toml` run")
+
+
 def s9_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
     """Every row `[S9]` requires that this run could take, plus the report-only ones it should."""
     from scmd.common.schemas import measured as ref
@@ -527,12 +553,12 @@ def s9_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
             f"{pre}{tier}_step_ms", t["step_ms"], want_ms, f"+{frac:.0%}",
             f"forward + backward + fused AdamW at batch {t['batch']}, {t['examples_per_s']:.1f} "
             f"ex/s, {t['epochs_per_day']:.1f} epochs/day over corpus_v2's {t['n_examples']:,} "
-            f"examples{on}. {stale}",
+            f"examples{on}, {_perf_provenance(detail)}. {stale}",
             None if advisory else t["step_ms"] <= want_ms * (1 + frac)))
         rows.append(_row(
             f"{pre}{tier}_peak_vram_gb", t["peak_vram_gb"], want_gb, "<=",
-            f"`torch.cuda.max_memory_allocated` over the timed steps at batch {t['batch']}{on}. "
-            f"{stale}",
+            f"`torch.cuda.max_memory_allocated` over the timed steps at batch {t['batch']}{on}, "
+            f"{_perf_provenance(detail)}. {stale}",
             None if advisory else t["peak_vram_gb"] <= want_gb))
 
     pad = detail.get("pad_slot")
@@ -589,7 +615,9 @@ def cmd_params(args: argparse.Namespace) -> int:
 
 
 def invariance_over_seeds(tier: str, *, dtype: str, perms: int, device: str,
-                          seeds: tuple[int, ...], chunk: int) -> dict[str, Any]:
+                          seeds: tuple[int, ...], chunk: int,
+                          compile_model: bool = False, flex_cross_attention: bool = False,
+                          compile_mode: str = "default") -> dict[str, Any]:
     """`permutation_invariance` at each seed, reduced to the WORST case.
 
     Worst rather than first, and the reason is the measurement's own marginality: at the pilot tier
@@ -597,12 +625,37 @@ def invariance_over_seeds(tier: str, *, dtype: str, perms: int, device: str,
     1e-5. A single seed would let whoever runs it choose the answer, which is the move WR-20 refuses
     even when nobody intends it. The figure is already a max over 200 permutations and 6.3M logits,
     so taking a max over seeds too is the same statistic on a larger sample rather than a new one.
+
+    THE TWO `[perf]` SWITCHES REACH THIS PASS, AND UNTIL 2026-08-04 THEY DID NOT — which meant
+    `[S9.thresholds].impl_must_pass_s9_invariance` ("the WHOLE suite under the new path, not a
+    subset") could not be satisfied by any invocation. `cmd_s9_gate` gave the flags to the
+    throughput pass and built this one with a bare `build(tier)`, so the committed invariance rows
+    came back byte-identical across the flip — positive evidence they were taken on the unoptimised
+    path, since the flex-vs-dense difference is 1.276e-06 and not zero. WORK_REVIEW WR-64.
+
+    It is not a formality at this tolerance. `main_perm_rel_err_fp32` is 9.507264e-06 against a bar
+    of 1e-5, i.e. **4.93e-07 of headroom against a 1.276e-06 perturbation**, on a row named in
+    `[S9]`'s own `do_not_proceed_if`. Whichever way that measurement falls, it has to be taken
+    rather than assumed — and the figure belongs BESIDE the existing rows, not over them.
+
+    Off by default, exactly as `[perf]` is, so an invocation that passes nothing reproduces the
+    committed rows.
     """
-    from scmd.model.scmd import build
+    from scmd.model.scmd import build, compile_model as compile_model_fn
 
     runs = []
     for seed in seeds:
         model = build(tier)
+        if flex_cross_attention:
+            # Same pairing rule `RunSpec.check` and `_built_for_throughput` enforce, for the same
+            # reason: uncompiled, `flex_attention` materialises the full score matrix, so the
+            # combination measures a path nothing runs.
+            if not compile_model:
+                raise SystemExit("--flex-cross-attention requires --compile-model; uncompiled flex "
+                                 "materialises the full score matrix and is not the adopted path.")
+            model = model.use_flex_cross_attention(True)
+        if compile_model:
+            model = compile_model_fn(model, mode=compile_mode)
         t0 = time.perf_counter()
         r = permutation_invariance(model, perms=perms, dtype=dtype, device=device, seed=seed,
                                    chunk=chunk)
@@ -755,6 +808,12 @@ def cmd_s9_gate(args: argparse.Namespace) -> int:
         "host": cfg_host.name, "hostname": socket.gethostname(), "python": platform.python_version(),
         "lp": LP, "device": device, "gpu": gpu, "advisory": bool(args.advisory_throughput),
         "invariance_tiers": inv_tiers, "r9_tier": args.r9_tier,
+        # Recorded on the pass, not on the caller, so every row it emits can name the configuration
+        # it was taken under (WR-63). The invariance pass reads the same two switches as of
+        # 2026-08-04, which is what makes `impl_must_pass_s9_invariance` satisfiable at all (WR-64).
+        "perf": {"compile_model": bool(args.compile_model),
+                 "flex_cross_attention": bool(args.flex_cross_attention),
+                 "compile_mode": args.compile_mode},
     }
 
     tiers = tuple(t for t in args.tiers.split(",") if t)
@@ -767,7 +826,10 @@ def cmd_s9_gate(args: argparse.Namespace) -> int:
 
     detail["invariance"] = {
         tier: {dt: invariance_over_seeds(tier, dtype=dt, perms=args.perms, device=device,
-                                         seeds=_seeds(args.seeds), chunk=args.chunk)
+                                         seeds=_seeds(args.seeds), chunk=args.chunk,
+                                         compile_model=bool(args.compile_model),
+                                         flex_cross_attention=bool(args.flex_cross_attention),
+                                         compile_mode=args.compile_mode)
                for dt in args.dtypes.split(",")}
         for tier in inv_tiers}
 

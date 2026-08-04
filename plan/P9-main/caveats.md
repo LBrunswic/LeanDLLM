@@ -28,14 +28,20 @@ source-level**. R7 measures that second gap directly: a `simp` proof naming zero
 41.9 epochs/day and the VRAM cap were measured at `Lp = 32`. `Lp` went to 64 at S6 and was **resolved
 at 80 at S8b** (this entry's "64 as committed at S6" was itself one move behind; the S7b gate
 clearing at 128 describes the *verifier-facing* surface, not this run). P4 re-measured on node1 and
-`[S18]` carries the `DEVIATION` block: **16.2 epochs/day**, **14.863 GB**.
+`[S18]` carried the `DEVIATION` block: **16.2 epochs/day**, **14.863 GB**. **A second `DEVIATION`
+block landed 2026-08-04** when the adopted stack was defaulted ON (1.370× on this tier): both keys
+are `[d]` from `[S9]`'s rows and were re-derived arithmetically rather than re-measured —
+**22.13 epochs/day**, **13.870 GB**. Left alone, 22.13 against a band of [14.6, 17.8] would have
+gone RED at the *tighter* 10% tolerance because the model got faster.
 
 **Two things this row now has to carry that it did not before.** The pins were measured at
 micro-batch **8**, because main-150M no longer fits at 16 — so `configs/main150m.toml`'s
-`micro_batch = 16` is not merely suboptimal, it OOMs, and the fix is 8 × 8 for the same 64 effective.
-And **2.39 days is no longer this tier's number**; it is pilot-40M's at `Lp = 80`. This tier is
-**6.19 days**. The two figures swapped tiers, which is the most confusable outcome a re-pin can
-have, so check the `Lp` on any sentence quoting either.
+`micro_batch = 16` was not merely suboptimal, it OOMs; it moved to 8 × 8 for the same 64 effective on
+2026-08-04 (WORK_REVIEW WR-61), and the micro-batch is 8 on **both sides** of the adopted-stack
+comparison so old and new describe the same work. And **2.39 days is no longer this tier's number**;
+it is pilot-40M's at `Lp = 80`. This tier is **4.52 days** (it was 6.19 before the adopted stack).
+Three figures now exist for two tiers, which is the most confusable outcome a re-pin can have, so
+check the `Lp` **and** the stack on any sentence quoting any of them.
 
 ---
 

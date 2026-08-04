@@ -330,3 +330,100 @@ def test_the_ceiling_is_the_demand_when_the_pool_is_deep():
     assert d.eligible[SIBLING] == 11
     assert d.ceiling(SIBLING) == 4
     assert d.shortfall[SIBLING] == 0
+
+
+# ── the eligible view: an optimisation that is only allowed if it changes nothing ────────────────
+@pytest.mark.parametrize("n_pool", [3, 20, 277, 278, 5000])
+@pytest.mark.parametrize("k", [1, 4, 64])
+@pytest.mark.parametrize("n_banned", [0, 1, 3, 9])
+def test_the_eligible_view_draws_exactly_what_the_full_scan_draws(n_pool, k, n_banned):
+    """`_take`'s fast path must be bit-for-bit the slow path, RNG state included.
+
+    The fast path exists because the slow one was 85% of a training step (see `_take`'s docstring),
+    but the draw it produces is what §7.2's data-ceiling argument and every committed corpus figure
+    rest on. So this does not check "similar" or "same length": same names, same order, same eligible
+    count, and the SAME RNG STATE AFTERWARDS — because `_take` is called up to three times from one
+    `draw` off one generator, and a fast path that consumed a different number of random words would
+    leave the first tier identical and every later tier silently different.
+
+    `n_pool` straddles 277, CPython's `setsize` for `k = 64`: below it `random.sample` copies the
+    population and partial-shuffles, above it it rejection-samples indices. Both branches reach the
+    view, and only one of them was reasoned about when it was written.
+
+    WHAT THIS TEST DOES AND DOES NOT CATCH, measured rather than assumed. Perturbing the index
+    mapping by one position fails 13 of the 60 cases. Perturbing the RNG *stream* — consuming an
+    extra word before the sample — fails NONE of them, and that is a property of `random.sample`
+    rather than a weakness here: `_randbelow` rejects any 13-bit draw at or above `n` (39% of them
+    at `n = 4997`), so a one-word shift is usually absorbed by the rejection loop and lands on the
+    same accepted index. The `getstate()` assertion is therefore belt-and-braces for a large shift,
+    not the primary check; the primary check is the mapping, and that one is sharp.
+    """
+    from scmd.data.distractors import _take
+    from scmd.common.rng import python_random
+
+    pool = tuple(f"P.lemma_{i:05d}" for i in range(n_pool))
+    index = {n: i for i, n in enumerate(pool)}
+    # Ban from the front, the middle and the end: a hole-shifting bug that only reads the first
+    # hole passes a ban set drawn from one region.
+    picks = [0, n_pool // 2, n_pool - 1, 1, n_pool // 3, 2, n_pool - 2, 7, 11][:n_banned]
+    banned = {pool[p] for p in picks if p < n_pool}
+
+    slow_rng, fast_rng = python_random(1234), python_random(1234)
+    slow_names, slow_n = _take(pool, k, banned=banned, rng=slow_rng)
+    fast_names, fast_n = _take(pool, k, banned=banned, rng=fast_rng, index=index)
+
+    assert fast_n == slow_n == n_pool - len(banned)
+    assert fast_names == slow_names
+    assert fast_rng.getstate() == slow_rng.getstate(), \
+        "the fast path consumed a different amount of randomness; later tiers would diverge"
+    assert not (set(fast_names) & banned)
+
+
+def test_the_whole_draw_is_unchanged_by_the_index(monkeypatch):
+    """The property above, through the real call path rather than through `_take` directly.
+
+    `universe_index` defaults to `{}`, so a pools object built without it takes the scan path — which
+    makes the two paths comparable on one `draw` without a monkeypatch of the sampler.
+    """
+    import dataclasses
+
+    from scmd.data.distractors import draw as draw_fn
+
+    fast = _pools(n_modules=40, per_module=30)
+    assert fast.universe_index, "build() is supposed to populate the index"
+    slow = dataclasses.replace(fast, universe_index={})
+
+    for example_id in range(25):
+        a = draw_fn(TARGET, GOLD, n=16, weights=ONLY_RANDOM, pools=slow, hard=HARD,
+                    seed=7, epoch=3, example_id=example_id)
+        b = draw_fn(TARGET, GOLD, n=16, weights=ONLY_RANDOM, pools=fast, hard=HARD,
+                    seed=7, epoch=3, example_id=example_id)
+        assert a.names == b.names, example_id
+        assert a.tiers == b.tiers
+        assert a.eligible == b.eligible
+
+
+def test_an_index_that_does_not_cover_its_pool_is_refused_rather_than_believed():
+    """A partial index would report the names it is missing as ELIGIBLE — and drawable.
+
+    Two consequences, and the second is the serious one: GAP-M2-012's supply figure inflates toward
+    `len(pool)`, and a gold dependency becomes reachable, which is the one thing §7.1 says a
+    distractor may never be ("the label would contradict the slot"). `draw`'s post-condition catches
+    that only when a banned name is actually drawn — 3 in 1,200, so it would pass most examples and
+    fail one in twenty-five, which is worse than never catching it.
+    """
+    from scmd.data.distractors import _take
+    from scmd.common.rng import python_random
+
+    pool = tuple(f"P.lemma_{i:04d}" for i in range(500))
+    banned = {pool[0], pool[250], pool[499]}
+    full = {n: i for i, n in enumerate(pool)}
+
+    _names, n_full = _take(pool, 8, banned=banned, rng=python_random(3), index=full)
+    _names, n_scan = _take(pool, 8, banned=banned, rng=python_random(3))
+    assert n_full == n_scan == 497
+
+    for partial in ({}, {k: v for k, v in list(full.items())[:100]}):
+        names, n = _take(pool, 8, banned=banned, rng=python_random(3), index=partial)
+        assert n == 497, "a non-covering index must fall back to the scan, not be trusted"
+        assert not (set(names) & banned)

@@ -224,6 +224,33 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | certified statements      |
 # |   |       |                        |                     |          | asserted FALSE, and no    |
 # |   |       |                        |                     |          | slot is now false (WR-44) |
+# | 11| S9    | pilot_step_ms          | 135.7 -> 341.916    | 341.593  | `Lp` 32 -> 80 at S8b: the |
+# |   |       | main_step_ms           | 181.1 -> 221.936    | 221.848  | encoder sees 5,248        |
+# |   |       | pilot_peak_vram_gb_max | 12.9 -> 24.141      | 21.946   | positions instead of      |
+# |   |       | main_peak_vram_gb_max  | 15.2 -> 14.860      | 13.512   | 2,176 (2.41x). DEVIATION  |
+# | 12| S9    | the same four rows     | 341.916 -> 225.533  | 226.05   | the ADOPTED STACK —       |
+# |   |       |                        | 221.936 -> 161.995  | 161.80   | compile + a cross-attn    |
+# |   |       |                        | 24.141  -> 22.318   | 20.289   | BlockMask, both ON. A     |
+# |   |       |                        | 14.860  -> 13.870   | 12.620   | declared code change, so  |
+# |   |       |                        |                     |          | old and new describe two  |
+# |   |       |                        |                     |          | different programs        |
+# | 13| S16   | epochs_per_day         | 111.8 -> 42.0       | [d] from | both keys are [d] from    |
+# |   | S18   |                        | -> 63.57            | S9's     | `[S9]`'s rows and moved   |
+# |   |       |                        | 41.9 -> 16.2 -> 22.13| ms/step | with them, twice, in the  |
+# |   |       | peak_vram_gb_max       | 12.9 -> 24.141      | rows     | same commits. `[S16]`'s   |
+# |   |       |   (S16)                | -> 22.318 -> 11.533 | 10.485   | third move is the         |
+# |   |       | peak_vram_gb_max       | 15.2 -> 14.863      | 12.609   | micro-16 discharge        |
+# |   |       |   (S18)                | -> 13.870           |          | (WR-66)                   |
+#
+# ROWS 11-13 WERE ADDED 2026-08-04 (WORK_REVIEW WR-68), AND THE OMISSION THEY FIX IS THIS TABLE'S
+# OWN RECURRING ONE. They are the moves recorded as `DEVIATION` blocks, and this table said "every
+# gate that has moved, in one place" while carrying none of them — WR-19's finding ("the new
+# revisions table says 'every' and lists 3 of 6") one register along. There ARE two registers and
+# the second is generated rather than remembered: `SCOREBOARD.md`'s `dev` column counts these blocks
+# per stage from the raw text and currently reads `{S3: 1, S9: 2, S16: 3, S18: 2}`. That is a good
+# control and it is not a substitute for a reader being able to find "what moved" in one place.
+# Rows 11-13 are compressed BY BLOCK rather than by key, because a DEVIATION moves a set of rows for
+# one reason and splitting them would lose the reason; the blocks themselves carry the arithmetic.
 #
 # Rows 2 and 4 are removals, visible only in `git log -p` on `a73cb82` and `2ca53ae`; row 10 is the
 # third removal, carried out beside its own withdrawal note in `[S7.thresholds]`. Rows 2 and 4 are
@@ -1586,8 +1613,22 @@ step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the
 #     pilot_peak_vram_gb        11.7       21.946       20.289    -1.66 GB 32
 #     main_peak_vram_gb         13.8       13.512       12.609    -0.90 GB  8
 #
-# Each tier is timed at the micro-batch its OWN config ships and the previous pin used, so old and
-# new describe the same work. The VRAM caps keep the +10% rule every other VRAM row in this file
+# THE CALENDAR CONSEQUENCE, because consequence 3 of the block above is now one re-pin behind: the
+# pilot's 100 epochs goes 2.38 -> **1.57 days** and main's 6.19 -> **4.52**, so R4's sequential pilot
+# pair is **3.15 days** rather than the ~4.8 that block states. The arms still do not co-reside —
+# 2 x 20.289 GB against a 25.281 GB card — so the pair is still serial. The speedup bought calendar,
+# not co-residence.
+#
+# Each tier is timed at the micro-batch THE PREVIOUS PIN USED, so old and new describe the same
+# work, and for main that is also its config's split (8). CORRECTED 2026-08-04 (WORK_REVIEW WR-66):
+# this said "the micro-batch its OWN config ships", which is true of main and FALSE of the pilot —
+# `configs/pilot40m.toml` ships `micro_batch = 16` under §8.1's 16 x 4 (GAP-M5-006) while these rows
+# are timed at 32. `scmd/model/cli.py`'s `PINNED_BATCH` and
+# `test_step_time_and_peak_vram_at_the_re_pinned_Lp` both state the exception; only this sentence
+# generalised it, and after WR-61 a claim of config-agreement that holds for one of two tiers is
+# exactly the sentence not to leave standing. The pilot at micro-16 IS measured — 115.806 ms /
+# 10.485 GB, `model.pilot_micro16_*_adopted` — and `[S16]` is re-pinned against it below.
+# The VRAM caps keep the +10% rule every other VRAM row in this file
 # uses. `[S16]` and `[S18]`'s `epochs_per_day` are [d] from these and moved in this same commit.
 pilot_step_ms = 225.533           # was 341.906 unoptimised [m]; was 135.7 at Lp = 32. node1 2026-08-04
 main_step_ms = 161.995            # was 221.956 unoptimised [m]; was 181.1 at Lp = 32. node1 2026-08-04
@@ -1647,12 +1688,58 @@ impl_must_pass_s11_resume = true  # fusion changes reduction order, so bitwise r
 impl_default_off_until_measured = true  # code lands inert; the commit that flips a default is the
                                   # commit that carries node1's measurement of the PORTED path and
                                   # re-derives [S16]/[S18] epochs_per_day in the same breath.
-# SATISFIED 2026-08-04, and the rule earned itself. Landing inert first is what made the port's own
-# step time comparable: with both flags off, `pilot_step_ms` came back **341.906** against a pin of
-# 341.916 — three parts in a hundred thousand — proving the code changed nothing before any flag
-# turned it on. The flip then measured 225.533 / 161.995 through `scmd.model.cli throughput`, and
-# every figure derived from them moved in the same commit. Keep the rule `true`: the next
-# implementation change gets the same two-commit treatment.
+# PARTIALLY SATISFIED 2026-08-04, and the accounting is per row rather than per rule (WORK_REVIEW
+# WR-63/64/65, tenth edition). What the rule bought is real and is stated first: landing inert made
+# the port's own step time comparable — with both flags off, `pilot_step_ms` came back **341.906**
+# against a pin of 341.916, three parts in a hundred thousand, proving the code changed nothing
+# before any flag turned it on — and the flip then measured 225.533 / 161.995 through
+# `scmd.model.cli throughput` with every derived figure moved in the same commit. Keep the rule
+# `true`: the next implementation change gets the same two-commit treatment.
+#
+#     row                              status after the flip
+#     impl_equiv_rel_err_max           DISCHARGED — read from this file by
+#     impl_equiv_dtype                   `test_flex_cross_attention_changes_no_value_the_model_computes`
+#                                        and two siblings; fp32 end to end, 1.276e-06 against 1e-5
+#     impl_adopt_min_speedup           DISCHARGED — 1.516x / 1.370x against a 1.05 floor
+#     impl_default_off_until_measured  DISCHARGED — `79a56a0` inert, `d788b62` flip + re-derivation
+#     impl_must_pass_s9_invariance     NOT TAKEN — see below
+#     impl_must_pass_s11_resume        NOT TAKEN — see below
+#
+# THE TWO THAT NAME A RISK ARE THE TWO NOT TAKEN, AND IN BOTH CASES THE INSTRUMENT CANNOT EXPRESS
+# THE SWITCH — which is the same defect this block already records for `throughput()`, one and two
+# modules along. Recorded here rather than in a ledger because this is where the conditions were
+# written, and a condition that reads as satisfied when it was never measured is worse than one
+# that is openly outstanding.
+#
+#  * `impl_must_pass_s9_invariance` asks for the WHOLE suite under the new path. `cmd_s9_gate` gives
+#    the flags to the throughput pass only; `invariance_over_seeds` builds with `build(tier)` and
+#    takes no perf argument, so the committed invariance rows are BYTE-IDENTICAL to the pre-flip
+#    report — positive evidence they were taken on the unoptimised path, since the flex-vs-dense
+#    difference is 1.276e-06 and not zero. This is not a formality: `main_perm_rel_err_fp32` is
+#    9.507264e-06 against 1e-5, i.e. **4.93e-07 of headroom against a 1.276e-06 perturbation**, on a
+#    row named in this stage's own `do_not_proceed_if` and already carrying GAP-M3-002. The
+#    experiment that could move it is precisely the one the rule ordered.
+#  * `impl_must_pass_s11_resume` asks for bitwise resume to be re-demonstrated BECAUSE fusion
+#    changes reduction order. `train.resume_bitwise` is produced by a generated loop script whose
+#    model line is `build(args.tier)`, on the CPU at the `perm` tier, and `scmd/train/cli.py`
+#    contains neither `compile` nor `flex` anywhere — so `s11-gate` has no flag to pass. Both
+#    switches are now ON in `configs/{pilot40m,main150m}.toml`, i.e. in every run the guarantee is
+#    for, and the argument that forbids `max-autotune` below is only as strong as a demonstration
+#    that the DEFAULT mode resumes bitwise.
+#
+# AND THE RE-DERIVATION PATH DOES NOT REPRODUCE THE ROWS. `make s9-measure` is
+# `python -m scmd.model.cli s9-gate` with no arguments, and both flags are `store_true`, so the
+# published recipe times the unoptimised path and returns ~341.9 ms against a committed 226.05. The
+# four `[m]` rows were taken by a hand-typed invocation and their `source` strings do not name the
+# configuration. Until that is fixed, `[S9]`'s throughput rows are the one place in this repo where
+# "re-derivable" is not true as written.
+#
+# WHAT CLOSES THIS, and it is one commit on node1: `--compile-model` / `--flex-cross-attention`
+# threaded into `invariance_over_seeds` and into `s11-gate`'s loop script, `s9-measure` passing the
+# flags (better: reading them from the run configs), the four source strings naming the perf
+# configuration, and `model.main_perm_rel_err_fp32_adopted` / `train.resume_bitwise_adopted` added
+# BESIDE the existing rows rather than replacing them. If either moves, that is a finding P5 needs
+# before a 4.52-day run, not after.
 #
 # ONE INSTRUMENT GAP CLOSED ALONG THE WAY, because it was the reason this could not be measured at
 # all. `throughput()` takes a MODEL and never read `[perf]`, so `make s9-measure` timed the
@@ -1668,7 +1755,13 @@ impl_default_off_until_measured = true  # code lands inert; the commit that flip
 # choice explicit and every row above is taken at its own config's split.
 # THE RE-PIN IS PART OF THE RULE, NOT AN AFTERTHOUGHT. `epochs_per_day` is [d] from ms/step, so the
 # adopted stack takes [S16] 42.0 -> 62.58 (+49.0%, band [35.7, 48.3]) and [S18] 16.2 -> 21.81
-# (+34.6%, band [14.6, 17.8]) [d]. BOTH LAND OUTSIDE THEIR OWN TOLERANCE — a pin would go RED
+# (+34.6%, band [14.6, 17.8]) [d].
+# ^ THOSE TWO ARE THE FORECAST THIS RULE WAS WRITTEN AGAINST, not the result: they are [d] from the
+# MONKEYPATCH's 229.1 / 164.3 ms, which is all that existed when this paragraph was written. The
+# ported path came back FASTER and the realised pins are **63.57** and **22.13** (from 225.533 /
+# 161.995), stated in the SATISFIED note above and in the two blocks that carry them. Labelled
+# 2026-08-04 (WORK_REVIEW WR-67) rather than corrected, because a pre-registration is worth more
+# when its prediction is left visible beside the outcome. BOTH LAND OUTSIDE THEIR OWN TOLERANCE — a pin would go RED
 # because the model got FASTER. So the flip and the re-derivation are one commit, in the disclosed
 # shape [S9] already uses below, or the flip does not happen. (This sentence is deliberately not
 # wrapped so that the word above starts a comment line: `_gate_deviations` anchors on
@@ -1874,8 +1967,9 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.grad_nor
                          "run.ptr_frac_pred", "run.pass1_nonzero"]
 do_not_proceed_if = """
 Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline,
-`r8_sustained_ratio_max`) — fix it before spending 2.4 DAYS on the pilot (re-pinned below: the
-"21.5 h" this clause was written against was the `Lp = 32` figure and is now 2.38 days); or R9 fires
+`r8_sustained_ratio_max`) — fix it before spending 1.57 DAYS on the pilot (this clause has been
+re-pinned twice and the blocks below carry both: "21.5 h" was the `Lp = 32` figure, 2.38 days the
+unoptimised `Lp = 80` one, and 1.57 days is the adopted stack at 63.57 epochs/day); or R9 fires
 (pointer emission collapsed to ~0 or ~100%).
 """
 [S16.thresholds]
@@ -1944,21 +2038,94 @@ Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the pos
 #
 # `pilot_micro16_peak_vram_gb_projected` is now MEASURED and the projection was 1.20x high — see
 # below. GAP-M5-006 asked for exactly this measurement and can be re-read against it.
+# DEVIATION — `peak_vram_gb_max` tightened 22.318 -> 11.533, 2026-08-04. Third move of this row and
+# the first that is not a re-pin against a code change: it is the DISCHARGE OF A PRE-REGISTERED
+# INSTRUCTION, and the instruction is four paragraphs above in this same block — *"the micro-16
+# projection is carried beside it as report-only UNTIL IT IS MEASURED … the commit that runs them is
+# the commit that tightens this row."*
+#
+# THE TRIGGER FIRED AND THE CONDITION IS GONE. GAP-M5-006's two `gpu24` tests —
+# `test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder` and
+# `test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band` — ran and PASSED in session
+# `2026-08-04T141247Z-node1`, the session that emitted the committed S9 report, and the micro-16
+# measurement they were blocked on now exists as `model.pilot_micro16_peak_vram_gb_adopted` =
+# 10.484909568 [m]. So the reason this row was left loose ("the hard bound is the only `[m]` this
+# project has (micro 32)") has expired.
+#
+#     10.484909568 * 1.10 = 11.533       the same +10% rule as every other VRAM pin in this file
+#
+# WHY IT HAD TO MOVE, in one line: `configs/pilot40m.toml` launches this stage's run at
+# `micro_batch = 16`, and 22.318 is 2.13x above anything that configuration can produce — a bound
+# that cannot fire for the run it gates surfaces nothing, which is the failure the original
+# paragraph was written to avoid and which it then walked into from the other side. WORK_REVIEW
+# WR-66.
+#
+# THIS IS NOT WR-20's MOVE, and the test is the same one `[S9]`'s block states: would the tightening
+# have happened if the measurement had come back the other way? Yes — it was ordered in writing
+# before the number existed, and had micro-16 measured ABOVE the projection the row would have moved
+# to that instead. The direction of the surprise (1.20x LOW, not high) is irrelevant to whether the
+# instruction is discharged.
+#
+# `epochs_per_day` IS DELIBERATELY NOT MOVED WITH IT, and the mismatch is disclosed rather than
+# quietly repaired. 63.57 is [d] from the micro-**32** step time while the run ships micro-16, whose
+# measured rate is **61.90/day** — inside the +/-15% band ([54.03, 73.11]), so the pin is loose in the
+# same direction but not misleading, and no document pre-registered moving it. Moving a gate nobody
+# ordered moved, after seeing the measurement, is exactly what the paragraph above refuses. If the
+# maintainer wants the calendar pinned to the shipped split, `model.pilot_micro16_step_ms_adopted`
+# = 115.80644310015487 gives 61.90 and this comment is the place to record the choice.
+#
+# STILL OWED, and it cannot be done from a host without `gpu24`: `reports/gaps/S12.json`'s
+# GAP-M5-006 still reads `state = "open-not-yet-under-test"` and its `fix` still says the two tests
+# "are written, marked `gpu24`, and unrun". Its own decision rule is also answered and unrecorded —
+# *"if it exceeds ~180 ms the halving is not free"*, measured **115.806 ms**, so by the gap's own
+# criterion the halving IS free at a cost of 2.6% per example. Editing the ledger requires
+# propagating it into the committed S12 report in the same commit
+# (`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`), which needs node1.
 pilot_micro16_peak_vram_gb_measured = 10.485    # report-only [m] node1 2026-08-04, adopted stack.
                                   # Step 115.806 ms, 61.90 epochs/day — 2.6% slower per example than
                                   # micro-32, so the split is a VRAM knob and costs ~1 epoch/day.
+                                  # `peak_vram_gb_max` is now DERIVED from this row, not from the
+                                  # micro-32 one, so it is no longer merely report-only.
 pilot_micro16_peak_vram_gb_projected = 12.595   # report-only. 11.45 + 10%; PROJECTED, not [m] —
                                   # GAP-M5-006 scales activations linearly from the micro-32
                                   # measurement (21.946 - 0.94 resident, halved, + 0.94). It is
                                   # here so the number the run will actually produce is on the
                                   # board rather than in a ledger, and it gates nothing.
-epochs_per_day = 63.57            # [d] from S9's 225.533 ms [m] node1 2026-08-04, adopted stack.
-                                  # Was 42.0 (from 341.906 ms unoptimised), was 111.8 at Lp = 32.
+epochs_per_day = 63.57            # [d] from S9's 225.533 ms [m] node1 2026-08-04, adopted stack, at
+                                  # micro-32. Was 42.0 (from 341.906 ms unoptimised), was 111.8 at
+                                  # Lp = 32. The shipped micro-16 split measures 61.90 — inside the
+                                  # band, disclosed in the block above, deliberately not re-pinned.
 epochs_per_day_tol_frac = 0.15
-peak_vram_gb_max = 22.318         # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
+peak_vram_gb_max = 11.533         # micro-16 measured 10.485 + 10% — the split `configs/pilot40m.toml`
+                                  # actually launches. Was 22.318 (micro-32 20.289 + 10%) and 24.141
+                                  # (micro-32 unoptimised) and 12.9 at Lp = 32. See the DEVIATION
+                                  # block above: this discharges a pre-registered instruction.
 grad_norm_settled_by_step = 5000
 r8_sustained_ratio_max = 5.0
 pass1_min = 0.0000001             # any non-zero proves the pipeline end to end
+
+# ── the pass@1 probe's SHAPE, pre-registered before any smoke run exists ─────────────────────────
+# `pass1_min` says "greater than zero" and says nothing about how hard anyone looked. That is a hole
+# with a name: a probe that returns zero invites "run more targets", and a probe that returns
+# non-zero after the third widening is not evidence that the pipeline works — it is evidence that
+# somebody kept going until it did. So the shape is fixed here, in the commit that BUILDS the
+# instrument, and before any checkpoint exists to point it at. WR-20's rule, applied to an `n`
+# rather than to a threshold.
+#
+# 200 x 4 and not more: at `pass1_min = 1e-7` the question is "did ANY sampled proof verify", and
+# 800 candidates is enough to answer it for a 20-epoch model while costing ~8 REPL-minutes. It is
+# deliberately NOT `[S17]`'s 1,000 x 64 — that campaign answers a different question and costs three
+# orders more. Widening either number after seeing a zero requires a commit that says so.
+pass1_probe_targets = 200
+pass1_probe_draws = 4
+pass1_probe_split = "file"        # the headline split. `novel_premises` is deliberately the hardest
+                                  # (§7.3) and a >0 bar read there would fail for the reason the
+                                  # split EXISTS rather than because the pipeline is broken.
+# Report-only, and it is what makes a zero actionable. `pass1_min` conflates "the pipeline is
+# broken" with "a 20-epoch model cannot prove anything yet", and those have opposite remedies. The
+# control samples the same probe over TRAIN-split targets the model has seen ~20 times: non-zero
+# there with zero on `file` is a generalisation reading, zero on both is a pipeline reading.
+pass1_train_control_report_only = true
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S17]
@@ -2038,8 +2205,11 @@ gate_pass1_ci_report_only = true  # a paired interval on the gap, so the sign is
 # NOT PINNED HERE, DELIBERATELY: `n_seeds_min`. `doc/techreport/sections/07-gaps.tex` F-3 proposes
 # 2 per arm (`sellam2022multiberts`, `jia2025stablemdm`, `picard2021seed`); `plan/P8-gate/caveats.md`
 # says ">= 3 seeds per arm before a single-seed difference means anything" (`wang2026blockwise`).
-# Two pre-registration documents disagree, and at ~4.8 days per extra seed pair the difference is
-# real money. Pinning either one here would settle a maintainer's budget question by typing, which is
+# Two pre-registration documents disagree, and at **3.15 days** per extra seed pair the difference is
+# real money — re-priced 2026-08-04 from ~4.8 days, which was correct when this block was written and
+# was superseded hours later by the adopted stack (WORK_REVIEW WR-67). The budget question got
+# cheaper by a third; it did not go away.
+# Pinning either one here would settle a maintainer's budget question by typing, which is
 # the move this file exists to prevent. Whichever is chosen, R4's CURRENT single-seed-per-arm design
 # must be pre-registered as a disclosed limitation if it stands — `lee2024fp8` measured 18 of 188
 # BF16 runs diverging on seed alone, so one run per arm can be one divergence away from meaningless.
@@ -2052,8 +2222,9 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_f
                          "eval.pass1_novel_premises"]
 do_not_proceed_if = """
 S17 did not pass — the four R4 conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`.
-No exceptions — this is the 6.2-day spend (re-pinned below: "2.4 days" was the `Lp = 32` figure for
-main-150M and is now the PILOT's number).
+No exceptions — this is the 4.52-day spend (re-pinned twice below, and both are kept: "2.4 days" was
+the `Lp = 32` figure for main-150M and is now the PILOT's; 6.19 days was the unoptimised `Lp = 80`
+figure; 4.52 days is the adopted stack at 22.13 epochs/day).
 """
 [S18.thresholds]
 # DEVIATION — the two run-shape pins, re-taken at `Lp = 80` from P4's measurement (node1,

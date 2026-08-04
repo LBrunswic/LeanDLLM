@@ -695,7 +695,10 @@ therefore **128 + 64×80 = 5,248** tokens/example, and **§5.4's ms/step, epochs
 the "100 epochs in 21.5 h" headline were re-pinned against this geometry at P4 on node1
 (2026-08-03)** — not against 2,176 and not against 4,224. The result is §5.4's second table: pilot
 341.593 ms / 21.946 GB at micro 32, main 221.848 ms / 13.512 GB at micro 8 **[m]**, i.e. 42.0 and
-16.2 epochs/day, so the pilot's 100 epochs is 2.38 days and main's is 6.19 days. The shard is `corpus_v2` — 192,836 examples,
+16.2 epochs/day, so the pilot's 100 epochs was 2.38 days and main's 6.19. **§5.4 carries a third
+table, re-measured 2026-08-04 with the adopted stack** (`torch.compile` + a cross-attention
+`BlockMask`, both ON in the two run configs): pilot 225.533 ms / 20.289 GB, main 161.995 ms /
+12.609 GB **[m]**, i.e. 63.57 and 22.13 epochs/day, **1.57 and 4.52 days**. The shard is `corpus_v2` — 192,836 examples,
 `corpus_id 9831f3a0501bc66a` — and `corpus_v1` is kept, because S6's and S8's committed reports
 were measured against it.
 
@@ -826,6 +829,49 @@ Derived at this geometry **[d]**: 36.06 ex/s × (5,248 + 384) = **203k tokens/s*
 same 122k tok/s reference — **~1.66×**, down from 1.9×, because the encoder's share of the work grew
 while the decoder's did not. The `[m]` inputs are the committed rows above; the arithmetic is
 `epochs_per_day = 86,400 · batch / (ms/step × 10⁻³ × 192,836)`.
+
+**[d]** — superseded by the row below, which is the same geometry running a different program.
+
+#### Re-measured with the adopted stack — `node1`, 2026-08-04 (`reports/S9-M3-model.json`, `b14d2d537e3fab72`)
+
+Same geometry, same corpus, same pass (`scmd.model.cli throughput`), each tier at **its own config's
+micro-batch** rather than the ladder's free choice. What changed is the program:
+`[perf].compile_model` (`torch.compile`, default mode) and `[perf].flex_cross_attention` (a
+FlexAttention `BlockMask` on the decoder cross-attention) are both **ON** in
+`configs/pilot40m.toml` and `configs/main150m.toml` as of that date, under the adoption rule
+pre-registered at `[S9.thresholds].impl_*` before the code existed **[m]**:
+
+| tier | params | batch | ms/step | ex/s | epoch | epochs/day | peak VRAM | 100 epochs |
+|---|---|---|---|---|---|---|---|---|
+| **pilot** | 47.216M | 32 | **225.533** | 141.9 | 22.65 min | **63.57** | **20.289 GB** | **1.57 days** **[d]** |
+| **main** | 145.353M | **8** | **161.995** | 49.4 | 65.08 min | **22.13** | **12.609 GB** | **4.52 days** **[d]** |
+| pilot, micro-16 | 47.216M | 16 | 115.806 | 138.2 | 23.26 min | 61.90 | **10.485 GB** | 1.62 days **[d]** |
+
+**1.516× at the pilot and 1.370× at main**, with peak VRAM down 1.66 GB and 0.90 GB. Four things
+this table carries that the one above does not:
+
+1. **R4's calendar is a third shorter.** The pilot pair is **3.15 days** sequential rather than
+   4.77, and main-150M is **4.52 days** rather than 6.19. §10's and §11's cost tables are restated
+   against this row.
+2. **Neither figure above was edited, and that is the point.** `schemas.MEASURED` now carries three
+   sets of the same four quantities — the `Lp = 32` originals, the `_p4` set, and `_adopted` — each
+   the provenance of a different published headline. A superseded `[m]` gains a row; it never gains
+   a correction.
+3. **The third row is the split the pilot run actually launches.** `configs/pilot40m.toml` ships
+   §8.1's micro-16 × accum-4, and the micro-16 measurement (10.485 GB, 115.806 ms) is what
+   `[S16].peak_vram_gb_max` is now pinned to at 11.533. Halving the micro-batch costs **2.6% per
+   example** — a VRAM knob, not a free win, and not the 12.595 GB that had been projected for it
+   (the projection was 1.20× high).
+4. **§2.3's "VRAM — not binding" is still false and the arms still cannot share the card.** 2 ×
+   20.289 = 40.6 GB against 25.281, so §9's paired comparison is still sequential. The speedup
+   bought calendar, not co-residence.
+
+The adoption was function-preserving by a pre-registered test rather than by assertion: flex against
+the dense-mask path measures **1.276e-06** relative in fp32 at the real cross-attention shape,
+against a bar of 1e-5 that is `[S9]`'s own `perm_rel_err_fp32_max` **[m]**. Two of the rule's six
+conditions — the invariance suite and bitwise resume under the new path — are pre-registered and
+**not yet taken**, because the passes that produce those rows do not read `[perf]`; `[S9.thresholds]`
+records that openly rather than as satisfied.
 
 ---
 
@@ -1491,15 +1537,15 @@ beside them, not over them:
 | micro-batch | 16 | **8** — 32 and 16 both raised `OutOfMemoryError` on node1 **[m]** |
 | grad accum | 4 → 64 effective | **8** → 64 effective; the effective batch is unchanged |
 | peak VRAM | 13.8 GB **[m]** | **13.512 GB [m]** — *lower because the micro-batch halved* |
-| wall-clock | 2.39 days · 41.9 epochs/day | **6.19 days · 16.2 epochs/day** **[m/d]** |
+| wall-clock | 2.39 days · 41.9 epochs/day | **6.19 days · 16.2 epochs/day** **[m/d]**, and **4.52 days · 22.13** under the adopted stack (§5.4's third table) |
 | optimizer steps/epoch | 2,848 **[d]** | **3,014 [d]** = ⌈192,836 / 64⌉ (GAP-M5-001) |
 | total optimizer steps | 284,800 **[d]** | **301,400 [d]** |
 
 > **Read `2.39 days` and `41.9 epochs/day` twice.** At `Lp = 32` they are **main-150M's** figures,
 > which is what the row above says. At `Lp = 80` they are **pilot-40M's** (§5.4). The same two
 > numbers moved down one tier, so a sentence quoting them without its `Lp` is ambiguous rather than
-> merely stale — and `configs/main150m.toml` still specifies `micro_batch = 16`, which P4 measured
-> as not fitting. That config has to move to 8 × 8 before this tier runs at all.
+> merely stale. `configs/main150m.toml` specified `micro_batch = 16`, which P4 measured as not
+> fitting; it **moved to 8 × 8 on 2026-08-04** (WORK_REVIEW WR-61), effective batch unchanged at 64.
 
 ### 8.2 pilot-40M (run this first)
 
@@ -1510,14 +1556,20 @@ micro-batch 32, accum 2 (64 effective); **111.8 epochs/day**, 100 epochs in **21
 **[m/d]**, peak **21.946 GB** of 25.281 at micro-batch 32. The micro-batch moves **32 → 16** with
 accum 2 → 4 (`configs/pilot40m.toml`, GAP-M5-006) because 21.946 GB leaves 13% of the card, not
 because 32 failed to fit; the resulting peak is *projected* at 11.45 GB by linear activation
-scaling and is **not yet measured** — GAP-M5-006 is `open-not-yet-under-test` and its two `gpu24`
-tests are written and unrun.
+scaling and **has since been measured** — GAP-M5-006's two `gpu24` tests ran and passed on node1 on
+2026-08-04, and the pilot at micro-16 peaks at **10.485 GB** and steps in **115.806 ms** under the
+adopted stack **[m]**. The projection was 1.20× high, and `[S16].peak_vram_gb_max` is now pinned to
+11.533 (10.485 + 10%) rather than to the micro-32 bound. Halving the micro-batch costs 2.6% per
+example, so it is a VRAM knob rather than free. (GAP-M5-006's own ledger entry still reads
+`open-not-yet-under-test`; it is coupled to the committed S12 report by test and moves when S12 is
+re-emitted from node1.)
 
 A 20-epoch smoke test is 4.3 hours, so several configurations fit in a day and the AR-vs-diffusion
 question is answerable inside a week. **At `Lp = 80` that becomes 11.4 hours [d]** — so *two*
 configurations fit in a day rather than several, and the week becomes ~1.5–2 weeks (§11). The
-20-epoch smoke is `[S16]`, and what it now protects is 2.38 days per arm rather than 21.5 hours,
-which makes the stage worth more than when it was specified, not less.
+20-epoch smoke is `[S16]`. **Under the adopted stack the smoke is 7.6 hours [d] and what it protects
+is 1.57 days per arm** — so the stage is still worth more than when it was specified (21.5 h), and
+the pilot pair it guards is 3.15 days rather than the 4.77 the unoptimised figures gave.
 
 ---
 
@@ -1644,13 +1696,14 @@ neither has a phase in §11, and neither may silently acquire one.
 | R14 | **Paraphrase supply is selection-biased and thin** — certified pairs are battery-closable by construction and `arg_swap`-dominated (§7.1) | citation-weighted certificate coverage; per-closing-tactic and per-operator splits, all reported at S7b | cap `p` at measured coverage; extend operators before raising it — a type-level operator signature is GAP-M2-003 one layer down |
 | R15 | **A slot's premise is not nameable in the verification scope** (v1.2, §7.1) — distractors are drawn without regard to the target's import closure, and both R12 fork branches assume they can be mentioned there | `slot_closure.per_example` — **MEASURED 2026-08-02 [m, node1]**: `random` 0.1794 / `retrieval-hard` 0.6486 nameable; K=64 per-example 2.4×10⁻¹³ minted, 7.9×10⁻¹⁰ hypothesis (§7.1); gate `slot_closure_per_example_usable_frac_min = 0.99` pre-registered from §3's sufficiency argument | decide the verification **scope** before re-running any substrate arm (root scope / closure-restricted draws / per-instance headers — priced at S7c); the R12 fork is downstream of this decision, not beside it |
 
-**R4 is the gate.** The pilot costs **2.38 days** per arm at `Lp = 80` **[m/d]** — 21.5 hours was
-the `Lp = 32` figure — and answers the research question. Do not start the **6.19-day** main run
-until the pilot beats its matched AR baseline on verified pass@1. Note the caveat in
-§9: the specified baseline is fixed-order AR, which is the weaker of the two available tests. And
-note what the re-measurement did to the gate's economics: the thing R4 protects got 2.6× more
-expensive, while R4 itself got 2.6× more expensive too and can no longer run its two arms
-concurrently (§2.3).
+**R4 is the gate.** The pilot costs **1.57 days** per arm under the adopted stack **[m/d]** — 21.5
+hours was the `Lp = 32` figure and 2.38 days the unoptimised `Lp = 80` one — and answers the research
+question. Do not start the **4.52-day** main run until the pilot beats its matched AR baseline on
+verified pass@1. Note the caveat in §9: the specified baseline is fixed-order AR, which is the weaker
+of the two available tests. And note what the two re-measurements did to the gate's economics: `Lp`
+32 → 80 made both the thing R4 protects and R4 itself 2.6× more expensive and ended their
+co-residence on one card (§2.3); the adopted stack then gave back a third of the calendar (1.516× /
+1.370×) and did **not** restore co-residence — 2 × 20.289 GB still does not fit in 25.281.
 
 ---
 
@@ -1660,16 +1713,18 @@ concurrently (§2.3).
 |---|---|---|
 | P0 | Extraction + canonicalisation + distractor sampler; shards on `/data`; deps-removed ablation harness. *v1.2: not closed — remaining are `paraphrase.py` with its certificates, the name randomiser, the GAP-M2-001 join, the schema major bump and the corpus rebuild (§7.1); the rendering pass itself measured 49.4 min on node1 **[m]*** | 2–3 days CPU as scoped in v1.1; re-costed at S7b |
 | P1 | Tokenizer frozen at 32k **and** 16k, layout-codec retrain, byte-exact round-trip | done at S4 |
-| P2 | pilot-40M + matched AR baseline, 100 epochs each | ~~2 × 21.5 h~~ → **2 × 57.2 h = 4.77 days**, run **sequentially** **[m/d]** |
+| P2 | pilot-40M + matched AR baseline, 100 epochs each | ~~2 × 21.5 h~~ → ~~2 × 57.2 h = 4.77 days~~ → **2 × 37.8 h = 3.15 days**, run **sequentially** **[m/d]** |
 | P3 | **Gate on R4 + the sufficiency ablations** | 1 day eval |
-| P4 | main-150M, 100 epochs, EMA, full eval | ~~2.4 days~~ → **6.19 days** **[m/d]** |
+| P4 | main-150M, 100 epochs, EMA, full eval | ~~2.4 days~~ → ~~6.19 days~~ → **4.52 days** **[m/d]** |
 | P5 | Only if P4 clears: synthetic saturation data → stretch-372M | 5.6 days/run — **still `Lp = 32`; P4 measured no stretch tier** |
 
 Total to a defensible yes/no on the central claim: ~~**~1 week**, of which 43 hours is GPU~~ →
-**~1.5–2 weeks, of which 114.4 hours is GPU** **[d]**, re-totalled against P4's `Lp = 80`
-measurement (§5.4). Two things behind the change, both stated rather than absorbed: the per-arm cost
-went 21.5 h → 57.2 h, and the two P2 arms no longer fit on one card together (§2.3), so the 2× is
-serial rather than parallel. **The P5 row is deliberately not scaled** — the stretch tier's 18.0
+~~**~1.5–2 weeks, of which 114.4 hours is GPU**~~ → **~1 week, of which 75.6 hours is GPU** **[d]**,
+re-totalled against §5.4's third table (the adopted stack, 2026-08-04). Three things behind the two
+changes, stated rather than absorbed: `Lp` 32 → 80 took the per-arm cost 21.5 h → 57.2 h; the two P2
+arms stopped fitting on one card together (§2.3), so the 2× is serial rather than parallel and stays
+serial; and `torch.compile` plus a cross-attention `BlockMask` then took the per-arm cost to
+**37.8 h**. **The P5 row is deliberately not scaled** — the stretch tier's 18.0
 epochs/day is an `Lp = 32` measurement and P4 ran `throughput` for the pilot and main tiers only, so
 multiplying it here would be a derived number dressed as a measured one.
 

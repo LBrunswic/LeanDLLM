@@ -239,8 +239,16 @@ report-S14: ## S14's evidence chain: the suite and the report. Run `make s14-gat
 # Two of S9's ten rows are `gpu24` and cannot be taken anywhere but node1: `conftest.py` fails the
 # session under 23 GB of VRAM rather than skipping, so a throughput or peak-VRAM claim cannot be
 # made from the laptop's 16 GB card by accident. The other eight are CPU arithmetic and run on both.
-s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
-	$(PY) -m scmd.model.cli s9-gate
+# THE TWO `[perf]` FLAGS ARE PASSED HERE, AND THEIR ABSENCE WAS WR-63. The 2026-08-04 re-pin moved
+# `[S9]`'s four throughput/VRAM rows to the ADOPTED STACK, which is what `configs/{pilot40m,
+# main150m}.toml` run — but this recipe passed nothing and both flags are `store_true`, so the
+# published re-derivation timed the unoptimised path and returned ~341.9 ms against a committed
+# 226.05. A measurement whose own recipe does not reproduce it is not re-derivable, whatever the
+# report says. `PERF=` overrides for probing the other path: `make s9-measure PERF=`.
+PERF ?= --compile-model --flex-cross-attention
+
+s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM. Adopted stack; PERF= for the bare path
+	$(PY) -m scmd.model.cli s9-gate $(PERF)
 
 report-S9: ## S9's evidence chain: the suite and the report. Run `make s9-measure` first
 	$(MAKE) report STAGE=S9 MODULE=M3 TIERS=unit,cpu,gpu,gpu24 \
@@ -290,6 +298,41 @@ report-S15: ## S15's evidence chain: the suite and the report. Run `make s15-lea
 	$(MAKE) report STAGE=S15 MODULE=M7 TIERS=unit,cpu,lean,gpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S15 --file measurements.json) \
 	  GAPS=reports/gaps/S15.json
+
+# ── S16 ────────────────────────────────────────────────────────────────────────
+# THE ONLY TARGET HERE THAT TAKES HOURS IS `s16-smoke`, AND IT IS NOT IN THE REPORT CHAIN — three
+# 20-epoch arms, ~7.6 h each, sequential because the two R4 arms cannot co-reside on one card.
+# `s16-measure` then reads what they wrote; it is seconds.
+#
+# `s16-prereg` MUST RUN BEFORE S17's runs are opened and it is not part of any chain, deliberately.
+# It writes R4's decision rule against run ids that do not exist yet, which is the only moment the
+# rule can precede the answer (`plan/P8-gate/caveats.md` §8: "it cannot be repaired afterwards").
+# Re-running it is safe; editing the rule is refused by `rule_sha`.
+s16-prereg: ## [S16]: pre-register R4's three comparison rows, before S17's runs exist
+	$(PY) -m scmd.train.cli r4-declare
+
+s16-smoke: ## [S16]: one 20-epoch arm. ARM=pilot40m|ar40m RUN=<id> [SET=optim.peak_lr=6e-4]
+	@test -n "$(ARM)" || (echo "usage: make s16-smoke ARM=pilot40m RUN=s16-scmd-lr3e4 [SET=k=v]"; exit 2)
+	@test -n "$(RUN)" || (echo "usage: make s16-smoke ARM=pilot40m RUN=s16-scmd-lr3e4 [SET=k=v]"; exit 2)
+	$(PY) -m scmd.train.run --config configs/$(ARM).toml --steps $(or $(STEPS),60280) \
+	  --run-id $(RUN) --resume $(if $(SET),--set $(SET))
+
+# NEITHER `s16-measure` NOR `s16-smoke` PRODUCES `run.pass1_nonzero`, and `s16-measure` looks as if
+# it does — the same trap the S15 block above documents. It prints `NOT MEASURED: [...]` and the
+# report renders INCOMPLETE. `s16-pass1` is the target that measures it, and it needs a live REPL.
+s16-pass1: ## [S16]'s fifth row: sample a checkpoint and verify in Lean. Needs a REPL. node1
+	$(PY) -m scmd.eval.cli s16-pass1 --run $(or $(RUN),s16-scmd-lr3e4) \
+	  --out $$($(PY) -m scmd.report.cli data-path --stage S16)/pass1.json
+
+s16-measure: ## [S16]: the five rows, from the store the smoke runs wrote. Add --pass1-from
+	$(PY) -m scmd.report.cli s16-gate --run $(or $(RUN),s16-scmd-lr3e4) \
+	  $(if $(AR_RUN),--ar-run $(AR_RUN)) $(if $(LR6E4_RUN),--lr6e4-run $(LR6E4_RUN)) \
+	  $(if $(PASS1),--pass1-from $(PASS1))
+
+report-S16: ## S16's evidence chain: the suite and the report. Run `make s16-measure` first
+	$(MAKE) report STAGE=S16 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S16 --file measurements.json) \
+	  GAPS=reports/gaps/S16.json
 
 # ── S13 ──────────────────────────────────────────────────────────────────────────────────────────
 # The only stage whose gate needs neither a GPU, a corpus, nor Lean: `[S13]` requires `unit, cpu`

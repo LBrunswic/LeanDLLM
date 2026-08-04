@@ -40,7 +40,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from scmd.common.paths import load_host_config, repo_root
 
@@ -156,7 +156,7 @@ import torch
 import torch.nn.functional as F
 
 from scmd.common.schemas import MASK_ID, N_SPECIAL
-from scmd.model.scmd import build
+from scmd.model.scmd import build, compile_model
 from scmd.train.loop import MicroLoss, TrainConfig, Trainer
 
 ap = argparse.ArgumentParser()
@@ -165,6 +165,8 @@ ap.add_argument("--steps", type=int, required=True)
 ap.add_argument("--device", default="cpu")
 ap.add_argument("--tier", default="perm")
 ap.add_argument("--resume", default="")
+ap.add_argument("--compile-model", action="store_true")
+ap.add_argument("--flex-cross-attention", action="store_true")
 args = ap.parse_args()
 
 # One thread, so a CPU reduction order cannot differ between the two runs; and every global stream
@@ -179,6 +181,18 @@ if args.device == "cuda":
     torch.use_deterministic_algorithms(True)
 
 model = build(args.tier).to(args.device)
+# `[S9.thresholds].impl_must_pass_s11_resume`: "fusion changes reduction order, so bitwise resume is
+# not implied by equivalence and must be re-demonstrated". Until 2026-08-04 this script had no way
+# to build the adopted path, so the condition could not be satisfied by any invocation while both
+# switches were ON in `configs/{pilot40m,main150m}.toml` — the runs the guarantee exists for.
+# WORK_REVIEW WR-65. Off by default, so an invocation that passes nothing reproduces the committed
+# `train.resume_bitwise` row exactly.
+if args.flex_cross_attention:
+    if not args.compile_model:
+        raise SystemExit("--flex-cross-attention requires --compile-model")
+    model = model.use_flex_cross_attention(True)
+if args.compile_model:
+    model = compile_model(model, mode="default")
 cfg = TrainConfig(n_examples=64, micro_batch=2, accum_steps=2, epochs=4, seed=7, warmup_steps=5,
                   peak_lr=1e-3, floor_lr=1e-4, ema_decay=0.9, tier=args.tier)
 
@@ -225,13 +239,20 @@ print(trainer.state_summary())
 '''
 
 
-def resume_bitwise(*, total: int = 40, device: str = "cpu",
-                   tier: str = "perm") -> dict[str, Any]:
+def resume_bitwise(*, total: int = 40, device: str = "cpu", tier: str = "perm",
+                   compile_model: bool = False,
+                   flex_cross_attention: bool = False) -> dict[str, Any]:
     """`total` steps straight, against `total/2` + checkpoint + A NEW INTERPRETER + `total/2`.
 
     Three subprocesses rather than three objects. `torch.equal`, never `allclose`: a resumed run
     that is merely CLOSE is a run that diverges over the remaining 300,000 steps, and the whole
     point of the criterion is that it cannot be satisfied approximately.
+
+    The two `[perf]` switches reach the child processes as of 2026-08-04 (WR-65). They are what
+    `configs/{pilot40m,main150m}.toml` run, and `[S9.thresholds].impl_must_pass_s11_resume`
+    pre-registered this exact re-demonstration *because* fusion changes reduction order — a
+    guarantee measured on a path the runs do not take is not the guarantee P5 committed to. Both
+    default False, so the committed row is unaffected until something asks.
     """
     import torch
 
@@ -248,6 +269,10 @@ def resume_bitwise(*, total: int = 40, device: str = "cpu",
         def run(out: Path, steps: int, resume: str = "") -> None:
             argv = [sys.executable, str(script), "--out", str(out), "--steps", str(steps),
                     "--device", device, "--tier", tier]
+            if compile_model:
+                argv.append("--compile-model")
+            if flex_cross_attention:
+                argv.append("--flex-cross-attention")
             if resume:
                 argv += ["--resume", resume]
             proc = subprocess.run(argv, cwd=str(repo_root()), env=env, capture_output=True,
@@ -279,10 +304,32 @@ def resume_bitwise(*, total: int = 40, device: str = "cpu",
         return {"bitwise": not differing and all(fields.values()),
                 "n_tensors": len(keys), "n_differing": len(differing),
                 "first_differing": differing[:6], "fields": fields,
-                "steps": total, "device": device}
+                "steps": total, "device": device,
+                "compile_model": bool(compile_model),
+                "flex_cross_attention": bool(flex_cross_attention)}
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════
+def _resume_perf(r: dict[str, Any]) -> str:
+    """Which `[perf]` switches the resumed run was built with — in the row (WORK_REVIEW WR-65).
+
+    `train.resume_bitwise` is a guarantee about a specific program, and until 2026-08-04 the row
+    could not say which one. A resume measured on the bare model reads identically to a resume
+    measured under `torch.compile`, and only the second is the guarantee P5 committed to now that
+    both switches are ON in the two run configs. Stated for both settings, so silence is never the
+    ambiguous case.
+    """
+    c, f = bool(r.get("compile_model")), bool(r.get("flex_cross_attention"))
+    if c and f:
+        return ("under the ADOPTED STACK (`[perf].compile_model` + `[perf].flex_cross_attention`, "
+                "the pair the run configs ship)")
+    if c or f:
+        return (f"under a PARTIAL perf configuration (compile_model={c}, "
+                f"flex_cross_attention={f}) that no run config ships")
+    return ("on the UNOPTIMISED path (both `[perf]` switches off), which is NOT what "
+            "`configs/{pilot40m,main150m}.toml` run")
+
+
 def s11_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
     on = f" [{detail['host']}]" if detail.get("host") else ""
 
@@ -326,7 +373,8 @@ def s11_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[
         rows.append(row(
             "train.resume_bitwise", r["bitwise"], want, "==",
             f"{r['steps']} steps straight against {r['steps'] // 2} + checkpoint + A NEW "
-            f"INTERPRETER + {r['steps'] // 2}, on {r['device']}{on}: {r['n_differing']} of "
+            f"INTERPRETER + {r['steps'] // 2}, on {r['device']}{on}, "
+            f"{_resume_perf(r)}: {r['n_differing']} of "
             f"{r['n_tensors']} tensors differ under `torch.equal`, and every meta field agrees "
             f"({', '.join(k for k, v in r['fields'].items() if v)}). Three subprocesses rather than "
             "three objects, because half the state that breaks a resume lives in interpreter-global "
@@ -356,7 +404,10 @@ def cmd_s11_gate(args: argparse.Namespace) -> int:
               "INCOMPLETE, which is the designed behaviour rather than a stage that renders green "
               "while saying nothing about its own exit criterion.", file=sys.stderr)
     else:
-        detail["resume"] = resume_bitwise(total=args.steps, device=args.device, tier=args.tier)
+        detail["resume"] = resume_bitwise(
+            total=args.steps, device=args.device, tier=args.tier,
+            compile_model=bool(getattr(args, "compile_model", False)),
+            flex_cross_attention=bool(getattr(args, "flex_cross_attention", False)))
 
     detail["wall_s"] = round(time.time() - t0, 1)
     rows = s11_measurements(detail, _gate_thresholds("S11"))
@@ -509,6 +560,83 @@ def cmd_data_path(args: argparse.Namespace) -> int:
     return 0
 
 
+#: The S17 run ids the R4 rule is declared against. FIXED, and that is the point: `run_id` is minted
+#: as `<tier>-<arm>-<stamp>-<git8>-<cfg8>`, so S17's ids cannot be predicted at S16 — and
+#: `declare_comparison` refuses a rule declared against a run that has already FINISHED. Naming them
+#: here and having S17 adopt them with `--run-id` is what lets the rule precede the runs rather than
+#: chase them. `MetricStore.declare_comparison` accepts an id that does not exist yet; only a
+#: FINISHED one is refused.
+R4_ARM_A: Final[str] = "s17-pilot40m-scmd"
+R4_ARM_B: Final[str] = "s17-pilot40m-ar"
+
+
+def declare_r4(store: Any, *, arm_a: str, arm_b: str, git_sha: str) -> list[dict[str, Any]]:
+    """`[S17]`'s decision rule, written down before its runs exist. Three rows, and WHICH three.
+
+    R4 has FOUR conditions and this table holds THREE, because a `comparison` row is an arm-vs-arm
+    decision and only three of the four are one:
+
+      * **(1) deps-removed** is `<= 0.20 x headline` — a ratio WITHIN one arm. It is R1, and its
+        action is "stop; fix splits; re-run" rather than "the other arm won". `queries._ablation_state`
+        already reads it off a single run and never consults `comparisons()`.
+      * **(4) BASE-shuffled invariance** is a per-arm validity reading reported as a pair. Putting it
+        here would be actively wrong: `queries._r4_state` fires R4 on ANY `b_wins`, so an AR arm that
+        happened to be more shuffle-stable than SCMD would read as "R4 fires" — which `[S17]`'s own
+        clause never says. It is reported beside the comparison, not as one.
+
+    So the three are the three SPLITS of the one comparison the gate turns on: pass@1, SCMD against
+    matched AR, paired on the same theorems. `b_wins` on any of them is genuinely R4 failing, which
+    is what makes the dashboard's reading correct rather than merely populated.
+
+    The rule is READ from `[S17.thresholds]` and never typed here. A pre-registration whose numbers
+    are a second copy of the gate file can drift from it, and then neither is the rule.
+    """
+    from scmd.common.schemas import SPLITS
+
+    gate = _gate_thresholds("S17")
+    base = {"mcnemar_p_max": float(gate["mcnemar_p_max"]),
+            "pass1_gap_pp_min": float(gate["pass1_gap_pp_min"]),
+            "n_theorems_min": int(gate["n_theorems_min"]),
+            "n_samples": int(gate["n_samples"]),
+            "denoise_steps": int(gate["denoise_steps"]),
+            "repair_rounds_headline": int(gate["repair_rounds_headline"])}
+    out = []
+    for split in SPLITS:
+        rule = dict(base)
+        if split == "novel_premises":
+            # Condition 3 rides on this split and nowhere else: winning `file` while losing here is
+            # winning by memorisation (§7.3).
+            rule["novel_premises_gap_pp_min"] = float(gate["novel_premises_gap_pp_min"])
+        out.append(store.declare_comparison(
+            f"r4_pass1_{split}", arm_a=arm_a, arm_b=arm_b,
+            metric=f"pass@1/{split}", rule=rule, git_sha=git_sha))
+    return out
+
+
+def cmd_r4_declare(args: argparse.Namespace) -> int:
+    """Pre-register R4 at S16, which is the only time it can be done.
+
+    Idempotent for an identical rule and refused for a changed one — `declare_comparison` stores the
+    rule's sha256 beside it. So re-running this is safe and EDITING it is not, which is the property
+    WR-11 established and the one thing that cannot be repaired after the fact.
+    """
+    from scmd.common import ids
+    from scmd.common.paths import repo_root
+
+    cfg = load_host_config(args.host or None)
+    store = MetricStore.for_host(cfg)
+    try:
+        rows = declare_r4(store, arm_a=args.arm_a, arm_b=args.arm_b,
+                          git_sha=ids.git_sha(repo_root()))
+    finally:
+        store.close()
+    for r in rows:
+        print(f"  {r['name']:28s} {r['metric']:26s} declared_at {r['declared_at']} "
+              f"rule_sha {r['rule_sha'][:12]} verdict {r['verdict']}")
+    print(f"declared {len(rows)} comparisons: {args.arm_a} vs {args.arm_b}", file=sys.stderr)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m scmd.train.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -521,8 +649,21 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--device", default="cpu")
     g.add_argument("--tier", default="perm", help="the resume probe's model tier")
     g.add_argument("--skip-resume", action="store_true")
+    # `[S9.thresholds].impl_must_pass_s11_resume` — the adopted stack, which is what
+    # `configs/{pilot40m,main150m}.toml` run. Off by default so the committed row is reproduced by
+    # an invocation that passes nothing; on, this is the re-demonstration the rule asks for (WR-65).
+    g.add_argument("--compile-model", action="store_true",
+                   help="[perf].compile_model in the resume probe's child processes")
+    g.add_argument("--flex-cross-attention", action="store_true",
+                   help="[perf].flex_cross_attention; requires --compile-model")
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s11_gate)
+
+    r4 = sub.add_parser("r4-declare",
+                        help="[S16]: pre-register R4's decision rule, before S17's runs exist")
+    r4.add_argument("--arm-a", default=R4_ARM_A)
+    r4.add_argument("--arm-b", default=R4_ARM_B)
+    r4.set_defaults(func=cmd_r4_declare)
 
     g12 = sub.add_parser("s12-gate", help="[S12]: store overhead, query latency, reported MFU")
     g12.add_argument("--rows", type=int, default=200_000, help="query-benchmark rows")

@@ -878,7 +878,12 @@ class Runner:
             mfu=metrics_mod.mfu(model_flops_per_step=self.flops.total * out.n_examples,
                                 step_s=step_s, peak_flops=self.spec.peak_flops),
             tokens=tokens, step_ms=out.step_ms, tok_per_s=tokens / step_s,
-            vram_peak_gb=self._vram_peak_gb())
+            vram_peak_gb=self._vram_peak_gb(),
+            # R9. `[S16].required_measurements` names `run.ptr_frac_pred`, and until this line the
+            # column, the chart, the CSV field and `queries._r9_state` all existed while nothing
+            # ever wrote the number — `metrics.synthetic_run` was its only producer in the repo.
+            ptr_frac_pred=getattr(out, "ptr_frac_pred", None),
+            ptr_frac_gold=getattr(out, "ptr_frac_gold", None))
 
     # ── the loop ─────────────────────────────────────────────────────────────────────────────────
     def fit(self, n_steps: int) -> int:

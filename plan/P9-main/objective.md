@@ -15,12 +15,18 @@ This is the 2.4-day spend. It exists only if R4 passed.
 
 **Exit criteria.**
 
-- **16.2 epochs/day ± 10%** — the escape clause on the old pin ("*or the re-measured value if `Lp`
-  moved, which it has*") fired, and P4 took it on 2026-08-03. Was 41.9 at `Lp = 32`.
-- **6.19 days wall clock.** *(2.39 days was this tier's `Lp = 32` figure and is now **pilot-40M's**
-  at `Lp = 80` — the same number one tier down. Do not read it off an older sentence.)*
-- VRAM within the re-pinned cap (**14.863**), **at micro-batch 8** — 16 and 32 both OOM'd at P4, so
-  `configs/main150m.toml` must move to 8 × 8 for the same 64 effective before this tier runs.
+- **22.13 epochs/day ± 10%** — re-pinned twice. The escape clause on the original pin ("*or the
+  re-measured value if `Lp` moved, which it has*") fired and P4 took it on 2026-08-03 (41.9 → 16.2);
+  then on 2026-08-04 the adopted stack (`[perf].compile_model` + `[perf].flex_cross_attention`,
+  1.370× on this tier) took it to **22.13**, `[d]` from S9's 161.995 ms at micro-8. Was 41.9 at
+  `Lp = 32`.
+- **4.52 days wall clock.** *(6.19 days was this tier's unoptimised `Lp = 80` figure; 2.39 days was
+  its `Lp = 32` figure and is now **pilot-40M's** at `Lp = 80` — the same number one tier down. Do
+  not read any of the three off an older sentence without its `Lp` and its stack.)*
+- VRAM within the re-pinned cap (**13.870**, was 14.863 unoptimised), **at micro-batch 8** — 16 and
+  32 both OOM'd at P4, and `configs/main150m.toml` moved to 8 × 8 for the same 64 effective on
+  2026-08-04 (WORK_REVIEW WR-61). The adopted stack returned 0.90 GB but the split is unchanged:
+  timing at the ladder's free micro-16 would pin a configuration nothing runs.
 - pass@1 reported against the **43.0%** LeanHammer calibration line, **carrying §9's two
   qualifications**.
 

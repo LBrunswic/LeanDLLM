@@ -16,6 +16,8 @@ decoder is a plausible number that means nothing.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -217,11 +219,89 @@ def test_a_micro_batch_with_no_masked_position_is_refused_rather_than_dividing_b
 
 
 def test_loss_terms_keeps_the_field_order_the_training_loop_consumes_positionally():
-    """M5's `MicroLoss` has these five fields in this order; `n_examples` is appended last so a
-    positional construction still lines up. A reorder here is a silent mis-wiring there."""
+    """M5's `MicroLoss` has these fields in this order; `n_examples` is appended last so a
+    positional construction still lines up. A reorder here is a silent mis-wiring there.
+
+    Asserted against `MicroLoss` ITSELF rather than a copied list. The copied list is what the two
+    dataclasses are allowed to drift past — it was `[:5]` when the pointer counts were added to both
+    in one commit, and it would have gone on passing had they been added to only one.
+    """
     from dataclasses import fields
+
+    from scmd.train.loop import MicroLoss
+
+    shared = [f.name for f in fields(MicroLoss)]
     names = [f.name for f in fields(LossTerms)]
-    assert names[:5] == ["loss_sum", "denom", "n_masked", "bucket_sums", "bucket_denoms"]
+    assert names[:len(shared)] == shared, (
+        f"LossTerms {names} no longer starts with MicroLoss's {shared}; M5 consumes them "
+        "positionally (scmd/train/loop.py's module docstring)")
+    assert names[len(shared):] == ["n_examples"]
+    assert shared[:5] == ["loss_sum", "denom", "n_masked", "bucket_sums", "bucket_denoms"]
+
+
+def test_the_pointer_counts_are_counts_so_they_add_up_across_unequal_micro_batches():
+    """R9's rate over a whole optimizer step must equal the rate over its examples pooled.
+
+    This is `[S11]`'s accumulation property applied to a diagnostic: micro-batches hold unequal
+    numbers of scored positions, so a mean of per-micro-batch RATES is not the step's rate. Counts
+    plus the shared `n_masked` denominator make the two identical by construction — this test is
+    what says so, and it fails if either count is ever stored pre-divided.
+    """
+    torch.manual_seed(0)
+    model = Scmd(cfg())
+    obj = MdlmObjective(p_tac=0.0, seed=0)
+
+    whole = make_batch(b=4, seed=3)
+    parts = [{k: v[:2] for k, v in whole.items()}, {k: v[2:] for k, v in whole.items()}]
+
+    # The corruption must be the same on both paths or the scored positions differ and the
+    # comparison is between two different populations rather than two groupings of one.
+    c_whole = obj.draw(whole, t=torch.full((4,), 0.5))
+    t_all = c_whole.t
+    got = obj.terms(model, whole, corruption=c_whole)
+
+    pred_n = gold_n = masked = 0
+    for i, part in enumerate(parts):
+        c = obj.draw(part, t=t_all[2 * i:2 * i + 2])
+        # Re-use the whole batch's mask for these rows so the two paths score the same positions.
+        c = replace(c, masked=c_whole.masked[2 * i:2 * i + 2],
+                    y_noisy=c_whole.y_noisy[2 * i:2 * i + 2])
+        term = obj.terms(model, part, corruption=c)
+        pred_n += term.ptr_pred_n
+        gold_n += term.ptr_gold_n
+        masked += term.n_masked
+
+    assert masked == got.n_masked
+    # Anti-vacuity: 0 == 0 would satisfy the identity below without either count ever being taken.
+    assert got.ptr_gold_n > 0, "the fixture plants pointer labels; none was scored"
+    assert got.n_masked > 0
+    assert (pred_n, gold_n) == (got.ptr_pred_n, got.ptr_gold_n)
+    # And the property the counts exist for: the pooled RATE is not the mean of the part rates
+    # unless the parts happen to be equal, so a rate stored per micro-batch cannot reconstruct it.
+    assert got.ptr_gold_n / got.n_masked == pytest.approx(gold_n / masked)
+
+
+def test_the_gold_pointer_count_finds_the_pointer_labels_that_are_actually_there():
+    """A count that is always zero would satisfy additivity and mean nothing.
+
+    `make_batch(pointers=True)` plants exactly one pointer label per row at position 2, so the gold
+    count is checkable against the batch rather than against the implementation: it is the number of
+    planted labels that the corruption happened to mask.
+    """
+    torch.manual_seed(0)
+    model = Scmd(cfg())
+    obj = MdlmObjective(p_tac=0.0, seed=0)
+    batch = make_batch(b=6, seed=1, pointers=True)
+    c = obj.draw(batch, t=torch.ones(6))          # t = 1 masks everything, so every label is scored
+    got = obj.terms(model, batch, corruption=c)
+
+    planted = int((batch["proof"] >= V).sum())
+    assert planted == 6, "the fixture is supposed to plant one pointer label per row"
+    assert got.ptr_gold_n == planted, (got.ptr_gold_n, planted)
+
+    without = obj.terms(model, make_batch(b=6, seed=1, pointers=False),
+                        corruption=obj.draw(batch, t=torch.ones(6)))
+    assert without.ptr_gold_n == 0
 
 
 # ── the two arms ─────────────────────────────────────────────────────────────────────────────────

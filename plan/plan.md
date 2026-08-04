@@ -98,7 +98,7 @@ and why the R4 gate survives the split intact.
 | **P5** | [train](P5-train/) | M5 `scmd.train` | S11, S12 | A 100-epoch run is **resumable and honest**: bitwise resume across a process boundary, grad accumulation correct under unequal token counts, and a crash-safe store whose logged grad norm is pre-clip. | S8b, P4 | **done** (2026-08-03) — S11 `21ed65b768263c8a`, S12 `252767dd994af569`, both from node1 with `gpu24` executed |
 | **P6** | [report](P6-report/) | M6 `scmd.report` | S13 | The dashboard and the committed report are **the same renderer**, byte-stable, read-only, and structurally unable to show green for an INCOMPLETE manifest. | P5 | **done** (2026-08-03) — S13 `9344630aac701f19`, 933.7 ms on 3M rows |
 | **P7** | [eval](P7-eval/) | M7 `scmd.eval` | S14, S15 | pass@k **measures the model, not the harness**: the estimator checked against brute force, `n > k` enforced, and the gold-proof oracle at 1.000 on **pretraining-substrate** targets before any checkpoint is scored. | P1, P2, P4, P5 *(S14: P0 only)* | **done** — S14 green (2026-08-02, `1942c8a`), S15 green (2026-08-03) after the fired stop clause's three mechanisms were repaired and re-measured (WR-58, CLOSED) |
-| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | not started — **clear to start** (2026-08-03): `[S15]`'s fired clause is resolved (`eval.gold_oracle_pass1` 1.000000, S15 green; [WR-58](../WORK_REVIEW.md#wr-58) CLOSED). Next: S16's 20-epoch smoke, then the 2.38-day pilot and the matched-AR arm sequentially — the two arms cannot co-reside on the card |
+| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | not started — **clear to start** (2026-08-03): `[S15]`'s fired clause is resolved (`eval.gold_oracle_pass1` 1.000000, S15 green; [WR-58](../WORK_REVIEW.md#wr-58) CLOSED). Next: S16's 20-epoch smoke, then the **1.57-day** pilot and the matched-AR arm sequentially (**3.15 days** for the pair, re-pinned 2026-08-04 for the adopted stack; 2.38/4.77 were the unoptimised figures) — the two arms cannot co-reside on the card |
 | **P9** | [main](P9-main/) | runs | S18 | main-150M trained and evaluated, reported against the 43.0% LeanHammer calibration line **with both of §9's qualifications attached**. | P8 (**passed**, no exceptions) | not started |
 
 ### Dependency graph
@@ -316,7 +316,19 @@ the divergence should be recorded rather than silently resolved.
 Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
-- `WORK_REVIEW.md` — the audit of built work against the plan. **Ninth edition, 2026-08-03 at
+- `WORK_REVIEW.md` — the audit of built work against the plan. **Tenth edition, 2026-08-04 at
+  `631452d`: 69 findings, 9 open, none BLOCKER.** It audits the adopted stack, and its
+  documentation findings were acted on the same day — this tree's figures now answer to
+  `config/gates.toml`. **Read WR-63…WR-66
+  before P8**: `make s9-measure` no longer re-derives `[S9]`'s four throughput rows (it passes
+  neither perf flag), the invariance suite and `train.resume_bitwise` have never been taken under the
+  configuration that now ships although `[S9.thresholds]` pre-registered both, and `[S16]`'s VRAM row
+  is still the micro-32 bound although the micro-16 measurement its own block promised would tighten
+  it now exists at 10.485 GB. **WR-67 was this tree's and is CLOSED**: `plan/P8-gate/objective.md` now
+  reads 63.57 ± 15% and 11.533 GB, `plan/P9-main/objective.md` 22.13 ± 10% and 13.870, and eight
+  documents restate the adopted-stack calendars. **WR-69 is the durable half and is open** — nothing
+  yet checks a plan document's restated threshold against `config/gates.toml`, which is how this
+  class recurred three times. **The ninth edition's entry follows.** **Ninth edition, 2026-08-03 at
   `d273b3d`: 59 findings, 10 open.** Nothing filed BLOCKER, but **`[S15]`'s `do_not_proceed_if` has
   fired** and P8 is stopped on it. **Read WR-58 before touching P7 or P8**: S15's three failing gold
   proofs are GAP-M4-001's three named residuals, on the same 200-target fixture S3 scores 1.000 on,

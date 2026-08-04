@@ -106,3 +106,23 @@ def test_the_exempt_recipes_still_exist_and_still_chain_a_pass():
         cmds = _continued(found[target])
         assert any(not any(p.search(c) for p in ALLOWED) for c in cmds), (
             f"{target} no longer chains a measurement pass — remove it from EXEMPT")
+
+
+def test_the_s9_measurement_recipe_takes_the_path_the_run_configs_ship():
+    """WORK_REVIEW WR-63. `make s9-measure` is the published re-derivation of `[S9]`'s four
+    throughput/VRAM rows, and on 2026-08-04 those rows moved to the ADOPTED STACK — the pair
+    `configs/{pilot40m,main150m}.toml` run. The recipe passed nothing, and both flags are
+    `store_true`, so it timed the unoptimised path and returned ~341.9 ms against a committed
+    226.05. A measurement whose own recipe does not reproduce it is not re-derivable, whatever the
+    report says — and this is the *fourth* reader of those thresholds to be found lagging them
+    (the CLI, `test_step_time_and_peak_vram_at_the_re_pinned_Lp`, `schemas.MEASURED`, and this).
+
+    Asserted through the `PERF` variable rather than as a literal, because the override is the
+    point: `make s9-measure PERF=` still probes the bare path deliberately, which is how the "landed
+    inert" comparison was taken in the first place.
+    """
+    text = MAKEFILE.read_text(encoding="utf-8")
+    assert "PERF ?= --compile-model --flex-cross-attention" in text, (
+        "the S9 measurement recipe must default to the perf configuration the run configs ship")
+    recipe = [ln for ln in text.splitlines() if ln.startswith("\t") and "s9-gate" in ln]
+    assert recipe and all("$(PERF)" in ln for ln in recipe), recipe

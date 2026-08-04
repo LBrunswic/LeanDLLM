@@ -93,6 +93,36 @@ def _linear_loss(model: nn.Module, batch) -> MicroLoss:
     return MicroLoss.from_positions(per_row)
 
 
+def test_a_step_reports_no_pointer_rate_rather_than_a_zero_one_when_nothing_counted_it():
+    """`None`, not `0.0`, and the difference is R9's whole reading.
+
+    `LossFn` is duck-typed — `_linear_loss` here supplies no pointer counts at all, which is a real
+    case and not a hypothetical. `0.0` is R9's FIRED state ("pointer emission collapsed to ~0"), so
+    defaulting to it would paint a firing risk row onto every step of a run that never measured the
+    quantity. `loss_by_t` makes the same choice for the same reason and says so at `Accumulator`.
+    """
+    from scmd.train.loop import Accumulator
+
+    acc = Accumulator()
+    acc.add(MicroLoss.from_positions(torch.ones(5)), n_examples=5)
+    assert acc.n_masked == 5, "the loss half was accumulated; only the pointer half was absent"
+    assert acc.ptr_fracs() == (None, None)
+
+    # And an objective that DID count, and counted none, reads 0.0 — the firing state, reported.
+    counted = Accumulator()
+    counted.add(MicroLoss(loss_sum=torch.zeros(()), denom=5.0, n_masked=5,
+                          ptr_pred_n=0, ptr_gold_n=2), n_examples=5)
+    assert counted.ptr_fracs() == (0.0, 0.4)
+
+    # A mixed step divides by what it measured, not by the whole step: 1/5, never 1/10.
+    mixed = Accumulator()
+    mixed.add(MicroLoss(loss_sum=torch.zeros(()), denom=5.0, n_masked=5,
+                        ptr_pred_n=1, ptr_gold_n=1), n_examples=5)
+    mixed.add(MicroLoss.from_positions(torch.ones(5)), n_examples=5)
+    assert mixed.n_masked == 10
+    assert mixed.ptr_fracs() == (0.2, 0.2)
+
+
 def _rows(n: int, *, seed: int = 0) -> torch.Tensor:
     return torch.randn(n, 6, generator=torch.Generator().manual_seed(seed))
 

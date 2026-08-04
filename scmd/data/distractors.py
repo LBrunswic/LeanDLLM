@@ -69,6 +69,7 @@ is a finding about mathlib rather than about the allocator.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from collections.abc import Sequence as _AbcSequence
 from typing import Any, Final, Iterable, Mapping, Sequence
 
 from scmd.common.rng import example_seed, python_random
@@ -191,6 +192,11 @@ class PremisePools:
     by_module: Mapping[str, tuple[str, ...]]
     #: namespace -> premises, sorted. The `sibling` fallback when a module is too small.
     by_namespace: Mapping[str, tuple[str, ...]]
+    #: `universe` name -> its position, so the `random` tier can describe "everything but these
+    #: three or four" without walking 100,853 names per example. Built once here because
+    #: `PremisePools` is already the read-only, process-shared thing every worker forks; see
+    #: `_take`'s `index` argument for what it costs not to have.
+    universe_index: Mapping[str, int] = field(default_factory=dict)
 
     #: NO `bank` FIELD SINCE S8b. It held the near-miss mutants, whose names exist in no
     #: environment; the tier is withdrawn and every slot is now an ordinary premise name. When the
@@ -229,11 +235,13 @@ class PremisePools:
             ns = name.rpartition(".")[0]
             if ns:
                 by_ns.setdefault(ns, []).append(name)
+        universe = tuple(sorted(draw))
         return PremisePools(
-            universe=tuple(sorted(draw)),
+            universe=universe,
             module_of=dict(module_of),
             by_module={k: tuple(v) for k, v in by_mod.items()},
-            by_namespace={k: tuple(v) for k, v in by_ns.items()})
+            by_namespace={k: tuple(v) for k, v in by_ns.items()},
+            universe_index={n: i for i, n in enumerate(universe)})
 
     def siblings_of(self, name: str, *, min_pool: int = MIN_SIBLING_POOL) -> tuple[str, ...]:
         """Same module, falling back to same namespace when the module is too small.
@@ -338,19 +346,78 @@ class TierDraw:
         return out
 
 
-def _take(pool: Sequence[str], k: int, *, banned: set[str],
-          rng: Any) -> tuple[list[str], int]:
+class _EligibleView(_AbcSequence):
+    """`pool` minus a handful of banned names, as a SEQUENCE, without ever materialising it.
+
+    `random.sample` reaches a population only through `len()` and `population[j]` (CPython's
+    selection-set branch, taken whenever the pool is larger than its `setsize` heuristic — 277 for
+    `k = 64`, against a 100,853-name universe). So a view that answers those two questions produces
+    the IDENTICAL sample, consuming the identical RNG state, in `O(len(banned))` instead of
+    `O(len(pool))`. `test_the_eligible_view_draws_exactly_what_the_full_scan_draws` is what holds
+    that to be true rather than argued.
+
+    The mapping is `eligible[j] -> pool[j + shift]`, where `shift` is how many banned positions sit
+    at or before the destination — resolved by walking the sorted banned positions, of which there
+    are `|target| + |gold|`, mean 3.6 over corpus_v2.
+    """
+
+    __slots__ = ("_pool", "_holes", "_len")
+
+    def __init__(self, pool: Sequence[str], holes: list[int]) -> None:
+        self._pool = pool
+        self._holes = holes                  # sorted positions of banned members within `pool`
+        self._len = len(pool) - len(holes)
+
+    def __len__(self) -> int:
+        return self._len
+
+    def __getitem__(self, j: Any) -> Any:
+        if isinstance(j, slice):             # `random.sample` never slices; `list()` may.
+            return [self[i] for i in range(*j.indices(self._len))]
+        if j < 0:
+            j += self._len
+        idx = j
+        for h in self._holes:                # each hole at or before us pushes the index up by one
+            if h <= idx:
+                idx += 1
+            else:
+                break
+        return self._pool[idx]
+
+
+def _take(pool: Sequence[str], k: int, *, banned: set[str], rng: Any,
+          index: Mapping[str, int] | None = None) -> tuple[list[str], int]:
     """`(k distinct names from `pool` that are not banned, how many were eligible)`.
 
     Sampling WITHOUT replacement from the eligible subset rather than rejection-sampling the whole
     pool: a target whose module is mostly its own dependencies would otherwise loop for a long time
     and, on a small pool, could fail to terminate at all.
 
-    The eligible COUNT rides back with the names because it is the supply half of GAP-M2-012 and
-    the scan that produces it is the expensive one — `random` walks the whole 100,853-name universe
-    per example, so measuring supply in a second pass would double the pass's cost to learn a
-    number this loop already knows.
+    The eligible COUNT rides back with the names because it is the supply half of GAP-M2-012.
+
+    **`index` is what stops this being 85% of the training step.** Without it the eligible subset is
+    built by scanning `pool`, and for the `random` tier `pool` is the whole 100,853-name universe —
+    a 100k-element Python scan per example per epoch, to remove a mean of 3.6 names. Profiled on
+    node1 at the S16 pre-flight: 34.8 ms of a 40.8 ms micro-batch assembly, against a 16.87 ms
+    budget before `[S16].epochs_per_day` leaves its band. With `index` (a prebuilt `name -> position`
+    map for `pool`) the same subset is described in `O(len(banned))` by `_EligibleView`, and the
+    draw is bit-for-bit the one the scan produced.
     """
+    # `len(index) == len(pool)` and not `index is not None`: an index that does not COVER its pool
+    # reports every name it is missing as eligible, which both inflates the GAP-M2-012 supply figure
+    # and lets a gold dependency into a slot. Caught by
+    # `test_the_whole_draw_is_unchanged_by_the_index` while it was trying to force the scan path
+    # with an empty index — an O(1) check against a failure whose other detector is a 4%-per-example
+    # chance of tripping `draw`'s post-condition.
+    if index is not None and len(index) == len(pool):
+        holes = sorted(index[b] for b in banned if b in index)
+        view = _EligibleView(pool, holes)
+        n_elig = len(view)
+        if not n_elig:
+            return [], 0
+        if k >= n_elig:
+            return list(view), n_elig
+        return rng.sample(view, k), n_elig
     eligible = [p for p in pool if p not in banned]
     if not eligible:
         return [], 0
@@ -416,7 +483,8 @@ def draw(target: str, gold: Sequence[str], *, n: int, weights: Sequence[float],
     # the rest — see the module docstring on why a short tier is not padded with `random`.
     want = counts[RANDOM]
     if want:
-        picked, got.eligible[RANDOM] = _take(pools.universe, want, banned=banned, rng=rng)
+        picked, got.eligible[RANDOM] = _take(pools.universe, want, banned=banned, rng=rng,
+                                             index=pools.universe_index)
         got.shortfall[RANDOM] = want - add(RANDOM, picked)
 
     missing = n - len(got)
@@ -450,7 +518,8 @@ def _redistribute(got: TierDraw, missing: int, *, target: str, banned: set[str],
         pool = (list(hard) if tier == RETRIEVAL_HARD
                 else pools.siblings_of(target) if tier == SIBLING
                 else pools.universe)
-        picked, _n_elig = _take(pool, missing, banned=banned, rng=rng)
+        picked, _n_elig = _take(pool, missing, banned=banned, rng=rng,
+                                index=pools.universe_index if tier == RANDOM else None)
         for nm in picked:
             if nm in banned:
                 continue

@@ -123,6 +123,13 @@ TOKENS_COLUMN: Final[str] = "tokens"
 #: dataloader.
 PARALLEL_MIN_ROWS: Final[int] = 400_000
 
+#: R9's band on `ptr_frac_pred`, as a multiple of the run's OWN gold pointer rate. R9's named
+#: failures are emission collapsing to ~0 and to ~100%, so the band is a factor of five either side.
+#: Named here rather than inlined because `scmd.report.s16` gates on the same band, and a risk box
+#: that fires while the stage row passes is the disagreement this whole module is arranged to avoid.
+R9_REL_LO: Final[float] = 0.2
+R9_REL_HI: Final[float] = 5.0
+
 #: Worker cap, and the pool is additionally capped at HALF the machine's cores. Bounded rather than
 #: `cpu_count()` because a dashboard on a training host is a viewer competing with the thing it is
 #: viewing — node1's dataloader has 6 workers of its own and the GPU must not starve for a page
@@ -1012,7 +1019,7 @@ class StoreView:
                            f"collapses to ~0 (below {lo})", last)
         if g is not None and g > 0:
             rel = last / g
-            state = "fires" if (rel < 0.2 or rel > 5.0) else "clear"
+            state = "fires" if (rel < R9_REL_LO or rel > R9_REL_HI) else "clear"
             return (state, f"predicted {last:.4f} against gold {g:.4f} — {rel:.2f} ×. R9's named "
                            "failures are collapse to ~0 and to ~100%, so the band is a factor of "
                            "five either side of the gold rate", last)

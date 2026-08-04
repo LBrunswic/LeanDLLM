@@ -543,3 +543,74 @@ def gold_rows(repo):
 
     path = repo / "tests" / "fixtures" / "gold_oracle.jsonl"
     return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+# ── the protocol's temperature must reach every sampler, not only the one with a `cfg` ───────────
+class _RecordingSampler:
+    """A sampler that reports the temperature it was actually asked for."""
+
+    def __init__(self, *, has_cfg: bool) -> None:
+        from dataclasses import dataclass as _dc
+
+        self.seen: list[float] = []
+        if has_cfg:
+            from scmd.model.sample import SamplerConfig
+
+            self.cfg = SamplerConfig(steps=2, temperature=0.0)
+        else:
+            self.temperature = 0.0                      # `ArSampler`'s shape
+
+    def sample(self, model, batch, *, generator=None):
+        import torch
+
+        from scmd.model.sample import Sampled
+
+        t = self.cfg.temperature if hasattr(self, "cfg") else self.temperature
+        self.seen.append(float(t))
+        b = int(batch["target"].shape[0])
+        y = torch.zeros(b, LY, dtype=torch.long)
+        return Sampled(y=y, resolved_at=torch.zeros(b, LY, dtype=torch.long), steps_taken=1,
+                       would_revise=0, forced=0)
+
+
+@pytest.mark.parametrize("has_cfg", [True, False])
+def test_the_protocols_temperature_reaches_a_sampler_that_keeps_it_on_itself(has_cfg):
+    """`ArSampler` carries `self.temperature`, not `self.cfg` — and `_draw` used to skip it.
+
+    Its default is 0.0, so §9's matched AR arm drew `n` IDENTICAL greedy proofs and reported them as
+    `n` samples: pass@k that is really pass@1 repeated, on the arm R4 compares SCMD against. It is
+    the precise failure `EvalProtocol.__post_init__` refuses at configuration, reaching the run
+    through the one door that check does not cover. Parametrised over both sampler shapes so the
+    fix cannot regress for either.
+    """
+    import torch
+
+    from scmd.eval.harness import EvalProtocol
+
+    proto = EvalProtocol(name="temp-probe", n=3, ks=(1,), repair_rounds=0, pool=1,
+                         temperature=0.8)
+    s = _RecordingSampler(has_cfg=has_cfg)
+    h = EvalHarness(s, tokenizer=_Tok(), vocab_size=V)
+    batch = {"target": torch.zeros(2, 4, dtype=torch.long),
+             "premise_mask": torch.ones(2, 1, dtype=torch.bool)}
+    h.run(None, batch, [_spec(), _spec()], lambda src, sp: ProofVerdict(True, True, True),
+          protocol=proto)
+    assert s.seen, "the sampler was never called"
+    assert set(s.seen) == {0.8}, f"drew at {sorted(set(s.seen))} rather than the protocol's 0.8"
+
+
+def test_a_sampler_whose_temperature_cannot_be_set_is_refused_rather_than_drawn_from():
+    """Silence is the failure mode here: a sampler the protocol cannot reach produces `n` identical
+    candidates and nothing in the numbers says so. Refuse it where it is noticed."""
+    import torch
+
+    class _Opaque:
+        def sample(self, model, batch, *, generator=None):  # pragma: no cover - must not run
+            raise AssertionError("should have been refused before sampling")
+
+    h = EvalHarness(_Opaque(), tokenizer=_Tok(), vocab_size=V)
+    batch = {"target": torch.zeros(1, 4, dtype=torch.long),
+             "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
+    with pytest.raises(EvalError, match="temperature"):
+        h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
+              protocol=PROBE)

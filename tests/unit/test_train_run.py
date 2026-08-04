@@ -677,6 +677,32 @@ def test_the_synthetic_source_ships_every_field_the_objective_requires():
 
 # ══ the loop, end to end ═════════════════════════════════════════════════════════════════════════
 @pytest.mark.cpu_int
+def test_every_logged_step_carries_the_pointer_rates_r9_is_read_from(host, store):
+    """`[S16].required_measurements` names `run.ptr_frac_pred`, and nothing wrote it.
+
+    The column (`metrics.py`), the chart (`render.py`), the CSV field (`freeze.py`) and the risk
+    reading (`queries._r9_state`) were all built; `metrics.synthetic_run` was the only producer in
+    the repo, so a real run left the series empty and R9 read "no data" for a hundred epochs. This
+    asserts the number reaches the store from a real optimizer step, and that it is a RATE — R9's
+    named failures are collapse to ~0 and to ~100%, so a value outside [0, 1] is not a weak signal
+    but a wiring error.
+    """
+    spec = _spec()
+    runner = R.build_runner(spec, host, store=store, take_lease=False, supervise=False)
+    try:
+        runner.fit(4)
+        rows = list(store.step_rows(runner.run_id))
+    finally:
+        runner.close()
+
+    assert rows
+    assert all(r.ptr_frac_pred is not None for r in rows), \
+        "every step scores positions, so every step has a pointer rate"
+    assert all(0.0 <= r.ptr_frac_pred <= 1.0 for r in rows), [r.ptr_frac_pred for r in rows]
+    assert all(r.ptr_frac_gold is not None for r in rows)
+    assert all(0.0 <= r.ptr_frac_gold <= 1.0 for r in rows)
+
+
 def test_a_short_run_logs_every_step_with_a_legal_mfu_and_a_preclip_norm(host, store):
     """The whole entrypoint on the smallest model there is. Four properties at once, on purpose:
     every optimizer step produces exactly one row, `mfu <= 1` on all of them (including the epoch's

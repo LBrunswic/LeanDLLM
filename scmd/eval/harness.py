@@ -655,8 +655,22 @@ class EvalHarness:
         from dataclasses import replace as _replace
 
         cfg = getattr(self.sampler, "cfg", None)
-        if cfg is not None and getattr(cfg, "temperature", None) != protocol.temperature:
-            self.sampler.cfg = _replace(cfg, temperature=protocol.temperature)
+        if cfg is not None:
+            if getattr(cfg, "temperature", None) != protocol.temperature:
+                self.sampler.cfg = _replace(cfg, temperature=protocol.temperature)
+        elif hasattr(self.sampler, "temperature"):
+            # `ArSampler` KEEPS ITS TEMPERATURE ON ITSELF, not on a `cfg`, and until 2026-08-04 the
+            # branch above simply skipped it. Its default is 0.0, so §9's matched AR arm drew `n`
+            # IDENTICAL greedy proofs — the exact failure `EvalProtocol.__post_init__` refuses at
+            # configuration, arriving through the one door that check does not cover, and producing
+            # a pass@k that is really a pass@1 repeated. R4 compares against this arm.
+            self.sampler.temperature = float(protocol.temperature)
+        else:
+            raise EvalError(
+                f"{type(self.sampler).__name__} carries neither `cfg.temperature` nor "
+                "`temperature`, so the protocol's temperature cannot reach it. A sampler whose "
+                "temperature the protocol cannot set draws `n` identical candidates and reports "
+                "them as `n` samples — refuse it here rather than let the number look drawn.")
         out = self.sampler.sample(model, batch, generator=generator)
         return out.y
 

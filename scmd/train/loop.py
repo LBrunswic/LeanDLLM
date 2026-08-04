@@ -479,6 +479,16 @@ class MicroLoss:
     n_masked: int
     bucket_sums: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
     bucket_denoms: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
+    #: R9's two counts over this micro-batch's scored positions — predicted pointers and gold
+    #: pointers. Counts, for the same reason `loss_sum` is a sum: they are additive across
+    #: micro-batches holding unequal numbers of scored positions, and `n_masked` is the shared
+    #: denominator. `scmd.model.objective.LossTerms` carries them in the same position, which is
+    #: what keeps the two dataclasses positionally interchangeable (see the module docstring).
+    #:
+    #: `None`, never `0`, when the objective did not count: `LossFn` is duck-typed and `0` is R9's
+    #: FIRED reading, so the default has to be distinguishable from a measured collapse.
+    ptr_pred_n: int | None = None
+    ptr_gold_n: int | None = None
 
     def check(self) -> None:
         if not isinstance(self.loss_sum, Tensor) or self.loss_sum.dim() != 0:
@@ -526,6 +536,16 @@ class MicroLoss:
                          n_masked=int(losses.numel()),
                          bucket_sums=tuple(sums), bucket_denoms=tuple(denoms))
 
+    @property
+    def ptr_frac_pred(self) -> float | None:
+        return self.ptr_pred_n / self.n_masked if self.ptr_pred_n is not None and self.n_masked \
+            else None
+
+    @property
+    def ptr_frac_gold(self) -> float | None:
+        return self.ptr_gold_n / self.n_masked if self.ptr_gold_n is not None and self.n_masked \
+            else None
+
 
 class LossFn(Protocol):
     """`loss_fn(model, batch) -> MicroLoss`. The seam S10's objective plugs into."""
@@ -550,6 +570,9 @@ class Accumulator:
         self.n_examples = 0
         self.bucket_sums = [0.0] * N_T_BUCKETS
         self.bucket_denoms = [0.0] * N_T_BUCKETS
+        self.ptr_pred_n: int | None = None
+        self.ptr_gold_n: int | None = None
+        self.ptr_denom = 0
 
     def add(self, ml: MicroLoss, *, n_examples: int) -> None:
         self.loss_sum += float(ml.loss_sum.detach())
@@ -557,9 +580,29 @@ class Accumulator:
         self.n_masked += int(ml.n_masked)
         self.n_micro += 1
         self.n_examples += int(n_examples)
+        pred, gold = getattr(ml, "ptr_pred_n", None), getattr(ml, "ptr_gold_n", None)
+        if pred is not None and gold is not None:
+            # `ptr_denom` and not `n_masked`: a run whose objective counts on some micro-batches and
+            # not others would otherwise divide a partial numerator by the whole step's positions
+            # and report a rate that is low by exactly the fraction it failed to measure.
+            self.ptr_pred_n = (self.ptr_pred_n or 0) + int(pred)
+            self.ptr_gold_n = (self.ptr_gold_n or 0) + int(gold)
+            self.ptr_denom += int(ml.n_masked)
         for i in range(N_T_BUCKETS):
             self.bucket_sums[i] += float(ml.bucket_sums[i])
             self.bucket_denoms[i] += float(ml.bucket_denoms[i])
+
+    def ptr_fracs(self) -> tuple[float | None, float | None]:
+        """`(predicted, gold)` pointer emission over the step's scored positions, or `(None, None)`.
+
+        `None` and not `0.0`, for the reason `loss_by_t` gives one bucket down: a zero here is R9's
+        *fired* state — "pointer emission collapsed to ~0" — so an objective that supplied no counts
+        must be distinguishable from one that counted none. The `LossFn` seam is duck-typed, so an
+        objective without the two fields is a real case rather than a hypothetical.
+        """
+        if self.ptr_pred_n is None or self.ptr_gold_n is None or not self.ptr_denom:
+            return None, None
+        return self.ptr_pred_n / self.ptr_denom, self.ptr_gold_n / self.ptr_denom
 
     @property
     def loss(self) -> float:
@@ -641,6 +684,10 @@ class StepOutcome:
     micro_batches: int
     step_ms: float
     clipped: bool
+    #: R9's two rates over this step's scored positions. `None` when the objective supplied no
+    #: counts — `LossFn` is duck-typed and `Accumulator.ptr_fracs` says why the distinction matters.
+    ptr_frac_pred: float | None = None
+    ptr_frac_gold: float | None = None
     skipped: bool = False
     reason: str = ""
 
@@ -759,7 +806,8 @@ class Trainer:
             grad_norm_preclip=clip.preclip, grad_norm_postclip=clip.postclip, lr=lr,
             n_examples=acc.n_examples, n_masked=acc.n_masked, denom=acc.denom,
             micro_batches=acc.n_micro, step_ms=(time.perf_counter() - t_start) * 1e3,
-            clipped=clip.clipped)
+            clipped=clip.clipped, ptr_frac_pred=acc.ptr_fracs()[0],
+            ptr_frac_gold=acc.ptr_fracs()[1])
         self._log(out)
         return out
 

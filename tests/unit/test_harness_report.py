@@ -616,8 +616,17 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     # The VRAM caps are the same measurements plus the project's standing +10% rule, which is what
     # makes them pins rather than measurements. Asserting the rule keeps the arithmetic honest: a
     # cap edited without its measurement, or a measurement re-taken without its cap, goes red here.
+    # `[S16]`'s cap follows the split the RUN uses, not the split the pin was first taken at:
+    # `configs/pilot40m.toml` launches micro-16 (§8.1's 16 x 4, GAP-M5-006) and the micro-16 figure
+    # became an `[m]` on 2026-08-04, which discharged the instruction that block had been carrying
+    # since it was written — "the commit that runs them is the commit that tightens this row"
+    # (WORK_REVIEW WR-66). `[S18]` stays on its tier's own measurement because main ships micro-8,
+    # which is exactly what its row was measured at.
     assert gates["S16"]["thresholds"]["peak_vram_gb_max"] == \
-        pytest.approx(measured("model.pilot_peak_vram_gb_adopted") * 1.10, rel=1e-4)
+        pytest.approx(measured("model.pilot_micro16_peak_vram_gb_adopted") * 1.10, rel=1e-4)
+    # The micro-32 cap it superseded is still derivable from its own un-edited measurement, which is
+    # what makes the move a re-pin rather than a loss of provenance.
+    assert measured("model.pilot_peak_vram_gb_adopted") * 1.10 == pytest.approx(22.318, rel=1e-4)
     assert gates["S18"]["thresholds"]["peak_vram_gb_max"] == \
         pytest.approx(measured("model.main_peak_vram_gb_adopted") * 1.10, rel=1e-4)
     # `epochs_per_day` is [d], and this is the derivation, spelled out rather than trusted. It is the
@@ -790,8 +799,16 @@ def test_a_deviation_quoted_inside_a_justification_does_not_count(monkeypatch, t
 def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
     """Pinned against the real file, so the next stage that quotes the word cannot move the column.
 
-    Seven disclosures. S3's substituted exactness fixture (WR-05) is one. The other six are TWO
-    re-pins of the same four throughput/VRAM rows, each disclosed in the three stages it reaches:
+    Eight disclosures. S3's substituted exactness fixture (WR-05) is one. Six are TWO re-pins of the
+    same four throughput/VRAM rows, each disclosed in the three stages it reaches. The eighth is
+    `[S16]`'s third block, added 2026-08-04: `peak_vram_gb_max` tightened 22.318 -> 11.533 once the
+    micro-16 measurement existed, which DISCHARGES the instruction that block had carried in writing
+    since before the number was taken — *"the commit that runs them is the commit that tightens this
+    row"* (WORK_REVIEW WR-66). It is the only one of the eight that is not a re-pin against a code
+    change, and it is disclosed in the same shape precisely because a tightening chosen after seeing
+    a measurement is the move this project refuses unless it was ordered first.
+
+    The six re-pins:
 
       * `Lp = 32 -> 80` at P4 — `[S9]`, then `[S16]` and `[S18]`, which P4's instruction covered and
         which WR-53 found unvisited;
@@ -799,14 +816,14 @@ def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
         defaulted ON, worth 1.516x at the pilot and 1.370x at main, which moves the same six rows
         again.
 
-    THE COUNT GOING 4 -> 7 IS THE MECHANISM WORKING, NOT A NUMBER TO CHASE. `dev` is WR-26's remedy:
+    THE COUNT GOING 4 -> 7 -> 8 IS THE MECHANISM WORKING, NOT A NUMBER TO CHASE. `dev` is WR-26's remedy:
     it stops a scoreboard reader seeing a green row without seeing that a criterion was substituted
     or moved to produce it. A second re-pin of a row that was already re-pinned is exactly what a
     reader most needs told, and the first re-pin stays visible beside it rather than being
     overwritten — which is also why `schemas.MEASURED` now carries three sets of the same four
     quantities and edits none of them.
     """
-    assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 2, "S18": 2}
+    assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 3, "S18": 2}
 
 
 def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):

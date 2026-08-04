@@ -14,20 +14,23 @@
 
 | key | role |
 |---|---|
-| `epochs_per_day` ± `epochs_per_day_tol_frac` | **42.0 ± 15%** — re-pinned against P4 (2026-08-03, node1); **was 111.8 at `Lp = 32`**, which the ⚠ on this line predicted would be stale and which failed by 2.7× |
-| `peak_vram_gb_max` | **24.141** — re-pinned; was 12.9. The pin is the micro-**32** measurement (21.946 + 10%) while `configs/pilot40m.toml` runs micro-**16**, so it is loose for this run *deliberately*: the micro-16 projection is 12.595, **below** the old 12.9, so carrying 12.9 would have passed by coincidence. `pilot_micro16_peak_vram_gb_projected` carries the projection report-only until GAP-M5-006 measures it |
+| `epochs_per_day` ± `epochs_per_day_tol_frac` | **63.57 ± 15%** — re-pinned twice: 111.8 at `Lp = 32` (stale by 2.7×, as the ⚠ on this line predicted), 42.0 at P4's `Lp = 80`, then **63.57** on 2026-08-04 with the adopted stack. `[d]` from S9's 225.533 ms at micro-**32**; the shipped micro-16 split measures **61.90**, inside the band, and is disclosed in `[S16]`'s block rather than re-pinned because nothing pre-registered moving it |
+| `peak_vram_gb_max` | **11.533** — micro-**16** measured 10.485 + 10%, i.e. the split `configs/pilot40m.toml` actually launches. Was 24.141, then 22.318 (both micro-32), then tightened 2026-08-04. **This is a discharge, not a post-hoc move**: the block ordered it in writing — *"the commit that runs them is the commit that tightens this row"* — before the number existed, and GAP-M5-006's two `gpu24` tests then ran and passed in the session that emitted S9. The projection this replaces was 12.595 and was **1.20× high**. WORK_REVIEW WR-66 |
 | `grad_norm_settled_by_step` | 5,000 |
 | `r8_sustained_ratio_max` | 5.0 × the post-warm-up baseline |
 | `pass1_min` | 1e-7 — **any** non-zero value proves the pipeline end to end |
 
 **`do_not_proceed_if`** — loss not decreasing by epoch 5; or **R8 fires** (sustained grad norm > 5×
-the post-warm-up baseline) — fix it before spending **2.38 days** (the "21.5 h" this clause was
-written against was `Lp = 32`); or **R9 fires** (pointer emission collapsed to ~0 or ~100%).
+the post-warm-up baseline) — fix it before spending **1.57 days** (this figure has moved twice: the
+"21.5 h" the clause was written against was `Lp = 32`, 2.38 days was the unoptimised `Lp = 80`
+figure, and 1.57 days is the adopted stack); or **R9 fires** (pointer emission collapsed to ~0 or
+~100%).
 
-**The re-pin makes this stage worth more, not less.** What S16 protects went from 21.5 h to 2.38
-days per arm, and §9's two arms no longer co-reside on one card (`[S9]` consequence 3), so the
-exposure is ~4.8 days. The smoke itself went from 4.3 h to **11.4 h**, which is the cost side of the
-same change and is still 10% of what it guards.
+**The re-pins make this stage worth more than when it was written, and the second one gave some back.**
+What S16 protects went 21.5 h → 2.38 days → **1.57 days** per arm, and §9's two arms still do not
+co-reside on one card (`[S9]` consequence 3), so the exposure is **3.15 days** rather than the ~4.8
+this line carried before 2026-08-04. The smoke itself went 4.3 h → 11.4 h → **7.6 h**, which is the
+cost side of the same changes and is still ~10% of what it guards.
 
 **What S16 pre-registers:** three `comparison` rows carrying the R4 decision rule, with `declared_at`
 set **before the runs finish**. `inconclusive` is a first-class verdict.

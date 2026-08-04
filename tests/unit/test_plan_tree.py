@@ -252,3 +252,110 @@ def test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites():
     assert checked >= 5, (
         f"only {checked} restated [m] figures matched a committed measurement row — the floor is 5. "
         "If the tree deliberately stopped restating them, drop this floor in the same commit.")
+
+
+#: A phase document restating a gate threshold: `**63.57 epochs/day ± 15%**`, `**11.533**`,
+#: `| `epochs_per_day` ± `epochs_per_day_tol_frac` | **63.57 ± 15%** …`. The key is named in prose
+#: (`epochs_per_day`, `peak_vram_gb_max`, `*_step_ms`) and the value is the first bolded number
+#: after it on the same line.
+GATED_KEYS = ("epochs_per_day", "peak_vram_gb_max", "pilot_step_ms", "main_step_ms")
+
+
+def _gate_thresholds() -> dict[str, list[float]]:
+    """key -> every value any stage pins it to. A list, because `[S16]` and `[S18]` both pin
+    `epochs_per_day` and legitimately disagree — the check is "one of the committed pins", never
+    "the pin", exactly as the report-side check above is."""
+    import tomllib
+
+    with (REPO / "config" / "gates.toml").open("rb") as fh:
+        gates = tomllib.load(fh)
+    out: dict[str, list[float]] = {}
+    for block in gates.values():
+        if not isinstance(block, dict):
+            continue
+        for k, v in (block.get("thresholds") or {}).items():
+            if k in GATED_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool):
+                out.setdefault(k, []).append(float(v))
+    return out
+
+
+#: The three spellings the tree actually uses, verified by reading it rather than assumed:
+#:   1. ``| `epochs_per_day` ± `epochs_per_day_tol_frac` | **63.57 ± 15%** …``  (a `gates.md` row)
+#:   2. ``| `peak_vram_gb_max` | **11.533** — …``                              (a `gates.md` row)
+#:   3. ``**63.57 epochs/day ± 15%**`` / ``**22.13 epochs/day**``              (prose, unit INSIDE
+#:      the bold span — which is what made the first draft of this pattern vacuous, since it
+#:      required a closing ``**`` before the unit and the tree never writes one)
+RESTATED_THRESHOLD = re.compile(
+    r"(?:`(?P<k1>epochs_per_day|peak_vram_gb_max|pilot_step_ms|main_step_ms)`"
+    r"(?P<tail>[^|\n]*\|[^|\n]*?)\*\*(?P<v1>\d+\.\d+)"
+    r"|\*\*(?P<v2>\d+\.\d+)\s+(?P<k2>epochs/day))")
+
+
+def test_a_gate_threshold_the_plan_restates_matches_config_gates_toml():
+    """WORK_REVIEW WR-69, and the class it closes has now recurred three times.
+
+    WR-49 (§5.2 stale after S8b), WR-53 (`[S16]`/`[S18]` unvisited by P4's re-pin) and WR-67 (the
+    plan tree and the whitepaper unvisited by the adopted stack's) are one defect: a threshold moves
+    in `config/gates.toml` and the documents that restate it do not follow. Each time the remedy was
+    a pass over the documents, which is the remedy that does not prevent a fourth.
+
+    TWO CHECKS EXISTED AND NEITHER REACHED HERE.
+    `test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites` compares plan prose
+    against `reports/*.json` and says in its own docstring that it *"does not read the ± tolerances
+    in `gates.md`'s tables (those are thresholds and `test_gates_*.py` owns them)"* — but no
+    `test_gates_*.py` opens a plan document (`grep -rn "read_text\\|open(" tests/unit/test_gates_*.py
+    | grep -c plan` is 0). So the plan-side half of thresholds was owned by nobody, and WR-67's live
+    instances sat exactly there: `plan/P8-gate/objective.md`'s "42.0 epochs/day ± 15%" against a
+    `gates.toml` reading 63.57.
+
+    REACH, stated honestly as its sibling does, and the first draft got it WRONG in the way worth
+    recording: the pattern required ``**63.57**`` with a closing ``**`` before the unit, and the
+    tree writes ``**63.57 epochs/day ± 15%**`` with the unit inside the bold span — so it matched
+    nothing, passed, and was checking air. It was caught by perturbing `plan/P8-gate/objective.md`
+    back to the pre-re-pin `42.0` and finding the test still green. **A structural test that has
+    never been seen to fail is a claim, not a check.**
+
+    What it reads now: the three spellings the tree actually uses (two `gates.md` table rows and the
+    prose form), in `objective.md` and `gates.md` only. It does not read a VRAM cap written without
+    its key, a figure narrated in words, or a value inside a "was X, now Y" clause. The floor below
+    matters more than the pattern: if the tree stops restating thresholds in a shape this can see,
+    the floor goes red rather than the check silently passing on nothing.
+    """
+    pins = _gate_thresholds()
+    checked, wrong = 0, []
+    # SCOPED TO THE TWO DOCUMENTS THAT STATE THE LIVE CRITERION, and the scope is principled rather
+    # than convenient. `plan/plan.md`'s own table says `objective.md` answers *"what property must
+    # hold when I stop"* and `gates.md` *"how is this stage judged"* — those must agree with
+    # `config/gates.toml`. `caveats.md` answers *"what will bite me"* and `grounding.md` *"what is
+    # this built on"*: both necessarily quote SUPERSEDED values, because every re-pin here is
+    # disclosed old-and-new and the history is the point. Running this over `caveats.md` flagged
+    # `[S18]` carried … 16.2 epochs/day` — a correct sentence about what P4's block landed — which
+    # is the check policing prose it has no business policing.
+    live = sorted(set(PLAN.glob("**/objective.md")) | set(PLAN.glob("**/gates.md")))
+    assert len(live) >= 18, f"expected two live documents per phase, found {len(live)}"
+    for path in live:
+        text = path.read_text(encoding="utf-8")
+        for m in RESTATED_THRESHOLD.finditer(text):
+            key = m.group("k1") or ("epochs_per_day" if m.group("k2") else None)
+            val = m.group("v1") or m.group("v2")
+            if not key or key not in pins:
+                continue
+            line = text[:m.start()].count("\n") + 1
+            dp = len(val.split(".")[1])
+            if any(abs(p - float(val)) <= 0.5 * 10 ** -dp + 1e-12 for p in pins[key]):
+                checked += 1
+                continue
+            # A "was X" clause is provenance, not a claim about the current pin, and the tree keeps
+            # them deliberately — every re-pin here is disclosed old-and-new. Only an unqualified
+            # restatement is a finding.
+            ctx = text[max(0, m.start() - 90):m.start()].lower()
+            if "was " in ctx or "~~" in ctx or "superseded" in ctx:
+                continue
+            wrong.append(
+                f"{path.relative_to(REPO)}:{line}: restates {key} = {val}, and config/gates.toml "
+                f"pins it to {sorted(set(pins[key]))} — plan.md's authority table says the gate "
+                "file wins and the document is stale; fix it in the same commit")
+    assert not wrong, "plan prose contradicts config/gates.toml:\n  " + "\n  ".join(wrong)
+    assert checked >= 4, (
+        f"only {checked} restated thresholds matched a pin — the floor is 4. If the tree "
+        "deliberately stopped restating them, drop this floor in the same commit.")

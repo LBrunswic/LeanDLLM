@@ -46,6 +46,7 @@ from scmd.report.render import REFRESH_SECONDS, external_urls, render
 
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S13_DIR = "s13_v1"
+S16_DIR = "s16_v1"
 
 #: The row count `[S13].render_ms_3m_rows_max` is written against. One run rather than ten, which
 #: is the harsher reading: a single run page must aggregate every one of these rows, where ten runs
@@ -310,9 +311,72 @@ def cmd_s13_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s16_gate(args: argparse.Namespace) -> int:
+    """`[S16]`'s five rows, read out of the store the smoke runs wrote.
+
+    Takes RUN IDS rather than finding the newest run: a stage report has to name the runs it
+    describes, and "whatever ran last" is not a citation. `--pass1-from` mirrors `[S12]`'s
+    `--mfu-from` — the row needs a live REPL and a checkpoint, so it arrives as a file and is simply
+    ABSENT when it was not taken, which renders the stage INCOMPLETE rather than green.
+    """
+    from scmd.report.s16 import arm_detail, s16_measurements
+
+    cfg = load_host_config(args.host or None)
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    try:
+        detail: dict[str, Any] = {"host": cfg.name, "scmd": arm_detail(view, args.run)}
+        for flag, tag in (("ar_run", "ar"), ("lr6e4_run", "lr6e4")):
+            rid = getattr(args, flag, "")
+            if rid:
+                detail[tag] = arm_detail(view, rid)
+        if args.ar_run:
+            # The instruction at `scmd/train/run.py`'s `matched_pair_diff`: "S16 should call it
+            # again" — against the two runs that actually happened, not the two config files.
+            from scmd.train.run import RunSpec, matched_pair_diff
+
+            a, b = view.store.run(args.run), view.store.run(args.ar_run)
+            if a is not None and b is not None and a.config_resolved and b.config_resolved:
+                detail["matched_diff"] = matched_pair_diff(
+                    RunSpec.from_resolved(a.config_resolved),
+                    RunSpec.from_resolved(b.config_resolved))
+    finally:
+        view.close()
+
+    if args.pass1_from:
+        detail["pass1"] = json.loads(Path(args.pass1_from).read_text(encoding="utf-8"))
+    else:
+        print("NOT measuring `run.pass1_nonzero` (no --pass1-from): the report will render "
+              "INCOMPLETE, which is the designed behaviour — `make s16-pass1` takes it.",
+              file=sys.stderr)
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s16_measurements(detail, thresholds(load_gates(), "S16"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()["S16"]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S16_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail, "stage": "S16"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / S13_DIR
+    out = Path(cfg.data_root) / "data" / (S16_DIR if args.stage == "S16" else S13_DIR)
     print(out / args.file if args.file else out)
     return 0
 
@@ -356,8 +420,18 @@ def build_parser() -> argparse.ArgumentParser:
     ga.add_argument("--out", default="")
     ga.set_defaults(func=cmd_s13_gate)
 
+    sg = sub.add_parser("s16-gate", help="[S16]: the pilot smoke's five rows, from the metric store")
+    sg.add_argument("--run", required=True, help="the SCMD arm's run id — the gated one")
+    sg.add_argument("--ar-run", default="", help="the matched AR arm; report-only companions")
+    sg.add_argument("--lr6e4-run", default="", help="the peak-LR 6e-4 arm (WR-60); report-only")
+    sg.add_argument("--pass1-from", default="",
+                    help="JSON from `s16-pass1`; without it `run.pass1_nonzero` is DROPPED")
+    sg.add_argument("--out", default="")
+    sg.set_defaults(func=cmd_s16_gate)
+
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
+    dp.add_argument("--stage", default="S13", choices=["S13", "S16"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

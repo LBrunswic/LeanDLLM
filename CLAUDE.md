@@ -51,7 +51,25 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Ninth edition, 2026-08-03 07:20
+**`WORK_REVIEW.md` audits the built work against that plan.** **Tenth edition, 2026-08-04 15:30
+UTC**, at `631452d` — the first to audit the adopted stack, **acted on the same day**. Standing:
+**69 findings · 60 closed · 9 open · 0 in flight.** Nothing is filed BLOCKER, and `[S15]`'s clause is resolved. The adopted
+stack's arithmetic all re-derives and the two-commit discipline held; what the edition found is that
+**three of the six `impl_*` rows `786dba1` pre-registered are read by nothing and two of them were
+never measured** — `impl_must_pass_s9_invariance` (WR-64: the committed invariance rows are
+byte-identical to the pre-flip report, on a row whose 4.93e-7 headroom is smaller than the measured
+1.276e-6 flex-vs-dense difference) and `impl_must_pass_s11_resume` (WR-65: `resume_bitwise`'s loop
+script calls `build(tier)` on the CPU and `s11-gate` has no perf flag). WR-63 is the same shape a
+third time: `make s9-measure` passes neither flag, so the documented re-derivation of the four
+re-pinned rows returns 341.9 ms against a committed 226.1, and their `[m]` source strings never name
+the configuration. WR-66: `[S16]`'s *"the commit that runs them is the commit that tightens this
+row"* fired — micro-16 measured 10.485 GB — and the row, the ledger state and two plan documents did
+not move. WR-67 (the re-pin reached `gates.toml` and this file and stopped) and WR-68 are **CLOSED** by the
+propagation pass of 2026-08-04: §5.4 gains a third table, eight plan documents follow, both
+`do_not_proceed_if` strings and `[S17]`'s seed-pair cost are re-priced, and the PRE-REGISTRATION
+CHANGES table gains rows 11–13. WR-69 opened as the durable half — nothing checks plan prose against
+`gates.toml` thresholds. WR-55 closed; WR-51 narrowed. **The ninth edition's paragraph follows, kept because its reasoning
+still reads.** **Ninth edition, 2026-08-03 07:20
 UTC** — the first to audit the S9/S11/S12/S15 emissions, at `d273b3d`. Standing:
 **59 findings · 49 closed · 10 open · 0 in flight.** Nothing is filed BLOCKER, but **`[S15]`'s
 `do_not_proceed_if` has fired** and P8 is stopped on it. All seventeen committed reports re-derive
@@ -743,6 +761,26 @@ Six things it found that must not be rediscovered:
   Adopt the two **together** — flex is reached through Inductor and was never measured without
   compile. Not `max-autotune`: it buys 1.02× and picks kernels by compile-time benchmarking, a
   bitwise-resume hazard, and `COMPILE_MODES` excludes it in code.
+  **Two of the adoption rule's six conditions are pre-registered and NOT YET TAKEN, and
+  `[S9.thresholds]` says so rather than reading as satisfied** (WORK_REVIEW WR-63/64/65): the
+  invariance suite and `train.resume_bitwise` have never been measured with the flags on, because
+  `invariance_over_seeds` and `s11-gate`'s loop script both called `build(tier)` and carried no perf
+  flag — the same gap that made `throughput()` unable to see `[perf]`, one and two modules along.
+  **The instruments were built 2026-08-04**: both passes now take `--compile-model` /
+  `--flex-cross-attention`, `make s9-measure` defaults to `PERF ?= --compile-model
+  --flex-cross-attention` (WR-63, closed), and every throughput and resume row names the program it
+  measured. **The measurements are still owed and are one `gpu24` command each.** Two things
+  building them showed: the invariance figure **is not invariant to the switches** (6.668e-07 bare
+  vs 4.584e-07 compiled at the `perm` tier — which is why byte-identical rows across the flip meant
+  the suite ran on the old path), and **bitwise resume holds under `torch.compile`** (0 of 287
+  tensors, CPU; the flex half needs CUDA). Run `make s9-measure` and `make s11-measure
+  --compile-model --flex-cross-attention` on node1 before quoting those rows as discharged.
+- **`[S16].peak_vram_gb_max` is 11.533, not 22.318 (2026-08-04).** GAP-M5-006's two `gpu24` tests ran
+  and passed, micro-16 measured **10.485 GB / 115.806 ms**, and the tightening discharges an
+  instruction `[S16]`'s block had carried in writing since before the number existed. The projection
+  it replaces (12.595) was 1.20× high. `epochs_per_day` stays at 63.57 (micro-32) with the shipped
+  micro-16 rate of 61.90 disclosed beside it — nothing pre-registered moving that one.
+  `reports/gaps/S12.json` still reads `open-not-yet-under-test` and moves when S12 is re-emitted.
 - **Two lessons from landing it, both now rules in `[S9.thresholds]`.** It landed **inert** one
   commit first, and that is what made its own figure readable: with the flags off the same pass
   returned 341.906 against a pin of 341.916, so the port provably changed nothing before anything

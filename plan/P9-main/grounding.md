@@ -6,7 +6,7 @@
 |---|---|
 | §1.1 | the 43.0% LeanHammer line and its framing |
 | §2.3 | the compute-optimal arithmetic behind the 150M tier |
-| §5.4 | ms/step, epochs/day, VRAM — re-pinned at P4 (2026-08-03). **This phase's headline is 6.19 days**; 2.39 days is now pilot-40M's |
+| §5.4 | ms/step, epochs/day, VRAM — re-pinned at P4 (2026-08-03) and again on 2026-08-04 for the adopted stack. **This phase's headline is 4.52 days** (6.19 unoptimised); 2.39 days was this tier's `Lp = 32` figure and is now pilot-40M's |
 | §7.2 | the data-ceiling argument, which the 160,654-example corpus moved |
 | §9 | the full campaign protocol and the **two qualifications** on the 43.0% line |
 | §11 | the programme phases; this is the last one the plan covers |

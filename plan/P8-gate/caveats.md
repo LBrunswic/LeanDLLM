@@ -100,11 +100,12 @@ are visible is not a rule.
 
 R8 fires on a sustained grad norm > 5× the post-warm-up baseline; R9 fires when pointer emission
 collapses to ~0 or ~100%. Both are visible in the 20-epoch smoke. **Fix them before spending
-2.38 days** (21.5 h was `Lp = 32` — see §11 below), which is what the S16 gate exists for.
+1.57 days** (21.5 h was `Lp = 32`, 2.38 days was `Lp = 80` unoptimised — see §11 below), which is
+what the S16 gate exists for.
 
 ---
 
-### 11. The throughput pins here were measured at `Lp = 32` — **DISCHARGED at P4, 2026-08-03**
+### 11. The throughput pins here were measured at `Lp = 32` — **DISCHARGED at P4, 2026-08-03; re-pinned again 2026-08-04**
 
 111.8 epochs/day and the VRAM cap both predated S6's `Lp` move, and this entry ordered the re-pin.
 It landed as a `DEVIATION` block in `[S16.thresholds]`, old and new values both visible, and the
@@ -112,13 +113,38 @@ same for `[S18]`: **42.0 epochs/day** and **24.141 GB** for the pilot, **16.2** 
 main. Kept as a record rather than deleted, because the pin that was predicted to be stale is the
 evidence that the re-pin was not chosen after seeing which way it fell — it fell 2.7× the wrong way.
 
-**What the re-pin left open, and it is the one number in this phase still not measured.** The pin is
-the micro-**32** measurement while `configs/pilot40m.toml` runs micro-**16** (GAP-M5-006). Carrying
-the old 12.9 would have been worse than stale: micro-16 projects to 11.45 GB, so 12.595 with the
-+10% rule, *below* 12.9 — the smoke would have passed a bound describing a different `Lp`, a
-different micro-batch and a different card occupancy. So the gated bound is the only `[m]` there is
-and the projection rides beside it report-only. GAP-M5-006 is `open-not-yet-under-test` and its two
-`gpu24` tests are written and unrun; the commit that runs them tightens the row.
+**Then it moved a second time, in the other direction.** On 2026-08-04 `[perf].compile_model` and
+`[perf].flex_cross_attention` were defaulted ON (1.516× pilot, 1.370× main, measured through the pass
+`[S9]` pins from), so both derived keys were re-derived arithmetically in the same commit:
+**63.57 epochs/day** and **22.318 GB** for the pilot, **22.13** and **13.870** for main. Left alone
+these rows would have gone RED *because the model got faster* — 63.57 against a band of [35.7, 48.3]
+is +51.4% — which is the concrete reason `[S9].impl_default_off_until_measured` requires the flip and
+the re-derivation to be one commit.
+
+**And the number this entry called "the one still not measured" now exists — the row is tightened.**
+The pin was the micro-**32** measurement while `configs/pilot40m.toml` runs micro-**16**
+(GAP-M5-006), and this entry recorded why carrying the old 12.9 would have been worse than stale:
+micro-16 *projected* to 11.45 GB, so 12.595 with the +10% rule, *below* 12.9 — the smoke would have
+passed a bound describing a different `Lp`, a different micro-batch and a different card occupancy.
+GAP-M5-006's two `gpu24` tests then ran and **passed** in session `2026-08-04T141247Z-node1`, the
+session that emitted the committed S9 report, and micro-16 measured **10.485 GB / 115.806 ms** — the
+projection was **1.20× high**. `peak_vram_gb_max` is therefore **11.533** (10.485 + 10%), which
+discharges the instruction this entry and `[S16]`'s block both carried in writing before the number
+existed. WORK_REVIEW WR-66.
+
+**Two things that follow and are recorded rather than implied.** GAP-M5-006's own decision rule was
+*"if it exceeds ~180 ms the halving is not free"* — measured 115.806 ms, so the halving **is** free at
+a cost of 2.6% per example (138.16 vs 141.89 ex/s), which is ~1 epoch/day. And `epochs_per_day` is
+**not** moved with the VRAM row: 63.57 is `[d]` from the micro-32 step time, the shipped micro-16
+split measures 61.90, and 61.90 is inside ±15%. Nothing pre-registered moving that key, so it is
+disclosed in `[S16]`'s block instead — the tightening above was ordered in advance and this one was
+not, and that difference is the whole reason one moved and the other did not.
+
+**Still owed, and it needs node1:** `reports/gaps/S12.json`'s GAP-M5-006 still reads
+`state = "open-not-yet-under-test"` with a `fix` that calls the two tests "written … and unrun". The
+ledger is coupled to the committed S12 report by
+`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`, so editing it requires
+re-emitting S12, whose `gpu24` tier only node1 can run.
 
 ---
 

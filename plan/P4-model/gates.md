@@ -19,7 +19,7 @@
 | `bf16_argmax_agree_min` | 1.0 — what sampling sees; bf16 cannot meet an fp32 bound, so the property is restated rather than dropped |
 | `pilot_params_m`, `main_params_m`, `params_tol_m` | 47.0 / 144.8 ± 1.5. **Fix 4 adds `+d²`** — re-measure and re-report rather than assuming the skeleton's counts. |
 | `step_ms_tol_frac` | +25% |
-| `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` | **24.141 / 14.860** — re-pinned at P4 (2026-08-03); were 12.9 / 15.2 at `Lp = 32` |
+| `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` | **22.318 / 13.870** — re-pinned twice: 12.9 / 15.2 at `Lp = 32`, then 24.141 / 14.860 at P4 (2026-08-03), then these on 2026-08-04 with the adopted stack (measured 20.289 / 12.609, +10%) |
 | `r9_init_ptr_mass_lo/hi` | [0.5, 2.0] × K/(V+K) |
 | `r9_init_ptr_argmax_lo/hi` | [2e-4, 0.30] |
 
@@ -37,11 +37,13 @@ verifier-facing surface, not this run).
 **They had to be re-pinned at the frozen `Lp` in the same commit that takes the fork**, as a
 disclosed, pre-registered supersession — not a threshold moved to fit a result — landing as a
 `DEVIATION` block that `SCOREBOARD.md` counts, with the old and new values both visible. That is
-what `[S9.thresholds]` now carries: 341.916 / 221.936 / 24.141 / 14.860.
+what `[S9.thresholds]` carried after P4: 341.916 / 221.936 / 24.141 / 14.860. It now carries **225.533 / 161.995 / 22.318 / 13.870**, re-pinned a second time on 2026-08-04 for the adopted stack, with the P4 set kept visible beside it in the block.
 
 **The instruction covered `[S16]` and `[S18]` too, and that half landed later** (WORK_REVIEW WR-53).
-Both now carry their own `DEVIATION` blocks — 42.0 epochs/day and 24.141 GB for the pilot smoke,
-16.2 and 14.863 for main. A re-pin that visits only the stage doing the measuring leaves the gates
+Both now carry their own `DEVIATION` blocks — after P4, 42.0 epochs/day and 24.141 GB for the pilot
+smoke, 16.2 and 14.863 for main; after the 2026-08-04 adopted stack, **63.57 and 11.533** for the
+pilot (the VRAM row tightened to the micro-16 split the run actually launches, WR-66) and **22.13
+and 13.870** for main. A re-pin that visits only the stage doing the measuring leaves the gates
 downstream of it asserting a geometry nobody runs, and `[S16]` is the last cheap checkpoint before a
 multi-day spend, so it is the worst place to leave one.
 

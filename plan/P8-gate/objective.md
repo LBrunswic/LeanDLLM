@@ -18,8 +18,13 @@
 **Purpose.** Prove the pipeline end to end and catch the two risks that are cheap to catch now and
 expensive to catch at hour 21.
 
-**Exit criteria.** **42.0 epochs/day ± 15%** *(re-pinned against P4's re-measurement, 2026-08-03,
-node1; was 111.8 at `Lp = 32`)*; no OOM; VRAM within the re-pinned cap; loss decreasing by epoch 5;
+**Exit criteria.** **63.57 epochs/day ± 15%** *(re-pinned twice: 111.8 at `Lp = 32`, then 42.0 at
+P4's `Lp = 80` re-measurement, then 63.57 on 2026-08-04 when `[perf].compile_model` and
+`[perf].flex_cross_attention` were defaulted ON — `[d]` from S9's 225.533 ms at micro-32. The run
+itself ships micro-**16** and measures **61.90/day**, inside the band; `[S16]`'s block says why that
+is disclosed rather than re-pinned)*; no OOM; **VRAM ≤ 11.533 GB** (micro-16 measured 10.485 + 10%,
+tightened 2026-08-04 when the measurement GAP-M5-006 was blocked on arrived — WORK_REVIEW WR-66);
+loss decreasing by epoch 5;
 **grad norm settled below its warm-up peak by step 5,000** (R8) and `loss_by_t[0]` stable;
 `ptr_frac_pred` inside the R9 band throughout; **20-epoch pass@1 > 0** — any non-zero value proves
 the pipeline end to end.

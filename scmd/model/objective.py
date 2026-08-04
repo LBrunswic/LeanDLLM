@@ -102,6 +102,16 @@ class LossTerms:
     n_masked: int
     bucket_sums: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
     bucket_denoms: tuple[float, ...] = field(default_factory=lambda: (0.0,) * N_T_BUCKETS)
+    #: R9's two counts over this micro-batch's SCORED positions: how many the model predicts a
+    #: pointer at, and how many the gold has one at. COUNTS and not fractions for the same reason
+    #: `loss_sum` is a sum — they have to be additive across micro-batches holding unequal numbers
+    #: of scored positions, and a mean-of-means over those is not the mean. The denominator is
+    #: `n_masked`, which is already carried, so no third field is needed.
+    #:
+    #: `None` and not `0` as the default. `0` is R9's FIRED reading — "pointer emission collapsed
+    #: to ~0" — so an objective that never counted would otherwise report the risk as firing.
+    ptr_pred_n: int | None = None
+    ptr_gold_n: int | None = None
     #: Examples this micro-batch covered. Not part of M5's `MicroLoss`, and last so the field order
     #: still matches it positionally; the NELBO estimator needs a per-example denominator that the
     #: masked-position count cannot supply.
@@ -133,7 +143,8 @@ def t_bucket(t: Tensor) -> Tensor:
 
 
 def _terms_from_positions(losses: Tensor, weights: Tensor, t_of_position: Tensor | None,
-                          *, n_examples: int) -> LossTerms:
+                          *, n_examples: int,
+                          ptr_counts: tuple[int, int] | None = None) -> LossTerms:
     """Assemble `LossTerms` from per-masked-position losses. `losses` is FLAT, never a padded grid.
 
     Flat because the gather has already happened: a padded grid would need the mask re-derived here,
@@ -155,7 +166,10 @@ def _terms_from_positions(losses: Tensor, weights: Tensor, t_of_position: Tensor
         sums, denoms = bs.tolist(), bd.tolist()
     return LossTerms(loss_sum=terms.sum(), denom=float(weights.detach().double().sum()),
                      n_masked=int(losses.numel()), bucket_sums=tuple(sums),
-                     bucket_denoms=tuple(denoms), n_examples=n_examples)
+                     bucket_denoms=tuple(denoms),
+                     ptr_pred_n=None if ptr_counts is None else int(ptr_counts[0]),
+                     ptr_gold_n=None if ptr_counts is None else int(ptr_counts[1]),
+                     n_examples=n_examples)
 
 
 # ══ batch plumbing ═══════════════════════════════════════════════════════════════════════════════
@@ -191,20 +205,54 @@ def require_arm(model: Any, *, causal: bool, who: str) -> None:
             "arm's loss on this one produces a plausible number that means nothing.")
 
 
-def _masked_cross_entropy(logits: Tensor, y0: Tensor, masked: Tensor) -> Tensor:
-    """Flat per-position cross-entropy over the masked positions only, in that order.
+def _gather_masked(logits: Tensor, y0: Tensor, masked: Tensor) -> tuple[Tensor, Tensor]:
+    """The one gather: `(scored logits, scored gold)`, flat, in `masked` order.
 
     The gather is the point (see the module docstring): positions outside `masked` never enter the
     graph, so their logit gradient is exactly zero and a non-finite row among them cannot reach the
-    sum. `float()` on the logits before `cross_entropy` keeps a bf16 run's loss accumulated in fp32,
-    which is what every mixed-precision recipe does and what nothing here would otherwise do.
+    sum. Split out of `_masked_cross_entropy` so R9's pointer counts read the SAME gathered rows the
+    loss does — a second gather would be a second definition of "which positions count", which is
+    the thing `_terms_from_positions`' own docstring refuses.
     """
     sel = masked.reshape(-1)
-    flat = logits.reshape(-1, logits.shape[-1])[sel]
-    gold = y0.reshape(-1)[sel]
+    return logits.reshape(-1, logits.shape[-1])[sel], y0.reshape(-1)[sel]
+
+
+def _ce_from_gathered(flat: Tensor, gold: Tensor) -> Tensor:
+    """`float()` on the logits before `cross_entropy` keeps a bf16 run's loss accumulated in fp32,
+    which is what every mixed-precision recipe does and what nothing here would otherwise do."""
     if flat.numel() == 0:
         return flat.new_zeros((0,))
     return F.cross_entropy(flat.float(), gold, reduction="none")
+
+
+def _masked_cross_entropy(logits: Tensor, y0: Tensor, masked: Tensor) -> Tensor:
+    """Flat per-position cross-entropy over the masked positions only, in that order."""
+    return _ce_from_gathered(*_gather_masked(logits, y0, masked))
+
+
+def _pointer_counts(flat: Tensor, gold: Tensor, vocab_size: int) -> tuple[int, int]:
+    """R9's two counts over already-gathered scored rows: `(predicted pointers, gold pointers)`.
+
+    §5.3's output space is `[vocab ; K pointers]`, so "the model emitted a pointer" is exactly
+    `argmax >= vocab_size`. R9's named failures are emission collapsing to ~0 and to ~100%, and the
+    band `scmd.report.queries` reads is a factor of five either side of the GOLD rate — which is why
+    the gold count is taken here rather than assumed: without it the only available comparison is
+    `[S9]`'s init-time band, measured before any training.
+
+    ONE `.tolist()`, not two. Both counts are stacked into a single tensor first, so this costs one
+    device sync per micro-batch rather than two — and `_terms_from_positions` already pays one for
+    `denom`, so the marginal cost is the argmax itself.
+
+    The argmax runs on `flat` in whatever dtype autocast produced, not on the fp32 copy the loss
+    makes. A bf16 tie could fall the other way; R9's band is a factor of five, so it cannot move.
+    """
+    if flat.numel() == 0:
+        return 0, 0
+    counts = torch.stack([(flat.argmax(-1) >= vocab_size).sum(),
+                          (gold >= vocab_size).sum()]).detach()
+    pred_n, gold_n = counts.tolist()
+    return int(pred_n), int(gold_n)
 
 
 # ══ §6's objective ═══════════════════════════════════════════════════════════════════════════════
@@ -254,14 +302,17 @@ class MdlmObjective:
         c = self.draw(batch) if corruption is None else corruption
         enc = encode_batch(model, batch)
         logits = model.decode(enc, c.y_noisy)
-        losses = _masked_cross_entropy(logits, batch["proof"], c.masked)
+        flat, gold = _gather_masked(logits, batch["proof"], c.masked)
+        losses = _ce_from_gathered(flat, gold)
+        ptr = _pointer_counts(flat, gold, int(model.cfg.vocab_size))
         # `t` is per EXAMPLE and the weight is constant across that example's masked positions, so
         # the broadcast is an expand-and-select rather than a per-position draw. Selecting with the
         # same flat mask keeps the three vectors index-aligned by construction.
         t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[
             c.masked.reshape(-1)]
         weights = self.schedule.weight(t_pos).to(losses.dtype)
-        return _terms_from_positions(losses, weights, t_pos, n_examples=int(batch["proof"].shape[0]))
+        return _terms_from_positions(losses, weights, t_pos, ptr_counts=ptr,
+                                     n_examples=int(batch["proof"].shape[0]))
 
     __call__ = terms
 
@@ -298,8 +349,14 @@ class ArObjective:
         enc = encode_batch(model, batch)
         logits = model.decode(enc, y_in)
         scored = torch.ones_like(y0, dtype=torch.bool)
-        losses = _masked_cross_entropy(logits, y0, scored)
+        flat, gold = _gather_masked(logits, y0, scored)
+        losses = _ce_from_gathered(flat, gold)
+        # R9 is read on both arms. The AR arm scores EVERY position (the `<pad>` tail included, see
+        # the class docstring), so its denominator is `Ly` rather than the masked count — which is
+        # why `run.ptr_frac_pred` is compared against each arm's own gold rate and never across arms.
         return _terms_from_positions(losses, torch.ones_like(losses), None,
+                                     ptr_counts=_pointer_counts(flat, gold,
+                                                                int(model.cfg.vocab_size)),
                                      n_examples=int(y0.shape[0]))
 
     __call__ = terms

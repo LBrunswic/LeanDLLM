@@ -1,5 +1,78 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `631452d` — the six commits since the ninth edition's unblocking pass, which are the
+**adopted stack**: the adoption rule pre-registered (`786dba1`), the code landed **inert**
+(`79a56a0`), the flip with every derived figure re-pinned in the same commit (`d788b62`), and S9
+re-emitted against the new pins (`631452d`), plus `0110451` (R4's own power) and `c0aca5a` (WR-46's
+widened guard) ·
+**tenth edition, audited 2026-08-04 15:30 UTC**
+
+**Standing: 69 findings · 7 open · 0 in flight · 62 closed.** Nothing is filed BLOCKER.
+
+> **Acted on the same day, 2026-08-04, by a propagation pass over the gate and the documents.**
+> [WR-67](#wr-67) and [WR-68](#wr-68) are **CLOSED**; [WR-66](#wr-66)'s threshold half is closed and
+> its ledger half needs node1; [WR-63](#wr-63)/[WR-64](#wr-64)/[WR-65](#wr-65) are now disclosed at
+> the site that pre-registered them — `[S9.thresholds]`'s rule reads **PARTIALLY SATISFIED**, per
+> row, and names the two conditions never taken and the recipe that does not re-derive. **No
+> measurement was invented and no `[m]` figure was edited**; the one threshold that moved,
+> `[S16].peak_vram_gb_max` 22.318 → **11.533**, is arithmetic on a committed `[m]` and discharges an
+> instruction written before that number existed. [WR-69](#wr-69) opened as the durable half of
+> WR-67, because a propagation pass is what the class keeps getting and is not what stops it.
+>
+> **Then a second pass closed the instrument findings, 2026-08-04.** [WR-63](#wr-63) and
+> [WR-69](#wr-69) are **CLOSED**; [WR-64](#wr-64) and [WR-65](#wr-65) keep their status because the
+> *measurement* still needs node1, but both stop being "structurally unmeasurable" — the switches now
+> reach `invariance_over_seeds` and `resume_bitwise`, `make s9-measure` defaults to the path the run
+> configs ship, and every throughput and resume row names the program it measured. **Two results came
+> out of building the instruments**: the invariance figure **moves** under compile (6.668e-07 →
+> 4.584e-07 at the `perm` tier), which is the confirmation WR-64 was inferring from byte-identical
+> rows; and **bitwise resume holds under `torch.compile`** (0 of 287 tensors, CPU), which is the
+> first evidence for `impl_must_pass_s11_resume` in either direction. Ten new tests, 1954 → **1964**.
+
+**The adopted stack is real and the two-commit discipline worked** — landing inert first is what made
+the port's own step time readable (341.906 against a pin of 341.916, with the flags off), the four
+re-pinned rows re-derive to 0.23% and 0.12% across two independent draws, and `[S16]`/`[S18]`'s
+`epochs_per_day` were re-derived arithmetically in the same commit rather than left to go RED because
+the model got faster. Every arithmetic claim in `[S9]`'s, `[S16]`'s and `[S18]`'s new DEVIATION blocks
+re-derives exactly (63.5719, 22.1266, 22.3179, 13.8699, 1.516×, 1.370×), and
+`matched_pair_diff(pilot40m, ar40m)` is still `{}` with both switches in `MATCHED_FIELDS`.
+
+**What this edition found is that the block's own five adoption conditions were not all discharged,
+and three of them cannot be, because the instruments do not carry the switches.** `786dba1`
+pre-registered `impl_equiv_rel_err_max`, `impl_equiv_dtype`, `impl_adopt_min_speedup`,
+`impl_must_pass_s9_invariance`, `impl_must_pass_s11_resume` and `impl_default_off_until_measured`.
+The first two are genuinely gated — tests read them from `gates.toml`. The two that name a *risk* are
+read by nothing and were not measured: [WR-64](#wr-64) shows S9's invariance rows are **byte-identical**
+to the pre-flip report, so the suite ran on the unoptimised path, on a row whose headroom
+(4.93e-7) is smaller than the measured flex-vs-dense fp32 difference (1.276e-6); [WR-65](#wr-65) shows
+`train.resume_bitwise` is produced by a script that calls `build(tier)` and a CLI with no perf flag at
+all — the identical instrument gap the same commit diagnosed and fixed for `throughput()`, one module
+along. [WR-63](#wr-63) is the third of the same shape: `make s9-measure` — the documented and only
+re-derivation path — passes neither flag, so it reproduces 341.9 ms against a committed 226.1, and
+the four `[m]` source strings never say which configuration they were taken under.
+
+**Two more, both about a promise the file made to itself.** [WR-66](#wr-66): `[S16]`'s block says
+*"the commit that runs them is the commit that tightens this row"*, GAP-M5-006's two `gpu24` tests ran
+and passed in the emitting session, micro-16 came back **10.485 GB**, and the row is still the
+micro-32 bound at 22.318 — a gate 2.13× above what the run it gates will produce, with the ledger
+still reading `open-not-yet-under-test`. [WR-67](#wr-67): the re-pin reached `gates.toml` and
+`CLAUDE.md` and stopped there — `whitepaper.md` §5.4/§10/§11, the plan tree's exit criteria, two live
+`do_not_proceed_if` strings and `[S17]`'s own seed-cost argument still quote the superseded calendars.
+That is WR-53's class for the third time, and WR-50's new guard states honestly that it cannot see it.
+[WR-68](#wr-68) is WR-19's defect recurring: the PRE-REGISTRATION CHANGES table still says *"every
+gate that has moved, in one place"* and does not carry the eight keys the three DEVIATION blocks moved.
+
+**Closed and narrowed this edition.** [WR-55](#wr-55) **CLOSED** (`0110451`) — both plan documents now
+record the criterion as discharged rather than met, with the `<unk>` half answered exactly (**0 in
+21,240,825 tokens** over `corpus_v2`'s own arrays) and the unmeasured half named. [WR-51](#wr-51)
+narrows: its own *"cheapest first cut"* landed (`gate_mde_pp_report_only` with alpha and power, plus
+two report-only companions), and it stays OPEN on the weight-decay half and `n_seeds_min`, which
+`[S17]` deliberately declines to pin. [WR-62](#wr-62) is independently corroborated from node1's
+session records and its `Verify` block is replaced, because the published one contained a placeholder
+and could not execute.
+
+> **The ninth edition's header follows, kept as history. `reports/SCOREBOARD.md` settles status.**
+
 **Review of:** `b63d8ce` — the 12 commits since the eighth edition, which are the emissions:
 **S9 RED, S11 green, S12 green, S15 RED — and `[S15]`'s `do_not_proceed_if` has FIRED**
 (`eval.gold_oracle_pass1` 0.9850 against a pre-registered 1.0) ·
@@ -169,11 +242,11 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-48](#wr-48) | MINOR | S8b | `shard.n_examples`'s drop breakdown sums to 2,998 against its own stated 4,093 — the missing 1,095 is this stage's own new filter | **OPEN** (re-derived at the eighth edition; now a defect in the *committed* report, not only in the artifact) |
 | [WR-49](#wr-49) | MINOR | docs | `whitepaper.md` §5.2 still states `Lp = 64` / 4,224 tokens/example as current after S8b resolved 80 / 5,248 | **CLOSED** (`e6be251` — §5.2 carries the S8b row, the 8,320-token geometry relocated to the verifier-facing surface; the §5.4 half is now [WR-53](#wr-53)) |
 | [WR-50](#wr-50) | MINOR | process | `test_plan_tree.py` checks the tree's structure, not the numbers its documents restate — and the index row already disagrees with its own phase document | **CLOSED** (2026-08-04) — `94cf373` closed the stage-state half; the `[m]`-figure half is now `test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites`, which **fired unperturbed on its first run**, naming `plan/plan.md:323` restating `eval.gold_oracle_pass1 = 0.985` against a committed 1.0 |
-| [WR-51](#wr-51) | MAJOR | design | `[S17]` holds weight decay equal across the R4 arms, and that one choice is measured elsewhere to invert the AR-vs-diffusion verdict | **OPEN** — narrowed at the ninth edition: the power half is computed and logged (`DISCREPANCIES.md`, `b63d8ce`), prose-only |
+| [WR-51](#wr-51) | MAJOR | design | `[S17]` holds weight decay equal across the R4 arms, and that one choice is measured elsewhere to invert the AR-vs-diffusion verdict | **OPEN** — narrowed twice: the power half is now pre-registered in `[S17.thresholds]` (`0110451`); the per-arm regularisation and `n_seeds_min` are not |
 | [WR-52](#wr-52) | MAJOR | S9 | `make report-S9` is refused before pytest starts — the recipe passes no `--gaps` and `reports/gaps/S9.json` exists | **CLOSED** (`d672d4b` — both M3 targets pass `GAPS=reports/gaps/S9.json`; S9 emitted `5e8ff0e1f2342d8b`) |
 | [WR-53](#wr-53) | MAJOR | S9→S16/S18 | P4's re-pin was ordered for `[S16]`/`[S18]` too and landed only in `[S9]`: `epochs_per_day = 111.8` stands against a measured 41.9 | **CLOSED** (both blocks re-pinned with DEVIATIONs; §5.4/§8/§10/§11, the plan tree and `CLAUDE.md` follow; `_p4` companion rows in `MEASURED` keep every `[m]`) |
 | [WR-54](#wr-54) | MINOR | S9 | the DEVIATION block calls `pilot_peak_vram_gb_max = 24.141` "a bound the card cannot reach"; under its own unit the card is 25.281 GB | **CLOSED** (parenthetical restated against the measured 25.281 GB in `[S9]`, and `[S16]` states the same in its own block) |
-| [WR-55](#wr-55) | MINOR | S9 | the P4 entry criterion "re-measure fertility and `<unk>` over corpus_v2" is in two plan documents and nowhere else | **OPEN** |
+| [WR-55](#wr-55) | MINOR | S9 | the P4 entry criterion "re-measure fertility and `<unk>` over corpus_v2" is in two plan documents and nowhere else | **CLOSED** (`0110451`) |
 | [WR-56](#wr-56) | MINOR | process | WR-46's guard is scoped to the assemble artifact; six new stages ship measurement passes it cannot see | **CLOSED** (2026-08-04) — the rule extracted to `unnamed_failing_rows()`, walked over every `$data_root/data/*/measurements.json` by `test_measure_ledger_coverage.py`; 12 pass on node1's 13 artifacts |
 | [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
 | [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **CLOSED** (2026-08-03) — three mechanisms repaired in two modules, both rows re-measured together at 1.000000, identity enforced in `scoreboard.py verify` |
@@ -181,6 +254,13 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-60](#wr-60) | MAJOR | S16 | `configs/pilot40m.toml` runs at **half** §8.2's specified pilot peak LR, and no file in the repo records the deviation | **OPEN** — disclosed at the config site 2026-08-04; the value is deliberately unchanged |
 | [WR-61](#wr-61) | MAJOR | S18 | `configs/main150m.toml` shipped `micro_batch = 16`, which OOMs on node1 and contradicts its own gate; three other documents said 8 | **CLOSED** (2026-08-04) — moved to 8 × 8, effective batch unchanged at 64 |
 | [WR-62](#wr-62) | MAJOR | process | the `gpu24` tier has no idle guard, so a report emitted while anything else holds the card carries contaminated rows and spurious failures — observed, 3 tests | **OPEN** |
+| [WR-63](#wr-63) | MAJOR | S9 | `make s9-measure` passes neither perf flag, so the documented re-derivation of the four re-pinned rows returns 341.9 ms against a committed 226.1 — and the `[m]` source strings never name the configuration | **CLOSED** — `PERF ?= --compile-model --flex-cross-attention`, `_perf_provenance()` in every throughput row, both pinned by tests |
+| [WR-64](#wr-64) | MAJOR | S9 | `impl_must_pass_s9_invariance` is not discharged: the committed invariance rows are byte-identical to the pre-flip report, and the headroom on the row carrying S9's stop clause is smaller than the measured flex-vs-dense difference | **OPEN** — instrument built and the figure **confirmed to move** under compile; one `gpu24` command from discharged |
+| [WR-65](#wr-65) | MAJOR | S9→S11 | `impl_must_pass_s11_resume` is not discharged and cannot be: `resume_bitwise`'s loop script calls `build(tier)` and `s11-gate` has no perf flag — the instrument gap the same commit fixed for `throughput()` | **OPEN** — instrument built; **bitwise resume holds under `torch.compile`** (0/287, CPU). The flex half needs CUDA |
+| [WR-66](#wr-66) | MAJOR | S16 | GAP-M5-006's pre-registered trigger fired — both `gpu24` tests ran, micro-16 measured 10.485 GB — and the row its own block promised to tighten, the ledger state and two plan documents all stand unmoved | **OPEN** — row tightened to **11.533** and the P8 documents follow; the S12 ledger half needs node1 |
+| [WR-67](#wr-67) | MINOR | docs | the adopted-stack re-pin reached `gates.toml` and `CLAUDE.md` only; the whitepaper, the plan tree, two live `do_not_proceed_if` strings and `[S17]`'s seed-cost argument still quote the superseded calendars | **CLOSED** (propagation pass) — the durable half, a check of plan prose against `gates.toml` thresholds, is [WR-69](#wr-69) |
+| [WR-68](#wr-68) | MINOR | process | the PRE-REGISTRATION CHANGES table says "every gate that has moved" and omits the eight keys the three DEVIATION blocks moved — WR-19's defect, recurring | **CLOSED** (rows 11–13 added, with the `dev` column named as the second register) |
+| [WR-69](#wr-69) | MINOR | process | nothing compares plan prose against `config/gates.toml` thresholds — WR-50's guard reads committed reports only, and by its own statement cannot see a ± tolerance or a figure narrated in words | **CLOSED** — `test_a_gate_threshold_the_plan_restates_matches_config_gates_toml`, perturbation-tested on all three shapes after its first draft was found vacuous |
 
 ---
 
@@ -3428,7 +3508,23 @@ restates matches the committed report or artifact row it cites. Cheapest first c
 ---
 
 ### WR-51
-**The R4 gate holds weight decay equal across arms, and that single choice is measured elsewhere to invert the AR-vs-diffusion verdict — the gate as pre-registered cannot return an interpretable answer.** · MAJOR · design · **OPEN**
+**The R4 gate holds weight decay equal across arms, and that single choice is measured elsewhere to invert the AR-vs-diffusion verdict — the gate as pre-registered cannot return an interpretable answer.** · MAJOR · design · **OPEN** — narrowed at the tenth edition: the power half landed at `0110451`
+
+> **Narrowed 2026-08-04.** The `Close by` below names a *"cheapest first cut that closes nothing but
+> surfaces everything: a report-only `gate.mde_pp` row"*, and that cut has landed —
+> `config/gates.toml:2030-2036` carries `gate_mde_pp_report_only = true` with
+> `gate_mde_pp_alpha = 0.01` (the same alpha as `mcnemar_p_max`, so the two describe one test),
+> `gate_mde_pp_power = 0.80`, and two report-only companions (`gate_discordant_frac_report_only`,
+> `gate_pass1_ci_report_only`) so the MDE is readable rather than a bare number. The block states the
+> mechanism this finding turns on — McNemar's power lives entirely in the discordant cell, so the
+> better §9 matches the arms the less power the test has — and pins it with no measurement of either
+> arm in hand, which is what makes it a pre-registration.
+> **What has not moved, and is why this stays OPEN:** `[S17]` still holds one shared `wd` across the
+> two arms with no per-arm regularisation or epoch-count selection, and `n_seeds_min` is explicitly
+> *"NOT PINNED HERE, DELIBERATELY"* (`:2038`) because two pre-registration documents disagree (2 per
+> arm in `doc/techreport/sections/07-gaps.tex` F-3, ≥3 in `plan/P8-gate/caveats.md`) at a real
+> per-seed cost. Declining to settle a maintainer's budget question by typing is the right call; the
+> finding stands because the arms are still not separately tuned and the run is still one seed each.
 
 `config/gates.toml` `[S17]` pre-registers a paired comparison at `pass1_gap_pp_min = 2.0` and
 `n_theorems_min = 1000`, and `plan/P8-gate/gates.md` states the project's own standard for it:
@@ -3717,7 +3813,19 @@ it.
 ---
 
 ### WR-55
-**The P4 entry criterion "re-measure tokenizer fertility and `<unk>` over the real `corpus_v2` premise surface" is stated in two plan documents and executed nowhere.** · MINOR · S9 · **OPEN**
+**The P4 entry criterion "re-measure tokenizer fertility and `<unk>` over the real `corpus_v2` premise surface" is stated in two plan documents and executed nowhere.** · MINOR · S9 · **CLOSED** (`0110451`)
+
+> **Closed 2026-08-04 by the tenth edition, on the second branch of the `Close by` below.** Both
+> documents now strike the criterion through and record that it was *discharged, not met* —
+> `plan/P4-model/objective.md:41-65` and `plan/P2-tokenizer/objective.md:91-98`. The `<unk>` half is
+> answered exactly and on the real surface: **0 in 21,240,825 tokens** over `corpus_v2`'s own
+> `premise`/`proof`/`target` arrays, and structurally so, because `NamePool.build` rejects a
+> candidate name over `max_name_tokens`. The fertility half is recorded as subsumed by `[S8b]`'s
+> `lp_ladder`, which measured the quantity fertility would have been a proxy for, on the mixed
+> population, against a rule pre-registered before the numbers existed. And the residue is named
+> rather than implied: no chars/token figure exists for the rendered-premise distribution, so S4's
+> **3.8206** describes source text only and must not be quoted as if it described corpus_v2. That
+> last sentence is what makes this a close rather than a quiet drop.
 
 `plan/P4-model/objective.md:41`, under **Entry criterion — re-pin §5.4 at the `Lp` S8b resolved**:
 
@@ -4381,12 +4489,35 @@ lands inside it and is committed as an `[m]` throughput row with nothing to dist
 first is noisy; the second is silent, and it is the one that would put a wrong number in
 `gates.toml`.
 
+> **Independently corroborated and the `Verify` block replaced, tenth edition 2026-08-04.** The
+> published command contained a `<this commit>` placeholder and two greps against `reports/_raw/`,
+> which `.gitignore:53` excludes from the repo entirely — so the block could not execute anywhere,
+> and on the laptop it could not execute at all. It is replaced below with what this audit ran.
+> node1's session record confirms the story exactly and adds one detail the finding did not have:
+> the contended session `2026-08-04T140108Z` is the one with **`git_dirty: False`**, i.e. the emitting
+> run on a clean tree, and it is the only session of the five that failed those three tests. Two later
+> sessions at the same `git_sha` returned `1970 passed · 0 failed`. The "3 failures on a contended
+> card, 0 on an idle one, same code" claim is a fact about the record, not a reconstruction.
+> **And `reports/_raw/` being untracked is itself worth one sentence**: it is the only record of a red
+> that was later fixed, it is host-local, and several `Close by` clauses in this file cite `_raw`
+> paths as closing evidence. Those citations are checkable only on the host that produced them.
+
 **Verify:**
 ```bash
-# the contaminated emission and the clean one, same tree:
-git show <this commit>:reports/S9-M3-model.json | python3 -c "import json,sys;print(json.load(sys.stdin)['evidence_id'])"
-grep -c '"outcome": "failed"' reports/_raw/2026-08-04T140108Z-node1.json   # the contended session
-grep -c '"outcome": "failed"' reports/_raw/2026-08-04T141247Z-node1.json   # the idle one
+git show 631452d:reports/S9-M3-model.json | python -c "import json,sys;print(json.load(sys.stdin)['evidence_id'])"
+ssh node1 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate scmd && cd ~/LeanDLLM && python -c "
+import json,glob,collections
+for f in sorted(glob.glob(\"reports/_raw/2026-08-04T14*-node1.json\")):
+    d=json.load(open(f)); c=collections.Counter(r[\"outcome\"] for r in d[\"results\"])
+    print(f.split(\"/\")[-1], d[\"git_sha\"][:8], \"dirty\", d[\"git_dirty\"], \"exit\", d[\"exitstatus\"], dict(c))"'
+```
+```
+b14d2d537e3fab72
+2026-08-04T140021Z-node1.json d788b62a dirty True  exit 1 {'passed': 1968, 'skipped': 1, 'failed': 2}
+2026-08-04T140108Z-node1.json d788b62a dirty False exit 1 {'passed': 1967, 'skipped': 1, 'failed': 3}
+2026-08-04T140636Z-node1.json d788b62a dirty True  exit 5 {}
+2026-08-04T140643Z-node1.json d788b62a dirty True  exit 0 {'passed': 1970, 'skipped': 1}
+2026-08-04T141247Z-node1.json d788b62a dirty True  exit 0 {'passed': 1970, 'skipped': 1}
 ```
 
 **Close by:** `conftest`'s `gpu`/`gpu24` probe refusing to select the tier when
@@ -4398,6 +4529,552 @@ dependency already is; a card someone else is using is a missing dependency. Rec
 foreign-process list in the report's attestation, beside the host and the GPU name, would make the
 condition checkable after the fact as well as before — which is what makes it evidence rather than a
 habit.
+
+---
+
+### WR-63
+**`make s9-measure` passes neither perf flag, so the documented re-derivation of the four re-pinned rows returns the unoptimised path — and the four `[m]` source strings never name the configuration they were taken under.** · MAJOR · S9 · **CLOSED** (2026-08-04)
+
+> **Both halves closed, and both are structural rather than remembered.** The recipe defaults to the
+> path the run configs ship — `PERF ?= --compile-model --flex-cross-attention`, with `make
+> s9-measure PERF=` kept as the deliberate override, because probing the bare path is exactly how
+> the "landed inert" comparison was taken. And `_perf_provenance()` (`scmd/model/cli.py`) puts the
+> configuration **into every `*_step_ms` and `*_peak_vram_gb` row**, in all three states: `ADOPTED
+> STACK`, `PARTIAL … no run config ships this pair`, or `UNOPTIMISED path — both [perf] switches
+> OFF … NOT what configs/{pilot40m,main150m}.toml run`. Naming the off state too is the half that
+> matters: a row silent when the flags are off makes the silence ambiguous the next time someone
+> forgets to pass them.
+> `test_the_s9_measurement_recipe_takes_the_path_the_run_configs_ship` pins the recipe and
+> `test_a_throughput_row_names_the_perf_configuration_it_was_taken_under` pins all three strings.
+> **The committed report keeps its old source strings until S9 is next emitted from node1** — which
+> is correct, not residual: `verify` re-renders the `.md` from the `.json`, so a report is a record
+> of what a pass said at the time, and the next emit is where the new provenance lands.
+
+`CLAUDE.md`'s working rules: *"Reports are generated, never written"*, and every measurement in this
+project is built to be re-derivable — `plan/plan.md`'s authority table makes `reports/*.json` the
+authority for an `[m]` figure precisely because the number can be produced again. `Makefile`'s own
+comment on the S9 target says *"Run `make s9-measure` first"*, so that recipe is the published path
+to the four rows.
+
+Observed. `Makefile:242-243` is `s9-measure: $(PY) -m scmd.model.cli s9-gate` — no arguments.
+`scmd/model/cli.py:718-723` adds `--compile-model` and `--flex-cross-attention` as
+`action="store_true"`, i.e. **default False**, and `_built_for_throughput` (`:659-684`) reads them
+only from `args`; it consults no config. So `make s9-measure` on node1 today times the bare model and
+returns ≈341.9 / 221.9 ms, against the committed `model.pilot_step_ms = 226.05` and
+`model.main_step_ms = 161.80`. The committed rows were produced by a hand-typed invocation carrying
+both flags, and nothing in the repo records the invocation.
+
+The second half is the one a reader hits first. The four `source` strings in
+`reports/S9-M3-model.json` narrate the **previous** re-pin and not this one — *"forward + backward +
+fused AdamW at batch 32 … Pin re-taken at Lp = 80 (5248 encoder positions) … against the skeleton's
+135.7 ms at Lp = 32"* — and the words `compile`, `flex` and `BlockMask` occur in **none of the four**.
+A reader of `reports/S9-M3-model.md` therefore sees a 226 ms figure with no indication that it is
+unreachable under the defaults in `configs/base.toml`, and `verify` cannot help: it re-derives the
+report from its own JSON, not the JSON from the machine.
+
+Why it matters: this is the third instance in one commit series of *"a threshold moved and one of its
+readers did not follow"* — the commit message names two (the CLI's blindness to `[perf]`, and
+`test_step_time_and_peak_vram_at_the_re_pinned_Lp` calling `throughput(build(tier))`). The recipe is
+the third reader and it was not moved, so the evidence chain for R4's whole calendar now rests on a
+number that the project's own re-derivation instruction does not reproduce. It is WR-21's class
+(*"the documented re-derivation reads the superseded artifact"*), which is why it is filed MAJOR
+rather than as a record defect: closing it changes the recipe, not the prose.
+
+**Verify:**
+```bash
+sed -n '242,243p' Makefile
+grep -n 'add_argument("--compile-model"' scmd/model/cli.py
+python -c "import json;d=json.load(open('reports/S9-M3-model.json'));print(sum('compile' in m['source'] or 'flex' in m['source'] or 'BlockMask' in m['source'] for m in d['measurements'] if m['key'].endswith(('_step_ms','_peak_vram_gb'))))"
+```
+```
+s9-measure: ## S9: invariance, params, R9 init, and (node1) ms/step + peak VRAM
+	$(PY) -m scmd.model.cli s9-gate
+718:    p.add_argument("--compile-model", action="store_true",
+0
+```
+
+**Close by:** `s9-measure` passing the two flags (or reading them from
+`configs/pilot40m.toml`/`main150m.toml`, which is the stronger form — the recipe would then follow the
+configs automatically the next time a switch moves), **and** the four `source` strings naming the
+perf configuration the row was taken under, so an `[m]` figure carries its own provenance the way
+`[node1]` and the batch size already do. A test that asserts a `*_step_ms` row's source mentions the
+switches whenever `[perf]` is non-default would make it structural rather than remembered.
+
+---
+
+### WR-64
+**`impl_must_pass_s9_invariance = true` is not discharged: the committed invariance rows are byte-identical to the pre-flip report, so the suite ran on the unoptimised path — and the headroom on the row carrying S9's `do_not_proceed_if` is smaller than the measured flex-vs-dense difference.** · MAJOR · S9 · **OPEN** — instrument built 2026-08-04; the measurement is one `gpu24` command away
+
+> **The instrument exists now, and building it produced the finding's own confirmation.**
+> `invariance_over_seeds` takes `compile_model` / `flex_cross_attention` / `compile_mode`, `s9-gate`
+> passes them from the same flags the throughput pass reads, and the pairing rule (`flex` requires
+> `compile`) is enforced here as it is in `RunSpec.check` and `_built_for_throughput` — a third
+> caller that silently allowed the pair would measure a path nothing runs and call it adopted.
+> **The figure moves.** At the `perm` tier on CPU: `rel_err` **6.668e-07** bare against **4.584e-07**
+> compiled **[m]**. Both are float noise at that width, and that is not the claim — the claim is that
+> this measurement is *not invariant to the switches*, which is precisely why byte-identical rows
+> across the flip were evidence the suite ran on the old path, and why the pilot/main figures have to
+> be re-taken rather than assumed to carry over.
+> **What remains is one command on node1:** `make s9-measure` (which now defaults to the adopted
+> stack) re-takes all six invariance rows. If `main_perm_rel_err_fp32` clears 1e-5 with its 4.93e-07
+> of headroom, the condition is discharged with evidence; if it does not, the project learns that
+> before R4 rather than during it. Either way the new figures go **beside** the committed ones.
+
+`config/gates.toml:1641`, pre-registered at `786dba1` before the code existed:
+
+> `impl_must_pass_s9_invariance = true   # the WHOLE suite under the new path, not a subset`
+
+and `:1613-1616` states what the rule buys: *"this rule selects on EQUIVALENCE AND SPEED … A variant
+either computes the same function to `perm_rel_err_fp32_max` and passes S9's whole invariance suite,
+or it is not adopted."* `[S9].do_not_proceed_if` names `perm_rel_err_fp32_max` explicitly.
+
+Observed. Diffing the committed S9 report against the one `d788b62` replaced, **only the four
+throughput/VRAM rows moved**. All six invariance rows — `perm_rel_err_fp64`, `perm_rel_err_fp32`,
+`bf16_argmax_agree` and their `main_` siblings — plus `pad_slot_rel_err`, `r9_init_ptr_mass` and
+`k_axis_params` are identical to sixteen significant figures. That is not a coincidence to be
+explained: `test_flex_cross_attention_changes_no_value_the_model_computes` measures the flex-vs-dense
+difference at **1.276e-06**, i.e. non-zero, so identical worst-case-over-200-permutations figures are
+positive evidence the two passes ran the same kernels. The mechanism is in `cmd_s9_gate`:
+`detail["throughput"]` is built with `_built_for_throughput(t, args)` and therefore honours the
+flags, while `detail["invariance"]` calls `invariance_over_seeds(tier, …)`, which builds internally
+with `build(tier)` and takes no perf argument at all (`scmd/model/cli.py:768-772`, `:591-603`). The
+`gpu`-tier test that asserts the bound does the same (`tests/unit/test_model_scmd.py:362-366`).
+
+Why it matters, and why this is not pedantry about a boolean. `model.main_perm_rel_err_fp32` is
+**9.507264e-06** against a bar of **1e-5** — headroom **4.93e-7** — and the file already carries
+GAP-M3-002 saying this row *"no longer has the ~20x margin it was pre-registered with, and how close
+it sits depends on the CARD"* (the laptop measures 1.081e-5, outside). The flex-vs-dense fp32
+difference measured at the real cross-attention shape is **1.276e-06**, which is **2.6× that
+headroom**. So the untaken measurement is not a formality: re-running the invariance suite under the
+adopted path is the one experiment that could move a row named in S9's stop clause, and it is exactly
+the experiment the adoption rule pre-registered and the flip commit did not run. The rule's own logic
+requires it — the whole argument for adopting on equivalence is that the equivalence was checked
+where it matters.
+
+Filed MAJOR under *"a criterion unmeasurable or silently downgraded"*, not BLOCKER: nothing has
+fired, and the honest statement is that the answer is unknown rather than bad.
+
+**Verify:**
+```bash
+git show d788b62:reports/S9-M3-model.json | python -c "
+import json,sys
+p={m['key']:m['measured'] for m in json.load(sys.stdin)['measurements']}
+c={m['key']:m['measured'] for m in json.load(open('reports/S9-M3-model.json'))['measurements']}
+print('changed:', sorted(k for k in c if p.get(k)!=c[k]))
+print('main fp32', c['model.main_perm_rel_err_fp32'], 'headroom', 1e-5-c['model.main_perm_rel_err_fp32'])"
+grep -n 'detail\["invariance"\]' -A 3 scmd/model/cli.py
+```
+```
+changed: ['model.main_peak_vram_gb', 'model.main_step_ms', 'model.pilot_peak_vram_gb', 'model.pilot_step_ms']
+main fp32 9.507264312863645e-06 headroom 4.927356871363561e-07
+768:    detail["invariance"] = {
+769-        tier: {dt: invariance_over_seeds(tier, dtype=dt, perms=args.perms, device=device,
+770-                                         seeds=_seeds(args.seeds), chunk=args.chunk)
+771-               for dt in args.dtypes.split(",")}
+```
+
+**Close by:** `invariance_over_seeds` taking the same two switches `_built_for_throughput` takes, and
+`s9-gate` running the invariance pass under the adopted stack — then either the rows are unchanged
+and `impl_must_pass_s9_invariance` is discharged with evidence, or `main_perm_rel_err_fp32` moves and
+the project learns that before R4 rather than during it. Both invariance rows should be reported
+under both paths if they differ, since `[m]` figures are added rather than edited. If the maintainer
+decides the property transfers from the CPU `small`-tier equivalence test, that reasoning belongs in
+`[S9.thresholds]` beside the row, which would also close this.
+
+---
+
+### WR-65
+**`impl_must_pass_s11_resume = true` is not discharged and cannot be by the instrument that produces the row: `resume_bitwise`'s loop script builds the bare model and `s11-gate` has no perf flag.** · MAJOR · S9→S11 · **OPEN** — instrument built 2026-08-04, and the compile half **passes**
+
+> **"cannot be" is repaired, and the first half of the answer is in.** `_LOOP_SCRIPT` takes
+> `--compile-model` / `--flex-cross-attention`, `resume_bitwise()` forwards them to all three child
+> processes and records them in its result, `s11-gate` exposes both (off by default, so the committed
+> row is still reproduced by an invocation that passes nothing), and `_resume_perf()` puts the
+> program the guarantee is *about* into the row's own source string.
+> **Measured on this host: bitwise resume holds under `torch.compile`** — 40 steps against 20 +
+> checkpoint + a new interpreter + 20, **0 of 287 tensors differing** under `torch.equal`, at the
+> `perm` tier on CPU **[m]**. That is the half of the rule's stated risk ("fusion changes reduction
+> order") that a laptop can answer, and it answers it in the good direction.
+> **What remains needs CUDA:** `flex_attention` refuses a non-CUDA device by design, so the flex half
+> and the shipped tiers are a node1 run — `make s11-measure` with both flags, recorded as
+> `train.resume_bitwise_adopted` beside the existing row rather than over it.
+
+`config/gates.toml:1642-1646`, pre-registered at `786dba1`, and it names its own risk:
+
+> `impl_must_pass_s11_resume = true  # fusion changes reduction order, so bitwise resume is not implied`
+> `                                  # by equivalence and must be re-demonstrated.`
+
+Observed. `train.resume_bitwise` is produced by `scmd/train/cli.py`'s `resume_bitwise()`, which writes
+`_LOOP_SCRIPT` to a temp file and runs it in three subprocesses. That script's model line is
+`model = build(args.tier).to(args.device)` (`scmd/train/cli.py:181`) — no `use_flex_cross_attention`,
+no `compile_model` — and the strings `compile` and `flex` occur **zero** times in the whole module,
+so `s11-gate` has no flag to pass even if a caller wanted to. The committed row confirms what was
+measured: `reports/S11-M5-training.md:44` reads *"40 steps straight against 20 + checkpoint + A NEW
+INTERPRETER + 20, **on cpu** [node1]"*, at the `perm` tier, on the bare model. The two in-suite
+resume tests (`tests/unit/test_train_loop.py`, CPU and CUDA) write the same `_LOOP_SCRIPT` and
+inherit the same blindness.
+
+Why it matters. This is the *identical* instrument gap `d788b62` diagnosed and fixed one module along,
+and wrote up at length: *"`throughput()` takes a MODEL and never read `[perf]` … A measurement pass
+that cannot express a change can never pin it."* `train.resume_bitwise` takes a tier string and never
+reads `[perf]` either. The consequence is sharper here than for throughput, because the guarantee is
+**bitwise** and `torch.equal` rather than `allclose` — the row's own source string says *"a resume
+that is merely CLOSE diverges over the remaining 300,000 steps"* — and both switches are now ON in
+`configs/pilot40m.toml` and `configs/main150m.toml`, i.e. in every run the guarantee is for. The rule
+also leans on this row to forbid `max-autotune` (*"a cold Inductor cache after a restart can choose
+differently"*); that argument is only as good as a demonstration that the *default* mode does not.
+
+Filed MAJOR rather than MINOR by remedy: closing it changes the measurement pass, not the record.
+
+**Verify:**
+```bash
+grep -n "model = build(args.tier)" scmd/train/cli.py
+grep -c "compile\|flex" scmd/train/cli.py
+grep -o "on cpu \[node1\]" reports/S11-M5-training.md | head -1
+```
+```
+181:model = build(args.tier).to(args.device)
+0
+on cpu [node1]
+```
+
+**Close by:** `_LOOP_SCRIPT` taking `--compile-model` / `--flex-cross-attention`, `s11-gate` carrying
+the same two flags `scmd.model.cli` now has, and one `gpu24` run of `make s11-measure` with both ON
+recorded beside the existing row — `train.resume_bitwise_adopted`, added rather than overwritten, so
+the bare-path guarantee stays on the board. If the resume is **not** bitwise under `compile`, that is
+a finding P5 needs before a 4.52-day run, and `[S11].do_not_proceed_if` already says what to do with
+it (*"a GPU degradation … recorded as a named gap"*).
+
+---
+
+### WR-66
+**GAP-M5-006's pre-registered trigger fired — its two `gpu24` tests ran and passed, and micro-16 was measured at 10.485 GB — and the row its own block promised the running commit would tighten, the ledger state, and two plan documents all stand unmoved.** · MAJOR · S16 · **OPEN** — the row moved 2026-08-04; the ledger half needs node1
+
+> **Two of the three loci are closed.** `[S16].peak_vram_gb_max` is **11.533** (micro-16 measured
+> 10.484909568 + 10%, the same rule every other VRAM pin here uses), disclosed as a third DEVIATION
+> block that states plainly it is a *discharge of a pre-registered instruction* rather than a
+> post-measurement move, and `test_gate_thresholds_reference_the_measured_values` now derives it from
+> `model.pilot_micro16_peak_vram_gb_adopted` while separately asserting the superseded micro-32 cap
+> still re-derives from its own un-edited measurement. `plan/P8-gate/{gates,caveats,objective}.md`
+> follow, including GAP-M5-006's own answered decision rule (*"if it exceeds ~180 ms the halving is
+> not free"* — measured 115.806 ms, so it is free at 2.6% per example). `epochs_per_day` was
+> **deliberately not moved**: 63.57 is `[d]` from micro-32, the shipped micro-16 split measures 61.90,
+> that is inside ±15%, and nothing pre-registered moving it — the difference between the two rows is
+> exactly that one was ordered in advance and the other was not.
+> **What keeps this OPEN:** `reports/gaps/S12.json` still reads `state = "open-not-yet-under-test"`
+> with a `fix` calling the two tests *"written … and unrun"*. The ledger is coupled to the committed
+> S12 report by `test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`, and the
+> render-only sync that test's docstring describes **is not implemented as a command** — `scoreboard.py`
+> offers `emit`, `supersede`, `verify`, `index`, `trailer`, `trailer-check` and nothing else. So the
+> ledger moves when S12 is re-emitted from node1, and not before.
+
+`config/gates.toml:1930-1933`, in `[S16.thresholds]`'s first DEVIATION block:
+
+> *"So: the hard bound is the only `[m]` this project has (micro 32), and the micro-16 projection is
+> carried beside it as report-only **until it is measured**. GAP-M5-006 is `open-not-yet-under-test`
+> and its two `gpu24` tests are written and unrun; **the commit that runs them is the commit that
+> tightens this row.**"*
+
+Observed, and the trigger fired on all three of its clauses. (1) Both named tests —
+`test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder` and
+`test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band` — **ran in the `gpu24` tier and
+passed** in the session that emitted the committed S9 report. (2) The measurement exists:
+`config/gates.toml:1947-1949` now carries `pilot_micro16_peak_vram_gb_measured = 10.485` with
+*"Step 115.806 ms, 61.90 epochs/day"*, and the block three lines above says so — *"is now MEASURED and
+the projection was 1.20x high"*. (3) The row was **not** tightened: `peak_vram_gb_max = 22.318`
+(`:1958`) is still the micro-32 bound + 10%, against a run that `configs/pilot40m.toml` launches at
+`micro_batch = 16` and that has now been measured to peak at 10.485 GB. Under the block's own +10%
+rule the micro-16 bound is **11.53**, so the shipped gate sits **2.13×** above anything the run it
+gates can produce. `reports/gaps/S12.json`'s GAP-M5-006 still reads `state:
+"open-not-yet-under-test"` and its `fix` still says the two tests *"are written, marked `gpu24`, and
+unrun"*; `plan/P8-gate/gates.md:18` and `plan/P8-gate/caveats.md:116-120` restate the same.
+
+The ledger's own decision rule is also answered and unrecorded: *"if it exceeds ~180 ms the halving is
+not free and the split is a real trade rather than a free win"* — measured **115.806 ms**, so by
+GAP-M5-006's own criterion the halving is free, and `gates.toml` independently prices it at 2.6% per
+example. Nothing says so where the gap is read.
+
+A second locus, same subject and worth fixing in the same commit: `[S9]`'s new DEVIATION block says
+*"Each tier is timed at the micro-batch its OWN config ships and the previous pin used"* (`:1589`).
+That is true of main (config 8, timed 8) and **false of the pilot** — `configs/pilot40m.toml` ships
+`micro_batch = 16` and the row is timed at 32. Both `scmd/model/cli.py:687-690` and
+`tests/unit/test_model_scmd.py:460-462` state the exception honestly (*"except that the pilot's
+`[S9]`/`[S16]` rows were taken at the ladder's 32 and derive from 32"*); only the DEVIATION block
+generalises. Given WR-61 was *"the config said 16 and four documents said 8"*, a sentence in
+`gates.toml` asserting config-agreement that does not hold for one of two tiers is worth one edit.
+
+Why it matters: `[S16]` is the cheap gate that protects a 3.15-day pilot pair, and its VRAM row cannot
+fire for the configuration it gates. Tightening it is **discharging a pre-registration**, not the
+post-measurement move WR-20 refuses — the block wrote the instruction down before the number existed,
+which is the entire distinction.
+
+**Verify:**
+```bash
+python -c "
+import json
+g=[x for x in json.load(open('reports/gaps/S12.json')) if x['id']=='GAP-M5-006'][0]
+print('state:', g['state']); print('says unrun:', 'and unrun' in g['fix'])"
+grep -n "pilot_micro16_peak_vram_gb_measured\|^peak_vram_gb_max" config/gates.toml
+ssh node1 'source ~/miniconda3/etc/profile.d/conda.sh && conda activate scmd && cd ~/LeanDLLM && python -c "
+import json
+d=json.load(open(\"reports/_raw/2026-08-04T141247Z-node1.json\"))
+print([(r[\"outcome\"],r[\"tier\"]) for r in d[\"results\"] if \"micro_16_fits_the_card\" in r[\"nodeid\"] or \"measured_mfu\" in r[\"nodeid\"]])"'
+```
+```
+state: open-not-yet-under-test
+says unrun: True
+1947:pilot_micro16_peak_vram_gb_measured = 10.485    # report-only [m] node1 2026-08-04, adopted stack.
+1958:peak_vram_gb_max = 22.318         # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
+2108:peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
+```
+(the `ssh` line returns `[('passed', 'gpu24'), ('passed', 'gpu24')]`)
+
+**Close by:** `[S16].peak_vram_gb_max` moved to the micro-16 measurement under the same +10% rule
+(11.53), with the micro-32 bound kept visible in the block as every other re-pin here does;
+GAP-M5-006 moved off `open-not-yet-under-test` with its 180 ms question answered at 115.806, which
+needs an S12 re-emission because the ledger is coupled to the report by test; `plan/P8-gate/`'s two
+documents following; and `[S9]`'s "its OWN config ships" sentence carrying the pilot exception the
+code already states.
+
+---
+
+### WR-67
+**The adopted-stack re-pin reached `config/gates.toml` and `CLAUDE.md` and stopped: the whitepaper, the plan tree's exit criteria, two live `do_not_proceed_if` strings and `[S17]`'s seed-cost argument still quote the superseded calendars.** · MINOR · docs · **CLOSED** (propagation pass, 2026-08-04)
+
+> **Closed by propagating the re-pin, in the shape the project's own rule requires: additions, never
+> edits.** `whitepaper.md` §5.4 gains a **third** table — the adopted stack at each tier's own
+> micro-batch, plus the micro-16 row — beside the `Lp = 32` and P4 tables, both untouched; §5.2's
+> geometry paragraph, §8.1's micro-batch table, §8.1's smoke-cost paragraph, §10's R4 gate paragraph
+> and §11's phase table all restate against it, with each superseded figure struck through rather
+> than removed (`~~2 × 57.2 h = 4.77 days~~ → 2 × 37.8 h = 3.15 days`). The plan tree follows in
+> eight documents — `P8-gate/{objective,gates,caveats}.md`, `P9-main/{objective,gates,caveats,
+> grounding}.md`, `P5-train/grounding.md`, `P0-harness/grounding.md`, `P4-model/gates.md`,
+> `P3-dataset/objective.md` and `plan.md`'s P8 row. Inside `gates.toml`: `[S16]`'s and `[S18]`'s
+> `do_not_proceed_if` strings now say 1.57 and 4.52 days, `[S17]`'s seed-pair cost is re-priced
+> 4.8 → **3.15 days**, `[S9]`'s second DEVIATION block states the calendar consequence so
+> consequence 3 of the block above it is not read as current, and the 62.58/21.81 paragraph is
+> **labelled as the monkeypatch forecast it was** rather than corrected — a pre-registration is
+> worth more with its prediction left visible beside the outcome.
+> **What is deliberately not closed here is the durable half.** This is the third occurrence of the
+> class, and a propagation pass does not stop a fourth. [WR-69](#wr-69) carries the check.
+
+`plan/plan.md`'s rule for the tree, quoted in `tests/unit/test_plan_tree.py:213`: every restated
+number *"is a **snapshot**: if it disagrees with the authority, the authority wins and the document
+is stale — fix it in the same commit."* `d788b62`'s own `Acceptance:` line says *"every moved
+threshold disclosed old-and-new"*.
+
+Observed. `d788b62` touched 16 files and neither `whitepaper.md` nor anything under `plan/` is among
+them. So:
+
+* **`whitepaper.md` §5.4's table** (`:795-796`) is still the P4 row — 341.593 / 221.848 ms, 42.0 /
+  16.2 epochs/day, **2.38 / 6.19 days** — with no adopted-stack row beside it. The project's rule is
+  that a superseded `[m]` gains a new row rather than an edit, so the fix is an addition, not a
+  correction. The same figures propagate to `:698`, `:1494`, `:1509`, `:1519`, `:1647` and the P2/P4
+  cost table at `:1663-1665` (*"2 × 57.2 h = 4.77 days"*, now 3.15; *"6.19 days"*, now 4.52).
+* **The plan tree's exit criteria**, which are what a phase executor reads:
+  `plan/P8-gate/objective.md:21` still states **"42.0 epochs/day ± 15%"** and
+  `plan/P9-main/objective.md:18` **"16.2 epochs/day ± 10%"**, against `gates.toml`'s 63.57 and 22.13.
+  Neither `225.533`, `161.995`, `63.57` nor `22.13` occurs anywhere in `plan/`.
+* **Two live `do_not_proceed_if` strings inside `gates.toml` itself**, which the reports emit
+  verbatim: `[S16]`'s *"fix it before spending 2.4 DAYS on the pilot … is now 2.38 days"* (`:1877`)
+  and `[S18]`'s *"this is the 6.2-day spend"* (`:2055`). Both are now 1.57 and 4.52.
+* **`[S17]`'s seed-count argument** (`:2041`), written 2026-08-04 at `0110451` and correct when
+  written: *"at ~4.8 days per extra seed pair the difference is real money."* A seed pair is now 3.15
+  days. This one is load-bearing — it is the cost side of a decision the block explicitly leaves to
+  the maintainer.
+* **A prediction left reading as a result.** `[S9]`'s pre-registration paragraph (`:1669-1671`, from
+  `786dba1`) says *"the adopted stack takes [S16] 42.0 -> 62.58 … and [S18] 16.2 -> 21.81"*. Those
+  were derived from the monkeypatch's 229.1 / 164.3 ms; the realised values are 63.57 and 22.13, in
+  the same file, and the paragraph now sits *below* the "SATISFIED 2026-08-04" note that quotes
+  225.533. Nothing marks it as a forecast.
+
+Why it matters: this is [WR-53](#wr-53)'s class for the third time — a re-pin landing in `gates.toml`
+and not in the documents that restate it — and the guard built for exactly this at `c0aca5a` states
+its own reach honestly and cannot reach here:
+`test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites` checks *"the FIVE bare
+`key value` restatements the tree currently carries"* and explicitly *"does not read the ± tolerances
+in `gates.md`'s tables … figures narrated in words, or any number whose key the prose does not name"*.
+Every instance above is one of those three exclusions. The gate values themselves are all correct, so
+this is filed MINOR by remedy — closing it changes the record — but the recurrence is the point, and
+the durable half is a check that compares plan prose against `gates.toml` **thresholds**, not only
+against committed reports.
+
+**Verify:**
+```bash
+grep -n "2.38 days\|6.19 days\|4.77 days" whitepaper.md | head -12
+grep -rn "42.0 epochs/day ± 15%\|16.2 epochs/day ± 10%" plan/
+grep -c "225.533\|161.995\|63.57\|22.13" whitepaper.md plan/P8-gate/objective.md plan/P9-main/objective.md
+```
+```
+698:…the pilot's 100 epochs is 2.38 days and main's is 6.19 days…
+795:| **pilot** | **47.216M** | 32 | **341.593** | … | **42.0** | **21.946 GB** | **2.38 days** **[d]** |
+796:| **main**  | **145.353M** | **8** | **221.848** | … | **16.2** | **13.512 GB** | **6.19 days** **[d]** |
+1663:| P2 | pilot-40M + matched AR baseline… | 2 × 57.2 h = 4.77 days, run sequentially [m/d] |
+---
+plan/P8-gate/objective.md:21:**Exit criteria.** **42.0 epochs/day ± 15%** …
+plan/P9-main/objective.md:18:- **16.2 epochs/day ± 10%** — the escape clause on the old pin…
+---
+plan/P8-gate/objective.md:0
+plan/P9-main/objective.md:0
+whitepaper.md:0
+```
+(`plan/plan.md` is excluded from the third command on purpose: since this edition it contains
+`63.57` and `22.13` in the pointer paragraph that names this finding, and counting the audit's own
+note as propagation would be circular.)
+
+**Close by:** a §5.4 row for the adopted stack added beside the P4 one (never replacing it), the
+derived calendars restated wherever the whitepaper and the plan tree carry them, the two
+`do_not_proceed_if` strings and `[S17]`'s per-seed cost updated, `[S9]`'s forecast paragraph marked as
+a forecast — and, for the durable half, a test that reads `epochs_per_day`, `peak_vram_gb_max` and
+`*_step_ms` out of `gates.toml` and fails when a plan document restates a different value, tolerances
+included. That check would have caught WR-53 and this in the same run.
+
+---
+
+### WR-68
+**The PRE-REGISTRATION CHANGES table says it lists "every gate that has moved, in one place" and does not carry the eight keys the three DEVIATION blocks moved.** · MINOR · process · **CLOSED** (2026-08-04)
+
+> **Closed by the first of the two options below — rows, not a caveat.** `config/gates.toml` gains
+> rows **11–13**: the `Lp` 32 → 80 re-pin of `[S9]`'s four rows, the adopted-stack re-pin of the same
+> four, and `[S16]`/`[S18]`'s derived keys across both moves plus `[S16]`'s micro-16 tightening. They
+> are compressed **by block** rather than by key, because a DEVIATION moves a set of rows for one
+> reason and splitting them would lose the reason — the blocks themselves carry the arithmetic. The
+> paragraph under the table now also names `SCOREBOARD.md`'s `dev` column as the second register and
+> says what it currently reads (`{S3: 1, S9: 2, S16: 3, S18: 2}`), so a reader knows both exist and
+> does not have to discover the second one the way this audit did.
+
+`config/gates.toml:187-195`:
+
+> `# PRE-REGISTRATION CHANGES — every gate that has moved, in one place (WORK_REVIEW WR-12, WR-19)`
+> … *"Counted independently rather than taken from the numeric thresholds alone: an earlier version
+> of this table said 'every pre-registered NUMBER that has moved' and listed three, which missed the
+> two changes that matter most."*
+
+Observed. The table has ten rows and none of them is a DEVIATION re-pin. Counted independently, the
+DEVIATION blocks now move **eight distinct keys, twice each**: `[S9]`'s `pilot_step_ms`,
+`main_step_ms`, `pilot_peak_vram_gb_max`, `main_peak_vram_gb_max` (`Lp` 32→80, then the adopted
+stack), and `[S16]`/`[S18]`'s `epochs_per_day` and `peak_vram_gb_max` on the same two occasions —
+sixteen moves in all, every one of them visible in an inline `# was …` comment and in a block, and
+none in the table that claims totality. The file states no exclusion for them; the paragraph at
+`:228-237` explains which rows are removals and why S1's changes are excluded from the *"revisions"*
+count in the individual comments, and says nothing about DEVIATIONs.
+
+Narrower than it sounds, and the narrowing is the working thread's good faith: there **is** a second
+register, and it is generated rather than remembered — `SCOREBOARD.md`'s `dev` column, built for
+WR-26 and fixed for WR-59, counts these blocks and currently reads `{S3: 1, S9: 2, S16: 2, S18: 2}`,
+which this audit re-derived independently and confirms. So a reader of the scoreboard does see that
+S9 discloses two. What is wrong is the single sentence claiming one place holds everything, which is
+literally WR-19's finding (*"the new revisions table says 'every' and lists 3 of 6"*) with different
+rows. Filed MINOR: the remedy is one sentence or ten rows, and no gate value is in question.
+
+**Verify:**
+```bash
+sed -n '187,188p' config/gates.toml
+python -c "
+import re
+t=open('config/gates.toml',encoding='utf-8').read().splitlines()
+cur=None;out={}
+for i,l in enumerate(t,1):
+    m=re.match(r'^\[(S[^\].]+)',l)
+    if m: cur=m.group(1)
+    if re.match(r'^#\s*DEVIATION',l): out.setdefault(cur,[]).append(i)
+print('DEVIATION blocks:', {k:len(v) for k,v in out.items()})"
+grep -n "^pilot_step_ms\|^main_step_ms\|^pilot_peak_vram_gb_max\|^main_peak_vram_gb_max\|^epochs_per_day\|^peak_vram_gb_max" config/gates.toml
+```
+```
+# PRE-REGISTRATION CHANGES — every gate that has moved, in one place (WORK_REVIEW WR-12, WR-19)
+#
+DEVIATION blocks: {'S3': 1, 'S9': 2, 'S16': 2, 'S18': 2}
+1592:pilot_step_ms = 225.533           # was 341.906 unoptimised [m]; was 135.7 at Lp = 32. node1 2026-08-04
+1593:main_step_ms = 161.995            # was 221.956 unoptimised [m]; was 181.1 at Lp = 32. node1 2026-08-04
+1594:pilot_peak_vram_gb_max = 22.318   # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
+1595:main_peak_vram_gb_max = 13.870    # measured 12.609 + 10%; was 14.860 (13.509 + 10%) unoptimised
+1955:epochs_per_day = 63.57            # [d] from S9's 225.533 ms [m] node1 2026-08-04, adopted stack.
+1957:epochs_per_day_tol_frac = 0.15
+1958:peak_vram_gb_max = 22.318         # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
+2105:epochs_per_day = 22.13            # [d] from S9's 161.995 ms [m] node1 2026-08-04, adopted stack.
+2107:epochs_per_day_tol_frac = 0.10
+2108:peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
+```
+Every one of those ten lines carries a `# was …` and none of them is a row in the table two thousand
+lines above.
+
+**Close by:** either the table gaining the DEVIATION re-pins as rows (with their `from -> to` and the
+measurement that moved them, which the blocks already state), or its header sentence naming the
+`dev` column as the other half — *"every gate moved outside a DEVIATION block; the blocks are counted
+in `SCOREBOARD.md`'s `dev` column"* — so the claim of totality is true as written. The first is
+better: a reader looking for "what moved" should not have to know that two registers exist.
+
+---
+
+### WR-69
+**Nothing compares plan prose against `config/gates.toml` thresholds — WR-50's guard reads committed reports only, and by its own statement cannot see a ± tolerance or a figure narrated in words.** · MINOR · process · **CLOSED** (2026-08-04)
+
+> **Closed by `test_a_gate_threshold_the_plan_restates_matches_config_gates_toml`, and the way it
+> was validated is worth more than the test.** Its first draft **passed and was checking nothing**:
+> the pattern required `**63.57**` with a closing `**` before the unit, and the tree writes
+> `**63.57 epochs/day ± 15%**` with the unit inside the bold span, so it matched zero restatements
+> and went green. That was caught by *perturbing `plan/P8-gate/objective.md` back to the pre-re-pin
+> `42.0` and finding the test still green* — **a structural test that has never been seen to fail is
+> a claim, not a check**, and this file has said so about other people's tests.
+> The shipped version is perturbation-tested against **all three** shapes the tree uses, each
+> reverted immediately after:
+>
+> | perturbation | what the check says |
+> |---|---|
+> | `P8-gate/objective.md` 63.57 → 42.0 | `restates epochs_per_day = 42.0` |
+> | `P8-gate/gates.md` 11.533 → 24.141 | `restates peak_vram_gb_max = 24.141` |
+> | `P9-main/gates.md` 22.13 → 16.2 | `restates epochs_per_day = 16.2` |
+>
+> Those are literally WR-53's and WR-67's live instances, so the check demonstrably catches the class
+> it was written for. It is **scoped to `objective.md` and `gates.md`** — the documents `plan.md`'s
+> own table says answer *"what property must hold when I stop"* and *"how is this stage judged"*.
+> `caveats.md` and `grounding.md` are excluded on principle, not convenience: their job is
+> provenance, every re-pin here is disclosed old-and-new, and running the check over `caveats.md`
+> flagged *"`[S18]` carried the DEVIATION block: 16.2 epochs/day"* — a correct sentence about what
+> P4 landed. A check that polices history is a check that will be silenced.
+
+Opened 2026-08-04 as the durable half of [WR-67](#wr-67), which was closed by propagation. The class
+has now recurred three times — WR-49 (§5.2 stale after S8b), WR-53 (`[S16]`/`[S18]` unvisited by P4's
+re-pin), WR-67 (the plan tree and the whitepaper unvisited by the adopted stack's) — and each time
+the remedy was a pass over the documents, which is exactly the remedy that does not prevent a fourth.
+
+`plan/plan.md`'s authority table says a threshold's authority is `config/gates.toml` and nothing else,
+and its rule for the tree is that a restated number *"is a **snapshot**: if it disagrees with the
+authority, the authority wins and the document is stale — fix it in the same commit."* Two checks
+exist and neither reaches thresholds. `test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites`
+(the WR-50 half, `c0aca5a`) compares plan prose against `reports/*.json`, and states its own reach
+with unusual honesty: *"It does not read the ± tolerances in `gates.md`'s tables (those are
+thresholds and `test_gates_*.py` owns them), figures written as fractions … figures narrated in
+words, or any number whose key the prose does not name."* But `test_gates_*.py` reads `gates.toml`
+against `schemas.MEASURED` — it never opens a plan document. So the sentence *"those are thresholds
+and `test_gates_*.py` owns them"* describes a division of labour in which the plan-side half is
+owned by nobody, and WR-67's live instances sat in precisely that gap: `plan/P8-gate/objective.md`'s
+`42.0 epochs/day ± 15%` against a `gates.toml` reading 63.57.
+
+Narrow, and worth saying so: the gate values themselves were never wrong, `reports/SCOREBOARD.md` and
+`gates.toml` remained authoritative throughout, and the honesty controls worked as designed at every
+point where a *number* was in question. What is missing is one check on the *documents*.
+
+**Verify:**
+```bash
+grep -rn "does not read the ± tolerances" tests/unit/test_plan_tree.py
+grep -rn "read_text\|open(" tests/unit/test_gates_*.py | grep -c plan
+```
+```
+tests/unit/test_plan_tree.py:223:    `eval.gold_oracle_pass1` 1.000000 twice in `plan/plan.md`. It does not read the ± tolerances in
+0
+```
+Zero: the two `gates` tests that read a file read `config/gates.toml` and `scmd/data/distractors.py`.
+The only `plan/` string in that directory is a docstring citation at `test_gates_s8b_scope.py:6`.
+
+**Close by:** a test that reads `epochs_per_day`, `epochs_per_day_tol_frac`, `peak_vram_gb_max` and
+the `*_step_ms` pins out of `gates.toml` and fails when a `plan/**/*.md` line restates a different
+value for the same named key — tolerances included, since a `± 15%` is where two of the three
+instances lived. The pattern is narrow enough to be reliable (`**<value> epochs/day ± <tol>%**` and
+the `| key | value |` rows in each phase's `gates.md`) and the floor trick WR-50's test already uses
+keeps the reach from silently decaying to zero. It would have caught WR-53 and WR-67 in the same run,
+which is the test of whether it is worth writing.
 
 ---
 
@@ -4549,12 +5226,86 @@ grep -n "Gold: positive passages" references/notes/karpukhin2020dpr.md; sed -n '
 
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. The first three are from the ninth
+Recorded so the next reviewer does not spend the time twice. **The first seven are from the tenth
+edition and cover the adopted stack.** Then the next three are from the ninth
 edition and cover the S9/S11/S12/S15 emissions; the five after those are from the eighth and cover
 S9–S15; the six after those are from the seventh and cover S14, S7c and
 `corpus_v2`; the next seven are from the sixth and cover S7, S8 and the two S7b design commits; the
 eight after that are from the fifth and cover the in-flight S7 work and the 2026-08-01 references
 pass; the following six are from the fourth and cover S4–S6.
+
+- **Every arithmetic claim in the three new DEVIATION blocks re-derives, and none of the derived
+  figures was re-measured.** `86,400 × 32 / (0.225533 × 192,836) = 63.5719` → the pinned 63.57;
+  `86,400 × 8 / (0.161995 × 192,836) = 22.1266` → 22.13; `20.289 × 1.10 = 22.3179` → 22.318;
+  `12.609 × 1.10 = 13.8699` → 13.870; the speedups are 1.51599 and 1.37014 → 1.516× and 1.370×; the
+  calendars are 1.573 and 4.520 days, so R4's pilot pair is 3.146 → the stated 3.15. `[S16]`'s old
+  band `[35.7, 48.3]` genuinely excludes 63.57, so the claim that these rows *"would have gone RED
+  because the model got faster"* is true rather than rhetorical. The `[S18]` block's own
+  14.863-vs-14.860 paragraph (`:2073-2080`) pre-empts the obvious audit question and answers it
+  correctly: `[S9]`'s pin came from the pre-emit run at 13.509 and the committed row is 13.51160, and
+  re-deriving a committed stage's target to match a later block is the edit that makes a re-derived
+  report stop re-deriving.
+
+- **The two-commit discipline was real, and the inert commit is what makes the speedup readable.**
+  `786dba1` (08:50 UTC, gates + CLAUDE.md only, no code) precedes `79a56a0` (09:40, the port with both
+  defaults OFF) precedes `d788b62` (13:57, the flip). With the flags off the same pass returned
+  `pilot_step_ms` **341.906** against a pin of **341.916** — three parts in a hundred thousand — which
+  is a genuine null result for "the port changed nothing", and it is only available because the port
+  landed before the flip. `impl_adopt_min_speedup = 1.05` is disclosed in the file as chosen after
+  seeing 1.494×, which is the right disclosure and costs nothing, since it binds nothing at 1.36–1.49.
+
+- **The arms are still matched, including on the two new switches.** `matched_pair_diff` over the
+  shipped configs returns `{}`; `compile_model` and `flex_cross_attention` are both in
+  `MATCHED_FIELDS` (`scmd/train/run.py:141`) although arm-symmetry alone would have permitted leaving
+  them out; `configs/ar40m.toml` includes `pilot40m.toml`, so the AR arm inherits both. Verified with
+  `RunSpec.load` on all three configs: pilot `True True` at micro 16 × accum 4, ar `True True` at
+  micro 16, main `True True` at micro 8 × accum 8 — i.e. WR-61's fix is in the tree and the effective
+  batch is 64 on every arm.
+
+- **`main_perm_rel_err_fp32` sitting 5% below its bound is disclosed, not hidden — and it predates the
+  adopted stack.** The first hypothesis this audit formed was that flex had degraded the fp32
+  invariance figure from the ~4.4e-7/5.0e-7 that `[S9.thresholds]`'s comment still quotes. It had
+  not: the values are identical in the pre-flip report, the S9 report's own source strings decompose
+  them (vocab half 2.074e-06, pointer half 9.507e-06, *"essentially ALL of it is in the pointer
+  half"*), the worst case is taken over three seeds rather than the first *"because the figure
+  straddles its bound"*, and **GAP-M3-002** already says in the committed report that the row *"no
+  longer has the ~20x margin it was pre-registered with, and how close it sits depends on the CARD"*,
+  with the laptop's 1.081e-5 recorded as outside. That is the disclosure this audit would otherwise
+  have asked for. The only residue is that `[S9.thresholds]`'s inline comment still quotes the
+  superseded 4.4e-7/5.0e-7 pair; the ledger and the report both correct it, so it is noted here rather
+  than filed. [WR-64](#wr-64) is a different claim — that the figure has never been *taken* under the
+  adopted path — and stands.
+
+- **`lee2024fp8` is cited in a live `[S17]` pre-registration block and is absent from `scmd.bib`;
+  that is deliberate and the quote reproduces.** Pass 8 requires an external claim to resolve to an
+  archived source. `references/gpu/INDEX.md:22` states the split — *"External claims are in
+  sources.md, deliberately not in `scmd.bib`"* — the entry is `sources.md` S-14 marked `[local]`, the
+  PDF is at `references/gpu/pdf/2405.18710-to-fp8-and-back-again.pdf`, and
+  `pdftotext -q … | grep -n "diverged for 18 of 188"` returns line 113,
+  *"we found that the BF16 models diverged for 18 of 188 runs"* — verbatim, matching both
+  `notes/fp8.md:189` and the gate comment. The GPU KB is a second library, not an unsourced one.
+
+- **The `Plan item:` trailer on all four adopted-stack commits names no row in `plan/plan.md`, and
+  that is house style rather than a defect.** *"P4 — integrate the model/hardware optimisation
+  knowledge base"* does not occur in the plan; neither does *"P7 (S15) — the fired stop clause,
+  discharged"* (`06e0666`) nor *"P8 gate entry — close what can be closed without a GPU or a REPL"*
+  (`0110451`/`c0aca5a`). `.githooks/commit-msg` enforces the `P<n>` shape and the trailer's presence,
+  not a verbatim match, and every recent commit uses phase-plus-description. Checked so the next
+  reviewer does not file it as WR-16's class.
+
+- **The second stale-gate warning `verify` now prints is a new pre-registration, not a moved
+  threshold.** The ninth edition recorded one expected warning (S7b); there are two. The S8b one is
+  `k_freq_vs_predicted_maxdev`, `sibling_scope` and `sibling_scope_ladder` going `None -> value`,
+  added by the unblocking pass at `7c9276f` **after** the S8b report was emitted — new keys, so the
+  committed report's gate block predates them and `verify` says so. The drift string is the evidence
+  and it is complete rather than truncated: every entry reads `None -> value`, so no existing number
+  moved (a moved threshold would print `old -> new`). Note `k_freq_vs_predicted_maxdev` is a *new*
+  key measuring deviation from the closed form, not the old `k_freq_maxdev` re-pointed. All four
+  2026-08-04 commit messages disclose both warnings as pre-existing. `EXIT=0`, 19/19 re-derive:
+
+  ```
+  ok   S8b-M2-dataset.json  [RED]  ce7e67f7e3bb1cb2  ⚠ stale gate: k_freq_vs_predicted_maxdev None -> 0.0041; sibling_scope None -> file_or_namespace; sibling_scope_ladder None -> ['file', 'file_or_namespace', 'import_nbhd_d1', 'cited_universe']
+  ```
 
 - **S9's RED is one row, and the structural claim it exists to protect is intact.** The stage that
   matters most for §5.1 came back with `model.perm_rel_err_fp64 = 2.48e-14` against a 1e-12 bar —
@@ -4937,6 +5688,51 @@ pass; the following six are from the fourth and cover S4–S6.
   are. The consequence, stated once so nobody rediscovers it: WR-16, WR-17 and WR-18's session-level
   commands reproduce only on `hyperlolipop`, where those files live. Everything else in this review
   reads committed artifacts or `$data_root`.
+
+## Summary — tenth edition
+
+**The adopted stack is the best-executed threshold move in this project's history, and it stopped one
+step short of its own rule.** Every process property the block promised was delivered: the rule was
+written before the code, the code landed inert and *proved* it was inert (341.906 against a pin of
+341.916), the flip carried node1's timing of the ported path rather than the monkeypatch's, both
+derived calendars were re-derived arithmetically in the same commit instead of being allowed to go
+RED because the model got faster, and `schemas.MEASURED` gained a third set of the same four
+quantities rather than editing either of the first two. Two independent draws minutes apart agree to
+0.23% and 0.12%. Every number this audit re-derived — the two `epochs_per_day`, the two +10% VRAM
+caps, the two speedups, the three calendars, the `dev` count — comes out exactly.
+
+**What did not happen is the measuring.** `786dba1` pre-registered six `impl_*` rows. Two are read by
+tests and are genuinely gated. `impl_default_off_until_measured` is a process rule and was honoured.
+The remaining three are read by nothing, and the two that name a *risk* were not discharged:
+`impl_must_pass_s9_invariance` asked for the whole invariance suite under the new path and the
+committed rows are byte-identical to the pre-flip report ([WR-64](#wr-64)); `impl_must_pass_s11_resume`
+asked for bitwise resume to be re-demonstrated *because fusion changes reduction order*, and the pass
+that produces `train.resume_bitwise` builds `build(tier)` on the CPU and has no flag to pass
+([WR-65](#wr-65)). Both are the instrument gap the same commit series diagnosed brilliantly for
+`throughput()` — *"a measurement pass that cannot express a change can never pin it"* — reappearing
+in the two modules nobody thought to check. [WR-63](#wr-63) is the third: `make s9-measure`, the
+published re-derivation, is the fourth reader of `[S9]`'s four rows and it did not move either.
+
+**The pattern is worth naming, because it is not carelessness.** Each of these is a *reader of a
+threshold that did not move when the threshold moved*, and the commit message itself counts three of
+them and fixes all three. What it could not do is enumerate the readers it did not already know
+about. The cheap structural answer is the one the project keeps arriving at from different
+directions: a row that names a switch should be produced by a pass that can express the switch, and a
+`Close by` that can be satisfied by prose will be.
+
+**Two promises the file made to itself are also unkept**, and both were pre-registered, which is what
+makes them findings rather than preferences: `[S16]`'s *"the commit that runs them is the commit that
+tightens this row"* fired and the row did not move ([WR-66](#wr-66)), and the re-pin propagated to
+`CLAUDE.md` but not to the whitepaper, the plan tree's exit criteria, two live `do_not_proceed_if`
+strings, or `[S17]`'s per-seed cost argument ([WR-67](#wr-67)) — WR-53's class for the third time,
+with the new guard honestly out of reach. [WR-68](#wr-68) is WR-19 recurring one register along.
+
+**Nothing here questions the speedup.** 1.516× and 1.370× are measured through the pass `[S9]` pins
+from, at each tier's own micro-batch, and they take R4's pilot pair from 4.77 days to 3.15. The
+finding is narrower and it is about evidence: three of the four claims the adoption rule made about
+*correctness* have not been taken under the configuration that now ships.
+
+---
 
 ## Summary — ninth edition
 

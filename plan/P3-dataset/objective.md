@@ -79,7 +79,10 @@ GAP-F2-001 estimated 0.668; it is 0.611, and the fallback `gates.toml` named (`L
 only 0.755. Encoder length went **2,176 → 4,224 → 5,248 tokens/example** (S8b resolved `Lp` at 80),
 so §5.4's ms/step, epochs/day, peak VRAM and the 2.39-day / 21.5-hour headlines were superseded and
 **were re-measured at P4** on 2026-08-03: pilot 341.593 ms / 21.946 GB / 42.0 epochs/day, main
-221.848 ms / 13.512 GB / 16.2 — so the pilot's 100 epochs is 2.38 days and main's is 6.19.
+221.848 ms / 13.512 GB / 16.2 — so the pilot's 100 epochs was 2.38 days and main's 6.19. **Superseded
+again on 2026-08-04** by the adopted stack (`[perf].compile_model` + `[perf].flex_cross_attention`,
+1.516× / 1.370×): pilot 225.533 ms / 20.289 GB / 63.57 epochs/day = **1.57 days**, main 161.995 ms /
+12.609 GB / 22.13 = **4.52 days**. All three sets are in `schemas.MEASURED`; none was edited.
 
 **Re-enters:** the 3-tier mixture is a **schema major bump**, so the shard rebuilds.
 
