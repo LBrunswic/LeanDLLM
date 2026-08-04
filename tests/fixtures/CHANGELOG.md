@@ -10,3 +10,4 @@ Written only by `tools/fixtures.py --accept`; a hand-written row here is a row t
 | 2026-08-02 | `schemas_golden` | `1eeb0dd` | S8b: LP 64 -> 80, the smallest lp_ladder rung clearing 0.90 on the mixed population |
 | 2026-08-02 | `batch_golden` | `95c5fb4` | S8b: corpus_v2 — 3-tier mixture, randomised slot names, Lp=80, the bank join |
 | 2026-08-03 | `schemas_golden` | `b63d8ce` | P4: six model.*_p4 rows re-measured at Lp = 80 (WR-53); the Lp = 32 rows are kept |
+| 2026-08-04 | `schemas_golden` | `79a56a0` | S9: the adopted stack re-pin — eight model.*_adopted rows added beside the untouched Lp=32 and _p4 sets, none edited |

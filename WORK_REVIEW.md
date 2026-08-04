@@ -4317,6 +4317,29 @@ python -c "print(86400*8/(0.22184751*192836))"                                 #
 generalisation — a check that every `configs/*.toml` agrees with the `[S*]` block whose thresholds
 were measured against it — is filed as the open half of this finding's class and is not claimed here.
 
+> **The class has two more instances, found the same day while adopting the GPU stack, and both were
+> fixed in the commit that found them rather than filed.** They are recorded here because they are
+> the same defect wearing different clothes: **a measurement and the thing it is supposed to measure,
+> connected by nothing that checks.**
+>
+> 1. **`throughput()` could not see the switch.** It takes a MODEL and never read `[perf]`, so
+>    `make s9-measure` timed the unoptimised path whatever any config said. A speedup the
+>    measurement pass cannot express is a speedup that can never be pinned — the 1.5× was
+>    unpinnable, not merely unpinned. Fixed with `--compile-model` / `--flex-cross-attention`.
+> 2. **`throughput()` times the largest micro-batch that FITS, not the one the config ships.** The
+>    two agreed only while memory was tight. `torch.compile` returning 1.66 GB made the ladder reach
+>    micro-16 at the main tier — where `configs/main150m.toml` ships 8 and `[S18]` derives from 8 —
+>    so a row pinned from the free ladder would have described a configuration nothing runs. This is
+>    WR-61 arriving from the instrument side instead of the config side, and it is plausibly *how*
+>    WR-61 happened. Fixed with `--batches` and a per-tier default.
+>
+> A third instance was caught by a test rather than by reading:
+> `test_step_time_and_peak_vram_at_the_re_pinned_Lp` kept calling `throughput(build(tier))` after the
+> pin moved to the adopted stack, so it measured 341.9 against a pin of 225.5 and read a 1.5×
+> *improvement* as a regression. **Every reader of a threshold has to be moved when the threshold
+> moves**, and this project now has three readers of `[S9]`'s four rows: the CLI, this test, and
+> `schemas.MEASURED`.
+
 ---
 
 ## Two reds, one decision surface — what P4's entry has to weigh

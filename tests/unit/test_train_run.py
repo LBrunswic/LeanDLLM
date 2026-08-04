@@ -1119,18 +1119,37 @@ def test_the_logged_grad_norm_series_reads_as_preclip(host_pilot, store_pilot):
 
 
 # ══ `[perf]` — the GPU knowledge base's adopted stack, O-1 and O-14 ══════════════════════════════
-def test_both_perf_knobs_ship_OFF_so_landing_the_code_moves_no_measured_number():
-    """Every throughput and peak-VRAM pin in `config/gates.toml` was taken with both off.
+def test_the_perf_knobs_are_on_exactly_where_they_were_measured_and_off_everywhere_else():
+    """The split that survived the 2026-08-04 flip, and the reason it is a split rather than a default.
 
-    `references/gpu/notes/optimizations.md` §4b moves the pilot 342.27 -> 229.09 ms and main
-    222.70 -> 164.34, so flipping a default and re-pinning `[S16]`/`[S18]` is a `[S9]`-shaped
-    DEVIATION commit that carries node1's evidence — and it should happen ONCE, not once per knob.
-    Until then the code is present and inert, and that is what this asserts.
+    This test previously asserted both knobs were OFF everywhere — the inert state the port
+    deliberately landed in, so that its own step time was comparable against the committed pin (it
+    was: 341.906 against 341.916). That premise is spent. Both are now ON, re-pinned, and the
+    invariant worth holding is narrower and more useful.
+
+    ON in `pilot40m` and `main150m` — the two configs that run on node1, the two tiers the 1.516x and
+    1.370x were measured at, and the two `[S9]`/`[S16]`/`[S18]` pin against. `ar40m` INCLUDES
+    `pilot40m`, so R4's matched arm inherits both and the pair cannot disagree by omission; they are
+    in `MATCHED_FIELDS` besides, which catches disagreement by commission.
+
+    OFF in `base`, `smoke` and `tiny`, and this is the half that had to be learned. Defaulting them
+    on in `base.toml` looked obviously right and broke fourteen CPU entrypoint tests at once:
+    `smoke.toml` is `device = "cpu"` on purpose — "the everywhere config: 200 steps, no card, no
+    `$data_root`, no corpus" — and `flex_cross_attention` REFUSES a non-CUDA device, so the one
+    config designed to run anywhere would have run nowhere. **A default that is right for two
+    multi-day runs is not automatically right for the schema they inherit from.**
     """
-    for name in ("base", "smoke", "tiny", "pilot40m", "ar40m", "main150m"):
+    for name in ("pilot40m", "ar40m", "main150m"):
         spec = R.RunSpec.load(CONFIGS / f"{name}.toml")
-        assert spec.compile_model is False, name
-        assert spec.flex_cross_attention is False, name
+        assert spec.compile_model is True, f"{name} should carry the adopted stack"
+        assert spec.flex_cross_attention is True, f"{name} should carry the adopted stack"
+    for name in ("base", "smoke", "tiny"):
+        spec = R.RunSpec.load(CONFIGS / f"{name}.toml")
+        assert spec.compile_model is False, f"{name} must stay runnable without a card"
+        assert spec.flex_cross_attention is False, f"{name} must stay runnable without a card"
+    # And the arms still differ in nothing else, which is the claim §9 rests on.
+    assert R.matched_pair_diff(R.RunSpec.load(CONFIGS / "pilot40m.toml"),
+                               R.RunSpec.load(CONFIGS / "ar40m.toml")) == {}
 
 
 def test_flex_without_compile_is_refused_because_it_has_never_been_measured():

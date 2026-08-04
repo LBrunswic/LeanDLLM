@@ -362,6 +362,36 @@ MEASURED: Final[Mapping[str, float]] = {
     "model.main_peak_vram_gb_p4": 13.51159808,
     "model.pilot_epochs_per_day_p4": 42.0,
     "model.main_epochs_per_day_p4": 16.2,
+    # Re-measured 2026-08-04 on node1 with the ADOPTED STACK — `[perf].compile_model` and
+    # `[perf].flex_cross_attention`, both defaulted ON in that commit under the rule pre-registered
+    # at `[S9.thresholds].impl_*`. Third pair of rows for the same four quantities, and the `Lp = 32`
+    # and `_p4` sets above are untouched for the same reason they always are: an `[m]` figure is
+    # never edited, and each set is the provenance of a different published headline.
+    #
+    # WHAT MOVED IS THE CODE, NOT THE MEASUREMENT. The `_p4` rows describe the unoptimised path and
+    # remain exactly right about it — the same pass re-run with both flags OFF returned 341.906 ms
+    # against `_p4`'s 341.593, i.e. the port itself changed nothing. These rows describe the path
+    # with the flags on: 1.516x at the pilot, 1.370x at main, and peak VRAM back on both tiers.
+    #
+    # READ THE BATCH, and this time it is pinned rather than inherited. `throughput()` times the
+    # largest batch in its ladder that FITS, and `compile` returning 1.66 GB made the ladder reach
+    # micro-16 at the main tier — where `configs/main150m.toml` ships 8 and `[S18]` derives from 8.
+    # Both rows below are taken at their own config's split via `--batches` (pilot 32, main 8), so
+    # old and new describe the same work rather than the same tier.
+    "model.pilot_step_ms_adopted": 225.53251030039974,
+    "model.main_step_ms_adopted": 161.99485899996944,
+    "model.pilot_peak_vram_gb_adopted": 20.288932352,
+    "model.main_peak_vram_gb_adopted": 12.609096192,
+    "model.pilot_epochs_per_day_adopted": 63.57,
+    "model.main_epochs_per_day_adopted": 22.13,
+    # Report-only, and it settles a row that had been carrying a PROJECTION. `[S16]`'s
+    # `pilot_micro16_peak_vram_gb_projected = 12.595` was 11.45 + 10%, arithmetic from the micro-32
+    # measurement on the assumption that activations are linear in the micro-batch. Measured under
+    # the adopted stack the pilot at micro-16 peaks at 10.485 GB and steps in 115.806 ms, i.e. the
+    # projection was 1.20x high and micro-16 costs 2.6% per example against micro-32 (138.16 vs
+    # 141.89 examples/s) rather than nothing. GAP-M5-006 asked for this measurement.
+    "model.pilot_micro16_step_ms_adopted": 115.80644310015487,
+    "model.pilot_micro16_peak_vram_gb_adopted": 10.484909568,
     # §8.1 derived schedule
     "sched.steps_per_epoch": 2848,
     "sched.total_steps": 284800,

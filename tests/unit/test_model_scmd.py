@@ -438,14 +438,34 @@ def test_step_time_and_peak_vram_at_the_re_pinned_Lp(tier, gates):
     The tolerance is NOT softened. `step_ms_tol_frac` is 25% around whichever pin is authoritative,
     which is what catches losing the independent per-premise encoding (a ~64x regression, §5.1)
     while tolerating kernel and clock variance.
+
+    AND IT MUST BUILD THE MODEL THE PIN DESCRIBES — the same defect, one layer along. The 2026-08-04
+    re-pin moved these rows to the ADOPTED STACK (225.533 / 161.995 ms), while this test still called
+    `throughput(build(tier))`, which is the bare model: no `torch.compile`, no cross-attention
+    `BlockMask`. It therefore measured 341.9 against a pin of 225.5 and failed on the only host that
+    can run it — a 1.5x gap read as a regression, when what had actually happened is that the
+    threshold moved and the instrument did not follow. Twice now the same shape: `throughput()` takes
+    a MODEL, so every caller has to say which model, and a caller that says nothing silently means
+    "unoptimised".
+
+    THE MICRO-BATCH IS PINNED TOO, for the reason `[S9]`'s DEVIATION block records: `throughput()`
+    times the largest batch in its ladder that FITS, and `compile` returning 1.66 GB made the ladder
+    reach micro-16 at the main tier — where `configs/main150m.toml` ships 8 and the pin is derived
+    from 8. Left free, this test would compare a micro-16 measurement against a micro-8 pin.
     """
     from scmd.common.schemas import measured as ref
     from scmd.model.cli import throughput
+    from scmd.model.scmd import compile_model
+
+    #: Each tier's own shipped split — `configs/{pilot40m,main150m}.toml` `[optim].micro_batch`,
+    #: except that the pilot's pin was taken at the ladder's 32 and `[S16]` derives from 32.
+    batch = {"pilot": (32,), "main": (8,)}[tier]
 
     th = gates["S9"]["thresholds"]
     want_ms = float(th[f"{tier}_step_ms"]) if f"{tier}_step_ms" in th else ref(
         f"model.{tier}_step_ms")
-    r = throughput(build(tier))
+    model = compile_model(build(tier).use_flex_cross_attention(True), mode="default")
+    r = throughput(model, batches=batch)
     assert r["step_ms"] <= want_ms * (1 + float(th["step_ms_tol_frac"])), r
     assert r["peak_vram_gb"] <= float(th[f"{tier}_peak_vram_gb_max"]), r
 

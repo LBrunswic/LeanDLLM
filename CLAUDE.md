@@ -561,8 +561,19 @@ for 100 epochs at **42.0 epochs/day**, peak **21.946 GB** at micro-batch 32 — 
 and **main-150M** (144.8M / 145.353M, **6.19 days** at **16.2 epochs/day**, 13.512 GB at micro-batch
 **8** — was 2.39 days at 41.9). **Read the tier on any quoted headline: "2.39 days / 41.9
 epochs/day" was main's at `Lp = 32` and is the pilot's at 80**, and main-150M no longer fits at
-micro-batch 16 at all, so `configs/main150m.toml` must move to 8 × 8. §2.3's "VRAM — not binding" is
+micro-batch 16 at all, so `configs/main150m.toml` **moved to 8 × 8** (WR-61, 2026-08-04 — it had
+shipped 16 × 4, which OOMs, while three other documents said 8). §2.3's "VRAM — not binding" is
 refuted at this geometry, and the two R4 arms cannot co-reside on one card.
+
+**SUPERSEDED AGAIN ON 2026-08-04, and this is the row to quote now.** The adopted stack
+(`torch.compile` + a cross-attention `BlockMask`, both ON in the two run configs) re-pins all four
+throughput/VRAM rows a second time — **pilot 225.533 ms · 20.289 GB · 63.57 epochs/day · 1.57 days
+for 100 epochs**, **main 161.995 ms · 12.609 GB · 22.13 epochs/day · 4.52 days**, each measured at
+its own micro-batch. **R4's sequential pilot pair is 3.15 days, not 4.77.** The `Lp = 32` and
+unoptimised-`Lp = 80` figures above are kept because they are the provenance of §5.4's and P4's
+published tables and no `[m]` figure is ever edited — `schemas.MEASURED` now carries all three sets
+(`*_adopted`, `*_p4`, original). Three stages disclose two DEVIATION blocks each, which is why
+`SCOREBOARD.md`'s `dev` column reads 7 rather than 4.
 
 ### Where you are, and where node1 is
 
@@ -697,8 +708,10 @@ invalidated by retraining the artifact it was measured on. S6 re-measures it.
 
 ### The gate
 
-**R4 kills the project.** Do not start the **6.19-day** main run until pilot-40M beats a matched
-autoregressive baseline on verified pass@1. Everything else is downstream of that.
+**R4 kills the project.** Do not start the **4.52-day** main run (was 6.19 before the adopted stack)
+until pilot-40M beats a matched autoregressive baseline on verified pass@1. Everything else is
+downstream of that. The pilot pair itself is **3.15 days**, sequential — the two arms cannot
+co-reside on the card.
 
 ---
 
@@ -720,11 +733,24 @@ the only pass that can satisfy a `required_measurement`.
 
 Six things it found that must not be rediscovered:
 
-- **`torch.compile` (default) + a FlexAttention `BlockMask` on the DECODER CROSS-ATTENTION is
-  1.494× at the pilot tier and 1.355× at main**, measured at both, plus **1.66 GB** of peak VRAM
-  back. Main-150M 6.19 → 4.58 days; the R4 pilot pair 4.76 → 3.20. Adopt the two **together** —
-  flex is reached through Inductor and was never measured without compile. Not `max-autotune`: it
-  buys 1.02× and picks kernels by compile-time benchmarking, a bitwise-resume hazard.
+- **ADOPTED 2026-08-04 and ON in `configs/{pilot40m,main150m}.toml`** (which `ar40m.toml` inherits;
+  both keys are in `MATCHED_FIELDS`): `torch.compile` (default mode) **+** a FlexAttention
+  `BlockMask` on the DECODER CROSS-ATTENTION. Measured as shipped through `scmd.model.cli
+  throughput`, each tier at its own micro-batch **[m]**: pilot **341.906 → 225.533 ms** (1.516×,
+  21.946 → 20.289 GB), main **221.956 → 161.995 ms** (1.370×, 13.512 → 12.609 GB). **R4's pilot pair
+  4.77 → 3.15 days; main-150M 6.19 → 4.52.** They are OFF in `base.toml` on purpose — `smoke.toml`
+  inherits it and is `device = "cpu"`, and flex refuses a non-CUDA device.
+  Adopt the two **together** — flex is reached through Inductor and was never measured without
+  compile. Not `max-autotune`: it buys 1.02× and picks kernels by compile-time benchmarking, a
+  bitwise-resume hazard, and `COMPILE_MODES` excludes it in code.
+- **Two lessons from landing it, both now rules in `[S9.thresholds]`.** It landed **inert** one
+  commit first, and that is what made its own figure readable: with the flags off the same pass
+  returned 341.906 against a pin of 341.916, so the port provably changed nothing before anything
+  turned it on. And **a measurement pass that cannot see a switch can never pin it** — `throughput()`
+  takes a *model* and never read `[perf]`, so `make s9-measure` timed the unoptimised path whatever
+  the config said; then, once compile freed 1.66 GB, its free micro-batch ladder reached 16 at the
+  main tier where the config ships 8. Both are explicit now (`--compile-model`,
+  `--flex-cross-attention`, `--batches`, per-tier defaults).
 - **The expensive mask is the cross-attention one, and this KB said the opposite first.** Removing
   the *encoder* self-attention mask is worth **nothing** (0.964×) — the `(B·K, Lp)` reshape already
   deleted it — while removing the *cross-attention* mask is worth 1.294×, of which flex recovers

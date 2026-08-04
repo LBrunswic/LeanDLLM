@@ -63,6 +63,18 @@ warmup_steps = 2000
 [precision]
 autocast = "bf16"
 
+[perf]
+# THE ADOPTED STACK, ON — see `base.toml` for what these are and `pilot40m.toml` for the tier that
+# gates on them first. Measured at THIS tier's own micro-batch of 8, node1 2026-08-04 [m]:
+# 221.956 -> 161.995 ms (**1.370x**) and 13.512 -> 12.609 GB. 100 epochs goes **6.19 -> 4.52 days**.
+#
+# The 0.90 GB this returns is not the reason the micro-batch above stays at 8, and the two questions
+# should not be confused. With compile on, micro-16 does fit — 309.337 ms at **23.104 GB**, 6.1%
+# faster per example — but 23.104 of 25.281 GB is 91.4% of the card, and the +10% rule every VRAM pin
+# in this project uses would put the bound past the card itself. See the header.
+compile_model = true
+flex_cross_attention = true
+
 [hardware]
 gpu_name = "NVIDIA GeForce RTX 4090"
 peak_tflops = 161.4

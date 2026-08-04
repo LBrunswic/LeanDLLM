@@ -599,21 +599,38 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     assert gates["S11"]["thresholds"]["steps_per_epoch"] == measured("sched.steps_per_epoch")
     assert gates["S11"]["thresholds"]["total_steps"] == measured("sched.total_steps")
     assert gates["S9"]["thresholds"]["pilot_params_m"] == pytest.approx(47.0)
-    # Re-pointed at the `_p4` rows when `[S16]`/`[S18]` were re-pinned at `Lp = 80` (WR-53). The
-    # `Lp = 32` rows are still in `MEASURED` and still assert §5.4's committed table; what this pair
-    # checks is that a gate pin and the measurement it came from cannot drift apart, and after P4
-    # the measurement each pin comes from is the `_p4` one.
+    # Re-pointed at the `_p4` rows when `[S16]`/`[S18]` were re-pinned at `Lp = 80` (WR-53), and at
+    # the `_adopted` rows on 2026-08-04 when `[perf].compile_model` and `[perf].flex_cross_attention`
+    # were defaulted ON. Both earlier sets are still in `MEASURED` — the `Lp = 32` rows assert §5.4's
+    # committed table and the `_p4` rows the unoptimised path at `Lp = 80`, and neither was edited.
+    # What this pair checks is unchanged: a gate pin and the measurement it came from cannot drift
+    # apart, so it follows the pin to whichever set the pin now comes from.
     assert gates["S16"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.pilot_epochs_per_day_p4"))
+        pytest.approx(measured("model.pilot_epochs_per_day_adopted"))
+    # And the superseded sets are still THERE, un-edited. A re-pin that quietly deleted the figure it
+    # superseded would leave the old published headline with no provenance at all.
+    assert measured("model.pilot_epochs_per_day_p4") == 42.0
+    assert measured("model.pilot_epochs_per_day") == 111.8
     assert gates["S18"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.main_epochs_per_day_p4"))
+        pytest.approx(measured("model.main_epochs_per_day_adopted"))
     # The VRAM caps are the same measurements plus the project's standing +10% rule, which is what
     # makes them pins rather than measurements. Asserting the rule keeps the arithmetic honest: a
     # cap edited without its measurement, or a measurement re-taken without its cap, goes red here.
     assert gates["S16"]["thresholds"]["peak_vram_gb_max"] == \
-        pytest.approx(measured("model.pilot_peak_vram_gb_p4") * 1.10, rel=1e-4)
+        pytest.approx(measured("model.pilot_peak_vram_gb_adopted") * 1.10, rel=1e-4)
     assert gates["S18"]["thresholds"]["peak_vram_gb_max"] == \
-        pytest.approx(measured("model.main_peak_vram_gb_p4") * 1.10, rel=1e-4)
+        pytest.approx(measured("model.main_peak_vram_gb_adopted") * 1.10, rel=1e-4)
+    # `epochs_per_day` is [d], and this is the derivation, spelled out rather than trusted. It is the
+    # step that turns a faster kernel into a calendar, and getting it wrong is how a run is
+    # authorised against a schedule it cannot keep. `n_examples` is corpus_v2's; the micro-batch is
+    # each tier's OWN config split, which is the thing the ladder stopped agreeing with once
+    # `compile` freed 1.66 GB.
+    n = 192836
+    for pin, ms_key, micro in (("S16", "model.pilot_step_ms_adopted", 32),
+                               ("S18", "model.main_step_ms_adopted", 8)):
+        derived = 86400 * micro / (measured(ms_key) / 1000 * n)
+        assert gates[pin]["thresholds"]["epochs_per_day"] == pytest.approx(derived, rel=2e-4), (
+            f"{pin}.epochs_per_day does not re-derive from {ms_key} at micro-{micro}")
 
 
 def test_a_declared_measurement_that_was_never_taken_blocks_green():
@@ -773,11 +790,23 @@ def test_a_deviation_quoted_inside_a_justification_does_not_count(monkeypatch, t
 def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
     """Pinned against the real file, so the next stage that quotes the word cannot move the column.
 
-    Four disclosures, one each: S3's substituted exactness fixture (WR-05) and the three `Lp = 80`
-    re-pins — `[S9]` at P4, then `[S16]` and `[S18]`, which P4's instruction covered and which
-    WR-53 found unvisited.
+    Seven disclosures. S3's substituted exactness fixture (WR-05) is one. The other six are TWO
+    re-pins of the same four throughput/VRAM rows, each disclosed in the three stages it reaches:
+
+      * `Lp = 32 -> 80` at P4 — `[S9]`, then `[S16]` and `[S18]`, which P4's instruction covered and
+        which WR-53 found unvisited;
+      * the adopted stack on 2026-08-04 — `[perf].compile_model` and `[perf].flex_cross_attention`
+        defaulted ON, worth 1.516x at the pilot and 1.370x at main, which moves the same six rows
+        again.
+
+    THE COUNT GOING 4 -> 7 IS THE MECHANISM WORKING, NOT A NUMBER TO CHASE. `dev` is WR-26's remedy:
+    it stops a scoreboard reader seeing a green row without seeing that a criterion was substituted
+    or moved to produce it. A second re-pin of a row that was already re-pinned is exactly what a
+    reader most needs told, and the first re-pin stays visible beside it rather than being
+    overwritten — which is also why `schemas.MEASURED` now carries three sets of the same four
+    quantities and edits none of them.
     """
-    assert sb._gate_deviations() == {"S3": 1, "S9": 1, "S16": 1, "S18": 1}
+    assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 2, "S18": 2}
 
 
 def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):

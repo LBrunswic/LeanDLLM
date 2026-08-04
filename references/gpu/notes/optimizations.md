@@ -175,8 +175,37 @@ made it.
 
 ## 6. What is owed, in the order it should be paid
 
-1. **O-1 + O-14 together**, validated on `[S16]`. **1.49× pilot / 1.36× main, measured at both
-   tiers**, plus 1.66 GB of peak VRAM back. Default `compile` mode — not `max-autotune` (§4).
+1. ~~**O-1 + O-14 together**~~ — **PAID 2026-08-04. Both are in `scmd/model/` and both are ON in
+   `configs/{pilot40m,main150m}.toml`**, which `ar40m.toml` inherits, and both are in
+   `MATCHED_FIELDS`. Default `compile` mode, not `max-autotune` (§4) — and `COMPILE_MODES` excludes
+   it in code, so 2% cannot be bought by a typo.
+
+   **The port was re-measured rather than assumed, and that mattered.** §4b's figures came from
+   `arch_bench.py` MONKEYPATCHING `MultiHeadAttention.forward`; the shipped code builds its
+   `BlockMask` inside `encode()`'s compiled graph instead of outside it, which is a different graph.
+   Timed through `scmd.model.cli throughput` — the pass `[S9]` actually pins from — at each tier's
+   own micro-batch **[m]**:
+
+   | | pilot (micro-32) | main-150M (micro-8) |
+   |---|---|---|
+   | committed pin | 341.906 ms · 21.946 GB | 221.956 ms · 13.512 GB |
+   | **adopted, as shipped** | **225.533 ms · 20.289 GB** | **161.995 ms · 12.609 GB** |
+   | speedup | **1.516×** | **1.370×** |
+
+   It slightly BEAT the monkeypatch (225.5 against 229.1; 162.0 against 164.3), and peak VRAM came
+   back on both tiers. **R4's pilot pair 4.77 → 3.15 days; main-150M 6.19 → 4.52.**
+
+   Two things the landing taught, both recorded in `[S9.thresholds]`:
+   - **It landed INERT first, and that is what made its own number readable.** With both flags off
+     the same pass returned `pilot_step_ms` **341.906** against a pin of 341.916 — three parts in a
+     hundred thousand — proving the port changed nothing before any flag turned it on. A single
+     commit doing both would have had nothing to compare against.
+   - **`throughput()` could not see the switch, and then saw the wrong batch.** It takes a MODEL and
+     never read `[perf]`, so `make s9-measure` timed the unoptimised path whatever any config said —
+     a speedup the measurement pass cannot express can never be pinned. And once `compile` returned
+     1.66 GB, its free ladder reached micro-16 at the main tier, where the config ships 8 and `[S18]`
+     derives from 8. Both are now explicit (`--compile-model`, `--flex-cross-attention`,
+     `--batches`, and a per-tier default).
 2. **O-2 or O-3, and the reason is a gate, not a speedup.** `[S16].epochs_per_day = 42.0` is marked
    `[d] from S9's 341.593 ms [m]`, and that step time was taken with `synthetic_batch`
    (`torch.randint` on device) while `run.py` assembles **synchronously** at 487.3 ex/s
@@ -191,7 +220,24 @@ made it.
 **Nothing in 1–4 changes what the model computes except O-1/O-14, and they are checkable in one
 `[S16]` smoke run.**
 
-**Every throughput pin in `gates.toml` is now stale in the same direction.** `[S16]` and `[S18]`
-were re-taken at P4 against the *unoptimised* step; the adopted stack moves pilot 342.27 → 229.09 ms
-and main 222.70 → 164.34 ms. Re-pinning them is a `[S9]`-shaped DEVIATION commit, and it should
-happen **once**, after O-1/O-14 and the assembly decision land together — not twice.
+~~**Every throughput pin in `gates.toml` is now stale in the same direction.**~~ **RE-PINNED
+2026-08-04**, in the same commit that flipped the defaults, as the rule required. `[S9]`'s four
+throughput/VRAM rows moved to the adopted stack, and `[S16]`/`[S18]`'s `epochs_per_day` were
+**re-derived arithmetically, never re-measured** — they are `[d]` from ms/step, and re-measuring a
+derived quantity is how the two drift apart:
+
+| | was | now | band it would have violated |
+|---|---|---|---|
+| `[S16].epochs_per_day` | 42.0 | **63.57** | [35.7, 48.3] — +51.4% |
+| `[S18].epochs_per_day` | 16.2 | **22.13** | [14.6, 17.8] — +36.6%, at the tighter ±10% |
+
+**Left alone, both would have gone RED because the model got faster** — which is the concrete reason
+`impl_default_off_until_measured` makes the flip and the re-derivation one commit. `schemas.MEASURED`
+now carries a third set of the same four quantities (`*_adopted` beside `*_p4` beside the `Lp = 32`
+originals) and **edits none of them**; the `dev` column on `SCOREBOARD.md` went 4 → 7 accordingly,
+which is the disclosure mechanism working rather than a number to chase.
+
+It did NOT wait for the assembly decision, and the note above was wrong to couple them. O-2 changes
+what a *run* costs per example, not what a *step* costs, so it moves `run.epochs_per_day` at `[S16]`
+and not `model.*_step_ms` at `[S9]`. Coupling them would have held a measured 1.5× hostage to an
+unbuilt loader. **O-2 is now the top of this list.**

@@ -85,21 +85,36 @@ autocast = "bf16"
 
 [perf]
 # THE GPU KNOWLEDGE BASE'S ADOPTED STACK — `references/gpu/notes/optimizations.md` rows O-1 and
-# O-14. BOTH DEFAULT OFF, and flipping either default is a separate commit that carries node1's
-# evidence beside it: every throughput and peak-VRAM pin in `config/gates.toml` was taken with both
-# off, so landing the code and moving the numbers in one commit would leave nothing to compare.
+# O-14. BOTH ON as of 2026-08-04 IN THE TWO CONFIGS THAT RUN ON node1 — `pilot40m.toml` and
+# `main150m.toml`, and therefore `ar40m.toml`, which includes the first — in the same commit that
+# re-pinned every figure they move.
 #
-# Measured together at both tiers, node1, 2026-08-03 [m]:
+# THEY STAY OFF *HERE*, AND THAT IS NOT TIMIDITY. `base.toml` is inherited by `smoke.toml`, which is
+# `device = "cpu"` on purpose — "the everywhere config: 200 steps, no card, no `$data_root`, no
+# corpus", whose whole value is running on a machine that has nothing. `flex_cross_attention`
+# REFUSES a non-CUDA device (see below), so defaulting it on here would make the one config designed
+# to run anywhere run nowhere, and would have taken 14 CPU entrypoint tests with it. A default that
+# is right for the two 3-day runs is not automatically right for the schema they inherit from.
 #
-#                       pilot (micro-32)      main-150M (micro-8)
-#     baseline          342.27 ms · MFU 0.374   222.70 ms · MFU 0.444
-#     + compile         287.95    · 0.445       193.52    · 0.511
-#     + compile + flex  229.09    · 0.559       164.34    · 0.602
-#     total             1.494x                  1.355x
+# THE PORTED PATH WAS MEASURED, NOT ASSUMED, and that is why it landed inert one commit earlier.
+# The 1.494x came from `arch_bench.py` MONKEYPATCHING `MultiHeadAttention.forward`; what runs here
+# builds its BlockMask inside `encode()`'s compiled graph instead of outside it, which is a
+# different graph and need not have reproduced. Timed through `scmd.model.cli throughput` — the
+# pass `[S9]` actually pins from — at each tier's OWN shipped micro-batch, node1 2026-08-04 [m]:
 #
-# plus **1.66 GB of peak VRAM back** at the pilot tier (21.95 -> 20.29), which is what matters
-# against `peak_vram_gb_max = 24.141` and 8.5% headroom on a card with a known lazy consumer.
-# Calendar, if the pins are re-taken: main 6.19 -> 4.59 days, epochs/day 16.2 -> 21.9.
+#                     pilot (micro-32)          main-150M (micro-8)
+#     committed pin   341.906 ms · 21.946 GB    221.956 ms · 13.512 GB
+#     adopted stack   225.533 ms · 20.289 GB    161.995 ms · 12.609 GB
+#     speedup         1.516x                    1.370x
+#
+# It reproduced and slightly beat the benchmark (225.5 against 229.1; 162.0 against 164.3), and peak
+# VRAM came back on BOTH tiers — 1.66 GB at the pilot, 0.90 GB at main. Calendar: R4's pilot pair
+# 4.77 -> 3.15 days, main-150M 6.19 -> 4.52.
+#
+# WHAT THE FLIP OBLIGED IN THE SAME COMMIT, per `[S9.thresholds].impl_default_off_until_measured`:
+# `epochs_per_day` is [d] from ms/step, so `[S16]` went 42.0 -> 63.57 and `[S18]` 16.2 -> 22.13 —
+# both far outside their own tolerance, i.e. a pin left alone would have gone RED because the model
+# got FASTER. `[S9]`'s four throughput/VRAM rows moved with them, disclosed old-and-new.
 #
 # WHAT GATES THEM. Fusion changes reduction order, so neither is bitwise-equal to eager and
 # **S11's resume test has to be re-run under them** before a 6-day run trusts a restart. Neither

@@ -485,10 +485,13 @@ def test_stages_sort_numerically_with_their_letter_suffix_after_the_number():
 
 # ══ gates ════════════════════════════════════════════════════════════════════════════════════════
 def test_the_reference_values_are_read_from_gates_toml_and_not_transcribed():
-    """`[S9]`'s four throughput pins moved on 2026-08-03 when `Lp` went 32 → 80. A transcribed
-    135.7 ms would still be drawn beside a 341.9 ms run, which is a chart that lies quietly."""
+    """`[S9]`'s four throughput pins have now moved TWICE — 2026-08-03 when `Lp` went 32 → 80, and
+    2026-08-04 when the adopted stack (`torch.compile` + a cross-attention `BlockMask`) was defaulted
+    on. A transcribed 135.7 ms would still be drawn beside a 225.5 ms run, which is a chart that lies
+    quietly, and a transcribed 341.9 would now lie the other way. Two moves in two days is the
+    argument: this value has to be READ."""
     s9 = Q.thresholds(Q.load_gates(), "S9")
-    assert s9["pilot_step_ms"] == pytest.approx(341.916)
+    assert s9["pilot_step_ms"] == pytest.approx(225.533)
     s13 = Q.thresholds(Q.load_gates(), "S13")
     assert s13["render_ms_3m_rows_max"] == 5000.0
     assert s13["external_urls_max"] == 0

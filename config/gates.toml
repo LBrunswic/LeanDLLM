@@ -1572,10 +1572,27 @@ step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the
 #     both, against a plan written for concurrent 21.5-hour runs. That is a scheduling fact the
 #     maintainer should have before the days are spent, and it is recorded here rather than
 #     discovered on day three.
-pilot_step_ms = 341.916           # was 135.7 at Lp = 32 [m] node1 2026-08-03
-main_step_ms = 221.936            # was 181.1 at Lp = 32 [m] node1 2026-08-03
-pilot_peak_vram_gb_max = 24.141   # measured 21.946 + 10%; was 12.9 (11.7 + 10%) at Lp = 32
-main_peak_vram_gb_max = 14.860    # measured 13.509 + 10%; was 15.2 (13.8 + 10%) at Lp = 32
+# DEVIATION — re-pinned 2026-08-04 for the adopted stack. Second move of these four rows; the first
+# (Lp 32 -> 80) is disclosed above and both are kept visible rather than overwritten.
+#
+# The cause is a declared code change, not a re-measurement of the same code: `[perf].compile_model`
+# and `[perf].flex_cross_attention` are both ON as of this commit, under the rule pre-registered at
+# `impl_*` below BEFORE the code existed. The rule required the flip to carry node1's timing of the
+# PORTED path — the 1.494x on record came from a monkeypatch, not from `scmd/model/` — and it did:
+#
+#     row                      Lp=32      Lp=80        adopted    x        micro
+#     pilot_step_ms            135.7      341.906      225.533    1.516    32
+#     main_step_ms             181.1      221.956      161.995    1.370     8
+#     pilot_peak_vram_gb        11.7       21.946       20.289    -1.66 GB 32
+#     main_peak_vram_gb         13.8       13.512       12.609    -0.90 GB  8
+#
+# Each tier is timed at the micro-batch its OWN config ships and the previous pin used, so old and
+# new describe the same work. The VRAM caps keep the +10% rule every other VRAM row in this file
+# uses. `[S16]` and `[S18]`'s `epochs_per_day` are [d] from these and moved in this same commit.
+pilot_step_ms = 225.533           # was 341.906 unoptimised [m]; was 135.7 at Lp = 32. node1 2026-08-04
+main_step_ms = 161.995            # was 221.956 unoptimised [m]; was 181.1 at Lp = 32. node1 2026-08-04
+pilot_peak_vram_gb_max = 22.318   # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
+main_peak_vram_gb_max = 13.870    # measured 12.609 + 10%; was 14.860 (13.509 + 10%) unoptimised
 # R9: nothing balances the 32,768 tied-embedding logits against the 64 bilinear pointer logits at
 # init. If all V+K were exchangeable the pointer rate would be 64/32832 = 0.00195.
 r9_init_ptr_mass_lo = 0.5         # x K/(V+K)
@@ -1630,6 +1647,25 @@ impl_must_pass_s11_resume = true  # fusion changes reduction order, so bitwise r
 impl_default_off_until_measured = true  # code lands inert; the commit that flips a default is the
                                   # commit that carries node1's measurement of the PORTED path and
                                   # re-derives [S16]/[S18] epochs_per_day in the same breath.
+# SATISFIED 2026-08-04, and the rule earned itself. Landing inert first is what made the port's own
+# step time comparable: with both flags off, `pilot_step_ms` came back **341.906** against a pin of
+# 341.916 — three parts in a hundred thousand — proving the code changed nothing before any flag
+# turned it on. The flip then measured 225.533 / 161.995 through `scmd.model.cli throughput`, and
+# every figure derived from them moved in the same commit. Keep the rule `true`: the next
+# implementation change gets the same two-commit treatment.
+#
+# ONE INSTRUMENT GAP CLOSED ALONG THE WAY, because it was the reason this could not be measured at
+# all. `throughput()` takes a MODEL and never read `[perf]`, so `make s9-measure` timed the
+# unoptimised path whatever any config said — a speedup the measurement pass cannot express is a
+# speedup that can never be pinned. `scmd/model/cli.py` now carries `--compile-model` /
+# `--flex-cross-attention`, off by default exactly as `[perf]` was.
+#
+# AND A SECOND ONE THAT IS THE SHAPE OF WR-61. `throughput()` walks a ladder and times the LARGEST
+# MICRO-BATCH THAT FITS, which is not the micro-batch a run config declares. The two agreed while
+# memory was tight and diverged the moment `compile` returned 1.66 GB: the ladder then reached
+# micro-16 at the main tier, where `configs/main150m.toml` ships 8 and `[S18]` is derived from 8.
+# A row pinned from the ladder would describe a configuration nothing runs. `--batches` makes the
+# choice explicit and every row above is taken at its own config's split.
 # THE RE-PIN IS PART OF THE RULE, NOT AN AFTERTHOUGHT. `epochs_per_day` is [d] from ms/step, so the
 # adopted stack takes [S16] 42.0 -> 62.58 (+49.0%, band [35.7, 48.3]) and [S18] 16.2 -> 21.81
 # (+34.6%, band [14.6, 17.8]) [d]. BOTH LAND OUTSIDE THEIR OWN TOLERANCE — a pin would go RED
@@ -1895,14 +1931,31 @@ Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the pos
 #     is carried beside it as report-only until it is measured. GAP-M5-006 is
 #     `open-not-yet-under-test` and its two `gpu24` tests are written and unrun; the commit that
 #     runs them is the commit that tightens this row.
+# DEVIATION — re-derived 2026-08-04 with `[S9]`'s adopted stack, in the same commit that flipped it.
+# Neither figure is re-MEASURED here: both are [d] from `[S9]`'s rows, and re-measuring a derived
+# quantity is how the two drift apart.
+#
+#     epochs_per_day   = 86,400 * 32 / (0.225533 * 192,836) = 63.57   (was 42.0 at 341.906 ms)
+#     peak_vram_gb_max = 20.289 * 1.10                      = 22.318  (was 24.141 at 21.946 GB)
+#
+# LEFT ALONE, THIS ROW WOULD HAVE GONE RED BECAUSE THE MODEL GOT FASTER: 63.57 against a band of
+# [35.7, 48.3] is +51.4%, four times the tolerance, in the good direction. That is the whole reason
+# `impl_default_off_until_measured` requires the flip and the re-derivation to be one commit.
+#
+# `pilot_micro16_peak_vram_gb_projected` is now MEASURED and the projection was 1.20x high — see
+# below. GAP-M5-006 asked for exactly this measurement and can be re-read against it.
+pilot_micro16_peak_vram_gb_measured = 10.485    # report-only [m] node1 2026-08-04, adopted stack.
+                                  # Step 115.806 ms, 61.90 epochs/day — 2.6% slower per example than
+                                  # micro-32, so the split is a VRAM knob and costs ~1 epoch/day.
 pilot_micro16_peak_vram_gb_projected = 12.595   # report-only. 11.45 + 10%; PROJECTED, not [m] —
                                   # GAP-M5-006 scales activations linearly from the micro-32
                                   # measurement (21.946 - 0.94 resident, halved, + 0.94). It is
                                   # here so the number the run will actually produce is on the
                                   # board rather than in a ledger, and it gates nothing.
-epochs_per_day = 42.0             # was 111.8 (§8.2 [m], Lp = 32); [d] from S9's 341.593 ms [m] node1
+epochs_per_day = 63.57            # [d] from S9's 225.533 ms [m] node1 2026-08-04, adopted stack.
+                                  # Was 42.0 (from 341.906 ms unoptimised), was 111.8 at Lp = 32.
 epochs_per_day_tol_frac = 0.15
-peak_vram_gb_max = 24.141         # measured 21.946 + 10%; was 12.9 (11.7 + 10%) at Lp = 32
+peak_vram_gb_max = 22.318         # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
 grad_norm_settled_by_step = 5000
 r8_sustained_ratio_max = 5.0
 pass1_min = 0.0000001             # any non-zero proves the pipeline end to end
@@ -2037,9 +2090,22 @@ main-150M and is now the PILOT's number).
 # WHY THIS ONE IS TIGHTER THAN `[S16]`'s: the tolerance is 10% rather than 15% because the main run
 # is the spend this whole gate chain exists to authorise, and a 10% drift over 6.19 days is 15
 # hours. The tolerance was 10% before this re-pin and is not moved by it.
-epochs_per_day = 16.2             # was 41.9 (§5.4 [m], Lp = 32); [d] from S9's 221.848 ms [m] node1
+# DEVIATION — re-derived 2026-08-04 with `[S9]`'s adopted stack, in the same commit that flipped it.
+# Both are [d] from `[S9]`'s rows and neither is re-measured here:
+#
+#     epochs_per_day   = 86,400 * 8 / (0.161995 * 192,836) = 22.13   (was 16.2 at 221.956 ms)
+#     peak_vram_gb_max = 12.609 * 1.10                     = 13.870  (was 14.863 at 13.512 GB)
+#
+# 22.13 against a band of [14.6, 17.8] is +36.6%, and the tolerance here is the TIGHTER 10%, so this
+# row would have gone red harder than `[S16]`'s. The 100-epoch calendar goes 6.19 -> 4.52 days.
+#
+# The micro-batch is 8 on BOTH sides of this comparison — `configs/main150m.toml`'s own split, fixed
+# at WR-61 the same day. Timing it at the ladder's free choice would have given micro-16 (23.104 GB,
+# 91.4% of the card) and pinned a configuration nothing runs.
+epochs_per_day = 22.13            # [d] from S9's 161.995 ms [m] node1 2026-08-04, adopted stack.
+                                  # Was 16.2 (from 221.956 ms unoptimised), was 41.9 at Lp = 32.
 epochs_per_day_tol_frac = 0.10
-peak_vram_gb_max = 14.863         # measured 13.512 + 10%; was 15.2 (13.8 + 10%) at Lp = 32
+peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
 # Calibration only, never a pass/fail: LeanHammer given ground-truth premises. BOTH §9
 # qualifications travel with this number — it is a reported upper bound rather than a realised score
 # (realised: 33.3% / 37.3%), and its premise sets are kernel-level while SCMD's are source-level.

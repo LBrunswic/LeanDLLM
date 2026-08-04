@@ -656,9 +656,78 @@ def cmd_r9_init(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_throughput(args: argparse.Namespace) -> int:
-    from scmd.model.scmd import build
+def _built_for_throughput(tier: str, args: argparse.Namespace) -> Any:
+    """`build(tier)`, then whatever `[perf]` switches the caller asked for.
 
+    THE GAP THIS CLOSES. `[perf].compile_model` and `[perf].flex_cross_attention` are read by
+    `scmd.train.run.build_runner`, which is the RUN path. `throughput()` below is the only pass that
+    can satisfy `[S9]`'s `model.*_step_ms` and `model.*_peak_vram_gb` rows, and it takes a model — so
+    until this function existed the gate's own instrument could not see the switches at all, and
+    `make s9-measure` timed the unoptimised path no matter what any config said. A speedup the
+    measurement pass cannot express is a speedup that can never be pinned.
+
+    Off by default, exactly as `[perf]` is: passing neither flag reproduces the committed rows.
+    """
+    from scmd.model.scmd import build, compile_model
+
+    model = build(tier)
+    if getattr(args, "flex_cross_attention", False):
+        # Same pairing rule `RunSpec.check` enforces, for the same reason: uncompiled,
+        # `flex_attention` falls back to an unfused implementation that materialises the full score
+        # matrix, so timing that combination would measure the cost the flag exists to delete.
+        if not getattr(args, "compile_model", False):
+            raise SystemExit("--flex-cross-attention requires --compile-model; uncompiled flex "
+                             "materialises the full score matrix and is slower than the dense path.")
+        model = model.use_flex_cross_attention(True)
+    if getattr(args, "compile_model", False):
+        model = compile_model(model, mode=args.compile_mode)
+    return model
+
+
+#: Each tier's SHIPPED micro-batch — `configs/{pilot40m,main150m}.toml` `[optim].micro_batch`, except
+#: that the pilot's `[S9]`/`[S16]` rows were taken at the ladder's 32 and derive from 32. A tier
+#: absent here keeps `throughput()`'s free ladder.
+PINNED_BATCH: dict[str, tuple[int, ...]] = {"pilot": (32,), "main": (8,)}
+
+
+def _batch_ladder(tier: str, args: argparse.Namespace) -> dict[str, tuple[int, ...]]:
+    """The micro-batch ladder for `tier`: `--batches` if given, else the tier's pinned split.
+
+    WHY THIS IS NOT COSMETIC. `throughput()` walks its ladder and times the LARGEST MICRO-BATCH THAT
+    FITS, which is not the same thing as the micro-batch the run config declares. The two agreed
+    while memory was tight and stopped agreeing the moment `--compile-model` returned 1.66 GB: at the
+    main tier the ladder then reaches 16 (23.104 GB, 91.4% of the card), while
+    `configs/main150m.toml` ships 8 and `[S18].peak_vram_gb_max` is derived from 8. A row pinned from
+    the free ladder would describe a configuration nothing runs — which is exactly the shape of
+    WR-61, where four documents said 8 and the config said 16.
+
+    AND IT HAS TO BE PER TIER, which one draft of this got wrong: `s9-gate` measures BOTH tiers in
+    one pass, so a single `--batches` would force one split on two tiers whose pins were taken at
+    different ones. `--batches` therefore overrides for every tier in the pass and is for probing;
+    the default is each tier's own.
+    """
+    if getattr(args, "batches", ""):
+        return {"batches": tuple(int(b) for b in args.batches.split(",") if b)}
+    if tier in PINNED_BATCH:
+        return {"batches": PINNED_BATCH[tier]}
+    return {}
+
+
+def _perf_flags(p: Any) -> None:
+    """The two `[perf]` switches, as flags, on any subcommand that times a step."""
+    p.add_argument("--compile-model", action="store_true",
+                   help="[perf].compile_model — torch.compile the encode/decode entry points")
+    p.add_argument("--compile-mode", default="default", help="'default' or 'reduce-overhead'")
+    p.add_argument("--flex-cross-attention", action="store_true",
+                   help="[perf].flex_cross_attention — BlockMask on the decoder cross-attention; "
+                        "requires --compile-model")
+    p.add_argument("--batches", default="",
+                   help="comma-separated micro-batch ladder; the largest that FITS is timed. "
+                        "Default 32,16,8,4,2,1 — which measures whatever fits, NOT what the run "
+                        "config declares. Pass the config's own micro_batch to pin a row against it")
+
+
+def cmd_throughput(args: argparse.Namespace) -> int:
     info = _gpu_info(_resolve_device(args.device))
     if not info.get("gpu24_eligible") and not args.advisory:
         raise SystemExit(
@@ -667,7 +736,8 @@ def cmd_throughput(args: argparse.Namespace) -> int:
             "torch build, and the gpu24 tier refuses an attestation from a card under 23.5 GB. "
             "Re-run with --advisory to emit it under `model.advisory_*`, which no gate can match."
         )
-    r = throughput(build(args.tier), n_examples=args.n_examples)
+    r = throughput(_built_for_throughput(args.tier, args), n_examples=args.n_examples,
+                   **_batch_ladder(args.tier, args))
     print(json.dumps({**r, **info}, indent=2, sort_keys=True))
     return 0
 
@@ -708,7 +778,9 @@ def cmd_s9_gate(args: argparse.Namespace) -> int:
     del model
 
     if device.startswith("cuda") and (gpu.get("gpu24_eligible") or args.advisory_throughput):
-        detail["throughput"] = {t: throughput(build(t), n_examples=args.n_examples) for t in tiers}
+        detail["throughput"] = {t: throughput(_built_for_throughput(t, args),
+                                              n_examples=args.n_examples, **_batch_ladder(t, args))
+                                for t in tiers}
     else:
         print(f"NOT measuring throughput/VRAM: {gpu}. Those four rows are node1-only "
               "(plan/P4-model/caveats.md §7); the report will render INCOMPLETE, which is the "
@@ -806,6 +878,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--n-examples", type=int, default=N_EXAMPLES_CORPUS_V2)
     t.add_argument("--advisory", action="store_true",
                    help="emit under model.advisory_* on a card no gate accepts")
+    _perf_flags(t)
     t.set_defaults(func=cmd_throughput)
 
     g = sub.add_parser("s9-gate", help="[S9]: every row the host can take, merged")
@@ -822,6 +895,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--device", default="auto")
     g.add_argument("--n-examples", type=int, default=N_EXAMPLES_CORPUS_V2)
     g.add_argument("--advisory-throughput", action="store_true")
+    _perf_flags(g)
     g.add_argument("--out", default="")
     g.set_defaults(func=cmd_s9_gate)
 
