@@ -2121,6 +2121,12 @@ pass1_probe_draws = 4
 pass1_probe_split = "file"        # the headline split. `novel_premises` is deliberately the hardest
                                   # (§7.3) and a >0 bar read there would fail for the reason the
                                   # split EXISTS rather than because the pipeline is broken.
+                                  # THE PROBE'S TARGETS ARE NOT HELD OUT, and the row must say so.
+                                  # `splits.json` partitions the decls, but `corpus_v2`'s manifest
+                                  # reads `split = "all"` and `ShardSource.from_host` builds a
+                                  # dataset over the whole shard — so the smoke trains on every
+                                  # split's test side. Harmless for `pass1_min` (a pipeline check)
+                                  # and fatal for `[S17]` conditions 1 and 3. GAP-RUNS-004.
 # Report-only, and it is what makes a zero actionable. `pass1_min` conflates "the pipeline is
 # broken" with "a 20-epoch model cannot prove anything yet", and those have opposite remedies. The
 # control samples the same probe over TRAIN-split targets the model has seen ~20 times: non-zero

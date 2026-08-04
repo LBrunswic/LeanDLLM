@@ -1265,3 +1265,27 @@ def test_flex_on_a_non_cuda_run_is_refused_by_name_rather_than_by_torch(host, st
         R.build_runner(_spec(**{"perf.flex_cross_attention": True, "perf.compile_model": True,
                                 "run.device": "cpu"}),
                        host, store=store, take_lease=False, supervise=False)
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "GAP-RUNS-004: the training loop holds nothing out. `splits.py` defines all three splits and "
+    "`cmd_build` writes `splits.json` beside the shard, but the shard is ONE — corpus_v2's manifest "
+    "reads split='all' with n_examples=192836 — and `ShardSource.from_host` builds a dataset over "
+    "the whole of it. Harmless for [S16]'s pipeline check, fatal for [S17] conditions 1 and 3."))
+def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
+    """The run config must point at a TRAIN side, not at the whole corpus.
+
+    Asserted on `n_examples` because that is the number the config commits to and the number
+    `shard_identity` refuses a manifest for — so when per-split shards land, the config has to move
+    with them and this test XPASSes, which is RED and forces the report to be re-emitted. That is
+    the whole reason a known gap is recorded as `xfail(strict=True)` rather than as a comment.
+
+    §7.3 is what makes it matter: `novel_premises` is the sharpest split for a pointer-head model,
+    and R1's action if the model is reciting is "stop; fix splits; re-run". A model trained on its
+    own eval set is the case R1 exists to detect, so R1 cannot detect it.
+    """
+    from scmd.train.loop import CORPUS_V2_EXAMPLES
+
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert spec.n_examples < CORPUS_V2_EXAMPLES, (
+        f"the pilot reads all {spec.n_examples} examples — every split's test side included")
