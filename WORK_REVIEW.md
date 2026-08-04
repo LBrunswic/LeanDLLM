@@ -20,8 +20,12 @@ one measurement taken by this audit (`canonical_text` against `proof_source` on 
 targets, no Lean), and the source. Every `Verify` command below was executed verbatim during this
 pass.
 
-**Standing: 61 findings · 6 open · 0 in flight · 55 closed.** Nothing is filed BLOCKER.
-Two landed 2026-08-04 outside an edition, both found by reading `configs/` against the documents
+**Standing: 61 findings · 4 open · 0 in flight · 57 closed.** Nothing is filed BLOCKER.
+[WR-50](#wr-50) and [WR-56](#wr-56) closed 2026-08-04, both as tests, and **WR-50's fired unperturbed
+on its first run** — `plan/plan.md:323` was restating `eval.gold_oracle_pass1 = 0.985` against a
+committed 1.0, WR-58 having closed underneath it. The live instance the finding predicted, found by
+the check the finding asked for, on the day it was written.
+Two more landed the same day outside an edition, both found by reading `configs/` against the documents
 that pin it: [WR-60](#wr-60) (the pilot runs at half §8.2's peak LR, undisclosed) **OPEN**, and
 [WR-61](#wr-61) (main-150M shipped a micro-batch that OOMs and contradicts its own gate) **CLOSED**.
 Their shared class is that **no control in this project re-derives a config against the gate whose
@@ -160,13 +164,13 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-47](#wr-47) | MAJOR | S8b | corpus_v2's `[m]` figures are stated in `CLAUDE.md` and `plan/plan.md` while `SCOREBOARD.md` has no S8b row and no report exists | **CLOSED** (`0c8fec6`/`cadb1d6` — `reports/S8b-M2-dataset.{json,md}` committed from node1, `SCOREBOARD.md` row RED, `verify` ok `ce7e67f7e3bb1cb2`) |
 | [WR-48](#wr-48) | MINOR | S8b | `shard.n_examples`'s drop breakdown sums to 2,998 against its own stated 4,093 — the missing 1,095 is this stage's own new filter | **OPEN** (re-derived at the eighth edition; now a defect in the *committed* report, not only in the artifact) |
 | [WR-49](#wr-49) | MINOR | docs | `whitepaper.md` §5.2 still states `Lp = 64` / 4,224 tokens/example as current after S8b resolved 80 / 5,248 | **CLOSED** (`e6be251` — §5.2 carries the S8b row, the 8,320-token geometry relocated to the verifier-facing surface; the §5.4 half is now [WR-53](#wr-53)) |
-| [WR-50](#wr-50) | MINOR | process | `test_plan_tree.py` checks the tree's structure, not the numbers its documents restate — and the index row already disagrees with its own phase document | **OPEN** — narrowed (`94cf373` closed the stage-state half with two tests; the `[m]`-figure half of the `Close by` is unbuilt) |
+| [WR-50](#wr-50) | MINOR | process | `test_plan_tree.py` checks the tree's structure, not the numbers its documents restate — and the index row already disagrees with its own phase document | **CLOSED** (2026-08-04) — `94cf373` closed the stage-state half; the `[m]`-figure half is now `test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites`, which **fired unperturbed on its first run**, naming `plan/plan.md:323` restating `eval.gold_oracle_pass1 = 0.985` against a committed 1.0 |
 | [WR-51](#wr-51) | MAJOR | design | `[S17]` holds weight decay equal across the R4 arms, and that one choice is measured elsewhere to invert the AR-vs-diffusion verdict | **OPEN** — narrowed at the ninth edition: the power half is computed and logged (`DISCREPANCIES.md`, `b63d8ce`), prose-only |
 | [WR-52](#wr-52) | MAJOR | S9 | `make report-S9` is refused before pytest starts — the recipe passes no `--gaps` and `reports/gaps/S9.json` exists | **CLOSED** (`d672d4b` — both M3 targets pass `GAPS=reports/gaps/S9.json`; S9 emitted `5e8ff0e1f2342d8b`) |
 | [WR-53](#wr-53) | MAJOR | S9→S16/S18 | P4's re-pin was ordered for `[S16]`/`[S18]` too and landed only in `[S9]`: `epochs_per_day = 111.8` stands against a measured 41.9 | **CLOSED** (both blocks re-pinned with DEVIATIONs; §5.4/§8/§10/§11, the plan tree and `CLAUDE.md` follow; `_p4` companion rows in `MEASURED` keep every `[m]`) |
 | [WR-54](#wr-54) | MINOR | S9 | the DEVIATION block calls `pilot_peak_vram_gb_max = 24.141` "a bound the card cannot reach"; under its own unit the card is 25.281 GB | **CLOSED** (parenthetical restated against the measured 25.281 GB in `[S9]`, and `[S16]` states the same in its own block) |
 | [WR-55](#wr-55) | MINOR | S9 | the P4 entry criterion "re-measure fertility and `<unk>` over corpus_v2" is in two plan documents and nowhere else | **OPEN** |
-| [WR-56](#wr-56) | MINOR | process | WR-46's guard is scoped to the assemble artifact; six new stages ship measurement passes it cannot see | **OPEN** |
+| [WR-56](#wr-56) | MINOR | process | WR-46's guard is scoped to the assemble artifact; six new stages ship measurement passes it cannot see | **CLOSED** (2026-08-04) — the rule extracted to `unnamed_failing_rows()`, walked over every `$data_root/data/*/measurements.json` by `test_measure_ledger_coverage.py`; 12 pass on node1's 13 artifacts |
 | [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
 | [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **CLOSED** (2026-08-03) — three mechanisms repaired in two modules, both rows re-measured together at 1.000000, identity enforced in `scoreboard.py verify` |
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |

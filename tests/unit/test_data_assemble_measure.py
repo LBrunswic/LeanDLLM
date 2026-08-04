@@ -12,6 +12,7 @@ a CLI command wrote, so on its own a gate proves that a file exists with the rig
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import pytest
@@ -25,7 +26,48 @@ from scmd.lean.corpus import ARTIFACT_DIRS
 
 pytestmark = pytest.mark.measure
 
-GOLDEN = Path(__file__).resolve().parent.parent / "fixtures" / "batch_golden.npz"
+REPO = Path(__file__).resolve().parents[2]
+GOLDEN = REPO / "tests" / "fixtures" / "batch_golden.npz"
+
+#: The ledger states that mean "this row is red, and the ledger knows it". `open-*` is the ordinary
+#: one. `superseded-*` is the state `CLAUDE.md` defines as *"not closed (nothing was repaired) and
+#: not dropped"* — which is exactly what a withdrawn construction's still-failing rows are in, and
+#: `nearmiss.per_example` 1.776 is one of them on every host that ran S7. A `closed-*` or
+#: `fix-landed-*` entry is NOT a recording of a live red row: if the row still fails, the ledger and
+#: the artifact disagree, and that disagreement is the finding rather than the exemption.
+RECORDED_STATES: tuple[str, ...] = ("open", "superseded")
+
+
+def unnamed_failing_rows(stages: Sequence[str], rows: Iterable[dict]) -> list[str]:
+    """WR-46's rule as a function: which failing rows no live gap entry names. Empty is compliant.
+
+    Extracted so the per-artifact test below and the cross-artifact walk in
+    `test_measure_ledger_coverage.py` (WR-56) enforce ONE rule rather than two copies that drift.
+
+    `stages` is a sequence because a single artifact can be judged by more than one gate block —
+    S8 and S8b both write `assemble_v1`, S6 and S8b both merge `f2_v1` — and a row named by either
+    ledger is a row that is recorded. Matching is on the SHORT key (`k_freq_maxdev` for
+    `assemble.k_freq_maxdev`) because a ledger naming only the gate key is what `b84b740` fixed the
+    day it landed.
+    """
+    import json
+
+    failing = [m["key"] for m in rows if m.get("verdict") == "fail"]
+    if not failing:
+        return []
+    ledgers = [REPO / "reports" / "gaps" / f"{s}.json" for s in stages]
+    live = [p for p in ledgers if p.is_file()]
+    if not live:
+        return [f"{'/'.join(stages)} has {len(failing)} failing row(s) "
+                f"({', '.join(failing)}) and no gap ledger at all"]
+    prose = " ".join(
+        f"{e.get('summary', '')} {e.get('fix', '')}"
+        for p in live for e in json.loads(p.read_text(encoding="utf-8"))
+        if str(e.get("state", "")).startswith(RECORDED_STATES))
+    return [f"{key} fails on this host's {'/'.join(stages)} artifact and no live entry in "
+            f"{', '.join('reports/gaps/' + p.name for p in live)} names it. "
+            "Record the gap or repair the row."
+            for key in failing if key.split(".", 1)[-1] not in prose]
 
 
 @pytest.fixture(scope="module")
@@ -152,25 +194,17 @@ def test_a_failing_row_is_named_by_an_open_gap_in_that_stages_ledger(host_cfg):
     `assemble.tier_mix_maxdev`, the sibling pool short by 0.0562 — sat in no ledger, plan document
     or brief until an audit found it. A red row is allowed, and committing one is the discipline
     S7 established. Leaving it unnamed is not.
+
+    This runs where the assemble pass runs, which is why it survives WR-56's generalisation: the
+    walk in `test_measure_ledger_coverage.py` reads whatever is on disk, and this reads the artifact
+    the pass beside it just wrote.
     """
     import json
 
     stage = _assemble_stage(host_cfg)
     p = measure_dir("assemble", host_cfg.data_root) / "measurements.json"
-    failing = [m["key"] for m in json.loads(p.read_text(encoding="utf-8"))
-               if m["verdict"] == "fail"]
-    if not failing:
-        return
-    ledger = Path(__file__).resolve().parents[2] / "reports" / "gaps" / f"{stage}.json"
-    assert ledger.is_file(), f"{stage} has {len(failing)} failing row(s) and no gap ledger at all"
-    entries = json.loads(ledger.read_text(encoding="utf-8"))
-    prose = " ".join(f"{e.get('summary', '')} {e.get('fix', '')}" for e in entries
-                     if str(e.get("state", "")).startswith("open"))
-    for key in failing:
-        short = key.split(".", 1)[-1]
-        assert short in prose, (
-            f"{key} fails on this host's {stage} artifact and no OPEN entry in "
-            f"reports/gaps/{stage}.json names it. Record the gap or repair the row.")
+    unnamed = unnamed_failing_rows([stage], json.loads(p.read_text(encoding="utf-8")))
+    assert not unnamed, "\n  ".join(unnamed)
 
 
 def test_the_drawn_arity_is_uniform_even_where_the_realised_one_is_not(host_cfg):

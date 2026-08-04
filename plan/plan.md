@@ -320,8 +320,8 @@ Related, and not superseded by anything here:
   `d273b3d`: 59 findings, 10 open.** Nothing filed BLOCKER, but **`[S15]`'s `do_not_proceed_if` has
   fired** and P8 is stopped on it. **Read WR-58 before touching P7 or P8**: S15's three failing gold
   proofs are GAP-M4-001's three named residuals, on the same 200-target fixture S3 scores 1.000 on,
-  and `eval.gold_oracle_pass1 = 0.985` is the same 197/200 the S5 report committed as a report-only
-  `pass`.
+  and the 0.985 `eval.gold_oracle_pass1` read at that edition is the same 197/200 the S5 report
+  committed as a report-only `pass`. Both rows now read 1.000000 — see the update below.
   **Updated 2026-08-03 by the unblocking pass. Standing: 59 findings, 52 closed, 7 open.** WR-53,
   WR-54 and WR-59 are closed — `[S16]`/`[S18]` re-pinned against P4, the `dev` column fixed, and
   §5.4 plus this tree restated (note the collision: "2.39 days / 41.9 epochs/day" was **main's** at

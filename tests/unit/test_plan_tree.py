@@ -25,11 +25,13 @@ nothing is the way a structural test dies without going red.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 PLAN = REPO / "plan"
+REPORTS = REPO / "reports"
 
 #: The four support documents, named in `plan/plan.md`'s own table.
 SUPPORT = ("objective.md", "caveats.md", "gates.md", "grounding.md")
@@ -173,3 +175,80 @@ def test_a_phase_document_names_the_red_its_own_stage_landed_on():
                 missing.append(f"{path.relative_to(REPO)}: {m.group(1)} is RED on SCOREBOARD and "
                                f"its own phase document does not say so — '{m.group('state').strip()}'")
     assert not missing, "\n  ".join(missing)
+
+
+# ══ WR-50: the tree restates `[m]` figures, and the committed reports are the authority ══════════
+#: `` `assemble.k_freq_maxdev` 0.012705 ``, `` `eval.gold_oracle_pass1` = 1.000000 ``,
+#: `` `eval.gold_oracle_pass1 = 0.985` `` — a measurement key, then its value, with NOTHING between
+#: but whitespace or an `=`. That is deliberately the narrowest idiom in the tree, and it is the one
+#: that asserts a CURRENT value: any intervening word ("reads", "then read", "report-only at",
+#: "196/200") is narration the parser does not read, and a table cell boundary (`| 0.0041 |`, which
+#: is how `gates.md` lays out thresholds) does not match at all. `test_reports_gap_prose.py` made the
+#: same trade for the same reason — the general form is not implementable without false positives,
+#: and a test that misparses prose is worse than one with narrower reach.
+RESTATED = re.compile(r"`(?P<key>[a-z][a-z0-9_]*\.[a-z0-9_]+)`?(?:\s*=\s*|\s+)(?P<val>\d+\.\d+)\b")
+
+
+def _committed_measurements() -> dict[str, list[tuple[str, float]]]:
+    """key -> [(report, measured)] over every committed `reports/S*.json`, numeric rows only.
+
+    A list, not a value: one key legitimately has a row in more than one report — `assemble.
+    k_freq_maxdev` is 0.003869 in S8 and 0.012705 in S8b, `premise.under_lp_frac` 0.928054 in S6 and
+    0.943914 in S8b — because two stages measured the same thing on two corpora. So the check below
+    is "this is one of the committed values for that key", never "this is THE value".
+    """
+    out: dict[str, list[tuple[str, float]]] = {}
+    for jp in sorted(REPORTS.glob("S*.json")):
+        for m in json.loads(jp.read_text(encoding="utf-8")).get("measurements", []):
+            v = m.get("measured")
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                out.setdefault(str(m.get("key")), []).append((jp.name, float(v)))
+    return out
+
+
+def test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites():
+    """The second conjunct of WR-50, and the half `94cf373` did not build.
+
+    `plan/plan.md`'s authority table names `reports/<stage>-*.json` as the authority for *"a measured
+    `[m]` figure"* and its own rule for the tree is that every restated number *"is a **snapshot**:
+    if it disagrees with the authority, the authority wins and the document is stale — fix it in the
+    same commit."* Nothing enforced that: the two tests above read `SCOREBOARD.md`'s status column
+    and `gates.toml`'s block names, and neither opens a report. WR-53 is what the hole looks like
+    with a live instance in it — `plan/P8-gate/gates.md` restating `111.8 ± 15%` while the
+    measurement that superseded it landed with no check between them.
+
+    REACH, stated honestly: this checks the FIVE bare `key value` restatements the tree currently
+    carries — `nearmiss.per_example` 1.776, `assemble.k_freq_maxdev` 0.012705 and
+    `assemble.tier_mix_maxdev` 0.0390 in `plan/P3-dataset/objective.md`, and
+    `eval.gold_oracle_pass1` 1.000000 twice in `plan/plan.md`. It does not read the ± tolerances in
+    `gates.md`'s tables (those are thresholds and `test_gates_*.py` owns them), figures written as
+    fractions (`197/200`), figures narrated in words, or any number whose key the prose does not
+    name. It found a sixth on the day it was written — `plan/plan.md`'s Provenance block restated
+    `eval.gold_oracle_pass1 = 0.985` against a committed 1.0, WR-58 having closed underneath it —
+    and that line is now narrated rather than asserted, which is the escape hatch and the only one:
+    a superseded figure is stated in words. The floor below keeps the reach from silently becoming
+    zero.
+    """
+    committed = _committed_measurements()
+    checked, wrong = 0, []
+    for path in sorted(PLAN.glob("**/*.md")):
+        text = path.read_text(encoding="utf-8")
+        for m in RESTATED.finditer(text):
+            rows = committed.get(m.group("key"))
+            if not rows:
+                continue  # no committed numeric row for that key — the stage has not emitted one
+            val, dp = float(m.group("val")), len(m.group("val").split(".")[1])
+            # The prose rounds (`0.0390` for 0.039, `341.593` for 341.5931969999974), so the test is
+            # "rounds to what was written at the precision it was written to", not equality.
+            if any(abs(v - val) <= 0.5 * 10 ** -dp + 1e-12 for _, v in rows):
+                checked += 1
+                continue
+            wrong.append(
+                f"{path.relative_to(REPO)}:{text[:m.start()].count(chr(10)) + 1}: restates "
+                f"{m.group('key')} = {m.group('val')}, and the committed reports say "
+                + ", ".join(f"{v} ({name})" for name, v in rows)
+                + " — the snapshot is stale, and plan.md's own authority table says the report wins")
+    assert not wrong, "plan prose contradicts the committed reports:\n  " + "\n  ".join(wrong)
+    assert checked >= 5, (
+        f"only {checked} restated [m] figures matched a committed measurement row — the floor is 5. "
+        "If the tree deliberately stopped restating them, drop this floor in the same commit.")
