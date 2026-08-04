@@ -269,3 +269,20 @@ def test_every_row_is_json_serialisable_and_no_key_repeats(gates):
     keys = [r["key"] for r in rows]
     assert len(keys) == len(set(keys)), sorted(k for k in keys if keys.count(k) > 1)
     assert all(str(r["source"]).strip() for r in rows), "a row with no provenance is not evidence"
+
+
+def test_a_plumbing_run_cannot_become_the_gated_pass1_row(gates):
+    """`s16-pass1 --plumbing N` proves the wiring on a handful of targets without spending the REPL
+    budget or occupying the card — and a card shared with the probe would inflate the very epochs
+    `run.epochs_per_day` is measured over.
+
+    Its output must never satisfy `[S16]`'s required measurement. The stage stays INCOMPLETE, which
+    is the honest state, rather than green on a four-target answer to a two-hundred-target question.
+    """
+    d = _detail()
+    d["pass1"] = {**d["pass1"], "plumbing_check": True, "n_targets": 4}
+    rows = s16_measurements(d, _gate(gates))
+    assert "run.pass1_nonzero" not in _keys(rows)
+    row = _by(rows, "run.pass1_nonzero_PLUMBING_not_the_gate")
+    assert row["tol"] == "report-only"
+    assert "200-target probe" in row["source"]

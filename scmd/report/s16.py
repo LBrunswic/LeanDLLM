@@ -230,6 +230,17 @@ def s16_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
 
     # ── run.pass1_nonzero ────────────────────────────────────────────────────────────────────────
     p1 = detail.get("pass1")
+    if p1 is not None and p1.get("plumbing_check"):
+        # `s16-pass1 --plumbing N` runs the whole path on a handful of targets to prove the wiring
+        # without spending the REPL budget — and without occupying the card, which would inflate the
+        # very epochs `run.epochs_per_day` is measured over. Its output is NOT the measurement, and
+        # the refusal is here rather than in the writer because this is where a file becomes a row.
+        rows.append(_row(
+            "run.pass1_nonzero_PLUMBING_not_the_gate", float(p1["pass_at_1"]), "—", REPORT_ONLY,
+            f"a {p1['n_targets']}-target wiring check, not `[S16]`'s {gate.get('pass1_probe_targets')}"
+            "-target probe. `run.pass1_nonzero` is absent and the stage is INCOMPLETE until the "
+            "real pass runs"))
+        p1 = None
     if p1 is not None:
         want = float(gate["pass1_min"])
         got = float(p1["pass_at_1"])

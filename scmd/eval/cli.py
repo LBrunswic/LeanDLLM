@@ -362,6 +362,10 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         raw = Path(args.names_from).read_text(encoding="utf-8")
         names_from = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
                       if args.names_from.endswith(".jsonl") else json.loads(raw))
+    if args.plumbing:
+        n_targets = int(args.plumbing)
+        print(f"PLUMBING CHECK: {n_targets} targets. The output is stamped and cannot become "
+              "`run.pass1_nonzero`.", file=sys.stderr)
     rows = probe_targets(reader.decls, assignment, split=split, n=n_targets, seed=spec.seed,
                          names_from=names_from)
     names = [reader.decls[i] for i in rows]
@@ -409,9 +413,12 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     payload = pass1_payload(merged, n_targets=len(rows), split=split, n_draws=n_draws,
                             repl_rev=repl_revision(paths), names=names,
                             held_out=False, run_id=args.run)
+    if args.plumbing:
+        payload["plumbing_check"] = True
     payload["wall_s"] = round(time.time() - t0, 1)
     payload["n_recycles"] = cyc.n_recycles
-    out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / "pass1.json"
+    stem = "pass1-plumbing.json" if args.plumbing else "pass1.json"
+    out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / stem
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
@@ -502,6 +509,9 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--names-from", default="",
                     help="a committed JSON/JSONL of target names; pins the draw (the gold-oracle "
                          "lesson). Without it the draw is seeded and RECORDED in the output")
+    p1.add_argument("--plumbing", type=int, default=0,
+                    help="run the whole path on N targets to prove the wiring. Stamps the output so "
+                         "`s16_measurements` refuses to read it as the gated row")
     p1.add_argument("--device", default="cuda")
     p1.add_argument("--rss-gb", type=float, default=6.0)
     p1.add_argument("--out", default="", help="where to write pass1.json")
