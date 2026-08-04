@@ -6,14 +6,18 @@
 \Cref{tab:recs} collects every proposal from \cref{sec:gaps}, ranked. No row re-argues its case
 --- the evidence lives in its finding. \emph{Framing} states which of the two WR-20-admissible
 kinds each proposal is (\cref{sec:intro-read}); every row is a proposal for the maintainer's
-decision, none is applied by this report.
+decision, and none is applied by this report. Two rows have since been acted on \emph{by the
+repository} --- F-10's BlockMask half and F-3's \code{mde\_pp} half, both on 2026-08-04 --- and are
+marked \textbf{done} where they landed and shown with their remainder where they did not. The
+ranking is left at its 2026-08-03 order rather than re-sorted around them, so that what was
+proposed and what was taken stay legible against each other.
 
 \begingroup\footnotesize
 \setlength{\LTcapwidth}{\linewidth}
-\begin{longtable}{@{}clp{5.5cm}p{3.3cm}p{4.0cm}p{3.2cm}l@{}}
+\begin{longtable}{@{}clp{5.3cm}p{3.1cm}p{3.8cm}p{3.1cm}p{2.6cm}@{}}
 \caption{Ranked recommendations. ``un-run stage'' $=$ amendment to the pre-registration of a
-stage that has not run; ``new line'' $=$ new pre-registered line beside committed
-evidence.}\label{tab:recs}\\
+stage that has not run; ``new line'' $=$ new pre-registered line beside committed evidence;
+``done'' $=$ the repository has since acted on it (rows 3 and 5, 2026-08-04).}\label{tab:recs}\\
 \toprule
 \# & finding & recommendation & cost & touches & evidence & framing \\
 \midrule
@@ -25,11 +29,11 @@ evidence.}\label{tab:recs}\\
 \endhead
 \bottomrule
 \endfoot
-1 & \hyperref[find:f1]{F-1} & per-arm regularisation for R4: smoke-grid the AR arm's \{wd, MLP dropout\}, diffusion arm as specified; instrument the NaN cell & a few 20-epoch smoke runs & \gategate{S16}/\gategate{S17} pre-registration; run configs & \cite{xu2026dataconstrained,gao2025whatmakes,kim2026infinitecompute}; \wrfind{WR-51} & un-run stage \\
+1 & \hyperref[find:f1]{F-1} & per-arm regularisation for R4: smoke-grid the AR arm's \{wd, MLP dropout\}, diffusion arm as specified; instrument the NaN cell & a few 20-epoch smoke runs & \gategate{S16}/\gategate{S17} pre-registration; run configs & \cite{xu2026dataconstrained,gao2025whatmakes,kim2026infinitecompute}; \wrfind{WR-51} (narrowed 2026-08-04, open on the wd half) & un-run stage \\
 2 & \hyperref[find:f2]{F-2} & evaluate both arms on a pre-registered checkpoint ladder; AR best-epoch clause in the gate; read-out rule in the \code{comparison} hash & eval passes on existing checkpoints & \gategate{S17}; \code{comparison} rule & \cite{kim2026infinitecompute,chen2026augmentation,ni2025superdata,vicentino2026controlled} & un-run stage \\
-3 & \hyperref[find:f3]{F-3} & \code{mde\_pp\_max} $\le$ \code{pass1\_gap\_pp\_min}; \code{n\_seeds\_min} $= 2$/arm or disclosed single-seed; clustered SEs by file; per-target $K$ resampling & $\sim$4.8 d per extra seed pair; rest cheap & \gategate{S17.thresholds} & \cite{miller2024errorbars,card2020power,sellam2022multiberts,jia2025stablemdm} & un-run stage \\
+3 & \hyperref[find:f3]{F-3} & \textbf{\code{mde\_pp} half LANDED 2026-08-04} as report-only ($\alpha$ 0.01, power 0.80, from the realised discordant rate). \emph{Remaining}: \code{n\_seeds\_min} $= 2$/arm or disclosed single-seed; clustered SEs by file; per-target $K$ resampling & $\sim$3.15 d per extra seed pair; rest cheap & \gategate{S17.thresholds} & \cite{miller2024errorbars,card2020power,sellam2022multiberts,jia2025stablemdm} & partly done; rest un-run stage \\
 4 & \hyperref[find:f5]{F-5} & $\beta_2 \to \approx 0.998$, keep warmup 2{,}000 & one config line & \code{loop.py}; configs; \gategate{S9} re-pin commit & \cite{ma2021warmup,marek2025smallbatch} & un-run stage (P5 entry) \\
-5 & \hyperref[find:f10]{F-10} & benchmark \code{flex\_attention}/varlen cross-attention; pre-register an LSA-2 decoder arm & days of kernel work; step-time re-pin & \code{layers.py}, \code{encoder.py}; \gategate{S9} deviation & \cite{dong2024flexattention,dejong2023fido,krell2022packing} & new line $+$ disclosed re-pin \\
+5 & \hyperref[find:f10]{F-10} & \textbf{\code{flex\_attention}/BlockMask: LANDED 2026-08-04} at $1.516\times$/$1.370\times$, adopted with \code{torch.compile}. \emph{Remaining}: discharge the two untaken \code{impl\_*} conditions; varlen packing; pre-register an LSA-2 decoder arm & the landed half is spent; discharging the two conditions is one commit on \code{node1} & \code{layers.py}, \code{encoder.py}; \gategate{S9} deviation & \cite{dong2024flexattention,dejong2023fido,krell2022packing}; \wrfind{WR-63}--\wrfind{WR-65} & \textbf{done} $+$ disclosed re-pin; residue is a new line \\
 6 & \hyperref[find:f13]{F-13} & cyclic (7-symbol) padding in the P4 span-bearing corpus rebuild; amend R10's action; length-distribution diagnostic & 7 vocab entries $+$ the rebuild already owed & tokenizer special tokens; \code{corpus\_id}; R10 text & \cite{kim2025rainbowpadding} & un-run stage (P4 rebuild) \\
 7 & \hyperref[find:f11]{F-11} & pointer init $\sigma_w = 0.02/\sqrt{d}$; calibration becomes acceptance check; report-only unusable-slot mass & one line & \code{scmd.py:239,278}; R9 bands unchanged & \cite{stollenwerk2026oec,gu2016copying} & new line \\
 8 & \hyperref[find:f7]{F-7} & WSD / constant$+$(1$-$$\sqrt{\cdot}$) cooldown for the pilot phase; peak LR re-tuned at $\approx$half; final LR its own knob & smoke-tier LR re-tune & \code{loop.py} closed form; configs; \gapid{GAP-M5-001} dissolves & \cite{bergsma2025d2z,hagele2024cooldown,chen2026augmentation} & un-run stage (P5 entry) \\

@@ -121,42 +121,66 @@ output-head FLOPs), revisit at $\geq$400\,M.
 \subsection{Measured cost at the shipped geometry}\label{sec:arch-throughput}
 
 Every throughput and VRAM figure in the whitepaper's \S5.4 table was measured at $L_p{=}32$
-(encoder 2{,}176) and is superseded; the S9 entry re-pin re-measured the four binding numbers on
-\code{node1} at $L_p{=}80$ as a disclosed DEVIATION block, old and new values both visible
-(\code{config/gates.toml} \gategate{S9}):
+(encoder 2{,}176) and is superseded \emph{twice}. The S9 entry re-pin re-measured the four binding
+numbers on \code{node1} at $L_p{=}80$; then, on 2026-08-04, the \textbf{adopted stack} ---
+\code{[perf].compile\_model} (\code{torch.compile}, default mode) and
+\code{[perf].flex\_cross\_attention} (a FlexAttention \code{BlockMask} on the decoder
+cross-attention), both \textsc{on} in \code{configs/pilot40m.toml} and \code{configs/main150m.toml}
+--- moved all four again. Both moves are disclosed DEVIATION blocks with old and new values visible
+(\code{config/gates.toml} \gategate{S9}); no published measurement was edited, and
+\code{schemas.MEASURED} carries all three sets.
 
 \begin{table}[htbp]
 \centering\small
-\caption{S9 re-pin, \code{node1}, forward+backward+fused AdamW \meas{(2026-08-03)}.}
+\caption{Two re-pins of the same four rows, \code{node1}, forward+backward+fused AdamW. The first
+two value columns are superseded and kept visible. The ms columns are \emph{pins}; the VRAM
+columns are measurements.}
 \label{tab:repin}
-\begin{tabular}{@{}lcc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-key & \textcolor{gray}{$L_p{=}32$ (superseded)} & $L_p{=}80$ \\
+key & \textcolor{gray}{$L_p{=}32$} & \textcolor{gray}{$L_p{=}80$} & adopted & measured & ratio \\
 \midrule
-pilot ms/step (micro-batch 32) & 135.7 & \meas{341.916} \\
-main ms/step (micro-batch 16 $\to$ 8) & 181.1 & \meas{221.936} \\
-pilot peak VRAM & 11.7\,GB & \meas{21.946\,GB} \\
-main peak VRAM & 13.8\,GB & \meas{13.509\,GB} \\
+pilot ms/step (micro 32) & 135.7 & 341.916 & \textbf{225.533} & \meas{226.05} & 1.516$\times$ \\
+main ms/step (micro 8) & 181.1 & 221.936 & \textbf{161.995} & \meas{161.80} & 1.370$\times$ \\
+pilot peak VRAM & 11.7 & 21.946 & \meas{\textbf{20.289}} & --- & $-1.66$ \\
+main peak VRAM & 13.8 & 13.509 & \meas{\textbf{12.609}} & --- & $-0.90$ \\
 \bottomrule
 \end{tabular}
 \smallskip
 
-\noindent\footnotesize main-150M no longer fits at micro-batch 16 at this geometry --- the
-measurement takes the largest of $(32, 16, 8, \dots)$ that fits, which is now 8. Its lower peak
-VRAM is the same card holding half the work per step, not headroom; \S8.1's 64-example effective
-batch needs twice the accumulation on this tier (\gapid{GAP-M5-006}).\normalsize
+\parbox{\linewidth}{\footnotesize ms/step in milliseconds, VRAM in GB. main-150M no longer fits at
+micro-batch 16 at this geometry --- the $L_p{=}80$ measurement takes the largest of
+$(32, 16, 8, \dots)$ that fits, which is now 8, and \code{configs/main150m.toml} was corrected to
+$8 \times 8$ to match (\wrfind{WR-61}). Its lower peak VRAM is the same card holding half the work
+per step, not headroom. A third row exists for the pilot at the micro-16 split its own config
+launches: \meas{115.806}\,ms and \meas{10.485\,GB}, i.e.\ 61.90 epochs/day --- halving the
+micro-batch costs 2.6\% per example (\gapid{GAP-M5-006}).}
 \end{table}
 
-Three consequences are recorded in the deviation block as findings, not bookkeeping:
-(1)~the pilot runs 41.9 epochs/day over \code{corpus\_v2} at batch 32, so 100 epochs is
-\textbf{2.39 days}, not the superseded 21.5-hour headline; main-150M is 16.2 epochs/day, 6.2
-days. (2)~\emph{VRAM is now binding}: the pilot peaks at 21.95 of 24\,GB, the whitepaper's
-``VRAM --- not binding'' is false at this geometry, and the micro-batch is the knob that must
-move, re-derived at S11 rather than assumed (\gapid{GAP-M5-006}). (3)~\emph{the two R4 arms
-cannot share the card}: the paired comparison runs sequentially, $\sim$4.8 days for both.
-The decoder cross-attention is implemented today as dense SDPA over the full 5{,}248-key memory
-with a boolean \code{mem\_mask} (\code{scmd/model/layers.py:237}); the encoder self-attention
-already uses the $(B \cdot K, L_p)$ fold. What that asymmetry costs, and the one 64\%-lever
+Four consequences are recorded in the deviation blocks as findings, not bookkeeping:
+(1)~the pilot runs \textbf{63.57} epochs/day over \code{corpus\_v2} at batch 32, so 100 epochs is
+\superseded{2.39 days}{\textbf{1.57 days}}; main-150M is \textbf{22.13} epochs/day,
+\superseded{6.19 days}{\textbf{4.52 days}}. (2)~\emph{VRAM is still binding, and the bound moved
+down}: the pilot peaks at 20.289 of 25.281\,GB at micro-32 and at 10.485 at the micro-16 split it
+actually launches, so \gategate{S16}'s \code{peak\_vram\_gb\_max} was tightened
+\superseded{22.318}{\textbf{11.533}} --- the discharge of an instruction pre-registered before the
+number existed, not a bar moved after seeing one (\gapid{GAP-M5-006}, \wrfind{WR-66}).
+(3)~\emph{the two R4 arms still cannot share the card}: $2 \times 20.289 = 40.6$\,GB against
+25.281, so the paired comparison remains sequential --- \superseded{$\sim$4.8 days}{\textbf{3.15
+days}} for both. The speedup bought calendar, not co-residence.
+(4)~\emph{the adoption was function-preserving by test rather than by assertion}, but only in
+part: flex against the dense-mask path measures \meas{1.276e-06} relative in fp32 against a bar of
+1e-5 that is \gategate{S9}'s own \code{perm\_rel\_err\_fp32\_max}, and the code landed \emph{inert}
+one commit before the flip so that its own step time was readable (341.906 against a pin of
+341.916, with both flags off). Two of the rule's six conditions --- the invariance suite and
+bitwise resume under the new path --- are \textbf{not yet taken}, because the passes that produce
+those rows do not read \code{[perf]}; \cref{sec:gaps-arch} takes this up as the residue of F-10.
+
+The decoder cross-attention now has two paths in one call
+site (\code{layers.py:363--368}): dense SDPA over the full 5{,}248-key memory with a boolean
+\code{mem\_mask}, or --- when a \code{BlockMask} is supplied --- \code{flex\_attention}, built from
+the \emph{same} \code{mem\_mask} so both compute the same function. The encoder self-attention
+already uses the $(B \cdot K, L_p)$ fold. What remains of that asymmetry, and the one 64\%-lever
 available at sampling time, is the subject of \cref{sec:gaps-arch}.
 
 \begin{litverdict}{architecture (\cref{sec:gaps-arch}, \cnum{C-1}, \cnum{C-13}, \cnum{C-15})}

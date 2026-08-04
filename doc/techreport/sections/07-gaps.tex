@@ -114,11 +114,23 @@ not two procedures.
 \textbf{Proposal} (amendment to un-run S17): add \code{mde\_pp\_max} --- computed from the
 measured agreement rate, asserted $\le$ \code{pass1\_gap\_pp\_min} --- so an underpowered
 configuration fails loudly; add \code{n\_seeds\_min} $= 2$ per arm (cost is real: one extra
-sequential pilot pair $\approx$ 4.8 days at the re-pinned step time --- schedule it, or
-pre-register single-seed as a disclosed limitation); cluster standard errors by mathlib file
-(same-file theorems are not independent draws); resample $K$ draws per target at eval (nearly
-free, same REPL environment). The store's \code{inconclusive} verdict already exists ---
-\code{mde\_pp\_max} gives it teeth.
+sequential pilot pair \superseded{$\approx$ 4.8 days}{$\approx$ \textbf{3.15 days} under the
+adopted stack} --- schedule it, or pre-register single-seed as a disclosed limitation); cluster
+standard errors by mathlib file (same-file theorems are not independent draws); resample $K$ draws
+per target at eval (nearly free, same REPL environment). The store's \code{inconclusive} verdict
+already exists --- \code{mde\_pp\_max} gives it teeth.
+
+\emph{Partly landed} (2026-08-04). \gategate{S17} now carries the cheapest cut of (a) and (b) as
+pre-registered report-only rows: \code{gate\_mde\_pp\_report\_only} with
+\code{gate\_mde\_pp\_alpha} $= 0.01$ (the same $\alpha$ as \code{mcnemar\_p\_max}, so the two
+describe one test) and \code{gate\_mde\_pp\_power} $= 0.80$, computed from the \emph{realised}
+discordant rate rather than an assumed one, and required to be reported next to
+\code{mcnemar\_p}. The block records the arithmetic this finding asked for: the MDE at 80\% power
+is \derived{3.42\,pp} at $\psi = 0.10$ and \derived{4.83\,pp} at $\psi = 0.20$, i.e.\ 28\% and 12\%
+achieved power against the gate's own 2\,pp floor. What is \emph{not} pinned, deliberately, is
+\code{n\_seeds\_min} --- making \code{mde\_pp} a hard bound would require choosing it, and
+\gategate{S17} declines rather than choosing one after seeing the arithmetic. The clustered-SE and
+per-target-$K$ halves are also still open.
 
 \phantomsection\label{find:f4}
 \paragraph{F-4 --- Validation NELBO must not select checkpoints, arms, or architectures.}
@@ -250,10 +262,11 @@ step time justify it. Do not touch main-150M's geometry on fits alone --- the co
 the best-matched study in the set.
 
 \phantomsection\label{find:f10}
-\paragraph{F-10 --- The decoder's cross-attention is the flagged implementation shape, it
-dominates sampling cost, and a measured 64\% lever exists.}
-The encoder self-attention already uses the recommended fold; the decoder cross-attends 5{,}248
-keys through dense SDPA with a boolean \code{mem\_mask} (\code{layers.py:237}) --- the shape
+\paragraph{F-10 --- The decoder's cross-attention was the flagged implementation shape.
+\textbf{The BlockMask half of this proposal has since landed and been measured}; the layer-sparse
+half, and two of the adoption rule's own conditions, have not.}
+The encoder self-attention already used the recommended fold; the decoder cross-attended 5{,}248
+keys through dense SDPA with a boolean \code{mem\_mask} --- the shape
 \textcite{dong2024flexattention} measures at $5.49$--$8.00\times$ slower than a block-sparse
 mask, with the materialised mask itself 27.5\,MB/example. The plan's own trigger (``check this
 before model size if the re-pinned ms/step comes back large'') fired: 341.9\,ms against 135.7.
@@ -265,12 +278,37 @@ sampling cost is the decoder}; layer-sparse cross-attention (cross-attend every 
 layer) cuts 24\% of forward and 64\% of sampling FLOPs, while multi-query attention buys nothing
 here because the decoder is compute-bound. Sampling cost is 32--64 full decoder passes per
 candidate at $n = 64$ candidates per theorem --- it prices the R4 eval as much as training.
-\textbf{Proposal} (P4 entry, before the model-size decision): benchmark the cross-attention as
-\code{flex\_attention}/BlockMask and as varlen-packed memory against the current dense path on
-\code{node1}, and pre-register an LSA-2 variant as a P4 arm alongside F-9's depth arm (the two
-compose: deeper decoder with sparse cross-attention is the FiDO-recommended shape). Touches
-\code{layers.py}/\code{encoder.py}; kernel work measured in days; the S9 step-time pins would be
-re-pinned as a disclosed deviation in the same commit, exactly as the $L_p$ re-pin was.
+
+\emph{What landed} (2026-08-04, \cref{sec:arch-throughput}). A FlexAttention \code{BlockMask} on the
+cross-attention, adopted \emph{together} with \code{torch.compile} because flex is reached through
+Inductor and was never measured without it: \meas{1.516$\times$} at the pilot and
+\meas{1.370$\times$} at main, taking R4's pilot pair from 4.77 to \textbf{3.15 days} and main-150M
+from 6.19 to \textbf{4.52}. It landed exactly as this finding proposed --- benchmarked against the
+dense path on \code{node1}, with the S9 step-time pins re-pinned as a disclosed deviation in the
+same commit. Two corrections the measurement forced on this report's own framing are worth
+recording. First, \textbf{the expensive mask is the cross-attention one, and the encoder mask is
+worth nothing}: removing the encoder self-attention mask measures $0.964\times$, because the
+$(B \cdot K, L_p)$ fold had already deleted it, while the cross-attention mask is worth
+$1.294\times$, of which flex recovers $1.252\times$. Second, the $5.49$--$8.00\times$ headline was
+measured on alibi/sliding-window/prefix-LM rather than on a document mask, so it was never the
+right number for this shape --- the realised figure is the one above.
+
+\emph{What did not land, and is the live residue.} The \textbf{LSA-2} arm --- layer-sparse
+cross-attention, the 64\% sampling lever --- was not attempted, and varlen packing (a separate
+$1.866\times$ on the register) remains unclaimed. More sharply: of the six \code{impl\_*}
+conditions the adoption rule pre-registered \emph{before} the code existed, four are discharged and
+\textbf{two are not taken} --- \code{impl\_must\_pass\_s9\_invariance} and
+\code{impl\_must\_pass\_s11\_resume} --- because neither instrument reads \code{[perf]}. This is not
+a formality: \code{main\_perm\_rel\_err\_fp32} sits at \meas{9.507e-06} against a 1e-5 bar, i.e.\
+$4.93\mathrm{e}{-7}$ of headroom against the $1.276\mathrm{e}{-6}$ flex-vs-dense perturbation, on a
+row named in \gategate{S9}'s own \code{do\_not\_proceed\_if}.
+\textbf{Proposal} (P5 entry, one commit on \code{node1}): thread the two perf flags through
+\code{invariance\_over\_seeds} and \code{s11-gate}'s loop script, have \code{make s9-measure} pass
+them (better: read them from the run configs), name the perf configuration in the four measured
+source strings, and add \code{model.main\_perm\_rel\_err\_fp32\_adopted} and
+\code{train.resume\_bitwise\_adopted} \emph{beside} the existing rows rather than replacing them. If
+either moves, that is a finding P5 needs before a 4.52-day run, not after
+(\wrfind{WR-63}/\wrfind{WR-64}/\wrfind{WR-65}). The LSA-2 arm stays available and unclaimed.
 
 \phantomsection\label{find:f11}
 \paragraph{F-11 --- The pointer head's init has a width-independent $50\times$ scale defect; the

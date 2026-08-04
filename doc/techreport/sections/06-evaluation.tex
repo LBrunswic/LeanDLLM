@@ -18,16 +18,24 @@ because parallel finalization guarantees ties and $\tau_a$ deflates whenever $\m
 both are exact on six hand-derived decoding orders (measured at S14). The 1--5\,s/kernel-check budget that
 sized the eval schedule predates the hypothesis-style substrate and is \pendat{S15}.
 
-\subsection{The harness, and its two open rows}
+\subsection{The harness, and the two rows that were open}
 
 The S15 harness decodes pointers to real names, renders candidates, and verifies each in the
-target's true prefix environment via S3's verifier. Its committed state is
-\textcolor{red}{RED} on exactly the honest rows: the gold-proof oracle --- feed the harness the
-gold proofs and demand \meas{1.000} --- measured \meas{0.985} (197/200) against a gate that
-refuses anything below exactly 1.0, and \code{verify\_per\_s} is deliberately unmeasured: the
-throughput probe raises \code{NotImplementedError} rather than approximate a number a REPL must
-produce (\gapid{GAP-M7-001}, \gapid{GAP-M7-002}). Corrupted-gold rejection is gated at exactly
-0.0 pass. The harness also pre-computes the stage-1 floor for the deps-removed arm
+target's true prefix environment via S3's verifier. Its first committed state was
+\textcolor{red}{RED} on exactly the honest rows, and both have since been \textbf{resolved}
+(2026-08-04). The gold-proof oracle --- feed the harness the gold proofs and demand \meas{1.000}
+against a gate that refuses anything below exactly 1.0 --- measured
+\superseded{0.985 (197/200)}{\meas{1.000000} (200/200)} once six mechanisms were repaired, not the
+three first diagnosed; it is a \code{do\_not\_proceed\_if} rather than a tolerance because a gold
+proof that fails to verify invalidates every arm beneath it. \code{verify\_per\_s} was deliberately
+unmeasured --- the throughput probe raised \code{NotImplementedError} rather than approximate a
+number a REPL must produce --- and is now \meas{31.055}/s over 6{,}400 verifications against a floor
+of 8.0. \textbf{The worker count is the lesson}: a verification worker \emph{retains} every header
+environment it elaborates, so it is nothing like the corpus pool whose oleans are mmapped and
+shared; 16 workers OOM \code{node1} at peak $\sim$80\,GB, and \textbf{8 workers is both the safe and
+the faster figure} (31.055/s at peak 10\,GB against 15.5--23.7/s). Past the memory cliff, more
+workers is slower (\gapid{GAP-M7-001}, \gapid{GAP-M7-002}). Corrupted-gold rejection is gated at
+exactly 0.0 pass. The harness also pre-computes the stage-1 floor for the deps-removed arm
 (\meas{0.9362} of candidate citations already rejectable without Lean), so the collapse row
 cannot be quietly produced by a cheap filter alone.
 

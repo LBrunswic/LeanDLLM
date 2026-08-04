@@ -72,10 +72,11 @@ S16--S18 (runs, gate) & runs/gate & --- & not started; \emph{clear} to start \\
 \begin{tablenotes}\footnotesize
 \item[a] Both rows are deliberately deferred to P4's entry as \gapid{GAP-M2-011}/\gapid{GAP-M2-012}
   rather than re-thresholded after the fact; see \cref{sec:corpus-open}.
-\item[b] This row and S10/S13 moved \emph{after} this report's commit \code{\reportcommit}: S15's
-  fired stop clause was resolved on 2026-08-04 (six mechanisms, \wrfind{WR-58} closed) and S10/S13
-  were emitted, closing \wrfind{WR-57}. The table is updated here because a reader of the PDF has no
-  other signal; by this report's own authority order, \code{reports/SCOREBOARD.md} is what settles it.
+\item[b] S15's fired stop clause was resolved on 2026-08-04 --- six mechanisms repaired, not the
+  three first diagnosed, with \wrfind{WR-58} closed and the oracle re-measured at 1.000000 over a
+  regenerated fixture. \code{verify\_per\_s} is measured at \textbf{8} REPL workers, not 16: a
+  verification worker \emph{retains} every header environment it elaborates, so 16 of them OOM
+  \code{node1}, and 8 is also twice as fast.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -92,6 +93,14 @@ moved, kept visible with a pointer to what re-measures it. Where documents disag
 order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} for status,
 \code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
 --- never the prose, including the prose of this report.
+
+\emph{What this revision re-derived.} The 2026-08-04 revision is a targeted re-pin, not a fresh
+audit. Re-derived against \gategate{S9}, \gategate{S16}, \gategate{S18} and
+\code{reports/S9-M3-model.json}: every throughput, peak-VRAM, epochs/day and calendar figure, the
+status table, and the findings whose proposals the repository has since acted on (F-3, F-10). Every
+other figure is carried forward from the 2026-08-03 revision \emph{unchecked} --- it was true at
+commit \code{d273b3d} and has not been re-verified here. Where this report and the authorities above
+disagree, they win.
 
 \begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
 The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,

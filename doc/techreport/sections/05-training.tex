@@ -92,8 +92,14 @@ sha256 of every artifact it read, and the commit hook refuses a \code{Host:} tra
 match the machine that ran the tests. Not yet exercised: \code{ShardSource.from\_host} --- the
 only path that feeds \code{corpus\_v2} to the trainer --- has never run end-to-end
 (\gapid{GAP-M5-009}), and S11's \code{gpu24} tier attestation is still outstanding
-(\gapid{GAP-M5-004}); both are P5-entry items, and the micro-batch re-derivation forced by the
-21.95\,GB pilot peak (\gapid{GAP-M5-006}) sits beside them.
+(\gapid{GAP-M5-004}); both are P5-entry items. The micro-batch re-derivation that sat beside them
+--- forced by what was then a \superseded{21.95\,GB}{20.289\,GB} pilot peak --- has since been
+\emph{answered}: the pilot at the micro-16 split \code{configs/pilot40m.toml} actually launches
+measures \meas{115.806}\,ms and \meas{10.485\,GB}, so \gapid{GAP-M5-006}'s own decision rule
+(\emph{``if it exceeds $\sim$180\,ms the halving is not free''}) resolves in favour of halving at a
+cost of 2.6\% per example, and \gategate{S16}'s VRAM bound was tightened to 11.533 accordingly. The
+gap's ledger entry still reads \code{open-not-yet-under-test} and needs a \code{gpu24} host to
+close (\wrfind{WR-66}).
 
 \begin{litverdict}{training recipe (\cref{sec:gaps-optim}, \cnum{C-6}--\cnum{C-12})}
 \textbf{Confirms:} grad clip 1.0, bf16 autocast with fp32 masters, and the no-decay-on-norms
