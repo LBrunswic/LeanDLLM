@@ -1,6 +1,6 @@
 # S9 · M3 (model) — Architecture: padding masks, masked-mean pooling, pointer head, AR arm
 
-**Status: RED** · evidence_id `5e8ff0e1f2342d8b` · git `608be2b6af08` (parent of the commit carrying this report)
+**Status: RED** · evidence_id `b14d2d537e3fab72` · git `d788b62a869c` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -14,11 +14,11 @@ Plan item: Architecture: padding masks, masked-mean pooling, pointer head, AR ar
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 1479 | 0 | 0 | 0 | 15.3 |
-| cpu | 193 | 0 | 0 | 0 | 34.2 |
-| gpu | 10 | 0 | 1 | 0 | 73.5 |
-| gpu24 | 6 | 0 | 0 | 0 | 227.7 |
-| **total** | **1688** | **0** | 1 | 0 | |
+| unit | 1754 | 0 | 0 | 0 | 41.8 |
+| cpu | 200 | 0 | 0 | 0 | 37.3 |
+| gpu | 10 | 0 | 1 | 0 | 74.8 |
+| gpu24 | 6 | 0 | 0 | 0 | 175.0 |
+| **total** | **1970** | **0** | 1 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'gpu', 'gpu24']`
 
@@ -26,9 +26,9 @@ Required tiers (gates.toml): `['unit', 'cpu', 'gpu', 'gpu24']`
 
 - tiers executed: `['unit', 'cpu', 'gpu', 'gpu24']` (declared `['unit', 'cpu', 'gpu', 'gpu24']`)
 - python 3.13.14 · Linux-7.0.0-28-generic-x86_64-with-glibc2.43
-- pytest -q · 353.7s
-- gpu: NVIDIA GeForce RTX 4090 · 25.28 GB · 151.9 TFLOPS bf16 4096² · torch 2.10.0+cu128+cu12.8
-- cpu: 13 fixture(s) hashed
+- pytest -q · 332.4s
+- gpu: NVIDIA GeForce RTX 4090 · 25.28 GB · 150.7 TFLOPS bf16 4096² · torch 2.10.0+cu128+cu12.8
+- cpu: 14 fixture(s) hashed
 
 ### Known gaps (xfail-strict)
 
@@ -38,8 +38,8 @@ Required tiers (gates.toml): `['unit', 'cpu', 'gpu', 'gpu24']`
 
 Deselected by tier, not skipped. A not-run test is never a pass.
 
-- lean/tier-not-selected: 123
-- measure/tier-not-selected: 24
+- lean/tier-not-selected: 127
+- measure/tier-not-selected: 25
 
 ## Measurements
 
@@ -59,10 +59,10 @@ Deselected by tier, not skipped. A not-run test is never a pass.
 | `model.main_params_breakdown` | {"encoder": 67752960, "pos_dec": 294912, "dec": 75534336, "nf": 1536, "ptr": 1769473, "total": 145353217} | — | report-only | parameters by top-level submodule — [S9]'s exit criterion asks for the counts 'with a per-submodule breakdown', because a headline moving by 0.6 M means nothing and 0.6 M moving IN `ptr` is fix 4 landing where it was predicted to | pass |
 | `model.r9_init_ptr_mass` | 0.003535047871991992 | 0.0038910505836575876 | x[0.5, 2.0] | mean softmax mass on the K pointer logits at init, over 32 fresh examples / 12288 positions at the pilot tier on cuda [node1] — ratio 0.9085 to the exchangeable point K/(V+K) = 0.003891. Solved for at construction by `heads.r9_calibrate`: a scale on `ptr_q` and the scalar `balance`, because a scale ALONE moves the mass the wrong way whenever the bilinear form's rank-1 common term is negative | pass |
 | `model.r9_init_ptr_argmax` | 0.07364908854166667 | 0.0038910505836575876 | [0.0002, 0.3] | fraction of the same 12288 positions whose argmax is a pointer. R9's two named failures are ~0 and ~100% and both are outside the band. Per-example median 0.0000, max 0.9219 — the rate is an EXAMPLE-level property at init, which is why the calibration batch holds several examples and why the pooled figure is the one reported | pass |
-| `model.pilot_step_ms` | 341.5931969999974 | 341.916 | +25% | forward + backward + fused AdamW at batch 32, 93.7 ex/s, 42.0 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
-| `model.pilot_peak_vram_gb` | 21.946239488 | 24.141 | <= | `torch.cuda.max_memory_allocated` over the timed steps at batch 32 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
-| `model.main_step_ms` | 221.84751199999937 | 221.936 | +25% | forward + backward + fused AdamW at batch 8, 36.1 ex/s, 16.2 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
-| `model.main_peak_vram_gb` | 13.51159808 | 14.86 | <= | `torch.cuda.max_memory_allocated` over the timed steps at batch 8 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
+| `model.pilot_step_ms` | 226.05043119983748 | 225.533 | +25% | forward + backward + fused AdamW at batch 32, 141.6 ex/s, 63.4 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
+| `model.pilot_peak_vram_gb` | 20.28880128 | 22.318 | <= | `torch.cuda.max_memory_allocated` over the timed steps at batch 32 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
+| `model.main_step_ms` | 161.7959046998294 | 161.995 | +25% | forward + backward + fused AdamW at batch 8, 49.4 ex/s, 22.2 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
+| `model.main_peak_vram_gb` | 12.620368384 | 13.87 | <= | `torch.cuda.max_memory_allocated` over the timed steps at batch 8 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) — the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on. | pass |
 | `model.pad_slot_rel_err` | 4.675977794041233e-06 | 0.0 | report-only | GAP-M3-001 as a number: worst relative deviation between K_eff real slots padded to K_MAX and the same K_eff slots alone, over K_eff in [8, 16, 32] [node1]. Not gated by [S9.thresholds] and reported because it is the gap's own statement — K ~ U{8, 16, 32, 64} is unsound at anything above float noise | pass |
 | `model.k_axis_params` | 0 | 0 | == | fix 5, reflectively over named_parameters() and named_buffers() at both tiers: none. A K-indexed parameter trains fine at K=64 and silently breaks padding invariance at K=8, and it is invisible in a forward pass | pass |
 | `model.ar_arm_params_match` | True | True | == | §9's matched baseline: `ScmdConfig.causal` reaches a mask and never a shape, so the diffusion and AR arms have identical parameter counts. `xue2025anyorder` is why this is checked rather than asserted — the AR/MDM comparison is architecturally confounded unless the arms match | pass |

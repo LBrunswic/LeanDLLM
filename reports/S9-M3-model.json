@@ -1,5 +1,5 @@
 {
-  "evidence_id": "5e8ff0e1f2342d8b",
+  "evidence_id": "b14d2d537e3fab72",
   "gaps": [
     {
       "blocks": [],
@@ -64,15 +64,21 @@
     ],
     "thresholds": {
       "bf16_argmax_agree_min": 1.0,
+      "impl_adopt_min_speedup": 1.05,
+      "impl_default_off_until_measured": true,
+      "impl_equiv_dtype": "fp32",
+      "impl_equiv_rel_err_max": 1e-05,
+      "impl_must_pass_s11_resume": true,
+      "impl_must_pass_s9_invariance": true,
       "main_params_m": 144.8,
-      "main_peak_vram_gb_max": 14.86,
-      "main_step_ms": 221.936,
+      "main_peak_vram_gb_max": 13.87,
+      "main_step_ms": 161.995,
       "params_tol_m": 1.5,
       "perm_rel_err_fp32_max": 1e-05,
       "perm_rel_err_fp64_max": 1e-12,
       "pilot_params_m": 47.0,
-      "pilot_peak_vram_gb_max": 24.141,
-      "pilot_step_ms": 341.916,
+      "pilot_peak_vram_gb_max": 22.318,
+      "pilot_step_ms": 225.533,
       "r9_init_ptr_argmax_hi": 0.3,
       "r9_init_ptr_argmax_lo": 0.0002,
       "r9_init_ptr_mass_hi": 2.0,
@@ -195,33 +201,33 @@
     },
     {
       "key": "model.pilot_step_ms",
-      "measured": 341.5931969999974,
-      "source": "forward + backward + fused AdamW at batch 32, 93.7 ex/s, 42.0 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
-      "target": 341.916,
+      "measured": 226.05043119983748,
+      "source": "forward + backward + fused AdamW at batch 32, 141.6 ex/s, 63.4 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
+      "target": 225.533,
       "tol": "+25%",
       "verdict": "pass"
     },
     {
       "key": "model.pilot_peak_vram_gb",
-      "measured": 21.946239488,
+      "measured": 20.28880128,
       "source": "`torch.cuda.max_memory_allocated` over the timed steps at batch 32 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 135.7 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
-      "target": 24.141,
+      "target": 22.318,
       "tol": "<=",
       "verdict": "pass"
     },
     {
       "key": "model.main_step_ms",
-      "measured": 221.84751199999937,
-      "source": "forward + backward + fused AdamW at batch 8, 36.1 ex/s, 16.2 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
-      "target": 221.936,
+      "measured": 161.7959046998294,
+      "source": "forward + backward + fused AdamW at batch 8, 49.4 ex/s, 22.2 epochs/day over corpus_v2's 192,836 examples [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
+      "target": 161.995,
       "tol": "+25%",
       "verdict": "pass"
     },
     {
       "key": "model.main_peak_vram_gb",
-      "measured": 13.51159808,
+      "measured": 12.620368384,
       "source": "`torch.cuda.max_memory_allocated` over the timed steps at batch 8 [node1]. Pin re-taken at Lp = 80 (5248 encoder positions) \u2014 the DEVIATION block in `[S9.thresholds]`, against the skeleton's 181.1 ms at Lp = 32 (2,176). Pre-registered by plan/P4-model/gates.md as stale by construction, so it was re-pinned whichever side the new measurement fell on.",
-      "target": 14.86,
+      "target": 13.87,
       "tol": "<=",
       "verdict": "pass"
     },
@@ -254,9 +260,9 @@
   "module_name": "model",
   "plan_item": "Architecture: padding masks, masked-mean pooling, pointer head, AR arm",
   "provenance": {
-    "generated_at": "2026-08-03T04:48:49Z",
+    "generated_at": "2026-08-04T14:18:22Z",
     "git_dirty": true,
-    "git_head": "608be2b6af087c3b42c7a14f9af1ebf89b33b37f",
+    "git_head": "d788b62a869c4ed74fa57a4993c951c870d03a14",
     "runs": [
       {
         "attestation": {
@@ -272,15 +278,16 @@
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
               "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
               "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
-              "tests/fixtures/gold_oracle.jsonl": "99a3f0440420d05ae38b469e629d25e920271a37d52164ad918e26836227e069",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
               "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
-              "tests/fixtures/schemas_golden.json": "79c3b7fe894b67f5badb8b0dbf6ca2c04d213e5178cc44f5144777867088547f"
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "040dec81c18817588936c4160bb1758f0693e8a9b3e178cc020eab8e85fc21d9"
             }
           },
           "gpu": {
             "capability": "8.9",
             "device_name": "NVIDIA GeForce RTX 4090",
-            "matmul_tflops_4096_bf16": 151.9,
+            "matmul_tflops_4096_bf16": 150.7,
             "torch": "2.10.0+cu128",
             "torch_cuda": "12.8",
             "vram_gb": 25.28
@@ -297,14 +304,14 @@
             ]
           }
         },
-        "duration_s": 353.67,
+        "duration_s": 332.35,
         "host": "node1",
         "platform": "Linux-7.0.0-28-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-03T04:42:55Z",
+        "started_at": "2026-08-04T14:12:47Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -330,30 +337,30 @@
     "budget_violations": [],
     "by_tier": {
       "cpu": {
-        "duration_s": 34.193,
+        "duration_s": 37.263,
         "failed": 0,
-        "passed": 193,
+        "passed": 200,
         "xfailed": 0,
         "xpassed": 0
       },
       "gpu": {
-        "duration_s": 73.502,
+        "duration_s": 74.817,
         "failed": 0,
         "passed": 10,
         "xfailed": 1,
         "xpassed": 0
       },
       "gpu24": {
-        "duration_s": 227.661,
+        "duration_s": 175.031,
         "failed": 0,
         "passed": 6,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 15.256,
+        "duration_s": 41.844,
         "failed": 0,
-        "passed": 1479,
+        "passed": 1754,
         "xfailed": 0,
         "xpassed": 0
       }
@@ -447,6 +454,12 @@
       {
         "fault_domain": "policy",
         "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_gold_proof_oracle_is_one_through_the_pointer_path",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_four_historic_defects_stay_repaired_on_their_original_targets",
         "reason_code": "tier-not-selected",
         "tier": "lean"
       },
@@ -627,6 +640,24 @@
       {
         "fault_domain": "policy",
         "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-protected-open]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-resolution-is-relative-to-the-import-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-import-mathlib-offers-a-nearer-namespace-match]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-open-ambiguity-is-resolved-by-elaboration]",
         "reason_code": "tier-not-selected",
         "tier": "lean"
       },
@@ -1220,6 +1251,12 @@
       },
       {
         "fault_domain": "policy",
+        "nodeid": "tests/unit/test_measure_ledger_coverage.py::test_every_measurement_artifact_names_its_failing_rows_in_a_gap_ledger",
+        "reason_code": "tier-not-selected",
+        "tier": "measure"
+      },
+      {
+        "fault_domain": "policy",
         "nodeid": "tests/unit/test_tok_measure.py::test_every_holdout_row_passes_its_pre_registered_threshold",
         "reason_code": "tier-not-selected",
         "tier": "measure"
@@ -1246,8 +1283,8 @@
     "totals": {
       "errors": 0,
       "failed": 0,
-      "not_run": 147,
-      "passed": 1688,
+      "not_run": 152,
+      "passed": 1970,
       "xfailed": 1,
       "xpassed": 0
     },

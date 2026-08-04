@@ -20,7 +20,11 @@ one measurement taken by this audit (`canonical_text` against `proof_source` on 
 targets, no Lean), and the source. Every `Verify` command below was executed verbatim during this
 pass.
 
-**Standing: 61 findings · 4 open · 0 in flight · 57 closed.** Nothing is filed BLOCKER.
+**Standing: 62 findings · 5 open · 0 in flight · 57 closed.** Nothing is filed BLOCKER.
+[WR-62](#wr-62) opened 2026-08-04 and was observed rather than reasoned: a report emitted while
+another process held the GPU came back `RED` with three failures that the identical suite, on an idle
+card, does not have. `gpu_probes.py` refuses to start in that condition; **the tier that emits
+committed evidence does not.**
 [WR-50](#wr-50) and [WR-56](#wr-56) closed 2026-08-04, both as tests, and **WR-50's fired unperturbed
 on its first run** — `plan/plan.md:323` was restating `eval.gold_oracle_pass1 = 0.985` against a
 committed 1.0, WR-58 having closed underneath it. The live instance the finding predicted, found by
@@ -176,6 +180,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |
 | [WR-60](#wr-60) | MAJOR | S16 | `configs/pilot40m.toml` runs at **half** §8.2's specified pilot peak LR, and no file in the repo records the deviation | **OPEN** — disclosed at the config site 2026-08-04; the value is deliberately unchanged |
 | [WR-61](#wr-61) | MAJOR | S18 | `configs/main150m.toml` shipped `micro_batch = 16`, which OOMs on node1 and contradicts its own gate; three other documents said 8 | **CLOSED** (2026-08-04) — moved to 8 × 8, effective batch unchanged at 64 |
+| [WR-62](#wr-62) | MAJOR | process | the `gpu24` tier has no idle guard, so a report emitted while anything else holds the card carries contaminated rows and spurious failures — observed, 3 tests | **OPEN** |
 
 ---
 
@@ -4339,6 +4344,60 @@ were measured against it — is filed as the open half of this finding's class a
 > *improvement* as a regression. **Every reader of a threshold has to be moved when the threshold
 > moves**, and this project now has three readers of `[S9]`'s four rows: the CLI, this test, and
 > `schemas.MEASURED`.
+
+---
+
+### WR-62
+**The `gpu24` tier has no idle guard, so a report emitted while anything else holds the card carries contaminated rows and spurious failures.** · MAJOR · process · **OPEN** (observed 2026-08-04)
+
+Observed, not reasoned. `make report-S9` was started on node1 while a `scmd.model.cli s9-gate`
+measurement pass was still on the card. It emitted a report — **`RED`, evidence
+`0bba8e09a2ba335c`, "1967 passed · 3 failed"** — and the three were:
+
+```
+tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder
+tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band
+tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip
+```
+
+Re-run on a card verified idle, the identical suite is **1970 passed · 0 failed · 1 xfailed**
+(evidence `b14d2d537e3fab72`). Nothing in the repo changed between the two runs. The first two
+failures are transparently contention — one asserts VRAM headroom *for an intruder* while a real
+intruder held 13.5 GB, the other asserts an MFU band — and the third is on the same GPU path.
+
+**Why this is MAJOR rather than an operator error.** It is an operator error, and that is the point:
+this project's whole reporting scheme exists so that a claim cannot rest on someone having been
+careful. `references/gpu/INDEX.md` already states the rule — *"Both tools measure a card they assume
+they own… `gpu_probes.py` now refuses when it is not"* — and its finding 2 is the same failure
+caught once already, on the thermal probe, where a co-resident `arch_bench` sweep made throughput
+appear to DOUBLE at t ≈ 60 s. The guard exists in `tools/measure/gpu_probes.py`
+(`foreign_compute_apps()`, `--allow-shared` to override). **It does not exist in the tier that emits
+committed evidence.**
+
+Two consequences, and the second is the worse one. A contaminated run can emit `RED` and be read as
+a real regression — the failing rows name real thresholds. And a contaminated run can equally emit
+figures that merely *pass*: `model.pilot_step_ms` has a ±25% tolerance, so a 20% contention penalty
+lands inside it and is committed as an `[m]` throughput row with nothing to distinguish it. The
+first is noisy; the second is silent, and it is the one that would put a wrong number in
+`gates.toml`.
+
+**Verify:**
+```bash
+# the contaminated emission and the clean one, same tree:
+git show <this commit>:reports/S9-M3-model.json | python3 -c "import json,sys;print(json.load(sys.stdin)['evidence_id'])"
+grep -c '"outcome": "failed"' reports/_raw/2026-08-04T140108Z-node1.json   # the contended session
+grep -c '"outcome": "failed"' reports/_raw/2026-08-04T141247Z-node1.json   # the idle one
+```
+
+**Close by:** `conftest`'s `gpu`/`gpu24` probe refusing to select the tier when
+`nvidia-smi --query-compute-apps` reports a process this session does not own — the same check
+`gpu_probes.foreign_compute_apps()` already implements, with the same deliberate override
+(`SCMD_ALLOW_SHARED_GPU=1`) so the escape hatch is explicit rather than accidental. A tier that
+cannot execute honestly must be a **session error**, exactly as a selected tier with a missing
+dependency already is; a card someone else is using is a missing dependency. Recording the
+foreign-process list in the report's attestation, beside the host and the GPU name, would make the
+condition checkable after the fact as well as before — which is what makes it evidence rather than a
+habit.
 
 ---
 
