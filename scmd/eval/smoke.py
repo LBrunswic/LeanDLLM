@@ -220,6 +220,18 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
             "correct_but_inadmissible": sum(
                 1 for c in cands if getattr(c, "correct_but_inadmissible", False)),
         },
+        # **THE STRATUM C1 IS ABOUT.** 31.50% of `corpus_v2` carries ZERO gold slots — 60,746 of
+        # 192,836 rows where every one of the K slots is a distractor (GAP-RUNS-006) — and C1 is
+        # "proving becomes SELECTION and arrangement over a finite presented set". On those rows
+        # there is nothing to select, so an aggregate pass@1 averages the claim's own regime
+        # together with a third of targets that do not pose the question. This is a DISAGGREGATION
+        # of the gated figure, never a replacement: `pass_at_1` above is unchanged, both strata are
+        # reported whichever way they fall, and neither can turn a verdict.
+        #
+        # It is not cosmetic — the gold CONTROL already splits 0.8413 (zero-gold) against 0.9489
+        # (has-gold) **[m]**, so even the harness ceiling differs by 10.8 points between them, and
+        # an aggregate compares a model against a moving ceiling.
+        "strata": _strata(result),
         # A COUNT NAMES NO TARGET, AND THE GOLD CONTROL IS WHERE THAT BITES. `breakdown.status`
         # said `{error: 2, inadmissible: 24, incorrect: 20}` over gold proofs — 23 of 200 targets
         # failing a control whose correct answer is 1.0 — and nothing in the artifact said WHICH
@@ -234,6 +246,32 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
 #: per-failure rows kept in the payload. A 0/800 needs a handful of examples, not 800 of them; the
 #: cap is on ROWS and the counts above are exact, so a truncated list can never be read as a total.
 FAILURE_ROWS = 64
+
+#: The two strata, keyed on `|gold_deps|`. `has_gold` is the population C1's claim is about.
+STRATA: tuple[str, str] = ("zero_gold", "has_gold")
+
+
+def _strata(result: Any) -> dict[str, dict[str, Any]]:
+    """pass@1 split by whether `BASE` contains ANY gold premise. Report-only, both sides always.
+
+    `pass_at_1` here is `n_verified / n_candidates` within the stratum, which is what the whole-set
+    figure is too at `k = 1` — the Codex estimator at `k = 1` is `c/n` per target, and the mean of
+    `c/n` over equal-sized draws is the pooled rate. So the two strata recombine into the headline
+    exactly, weighted by candidate count, and a reader can check that they do.
+    """
+    out: dict[str, dict[str, Any]] = {
+        k: {"n_targets": 0, "n_candidates": 0, "n_verified": 0, "pass_at_1": None} for k in STRATA}
+    for t in result.targets:
+        # An empty `gold_deps` IS the stratum: `specs_from_assembled` fills it from the shard row's
+        # `slot_of`, so "no gold slot" and "no gold dep" are the same fact seen from two sides.
+        s = out["has_gold" if tuple(getattr(t, "gold_deps", ()) or ()) else "zero_gold"]
+        s["n_targets"] += 1
+        s["n_candidates"] += len(t.candidates)
+        s["n_verified"] += sum(1 for c in t.candidates if c.verified)
+    for s in out.values():
+        if s["n_candidates"]:
+            s["pass_at_1"] = s["n_verified"] / s["n_candidates"]
+    return out
 
 
 def _failure_rows(result: Any, limit: int = FAILURE_ROWS) -> list[dict[str, Any]]:
@@ -263,4 +301,5 @@ def _failure_rows(result: Any, limit: int = FAILURE_ROWS) -> list[dict[str, Any]
     return rows
 
 
-__all__ = ["CHUNK", "contexts_for", "load_eval_model", "pass1_payload", "probe_targets"]
+__all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "contexts_for", "load_eval_model", "pass1_payload",
+           "probe_targets"]

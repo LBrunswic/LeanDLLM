@@ -2173,6 +2173,44 @@ n_samples = 64
 denoise_steps = 32
 repair_rounds_headline = 0        # repair yield reported separately, per §9's C3 diagnostic
 
+# ── pass@1 must be reported STRATIFIED by |gold| — pre-registered 2026-08-05, before either arm ──
+# GAP-RUNS-006, measured at S16: **60,746 of `corpus_v2`'s 192,836 rows (31.50%) carry ZERO gold
+# slots**, so every one of their K slots is a distractor. That the rows exist was known — S3 measured
+# 25.8% zero-dependency proofs and `references/lean/` has the mechanism (a `simp` proof whose source
+# names no premise consumes 16 constants; R7). What was never written down is what it does to THIS
+# gate. C1 is *"with `BASE` given and sufficient, proving becomes SELECTION and arrangement over a
+# finite presented set"*, and on a third of the targets there is nothing to select: the pointer head
+# has no correct answer, and an aggregate pass@1 averages C1's own regime together with a third of
+# rows that do not pose C1's question. It is also the direct explanation of `ptr_frac_gold ~ 0.6%`.
+#
+# THE CEILING ITSELF DIFFERS BETWEEN THE STRATA, which is what makes an aggregate actively
+# misleading rather than merely coarse. S16's gold control — the gold proof fed through the whole
+# probe, so the proof is right by definition and any failure is the corpus — reads **0.8413 on
+# zero-gold rows against 0.9489 on has-gold rows** [m] node1, a 10.8-point gap, because those rows'
+# gold proofs cite premises `BASE` does not contain and fail §3's admissibility conjunct outright.
+# Comparing a model number against a moving ceiling is how a real effect gets averaged away.
+#
+# WHY THIS IS A DISAGGREGATION AND NOT A NEW GATE. No threshold moves, no row is added to
+# `required_measurements`, and the gated figures — `pass1_gap_pp`, `mcnemar_p` — are computed over
+# the SAME 1,000 theorems as before. The strata recombine into the headline exactly, candidate-
+# weighted, and `test_the_strata_recombine_into_the_headline_rather_than_replacing_it` asserts that
+# arithmetically so the report cannot carry three numbers with no stated relation. Both strata are
+# always emitted, an empty one as `n = 0` with a null rate rather than absent.
+#
+# WHY NOT THE STRONGER OPTIONS, recorded so the choice is legible later. Evaluating only on
+# `|gold| > 0` would test C1 on the population C1 is about and is defensible — but a narrower eval
+# set is a hold-out, and one adopted after seeing that it helps is WR-20's move whatever its merits;
+# it would have to be pinned here instead of this row, not beside it. Re-extracting deps from the
+# elaborator's `usedConstants` rather than the source is R7's actual FIX and would move most of these
+# rows out of the zero-dep class — it changes `corpus_id`, voids every S6/S8b/S16 figure measured
+# against `corpus_v2`, and costs a REPL pass plus a rebuild. Both remain open; this row commits only
+# to reporting what is already there, before either arm has run.
+pass1_stratify_by_gold_count = true
+# Report-only companion figures, so the strata are checkable rather than asserted: what fraction of
+# the eval draw fell in each. S16's 200-target probe drew 63 zero-gold — 0.3150, matching the corpus
+# rate to four decimals, so the draw is representative and `[S17]`'s campaign inherits the same third.
+pass1_zero_gold_frac_report_only = 0.3150
+
 # ── the gate's own power, pre-registered — added 2026-08-04, WR-51 ────────────────────────────────
 # WITH NO MEASUREMENT OF EITHER ARM IN HAND, WHICH IS WHAT MAKES IT A PRE-REGISTRATION. S16, S17 and
 # S18 have not run; nothing here re-emits a report and nothing here moves a bar with evidence behind

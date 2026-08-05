@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from scmd.eval.smoke import FAILURE_ROWS, pass1_payload, probe_targets
+from scmd.eval.smoke import FAILURE_ROWS, STRATA, pass1_payload, probe_targets
 
 
 def _assignment(names, *, test_side=()):
@@ -319,3 +319,90 @@ def test_contexts_omit_absent_keys_rather_than_writing_none():
     # And the consumer's default is then reachable, which is the property that actually matters.
     assert got.get("value_sep", " := ") == " := "
     assert got["stmt_source"] == "theorem b : True"
+
+
+# ══ the stratum C1 is about ══════════════════════════════════════════════════════════════════════
+def test_the_strata_recombine_into_the_headline_rather_than_replacing_it():
+    """31.50% of `corpus_v2` carries ZERO gold slots (GAP-RUNS-006), and C1 is a claim about
+    SELECTION — on those rows there is nothing to select, so an aggregate pass@1 averages the
+    claim's own regime together with a third of targets that do not pose the question.
+
+    The property that makes this a disaggregation and not a second measurement: the two strata
+    recombine into the gated figure exactly. If they did not, the report would carry three numbers
+    with no stated relation and a reader could pick. Asserted arithmetically, not by inspection.
+    """
+    class _V:
+        status, admissible, correct, outside_base, errors = "ok", True, True, (), ()
+
+    class _C3:
+        def __init__(self, ok):
+            self.index, self.verified, self.verdict = 0, ok, _V()
+            self.render_error = ""
+
+    class _T3:
+        def __init__(self, decl, gold, oks):
+            self.decl, self.gold_deps = decl, gold
+            self.candidates, self.n = [_C3(o) for o in oks], len(oks)
+
+        def pass_at_k(self, k):
+            return sum(c.verified for c in self.candidates) / self.n
+
+    class _R3:
+        def __init__(self, ts):
+            self.targets = ts
+
+        @property
+        def n_candidates(self):
+            return sum(t.n for t in self.targets)
+
+        def pass_at_k(self, k):
+            return sum(t.pass_at_k(k) for t in self.targets) / len(self.targets)
+
+    res = _R3([_T3("Z1", (), [False] * 4), _T3("Z2", (), [True, False, False, False]),
+               _T3("H1", ("A.lemma",), [True, True, False, False]),
+               _T3("H2", ("B.lemma", "C.lemma"), [True, False, False, False])])
+    p = pass1_payload(res, n_targets=4, split="file", n_draws=4, repl_rev="r",
+                      names=["Z1", "Z2", "H1", "H2"], held_out=False, run_id="r0")
+    s = p["strata"]
+    assert set(s) == set(STRATA)
+    assert s["zero_gold"] == {"n_targets": 2, "n_candidates": 8, "n_verified": 1,
+                              "pass_at_1": 1 / 8}
+    assert s["has_gold"] == {"n_targets": 2, "n_candidates": 8, "n_verified": 3,
+                             "pass_at_1": 3 / 8}
+    # THE RECOMBINATION. Candidate-weighted, the two strata are the headline — exactly.
+    tot_v = sum(s[k]["n_verified"] for k in STRATA)
+    tot_c = sum(s[k]["n_candidates"] for k in STRATA)
+    assert (tot_v, tot_c) == (p["n_verified"], p["n_candidates"])
+    assert tot_v / tot_c == pytest.approx(p["pass_at_1"])
+
+
+def test_both_strata_are_reported_even_when_one_is_empty():
+    """A stratum that vanishes must appear as zero, not disappear. A probe drawn from a split with
+    no zero-gold rows would otherwise publish only `has_gold`, and the missing key reads as
+    'stratification was not applicable' rather than 'this draw had none' — which are different
+    facts, and the second one is itself a finding about the split."""
+    class _V2:
+        status, admissible, correct, outside_base, errors = "ok", True, True, (), ()
+
+    class _C4:
+        def __init__(self):
+            self.index, self.verified, self.verdict, self.render_error = 0, True, _V2(), ""
+
+    class _T4:
+        decl, gold_deps = "H", ("A.lemma",)
+        candidates, n = [_C4()], 1
+
+        def pass_at_k(self, k):
+            return 1.0
+
+    class _R4:
+        targets = [_T4()]
+        n_candidates = 1
+
+        def pass_at_k(self, k):
+            return 1.0
+
+    s = pass1_payload(_R4(), n_targets=1, split="file", n_draws=1, repl_rev="r", names=["H"],
+                      held_out=False, run_id="r0")["strata"]
+    assert s["zero_gold"] == {"n_targets": 0, "n_candidates": 0, "n_verified": 0, "pass_at_1": None}
+    assert s["zero_gold"]["pass_at_1"] is None, "an empty stratum has no rate, and 0.0 is a lie"
