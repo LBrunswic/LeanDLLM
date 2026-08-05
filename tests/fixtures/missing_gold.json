@@ -1,0 +1,391 @@
+{
+ "corpus": {
+  "frac_missing_gold": 0.06599840551670907,
+  "has_gold": {
+   "frac": 0.01826837338521286,
+   "n": 135699,
+   "n_missing": 2479
+  },
+  "n_missing_gold": 12997,
+  "n_scanned": 196929,
+  "zero_gold": {
+   "frac": 0.17177853993140618,
+   "n": 61230,
+   "n_missing": 10518
+  }
+ },
+ "eval_draw": {
+  "frac_missing_gold": 0.045,
+  "has_gold": {
+   "frac": 0.014598540145985401,
+   "n": 137,
+   "n_missing": 2
+  },
+  "n_missing_gold": 9,
+  "n_scanned": 200,
+  "zero_gold": {
+   "frac": 0.1111111111111111,
+   "n": 63,
+   "n_missing": 7
+  }
+ },
+ "eval_draw_findings": [
+  {
+   "decl": "Algebra.IsStandardOpenImmersion.inst",
+   "missing": [
+    "Function.bijective_id",
+    "IsLocalization.away_of_isUnit_of_bijective",
+    "isUnit_one"
+   ],
+   "module": "Mathlib.RingTheory.RingHom.OpenImmersion",
+   "n_gold": 0,
+   "n_missing": 3
+  },
+  {
+   "decl": "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape",
+   "missing": [
+    "AlgebraicGeometry.PresheafedSpace.colimitCocone",
+    "AlgebraicGeometry.PresheafedSpace.colimitCoconeIsColimit"
+   ],
+   "module": "Mathlib.Geometry.RingedSpace.PresheafedSpace.HasColimits",
+   "n_gold": 0,
+   "n_missing": 2
+  },
+  {
+   "decl": "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality",
+   "missing": [
+    "CategoryTheory.Category.assoc",
+    "CategoryTheory.Category.comp_id"
+   ],
+   "module": "Mathlib.CategoryTheory.Abelian.RightDerived",
+   "n_gold": 5,
+   "n_missing": 2
+  },
+  {
+   "decl": "CategoryTheory.instIsIsoFunctorToRightDerivedZero",
+   "missing": [
+    "CategoryTheory.NatIso.isIso_of_isIso_app"
+   ],
+   "module": "Mathlib.CategoryTheory.Abelian.RightDerived",
+   "n_gold": 0,
+   "n_missing": 1
+  },
+  {
+   "decl": "FirstOrder.Language.age.fg_substructure",
+   "missing": [
+    "FirstOrder.Language.Substructure.subtype"
+   ],
+   "module": "Mathlib.ModelTheory.Fraisse",
+   "n_gold": 1,
+   "n_missing": 1
+  },
+  {
+   "decl": "FirstOrder.Language.simpleGraph_model",
+   "missing": [
+    "FirstOrder.Language.Theory.simpleGraph_model_iff"
+   ],
+   "module": "Mathlib.ModelTheory.Graph",
+   "n_gold": 0,
+   "n_missing": 1
+  },
+  {
+   "decl": "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation",
+   "missing": [
+    "CompactSpace",
+    "IsTopologicalAddGroup.rightUniformSpace",
+    "MonoidWithZeroHom.ValueGroup\u2080.embedding",
+    "MonoidWithZeroHom.ValueGroup\u2080.embedding_strictMono",
+    "ValuativeRel.IsRankLeOne.nonempty",
+    "Valued.integer.compactSpace_iff_completeSpace_and_isDiscreteValuationRing_and_finite_residueField",
+    "Valued.v",
+    "isUniformAddGroup_of_addCommGroup"
+   ],
+   "module": "Mathlib.NumberTheory.LocalField.Basic",
+   "n_gold": 0,
+   "n_missing": 8
+  },
+  {
+   "decl": "Module.FinitePresentation.prod",
+   "missing": [
+    "LinearEquiv.ofInjective",
+    "LinearMap.fst_surjective",
+    "LinearMap.inr",
+    "LinearMap.inr_injective",
+    "LinearMap.ker_fst",
+    "Module.finitePresentation_of_ker"
+   ],
+   "module": "Mathlib.Algebra.Module.FinitePresentation",
+   "n_gold": 0,
+   "n_missing": 6
+  },
+  {
+   "decl": "Set.PiSetCoe.canLift'",
+   "missing": [
+    "Set.PiSetCoe.canLift"
+   ],
+   "module": "Mathlib.Data.Set.Basic",
+   "n_gold": 0,
+   "n_missing": 1
+  }
+ ],
+ "names": {
+  "citations": 28002,
+  "distinct": 13855,
+  "non_theorem_citations": 7742,
+  "non_theorem_distinct": 3456,
+  "rows_missing_exactly_one": 7108,
+  "top50": [
+   {
+    "citations": 310,
+    "is_theorem": true,
+    "name": "CategoryTheory.Category.assoc"
+   },
+   {
+    "citations": 224,
+    "is_theorem": true,
+    "name": "CategoryTheory.Category.comp_id"
+   },
+   {
+    "citations": 162,
+    "is_theorem": true,
+    "name": "CategoryTheory.Category.id_comp"
+   },
+   {
+    "citations": 122,
+    "is_theorem": true,
+    "name": "smul_assoc"
+   },
+   {
+    "citations": 95,
+    "is_theorem": false,
+    "name": "CategoryTheory.asIso"
+   },
+   {
+    "citations": 75,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.comp_zero"
+   },
+   {
+    "citations": 72,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.zero_comp"
+   },
+   {
+    "citations": 71,
+    "is_theorem": true,
+    "name": "symm"
+   },
+   {
+    "citations": 61,
+    "is_theorem": false,
+    "name": "CategoryTheory.Iso.refl"
+   },
+   {
+    "citations": 53,
+    "is_theorem": false,
+    "name": "CategoryTheory.IsIso"
+   },
+   {
+    "citations": 52,
+    "is_theorem": false,
+    "name": "CategoryTheory.Limits.colimit.isColimit"
+   },
+   {
+    "citations": 51,
+    "is_theorem": false,
+    "name": "CategoryTheory.Limits.isColimitOfPreserves"
+   },
+   {
+    "citations": 50,
+    "is_theorem": true,
+    "name": "trans"
+   },
+   {
+    "citations": 46,
+    "is_theorem": true,
+    "name": "CategoryTheory.ConcreteCategory.congr_hom"
+   },
+   {
+    "citations": 45,
+    "is_theorem": true,
+    "name": "CategoryTheory.Functor.map_comp"
+   },
+   {
+    "citations": 42,
+    "is_theorem": true,
+    "name": "le_rfl"
+   },
+   {
+    "citations": 42,
+    "is_theorem": true,
+    "name": "smul_eq_mul"
+   },
+   {
+    "citations": 42,
+    "is_theorem": false,
+    "name": "CategoryTheory.inv"
+   },
+   {
+    "citations": 41,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.pullback.condition"
+   },
+   {
+    "citations": 40,
+    "is_theorem": false,
+    "name": "Set"
+   },
+   {
+    "citations": 40,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.isZero_zero"
+   },
+   {
+    "citations": 39,
+    "is_theorem": true,
+    "name": "mul_assoc"
+   },
+   {
+    "citations": 39,
+    "is_theorem": false,
+    "name": "Set.univ"
+   },
+   {
+    "citations": 36,
+    "is_theorem": true,
+    "name": "nonempty_fintype"
+   },
+   {
+    "citations": 35,
+    "is_theorem": true,
+    "name": "map_zero"
+   },
+   {
+    "citations": 34,
+    "is_theorem": false,
+    "name": "CategoryTheory.forget\u2082"
+   },
+   {
+    "citations": 34,
+    "is_theorem": true,
+    "name": "CategoryTheory.Functor.comp_obj"
+   },
+   {
+    "citations": 33,
+    "is_theorem": true,
+    "name": "map_mul"
+   },
+   {
+    "citations": 32,
+    "is_theorem": false,
+    "name": "Classical.arbitrary"
+   },
+   {
+    "citations": 31,
+    "is_theorem": false,
+    "name": "CategoryTheory.Limits.pullback.fst"
+   },
+   {
+    "citations": 31,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.IsZero.iff_id_eq_zero"
+   },
+   {
+    "citations": 31,
+    "is_theorem": false,
+    "name": "CategoryTheory.Limits.limit.isLimit"
+   },
+   {
+    "citations": 31,
+    "is_theorem": false,
+    "name": "CategoryTheory.Limits.isLimitOfPreserves"
+   },
+   {
+    "citations": 30,
+    "is_theorem": true,
+    "name": "CategoryTheory.MorphismProperty.pullback_snd"
+   },
+   {
+    "citations": 29,
+    "is_theorem": false,
+    "name": "CategoryTheory.forget"
+   },
+   {
+    "citations": 29,
+    "is_theorem": true,
+    "name": "small_of_surjective"
+   },
+   {
+    "citations": 28,
+    "is_theorem": true,
+    "name": "mul_one"
+   },
+   {
+    "citations": 28,
+    "is_theorem": true,
+    "name": "CategoryTheory.cancel_mono"
+   },
+   {
+    "citations": 28,
+    "is_theorem": true,
+    "name": "DFunLike.coe_injective"
+   },
+   {
+    "citations": 27,
+    "is_theorem": true,
+    "name": "le_antisymm"
+   },
+   {
+    "citations": 27,
+    "is_theorem": true,
+    "name": "CategoryTheory.Pretriangulated.isomorphic_distinguished"
+   },
+   {
+    "citations": 27,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.HasLimit.mk"
+   },
+   {
+    "citations": 27,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.HasColimit.mk"
+   },
+   {
+    "citations": 26,
+    "is_theorem": true,
+    "name": "CategoryTheory.cancel_epi"
+   },
+   {
+    "citations": 26,
+    "is_theorem": false,
+    "name": "Finset.add"
+   },
+   {
+    "citations": 26,
+    "is_theorem": true,
+    "name": "le_top"
+   },
+   {
+    "citations": 26,
+    "is_theorem": true,
+    "name": "CategoryTheory.MorphismProperty.of_isPullback"
+   },
+   {
+    "citations": 26,
+    "is_theorem": true,
+    "name": "CategoryTheory.Limits.limit.lift_\u03c0"
+   },
+   {
+    "citations": 26,
+    "is_theorem": true,
+    "name": "sq"
+   },
+   {
+    "citations": 25,
+    "is_theorem": false,
+    "name": "equivShrink"
+   }
+  ]
+ },
+ "rule": "scmd.lean.verify.admissibility (stage 1) \u2014 a LOWER bound, it defers what it cannot justify; BASE is the GOLD DEP SET, not the shard's K slots"
+}
