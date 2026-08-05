@@ -408,6 +408,38 @@ def cmd_data_path(args: argparse.Namespace) -> int:
 
 
 # ══ parser ═══════════════════════════════════════════════════════════════════════════════════════
+def cmd_denoise(args: argparse.Namespace) -> int:
+    """A trace JSON -> one HTML file. No store, no host config, no network.
+
+    Standalone rather than a route on the live dashboard, and it is a route there TOO
+    (`scmd.report.serve`). The file is what survives: a trajectory belongs to one checkpoint, so the
+    interesting act is comparing two of them side by side months apart, and a page served from a
+    running process cannot be put beside anything.
+    """
+    from scmd.report.denoise import render as render_denoise
+
+    src = Path(args.trace)
+    art = json.loads(src.read_text(encoding="utf-8"))
+    page = ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
+            + render_denoise(art) + "\n</html>\n")
+    out = Path(args.out) if args.out else src.with_suffix(".html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page, encoding="utf-8")
+    n_url = len(external_urls(page))
+    if n_url:
+        # The same rule `[S13].external_urls_max = 0` states, enforced on this page too. A
+        # diagnostic viewed over an `ssh -L` tunnel from an egress-restricted node1 has exactly the
+        # same failure mode as a committed report: the page loads and the charts do not.
+        raise SystemExit(f"{n_url} external URL(s) in the rendered page; this file must be "
+                         f"self-contained. First: {external_urls(page)[:2]}")
+    print(f"wrote {out} ({out.stat().st_size / 1024:.0f} KB, "
+          f"{art.get('n_examples', 0)} examples, 0 external URLs)", file=sys.stderr)
+    if args.open:
+        print(f"file://{out.resolve()}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m scmd.report.cli", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -454,6 +486,13 @@ def build_parser() -> argparse.ArgumentParser:
                     help="JSON from `s16-pass1`; without it `run.pass1_nonzero` is DROPPED")
     sg.add_argument("--out", default="")
     sg.set_defaults(func=cmd_s16_gate)
+
+    dn = sub.add_parser("denoise",
+                        help="render a denoise-trace JSON as a standalone HTML page")
+    dn.add_argument("trace", help="the JSON `scmd.eval.cli denoise-trace` wrote")
+    dn.add_argument("--out", default="", help="output .html; default: beside the trace")
+    dn.add_argument("--open", action="store_true", help="print the file:// URL to open")
+    dn.set_defaults(func=cmd_denoise)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

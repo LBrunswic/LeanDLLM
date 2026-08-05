@@ -286,3 +286,32 @@ def test_a_plumbing_run_cannot_become_the_gated_pass1_row(gates):
     row = _by(rows, "run.pass1_nonzero_PLUMBING_not_the_gate")
     assert row["tol"] == "report-only"
     assert "200-target probe" in row["source"]
+
+
+def test_the_train_control_is_reported_beside_the_gated_row_and_never_gated(gates):
+    """`[S16].pass1_train_control_report_only`, and it is what makes a zero actionable.
+
+    `pass1_min` cannot distinguish "the pipeline is broken" from "a 20-epoch model cannot prove
+    anything yet" — the S16 smoke returned 0/800 with ZERO render errors, so the second reading is
+    the live one, and the control is how that is shown rather than argued. Non-zero on train beside
+    zero on test is a generalisation reading; zero on both is a capability reading.
+
+    It must never be gated: nothing pre-registered a bound on it, and a control that can fail the
+    stage stops being a control.
+    """
+    d = _detail()
+    d["pass1_train_control"] = {"pass_at_1": 0.015, "n_verified": 12, "n_candidates": 800,
+                                "n_targets": 200, "split": "file",
+                                "breakdown": {"status": {"incorrect": 700, "verified": 12}}}
+    rows = s16_measurements(d, _gate(gates))
+    row = _by(rows, "run.pass1_nonzero_train_control")
+    assert row["tol"] == "report-only" and row["verdict"] == "pass"
+    assert "TRAIN-side" in row["source"] and "never instead of it" in row["source"]
+    # The gated row is untouched by the control's presence.
+    assert _by(rows, "run.pass1_nonzero")["verdict"] == "pass"
+    assert "run.pass1_nonzero_train_control" not in gates["S16"]["required_measurements"]
+
+    # A control that is zero too must still be reported — that IS the capability reading.
+    d["pass1_train_control"] = {**d["pass1_train_control"], "pass_at_1": 0.0, "n_verified": 0}
+    assert _by(s16_measurements(d, _gate(gates)),
+               "run.pass1_nonzero_train_control")["measured"] == 0.0

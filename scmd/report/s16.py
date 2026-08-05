@@ -229,6 +229,20 @@ def s16_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
                 "not the arm's own gold rate", s9lo <= pred <= s9hi))
 
     # ── run.pass1_nonzero ────────────────────────────────────────────────────────────────────────
+    # `[S16].pass1_train_control_report_only`. `pass1_min` conflates "the pipeline is broken" with
+    # "a 20-epoch model cannot prove anything yet", and those have opposite remedies. The control
+    # runs the SAME probe over targets the model saw ~20 times: non-zero here beside zero on the
+    # test side is a generalisation reading; zero on both is a capability reading. Never gated —
+    # nothing pre-registered a bound on it, and inventing one now is the move WR-20 refuses.
+    ctrl = detail.get("pass1_train_control")
+    if ctrl is not None:
+        rows.append(_row(
+            "run.pass1_nonzero_train_control", float(ctrl["pass_at_1"]), "—", REPORT_ONLY,
+            f"[m] {detail.get('host', '?')}: {ctrl['n_verified']}/{ctrl['n_candidates']} verified "
+            f"over {ctrl['n_targets']} TRAIN-side `{ctrl.get('split', '?')}` targets — examples the "
+            f"model saw ~20 times. Breakdown {ctrl.get('breakdown', {}).get('status', {})}. Read it "
+            "beside `run.pass1_nonzero`, never instead of it"))
+
     p1 = detail.get("pass1")
     if p1 is not None and p1.get("plumbing_check"):
         # `s16-pass1 --plumbing N` runs the whole path on a handful of targets to prove the wiring

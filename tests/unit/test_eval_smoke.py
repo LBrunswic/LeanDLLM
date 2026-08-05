@@ -166,3 +166,55 @@ def test_the_payload_separates_the_three_ways_a_zero_can_happen():
     allbad = _R([_T([_C("render-error", render_error=True)] * 4)])
     assert pass1_payload(allbad, n_targets=1, split="file", n_draws=4, repl_rev="r", names=["A"],
                          held_out=False, run_id="r0")["breakdown"]["render_errors"] == 4
+
+
+# ══ cross-host record paths ══════════════════════════════════════════════════════════════════════
+def _decl(file: str, char_end: int) -> dict:
+    """One `records.jsonl` decl. `iter_blocks` yields only `is_thm` rows that carry a
+    `proof_source`, so a fixture missing either is silently empty rather than wrong."""
+    return {"full_name": "t", "source_name": "t", "module": "Mathlib.Algebra.Foo", "file": file,
+            "is_thm": True, "proof_source": "trivial", "stmt_source": "theorem t : True",
+            "char_start": 0, "char_end": char_end, "prefix_source": "", "opens": [],
+            "value_sep": " := ", "is_private": False}
+
+
+def test_contexts_for_recovers_a_module_path_from_another_hosts_records(tmp_path):
+    """`records.jsonl` is 707 MB and is COPIED between hosts, so its absolute paths are foreign.
+
+    The decl-level `"file"` is absolute (node1's `/data/scmd/lean/library-v4.31.0/...`), and
+    `prepare_targets` joins it onto the local root — where an absolute path wins and the reader is
+    sent at the other host's tree. `relative_to` cannot help because the record is not under this
+    root at all. The original fallback kept the absolute path, which is the failure `contexts_for`'s
+    own docstring describes arriving through the branch written to prevent it: on the laptop it
+    raised `FileNotFoundError` on node1's path, and on a host that HAS both trees it would have
+    silently read the wrong one.
+    """
+    from scmd.eval.smoke import contexts_for
+
+    root = tmp_path / "lib" / ".lake" / "packages" / "mathlib"
+    src = root / "Mathlib" / "Algebra" / "Foo.lean"
+    src.parent.mkdir(parents=True)
+    body = "theorem t : True := trivial\n"
+    src.write_text(body, encoding="utf-8")
+
+    rec = tmp_path / "records.jsonl"
+    rec.write_text(json.dumps({"decls": [_decl(
+        "/data/scmd/lean/library-v4.31.0/.lake/packages/mathlib/Mathlib/Algebra/Foo.lean",
+        len(body))]}) + "\n", encoding="utf-8")
+
+    got = contexts_for(["t"], records=rec, mathlib_root=root)
+    assert got["t"]["full_name"] == "t"
+    # The header is the file cut at the declaration — proof that a LOCAL file was read, not that a
+    # foreign path was carried through and silently produced an empty context.
+    assert "header" in got["t"]
+
+
+def test_contexts_for_refuses_a_path_it_cannot_recover(tmp_path):
+    """No `Mathlib` component means nothing to recover — refused, not passed through as absolute."""
+    from scmd.eval.smoke import contexts_for
+
+    rec = tmp_path / "records.jsonl"
+    rec.write_text(json.dumps({"decls": [_decl("/elsewhere/Other/Foo.lean", 28)]}) + "\n",
+                   encoding="utf-8")
+    with pytest.raises(ValueError, match="no `Mathlib` component"):
+        contexts_for(["t"], records=rec, mathlib_root=tmp_path / "nope")

@@ -51,7 +51,11 @@ FIXTURE = "decode_orders.json"
 S14_DIR = "s14_v1"
 #: stage -> its pass directory. A mapping rather than a per-command literal, so `data-path` and the
 #: writer cannot disagree about where a stage's `measurements.json` lives.
-_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1"}
+#: Where each pass writes, resolved through `data-path` so no recipe spells a directory twice —
+#: WR-21. `denoise` is not a stage and carries no `measurements.json`; it is here because the
+#: Makefile's two-step trace/render pair needs ONE definition of the path between them, and a path
+#: written twice is a path that can differ.
+_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1", "denoise": "denoise"}
 #: `[S14]`'s exhaustive bound. Enumeration is C(n, k) subsets per triple, so this is the largest n
 #: where the brute force is cheap; `passk.BRUTEFORCE_N_MAX` is the same number and owns it.
 TOL: float = 1e-12
@@ -366,10 +370,11 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         n_targets = int(args.plumbing)
         print(f"PLUMBING CHECK: {n_targets} targets. The output is stamped and cannot become "
               "`run.pass1_nonzero`.", file=sys.stderr)
+    side = "train" if args.train_control else "test"
     rows = probe_targets(reader.decls, assignment, split=split, n=n_targets, seed=spec.seed,
-                         names_from=names_from)
+                         side=side, names_from=names_from)
     names = [reader.decls[i] for i in rows]
-    print(f"probing {len(rows)} `{split}`-test targets at n={n_draws}", file=sys.stderr)
+    print(f"probing {len(rows)} `{split}`-{side} targets at n={n_draws}", file=sys.stderr)
 
     paths, mathlib_root, universe = _lean_bits(cfg)
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
@@ -415,14 +420,134 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                             held_out=False, run_id=args.run)
     if args.plumbing:
         payload["plumbing_check"] = True
+    if args.train_control:
+        payload["control"] = "train"
     payload["wall_s"] = round(time.time() - t0, 1)
     payload["n_recycles"] = cyc.n_recycles
-    stem = "pass1-plumbing.json" if args.plumbing else "pass1.json"
+    stem = ("pass1-plumbing.json" if args.plumbing
+            else "pass1-train-control.json" if args.train_control else "pass1.json")
     out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / stem
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
           f"{payload['n_candidates']}) -> {out}", file=sys.stderr)
+    return 0
+
+
+def cmd_denoise_trace(args: argparse.Namespace) -> int:
+    """A traced reverse trajectory over a few real targets, written as a JSON for the dashboard.
+
+    A DIAGNOSTIC, NOT A GATE. It draws whatever it is pointed at, its `n` is a flag, and nothing it
+    writes can satisfy a `required_measurement` — the artifact stamps host, checkpoint and sampler
+    so a picture taken from it cannot be quoted as a rate. `[S16]`'s `pass1_probe_*` exists for the
+    gated question and deliberately does not share this code path's freedoms.
+
+    Lean is OPTIONAL and on by default, because "what did Lean say" was half the request. `--no-lean`
+    drops the fourth panel and keeps the three trajectory views, which is the mode for a host with no
+    REPL and for iterating on the rendering.
+    """
+    import time
+
+    from scmd.data.splits import load_assignment
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
+    from scmd.eval.harness import PROBE, lean_verifier, specs_from_assembled
+    from scmd.eval.smoke import contexts_for, load_eval_model, probe_targets
+    from scmd.eval.trace import build_artifact, trace_batch
+    from scmd.model.sample import ConfidenceSampler, SamplerConfig
+    from scmd.train.run import RunSpec, ShardSource
+
+    cfg = load_host_config(args.host or None)
+    t0 = time.time()
+    spec = RunSpec.load(Path(args.config))
+    src = ShardSource.from_host(cfg, spec, device=args.device)
+    assignment = load_assignment(cfg.shard_root / spec.shard)
+    rows = probe_targets(src.base.reader.decls, assignment, split=args.split, n=args.n,
+                         seed=args.seed)
+    names = [src.base.reader.decls[i] for i in rows]
+    print(f"tracing {len(rows)} `{args.split}`-test targets at {args.draws} draw(s)",
+          file=sys.stderr)
+
+    model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
+                                       device=args.device, step=args.step or None)
+    arm = str(meta.config_resolved.get("arm", "scmd"))
+    if arm != "scmd":
+        raise SystemExit(
+            f"run {args.run!r} is the {arm!r} arm. A denoising path is a property of the diffusion "
+            "arm: `ArSampler` resolves position i at step i by construction, so the animation would "
+            "be a left-to-right wipe and the heatmap a diagonal, both of them restating the "
+            "sampler's definition rather than showing anything about the model.")
+    # `PROBE.temperature` and NOT a `dataclasses.replace(PROBE, n=args.draws)`. Constructing a
+    # protocol here is what the first version did, and `EvalProtocol.__post_init__` refused it at
+    # `--draws 1`: pass@1 needs `n > k`, which is `[S14]`'s variance argument. It was right to
+    # refuse. A trace is not a protocol — it draws one trajectory to be LOOKED at and estimates
+    # nothing — so it borrows the campaign's temperature (a trajectory at a temperature the campaign
+    # never uses is a trajectory of a model nobody runs) and none of its estimator machinery.
+    temperature = PROBE.temperature if args.temperature < 0 else args.temperature
+    sampler = ConfidenceSampler(SamplerConfig(steps=args.steps, temperature=temperature))
+    tok = _tokenizer(spec.tokenizer)
+
+    contexts: dict[str, Any] = {}
+    paths = universe = None
+    if not args.no_lean:
+        paths, mathlib_root, universe = _lean_bits(cfg)
+        _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+        contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+        missing = [n for n in names if n not in contexts]
+        if missing:
+            raise SystemExit(f"{len(missing)} target(s) have no Lean context, e.g. {missing[:3]}")
+
+    ds = src.base.epoch(0)
+    assembled = [ds[i] for i in rows]
+    batch = _collate(assembled, src.pad_id, args.device)
+    specs = specs_from_assembled(assembled, contexts)
+
+    def draw_all(verify: Any) -> list[Any]:
+        out: list[Any] = []
+        with ema.average_parameters(model):
+            for d in range(args.draws):
+                out.extend(trace_batch(model, batch, specs, assembled, sampler=sampler,
+                                       tokenizer=tok, vocab_size=tok.vocab_size, draw=d,
+                                       verify=verify))
+                print(f"  draw {d + 1}/{args.draws} traced", file=sys.stderr)
+        return out
+
+    if args.no_lean:
+        traces = draw_all(None)
+    else:
+        from scmd.lean.corpus import SessionCycler
+
+        # `localise=True`, which the campaign cannot afford and this can: it costs one extra
+        # elaboration per FAILING candidate, and a failing candidate is exactly what this page
+        # exists to show. Without it Lean's line and column are dropped and panel 4 can only say
+        # THAT the proof failed.
+        with SessionCycler(paths, rss_gb=args.rss_gb) as cyc:
+            def verify(source: str, spec_: Any) -> Any:
+                cyc.fresh()
+                return lean_verifier(session=cyc.session, cache=cyc.cache, universe=universe,
+                                     localise=True)(source, spec_)
+
+            traces = draw_all(verify)
+
+    art = build_artifact(traces, meta={
+        "run_id": args.run, "step": int(meta.step), "epoch": int(meta.epoch),
+        "host": cfg.name, "arm": arm, "tier": spec.tier, "model_tier": spec.model_tier,
+        "n_params": int(meta.n_params), "split": args.split, "seed": args.seed,
+        "tokenizer": spec.tokenizer, "vocab_size": int(tok.vocab_size),
+        "corpus_id": str(meta.config_resolved.get("corpus_id", "")),
+        "ckpt_git_sha": str(meta.git_sha), "lean": not args.no_lean,
+        "sampler": {"steps": args.steps, "temperature": temperature,
+                    "exclude_pad_from_ranking": sampler.cfg.exclude_pad_from_ranking,
+                    "draws": args.draws},
+        "wall_s": round(time.time() - t0, 1)})
+
+    out = (Path(args.out) if args.out
+           else Path(cfg.data_root) / "data" / _STAGE_DIR["denoise"] / f"{args.run}.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(art, indent=1, sort_keys=False) + "\n", encoding="utf-8")
+    ver = sum(1 for t in traces if (t.verdict or {}).get("verified"))
+    acc = sum(t.token_acc for t in traces) / len(traces) if traces else 0.0
+    print(f"{len(traces)} traces · mean token agreement {acc:.3f} · verified {ver}/{len(traces)}"
+          f" -> {out}", file=sys.stderr)
     return 0
 
 
@@ -509,6 +634,11 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--names-from", default="",
                     help="a committed JSON/JSONL of target names; pins the draw (the gold-oracle "
                          "lesson). Without it the draw is seeded and RECORDED in the output")
+    p1.add_argument("--train-control", action="store_true",
+                    help="[S16].pass1_train_control_report_only: the SAME probe over TRAIN-side "
+                         "targets the model has seen ~20 times. Non-zero here with zero on the test "
+                         "side is a generalisation reading; zero on both is a capability reading, "
+                         "and the two have opposite remedies")
     p1.add_argument("--plumbing", type=int, default=0,
                     help="run the whole path on N targets to prove the wiring. Stamps the output so "
                          "`s16_measurements` refuses to read it as the gated row")
@@ -516,6 +646,34 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--rss-gb", type=float, default=6.0)
     p1.add_argument("--out", default="", help="where to write pass1.json")
     p1.set_defaults(func=cmd_s16_pass1)
+
+    dt = sub.add_parser("denoise-trace",
+                        help="a traced reverse trajectory over a few real targets -> a JSON the "
+                             "dashboard renders. A diagnostic; never a measurement")
+    dt.add_argument("--run", required=True, help="the run id to sample")
+    dt.add_argument("--config", default="configs/pilot40m.toml",
+                    help="the config the run was launched with — the trace must assemble examples "
+                         "exactly as the training did")
+    dt.add_argument("--step", type=int, default=0,
+                    help="checkpoint step; 0 takes the newest valid one. Naming it is how two "
+                         "trajectories from the same run become comparable")
+    dt.add_argument("--n", type=int, default=8,
+                    help="targets to trace. Small on purpose — a heatmap of 200 rows is a texture")
+    dt.add_argument("--draws", type=int, default=1, help="trajectories per target")
+    dt.add_argument("--steps", type=int, default=32, help="denoising steps (§6's 32-64)")
+    dt.add_argument("--temperature", type=float, default=-1.0,
+                    help="sampling temperature; the default is the probe protocol's 0.7. 0.0 is "
+                         "greedy, which is legitimate HERE (one trajectory to look at) and is what "
+                         "`EvalProtocol` refuses above n=1 for a pass@k")
+    dt.add_argument("--split", default="file", choices=("file", "temporal", "novel_premises"))
+    dt.add_argument("--seed", type=int, default=0, help="the target draw; recorded in the artifact")
+    dt.add_argument("--device", default="cuda")
+    dt.add_argument("--rss-gb", type=float, default=6.0)
+    dt.add_argument("--no-lean", action="store_true",
+                    help="skip verification. The three trajectory views are unaffected; only the "
+                         "Lean panel needs a REPL")
+    dt.add_argument("--out", default="", help="where to write the trace JSON")
+    dt.set_defaults(func=cmd_denoise_trace)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")

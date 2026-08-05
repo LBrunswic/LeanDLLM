@@ -40,7 +40,7 @@ CHUNK: int = 16
 
 
 def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, str]], *,
-                  split: str, n: int, seed: int = 0,
+                  split: str, n: int, seed: int = 0, side: str = "test",
                   names_from: Sequence[str] | None = None) -> list[int]:
     """Shard ROW indices to probe. `names_from` pins the draw; otherwise it is seeded and recorded.
 
@@ -65,16 +65,17 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
 
     from scmd.common.rng import python_random
 
-    pool = list(split_indices(decls, assignment, side="test", splits=(split,)))
+    pool = list(split_indices(decls, assignment, side=side, splits=(split,)))
     if len(pool) < n:
-        raise ValueError(f"split {split!r} has {len(pool)} test rows, fewer than the "
+        raise ValueError(f"split {split!r} has {len(pool)} {side} rows, fewer than the "
                          f"pre-registered {n}. Widening the draw needs a commit that says why.")
     rng = python_random(seed)
     return sorted(rng.sample(pool, n))
 
 
-def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda") -> Any:
-    """`(model, ema, meta)` from a run's newest valid checkpoint, ready to sample under EMA weights.
+def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cuda",
+                    step: int | None = None) -> Any:
+    """`(model, ema, meta)` from a run's checkpoint, ready to sample under EMA weights.
 
     §8.1 evaluates the EMA weights, so the caller must sample inside `ema.average_parameters(model)`
     — this returns the pieces rather than the context manager because the harness needs the model
@@ -83,13 +84,28 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
     `ema_decay` comes from the meta and is not defaulted: `restore` refuses a drifted decay, and
     passing today's default against a checkpoint written under another would raise for a reason that
     reads like corruption.
+
+    `step=None` takes the newest VALID checkpoint, which is what every gated caller wants — a gate
+    reports the run's current state and choosing a step for it would be choosing a result. A named
+    step is validated the same way rather than merely loaded: `validate` is what distinguishes a
+    complete checkpoint from one a kill caught mid-write, and skipping it for the naming convenience
+    would make a hand-picked step the one path that can read a torn file.
     """
     from scmd.model.scmd import build as build_model
     from scmd.train import ckpt as ckpt_mod
     from scmd.train.ema import Ema
     from scmd.train.run import RunPaths
 
-    stem = ckpt_mod.latest_valid(RunPaths(cfg.run_dir(run_id)).ckpt)
+    ckpt_dir = RunPaths(cfg.run_dir(run_id)).ckpt
+    if step is None:
+        stem = ckpt_mod.latest_valid(ckpt_dir)
+    else:
+        stem = ckpt_mod.stem_for(ckpt_dir, int(step))
+        if not ckpt_mod.is_valid(stem):
+            have = [int(p.stem.split("_")[-1]) for p in ckpt_mod.list_checkpoints(ckpt_dir)]
+            raise FileNotFoundError(
+                f"no valid checkpoint at step {step} for run {run_id!r}; {len(have)} available"
+                + (f" ({min(have)}…{max(have)})" if have else ""))
     if stem is None:
         raise FileNotFoundError(
             f"no valid checkpoint for run {run_id!r} under {cfg.run_dir(run_id) / 'ckpt'}. The row "
@@ -115,6 +131,17 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
     `Path(mathlib_root) / r["file"]`. Joining an absolute path onto a root discards the root, so on
     this host it happens to work and on any other it silently reads the wrong tree — or nothing.
     `scmd/lean/fixtures.py` relativises for exactly this reason; so does this.
+
+    **AND THE RECORDS MAY COME FROM ANOTHER HOST**, which is the case `relative_to` alone cannot
+    cover. `records.jsonl` is 707 MB and is copied rather than rebuilt, so a laptop reading node1's
+    extraction sees `/data/scmd/lean/library-v4.31.0/.lake/packages/mathlib/Mathlib/...` against a
+    local root of `/home/maxbrain/LeanAI/library/.lake/packages/mathlib`. `relative_to` raises, and
+    the original fallback kept the ABSOLUTE path — which then won the join and sent the reader at
+    node1's tree, i.e. exactly the failure the paragraph above describes, through the branch written
+    to prevent it. The recovery is the module path: everything from the last `Mathlib` component on,
+    which is what `corpus.py` and `fixtures.py` already treat as the portable name. A path with no
+    `Mathlib` component is refused rather than passed through, because there is nothing to recover
+    and a silent absolute is how this went wrong the first time.
     """
     from scmd.lean.corpus import prepare_targets
     from scmd.tok.corpus import iter_blocks
@@ -126,9 +153,16 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
             continue
         f = Path(str(d.get("file", "")))
         try:
-            rel = f.relative_to(mathlib_root)
+            rel: Path = f.relative_to(mathlib_root)
         except ValueError:
-            rel = f
+            parts = f.parts
+            if "Mathlib" not in parts:
+                raise ValueError(
+                    f"{d.get('full_name')}: record file {f} is neither under this host's mathlib "
+                    f"({mathlib_root}) nor recoverable as a module path — no `Mathlib` component. "
+                    "Refused rather than joined: an absolute path from another host wins the join "
+                    "and reads that host's tree.") from None
+            rel = Path(*parts[len(parts) - 1 - parts[::-1].index("Mathlib"):])
         rows.append({**d, "file": str(rel)})
     prepared = prepare_targets(rows, mathlib_root)
     keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",

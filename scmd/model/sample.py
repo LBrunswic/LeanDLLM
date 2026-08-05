@@ -111,12 +111,60 @@ class SamplerConfig:
 
 
 @dataclass(frozen=True)
+class StepRecord:
+    """One denoising step, per example. Emitted only under `trace=True` — see `Sampled.trace`.
+
+    Every field is per-example rather than summed, because the interesting failures are per-example:
+    one target's tail collapsing to `<pad>` while the rest of the batch is still ordering is exactly
+    what R10 describes, and a batch sum averages it away.
+    """
+
+    step: int
+    #: positions finalised at this step.
+    taken: tuple[int, ...]
+    #: masked positions whose prediction was `<pad>`. Under `exclude_pad_from_ranking` these are the
+    #: positions held OUT of the ranking — R10's mechanism, counted where it acts.
+    pad_blocked: tuple[int, ...]
+    #: positions still masked AFTER this step.
+    remaining: tuple[int, ...]
+    #: mean confidence of the positions taken, `0.0` where none were.
+    mean_conf: tuple[float, ...]
+    #: examples with nothing rankable left, whose tail was finalised on plain confidence instead.
+    unrankable: tuple[bool, ...]
+    #: already-resolved positions whose UNCONSTRAINED argmax disagreed with the observed token, at
+    #: this step. `Sampled.would_revise` is the same quantity summed over the batch AND the
+    #: trajectory; a per-example view needs this column, and attributing the batch sum to one
+    #: example is how a page reports 13,612 disagreements for a 384-token proof.
+    revise: tuple[int, ...] = ()
+    #: positions finalised at this step only because nothing was rankable (R10's fallback).
+    forced: tuple[int, ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"step": self.step, "taken": list(self.taken),
+                "pad_blocked": list(self.pad_blocked), "remaining": list(self.remaining),
+                "mean_conf": [round(c, 6) for c in self.mean_conf],
+                "unrankable": list(self.unrankable), "revise": list(self.revise),
+                "forced": list(self.forced)}
+
+
+@dataclass(frozen=True)
 class Sampled:
     """One reverse trajectory's result, plus the two diagnostics the trajectory can supply.
 
     `resolved_at` is the step index each position was finalised at, `0` for positions that arrived
     already resolved (a repair round's surviving proof) and `-1` never — the sampler does not return
     until every position holds a token.
+
+    THE TRAJECTORY IS RECONSTRUCTIBLE FROM `y` AND `resolved_at` ALONE, and that is a property of
+    §6's reverse process rather than a convenience. The process is ABSORBING: `take` is a subset of
+    `masked`, so a resolved position is never written again, and `carry_over_unmask` states the same
+    constraint on the distribution. Therefore the state at step `s` is exactly
+
+        y[i] if 0 < resolved_at[i] <= s else <mask>
+
+    and a visualisation of the denoising path needs no per-step tensor dump. `confidence_at` and
+    `trace` add what that identity cannot recover — WHY a position won its slot when it did — and
+    they are opt-in for that reason, not because the frames are.
     """
 
     #: `(B, Ly)` — the decoded proof over `[0, V+K)`. Pointer ids are `V + slot`.
@@ -131,6 +179,11 @@ class Sampled:
     #: normal — the `<pad>` tail is resolved this way by design — and it says how much of the block
     #: the confidence ordering never actually ordered.
     forced: int = 0
+    #: `(B, Ly)` float — the confidence each position carried when it was finalised. `None` unless
+    #: `trace=True`, because it costs a `torch.where` per step on the R4 gate's own path.
+    confidence_at: Tensor | None = None
+    #: per-step records, `()` unless `trace=True`.
+    trace: tuple[StepRecord, ...] = ()
 
     @property
     def batch(self) -> int:
@@ -165,7 +218,15 @@ class ConfidenceSampler:
 
     # ── the trajectory ───────────────────────────────────────────────────────────────────────────
     def sample(self, model: Any, batch: Mapping[str, Any], *, y_init: Tensor | None = None,
-               generator: torch.Generator | None = None) -> Sampled:
+               generator: torch.Generator | None = None, trace: bool = False) -> Sampled:
+        """One reverse trajectory. `trace=True` additionally records WHY each position won its slot.
+
+        The trace is opt-in and adds one `torch.where` and a handful of `.sum(dim=1)` per step, all
+        on `(B, Ly)`. That is negligible against a decoder pass — but this is the R4 gate's own code
+        path, and a diagnostic that is always on is a diagnostic that eventually has to be explained
+        in a throughput row. Nothing the trace records feeds back into the sampling decision, so a
+        traced trajectory and an untraced one from the same seed are the same trajectory.
+        """
         require_arm(model, causal=False, who="ConfidenceSampler")
         cfg = self.cfg
         if y_init is None:
@@ -179,6 +240,8 @@ class ConfidenceSampler:
         masked = y == cfg.mask_id
         n0 = masked.sum(dim=1)
         resolved_at = torch.zeros_like(y)
+        conf_at = torch.zeros(y.shape, dtype=torch.float32, device=y.device) if trace else None
+        records: list[StepRecord] = []
         would_revise = 0
         forced = 0
         step = 0
@@ -190,7 +253,8 @@ class ConfidenceSampler:
                 # carry-over has collapsed the resolved rows onto their observed id the question
                 # "would the model have changed this?" can no longer be asked.
                 raw_pred = joint.argmax(dim=-1)
-                would_revise += int(((raw_pred != y) & ~masked).sum())
+                disagree = (raw_pred != y) & ~masked
+                would_revise += int(disagree.sum())
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
                 probs = torch.softmax(constrained.float(), dim=-1)
                 conf, pred = probs.max(dim=-1)
@@ -199,11 +263,12 @@ class ConfidenceSampler:
                     conf = probs.gather(-1, pred.unsqueeze(-1)).squeeze(-1)
 
                 rank = conf.masked_fill(~masked, float("-inf"))
+                pad_pred = masked & (pred == cfg.pad_id)
                 if cfg.exclude_pad_from_ranking:
                     # R10. A masked position whose prediction is `<pad>` never wins a slot, so it
                     # cannot enter the context and start the cascade. It is still resolved below,
                     # once nothing else is rankable — exclusion is from the ORDER, not from the run.
-                    rank = rank.masked_fill(masked & (pred == cfg.pad_id), float("-inf"))
+                    rank = rank.masked_fill(pad_pred, float("-inf"))
                 rankable = torch.isfinite(rank).any(dim=1)
                 # The fallback: an example whose every remaining position predicts `<pad>` has
                 # nothing left to order, so its tail is finalised on plain confidence. That is
@@ -217,22 +282,51 @@ class ConfidenceSampler:
                 if step == cfg.steps:
                     quota = remaining                   # the budget is spent; nothing may be left
                 take = _topk_mask(rank, quota)
-                forced += int((take & ~rankable.unsqueeze(1)).sum())
+                forced_now = take & ~rankable.unsqueeze(1)
+                forced += int(forced_now.sum())
                 y = torch.where(take, pred, y)
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 masked = masked & ~take
+                if conf_at is not None:
+                    conf_at = torch.where(take, conf.float(), conf_at)
+                    n_take = take.sum(dim=1)
+                    tot = (conf.float() * take).sum(dim=1)
+                    records.append(StepRecord(
+                        step=step,
+                        taken=tuple(n_take.tolist()),
+                        pad_blocked=tuple(pad_pred.sum(dim=1).tolist()),
+                        remaining=tuple(masked.sum(dim=1).tolist()),
+                        mean_conf=tuple((tot / n_take.clamp(min=1)).tolist()),
+                        unrankable=tuple((~rankable).tolist()),
+                        revise=tuple(disagree.sum(dim=1).tolist()),
+                        forced=tuple(forced_now.sum(dim=1).tolist())))
 
             if bool(masked.any()):
                 # Reachable only if `steps` ran out with the quota starved by ties; resolve the
                 # remainder rather than returning a proof with `<mask>` in it, which nothing
                 # downstream can verify or render.
                 joint = model.decode(enc, y)
-                pred = carry_over_unmask(joint, y, mask_id=cfg.mask_id).argmax(dim=-1)
+                constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
+                pred = constrained.argmax(dim=-1)
                 forced += int(masked.sum())
                 y = torch.where(masked, pred, y)
                 resolved_at = torch.where(masked, torch.full_like(resolved_at, step), resolved_at)
+                if conf_at is not None:
+                    tail = torch.softmax(constrained.float(), dim=-1).gather(
+                        -1, pred.unsqueeze(-1)).squeeze(-1)
+                    conf_at = torch.where(masked, tail, conf_at)
+                    records.append(StepRecord(
+                        step=step, taken=tuple(masked.sum(dim=1).tolist()),
+                        pad_blocked=tuple((masked & (pred == cfg.pad_id)).sum(dim=1).tolist()),
+                        remaining=tuple(torch.zeros_like(n0).tolist()),
+                        mean_conf=tuple(((tail * masked).sum(dim=1)
+                                         / masked.sum(dim=1).clamp(min=1)).tolist()),
+                        unrankable=tuple((masked.sum(dim=1) > 0).tolist()),
+                        revise=tuple(torch.zeros_like(n0).tolist()),
+                        forced=tuple(masked.sum(dim=1).tolist())))
         return Sampled(y=y, resolved_at=resolved_at, steps_taken=step,
-                       would_revise=would_revise, forced=forced)
+                       would_revise=would_revise, forced=forced,
+                       confidence_at=conf_at, trace=tuple(records))
 
 
 class ArSampler:
@@ -498,5 +592,5 @@ def masked_logits(model: Any, batch: Mapping[str, Any], y: Tensor) -> Tensor:
 
 
 __all__ = ["DEFAULT_STEPS", "ArSampler", "ConfidenceSampler", "OverfitResult", "PreservationBias",
-           "SampleError", "SamplerConfig", "Sampled", "masked_logits", "overfit_batch",
-           "preservation_bias"]
+           "SampleError", "SamplerConfig", "Sampled", "StepRecord", "masked_logits",
+           "overfit_batch", "preservation_bias"]

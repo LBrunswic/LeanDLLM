@@ -347,6 +347,32 @@ report-S13: ## S13's evidence chain: the suite and the report. Run `make s13-mea
 serve: ## the live dashboard on 127.0.0.1:8787, read-only against $data_root's store
 	$(PY) -m scmd.report.cli serve
 
+# ── the denoising dashboard ──────────────────────────────────────────────────────────────────────
+# A DIAGNOSTIC, NOT A GATE. Nothing here can satisfy a `required_measurement`: it draws whatever it
+# is pointed at and its `n` is a flag, which is exactly the freedom `[S16].pass1_probe_targets`
+# exists to deny the gated probe. The artifact stamps host, checkpoint and sampler so a screenshot
+# of it cannot travel as a rate.
+#
+# Two steps and not one, because the halves cost three orders of magnitude apart: `denoise-trace`
+# rebuilds the premise universe from the 707 MB `records.jsonl` and (unless NO_LEAN=1) imports
+# mathlib per session, while `denoise-page` is a pure function of the JSON and takes milliseconds.
+# Iterating on the rendering must not re-run the sampler.
+denoise-trace: ## trace a checkpoint's reverse trajectory over N real targets -> a JSON
+	$(PY) -m scmd.eval.cli denoise-trace --run $(or $(RUN),s16-scmd-lr3e4) \
+	  --config $(or $(CONFIG),configs/pilot40m.toml) --n $(or $(N),8) \
+	  $(if $(STEP),--step $(STEP)) $(if $(DRAWS),--draws $(DRAWS)) \
+	  $(if $(SPLIT),--split $(SPLIT)) $(if $(NO_LEAN),--no-lean) $(if $(OUT),--out $(OUT))
+
+denoise-page: ## render a trace JSON as one self-contained HTML page. TRACE=<path>
+	@test -n "$(TRACE)" || { echo "usage: make denoise-page TRACE=<path to the trace json>"; \
+	  exit 2; }
+	$(PY) -m scmd.report.cli denoise $(TRACE) $(if $(OUT),--out $(OUT)) --open
+
+denoise: ## trace and render in one go: make denoise RUN=<id> [N=8] [STEP=] [NO_LEAN=1]
+	@out=$$($(PY) -m scmd.eval.cli data-path --stage denoise \
+	   --file $(or $(RUN),s16-scmd-lr3e4).json); \
+	 $(MAKE) denoise-trace OUT=$$out && $(MAKE) denoise-page TRACE=$$out
+
 freeze: ## render the committed report from a store: report.html + report.md + manifest.json
 	$(PY) -m scmd.report.cli freeze $(if $(OUT),--out $(OUT))
 
