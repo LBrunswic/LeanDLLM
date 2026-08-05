@@ -90,6 +90,7 @@ from pathlib import Path
 from typing import Any, Final, Mapping, Sequence
 
 from scmd.common import config as config_mod
+from scmd.common import schemas
 from scmd.common.ids import git_dirty, git_sha, run_id as make_run_id, sha256_file, sha256_obj
 from scmd.common.ids import tokenizer_id as tokenizer_id_of
 from scmd.common.paths import HostConfig, load_host_config, repo_root
@@ -104,7 +105,7 @@ ARMS: Final[tuple[str, ...]] = ("scmd", "ar")
 #: else in the pipeline would ever look at it and its author would never learn that.
 _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "run": ("arm", "tier", "model_tier", "epochs", "device", "gate"),
-    "data": ("source", "shard", "tokenizer", "n_examples"),
+    "data": ("source", "shard", "tokenizer", "n_examples", "split"),
     "optim": ("micro_batch", "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm",
               "weight_decay", "ema_decay"),
     "objective": ("p_tac",),
@@ -136,7 +137,8 @@ AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
 #: `pilot40m.toml`, so both arms already inherit whatever `[perf]` says, and putting the keys here
 #: turns "they happen to agree" into "they are checked to agree".
 MATCHED_FIELDS: Final[tuple[str, ...]] = (
-    "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "micro_batch",
+    "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "split",
+    "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
     "autocast", "compile_model", "flex_cross_attention",
 )
@@ -253,6 +255,13 @@ class RunSpec:
     shard: str
     tokenizer: str
     n_examples: int
+    #: Which splits to hold out, as a comma-separated list of `schemas.SPLITS` names, or `""` for
+    #: "train on the whole shard". `[S17]` scores ONE checkpoint on `file`, `temporal` AND
+    #: `novel_premises`, so a row is trainable only when it is train-side in every named split —
+    #: the three-way intersection, 168,807 of corpus_v2's 192,836 rows (12.46% held out, not the
+    #: ~5% any single split suggests). In `MATCHED_FIELDS` because a `--set` on one arm would
+    #: otherwise train the two arms on different populations with nothing to notice it.
+    split: str
     micro_batch: int
     accum_steps: int
     peak_lr: float
@@ -301,6 +310,7 @@ class RunSpec:
             model_tier=str(r["model_tier"]), epochs=int(r["epochs"]), device=str(r["device"]),
             gate=bool(r["gate"]), source=str(dat["source"]), shard=str(dat["shard"]),
             tokenizer=str(dat["tokenizer"]), n_examples=int(dat["n_examples"]),
+            split=str(dat["split"]),
             micro_batch=int(opt["micro_batch"]), accum_steps=int(opt["accum_steps"]),
             peak_lr=float(opt["peak_lr"]), floor_lr=float(opt["floor_lr"]),
             warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
@@ -325,6 +335,11 @@ class RunSpec:
     def load(path: str | Path, overrides: Sequence[str] = ()) -> RunSpec:
         return RunSpec.from_resolved(config_mod.resolve(path, overrides))
 
+    @property
+    def split_names(self) -> tuple[str, ...]:
+        """`data.split` parsed. Empty tuple means "train on the whole shard"."""
+        return tuple(p.strip() for p in self.split.split(",") if p.strip())
+
     def check(self) -> None:
         if self.arm not in ARMS:
             raise RunError(f"run.arm {self.arm!r} must be one of {ARMS}; §9 has two arms and a "
@@ -338,6 +353,13 @@ class RunSpec:
                            "positive")
         if self.peak_tflops <= 0:
             raise RunError("hardware.peak_tflops must be positive: it is the MFU denominator")
+        bad = [s for s in self.split_names if s not in schemas.SPLITS]
+        if bad:
+            raise RunError(
+                f"data.split names {bad}, which is not in {list(schemas.SPLITS)}. A typo here is "
+                "the worst possible failure mode: `split_indices` would find no row assigned to "
+                "the misspelled split, the intersection would be EMPTY, and the run would train on "
+                "nothing while reporting a valid-looking config. Refused at parse time instead.")
         if not 0.0 <= self.p_tac <= 1.0:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
         if self.flex_cross_attention and not self.compile_model:
@@ -608,12 +630,20 @@ class ShardSource:
     classmethod so that everything above it is testable with a fake reader.
     """
 
-    def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu") -> None:
+    def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
+                 universe: Sequence[int] | None = None) -> None:
         self.base = dataset
         self.ds = dataset
         self.pad_id = int(pad_id)
         self.device = device
-        self.n_examples = len(dataset)
+        #: The shard rows this run may draw from — `data.split`'s three-way intersection — or
+        #: `None` for the whole shard. `__call__` still takes SHARD ROWS and indexes `self.ds`
+        #: directly: the subset is applied once, where the permutation is built, so `example_id`
+        #: stays the shard row and the same theorem draws the same distractors whichever split it
+        #: was trained under. Mapping positions to rows in `__call__` instead would make
+        #: `example_id` depend on the split and silently re-roll every example's distractors.
+        self.universe = None if universe is None else tuple(int(i) for i in universe)
+        self.n_examples = len(dataset) if self.universe is None else len(self.universe)
 
     def set_epoch(self, epoch: int) -> None:
         self.ds = self.base.epoch(int(epoch))
@@ -661,7 +691,33 @@ class ShardSource:
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
                          spec=EpochSpec(spec.seed, 0, spec.epochs))
-        return cls(ds, device=device)
+        return cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader))
+
+    @staticmethod
+    def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
+        """`data.split` -> the shard rows that are TRAIN-side in EVERY named split. GAP-RUNS-004.
+
+        `None` when `data.split` is empty, which is what `configs/base.toml` ships and what every
+        synthetic and smoke tier keeps — the whole shard, unchanged.
+
+        `split_indices` is CALLED rather than reimplemented, so the positional scan over
+        `reader.decls` (nine duplicate names in corpus_v2, and `{name: index}` is therefore always
+        wrong here) has one definition. The intersection is the point: `[S17]` scores one checkpoint
+        on `file`, `temporal` and `novel_premises`, so holding out `file` alone leaves
+        `novel_premises` test rows in training and condition 3 goes on measuring nothing.
+        """
+        if not spec.split_names:
+            return None
+        from scmd.data.splits import load_assignment, split_indices
+
+        rows = split_indices(reader.decls, load_assignment(cfg.shard_root / spec.shard),
+                             side="train", splits=spec.split_names)
+        if not rows:
+            raise RunError(
+                f"data.split = {spec.split!r} selects 0 of {len(reader.decls)} shard rows. A run "
+                "that trains on nothing is the failure this check exists for — verify the split "
+                "names against `splits.json`'s own assignment keys.")
+        return rows
 
 
 # ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
@@ -717,15 +773,60 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                        "data.source = 'synthetic' for a run that claims nothing about the corpus.")
     meta = json.loads(manifest.read_text(encoding="utf-8"))
     n = int(meta["n_examples"])
+    ident: dict[str, Any] = {"corpus_id": str(meta["corpus_id"]),
+                             "shard_manifest_sha": sha256_file(manifest), "n_examples": n,
+                             "shard_n_examples": n, "split": spec.split}
+    # **`data.n_examples` IS COMPARED AGAINST THE TRAINABLE COUNT, NOT THE SHARD'S.** With a split
+    # declared, the run draws from the three-way train-side intersection, so the shard's own
+    # `n_examples` is no longer the denominator of `steps_per_epoch` — comparing against it would
+    # refuse every split run, and comparing against nothing would let a mis-declared count run a
+    # schedule for a corpus size that does not exist. `splits.json` therefore becomes a live input
+    # deciding what the model trains on, and its sha joins the identity: it is not in `corpus_id`
+    # (`scmd.data.build.build_config_of` predates the split) so nothing else would ever compare it,
+    # and a re-partition with the same row COUNT would otherwise be invisible to resume.
+    if spec.split_names:
+        splits_json = cfg.shard_root / spec.shard / "splits.json"
+        if not splits_json.is_file():
+            raise RunError(
+                f"data.split = {spec.split!r} but there is no {splits_json}. It is written beside "
+                "the shard by `scmd.data.cli build`; a shard without one cannot be held out from.")
+        ident["splits_sha"] = sha256_file(splits_json)
+        # `decls.txt` and `splits.json` ARE the two inputs, read directly rather than through a
+        # `ShardReader`: this runs before any array is opened, and a provenance check that has to
+        # memory-map 192,836 x 64 x 80 int32 to count rows is a check that gets skipped. Same
+        # positional scan (`split_indices`) as the loop's, so the count and the universe cannot
+        # disagree — `test_the_identity_count_is_the_universe_the_loop_will_train_on` asserts it.
+        from scmd.data.splits import load_assignment, split_indices
+
+        decls_txt = cfg.shard_root / spec.shard / "decls.txt"
+        if not decls_txt.is_file():
+            raise RunError(f"data.split = {spec.split!r} but there is no {decls_txt}, so there is "
+                           "no row -> declaration map to partition.")
+        decls = decls_txt.read_text(encoding="utf-8").split("\n")[:-1]
+        # THE SHARD'S OWN CONSISTENCY IS CHECKED FIRST, and it has to be, because the config's
+        # `n_examples` is about to be compared against the TRAINABLE count instead of the manifest's.
+        # Without this a corpus rebuild that moves the shard's row count would go unnoticed whenever
+        # the partition happened to still yield the declared number — the exact check this whole
+        # function exists for, disabled by the split that was supposed to be orthogonal to it.
+        if len(decls) != int(meta["n_examples"]):
+            raise RunError(
+                f"{manifest} declares {meta['n_examples']} examples and {decls_txt} lists "
+                f"{len(decls)} declarations. Refusing: the shard disagrees with itself, so nothing "
+                "derived from either number can be trusted. Rebuild it (`make shards`).")
+        n = len(split_indices(decls, load_assignment(cfg.shard_root / spec.shard),
+                              side="train", splits=spec.split_names))
+        ident["n_examples"] = n
     if n != spec.n_examples:
+        held = "" if not spec.split_names else (
+            f" (the shard ships {ident['shard_n_examples']}; data.split = {spec.split!r} holds out "
+            f"{ident['shard_n_examples'] - n})")
         raise RunError(
-            f"{manifest} ships {n} examples and the config declares {spec.n_examples}. Refusing: "
+            f"{manifest} yields {n} trainable examples{held} and the config declares "
+            f"{spec.n_examples}. Refusing: "
             f"steps_per_epoch is ceil(n / {spec.effective_batch}), so continuing would run "
             f"{spec.steps_per_epoch} steps per epoch over a corpus that needs "
             f"{-(-n // spec.effective_batch)}. Update data.n_examples in the same commit that "
             "records why the corpus moved.")
-    ident = {"corpus_id": str(meta["corpus_id"]), "shard_manifest_sha": sha256_file(manifest),
-             "n_examples": n}
     ident.update(_corpus_input_check(cfg, meta, manifest, gate=gate))
     return ident
 
@@ -1060,7 +1161,13 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                  corpus_id=prov.corpus_id)
         from scmd.train.loop import IndexStream, Trainer
 
-        stream = IndexStream(spec.n_examples, run_seed=spec.seed, epoch=0)
+        # THE UNIVERSE IS THE SOURCE'S, NOT `range(n)`. `ShardSource` resolves `data.split` to the
+        # shard rows that are TRAIN-side in every named split and reports them here; a synthetic
+        # source has no splits and answers `None`, which reproduces `list(range(n))` bitwise.
+        # Shuffling the universe rather than a position range also makes `sampler_index_sha256`
+        # depend on WHICH rows — see `IndexStream.universe`.
+        stream = IndexStream(source.n_examples, run_seed=spec.seed, epoch=0,
+                             universe=getattr(source, "universe", None))
         # Ordering rule 1, wired: the source learns the new epoch AT the moment the permutation is
         # built, before `take()` can hand out an index from it.
         stream.on_epoch_start.append(source.set_epoch)

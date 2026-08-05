@@ -2091,10 +2091,31 @@ pilot_micro16_peak_vram_gb_projected = 12.595   # report-only. 11.45 + 10%; PROJ
                                   # measurement (21.946 - 0.94 resident, halved, + 0.94). It is
                                   # here so the number the run will actually produce is on the
                                   # board rather than in a ledger, and it gates nothing.
-epochs_per_day = 63.57            # [d] from S9's 225.533 ms [m] node1 2026-08-04, adopted stack, at
-                                  # micro-32. Was 42.0 (from 341.906 ms unoptimised), was 111.8 at
-                                  # Lp = 32. The shipped micro-16 split measures 61.90 — inside the
-                                  # band, disclosed in the block above, deliberately not re-pinned.
+# DEVIATION — `epochs_per_day` re-derived 63.57 -> 72.62, 2026-08-05, in the SAME COMMIT as the
+# split that changes its denominator. Fourth move of this row and the first that has nothing to do
+# with speed: no ms/step changed. GAP-RUNS-004 landed the three-way train-side hold-out, so an epoch
+# is 168,807 rows rather than the shard's 192,836 — the model is not faster, the epoch is smaller.
+#
+#     epochs_per_day = 63.57 x 192,836 / 168,807 = 72.62      [d], no new measurement
+#     steps_per_epoch = ceil(168,807 / 64) = 2,638            (was 3,014); x 100 = 263,800
+#
+# **RE-PINNED WHILE THE ROW STILL PASSES, WHICH IS THE POINT.** 72.62 sits inside the OLD band
+# [54.035, 73.105] — by 0.67%. Leaving it alone would therefore not have shown up as a failure
+# today, and would have left the row one small drift away from going RED because the corpus got
+# SMALLER, which is not a fact about throughput and is not what this row is for. The test `[S9]`'s
+# block states — "would the re-pin have happened if the row had PASSED?" — is answered here in the
+# strongest available form: it did pass, and the pin moved anyway, because the denominator moved.
+#
+# `[S16]`'s COMMITTED REPORT KEEPS 63.57 and stays valid: `scoreboard.py verify` re-derives from the
+# gate block EMBEDDED in the report, not from today's `gates.toml`
+# (`test_verify_recomputes_from_the_embedded_gate_not_todays_gates_toml`), and S16's three arms did
+# run on all 192,836 rows and measured 62.07 against 63.57. This row now describes the corpus the
+# NEXT run reads.
+epochs_per_day = 72.62            # [d] from S9's 225.533 ms [m] node1 2026-08-04 over the 168,807-row
+                                  # train-side intersection. Was 63.57 over the full 192,836 shard,
+                                  # 42.0 unoptimised, 111.8 at Lp = 32.
+                                  # The shipped micro-16 split measured 61.90 on the FULL shard —
+                                  # 70.71 re-derived — inside the band, deliberately not re-pinned.
 epochs_per_day_tol_frac = 0.15
 peak_vram_gb_max = 11.533         # micro-16 measured 10.485 + 10% — the split `configs/pilot40m.toml`
                                   # actually launches. Was 22.318 (micro-32 20.289 + 10%) and 24.141
@@ -2317,8 +2338,16 @@ figure; 4.52 days is the adopted stack at 22.13 epochs/day).
 # The micro-batch is 8 on BOTH sides of this comparison — `configs/main150m.toml`'s own split, fixed
 # at WR-61 the same day. Timing it at the ladder's free choice would have given micro-16 (23.104 GB,
 # 91.4% of the card) and pinned a configuration nothing runs.
-epochs_per_day = 22.13            # [d] from S9's 161.995 ms [m] node1 2026-08-04, adopted stack.
-                                  # Was 16.2 (from 221.956 ms unoptimised), was 41.9 at Lp = 32.
+# DEVIATION — re-derived 22.13 -> 25.28, 2026-08-05, same commit and same cause as `[S16]`'s above:
+# `configs/main150m.toml` now carries the same three-way hold-out, so its epoch is 168,807 rows.
+#
+#     epochs_per_day = 22.13 x 192,836 / 168,807 = 25.28      [d], no new measurement
+#
+# This one WOULD have gone red left alone: 25.28 against a band of [19.9, 24.3] at the tighter 10%
+# tolerance is +4.0% past the ceiling. The 100-epoch calendar goes 4.52 -> 3.96 days.
+epochs_per_day = 25.28            # [d] from S9's 161.995 ms [m] node1 2026-08-04 over the 168,807-row
+                                  # train-side intersection. Was 22.13 over the full 192,836 shard,
+                                  # 16.2 unoptimised, 41.9 at Lp = 32.
 epochs_per_day_tol_frac = 0.10
 peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
 # Calibration only, never a pass/fail: LeanHammer given ground-truth premises. BOTH §9

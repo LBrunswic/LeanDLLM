@@ -18,9 +18,11 @@
 **Purpose.** Prove the pipeline end to end and catch the two risks that are cheap to catch now and
 expensive to catch at hour 21.
 
-**Exit criteria.** **63.57 epochs/day ± 15%** *(re-pinned twice: 111.8 at `Lp = 32`, then 42.0 at
+**Exit criteria.** **72.62 epochs/day ± 15%** *(re-pinned three times: 111.8 at `Lp = 32`, then 42.0 at
 P4's `Lp = 80` re-measurement, then 63.57 on 2026-08-04 when `[perf].compile_model` and
-`[perf].flex_cross_attention` were defaulted ON — `[d]` from S9's 225.533 ms at micro-32. The run
+`[perf].flex_cross_attention` were defaulted ON, then 72.62 on 2026-08-05 when GAP-RUNS-004's
+three-way train-side hold-out made an epoch 168,807 rows instead of 192,836 — `[d]` from S9's
+225.533 ms at micro-32 over the smaller denominator, no new measurement. The run
 itself ships micro-**16** and measures **61.90/day**, inside the band; `[S16]`'s block says why that
 is disclosed rather than re-pinned)*; no OOM; **VRAM ≤ 11.533 GB** (micro-16 measured 10.485 + 10%,
 tightened 2026-08-04 when the measurement GAP-M5-006 was blocked on arrived — WORK_REVIEW WR-66);

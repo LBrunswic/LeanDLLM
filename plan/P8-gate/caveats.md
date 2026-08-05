@@ -313,3 +313,47 @@ step 1, and a hold-out that did not exist. Two specifics worth carrying:
   put 85% of the cost in one line of `distractors._take`, and removing it made the prefetcher
   unnecessary by that gap's own threshold. The gap's instruction was "measure first" and the
   measurement changed the answer.
+
+---
+
+### 19. GAP-RUNS-004 is CLOSED — the split landed as an index mask, and the pin moved with it
+
+**Done, 2026-08-05, before S17's pair.** The loop held nothing out: `splits.py` had defined all three
+splits since S6 and `cmd_build` had written `splits.json` beside the shard, but `corpus_v2`'s
+manifest reads `split = "all"` and `ShardSource.from_host` built a dataset over every row — so the
+20-epoch smoke trained on the test side of all three. Harmless for `[S16]`'s pipeline check and fatal
+for `[S17]` conditions 1 and 3, because a model trained on its own eval set is exactly the case R1
+exists to detect.
+
+**Four things about the shape, each of which the obvious implementation gets wrong.**
+
+- **It is the three-way INTERSECTION, not a union of hold-outs.** `[S17]` scores ONE checkpoint on
+  `file`, `temporal` and `novel_premises`, so a row is trainable only if it is train-side in all
+  three. Measured on node1: `file` 183,019 · `temporal` 187,197 · `novel_premises` 183,195 →
+  **intersection 168,807, i.e. 12.4608% held out**, not the ~5% any single split suggests.
+- **An index mask, not per-split shards.** `split` is not an input to `_corpus_id`
+  (`scmd/common/ids.py`), so per-split shards would carry the SAME `corpus_id` over different bytes
+  — and `corpus_id` is what `ckpt.require_same_config` compares on resume. The mask leaves
+  `corpus_id`, `GOLDEN_INDICES`, `batch_golden.npz` and every S8b figure untouched.
+- **`IndexStream` shuffles the UNIVERSE, so the digest fingerprints which rows.** Previously the
+  permutation was a function of `(run_seed, epoch, n_examples)` alone, so two different subsets of
+  equal size produced the same `sampler_index_sha256` — and a run that crashed on the full shard
+  and resumed against a hold-out of coincidentally equal size would have been accepted. With
+  `universe=None` the index is `list(range(n))` bitwise, so S11's resume fixtures are unchanged.
+- **`example_id` stays the SHARD ROW.** The subset is applied once, where the permutation is built,
+  never in `__call__` — mapping positions to rows there would make `example_id` depend on the split
+  and silently re-roll every example's distractors.
+
+**And the pin had to move in the same commit, because the epoch got smaller.**
+`[S16].epochs_per_day` 63.57 → **72.62** and `[S18]`'s 22.13 → **25.28**, both `[d]` from the same
+un-edited ms/step over 168,807 rather than 192,836. No model got faster. `[S16]`'s row was re-pinned
+**while it still passed** — 72.62 sat inside the old band by 0.67% — which is the strongest available
+answer to `[S9]`'s own test, *"would the re-pin have happened if the row had PASSED?"*. `[S18]`'s
+would have gone red left alone (+4.0% past a 10% ceiling), and its calendar goes 4.52 → 3.96 days.
+
+**S16's committed report keeps 63.57 and must not be re-emitted against 72.62.** `verify` re-derives
+from the gate block EMBEDDED in the report, so the artifact stays valid; but S16's three arms ran on
+all 192,836 rows and measured 62.07, and 62.07 against 72.62 ± 15% passes by 0.55% — a pass for the
+wrong reason, which `[S16]`'s own block calls "strictly worse than one that is loose and says so".
+The ledger entry therefore moves when S17 emits, in the same commit, which is the propagation
+`test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from` enforces.

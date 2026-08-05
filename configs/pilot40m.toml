@@ -55,7 +55,14 @@ tokenizer = "ms16k"
 # schedule underneath a run in progress. ceil(192,836 / 64) = 3,014 steps/epoch; x 100 = 301,400.
 # `[S11.thresholds]`'s 2,848 / 284,800 describe §3.2's v1 source-regex count of 182,250 and are
 # superseded — disclosed, not moved: GAP-M5-001.
-n_examples = 192836
+n_examples = 168807
+# THE THREE-WAY TRAIN-SIDE INTERSECTION (GAP-RUNS-004). `[S17]` scores one checkpoint on `file`,
+# `temporal` AND `novel_premises`, so holding out `file` alone would leave `novel_premises` test
+# rows in training and condition 3 would go on measuring nothing. 168,807 of the shard's 192,836
+# rows — 12.46% held out. `n_examples` above is the TRAINABLE count and `run.py` re-derives it from
+# `splits.json` and refuses a mismatch, so a re-partition cannot silently change the schedule.
+# ceil(168,807 / 64) = 2,638 steps/epoch; x 100 = 263,800.
+split = "file,temporal,novel_premises"
 
 [optim]
 micro_batch = 16

@@ -54,6 +54,19 @@ tokenizer = "ms16k"
 # refuses a mismatch, so a corpus rebuild is a loud error rather than a silent re-derivation of
 # `steps_per_epoch` halfway through a 100-epoch schedule.
 n_examples = 4096
+# Which splits to hold out, comma-separated from `schemas.SPLITS`, or "" for the whole shard.
+# GAP-RUNS-004: `splits.py` has defined all three splits since S6 and `cmd_build` writes
+# `splits.json` beside the shard, but `corpus_v2`'s manifest reads `split = "all"` and the loop read
+# every row — so the 20-epoch smoke trained on the test side of all three. Harmless for `[S16]`'s
+# pipeline check and fatal for `[S17]` conditions 1 and 3, because a model trained on its own eval
+# set is exactly the case R1 exists to detect.
+#
+# `[S17]` scores ONE checkpoint on all three splits, so a row is trainable only when it is
+# train-side in EVERY named split — the three-way intersection, not a union of hold-outs. Over
+# corpus_v2 that is 168,807 of 192,836 rows: **12.46% held out, not the ~5% any single split
+# suggests.** Empty here on purpose: the synthetic and smoke tiers have no `splits.json` and must
+# stay runnable on a host with no corpus.
+split = ""
 
 [optim]
 # §8.1 reaches an effective batch of 64 as 16 x 4; §8.2 as 32 x 2. Every step count is a function of

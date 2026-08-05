@@ -338,9 +338,30 @@ class IndexStream:
     which is what makes the realised step count exactly `ceil(n / effective_batch)`.
     """
 
-    def __init__(self, n_examples: int, *, run_seed: int | str = 0, epoch: int | None = None):
+    def __init__(self, n_examples: int, *, run_seed: int | str = 0, epoch: int | None = None,
+                 universe: Sequence[int] | None = None):
         if n_examples <= 0:
             raise ValueError(f"n_examples must be positive, got {n_examples}")
+        #: The rows this run may draw from, or `None` for "all of them, 0..n-1".
+        #:
+        #: **THE DIGEST HAS TO FINGERPRINT *WHICH* ROWS, NOT JUST HOW MANY.** Without this the
+        #: permutation is a function of `(run_seed, epoch, n_examples)` alone, so two DIFFERENT
+        #: subsets of equal size produce the same `sampler_index_sha256` — and `load_position`
+        #: re-derives the index and compares that digest to decide whether a resume is honest. A run
+        #: that crashed on the full shard and resumed against a held-out subset of coincidentally
+        #: equal size would be ACCEPTED, and the checkpoint would claim data provenance it does not
+        #: have. Shuffling the universe itself makes the digest a function of the row ids, so the
+        #: two cases differ by construction. With `universe=None` the built index is
+        #: `list(range(n))` exactly as before, so every committed resume fixture is bitwise
+        #: unchanged — the guard costs nothing until a split exists.
+        self.universe: tuple[int, ...] | None = None
+        if universe is not None:
+            self.universe = tuple(int(i) for i in universe)
+            if len(self.universe) != int(n_examples):
+                raise ValueError(
+                    f"universe has {len(self.universe)} rows against n_examples={n_examples}. "
+                    "They are the same quantity seen twice; a mismatch means the split and the "
+                    "config's `data.n_examples` disagree, which is the schedule silently changing.")
         self.n_examples = int(n_examples)
         self.run_seed = run_seed
         self._epoch: int | None = None
@@ -360,7 +381,7 @@ class IndexStream:
         if epoch < 0:
             raise ValueError(f"epoch must be non-negative, got {epoch}")
         seed = _epoch_seed(self.run_seed, int(epoch))
-        index = list(range(self.n_examples))
+        index = list(range(self.n_examples)) if self.universe is None else list(self.universe)
         python_random(seed).shuffle(index)
         self._epoch = int(epoch)
         self._index = index

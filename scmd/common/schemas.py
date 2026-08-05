@@ -384,6 +384,19 @@ MEASURED: Final[Mapping[str, float]] = {
     "model.main_peak_vram_gb_adopted": 12.609096192,
     "model.pilot_epochs_per_day_adopted": 63.57,
     "model.main_epochs_per_day_adopted": 22.13,
+    # ── the same two over the SPLIT corpus, 2026-08-05 ────────────────────────────────────────────
+    # [d], no new measurement: `epochs_per_day` is inversely proportional to the epoch's row count
+    # and GAP-RUNS-004's three-way train-side hold-out makes an epoch 168,807 rows rather than the
+    # shard's 192,836. The model did not get faster; the epoch got smaller.
+    #
+    #     pilot  63.57 x 192,836 / 168,807 = 72.62      main  22.13 x ... = 25.28
+    #
+    # A FOURTH set rather than an edit of the third, for the reason the block above gives: the
+    # `_adopted` figures are what §5.4 and `[S9]`'s committed report published over the whole shard,
+    # and a re-pin that overwrote them would leave that headline with no provenance. `[S16]`'s
+    # committed report embeds 63.57 and stays valid — `verify` re-derives from the embedded gate.
+    "model.pilot_epochs_per_day_split": 72.62,
+    "model.main_epochs_per_day_split": 25.28,
     # Report-only, and it settles a row that had been carrying a PROJECTION. `[S16]`'s
     # `pilot_micro16_peak_vram_gb_projected = 12.595` was 11.45 + 10%, arithmetic from the micro-32
     # measurement on the assumption that activations are linear in the micro-batch. Measured under

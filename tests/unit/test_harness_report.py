@@ -606,13 +606,20 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     # What this pair checks is unchanged: a gate pin and the measurement it came from cannot drift
     # apart, so it follows the pin to whichever set the pin now comes from.
     assert gates["S16"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.pilot_epochs_per_day_adopted"))
+        pytest.approx(measured("model.pilot_epochs_per_day_split"))
     # And the superseded sets are still THERE, un-edited. A re-pin that quietly deleted the figure it
     # superseded would leave the old published headline with no provenance at all.
+    assert measured("model.pilot_epochs_per_day_adopted") == 63.57
     assert measured("model.pilot_epochs_per_day_p4") == 42.0
     assert measured("model.pilot_epochs_per_day") == 111.8
+    # And the fourth set is the third divided by the split's own ratio — asserted rather than
+    # restated, so a typo in either row is a red test instead of a plausible number.
+    assert measured("model.pilot_epochs_per_day_split") == pytest.approx(
+        measured("model.pilot_epochs_per_day_adopted") * 192_836 / 168_807, abs=0.01)
+    assert measured("model.main_epochs_per_day_split") == pytest.approx(
+        measured("model.main_epochs_per_day_adopted") * 192_836 / 168_807, abs=0.01)
     assert gates["S18"]["thresholds"]["epochs_per_day"] == \
-        pytest.approx(measured("model.main_epochs_per_day_adopted"))
+        pytest.approx(measured("model.main_epochs_per_day_split"))
     # The VRAM caps are the same measurements plus the project's standing +10% rule, which is what
     # makes them pins rather than measurements. Asserting the rule keeps the arithmetic honest: a
     # cap edited without its measurement, or a measurement re-taken without its cap, goes red here.
@@ -634,12 +641,22 @@ def test_gate_thresholds_reference_the_measured_values(gates):
     # authorised against a schedule it cannot keep. `n_examples` is corpus_v2's; the micro-batch is
     # each tier's OWN config split, which is the thing the ladder stopped agreeing with once
     # `compile` freed 1.66 GB.
-    n = 192836
+    # **THE DENOMINATOR IS THE TRAINABLE COUNT, NOT THE SHARD'S**, since GAP-RUNS-004 landed the
+    # three-way train-side hold-out on 2026-08-05: an epoch is 168,807 rows and both pins moved by
+    # the ratio and by nothing else. Keeping 192,836 here would have made this check pass for a
+    # schedule the runs no longer keep — which is the failure the whole derivation exists to catch,
+    # arriving from the one direction nobody was watching.
+    n_shard, n = 192836, 168807
     for pin, ms_key, micro in (("S16", "model.pilot_step_ms_adopted", 32),
                                ("S18", "model.main_step_ms_adopted", 8)):
         derived = 86400 * micro / (measured(ms_key) / 1000 * n)
         assert gates[pin]["thresholds"]["epochs_per_day"] == pytest.approx(derived, rel=2e-4), (
-            f"{pin}.epochs_per_day does not re-derive from {ms_key} at micro-{micro}")
+            f"{pin}.epochs_per_day does not re-derive from {ms_key} at micro-{micro} over the "
+            f"{n} trainable rows")
+        # And the WHOLE-SHARD figure still re-derives from the same ms/step, which is what says the
+        # move was arithmetic on the denominator rather than a new claim about throughput.
+        assert 86400 * micro / (measured(ms_key) / 1000 * n_shard) == pytest.approx(
+            measured(ms_key.replace("step_ms", "epochs_per_day")), rel=2e-4)
 
 
 def test_a_declared_measurement_that_was_never_taken_blocks_green():
@@ -816,14 +833,14 @@ def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
         defaulted ON, worth 1.516x at the pilot and 1.370x at main, which moves the same six rows
         again.
 
-    THE COUNT GOING 4 -> 7 -> 8 IS THE MECHANISM WORKING, NOT A NUMBER TO CHASE. `dev` is WR-26's remedy:
+    THE COUNT GOING 4 -> 7 -> 8 -> 10 IS THE MECHANISM WORKING, NOT A NUMBER TO CHASE. `dev` is WR-26's remedy:
     it stops a scoreboard reader seeing a green row without seeing that a criterion was substituted
     or moved to produce it. A second re-pin of a row that was already re-pinned is exactly what a
     reader most needs told, and the first re-pin stays visible beside it rather than being
     overwritten — which is also why `schemas.MEASURED` now carries three sets of the same four
     quantities and edits none of them.
     """
-    assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 3, "S18": 2}
+    assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 4, "S18": 3}
 
 
 def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):

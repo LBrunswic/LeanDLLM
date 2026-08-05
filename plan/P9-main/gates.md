@@ -11,7 +11,7 @@
 
 | key | role |
 |---|---|
-| `epochs_per_day` ± `epochs_per_day_tol_frac` | **22.13 ± 10%** — re-pinned twice: 41.9 at `Lp = 32`, 16.2 at P4's `Lp = 80` (2026-08-03, node1), **22.13** with the adopted stack (2026-08-04). **41.9 is now the *pilot's* number at `Lp = 80` unoptimised**, so a sentence quoting any of these without its `Lp` *and* its stack is ambiguous, not merely stale |
+| `epochs_per_day` ± `epochs_per_day_tol_frac` | **25.28 ± 10%** — re-pinned three times: 41.9 at `Lp = 32`, 16.2 at P4's `Lp = 80` (2026-08-03, node1), **22.13** with the adopted stack (2026-08-04), **25.28** on 2026-08-05 over GAP-RUNS-004's 168,807-row hold-out. That last one WOULD have gone red left alone — 25.28 against [19.9, 24.3] at the tighter 10% is +4.0% past the ceiling — and the 100-epoch calendar goes 4.52 → **3.96 days**. **41.9 is now the *pilot's* number at `Lp = 80` unoptimised**, so a sentence quoting any of these without its `Lp` *and* its stack is ambiguous, not merely stale |
 | `peak_vram_gb_max` | **13.870** — micro-8 measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised and 15.2 at `Lp = 32`. Measured at micro-batch **8** on both sides: main-150M does not fit at 16, and `configs/main150m.toml` moved to 8 × 8 on 2026-08-04 (WR-61). Timing at the ladder's free choice would have given micro-16 (23.104 GB, 91.4% of the card) and pinned a configuration nothing runs |
 | `leanhammer_calibration` | 0.43 — **a calibration line, not a threshold** |
 

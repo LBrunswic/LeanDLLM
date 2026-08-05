@@ -53,7 +53,10 @@ shard = "corpus_v2"
 # §8.1 pairs the main run with ms32k. `V + K_MAX = 32,832` still fits uint16, which
 # `ShardGeometry.check` asserts — the shard's own arrays depend on it.
 tokenizer = "ms32k"
-n_examples = 192836
+n_examples = 168807
+# As pilot40m: the three-way train-side intersection. The main run must be held out from the same
+# rows the pilot pair was, or R4's result would not be about the model the main run trains.
+split = "file,temporal,novel_premises"
 
 [optim]
 micro_batch = 8

@@ -15,7 +15,9 @@ This is the 2.4-day spend. It exists only if R4 passed.
 
 **Exit criteria.**
 
-- **22.13 epochs/day ± 10%** — re-pinned twice. The escape clause on the original pin ("*or the
+- **25.28 epochs/day ± 10%** — re-pinned three times; the third (2026-08-05) is GAP-RUNS-004's
+  hold-out shrinking the epoch to 168,807 rows, not a throughput change. The escape clause on the
+  original pin ("*or the
   re-measured value if `Lp` moved, which it has*") fired and P4 took it on 2026-08-03 (41.9 → 16.2);
   then on 2026-08-04 the adopted stack (`[perf].compile_model` + `[perf].flex_cross_attention`,
   1.370× on this tier) took it to **22.13**, `[d]` from S9's 161.995 ms at micro-8. Was 41.9 at

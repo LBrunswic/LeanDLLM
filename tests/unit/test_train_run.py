@@ -37,6 +37,10 @@ CONFIGS: Final[Path] = REPO / "configs"
 
 #: `shard.n_examples` in `reports/S8b-M2-dataset.json`, `corpus_id 9831f3a0501bc66a`.
 CORPUS_V2_EXAMPLES: Final[int] = 192_836
+#: What the two 100-epoch configs actually train on: the rows that are TRAIN-side in all three
+#: splits (GAP-RUNS-004). `[S17]` scores one checkpoint on `file`, `temporal` AND `novel_premises`,
+#: so a row is trainable only in the intersection — 12.46% held out, not the ~5% one split suggests.
+TRAINABLE_EXAMPLES: Final[int] = 168_807
 
 #: P4 on node1, 2026-08-02 [m]: pilot-40M at micro-batch 32 peaks at 21.95 GB and runs 341.9 ms per
 #: MICRO-batch. The unit is per micro-batch and not per optimizer step, which is not an assumption —
@@ -192,29 +196,36 @@ def test_the_two_r4_arms_differ_in_exactly_the_arm():
     assert R.matched_pair_diff(pilot, ar) == {}
     assert (pilot.arm, ar.arm) == ("scmd", "ar")
     assert pilot.tier != ar.tier, "the two runs need different directories and unit instances"
-    assert pilot.n_examples == ar.n_examples == CORPUS_V2_EXAMPLES
+    assert pilot.n_examples == ar.n_examples == TRAINABLE_EXAMPLES
+    assert pilot.split == ar.split == "file,temporal,novel_premises", (
+        "`split` is in MATCHED_FIELDS: two arms trained on different populations "
+        "would be a comparison of corpora wearing a comparison of architectures")
     assert pilot.total_steps == ar.total_steps
     # A different `arm` must change the config hash, or the store cannot tell the two runs apart.
     assert pilot.config_hash() != ar.config_hash()
 
 
-def test_the_shipped_corpus_gives_3014_steps_per_epoch_and_301400_total():
-    """The RULE was pre-registered, not the pair — so the rule is asserted and both pairs are shown.
+def test_the_shipped_corpus_gives_2638_steps_per_epoch_and_263800_total():
+    """The RULE was pre-registered, not the pair — so the rule is asserted and all three are shown.
 
     `[S11.thresholds]` carries 2,848 / 284,800, derived from §3.2's v1 source-regex count of 182,250.
-    `corpus_v2` ships 192,836. `gates.toml` is deliberately NOT edited (GAP-M5-001): moving a
-    pre-registered threshold after measuring is the move WR-20 refuses, and the old pair is the
-    record of what was predicted.
+    `corpus_v2` ships 192,836, which gave 3,014 / 301,400 while the loop read the whole shard. It
+    now reads the three-way train-side intersection (GAP-RUNS-004), so the shipped pair is
+    2,638 / 263,800. `gates.toml`'s threshold is deliberately NOT edited (GAP-M5-001): moving a
+    pre-registered threshold after measuring is the move WR-20 refuses, and each superseded pair is
+    the record of what was predicted when.
     """
     from scmd.train.loop import steps_per_epoch
 
     spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
     assert spec.effective_batch == 64
-    assert spec.steps_per_epoch == steps_per_epoch(CORPUS_V2_EXAMPLES, 64) == 3_014
-    assert spec.total_steps == 3_014 * 100 == 301_400
-    assert steps_per_epoch(182_250, 64) == 2_848, "the superseded pair must still re-derive"
+    assert spec.n_examples == TRAINABLE_EXAMPLES
+    assert spec.steps_per_epoch == steps_per_epoch(TRAINABLE_EXAMPLES, 64) == 2_638
+    assert spec.total_steps == 2_638 * 100 == 263_800
+    assert steps_per_epoch(CORPUS_V2_EXAMPLES, 64) == 3_014, "the whole-shard pair still re-derives"
+    assert steps_per_epoch(182_250, 64) == 2_848, "and so does the superseded v1 one"
     # The reason the short final step exists at all, and the number every MFU test below turns on.
-    assert CORPUS_V2_EXAMPLES % 64 == 4
+    assert TRAINABLE_EXAMPLES % 64 == 39
 
 
 def test_the_micro_batch_split_moves_vram_and_not_a_single_step_count():
@@ -232,7 +243,7 @@ def test_the_micro_batch_split_moves_vram_and_not_a_single_step_count():
     assert peak_at_16 == pytest.approx(11.45, abs=0.05)
     assert peak_at_16 < 24.0 * 0.55, "under half the card, which is what 'headroom' has to mean"
     # And the schedule is untouched, because every count is a function of the EFFECTIVE batch.
-    assert spec.effective_batch == 64 and spec.total_steps == 301_400
+    assert spec.effective_batch == 64 and spec.total_steps == 263_800
 
 
 def test_a_config_key_nothing_reads_is_refused_rather_than_ignored():
@@ -488,6 +499,22 @@ def test_a_tier_this_host_may_not_claim_is_refused_on_cuda_and_allowed_on_cpu(ho
     R.check_host_allows(_spec(**{"run.tier": "tiny"}), host, "cuda")
 
 
+def _splits_beside(shard, n=192_836, n_train=168_807):
+    """`decls.txt` + `splits.json` for a fake shard, so `data.split` can be resolved.
+
+    `configs/pilot40m.toml` declares the three-way hold-out, so `shard_identity` now partitions the
+    shard to learn the TRAINABLE count — the denominator of `steps_per_epoch` once a split exists.
+    The names are distinct here because these tests are about the manifest contract; the duplicate-
+    name hazard has its own test in `test_data_splits.py`.
+    """
+    decls = [f"D{i}" for i in range(n)]
+    (shard / "decls.txt").write_text("\n".join(decls) + "\n", encoding="utf-8")
+    (shard / "splits.json").write_text(json.dumps({"assignment": {
+        d: {s: ("train" if i < n_train else "test")
+            for s in ("file", "temporal", "novel_premises")}
+        for i, d in enumerate(decls)}}), encoding="utf-8")
+
+
 def test_a_corpus_rebuild_that_moves_n_examples_is_refused(host):
     """`data.n_examples` is declared so it lands inside `config_hash` and therefore inside every
     checkpoint. The manifest is what actually ships. A silent disagreement is a run whose
@@ -496,10 +523,20 @@ def test_a_corpus_rebuild_that_moves_n_examples_is_refused(host):
     shard.mkdir(parents=True)
     (shard / "manifest.json").write_text(
         json.dumps({"n_examples": 192_836, "corpus_id": "9831f3a0501bc66a"}), encoding="utf-8")
+    _splits_beside(shard)
     spec = R.RunSpec.from_resolved({**config_mod.resolve(CONFIGS / "pilot40m.toml")})
     ident = R.shard_identity(host, spec)
     assert ident["corpus_id"] == "9831f3a0501bc66a" and len(ident["shard_manifest_sha"]) == 64
+    assert ident["n_examples"] == 168_807 and ident["shard_n_examples"] == 192_836, \
+        "with a split declared the identity's `n_examples` is the TRAINABLE count"
+    assert len(ident["splits_sha"]) == 64, "splits.json decides what is trained on; it is hashed"
 
+    # The rebuild that moves the count is refused whether it moves the SHARD or the PARTITION —
+    # both change `steps_per_epoch`, and only the first one used to be visible.
+    _splits_beside(shard, n_train=160_000)
+    with pytest.raises(R.RunError, match="Refusing"):
+        R.shard_identity(host, spec)
+    _splits_beside(shard)
     (shard / "manifest.json").write_text(
         json.dumps({"n_examples": 182_250, "corpus_id": "6776fcb5c8fd4521"}), encoding="utf-8")
     with pytest.raises(R.RunError, match="Refusing"):
@@ -513,6 +550,7 @@ def _shard_with(host, extra=None, n=192_836):
     if extra is not None:
         meta["extra"] = extra
     (shard / "manifest.json").write_text(json.dumps(meta), encoding="utf-8")
+    _splits_beside(shard, n=n)
     return R.RunSpec.from_resolved({**config_mod.resolve(CONFIGS / "pilot40m.toml")})
 
 
@@ -605,7 +643,7 @@ def test_dry_run_reports_a_missing_shard_instead_of_raising(host, capsys):
     assert R.main(["--config", str(CONFIGS / "pilot40m.toml"), "--dry-run"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert "unavailable" in out["shard"] and "no shard manifest" in out["shard"]["unavailable"]
-    assert out["spec"]["total_steps"] == 301_400
+    assert out["spec"]["total_steps"] == 263_800
     assert out["flops_per_example"]["total"] > 0
 
 
@@ -1267,25 +1305,83 @@ def test_flex_on_a_non_cuda_run_is_refused_by_name_rather_than_by_torch(host, st
                        host, store=store, take_lease=False, supervise=False)
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "GAP-RUNS-004: the training loop holds nothing out. `splits.py` defines all three splits and "
-    "`cmd_build` writes `splits.json` beside the shard, but the shard is ONE — corpus_v2's manifest "
-    "reads split='all' with n_examples=192836 — and `ShardSource.from_host` builds a dataset over "
-    "the whole of it. Harmless for [S16]'s pipeline check, fatal for [S17] conditions 1 and 3."))
-def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
-    """The run config must point at a TRAIN side, not at the whole corpus.
+def test_universe_for_returns_the_intersection_and_none_without_a_split(host):
+    """The seam the loop's universe comes from, tested where the loop's own test cannot reach it.
 
-    Asserted on `n_examples` because that is the number the config commits to and the number
-    `shard_identity` refuses a manifest for — so when per-split shards land, the config has to move
-    with them and this test XPASSes, which is RED and forces the report to be re-emitted. That is
-    the whole reason a known gap is recorded as `xfail(strict=True)` rather than as a comment.
+    `test_the_shard_the_runner_reads_is_the_train_side_of_a_split` asserts the config and the
+    `IndexStream`; neither notices if `universe_for` simply returns `None` — the run would then
+    train on the whole shard while every count in the config said otherwise. Found by perturbation:
+    stubbing this function out left the entire suite green.
 
-    §7.3 is what makes it matter: `novel_premises` is the sharpest split for a pointer-head model,
-    and R1's action if the model is reciting is "stop; fix splits; re-run". A model trained on its
-    own eval set is the case R1 exists to detect, so R1 cannot detect it.
+    A stub reader, because the function needs `reader.decls` and nothing else: building a real
+    `ShardReader` here would memory-map arrays to test a partition.
     """
-    from scmd.train.loop import CORPUS_V2_EXAMPLES
+    class _Reader:
+        def __init__(self, decls):
+            self.decls = decls
+
+    shard = host.shard_root / "corpus_v2"
+    shard.mkdir(parents=True, exist_ok=True)
+    _splits_beside(shard, n=100, n_train=70)
+    spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
+    decls = [f"D{i}" for i in range(100)]
+
+    rows = R.ShardSource.universe_for(host, spec, _Reader(decls))
+    assert rows == tuple(range(70)), "the train-side rows themselves, in shard order"
+
+    # No split declared -> None, which is what makes `IndexStream` reproduce `range(n)` bitwise and
+    # keeps every synthetic and smoke tier running on a host with no `splits.json`.
+    cfg = config_mod.resolve(CONFIGS / "pilot40m.toml")
+    whole = R.RunSpec.from_resolved({**cfg, "data": {**cfg["data"], "split": ""}})
+    assert R.ShardSource.universe_for(host, whole, _Reader(decls)) is None
+
+    # A split that selects nothing is REFUSED rather than trained on. `split_indices` returns an
+    # empty tuple for a partition that names no train-side row, and an empty universe would make
+    # `IndexStream` raise a `n_examples must be positive` far from the cause.
+    (shard / "splits.json").write_text(json.dumps({"assignment": {
+        d: {s: "test" for s in ("file", "temporal", "novel_premises")} for d in decls}}),
+        encoding="utf-8")
+    with pytest.raises(R.RunError, match="selects 0 of 100"):
+        R.ShardSource.universe_for(host, spec, _Reader(decls))
+
+
+def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
+    """GAP-RUNS-004, CLOSED at S17-prep. The loop must draw from a TRAIN side, not the whole corpus.
+
+    This was `xfail(strict=True)` from S16 until the split landed, which is the whole point of that
+    marker: closing the gap turned the suite RED and forced the report to be re-emitted rather than
+    letting a fixed defect sit behind a stale comment.
+
+    §7.3 is why it matters. `novel_premises` is the sharpest split for a pointer-head model, and
+    R1's action if the model is reciting is "stop; fix splits; re-run" — a model trained on its own
+    eval set is exactly the case R1 exists to detect, so R1 could not detect it.
+
+    Asserted at THREE levels, because the config alone was what the old version checked and a config
+    that declares a hold-out the loop ignores is the defect wearing a fix.
+    """
+    from scmd.train.loop import IndexStream, steps_per_epoch
 
     spec = R.RunSpec.load(CONFIGS / "pilot40m.toml")
-    assert spec.n_examples < CORPUS_V2_EXAMPLES, (
-        f"the pilot reads all {spec.n_examples} examples — every split's test side included")
+    # 1. the config commits to the intersection, and to the count that follows from it
+    assert spec.split_names == ("file", "temporal", "novel_premises"), (
+        "one split is not enough: `[S17]` scores ONE checkpoint on all three, so a row is trainable "
+        "only in the intersection — holding out `file` alone leaves `novel_premises` test rows in "
+        "training and condition 3 goes on measuring nothing")
+    assert spec.n_examples == TRAINABLE_EXAMPLES < CORPUS_V2_EXAMPLES
+    assert spec.steps_per_epoch == steps_per_epoch(TRAINABLE_EXAMPLES, 64) == 2_638
+
+    # 2. the loop draws from THOSE ROWS and from no others — the half the config cannot promise.
+    universe = (7, 9, 1_000, 192_835)
+    stream = IndexStream(len(universe), run_seed=spec.seed, epoch=0, universe=universe)
+    drawn = stream.take(len(universe))
+    assert set(drawn) == set(universe), "every drawn index is a row of the universe"
+    assert len(set(drawn)) == len(universe), "and each exactly once per epoch"
+
+    # 3. the digest fingerprints WHICH rows, not just how many — so a resume across a re-partition
+    #    of equal size is refused rather than silently accepted.
+    other = IndexStream(len(universe), run_seed=spec.seed, epoch=0, universe=(7, 9, 1_000, 5))
+    assert other.index_sha256 != stream.index_sha256
+    # and with no universe the permutation is bitwise what it always was, so S11's fixtures stand
+    plain = IndexStream(len(universe), run_seed=spec.seed, epoch=0)
+    assert plain.index_sha256 == IndexStream(len(universe), run_seed=spec.seed,
+                                             epoch=0, universe=range(len(universe))).index_sha256
