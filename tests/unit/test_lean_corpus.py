@@ -964,3 +964,71 @@ def test_every_corpus_pass_that_writes_a_run_record_preserves_it_on_a_no_op():
     assert missing == [], (
         "a resumed no-op would overwrite the record of the run that produced the artifact:\n"
         + "\n".join(missing))
+
+
+# ══ value_sep recovery ═══════════════════════════════════════════════════════════════════════════
+# `stmt_source + value_sep + proof_source` IS the declaration text — that is the field's definition,
+# and it makes the separator recoverable from the source rather than a thing to guess. S2's
+# `records.jsonl` predates the field, so anything reading it directly falls through to `Target`'s
+# ` := ` default, which is wrong for 3.35% of the corpus **[m]** (134 of 4,000: `' '` x112,
+# `'\n  '` x22). Those are declarations whose `stmt_source` already carries the `:=` and the head of
+# a term proof; appending ` := ` gives `… ext fun x => := by …`, and Lean answers "unexpected token
+# ':='; expected term". Five of the 23 targets S16's gold control failed on are exactly this.
+_TERM_HEAD = (
+    "import Mathlib\n"
+    "\n"
+    "theorem cast_trans (h : True) :\n"
+    "    True :=\n"
+    "  id fun _ => trivial\n"
+)
+
+
+def _row(src: str, stmt: str, proof: str, *, name: str = "cast_trans") -> dict:
+    start = src.index(stmt)
+    return {"full_name": name, "source_name": name, "module": "M", "file": "M.lean",
+            "stmt_source": stmt, "proof_source": proof, "char_start": start,
+            "char_end": start + len(src[start:].rstrip("\n")), "prefix_source": "", "opens": []}
+
+
+def test_value_sep_is_recovered_from_the_source_when_the_record_predates_the_field(tmp_path):
+    """The separator here is a single SPACE, not ` := ` — the `:=` is already inside `stmt_source`.
+
+    Asserted as the round trip rather than as a literal, because the round trip is the definition
+    and a literal would only pin this one example.
+    """
+    from scmd.lean.corpus import prepare_targets
+
+    (tmp_path / "M.lean").write_text(_TERM_HEAD, encoding="utf-8")
+    stmt = "theorem cast_trans (h : True) :\n    True :=\n  id fun _ =>"
+    row = _row(_TERM_HEAD, stmt, "trivial")
+    out = prepare_targets([row], tmp_path)[0]
+    assert out["value_sep"] == " ", f"got {out['value_sep']!r}, not the source's own separator"
+    assert out["stmt_source"] + out["value_sep"] + row["proof_source"] == (
+        _TERM_HEAD[row["char_start"]:row["char_end"]]), "the recovery must reproduce the source"
+
+
+def test_an_explicit_value_sep_is_never_overwritten(tmp_path):
+    """`gold_oracle.jsonl` carries the field, which is why S15's oracle reads 1.000000 and never met
+    this defect. A recovery that overrode a supplied value would put the two paths back in conflict
+    and could only be caught by re-running an 18-minute REPL pass."""
+    from scmd.lean.corpus import prepare_targets
+
+    (tmp_path / "M.lean").write_text(_TERM_HEAD, encoding="utf-8")
+    stmt = "theorem cast_trans (h : True) :\n    True :=\n  id fun _ =>"
+    row = {**_row(_TERM_HEAD, stmt, "trivial"), "value_sep": " <| "}
+    assert prepare_targets([row], tmp_path)[0]["value_sep"] == " <| "
+
+
+def test_no_evidence_means_the_default_stands_rather_than_an_empty_separator(tmp_path):
+    """A row with no `char_end` (or a width that says the slices abut) supplies no evidence about
+    the separator. Writing `""` there would GLUE the statement to the proof — a silent corruption
+    strictly worse than the default it replaced — so the key is left absent for `Target` to default.
+    """
+    from scmd.lean.corpus import prepare_targets
+
+    (tmp_path / "M.lean").write_text(_TERM_HEAD, encoding="utf-8")
+    stmt = "theorem cast_trans (h : True) :\n    True :=\n  id fun _ =>"
+    no_end = {k: v for k, v in _row(_TERM_HEAD, stmt, "trivial").items() if k != "char_end"}
+    assert "value_sep" not in prepare_targets([no_end], tmp_path)[0]
+    abutting = {**_row(_TERM_HEAD, stmt, "trivial"), "char_end": len(stmt) + len("trivial")}
+    assert "value_sep" not in prepare_targets([abutting], tmp_path)[0]

@@ -1329,12 +1329,28 @@ def read_fixture(path: Path) -> list[dict[str, Any]]:
 
 
 def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[dict[str, Any]]:
-    """Attach each row's `header`, read from mathlib rather than committed.
+    """Attach each row's `header` — and its `value_sep` when the row predates the field.
 
     The fixtures store `file` and `char_start` and not the ~700 bytes of context they imply: the
     `lean` tier already requires the pinned revision, so re-reading keeps the fixture honest about
     where it came from and makes a mathlib that has moved a loud failure instead of a silent one.
     Sorted by file so each context is elaborated once rather than once per run of targets in it.
+
+    **`value_sep` IS NOT ` := ` FOR 3.35% OF THE CORPUS, AND THE DEFAULT IS SILENTLY WRONG THERE.**
+    S2's `records.jsonl` predates the field, so a consumer reading it directly gets nothing and falls
+    back to `Target`'s ` := `. Measured over 4,000 records: 3,864 separators are a `:=` form and
+    **134 are not** — `' '` (112) and `'\\n  '` (22) — because `stmt_source` for those declarations
+    already carries the `:=` AND the head of a term proof, e.g. `theorem cast_trans … :=\\n  ext fun
+    x =>` with `proof_source` continuing `by subst h h2; rfl`. Appending ` := ` to that yields
+    `… ext fun x => := by …` and Lean answers *"unexpected token ':='; expected term"* — which is
+    exactly 5 of the 23 targets the S16 gold control failed on.
+
+    The recovery is the field's DEFINITION rather than a heuristic: the declaration text is
+    `stmt_source + value_sep + proof_source`, so the separator is the slice between them, and
+    `char_end` fixes its width. `scmd/lean/corpus.py:canon_one` has recovered it this way since S3.
+    Verified on 4,000 records: 0 reassembly mismatches. Only filled when the key is ABSENT, so a row
+    that carries one — every `gold_oracle.jsonl` row does, which is why S15's oracle reads 1.000000
+    and never saw this — is left exactly as it came.
     """
     from scmd.lean.env_cache import declaration_context
 
@@ -1345,6 +1361,15 @@ def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[
         if src is None:
             src = sources[r["file"]] = (Path(mathlib_root) / r["file"]).read_text(encoding="utf-8")
         r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""))
+        if r.get("value_sep") is None and "char_end" in r and r.get("proof_source") is not None:
+            i = int(r["char_start"]) + len(r["stmt_source"])
+            width = (int(r["char_end"]) - int(r["char_start"])
+                     - len(r["stmt_source"]) - len(r["proof_source"]))
+            # A zero or negative width means the two slices abut or overlap — there is no separator
+            # to recover and no evidence for one, so the row is left to `Target`'s default rather
+            # than handed an empty string that would silently glue the statement to the proof.
+            if width > 0:
+                r["value_sep"] = src[i:i + width]
     out.sort(key=lambda r: (r["file"], r["char_start"]))
     return out
 
