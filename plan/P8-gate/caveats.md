@@ -246,3 +246,63 @@ Related, and it lands on C3 rather than R4: `olausson2026twotemperatures` finds 
 unmasking **maximises pass@1 while flattening pass@k**. SCMD's sampler is therefore tuned *for* the
 gate's metric and *against* the repair rounds C3 rests on. `repair_rounds_headline = 0` already
 separates the two measurements; this says the sampler choice is not neutral between them either.
+
+---
+
+### 16. The AR arm's best-epoch checkpoint will be DELETED before anyone looks for it
+
+`configs/base.toml` sets `ckpt.retain = 16` and `Runner.checkpoint` calls
+`ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain)` (`scmd/train/run.py:922`) with
+**no `keep_steps`**. At one checkpoint per epoch that keeps epochs 85–100 of a 100-epoch run.
+
+§5 above requires the AR arm's best-epoch checkpoint beside its epoch-100 one, and
+`muennighoff2023scaling` puts AR saturation near **epoch 4** — which `prune` would delete around
+epoch 20, eighty epochs before the report needs it. `ckpt.prune` already takes `keep_steps` for
+exactly this, and says so in its own docstring: *"Pinned steps exist because §9's comparison wants
+the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the AR arm, and the best
+epoch is not known until after it has been passed."* The parameter was written for this requirement
+and nothing has ever passed it.
+
+**Rule.** Pin the early epochs before the S17 AR arm starts. Epochs 1–16 are ~15 GB against 48 TB
+free, so retaining them outright is cheaper than deciding which one matters. Recovering a pruned
+best-epoch checkpoint costs a ~1.4-day re-run of the arm.
+
+---
+
+### 17. `run.ptr_frac_pred` is a MARGINAL RATE, and R9 needs an accuracy
+
+Measured over S16's first arm: the ratio rises 0.596 → 0.774 across 17 epochs and plateaus, with
+`ptr_frac_gold` stable at 0.0062. R9 is clear and converging from below — the model began
+under-using the pointer head and learned to use it more.
+
+But the row counts how often the model emits *a* pointer, never whether it emits the *right* one. A
+model pointing at random slots at roughly the correct frequency reads identically to one pointing
+correctly slightly too rarely, and the difference between those is the whole of **C1** — "proving
+becomes selection and arrangement over a finite presented set". `ptr_frac_pred` cannot separate them
+and was never able to.
+
+**Rule.** Add pointer precision/recall at S17 — at positions where gold is a pointer, does the argmax
+choose the same SLOT. The tensors are already gathered in `MdlmObjective.terms`
+(`_pointer_counts(flat, gold, vocab_size)`), so it is a counting change and not a second forward
+pass. It must NOT be added mid-campaign: it changes the training step, and an arm that has it cannot
+be compared with one that does not.
+
+**And read it off `series_pack`, never off a step row.** `ptr_frac_gold` is ~0.6%, so one step
+carries about six gold pointer tokens among ~38,000 scored positions. A single row read during S16's
+first arm gave 0.51× and looked like R9 drifting toward its 0.2 floor; the ~82-step bucket the gate
+actually reads said 0.774. The same applies to any rate over a rare class.
+
+---
+
+### 18. Run a SHORT REAL run before a long one, and profile before building a prescribed fix
+
+S16's pre-flight cost an afternoon and caught five defects, three of which would have surfaced only
+after GPU-days: a 2.5×-over-budget batch assembly, an `int32`/`int64` mismatch that killed a run at
+step 1, and a hold-out that did not exist. Two specifics worth carrying:
+
+- **`--steps 12` before `--steps 60280`.** The dtype failure was invisible to the entire M5 suite
+  because every test uses `SyntheticSource`; twelve real steps found it in ninety seconds.
+- **Profile before implementing the fix a gap names.** GAP-M5-011 prescribed a prefetcher; profiling
+  put 85% of the cost in one line of `distractors._take`, and removing it made the prefetcher
+  unnecessary by that gap's own threshold. The gap's instruction was "measure first" and the
+  measurement changed the answer.

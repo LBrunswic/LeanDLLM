@@ -30,6 +30,46 @@ moving draw silently voids every test keyed to declaration NAMES (`test_v2_conta
 paired nothing). The draw is now an INPUT: `gold-fixtures --names-from <committed fixture>`
 re-extracts exactly the committed set. Use it for any future regeneration.
 
+**Six things S16's pre-flight found in one afternoon, each of which would otherwise have been paid
+for in GPU-days.** The pattern behind all of them: **run a short REAL run before a long one, and
+profile before building the fix a gap prescribes.**
+
+- **A synthetic test source can hide an entire module's data contract.** Every test in
+  `test_train_run.py` uses `SyntheticSource`, which builds torch tensors directly and hands the loop
+  `int64`. `scmd.data.dataset.collate` stores ids as `int32` — the right size for a 192,836 × 64 × 80
+  array — and `F.cross_entropy` has no integer kernel below 64 bits. Embedding lookups accept
+  `int32`, so the **forward pass runs and only the loss dies**. The whole M5 suite was green against
+  a dtype the real corpus never produces, and it surfaced at step 1 of a 7.6-hour run. `torch_collate`
+  now promotes; the rule is that where a module has a synthetic and a real source, one test must
+  cross the seam with the real one.
+- **`distractors._take` walked the whole 100,853-name premise universe per example** to remove a
+  mean of 3.6 banned names — its own docstring said so. 42.68 ms per 16-example micro-batch against
+  a 16.87 ms budget, projecting `epochs_per_day` 45.2 against a floor of 54.0: the smoke would have
+  landed RED after 22.8 h. GAP-M5-011 prescribed a prefetcher; **profiling instead showed 85% of the
+  cost in one line**, and `_EligibleView` (an O(|banned|) sequence `random.sample` consumes
+  identically) took it to 2.63 ms — 16.2×, and now *below* that gap's own "is a prefetcher worth
+  building" line, so its rule fires the other way.
+- **`decls.txt` has 9 duplicate declaration names** over corpus_v2's 192,836 rows, and
+  `write_splits` partitions `set(decls)` — so name → row is one-to-many and **`{name: index}` is
+  always wrong here**. Each split's `n_train` in `splits.json` is exactly 9 below its row count,
+  which is the mechanism confirming itself. `scmd.data.splits.split_indices` scans positionally.
+- **R4's hold-out is the THREE-WAY INTERSECTION — 168,807 rows, 12.46%, not the ~5% one split
+  suggests.** `[S17]` scores one checkpoint on `file`, `temporal` and `novel_premises`, so a row is
+  trainable only if it is train-side in all three. And the corpus shrinking **raises**
+  `epochs_per_day` ~14%: 63.57 re-derives to **72.62 against a band ceiling of 73.11**, so the pin
+  must move in the same commit as the split or the row goes RED for the corpus getting smaller.
+- **A per-step ratio of a rare class is noise.** `ptr_frac_gold` is ~0.6%, so one step carries ~6
+  gold pointer tokens among ~38,000 scored positions. Reading `ptr_frac_pred` off a single step row
+  gave 0.51× and looked like R9 drifting toward its 0.2 floor; the bucketed series the gate actually
+  reads (~82 steps) says **0.774, rising monotonically from 0.596 and plateauing**. Read
+  `series_pack`, never a step row, for any rate over a rare class.
+- **A defensive `getattr(obj, "attr", None)` guard that SKIPS is indistinguishable from one that
+  succeeded.** `EvalHarness._draw` set the protocol's temperature only on a sampler with a `.cfg`;
+  `ArSampler` keeps `self.temperature`, default 0.0, so §9's matched AR arm drew *n* identical greedy
+  proofs and reported them as *n* samples — the exact failure `EvalProtocol.__post_init__` refuses at
+  configuration, through the one door that check does not cover. A sampler the protocol cannot reach
+  is now REFUSED rather than drawn from.
+
 **S15 is GREEN and `[S15]`'s fired `do_not_proceed_if` is
 RESOLVED (2026-08-03)**: SIX mechanisms are repaired, the gold oracle reads 1.000000
 over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verify_per_s` is
