@@ -39,6 +39,9 @@ def _detail(**over):
             "peak_vram_gb": 10.9,
             "r8": {"baseline": 0.41, "worst": 1.2, "ratio_max": 5.0, "ratio": 1.2 / 0.41,
                    "window": "past step 5000"},
+            "r8_sustained": {"baseline": 0.41, "peak": 1.2, "sustained": 0.55, "ratio": 0.55 / 0.41,
+                             "ratio_max": 5.0, "window": "past step 5000", "n_buckets": 547,
+                             "n_sustained": 0},
             "r9": {"pred": 0.0011, "gold": 0.0012, "pred_mean": 0.001, "n_rows": 60280},
         },
         "pass1": {"pass_at_1": 0.004, "n_verified": 3, "n_candidates": 800, "n_targets": 200,
@@ -152,6 +155,37 @@ def test_r8_fires_when_the_spike_train_exceeds_the_pre_registered_ratio(gates):
     d = _detail()
     d["scmd"]["r8"] = {**d["scmd"]["r8"], "ratio": 5.5}
     assert _by(s16_measurements(d, _gate(gates)), "run.grad_norm_settled")["verdict"] == "fail"
+
+
+def test_the_sustained_row_is_a_different_quantity_and_cannot_become_the_gate(gates):
+    """`[S16]`'s clause says *"SUSTAINED grad norm > 5x the post-warm-up baseline"* and the gated
+    row is a PEAK ratio — worst bucket MAXIMUM over median bucket MEAN, which one clipped step sets.
+    They have disagreed since before any run existed.
+
+    The mismatch is surfaced, not resolved: the gated row keeps its definition, its bound and its
+    verdict, and the sustained figure rides beside it bounding nothing. Asserted as the DANGEROUS
+    direction — a sustained figure far under the bar must never rescue a failing gated row, because
+    that is precisely the edit that would turn a red stage green after seeing which way it fell.
+    """
+    d = _detail()
+    d["scmd"]["r8"] = {**d["scmd"]["r8"], "ratio": 189.5}          # S16's real arm-1 peak ratio
+    d["scmd"]["r8_sustained"] = {**d["scmd"]["r8_sustained"], "sustained": 0.8509,
+                                 "ratio": 3.55, "n_sustained": 0}  # and its real sustained ratio
+    rows = s16_measurements(d, _gate(gates))
+    assert _by(rows, "run.grad_norm_settled")["verdict"] == "fail", (
+        "the gated row must still fail — the companion is evidence, not an override")
+    comp = _by(rows, "run.grad_norm_sustained_report_only")
+    assert comp["verdict"] == "pass" and comp["target"] is None, "report-only bounds nothing"
+    assert comp["measured"] == 3.55 != _by(rows, "run.grad_norm_settled")["measured"]
+    assert "0 of 547" in comp["source"], "the bucket count is what a spike cannot produce"
+    assert "gated row" in comp["source"], "the row must say which of the two the stage is read from"
+
+    # And it discriminates: the 6e-4 arm sustains above the bar in 19 buckets, so the companion is
+    # not merely "the smaller number" — an arm that is genuinely unstable reads differently.
+    d2 = _detail()
+    d2["scmd"]["r8_sustained"] = {**d2["scmd"]["r8_sustained"], "ratio": 429.31, "n_sustained": 19}
+    assert "19 of 547" in _by(s16_measurements(d2, _gate(gates)),
+                              "run.grad_norm_sustained_report_only")["source"]
 
 
 @pytest.mark.parametrize("rel,want", [(1.0, "pass"), (R9_REL_LO * 1.1, "pass"),

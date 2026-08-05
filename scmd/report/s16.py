@@ -107,6 +107,7 @@ def arm_detail(view: Any, run_id: str) -> dict[str, Any]:
     baseline, worst, ratio_max, window = view.r8_baseline(series)
     out["r8"] = {"baseline": baseline, "worst": worst, "ratio_max": ratio_max, "window": window,
                  "ratio": (worst / baseline) if (baseline and worst is not None) else None}
+    out["r8_sustained"] = view.r8_sustained(series)
     p, g = series.get("ptr_frac_pred"), series.get("ptr_frac_gold")
     out["r9"] = {"pred": None if p is None else p.last,
                  "gold": None if g is None else g.last,
@@ -204,6 +205,31 @@ def s16_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
             f"({window}). Computed by `StoreView.r8_baseline`, the same call the grad-norm chart's "
             "band is drawn from",
             None if short else r8["ratio"] <= want))
+
+    # ── run.grad_norm_sustained (R8, REPORT-ONLY — the clause's own quantity) ─────────────────────
+    # THE GATED ROW ABOVE IS A PEAK AND `[S16]`'s CLAUSE SAYS "SUSTAINED". `do_not_proceed_if` reads
+    # *"R8 fires (SUSTAINED grad norm > 5x the post-warm-up baseline, `r8_sustained_ratio_max`)"*,
+    # and `r8_baseline`'s numerator is the worst bucket MAXIMUM — one clipped step sets it. The two
+    # have disagreed since before any run existed, so this is a pre-existing mismatch surfaced, not
+    # a threshold moved to fit a measurement: the gated row keeps its definition, its bound and its
+    # verdict, and this row is report-only and bounds nothing.
+    #
+    # It is worth reporting because it DISCRIMINATES rather than merely being smaller. Over S16's
+    # three arms **[m]**: SCMD @ 3e-4 peak 189.50 / sustained 3.55 / 0 of 547 buckets sustained
+    # above 5x, against SCMD @ 6e-4 peak 41943 / sustained 429.31 / **19 of 547**. An arm whose
+    # spikes are isolated and clipped reads differently from one that is genuinely unstable, and the
+    # isolated-spike arm is the one `configs/pilot40m.toml` runs.
+    rs = arm.get("r8_sustained") or {}
+    if rs.get("ratio") is not None:
+        rows.append(_row(
+            "run.grad_norm_sustained_report_only", rs["ratio"], None, "",
+            f"[m] {detail.get('host', '?')} run {run_id}: worst bucket MEAN "
+            f"{rs['sustained']:.4f} over the median post-warm-up bucket mean {rs['baseline']:.4f} "
+            f"({rs['window']}) — {rs['n_sustained']} of {rs['n_buckets']} post-warm-up buckets have "
+            f"a mean above {rs['ratio_max']:g}x baseline. This is the quantity `[S16]`'s "
+            "`do_not_proceed_if` names; `run.grad_norm_settled` above is a PEAK ratio and is the "
+            "gated row. Both from `StoreView.r8_sustained`, which calls `r8_baseline`",
+            None))
 
     # ── run.ptr_frac_pred (R9) ───────────────────────────────────────────────────────────────────
     r9 = arm.get("r9") or {}

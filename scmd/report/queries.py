@@ -960,6 +960,14 @@ class StoreView:
         the very spikes it is supposed to be a baseline for — and the numerator is the worst bucket
         MAXIMUM rather than a mean, because R8's signature is a spike train and a ratio of two
         smoothed series reports 1.0 straight through an instability.
+
+        **THAT NUMERATOR IS A PEAK, AND `[S16]`'s CLAUSE SAYS "SUSTAINED".** The gate reads *"R8
+        fires (SUSTAINED grad norm > 5x the post-warm-up baseline, `r8_sustained_ratio_max`)"* and
+        this returns worst-MAX over median-MEAN, which a single clipped step is enough to set. The
+        two have disagreed since before any run existed; `r8_sustained` measures the clause's own
+        quantity beside it so the difference is visible rather than argued. Neither replaces the
+        other — a peak ratio catches a spike train that a bucket mean smooths away, which is what
+        the paragraph above is about, and the clause's threshold was written for the other one.
         """
         s16 = thresholds(self.gates, "S16")
         ratio_max = float(s16.get("r8_sustained_ratio_max", 5.0))
@@ -984,6 +992,43 @@ class StoreView:
         baseline = means[len(means) // 2]
         peak = max((b.hi for b in post if b.hi is not None), default=None)
         return (baseline if baseline and baseline > 0 else None), peak, ratio_max, window
+
+    def r8_sustained(self, series: Mapping[str, Series]) -> dict[str, Any]:
+        """The quantity `[S16]`'s `do_not_proceed_if` actually names: SUSTAINED over baseline.
+
+        Report-only, and deliberately not a second definition of the gated row. `r8_baseline`'s
+        numerator is the worst bucket MAXIMUM, so one clipped step sets it; this one is the worst
+        bucket MEAN, plus a count of how many buckets sustain above the threshold at all — which is
+        the part that cannot be produced by a spike, however large.
+
+        Measured over S16's three smoke arms **[m]** node1, and the pair is why both are reported:
+        SCMD @ 3e-4 reads peak **189.50** against sustained **3.55** with **0 of 547** buckets
+        sustained above 5x, while SCMD @ 6e-4 reads 41943 against **429.31** with **19 of 547**. So
+        the sustained measure is not merely the smaller number — it separates an arm whose spikes
+        are isolated and clipped from one that is genuinely unstable, and the isolated-spike arm is
+        the one the pilot runs.
+        """
+        baseline, peak, ratio_max, window = self.r8_baseline(series)
+        out: dict[str, Any] = {"baseline": baseline, "peak": peak, "ratio_max": ratio_max,
+                               "window": window, "sustained": None, "ratio": None,
+                               "n_buckets": 0, "n_sustained": 0}
+        g = series.get("grad_norm_preclip")
+        if baseline is None or g is None or g.is_empty:
+            return out
+        settle = int(thresholds(self.gates, "S16").get("grad_norm_settled_by_step", 5000))
+        post = [b for b in g.buckets if b.x_lo >= settle and b.mean is not None]
+        if not post:                        # the same back-half fallback `r8_baseline` describes
+            usable = [b for b in g.buckets if b.mean is not None]
+            post = usable[len(usable) // 2:]
+        if not post:
+            return out
+        worst = max(b.mean for b in post if b.mean is not None)
+        out["sustained"] = worst
+        out["ratio"] = worst / baseline
+        out["n_buckets"] = len(post)
+        out["n_sustained"] = sum(1 for b in post
+                                 if b.mean is not None and b.mean > ratio_max * baseline)
+        return out
 
     def _r8_state(self, series: Mapping[str, Series],
                   s16: Mapping[str, Any]) -> tuple[str, str, float | None]:
