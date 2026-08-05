@@ -220,7 +220,47 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
             "correct_but_inadmissible": sum(
                 1 for c in cands if getattr(c, "correct_but_inadmissible", False)),
         },
+        # A COUNT NAMES NO TARGET, AND THE GOLD CONTROL IS WHERE THAT BITES. `breakdown.status`
+        # said `{error: 2, inadmissible: 24, incorrect: 20}` over gold proofs — 23 of 200 targets
+        # failing a control whose correct answer is 1.0 — and nothing in the artifact said WHICH
+        # 23 or why, so the residual could only be characterised by re-running the whole 18-minute
+        # pass with a scratch script. `failures` carries one row per non-verifying candidate:
+        # enough to grep a class out of a committed file, capped so a genuinely-zero model run
+        # (800 failures) does not turn the payload into a transcript.
+        "failures": _failure_rows(result),
     }
+
+
+#: per-failure rows kept in the payload. A 0/800 needs a handful of examples, not 800 of them; the
+#: cap is on ROWS and the counts above are exact, so a truncated list can never be read as a total.
+FAILURE_ROWS = 64
+
+
+def _failure_rows(result: Any, limit: int = FAILURE_ROWS) -> list[dict[str, Any]]:
+    """One row per non-verifying candidate, most-diagnostic fields first, truncated at `limit`."""
+    rows: list[dict[str, Any]] = []
+    for t in result.targets:
+        for c in t.candidates:
+            if c.verified:
+                continue
+            v = getattr(c, "verdict", None)
+            errs = tuple(getattr(v, "errors", ()) or ())
+            rows.append({
+                "decl": str(getattr(t, "decl", "")),
+                "index": int(getattr(c, "index", -1)),
+                "status": str(getattr(v, "status", "")),
+                "admissible": bool(getattr(v, "admissible", False)),
+                "correct": bool(getattr(v, "correct", False)),
+                # `outside_base` is the whole content of an admissibility rejection: the names the
+                # proof cited that `BASE ∪ A` does not contain. Empty on a stage-1 DEFERRAL, which
+                # is a different failure wearing the same status.
+                "outside_base": list(getattr(v, "outside_base", ()) or ())[:8],
+                "render_error": str(getattr(c, "render_error", "") or ""),
+                "error": errs[0][:400] if errs else "",
+            })
+            if len(rows) >= limit:
+                return rows
+    return rows
 
 
 __all__ = ["CHUNK", "contexts_for", "load_eval_model", "pass1_payload", "probe_targets"]

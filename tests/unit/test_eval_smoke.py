@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from scmd.eval.smoke import pass1_payload, probe_targets
+from scmd.eval.smoke import FAILURE_ROWS, pass1_payload, probe_targets
 
 
 def _assignment(names, *, test_side=()):
@@ -167,6 +167,63 @@ def test_the_payload_separates_the_three_ways_a_zero_can_happen():
     allbad = _R([_T([_C("render-error", render_error=True)] * 4)])
     assert pass1_payload(allbad, n_targets=1, split="file", n_draws=4, repl_rev="r", names=["A"],
                          held_out=False, run_id="r0")["breakdown"]["render_errors"] == 4
+
+
+def test_a_failing_candidate_names_its_target_because_a_count_does_not():
+    """The gold control read `{error: 2, inadmissible: 24, incorrect: 20}` over GOLD proofs — 23 of
+    200 targets failing a control whose only correct answer is 1.0 — and the artifact named not one
+    of them. A category count says a class exists; it cannot say which rows are in it, so the
+    residual could only be characterised by re-running an 18-minute pass with a scratch script.
+    The rows travel in the payload, capped, with the exact counts beside them.
+    """
+    class _V:
+        def __init__(self, status, outside=()):
+            self.status, self.admissible, self.correct = status, not outside, False
+            self.outside_base = outside
+            self.errors = (f"unknown identifier '{outside[0]}'",) if outside else ()
+
+    class _C2:
+        def __init__(self, i, status, outside=()):
+            self.index, self.verified = i, status == "ok"
+            self.verdict = _V(status, outside)
+            self.render_error = ""
+
+    class _T2:
+        def __init__(self, decl, cs):
+            self.decl, self.candidates, self.n = decl, cs, len(cs)
+
+        def pass_at_k(self, k):
+            return 1.0 if any(c.verified for c in self.candidates) else 0.0
+
+    class _R2:
+        def __init__(self, ts):
+            self.targets = ts
+
+        @property
+        def n_candidates(self):
+            return sum(t.n for t in self.targets)
+
+        def pass_at_k(self, k):
+            return sum(t.pass_at_k(k) for t in self.targets) / len(self.targets)
+
+    res = _R2([_T2("Good.thm", [_C2(0, "ok")]),
+               _T2("Bad.thm", [_C2(0, "inadmissible", ("Foo.bar",)), _C2(1, "incorrect")])])
+    f = pass1_payload(res, n_targets=2, split="file", n_draws=2, repl_rev="r", names=["A", "B"],
+                      held_out=False, run_id="r0")["failures"]
+    assert [r["decl"] for r in f] == ["Bad.thm", "Bad.thm"], "a verifying candidate is not a failure"
+    assert f[0]["outside_base"] == ["Foo.bar"], "an admissibility rejection IS its cited names"
+    assert "Foo.bar" in f[0]["error"] and f[1]["error"] == ""
+    assert [r["index"] for r in f] == [0, 1], "which draw failed, not just that one did"
+
+    # THE CAP IS ON ROWS AND ONLY ON ROWS. A genuinely-zero 800-candidate run must not turn the
+    # payload into a transcript, and a truncated list must never be readable as a total — which is
+    # why `n_candidates`/`n_verified`/`breakdown` are computed over every candidate.
+    big = _R2([_T2(f"T{i}", [_C2(0, "incorrect")]) for i in range(FAILURE_ROWS + 40)])
+    p = pass1_payload(big, n_targets=1, split="file", n_draws=1, repl_rev="r", names=["A"],
+                      held_out=False, run_id="r0")
+    assert len(p["failures"]) == FAILURE_ROWS
+    assert p["n_candidates"] == FAILURE_ROWS + 40 and p["n_verified"] == 0
+    assert p["breakdown"]["status"] == {"incorrect": FAILURE_ROWS + 40}
 
 
 # ══ cross-host record paths ══════════════════════════════════════════════════════════════════════
