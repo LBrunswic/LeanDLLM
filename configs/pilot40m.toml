@@ -111,6 +111,9 @@ peak_tflops = 161.4
 # corpus. 940 MB each, 16 retained = 15.0 GB.
 every_steps = 0
 retain = 16
+# The AR arm's best epoch is chosen in hindsight (§9, `muennighoff2023scaling`) and `retain`'s window
+# has passed it by epoch 20. 16 x 940 MB = 15.0 GB, and `ar40m.toml` inherits this file.
+pin_first = 16
 
 [supervise]
 heartbeat_s = 60

@@ -138,6 +138,73 @@ def test_no_token_is_committed_against_the_models_own_pad_argmax():
         assert against == 0, f"seed {seed}: {against} tokens committed against a `<pad>` argmax"
 
 
+# ══ the other arm ════════════════════════════════════════════════════════════════════════════════
+# R4 is a COMPARISON, so a rule on one arm and not the other is a defect in the gate rather than in
+# either sampler. The diffusion arm's exposure is 32x the AR arm's — 32 denoising steps give every
+# position 32 chances to leak where a left-to-right pass gives it one — and "32x less exposed" was
+# read as "unaffected" until it was written down. It biases R4 AGAINST the arm that has to win.
+class _CausalCfg(_Cfg):
+    def __init__(self) -> None:
+        super().__init__()
+        self.causal = True
+
+
+class KnowsTheAnswerAndTheLengthCausal(KnowsTheAnswerAndTheLength):
+    """The same model on the `causal=True` arm. `ArSampler` reads `logits[:, i, :]` to choose token
+    `i`, which is the alignment the stub already has, so the two arms see the identical beliefs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cfg = _CausalCfg()
+
+
+def _ar_draw(temperature: float, seed: int, *, honour: bool = True) -> torch.Tensor:
+    from scmd.model.sample import ArSampler
+
+    s = ArSampler(temperature=temperature, honour_pad_argmax=honour)
+    return s.sample(KnowsTheAnswerAndTheLengthCausal(), _batch(),
+                    generator=torch.Generator().manual_seed(seed)).y[0]
+
+
+def test_the_ar_baseline_holds_the_same_pad_invariant_as_the_diffusion_arm():
+    """THE SYMMETRY, asserted over both samplers at once rather than twice in separate files.
+
+    `ConfidenceSampler` gained `against_argmax == 0` when GAP-M3-004 landed. This arm had no
+    counterpart, and R4's headline is a comparison BETWEEN them: whichever way the rule goes, it has
+    to go the same way on both, or the gate measures the rule instead of the models."""
+    for seed in range(4):
+        for y, who in ((_draw(0.7, seed), "diffusion"), (_ar_draw(0.7, seed), "ar")):
+            against = int(((y != PAD_ID) & _tail_argmax_is_pad(y)).sum())
+            assert against == 0, f"{who} seed {seed}: {against} tokens against a `<pad>` argmax"
+
+
+def _tail_argmax_is_pad(y: torch.Tensor) -> torch.Tensor:
+    with torch.no_grad():
+        return KnowsTheAnswerAndTheLength().decode(None, y.unsqueeze(0)).argmax(dim=-1)[0] == PAD_ID
+
+
+def test_the_ar_arm_leaks_without_the_rule_which_is_why_it_needs_one():
+    """Not a test of the fix — a measurement of what it is worth, in the file that fixes it.
+
+    A rule whose absence changes nothing is a rule nobody needs, and this stub is MORE certain about
+    `<pad>` than the pilot checkpoint measured. Turning it off must put junk past the proof, or the
+    32x-exposure argument above is arithmetic about a leak that does not occur."""
+    leaked = sum(_junk_after_the_proof(_ar_draw(0.7, s, honour=False)) for s in range(8))
+    assert leaked > 0, ("the AR arm emitted no token past the proof in 8 draws with the rule OFF; "
+                        "either `_categorical` stopped sampling or the stub stopped being tempted")
+    for seed in range(8):
+        assert _junk_after_the_proof(_ar_draw(0.7, seed)) == 0, f"seed {seed} leaked with it ON"
+
+
+def test_the_rule_is_bitwise_inert_under_greedy_decoding():
+    """`[S10]`'s overfit gate, every trajectory test in `test_model_sample.py` and S11's bitwise
+    resume all run at `temperature = 0`, where the draw IS the argmax. A fix that moved any of them
+    would be a fix that changed the committed numbers, and the flip has to be provably free."""
+    for seed in range(4):
+        assert torch.equal(_ar_draw(0.0, seed), _ar_draw(0.0, seed, honour=False))
+        assert torch.equal(_ar_draw(0.0, seed), GOLD[0]), "greedy AR did not reproduce the proof"
+
+
 def test_the_campaign_temperature_is_the_one_this_file_pins():
     """If §9's protocols stop drawing at 0.7 this file is measuring the wrong regime, and a stale
     temperature here would make the two checks above cover a path nobody runs.."""

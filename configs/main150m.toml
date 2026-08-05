@@ -83,6 +83,8 @@ peak_tflops = 161.4
 # 2,896 MB each at 20 B/param, 16 retained = 46.3 GB.
 every_steps = 0
 retain = 16
+# As pilot40m: the early epochs are the ones a hindsight choice needs. 16 x 2,896 MB = 46.3 GB.
+pin_first = 16
 
 [supervise]
 heartbeat_s = 60

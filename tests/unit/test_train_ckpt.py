@@ -275,6 +275,38 @@ def test_prune_keeps_the_last_n_and_any_pinned_step(tmp_path):
         assert not (tmp_path / f"step_00000020{suffix}").exists()
 
 
+def test_pin_first_survives_a_hundred_prunes_because_the_prefix_never_moves(tmp_path):
+    """`pin_first` names its checkpoints by POSITION, not by step, and that only works if the
+    positions are stable — which they are precisely because the prefix is exempt.
+
+    The failure this rules out is subtle and would be invisible in a short test: if any pinned
+    checkpoint were ever dropped, the next call's "earliest 2" would slide forward onto a LATER
+    pair, pinning a moving target and eventually letting the true earliest go. Simulated over the
+    real cadence — one checkpoint per epoch for 100 epochs, `retain = 3` compressed from 16 — so the
+    window passes the pinned prefix many times rather than once.
+    """
+    kept_each_round = []
+    for epoch in range(1, 101):
+        _save(tmp_path, step=epoch * 10)
+        C.prune(tmp_path, keep_last=3, pin_first=2)
+        kept_each_round.append([s.name for s in C.list_checkpoints(tmp_path)])
+    assert kept_each_round[-1] == ["step_00000010", "step_00000020",
+                                   "step_00000980", "step_00000990", "step_00001000"]
+    # THE INVARIANT, not just the endpoint: the two earliest are the same two at every single round
+    # after they exist. A prefix that ever moved would show up here and nowhere else.
+    assert {tuple(r[:2]) for r in kept_each_round[1:]} == {
+        ("step_00000010", "step_00000020")}
+
+
+def test_pin_first_is_off_by_default_so_no_committed_run_changes_size(tmp_path):
+    """Every tier below the 100-epoch ones sets `pin_first = 0`, and S11's resume fixtures and
+    S12's runs were all written under a plain sliding window. The default must reproduce it."""
+    for step in (10, 20, 30, 40):
+        _save(tmp_path, step=step)
+    assert [s.name for s in C.prune(tmp_path, keep_last=2)] == [
+        "step_00000010", "step_00000020"], "the default must be the pre-`pin_first` behaviour"
+
+
 # ══ the write order ══════════════════════════════════════════════════════════════════════════════
 def test_the_directory_is_fsynced_before_the_done_marker_is_written(tmp_path, monkeypatch):
     """`os.replace` is atomic for readers; the directory ENTRY still lives in the page cache.

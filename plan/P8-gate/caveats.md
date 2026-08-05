@@ -267,6 +267,13 @@ and nothing has ever passed it.
 free, so retaining them outright is cheaper than deciding which one matters. Recovering a pruned
 best-epoch checkpoint costs a ~1.4-day re-run of the arm.
 
+**DONE, 2026-08-05.** `ckpt.pin_first` exempts the earliest *n* checkpoints from `prune`; `base.toml`
+declares it `0`, `pilot40m.toml` and `main150m.toml` set **16**, and `ar40m.toml` inherits the pilot's.
+The pinned set is read off disk by POSITION rather than named by step, because `ckpt.every_steps = 0`
+resolves the cadence against a realised epoch count and there is no step number to write down before
+the run — and reading a prefix is well-defined *precisely because* the prefix is exempt, so it never
+moves. Asserted over 100 simulated epochs with the window passing it repeatedly, not just at the end.
+
 ---
 
 ### 17. `run.ptr_frac_pred` is a MARGINAL RATE, and R9 needs an accuracy

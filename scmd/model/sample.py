@@ -363,11 +363,18 @@ class ArSampler:
     """
 
     def __init__(self, *, bos_id: int = PROOF_ID, eos_id: int | None = None,
-                 temperature: float = 0.0, pad_id: int = PAD_ID) -> None:
+                 temperature: float = 0.0, pad_id: int = PAD_ID,
+                 honour_pad_argmax: bool = True) -> None:
         self.bos_id = int(bos_id)
         self.eos_id = eos_id
         self.temperature = float(temperature)
         self.pad_id = int(pad_id)
+        #: R10 ON THIS ARM. `ConfidenceSampler`'s `exclude_pad_from_ranking` gives the diffusion arm
+        #: one invariant — `against_argmax == 0`, no token is ever committed at a position whose own
+        #: argmax is `<pad>` — and until 2026-08-05 this arm had no counterpart, so the two arms of
+        #: R4 ran under different termination rules in the metric the gate is decided on. Same name
+        #: for the flag would be a lie (there is no ranking here); same invariant is the point.
+        self.honour_pad_argmax = bool(honour_pad_argmax)
 
     def sample(self, model: Any, batch: Mapping[str, Any], *, ly: int | None = None,
                generator: torch.Generator | None = None) -> Sampled:
@@ -384,11 +391,27 @@ class ArSampler:
                 bos = torch.full((b, 1), self.bos_id, dtype=torch.long, device=device)
                 y_in = torch.cat([bos, y[:, :-1]], dim=1)
                 logits = model.decode(enc, y_in)[:, i, :]
-                nxt = (logits.argmax(dim=-1) if self.temperature <= 0.0
+                greedy = logits.argmax(dim=-1)
+                nxt = (greedy if self.temperature <= 0.0
                        else _categorical((logits / self.temperature).unsqueeze(1),
                                          generator=generator).squeeze(1))
+                # THE COUNTERPART OF GAP-M3-004, AND IT IS ABOUT R4'S HEADLINE. This corpus carries
+                # NO end-of-sequence token — `EOS_ID` occurs 0 times in corpus_v2 and `eos_id` is
+                # `None` at every call site — so `done` never fires and the block's boundary is
+                # `<pad>` and nothing else. Above `temperature = 0` the draw is not the argmax, so
+                # each position leaks a non-`<pad>` token on the ~1.5e-3 of draws where the tail
+                # distribution's mass escapes, and every leaked token drags the context after it.
+                # The diffusion arm was measured at 31x over gold length from exactly this and now
+                # holds `against_argmax == 0`; this arm was 32x LESS exposed only because a
+                # left-to-right pass gives each position ONE draw where 32 denoising steps give it
+                # 32. Less exposed is not symmetric. Both arms now commit `<pad>` wherever the model
+                # itself wants `<pad>`, and at `temperature = 0` this is bitwise a no-op.
+                if self.honour_pad_argmax:
+                    nxt = torch.where(greedy == self.pad_id, greedy, nxt)
                 # Past `<eos>` the AR arm emits `<pad>`, so the two arms' outputs are the same shape
-                # and §9's verified-pass@1 compares like with like.
+                # and §9's verified-pass@1 compares like with like. Dead while `eos_id is None`,
+                # kept because a future corpus with a real terminator needs it and because it is
+                # NOT what the rule above does: this absorbs, that one decides per position.
                 y[:, i] = torch.where(done, torch.full_like(nxt, self.pad_id), nxt)
                 if self.eos_id is not None:
                     done = done | (y[:, i] == self.eos_id)

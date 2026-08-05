@@ -111,7 +111,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "precision": ("autocast",),
     "perf": ("compile_model", "flex_cross_attention"),
     "hardware": ("gpu_name", "peak_tflops"),
-    "ckpt": ("every_steps", "retain"),
+    "ckpt": ("every_steps", "retain", "pin_first"),
     "supervise": ("heartbeat_s", "intruder_poll_s", "trainer_cpus", "loader_cpus",
                   "loader_workers"),
 }
@@ -269,6 +269,14 @@ class RunSpec:
     peak_tflops: float
     ckpt_every_steps: int
     ckpt_retain: int
+    #: how many of the run's EARLIEST checkpoints are exempt from pruning. `retain` is a sliding
+    #: window over the newest, so on a 100-epoch run it keeps 85–100 and the early ones are gone by
+    #: about epoch 20 — and §9's AR baseline is scored at its BEST epoch, which
+    #: `muennighoff2023scaling` puts near epoch 4 under repetition and which is not known until long
+    #: after it has been passed. A window that cannot see backwards cannot keep a checkpoint chosen
+    #: in hindsight. Pinning the first 16 outright costs 15.0 GB at the pilot tier against 48 TB
+    #: free, which is cheaper than being clever about which epoch to save.
+    ckpt_pin_first: int
     heartbeat_s: float
     intruder_poll_s: float
     trainer_cpus: str
@@ -303,6 +311,7 @@ class RunSpec:
             gpu_name=str(cfg["hardware"]["gpu_name"]),
             peak_tflops=float(cfg["hardware"]["peak_tflops"]),
             ckpt_every_steps=int(cfg["ckpt"]["every_steps"]), ckpt_retain=int(cfg["ckpt"]["retain"]),
+            ckpt_pin_first=int(cfg["ckpt"]["pin_first"]),
             heartbeat_s=float(cfg["supervise"]["heartbeat_s"]),
             intruder_poll_s=float(cfg["supervise"]["intruder_poll_s"]),
             trainer_cpus=str(cfg["supervise"]["trainer_cpus"]),
@@ -919,7 +928,8 @@ class Runner:
                                  git_sha=prov.git_sha if prov else "",
                                  git_dirty=bool(prov.git_dirty) if prov else False,
                                  host=self.host.name)
-        dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain)
+        dropped = ckpt_mod.prune(self.paths.ckpt, keep_last=self.spec.ckpt_retain,
+                                 pin_first=self.spec.ckpt_pin_first)
         self.handle.event("checkpoint", {"step": self.trainer.step, "stem": stem.name,
                                          "pruned": len(dropped)})
         return stem

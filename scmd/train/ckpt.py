@@ -639,16 +639,23 @@ def _flatten(obj: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
 
 
 # ══ retention ════════════════════════════════════════════════════════════════════════════════════
-def prune(directory: str | Path, *, keep_last: int = 16,
-          keep_steps: Sequence[int] = ()) -> list[Path]:
+def prune(directory: str | Path, *, keep_last: int = 16, keep_steps: Sequence[int] = (),
+          pin_first: int = 0) -> list[Path]:
     """Delete all but the newest `keep_last` checkpoints (plus any pinned steps). Returns what went.
 
     16 × 752 MB is the 12.3 GB the pilot tier is budgeted for. Pinned steps exist because §9's
     comparison wants the epoch-100 checkpoint AND `muennighoff2023scaling`'s best-epoch one for the
     AR arm, and the best epoch is not known until after it has been passed.
+
+    `pin_first` is that requirement made unconditional: the earliest `n` checkpoints are exempt, so
+    a best epoch chosen in hindsight is still on disk. Naming them by STEP would need the cadence,
+    which `ckpt.every_steps = 0` resolves against a realised epoch count — so they are read off
+    disk, and that is well-defined precisely BECAUSE they are exempt: the prefix never changes, at
+    every call and across every resume. `keep_steps` still names steps explicitly and the two union.
     """
-    keep_pinned = {int(s) for s in keep_steps}
     stems = list_checkpoints(directory)
+    keep_pinned = {int(s) for s in keep_steps}
+    keep_pinned |= {_step_of(s) for s in stems[:max(int(pin_first), 0)]}
     doomed = [s for s in stems[:-keep_last] if _step_of(s) not in keep_pinned] if keep_last else []
     for stem in doomed:
         for path in _paths(stem):

@@ -175,6 +175,14 @@ every_steps = 0
 # 15.0 / 46.3 GB against the ~272 GB budget. GAP-M5-002 records the correction from the plan's
 # 16 B/param sizing.
 retain = 16
+# `retain` is a SLIDING WINDOW over the newest, so on a 100-epoch run it keeps epochs 85-100 and the
+# early ones are gone by about epoch 20. §9 scores the AR baseline at its BEST epoch, which
+# `muennighoff2023scaling` puts near epoch 4 under repetition and which is not knowable until long
+# after it has been passed — a window that cannot see backwards cannot keep a checkpoint chosen in
+# hindsight. `pin_first` exempts the earliest n outright. 0 here because the short tiers do not have
+# an epoch worth choosing; the two 100-epoch tiers set it, and 16 of them is 15.0 / 46.3 GB against
+# 48 TB free, which is cheaper than being clever about which epoch to save.
+pin_first = 0
 
 [supervise]
 heartbeat_s = 60
