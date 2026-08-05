@@ -290,10 +290,38 @@ def _score(constrained, take, gold, greedy, rankable, step, temps,
                                   "reason": "argmax-commit disagrees with gold"}
 
 
+def _validation(rows: list[dict], temps) -> dict:
+    """`P(G) -> 1` as `T -> 0` iff greedy emits gold. Cross-tabulate the two and report the cells.
+
+    A disagreement in either direction is a defect in the ESTIMATOR, not a finding about the model:
+    the rollout claims to model `ConfidenceSampler`, and at `temperature = 0` there is no draw for
+    it to be approximately right about.
+    """
+    got = [r for r in rows if "greedy" in r]
+    #: the coldest column stands in for the limit; `exp(-1e-3)` is 0.999, so a hit is unambiguous.
+    pred = [r["logp"][0] > math.log(0.5) for r in got]
+    obs = [r["greedy"]["token_exact"] for r in got]
+    cells = {"both": 0, "predicted_only": 0, "observed_only": 0, "neither": 0}
+    for p_, o_ in zip(pred, obs):
+        cells["both" if (p_ and o_) else "predicted_only" if p_ else
+              "observed_only" if o_ else "neither"] += 1
+    return {
+        "n": len(got), "coldest_T": temps[0],
+        "cells": cells,
+        "agrees": cells["predicted_only"] == 0 and cells["observed_only"] == 0,
+        "greedy_token_exact_frac": sum(obs) / max(len(got), 1),
+        "greedy_render_exact_frac": sum(r["greedy"]["render_exact"] for r in got)
+        / max(len(got), 1),
+        #: render-exact minus token-exact IS the fiber `render_proof`'s `<pad>` dropping opens up.
+        "fiber_gap": (sum(r["greedy"]["render_exact"] for r in got) - sum(obs)) / max(len(got), 1),
+    }
+
+
 def main() -> int:
     import torch
 
     from scmd.data.splits import load_assignment
+    from scmd.eval.harness import TargetSpec, render_candidate
     from scmd.eval.smoke import load_eval_model, probe_targets
     from scmd.model.sample import ConfidenceSampler, SamplerConfig
     from scmd.tok.hf import LeanTokenizer
@@ -314,6 +342,10 @@ def main() -> int:
     ap.add_argument("--chunk", type=int, default=8)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--force-local-gpu", action="store_true")
+    ap.add_argument("--validate", action="store_true",
+                    help="also run the SHIPPED sampler at T=0 and compare. `P(G) -> 1` as `T -> 0` "
+                         "iff greedy emits gold, so this is a free end-to-end check of the whole "
+                         "estimator against the code it claims to model")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -378,6 +410,29 @@ def main() -> int:
                     "logp": res["logp"][j],
                     "positions": pos,
                 })
+            if args.validate:
+                #: The shipped sampler, unmodified, at its default `temperature = 0`. Nothing here
+                #: is a re-implementation: this is the object `[S16]`'s probe constructs.
+                greedy_out = ConfidenceSampler(SamplerConfig(steps=args.steps)).sample(model, batch)
+                for j, i in enumerate(sub):
+                    n = gold_length(gold[j])
+                    spec = TargetSpec(decl=ds[i].decl, base_names=tuple(ds[i].names),
+                                      slot_names=tuple(ds[i].slot_names),
+                                      gold_deps=tuple(ds[i].names[s] for s in ds[i].slot_of))
+                    yi = greedy_out.y[j]
+                    try:
+                        cand = render_candidate(yi[:gold_length(yi)].tolist(), spec, V,
+                                                tokenizer=tok)
+                        ref = render_candidate(gold[j][:n].tolist(), spec, V, tokenizer=tok)
+                    except Exception:
+                        cand, ref = None, ""
+                    out_targets[-len(sub) + j]["greedy"] = {
+                        "token_exact": bool(torch.equal(yi, gold[j])),
+                        #: the FIBER: `render_proof` drops `<pad>` wherever it appears, so a proof
+                        #: can render to the gold source without being the gold token block.
+                        "render_exact": bool(cand is not None and cand == ref),
+                        "pred_len": gold_length(yi),
+                    }
             done = len(out_targets)
             reach = sum(1 for t in out_targets if t["reachable"])
             print(f"  {done}/{len(rows)}  reachable {reach}/{done}  "
@@ -444,6 +499,7 @@ def main() -> int:
         },
         "curve": curve,
         "curve_by_gold_len": by_len,
+        "validation": _validation(out_targets, temps) if args.validate else None,
         "wall_s": round(time.time() - t0, 1),
         "targets": out_targets,
     }
