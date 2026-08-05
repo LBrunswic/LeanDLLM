@@ -258,12 +258,27 @@ class ConfidenceSampler:
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
                 probs = torch.softmax(constrained.float(), dim=-1)
                 conf, pred = probs.max(dim=-1)
+                #: The ARGMAX, kept whatever the temperature does to `pred`. R10 is a statement
+                #: about what the MODEL believes, and above `temperature = 0` the draw is not that.
+                #: GAP-M3-004.
+                greedy = pred
                 if cfg.temperature > 0.0:
                     pred = _categorical(constrained.float() / cfg.temperature, generator=generator)
                     conf = probs.gather(-1, pred.unsqueeze(-1)).squeeze(-1)
 
                 rank = conf.masked_fill(~masked, float("-inf"))
-                pad_pred = masked & (pred == cfg.pad_id)
+                # KEYED ON THE ARGMAX, WHICH IS WHAT THE RULE ABOVE SAYS — and did not, until
+                # 2026-08-05. `pred` is the DRAW above `temperature = 0`, and the two tensors are
+                # identical only at 0, which is the one regime the suite exercised. Measured on the
+                # pilot checkpoint: the argmax is `<pad>` at 1.0000 of masked tail positions with
+                # p50 P(pad) 0.9994, so at T = 0.7 a tail position becomes rankable exactly on the
+                # ~1.5e-3 of draws that leak — and since every NON-leaking tail position is held at
+                # `-inf`, those leaks are the only rankable positions left and win the slots. Over
+                # ~12,000 draws that is 18.2 expected leaks, each permanent (the process is
+                # absorbing) and each dragging ~15 further tokens the model then genuinely wants
+                # given the corrupted context: 326 predicted tokens against a gold 10.6, 31x over.
+                # `kim2025rainbowpadding` predicted exactly this in writing on 2026-08-03.
+                pad_pred = masked & (greedy == cfg.pad_id)
                 if cfg.exclude_pad_from_ranking:
                     # R10. A masked position whose prediction is `<pad>` never wins a slot, so it
                     # cannot enter the context and start the cascade. It is still resolved below,
@@ -284,7 +299,13 @@ class ConfidenceSampler:
                 take = _topk_mask(rank, quota)
                 forced_now = take & ~rankable.unsqueeze(1)
                 forced += int(forced_now.sum())
-                y = torch.where(take, pred, y)
+                # The fallback commits the ARGMAX, not the draw. When an example has nothing
+                # rankable left, every remaining position is one the model wants `<pad>` at; taking
+                # the tempered draw there would re-introduce the same leak at the one moment the
+                # ranking has stopped protecting against it. With this, `against_argmax` — tokens
+                # committed at a position whose own argmax is `<pad>` — is exactly 0.
+                commit = torch.where(rankable.unsqueeze(1), pred, greedy)
+                y = torch.where(take, commit, y)
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 masked = masked & ~take
                 if conf_at is not None:

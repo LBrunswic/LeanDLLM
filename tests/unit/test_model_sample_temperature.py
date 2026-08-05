@@ -1,0 +1,149 @@
+"""R10's `<pad>` rule at `temperature > 0` — the configuration R4 actually runs in.
+
+WHY THIS FILE EXISTS BESIDE `test_model_sample.py`
+──────────────────────────────────────────────────
+Every trajectory test in `test_model_sample.py` runs at `SamplerConfig`'s default
+`temperature = 0.0`, and so does `[S10]`'s `overfit_batch` gate. Nothing in the suite drives
+`ConfidenceSampler` through a REVERSE TRAJECTORY at a temperature above zero — which is the only
+setting §9's campaign uses, because `EvalProtocol.__post_init__` refuses `n > 1` at temperature 0
+and `PROBE`/`FULL` both carry `temperature = 0.7`.
+
+R10 behaves differently in the two regimes, and the difference is not a matter of degree.
+`sample.py`'s own module docstring states the rule as
+
+    "a masked position whose **argmax** is `<pad>` does not compete in the ranking"
+
+and at `temperature = 0` the code implements exactly that, because `pred` IS the argmax there. Above
+zero `pred` is a DRAW, so the exclusion keys off what a position happened to sample. A position the
+model is 99.9% sure is `<pad>` is excluded on the draws that return `<pad>` and RANKABLE on the rare
+draws that do not — and since every other tail position is excluded, those rare draws are the only
+rankable positions left and win the ranking slots. The process is absorbing, so nothing revises them.
+
+The stub below is the same shape as `test_model_sample.py`'s `PadCascade` argument run in the other
+direction: a model that knows the proof AND knows where it ends. If the sampler returns anything
+other than that proof, the sampler did it — there is no model error available to blame.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from scmd.common.schemas import PAD_ID  # noqa: E402
+from scmd.model.sample import ConfidenceSampler, SamplerConfig  # noqa: E402
+
+V, K, LT, LP = 64, 4, 8, 6
+#: big enough that `L_tail * steps` is a real number of Bernoulli draws, small enough to be fast.
+LY = 96
+PLEN = 6
+#: The MEAN P(`<pad>`) the pilot checkpoint reads at masked tail positions **[m]** — 0.987385 over
+#: 18,116 positions, `tools/measure/pad_confidence.py`, run `s16-scmd-lr3e4`. The MEDIAN there is
+#: 0.999445 and the argmax is `<pad>` at 1.0000 of them; the mean is lower because a few positions
+#: near the proof's end are genuinely uncertain, and the mean is the right summary here because
+#: `E[leaks]` is a sum of Bernoullis, one per tail position per step. Using the median would build
+#: a stub more confident than the model and hide the defect behind an optimistic constant.
+P_PAD = 0.987385
+
+GOLD = torch.tensor([[9 + i for i in range(PLEN)] + [PAD_ID] * (LY - PLEN)])
+
+
+class _Cfg:
+    def __init__(self) -> None:
+        self.causal, self.ly, self.vocab_size, self.k_max = False, LY, V, K
+
+
+class KnowsTheAnswerAndTheLength:
+    """Gold at `[0, PLEN)`, `<pad>` at `P_PAD` after, remainder on four plausible competitors.
+
+    The competitors matter: a distribution that spread its non-`<pad>` mass over the whole vocabulary
+    would be tempered into nothing and the leak would not be reachable. A real LM concentrates the
+    remainder on a few tokens, and that is what makes the tail leak at all.
+    """
+
+    def __init__(self) -> None:
+        self.cfg = _Cfg()
+
+    def encode(self, *a, **k):
+        return None
+
+    def decode(self, enc, y, **k):
+        b, ly = y.shape
+        logits = torch.full((b, ly, V + K), -30.0)
+        for i in range(ly):
+            if i < PLEN:
+                logits[:, i, 9 + i] = 10.0
+            else:
+                logits[:, i, PAD_ID] = math.log(P_PAD)
+                for j in range(4):
+                    logits[:, i, 20 + j] = math.log((1.0 - P_PAD) / 4)
+        return logits
+
+
+def _batch(b: int = 1) -> dict:
+    g = torch.Generator().manual_seed(0)
+    return {"target": torch.randint(8, V, (b, LT), generator=g),
+            "target_mask": torch.ones(b, LT, dtype=torch.bool),
+            "premise": torch.randint(8, V, (b, K, LP), generator=g),
+            "premise_len": torch.full((b, K), LP),
+            "premise_mask": torch.ones(b, K, dtype=torch.bool),
+            "proof": torch.zeros(b, LY, dtype=torch.long)}
+
+
+def _draw(temperature: float, seed: int) -> torch.Tensor:
+    s = ConfidenceSampler(SamplerConfig(steps=32, temperature=temperature))
+    return s.sample(KnowsTheAnswerAndTheLength(), _batch(),
+                    generator=torch.Generator().manual_seed(seed)).y[0]
+
+
+def _junk_after_the_proof(y: torch.Tensor) -> int:
+    return int((y[PLEN:] != PAD_ID).sum())
+
+
+def test_a_model_that_knows_the_length_terminates_under_greedy_decoding():
+    """The control. At `temperature = 0` the shipped sampler is correct, which is why the defect
+    below has never been seen by a test: this is the only regime the suite exercises."""
+    for seed in range(4):
+        y = _draw(0.0, seed)
+        assert torch.equal(y, GOLD[0]), f"greedy seed {seed} did not reproduce the proof"
+        assert _junk_after_the_proof(y) == 0
+
+
+def test_a_model_that_knows_the_length_terminates_at_the_campaign_temperature():
+    """§9 draws every candidate at `temperature = 0.7`. The model here is certain about `<pad>` at
+    every tail position — more certain than the pilot checkpoint measured — and the proof it emits
+    must still end where the model says it ends."""
+    for seed in range(4):
+        y = _draw(0.7, seed)
+        assert _junk_after_the_proof(y) == 0, (
+            f"T=0.7 seed {seed}: {_junk_after_the_proof(y)} tokens committed past the proof")
+
+
+def test_no_token_is_committed_against_the_models_own_pad_argmax():
+    """Independent of `pred_len`, and the property a fix should be checked against.
+
+    `pred_len` is the last non-`<pad>` position, so one stray token makes a 6-token proof read as
+    90 tokens long — a length assertion cannot distinguish "committed three stray tokens" from
+    "generated 90 tokens of content". This asserts the mechanism instead."""
+    model = KnowsTheAnswerAndTheLength()
+    for seed in range(4):
+        y = _draw(0.7, seed)
+        # every tail position's argmax is `<pad>` by construction, so any non-`<pad>` token
+        # sitting past the proof was committed against the model's own prediction.
+        with torch.no_grad():
+            argmax = model.decode(None, y.unsqueeze(0)).argmax(dim=-1)[0]
+        against = int(((y != PAD_ID) & (argmax == PAD_ID)).sum())
+        assert against == 0, f"seed {seed}: {against} tokens committed against a `<pad>` argmax"
+
+
+def test_the_campaign_temperature_is_the_one_this_file_pins():
+    """If §9's protocols stop drawing at 0.7 this file is measuring the wrong regime, and a stale
+    temperature here would make the two checks above cover a path nobody runs.."""
+    from scmd.eval.harness import FULL, PROBE
+
+    assert PROBE.temperature == 0.7 and FULL.temperature == 0.7
+    assert SamplerConfig().temperature == 0.0, (
+        "the sampler's default is greedy, so every test that does not pass a temperature "
+        "exercises the one regime in which R10 is correct")
