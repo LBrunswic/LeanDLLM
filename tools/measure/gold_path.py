@@ -138,6 +138,7 @@ def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
     logp = [[0.0] * nT for _ in range(B)]
     blocked: list[dict | None] = [None] * B
     positions: list[list[dict]] = [[] for _ in range(B)]
+    n_committed = [0] * B
     n_determined = [0] * B
     n_invariant = [0] * B
     n_ordered = [0] * B
@@ -185,7 +186,7 @@ def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
             take = _topk_mask(rank, quota)                       # verbatim
 
             _score(constrained, take, gold, greedy, rankable, step, temps,
-                   logp, blocked, positions, vocab_size, torch)
+                   logp, blocked, positions, n_committed, vocab_size, torch)
             for b in range(B):
                 if not bool(take[b].any()):
                     continue
@@ -210,7 +211,7 @@ def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
             fill = masked.clone()
             _score(constrained, fill, gold, greedy,
                    torch.zeros(B, dtype=torch.bool, device=gold.device),
-                   step + 1, temps, logp, blocked, positions, vocab_size, torch)
+                   step + 1, temps, logp, blocked, positions, n_committed, vocab_size, torch)
             #: The post-loop fill takes EVERY remaining position at its argmax, so there is no
             #: ordering left to be uncertain about — it is determined by construction.
             for b in range(B):
@@ -220,60 +221,73 @@ def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
             masked = masked & ~fill
 
     return {"logp": logp, "blocked": blocked, "positions": positions,
-            "n_determined": n_determined, "n_invariant": n_invariant,
+            "n_committed": n_committed, "n_determined": n_determined, "n_invariant": n_invariant,
             "n_ordered": n_ordered, "n_ordered_rankable": n_ordered_rankable,
             "steps_taken": step}
 
 
 def _score(constrained, take, gold, greedy, rankable, step, temps,
-           logp, blocked, positions, vocab_size, torch):
+           logp, blocked, positions, n_committed, vocab_size, torch):
     """Add each taken position's factor. Tempered on a rankable row, an INDICATOR otherwise."""
     idx = take.nonzero(as_tuple=False)
     if idx.numel() == 0:
         return
     b_i, p_i = idx[:, 0], idx[:, 1]
-    #: fp64 log-space for the accounting: `softmax(L/T)[gold]` underflows to exactly 0 in fp32 once
-    #: `(L_gold - L_max)/T < -103`, which at `T = 0.1` is a logit gap of 11 — entirely routine.
-    rows = constrained[b_i, p_i].double()
     g_ids = gold[b_i, p_i]
     a_ids = greedy[b_i, p_i]
     is_tempered = rankable[b_i]
 
-    gold_lp_untempered = torch.log_softmax(rows, dim=-1).gather(
-        -1, g_ids.unsqueeze(-1)).squeeze(-1)
-    gold_rank = (rows > rows.gather(-1, g_ids.unsqueeze(-1))).sum(dim=-1)
+    #: The two branches are scored SEPARATELY, and not only for tidiness. The argmax branch takes
+    #: the whole `<pad>` tail in one go — ~5,900 rows at a chunk of 16 — and its factor is a free
+    #: indicator. Running the fp64 log-softmax over those rows as well would spend 780 MB and
+    #: eighteen passes over 16,448 logits to compute numbers nothing reads.
+    tmp_sel = is_tempered.nonzero(as_tuple=True)[0]
+    arg_sel = (~is_tempered).nonzero(as_tuple=True)[0]
 
-    per_T = []
-    for T in temps:
-        lsm = torch.log_softmax(rows / float(T), dim=-1)
-        per_T.append(lsm.gather(-1, g_ids.unsqueeze(-1)).squeeze(-1))
-
-    hit = (a_ids == g_ids)
-    for r in range(idx.shape[0]):
-        b = int(b_i[r])
-        pos = int(p_i[r])
-        gid = int(g_ids[r])
-        rec = {"step": step, "pos": pos, "gold_id": gid, "argmax_id": int(a_ids[r]),
-               "branch": "tempered" if bool(is_tempered[r]) else "argmax",
-               "gold_rank": int(gold_rank[r]),
-               "gold_logprob": float(gold_lp_untempered[r]),
+    def _rec(r_local, branch, rank_v, lp_unt, lp_vec):
+        b = int(b_i[r_local])
+        pos = int(p_i[r_local])
+        gid = int(g_ids[r_local])
+        rec = {"step": step, "pos": pos, "gold_id": gid, "argmax_id": int(a_ids[r_local]),
+               "branch": branch, "gold_rank": rank_v, "gold_logprob": lp_unt, "logp": lp_vec,
                "cls": ("pointer" if gid >= vocab_size else
                        "pad" if gid == PAD_ID else "vocab")}
-        if bool(is_tempered[r]):
-            vals = [float(per_T[t][r]) for t in range(len(temps))]
-            rec["logp"] = vals
+        n_committed[b] += 1
+        #: Every tempered position is kept — they ARE the probability. Of the argmax positions only
+        #: the DISAGREEING ones are, because the agreeing ones are the `<pad>` tail contributing a
+        #: factor of exactly 1, and 200 targets x ~330 of them is 15 MB of JSON saying nothing.
+        if branch == "tempered" or rec["argmax_id"] != gid:
+            positions[b].append(rec)
+        return b, pos, gid, rec
+
+    if tmp_sel.numel():
+        sel = tmp_sel
+        #: fp64 log-space: `softmax(L/T)[gold]` underflows to exactly 0 in fp32 once
+        #: `(L_gold - L_max)/T < -103`, which at `T = 0.1` is a logit gap of 11 — routine here.
+        rows = constrained[b_i[sel], p_i[sel]].double()
+        gsel = g_ids[sel].unsqueeze(-1)
+        lp_unt = torch.log_softmax(rows, dim=-1).gather(-1, gsel).squeeze(-1)
+        g_rank = (rows > rows.gather(-1, gsel)).sum(dim=-1)
+        per_T = [torch.log_softmax(rows / float(T), dim=-1).gather(-1, gsel).squeeze(-1)
+                 for T in temps]
+        for k in range(sel.numel()):
+            vals = [float(per_T[t][k]) for t in range(len(temps))]
+            b, _, _, _ = _rec(int(sel[k]), "tempered", int(g_rank[k]), float(lp_unt[k]), vals)
             for t, v in enumerate(vals):
                 logp[b][t] += v
-        else:
-            rec["logp"] = None
-            if not bool(hit[r]):
+
+    if arg_sel.numel():
+        hit = (a_ids[arg_sel] == g_ids[arg_sel])
+        for k in range(arg_sel.numel()):
+            r_local = int(arg_sel[k])
+            b, pos, gid, rec = _rec(r_local, "argmax", -1, 0.0, None)
+            if not bool(hit[k]):
                 for t in range(len(temps)):
                     logp[b][t] = float("-inf")
                 if blocked[b] is None:
                     blocked[b] = {"step": step, "pos": pos, "gold_id": gid,
-                                  "argmax_id": int(a_ids[r]), "cls": rec["cls"],
+                                  "argmax_id": int(a_ids[r_local]), "cls": rec["cls"],
                                   "reason": "argmax-commit disagrees with gold"}
-        positions[b].append(rec)
 
 
 def main() -> int:
@@ -349,7 +363,7 @@ def main() -> int:
                        and p["argmax_id"] != p["gold_id"]]
                 out_targets.append({
                     "row": int(i), "decl": ds[i].decl, "gold_len": lens,
-                    "n_committed": len(pos),
+                    "n_committed": res["n_committed"][j],
                     "n_tempered": sum(1 for p in pos if p["branch"] == "tempered"),
                     "n_steps_determined": res["n_determined"][j],
                     "n_steps_gold_invariant": res["n_invariant"][j],
