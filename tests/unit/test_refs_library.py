@@ -1,10 +1,16 @@
-"""`references/` is maintained in four hand-synced places and nothing checked them until now.
+"""`references/` is maintained in several hand-synced places and nothing checked them until now.
 
-A reference lives in `scmd.bib`, in `references/INDEX.md`'s tier tables, in `CLAUDE.md`'s duplicate
-index, and in `whitepaper.md`'s Appendix B — and until 2026-08-01 the only thing keeping those four
-in agreement was care. That held for 29 references and would not have held for 39: the Tier C pass
-added ten keys across all four files in one sitting, which is exactly the shape of edit that drops
-one row somewhere nobody looks.
+A reference lives in `scmd.bib`, in `references/INDEX.md`'s tier tables and in `whitepaper.md`'s
+Appendix B — and until 2026-08-01 the only thing keeping those in agreement was care. That held for
+29 references and would not have held for 39: the Tier C pass added ten keys across every file in one
+sitting, which is exactly the shape of edit that drops one row somewhere nobody looks.
+
+**CLAUDE.md is the fourth surface and stopped being a duplicate on 2026-08-05.** It reproduced all
+248 rows so a bib key could be resolved without opening a file; measured, that cost ~17k tokens of
+every session's context — 45% of the file — to save a grep. It now carries a curated SPINE (the
+entries substantiating C1/C2/C3 and §9's machinery) plus a pointer at `INDEX.md`, so its test asserts
+SUBSET rather than equality. `INDEX.md` keeps the exact-equality contract and is where the library
+lives.
 
 The library's own invariants, from `scmd.bib`'s header comment: every entry has a note file, and
 every entry except the paywalled monograph has an archived PDF.
@@ -67,6 +73,14 @@ MIN_KEYS = 248
 #: not equality), so its floor is now its own number. Raise it when the matrix grows; never lower
 #: it to make a failing run pass.
 MIN_COVERAGE_KEYS = 60
+
+#: Anti-vacuity floor for CLAUDE.md's SPINE. It was `MIN_KEYS` until 2026-08-05, when the tier tables
+#: below Tier B were replaced by a pointer at `references/INDEX.md`: the duplicate cost ~17k tokens
+#: of every session's context to save a file read, which is a bad trade against a grep. What stays is
+#: the ~29 entries that substantiate C1/C2/C3 and §9's machinery — the ones an agent must not need to
+#: be told to look up — plus the prose findings. Raise it if the spine grows; the point of the number
+#: is to catch a parser that stopped matching, not to pin a curation.
+MIN_CLAUDE_SPINE_KEYS = 25
 
 #: `@type{key,` at column 0 with the comma at end of line — the file's own convention.
 BIB_ENTRY = re.compile(r"^@(\w+)\{([A-Za-z][A-Za-z0-9]*),$", re.MULTILINE)
@@ -135,10 +149,12 @@ def test_the_library_is_not_empty_and_every_parser_found_something():
     assert len(bib) >= MIN_KEYS, f"only {len(bib)} bib entries; the parser or the library shrank"
     for name, keys in (
         ("INDEX.md tiers", _index_tier_keys()),
-        ("CLAUDE.md index", _claude_keys()),
         ("Appendix B", _appendix_b_keys()),
     ):
         assert len(keys) >= MIN_KEYS, f"{name} yielded {len(keys)} keys — the parser stopped matching"
+    # CLAUDE.md carries a curated SPINE, not the whole library — see `MIN_CLAUDE_SPINE_KEYS`.
+    assert len(_claude_keys()) >= MIN_CLAUDE_SPINE_KEYS, \
+        f"CLAUDE.md index yielded {len(_claude_keys())} keys — the parser stopped matching"
     # The coverage matrix is a SUBSET by design — `ren2025deepseekproverv2` and `xin2025realprover`
     # are §1.1 prior-art rows with no claim to bound — so it gets a proportionate floor rather than
     # the exact one. Still enough to catch a parser that stopped matching entirely.
@@ -215,9 +231,33 @@ def test_the_index_tier_tables_carry_exactly_the_bib_key_set():
     assert bib == idx, f"only in bib: {sorted(bib - idx)} · only in INDEX.md: {sorted(idx - bib)}"
 
 
-def test_claude_mds_duplicate_index_carries_the_same_key_set():
+def test_claude_mds_spine_names_only_keys_that_exist_and_points_at_the_full_index():
+    """CLAUDE.md carries a SPINE, not a duplicate index, and the difference is deliberate.
+
+    Until 2026-08-05 this asserted `bib == claude` — CLAUDE.md reproduced all 248 rows so a bib key
+    could be resolved without opening a file. Measured, that convenience cost **~17k tokens of every
+    session's context**, 45% of the file, to save a grep. The tables below Tier B are now a pointer
+    at `references/INDEX.md`, which keeps its own exact-equality test against `scmd.bib`
+    (`test_the_index_tier_tables_carry_exactly_the_bib_key_set`) and is where the whole library
+    lives.
+
+    So the invariant here inverts: SUBSET, not equality. A key named in CLAUDE.md must exist —
+    a spine entry pointing at a note that was renamed is the failure this still catches — but the
+    library may hold keys CLAUDE.md does not name, which is now the normal state for 219 of them.
+
+    The second assertion is what keeps the curation navigable: if the spine ever stops naming the
+    file that holds the rest, the trim has turned a duplicate into a loss.
+    """
     bib, cl = set(_bib()), _claude_keys()
-    assert bib == cl, f"only in bib: {sorted(bib - cl)} · only in CLAUDE.md: {sorted(cl - bib)}"
+    orphans = sorted(cl - bib)
+    assert not orphans, f"CLAUDE.md names keys with no bib entry: {orphans}"
+    assert len(cl) < len(bib), (
+        "CLAUDE.md names every bib key again. The tier tables were removed on purpose; if the "
+        "library shrank to the spine instead, this test is measuring the wrong thing.")
+
+    body = _section(_read(REPO / "CLAUDE.md"), "### Index", "## Citation hygiene")
+    assert "references/INDEX.md" in body, \
+        "the spine no longer points at the full index — the trim has become a loss, not a pointer"
 
 
 def test_appendix_b_carries_the_same_key_set():
