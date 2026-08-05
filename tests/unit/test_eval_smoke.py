@@ -9,6 +9,7 @@ that its targets were trained on, is worse than one that does not run.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -218,3 +219,46 @@ def test_contexts_for_refuses_a_path_it_cannot_recover(tmp_path):
                    encoding="utf-8")
     with pytest.raises(ValueError, match="no `Mathlib` component"):
         contexts_for(["t"], records=rec, mathlib_root=tmp_path / "nope")
+
+
+# ── the context dict must not defeat the defaults it is consumed through ─────────────────────────
+def test_contexts_omit_absent_keys_rather_than_writing_none():
+    """`lean_verifier` is built out of `.get(key, default)`, and a key present with value `None`
+    defeats every one of them.
+
+    `records.jsonl` does not carry `value_sep` for most declarations, so a `{k: r.get(k)}`
+    comprehension wrote `value_sep: None` on nearly every target and `Target` was constructed with
+    no separator. It cost the whole of `[S16].run.pass1_nonzero`: the gold control fed the GOLD
+    PROOF through this path and got 0 of 42 verified, on targets whose render is byte-identical to
+    gold and which S15's oracle verifies at 1.000000.
+
+    Asserted against the CONSUMER's contract rather than against a key list, so a new default in
+    `lean_verifier` is covered without editing this test.
+    """
+    from scmd.eval.smoke import contexts_for
+
+    prepared = [{
+        "full_name": "A.b", "source_name": "b", "module": "M", "stmt_source": "theorem b : True",
+        "header": "import Mathlib\n", "prefix_source": "", "opens": [],
+        # `value_sep` absent, exactly as `records.jsonl` leaves it for most declarations.
+    }]
+
+    class _FakePrepare:
+        def __call__(self, rows, root):
+            return prepared
+
+    import scmd.eval.smoke as S
+    import scmd.lean.corpus as C
+    orig = C.prepare_targets
+    C.prepare_targets = _FakePrepare()
+    try:
+        ctx = contexts_for(["A.b"], records=Path("/dev/null"), mathlib_root=Path("/tmp"))
+    finally:
+        C.prepare_targets = orig
+
+    got = ctx["A.b"]
+    assert "value_sep" not in got, f"absent keys must be OMITTED, got {got.get('value_sep')!r}"
+    assert None not in got.values(), f"no value may be None: {got}"
+    # And the consumer's default is then reachable, which is the property that actually matters.
+    assert got.get("value_sep", " := ") == " := "
+    assert got["stmt_source"] == "theorem b : True"

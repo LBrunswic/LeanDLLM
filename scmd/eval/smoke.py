@@ -167,7 +167,23 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
     prepared = prepare_targets(rows, mathlib_root)
     keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",
             "opens", "value_sep")
-    return {r["full_name"]: {k: r.get(k) for k in keys} for r in prepared}
+    # **A KEY PRESENT WITH VALUE `None` DEFEATS EVERY `.get(key, default)` DOWNSTREAM**, and
+    # `lean_verifier` is built out of those: `ctx.get("value_sep", " := ")`,
+    # `ctx.get("prefix_source", "")`, `ctx.get("opens", ())`. `records.jsonl` does NOT carry
+    # `value_sep` for most declarations — `Decl.to_json` emits it only where the separator is not
+    # the default — so `{k: r.get(k) for k in keys}` wrote `value_sep: None` on nearly every target
+    # and `Target` was built with no separator at all.
+    #
+    # It cost the whole of `[S16].run.pass1_nonzero`. The gold control that found it fed the GOLD
+    # PROOF through this path and got 0 of 42 verified, on targets whose rendered source is
+    # byte-identical to gold and which S15's oracle verifies at 1.000000 — so the committed 0/800
+    # measured this defect and not the model. CLAUDE.md flags the field: "the separator is not
+    # always `:=` — it is `=>` for equation-compiler alternatives and structure fields, `<|` for a
+    # piped value."
+    #
+    # Absent keys are OMITTED so the destructuring defaults apply. A `None` that a `.get` default
+    # cannot see is worse than a missing key, because it looks like data.
+    return {r["full_name"]: {k: r[k] for k in keys if r.get(k) is not None} for r in prepared}
 
 
 def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl_rev: str,
