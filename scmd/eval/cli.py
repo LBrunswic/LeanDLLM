@@ -329,6 +329,30 @@ def _write(cfg: Any, args: argparse.Namespace, ms: list[dict[str, Any]],
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
 
 
+class _GoldSampler:
+    """Returns the gold proof block verbatim, so everything downstream of the model is under test.
+
+    Not a sampler in any useful sense — it is the identity on `batch["proof"]`. It exists so that
+    `s16-pass1 --gold-control` exercises the probe's ENTIRE path with an input whose correct verdict
+    is known, which is the only way a `pass@1 = 0` can be attributed to the checkpoint rather than
+    to the harness. `temperature` is an attribute rather than a `cfg` field because `EvalHarness._draw`
+    reaches for one or the other and REFUSES a sampler it cannot set (`harness.py:669`); this one
+    ignores the value, which is the point.
+    """
+
+    def __init__(self) -> None:
+        self.temperature = 0.0
+
+    def sample(self, model: Any, batch: Any, *, y_init: Any = None,
+               generator: Any = None, trace: bool = False) -> Any:
+        import torch
+
+        from scmd.model.sample import Sampled
+
+        y = batch["proof"].clone()
+        return Sampled(y=y, resolved_at=torch.zeros_like(y), steps_taken=0)
+
+
 def cmd_s16_pass1(args: argparse.Namespace) -> int:
     """`[S16]`'s fifth row. Needs a checkpoint, the corpus and a live REPL — node1 only.
 
@@ -389,6 +413,20 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     sampler = (ArSampler() if arm == "ar"
                else ConfidenceSampler(SamplerConfig(steps=int(_gate_thresholds("S17")
                                                               .get("denoise_steps", 32)))))
+    if args.gold_control:
+        # THE CONTROL THIS PROBE DID NOT HAVE, and its absence is why a 0/800 was unreadable.
+        # `pass1_min = 1e-7` reads a zero as "the model proved nothing", but a zero is also what a
+        # broken context, a mis-built `TargetSpec` or a stale REPL environment returns — and the
+        # existing `breakdown` cannot separate those, because every one of them lands in
+        # `incorrect`. Substituting the GOLD proof block for the sampler's output leaves every
+        # other element of the path byte-identical (same targets, same `specs_from_assembled`,
+        # same `render_candidate`, same `lean_verifier`, same scoring) and asks the one question
+        # that makes the zero interpretable: can this path verify a proof that is known to be
+        # right? S15's oracle says gold verifies at 1.000000 — through a DIFFERENT path.
+        sampler = _GoldSampler()
+        n_draws = 2                         # the proof is deterministic; `n > k` needs 2
+        print("GOLD CONTROL: the sampler is replaced by the gold proof block. A pass@1 below "
+              "1.0 here is a defect in the harness, not in the checkpoint.", file=sys.stderr)
     # `PROBE` is `n = 4` already; `[S16]` pins the same number, so the protocol is `PROBE` with the
     # pre-registered `n` substituted rather than a fourth protocol nobody declared.
     protocol = dataclasses.replace(PROBE, n=n_draws, ks=(1,))
@@ -422,9 +460,12 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         payload["plumbing_check"] = True
     if args.train_control:
         payload["control"] = "train"
+    if args.gold_control:
+        payload["control"] = "gold"
     payload["wall_s"] = round(time.time() - t0, 1)
     payload["n_recycles"] = cyc.n_recycles
     stem = ("pass1-plumbing.json" if args.plumbing
+            else "pass1-gold-control.json" if args.gold_control
             else "pass1-train-control.json" if args.train_control else "pass1.json")
     out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / stem
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -639,6 +680,11 @@ def build_parser() -> argparse.ArgumentParser:
                          "targets the model has seen ~20 times. Non-zero here with zero on the test "
                          "side is a generalisation reading; zero on both is a capability reading, "
                          "and the two have opposite remedies")
+    p1.add_argument("--gold-control", action="store_true",
+                    help="substitute the GOLD proof block for the sampler's output, leaving every "
+                         "other element of the path identical. A pass@1 below 1.0 here is a defect "
+                         "in the harness rather than in the checkpoint — the control that makes a "
+                         "measured zero interpretable. Writes `pass1-gold-control.json`")
     p1.add_argument("--plumbing", type=int, default=0,
                     help="run the whole path on N targets to prove the wiring. Stamps the output so "
                          "`s16_measurements` refuses to read it as the gated row")
