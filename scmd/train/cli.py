@@ -622,6 +622,7 @@ def cmd_r4_declare(args: argparse.Namespace) -> int:
     """
     from scmd.common import ids
     from scmd.common.paths import repo_root
+    from scmd.train.metrics import MetricStore
 
     cfg = load_host_config(args.host or None)
     store = MetricStore.for_host(cfg)

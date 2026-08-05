@@ -580,7 +580,7 @@ def cmd_bm25(args: argparse.Namespace) -> int:
     """§7.1's `retrieval-hard` tier: the `k1`/`b` sweep, the gap, and the exclusion postcondition."""
     from scmd.data.bm25 import (Bm25Params, best_cell, bruteforce_max_abs_err, build_index,
                                 discriminability, sweep)
-    from scmd.data.premise import SOURCE, premise_rest
+    from scmd.data.premise import SOURCE, premise_rest, render_premise
 
     cfg, records, deps = _corpus_inputs(args)
     t0 = time.time()
