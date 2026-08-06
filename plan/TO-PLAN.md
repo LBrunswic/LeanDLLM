@@ -1,0 +1,173 @@
+# TO PLAN — captured 2026-08-06, not yet planned and not yet executed
+
+**Status: POST-IT.** These four items were raised while the S17 pilot pair was running and the
+week's credit budget was spent. Nothing here is a commitment, a threshold, or a schedule — this file
+exists so that the next session starts from what is already measured instead of rediscovering it.
+When an item is planned properly it moves into a phase directory (`plan/P*/`) with the four support
+documents, and its row here is replaced by a pointer.
+
+**What this file may NOT do**, because `plan/plan.md`'s authority table says so: it may not state a
+threshold (that is `config/gates.toml`), a stage status (`reports/SCOREBOARD.md`), or an `[m]`
+figure of its own (`reports/*.json`). Every number below is quoted from one of those or is marked as
+an estimate.
+
+---
+
+## 1. Report: architecture generations, and a convergence/sampling-accuracy section
+
+**The ask.** The report should carry a section on ARCHITECTURE GENERATIONS. pilot-40M and main-150M
+follow one pattern; that pattern is meant to evolve — MobileLLM, mHC and the other transformer/LLM
+architectural evolutions that are *valid at our scale* — and the report should present the current
+design as generation 1 of a series rather than as the design. Plus a convergence and
+sampling-accuracy section for SCMD's models.
+
+**What already exists and must not be rebuilt.** `scmd/report/` is M6 and the same `render()`
+produces the live dashboard and the committed report. `doc/techreport/` §7–§8 already hold 16 ranked
+proposals, all the maintainer's. `references/INDEX.md` Tier G is 198 entries across five lanes
+(architecture 47, context 47, diffusion 43, pretraining 45, scaling 16) added specifically for the
+P4/P5 build surface — **check it before adding a paper**; MobileLLM and mHC may or may not be in it,
+and adding a duplicate key is what `test_refs_library.py` refuses.
+
+**What the section would have to survive.** Tier G's own dissent: `narang2021modifications` is a
+223M encoder-decoder under span corruption, iso-parameter, **five seeds**, where depth 6→24L spans
+**0.026 nats, non-monotone** — less than a single activation change. Any generation-2 claim about
+depth, norm placement or width has to be stated against that null, not against the papers that agree
+with it. `tay2022scale`'s perplexity inversion is the other one to carry: a 143M encoder-scaled model
+beat a 223M model downstream **on the worse pre-training loss**, which is independent corroboration
+that selecting SCMD's architecture on validation NELBO picks the wrong model.
+
+**Convergence/sampling accuracy — what is already measurable.** The loss curves are in the store and
+`StoreView.series_pack` is the only correct reader (never a step row — a rare-class rate read off one
+row gave 0.51× where the bucketed series said 0.774). Sampling accuracy has instruments already:
+`tools/measure/demask_probe.py` (free vs oracle-length arms), `tools/measure/demask_recall_probe.py`
+(four sampler variants as subclasses, never edits to `sample.py`), and `scmd/eval/smoke.py`'s
+stratified pass@1. What does NOT exist: per-target verified counts in the pass@1 payload, so pass@2/3/4
+are unrecoverable from a completed probe even though the draws were taken. **That is a one-line fix
+and it should land before S17's FULL campaign**, or the campaign publishes one point of a curve it
+paid to compute.
+
+---
+
+## 2. Sampling and dataset clarification
+
+Three defects the smoke surfaced. All three are already MEASURED — this item is about deciding and
+fixing, not about characterising.
+
+**Missing gold premises — GAP-RUNS-008, `reports/gaps/S17.json`.** 12,997 of 196,929 parsed blocks
+(6.5998%) have a gold proof citing a premise their own `BASE` does not contain **[m]** node1. It is
+the corpus, not the eval draw (the draw's 4.50% is 1.1 sd from the corpus rate). Stratified: zero-gold
+rows 17.18%, has-gold rows 1.83%. **Three separable mechanisms, and only one is worth doing before
+R4**: 27.6% of the missing citations are not THEOREMS at all (`Set`, `IsIso`, `asIso`) and are the
+extractor and the verifier disagreeing — a rule alignment that changes no corpus byte. The category
+axioms (`Category.assoc` 310, `comp_id` 224, `id_comp` 162) are R7 and need `usedConstants`
+re-extraction, which changes `corpus_id`. Record: `tests/fixtures/missing_gold.json`; re-derive with
+`tools/measure/missing_gold.py --all` (CPU, ~50 s, runs beside a live training run).
+
+**Zero padding — two distinct facts that are easy to conflate.** (a) GAP-RUNS-006: 31.50% of
+corpus_v2 rows carry ZERO gold slots, so there is nothing to select and C1's regime does not apply to
+a third of the corpus; the decision taken 2026-08-05 was to report pass@1 stratified
+(`[S17].pass1_stratify_by_gold_count`, pre-registered before either arm ran). (b) The `<pad>` FLOP
+waste: mean premise is 34.483 tokens in an `Lp = 80` slot, so **56.9% of every encoder position is
+`<pad>`**, and `enc_proj` — **71.3% of forward FLOPs at the pilot geometry** — is linear in memory
+length. The GPU KB rates packing the largest unclaimed win at 1.866×. Its one unmeasured risk is
+recorded there: `compile` contributes 1.19× *because* every shape is static, and real `cu_seqlens`
+packing is not.
+
+**Temperature.** §9 draws every candidate at 0.7 because `EvalProtocol.__post_init__` refuses `n > 1`
+at temperature 0. **0.7 has never been swept.** It is a pre-registered protocol constant, so moving it
+after seeing a pass@k is WR-20's move — a sweep has to be declared as its own report-only measurement
+before the number it would change is read. Note the interaction that has already bitten once:
+GAP-M3-004's `<pad>` leak was invisible at T=0 and 31× over gold length at T=0.7, and both R4 arms now
+carry the argmax rule, so a temperature sweep must be run on BOTH arms or it unmatches the pair.
+
+---
+
+## 3. Architecture benchmarking — node1's 4090 has real headroom, and here is where it is
+
+**The observation, made precise 2026-08-06 while the pilot ran at epoch 45:**
+
+| | measured |
+|---|---|
+| `nvidia-smi` memory used | 20,816 MiB of 24,564 |
+| `torch.cuda.max_memory_allocated` (the store's row) | **10.831 GB** |
+| power draw / limit | **402 W of 600 W** |
+| SM clock | 2,670 MHz |
+| temperature | 77 °C |
+| MFU | 0.5672 |
+
+**Two things follow and neither is what the raw "21/24 GB" suggests.**
+
+The card is **not** using 21 GB of model memory — it allocates 10.8 GB and the caching allocator
+holds roughly twice that in reserve plus the CUDA context and the Inductor workspace. So the usable
+VRAM headroom is much larger than it looks, and `[S16].peak_vram_gb_max = 11.533` is a bound on the
+*allocated* figure, which is the right one. Raising micro-batch, `Lp` or `K` is affordable in a way
+the `nvidia-smi` number hides. **Confirm with `torch.cuda.memory_reserved` vs `max_memory_allocated`
+before acting** — this note infers the split, it does not measure it.
+
+The card is at **67% of its power limit at 97% utilisation**, not thermally capped (77 °C against a
+throttle near 83–88 °C) and not clock-limited. High utilisation with low power is the signature of a
+kernel that is memory-bound or of gaps between kernels — and the shipped schedule is micro-16 ×
+accum-4, so an optimizer step is FOUR micro-steps with a launch gap between each (459 ms measured
+against 4 × 115.806 = 463 ms projected, which is exactly consistent). That is the first hypothesis to
+test, and the `<pad>` waste above is the second.
+
+**Tooling that exists.** `references/gpu/` is 12 notes and 23 findings pinned to this card;
+`notes/optimizations.md` is the register and scores every proposal on four axes of which **three are
+not speed** (does it change the computed values, does it break P5's bitwise resume, can it be applied
+to one arm of R4 only). `tools/measure/gpu_probes.py` characterises the card, `tools/measure/arch_bench.py`
+times SCMD's step, and `tools/measure/gpu_telemetry.py` (added 2026-08-05) samples the card via
+`nvidia-smi dmon` while ALLOCATING NOTHING, so it can run beside a live training run without becoming
+the contamination `notes/sustained.md` §2 records. **None of the three is a gate** —
+`scmd/model/cli.py throughput` remains the only pass that may satisfy a `required_measurement`.
+
+---
+
+## 4. An industrial-scale benchmarking suite — 4 models/week, structure chosen by profiling
+
+**The target.** Four models trained per week, each ~1.5 days, structure selected by a
+profiling/expressivity benchmark rather than by judgement. A benchmark run needs only a few hundred
+steps to be statistically meaningful, so node1's idle time absorbs it: 4 × 1.5 d = 6 d of training
+leaves ~1 day idle = 1,440 minutes, which the maintainer's arithmetic converts to ~1,000 candidate
+structures.
+
+**That arithmetic implies ~86 s per structure, and the binding cost is COMPILE, not the steps.**
+At the pilot geometry a micro-step is 115.806 ms **[m]**, so 300 micro-steps is 34.7 s — inside
+budget. `torch.compile` warm-up is not: it is paid once per distinct graph, and a sweep over
+structures is a sweep over distinct graphs. Three ways out, none free, and picking between them is
+the first design decision of this item: run the sweep UNCOMPILED and translate with the KB's measured
+1.516× (relative ranking may survive even if absolute numbers do not — **that is an assumption to
+test, not a fact**); cache Inductor artifacts across structures that share a graph; or cut the step
+count and accept a noisier read. Measure the warm-up before choosing — it is one run.
+
+**An expressivity probe already exists and should be the starting point, not a new invention.**
+`scmd.model.sample.overfit_batch` is `[S10]`'s gate: train ONE batch to memorisation and decode it
+back exactly, reporting `final_loss`, `steps_to_target`, `converged` and `n_exact` over a fixed
+budget. It runs on CPU in <400 steps. Its docstring already records the design lesson a sweep would
+otherwise re-learn: **the full budget is always spent**, because stopping at the crossing makes the
+reported loss always land just under the bar (0.0470 / 0.0480 / 0.0491 over three seeds — a
+measurement of the stopping rule, not of the model). Any expressivity score in this suite must have
+the same property.
+
+**Three constraints this suite inherits and must not break.**
+
+- **`status` is computed, never authored**, and a benchmark is not a gate. A structure sweep produces
+  report-only rows; it can inform a threshold and it cannot satisfy a `required_measurement`.
+  Choosing an architecture *after* seeing which one wins is fine — choosing a THRESHOLD that way is
+  WR-20's move.
+- **The laptop is not a benchmarking host.** Every figure must be node1's, and
+  `tools/measure/demask_probe.py`'s refusal (`--force-local-gpu` to override) is the pattern.
+- **Idle time is not free time while R4 runs.** A benchmark sharing the card reads exactly like a
+  thermal curve, and the power column is the tell — this has bitten the GPU KB twice, once on the
+  thermal probe and once on a whole probe group whose committed fixture was ~2.2× slow until the owed
+  second draw caught it. `gpu_telemetry.py` exists to make the coexistence checkable; the suite must
+  either hold the card exclusively or attest `foreign_compute_apps` on every draw.
+
+---
+
+## Ordering, if it helps tomorrow
+
+Item 2's first mechanism (the extractor/verifier premise-filter mismatch) is the only one of the four
+that touches R4's own numbers — it lifts the pass@1 ceiling on both arms equally, so leaving it in
+place compresses the signal the gate is trying to resolve. It is CPU work and it is small. Item 3 is
+measurement, costs no GPU while the pilot runs (`gpu_telemetry.py` allocates nothing), and feeds
+item 4. Item 4 is the largest and depends on 3. Item 1 is reporting and depends on nothing.

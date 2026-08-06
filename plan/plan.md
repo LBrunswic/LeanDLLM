@@ -24,6 +24,14 @@ fix is to add it there, not to go spelunking and leave the next agent to repeat 
 **If you are auditing**, the `stage-audit` skill audits *the built work against these documents*.
 A phase document is a claim about what the work should be, and it is as auditable as the work.
 
+**If you are picking up work that is not a phase yet**, read [`TO-PLAN.md`](TO-PLAN.md). It is a
+post-it, not a plan: items raised but not yet given a phase, each with what is ALREADY measured
+about it so the next session does not rediscover it. Four are open as of 2026-08-06 — the report's
+architecture-generations section, the sampling/dataset clarifications the smoke surfaced, node1's
+unexplained headroom (402 W of a 600 W limit at 97% utilisation), and an industrial benchmarking
+suite. Nothing there is a commitment; when an item is planned it moves into a `plan/P*/` directory
+with the four support documents and its row becomes a pointer.
+
 ### The four support documents
 
 | file | answers | authority |
