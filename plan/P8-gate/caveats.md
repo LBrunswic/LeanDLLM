@@ -100,8 +100,10 @@ are visible is not a rule.
 
 R8 fires on a sustained grad norm > 5× the post-warm-up baseline; R9 fires when pointer emission
 collapses to ~0 or ~100%. Both are visible in the 20-epoch smoke. **Fix them before spending
-1.57 days** (21.5 h was `Lp = 32`, 2.38 days was `Lp = 80` unoptimised — see §11 below), which is
-what the S16 gate exists for.
+1.403 days** — **measured**, not derived: the SCMD arm completed 100 epochs on 2026-08-07 at
+33.67 h [m] node1. (21.5 h was `Lp = 32`, 2.38 days was `Lp = 80` unoptimised, 1.57 days the adopted
+stack, 1.377 the [d] from `epochs_per_day = 72.62` — see §11 below.) That is what the S16 gate
+exists for.
 
 ---
 

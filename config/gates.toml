@@ -241,14 +241,40 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |   (S16)                | -> 22.318 -> 11.533 | 10.485   | third move is the         |
 # |   |       | peak_vram_gb_max       | 15.2 -> 14.863      | 12.609   | micro-16 discharge        |
 # |   |       |   (S18)                | -> 13.870           |          | (WR-66)                   |
+# | 14| S16   | epochs_per_day         | 63.57 -> 72.62      | [d], no  | GAP-RUNS-004's three-way  |
+# |   | S18   |                        | 22.13 -> 25.28      | new      | train-side hold-out: an   |
+# |   |       |                        |                     | measure- | epoch is 168,807 rows,    |
+# |   |       |                        |                     | ment     | not 192,836. THE MODEL IS |
+# |   |       |                        |                     |          | NOT FASTER, THE EPOCH IS  |
+# |   |       |                        |                     |          | SMALLER — the first move  |
+# |   |       |                        |                     |          | of this row with no       |
+# |   |       |                        |                     |          | ms/step behind it, and    |
+# |   |       |                        |                     |          | `[S16]`'s passed anyway   |
+# |   |       |                        |                     |          | while `[S18]`'s would     |
+# |   |       |                        |                     |          | have gone RED (WR-73)     |
+#
+# ROW 14 WAS ADDED 2026-08-07, three days after WR-68 closed this table's omission by adding rows
+# 11-13 — which is the finding restating itself at the shortest possible interval and the reason the
+# narration below now points at a generated control instead of quoting a count. Rows 11-14 are the
+# `DEVIATION` blocks; 14 is the only one whose cause is not throughput.
 #
 # ROWS 11-13 WERE ADDED 2026-08-04 (WORK_REVIEW WR-68), AND THE OMISSION THEY FIX IS THIS TABLE'S
 # OWN RECURRING ONE. They are the moves recorded as `DEVIATION` blocks, and this table said "every
 # gate that has moved, in one place" while carrying none of them — WR-19's finding ("the new
 # revisions table says 'every' and lists 3 of 6") one register along. There ARE two registers and
 # the second is generated rather than remembered: `SCOREBOARD.md`'s `dev` column counts these blocks
-# per stage from the raw text and currently reads `{S3: 1, S9: 2, S16: 3, S18: 2}`. That is a good
-# control and it is not a substitute for a reader being able to find "what moved" in one place.
+# per stage from the raw text, via `tools/scoreboard.py:_gate_deviations()`. THE COUNTS ARE NOT
+# QUOTED HERE ANY MORE, DELIBERATELY — the sentence that used to quote them went stale within a day
+# of being written, understating two of the four stages (WR-73), which is a transcribed number going
+# stale inside the very table whose subject is transcribed numbers going stale. Read
+# `_gate_deviations()`; it cannot drift, and `git log -p` carries what the stale sentence said.
+# `test_every_stage_with_a_deviation_block_appears_in_this_table` is the durable half: a stage that
+# records a DEVIATION and is not named in a row above turns a test red rather than reading as
+# complete. It is deliberately per-STAGE and not per-block, because rows 11-14 are compressed by
+# block-and-cause (row 13 covers three blocks across two stages) and a 1:1 count would forbid the
+# compression that makes the table readable.
+# The generated column is a good control and it is not a substitute for a reader being able to find
+# "what moved" in one place.
 # Rows 11-13 are compressed BY BLOCK rather than by key, because a DEVIATION moves a set of rows for
 # one reason and splitting them would lose the reason; the blocks themselves carry the arithmetic.
 #
@@ -1615,7 +1641,16 @@ step_ms_tol_frac = 0.25           # torch kernel/clock variance ~10%; losing the
 #
 # THE CALENDAR CONSEQUENCE, because consequence 3 of the block above is now one re-pin behind: the
 # pilot's 100 epochs goes 2.38 -> **1.57 days** and main's 6.19 -> **4.52**, so R4's sequential pilot
-# pair is **3.15 days** rather than the ~4.8 that block states. The arms still do not co-reside —
+# pair is **3.15 days** rather than the ~4.8 that block states.
+#
+# SUPERSEDED TWICE MORE, AND THE SECOND TIME BY A CLOCK RATHER THAN AN ARITHMETIC (2026-08-07, WR-72).
+# GAP-RUNS-004's three-way hold-out made an epoch 168,807 rows on 2026-08-05, which takes the pilot
+# to `100 / 72.62` = **1.377 days** [d] and main to `100 / 25.28` = **3.96 days** [d]. Then the SCMD
+# arm actually ran: **33.67 h = 1.403 days** [m] node1 2026-08-07, from 263,800 steps at a mean
+# 459.5 ms — so **R4's pilot pair is 2.81 days**, and the [d] prediction was 1.9% optimistic. Every
+# figure in this chain is kept rather than edited (21.5 h -> 2.38 -> 1.57 -> 1.377 [d] -> 1.403 [m]),
+# because each describes a different program on a different corpus and no `[m]` is ever altered.
+# The arms still do not co-reside —
 # 2 x 20.289 GB against a 25.281 GB card — so the pair is still serial. The speedup bought calendar,
 # not co-residence.
 #
@@ -1967,10 +2002,17 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.grad_nor
                          "run.ptr_frac_pred", "run.pass1_nonzero"]
 do_not_proceed_if = """
 Loss is not decreasing by epoch 5; or R8 fires (sustained grad norm > 5x the post-warm-up baseline,
-`r8_sustained_ratio_max`) — fix it before spending 1.57 DAYS on the pilot (this clause has been
-re-pinned twice and the blocks below carry both: "21.5 h" was the `Lp = 32` figure, 2.38 days the
-unoptimised `Lp = 80` one, and 1.57 days is the adopted stack at 63.57 epochs/day); or R9 fires
-(pointer emission collapsed to ~0 or ~100%).
+`r8_sustained_ratio_max`) — fix it before spending 1.40 DAYS on the pilot (this clause has been
+re-pinned three times and the blocks below carry all of them: "21.5 h" was the `Lp = 32` figure,
+2.38 days the unoptimised `Lp = 80` one, 1.57 days the adopted stack at 63.57 epochs/day, and
+1.40 days is `epochs_per_day = 72.62` over GAP-RUNS-004's 168,807-row hold-out — the row moved on
+2026-08-05 and this clause did not follow it until 2026-08-07, WORK_REVIEW WR-72. IT IS NOW A
+MEASUREMENT rather than a derivation: the SCMD arm completed 100 epochs on 2026-08-07 and cost
+**33.67 h = 1.403 days** [m] node1, 263,800 steps x 459.5 ms mean, so the pair is **2.81 days**.
+Realised wall across the Xid-79 crash and resume was 33.95 h in two segments, and neither figure
+includes the 3 h 48 m of dead time the crash cost, which is a fact about the host and not about
+the calendar. The [d] prediction from 72.62 was 33.05 h — 1.9% optimistic, inside the +/-15% band);
+or R9 fires (pointer emission collapsed to ~0 or ~100%).
 """
 [S16.thresholds]
 # DEVIATION — the two run-shape pins, re-taken at `Lp = 80` from P4's measurement (node1,
@@ -2288,6 +2330,63 @@ sampler_pad_commit_both_directions_report_only = true
 # exactly that. The FULL campaign's pass@1 sits under this ceiling AND the 0.915 harness ceiling;
 # report both or the headline reads as a model number when it is partly a decoding-rule number.
 pass1_r10_reachability_report_only = true
+
+# ── the AMBIENT FLOOR: the control pass@1 has never had — pre-registered 2026-08-07 ───────────────
+# GAP-M7-007 (`reports/gaps/S17.json`). R3 and R7 are the same risk stated twice — "a model can
+# score without using `BASE`" and "the elaborator consumes constants the proof never wrote" — and
+# until now both were arguments. They are a CODE PATH: every one-word tactic is a single atom at a
+# tactic head, `verify.py:536`'s `_challengeable` defers such atoms, and `usedConstants` is never
+# charged to `outside_base`. So "emit one tactic word" is ADMISSIBLE BY CONSTRUCTION on every target
+# and reaches the 97,393-lemma default simp set without occupying a slot. A pass@1 with no ambient
+# control cannot separate selection from reachability, and R4 is decided on pass@1.
+#
+# VISIBILITY, ACKNOWLEDGED (the RUNS-006 rule) — this is pre-registered with one arm's anchor
+# already seen, and states exactly what was seen so the disclosure is checkable rather than implied.
+# Measured 2026-08-07 on the SCMD pilot arm at epoch 99 over the 200 `file`-split targets at n = 4,
+# identical verifier, identical `BASE` [m] hyperlolipop, `$data_root/data/s17_v1/`:
+#   pilot-40M          83/800 candidates = 0.10375 pass@1; 27 of 200 targets ever solved
+#   `by aesop` alone   45/200 = 0.2250          ← a ZERO-PARAMETER policy, 1.67x the model's targets
+#   best-of {rfl, by simp, by aesop}  47/200 = 0.2350
+#   `rfl` alone 25/200 = 0.1250 · `by simp` alone 14/200 = 0.0700
+#   overlap: both 21 · MODEL-ONLY 6 · ambient-only 26 · union 53
+# The model is not failing to learn `aesop`: gold is `by aesop` on 0 of the 200 targets and the arm
+# emitted it 0 times in 800 draws, so this is a scoring-rule artifact the corpus never rewards.
+# THE AR ARM HAS NOT BEEN EVALUATED AND NO PAIRED NUMBER EXISTS, which is what makes these rows a
+# pre-registration: they bind both arms identically, before the comparison they qualify.
+#
+# THE RULE, not a value. The battery is run over WHATEVER TARGET SET the arm's pass@1 is computed
+# on, with the same verifier, the same `BASE` and the same timeout, and each member is tried
+# SEPARATELY — never inside `first | … | …`, which commits to the first alternative that succeeds as
+# a tactic and turns an out-of-closure member into a parse error that poisons the whole block (S7).
+# `tools/measure/ambient_baseline.py` is the instrument; the 200-target figure above is the pilot
+# ANCHOR, not the campaign's number. Cost is real and disclosed: at `n_theorems_min = 1000` the
+# 15-member battery is 15,000 verifications, ~0.27 s each measured, i.e. ~1.1 h of CPU/REPL per
+# target set — which runs beside a GPU arm rather than instead of one.
+pass1_ambient_baseline_report_only    = true   # per-tactic and best-of close rate over the same targets
+pass1_ambient_complement_report_only  = true   # the arm's pass@1 RESTRICTED to targets no member closes
+pass1_model_minus_ambient_report_only = true   # targets the arm solves that the whole battery does not
+#
+# THE WIDENED BATTERY LANDED THE SAME EVENING, after the three rows above and still before any AR
+# number. Kept here rather than replacing the anchor, because the anchor is what the rows were
+# pre-registered against. 15 tactics x 200 targets, 22.3 min CPU/REPL, fixture
+# `tests/fixtures/ambient_baseline.json`, and **the three-tactic anchor reproduced exactly**
+# (25/14/45) — which is what makes it a wider measurement of the same thing:
+#   best-of-15   **53/200 = 0.2650**   (a LOWER bound: 7 calls hit the 30 s timeout)
+#   `by aesop` 45 · `by trivial` 31 · `by tauto` 30 · `rfl` 25 · `by simp_all` 16 · `by simpa` 15 ·
+#   `by simp` 14 · `by norm_num` 7 · `by omega` 2 · `by ring` 1 · `by assumption` 1 ·
+#   `by decide` / `by field_simp` / `by linarith` / `by positivity` all **0**
+# AND THE DECOMPOSITION, which is what `pass1_ambient_complement_report_only` exists to print: on
+# the 53 ambient-reachable targets the arm scores **0.34434**; on the other 147, **0.01701** — a
+# 20.2x ratio — and it ever-solves 5 of those 147. Those five are what a 47M model adds here.
+#
+# WHAT THESE ROWS DO NOT DO, and both exclusions are deliberate. They do NOT redefine the gated
+# headline: `pass1_gap_pp_min`, `mcnemar_p_max` and the rest are untouched, and the paired
+# comparison is unaffected because a floor common to both arms cancels in a discordant-cell test.
+# And they do NOT change `n_samples`, `n_theorems_min`, or which targets the headline is computed
+# over. Either of those would change what the gate MEANS and would need its own pre-registration
+# commit BEFORE the pair's numbers are read, or not at all — the same fence GAP-RUNS-009 option (b)
+# sits behind. What they buy is that an `inconclusive` verdict, or a 2 pp win, is read against a
+# measured floor instead of against an assumed zero.
 
 # ── the gate's own power, pre-registered — added 2026-08-04, WR-51 ────────────────────────────────
 # WITH NO MEASUREMENT OF EITHER ARM IN HAND, WHICH IS WHAT MAKES IT A PRE-REGISTRATION. S16, S17 and

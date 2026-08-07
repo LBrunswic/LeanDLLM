@@ -4,7 +4,8 @@
 > read-only, with no external URLs, and structurally unable to show a green badge for an INCOMPLETE
 > manifest.
 >
-> **Stage:** S13 · **Depends on:** P5 · **State:** not started
+> **Stage:** S13 · **Depends on:** P5 · **State:** **done** (2026-08-03) — S13 green,
+> `9344630aac701f19`, 933.7 ms on 3M rows
 
 ---
 

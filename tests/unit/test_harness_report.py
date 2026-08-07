@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -574,6 +575,49 @@ def test_the_r4_gate_encodes_all_four_conditions(gates):
     assert "fixed-order AR" in gates["S17"]["do_not_proceed_if"]
 
 
+def test_every_s17_row_that_is_not_gated_says_so_in_its_own_name(gates):
+    """The gated set of `[S17.thresholds]` is pinned, so a report-only row cannot become a bar.
+
+    `[S17]` has accumulated eleven contract and report-only rows since 2026-08-05 — three payload
+    integrity contracts, two stratification contracts, the sampler and R10 disclosures, the gate's
+    own power companions, and the three ambient-floor rows added 2026-08-07 — and until now **not
+    one of them was asserted anywhere**: `grep` for their names across `tests/`, `scmd/` and
+    `tools/` returned only comments. That is the same shape as WR-74 one register along, and it
+    matters most here, on the one block that decides the project.
+
+    THE CHECK IS THE EXACT GATED LIST, not the report-only ones, and the asymmetry is the point.
+    Adding a report-only row is cheap and should stay cheap; PROMOTING one to a bar, or slipping a
+    new bar in beside them, has to edit this list in the same commit — which is what makes it a
+    pre-registration change rather than a line in a config. Copied from
+    `tests/unit/test_measure_slot_closure.py`, which does the same for `[S7c]`.
+    """
+    t = gates["S17"]["thresholds"]
+    gated = sorted(k for k in t if not k.endswith("_report_only"))
+    assert gated == [
+        "denoise_steps", "deps_removed_abs_pp_max", "deps_removed_ratio_max", "gate_mde_pp_alpha",
+        "gate_mde_pp_power", "mcnemar_p_max", "n_samples", "n_theorems_min",
+        "novel_premises_gap_pp_min", "opaque_rel_drop_max", "pass1_gap_pp_min",
+        "pass1_payload_append_once", "pass1_payload_per_target_counts",
+        "pass1_payload_records_seed", "pass1_stratify_by_gold_count",
+        "pass1_stratify_by_no_deps_record", "repair_rounds_headline", "shuffle_identical_frac_min",
+    ], gated
+    # Every BOOLEAN `*_report_only` row is a declaration that something WILL be reported, so `false`
+    # is not a milder `true` — it is the row silently retracted. Two of the ten are numeric instead:
+    # they are report-only ANCHORS (a corpus fraction the report must reproduce), and a value there
+    # is the whole content of the row rather than a switch.
+    report_only = {k: v for k, v in t.items() if k.endswith("_report_only")}
+    assert len(report_only) == 10
+    flags = {k: v for k, v in report_only.items() if isinstance(v, bool)}
+    anchors = {k: v for k, v in report_only.items() if not isinstance(v, bool)}
+    assert all(v is True for v in flags.values()), flags
+    assert anchors == {"pass1_zero_gold_frac_report_only": 0.3150,
+                       "pass1_no_deps_record_corpus_frac_report_only": 0.0722}, anchors
+    # The three ambient-floor rows, pre-registered 2026-08-07 before either R4 arm's paired number
+    # exists. GAP-M7-007 and `doc/pass1-audit.md` carry what they are read against.
+    assert {"pass1_ambient_baseline_report_only", "pass1_ambient_complement_report_only",
+            "pass1_model_minus_ambient_report_only"} <= set(report_only)
+
+
 def test_gate_thresholds_reference_the_measured_values(gates):
     """A threshold that drifts from the `[m]` figure it encodes is worse than no threshold."""
     from scmd.common.schemas import measured
@@ -841,6 +885,49 @@ def test_the_committed_gates_file_discloses_one_block_per_re_pinned_stage():
     quantities and edits none of them.
     """
     assert sb._gate_deviations() == {"S3": 1, "S9": 2, "S16": 4, "S18": 3}
+
+
+def test_every_stage_with_a_deviation_block_appears_in_the_pre_registration_table():
+    """WR-73's durable half. The table says "every gate that has moved, in one place" — check it.
+
+    A `DEVIATION` block and a table row are the same fact recorded twice, in two places, by hand,
+    and the second one has now been forgotten TWICE: WR-19 found the table listing 3 of 6, WR-68
+    added rows 11-13 for the blocks, and WR-73 found row 14 missing one day later. A transcription
+    that has failed at that interval will fail again, so it gets a check.
+
+    PER STAGE, NOT PER BLOCK, and the asymmetry is deliberate. Rows 11-14 are compressed by
+    block-and-cause — row 13 alone covers three blocks across two stages, because one DEVIATION
+    moves a SET of rows for one reason and splitting it would lose the reason. A 1:1 count would
+    forbid exactly the compression that makes the table readable. What is genuinely checkable, and
+    what actually failed, is a stage disclosing a move that the table never mentions.
+
+    Not a substitute for reading the table: it cannot tell whether the row DESCRIBES the block. It
+    can only tell that the stage is not missing, which is the failure that has occurred.
+    """
+    text = sb.GATES.read_text(encoding="utf-8")
+    table = text.split("PRE-REGISTRATION CHANGES", 1)[1].split("[S0]", 1)[0]
+    # Column 2 of every data row: `# | 14| S16   | …` and its continuation `# |   | S18   | …`.
+    named = set(re.findall(r"^# \|[^|]*\| *(S\w+) *\|", table, re.MULTILINE))
+    missing = set(sb._gate_deviations()) - named
+    assert not missing, (
+        f"stages disclosing a DEVIATION but absent from the PRE-REGISTRATION CHANGES table: "
+        f"{sorted(missing)}. Add a row — the block and the table are the same fact recorded twice, "
+        "and the table is the one a reader of SCOREBOARD.md reaches.")
+
+
+def test_the_pre_registration_table_does_not_transcribe_the_deviation_counts():
+    """The other half of WR-73: the narration quoted `{S3: 1, S9: 2, S16: 3, S18: 2}` and went stale.
+
+    A hardcoded count of a generated quantity, inside the table whose subject is transcribed numbers
+    going stale. The repair is to point at `_gate_deviations()` rather than quote it, and this test
+    is what stops the quote coming back — including in a form updated to today's true values, which
+    would be correct on the day it was written and wrong on the next one.
+    """
+    text = sb.GATES.read_text(encoding="utf-8")
+    table = text.split("PRE-REGISTRATION CHANGES", 1)[1].split("[S0]", 1)[0]
+    assert not re.search(r"\{\s*S\d+\w*\s*:\s*\d+", table), (
+        "the PRE-REGISTRATION CHANGES narration transcribes per-stage DEVIATION counts again. "
+        "Point at `tools/scoreboard.py:_gate_deviations()`; it cannot drift.")
 
 
 def test_gate_deviations_is_silent_on_a_missing_or_unreadable_file(monkeypatch, tmp_path):

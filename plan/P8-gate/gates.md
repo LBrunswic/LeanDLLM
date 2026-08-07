@@ -21,15 +21,18 @@
 | `pass1_min` | 1e-7 — **any** non-zero value proves the pipeline end to end |
 
 **`do_not_proceed_if`** — loss not decreasing by epoch 5; or **R8 fires** (sustained grad norm > 5×
-the post-warm-up baseline) — fix it before spending **1.57 days** (this figure has moved twice: the
-"21.5 h" the clause was written against was `Lp = 32`, 2.38 days was the unoptimised `Lp = 80`
-figure, and 1.57 days is the adopted stack); or **R9 fires** (pointer emission collapsed to ~0 or
-~100%).
+the post-warm-up baseline) — fix it before spending **1.40 days** (this figure has moved three
+times: the "21.5 h" the clause was written against was `Lp = 32`, 2.38 days was the unoptimised
+`Lp = 80` figure, 1.57 days was the adopted stack at `epochs_per_day = 63.57`, and 1.40 days is
+GAP-RUNS-004's 168,807-row hold-out — **and it is now a measurement, not a derivation**: the SCMD
+arm completed 100 epochs on 2026-08-07 at **33.67 h = 1.403 days** [m] node1, against 1.377 days
+predicted); or **R9 fires** (pointer emission collapsed to ~0 or ~100%).
 
 **The re-pins make this stage worth more than when it was written, and the second one gave some back.**
-What S16 protects went 21.5 h → 2.38 days → **1.57 days** per arm, and §9's two arms still do not
-co-reside on one card (`[S9]` consequence 3), so the exposure is **3.15 days** rather than the ~4.8
-this line carried before 2026-08-04. The smoke itself went 4.3 h → 11.4 h → **7.6 h**, which is the
+What S16 protects went 21.5 h → 2.38 days → 1.57 days → **1.403 days [m]** per arm, and §9's two arms
+still do not co-reside on one card (`[S9]` consequence 3), so the exposure is **2.81 days** rather
+than the ~4.8 this line carried before 2026-08-04. The last step is the only one that is not
+arithmetic: the arm ran. The smoke itself went 4.3 h → 11.4 h → **7.6 h**, which is the
 cost side of the same changes and is still ~10% of what it guards.
 
 **What S16 pre-registers:** three `comparison` rows carrying the R4 decision rule, with `declared_at`

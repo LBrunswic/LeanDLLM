@@ -4,12 +4,17 @@
 > baseline on verified pass@1. **R1 first** — if the model is reciting mathlib, the comparison is
 > meaningless and must not be run as if it were valid.
 >
-> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** not started
+> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** **in flight** (2026-08-07) — S16
+> emitted RED on one row and routed (`a67f14e`); S17's SCMD arm is complete at epoch 99 and its
+> matched-AR arm is running, ETA 2026-08-08
 
 > ## ═══ SEAM ═══
-> **R4 kills the project.** Do not start the **6.19-day** main run until pilot-40M beats a matched AR
+> **R4 kills the project.** Do not start the **3.96-day** main run until pilot-40M beats a matched AR
 > baseline on verified pass@1. Everything else is downstream of this. *(2.4 days was `Lp = 32`;
-> re-pinned against P4, 2026-08-03 — and at `Lp = 80` "2.39 days" is the **pilot's** number.)*
+> re-pinned against P4, 2026-08-03 — and at `Lp = 80` "2.39 days" is the **pilot's** number; then
+> 4.52 days for the adopted stack, then 3.96 for GAP-RUNS-004's 168,807-row hold-out.)* **The pilot
+> pair is 2.81 days and that figure is now MEASURED** — the SCMD arm cost 33.67 h [m] node1
+> 2026-08-07, against 1.377 days predicted from `epochs_per_day = 72.62`.
 
 ---
 

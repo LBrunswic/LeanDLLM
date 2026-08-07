@@ -82,7 +82,12 @@ Two things make the aggregate, not the per-example number, the one to report:
     gold dep set, so a model that selects a different sufficient premise and produces a verifying
     proof is counted wrong here and right by pass@k. That is a known property of the metric, not a
     bug to filter away — R2 is read as "near-100% premise precision with low pass@1", and the
-    false-negative rate is what makes that reading safe. S16 samples it per `k1`.
+    false-negative rate is what makes that reading safe. **S16 DID NOT SAMPLE IT** — this line read
+    "S16 samples it per `k1`" in the future tense until 2026-08-07, and the committed S16 report
+    mentions `bm25`, `k1`, `retrieval` and `rocketqa` zero times (WORK_REVIEW WR-70). The work is
+    owed and its owner is S17; the escape clause `plan/P8-gate/objective.md` wrote for exactly this
+    case — *"the decision escalates to S17's full campaign — and the report says so"* — is what
+    applies, and GAP-M2-002 on `reports/gaps/S17.json` is where it is recorded.
 """
 
 from __future__ import annotations

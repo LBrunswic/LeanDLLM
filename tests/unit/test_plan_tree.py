@@ -177,6 +177,63 @@ def test_a_phase_document_names_the_red_its_own_stage_landed_on():
     assert not missing, "\n  ".join(missing)
 
 
+# ══ WR-77: the guard above is per-STAGE, and a PHASE can go stale on its own ═════════════════════
+#: `| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | … | P5, P6, P7 | not started |` — the
+#: same rows `PHASE_ROW` reads, matched loosely because this check wants the LAST cell (the state)
+#: rather than the stage cell, and the state's shape is deliberately unfixed.
+PHASE_INDEX_ROW = re.compile(r"^\|\s*\*{0,2}(P[0-9])\*{0,2}\s*\|")
+#: `> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** not started`
+OBJ_STATE = re.compile(r"\*\*State:\*\*(?P<state>.*)")
+STAGE_ID = re.compile(r"\bS(?:1[0-8]|[0-9])[bc]?\b")
+
+
+def _emitted() -> set[str]:
+    """Stages with a committed report — the cheapest possible evidence that work happened."""
+    return {p.name.split("-")[0] for p in (REPO / "reports").glob("S*.json")}
+
+
+def test_no_phase_reads_not_started_when_one_of_its_stages_has_emitted_a_report():
+    """WR-77. Two documents read "not started" against an emitted S16 and a finished 100-epoch arm.
+
+    The stage-level guard above could not see it: it matches rows keyed by a STAGE id, and both
+    stale claims were keyed by a PHASE — `plan/plan.md`'s P8 index row and
+    `plan/P8-gate/objective.md`'s `**State:**` line. A phase state is prose and deliberately
+    unfixed in shape, so the only mechanical thing worth asserting is the one that actually went
+    wrong: a phase cannot be "not started" once one of its own stages has a committed report.
+
+    Deliberately weak in the other direction. It does not check that the state is ACCURATE — no
+    string can be derived for "SCMD arm complete, AR arm running" — only that the strongest
+    falsifiable claim in it is not contradicted by a file on disk.
+    """
+    emitted, stale = _emitted(), []
+    assert emitted, "no committed reports found — the glob moved"
+
+    for line in (PLAN / "plan.md").read_text(encoding="utf-8").splitlines():
+        if not PHASE_INDEX_ROW.match(line):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        phase, stages, state = cells[0], set(STAGE_ID.findall(cells[3])), cells[-1]
+        if "not started" in state.lower() and (stages & emitted):
+            stale.append(f"plan/plan.md: {phase} reads 'not started' but "
+                         f"{sorted(stages & emitted)} emitted")
+
+    for path in sorted(PLAN.glob("*/objective.md")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = OBJ_STATE.search(line)
+            if not m or "not started" not in m.group("state").lower():
+                continue
+            # The stage list is on the SAME line — `**Stage:** S13 · … · **State:** not started`.
+            # Singular and plural both occur, so the ids are read off the line rather than a label.
+            stages = set(STAGE_ID.findall(line[:m.start()]))
+            if stages & emitted:
+                stale.append(f"{path.relative_to(REPO)}: **State:** reads 'not started' but "
+                             f"{sorted(stages & emitted)} emitted")
+
+    assert not stale, ("phase state contradicts the reports on disk:\n  " + "\n  ".join(stale))
+
+
 # ══ WR-50: the tree restates `[m]` figures, and the committed reports are the authority ══════════
 #: `` `assemble.k_freq_maxdev` 0.012705 ``, `` `eval.gold_oracle_pass1` = 1.000000 ``,
 #: `` `eval.gold_oracle_pass1 = 0.985` `` — a measurement key, then its value, with NOTHING between
