@@ -434,10 +434,34 @@ of 8,169 modules (38.02%), which makes it a corpus-scale `resolve-deps` pass.
   `where`-subset reported separately because it is the risk class. **1.000 → Phase 2. Below → the
   pass is refused, `[S3]`'s own `do_not_proceed_if` has fired, and the choice returns to the
   maintainer.** The bar does not move in either branch.
-- **Phase 2, node1, after the AR arm.** `--population elaborator --out …/deps_v4 --no-resume` over
-  all 8,169 files (~99 min), then the control that makes it trustworthy: **every declaration in
-  `deps_v3` must have an identical dep set in `deps_v4`** — a widened population must be purely
-  additive, and one mismatch stops the pass. Then rebuild to `shards/corpus_v3` (~166 s).
+- **Phase 1 RAN 2026-08-07 (laptop probe) AND THE RULE FIRED: 65/67 = 0.9701, so PHASE 2 IS
+  REFUSED.** The pre-flight cost six minutes and stopped a 99-minute node1 pass plus a corpus
+  rebuild, which is the whole argument for making it a gate. What it found is **not** a defect in
+  the widening: 67/67 extracted with 0 missing, mean `|deps|` 1.716, p90 3, max 13, **zero over
+  `K_MAX = 64`** — the widened extraction works and these blocks do have real premises. Both
+  failures are one mechanism, now **GAP-M1-006**: a `where`-clause field definition head read by
+  stage 1 as a term reference. Stratified: **non-`where` 34/34 = 1.0000, `where` 31/33 = 0.9394**.
+  The extractor is right (`ident_atoms` sees no `TermInfo` for a field label, so `deps: []` is
+  correct) and the verifier's lexer is wrong — GAP-M4-001's mechanism at a third consumer. It shows
+  up now because the shape is 11.22% of this population against 0.39% of `parsed_pairs`, 29×. The
+  draw is committed at `tests/fixtures/runs009_preflight_names.jsonl` so node1 re-runs this exact
+  set rather than a new one.
+- **Phase 2, node1, after the AR arm — BLOCKED on the GAP-M1-006 decision.** When unblocked:
+  `--population elaborator --out …/deps_v4 --no-resume` over all 8,169 files (~99 min), then the
+  control that makes it trustworthy: **every declaration in `deps_v3` must have an identical dep
+  set in `deps_v4`** — a widened population must be purely additive, and one mismatch stops the
+  pass. Then rebuild to `shards/corpus_v3` (~166 s).
+
+**The decision GAP-M1-006 hands back, and why it is not mine to take.** The rule offered two
+branches (restrict (d) to the non-`where` subset, or fall back to (c)); the diagnosis supports a
+third it did not anticipate — repair `_challengeable`, which already defers a tactic-head atom for
+exactly this reason, and re-run the pre-flight. That is legitimate rather than bar-moving, because
+it changes the harness and not the threshold, the population or the draw. It is not taken here
+because making stage 1 more permissive can only **lower `deps_removed_floor`**, R1's pre-registered
+bound — a row whose only challengeable atom was its field head becomes admissible with an emptied
+BASE. The `parsed_pairs` exposure bounds that at ~0.4pp (720 of 182,904 rows), but a bounded move
+of a pre-registered threshold is still the maintainer's, and it must be measured rather than
+argued. Sequence: fix → measure the floor → re-run the pre-flight → decide Phase 2.
 
 `deps_v3` and `shards/corpus_v2` are never overwritten, and **corpus_v3 is NOT adopted for R4** —
 both arms trained on corpus_v2 and keep it, so nothing here touches the running pair. The identity

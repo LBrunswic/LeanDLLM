@@ -344,3 +344,48 @@ def test_a_header_that_reports_errors_is_refused():
     with pytest.raises(RuntimeError, match="reported errors"):
         c.env_for("import Broken\n")
     assert len(c) == 0
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "GAP-M1-006: a `where`-clause field DEFINITION head is a binding occurrence, and `_challengeable` "
+    "hands it to the resolver as a term reference — stage 1 rejects a gold proof against its own BASE"))
+def test_a_where_clause_field_head_is_not_a_term_reference(u):
+    """GAP-M1-006, measured by the GAP-RUNS-009 pre-flight (2026-08-07, laptop, 67 targets).
+
+    `deps_one` resolves atoms from the INFOTREE (`ident_atoms`, `kind == "TermInfo"`), and a field
+    label produces no `TermInfo` node — so the extraction correctly returns `deps: []` here. Stage 1
+    resolves atoms from the LEXER, where the label is just another identifier, so it challenges a
+    name the proof never used as a term. `_resolve` is not the divergence — there is one resolver,
+    deliberately; the ATOMS are. That is GAP-M4-001's mechanism at a third consumer.
+
+    `_challengeable` is the site and it already does exactly this for the neighbouring case: a
+    single word at a TACTIC head is deferred because "a keyword-position word is not justification",
+    after three gold proofs scored inadmissible against their own BASE at [S15]. A field head is the
+    same failure of justification — and it is NOT covered by `tactic_mode`, because a `where` field
+    body is a term, so `_challengeable` returns every atom.
+
+    `scmd.tok.align._is_binding_before_assign` does not cover it either: it anchors on `(`/`{`/`,`
+    immediately before and `:=` immediately after, and a field head has neither (it opens the text,
+    and its parameters sit between the name and the `:=`).
+
+    WHY IT SURFACED ONLY NOW. The shape is 0.39% of the `parsed_pairs` population (720 rows) and
+    **11.22% of the 14,025-block instance population (1,573 rows)** [m] hyperlolipop over the
+    bit-exact $data copy — 29x — because a `theorem`'s proof is never a structure-field body. The
+    pre-flight drew 33 `where`-statement targets and 2 failed, both this mechanism, against 34/34 on
+    the non-`where` stratum.
+
+    NOT FIXED HERE, DELIBERATELY. Making stage 1 more permissive is the move GAP-RUNS-008's
+    corrected `fix` clause refuses to take blind: it can only lower `deps_removed_floor`, R1's
+    pre-registered bound, since a row whose only challengeable atom was the field head becomes
+    admissible with an emptied BASE. The affected `parsed_pairs` population bounds that at ~0.4pp,
+    but a bounded move of a pre-registered threshold is still the maintainer's, and it must be
+    measured rather than argued.
+    """
+    t = Target(full_name="Finset.instMyClass", source_name="instMyClass",
+               module="Mathlib.Data.Finset.X",
+               stmt_source="instance instMyClass : MyClass Nat where\n  card_le_card",
+               header="import Mathlib.Data.Finset.Card\n")
+    # The `where` field body, exactly as S2 records it: `<field> <args> := <value>`. The value cites
+    # nothing outside `BASE`; the only offending atom is the field LABEL that opens the text.
+    ok, outside = admissibility("card_le_card f := f.le", t, [], u)
+    assert ok and outside == (), f"stage 1 challenged the field label: {outside}"
