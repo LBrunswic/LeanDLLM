@@ -1,0 +1,251 @@
+\section{Literature review for the roadmap}\label{sec:gen-lit}
+
+This review is gathered in one place so that six generation sections do not re-argue the same
+sources, and it is organised around the question that actually decides whether a published result
+applies to SCMD: \emph{what does the source match SCMD on?} Almost nothing matches on everything.
+SCMD is a $\le$145\,M \textbf{encoder-decoder}, \textbf{bidirectional on both sides}, trained under
+a \textbf{masked-diffusion} objective, on a \textbf{fixed formal corpus revisited 100 times}, with a
+\textbf{$K$-slot set-structured encoder input} and a \textbf{pointer output space}. The literature
+is overwhelmingly decoder-only autoregressive models at $\ge$1\,B on single-pass natural language.
+
+\subsection{The transfer matrix}\label{sec:gen-lit-matrix}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{What each load-bearing source matches SCMD on. ``Seeds'' is the number of runs per cell
+where the source states it; blank means one or unstated, which is the common case and is itself a
+finding (\cref{sec:gen-null}).}\label{tab:transfer}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{1.75cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{2.35cm}c>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+source & scale & architecture & objective & seeds & matches SCMD on \\
+\midrule
+\cite{narang2021modifications} & 223\,M & enc-dec & span corruption & \textbf{5} & \textbf{scale, architecture, objective} \\
+\cite{tay2022scale} & 80\,M--11\,B & enc-dec & span corruption & & architecture, objective \\
+\cite{raffel2020t5} & 220\,M$+$ & enc-dec & span corruption & & architecture, objective \\
+\cite{shazeer2020glu} & 220\,M & enc-dec & span corruption & & architecture, objective \\
+\cite{takase2021sharing} & 61/149/210\,M & enc-dec & MT & 3 & \textbf{scale}, architecture \\
+\cite{wang2019deeptransformer} & 144/257\,M & enc-dec & MT & & scale, architecture \\
+\cite{xu2021tradinglayers} & --- & enc-dec & MT & & architecture \\
+\cite{yang2020sublayer} & --- & enc-dec & MT & & architecture \\
+\cite{kasai2021deepshallow} & --- & enc-dec & MT, AR \emph{and} parallel refinement & & architecture, \textbf{decoding regime} \\
+\cite{reid2021subformer} & 122/210\,M & enc-dec & MT, summarisation & & scale, architecture \\
+\midrule
+\cite{carballo2026recursivemdm} & 10.6/53.1\,M & MDM & \textbf{masked diffusion} & & \textbf{objective}, task regime \\
+\cite{lee2026loopmdm} & $d{=}512$, 14\,L & MDM & \textbf{masked diffusion} & & \textbf{objective, geometry} \\
+\midrule
+\cite{warner2024modernbert} & 149/395\,M & encoder-only & MLM & & scale, bidirectionality \\
+\cite{turc2019wellread} & 4.4--110\,M & encoder-only & MLM & & scale, bidirectionality \\
+\cite{portes2023mosaicbert} & 137\,M & encoder-only & MLM & \textbf{5} & scale, bidirectionality \\
+\cite{geiping2023cramming} & $\sim$110\,M & encoder-only & MLM, 1 GPU-day & & scale, \textbf{budget} \\
+\cite{krell2022packing} & BERT-base & encoder-only & MLM & & the padding regime \\
+\midrule
+\cite{liu2024mobilellm} & 125/350\,M & decoder-only & AR & & \textbf{scale} only \\
+\cite{levine2020depthwidth} & $10^6$--$6{\times}10^8$ & decoder-only & AR & & scale only \\
+\cite{walsh2025olmo2} & 7/13\,B & decoder-only & AR & & --- \\
+\cite{kim2025perilin} & 0.4--3.2\,B & decoder-only & AR & \textbf{5} & --- \\
+\cite{zhao2026stilltransfer} & 1.2--3\,B & decoder-only & AR $+$ downstream & floor & \textbf{the methodology} \\
+\midrule
+\cite{dejong2023fido} & base--XL & enc-dec FiD & seq2seq QA & & \textbf{the $K$-item encoder shape} \\
+\cite{izacard2021fid} & 220/770\,M & enc-dec FiD & QA & & the $K$-item encoder shape \\
+\cite{lee2019settransformer} & small & set encoder & --- & & \textbf{the invariance construction} \\
+\midrule
+\cite{zhu2025hyperconnections} & 0.15--7\,B & decoder-only & AR & & the residual topology \\
+\cite{xie2025mhc} & 3--27\,B \textbf{MoE} & decoder-only & AR & & \emph{nothing measured} --- no dense arm, no small arm \\
+\cite{xiao2025muddformer} & 405\,M--2.8\,B & decoder-only & AR & & the residual topology, nearest scale \\
+\cite{pagliardini2024denseformer} & depth-scaled & decoder-only & AR & & \textbf{data efficiency on a fixed corpus} \\
+\bottomrule
+\end{tabular}
+\end{threeparttable}
+\end{table}
+
+Three readings of that table shape everything downstream. \textbf{Exactly one source matches on
+scale, architecture and objective at once} --- and it is the flat one. \textbf{Exactly two match on
+the objective} --- both masked-diffusion, both recent preprints, both single-seed, and both about
+recursion, which is why \cref{sec:gen-g5} is the generation with the strongest \emph{specific}
+evidence and the weakest \emph{general} evidence. And the sources most often quoted for depth
+(\cite{liu2024mobilellm,levine2020depthwidth}) match on scale alone: decoder-only, autoregressive,
+single-pass. That is not a reason to discard them; it is the reason each card below states the
+transfer step explicitly instead of quoting a headline.
+
+\subsection{Depth versus width at fixed parameters}\label{sec:gen-lit-depth}
+
+The most-cited result in this lane is \textcite{liu2024mobilellm}'s Table~11, an iso-parameter
+sweep at \emph{exactly} the two sizes SCMD straddles:
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{$\sim$134\,M} & \multicolumn{2}{c}{$\sim$380\,M} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& layers\,/\,$d$ & avg. & layers\,/\,$d$ & avg. \\
+\midrule
+shallow-wide & 4\,/\,1280 & 43.3 & 5\,/\,2048 & 47.1 \\
+\emph{nearest to SCMD} & \textbf{12\,/\,768} & \textbf{43.9} & 15\,/\,1280 & 48.7 \\
+optimum & 24--30\,/\,576--512 & \textbf{44.8} & 32\,/\,896 & \textbf{49.8} \\
+past the optimum & 62\,/\,384 & 44.7 & 66\,/\,640 & 49.5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code{main-150M} is $d = 768$ with $6 + 8 = 14$ layers; the nearest row is 12\,/\,768 at 43.9, which
+is \textbf{0.9 points below} the optimum at the same parameter count, and the curve is
+monotone-improving to 24--30 layers and then flat. The gap is \emph{larger} at 380\,M (1.1 points
+from the nearest row), so on this evidence the depth dividend grows with scale across SCMD's range.
+The paper's own summary --- \emph{``the optimal depth is found to be near 30 layers for sub-billion
+scale models''} --- is stated for decoder-only AR models. \textcite{levine2020depthwidth} fits 23
+layers at 125\,M independently and is the only source reporting the \emph{too-deep} failure at small
+width. \textcite{warner2024modernbert} spends 149\,M at $d = 768$ on \textbf{22 layers} with a
+$1.5{\times}d$ GeGLU FFN, in a bidirectional encoder, with ablations run at 8--20\,B tokens ---
+within a factor of $\sim$6 of SCMD's $3.16$\,B total token presentations rather than the 1\,T most
+of this literature assumes. \textcite{turc2019wellread} reproduces the ordering in bidirectional
+masked LMs from 4.4\,M to 110\,M, which is the only source that reaches \code{pilot-40M}'s size in
+SCMD's own family.
+
+\textbf{Against all of them stands \textcite{narang2021modifications}}, and it is not a footnote: it
+is the only study matching architecture \emph{and} objective \emph{and} scale, it runs five seeds,
+and depth $6 \to 24$ moves 0.026 nats non-monotonically --- less than a single activation change
+moves in the same table. \textcite{geiping2023cramming} finds ``shape buys nothing'' too, but its
+mechanism is explicable and does not transfer: under a one-GPU-day wall-clock cap a slower model
+sees fewer tokens, which does not bind a fixed corpus revisited 100 times.
+
+\textbf{The correction that is specific to SCMD, and that none of the above supplies.} Depth's usual
+defence is sequential computation --- and a masked-diffusion decoder already performs iterative
+computation across its 32--64 denoising steps, which is exactly the substitution
+\textcite{kasai2021deepshallow} measures. Running the same deep-encoder/shallow-decoder manipulation
+under autoregressive decoding and under parallel iterative refinement, \textbf{the sign flips}: free
+for AR, $-0.60$ BLEU for the parallel arm, with the mechanism stated (a parallel decoder must
+\emph{compute} target order rather than receive it). SCMD's diffusion arm is the second regime and
+its matched AR baseline is the first, so \emph{the depth question does not transfer between R4's two
+arms even though the arms are one flag apart}. That is the single most important sentence in this
+review for \cref{sec:gen-g4}.
+
+\subsection{Buying depth without parameters}\label{sec:gen-lit-share}
+
+\textcite{takase2021sharing}'s Table~1 is the most SCMD-shaped table in the library: WMT16 En-De,
+three seeds, encoder-decoders at exactly the two budgets SCMD is choosing between.
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lccrc@{}}
+\toprule
+method & block $M$ & depth $N$ & params & avg. BLEU \\
+\midrule
+Vanilla & 6 & 6 & 61\,M & 26.48 \\
+Universal (share-everything) & 1 & 6 & 63\,M & 26.90 \\
+\textbf{\textsc{cycle (rev)}} & \textbf{6} & \textbf{18} & \textbf{61\,M} & \textbf{27.31} \\
+Vanilla (deep) & 18 & 18 & 149\,M & 26.94 \\
+Vanilla (big) & 6 & 6 & 210\,M & 26.81 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A 61\,M encoder-decoder cycling six layers' parameters over eighteen layers scores \emph{above} a
+genuinely-18-deep 149\,M model and above a 210\,M wide one, at comparable throughput to both.
+\textbf{Depth bought with repetition outperformed depth bought with parameters, at exactly SCMD's
+two sizes.} The paper is equally clear about what does \emph{not} work: sharing one layer with all
+layers (Universal Transformer's scheme) ``damages computational time or the quality of output
+sequences'', and stacking more layers on top of it does not help.
+\textcite{reid2021subformer} re-runs ALBERT's five sharing strategies in a \emph{generative}
+encoder-decoder and finds naive all-sharing costs 13.4 of 27.7 BLEU while leaving the first and last
+layer unshared recovers all of it --- so the sandwich, not the loop, is the safe default.
+\textcite{lan2020albert} adds the decomposition: sharing \emph{attention} parameters beats sharing
+nothing, sharing FFN parameters does not.
+
+Two masked-diffusion papers then ask the question inside SCMD's own objective, which nothing above
+does. \textcite{carballo2026recursivemdm} states SCMD's own open question in its introduction ---
+\emph{``It is unclear whether looping should help in this setting since MDMs already perform
+iterative computation across denoising steps''} --- and answers it: a 6-layer model looped 5 times
+(10.6\,M) matches a 30-layer single-pass model (53.1\,M) on Sudoku at the same step count and beats
+it in low-step regimes, and \emph{recursion partially substitutes for denoising steps} (95\% valid
+puzzles in 15 forward passes against 40 for the single-pass comparator, 2.7$\times$).
+\textcite{lee2026loopmdm} finds the same in a language MDM at $d = 512$ / 8 heads / 14 layers ---
+\code{pilot-40M}'s geometry almost exactly --- with three qualifications that are design constraints
+rather than caveats: \textbf{loop position is highly consequential} (early-middle layers, not near
+the input or output), \textbf{looping more than six layers underperforms the baseline} at the same
+compute, and the gain is \emph{$+8.5$ points over a same-size baseline, matching its final accuracy
+at 43\% of the training FLOPs}, while beating a 21-layer baseline at comparable per-step FLOPs.
+
+\subsection{The sublayer: activation, normalisation, initialisation}\label{sec:gen-lit-sublayer}
+
+\textcite{shazeer2020glu} is the relevant activation measurement because it is run on a $12{+}12$
+encoder-decoder under a \emph{denoising} objective, parameter- and FLOP-matched: GELU 1.983 against
+GEGLU 1.942, with an inter-run standard deviation of 0.005.
+\textcite{narang2021modifications} reproduces it, and \textcite{liu2024mobilellm} sees 42.6 $\to$
+43.9 at 125\,M. \textcite{warner2024modernbert} adopts GeGLU and reports ``close to no difference''
+between GeGLU and SwiGLU. The dissents are real: \textcite{geiping2023cramming} finds GLU
+compensation worthless under its budget, and \textcite{zhao2026stilltransfer} puts GeGLU
+\emph{inside} its measured noise floor at 1.2\,B on downstream metrics. \textcite{so2021primer}
+offers squared ReLU as a \emph{parameter-free} substitute for the gate, validated from 20\,M up ---
+and carries the warning most relevant to this whole review, that decoder-only AR architecture
+results do not transfer to encoder-decoder masked LMs.
+
+Normalisation is a settled wash on the LayerNorm-versus-RMSNorm axis (\cref{sec:gaps-confirms}) and
+an open question on placement. \textcite{walsh2025olmo2} is the one source that ablates placement
+\emph{and} QK-norm together and reports that \textbf{neither works alone};
+\textcite{kim2025perilin} measures Peri-LN at five seeds per cell but at 400\,M--3.2\,B on
+decoder-only AR; \textcite{rybakov2024stability} is the only head-to-head of seven logit-control
+mechanisms under one recipe. Initialisation is worse than open: \textcite{wang2022deepnet},
+\textcite{wang2022magneto} and \textcite{huang2020tfixup} each derive \emph{separate encoder and
+decoder} constants for an encoder-decoder, and \textbf{the three derivations disagree with each
+other}. Meanwhile \textcite{walsh2025olmo2} abandons depth-scaled init entirely for a flat
+$N(0, 0.02)$. SCMD's one \emph{known} init defect is not on this axis at all: the bilinear pointer
+scorer's logits are $\sim$50$\times$ the vocab head's at step 0 at every width
+(\hyperref[find:f11]{F-11}; \cite{stollenwerk2026oec}).
+
+\subsection{Attention topology and the price of the memory}\label{sec:gen-lit-attn}
+
+\textcite{dejong2023fido} is the closest architectural match in the library to SCMD's actual shape
+--- a $K$-item encoder feeding a cross-attending decoder --- and it supplies both the FLOP
+decomposition of \cref{tab:flopsplit} and the largest single cut in this part: layer-sparse
+cross-attention costs $\approx 0.2$ EM on average (NQ 48.2$\to$47.9, TriviaQA 67.3$\to$67.4, WebQ
+46.8$\to$46.3) while cutting decoder time from 5.4 to 2.0\,ms, with the boundary stated ---
+\emph{``layer-sparsity over a factor of 6 incurs greater performance penalties''}.
+\textcite{xiao2019sharedattention} sweeps cross-attention frequency independently of self-attention
+and finds recomputing it only every 3rd decoder layer is $+0.06$ BLEU at $+38.8\%$ throughput.
+Against both, \textcite{michel2019heads} is the source that prices self-attention and
+\emph{cross}-attention heads separately and finds them not interchangeable: pruning $>$60\% of
+encoder-decoder cross-attention heads is catastrophic where self-attention layers survive at 20\%.
+So the safe reading is \emph{fewer cross-attention layers, not thinner cross-attention} ---
+which also disposes of GQA here \parencite{ainslie2023gqa}, since SCMD's decoder is compute-bound
+rather than bandwidth-bound (\cref{sec:gen-flops}).
+
+On padding, \textcite{krell2022packing} measures the regime SCMD is in --- up to 50\% of tokens
+padding on Wikipedia-512, against SCMD's measured 56.9\% --- and prices the machinery exactly:
+packing to $\approx$2.0 sequences per slot with a block-diagonal mask realises 1.913$\times$, with
+the mask plus per-item loss unpacking costing a \textbf{stable overhead of 4.3\%} across packing
+depths 2, 3, 4 and 8. That fixed 4.3\% is the number to carry, and it is independently reproduced at
+4.0\% at 1.3\,B in a different framework.
+
+\subsection{Embeddings, vocabulary, and positions}\label{sec:gen-lit-emb}
+
+\textcite{chung2021rethinking} is the source both Cramming and ModernBERT cite: naive untying is
+$+0.4$ average and the real lever is decoupling the \emph{shapes}, which SCMD's tie forbids.
+\textcite{batley2026leviathan} adds the controlled, scale-resolved measurement with a fully untied
+arm. \textcite{tao2024scalingvocab} fits the embedding-versus-body split from 33\,M to 3\,B and adds
+the finding that matters most here: in its \emph{data-constrained} arm the empirical vocabulary
+optimum moves \textbf{16K $\to$ 10K}, as a mechanism to prevent over-fitting --- which is SCMD's
+regime, and which points the opposite way from the usual ``larger models deserve larger
+vocabularies'' headline. On positions, the learned absolute table is the worst of six encodings on a
+permutation-invariant task \parencite{ruoss2023randomized} and the worst-converging option at 125\,M
+\parencite{haviv2022nopos}, with TUPE reporting a 3.3$\times$ pretraining-step reduction at BERT
+scale \parencite{ke2021tupe}; the counterweights are recorded at \cnum{C-13} and the proposal stays
+optional-tier as \hyperref[find:f12]{F-12}.
+
+\subsection{What this review could not settle}\label{sec:gen-lit-open}
+
+Four questions have no source in the library that reaches them, and every one of them is a place
+where \cref{sec:gen-promotion}'s ``measure it on the smoke tier'' is the only available answer.
+\textbf{(i)} Nothing measures depth, sharing or activation choice under a masked-diffusion objective
+\emph{on a pointer-augmented output space}; the softmax bottleneck argument
+\parencite{chang2023pointer} suggests the pointer branch could interact with width specifically, and
+nobody has looked. \textbf{(ii)} Nothing measures any of this on a corpus revisited 100 times ---
+the repetition literature is about data, not shape, and \textcite{fan2020layerdrop} is the only
+source that treats \emph{depth as a regulariser} (a 12-encoder/6-decoder model reaching 30.2 BLEU
+where the unregularised version \emph{diverges}, with overfitting on a small corpus as its stated
+motivation). \textbf{(iii)} The two masked-diffusion recursion papers are single-seed preprints on
+synthetic constraint tasks and short-form language; neither is peer-reviewed and neither runs a
+verifier. \textbf{(iv)} No source at all measures an architecture change on a \emph{formally
+verified} downstream metric, which is what R4 reads --- the closest is
+\textcite{zhao2026stilltransfer}'s insistence that a downstream metric with a measured noise floor
+is the only honest gate, which SCMD already follows and which is precisely why the null of
+\cref{sec:gen-null} is so hard to beat.

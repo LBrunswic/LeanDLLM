@@ -183,40 +183,54 @@ unsolvable-by-construction. \gategate{S17} responds by \emph{disaggregating} rat
 (R7's actual fix) changes \code{corpus\_id} and voids every figure measured against
 \code{corpus\_v2}.
 
-\paragraph{6.60\% of gold proofs cite a premise their own \textsc{base} does not contain
-(\gapid{GAP-RUNS-008}).}
-\meas{\num{12997}} of the \num{196929} parsed blocks, corpus-wide, and it is the corpus rather than
-one eval draw: the draw's 4.50\% is 1.1\,sd below the corpus rate at $n = 200$. The figure is a
-\emph{lower} bound, because the pass calls the cheap verifier's stage~1, which defers what it cannot
-justify. Stratified, the two strata say opposite things --- \meas{17.18\%} on zero-gold rows against
-\meas{1.83\%} on has-gold rows, a 9.4$\times$ ratio with 81\% of the whole defect inside the previous
-paragraph's stratum. \textbf{So on rows that do present their premises the extraction is 98.2\%
-sufficient}, and that is the number C1's regime actually runs at. Three mechanisms are separable
-over \num{28002} citations of \num{13855} distinct names (54.7\% of affected rows miss exactly one),
-and they have different owners and different costs:
+\paragraph{6.60\% of gold proofs cite a premise their own \textsc{base} does not contain, and four
+fifths of that is one join defect (\gapid{GAP-RUNS-008}, \gapid{GAP-RUNS-009}).}
+\meas{\num{12997}} of the \num{196929} parsed blocks, corpus-wide --- the corpus rather than one
+eval draw, since the draw's 4.50\% is 1.1\,sd below the corpus rate at $n = 200$, and a lower bound,
+since the cheap verifier's stage~1 defers what it cannot justify. Stratified, the two strata say
+opposite things: \meas{17.18\%} on zero-gold rows against \meas{1.83\%} on has-gold rows, a
+9.4$\times$ ratio with 81\% of the defect inside the previous paragraph's stratum.
 
-\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
-\item \textbf{\meas{27.6\%} of the citations are not theorems at all} --- \code{Set},
-  \code{IsIso}, \code{asIso}, \code{Iso.refl}, \code{forget2}. \code{NameUniverse.theorems} exists
-  precisely to separate type vocabulary from facts; S3's dependency extraction applies that filter
-  and stage-1 admissibility does not. This is \textbf{the extractor and the verifier disagreeing},
-  a harness defect that must not be reported as corpus insufficiency. It is a rule alignment, it
-  changes no corpus byte, and it is the one of the three worth doing before R4
-  (\hyperref[find:f16]{F-16}).
-\item The largest theorem class is the \textbf{category axioms} --- \code{Category.assoc} 310,
-  \code{comp\_id} 224, \code{id\_comp} 162 --- which fire through \code{simp} in almost every
-  category-theory proof. This is R7 end to end and its fix is the \code{usedConstants}
-  re-extraction, i.e.\ a new \code{corpus\_id}: \emph{not} before R4.
-\item \code{symm} 71 and \code{trans} 50 are a known leak --- the cheap verifier's own tactic-head
-  deferral not reaching every position. Small, and a lexer-position rule.
-\end{enumerate}
+\textbf{An adversarial re-audit on 2026-08-07 found the dominant mechanism, and it is not a property
+of mathlib.} \meas{\num{14025}} of those parsed blocks have \emph{no dependency record at all} ---
+\meas{\num{14024}} of them \code{instance}-keyword declarations --- because two passes disagree about
+what the population is: \code{iter\_blocks} selects on the elaborator's \code{ConstantInfo.isThm},
+which is true for an \code{instance} of a Prop-valued class, while \code{deps\_v3} was written over
+the \emph{source keyword} (\code{theorem}/\code{lemma}). \code{build.py} then emits each of them as a
+row with $\textsc{base} = \emptyset$ whose gold proof still cites real premises. Three consequences,
+all measured:
 
-\textbf{What does not follow is that the corpus should be altered now.} The rate applies to both R4
-arms identically, so it does not bias the comparison; what it does is \emph{compress} the signal the
-gate is trying to resolve, which is exactly why mechanism (1) --- free, and worth $\sim$27.6\% of
-the citations --- should land before \gategate{S17}'s pass@1 is read as a result rather than after.
-Re-derive with \code{tools/measure/missing\_gold.py -{}-all} (CPU, $\sim$50\,s, runs beside a live
-training run); the committed record is \code{tests/fixtures/missing\_gold.json}.
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{The 25.8\%\,$\leftrightarrow$\,31.50\% zero-gold discrepancy closes exactly}:
+  \num{47205} genuinely-empty dependency sets $+$ \num{14025} no-record blocks $=$ \num{61230}, less
+  the 484 the build drops $=$ \meas{\num{60746}}, which is the shard figure of the paragraph above.
+  \meas{\num{13926}} of \code{corpus\_v2}'s rows --- \meas{7.22\%} --- are baked-in
+  \code{instance} rows with zero gold slots for this reason and no other.
+\item \textbf{Most of the missing gold is this defect}: \meas{9946} of the \num{12997} rows
+  (\meas{76.5\%}) and \meas{\num{22746}} of the \num{28367} citations (\meas{80.2\%}). Over the
+  population S3 actually extracted, the missing-gold rate is \meas{1.67\%}, not 6.60\%.
+\item \textbf{The builder has been counting it since S8b} --- \code{SUMMARY.json}'s
+  \code{detail.build.n\_no\_deps} $=$ \num{60746}, written at build time and read by no report. The
+  number was on disk for the whole interval in which the discrepancy looked like a mystery.
+\end{itemize}
+
+\textbf{A withdrawn recommendation, kept visible because the retraction is the useful part.} An
+earlier reading of this gap attributed \meas{27.6\%} of the missing citations to a rule mismatch ---
+S3's dependency extraction applies \code{NameUniverse.theorems} where stage-1 admissibility does not
+--- and proposed aligning the two as a free repair before R4. \textbf{That is withdrawn and the
+alignment must not be taken.} Three things were then measured against it: a stage-1-only change is a
+\emph{no-op on every eval verdict}, because \code{verify()} re-derives the same set inclusion from
+the infotree at stage~2; applying the filter at stage~2 instead widens the ambient theory $A$ by
+\meas{\num{88421}} non-theorem constants, permanently, on both arms; and it would repair 19.0\% of
+the affected rows while \textbf{breaking R1's own floor} --- \meas{7123} \code{deps\_removed\_floor}
+rows flip inadmissible\,$\to$\,admissible and the floor falls \meas{0.9076 $\to$ 0.8551}, pushing
+\gategate{S17}'s condition~1 toward failing while lifting the headline. \emph{Nothing cheap lifts
+the pass@1 ceiling before S17 reads it}, and the honest instruments are the ones already
+pre-registered: the harness-ceiling disclosure and \code{pass1\_stratify\_by\_gold\_count}, which
+\gapid{GAP-RUNS-009} proposes extending with a \code{no\_deps\_record} sub-stratum
+(\hyperref[find:f16]{F-16}). The remaining mechanisms are unchanged and all post-R4: the category
+axioms are R7 and need \code{usedConstants} re-extraction, which changes \code{corpus\_id}; the
+tactic-head and bare-root classes are small lexer rules in \code{verify.py}.
 
 \subsection{Two red rows, deferred deliberately}\label{sec:corpus-open}
 

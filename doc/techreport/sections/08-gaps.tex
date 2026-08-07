@@ -47,9 +47,15 @@ re-deriving them at P4 would be wasted work:
 
 \subsection{R4 comparison validity}\label{sec:gaps-r4}
 
-The four findings here outrank everything else in this report: they concern whether the kill
-gate measures the architecture or an artifact. All four fixes are pre-registrable now because
-S16/S17 have not run.
+The findings here outrank everything else in this report: they concern whether the kill
+gate measures the architecture or an artifact. \textbf{This subsection was written when S16 and S17
+had not run, and that has changed} --- S16 is committed RED, S17's diffusion arm is complete and its
+AR arm is running (\cref{sec:conv-what}). F-1, F-2 and F-4 are amendments to a pre-registration that
+is now partly spent: what they propose can still be pre-registered for the \emph{next} pair or for
+P9, and cannot be applied to the arms in flight without destroying the comparison. F-3's cheapest
+half landed before the arms started. F-16 is the only one here whose window is still open, because it
+adds a stratum to a disaggregation rather than changing a run --- and its own first draft was a
+repair, which the project then measured as harmful.
 
 \phantomsection\label{find:f1}
 \paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide
@@ -152,28 +158,53 @@ S16/S17 names verified pass@1 on a held-out dev slice as its criterion; NELBO cu
 (they are R8's detector) but may not decide anything. One sentence in the gate; zero cost.
 
 \phantomsection\label{find:f16}
-\paragraph{F-16 --- The gate's own ceiling is depressed by a rule mismatch inside the harness, and
-the cheapest third of it is free to fix.}
-\emph{New in this revision; measured, not inferred.} Two corpus properties bound every pass@1 this
-project can report (\cref{sec:corpus-gold}). \meas{31.50\%} of \code{corpus\_v2} carries zero gold
-slots, so a third of the eval draw does not pose C1's question at all; and \meas{6.60\%} of gold
-proofs cite a premise their own \textsc{base} does not contain, of which \meas{17.18\%} falls in the
-zero-gold stratum against \meas{1.83\%} in the has-gold one. Both effects are \emph{symmetric across
-the R4 arms}, so neither biases the comparison --- what they do is compress the signal the gate is
-trying to resolve, which matters precisely because \hyperref[find:f3]{F-3} has already established
-that the gate's minimum detectable effect (\derived{3.42}--\derived{4.83}\,pp) sits above its own
-2\,pp floor. Compressing a signal that is already near the resolution limit is how a real effect
-becomes \code{inconclusive}. Of the three separable mechanisms, one is not a corpus fact at all:
-\meas{27.6\%} of the missing citations are \emph{not theorems} (\code{Set}, \code{IsIso},
-\code{asIso}), and they are missing because S3's dependency extraction applies
-\code{NameUniverse.theorems} and stage-1 admissibility does not --- the extractor and the verifier
-disagreeing. \textbf{Proposal} (repair before \gategate{S17}'s pass@1 is read, not a
-pre-registration change): align stage-1 admissibility's premise filter with S3's. It lifts the
-ceiling on both arms equally, changes no corpus byte and no \code{corpus\_id}, and is a rule
-alignment rather than a re-extraction. Do \emph{not} attempt the second mechanism (the category
-axioms, R7's \code{usedConstants} re-extraction) before R4: it changes \code{corpus\_id} and voids
-every figure measured against \code{corpus\_v2}. The stratified reporting \gategate{S17} already
-pre-registers is the complementary half and is orthogonal to this one.
+\paragraph{F-16 --- The gate's own ceiling is depressed by a join defect that predates every run,
+and \emph{nothing cheap lifts it} before S17 reads.}
+\emph{New in this revision, and the only finding here whose first draft was refuted by the
+project's own adversarial pass --- which is why it is stated as the retraction rather than as the
+proposal.} Two corpus properties bound every pass@1 this project can report
+(\cref{sec:corpus-gold}): \meas{31.50\%} of \code{corpus\_v2} carries zero gold slots, and
+\meas{6.60\%} of gold proofs cite a premise their own \textsc{base} does not contain. Both effects
+are \emph{symmetric across the R4 arms}, so neither biases the comparison --- what they do is
+compress the signal, which matters because \hyperref[find:f3]{F-3} has already put the gate's
+minimum detectable effect (\derived{3.42}--\derived{4.83}\,pp) above its own 2\,pp floor.
+
+\textbf{The mechanism is a population-predicate mismatch, not mathlib} (\gapid{GAP-RUNS-009}).
+\meas{\num{14025}} parsed blocks --- \meas{\num{14024}} of them \code{instance} declarations ---
+have no dependency record at all, because one pass selects on the elaborator's \code{isThm} and the
+other was written over the source keyword; the builder emits each as $\textsc{base} = \emptyset$
+with a gold proof that still cites real premises. It accounts for \meas{76.5\%} of the missing-gold
+rows and \meas{80.2\%} of the citations, and closes the 25.8\%\,$\leftrightarrow$\,31.50\%
+zero-gold discrepancy exactly. Over the population S3 actually extracted, the missing-gold rate is
+\meas{1.67\%}.
+
+\textbf{The retraction.} This finding's first form proposed aligning stage-1 admissibility's premise
+filter with S3's, as a free repair worth $\sim$27.6\% of the citations, to be taken before pass@1
+was read. \emph{Do not take it.} Measured against it: a stage-1-only change is a \textbf{no-op on
+every eval verdict}, since \code{verify()} re-derives the same set inclusion at stage~2; applying
+the filter at stage~2 instead widens the ambient theory $A$ by \meas{\num{88421}} non-theorem
+constants on both arms, permanently; and it repairs 19.0\% of affected rows while
+\textbf{breaking R1's floor} --- \meas{7123} \code{deps\_removed\_floor} rows flip
+inadmissible\,$\to$\,admissible and the floor falls \meas{0.9076 $\to$ 0.8551}, which pushes
+\gategate{S17}'s condition~1 toward failing while lifting the headline it was supposed to help. The
+general lesson is worth more than the specific repair: \emph{a change that lifts a ceiling on both
+arms is not automatically safe, because R4's condition~1 is a floor and the two move in opposite
+directions.}
+
+\textbf{Proposal} (pre-registration, before the pair's numbers are read --- \emph{not} a repair):
+extend \gategate{S17}'s already-pinned \code{pass1\_stratify\_by\_gold\_count} with a
+\code{no\_deps\_record} sub-stratum, so the \meas{\num{13926}} baked-in \code{instance} rows
+(\meas{7.22\%} of the corpus) are readable separately from rows that are genuinely premise-free. It
+changes no artifact, no threshold and no \code{corpus\_id}; it is the third application of
+\gapid{GAP-RUNS-006}'s own rule, and like that one it must be pinned \emph{before} the headline is
+read, with the visibility caveat on the record. The three real repairs are all post-R4 and the card
+should not pretend otherwise: restricting the block iterator to its own documented contract, or
+extending dependency extraction to the \code{isThm} population, both change \code{corpus\_id} and
+void every figure measured against \code{corpus\_v2}; the category-axiom class is R7 and needs
+\code{usedConstants} re-extraction. What can be done cheaply is to \emph{read} the number the
+builder has been writing since S8b --- \code{SUMMARY.json}'s \code{detail.build.n\_no\_deps} $=$
+\num{60746}, consumed by no report for the entire interval in which the discrepancy looked like a
+mystery.
 
 \subsection{Optimizer internal consistency}\label{sec:gaps-optim}
 
@@ -378,7 +409,7 @@ training-compute saving \parencite{izacard2021fid} if F-3's seed budget makes wa
 \phantomsection\label{find:f19}
 \paragraph{F-19 --- The architecture is generation 1 of a series, and the series needs an entry
 criterion rather than a ranking.}
-\emph{New in this revision.} \Cref{sec:arch-generations} lays out the generation-2 surface the
+\emph{New in this revision.} \Cref{sec:gen-roadmap} and \cref{tab:gen2} lay out the generation-2 surface the
 library actually measures at $\le$250\,M --- shape at iso-parameters, weight reuse, sublayer
 substitution, attention topology --- and this finding is what follows from it as a
 \emph{procedure}. Three constraints make ``adopt the best one'' inadmissible as stated.

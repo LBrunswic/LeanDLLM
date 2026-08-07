@@ -40,7 +40,7 @@ proposal; all decisions remain the maintainer's.
 Three 20-epoch smoke arms and the pilot's 100-epoch diffusion arm have executed on \code{node1}:
 \cref{sec:conv} reports what they converged to and how accurately the decoder samples --- including
 a padding pathology that belongs to the corpus rather than to the weights, and a hardware fault at
-32.58\,h whose only precursor was that there was none. \Cref{sec:arch-generations} restates the
+32.58\,h whose only precursor was that there was none. Part~IV restates the
 architecture as \emph{generation~1} of a series, with the generation-2 candidates the library
 measures at this scale and the constraint that none may land between R4's two arms.
 \end{abstract}
@@ -51,14 +51,31 @@ measures at this scale and the constraint that none may land between R4's two ar
 \tableofcontents
 
 \input{sections/01-intro}
+
+\part{The system as built}
 \input{sections/02-corpus}
 \input{sections/03-architecture}
 \input{sections/04-objective}
 \input{sections/05-training}
+
+\part{What the runs show}
 \input{sections/06-convergence}
 \input{sections/07-evaluation}
+
+\part{Review against the literature}
 \input{sections/08-gaps}
 \input{sections/09-recommendations}
+
+\part{The architecture roadmap}
+\input{sections/10-roadmap-arch}
+\input{sections/11-arch-lit}
+\input{sections/12-g1}
+\input{sections/13-g2}
+\input{sections/14-g3}
+\input{sections/15-g4}
+\input{sections/16-g5}
+\input{sections/17-g6}
+\input{sections/18-g7}
 
 \appendix
 \input{sections/A-provenance}

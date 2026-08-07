@@ -1,0 +1,105 @@
+\section{G1 --- the baseline, and what it commits us to}\label{sec:gen-g1}
+
+\Cref{fig:g1} is the shipped architecture drawn once, in the vocabulary every later diagram reuses.
+Nothing in it is new --- \cref{sec:arch} is its prose --- but drawing it is what makes the six
+deltas that follow readable as deltas rather than as six separate designs.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+% ── inputs ────────────────────────────────────────────────────────────────────
+\node[memo, minimum width=1.75cm] (tgt) at (0,2.30) {\textsc{target} $L_t{=}128$};
+\node[memo, minimum width=1.75cm] (b1)  at (0,1.55) {$\beta_1$ \quad $L_p{=}80$};
+\node[ann] at (0,1.13) {$\vdots$};
+\node[memo, minimum width=1.75cm] (bk)  at (0,0.72) {$\beta_{64}$};
+\node[ann, below=1pt of bk, align=center] {$K{=}64$ slots,\\ order-free};
+% ── encoder ───────────────────────────────────────────────────────────────────
+\node[blk, minimum height=1.95cm, minimum width=1.85cm, align=center] (enc) at (3.05,1.5)
+  {shared encoder\\$L_{\mathrm{enc}}$ layers\\[1pt]\scriptsize pre-LN, $4d$ GELU};
+\draw[fl] (tgt.east) -- (enc.west);
+\draw[fl] (b1.east)  -- (enc.west);
+\draw[fl] (bk.east)  -- (enc.west);
+\node[ann, above=1pt of enc, align=center] {$(B,K,L_p) \to (B{\cdot}K, L_p)$ fold\\ --- no premise sees another};
+% ── memory ────────────────────────────────────────────────────────────────────
+\node[memo, minimum height=1.95cm, minimum width=1.15cm, align=center] (mem) at (5.35,1.5)
+  {memory\\$n_s$\\$=\num{5248}$\\[1pt]\scriptsize 56.9\% \code{<pad>}};
+\draw[fl] (enc.east) -- (mem.west);
+% ── decoder ───────────────────────────────────────────────────────────────────
+\node[blk, minimum width=2.05cm] (dself) at (8.35,2.42) {self-attention (bidirectional)};
+\node[blk, minimum width=2.05cm] (dx)    at (8.35,1.72) {cross-attention};
+\node[blk, minimum width=2.05cm] (dffn)  at (8.35,1.02) {MLP $4d$ GELU};
+\draw[draw=black!35, dashed, rounded corners=2pt] (7.14,0.66) rectangle (9.56,2.78);
+\node[ann, align=center] at (8.35,0.36) {$\times\, L_{\mathrm{dec}}$};
+\draw[fl] (mem.east) to[out=0,in=180] (dx.west);
+\node[memo, minimum width=1.55cm] (yt) at (8.35,3.36) {$y_t$ --- masked proof, $L_y{=}384$};
+\draw[fl] (yt.south) -- (dself.north);
+% ── heads ─────────────────────────────────────────────────────────────────────
+\node[blk, text width=1.62cm, align=center] (hv) at (11.70,2.02) {vocab head $V$\\[1pt]\scriptsize tied to embedding};
+\node[blk, text width=1.62cm, align=center] (hp) at (11.70,1.10) {pointer head $K$\\[1pt]\scriptsize bilinear, separate};
+\draw[fl] (dffn.east) to[out=0,in=180] (hv.west);
+\draw[fl] (dffn.east) to[out=0,in=180] (hp.west);
+\draw[draw=black!45, rounded corners=2pt] (10.66,0.62) rectangle (12.74,2.50);
+\node[ann, align=center] at (11.70,0.30) {one softmax over $[\,V ; K\,]$};
+% the pointer head scores against the memory itself, so the memory reaches it directly; routed
+% BELOW the decoder rather than over it, or the arrow crosses three blocks it has nothing to do with
+\draw[fl] (mem.south) to[out=-90,in=180] (10.30,0.02) to[out=0,in=-90] (hp.south);
+\node[ann, anchor=west] at (5.90,-0.10) {pooled per-premise state};
+\end{tikzpicture}
+\caption{G1 as shipped. Grey blocks are parameterised, blue are tensors. The pointer head reads the
+memory directly (bilinear against a pooled per-premise state), which is why it appears twice.}
+\label{fig:g1}
+\end{figure}
+
+\subsection{What G1 is, precisely}
+
+Two tiers instantiate one pattern and \code{ScmdConfig} varies nothing but $d$, head count and the
+two layer counts (\cref{tab:tiers}). Common to both: head dimension 64; MLP $4{\times}d$ with GELU;
+pre-norm LayerNorm; learned absolute positional embeddings in \emph{separate} encoder and decoder
+tables with no cross-premise positions; the vocab head tied to the token embedding and the pointer
+head separate; dropout 0.0 encoder / 0.1 decoder; and, since 2026-08-04, \code{torch.compile} plus a
+FlexAttention \code{BlockMask} on the decoder cross-attention, both on in the two run configs.
+
+\subsection{What it commits us to, and for how long}
+
+G1 is not merely ``the current design''. It is the design \textbf{R4 is measuring}, which gives it a
+status none of its successors have and a freeze window with a definite end.
+
+\begin{gencard}{G1}{as built --- the baseline the kill gate reads}
+\cardrow{Changes} nothing; this card exists to state the baseline the other six are deltas from.
+
+\cardrow{Parameters} \meas{47.216\,M} pilot, \meas{145.353\,M} main, \meas{371.8\,M} stretch.
+
+\cardrow{Properties gated \emph{exactly}, and therefore expensive to disturb}
+permutation invariance under \textsc{base} reordering (\gategate{S9}: fp64 relative error
+\meas{2.5e-16} against a $10^{-12}$ bar, fp32 \meas{9.507e-06} against $10^{-5}$ --- note the fp32
+headroom is $4.93\mathrm{e}{-7}$, \emph{smaller} than the measured flex-vs-dense difference);
+bitwise resume across a process boundary (\gategate{S11}, \meas{exact}); the two SUBS invariants
+(no probability on \code{<mask>}; carry-over unmasking never revises); and
+\code{ar\_arm\_params\_match} $=$ \meas{True}.
+
+\begin{scaletable}
+pilot-40M & \meas{225.5}\,ms/step, \meas{20.289}\,GB (micro-32); \meas{115.8}\,ms, \meas{10.485}\,GB (micro-16, as launched) & measured on \code{node1} under the adopted stack, \cref{tab:repin} \\
+main-150M & \meas{162.0}\,ms/step, \meas{12.609}\,GB (micro-8) & the largest micro-batch that fits at $L_p{=}80$; \wrfind{WR-61} \\
+stretch-372M & \pend & never built; the row exists so the tier is not silently dropped from the series \\
+\end{scaletable}
+
+\cardrow{Freeze window} G1 is frozen on both R4 arms until \gategate{S17} reads. This is rule 2 of
+\cref{sec:gen-rules} and it is not negotiable while R4 is the gate.
+
+\cardrow{What would end the freeze} \gategate{S17} returning a verdict --- \emph{any} verdict.
+A pass releases G2 onward against the main run; a fail makes the roadmap the project's remaining
+question rather than an improvement programme, and \cref{sec:gen-g6} becomes the first thing to try
+rather than the sixth.
+\end{gencard}
+
+\subsection{The known defects G1 carries into the gate}
+
+Three are measured and none is repaired inside G1, which is worth stating plainly because a later
+generation will otherwise be credited with fixing them. The pointer head's init has a
+width-independent $50\times$ logit-scale defect, currently corrected empirically at run time rather
+than analytically at init (\hyperref[find:f11]{F-11}). \meas{56.9\%} of every encoder position is
+\code{<pad>} and \code{enc\_proj} is \meas{71.3\%} of forward FLOPs, so a majority of the training
+compute is spent on padding (\cref{sec:gen-g2}). And the decoder's output geometry is a
+384-position block in which \meas{98.77\%} of scored positions are \code{<pad>} with no
+\code{<eos>} anywhere in the corpus --- a corpus property rather than an architecture one
+(\cref{sec:conv-pad}), but one that any change to the decoder has to be read against.

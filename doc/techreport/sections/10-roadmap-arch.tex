@@ -1,0 +1,263 @@
+\section{The roadmap, and the rules that bound it}\label{sec:gen-roadmap}
+
+\Cref{sec:arch} describes one architecture. This part describes the \emph{series} it is the first
+member of --- seven generations, each a bundle of changes that can be measured, adopted or refused as
+a unit, ordered not by how much they promise but by \textbf{what each one puts at risk}. That
+ordering is the contribution of this part. A list of promising modifications is worth very little
+here: the library contains dozens, most of them measured on decoder-only autoregressive models at
+$\ge$1\,B on single-pass natural-language corpora, and SCMD is none of those. What is worth
+something is knowing, before spending a GPU-week, which of them can be adopted without invalidating
+a committed measurement, which need a re-run of something already green, and which cannot be
+adopted at all while R4 is the gate.
+
+\subsection{The generation ladder}\label{sec:gen-ladder}
+
+\begin{center}
+\begin{tikzpicture}[
+  gen/.style   ={draw, rounded corners=2pt, minimum width=1.74cm, minimum height=0.60cm,
+                 font=\footnotesize\bfseries, inner sep=1pt},
+  built/.style ={gen, fill=rmdone!14, draw=rmdone!75!black, text=rmdone!55!black},
+  cheap/.style ={gen, fill=derivblue!10, draw=derivblue!70, text=derivblue!75!black},
+  costly/.style={gen, fill=rmpart!14, draw=rmpart!80!black, text=rmpart!50!black},
+  risky/.style ={gen, fill=rmgate!10, draw=rmgate!85, text=rmgate},
+  gcap/.style   ={font=\tiny, text=black!58, inner sep=1pt, align=center},
+  hop/.style   ={-{Latex[length=1.3mm]}, draw=black!38, line width=0.5pt}
+]
+\node[built]  (g1) at (0,0)     {G1};
+\node[cheap]  (g2) at (2.00,0)  {G2};
+\node[cheap]  (g3) at (4.00,0)  {G3};
+\node[cheap]  (g4) at (6.00,0)  {G4};
+\node[costly] (g5) at (8.00,0)  {G5};
+\node[costly] (g6) at (10.00,0) {G6};
+\node[risky]  (g7) at (12.00,0) {G7};
+\foreach \a/\b in {g1/g2, g2/g3, g3/g4, g4/g5, g5/g6, g6/g7} {\draw[hop] (\a.east) -- (\b.west);}
+\node[gcap, below=1.6pt of g1] {as built\\\emph{R4 measures this}};
+\node[gcap, below=1.6pt of g2] {cost at fixed\\capacity};
+\node[gcap, below=1.6pt of g3] {sublayer\\substitution};
+\node[gcap, below=1.6pt of g4] {the residual\\topology};
+\node[gcap, below=1.6pt of g5] {shape at\\iso-parameters};
+\node[gcap, below=1.6pt of g6] {recursion /\\weight reuse};
+\node[gcap, below=1.6pt of g7] {the set\\encoder};
+\node[gcap, above=2.4pt of g1, text=rmdone!55!black] {frozen until S17 reads};
+\node[gcap, above=2.4pt of g4, text=derivblue!75!black] {last one arm-symmetric};
+\draw[decorate, decoration={brace, amplitude=3pt, raise=1pt}, draw=black!40]
+  (12.88,-1.00) -- (1.12,-1.00);
+\node[font=\tiny\itshape, text=black!55] at (6.00,-1.37)
+  {increasing risk to a property the project has already gated};
+\end{tikzpicture}
+\end{center}
+
+\vspace{-0.3em}
+{\footnotesize\noindent
+\textcolor{rmdone}{$\blacksquare$}\,shipped \enspace
+\textcolor{derivblue}{$\blacksquare$}\,no gated property at risk \enspace
+\textcolor{rmpart}{$\blacksquare$}\,re-runs something already green \enspace
+\textcolor{rmgate}{$\blacksquare$}\,changes a property that is gated \emph{exactly}.\par}
+
+\medskip
+
+\Cref{tab:gen2} is the whole surface on one page; \crefrange{sec:gen-g2}{sec:gen-g7} take one family
+each. Every candidate in it comes from Tier~G's existing entries --- \emph{check
+\code{references/INDEX.md} before adding a paper}, because a duplicate key is what
+\code{test\_refs\_library.py} refuses.
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\linewidth}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
+\caption{The generation-2 surface, restricted to what the library measures at or below
+$\sim$250\,M and, where possible, under a denoising or encoder-decoder objective. Families are lettered in the order they were surveyed and the bold tag gives the generation that
+carries each; the two orderings differ because the ladder is sorted by risk, not by topic. Ranking
+one is what \hyperref[find:f19]{F-19} declines to do without a
+measurement.}\label{tab:gen2}\\
+\toprule
+family & candidate & the measurement that makes it a candidate here \\
+\midrule
+\endfirsthead
+\multicolumn{3}{@{}l}{\emph{\dots continued}}\\
+\toprule
+family & candidate & the measurement that makes it a candidate here \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+A.\ shape at iso-parameters \hfill\textbf{(G5)}
+ & deeper encoder, narrower FFN & 22 layers at $d{=}768$/149\,M with a $1.5{\times}d$ GeGLU FFN --- \code{main-150M}'s budget exactly \parencite{warner2024modernbert}; 24--30 optimal at 125\,M \parencite{liu2024mobilellm}; 23 fitted at 125\,M with a measured \emph{too-deep} failure at small width \parencite{levine2020depthwidth} \\
+ & encoder/decoder rebalance & at constant total depth $6{-}6 \to 8{-}4$ is $+0.65$ BLEU and $11{-}1$ collapses by 1.59 \parencite{xu2021tradinglayers}; a 144\,M 25-encoder-layer model matches a 257\,M wide one \parencite{wang2019deeptransformer} \\
+ & drop the decoder FFN & cross-attention leads the decoder's representation trajectory; the whole decoder FFN costs 0.1--0.3 BLEU and 11--14\% of train \emph{and} inference time \parencite{yang2020sublayer} \\
+\midrule
+B.\ weight reuse (recursion) \hfill\textbf{(G6)}
+ & cross-layer sharing & a 61\,M encoder-decoder cycling a 6-layer block over 18 layers scores above a genuinely-18-deep 149\,M and above a 210\,M wide model at comparable throughput \parencite{takase2021sharing}; sandwich sharing gives 122\,M $=$ 210\,M unshared, where naive all-sharing costs 13.4 of 27.7 BLEU \parencite{reid2021subformer,lan2020albert} \\
+ & looped/recursive denoiser & \textbf{the only family with a masked-diffusion-native result}: 6 layers $\times$ 5 loops (10.6\,M) matches 30 layers single-pass (53.1\,M), and recursion partially substitutes for \emph{denoising steps} (15 forward passes $\approx$ 40) \parencite{carballo2026recursivemdm}; asked at $d{=}512$/8 heads/14 layers, \code{pilot-40M}'s own geometry \parencite{lee2026loopmdm} \\
+\midrule
+C.\ sublayer substitution \hfill\textbf{(G3)}
+ & GEGLU / squared ReLU & 1.983 $\to$ 1.942 param- and FLOP-matched on a 12$+$12 encoder-decoder under a \emph{denoising} objective, against inter-run std 0.005 \parencite{shazeer2020glu,portes2023mosaicbert}; squared ReLU is parameter-free \parencite{so2021primer} \\
+ & QK-norm, norm placement, enc/dec init & placement and QK-norm work only \emph{together} \parencite{walsh2025olmo2}; Peri-LN at five seeds per cell \parencite{kim2025perilin}; three published derivations of separate encoder/decoder init constants that disagree with each other \parencite{wang2022deepnet,wang2022magneto,huang2020tfixup} \\
+\midrule
+D.\ attention topology \hfill\textbf{(G2)}
+ & layer-sparse cross-attention (LSA-2) & $-$24\% forward and $-$\textbf{64\%} sampling FLOPs at exactly SCMD's shape \parencite{dejong2023fido}; recomputing cross-attention every 3rd decoder layer is $+0.06$ BLEU and $+38.8$\% throughput \parencite{xiao2019sharedattention} \\
+ & GQA on cross-attention; varlen packing & GQA studied in an encoder-decoder and applied to cross-attention specifically \parencite{ainslie2023gqa}, against the warning that \emph{cross}-attention heads are not prunable where self-attention heads are \parencite{michel2019heads}; packing is a measured $1.866\times$ on the project's own register \parencite{krell2022packing} \\
+\midrule
+E.\ residual topology \hfill\textbf{(G4)}
+ & hyper-connections / mHC & the residual stream widened from 1 to $n$ rows with learned mixing between blocks; mHC constrains each matrix to the Birkhoff polytope so the identity path composes across depth \parencite{zhu2025hyperconnections,xie2025mhc} --- \textbf{the only lane whose stated motivation is training \emph{stability}} \\
+ & dense multiway connections & \meas{0.23\%} of parameters and 0.4\% of computation for a measured $1.8$--$2.4\times$ compute-equivalence from 405\,M \parencite{xiao2025muddformer}; a 48-block DenseFormer performing like a 72-block Transformer, at \emph{negligible} memory overhead and with data efficiency on a fixed corpus as its headline \parencite{pagliardini2024denseformer} \\
+\end{longtable}
+\endgroup
+
+\noindent Two adjacent knobs are deliberately \emph{not} in \cref{tab:gen2}, because they are
+already open findings rather than generation questions: embedding untying
+\parencite{batley2026leviathan,chung2021rethinking} --- with the data-constrained vocabulary optimum
+moving 16K $\to$ 10K \parencite{tao2024scalingvocab} --- sits under \cref{tab:provenance}'s
+\emph{tying} row, and positional encoding is \hyperref[find:f12]{F-12}.
+
+\emph{A note on family~E's provenance, because it is the one lane this report did not inherit.} The
+generation framing was raised with two names attached, MobileLLM and \emph{mHC}. The first was
+already in Tier~G as \code{liu2024mobilellm}. The second was \textbf{not in the library at all} when
+this part was drafted, and rather than cite a paper it had not archived, the draft recorded the
+absence. It was then archived --- \code{xie2025mhc} with its origin \code{zhu2025hyperconnections}
+and the two cheaper members of the family, \code{pagliardini2024denseformer} and
+\code{xiao2025muddformer} --- and family~E and \cref{sec:gen-g4} exist because of it. The episode is
+worth one sentence beyond the bookkeeping: \textbf{every one of Tier~G.1's 47 architecture entries
+varies something \emph{inside} a block}, so the topology between blocks was not a variable in this
+project's literature until a name arrived from outside it. That is what a generation ladder is for.
+
+Each generation gets a section (\crefrange{sec:gen-g1}{sec:gen-g7}), a diagram of what moves, and a
+\emph{card} stating the expected effect at each of SCMD's three geometries with the source that
+carries it there. \Cref{sec:gen-lit} is the literature review the cards draw on, gathered in one
+place so that six sections do not re-argue the same five papers.
+
+\subsection{Three moves this part will not make}\label{sec:gen-rules}
+
+\begin{wrbox}{The admissibility rules for everything in Part~IV}
+\textbf{1 --- Nothing here may be selected on validation NELBO.} Loss and downstream quality
+\emph{invert} under encoder-depth scaling in exactly this architecture family
+\parencite{tay2022scale}, and diffusion NELBO is not comparable to AR NLL at all
+\parencite{vicentino2026controlled}. This is \hyperref[find:f4]{F-4} applied to architecture
+selection, and it removes the cheapest possible ranking signal.
+
+\textbf{2 --- No generation-2 change may land \emph{between} R4's two arms.} The gate's validity is
+that the arms differ in one configuration field (\code{ScmdConfig.matched\_ar()}), checked on the
+runs that happened rather than the config files. A shape change adopted mid-pair converts a kill
+gate into an uninterpretable three-way difference. Generation~2 begins \emph{after} \gategate{S17}
+reads, or on smoke-tier arms that feed neither R4 arm. There is no third option that keeps the gate.
+
+\textbf{3 --- A benchmark is not a gate.} \code{status} is computed; a structure sweep produces
+report-only rows and can never satisfy a \code{required\_measurement}. Choosing an architecture
+after seeing which one wins is fine. Choosing a \emph{threshold} that way is \wrfind{WR-20}'s move.
+\end{wrbox}
+
+\subsection{The null, and why it is the hardest thing on this page}\label{sec:gen-null}
+
+\textcite{narang2021modifications} is the closest control experiment the library holds to SCMD's
+regime --- a 223\,M encoder-decoder under masked denoising, $\sim$40 modifications, iso-parameter,
+\textbf{five seeds} --- and its depth sweep spans \textbf{0.026 nats over $6 \to 24$ layers,
+non-monotone}, against 0.049 nats from a single activation change.
+\textcite{zhao2026stilltransfer} reproduces the shape at 1--3\,B with downstream metrics and an
+explicitly measured multi-seed noise floor.
+
+The practical reading is not ``shape does not matter''. It is that \emph{shape at fixed parameters
+and fixed objective} is a small effect, from which two things follow and both constrain this part.
+An instrument that cannot resolve $\sim$0.03 nats cannot rank most of \crefrange{sec:gen-g3}{sec:gen-g5};
+and a single-seed comparison of two architectures at this scale is measuring seeds
+\parencite{sellam2022multiberts,picard2021seed}. Every card below therefore states its expected
+effect \emph{against the noise floor}, not in isolation --- and where the effect is smaller than the
+floor the card says so rather than quoting the source's headline.
+
+\subsection{The four axes every generation is scored on}\label{sec:gen-axes}
+
+The project already has this register (\code{references/gpu/notes/optimizations.md}), built for
+speedups and applying unchanged here. \textbf{Three of the four axes are not performance.}
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}cl>{\raggedright\arraybackslash}p{8.7cm}@{}}
+\toprule
+& axis & the question, and who already checks it \\
+\midrule
+\textbf{N} & numerics & does it change the values the model computes? \gategate{S16}'s stop clause (loss decreasing by epoch 5) and \gategate{S10}'s closed-form loss check \\
+\textbf{D} & determinism & does it break P5's bitwise resume, or the epoch's data composition? S11's resume test; \code{assemble.batch\_golden\_sha} \\
+\textbf{A} & arm symmetry & can it be applied to the diffusion arm but not to the matched AR arm? R4 / \gategate{S17} --- \emph{the axis that kills most proposals in this part} \\
+\textbf{S} & stability & can it diverge over 100 epochs of repeated data? \gategate{S16}'s R8 detector at sustained grad norm $>5\times$ baseline \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip
+Axis \textbf{A} deserves its own sentence, because it is the one a reader coming from the
+architecture literature will not expect. SCMD's baseline is the \emph{same model with one flag},
+which is what makes R4 a clean comparison --- and it means every architectural change is
+automatically a change to both arms or to neither. A modification that is natural in a
+bidirectional diffusion decoder and meaningless in an autoregressive one (\cref{sec:gen-g6} is the
+sharp case) cannot be adopted for the gate at all, however good it is, because adopting it
+un-matches the pair.
+
+\subsection{Where the FLOPs are, at all three geometries}\label{sec:gen-flops}
+
+Half the cards below quantify a cost cut, and they all price it against the same accounting, so it
+is done once here. \Cref{tab:flopsplit} evaluates \textcite{dejong2023fido}'s decomposition at
+SCMD's three shipped geometries, counting multiplications as that paper does
+($n_s = L_t + K L_p = \num{5248}$, $n_t = L_y = 384$).
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Forward FLOPs per example, \derived{derived} from the geometries of \cref{tab:tiers}.
+Sampling assumes 32 denoise steps with the memory encoded once, which is exact here because
+\textsc{target} and \textsc{base} are never corrupted.}\label{tab:flopsplit}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+term & expression & pilot-40M & main-150M & stretch-372M \\
+\midrule
+encoder & $12\,n_s d^2 L_{\mathrm{enc}}$ & 66.0 & 222.9 & 528.3 \\
+decoder self-attn $+$ MLP & $12\,n_t d^2 L_{\mathrm{dec}}$ & 7.2 & 21.7 & 67.6 \\
+cross-attn $KV$ projections & $2\,n_s d^2 L_{\mathrm{dec}}$ & 16.5 & 49.5 & 154.1 \\
+cross-attn $QO$ projections & $2\,n_t d^2 L_{\mathrm{dec}}$ & 1.2 & 3.6 & 11.3 \\
+cross-attn scores $+$ values & $2\,n_t n_s d L_{\mathrm{dec}}$ & 12.4 & 24.8 & 57.8 \\
+\midrule
+\textbf{forward total} (GFLOP) & & \textbf{103.4} & \textbf{322.5} & \textbf{819.1} \\
+\quad of which cross-attention & & 29.1\% & 24.2\% & 27.3\% \\
+\quad of which scales with $n_s$\tnote{a} & & 91.8\% & 92.2\% & 90.4\% \\
+\midrule
+\textbf{sampling total}, 32 steps & & \textbf{1{,}260} & \textbf{3{,}410} & \textbf{9{,}834} \\
+\quad of which decoder & & 94.8\% & 93.5\% & 94.6\% \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] The encoder, the cross-attention $KV$ projections and the cross-attention score term. This
+  row is why \cref{sec:gen-g2}'s packing gain is nearly \emph{scale-invariant}: the padded axis
+  dominates the forward pass at every tier, not just at the pilot.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Two facts in that table drive most of Part~IV. \textbf{The encoder dominates training} (64--69\% of
+the forward pass) and it is the part that is 56.9\% \code{<pad>} by construction. \textbf{The
+decoder dominates sampling} (93--95\%), and cross-attention is most of what the decoder does ---
+which matters because R4's eval is $n = 64$ candidates $\times$ 32 steps $\times$ 1{,}000 theorems,
+so sampling cost prices the gate as much as training does. One caution transfers with the
+decomposition and is recorded because it inverts the source's own advice: FiDO diagnoses
+cross-attention as \emph{bandwidth}-bound, from an incremental decoder serving one query per step.
+SCMD denoises all 384 positions in parallel, so the same key/value load is amortised over $n_t$
+queries and the operational intensity is $\sim$385$\times$ higher --- SCMD's decoder is
+\textbf{compute-bound}. Adopt FiDO's FLOP cut; do not adopt its multi-query attention, which buys a
+bandwidth saving SCMD has no use for.
+
+\subsection{How a generation gets promoted}\label{sec:gen-promotion}
+
+The procedure is stated here once and the cards refer to it rather than restating it.
+
+\begin{enumerate}[leftmargin=1.7em,itemsep=1pt]
+\item \textbf{Land it inert.} The code ships with the change \emph{off} and the pass re-measured;
+  if the figure does not reproduce the committed pin, the port changed something. This is not a
+  suggestion --- it is how the adopted stack's own 1.516$\times$ became readable (341.906 against a
+  pin of 341.916 with both flags off, \cref{sec:arch-throughput}).
+\item \textbf{Score it on \cref{sec:gen-axes}'s four axes} and name, per axis, the existing test
+  that covers it. An axis with no named test is an axis nobody is checking.
+\item \textbf{Measure it on the smoke tier}, not on a bespoke harness --- \gategate{S16} is a
+  20-epoch two-arm run carrying an R8 detector, an R9 detector, \code{epochs\_per\_day} and
+  \code{peak\_vram\_gb}. \emph{Check first that the change's failure mode is reachable inside a
+  20-epoch run}; FP8's is not, and a green smoke there is a null result rather than a pass.
+\item \textbf{Flip and re-pin in one commit.} Every derived figure --- \code{epochs\_per\_day},
+  peak VRAM, the calendar --- moves in the same commit as the flag, as a disclosed
+  \code{DEVIATION}. Left alone, a row goes red because the model got \emph{faster}.
+\item \textbf{Report-only until a gate says otherwise.} A generation's numbers inform a threshold
+  and never satisfy one.
+\end{enumerate}

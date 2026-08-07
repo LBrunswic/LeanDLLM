@@ -15,25 +15,54 @@ an estimate.
 
 ## 1. Report: architecture generations, and a convergence/sampling-accuracy section
 
-**BOTH SECTIONS ARE WRITTEN (2026-08-07), and this row now records what remains rather than what is
-asked.** `doc/techreport/` is re-emitted at `790e2fa`, 45 → 57 pages, with **§3.6 "Generation 1, and
-the generation-2 surface"** (the shipped architecture restated as generation 1; a four-family
-candidate table drawn only from Tier G's own entries; the `narang2021modifications` null stated
-first; and the two rules that bound the surface — nothing selected on NELBO, and no generation-2
-change may land *between* R4's two arms) and **§6 "Convergence and sampling accuracy"** (the three
-smoke arms, the R8 peak-vs-sustained split, R9 read off `series_pack`, the 32.58 h fault, the pad
-geometry, the sampler trichotomy, the exact `P(gold | T)` instrument, and the 0.915 harness
-ceiling). Four new findings fall out: **F-16** (the extractor/verifier premise-filter mismatch,
-free, before pass@1 is read), **F-17** (`resolve_device`'s silent CPU fallback, before the AR arm),
-**F-18** (per-target verified counts, before the FULL campaign — the one-line fix this row named),
-**F-19** (the generation-2 programme, explicitly *after* `[S17]`). They enter `tab:recs` as rows
-1–3 and 20.
+**BOTH SECTIONS ARE WRITTEN (2026-08-07) and this row now records what remains.**
+`doc/techreport/` is re-emitted at `790e2fa`, **45 → 81 pages**, restructured into four PARTS, with
+**§6 "Convergence and sampling accuracy"** (the three smoke arms, the R8 peak-vs-sustained split, R9
+read off `series_pack`, the 32.58 h fault, the pad geometry, the sampler trichotomy, the exact
+`P(gold | T)` instrument, the 0.915 harness ceiling) and an entire **Part IV, "The architecture
+roadmap"** — nine sections: the generation ladder **G1…G7** with its admissibility rules and a
+per-tier FLOP accounting (§10), a literature review built around a TRANSFER MATRIX of what each
+source matches SCMD on (§11), and one section per generation (§12–§18), each with a TikZ diagram of
+what moves and a CARD giving the expected effect at pilot-40M / main-150M / stretch-372M with the
+source that carries it there. A new marker `[p]` (projected) distinguishes a transfer from a `[d]`
+derivation, and nothing marked `[p]` may satisfy a gate.
 
-**What is still owed on this item, and it is one thing.** *mHC has no library entry* — no bib key,
-no note, no archived PDF — and the report says so in §3.6 rather than citing it: the citation rule
-needs a verbatim quote, which needs the PDF. MobileLLM was already in Tier G as `liu2024mobilellm`.
-Admitting mHC costs one fetch, one `references/notes/` file, one `scmd.bib` entry and one
-`INDEX.md` row, after which `test_refs_library.py` checks the four against each other.
+**mHC IS NOW IN THE LIBRARY and the roadmap has a generation for it.** The draft recorded its
+absence rather than citing an unarchived paper; `xie2025mhc` with its origin `zhu2025hyperconnections`
+and the two cheaper members of the family (`pagliardini2024denseformer`, `xiao2025muddformer`) then
+landed, and **G4 — the residual topology between blocks** exists because of it. One observation the
+episode is worth keeping: **every one of Tier G.1's 47 architecture entries varies something INSIDE a
+block**, so the topology between blocks was not a variable in this project's literature until a name
+arrived from outside it.
+
+**Four things the roadmap found that were not in the ask.** (1) The ladder's ordering axis is not
+gain, it is **what each generation puts at risk** — and the two with the most capacity (G5 shape, G6
+recursion) are both ruled out of R4 by ARM SYMMETRY rather than by evidence: `kasai2021deepshallow`
+measures the optimal depth allocation as *sign-flipped* between AR and parallel decoding, and
+`carballo2026recursivemdm`'s recursion trades against DENOISING STEPS, an axis the AR baseline does
+not have. G4 is the last rung that is arm-symmetric. (2) The depth deficit is **not uniform across
+the tiers** — main-150M sits 0.9 points below MobileLLM's own iso-parameter optimum while
+stretch-372M is already near it, so it bites hardest on the run with no matched baseline. (3) On the
+best-matched evidence (`shazeer2020glu`, `narang2021modifications` — same architecture, same
+objective) **the activation is worth roughly twice what the depth is**. (4) Cross-attention K/V is
+CONSTANT across a denoising trajectory because TARGET/BASE are never corrupted, so caching it is
+exactly free and removes 31/32 of that term from sampling — the one item in the whole part that
+cannot be wrong.
+
+Four new findings: **F-16** (the missing-gold ceiling — **rewritten 2026-08-07 after the adversarial
+pass refuted its first form**; see below), **F-17** (`resolve_device`'s silent CPU fallback — its
+window CLOSED when the AR arm started 2026-08-07T12:37Z, so it now covers that arm's resumes),
+**F-18** (per-target verified counts, before the FULL campaign — the one-line fix this row named),
+**F-19** (the generation programme, explicitly *after* `[S17]`). They enter `tab:recs` as rows 1–3
+and 20.
+
+**F-16's retraction is on the record in the report, not silently fixed.** Its first form proposed
+aligning stage-1 admissibility's premise filter with S3's as a free pre-R4 repair. GAP-RUNS-009
+refuted it — a stage-1-only change is a no-op on every eval verdict, at stage 2 it widens ambient `A`
+by 88,421 constants, and it breaks R1's floor (0.9076 → 0.8551) while lifting the headline. The
+report now carries the retraction and the general lesson: **a change that lifts a ceiling on both
+arms is not automatically safe, because R4's condition 1 is a FLOOR and the two move in opposite
+directions.**
 
 **The original ask, kept because it is the specification the sections answer to.** The report should
 carry a section on ARCHITECTURE GENERATIONS. pilot-40M and main-150M
@@ -74,15 +103,44 @@ paid to compute.
 Three defects the smoke surfaced. All three are already MEASURED — this item is about deciding and
 fixing, not about characterising.
 
-**Missing gold premises — GAP-RUNS-008, `reports/gaps/S17.json`.** 12,997 of 196,929 parsed blocks
-(6.5998%) have a gold proof citing a premise their own `BASE` does not contain **[m]** node1. It is
-the corpus, not the eval draw (the draw's 4.50% is 1.1 sd from the corpus rate). Stratified: zero-gold
-rows 17.18%, has-gold rows 1.83%. **Three separable mechanisms, and only one is worth doing before
-R4**: 27.6% of the missing citations are not THEOREMS at all (`Set`, `IsIso`, `asIso`) and are the
-extractor and the verifier disagreeing — a rule alignment that changes no corpus byte. The category
-axioms (`Category.assoc` 310, `comp_id` 224, `id_comp` 162) are R7 and need `usedConstants`
-re-extraction, which changes `corpus_id`. Record: `tests/fixtures/missing_gold.json`; re-derive with
-`tools/measure/missing_gold.py --all` (CPU, ~50 s, runs beside a live training run).
+**Missing gold premises — GAP-RUNS-008 and GAP-RUNS-009, `reports/gaps/S17.json`. CORRECTED
+2026-08-07 — the adversarial audit refuted the mechanism this paragraph used to recommend.**
+12,997 of 196,929 parsed blocks (6.5998%) have a gold proof citing a premise their own `BASE` does
+not contain **[m]** node1, and the DOMINANT mechanism is **GAP-RUNS-009, the instance join-miss**:
+`iter_blocks` selects blocks on the elaborator's `is_thm` while `deps_v3` was written over
+source-keyword `parsed_pairs`, so **14,025 blocks (14,024 `instance`) have no deps record at all**
+— 76.5% of the missing-gold rows, 7 of the 9 eval-draw findings, and 13,926 rows baked into
+corpus_v2 with `BASE = ∅`. Over the population S3 actually extracted the rate is **1.67%**. The
+earlier recommendation ("27.6% are the extractor and the verifier disagreeing — a rule alignment,
+do it before R4") is **withdrawn**: `resolve_deps` never had a theorems filter (`Set` is a dep
+1,028× in the committed `deps_v3`), the alignment would be a no-op on eval verdicts (stage 2
+re-derives the same set inclusion), and applied at stage 2 it would widen the ambient theory by
+88,421 constants and break R1's floor (measured: 7,123 `deps_removed_floor` rows flip
+inadmissible→admissible, 0.9076 → 0.8551; 9,032 gold rows have an entirely-non-theorem dep set —
+two different quantities, both recorded). The category
+axioms (`Category.assoc` 310, `comp_id` 224) remain R7 — `usedConstants` re-extraction, changes
+`corpus_id`, post-R4. A fourth mechanism (bare-root over-resolution, `sq`-class stage-1 false
+positives) is on GAP-RUNS-008's corrected entry. Record: `tests/fixtures/missing_gold.json`
+(now with the `join_miss` block); re-derive with `tools/measure/missing_gold.py --all` (CPU,
+~50 s, runs beside a live training run).
+
+**Follow-ups the 2026-08-07 audit leaves, sorted by who may take them.** Safe now, non-gated:
+`missing_gold.py` gains the third stratum (`no_deps_record`) and an untruncated names emission so
+the committed tool regenerates the extended fixture; a G1/G2 magnitude probe under
+`tools/measure/` (sampler-subclass pattern, never edits `sample.py`). Maintainer, gated,
+post-arm/pre-FULL: per-target `(n, c)` in the pass@1 payload (F-18); wiring or explicitly
+pre-registering away the repair loop (its C3 repair-yield diagnostic has NO producer; the
+headline is already `repair_rounds_headline = 0` by pre-registration); a seeded, device-routed
+generator on the draw path (unseeded today — the 86-vs-83 artifact discrepancy is this defect
+realised — and CPU `torch.multinomial` at ~1.7–2.0 s/call would cost the FULL campaign ~60–70 h
+with the GPU idle, ~80× S16's candidate volume); a rev-consistency guard on `prepare_targets`'
+source-slice recovery; the false comment at `scmd/eval/smoke.py:171-175` (`Decl.to_json` emits
+`value_sep` unconditionally — S2's records predate the field); `cmd_s16_pass1` refusing to
+overwrite a payload a committed report cites (append-once), with the payload's sha256 attested.
+**The techreport's F-16 sites** (`02-corpus.tex`, `08-gaps.tex`, `09-recommendations.tex`)
+restated the refuted mechanism; the F-16 rewrite is in flight in the maintainer's own edition
+(item 1 above records the retraction) — verify at its commit that all three sites moved, not
+only the finding body.
 
 **Zero padding — two distinct facts that are easy to conflate.** (a) GAP-RUNS-006: 31.50% of
 corpus_v2 rows carry ZERO gold slots, so there is nothing to select and C1's regime does not apply to
@@ -250,9 +308,13 @@ result — non-ECC memory that has failed detection twice does not announce a co
 It is also the one the maintainer cannot delegate. Its build half (the restart path) sits *after*
 the diagnosis, not before.
 
-Item 2's first mechanism (the extractor/verifier premise-filter mismatch) is the only one of the four
-that touches R4's own numbers — it lifts the pass@1 ceiling on both arms equally, so leaving it in
-place compresses the signal the gate is trying to resolve. It is CPU work and it is small. Item 3 is
+~~Item 2's first mechanism (the extractor/verifier premise-filter mismatch) is the only one of the
+four that touches R4's own numbers~~ — **WITHDRAWN 2026-08-07 by the adversarial audit** (see
+item 2's corrected paragraph and GAP-RUNS-008/-009 on `reports/gaps/S17.json`): the mismatch does
+not exist, the alignment would be a no-op on eval verdicts, and taking it at stage 2 would break
+R1's floor. Nothing cheap lifts the pass@1 ceiling before S17 reads it; the honest instruments are
+the disclosure (GAP-RUNS-005) and the stratification, extended by GAP-RUNS-009's sub-stratum
+decision, which must be pre-registered before the pair's numbers are read. Item 3 is
 measurement, costs no GPU while the pilot runs (`gpu_telemetry.py` allocates nothing), and feeds
 item 4. Item 4 is the largest and depends on 3. Item 1 is reporting and depends on nothing.
 
@@ -262,4 +324,6 @@ mechanism is **F-16** and item 4's design surface is **F-19**, both with the con
 benchmark can never satisfy a `required_measurement`. It also added a row that outranks everything
 here except item 5's diagnosis — **F-17**, `resolve_device`'s silent CPU fallback, which is small,
 independent of every other item, and the difference between a baseline that failed loudly and one
-that trained on the wrong device and reported the number.
+that trained on the wrong device and reported the number. **Note 2026-08-07, after the audit:
+F-16's first form is withdrawn (GAP-RUNS-008/-009); its rewrite is in the maintainer's
+techreport edition, and item 2's follow-ups block names what to verify at its commit.**

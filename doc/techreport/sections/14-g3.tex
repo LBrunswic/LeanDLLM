@@ -1,0 +1,112 @@
+\section{G3 --- sublayer substitution}\label{sec:gen-g3}
+
+Four changes inside the block, none of which moves a layer count or a width. They are grouped
+because they share a property that is easy to miss: \textbf{individually, three of the four are
+smaller than the noise floor \cref{sec:gen-null} establishes}, and the fourth is not measured at
+SCMD's scale at all. This is the generation where the honest expected value is ``a small constant,
+indistinguishable at one seed'' --- and saying so is more useful than quoting four headline numbers.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+% G1 block
+\node[ann] at (1.55,2.72) {\textbf{G1} block};
+\node[blk, minimum width=2.3cm] (n1) at (1.55,2.28) {LayerNorm (pre)};
+\node[blk, minimum width=2.3cm] (a1) at (1.55,1.68) {attention $QKV$};
+\node[blk, minimum width=2.3cm] (n2) at (1.55,1.08) {LayerNorm (pre)};
+\node[blk, minimum width=2.3cm] (f1) at (1.55,0.48) {MLP $4d$, GELU};
+\foreach \a/\b in {n1/a1, a1/n2, n2/f1} {\draw[fl] (\a.south) -- (\b.north);}
+% arrow
+\draw[flc] (2.95,1.38) -- (4.15,1.38);
+% G3 block
+\node[annc] at (5.85,2.72) {\textbf{G3} block};
+\node[blk, minimum width=2.5cm] (m1) at (5.85,2.28) {LayerNorm (pre)};
+\node[chg, minimum width=2.5cm] (q1) at (5.85,1.68) {attention $QKV$ $+$ \textbf{QK-norm}};
+\node[blk, minimum width=2.5cm] (m2) at (5.85,1.08) {LayerNorm (pre)};
+\node[chg, minimum width=2.5cm] (g1) at (5.85,0.48) {MLP $\tfrac{8}{3}d$, \textbf{GEGLU}};
+\foreach \a/\b in {m1/q1, q1/m2, m2/g1} {\draw[fl] (\a.south) -- (\b.north);}
+% init annotations
+\node[chg, minimum width=2.6cm, align=center] (pi) at (9.95,1.98)
+  {pointer init $\sigma_w = 0.02/\sqrt{d}$};
+\node[chg, minimum width=2.6cm, align=center] (ii) at (9.95,1.08)
+  {separate enc/dec init constants};
+\node[ann, align=center, text width=3.1cm] at (9.95,0.30)
+  {both are \emph{initialisation}, so they cost nothing at steady state};
+\node[annc, align=center, text width=2.6cm] at (5.85,-0.30)
+  {$\tfrac{8}{3}d$ keeps parameters matched};
+\end{tikzpicture}
+\caption{G3 changes what is inside a block and how it starts, never how many blocks there are. The
+FFN width drops to $\tfrac{8}{3}d$ so that adding GEGLU's third matrix leaves the parameter count
+where it was --- \textcite{shazeer2020glu}'s own rule, and the reason this is an iso-parameter
+change rather than a growth.}\label{fig:g3}
+\end{figure}
+
+\subsection{The one that is bigger than the null}
+
+\textcite{shazeer2020glu} runs GELU against GEGLU on a $12{+}12$ encoder-decoder under a
+\emph{denoising} objective, parameter- and FLOP-matched: $1.983 \to 1.942$, against an inter-run
+standard deviation of 0.005. Put that beside \cref{sec:gen-null}'s null and the comparison is
+uncomfortable in a useful way: in the study matched to SCMD on architecture \emph{and} objective, a
+single activation change moves 0.049 nats where the entire $6 \to 24$ layer sweep moves 0.026,
+non-monotonically. \textbf{On the best-matched evidence available, the activation is worth roughly
+twice what the depth is} --- which inverts the emphasis this literature usually receives and is the
+main reason G3 precedes G4 in this ladder.
+
+The dissents are recorded rather than discounted. \textcite{geiping2023cramming} finds GLU
+compensation worthless under a one-GPU-day cap; \textcite{zhao2026stilltransfer} puts GeGLU inside
+its measured noise floor at 1.2\,B on \emph{downstream} metrics, which is the metric class R4
+belongs to. \textcite{so2021primer}'s squared ReLU is the cheaper alternative --- parameter-free,
+no third matrix, no width re-derivation --- and comes with the warning most relevant to this whole
+part: decoder-only AR architecture results do not transfer to encoder-decoder masked LMs.
+
+\subsection{The one that is SCMD's own, and is width-independent}
+
+\hyperref[find:f11]{F-11} is not a transfer at all. With a tied $N(0, 0.02^2)$ embedding, vocab
+logits scale as $\sigma_e\sqrt{d}$ while a default-init bilinear pointer scorer's scale as
+$\sigma_w d$: the ratio is $1/\sigma_e = 50$ \emph{at every width}. The repo already ships an
+empirical fix that solves scale and balance against \gategate{S9}'s R9 bands at initialisation; the
+analytic init $\sigma_w = 0.02/\sqrt{d}$ makes the calibrated state the default and demotes the
+calibration to a regression check. Because the defect is width-independent, so is the fix --- this
+is the only row in Part~IV whose expected value is \emph{identical} at all three tiers, and the only
+one a width sweep could never have found.
+
+\begin{gencard}{G3}{sublayer substitution --- GEGLU, QK-norm, analytic inits}
+\cardrow{Changes} MLP $4d$ GELU $\to \tfrac{8}{3}d$ GEGLU (or squared ReLU, parameter-free);
+QK-norm with normalisation placement re-checked \emph{together}; pointer init
+$\sigma_w = 0.02/\sqrt{d}$; separate encoder/decoder init constants.
+\cardrow{Parameters} unchanged by construction --- the $\tfrac{2}{3}$-width rule exists for exactly
+this, and \code{ar\_arm\_params\_match} must still read True afterwards.
+
+\begin{scaletable}
+pilot-40M & \proj{$\sim$0.04 nats} from the activation; pointer init removes a \meas{50$\times$} logit-scale ratio & \cite{shazeer2020glu} at 220\,M enc-dec denoising, \cite{liu2024mobilellm} 42.6$\to$43.9 at 125\,M --- SCMD's pilot sits below both, so this is an extrapolation \emph{down} \\
+main-150M & \proj{$\sim$0.04 nats}; \proj{$+1.3$ points} on a zero-shot average & the same two sources bracket 145\,M directly; ModernBERT spends this exact budget with GeGLU \parencite{warner2024modernbert} \\
+stretch-372M & \proj{$\sim$0.04 nats}, and \textbf{possibly zero} & \cite{zhao2026stilltransfer} puts GeGLU inside the noise floor at 1.2\,B downstream --- the effect may be scale- or metric-bound, and 372\,M is where that starts to bite \\
+\end{scaletable}
+
+\cardrow{Risk --- N} yes, all four change computed values; none changes them by a bounded amount,
+so this generation needs a \emph{fresh} run rather than an equivalence check.
+\cardrow{Risk --- D} low. All four are static graph changes; \code{torch.compile} recompiles once
+and static shapes are preserved. S11's resume test re-run is the check.
+\cardrow{Risk --- A} \textbf{none} --- every component applies identically to an AR decoder, which
+makes G3 the highest-numbered generation that could in principle be adopted on both arms without
+re-deriving the matching.
+\cardrow{Risk --- S} QK-norm and placement are \emph{stability} instruments rather than quality
+ones \parencite{walsh2025olmo2,kim2025perilin,rybakov2024stability}; their value here is insurance
+against R8 firing, and \gategate{S16}'s R8 detector is where it would show.
+
+\cardrow{Cost to measure} one smoke pair for the activation; the two init changes are free and
+should be measured by \emph{not} moving \gategate{S9}'s R9 bands.
+\cardrow{Promotion criterion} the activation only if a smoke pair separates it from the noise floor
+--- which at one seed it probably cannot, so the honest criterion is a multi-seed smoke or a
+decision taken on the literature with that stated. The pointer init on its own analysis, since it
+replaces an empirical correction with the closed form the correction converges to.
+\end{gencard}
+
+\subsection{What this generation is really for}
+
+Not a gain. G3's value is that it moves three of SCMD's least-defensible rows in
+\cref{tab:provenance} --- \emph{contested}, \emph{contradicted}, \emph{contradicted} --- onto the
+side the best-matched sources are on, at zero parameter cost and no risk to arm symmetry. If R4
+passes and P9 runs main-150M once, G3 is the cheapest way to spend the difference between ``the
+configuration we happened to write down'' and ``the configuration the matched literature supports''.
+If R4 fails, G3 is not where the answer is.

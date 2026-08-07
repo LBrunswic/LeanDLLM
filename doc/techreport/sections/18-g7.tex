@@ -1,0 +1,120 @@
+\section{G7 --- the set encoder, where an exactly-gated property becomes approximate}\label{sec:gen-g7}
+
+Last, and the only generation that would change a property \gategate{S9} gates at \emph{exact}
+equality rather than at a tolerance. Everything before it perturbs numbers; this one perturbs a
+guarantee. It is in the roadmap because the design already names its own fallback here, and a
+fallback that is never costed is not a fallback.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+% G1: K independent slots
+\node[ann] at (1.6,2.55) {\textbf{G1} --- exact invariance};
+\foreach \i in {0,...,4} {\node[memo, minimum width=0.44cm, minimum height=0.34cm] at (0.35+\i*0.62,1.95) {};}
+\node[blk, minimum width=3.1cm] (e1) at (1.6,1.20) {shared encoder, $(B{\cdot}K, L_p)$};
+\foreach \i in {0,...,4} {\draw[fl] (0.35+\i*0.62,1.78) -- (0.35+\i*0.62,1.42);}
+\node[ann, align=center, text width=3.4cm] at (1.6,0.42) {no premise ever sees another --- invariance falls out of a reshape};
+\node[ann, align=center, text width=3.4cm] at (1.6,-0.36) {\meas{2.5e-16} fp64 relative error, gated at $10^{-12}$};
+\draw[flc] (3.45,1.20) -- (4.55,1.20);
+% G7: ISAB
+\node[annc] at (7.75,2.55) {\textbf{G7} --- ISAB inducing points};
+\foreach \i in {0,...,4} {\node[memo, minimum width=0.44cm, minimum height=0.34cm] at (6.30+\i*0.62,1.95) {};}
+\node[chg, minimum width=1.5cm] (ind) at (7.75,1.30) {$m$ inducing points};
+\foreach \i in {0,...,4} {\draw[flc] (6.30+\i*0.62,1.78) -- (7.75,1.50);}
+\node[chg, minimum width=3.1cm] (e2) at (7.75,0.62) {shared encoder};
+\draw[flc] (ind.south) -- (e2.north);
+\node[annc, align=center, text width=3.6cm] at (7.75,-0.36) {premises interact \emph{through} $m$ points --- invariance becomes approximate};
+% right column
+\node[ann, align=center, text width=3.5cm] at (11.90,2.10)
+  {\textbf{What it buys:} two premises useful only \emph{composed} become representable at encode time};
+\node[annc, align=center, text width=3.5cm] at (11.90,0.90)
+  {\textbf{What it costs:} \gategate{S9}'s invariance row stops being exact, and R5 stops being structural};
+\end{tikzpicture}
+\caption{G7's central move. G1's invariance is a consequence of a reshape; ISAB reintroduces
+cross-premise interaction through a bottleneck, which is exactly what makes composition
+representable and exactness unavailable.}\label{fig:g7}
+\end{figure}
+
+\subsection{The limitation this generation exists to lift}
+
+\Cref{sec:arch-invariance} states G1's cost with the design, and it is the sharpest architectural
+limitation in the system: \textbf{two premises useful only when \emph{composed} cannot be
+represented jointly at encode time}, because no premise's computation ever sees another's. All
+composition has to happen in decoder cross-attention. For a prover this is not a small restriction
+--- a great many Lean proofs are exactly a composition of two lemmas --- and the design names the
+fallback in advance (\cnum{C-15}): an ISAB-style encoder with a few inducing points
+\parencite{lee2019settransformer}, at the price of exact invariance becoming approximate.
+
+\subsection{Why it is last, and what ``exact'' is buying}
+
+\gategate{S9} gates permutation invariance at $10^{-12}$ relative error in fp64 and measures
+\meas{$2.5 \times 10^{-16}$} --- four orders of margin --- because in G1 the property is not
+approximated at all; it is a consequence of a reshape. That exactness is doing three jobs at once.
+It makes the \code{shuffled} ablation of \cref{tab:ablations} a \emph{tautology} rather than a
+measurement, so \gategate{S17}'s \code{shuffle\_identical\_frac} $\ge 0.995$ is free. It makes R5
+--- position bias over the premise set --- structurally absent rather than empirically small, which
+is a stronger claim than any amount of measurement. And it is the property the whole
+set-conditioning framing rests on. Trading it needs a reason better than ``the encoder could be
+richer'', and the honest position is that \textbf{no measurement in this project has yet shown the
+composition limitation binding}. G7 is therefore a \emph{contingent} generation: its trigger is
+evidence, not opportunity.
+
+\begin{gencard}{G7}{the set encoder --- ISAB, the $K$-curriculum, untied positions}
+\cardrow{Changes} (a) ISAB-style inducing points in the premise encoder; (b) FiD's
+train-at-$K{=}16$ / finetune-at-$K{=}64$ curriculum; (c) TUPE-style untying of position from
+content.
+\cardrow{Parameters} (a) adds $m$ inducing vectors and one attention block; (b) and (c) are
+approximately neutral.
+
+\begin{scaletable}
+pilot-40M & (b) \proj{2.89$\times$} training-compute saving; (a) \pend & \cite{izacard2021fid} measures the curriculum directly; training at $K{=}16$ cuts $n_s$ \num{5248}$\to$\num{1408}, and the encoder is \derived{63.8\%} of the forward pass here \\
+main-150M & (b) \proj{2.89$\times$}; (a) \pend & the encoder share is \emph{highest} at this tier, \derived{69.1\%}, so the curriculum is worth most exactly where the run is longest \\
+stretch-372M & (b) \proj{2.89$\times$}; (a) \pend & encoder share \derived{64.5\%}; the curriculum's saving tracks that share at every tier \\
+\end{scaletable}
+
+\cardrow{Risk --- N} (a) total, \emph{and} it changes a gated guarantee rather than a gated number:
+\gategate{S9}'s invariance row would have to be re-specified from an equality to a tolerance, which
+is a pre-registration change and not a re-measurement.
+\cardrow{Risk --- D} (b) changes the epoch's data composition ($K$ varies by phase), so
+\code{assemble.batch\_golden\_sha} and \code{epoch37\_pure} both move; the finetune leg is
+\textbf{non-optional} --- a model trained only at $K{=}16$ is not the model being evaluated.
+\cardrow{Risk --- A} (b) and (c) are arm-symmetric. (a) is too in principle, but an approximate
+invariance on the diffusion arm interacts with \gategate{S17}'s \code{shuffle\_identical\_frac}
+threshold, which was chosen when the property was exact.
+\cardrow{Risk --- S} unmeasured; ISAB adds an attention bottleneck whose behaviour over 100 epochs
+of repeated data no source in the library reports.
+
+\cardrow{Cost to measure} (b) is a smoke pair and pays for itself immediately if wall-clock binds
+--- \hyperref[find:f12]{F-12} already lists it for exactly that case. (a) is a redesign and should
+not be attempted without a measurement showing the composition limitation binding.
+\cardrow{Promotion criterion} (a) \textbf{only on evidence that composition is the bottleneck} ---
+e.g.\ a measured gap between pass@1 on targets whose gold proof cites one premise and on those
+citing two or more, which the stratified reporting \gategate{S17} already pre-registers is one step
+away from producing. (b) whenever seed budget makes wall-clock binding. (c) is
+\hyperref[find:f12]{F-12} and stays optional-tier.
+\end{gencard}
+
+\subsection{The measurement that would move G7 up the ladder}
+
+It does not exist yet and it is nearly free. \gategate{S17} already pre-registers pass@1 stratified
+by $|gold|$, for a different reason --- 31.50\% of the corpus has \emph{no} gold premise
+(\cref{sec:corpus-gold}). The same stratification carried one step further, to $|gold| = 1$ against
+$|gold| \ge 2$, is the direct test of whether composition binds: if the pilot's pass@1 falls off
+sharply between one-premise and multi-premise targets, G1's encode-time independence is costing
+real proofs and G7 stops being contingent. If it does not, exact invariance is free and should be
+kept. Note the ordering constraint that applies to every instrument in this report ---
+\emph{stratifying an existing measurement is admissible at any time; adding a new eval axis after
+seeing the headline is not} --- so this belongs in the same commit as the strata that are already
+pinned, not in the one that reads the result.
+
+\subsection{Closing the ladder}
+
+Seven generations, and the ordering has a shape worth naming. The two that are safest (G2, G3) buy
+cost and consistency and cannot change what the model can express. The two in the middle (G5, G6)
+are where the capacity actually is, and both are ruled out of R4 by axis A rather than by evidence
+--- G5 because the optimal shape differs between the arms, G6 because its mechanism is unavailable
+to one of them. The last (G7) trades a guarantee for an expressiveness the project has not yet
+shown it needs. \textbf{So the roadmap's real content is not a ranking of improvements; it is the
+observation that the gate SCMD chose constrains its own architecture more tightly than the
+literature does} --- and that the interesting generations start the moment \gategate{S17} returns a
+verdict, whichever verdict it is.

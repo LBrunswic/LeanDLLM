@@ -1,0 +1,154 @@
+\section{G4 --- the residual topology between blocks}\label{sec:gen-g4}
+
+Every generation so far changes what is \emph{inside} a block (G3), how many blocks there are
+(G5), or how often each is applied (G6). This one changes what runs \emph{between} them --- the
+residual connection itself, treated as a design variable rather than as plumbing. It is the newest
+lane in the library, it was added on 2026-08-07 at the maintainer's request, and it sits fourth on
+this ladder for a reason that is not obvious from the papers: \textbf{it is the last generation that
+is clean on arm symmetry}. Everything after it is ruled out of R4 by axis A.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\def\bw{1.30}
+% ── G1: one stream ────────────────────────────────────────────────────────────
+\node[ann] at (1.05,2.62) {\textbf{G1} --- one residual stream};
+\foreach \i in {0,...,2} {\node[blk, minimum width=\bw cm, minimum height=0.30cm] (b\i) at (1.05,1.95-\i*0.62) {};}
+\draw[fl] (0.28,2.22) -- (0.28,0.42);
+\foreach \i in {0,...,2} {\draw[fl] (0.28,1.95-\i*0.62) -- (b\i.west);}
+\foreach \i in {0,...,2} {\draw[fl] (b\i.east) to[out=0,in=0,looseness=1.9] (0.32,1.72-\i*0.62);}
+\node[ann, align=center, text width=2.5cm] at (1.05,-0.16) {$h \leftarrow h + F(h)$ --- one identity path};
+\draw[flc] (2.55,1.15) -- (3.45,1.15);
+% ── G4: n streams ─────────────────────────────────────────────────────────────
+\node[annc] at (5.35,2.62) {\textbf{G4} --- $n$ streams, mixed};
+\foreach \j in {0,...,3} {\draw[draw=rmgate!45, line width=0.5pt] (4.05+\j*0.20,2.22) -- (4.05+\j*0.20,0.42);}
+\foreach \i in {0,...,2} {\node[chg, minimum width=\bw cm, minimum height=0.30cm] (c\i) at (5.75,1.95-\i*0.62) {};}
+\foreach \i in {0,...,2} {
+  \draw[flc] (4.65,1.95-\i*0.62) -- (c\i.west);
+  \draw[flc] (c\i.east) to[out=0,in=0,looseness=1.9] (6.42,1.72-\i*0.62);
+  \node[chg, minimum width=0.34cm, minimum height=0.24cm] at (4.35,1.64-\i*0.62) {};
+}
+\node[annc, align=center, text width=3.0cm] at (5.35,-0.16) {mixing matrices between blocks; mHC constrains them to be \emph{doubly stochastic}};
+% ── the right column ──────────────────────────────────────────────────────────
+\node[ann, align=center, text width=4.5cm] at (10.10,2.20)
+  {\textbf{Why the constraint exists.} A product of doubly stochastic matrices is doubly stochastic,
+   so the identity path survives \emph{composition across depth} rather than only within a layer};
+\node[annc, align=center, text width=4.5cm] at (10.10,0.62)
+  {\textbf{The cost is memory traffic, not FLOPs} --- $\sim n\times$ per residual layer, which is
+   why the published 6.7\% is a floor and not a quote};
+\end{tikzpicture}
+\caption{G4 widens the residual stream from one vector to $n$ and makes the connections between
+blocks learnable. The parameters it adds are negligible; what it spends is bandwidth and activation
+memory.}\label{fig:g4}
+\end{figure}
+
+\subsection{The lane, in the order it should be read}
+
+\textcite{zhu2025hyperconnections} is the origin: replace the single hidden vector with an
+$n$-row \emph{hyper hidden matrix}, let each layer read a learned combination of the $n$ streams and
+write back across them, and mix the streams with each other. Residual connections are the $n = 1$
+special case --- the paper recovers Pre-Norm and Post-Norm as particular $n = 1$ matrices. Its
+stability claim is the one that matters for SCMD's R8 clause: no loss spikes in any dynamic-HC run
+over 500\,B tokens, argued from architecture rather than from clipping.
+
+\textcite{xie2025mhc} is the correction, and it is why this section is about mHC rather than HC.
+Widening the stream \emph{breaks the identity-mapping property} --- ``which causes severe training
+instability and restricted scalability, and additionally incurs notable memory access overhead''.
+mHC constrains each mixing matrix to the \textbf{Birkhoff polytope}, the manifold of doubly
+stochastic matrices, enforced approximately by Sinkhorn normalisation. Because a product of doubly
+stochastic matrices is doubly stochastic, the identity path is conserved across arbitrary depth
+rather than restored layer by layer.
+
+The same paper supplies the framing that makes this lane worth a generation of its own. It splits
+architecture into \textbf{micro-design} (inside the block: attention variants, FFN $\to$ MoE) and
+\textbf{macro-design} (the topology between blocks: DenseNet, HC, MUDDFormer). MoE is the
+sparse-capacity trick on the micro axis. Residual-stream widening is the capacity trick on the macro
+axis --- and the two are orthogonal, which the paper's own experiments demonstrate by running every
+arm as an MoE model \emph{with} HC or mHC on top. \textbf{That orthogonality is what makes it
+available to SCMD at all}: SCMD cannot spend the MoE trick (routing at 47\,M buys nothing one GPU
+can use, and \gategate{S17}'s matched-pair rule would have to match the router across both arms),
+but the macro axis is untouched.
+
+\subsection{The evidence at SCMD's scale is not mHC's, and that is the section's main caution}
+
+\textcite{xie2025mhc} validates at 3\,B, 9\,B and 27\,B \textbf{MoE} decoder-only models. There is
+no dense arm and no small arm anywhere in it, and its scaling curve runs the wrong way to
+extrapolate from --- the advantage ``attenuates marginally'' as scale \emph{rises}, which says
+nothing about what happens going down. The lane's SCMD-adjacent evidence is elsewhere:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textcite{pagliardini2024denseformer} --- a 48-block DenseFormer performing like a 72-block
+  Transformer, and, the sentence that makes this lane relevant rather than aspirational,
+  \emph{``more data efficient, obtaining much better performance when trained on the same amount of
+  data''}. Data efficiency at a fixed corpus is C2's own axis. Its memory overhead is stated as
+  \textbf{negligible}, because the block outputs it re-weights are retained for backward anyway ---
+  the precise opposite of mHC's cost profile, and the most useful practical contrast in the lane.
+\item \textcite{xiao2025muddformer} --- dense multiway connections at \textbf{0.23\% of parameters
+  and 0.4\% of computation} for a measured $1.8$--$2.4\times$ compute-equivalence, validated from
+  405\,M on 7\,B tokens.
+\end{itemize}
+
+Even the closest of those is 405\,M on 7\,B tokens --- $8.6\times$ \code{main-150M}'s parameters and
+$330\times$ its unique tokens --- and neither is an encoder-decoder, and neither is a diffusion
+model. \textbf{Nothing in this lane has been measured under a masked objective, in an
+encoder-decoder, or below 400\,M.} That is a larger transfer gap than any other generation in
+Part~IV faces, and it is the reason the card below refuses a magnitude at any tier.
+
+\begin{gencard}{G4}{the residual topology --- hyper-connections, mHC, dense multiway}
+\cardrow{Changes} the residual stream widens from 1 to $n$ rows with learned mixing between blocks
+(HC); mHC constrains each mixing matrix to be doubly stochastic so the identity path composes across
+depth. DenseFormer's DWA and MUDDFormer's multiway connections are the cheaper members of the same
+family.
+\cardrow{Parameters} \textbf{negligible} --- \meas{0.23\%} for MUDDFormer; the mixing matrices are
+$n \times n$. This is the generation's whole appeal: capacity on an axis that is not parameters and
+not depth.
+
+\begin{scaletable}
+pilot-40M & \pend{} --- \emph{no magnitude should be quoted} & nothing in the lane is measured below 400\,M, in an encoder-decoder, or under a masked objective. The honest entry is the transfer gap itself \\
+main-150M & \pend{}; \proj{data-efficiency gain} is the mechanism to hope for & \cite{pagliardini2024denseformer}'s ``more data efficient on the same amount of data'' is C2's axis, and the only claim in the lane that speaks to a fixed corpus revisited 100 times \\
+stretch-372M & \pend{}; \proj{$1.8$--$2.4\times$ compute-equivalence} if \cite{xiao2025muddformer} transfers & 405\,M is the nearest measured point to this tier, which makes stretch the \emph{only} geometry where the lane's evidence is close rather than extrapolated \\
+\end{scaletable}
+
+\cardrow{Cost, and it is not FLOPs} memory traffic $\sim n\times$ per residual layer, plus retained
+activations for the learned mappings. mHC's published \meas{6.7\%} at $n = 4$ is measured
+\emph{after} fused mixed-precision kernels, selective recomputation and communication overlap ---
+an infrastructure programme, not a flag. \textbf{Read it as a floor.} A naive implementation on one
+4090 pays the traffic undamped; what it has going for it is that \code{pilot-40M} peaks at
+\meas{10.485}\,GB of a \meas{25.281}\,GB card, so the activation half has measured headroom.
+DenseFormer is the member of the family that avoids the traffic cost entirely.
+
+\cardrow{Risk --- N} total; a different function.
+\cardrow{Risk --- D} static graph, so \code{compile} handles it; the mixing matrices join the
+optimiser's parameter groups and therefore the weight-decay exemption logic, which is pinned by
+module type and tensor rank --- S11's resume test needs re-running rather than assuming. Sinkhorn is
+\emph{iterative and approximate}, so the number of iterations becomes a determinism surface that
+does not exist anywhere else in this part.
+\cardrow{Risk --- A} \textbf{none, and this is why it is placed here.} The residual topology is
+identical in a bidirectional decoder and a causal one; nothing in the mechanism references the
+denoising loop or the attention mask. G4 is the last generation on the ladder that could be adopted
+on \emph{both} R4 arms without re-deriving the matching --- which does not make it admissible during
+the pair in flight (rule 2 of \cref{sec:gen-rules} still applies), but does make it admissible for
+the pair after it.
+\cardrow{Risk --- S} \emph{positive}, which is unusual here: stability is the lane's stated
+motivation on both sides --- HC claims no loss spikes over 500\,B tokens, and mHC exists because HC
+alone destabilises. \gategate{S16}'s R8 detector is the instrument, and \cref{tab:r8} already shows
+SCMD's pilot arm carrying isolated clipped spikes at a peak ratio of 189.5.
+
+\cardrow{Cost to measure} one smoke pair at $n = 2$ before $n = 4$, because the cost is
+$\sim$linear in $n$ and the question is whether \emph{any} of the gain survives at 47\,M.
+\cardrow{Promotion criterion} a smoke pair that separates it from the noise floor \emph{and} a
+throughput measurement showing the traffic cost is under the gain --- both, because this is the one
+generation where the published headline (6.7\%) is known not to transfer to this hardware.
+\end{gencard}
+
+\subsection{What this generation would be evidence about, beyond itself}
+
+One thing worth stating because it outlives the specific proposal. Tier~G's architecture lane
+contains 47 entries and, before 2026-08-07, \emph{every one of them varied something inside a
+block}: norm placement, activation, head count, initialisation, depth. The residual topology was not
+a variable in this project's literature at all. That is not evidence the axis is unimportant; it is
+evidence about what the field measured between 2019 and 2024, and it is exactly the shape of blind
+spot a generation ladder exists to make visible. \Cref{sec:gen-lit-open}'s fourth open question ---
+that nothing measures any of this under a masked objective on a pointer-augmented output space ---
+applies to this lane more sharply than to any other, and a smoke pair at $n = 2$ would be the
+project's own first data point rather than a transfer.

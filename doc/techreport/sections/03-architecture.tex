@@ -188,136 +188,24 @@ the \emph{same} \code{mem\_mask} so both compute the same function. The encoder 
 already uses the $(B \cdot K, L_p)$ fold. What remains of that asymmetry, and the one 64\%-lever
 available at sampling time, is the subject of \cref{sec:gaps-arch}.
 
-\subsection{Generation 1, and the generation-2 surface}\label{sec:arch-generations}
+\subsection{This is generation 1, and the series is Part~IV}\label{sec:arch-generations}
 
 Everything above describes \textbf{generation 1}: the encoder-decoder of \cref{tab:tiers} with head
 dimension 64, a $4\times d$ GELU MLP, pre-norm LayerNorm, learned absolute positions in separate
 per-stack tables, a tied vocab head and a separate bilinear pointer head. Both tiers instantiate the
-same pattern; \code{ScmdConfig} varies $d$, heads and layer counts and nothing else. This subsection
-states the pattern as a \emph{generation} rather than as the design, because the two framings have
-different consequences. A design presented as \emph{the} design invites every line to be
-re-litigated whenever a paper arrives; a design presented as generation~1 turns its successor into a
-measurement programme with an entry criterion, and makes the question ``should SCMD adopt $X$'' into
-``which generation does $X$ belong to, and what would have to be measured to promote it''.
+same pattern; \code{ScmdConfig} varies $d$, heads and layer counts and nothing else.
 
-\paragraph{The two rules that bound the whole surface, stated before the candidates.}
-First, \textbf{nothing on this surface may be selected on validation NELBO}
-(\hyperref[find:f4]{F-4}): loss and downstream quality \emph{invert} under encoder-depth scaling in
-exactly this architecture family \parencite{tay2022scale}, which is a fact about the family and not
-about SCMD. Second, \textbf{no generation-2 change may land between R4's two arms}. The gate's
-entire validity rests on the arms differing in one configuration field
-(\code{ScmdConfig.matched\_ar()}), and \code{MATCHED\_FIELDS} is checked on the runs that happened
-rather than on the config files (\cref{tab:s16}); a shape change adopted mid-pair converts a
-kill gate into an uninterpretable three-way difference. Generation 2 therefore begins \emph{after}
-\gategate{S17} reads, or on smoke-tier arms that feed neither R4 arm --- there is no third option
-that keeps the gate.
-
-\paragraph{The null hypothesis, which is a strong one.}
-\textcite{narang2021modifications} is the closest control experiment in the library to SCMD's
-regime --- a 223\,M encoder-decoder under masked denoising, $\sim$40 modifications, iso-parameter,
-five seeds --- and its depth sweep spans \textbf{0.026 nats over $6 \to 24$ layers, non-monotone},
-against 0.049 nats from a single activation change. \textcite{zhao2026stilltransfer} reproduces the
-shape at 1--3\,B with downstream metrics and a measured noise floor. Any generation-2 proposal has
-to be stated against that null, not against the subset of papers that agree with it; and the
-practical reading of the null is not ``shape does not matter'' but ``\emph{shape at fixed parameters
-and fixed objective} is a small effect, so a benchmark that cannot resolve 0.03 nats cannot rank
-these candidates at all''.
-
-\begingroup\footnotesize
-\setlength{\LTcapwidth}{\linewidth}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{8.6cm}@{}}
-\caption{The generation-2 surface, restricted to what the library measures at or below
-$\sim$250\,M and, where possible, under a denoising or encoder-decoder objective. Ordered by family,
-not by rank --- ranking one is what \hyperref[find:f19]{F-19} declines to do without a
-measurement.}\label{tab:gen2}\\
-\toprule
-family & candidate & the measurement that makes it a candidate here \\
-\midrule
-\endfirsthead
-\multicolumn{3}{@{}l}{\emph{\dots continued}}\\
-\toprule
-family & candidate & the measurement that makes it a candidate here \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-A.\ shape at iso-parameters
- & deeper encoder, narrower FFN & 22 layers at $d{=}768$/149\,M with a $1.5{\times}d$ GeGLU FFN --- \code{main-150M}'s budget exactly \parencite{warner2024modernbert}; 24--30 optimal at 125\,M \parencite{liu2024mobilellm}; 23 fitted at 125\,M with a measured \emph{too-deep} failure at small width \parencite{levine2020depthwidth} \\
- & encoder/decoder rebalance & at constant total depth $6{-}6 \to 8{-}4$ is $+0.65$ BLEU and $11{-}1$ collapses by 1.59 \parencite{xu2021tradinglayers}; a 144\,M 25-encoder-layer model matches a 257\,M wide one \parencite{wang2019deeptransformer} \\
- & drop the decoder FFN & cross-attention leads the decoder's representation trajectory; the whole decoder FFN costs 0.1--0.3 BLEU and 11--14\% of train \emph{and} inference time \parencite{yang2020sublayer} \\
-\midrule
-B.\ weight reuse (recursion)
- & cross-layer sharing & a 61\,M encoder-decoder cycling a 6-layer block over 18 layers scores above a genuinely-18-deep 149\,M and above a 210\,M wide model at comparable throughput \parencite{takase2021sharing}; sandwich sharing gives 122\,M $=$ 210\,M unshared, where naive all-sharing costs 13.4 of 27.7 BLEU \parencite{reid2021subformer,lan2020albert} \\
- & looped/recursive denoiser & \textbf{the only family with a masked-diffusion-native result}: 6 layers $\times$ 5 loops (10.6\,M) matches 30 layers single-pass (53.1\,M), and recursion partially substitutes for \emph{denoising steps} (15 forward passes $\approx$ 40) \parencite{carballo2026recursivemdm}; asked at $d{=}512$/8 heads/14 layers, \code{pilot-40M}'s own geometry \parencite{lee2026loopmdm} \\
-\midrule
-C.\ sublayer substitution
- & GEGLU / squared ReLU & 1.983 $\to$ 1.942 param- and FLOP-matched on a 12$+$12 encoder-decoder under a \emph{denoising} objective, against inter-run std 0.005 \parencite{shazeer2020glu,portes2023mosaicbert}; squared ReLU is parameter-free \parencite{so2021primer} \\
- & QK-norm, norm placement, enc/dec init & placement and QK-norm work only \emph{together} \parencite{walsh2025olmo2}; Peri-LN at five seeds per cell \parencite{kim2025perilin}; three published derivations of separate encoder/decoder init constants that disagree with each other \parencite{wang2022deepnet,wang2022magneto,huang2020tfixup} \\
-\midrule
-D.\ attention topology
- & layer-sparse cross-attention (LSA-2) & $-$24\% forward and $-$\textbf{64\%} sampling FLOPs at exactly SCMD's shape \parencite{dejong2023fido}; recomputing cross-attention every 3rd decoder layer is $+0.06$ BLEU and $+38.8$\% throughput \parencite{xiao2019sharedattention} \\
- & GQA on cross-attention; varlen packing & GQA studied in an encoder-decoder and applied to cross-attention specifically \parencite{ainslie2023gqa}, against the warning that \emph{cross}-attention heads are not prunable where self-attention heads are \parencite{michel2019heads}; packing is a measured $1.866\times$ on the project's own register \parencite{krell2022packing} \\
-\end{longtable}
-\endgroup
-
-\noindent Two adjacent knobs are deliberately \emph{not} in \cref{tab:gen2}, because they are
-already open findings rather than generation questions: embedding untying
-\parencite{batley2026leviathan,chung2021rethinking} --- with the data-constrained vocabulary optimum
-moving 16K $\to$ 10K \parencite{tao2024scalingvocab} --- sits under \cref{tab:provenance}'s
-\emph{tying} row, and positional encoding is \hyperref[find:f12]{F-12}.
-
-\paragraph{Family B is the one this report would rank first, and the reason is SCMD-specific.}
-The standard defence of depth is sequential computation, which an iterative-refinement decoder
-already buys across its 32--64 denoising steps --- \textcite{kasai2021deepshallow} is the source
-that measures exactly this substitution and finds the \textbf{sign flips}: deep-encoder/shallow-decoder
-is free under autoregressive decoding and costs $-0.60$ BLEU under parallel iterative refinement,
-with the mechanism stated (a parallel decoder must \emph{compute} target order rather than receive
-it). SCMD is the second regime, and it is also the regime in which the AR baseline is the first. So
-the depth question does not transfer between R4's two arms even though the two arms are one flag
-apart --- which is an argument for measuring it inside the diffusion arm, and
-\textcite{carballo2026recursivemdm} and \textcite{lee2026loopmdm} are the only two sources in the
-library that do. Family~B also has the property the others lack: it buys depth-like capacity at
-constant parameters, so it does not disturb R4's parameter matching if it is ever adopted on both
-arms.
-
-\paragraph{One further reason a generation-2 pass is not premature.}
-\textcite{fan2020layerdrop}'s motivation is overfitting on a small corpus --- a 12-encoder/6-decoder
-model reaches 30.2 BLEU where the unregularised version \emph{diverges} --- which is SCMD's regime
-stated from the regularisation side rather than the capacity side. Depth in this project is not only
-a capacity knob; at 100 epochs over a fixed corpus it is also a regularisation knob, and
-\cref{sec:gaps-r4}'s F-1 is the finding that the regularisation configuration is what most plausibly
-decides R4's sign. The two surfaces are the same surface.
-
-\paragraph{What a structure sweep would cost, and where the cost actually is.}
-The operational form of this section is a benchmark that ranks candidates rather than a paper that
-argues them, and its arithmetic has one non-obvious term. At the pilot geometry a micro-step is
-\meas{115.806}\,ms, so 300 micro-steps --- enough for a converging expressivity read --- is
-\derived{34.7}\,s. \textbf{The binding cost is \code{torch.compile} warm-up, not the steps}: it is
-paid once per distinct graph, and a sweep over structures is by construction a sweep over distinct
-graphs. Three ways out exist and none is free --- run the sweep uncompiled and translate through the
-measured $1.516\times$ (\emph{whether relative ranking survives that translation is an assumption to
-test, not a fact}), cache Inductor artifacts across structures sharing a graph, or cut the step count
-and accept a noisier read. Measure the warm-up before choosing; it is one run. Three constraints the
-suite inherits and cannot break: \code{status} is computed and a benchmark is not a gate, so a
-structure sweep produces report-only rows and can never satisfy a \code{required\_measurement};
-every figure must be \code{node1}'s; and idle time is not free time while a run holds the card ---
-a benchmark sharing the GPU reads exactly like a thermal curve, and the power column is the tell.
-An expressivity probe already exists and should be the starting point rather than a new invention:
-\code{scmd.model.sample.overfit\_batch} is \gategate{S10}'s gate, runs on CPU in under 400 steps,
-and its docstring records the design lesson a fresh one would re-learn --- \emph{the full budget is
-always spent}, because stopping at the crossing makes the reported loss land just under the bar
-(0.0470 / 0.0480 / 0.0491 over three seeds is a measurement of the stopping rule, not of the model).
-
-\paragraph{One named candidate has no library entry, and this report does not cite what it has not
-archived.}
-The generation framing was raised with two names attached, MobileLLM and \emph{mHC}. The first is
-\code{liu2024mobilellm} and is in \cref{tab:gen2}. The second has \textbf{no entry in
-\code{references/}} --- no bib key, no note file, no archived PDF --- and the project's citation
-rule is that a new external claim needs a note file with a verbatim quote rather than a paraphrase,
-which in turn needs the PDF. Admitting it costs one fetch, one note, one bib entry and one
-\code{INDEX.md} row, and \code{test\_refs\_library.py} then checks the four against each other. Until
-that happens it is an \emph{owed} row of \cref{tab:gen2} and not a gap in the design; recorded here
-so the absence is legible rather than silent.
+Stating it as a \emph{generation} rather than as \emph{the design} is not a rhetorical move. A
+design presented as the design invites every line to be re-litigated whenever a paper arrives; a
+design presented as generation~1 turns its successor into a measurement programme with an entry
+criterion, and turns ``should SCMD adopt $X$'' into ``which generation does $X$ belong to, and what
+would have to be measured to promote it''. \textbf{Part~IV} is that programme: the ladder and its
+admissibility rules (\cref{sec:gen-roadmap}), the literature review the candidates rest on
+(\cref{sec:gen-lit}), and one section per generation with a diagram of what moves and a card
+stating the expected effect at each of SCMD's three geometries
+(\crefrange{sec:gen-g1}{sec:gen-g6}). Two of its conclusions belong here rather than there, because
+they constrain \emph{this} section's design and not a future one: nothing on that surface may be
+selected on validation NELBO, and no generation-2 change may land between R4's two arms.
 
 \begin{litverdict}{architecture (\cref{sec:gaps-arch}, \cnum{C-1}, \cnum{C-13}, \cnum{C-15})}
 \textbf{Confirms:} the $(B \cdot K, L_p)$ fold is exactly the shape the attention-kernel

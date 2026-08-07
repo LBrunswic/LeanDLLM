@@ -7,6 +7,10 @@
 \newcommand{\pend}{\textcolor{pendamber}{\textsc{pending}}}
 \newcommand{\pendat}[1]{\textcolor{pendamber}{\textsc{pending} (#1)}}
 \newcommand{\superseded}[2]{\textcolor{gray}{\sout{#1}}\,{\footnotesize$\to$\,#2}}
+% [p] PROJECTED — added 2026-08-07 for Part IV's generation cards. Neither [m] nor [d]: a figure
+% carried across from another model, another scale or another objective, whose transfer is an
+% argument rather than an arithmetic. Nothing marked [p] may satisfy a gate or settle a threshold.
+\newcommand{\proj}[1]{#1\textsuperscript{\,\textcolor{projviolet}{[p]}}}
 
 % Cross-reference helpers.
 \newcommand{\gategate}[1]{\texttt{[#1]}}                       % a gates.toml block
@@ -31,3 +35,42 @@
   breakable,enhanced,colback=white,colframe=wrframe,
   boxrule=0.6pt,arc=1.5pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
   fonttitle=\bfseries\small,title={#1},coltitle=white,colbacktitle=wrframe}
+
+% ── Part IV: the generation card ─────────────────────────────────────────────────────────────────
+% One per architecture generation. The shape is fixed on purpose: a card that omits a field is
+% making a claim by omission, so every field is always present and "none" is a legal value.
+\newtcolorbox{gencard}[2]{%
+  breakable,enhanced,colback=cardback,colframe=cardframe,
+  boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=5pt,
+  fonttitle=\bfseries\small,title={#1\quad\normalfont\itshape #2},
+  coltitle=white,colbacktitle=cardframe}
+
+% Row label inside a card. The \par is load-bearing: without it consecutive rows run together into
+% one block of prose and the card stops being scannable, which is the whole point of a card.
+\newcommand{\cardrow}[1]{\par\smallskip\noindent\textbf{\footnotesize #1}\quad}
+
+% The per-scale table every card carries. Three tiers, one row each; the caller supplies the cells.
+\newenvironment{scaletable}{%
+  \smallskip\par\noindent\footnotesize
+  \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.45cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{7.6cm}@{}}
+  \toprule
+  tier & expected effect & what carries it there \\
+  \midrule
+}{\bottomrule\end{tabular}\par\smallskip}
+
+% ── Part IV: the block-diagram vocabulary ────────────────────────────────────────────────────────
+% One style set, reused by every generation diagram, so a reader compares shapes rather than
+% re-learning a legend. `chg` marks the thing that moved in that generation.
+\tikzset{
+  blk/.style   ={draw=black!45, fill=black!4, rounded corners=1.4pt, minimum height=0.44cm,
+                 minimum width=1.5cm, font=\tiny, inner sep=1.5pt},
+  chg/.style   ={blk, draw=rmgate, fill=rmgate!10, text=rmgate!65!black, line width=0.8pt},
+  gone/.style  ={blk, draw=black!22, fill=white, text=black!35, densely dashed},
+  memo/.style  ={draw=derivblue!60, fill=derivblue!7, rounded corners=1.4pt, font=\tiny,
+                 minimum height=0.40cm, inner sep=2pt},
+  ann/.style   ={font=\tiny, text=black!60, inner sep=1pt},
+  annc/.style  ={font=\tiny\bfseries, text=rmgate, inner sep=1pt},
+  fl/.style    ={-{Latex[length=1.2mm]}, draw=black!45, line width=0.5pt},
+  flc/.style   ={-{Latex[length=1.2mm]}, draw=rmgate, line width=0.8pt},
+}

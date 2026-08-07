@@ -99,17 +99,22 @@ machine \code{node1} and is never edited once published; \textcolor{derivblue}{[
 \emph{derived} quantity whose derivation is shown at its source; \pend{} stands in place of any
 number that awaits a measurement at a named stage --- this report never quotes a number for an
 unrun stage. \superseded{struck}{ref} marks a published measurement whose geometry has since
-moved, kept visible with a pointer to what re-measures it. Where documents disagree, the authority
+moved, kept visible with a pointer to what re-measures it. \textbf{Part~IV adds one marker}:
+\textcolor{projviolet}{[p]} is a \emph{projection} --- a figure carried across from another model,
+another scale or another objective, whose transfer is an argument rather than an arithmetic.
+Nothing marked \textcolor{projviolet}{[p]} may satisfy a gate or settle a threshold, and the
+distinction from \textcolor{derivblue}{[d]} is exactly that a derivation can be checked and a
+transfer can only be argued. Where documents disagree, the authority
 order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} for status,
 \code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
 --- never the prose, including the prose of this report.
 
 \emph{What this revision re-derived.} The 2026-08-07 revision is the first written against
 \emph{runs}. Two surfaces are new --- \cref{sec:conv} (convergence and sampling accuracy) and
-\cref{sec:arch-generations} (the architecture restated as generation~1 of a series) --- and both
+Part~IV (the architecture restated as generation~1 of a series, \cref{sec:gen-roadmap}) --- and both
 were asked for in \code{plan/TO-PLAN.md} \S1 rather than invented here. Re-derived against
 \code{reports/S16-runs-runs.json}, \code{reports/gaps/S16.json}, \code{reports/gaps/S17.json},
-\gategate{S16}/\gategate{S17}/\gategate{S18} and
+\gategate{S16}/\allowbreak\gategate{S17}/\allowbreak\gategate{S18} and
 \code{references/gpu/notes/sustained.md}: the status table, the roadmap, every calendar figure that
 moved when the train-side hold-out shrank the epoch, the corpus rows S16's gold control surfaced
 (\cref{sec:corpus-gold}), and the findings the repository has since acted on (F-3, F-10, F-13's

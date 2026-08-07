@@ -1,0 +1,128 @@
+\section{G6 --- recursion and weight reuse}\label{sec:gen-g6}
+
+The generation with the strongest \emph{specific} evidence and the weakest \emph{general} evidence,
+and the only one whose supporting sources ask the question inside SCMD's own objective. It is also
+the only generation this report would rank first on expected value and last on admissibility ---
+because \cref{sec:gen-axes}'s axis A rules it out of R4 entirely, for a reason worth stating
+precisely rather than as a caveat.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\def\lw{0.30}
+% G1
+\node[ann] at (0.9,2.75) {\textbf{G1} --- $L$ distinct layers};
+\foreach \i in {0,...,5} {\node[blk, minimum width=1.6cm, minimum height=\lw cm] at (0.9,2.33-\i*0.40) {};}
+\node[ann, align=center, text width=2.2cm] at (0.9,-0.42) {$L$ layers, $L$ parameter sets};
+\draw[flc] (2.30,1.35) -- (3.40,1.35);
+% G6
+\node[annc] at (5.55,2.75) {\textbf{G6} --- a looped block};
+\node[blk, minimum width=1.6cm, minimum height=\lw cm] at (5.55,2.33) {};
+\node[chg, minimum width=1.6cm, minimum height=\lw cm] (l1) at (5.55,1.83) {};
+\node[chg, minimum width=1.6cm, minimum height=\lw cm] (l2) at (5.55,1.43) {};
+\node[chg, minimum width=1.6cm, minimum height=\lw cm] (l3) at (5.55,1.03) {};
+\node[blk, minimum width=1.6cm, minimum height=\lw cm] at (5.55,0.53) {};
+\draw[draw=rmgate, rounded corners=2pt, line width=0.6pt] (4.66,0.85) rectangle (6.44,2.01);
+\draw[flc] (6.44,1.43) to[out=0,in=0,looseness=2.6] (6.44,1.95);
+\node[annc, right=1pt] at (6.90,1.70) {$\times L_s$};
+\node[ann, align=center, text width=2.9cm] at (5.55,-0.52) {$m$ shared layers applied $L_s$ times --- \textbf{$m$ parameter sets}};
+% notes
+\node[ann, align=center, text width=4.4cm] at (10.55,2.10)
+  {\textbf{Two constraints from \cite{lee2026loopmdm}, not caveats:}};
+\node[ann, align=center, text width=4.4cm] at (10.55,1.42)
+  {loop \emph{early-middle} layers --- near the input or the output it does not work};
+\node[ann, align=center, text width=4.4cm] at (10.55,0.60)
+  {$m > 6$ underperforms the baseline at the same compute};
+\end{tikzpicture}
+\caption{G6 applies a shared block repeatedly. Parameters fall (or capacity rises at constant
+parameters); \emph{FLOPs rise in proportion to the loop count}, which is the trade the card
+prices.}\label{fig:g6}
+\end{figure}
+
+\subsection{Why the evidence is unusually good here}
+
+Three sources, at three levels of specificity, and they agree.
+
+\textcite{takase2021sharing} is the most SCMD-shaped table in the library (\cref{sec:gen-lit-share}):
+a 61\,M encoder-decoder cycling six layers over eighteen beats a genuinely-18-deep 149\,M model and
+a 210\,M wide one, at comparable throughput --- at exactly the two budgets SCMD is choosing between,
+over three seeds.
+
+\textcite{carballo2026recursivemdm} asks it inside a masked diffusion model and opens by stating
+SCMD's own doubt: \emph{``It is unclear whether looping should help in this setting since MDMs
+already perform iterative computation across denoising steps.''} It does: 6 layers looped 5 times
+(10.6\,M) matches a 30-layer single-pass model (53.1\,M), and --- the finding with no analogue
+anywhere else in this part --- \textbf{recursion partially substitutes for denoising steps},
+reaching 95\% valid puzzles in 15 forward passes against 40 for the comparator.
+
+\textcite{lee2026loopmdm} finds it in a \emph{language} MDM at $d = 512$ / 8 heads / 14 layers,
+which is \code{pilot-40M}'s geometry almost exactly: $+8.5$ points over a same-size baseline,
+matching that baseline's final accuracy at \textbf{43\% of the training FLOPs}, and beating a
+21-layer baseline at comparable per-step FLOPs. It also supplies the two design constraints in
+\cref{fig:g6}, which are the difference between this working and not: loop position is ``highly
+consequential'' and looping more than six layers underperforms.
+
+\subsection{Why it cannot be adopted for R4, stated exactly}
+
+R4's validity rests on the two arms differing in one field. G6 does not have that property, and the
+reason is not bookkeeping.
+
+Everything measured above is about a model that performs \textbf{parallel iterative refinement}.
+\textcite{carballo2026recursivemdm}'s headline result is that recursion trades against
+\emph{denoising steps} --- an axis the autoregressive baseline does not have. So looping the
+diffusion arm gives it a capacity increase whose mechanism is unavailable to the arm it is being
+compared against, and looping the AR arm ``for symmetry'' would be applying a manipulation with no
+supporting evidence in that regime to make a number look fair. \textbf{Either choice makes R4
+measure something other than diffusion-versus-AR.} This is axis A at its sharpest, and it is why G6
+sits sixth on a ladder ordered by risk despite ranking first on expected value.
+
+Where it \emph{is} admissible is P9. \code{main-150M} has no matched arm --- it is evaluated against
+LeanHammer's 43.0\% external line (\cref{sec:eval}) --- so the objection above does not apply there
+at all.
+
+\begin{gencard}{G6}{recursion --- a shared block applied $L_s$ times}
+\cardrow{Changes} $m$ early-middle layers become one shared block applied $L_s$ times, with the
+first and last layers left unshared (\cite{reid2021subformer}'s sandwich, whose absence costs 13.4
+of 27.7 BLEU).
+\cardrow{Parameters} \textbf{fall}, or capacity rises at constant parameters --- the point of the
+generation. \code{ar\_arm\_params\_match} would need re-deriving, and see axis A.
+\cardrow{FLOPs} \textbf{rise} in proportion to $L_s$ on the looped block. Looping three of the
+pilot's four encoder layers three times takes the encoder from 4 to \derived{10} layer-equivalents,
+i.e.\ the forward pass to \derived{$\approx$1.96$\times$} --- \code{epochs\_per\_day}
+\derived{72.62 $\to \approx$ 37}, and 100 epochs from 1.38 to \derived{$\approx$2.7} days. Recursion
+buys capacity with \emph{time}, not with parameters, and the card would be dishonest without this row.
+
+\begin{scaletable}
+pilot-40M & \proj{main-150M-class capacity at pilot parameters} & \cite{takase2021sharing}: 61\,M looped $>$ 149\,M deep, three seeds, same architecture class. \cite{lee2026loopmdm} measures $+8.5$ points at this exact geometry \\
+main-150M & \proj{2.4--5$\times$ parameter efficiency} --- stretch-class capacity at main's cost & the two ratios the sources give (149/61 and 53.1/10.6) bracket it; both are below 150\,M, so this is an extrapolation \emph{up} and the weaker of the two rows \\
+stretch-372M & \pend & beyond every source in the library; no row should be quoted \\
+\end{scaletable}
+
+\cardrow{Risk --- N} total --- a different function.
+\cardrow{Risk --- D} the loop is a static graph so \code{compile} handles it, but the parameter
+sharing changes the optimiser's parameter groups and therefore the weight-decay exemption logic,
+which is pinned by module type and tensor rank; S11's bitwise resume needs re-running rather than
+assuming.
+\cardrow{Risk --- A} \textbf{disqualifying for R4}, per the argument above. Admissible at P9.
+\cardrow{Risk --- S} unmeasured at 100 epochs of repeated data by any of the three sources; a shared
+block sees $L_s$ times the gradient signal per step, which is the direction that would show up in
+\gategate{S16}'s R8 detector if it shows up anywhere.
+
+\cardrow{Cost to measure} one smoke arm, plus the loop-position sweep
+\cite{lee2026loopmdm} says is mandatory ($m$ and the position are not free parameters --- the wrong
+choice underperforms the baseline).
+\cardrow{Promotion criterion} P9 only, after \gategate{S17}, and against \emph{wall-clock-matched}
+rather than parameter-matched baselines --- the honest comparison for a change that trades
+parameters for time.
+\end{gencard}
+
+\subsection{The reading that matters if R4 fails}
+
+C1 says proving becomes \emph{selection and arrangement over a finite presented set}, and
+\textcite{carballo2026recursivemdm}'s task family --- globally coupled constraint satisfaction --- is
+the closest published proxy for that regime the library holds. If \gategate{S17} returns a fail,
+the first question is whether the pilot lacked capacity or whether C1 is false at this scale, and
+G6 is the cheapest instrument that separates them: it raises effective depth at constant parameters,
+on the one axis a masked diffusion model has and an autoregressive one does not. That would make it
+the first generation to try rather than the fifth --- which is why \cref{sec:gen-g1}'s card names it
+in its own ``what would end the freeze'' row.

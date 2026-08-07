@@ -1,0 +1,140 @@
+\section{G5 --- shape at iso-parameters}\label{sec:gen-g5}
+
+The generation everyone reaches for first, placed fifth. Three moves at a fixed parameter count:
+more layers with a narrower FFN, a different split between encoder and decoder, and dropping the
+decoder FFN. The evidence for the first is the largest volume in Part~IV and the \emph{least}
+transferable; the evidence about the second points the opposite way from SCMD's current shape and
+then a fourth source flips its sign specifically for SCMD. This section is mostly about that
+reversal.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\def\bw{1.42}
+\def\dy{0.32}
+% ── G1 ────────────────────────────────────────────────────────────────────────
+\node[ann] at (0.90,2.56) {\textbf{G1} pilot --- $4 + 6$};
+\foreach \i in {0,...,3} {\node[blk, minimum width=\bw cm, minimum height=0.26cm] at (0.05,2.10-\i*\dy) {};}
+\foreach \i in {0,...,5} {\node[blk, minimum width=\bw cm, minimum height=0.26cm] at (1.75,2.10-\i*\dy) {};}
+\node[ann] at (0.05,-0.58) {encoder};
+\node[ann] at (1.75,-0.58) {decoder};
+\node[ann, align=center, text width=3.1cm] at (0.90,-1.16) {FFN $4d$; the encoder is 64--69\% of forward FLOPs};
+\draw[flc] (3.00,0.95) -- (3.80,0.95);
+% ── G5a ───────────────────────────────────────────────────────────────────────
+\node[annc] at (5.50,2.56) {\textbf{G5a} deeper, narrower};
+\foreach \i in {0,...,7} {\node[chg, minimum width=\bw cm, minimum height=0.26cm] at (4.65,2.10-\i*\dy) {};}
+\foreach \i in {0,...,5} {\node[blk, minimum width=\bw cm, minimum height=0.26cm] at (6.35,2.10-\i*\dy) {};}
+\node[ann] at (4.65,-0.58) {encoder};
+\node[ann] at (6.35,-0.58) {decoder};
+\node[annc, align=center, text width=3.1cm] at (5.50,-1.16) {FFN narrowed to $1.5d$ pays for the layers --- params held};
+% ── G5b ───────────────────────────────────────────────────────────────────────
+\node[annc] at (10.10,2.56) {\textbf{G5b} rebalanced --- $6 + 4$};
+\foreach \i in {0,...,5} {\node[chg, minimum width=\bw cm, minimum height=0.26cm] at (9.25,2.10-\i*\dy) {};}
+\foreach \i in {0,...,3} {\node[chg, minimum width=\bw cm, minimum height=0.26cm] at (10.95,2.10-\i*\dy) {};}
+\node[ann] at (9.25,-0.58) {encoder};
+\node[ann] at (10.95,-0.58) {decoder};
+\node[annc, align=center, text width=3.4cm] at (10.10,-1.16) {what the MT literature says --- and what \cite{kasai2021deepshallow} says \emph{not} to do here};
+\draw[flc] (7.60,0.95) -- (8.40,0.95);
+\end{tikzpicture}
+\caption{G5's two variants at the pilot geometry, drawn as opposite manipulations of one budget.
+Both hold the parameter count; only the allocation moves. G5b is the direction the
+encoder-decoder machine-translation literature recommends, and the one
+\textcite{kasai2021deepshallow} measures as \emph{wrong} under parallel iterative decoding --- which
+is why running the pair is the experiment, not picking one.}\label{fig:g5}
+\end{figure}
+
+\subsection{The depth deficit is not uniform across the tiers, and that is the useful part}
+
+\Cref{sec:gen-lit-depth}'s table can be read tier by tier, which nobody does and which changes the
+recommendation. \textbf{The deficit is worst at exactly the tier P9 will run.}
+
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.5cm}@{}}
+\toprule
+tier & SCMD's shape & nearest evidence & the gap it implies \\
+\midrule
+pilot-40M & $d{=}512$, 10\,L & \cite{turc2019wellread} only & unquantified --- MobileLLM's grid does not reach 47\,M \\
+main-150M & $d{=}768$, 14\,L & 12\,/\,768 $=$ 43.9 against 24--30 $=$ 44.8 & \proj{$-0.9$ points} at the same parameter count \\
+stretch-372M & $d{=}1024$, 22\,L & 15\,/\,1280 $=$ 48.7 against 32\,/\,896 $=$ 49.8 & \proj{$-$0 to $-0.4$} --- already near the optimum \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code{main-150M} at $d = 768$ and 14 layers sits nearest MobileLLM's 12-layer row, 0.9 points below
+that table's own optimum at the same budget, while \code{stretch-372M}'s 22 layers is already close
+to its tier's optimum. So if the depth argument is right, it bites hardest on the run that has no
+matched baseline to protect it. And \textcite{warner2024modernbert} spends 149\,M at $d = 768$ ---
+\code{main-150M}'s budget and width exactly --- on \textbf{22 layers} with a $1.5{\times}d$ GeGLU
+FFN, which is both the strongest single data point and the recipe for paying for the layers.
+
+\subsection{The reversal, which is the reason this is not a recommendation}
+
+Two things stand against acting on the paragraph above, and the second is specific to SCMD.
+
+\textbf{The null.} \textcite{narang2021modifications} --- the only source matching architecture,
+objective \emph{and} scale, at five seeds --- is flat over $6 \to 24$ layers. Every source in the
+table above differs from SCMD on the objective, the architecture, or both.
+
+\textbf{The sign flip.} Depth's usual defence is sequential computation, and SCMD's decoder already
+performs iterative computation across 32--64 denoising steps.
+\textcite{kasai2021deepshallow} runs the deep-encoder/shallow-decoder manipulation under
+autoregressive decoding \emph{and} under parallel iterative refinement and finds the sign reverses:
+free for AR, $-0.60$ BLEU for the parallel arm, because \emph{a parallel decoder must compute
+target order rather than receive it}. SCMD's diffusion arm is the second regime. So the
+encoder-heavy allocation the machine-translation literature recommends --- \textcite{xu2021tradinglayers}'s
+$6{-}6 \to 8{-}4$ at $+0.65$ BLEU, \textcite{wang2019deeptransformer}'s 144\,M 25-encoder-layer model
+matching a 257\,M wide one --- \textbf{may be exactly wrong for SCMD}, and G1's decoder-heavy
+$4{+}6$ / $6{+}8$ may be right for a reason nobody in the project wrote down.
+
+That is a genuinely unresolved question and this report does not resolve it. What it does is name
+the one experiment that would: G5a and G5b are \emph{opposite} manipulations of the same budget, and
+running both on the smoke tier costs less than running either on the pilot.
+
+\begin{gencard}{G5}{shape at iso-parameters --- depth, encoder/decoder balance, the decoder FFN}
+\cardrow{Changes} (a) more encoder layers paid for by narrowing the FFN toward $1.5{\times}d$;
+(b) shift layers between encoder and decoder at constant total depth; (c) drop the decoder FFN
+entirely.
+\cardrow{Parameters} held by construction --- (a) via the FFN width, (b) trivially, (c) frees
+budget that must be re-spent or the comparison is not iso-parameter.
+
+\begin{scaletable}
+pilot-40M & \pend{} --- no source reaches 47\,M in this family with a depth axis & \cite{turc2019wellread} covers 4.4--110\,M bidirectional MLM but its grid stops at $L{=}12$; the pilot's answer has to be measured, not transferred \\
+main-150M & \proj{$+0.9$ points} \emph{if} \cite{liu2024mobilellm} transfers; \proj{$0.026$ nats, non-monotone} if \cite{narang2021modifications} does & the two best-matched sources disagree, and they disagree on \emph{different} axes --- scale versus objective. Neither is discountable \\
+stretch-372M & \proj{$+0$ to $+0.4$} --- already near its tier's optimum & 22 layers at $d{=}1024$ is close to MobileLLM's 32\,/\,896 row; the depth argument mostly \emph{does not apply} at the top of SCMD's range \\
+\end{scaletable}
+
+\cardrow{Risk --- N} total; this is a different model, not a perturbation of one.
+\cardrow{Risk --- D} low in kind (static graph) and high in bookkeeping: every derived figure ---
+\code{epochs\_per\_day}, peak VRAM, the calendar --- moves, and per \cref{sec:gen-promotion} must
+move in the same commit.
+\cardrow{Risk --- A} \textbf{this is where G5 is dangerous.} \cite{kasai2021deepshallow} says the
+optimal depth allocation \emph{differs between AR and parallel decoding}, so a shape tuned on the
+diffusion arm is by construction not the AR arm's best shape --- and R4 requires the same shape on
+both. Adopting G5 for the gate means handicapping one arm or the other, with the sign known and the
+magnitude not.
+\cardrow{Risk --- S} depth raises LR sensitivity \parencite{wortsman2023proxies}, and ``too deep at
+small width'' is a measured failure mode at the pilot's width \parencite{levine2020depthwidth}.
+\cite{fan2020layerdrop} is the counterweight worth carrying: on a small corpus, depth is a
+\emph{regulariser} --- its 12-encoder/6-decoder model reaches 30.2 BLEU where the unregularised
+version diverges --- which is SCMD's regime seen from the other side.
+
+\cardrow{Cost to measure} two smoke arms (G5a and G5b), which is the whole point of running them as
+a pair: they are opposite manipulations and the sign of the difference answers
+\cite{kasai2021deepshallow}'s question directly for SCMD.
+\cardrow{Promotion criterion} for \code{main-150M} only, after \gategate{S17}, and only if the
+smoke pair separates the two directions by more than the seed spread. \textbf{Not for the R4 pair
+at any point}, by axis A.
+\end{gencard}
+
+\subsection{The cheap third move, which is not about depth at all}
+
+\textcite{yang2020sublayer} measures which decoder sub-layer is load-bearing, layer by layer, from
+scratch, and finds that \textbf{cross-attention leads the representation trajectory} while decoder
+self-attention barely moves it --- and that the whole decoder FFN can be removed for 0.1--0.3 BLEU
+and 11--14\% of training \emph{and} inference time. At SCMD's shape the decoder MLP is
+\derived{4.8}\,GFLOP of 103.4 in the forward pass --- $\tfrac{8}{12}$ of \cref{tab:flopsplit}'s
+decoder self-attention-plus-MLP row --- but \derived{12\%} of \emph{sampling} cost, because the
+decoder runs 32 times and the encoder once. It is listed last because it is the one move in this
+section whose evidence is a single MT paper, and because the freed parameters have to go somewhere
+for the comparison to remain iso-parameter --- which turns it back into the depth question.
