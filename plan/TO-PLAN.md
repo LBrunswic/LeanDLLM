@@ -124,6 +124,24 @@ positives) is on GAP-RUNS-008's corrected entry. Record: `tests/fixtures/missing
 (now with the `join_miss` block); re-derive with `tools/measure/missing_gold.py --all` (CPU,
 ~50 s, runs beside a live training run).
 
+**DECIDED 2026-08-07, both halves.** The R4 read is **disclosure only** — the pre-registered
+sub-stratum `pass1_stratify_by_no_deps_record` stands, no exclusion. The corpus repair is
+**GAP-RUNS-009 option (d)**: widen the EXTRACTION to `iter_blocks`' population so the 14,025 blocks
+gain a real `BASE`, rather than narrowing the corpus and deleting them. Option (c) was refused on
+the measured degeneracy of the population — 27.24% `where`-clause structure bodies, 60.24%
+elaborator-generated `inst*` names, ~15% `inferInstance`/one-identifier proofs, and only 2.59% of
+the names cited as a dep anywhere else — which makes dropping them a 7.22% cut of a
+data-constrained corpus (C2) that barely touches the premise universe. **Phase 0 has LANDED and is
+behaviour-inert**: `scmd.lean.extract.TARGET_POPULATIONS` is now the one definition of the
+predicate (three spellings of it is what produced the gap), threaded through `deps_one`,
+`build_gold` and both CLI commands with today's behaviour as the default; `deps-summary` over
+`deps_v3` re-derives every S3 figure unchanged. **Phases 1–2 are node1 work behind the AR arm**:
+a gold-oracle pre-flight over the widened population scored against `[S3].gold_oracle_min = 1.0` as
+it stands (rule pre-registered in the ledger before the measurement exists — below 1.000 refuses
+the pass), then `--population elaborator --out …/deps_v4 --no-resume` over all 8,169 files with the
+purely-additive control, then corpus_v3. `deps_v3` and corpus_v2 are never overwritten and
+corpus_v3 is **not** adopted for R4. Sequencing: `plan/P8-gate/caveats.md` §20.
+
 **Follow-ups the 2026-08-07 audit leaves, sorted by who may take them.** Safe now, non-gated:
 `missing_gold.py` gains the third stratum (`no_deps_record`) and an untruncated names emission so
 the committed tool regenerates the extended fixture; a G1/G2 magnitude probe under

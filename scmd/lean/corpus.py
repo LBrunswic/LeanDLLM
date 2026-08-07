@@ -51,7 +51,8 @@ from typing import Any
 
 from scmd.common import ids
 from scmd.common.log import get
-from scmd.lean.extract import FileExtract, dump_module_decls, extract_from_reply, module_name_of
+from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, FileExtract, dump_module_decls,
+                               extract_from_reply, module_name_of, target_blocks)
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
 from scmd.lean.repl import LeanPaths, ReplOutcome, ReplResult
 from scmd.lean.tactics import LineIndex
@@ -876,6 +877,7 @@ def measurements(summary: CorpusSummary, thresholds: dict[str, Any] | None = Non
 def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
              file_timeout_s: int | None = None,
              dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
+             population: str = DEFAULT_TARGET_POPULATION,
              gate: HeavyGate | None = None) -> tuple[ReplResult, dict[str, Any] | None]:
     """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
 
@@ -883,6 +885,12 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
     is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
     55 KB source; keeping them was never an option, so paying for a second pass is.
+
+    `population` NAMES WHICH BLOCKS ARE TARGETS, and the default is what `deps_v3` was written with.
+    `"elaborator"` widens it to `scmd.tok.corpus.iter_blocks`' own predicate — GAP-RUNS-009's repair:
+    the corpus build has always iterated that population, so every block outside `parsed_pairs`
+    reached the builder with no record here and shipped with `BASE = ∅`. Widening writes a DIFFERENT
+    artifact (`deps_v4`); it never edits `deps_v3`, whose bytes S3's committed report re-derives from.
     """
     from scmd.lean.deps import ident_atoms, resolve_deps  # local: keeps `deps` free of REPL imports
 
@@ -926,7 +934,8 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     all_atoms, n_macro_total = ident_atoms(reply.infotree, source, idx,
                                            char_start=0, char_end=len(source))
     starts = [a.char_start for a in all_atoms]
-    for d in ex.parsed_pairs:
+    targets = target_blocks(ex, population)
+    for d in targets:
         start = d.value_char_start if d.value_char_start is not None else d.char_start
         lo = bisect.bisect_left(starts, start)
         hi = bisect.bisect_left(starts, d.char_end)
@@ -942,7 +951,13 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
         rec["decls"].append(row)
 
     rec["n_theorems"] = len(ex.theorems)
+    # `n_parsed_pairs` KEEPS ITS DEFINITION under a widened population, deliberately: it is what
+    # `summarise_deps` folds into `parsed_blocks`, which `[S3].parsed_blocks_min` gates. Redefining
+    # it would move a gated counter as a side effect of extracting more rows. `n_target_blocks` is
+    # the number this pass actually resolved, and the two are equal under the default population.
     rec["n_parsed_pairs"] = len(ex.parsed_pairs)
+    rec["n_target_blocks"] = len(targets)
+    rec["target_population"] = population
     rec["n_macro_dropped"] = n_macro_total
     rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
     return reply, rec
@@ -956,10 +971,16 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
                         heavy_slots: int = 0,
                         heavy_bytes: int = HEAVY_SOURCE_BYTES,
                         recycle_after_files: int = DEFAULT_RECYCLE_AFTER_FILES,
+                        population: str = DEFAULT_TARGET_POPULATION,
                         pool_factory: Callable[[PoolConfig], Any] | None = None,
                         progress_every: int = 50,
                         on_progress: Callable[[str], None] | None = None) -> RunStats:
-    """`extract_corpus`, but writing `deps.jsonl`. Same pool, gate, scheduling and resume rules."""
+    """`extract_corpus`, but writing `deps.jsonl`. Same pool, gate, scheduling and resume rules.
+
+    `population` is validated HERE, before a pool is started, rather than inside a worker: an
+    unknown name would otherwise surface as N identical worker failures after the import cost.
+    """
+    target_blocks(FileExtract(path=Path("."), module="", decls=[]), population)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     records_path = out / "deps.jsonl"
@@ -994,7 +1015,7 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
 
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             res = deps_one(session, p, mathlib_root, universe,
-                           file_timeout_s=timeout_s, gate=gate)
+                           file_timeout_s=timeout_s, population=population, gate=gate)
             if heavy:
                 session.retire()
             return res

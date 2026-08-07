@@ -511,7 +511,15 @@ Everything below is measured; what remains is decision or small, owned work. Ord
    GAP-RUNS-009's stratum decision: pre-register how the 14,025 instance join-miss rows are read
    (sub-stratum of `pass1_stratify_by_gold_count`, or excluded from the R4 read) BEFORE the
    pair's numbers are seen. Nothing cheap lifts the pass@1 ceiling; disclosure and stratification
-   carry it.
+   carry it. **BOTH DECIDED 2026-08-07.** The R4 read is **disclosure only** — the sub-stratum
+   `pass1_stratify_by_no_deps_record` landed in `c2e7f0e` and no exclusion is pre-registered, so
+   the headline stays over the population both arms trained on. The CORPUS repair is
+   **option (d)** — widen the extraction (`--population elaborator` → `deps_v4` → corpus_v3), not
+   narrow the corpus — decided against (c) on the measured degeneracy of the population (27.24%
+   `where`-bodies, 60.24% `inst*` names, only 2.59% cited as a dep elsewhere: dropping them costs
+   7.22% of a data-constrained corpus and buys almost nothing back). Phase 0 has landed and is
+   behaviour-inert; the Lean pass waits for the AR arm. `plan/P8-gate/caveats.md` §20 carries the
+   sequencing and the pre-registered pre-flight rule.
 2. **Per-target verified counts in the pass@1 payload** — pass@2/3/4 are currently unrecoverable
    from a completed probe even though the draws were taken. One line; must land before the FULL
    campaign or it publishes one point of a curve it paid to compute (TO-PLAN §1).

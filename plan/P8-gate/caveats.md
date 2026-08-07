@@ -412,14 +412,40 @@ instrument; any RULE change to either sampler is a matched-pair protocol change 
 arms or neither, never between paired runs. Rainbow padding / loss reweighting (the 98.77% pad
 signal underneath all of it) stays a P4-class decision for the next corpus/training generation.
 
-**POST-R4, CORPUS-CHANGING (the GAP-RUNS-009 options (c)/(d) and R7).** Restricting `iter_blocks`
-to `parsed_pairs` (its docstring's original contract), extending `deps_one` to the `is_thm`
-population, and the `usedConstants` re-extraction all change `corpus_id` and void every corpus_v2
-figure — same rule as GAP-RUNS-006 option (3). Sequenced behind R4 explicitly. The seam itself is
-pinned by `test_the_two_population_predicates_disagree...` so it cannot drift silently meanwhile,
-and GAP-M2-013 (duplicate-name twins: side decided by the first record's file; latent, all-train
-today) plus GAP-M4-002 (19,748 unpointed gold slots over 4,620 rows; 13,801 slots at the Lp cap)
-are the other two items that ride the same rebuild.
+**GAP-RUNS-009 — OPTION (d) IS DECIDED (2026-08-07) AND PHASE 0 HAS LANDED.** The seam closes by
+widening the EXTRACTION to `iter_blocks`' population, not by narrowing the corpus to
+`parsed_pairs`: the 14,025 blocks keep their targets and gain a real `BASE`. What decided it
+against (c) is measured over that population — 27.24% are `where`-clause structure bodies, 60.24%
+carry elaborator-generated `inst*` names, ~15% are `inferInstance`/one-identifier proofs, and only
+2.59% of the names are cited as a dep anywhere else, so dropping them would have cost 7.22% of a
+data-constrained corpus (C2) while barely touching the premise universe. It is spread over 3,106
+of 8,169 modules (38.02%), which makes it a corpus-scale `resolve-deps` pass.
+
+- **Phase 0, done and behaviour-inert.** `scmd.lean.extract.TARGET_POPULATIONS` is the ONE
+  definition — three spellings of this predicate is what produced the gap, so the repair is the
+  WR-21 fix applied to its own cause — and `deps_one`, `resolve_deps_corpus`, `_file_rows`,
+  `build_gold`, `build_gold_named` and both CLI commands select from it by name, defaulting to
+  today's behaviour. Controls: `deps-summary` over `deps_v3` re-derives every S3 figure unchanged,
+  unit tier green, `gates.toml` diff empty. `resolve-deps` REFUSES `--population elaborator` into
+  the default deps dir.
+- **Phase 1 is a GATE, not a formality, and its rule is pre-registered in the ledger before the
+  measurement exists** (the `[S8b]` `lp_ladder` pattern): a seeded 200-target gold-oracle draw over
+  the `elaborator` population, scored against `[S3].gold_oracle_min = 1.0` as it stands, with the
+  `where`-subset reported separately because it is the risk class. **1.000 → Phase 2. Below → the
+  pass is refused, `[S3]`'s own `do_not_proceed_if` has fired, and the choice returns to the
+  maintainer.** The bar does not move in either branch.
+- **Phase 2, node1, after the AR arm.** `--population elaborator --out …/deps_v4 --no-resume` over
+  all 8,169 files (~99 min), then the control that makes it trustworthy: **every declaration in
+  `deps_v3` must have an identical dep set in `deps_v4`** — a widened population must be purely
+  additive, and one mismatch stops the pass. Then rebuild to `shards/corpus_v3` (~166 s).
+
+`deps_v3` and `shards/corpus_v2` are never overwritten, and **corpus_v3 is NOT adopted for R4** —
+both arms trained on corpus_v2 and keep it, so nothing here touches the running pair. The identity
+is now pinned by `test_the_two_consumers_agree_under_the_elaborator_population`, which goes red if
+either side moves. **R7's `usedConstants` re-extraction stays post-R4 and undecided.**
+GAP-M2-013 (duplicate-name twins: side decided by the first record's file; latent, all-train today)
+and GAP-M4-002 (19,748 unpointed gold slots over 4,620 rows; 13,801 slots at the Lp cap) ride the
+Phase 2 rebuild, each as its own commit so each is independently revertible.
 
 **What no one may do meanwhile**, restated from the gates block: read `[S17]` pass@1 without the
 strata; exclude the join-miss rows from the R4 read without its own pre-registration commit;

@@ -31,8 +31,8 @@ from typing import Any, Callable, Sequence
 
 from scmd.common import ids, rng
 from scmd.lean.corpus import CORPUS_SUBDIR
-from scmd.lean.extract import (Decl, FileExtract, dump_module_decls, extract_from_reply,
-                               module_name_of, prune_infotree)
+from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, Decl, FileExtract, dump_module_decls,
+                               extract_from_reply, module_name_of, prune_infotree, target_blocks)
 from scmd.lean.repl import ReplPoisoned, ReplSession
 from scmd.lean.tactics import SpanError, outermost
 
@@ -303,8 +303,15 @@ def _in_env(session: Any, env: Any, name: str, cache: dict[str, bool]) -> bool:
 
 
 def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
-               with_confirmed: bool = False) -> list[dict[str, Any]]:
+               with_confirmed: bool = False,
+               population: str = DEFAULT_TARGET_POPULATION) -> list[dict[str, Any]]:
     """Every parsed (statement, proof) pair in one file, with its resolved dependency set.
+
+    `population` selects which blocks count as TARGETs and defaults to the one every committed
+    fixture was drawn from — see `scmd.lean.extract.TARGET_POPULATIONS`. Passing `"elaborator"`
+    draws from `iter_blocks`' population instead, which is how GAP-RUNS-009's repair gets its
+    pre-flight: an oracle draw over the 14,025 blocks the extraction never saw, scored against
+    `[S3].gold_oracle_min` as it stands.
 
     Both S3 fixture builders draw from this. They differ only in which rows they keep, and that
     difference must not become two copies of the elaborate-dump-extract-resolve sequence: a drift
@@ -346,7 +353,7 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
 
     rows: list[dict[str, Any]] = []
     env_has: dict[str, bool] = {}
-    for d in ex.parsed_pairs:
+    for d in target_blocks(ex, population):
         # A private target cannot be cited from elsewhere, but it IS a legitimate TARGET (S2).
         start = d.value_char_start if d.value_char_start is not None else d.char_start
         atoms = [a for a in all_atoms if start <= a.char_start and a.char_end <= d.char_end]
@@ -381,7 +388,7 @@ def _file_rows(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
 
 def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any, *,
           seed: int, max_files: int, recycle_after: int, recycle_rss_gb: float = 3.0,
-          with_confirmed: bool = False):
+          with_confirmed: bool = False, population: str = DEFAULT_TARGET_POPULATION):
     """Yield `(path, rows)` for candidate files, replacing the session before it gets heavy.
 
     A REPL session keeps every environment it elaborates, so memory grows with files SERVED rather
@@ -412,7 +419,7 @@ def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
             since_recycle += 1
             try:
                 rows = _file_rows(session, path, mathlib_root, universe,
-                                  with_confirmed=with_confirmed)
+                                  with_confirmed=with_confirmed, population=population)
             except ReplPoisoned:
                 session.close()
                 session = None
@@ -426,7 +433,8 @@ def _walk(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
 
 def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
                out_path: Path, *, n_targets: int = 200, seed: int = 0, max_files: int = 120,
-               per_file: int = 4, recycle_after: int = 8) -> dict[str, Any]:
+               per_file: int = 4, recycle_after: int = 8,
+               population: str = DEFAULT_TARGET_POPULATION) -> dict[str, Any]:
     """Emit `tests/fixtures/gold_oracle.jsonl` — `(TARGET, BASE, gold proof)` triples.
 
     THE MOST VALUABLE INTEGRATION TEST IN M1, AND WHY
@@ -456,7 +464,8 @@ def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe:
     rows: list[dict[str, Any]] = []
     seen_files = 0
     for _path, file_rows in _walk(session_factory, mathlib_root, universe, seed=seed,
-                                  max_files=max_files, recycle_after=recycle_after):
+                                  max_files=max_files, recycle_after=recycle_after,
+                                  population=population):
         seen_files += 1
         rows.extend(file_rows[:per_file])
         if len(rows) >= n_targets:
@@ -479,7 +488,8 @@ def build_gold(session_factory: Callable[[], Any], mathlib_root: Path, universe:
 
 
 def build_gold_named(session_factory: Callable[[], Any], mathlib_root: Path, universe: Any,
-                     out_path: Path, *, names_by_file: dict[str, list[str]]) -> dict[str, Any]:
+                     out_path: Path, *, names_by_file: dict[str, list[str]],
+                     population: str = DEFAULT_TARGET_POPULATION) -> dict[str, Any]:
     """Re-extract EXACTLY the named declarations, with today's rules. The draw is an input.
 
     WHY THE DRAW MUST BE PINNED, MEASURED THE EXPENSIVE WAY
@@ -509,7 +519,8 @@ def build_gold_named(session_factory: Callable[[], Any], mathlib_root: Path, uni
         session = session_factory()
         try:
             got = {r["full_name"]: r for r in
-                   _file_rows(session, Path(mathlib_root) / rel, Path(mathlib_root), universe)}
+                   _file_rows(session, Path(mathlib_root) / rel, Path(mathlib_root), universe,
+                              population=population)}
         finally:
             try:
                 session.close()

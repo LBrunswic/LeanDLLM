@@ -24,6 +24,7 @@ from typing import Any
 
 from scmd.common.paths import load_host_config, validate
 from scmd.lean.corpus import CORPUS_SUBDIR, DEFAULT_RECYCLE_AFTER_FILES
+from scmd.lean.extract import DEFAULT_TARGET_POPULATION, TARGET_POPULATIONS
 from scmd.lean.pool import Job, PoolConfig, ReplPool, probe_worker_pss, recommend_workers
 from scmd.lean.repl import LeanPaths, ReplSession, available, lean_path, repl_revision, verify_pins
 
@@ -220,10 +221,11 @@ def cmd_gold_fixtures(args: argparse.Namespace) -> int:
         for r in src:
             by_file.setdefault(r["file"], []).append(r["full_name"])
         info = build_gold_named(lambda: ReplSession(paths), Path(paths.mathlib_root), universe,
-                                out, names_by_file=by_file)
+                                out, names_by_file=by_file, population=args.population)
     else:
         info = build_gold(lambda: ReplSession(paths), Path(paths.mathlib_root), universe, out,
-                          n_targets=args.n, seed=args.seed, max_files=args.max_files)
+                          n_targets=args.n, seed=args.seed, max_files=args.max_files,
+                          population=args.population)
     for k, v in info.items():
         print(f"  {k:16s} {v}")
     return 0 if info["n_targets"] >= args.n else 1
@@ -797,6 +799,15 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
         print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
         return 2
     out_dir = Path(args.out) if args.out else Path(cfg.corpus_root) / DEPS_DIR
+    # A WIDENED POPULATION MAY NOT LAND ON THE DEFAULT ARTIFACT, and this is a refusal rather than a
+    # warning. `deps_v3` is what S3's committed report re-derives from and what corpus_v2's
+    # `deps_sha` folds into `corpus_id`; appending elaborator-population rows to it in place would
+    # void both, silently, in a pass whose resume logic would then skip every already-done module
+    # and produce a half-widened artifact. GAP-RUNS-009's repair writes `deps_v4`.
+    if args.population != DEFAULT_TARGET_POPULATION and out_dir == Path(cfg.corpus_root) / DEPS_DIR:
+        print(f"--population {args.population} writes a DIFFERENT artifact and must not overwrite "
+              f"{out_dir}. Pass --out (e.g. {Path(cfg.corpus_root) / 'deps_v4'}).", file=sys.stderr)
+        return 2
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "deps.jsonl"
 
@@ -818,6 +829,7 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
 
     stats = resolve_deps_corpus(paths, out_dir, universe, files=files, workers=args.workers,
                                 limit=args.limit, resume=not args.no_resume,
+                                population=args.population,
                                 recycle_after_files=args.recycle,
                                 heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                                 progress_every=args.progress_every,
@@ -968,6 +980,12 @@ def main(argv: list[str] | None = None) -> int:
                          "set after an extractor change — a fixture whose membership moves "
                          "with the code cannot separate the two ([S15])")
     gf.add_argument("--names", default="", help="the name table from `env-names`")
+    gf.add_argument("--population", default=DEFAULT_TARGET_POPULATION,
+                    choices=sorted(TARGET_POPULATIONS),
+                    help="which blocks the draw may contain; see `resolve-deps --population`. "
+                         "`elaborator` is how GAP-RUNS-009's pre-flight draws an oracle over the "
+                         "14,025 blocks the extraction never saw. Write it to a SEPARATE --out: "
+                         "the committed gold_oracle.jsonl is S3's evidence and does not move")
     gf.set_defaults(func=cmd_gold_fixtures)
 
     pr = sub.add_parser("probes", help="run references/lean/'s probe registry against the pinned REPL")
@@ -1003,6 +1021,13 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--heavy-slots", type=int, default=0)
     rd.add_argument("--heavy-bytes", type=int, default=40_000)
     rd.add_argument("--progress-every", type=int, default=50)
+    rd.add_argument("--population", default=DEFAULT_TARGET_POPULATION,
+                    choices=sorted(TARGET_POPULATIONS),
+                    help="which blocks count as TARGETs. `source_keyword` (default) is what "
+                         "deps_v3 was written with; `elaborator` widens to the population the "
+                         "corpus build already iterates, which is GAP-RUNS-009's repair. Widening "
+                         "MUST write to a fresh --out: deps_v3's bytes are what S3's committed "
+                         "report re-derives from")
     rd.set_defaults(func=cmd_resolve_deps)
 
     ds = sub.add_parser("deps-summary", help="re-derive S3's figures from deps.jsonl")

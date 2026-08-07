@@ -11,6 +11,13 @@ in the same commit — instead of silently re-rolling the corpus population.
 Also pinned here: `load_deps` is LAST-wins on a duplicated `full_name`. That is the tie-break that
 makes a duplicate-name twin inherit the other twin's gold set (`build_examples` looks deps up by
 name), so it must not drift silently either — GAP-M2-013 carries the consequence.
+
+REPAIR, 2026-08-07 — option (d). The seam is closed by widening the EXTRACTION to `iter_blocks`'
+population, not by narrowing the corpus: `scmd.lean.extract.TARGET_POPULATIONS` is now the one
+definition and `deps_one`/`build_gold` take a `population=`. The three tests above are unchanged
+and still green, because neither predicate moved — what changed is that a caller can now select
+between them by name. `test_the_two_consumers_agree_under_the_elaborator_population` is the new
+one: it asserts the identity whose ABSENCE was the gap.
 """
 
 from __future__ import annotations
@@ -18,7 +25,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scmd.lean.extract import Decl, FileExtract, THEOREM_KEYWORDS
+import pytest
+
+from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, Decl, FileExtract, THEOREM_KEYWORDS,
+                               target_blocks)
 from scmd.tok.corpus import iter_blocks, load_deps
 
 
@@ -93,6 +103,42 @@ def test_the_two_population_predicates_disagree_exactly_on_non_keyword_is_thm_bl
     assert seam == predicted == {"Mathlib.T.instFoo"}
 
 
+def test_the_two_consumers_agree_under_the_elaborator_population(tmp_path):
+    """GAP-RUNS-009's repair, stated as the identity the gap was the absence of.
+
+    `iter_blocks` (what the corpus build iterates) and `target_blocks(..., "elaborator")` (what the
+    dependency extraction will iterate once `deps_v4` is built) must accept EXACTLY the same
+    blocks. Nothing enforced that before: the two predicates were spelled separately, in different
+    modules, and drifted apart by 14,025 blocks without a single test noticing.
+
+    Note what this does NOT assert — that the default is `elaborator`. It is not, and must not be:
+    `deps_v3`, `gold_oracle.jsonl` and every committed S2/S3 figure were measured over
+    `source_keyword`, so widening writes a new artifact rather than redefining the old one.
+    """
+    rec = tmp_path / "records.jsonl"
+    rec.write_text(_records_line(FOUR) + "\n", encoding="utf-8")
+    from_build = {d["full_name"] for d in iter_blocks(rec)}
+    fx = FileExtract(path=Path("Mathlib/T.lean"), module="Mathlib.T", decls=list(FOUR))
+    from_extraction = {d.full_name for d in target_blocks(fx, "elaborator")}
+    assert from_build == from_extraction == {"Mathlib.T.thm", "Mathlib.T.instFoo"}
+
+    # And the default still selects the narrower one, which is what keeps deps_v3 re-derivable.
+    assert DEFAULT_TARGET_POPULATION == "source_keyword"
+    assert {d.full_name for d in target_blocks(fx)} == {"Mathlib.T.thm"}
+
+
+def test_an_unknown_population_is_refused_rather_than_defaulted():
+    """A silent fallback would reproduce this gap one level up — a pass that believes it widened.
+
+    The failure this guards is not a typo at the shell: it is `resolve_deps_corpus` starting a
+    16-worker pool, spending an hour, and writing an artifact whose population is not the one the
+    operator asked for. `resolve_deps_corpus` validates before the pool starts, for that reason.
+    """
+    fx = FileExtract(path=Path("x"), module="Mathlib.T", decls=list(FOUR))
+    with pytest.raises(ValueError, match="unknown target population"):
+        target_blocks(fx, "elaborated")  # a plausible near-miss of the real name
+
+
 def test_load_deps_is_last_wins_on_a_duplicated_name(tmp_path):
     """Two rows, one name: the LAST row's deps win, silently.
 
@@ -100,8 +146,8 @@ def test_load_deps_is_last_wins_on_a_duplicated_name(tmp_path):
     baked with this single surviving dep list — if the twins' real dependencies differ, one row
     carries the other's gold set and its pointers cite premises its proof never uses
     (GAP-M2-013). Pinned so the tie-break cannot drift without this file noticing; the repair
-    (a per-row join key) is a corpus-schema change and rides the same rebuild as GAP-RUNS-009's
-    options (c)/(d).
+    (a per-row join key) is a corpus-schema change and rides GAP-RUNS-009's Phase 2 rebuild —
+    option (d), decided 2026-08-07.
     """
     dep = tmp_path / "deps.jsonl"
     dep.write_text(json.dumps({"module": "Mathlib.A", "decls": [

@@ -45,7 +45,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Sequence
+from typing import Any, Callable, Final, Iterator, Sequence
 
 from scmd.lean.repl import ReplResult, ReplSession
 from scmd.lean.tactics import LineIndex, Pos, SpanStats, TacticSpan, tactic_spans
@@ -268,6 +268,51 @@ class FileExtract:
     def parsed_pairs(self) -> list[Decl]:
         """Theorems for which BOTH a statement and a proof were recovered — the §3.2 count."""
         return [d for d in self.theorems if d.proof_source]
+
+    @property
+    def elaborated_pairs(self) -> list[Decl]:
+        """`is_thm ∧ proof_source` — the ELABORATOR's population, a superset of `parsed_pairs`.
+
+        The corpus build has always selected on this (`scmd.tok.corpus.iter_blocks`) while the
+        dependency extraction selected on `parsed_pairs`, and nothing named the difference: 14,025
+        blocks over corpus_v2 reached the builder with no `deps.jsonl` row and shipped as zero-gold
+        rows whose proofs still cite real premises (GAP-RUNS-009). This property exists so the two
+        consumers can be pointed at ONE definition instead of spelling the predicate twice — the
+        WR-21 lesson, applied to the thing that produced the gap.
+
+        The extra members are `instance` declarations of Prop-valued classes plus one empty-keyword
+        block. `is_theorem`'s docstring explains why they are NOT `parsed_pairs`, and that reasoning
+        is unchanged: this is a second, named population, not a redefinition of the first.
+        """
+        return [d for d in self.decls if d.is_thm and d.proof_source]
+
+
+#: The two populations by name, so a caller states which one it means and a reader can find both.
+#:
+#: `"source_keyword"` is `parsed_pairs` and is the DEFAULT everywhere, because it is what `deps_v3`,
+#: `tests/fixtures/gold_oracle.jsonl` and every committed S2/S3 figure were measured over.
+#: `"elaborator"` is `elaborated_pairs` — GAP-RUNS-009's repair, which widens the extraction to the
+#: population the corpus build was already using rather than narrowing the corpus to match.
+TARGET_POPULATIONS: Final[dict[str, Callable[[FileExtract], list[Decl]]]] = {
+    "source_keyword": lambda ex: ex.parsed_pairs,
+    "elaborator": lambda ex: ex.elaborated_pairs,
+}
+DEFAULT_TARGET_POPULATION: Final[str] = "source_keyword"
+
+
+def target_blocks(ex: FileExtract, population: str = DEFAULT_TARGET_POPULATION) -> list[Decl]:
+    """The declarations one pass treats as TARGETs. An unknown name is a hard error, not a default.
+
+    Silently falling back would reproduce this gap's failure mode one level up — a pass that
+    believes it widened the population and did not.
+    """
+    try:
+        select = TARGET_POPULATIONS[population]
+    except KeyError:
+        raise ValueError(
+            f"unknown target population {population!r}; expected one of "
+            f"{sorted(TARGET_POPULATIONS)}") from None
+    return select(ex)
 
 
 def module_name_of(path: Path, mathlib_root: Path | None = None) -> str:

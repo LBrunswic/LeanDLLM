@@ -313,8 +313,8 @@ def test_a_duplicate_names_twin_in_a_held_out_file_must_not_train():
     (measured 2026-08-07: all 8 duplicated names, files differ; all currently all-train on every
     split, so the leak is LATENT — it fires on any re-split or rebuild that lands a twin's file
     test-side, and `assert_no_leakage` compares name sets so it cannot see it). The repair is a
-    per-row assignment (or dropping duplicate-name rows at build), rides the same rebuild as
-    GAP-RUNS-009's options (c)/(d), and closes GAP-M2-013 when this flips.
+    per-row assignment (or dropping duplicate-name rows at build), rides GAP-RUNS-009's Phase 2
+    rebuild (option (d), decided 2026-08-07), and closes GAP-M2-013 when this flips.
     """
     from scmd.data.splits import split_indices
 

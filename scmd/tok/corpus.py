@@ -82,9 +82,20 @@ def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
     `parsed_pairs` (`scmd/lean/corpus.py` `deps_one`), so every block this yields beyond that
     population reaches `build_examples` with NO deps record and ships as a zero-gold row whose
     proof still cites real premises — GAP-RUNS-009 (`reports/gaps/S17.json`), 7.22% of corpus_v2.
-    The seam is pinned by `tests/unit/test_tok_corpus_populations.py`; narrowing THIS predicate to
-    match, or widening the extraction to match this, is a `corpus_id`-changing repair sequenced
-    post-R4 — do not change either side without moving that test and the gap in the same commit.
+    THE REPAIR IS DECIDED (2026-08-07) AND IT DOES NOT TOUCH THIS FUNCTION: the EXTRACTION widens to
+    this population rather than this population narrowing to the extraction — GAP-RUNS-009 option
+    (d), the maintainer's call, so the 14,025 blocks keep their targets and gain a real `BASE`
+    instead of being deleted from the corpus. `scmd.lean.extract.TARGET_POPULATIONS` is now the one
+    definition of "which blocks are targets" and `deps_one`/`build_gold` select from it by name;
+    `resolve-deps --population elaborator` writes `deps_v4`, and a rebuild against it produces
+    corpus_v3 with a new `corpus_id` (via the already-folded `deps_sha` — no `build_config` key
+    moves). `deps_v3` and corpus_v2 are never overwritten, and corpus_v3 is NOT adopted for R4:
+    both arms trained on corpus_v2 and keep it.
+
+    So this predicate stays exactly as written, and the invariant that must now hold is an
+    IDENTITY rather than a difference — `test_the_two_consumers_agree_under_the_elaborator_population`
+    asserts that this function and `target_blocks(..., "elaborator")` accept the same blocks. Change
+    either side and that test goes red, which is what forces the gap to move with the code.
     """
     with Path(records_path).open("r", encoding="utf-8") as fh:
         for line in fh:

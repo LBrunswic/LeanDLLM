@@ -1063,3 +1063,27 @@ def test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused(tm
            "prefix_source": "", "opens": [], "value_sep": None}
     with pytest.raises(Exception, match="stmt_source"):
         prepare_targets([row], tmp_path)
+
+
+def test_resolve_deps_corpus_refuses_an_unknown_population_before_starting_a_pool(tmp_path):
+    """GAP-RUNS-009's repair validates the population EARLY, and that placement is the point.
+
+    Validating inside `deps_one` would be correct and useless: the operator learns the name was
+    wrong after the pool imports mathlib into N workers, and learns it as N identical worker
+    failures rather than as one message. `resolve_deps_corpus` calls `target_blocks` on an empty
+    extract before anything else happens, so a typo costs a second.
+
+    The `pool_factory` here fails loudly if it is ever reached, which is what makes this a test of
+    ORDERING rather than of the exception type.
+    """
+    from scmd.lean.corpus import resolve_deps_corpus
+    from scmd.lean.repl import LeanPaths
+
+    def never(_cfg):
+        raise AssertionError("a pool was started before the population was validated")
+
+    paths = LeanPaths(library=tmp_path, repl_dir=tmp_path, toolchain_bin=tmp_path,
+                      mathlib_root=tmp_path, mathlib_rev="")
+    with pytest.raises(ValueError, match="unknown target population"):
+        resolve_deps_corpus(paths, tmp_path / "out", object(), files=[],
+                            population="elaborated", pool_factory=never)
