@@ -283,10 +283,17 @@ read, or not at all.
 parallel session's uncommitted changes to both, and sweeping them into a commit here would attribute
 someone else's work. What is owed in them:
 
-- **`WORK_REVIEW.md`** — WR-72, WR-73, WR-77 and WR-78 have their close-by clauses satisfied by this
-  work (calendars re-priced from a measurement, table row 14 plus the two guards, both P8 "not
-  started" cells restated plus a third found in `plan/P6-report/objective.md`, and the arm-diff
-  control recorded as GAP-RUNS-010). WR-70's **ledger half** is satisfied (GAP-M2-002 filed on S17's
+- **`WORK_REVIEW.md`** — WR-72, WR-73, WR-74, WR-77 and WR-78 have their close-by clauses satisfied
+  by this work (calendars re-priced from a measurement, table row 14 plus the two guards, the
+  ledger-walking check, both P8 "not started" cells restated plus a third found in
+  `plan/P6-report/objective.md`, and the arm-diff control recorded as GAP-RUNS-010 with a real
+  test). **WR-71's stated cheap alternative is taken**: `tests/fixtures/r4_prereg.json` +
+  `tests/unit/test_r4_preregistration.py` copy node1's `comparison`/`run` rows and check the three
+  `r4_pass1_*` rules against `[S17.thresholds]` from a clone — the pre-registration is real by
+  timestamp (10.8 s before the SCMD arm's run row) and unenforced by mechanism (both arms
+  `is_gate = 0`, both `finished_at = NULL` including the completed one), and both halves are now
+  assertions that break when repaired. Its **preferred** fix still needs a relaunch and was not
+  taken because the AR arm is live. WR-70's **ledger half** is satisfied (GAP-M2-002 filed on S17's
   ledger as `open-escalated-to-S17`, `diagnostics.py`'s tense corrected); its **report half** needs
   a node1 re-emit and is untouched.
 - **`CLAUDE.md`** — the pilot's calendar is now measured (33.67 h = 1.403 days per arm, pair
