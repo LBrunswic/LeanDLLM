@@ -452,16 +452,31 @@ of 8,169 modules (38.02%), which makes it a corpus-scale `resolve-deps` pass.
   set in `deps_v4`** — a widened population must be purely additive, and one mismatch stops the
   pass. Then rebuild to `shards/corpus_v3` (~166 s).
 
-**The decision GAP-M1-006 hands back, and why it is not mine to take.** The rule offered two
-branches (restrict (d) to the non-`where` subset, or fall back to (c)); the diagnosis supports a
-third it did not anticipate — repair `_challengeable`, which already defers a tactic-head atom for
-exactly this reason, and re-run the pre-flight. That is legitimate rather than bar-moving, because
-it changes the harness and not the threshold, the population or the draw. It is not taken here
-because making stage 1 more permissive can only **lower `deps_removed_floor`**, R1's pre-registered
-bound — a row whose only challengeable atom was its field head becomes admissible with an emptied
-BASE. The `parsed_pairs` exposure bounds that at ~0.4pp (720 of 182,904 rows), but a bounded move
-of a pre-registered threshold is still the maintainer's, and it must be measured rather than
-argued. Sequence: fix → measure the floor → re-run the pre-flight → decide Phase 2.
+**GAP-M1-006: the repair is WRITTEN, MEASURED and INERT — and what remains is one line.** The
+pre-flight rule offered two branches (restrict (d) to the non-`where` subset, or fall back to (c));
+the diagnosis supported a third it did not anticipate — repair `_challengeable`, which already
+defers a tactic-head atom for exactly this reason. That is legitimate rather than bar-moving: it
+changes the harness, not the threshold, the population or the draw.
+
+It was priced before being taken (`tools/measure/field_head_floor.py`, 135,699 eligible rows, 56 s
+CPU). **The shipped `deps_removed_floor` is 0.907582 — independently reproducing the 0.9076
+GAP-RUNS-008 recorded, which is the control saying the pass replicates `admissibility` rather than
+approximating it.** The rule costs **14 rows → 0.907479, Δ −0.000103**; the variant without the
+`where` condition costs 371 rows (Δ −0.002734) and fixes nothing extra. The non-theorem filter that
+clause refused moved 7,123 rows. **One correction to an earlier reading in this section:
+`deps_removed_floor` is NOT a `gates.toml` threshold** — no such key exists. The gate emits it as
+`floor_wiring` and the criterion behind it is prose in `plan/P7-eval/objective.md:133`, which the
+shipped 0.9076 already fails. The flip moves a reported figure in its fourth decimal.
+
+**It is nonetheless OFF (`verify.FIELD_HEAD_RULE = False`), and that is the matched-pair rule, not
+caution.** `admissibility` decides `admissible`, so this changes what pass@1 counts, and the two
+arms must be scored under ONE verifier or the comparison measures the rule as well as the model.
+The SCMD arm's pass@1 was already in flight when the repair landed (`s16-pass1 --run
+s17-pilot40m-scmd`), so flipping it then would have unmatched the pair in exactly the way this
+section forbids for samplers — the same argument, one module along. **The flip owes three things in
+its commit**: both arms re-scored under the same value, GAP-M1-006 closed, and the pre-flight
+re-run — which is `s3-measure --gold` at ~172 s, since the fixture is committed and needs no
+re-extraction. Sequence: flip → re-score both arms → re-run the pre-flight → decide Phase 2.
 
 `deps_v3` and `shards/corpus_v2` are never overwritten, and **corpus_v3 is NOT adopted for R4** —
 both arms trained on corpus_v2 and keep it, so nothing here touches the running pair. The identity

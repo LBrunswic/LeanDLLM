@@ -78,6 +78,7 @@ that from the parser for free (no `ident` node) and `Atom.dot_on_term` gets it f
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
@@ -285,8 +286,74 @@ def _is_tactic_mode(proof: str) -> bool:
     return proof.lstrip().startswith("by")
 
 
-def _challengeable(atoms: Sequence[Atom], text: str, *, tactic_mode: bool) -> list[Atom]:
+#: GAP-M1-006's repair, LANDED INERT. `True` defers a `where`-clause field head; `False` is the
+#: shipped behaviour and is what this checkout does.
+#:
+#: OFF is not indecision — it is the matched-pair rule. `admissibility` decides `admissible`, so a
+#: change here changes what pass@1 counts, and `[S17]`'s two arms must be scored under ONE verifier
+#: or the comparison measures the rule as well as the model. The SCMD arm's pass@1 was already in
+#: flight when this landed (`scmd.eval.cli s16-pass1`, 2026-08-07), so flipping this now would
+#: unmatch the pair in exactly the way `plan/P8-gate/caveats.md` §20 forbids for samplers.
+#:
+#: What flipping it costs is MEASURED, not estimated (`tools/measure/field_head_floor.py`, all
+#: 135,699 eligible rows of corpus_v2): `deps_removed_floor` 0.907582 -> 0.907479, 14 rows,
+#: Δ −0.000103. The variant keying only on the proof text costs 371 rows (Δ −0.002734) and fixes
+#: nothing extra. For scale, the non-theorem filter GAP-RUNS-008 refused moved 7,123 rows.
+#:
+#: The flip is a one-line commit and it must carry: both arms re-scored under the same value, and
+#: GAP-M1-006 closed with GAP-RUNS-009's pre-flight re-run.
+FIELD_HEAD_RULE: bool = False
+
+#: An identifier that OPENS the proof text and is followed, after optional parameters, by `:=` —
+#: the head of a `where`-clause FIELD DEFINITION, which is a binding occurrence and not a citation.
+_FIELD_HEAD = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_'!?]*)(?:[ \t]+[^:=\n][^\n]*?)?[ \t]*:=")
+
+#: Words that open a TERM or a TACTIC and merely happen to be followed by `:=`. Without them the
+#: rule eats `let x := e` and `have h := e`; measured, that mistake tripled the shape's apparent
+#: corpus rate (16.63% against the corrected 11.22% on the instance population).
+_FIELD_HEAD_KEYWORDS: frozenset[str] = frozenset({
+    "let", "have", "show", "suffices", "fun", "by", "calc", "match", "if", "then", "else", "do",
+    "open", "set", "obtain", "rcases", "rintro", "refine", "exact", "intro", "intros", "apply",
+    "simp", "cases", "induction", "conv", "with", "where", "return", "try", "first", "repeat",
+})
+
+
+def _field_head_span(proof: str, stmt_source: str) -> tuple[int, int] | None:
+    """`(start, end)` of the field LABEL this stage must not challenge, or None. GAP-M1-006.
+
+    `where` in the statement is REQUIRED, and that condition is measured rather than stylistic: it
+    is the difference between 559 rows carrying the shape and 1,337, and between 14 rows losing
+    R1's floor and 371 (`tools/measure/field_head_floor.py`). Both observed failures are inside the
+    narrow set, so the wider rule buys nothing and costs 27x more floor.
+    """
+    if not FIELD_HEAD_RULE or "where" not in stmt_source:
+        return None
+    m = _FIELD_HEAD.match(proof)
+    if m is None or m.group(1) in _FIELD_HEAD_KEYWORDS:
+        return None
+    return m.start(1), m.end(1)
+
+
+def _challengeable(atoms: Sequence[Atom], text: str, *, tactic_mode: bool,
+                   stmt_source: str = "") -> list[Atom]:
     """The atoms this verifier is willing to REJECT on. Never a rewrite — only a challenge.
+
+    A `where`-clause FIELD HEAD is deferred for the same reason as a tactic head, and it is the
+    same leak a third time (GAP-M1-006, found by GAP-RUNS-009's pre-flight). In a `where`-style
+    declaration S2 records the field body as the proof, so `proof_source` opens
+    `<field> <args> := <value>` — and the label is a binder, not a citation. `deps_one` already
+    agrees: it resolves atoms from the INFOTREE, where a field label produces no `TermInfo` node,
+    so the extracted `deps` are empty and correct while this stage challenged the label and scored
+    gold proofs inadmissible against their own `BASE`. There is one resolver by design, so the
+    divergence was never in `_resolve` — it was in which ATOMS reach it.
+
+    `stmt_source` defaults to empty so a caller that has no statement gets today's behaviour rather
+    than a silent widening; `admissibility` always passes it.
+
+    NOT MIRRORED IN `scmd.tok.align` YET, deliberately: `_is_binding_before_assign` misses the same
+    shape (it anchors on `(`/`{`/`,` before and `:=` immediately after), but `dep_occurrences`
+    builds POINTER LABELS, so changing it changes the corpus — it rides GAP-RUNS-009's Phase 2
+    rebuild, not this commit.
 
     A single word at a tactic head is deferred: `trans ⨅ (y), …` lexes an atom that resolves
     unambiguously to the root premise `trans`, and rejecting on it scored three GOLD proofs
@@ -300,10 +367,14 @@ def _challengeable(atoms: Sequence[Atom], text: str, *, tactic_mode: bool) -> li
     defer does not apply to one. Dotted atoms are exempt in both modes: a tactic head is never a
     dotted name.
     """
-    if not tactic_mode:
-        return list(atoms)
-    return [a for a in atoms
-            if "." in a.text or not is_tactic_head(text, a.char_start, paren_heads=False)]
+    head = _field_head_span(text, stmt_source)
+    keep = list(atoms) if not tactic_mode else [
+        a for a in atoms
+        if "." in a.text or not is_tactic_head(text, a.char_start, paren_heads=False)]
+    if head is None:
+        return keep
+    lo, hi = head
+    return [a for a in keep if not (a.char_start == lo and a.char_end == hi)]
 
 
 def admissibility(proof: str, target: Target, base: Iterable[str],
@@ -338,7 +409,8 @@ def admissibility(proof: str, target: Target, base: Iterable[str],
     (`is_tactic_head`), dotted atoms exempt — a tactic head is never a dotted name.
     """
     binders = local_binders(target.stmt_source, proof)
-    atoms = _challengeable(lean_atoms(proof), proof, tactic_mode=_is_tactic_mode(proof))
+    atoms = _challengeable(lean_atoms(proof), proof, tactic_mode=_is_tactic_mode(proof),
+                           stmt_source=target.stmt_source)
     r = _resolve(atoms, target, universe, binders)
     outside = tuple(sorted((set(r.deps) - set(r.ambiguous)) - set(base)))
     return (not outside), outside

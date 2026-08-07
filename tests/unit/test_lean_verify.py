@@ -346,9 +346,62 @@ def test_a_header_that_reports_errors_is_refused():
     assert len(c) == 0
 
 
+def test_the_field_head_rule_is_off_and_flipping_it_is_a_matched_pair_decision():
+    """GAP-M1-006's repair is written and INERT. Both halves are pinned, deliberately.
+
+    `FIELD_HEAD_RULE = False` is not indecision: `admissibility` decides `admissible`, so this
+    changes what pass@1 counts, and `[S17]`'s two arms must be scored under ONE verifier or the
+    comparison measures the rule as well as the model. The SCMD arm's pass@1 was already running
+    when this landed. If this assertion ever fails, the flip happened — and the commit that did it
+    owes both arms re-scored under the same value, GAP-M1-006 closed, and GAP-RUNS-009's pre-flight
+    re-run.
+    """
+    from scmd.lean import verify as V
+
+    assert V.FIELD_HEAD_RULE is False
+
+
+def test_the_field_head_span_finds_the_label_and_refuses_term_and_tactic_heads(monkeypatch):
+    """The rule's own predicate, pinned independently of whether it is switched on.
+
+    The keyword list is the part that was measured wrong first: without it the rule eats
+    `let x := e` and `have h := e`, which read the shape's corpus rate as 16.63% against the
+    corrected 11.22%. `where` in the statement is required — that condition is the difference
+    between 14 rows and 371 rows of `deps_removed_floor`.
+    """
+    from scmd.lean import verify as V
+
+    monkeypatch.setattr(V, "FIELD_HEAD_RULE", True)
+    stmt = "instance foo : C Nat where\n  fld"
+    assert V._field_head_span("fld f := f.le", stmt) == (0, 3)
+    assert V._field_head_span("fld := f.le", stmt) == (0, 3)
+    for term_or_tactic in ("let x := e", "have h := e", "by\n  exact h", "⟨fun x => x⟩",
+                           "{ toFun := f }", "exact foo"):
+        assert V._field_head_span(term_or_tactic, stmt) is None, term_or_tactic
+    # A declaration that is not `where`-style never triggers it, however the proof reads.
+    assert V._field_head_span("fld f := f.le", "theorem t : True") is None
+
+
+def test_the_field_head_rule_admits_the_proof_it_was_written_for(u, monkeypatch):
+    """With the rule ON, the mechanism GAP-RUNS-009's pre-flight measured is gone.
+
+    This is the evidence that the inert switch is a working fix rather than a placeholder — the
+    same assertion the xfail below makes against the shipped default.
+    """
+    from scmd.lean import verify as V
+
+    monkeypatch.setattr(V, "FIELD_HEAD_RULE", True)
+    t = Target(full_name="Finset.instMyClass", source_name="instMyClass",
+               module="Mathlib.Data.Finset.X",
+               stmt_source="instance instMyClass : MyClass Nat where\n  card_le_card",
+               header="import Mathlib.Data.Finset.Card\n")
+    ok, outside = admissibility("card_le_card f := f.le", t, [], u)
+    assert ok and outside == (), f"the rule is on and stage 1 still challenged: {outside}"
+
+
 @pytest.mark.xfail(strict=True, reason=(
-    "GAP-M1-006: a `where`-clause field DEFINITION head is a binding occurrence, and `_challengeable` "
-    "hands it to the resolver as a term reference — stage 1 rejects a gold proof against its own BASE"))
+    "GAP-M1-006: the repair is written and measured but INERT (`FIELD_HEAD_RULE = False`) because "
+    "the SCMD arm's pass@1 is in flight and both arms must be scored under one verifier"))
 def test_a_where_clause_field_head_is_not_a_term_reference(u):
     """GAP-M1-006, measured by the GAP-RUNS-009 pre-flight (2026-08-07, laptop, 67 targets).
 
@@ -374,12 +427,27 @@ def test_a_where_clause_field_head_is_not_a_term_reference(u):
     pre-flight drew 33 `where`-statement targets and 2 failed, both this mechanism, against 34/34 on
     the non-`where` stratum.
 
-    NOT FIXED HERE, DELIBERATELY. Making stage 1 more permissive is the move GAP-RUNS-008's
-    corrected `fix` clause refuses to take blind: it can only lower `deps_removed_floor`, R1's
-    pre-registered bound, since a row whose only challengeable atom was the field head becomes
-    admissible with an emptied BASE. The affected `parsed_pairs` population bounds that at ~0.4pp,
-    but a bounded move of a pre-registered threshold is still the maintainer's, and it must be
-    measured rather than argued.
+    WRITTEN AND MEASURED 2026-08-07, BUT INERT — `FIELD_HEAD_RULE = False`, because the SCMD arm's
+    pass@1 was already in flight and both arms must be scored under one verifier. The three tests
+    above pin the switch, the predicate, and the fact that turning it on fixes exactly this. What
+    follows is why the flip is cheap; it is still a flip, and it is the maintainer's.
+
+    Making stage 1 more
+    permissive can only lower `deps_removed_floor` — a row whose only challengeable atom was its
+    field head becomes admissible with an emptied `BASE` — which is why GAP-RUNS-008's corrected
+    clause refuses that move blind. `tools/measure/field_head_floor.py` priced it over all 135,699
+    eligible rows of corpus_v2: the shipped floor is **0.907582** (independently reproducing the
+    0.9076 that clause recorded), and the rule as shipped here costs **14 rows -> 0.907479,
+    Δ −0.000103**. The wider variant that keys only on the proof text costs 371 rows (Δ −0.002734)
+    and fixes nothing extra, so `where` in the statement is REQUIRED — a measured condition, not a
+    stylistic one. For scale, the non-theorem filter that clause refused moved 7,123 rows.
+
+    `deps_removed_floor` is also NOT a `gates.toml` threshold — no such key exists. It is reported
+    by the R4 gate as `floor_wiring` and the criterion behind it is prose in
+    `plan/P7-eval/objective.md` ("`admissible = False` on **every** candidate"), which the shipped
+    0.9076 already does not meet. An earlier edition of this docstring called it "R1's
+    pre-registered bound"; that was wrong, and the correction matters because it is the difference
+    between a threshold move and a reported figure moving in its fourth decimal.
     """
     t = Target(full_name="Finset.instMyClass", source_name="instMyClass",
                module="Mathlib.Data.Finset.X",
