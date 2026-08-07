@@ -128,6 +128,42 @@
    "n_missing": 1
   }
  ],
+ "join_miss": {
+  "builder_n_no_deps_in_shard_summary": 60746,
+  "eval_draw_findings_no_record": 7,
+  "gold_rows_all_nontheorem_deps": 9032,
+  "has_record_missing_rate": 0.016681,
+  "has_record_rows": 182904,
+  "joined_empty_deps": 47205,
+  "keyword_histogram": {
+   "?": 1,
+   "instance": 14024
+  },
+  "missing_gold_citations_no_record": 22746,
+  "missing_gold_rows_has_gold": 2479,
+  "missing_gold_rows_joined_zero": 572,
+  "missing_gold_rows_no_record": 9946,
+  "n_blocks": 196929,
+  "no_deps_record": 14025,
+  "non_theorem_frac_by_stratum": {
+   "has_gold": 0.2977,
+   "joined_zero": 0.3052,
+   "no_record": 0.2686
+  },
+  "rows_fully_nontheorem": 2468,
+  "rule": "iter_blocks (scmd/tok/corpus.py, elaborator is_thm) joined against deps_v3 (written over source-keyword parsed_pairs, scmd/lean/corpus.py). A block with no deps record is emitted by build.py with BASE = empty. Measured 2026-08-07 on hyperlolipop over the bit-exact $data copy; re-derive with the scan in tools/measure/missing_gold.py --all once its third stratum lands, or the scripts recorded in GAP-RUNS-009.",
+  "shard_rows": 192836,
+  "shard_zero_slot_joined_empty": 46820,
+  "shard_zero_slot_no_record": 13926,
+  "shard_zero_slot_rows": 60746,
+  "untruncated_names": {
+   "citations": 28367,
+   "distinct": 13986,
+   "non_theorem_citations": 7789,
+   "note": "the committed `names` block above was computed over per-row `missing` lists truncated at 16 by missing_gold.py scan_one; 59 rows exceed 16. These are the untruncated totals from the same rule."
+  },
+  "zero_gold_parsed_blocks": 61230
+ },
  "names": {
   "citations": 28002,
   "distinct": 13855,

@@ -64,29 +64,35 @@ def test_the_defect_is_concentrated_in_the_rows_that_have_no_gold_to_select():
 
 
 def test_the_missing_names_are_structural_and_two_mechanisms_are_separable():
-    """13,855 distinct names but a very short head, and the head names its own causes.
+    """13,855 distinct names but a very short head — CORRECTED 2026-08-07.
 
-    **27.6% of the missing citations are not THEOREMS at all** — `Set`, `CategoryTheory.IsIso`,
-    `asIso`, `inv`, `forget₂`. `NameUniverse.theorems` exists precisely to separate type vocabulary
-    from facts ("§7 decides at S6 whether they consume a premise slot"), S3's dep extraction applies
-    that filter, and stage-1 admissibility does NOT. That part is a rule mismatch between the
-    extractor and the verifier — a harness defect with a cheap fix, and it must not be reported as
-    corpus insufficiency.
+    AN EARLIER EDITION OF THIS DOCSTRING SAID the 27.6% non-theorem share was "S3's dep extraction
+    applies that filter, and stage-1 admissibility does NOT" — a rule mismatch between extractor
+    and verifier. That is REFUTED: `resolve_deps` splits premise-vs-ambient on
+    `universe.is_premise` alone (a module-prefix test; `NameUniverse.theorems` is consulted
+    nowhere on the extraction path), the committed `deps_v3` carries `Set` as a dep 1,028 times,
+    and the non-theorem share is FLAT across strata (26.9% / 30.5% / 29.8% — see
+    `join_miss.non_theorem_frac_by_stratum`), which is the signature of a property with no causal
+    role. What generates most of the gap is the INSTANCE JOIN-MISS pinned by
+    `test_the_join_miss_is_the_instance_population_not_r7` below (GAP-RUNS-009).
 
-    The remaining 72.4% are real facts, headed by the CATEGORY AXIOMS: `Category.assoc` 310,
-    `comp_id` 224, `id_comp` 162. Those fire through `simp` in almost every category-theory proof,
-    which is R7 measured end to end — `references/lean/` records that a `simp` proof naming zero
-    premises consumes 16 constants.
+    What stands: the CATEGORY AXIOMS head the real-fact tail (`Category.assoc` 310, `comp_id`
+    224, `id_comp` 162 — R7, a `simp` proof naming zero premises consumes 16 constants), and
+    `symm` (71) / `trans` (50) are the known tactic-head deferral leak.
 
-    `symm` (71) and `trans` (50) are a third, smaller mechanism and a KNOWN one: `admissibility`'s
-    own docstring records the tactic-head atom leak and its `is_tactic_head` deferral, so these are
-    that fix not reaching every position.
+    PROVENANCE CAVEAT: this block's figures were computed over per-row `missing` lists truncated
+    at 16 by `missing_gold.py`; the untruncated totals are in `join_miss.untruncated_names`
+    (28,367 / 13,986 / 7,789) and the shares agree to 0.2pp.
     """
     n = DOC["names"]
     assert n["distinct"] == 13_855 and n["citations"] == 28_002
     assert n["non_theorem_citations"] == 7_742
     frac = n["non_theorem_citations"] / n["citations"]
     assert 0.27 < frac < 0.28, f"non-theorem share moved to {frac:.3f}; re-read the decomposition"
+    u = DOC["join_miss"]["untruncated_names"]
+    assert abs(u["non_theorem_citations"] / u["citations"] - frac) < 0.002, (
+        "the [:16] truncation materially moved the non-theorem share; the committed block can no "
+        "longer stand in for the untruncated computation")
 
     top = {r["name"]: r for r in n["top50"]}
     for axiom in ("CategoryTheory.Category.assoc", "CategoryTheory.Category.comp_id",
@@ -94,12 +100,50 @@ def test_the_missing_names_are_structural_and_two_mechanisms_are_separable():
         assert top[axiom]["is_theorem"] is True, f"{axiom} is a fact, not type vocabulary"
     for vocab in ("Set", "CategoryTheory.IsIso", "CategoryTheory.asIso"):
         assert top[vocab]["is_theorem"] is False, (
-            f"{vocab} is type vocabulary; counting it as missing gold is the extractor and the "
-            "verifier disagreeing, not the corpus being insufficient")
+            f"{vocab} is not a theorem — but the extractor does not filter on that (Set is a dep "
+            "1,028 times in deps_v3), so this flag names the citation's KIND, not a mechanism")
 
     # More than half the affected rows are missing exactly ONE name, which is what says the defect
     # is a thin systematic edge rather than whole dep sets going astray.
     assert n["rows_missing_exactly_one"] / DOC["corpus"]["n_missing_gold"] > 0.5
+
+
+def test_the_join_miss_is_the_instance_population_not_r7():
+    """GAP-RUNS-009: the dominant mechanism is a population predicate mismatch, not `simp`.
+
+    `iter_blocks` selects on the ELABORATOR's `is_thm` — true for an `instance` of a Prop-valued
+    class — while `deps_v3` was written over source-keyword `parsed_pairs`. So 14,025 blocks
+    (14,024 `instance` + 1) reach the corpus build with no deps record, `build.py` emits them
+    with BASE = ∅, and their gold proofs still cite real premises. `extract.py`'s `is_theorem`
+    docstring documents this exact trap and `isThm_disagrees` exists to make it auditable; the
+    audit is this test.
+    """
+    j = DOC["join_miss"]
+    assert j["no_deps_record"] == 14_025
+    assert j["keyword_histogram"]["instance"] == 14_024
+    assert j["n_blocks"] == DOC["corpus"]["n_scanned"] == 196_929
+
+    # The waterfall that reconciles S3's 25.8% zero-dependency with the shard's 31.50% zero-gold:
+    # joined-empty + no-record = parsed-block zero-gold; minus the build's drops = shard zero-slot.
+    assert j["joined_empty_deps"] + j["no_deps_record"] == j["zero_gold_parsed_blocks"] == 61_230
+    assert j["zero_gold_parsed_blocks"] == DOC["corpus"]["zero_gold"]["n"]
+    assert j["shard_zero_slot_no_record"] + j["shard_zero_slot_joined_empty"] \
+        == j["shard_zero_slot_rows"] == j["builder_n_no_deps_in_shard_summary"] == 60_746
+
+    # The join-miss carries the gap: 76.5% of missing-gold rows, and 7 of the 9 recorded
+    # eval-draw findings, are rows the extractor was never asked about.
+    assert j["missing_gold_rows_no_record"] == 9_946
+    assert j["missing_gold_rows_no_record"] / DOC["corpus"]["n_missing_gold"] > 0.75
+    assert j["eval_draw_findings_no_record"] == 7
+
+    # Over the population S3 actually extracted, missing gold is 1.67% — the honest denominator.
+    assert j["has_record_rows"] == 182_904
+    assert 0.016 < j["has_record_missing_rate"] < 0.018
+
+    # The three strata recombine into the committed totals exactly.
+    assert (j["missing_gold_rows_no_record"] + j["missing_gold_rows_joined_zero"]
+            == DOC["corpus"]["zero_gold"]["n_missing"])
+    assert j["missing_gold_rows_has_gold"] == DOC["corpus"]["has_gold"]["n_missing"]
 
 
 def test_the_eval_draws_own_missing_gold_is_recorded_by_name():
