@@ -17,10 +17,12 @@ diagnostics --- Average Finalization Parallelism and Kendall's $\tau$ --- are ta
 because parallel finalization guarantees ties and $\tau_a$ deflates whenever $\mathrm{AFP} > 1$;
 both are exact on six hand-derived decoding orders (measured at S14). The 1--5\,s/kernel-check budget
 that sized the eval schedule has since been measured against a real pool --- \meas{31.055}
-verifications/s at 8 workers --- and the schedule stands. One thing the estimator is not yet given
-enough to compute: the pass@1 payload records no \emph{per-target} verified counts, so pass@$k$ at
-$k > 1$ is unrecoverable from a completed probe even where $n$ draws were taken and verified
-(\cref{sec:conv-owed}, \hyperref[find:f18]{F-18}).
+verifications/s at 8 workers --- and the schedule stands. One thing the estimator was not given
+enough to compute: S16's pass@1 payload recorded no \emph{per-target} verified counts, so pass@$k$ at
+$k > 1$ is unrecoverable from that completed probe even though $n$ draws were taken \emph{and
+verified}. \gategate{S17} pins \code{pass1\_payload\_per\_target\_counts} (with
+\code{\_records\_seed} and \code{\_append\_once}) before its own campaign draws
+(\cref{sec:conv-owed}, \hyperref[find:f18]{F-18}); the S16 curve itself is unrecoverable.
 
 \subsection{The harness, and the two rows that were open}
 
@@ -123,6 +125,14 @@ condition~1 must not report ``3 of 4 met''):
   \code{required\_measurements}, the gated figures are computed over the same 1{,}000 theorems, and
   \code{test\_the\_strata\_recombine\_into\_the\_headline\_rather\_than\_replacing\_it} asserts the
   candidate-weighted recombination arithmetically.
+\item \textbf{The zero-gold stratum subdivides, pre-registered 2026-08-07} while the AR arm ran:
+  \code{pass1\_stratify\_by\_no\_deps\_record} separates the \meas{7.22\%} of rows that are
+  \code{instance} join-misses (\cref{sec:corpus-gold}, \gapid{GAP-RUNS-009}) from rows that are
+  genuinely premise-free, because their gold-control ceiling is structurally lower and collapsing the
+  two repeats one level down the averaging mistake the stratification exists to prevent. Three
+  payload contracts (\code{per\_target\_counts}, \code{records\_seed}, \code{append\_once}) and two
+  report-only disclosure rows --- per-arm sampler-boundary counters in both directions
+  (\gapid{GAP-M3-005}) and R10's reachability ceiling --- were pinned in the same commit.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

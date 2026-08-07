@@ -22,7 +22,7 @@ deltas that follow readable as deltas rather than as six separate designs.
 \node[ann, above=1pt of enc, align=center] {$(B,K,L_p) \to (B{\cdot}K, L_p)$ fold\\ --- no premise sees another};
 % ── memory ────────────────────────────────────────────────────────────────────
 \node[memo, minimum height=1.95cm, minimum width=1.15cm, align=center] (mem) at (5.35,1.5)
-  {memory\\$n_s$\\$=\num{5248}$\\[1pt]\scriptsize 56.9\% \code{<pad>}};
+  {memory\\$n_s$\\$=\num{5248}$\\[1pt]\scriptsize slots 56.9\% \code{<pad>}};
 \draw[fl] (enc.east) -- (mem.west);
 % ── decoder ───────────────────────────────────────────────────────────────────
 \node[blk, minimum width=2.05cm] (dself) at (8.35,2.42) {self-attention (bidirectional)};
@@ -97,9 +97,12 @@ rather than the sixth.
 Three are measured and none is repaired inside G1, which is worth stating plainly because a later
 generation will otherwise be credited with fixing them. The pointer head's init has a
 width-independent $50\times$ logit-scale defect, currently corrected empirically at run time rather
-than analytically at init (\hyperref[find:f11]{F-11}). \meas{56.9\%} of every encoder position is
-\code{<pad>} and \code{enc\_proj} is \meas{71.3\%} of forward FLOPs, so a majority of the training
-compute is spent on padding (\cref{sec:gen-g2}). And the decoder's output geometry is a
+than analytically at init (\hyperref[find:f11]{F-11}). \meas{56.9\%} of every \textsc{base} slot
+position is \code{<pad>} --- \derived{55.5\%} of the whole memory once \textsc{target} is counted
+--- against an encoder that is \derived{63.8\%} of the forward pass, so roughly \derived{35\%} of
+every training FLOP is spent on padding (\cref{sec:gen-g2}; the GPU register reaches the same
+$\sim$35\% from \code{enc\_proj} at 60.3\% of \code{run.flops\_per\_example}, a narrower term than
+this table's encoder row). And the decoder's output geometry is a
 384-position block in which \meas{98.77\%} of scored positions are \code{<pad>} with no
 \code{<eos>} anywhere in the corpus --- a corpus property rather than an architecture one
 (\cref{sec:conv-pad}), but one that any change to the decoder has to be read against.

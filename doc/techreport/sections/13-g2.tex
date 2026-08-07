@@ -15,7 +15,7 @@ that is free in the strict sense.
   \draw[draw=black!45, fill=black!5] (0.80+\i*0.60,2.16) rectangle (1.28+\i*0.60,2.54);
   \draw[draw=black!30, fill=black!18] (0.80+\i*0.60,2.16) rectangle (1.28+\i*0.60,2.38);
 }
-\node[ann, anchor=west] at (6.00,2.35) {$n_s = \num{5248}$; \textbf{56.9\%} of it is \code{<pad>} (dark)};
+\node[ann, anchor=west, align=left] at (6.00,2.35) {$n_s = \num{5248}$; \textbf{56.9\%} of the\\ $K{\times}L_p$ premise block is \code{<pad>} (dark)};
 \node[annc, anchor=east] at (0.62,1.62) {G2};
 \foreach \i in {0,...,7} {
   \draw[draw=rmgate!75, fill=rmgate!8] (0.80+\i*0.27,1.43) rectangle (1.01+\i*0.27,1.81);
@@ -56,18 +56,24 @@ is where R4's eval budget lives ($n = 64$ candidates $\times$ 32 steps $\times$ 
 
 \subsection{(b) Varlen packing --- the largest unclaimed win, with one unmeasured risk}
 
-The mean rendered premise is \meas{34.483} tokens in an 80-token slot. Packing the encoder to
-`cu\_seqlens' rather than a fixed $K \times L_p$ grid shrinks $n_s$ from \num{5248} to
-$128 + 64 \times 34.483 = \derived{\num{2335}}$, a 2.25$\times$ reduction on the 90--92\% of forward
+The mean rendered premise is \meas{34.483} tokens in an 80-token slot, so \meas{56.9\%} of the
+$K \times L_p$ premise block --- \derived{55.5\%} of the whole \num{5248}-position memory once the
+never-padded \textsc{target} is included --- is \code{<pad>}. Packing the encoder to
+`cu\_seqlens' rather than a fixed grid shrinks $n_s$ by exactly that \num{2913}-position deficit, to
+$128 + 64 \times 34.483 = \derived{\num{2335}}$: a 2.25$\times$ reduction on the 90--92\% of forward
 FLOPs that scale with $n_s$. \textcite{krell2022packing} measures the machinery this needs --- a
 block-diagonal mask plus per-item loss unpacking --- at a \textbf{stable 4.3\% overhead} across
 packing depths 2, 3, 4 and 8, independently reproduced at 4.0\% at 1.3\,B.
 
 \textbf{The risk is named and unmeasured}, and it is why this is not already adopted:
 \code{torch.compile} contributes \meas{1.19$\times$} of the adopted stack's gain \emph{because every
-shape is static}, and real \code{cu\_seqlens} packing is not. The register's 1.866$\times$ estimate
-and the \derived{2.04$\times$} FLOP-side figure both assume that recompilation does not eat the
-difference. Measuring it costs one smoke run.
+shape is static}, and real \code{cu\_seqlens} packing is not. The register's 1.866$\times$ is not an
+estimate --- it is measured on \code{node1} under the adopted stack (\code{arch\_bench}, micro-32,
+229.95 $\to$ \meas{123.23}\,ms) --- but it is measured by running a \emph{static} $L_p = 35$ shape of
+the same length, which is precisely the assumption in question. So the number to hold is: the FLOPs
+are certainly there (\derived{2.04$\times$}), a static shape of the packed length certainly realises
+1.866$\times$ of them, and what nobody has measured is what dynamic shapes cost Inductor on top.
+Measuring it costs one smoke run.
 
 \subsection{(c) Layer-sparse cross-attention --- the largest sampling lever}
 
@@ -86,9 +92,9 @@ compute-bound (\cref{sec:gen-flops}).
 \cardrow{Parameters} unchanged, all three components, at every tier.
 
 \begin{scaletable}
-pilot-40M & \proj{2.0$\times$} training FLOPs; \proj{$-$24.3\%} forward and \proj{$-$63.7\%} sampling from LSA-6 (1 of 6 layers); \proj{$-$40.6\%} sampling from $KV$ caching alone & \derived{[d]} from \cref{tab:flopsplit}; packing overhead 4.3\% \parencite{krell2022packing}; LSA quality cost \parencite{dejong2023fido} \\
-main-150M & \proj{2.0$\times$} training FLOPs; \proj{$-$18.1\%} forward and \proj{$-$54.8\%} sampling from LSA-6 (2 of 8); \proj{$-$45.0\%} sampling from $KV$ caching & same derivation; the LSA share is \emph{smaller} because 8 decoder layers cannot be sparsified past 2 without exceeding the factor-6 boundary \\
-stretch-372M & \proj{2.0$\times$} training FLOPs; \proj{$-$21.4\%} forward and \proj{$-$57.1\%} sampling from LSA-6 (3 of 14); \proj{$-$48.6\%} sampling from $KV$ caching & the packing gain is \textbf{scale-invariant} --- the $n_s$-dependent share is 90--92\% at every tier \\
+pilot-40M & packing \derived{2.04$\times$} FLOPs / \meas{1.866$\times$} measured at the static packed shape; \derived{$-$24.3\%} forward and \derived{$-$63.7\%} sampling from LSA-6 (1 of 6 layers); \derived{$-$40.6\%} sampling from $KV$ caching alone & every percentage \derived{[d]} from \cref{tab:flopsplit}, so none of this row is a transfer; packing overhead 4.3\% \parencite{krell2022packing}; LSA quality cost \parencite{dejong2023fido} \\
+main-150M & packing \derived{2.05$\times$}; \derived{$-$18.1\%} forward and \derived{$-$54.8\%} sampling from LSA-6 (2 of 8); \derived{$-$45.0\%} sampling from $KV$ caching & same derivation; the LSA share is \emph{smaller} because 8 decoder layers cannot be sparsified past 2 without exceeding the factor-6 boundary. \emph{Only the pilot has the measured ceiling} \\
+stretch-372M & packing \derived{2.01$\times$}; \derived{$-$21.4\%} forward and \derived{$-$57.1\%} sampling from LSA-6 (3 of 14); \derived{$-$48.6\%} sampling from $KV$ caching & the packing gain is \textbf{scale-invariant} --- the $n_s$-dependent share is 90--92\% at every tier \\
 \end{scaletable}
 
 \cardrow{Risk --- N} $KV$ caching \textbf{none} (identical arithmetic); packing \textbf{none in

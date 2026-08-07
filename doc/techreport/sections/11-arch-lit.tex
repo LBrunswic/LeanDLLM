@@ -41,6 +41,7 @@ source & scale & architecture & objective & seeds & matches SCMD on \\
 \cite{krell2022packing} & BERT-base & encoder-only & MLM & & the padding regime \\
 \midrule
 \cite{liu2024mobilellm} & 125/350\,M & decoder-only & AR & & \textbf{scale} only \\
+\cite{zhao2026mobilellmr1} & 140--950\,M & decoder-only & AR & & scale only --- \emph{its 128k vocab breaks the depth comparison} \\
 \cite{levine2020depthwidth} & $10^6$--$6{\times}10^8$ & decoder-only & AR & & scale only \\
 \cite{walsh2025olmo2} & 7/13\,B & decoder-only & AR & & --- \\
 \cite{kim2025perilin} & 0.4--3.2\,B & decoder-only & AR & \textbf{5} & --- \\
@@ -62,7 +63,7 @@ source & scale & architecture & objective & seeds & matches SCMD on \\
 Three readings of that table shape everything downstream. \textbf{Exactly one source matches on
 scale, architecture and objective at once} --- and it is the flat one. \textbf{Exactly two match on
 the objective} --- both masked-diffusion, both recent preprints, both single-seed, and both about
-recursion, which is why \cref{sec:gen-g5} is the generation with the strongest \emph{specific}
+recursion, which is why \cref{sec:gen-g6} is the generation with the strongest \emph{specific}
 evidence and the weakest \emph{general} evidence. And the sources most often quoted for depth
 (\cite{liu2024mobilellm,levine2020depthwidth}) match on scale alone: decoder-only, autoregressive,
 single-pass. That is not a reason to discard them; it is the reason each card below states the
@@ -102,6 +103,18 @@ of this literature assumes. \textcite{turc2019wellread} reproduces the ordering 
 masked LMs from 4.4\,M to 110\,M, which is the only source that reaches \code{pilot-40M}'s size in
 SCMD's own family.
 
+\textbf{The obvious objection to leaning on \textcite{liu2024mobilellm} is that its own authors
+appear to have reversed it, and they have not.} \textcite{zhao2026mobilellmr1} --- same lab, same
+parameter scale, two years later --- ships \textbf{15} layers at 140\,M where the 2024 paper ships 30
+and calls $\sim$30 optimal. The confound is the tokenizer and it is large enough to account for the
+whole change: the successor adopts LLaMA-3.2's \textbf{128k} vocabulary against 32k, which puts
+\derived{52.6\%} of the model in the tied embedding and halves the body left to be deep with at a
+comparable budget. SCMD's ms16k/ms32k put \derived{17.8\%} (pilot) and \derived{8.7\%} (main) there,
+so \emph{the 2024 depth evidence applies to SCMD more directly than to its own successor}, not less.
+\textcite{tao2024scalingvocab} points the same way from the other side: in its data-constrained arm
+the empirical vocabulary optimum moves \textbf{16K $\to$ 10K}, which is SCMD's regime and the
+opposite of the ``bigger models deserve bigger vocabularies'' headline.
+
 \textbf{Against all of them stands \textcite{narang2021modifications}}, and it is not a footnote: it
 is the only study matching architecture \emph{and} objective \emph{and} scale, it runs five seeds,
 and depth $6 \to 24$ moves 0.026 nats non-monotonically --- less than a single activation change
@@ -118,7 +131,7 @@ for AR, $-0.60$ BLEU for the parallel arm, with the mechanism stated (a parallel
 \emph{compute} target order rather than receive it). SCMD's diffusion arm is the second regime and
 its matched AR baseline is the first, so \emph{the depth question does not transfer between R4's two
 arms even though the arms are one flag apart}. That is the single most important sentence in this
-review for \cref{sec:gen-g4}.
+review for \cref{sec:gen-g5}.
 
 \subsection{Buying depth without parameters}\label{sec:gen-lit-share}
 
@@ -210,7 +223,8 @@ which also disposes of GQA here \parencite{ainslie2023gqa}, since SCMD's decoder
 rather than bandwidth-bound (\cref{sec:gen-flops}).
 
 On padding, \textcite{krell2022packing} measures the regime SCMD is in --- up to 50\% of tokens
-padding on Wikipedia-512, against SCMD's measured 56.9\% --- and prices the machinery exactly:
+padding on Wikipedia-512, against SCMD's measured \meas{56.9\%} of premise-slot positions --- and
+prices the machinery exactly:
 packing to $\approx$2.0 sequences per slot with a block-diagonal mask realises 1.913$\times$, with
 the mask plus per-item loss unpacking costing a \textbf{stable overhead of 4.3\%} across packing
 depths 2, 3, 4 and 8. That fixed 4.3\% is the number to carry, and it is independently reproduced at

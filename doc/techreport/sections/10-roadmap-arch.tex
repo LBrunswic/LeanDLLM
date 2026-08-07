@@ -229,11 +229,27 @@ cross-attn scores $+$ values & $2\,n_t n_s d L_{\mathrm{dec}}$ & 12.4 & 24.8 & 5
 \end{table}
 
 Two facts in that table drive most of Part~IV. \textbf{The encoder dominates training} (64--69\% of
-the forward pass) and it is the part that is 56.9\% \code{<pad>} by construction. \textbf{The
+the forward pass) and it is the part that is \meas{56.9\%} \code{<pad>} by construction --- that
+figure is the pad share of the $K \times L_p$ \emph{premise} block, \derived{55.5\%} of the whole
+\num{5248}-position memory, and multiplying it through gives the GPU register's headline that
+$\sim$35\% of every training FLOP is spent on padding (\cref{sec:gen-g2}). \textbf{The
 decoder dominates sampling} (93--95\%), and cross-attention is most of what the decoder does ---
 which matters because R4's eval is $n = 64$ candidates $\times$ 32 steps $\times$ 1{,}000 theorems,
-so sampling cost prices the gate as much as training does. One caution transfers with the
-decomposition and is recorded because it inverts the source's own advice: FiDO diagnoses
+so sampling cost prices the gate as much as training does.
+
+\textbf{One warning about reading that second fact as a plan, and it is measured rather than
+argued.} A FLOP account prices what the GPU would do; the FULL campaign's binding cost today is not
+on the GPU at all. The draw path builds its categorical without a \code{torch.Generator}, and
+\code{\_categorical(\dots, generator=None)} routes the whole probability tensor to the \emph{CPU} for
+\code{torch.multinomial} --- \meas{1.7--2.0}\,s per call at the probe's $6{,}144 \times 16{,}448$
+shape, dominating the 404\,MB/step transfer by $\sim$50$\times$. At the campaign's $\sim$80$\times$
+candidate volume that is \meas{$\sim$60--70\,h} of CPU multinomial with the card idle
+(\gapid{GAP-M7-005}). So none of \cref{tab:flopsplit}'s sampling column is reachable as wall-clock
+until that one line is fixed, and a generation adopted to cut sampling FLOPs would today buy
+nothing. \emph{Price the FLOPs here; check what the profile actually says before spending them.}
+
+One caution transfers with the decomposition itself and is recorded because it inverts the source's
+own advice: FiDO diagnoses
 cross-attention as \emph{bandwidth}-bound, from an incremental decoder serving one query per step.
 SCMD denoises all 384 positions in parallel, so the same key/value load is amortised over $n_t$
 queries and the operational intensity is $\sim$385$\times$ higher --- SCMD's decoder is

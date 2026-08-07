@@ -206,6 +206,18 @@ builder has been writing since S8b --- \code{SUMMARY.json}'s \code{detail.build.
 \num{60746}, consumed by no report for the entire interval in which the discrepancy looked like a
 mystery.
 
+\emph{Landed} (2026-08-07, \code{c2e7f0e}). \gategate{S17} now pins
+\code{pass1\_stratify\_by\_no\_deps\_record} $=$ true with
+\code{pass1\_no\_deps\_record\_corpus\_frac\_report\_only} $=$ \meas{0.0722} as its checkable anchor,
+while the AR arm runs and before either arm's pass@1 is read. Two properties of \emph{how} it landed
+are the part worth carrying. The block discloses its own visibility caveat rather than claiming a
+blind pre-registration --- the coarse strata are partially visible (\cref{sec:conv-ceiling}: zero-gold
+\meas{0.2778} against has-gold \meas{0.0237}), and what this row commits to is the \emph{sub}-split of
+that 0.2778, which nobody has computed. And it explicitly does \textbf{not} exclude those rows from
+the R4 read, and says that excluding them would change what the gated headline means and would need
+its own commit before the numbers are seen --- which is the difference between a disaggregation and
+a narrowed eval set.
+
 \subsection{Optimizer internal consistency}\label{sec:gaps-optim}
 
 The recipe of \cref{tab:recipe} is not wrong by any single line; it is \emph{assembled from
@@ -570,6 +582,17 @@ payload and emit pass@$k$ for $k \in \{1, 2, 4, 8, 16, 32\}$ as report-only rows
 pass@1. Note that \cref{sec:conv-goldpath}'s exact gold-path instrument computes the same curve
 analytically for the \emph{gold} trajectory and is not a substitute --- it scores one designated
 proof, where pass@$k$ scores whatever the model produced.
+
+\emph{Landed} (2026-08-07, \code{c2e7f0e}), \textbf{with two payload contracts this finding did not
+ask for and should have}. \gategate{S17} pins three keys under
+\code{pass1\_payload\_}: \code{per\_target\_counts}, \code{records\_seed} and
+\code{append\_once}. The second and third
+come from a defect S16 had already paid for and this finding had not noticed: the probe's draw path
+is unseeded, and a re-run after the report emit \emph{overwrote its own artifact}, so the committed
+86/800 no longer re-derives from disk (\meas{83/800} on disk; \cref{sec:conv-ceiling},
+\gapid{GAP-M7-005}). ``Record enough to compute the curve'' and ``record enough to reproduce the
+number'' are the same commit and this finding saw only the first --- a recording question has two
+halves, and the reproducibility half is the one a report leans on.
 
 \subsection{Data and compute bookkeeping}\label{sec:gaps-data}
 

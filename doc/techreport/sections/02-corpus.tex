@@ -164,6 +164,16 @@ answer is 1.0; \cref{sec:conv-ceiling}) probed the definition from the other sid
 things the corpus gates could not see, because both are about dependency sets that are \emph{empty}
 or \emph{incomplete} rather than about sets that leak.
 
+\emph{Two definitions this subsection leans on, stated here because they are first used here and
+formally introduced in \cref{sec:eval}.} A candidate proof is \textbf{admissible} when every
+constant it cites lies in $\textsc{base} \cup A$ --- $A$ being the frozen ambient theory --- so a
+proof that reaches for a mathlib lemma nobody presented is rejected however well it typechecks.
+Admissibility is decided in \textbf{two stages}: stage~1 is a cheap syntactic pass over the emitted
+source that never invokes Lean and is allowed to be wrong \emph{only by being too permissive} ---
+it defers whatever it cannot justify, so it is a lower bound on offences and never rejects a correct
+proof; stage~2 is real elaboration in the target's true prefix environment, where \code{usedConstants}
+and \code{\#print axioms} settle it. Every ``lower bound'' qualification below is stage~1 deferring.
+
 \paragraph{A third of the corpus has nothing to select (\gapid{GAP-RUNS-006}).}
 \meas{\num{60746}} of \code{corpus\_v2}'s \num{192836} rows --- \meas{31.50\%} --- carry
 \textbf{zero} gold slots, so every one of their $K$ slots is a distractor. That such rows exist was
@@ -197,8 +207,13 @@ of mathlib.} \meas{\num{14025}} of those parsed blocks have \emph{no dependency 
 what the population is: \code{iter\_blocks} selects on the elaborator's \code{ConstantInfo.isThm},
 which is true for an \code{instance} of a Prop-valued class, while \code{deps\_v3} was written over
 the \emph{source keyword} (\code{theorem}/\code{lemma}). \code{build.py} then emits each of them as a
-row with $\textsc{base} = \emptyset$ whose gold proof still cites real premises. Three consequences,
-all measured:
+row with $\textsc{base} = \emptyset$ whose gold proof still cites real premises.
+
+\emph{The two populations are the two counts this section has been quoting side by side}, and the
+identity is exact: \S\ref{sec:corpus}'s \num{182904} source-keyword (statement, proof) pairs
+$+$ \num{14025} \code{isThm}-only blocks $=$ the \num{196929} parsed blocks every rate above is taken
+over. A reader who noticed those two numbers never being reconciled was reading the defect. Three
+consequences, all measured:
 
 \begin{itemize}[leftmargin=1.6em,itemsep=1pt]
 \item \textbf{The 25.8\%\,$\leftrightarrow$\,31.50\% zero-gold discrepancy closes exactly}:

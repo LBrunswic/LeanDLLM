@@ -67,9 +67,9 @@ content.
 approximately neutral.
 
 \begin{scaletable}
-pilot-40M & (b) \proj{2.89$\times$} training-compute saving; (a) \pend & \cite{izacard2021fid} measures the curriculum directly; training at $K{=}16$ cuts $n_s$ \num{5248}$\to$\num{1408}, and the encoder is \derived{63.8\%} of the forward pass here \\
-main-150M & (b) \proj{2.89$\times$}; (a) \pend & the encoder share is \emph{highest} at this tier, \derived{69.1\%}, so the curriculum is worth most exactly where the run is longest \\
-stretch-372M & (b) \proj{2.89$\times$}; (a) \pend & encoder share \derived{64.5\%}; the curriculum's saving tracks that share at every tier \\
+pilot-40M & (b) \proj{2.89$\times$} training-compute saving, \derived{3.05$\times$} on SCMD's own accounting; (a) \pend & \cite{izacard2021fid} measures 2.89$\times$ directly. Training at $K{=}16$ cuts $n_s$ \num{5248}$\to$\num{1408}, and the term that shrinks is the \derived{91.8\%} of the forward pass that scales with $n_s$ --- not the \derived{63.8\%} encoder row alone, which is why the two numbers differ \\
+main-150M & (b) \proj{2.89$\times$}, \derived{3.07$\times$}; (a) \pend & the $n_s$-dependent share is \emph{highest} at this tier, \derived{92.2\%}, so the curriculum is worth most exactly where the run is longest \\
+stretch-372M & (b) \proj{2.89$\times$}, \derived{2.95$\times$}; (a) \pend & $n_s$-dependent share \derived{90.4\%}; the curriculum's saving tracks that share at every tier \\
 \end{scaletable}
 
 \cardrow{Risk --- N} (a) total, \emph{and} it changes a gated guarantee rather than a gated number:
@@ -110,11 +110,13 @@ pinned, not in the one that reads the result.
 \subsection{Closing the ladder}
 
 Seven generations, and the ordering has a shape worth naming. The two that are safest (G2, G3) buy
-cost and consistency and cannot change what the model can express. The two in the middle (G5, G6)
-are where the capacity actually is, and both are ruled out of R4 by axis A rather than by evidence
---- G5 because the optimal shape differs between the arms, G6 because its mechanism is unavailable
-to one of them. The last (G7) trades a guarantee for an expressiveness the project has not yet
-shown it needs. \textbf{So the roadmap's real content is not a ranking of improvements; it is the
+cost and consistency and cannot change what the model can express. G4 is the hinge: it is the last
+rung that is arm-symmetric, and also the one whose evidence is furthest from SCMD's regime --- so it
+is admissible for the pair \emph{after} R4 and unrankable until somebody measures it here. The two
+after it (G5, G6) are where the capacity actually is, and both are ruled out of R4 by axis A rather
+than by evidence --- G5 because the optimal shape differs between the arms, G6 because its mechanism
+is unavailable to one of them. The last (G7) trades a guarantee for an expressiveness the project
+has not yet shown it needs. \textbf{So the roadmap's real content is not a ranking of improvements; it is the
 observation that the gate SCMD chose constrains its own architecture more tightly than the
 literature does} --- and that the interesting generations start the moment \gategate{S17} returns a
 verdict, whichever verdict it is.

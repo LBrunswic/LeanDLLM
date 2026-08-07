@@ -83,8 +83,11 @@ S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
   which names the \emph{sustained} quantity --- does not fire. The gated row was left exactly as
   pinned rather than re-instrumented after watching it fail; \cref{sec:conv-smoke}.
 \item[d] No S17 report is emitted, so every gate figure in \cref{tab:r4} remains \pendat{S17}. Five
-  gap entries opened at S16 route into it: \gapid{GAP-RUNS-004} (landed), \gapid{GAP-RUNS-005},
-  \gapid{GAP-RUNS-006}, \gapid{GAP-RUNS-007}, \gapid{GAP-RUNS-008}. Two findings about the gate's
+  gap entries opened at S16 route into it --- \gapid{GAP-RUNS-004} (landed), \gapid{GAP-RUNS-005},
+  \gapid{GAP-RUNS-006}, \gapid{GAP-RUNS-007}, \gapid{GAP-RUNS-008} --- joined on 2026-08-07 by
+  \gapid{GAP-RUNS-009} and six more the same audit filed (\gapid{GAP-M3-005},
+  \gapid{GAP-M7-004}, \gapid{GAP-M7-005}, \gapid{GAP-M1-005}, \gapid{GAP-M2-013},
+  \gapid{GAP-M4-002}). Two findings about the gate's
   own machinery are live while it runs: \wrfind{WR-71} (\cref{sec:training-guarantees}) and
   \wrfind{WR-78} (the two arms launched from different commits, verified harmless on this pair).
 \end{tablenotes}
@@ -109,6 +112,35 @@ order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} 
 \code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
 --- never the prose, including the prose of this report.
 
+Three families of identifier recur and each indexes a different file. \gategate{S$n$} is a
+\emph{stage} of the plan and its pre-registered gate block in \code{config/gates.toml}; P0--P9 are
+the ten \emph{phases} those stages group into (front matter). \gapid{GAP-\emph{module}-\emph{nnn}}
+is an entry in a gap ledger --- a defect recorded with its measurement, its owner and its blocking
+state, the only admissible way to carry a known defect forward. \wrfind{WR-\emph{n}} is a standing
+finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan; \wrfind{WR-20} is
+cited most often and is the framing rule below. Finally, \textbf{R$n$} is a pre-registered
+\emph{risk} from the whitepaper's \S10, and this report cites ten of the fifteen:
+
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}p{7.4cm}@{}}
+\toprule
+& the risk & how it is read \\
+\midrule
+\textbf{R1} & memorisation, not assembly & withholding the true dependencies fails to collapse pass@1 --- \emph{the gate's condition~1} \\
+\textbf{R2} & distractors trivially separable & near-100\% premise precision beside a low pass@1 \\
+\textbf{R4} & \textbf{diffusion loses to matched AR} & pilot pass@1 at 100 epochs --- \textbf{kills the project} \\
+\textbf{R5} & decoding order collapses to left-to-right & Kendall's $\tau \approx 1$, $\mathrm{AFP} \approx 1$ \\
+\textbf{R6} & the long-proof tail is excluded & $p99 = 336$ against $L_y = 384$; the excluded tail is \meas{0.69\%} \\
+\textbf{R7} & source-level $\ne$ kernel-level sufficiency & a proof typechecks using an ambient member never declared; \code{\#print axioms} audits it \\
+\textbf{R8} & length-driven training instability & sustained gradient norm $> 5\times$ the post-warm-up baseline \\
+\textbf{R9} & pointer/vocab logit competition & pointer emission collapses toward $\sim$0 or $\sim$100\% of positions \\
+\textbf{R10} & \code{<pad>}/\code{<eos>} early termination & the generated-length distribution collapses toward short outputs \\
+\textbf{R14} & paraphrase supply is thin and selection-biased & citation-weighted certificate coverage caps the paraphrase rate \\
+\bottomrule
+\end{tabular}
+\end{center}
+
 \emph{What this revision re-derived.} The 2026-08-07 revision is the first written against
 \emph{runs}. Two surfaces are new --- \cref{sec:conv} (convergence and sampling accuracy) and
 Part~IV (the architecture restated as generation~1 of a series, \cref{sec:gen-roadmap}) --- and both
@@ -121,6 +153,21 @@ moved when the train-side hold-out shrank the epoch, the corpus rows S16's gold 
 argmax half). Findings F-16--F-19 are new. Everything else is carried forward from the 2026-08-04
 revision \emph{unchecked} --- it was true at commit \code{631452d} and has not been re-verified
 here. Where this report and the authorities above disagree, they win.
+
+\emph{And what a review of this edition then changed.} The text above was written at
+\code{790e2fa}; two commits landed the same day and \textbf{contradicted it in three places}, which
+is recorded here rather than silently absorbed. \code{0e16538} was an adversarial audit that
+\emph{refuted} two readings this report had transcribed --- the direction of the arms'
+padding-rule asymmetry (\cref{sec:conv-sampler}) and the mechanism behind the missing-gold ceiling
+(\hyperref[find:f16]{F-16}, already carried as a retraction). \code{c2e7f0e} then
+\emph{pre-registered} what two of this report's own findings had proposed
+(\hyperref[find:f16]{F-16}, \hyperref[find:f18]{F-18}), which is why both now read as landed and
+\cref{tab:recs} marks them \textbf{done}. Six gap entries opened with them ---
+\gapid{GAP-M3-005}, \gapid{GAP-M7-004}, \gapid{GAP-M7-005}, \gapid{GAP-M1-005},
+\gapid{GAP-M2-013}, \gapid{GAP-M4-002} --- and each has a home in the section it bears on. The same
+review closed three arithmetic identities that did not previously close (the pad share and its
+denominator, the encoder's FLOP share, and the $K$-curriculum's ratio), so a reader re-deriving
+\cref{tab:flopsplit} now lands on the numbers beside it.
 
 \emph{One boundary this revision draws explicitly.} \gategate{S17}'s diffusion arm completed on
 \code{node1} and no stage report has been emitted from it. This report therefore states that the arm

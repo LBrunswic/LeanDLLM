@@ -88,7 +88,11 @@ than assumed away: \emph{preservation bias} --- a masked diffusion model handed 
 output tends to reproduce its own incorrect tokens \parencite{yu2026revise} --- would appear as
 a flat repair-yield curve across rounds, and the probe for it ships in
 \code{scmd/model/sample.py} (S10's surface) so it is measured before S15 interprets repair
-yield.
+yield. \textbf{That curve has no producer.} The CLI eval path constructs its harness with no repair
+loop and no localiser, and the harness \emph{silently skips} rather than refusing; the repair loop's
+own sampler is pinned at $T = 0$ where the protocol draws at 0.7 (\gapid{GAP-M7-004},
+\cref{sec:conv-owed}). \gategate{S17}'s headline is pre-registered repair-free, so nothing gated is
+affected --- what is affected is the only instrument C3 has.
 
 \subsection{What the specification does not say}
 

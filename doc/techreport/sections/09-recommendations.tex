@@ -6,18 +6,20 @@
 \Cref{tab:recs} collects every proposal from \cref{sec:gaps}, ranked. No row re-argues its case
 --- the evidence lives in its finding. \emph{Framing} states which of the two WR-20-admissible
 kinds each proposal is (\cref{sec:intro-read}); every row is a proposal for the maintainer's
-decision, and none is applied by this report. Two rows have since been acted on \emph{by the
-repository} --- F-10's BlockMask half and F-3's \code{mde\_pp} half, both on 2026-08-04 --- and are
-marked \textbf{done} where they landed and shown with their remainder where they did not; F-13's
-argmax half joined them on 2026-08-05.
+decision, and none is applied by this report. \textbf{Five rows have since been acted on \emph{by the
+repository}} --- F-10's BlockMask half and F-3's \code{mde\_pp} half on 2026-08-04, F-13's argmax
+half on 2026-08-05, and F-16 and F-18 in full on 2026-08-07 --- and each is marked \textbf{done}
+where it landed and shown with its remainder where it did not.
 
-\emph{Reading the order.} Rows 1--3 are new in the 2026-08-07 revision and are placed first because
-each has an \textbf{expiry rather than a rank}: rows 2 and 3 stop being cheap once \gategate{S17}'s
-eval campaign runs, and row 1's own window has already closed once --- the matched-AR arm started
-2026-08-07T12:37Z without it, so it now covers that arm's resumes and the pair after it. Row 20 is
-also new and is deliberately last: it is explicitly a post-\gategate{S17} programme. Rows 4--19 are
-the 2026-08-03 ranking, unchanged in relative order rather than re-sorted around the new entries, so
-that what was proposed and what was taken stay legible against each other.
+\emph{Reading the order.} Rows 1--3 were new in the 2026-08-07 revision and are placed first because
+each had an \textbf{expiry rather than a rank}. Two of those expiries have now been met inside the
+window: rows 2 and 3 landed in \code{config/gates.toml} while the AR arm ran and before either arm's
+pass@1 is read, which is the only time either could have been taken. \textbf{Row 1 is the one still
+open}, and its own window closed unmet --- the matched-AR arm started 2026-08-07T12:37Z without it,
+so it now covers that arm's resumes and the pair after it. Row 20 is deliberately last: it is
+explicitly a post-\gategate{S17} programme. Rows 4--19 are the 2026-08-03 ranking, unchanged in
+relative order rather than re-sorted around the new entries, so that what was proposed and what was
+taken stay legible against each other.
 
 \begingroup\footnotesize
 \setlength{\LTcapwidth}{\linewidth}
@@ -38,8 +40,8 @@ repository has since acted on it.}\label{tab:recs}\\
 \bottomrule
 \endfoot
 1 & \hyperref[find:f17]{F-17} & a \code{require\_cuda} spec key evaluated \emph{before} \code{resolve\_device}'s silent CPU fallback, so R4's baseline cannot train on the wrong device behind a perf flag & one key, one guard & \code{scmd/train/run.py:495}; run configs & \cref{sec:conv-fault}; \code{references/gpu/OPEN.md} G-11 & repair --- covers every resume of the running arm \\
-2 & \hyperref[find:f16]{F-16} & extend \gategate{S17}'s pinned stratification with a \code{no\_deps\_record} sub-stratum, so the 13,926 baked-in \code{instance} rows are readable separately. \emph{The earlier ``align the premise filter'' proposal is WITHDRAWN --- it breaks R1's floor 0.9076 $\to$ 0.8551} & one pinned key; no artifact, no \code{corpus\_id} & \gategate{S17.thresholds} & \gapid{GAP-RUNS-009}; \gapid{GAP-RUNS-008} & un-run stage --- before the headline is read \\
-3 & \hyperref[find:f18]{F-18} & record per-target $(n, c)$ in the pass@1 payload; emit pass@$k$ for $k \le 32$ report-only beside the gated pass@1 & one line; expires with each campaign & eval payload schema & \cite{chen2021codex}; S14's exactness result & new line --- before the campaign \\
+2 & \hyperref[find:f16]{F-16} & \textbf{LANDED 2026-08-07} as \code{pass1\_stratify\_by\_}\allowbreak\code{no\_deps\_record}, with the corpus anchor 0.0722 and its own visibility caveat. \emph{The earlier ``align the premise filter'' proposal is WITHDRAWN --- it breaks R1's floor 0.9076 $\to$ 0.8551} & spent & \gategate{S17.thresholds} & \gapid{GAP-RUNS-009}; \gapid{GAP-RUNS-008} & \textbf{done} --- pinned before the headline is read \\
+3 & \hyperref[find:f18]{F-18} & \textbf{LANDED 2026-08-07} as \code{pass1\_payload\_per\_target\_counts}, \emph{plus} \code{\_records\_seed} and \code{\_append\_once}, which this finding did not ask for and which are what make the number reproducible & spent & eval payload schema & \cite{chen2021codex}; S14's exactness result; \gapid{GAP-M7-005} & \textbf{done} --- before the campaign \\
 4 & \hyperref[find:f1]{F-1} & per-arm regularisation for R4: smoke-grid the AR arm's \{wd, MLP dropout\}, diffusion arm as specified; instrument the NaN cell & a few 20-epoch smoke runs & \gategate{S16}/\gategate{S17} pre-registration; run configs & \cite{xu2026dataconstrained,gao2025whatmakes,kim2026infinitecompute}; \wrfind{WR-51} (narrowed 2026-08-04, open on the wd half) & un-run stage \\
 5 & \hyperref[find:f2]{F-2} & evaluate both arms on a pre-registered checkpoint ladder; AR best-epoch clause in the gate; read-out rule in the \code{comparison} hash & eval passes on existing checkpoints & \gategate{S17}; \code{comparison} rule & \cite{kim2026infinitecompute,chen2026augmentation,ni2025superdata,vicentino2026controlled} & un-run stage \\
 6 & \hyperref[find:f3]{F-3} & \textbf{\code{mde\_pp} half LANDED 2026-08-04} as report-only ($\alpha$ 0.01, power 0.80, from the realised discordant rate). \emph{Remaining}: \code{n\_seeds\_min} $= 2$/arm or disclosed single-seed; clustered SEs by file; per-target $K$ resampling & $\sim$\derived{2.75} d per extra seed pair; rest cheap & \gategate{S17.thresholds} & \cite{miller2024errorbars,card2020power,sellam2022multiberts,jia2025stablemdm} & partly done; rest un-run stage \\

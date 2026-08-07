@@ -67,7 +67,7 @@ row & measured & bound & verdict \\
 \code{run.epochs\_per\_day}   & \meas{62.074}    & $63.57 \pm 15\%$ & pass \\
 \code{run.peak\_vram\_gb}     & \meas{10.842}    & $\le 11.533$ & pass \\
 \code{run.grad\_norm\_settled}& \meas{189.499}   & $\le 5.0$ & \textcolor{red}{\textbf{fail}} \\
-\code{run.grad\_norm\_sustained}& \meas{3.554}   & report-only & --- \\
+\code{run.grad\_norm\_sustained\_report\_only}& \meas{3.554} & report-only & --- \\
 \code{run.ptr\_frac\_pred}    & \meas{0.004792}  & $\times[0.2, 5.0]$ of gold \meas{0.006216} & pass ($0.771\times$) \\
 \code{run.pass1\_nonzero}     & \meas{0.1075}    & $> 10^{-7}$ & pass (86/800) \\
 \code{run.arms\_matched\_fields\_differ} & \meas{0} & $= 0$ & pass\tnote{a} \\
@@ -155,6 +155,16 @@ argmax choose the same \emph{slot}) are a counting change over tensors
 \emph{before} \gategate{S17}'s campaign rather than during it, because they change the training step
 and an arm that has them cannot be compared with one that does not.
 
+Third, and newly measured: \textbf{the gold rate this ratio is taken against is itself depressed by
+label construction} (\gapid{GAP-M4-002}). \meas{\num{19748}} of \code{corpus\_v2}'s
+\meas{\num{429538}} gold slots --- \meas{4.60\%}, over \meas{4620} rows --- are pointed at by no
+pointer label at all, because the label builder makes three deliberate single-safe drops that no
+counter ever aggregated: \code{dep\_occurrences} demotes case-alternative labels and \code{name :=}
+bindings to \code{non\_term}, discards \code{ambiguous} atoms, and \code{gold\_labels} skips
+overlapping occurrences. Those 4,620 rows still count as \code{has\_gold} in \gategate{S17}'s strata
+while the pointer head has no signal on their slots --- so the has-gold stratum is slightly
+\emph{harder} than its name says, in the same direction as everything else in this subsection.
+
 \subsection{The 100-epoch arm, and losing the card at 32.58 hours}\label{sec:conv-fault}
 
 R4's diffusion arm ran to completion. It did so across a hardware fault at \meas{32.58}\,h --- step
@@ -228,7 +238,9 @@ one function below and already exempts CPU runs deliberately, so the shape is a
 An eyeball reading of the pilot checkpoint --- ``the answers are largely correct but drowned in
 approximated elaboration, and the model cannot find the end of sequence'' --- turns out to have one
 mechanism behind both halves, and it is a property of the \emph{corpus in the decoder's shape}
-rather than of the weights. Measured over \code{corpus\_v2} (\code{tools/measure/demask\_probe.py}):
+rather than of the weights. Measured over \code{corpus\_v2} (\code{tools/measure/demask\_probe.py};
+the corpus rows are read from the bit-exact \code{\$data} copy, so the host is not a variable and the
+figures re-derive anywhere the shard does):
 
 \begin{center}\small
 \begin{tabular}{@{}lrr@{}}
@@ -279,8 +291,10 @@ further tokens the model then genuinely wants given the corrupted context.
 \centering\footnotesize
 \begin{threeparttable}
 \caption{Three sampler rules on the pilot checkpoint, $T = 0.7$, 16 targets, gold length
-\meas{10.6} (\code{tools/measure/demask\_recall\_probe.py}; every variant a \emph{subclass}, because
-\code{sample.py} is on R4's critical path).}\label{tab:sampler}
+\meas{10.6} (\code{tools/measure/demask\_recall\_probe.py} on \code{hyperlolipop} against the
+\code{node1} checkpoint --- these are counts over logits, not throughput, so the host does not
+enter; every variant a \emph{subclass}, because \code{sample.py} is on R4's critical
+path).}\label{tab:sampler}
 \begin{tabularx}{\textwidth}{@{}lccX@{}}
 \toprule
 rule & pred.\ tokens & \code{against\_argmax} & reading \\
@@ -293,7 +307,11 @@ keyed on the argmax & \meas{19.2} & \meas{0} & the rule as the docstring always 
 \begin{tablenotes}\footnotesize
 \item The middle row (\code{exclude\_pad\_from\_ranking = False}) is a control and not a candidate:
   it reopens the truncation cascade, because the argmax is \code{<pad>} at \meas{57.3\%} of
-  \emph{content} positions too.
+  \emph{content} positions too. Read that figure with its conditioning attached --- it is measured
+  \textbf{all-masked}, i.e.\ at the diffusion trajectory's first step, where the decoder has no
+  committed context at all. It is the right number for the rule this table is about and it is
+  \emph{not} a general property of the model: the same statistic taken as an informed-visit proxy
+  (context present, as an autoregressive pass always has) is $\sim$3.6\%.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -310,14 +328,38 @@ not a reason to keep the defect.
 \code{ArSampler} is built \code{eos\_id=None} over a corpus with no EOS, so \code{done} never fires
 and it samples all 384 positions --- but it was \meas{32$\times$} \emph{less} exposed to the identical
 per-position leak (\meas{373} draws against $\sim$\num{12000}, because 32 denoising steps give every
-position 32 chances to leak where a left-to-right pass gives it one). Less exposed is not symmetric,
-and the asymmetry ran in R4's headline \emph{against the arm that has to win}.
+position 32 chances to leak where a left-to-right pass gives it one).
 \code{ArSampler.honour\_pad\_argmax} now commits \code{<pad>} wherever the model's own argmax is
 \code{<pad>}, giving the baseline the same invariant (\code{against\_argmax} $= 0$ on both arms). It
 is bitwise inert at $T = 0$, so \gategate{S10}'s overfit gate, every trajectory test and
 \gategate{S11}'s bitwise resume are unchanged and no committed figure moves. This is the general
 shape of the hazard \cref{sec:gaps-r4} is about: a defect that is \emph{symmetric in the code} can be
 asymmetric in the comparison, and only reading it on both arms finds that out.
+
+\textbf{Two things about that asymmetry are recorded here rather than concluded, and the distinction
+survived an attempt to conclude them.} The exposure figures above say the pre-fix leak \emph{hit}
+the diffusion arm harder; they do not say which way the residual asymmetry runs, because the arms
+also differ in what a committed \code{<pad>} \emph{means} --- terminal for a left-to-right pass,
+merely deferring for a denoiser. The project's adversarial pass on 2026-08-07 refuted a first
+reading that made 57.3\% into a directional claim (``biases R4 toward SCMD''), on the ground above:
+57.3\% is the all-masked statistic and the informed-visit proxy is $\sim$3.6\%. Every proxy it could
+construct leaned the other way, and it still declined to conclude, because \textbf{no proxy replaces
+running both arms on identical targets and no AR checkpoint existed}. \code{gates.toml} records the
+direction as \emph{undecided} and pre-registers per-arm counters instead
+(\code{sampler\_pad\_commit\_both\_directions\_report\_only}); this report follows it.
+
+\textbf{And the invariant that landed is one-sided, which the table above cannot show}
+(\gapid{GAP-M3-005}). \code{against\_argmax} counts \emph{content committed where the argmax is
+\code{<pad>}}, and argmax-keying drives it to 0 by construction. The dual is open: above $T = 0$ a
+taken position commits the \emph{draw}, and the take-rule guarantees only that the \emph{argmax} is
+not \code{<pad>} --- so a drawn \code{<pad>} at a content-argmax position is committed, is absorbing,
+and is then silently \emph{deleted} by \code{render\_proof}, which drops \code{<pad>} wherever it
+appears. Measured on the same checkpoint at $T = 0.7$: \meas{18} such commits over 32 candidates
+(\meas{0.56}/candidate, \meas{1.5e-3} of committed tokens), once as a mid-proof cluster. It is
+deletion-shaped rather than a reopened ranking cascade, it is present on \emph{both} samplers, and it
+is deliberately \textbf{not} repaired: any sampler rule change is a matched-pair protocol change and
+must land on both arms or neither, never between paired runs --- and the AR arm is in flight. The
+instrument goes first and the repair waits for the pair.
 
 \subsection{An exact instrument, where an estimator was expected}\label{sec:conv-goldpath}
 
@@ -342,7 +384,8 @@ second as approximate would report a run as inexact on the $\sim$300 positions w
 in fact deterministic. \code{\_quota} and \code{\_topk\_mask} are \emph{called}, never
 reimplemented: \code{argsort}'s tie-break is unspecified and fp32 confidence saturates at 1.0, so a
 second implementation of the selection would be biased in a way no test would catch. Shakedown over
-four real targets: \meas{113/128} steps exact, with all 13 inexact steps inside the one structurally
+four real targets, on the same \code{node1} pilot checkpoint read from \code{hyperlolipop}:
+\meas{113/128} steps exact, with all 13 inexact steps inside the one structurally
 unreachable target --- blocked at position 31 of a 36-token proof by an argmax of \code{<pad>}, which
 is \cref{sec:conv-pad}'s mechanism seen from the decoder side.
 
@@ -350,8 +393,21 @@ is \cref{sec:conv-pad}'s mechanism seen from the decoder side.
 
 \gategate{S16}'s \code{pass1\_nonzero} $= \meas{0.1075}$ (86 of 800 sampled proofs over 200
 \code{file}-split targets at $n = 4$) is the first end-to-end evidence that the pipeline produces
-verifiable Lean. It has two disclosed qualifications, and both are load-bearing for how
+verifiable Lean. It has three disclosed qualifications, and all three are load-bearing for how
 \cref{sec:eval} should be read.
+
+\textbf{Nought: the committed figure is no longer re-derivable from disk, and saying so is cheaper
+than the alternative} (\gapid{GAP-M7-005}). The probe's draw path takes no
+\code{torch.Generator} --- the parameter exists and nothing on the CLI passes it --- so the
+multi-draw is unseeded; a re-run after the report was emitted overwrote its own artifact at a fixed
+path, and \code{pass1.json} now reads \meas{83/800} $=$ \meas{0.10375}. The delta is three verified
+proofs, $\approx 0.35$\,sd of an unseeded re-draw, and the seeded \emph{target} draw reproduces the
+identical 63/137 stratum split in both --- so this is sampling noise, not a report-integrity
+failure, and the committed 0.1075 stands as what that probe measured. What does not stand is the
+property the rest of this report relies on everywhere else: that a published number can be
+re-derived from the bytes on disk. \gategate{S17} now pre-registers all three repairs
+(\code{pass1\_payload\_records\_seed}, \code{pass1\_payload\_append\_once}, and per-target counts)
+before its own campaign draws anything.
 
 \textbf{A gold control was pre-registered beside it, because a measured zero is not interpretable.}
 Substituting the gold proof block for the sampler makes 1.0 the only correct answer; it reads
@@ -373,18 +429,46 @@ lead for the remaining name classes: only \meas{99/200} gold blocks render back 
 proof source exactly, with \meas{85 of the 101} differences pure name \emph{qualification} --- which
 is by design, since the eval decodes pointers to real names in order to verify in real Lean.
 
+\paragraph{And the same stratification applied to the \emph{model} inverts, which is the sharpest
+thing the smoke says about C1.} The probe's own pass@1, split the same way, reads
+\meas{0.2778} on zero-gold targets against \meas{0.0237} on has-gold targets --- the stratum with
+\emph{nothing to select} outscores the stratum that poses C1's question by \meas{11.7$\times$}, and
+it does so \emph{under} a ceiling that runs the other way (0.8413 against 0.9489). Provenance, in
+full, because it matters here: these strata are computed over the \meas{83/800} re-take of the
+paragraph above, not over the committed 86/800, and the two draws agree on the 63/137 target split.
+The reading is not that C1 is refuted --- a 20-epoch model at 47\,M, on the split it was trained
+across (\cref{sec:training-holdout}), is not evidence about anything at 100 epochs --- but it does
+fix what \gategate{S17} has to show, and it is why \code{pass1\_stratify\_by\_gold\_count} was pinned
+before either arm ran rather than after: an aggregate headline over this mixture is a weighted
+average of a hard question and an easy one, and the easy one is currently carrying it. A gate read
+on the aggregate could pass on the third of the corpus where the pointer head has no correct answer.
+\textbf{The has-gold stratum is where R4's claim lives}, and \gategate{S17} reports it separately by
+construction.
+
 \subsection{What these instruments still cannot answer}\label{sec:conv-owed}
 
-One hole is worth naming precisely because it is cheap and expires. \textbf{The pass@1 payload keeps
-no per-target verified counts}, only the aggregate --- so pass@2, pass@3 and pass@4 are
-\emph{unrecoverable} from a completed probe even though the draws were taken and verified. That is a
-one-line change to what the payload records, and it should land \emph{before} \gategate{S17}'s full
-campaign at $n = 64$: the estimator of \cref{sec:eval} is defined for every $k \le n$, and a campaign
-that keeps only $k = 1$ publishes one point of a curve it has already paid to compute
-(\hyperref[find:f18]{F-18}). Two further absences are recorded rather than fixed here: pointer
-precision/recall (\cref{sec:conv-r9}), which must not be added mid-campaign; and a repair-yield curve
-across rounds, whose preservation-bias probe ships but which no run has yet exercised
-(\cref{sec:objective-repair}).
+One hole was worth naming precisely because it was cheap and expiring, and it has since been closed
+in the only way it could be --- as a pre-registration rather than as a repair. \textbf{The S16
+pass@1 payload kept no per-target verified counts}, only the aggregate, so pass@2, pass@3 and pass@4
+are \emph{unrecoverable} from that completed probe even though every draw was taken \emph{and
+verified}. \gategate{S17} now pins \code{pass1\_payload\_per\_target\_counts} before its own campaign
+runs, so the $n = 64$ campaign will publish a pass@$k$ curve rather than one point of a curve it has
+already paid to compute (\hyperref[find:f18]{F-18}). The S16 probe's own curve is gone for good;
+re-deriving it would cost the probe again.
+
+Three absences remain, and they differ in kind. Pointer precision and recall
+(\cref{sec:conv-r9}) are cheap but \emph{must not} be added mid-campaign, because they change the
+training step. \textbf{The repair-yield curve is worse than unexercised --- it has no producer.}
+\gapid{GAP-M7-004} finds three independent disablers on the path §9 would use: the CLI builds its
+\code{EvalHarness} with no \code{repair=} and no \code{localiser=} while the harness guard reads
+\code{if protocol.repair\_rounds and self.repair is not None} --- a \emph{silent skip} where the
+sampler refusal one door along refuses; \code{RepairLoop} defaults its own sampler at
+$T = 0$, so a wired campaign would draw candidates at 0.7 and re-denoise them greedily; and
+\code{localise=False} disables it a third time. The headline is unharmed by pre-registration
+(\code{repair\_rounds\_headline} $= 0$), so what is actually missing is \textbf{C3's own diagnostic},
+which no \gategate{S17} \code{required\_measurement} would notice the absence of. That is the shape
+this report keeps finding: a defensive default that skips is indistinguishable from one that
+succeeded (\cref{sec:conv-fault}'s \code{resolve\_device} is the same sentence about a device).
 
 \begin{litverdict}{convergence and sampling (\cref{sec:gaps-objective}, \cnum{C-14}, \cnum{C-18})}
 \textbf{Confirms:} pre-clip gradient logging is R8's detector by construction and is what makes

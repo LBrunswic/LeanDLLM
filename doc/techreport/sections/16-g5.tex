@@ -63,7 +63,9 @@ stretch-372M & $d{=}1024$, 22\,L & 15\,/\,1280 $=$ 48.7 against 32\,/\,896 $=$ 4
 
 \code{main-150M} at $d = 768$ and 14 layers sits nearest MobileLLM's 12-layer row, 0.9 points below
 that table's own optimum at the same budget, while \code{stretch-372M}'s 22 layers is already close
-to its tier's optimum. So if the depth argument is right, it bites hardest on the run that has no
+to its tier's optimum. (\textcite{zhao2026mobilellmr1}'s 15-layer 140\,M is not a retraction of that
+table --- \cref{sec:gen-lit-depth} works out why, and the mechanism makes the 2024 grid \emph{more}
+applicable to SCMD, not less.) So if the depth argument is right, it bites hardest on the run that has no
 matched baseline to protect it. And \textcite{warner2024modernbert} spends 149\,M at $d = 768$ ---
 \code{main-150M}'s budget and width exactly --- on \textbf{22 layers} with a $1.5{\times}d$ GeGLU
 FFN, which is both the strongest single data point and the recipe for paying for the layers.

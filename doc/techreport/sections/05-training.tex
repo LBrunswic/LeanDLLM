@@ -130,6 +130,15 @@ carrying because each closes a failure the obvious implementation walks into:
   example's distractors.
 \end{itemize}
 
+One residual is latent rather than fixed, and it is the kind a name-keyed split cannot see
+(\gapid{GAP-M2-013}). \code{corpus\_v2} carries 9 rows under 8 duplicated declaration names, and
+every duplicate's two records live in \emph{different files} --- while \code{cmd\_build} assigns a
+name to its \emph{first} record's file and \code{load\_deps} is \emph{last}-wins on the dep list.
+So a twin whose own file is held out would train, invisibly to \code{assert\_no\_leakage}, which
+compares name \emph{sets}. Measured 2026-08-07: all 8 names are currently train-side in all three
+splits, so nothing is leaking today and nothing was repaired mid-flight; the mechanism is pinned by
+one green test and one \code{xfail(strict)}, and it fires on any re-split.
+
 The calendar moved with it, in the same commit and without a new measurement: \gategate{S16}'s
 \code{epochs\_per\_day} $63.57 \to \derived{72.62}$ and \gategate{S18}'s $22.13 \to \derived{25.28}$
 are the same un-edited ms/step over a smaller epoch --- \emph{no model got faster}. The re-pin
@@ -139,8 +148,9 @@ happened if the row had passed? It did pass, and the pin moved anyway, because t
 
 \subsection{Operations on \code{node1}}
 
-The runs live on a single machine (i9-14900K, 94\,GB, one RTX~4090; \meas{161.4}\,TFLOPS bf16 at
-spec). The environment is a conda env pinned by the project (a venv does not own its Python; a
+The runs live on a single machine (i9-14900K, 94\,GB, one RTX~4090; 161.4\,TFLOPS bf16 at spec,
+\meas{159.5} measured on a 63\,s GEMM after the fault of \cref{sec:conv-fault}). The environment is
+a conda env pinned by the project (a venv does not own its Python; a
 2026-07-30 system update proved it), with \code{PYTHONNOUSERSITE=1} mandatory. Supervision is
 \code{systemd --user} with CPU pinning via \code{taskset}: trainer on cores 0--3, loader 4--11,
 index builder 12--15, and a REPL pool on 16--31 under \code{MemoryHigh=32G} --- the split that
