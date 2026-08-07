@@ -389,10 +389,15 @@ def ablation_arms(*, seed: int = 0, n: int = 4) -> dict[str, Any]:
                        slot_names=tuple(f"scmdSlot{j}" for j in range(len(e.deps))),
                        gold_deps=tuple(e.deps)) for e in rows]
 
+    # GAP-M7-005: `run` refuses a tempered multi-draw without a generator, and this protocol is
+    # `temperature = 1.0`. CPU because this whole gate is a CPU wiring check; `run_ablations`
+    # re-seeds it per arm so the five arms share one stream.
+    arm_gen = torch.Generator()
+    arm_gen.manual_seed(seed)
     suite = run_ablations(EvalHarness(ConfidenceSampler(SamplerConfig(steps=4)),
                                       tokenizer=tokenizer, vocab_size=ARM_V),
                           model, verify, batch_for=batch_for, protocol=protocol, seed=seed,
-                          acknowledged=True, arms=ARMS)
+                          acknowledged=True, arms=ARMS, generator=arm_gen)
 
     # R1's floor, on the wiring rather than on a model: the GOLD proof rendered through the pointer
     # path names its premises by their real names, so with `BASE` emptied every one of them must be

@@ -621,12 +621,32 @@ class EvalHarness:
         `decl` because the collate function is what produced both and a join would be an opportunity
         for them to disagree — the failure being a candidate scored against another target's `BASE`,
         which reads as a model that cannot select premises.
+
+        A TEMPERED MULTI-DRAW WITHOUT A GENERATOR IS REFUSED (GAP-M7-005), the refuse-don't-default
+        rule's third application after `__post_init__`'s temperature check and `_draw`'s sampler
+        check. `_categorical(..., generator=None)` draws from the ambient CPU RNG: no seed is
+        recorded anywhere, so the payload cannot be re-derived — and that is not hypothetical, it
+        already happened. S16's committed 86/800 is gone from disk because an unseeded re-run
+        overwrote its own artifact at a fixed stem, and the on-disk file now reads 83/800. Defaulting
+        here would make every future pass@k a number nobody can check twice.
+
+        The generator also decides WHERE the multinomial runs: `_categorical` routes the probability
+        tensor to `generator.device`, so a CPU generator (or none) pulls a 6,144 x 16,448 softmax
+        back across PCIe every step at ~1.7-2.0 s/call. Build it on the model's device.
         """
         b = int(batch["target"].shape[0])
         if len(specs) != b:
             raise EvalError(f"{len(specs)} specs for a batch of {b}. They are positional: a spec "
                             "joined to the wrong example scores a proof against another target's "
                             "BASE, which reads as a premise-selection failure.")
+        if generator is None and protocol.temperature > 0.0 and protocol.n > 1:
+            raise EvalError(
+                f"{protocol.name}: n = {protocol.n} at temperature {protocol.temperature} with no "
+                "`generator`. The draw would come from the ambient CPU RNG, so no seed is recorded "
+                "and the result cannot be re-derived — S16's committed 86/800 is already "
+                "unrecoverable for exactly this reason (GAP-M7-005). Pass a `torch.Generator` "
+                "seeded from the run's `seed`, built on the MODEL's device so the multinomial does "
+                "not run on the CPU.")
         t0 = time.perf_counter()
         results = [TargetResult(decl=s.decl, protocol=protocol.name, gold_deps=s.gold_deps)
                    for s in specs]

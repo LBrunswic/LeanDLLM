@@ -433,6 +433,20 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     tok = _tokenizer(spec.tokenizer)
     harness = EvalHarness(sampler, tokenizer=tok, vocab_size=tok.vocab_size)
 
+    # GAP-M7-005. THE SEED IS AN INPUT, NOT AN AMBIENT FACT, and the device is not cosmetic.
+    # `harness.run` refuses `generator=None` at `temperature > 0, n > 1`, so this is the one place
+    # the probe's stream is chosen — `spec.seed`, the same integer that chose the target draw, so a
+    # re-run reproduces both halves. Built on the MODEL's device because `_categorical` routes the
+    # probability tensor to `generator.device`: a CPU generator pulls a 6,144 x 16,448 softmax back
+    # over PCIe every step (~1.7-2.0 s/call measured at this shape), which is most of the probe's
+    # wall time and ~60-70 GPU-idle hours at FULL's 80x volume.
+    import torch as _torch
+
+    gen_device = _torch.device(args.device)
+    generator = _torch.Generator(device=gen_device)
+    generator.manual_seed(int(spec.seed))
+    print(f"draw seed {spec.seed} on {gen_device}", file=sys.stderr)
+
     ds = src.base.epoch(0)
     merged = EvalResult(protocol=protocol)
     with SessionCycler(paths, rss_gb=args.rss_gb) as cyc:
@@ -447,8 +461,12 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                 assembled = [ds[i] for i in idx]
                 batch = _collate(assembled, src.pad_id, args.device)
                 specs = specs_from_assembled(assembled, contexts)
-                res = harness.run(model, batch, specs, verify, protocol=protocol)
+                res = harness.run(model, batch, specs, verify, protocol=protocol,
+                                  generator=generator)
                 merged.targets.extend(res.targets)
+                if args.dump_candidates:
+                    _dump_candidates(args.dump_candidates, res, specs, assembled, tok,
+                                     vocab_size=tok.vocab_size, first=(lo == 0))
                 done = len(merged.targets)
                 print(f"  {done}/{len(rows)} targets · pass@1 so far "
                       f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
@@ -464,10 +482,23 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         payload["control"] = "gold"
     payload["wall_s"] = round(time.time() - t0, 1)
     payload["n_recycles"] = cyc.n_recycles
+    # `[S17.thresholds].pass1_payload_records_seed`: the stream is part of the result, so it rides
+    # in the artifact rather than in someone's memory of the command line.
+    payload["seed"] = int(spec.seed)
+    payload["draw_device"] = str(gen_device)
     stem = ("pass1-plumbing.json" if args.plumbing
             else "pass1-gold-control.json" if args.gold_control
             else "pass1-train-control.json" if args.train_control else "pass1.json")
     out = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "s16_v1" / stem
+    # `[S17.thresholds].pass1_payload_append_once`. THIS RULE WAS BOUGHT WITH A REAL LOSS: S16's
+    # committed 86/800 is not re-derivable because an unseeded re-run overwrote its own artifact at
+    # this exact fixed stem, and the file now reads 83/800. A deliberate re-take gets a new stem;
+    # silently replacing a payload a committed report cites is the failure being refused.
+    if out.exists():
+        raise SystemExit(
+            f"{out} already exists. A pass@1 payload is write-once: a committed report may cite it, "
+            "and S16's 86/800 is already gone from disk because a re-run replaced it in place "
+            "(GAP-M7-005). Pass --out with a new stem for a deliberate re-take.")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
@@ -606,6 +637,28 @@ def _collate(assembled: Sequence[Any], pad_id: int, device: str) -> dict[str, An
     return {k: b[k].to(device) for k in keep}
 
 
+def _dump_candidates(path: str, res: Any, specs: Sequence[Any], assembled: Sequence[Any],
+                     tokenizer: Any, *, vocab_size: int, first: bool) -> None:
+    """Append one chunk's candidate rows to a JSONL, flushed before returning.
+
+    APPENDED PER CHUNK RATHER THAN WRITTEN ONCE AT THE END, because the run that produces this is
+    hours long on a host documented to reboot under sustained load, and a diagnostic that only
+    exists if the process reaches its last line is a diagnostic that is lost exactly when the run
+    was interesting. `first` truncates, so a re-run does not silently concatenate two draws into
+    one file — the same failure `pass1_payload_append_once` refuses one artifact along, in the one
+    shape where refusing outright would be wrong (this file is rebuilt by design).
+    """
+    from scmd.eval.smoke import candidate_rows
+
+    rows = candidate_rows(res, specs, assembled, tokenizer, vocab_size=vocab_size)
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("w" if first else "a", encoding="utf-8") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, sort_keys=True) + "\n")
+        fh.flush()
+
+
 def _tokenizer(artifact: str) -> Any:
     from scmd.tok.hf import LeanTokenizer
 
@@ -691,6 +744,12 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--device", default="cuda")
     p1.add_argument("--rss-gb", type=float, default=6.0)
     p1.add_argument("--out", default="", help="where to write pass1.json")
+    p1.add_argument("--dump-candidates", default="",
+                    help="also write a JSONL with ONE ROW PER CANDIDATE, carrying the rendered "
+                         "proof source, the ids, the full verdict and the gold proof beside it. "
+                         "`failures` in the payload keeps 64 rows, drops the source and skips every "
+                         "VERIFIED candidate, so a pass@1's successes are otherwise never looked "
+                         "at. Diagnostic: the gated payload is unchanged whether or not this is set")
     p1.set_defaults(func=cmd_s16_pass1)
 
     dt = sub.add_parser("denoise-trace",

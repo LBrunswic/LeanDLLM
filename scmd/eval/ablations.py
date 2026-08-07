@@ -210,10 +210,23 @@ def run_ablations(harness: EvalHarness, model: Any, verify: VerifyFn, *,
             "whether the model is reciting mathlib, so it is not silently droppable — pass the "
             "acknowledgement or take it out of `arms` in words.")
 
+    # EVERY ARM DRAWS FROM THE SAME STREAM, and that needs saying because threading one generator
+    # through the loop would do the opposite. A `torch.Generator` ADVANCES: arm 2 would start where
+    # arm 1 stopped, so five arms handed byte-identical batches would still return five different
+    # results and the difference would read as an ablation effect. This function's whole contract is
+    # "the arms differ in what `batch_for` returns and in NOTHING else" — a shared advancing RNG is
+    # something else. Re-seeding per arm makes that invariant true rather than nearly true, and it is
+    # the same reason R4's two arms share a seed.
+    base_seed = None
+    if generator is not None:
+        base_seed = generator.initial_seed()
+
     suite = AblationSuite(protocol=protocol)
     for name in [a for a in ARMS if a in arms]:
         wrapper = arm(name, seed=seed, acknowledged=acknowledged)
         batch, specs = batch_for(name, wrapper)
+        if base_seed is not None:
+            generator.manual_seed(base_seed)
         suite.arms[name] = ArmResult(
             name=name,
             result=harness.run(model, batch, specs, verify, protocol=protocol,

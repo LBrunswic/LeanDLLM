@@ -39,6 +39,21 @@ def _spec(decl="Scmd.t", base=("Nat.add_comm", "Nat.mul_comm"), gold=("Nat.add_c
     return TargetSpec(decl=decl, base_names=tuple(base), gold_deps=tuple(gold), **kw)
 
 
+def _gen(seed: int = 0):
+    """A seeded CPU generator, because `run` now REFUSES a tempered multi-draw without one.
+
+    GAP-M7-005's contract reaches these tests rather than only the CLI, which is the point: every
+    caller that draws more than once above temperature 0 has to say which stream it drew from. CPU
+    is right here — there is no model and no device to match — while the run path builds it on the
+    model's device so `_categorical` does not pull the softmax back across PCIe.
+    """
+    import torch
+
+    g = torch.Generator()
+    g.manual_seed(seed)
+    return g
+
+
 # ══ the protocol ═════════════════════════════════════════════════════════════════════════════════
 def test_the_two_shipped_protocols_are_the_ones_the_plan_pins():
     """§9's `n` is pinned at 64 with `k in {1, 8, 32}`, and the probe is `n = 4` with no repair.
@@ -405,7 +420,7 @@ def test_the_pipeline_records_one_candidate_per_draw_per_target():
                             correct=len(seen) % 2 == 0, status="ok")
 
     res = h.run(_Wants(gold), _e2e_batch(2, gold), [_spec("A"), _spec("B")], verify,
-                protocol=protocol)
+                protocol=protocol, generator=_gen())
     assert res.n_targets == 2 and res.n_candidates == 6
     assert all(t.n == 3 for t in res.targets)
     assert {d for d, _ in seen} == {"A", "B"}
@@ -446,7 +461,8 @@ def test_the_repair_loop_is_driven_through_the_injected_verifier_and_stays_local
                     repair=RepairLoop(ConfidenceSampler(SamplerConfig(steps=2)), rounds=2),
                     localiser=_Loc())
     protocol = EvalProtocol(name="full", n=2, ks=(1,), repair_rounds=2, pool=1, temperature=1.0)
-    res = h.run(_Wants(gold), _e2e_batch(1, gold), [_spec("A")], verify, protocol=protocol)
+    res = h.run(_Wants(gold), _e2e_batch(1, gold), [_spec("A")], verify, protocol=protocol,
+                generator=_gen())
     assert res.repair_reasons, "the loop recorded no stop reason at all"
     assert "no-error-position" not in res.repair_reasons, res.repair_reasons
     assert "no-enclosing-span" not in res.repair_reasons, res.repair_reasons
@@ -469,7 +485,7 @@ def test_a_verifier_that_localises_nothing_makes_the_repair_stop_named_rather_th
     protocol = EvalProtocol(name="full", n=2, ks=(1,), repair_rounds=2, pool=1, temperature=1.0)
     res = h.run(_Wants(gold), _e2e_batch(1, gold), [_spec("A")],
                 lambda s, sp: ProofVerdict(False, True, False, status="incorrect"),
-                protocol=protocol)
+                protocol=protocol, generator=_gen())
     assert res.repair_reasons == {"no-error-position": 2}
 
 
@@ -494,7 +510,7 @@ def test_two_examples_decoding_to_the_same_proof_are_not_scored_against_one_base
                     repair=RepairLoop(ConfidenceSampler(SamplerConfig(steps=2)), rounds=1))
     protocol = EvalProtocol(name="full", n=2, ks=(1,), repair_rounds=1, pool=1, temperature=1.0)
     h.run(_Wants(gold), _e2e_batch(2, gold), [_spec("A"), _spec("B", base=("Nat.foo",), gold=())],
-          verify, protocol=protocol)
+          verify, protocol=protocol, generator=_gen())
     assert set(seen) == {"A", "B"}, f"a cached verdict crossed targets: {seen}"
 
 
@@ -594,7 +610,7 @@ def test_the_protocols_temperature_reaches_a_sampler_that_keeps_it_on_itself(has
     batch = {"target": torch.zeros(2, 4, dtype=torch.long),
              "premise_mask": torch.ones(2, 1, dtype=torch.bool)}
     h.run(None, batch, [_spec(), _spec()], lambda src, sp: ProofVerdict(True, True, True),
-          protocol=proto)
+          protocol=proto, generator=_gen())
     assert s.seen, "the sampler was never called"
     assert set(s.seen) == {0.8}, f"drew at {sorted(set(s.seen))} rather than the protocol's 0.8"
 
@@ -660,9 +676,14 @@ def test_a_protocol_that_asks_for_repair_is_refused_when_no_repair_loop_is_wired
     h = EvalHarness(_RecordingSampler(has_cfg=True), tokenizer=_Tok(), vocab_size=V)
     batch = {"target": torch.zeros(1, 4, dtype=torch.long),
              "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
+    # THE GENERATOR IS LOAD-BEARING HERE, and not for the reason it is everywhere else. Without it
+    # GAP-M7-005's refusal fires first and its message interpolates `protocol.name` — which is
+    # "repair-probe" — so `match="repair"` matches, the test XPASSes and GAP-M7-004 reads as fixed
+    # when nothing about repair changed. Passing one takes that door out of the way so this test
+    # measures the guard it is named after.
     with pytest.raises(EvalError, match="repair"):
         h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
-              protocol=_repair_protocol())
+              protocol=_repair_protocol(), generator=_gen())
 
 
 @pytest.mark.xfail(strict=True,
@@ -689,11 +710,6 @@ def test_the_protocols_temperature_reaches_the_repair_loops_sampler_too():
         "0.8 and repaired greedily at 0.0")
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="GAP-M7-005: an unseeded tempered multi-draw is unreproducible by "
-                          "construction — the committed 86/800 is already unrecoverable — and "
-                          "`run` must refuse `generator=None` there rather than default to the "
-                          "ambient RNG")
 def test_a_tempered_multi_draw_with_no_generator_is_refused_rather_than_unreproducible():
     """`_categorical(..., generator=None)` draws from the global CPU RNG: no seed is recorded
     anywhere, so the payload cannot be re-derived (S16's committed pass@1 already met exactly this

@@ -215,6 +215,15 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
         # The caveat rides WITH the number, not beside it. GAP-RUNS-004.
         "held_out": bool(held_out),
         "targets": list(names),
+        # `[S17.thresholds].pass1_payload_per_target_counts`. `(n, c)` PER TARGET, because pass@k for
+        # every k <= n is a function of exactly this and of nothing else the payload keeps — and
+        # without it a campaign that paid for n draws publishes one point of the curve it computed.
+        # A list of pairs rather than a dict keyed by decl: `decls` repeat in the shard (9 duplicate
+        # names over corpus_v2), so a name-keyed map would silently merge two targets into one.
+        "per_target": [
+            [str(getattr(t, "decl", "")), len(t.candidates),
+             sum(1 for c in t.candidates if c.verified)]
+            for t in result.targets],
         "breakdown": {
             "status": dict(sorted(status.items())),
             "render_errors": sum(1 for c in cands if getattr(c, "render_error", False)),
@@ -303,5 +312,80 @@ def _failure_rows(result: Any, limit: int = FAILURE_ROWS) -> list[dict[str, Any]
     return rows
 
 
-__all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "contexts_for", "load_eval_model", "pass1_payload",
-           "probe_targets"]
+def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], tokenizer: Any,
+                   *, vocab_size: int) -> list[dict[str, Any]]:
+    """One row per candidate, WITH THE PROOF TEXT — what `_failure_rows` structurally cannot give.
+
+    `_failure_rows` answers "which candidates failed and roughly why" in 64 rows. It cannot answer
+    "what did the model actually write", for three separate reasons: it drops `Candidate.source`, it
+    `continue`s past every VERIFIED candidate, and it truncates in target order rather than sampling
+    — so on an 800-candidate probe its 64 rows all come from the first few targets and not one of
+    them is a success. A pass@1 whose successes were never looked at is a number with no evidence
+    under it, and this is the function that puts the evidence there.
+
+    Diagnostic only, and deliberately not part of `pass1_payload`: the gated JSON keeps its shape, so
+    nothing here can move a gated row. `specs` and `assembled` are POSITIONAL against
+    `result.targets`, the same rule `EvalHarness.run` states for `specs` against the batch — a join
+    by `decl` would be an opportunity for them to disagree, and the shard has 9 duplicate names.
+    """
+    from scmd.common.schemas import MASK_ID, PAD_ID
+    from scmd.tok.render import render_proof
+
+    if not (len(result.targets) == len(specs) == len(assembled)):
+        raise ValueError(f"{len(result.targets)} targets, {len(specs)} specs, "
+                         f"{len(assembled)} assembled — these are positional")
+    rows: list[dict[str, Any]] = []
+    for t, sp, a in zip(result.targets, specs, assembled, strict=True):
+        base = tuple(sp.base_names)
+        try:
+            gold_src = render_proof(list(a.proof), base, vocab_size, tokenizer=tokenizer)
+        except Exception as exc:                                    # noqa: BLE001
+            gold_src = f"<gold render failed: {exc}>"
+        for c in t.candidates:
+            v = getattr(c, "verdict", None)
+            ids = [int(i) for i in getattr(c, "ids", ())]
+            # THE CORPUS WRITES NO `<eos>`, so `render_proof` does not CUT at a terminator — it
+            # DROPS `<pad>`/`<mask>` wherever they fall. A live token after the first pad is
+            # therefore concatenated into the proof rather than truncated away, and the only way to
+            # see that from an artifact is to keep both the ids and the rendered string.
+            pads = [i for i, x in enumerate(ids) if x == PAD_ID]
+            first_pad = pads[0] if pads else -1
+            live = [i for i, x in enumerate(ids) if x not in (PAD_ID, MASK_ID)]
+            ptr = [x - vocab_size for x in ids if x >= vocab_size]
+            src = str(getattr(c, "source", "") or "")
+            rows.append({
+                "decl": str(getattr(t, "decl", "")),
+                "draw": int(getattr(c, "index", -1)),
+                "source": src,
+                "gold_proof": gold_src,
+                "verified": bool(getattr(c, "verified", False)),
+                "admissible": bool(getattr(v, "admissible", False)),
+                "correct": bool(getattr(v, "correct", False)),
+                "status": str(getattr(v, "status", "")),
+                "decided_at": str(getattr(v, "decided_at", "")),
+                "outside_base": list(getattr(v, "outside_base", ()) or ()),
+                "n_sorries": int(getattr(v, "n_sorries", 0)),
+                "axioms_ok": bool(getattr(v, "axioms_ok", True)),
+                "errors": [str(e)[:600] for e in (getattr(v, "errors", ()) or ())],
+                "render_error": str(getattr(c, "render_error", "") or ""),
+                "n_ids": len(ids),
+                "n_live": len(live),
+                "first_pad": first_pad,
+                # The stray-token check, as a boolean rather than as an invitation to recompute it.
+                "live_after_first_pad": bool(first_pad >= 0 and any(i > first_pad for i in live)),
+                "ptr_slots": ptr,
+                "n_ptr": len(ptr),
+                # Which BASE names the rendered source actually names. `n_ptr` counts pointers the
+                # model EMITTED; this counts names that SURVIVED into the proof — they differ when a
+                # pointer renders a name the surrounding text also spells.
+                "cites_base": sorted({n for n in base if n and n in src}),
+                "gold_deps": list(sp.gold_deps),
+                "n_gold": len(sp.gold_deps),
+                "k": len(base),
+                "ids": ids,
+            })
+    return rows
+
+
+__all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "candidate_rows", "contexts_for", "load_eval_model",
+           "pass1_payload", "probe_targets"]

@@ -89,12 +89,68 @@ def _verify_ok(source, spec):
     return ProofVerdict(True, True, True, status="ok")
 
 
+def _gen(seed: int = 0):
+    """A seeded generator, because `EvalHarness.run` now refuses a tempered multi-draw without one
+    (GAP-M7-005). `run_ablations` re-seeds it per arm, which is what keeps the five arms comparable
+    — see its own comment: a shared ADVANCING generator would make five identical batches produce
+    five different results."""
+    import torch
+
+    g = torch.Generator()
+    g.manual_seed(seed)
+    return g
+
+
+class _DrawingSampler:
+    """A sampler that actually CONSUMES the generator, which `_Sampler` deliberately does not.
+
+    `_Sampler` returns a fixed proof, so it cannot see whether the arms shared a random stream — the
+    invariant below would hold against it however `run_ablations` handled the RNG. This one draws,
+    so five identical batches produce five identical proofs only if every arm started from the same
+    generator state.
+    """
+
+    class cfg:
+        temperature = 1.0
+
+    def sample(self, model, batch, generator=None):
+        import torch
+
+        from scmd.model.sample import Sampled
+
+        y = torch.randint(10, 12, (1, 2), generator=generator, dtype=torch.long)
+        return Sampled(y=y, resolved_at=torch.zeros_like(y), steps_taken=1)
+
+
+def test_every_arm_draws_from_the_same_random_stream_not_a_continuing_one():
+    """A `torch.Generator` ADVANCES, so threading one through the arm loop gives arm 2 a different
+    stream from arm 1 — and five arms handed byte-identical batches would return five different
+    results with the difference reading as an ablation effect. `run_ablations` re-seeds per arm;
+    this is the test that fails if it stops.
+
+    Distinct from the invariant test below only in the sampler: that one holds the proof constant so
+    it measures the DATA path, this one draws so it measures the RNG path. Both are needed, because
+    a stub that ignores the generator cannot fail for the reason this test exists.
+    """
+    h = EvalHarness(_DrawingSampler(), tokenizer=_Tok(), vocab_size=32)
+    suite = run_ablations(h, None, _verify_ok, batch_for=_batch_for_all_identical,
+                          protocol=PROTOCOL, generator=_gen(), acknowledged=True)
+    sources = {a: [c.source for c in suite.arms[a].result.targets[0].candidates]
+               for a in suite.ran}
+    first = sources[HEADLINE]
+    differing = {a: s for a, s in sources.items() if s != first}
+    assert not differing, (
+        f"arms drew different proofs from identical batches: {differing} against {first}. The "
+        "generator advanced across arms instead of being re-seeded, so §9's rel_drop would carry "
+        "an RNG difference as an ablation effect.")
+
+
 def test_the_arms_differ_only_in_what_batch_for_returns():
     """THE INVARIANT THE WHOLE DESIGN RESTS ON. `scmd.data.ablate`: "§9's arms differ in the DATA
     they see and in nothing else." Handing back the same batch for all five must produce five
     identical results — anything else means the harness or the model is ablation-aware."""
     suite = run_ablations(_stub_harness(), None, _verify_ok, batch_for=_batch_for_all_identical,
-                          protocol=PROTOCOL, acknowledged=True)
+                          protocol=PROTOCOL, generator=_gen(), acknowledged=True)
     assert suite.complete and set(suite.ran) == set(ARMS)
     values = {a: suite.arms[a].pass_at_1 for a in suite.ran}
     assert len(set(values.values())) == 1, values
@@ -106,7 +162,7 @@ def test_a_suite_without_the_headline_arm_is_refused():
     question, and the arm most likely to be dropped for time is the one everything is relative to."""
     with pytest.raises(AblationError, match="must be in the arm list"):
         run_ablations(_stub_harness(), None, _verify_ok, batch_for=_batch_for_all_identical,
-                      protocol=PROTOCOL, acknowledged=True, arms=("gold_only", "deps_removed"))
+                      protocol=PROTOCOL, generator=_gen(), acknowledged=True, arms=("gold_only", "deps_removed"))
 
 
 def test_deps_removed_is_not_silently_droppable_from_a_suite():
@@ -114,13 +170,13 @@ def test_deps_removed_is_not_silently_droppable_from_a_suite():
     because the acknowledgement was forgotten. R1 decides whether the headline means anything."""
     with pytest.raises(AblationError, match="not silently droppable"):
         run_ablations(_stub_harness(), None, _verify_ok, batch_for=_batch_for_all_identical,
-                      protocol=PROTOCOL, acknowledged=False)
+                      protocol=PROTOCOL, generator=_gen(), acknowledged=False)
 
 
 def test_an_arm_outside_section_nines_five_is_refused():
     with pytest.raises(AblationError, match="not §9 arms"):
         run_ablations(_stub_harness(), None, _verify_ok, batch_for=_batch_for_all_identical,
-                      protocol=PROTOCOL, acknowledged=True, arms=(HEADLINE, "paraphrase"))
+                      protocol=PROTOCOL, generator=_gen(), acknowledged=True, arms=(HEADLINE, "paraphrase"))
 
 
 def test_a_relative_drop_against_a_zero_baseline_is_undefined_rather_than_zero():
@@ -130,7 +186,7 @@ def test_a_relative_drop_against_a_zero_baseline_is_undefined_rather_than_zero()
         return ProofVerdict(False, True, False, status="incorrect")
 
     suite = run_ablations(_stub_harness(), None, verify_none, batch_for=_batch_for_all_identical,
-                          protocol=PROTOCOL, acknowledged=True)
+                          protocol=PROTOCOL, generator=_gen(), acknowledged=True)
     assert suite.arms[HEADLINE].pass_at_1 == 0.0
     assert all(suite.arms[a].rel_drop is None for a in suite.ran if a != HEADLINE)
 
@@ -147,7 +203,7 @@ def test_the_drop_is_signed_because_the_opaque_names_arm_inverts_under_v1_2():
         return ProofVerdict(calls["n"] > 2, True, calls["n"] > 2, status="ok")
 
     suite = run_ablations(_stub_harness(), None, verify, batch_for=_batch_for_all_identical,
-                          protocol=PROTOCOL, acknowledged=True)
+                          protocol=PROTOCOL, generator=_gen(), acknowledged=True)
     assert suite.arms[HEADLINE].pass_at_1 == 0.0
     assert suite.arms["names_opaque"].pass_at_1 > 0.0
 
@@ -156,7 +212,7 @@ def test_the_suite_carries_one_protocol_for_every_arm():
     """Two arms evaluated at different `n` are two numbers that cannot be subtracted, which is the
     same reason every row names its protocol."""
     suite = run_ablations(_stub_harness(), None, _verify_ok, batch_for=_batch_for_all_identical,
-                          protocol=PROTOCOL, acknowledged=True)
+                          protocol=PROTOCOL, generator=_gen(), acknowledged=True)
     assert {suite.arms[a].result.protocol.name for a in suite.ran} == {PROTOCOL.name}
     assert suite.as_dict()["protocol"]["protocol"] == PROTOCOL.name
 
