@@ -197,3 +197,50 @@ pointed at the memory-efficient attention — which has since been half-addresse
 the cross-attention side and deliberately left alone on the encoder side. What the remaining 0.44 of
 MFU is made of, on node1, on the stack that will actually run, is unmeasured. G-3's instrument
 (`torch.profiler`, `record_shapes=True`, ten steps) is unchanged; only its target has moved.
+
+## G-11. What restarts a multi-day run after an Xid that mandates a reboot?
+
+**Opened 2026-08-07 by an event, not by a question** — [sustained](notes/sustained.md) §5. S17's
+pilot arm died at 32.58 h on `Xid 79, GPU has fallen off the bus`, and the driver's own follow-up
+(`Xid 154 … recovery action changed to 0x2 (OS Reboot)`) says no in-process recovery exists. Node1
+then idled with a dead GPU for **3 h 48 m**, and idled again after the reboot until a human looked.
+The checkpoint cadence capped the *work* lost at 11.4 minutes; what it cannot cap is the *wall time*
+lost, which was 20× larger.
+
+**This is not a Python-shaped hole.** `scmd/train/daemon.py` handles a card that is *shared*
+(`GpuBusy`, `on_intruder`); this is a card that is *gone*, and the process that would do the
+restarting is the one that died. Anything that covers it has to be started by something that
+survives a reboot.
+
+**THE PREREQUISITE QUESTION IS NOT THIS ONE.** The same day's diagnosis (§5) found the reboot itself
+failed at Q-Code 52 — memory initialization — clearing only on an AC cut, making it the **second
+memory-detection failure in five days** on a box that is entirely at stock with **non-ECC** memory.
+So the ranked causes are PSU and i9-14900K Vmin-shift degradation ahead of the card, and R4's pair
+needs **75.6 h** from a machine that failed at 33. **An automatic restart makes that worse, not
+better**: it would relaunch into a marginal box whose characteristic corruption is silent. Diagnose
+first (Memtest86+ overnight; DRAM down a notch to 5200/4800; then 12VHPWR/PSU cabling, then the PSU).
+This question is what to build *after* that answers.
+
+**What would have to be decided, and none of it is obvious:**
+
+- **Is an unattended restart even wanted?** A fault that recurs would have a supervisor loop
+  relaunching a 1.57-day arm into a sick machine, and the metrics stream demonstrably shows no
+  precursor (§5) — so "healthy enough to restart" cannot be read off the run's own rows. A GEMM
+  smoke test before relaunch is cheap (63 s, 159.5 TFLOPS is the reference figure) but it exercises
+  the GPU, which is the component least implicated; a memory-touching check would be the honest one.
+- **How many times?** An unbounded retry turns one hardware fault into a silent loop; a bounded one
+  needs somewhere to record that it fired, and `status` is computed rather than authored, so the
+  retry count is not a report row — it is run metadata.
+- **Does a restart cross a pre-registration line?** It must not. A resume from a checkpoint is
+  bitwise-continuous by `[S9.thresholds].impl_must_pass_s11_resume`; an automatic *relaunch* that
+  silently changed `--steps`, the config, or the run id would unmatch R4's pair. Whatever is built
+  should refuse anything but `--run-id <same> --resume`.
+- **Does it need to hold the card exclusively?** Yes, and that interacts with the benchmarking suite
+  `plan/TO-PLAN.md` §4 wants running in node1's idle time: a supervisor that relaunches training
+  must be able to evict a benchmark, which is `daemon.py`'s intruder machinery pointed the other way.
+
+**What is already known and should not be re-derived:** the fault signature is in `journalctl -b -1`
+(`grep -iE "xid|NVRM"`), the last valid checkpoint is `ckpt/step_*.done`-gated so a torn write is
+already excluded, and `require_same_config` compares `config_hash` — a checkout that moved by
+commits touching only tests and docs resumes cleanly (verified 2026-08-07 with
+`git diff <old>..HEAD -- configs/ scmd/ config/gates.toml` empty).

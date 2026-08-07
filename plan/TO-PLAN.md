@@ -164,7 +164,70 @@ the same property.
 
 ---
 
+## 5. A run that survives losing the card — added 2026-08-07 by an incident
+
+**What happened.** S17's pilot arm died at **32.58 h**, epoch 96 of 100, on `Xid 79, GPU has fallen
+off the bus` — followed by `Xid 154 … recovery action changed to 0x2 (OS Reboot)`, which is the
+driver declaring that no in-process recovery exists. Full record in
+`references/gpu/notes/sustained.md` §5 (finding 24) and `references/gpu/OPEN.md` **G-11**, which is
+where the design questions live; this row exists only so the item is on the post-it with the other
+four.
+
+**AND IT IS NOT THE GPU'S FAULT, WHICH CHANGES WHAT THIS ITEM IS.** The reboot then **failed** at
+Q-Code **52** — AMI's *"Memory initialization error"* — and cleared only after cutting the PSU
+switch, which a warm reboot's rails cannot explain. That is the **second memory-detection failure in
+five days** (08-03 was a DIMM going missing), on a box with **no misconfiguration to blame**: BIOS
+2107, microcode 0x133, RAPL at Intel's 253/253/380 W defaults, DRAM at its **JEDEC** 5600 MT/s @
+1.1 V rather than XMP. Ranked causes are **PSU** first (one story covers the GPU leaving the bus, the
+memory-init failure and the AC cut) then **i9-14900K Vmin-shift degradation** (the exact affected
+part; POST memory-training failure is a documented late symptom, and the CPU hosts the PEG root port
+the 4090 hangs off — and microcode 0x133 prevents further degradation without reversing what has
+happened). The memory is **non-ECC**, so a marginal period corrupts *silently*.
+
+**So this item is now two items, and only one of them is a build.** Diagnosis comes first and is not
+optional: R4's pair needs **75.6 h** from a machine that failed at 33 and cannot detect a memory
+error. Cheapest discriminators in order — overnight **Memtest86+**; DRAM down a notch to
+**5200/4800** (2× dual-rank 48 GB is the demanding end for an RPL IMC, where a degraded one fails
+first); reseat or replace the **12VHPWR and PSU cabling**, then the PSU. **An unattended restart
+built before that answers makes things worse**, because it would relaunch into a marginal box.
+
+**The arithmetic that makes it worth planning.** The checkpoint cadence capped the *work* lost at
+**11.4 minutes**. What nothing capped was the *wall time*: node1 sat with a dead GPU for **3 h 48 m**
+and then idle again after the reboot until a human looked — 20× the work loss, and it would have been
+the same 3 h 48 m if the fault had struck at epoch 3. Against a **1.57-day** AR arm still to run,
+that is the exposure.
+
+**A defect this incident exposed, and it is the dangerous one.** `resolve_device`
+(`scmd/train/run.py:495`) ends `return "cuda" if torch.cuda.is_available() else "cpu"` — a **silent**
+fallback. With the card gone, a relaunch of the matched-AR arm resolved to `cpu`, and the only thing
+that stopped it from training **R4's baseline on CPU and reporting it as the baseline** was the
+unrelated `perf.flex_cross_attention` guard at `run.py:1134`, which refuses a non-CUDA device for a
+*performance* reason. **With that flag off, the arm runs — slowly, and produces a garbage
+comparison that nothing downstream would flag.** R4 is the gate that kills the project, so a
+baseline that quietly trained on the wrong device is the worst available failure. A real device
+precondition belongs *before* the fallback, not downstream of a perf flag; `check_host_allows`
+already exists one function below and already exempts CPU runs deliberately, so the shape is a
+`require_cuda`-style spec key rather than a new mechanism. **Small, and it should land before the AR
+arm runs whether or not anything else on this list does.**
+
+**What must not be assumed while planning it.** One fault in one 4.3-day uptime is **n = 1** — an
+existence proof, not a failure rate. And the metrics stream showed **no precursor whatsoever**
+(`step_ms` mean 458.68 with no trend, VRAM flat to three decimals, 77 °C), so "restart if the run
+looked healthy" is not implementable from the run's own rows; a GEMM smoke test is (63 s, 159.5
+TFLOPS is the reference). G-11 lists the four decisions this needs, including the one that reaches
+back into item 4: a supervisor that relaunches training must be able to evict a benchmark, which is
+`daemon.py`'s intruder machinery pointed the other way.
+
+---
+
 ## Ordering, if it helps tomorrow
+
+**Item 5's diagnosis half is now ahead of all of these and ahead of R4 itself.** It is the only one
+whose cost is paid in calendar days rather than in work, the only one that is a hardware question
+rather than a software one, and the only one where proceeding without it risks a *silently wrong*
+result — non-ECC memory that has failed detection twice does not announce a corrupted 75.6-hour run.
+It is also the one the maintainer cannot delegate. Its build half (the restart path) sits *after*
+the diagnosis, not before.
 
 Item 2's first mechanism (the extractor/verifier premise-filter mismatch) is the only one of the four
 that touches R4's own numbers — it lifts the pass@1 ceiling on both arms equally, so leaving it in

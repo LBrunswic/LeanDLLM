@@ -254,9 +254,32 @@ unfiltered). `corpus_v2` is **192,836 examples** at `Lp = 80`, `corpus_id 9831f3
 **P4, P5 and P6 are now DONE (2026-08-03)** — S9 `5e8ff0e1f2342d8b`, S10 `76cc4ac9e416d7a0`,
 S11 `21ed65b768263c8a`, S12 `252767dd994af569`, S13 `9344630aac701f19`; WR-57 closed with all
 nineteen stages on the board. **Next on Track A is the multi-day pilot-40M + matched-AR pair
-itself.** Its hardware blocker is **withdrawn**: the 2026-08-03 death was the maintainer's own
+itself.** Its hardware blocker was **withdrawn**: the 2026-08-03 death was the maintainer's own
 tinkering, not an unexplained fault, so no memtest gate stands (stated 2026-08-03; this paragraph
-contradicted the one above it until 2026-08-04). **All computation runs on node1** — the laptop
+contradicted the one above it until 2026-08-04). **A SECOND death on 2026-08-07 is NOT of that kind
+and the withdrawal above does not cover it.** The SCMD pilot arm ran 32.58 h, reached epoch 96 of
+100, and took `Xid 79, GPU has fallen off the bus` followed by `Xid 154 … recovery action changed to
+0x2 (OS Reboot)` — a kernel-level fingerprint, not a story about what someone was doing at the time.
+**Three things to internalise before planning around it.** (1) **No throughput series is a health
+signal**: `step_ms` mean 458.68 with no trend, VRAM flat at 10.843 to three decimals, 77 °C, MFU
+0.569, right up to the last step. (2) **The fault is probably NOT the GPU.** The card measures
+undamaged — 159.5 TFLOPS on a 63 s bf16 GEMM after the reboot, and the run resumed at MFU 0.5697
+against a pre-fault 0.5694 — but **the reboot itself then FAILED at Q-Code 52** (AMI: *"Memory
+initialization error"*) and cleared only after cutting the PSU switch, which a warm reboot's rails
+cannot explain. That is the **second memory-detection failure in five days**, on a box with nothing
+to blame: BIOS 2107, microcode 0x133, RAPL at Intel's 253/253/380 W defaults, DRAM at its **JEDEC**
+5600 MT/s @ 1.1 V, not XMP. Ranked causes: **PSU** (one story covers all three symptoms), then
+**i9-14900K Vmin-shift degradation** (the exact affected part; POST memory-training failure is a
+documented late symptom, and the CPU hosts the PEG root port the 4090 hangs off), then DIMM contact.
+Memory is **non-ECC**, so a marginal period corrupts *silently*. (3) **The checkpoint cadence is
+what bounded the loss** to 11.4 minutes out of 32.58 h, while nothing bounded the 3 h 48 m of dead
+wall time, because `Xid 154` means the driver itself declares in-process recovery impossible.
+n = 1 — this is an existence proof, not a failure rate. **CONSEQUENCE FOR R4: resuming the SCMD arm's
+remaining 1.4 h is one risk and committing the matched-AR arm's 1.5 days is another. The pair needs
+75.6 h from a machine that failed at 33 and cannot detect a memory error, so DIAGNOSE FIRST** —
+overnight Memtest86+, then DRAM down a notch to 5200/4800, then the 12VHPWR/PSU cabling and the PSU.
+Record: `references/gpu/notes/sustained.md` §5 / finding 24, open questions at
+`references/gpu/OPEN.md` G-11, post-it at `plan/TO-PLAN.md` §5. **All computation runs on node1** — the laptop
 reboots thermally under a sustained suite and loses the run silently. **Track B**, concurrent
 with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
 **scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's

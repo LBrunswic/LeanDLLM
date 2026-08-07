@@ -56,7 +56,7 @@ was contaminated — `foreign_compute_apps` empty at start and end, `contention_
 | [arithmetic](notes/arithmetic.md) | MFU's denominator; the bf16 choice in §8.1; `[S9]`'s throughput rows | `B-gemm-peaks`, `B-gemm-size-curve`, `B-alignment` |
 | [memory](notes/memory.md) | micro-batch selection; main-150M's forced 8×8; the `Lp` geometry | `C-hbm-bandwidth`, `C-l2-cliff` |
 | [attention](notes/attention.md) | `scmd/model/encoder.py`'s `(B·K, Lp)` reshape; the FlexAttention decision | `D-sdpa-backends`, `D-mask-cost` |
-| [sustained](notes/sustained.md) | **R4's 6.19-day calendar**; `[S16]`/`[S18]`'s `epochs_per_day` | `E-thermal-sustain` |
+| [sustained](notes/sustained.md) | **R4's 6.19-day calendar**; `[S16]`/`[S18]`'s `epochs_per_day`; **§5: what a multi-day run actually fails on** | `E-thermal-sustain` |
 | [precision](notes/precision.md) | §8.1's bf16 + fp32 masters; MFU's denominator; **the largest unclaimed speedup** | `F-fp16-accumulate`, `F-fp8-scaled-mm` |
 | [shapes](notes/shapes.md) | §5.2's `d`/`h`/depth; `[S8b]`'s `Lp` ladder — width & depth as a *tiling* question | `B-alignment` + `sources.md` S-4/S-6 |
 | [kernels](notes/kernels.md) | anything below `torch.nn`: Triton, CUTLASS, `sdpa_kernel`, compile flags | `F-l2-persistence`, `A-occupancy-ceiling` |
@@ -65,13 +65,31 @@ was contaminated — `foreign_compute_apps` empty at start and end, `contention_
 | **[packing](notes/packing.md)** | the encoder's 57% `<pad>` — **the largest unclaimed win**, and the only large one that changes no computed value | `arch_bench --batch batch6_pack` |
 | [fp8](notes/fp8.md) | O-4 in depth — formats, the scaling ladder, the 14-bit accumulator, and why the failure mode is late | `F-fp8-scaled-mm` + `sources.md` S-11…S-16 |
 
-## The twenty-three findings these passes produced
+## The twenty-four findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe. **1–9 are the measured pass;
 10–12 the literature pass; 13 the stability cross-reference; 14–15 the 61-row `arch_bench` sweep of
 2026-08-03, which answered two open questions and refuted one of this KB's own claims; 16–17 the FP8
 deep pass; **18–22 the 2026-08-04 campaign, which answered five open questions and corrected three
-of the findings below (1, 3, 10); 23 is G-6's owed second draw, which corrected two more (6, 8).**
+of the findings below (1, 3, 10); 23 is G-6's owed second draw, which corrected two more (6, 8);
+24 was produced by an incident rather than by a pass.**
+
+24. **A card that is nominal on every column this KB measures can be 20 ms from falling off the
+    bus.** S17's pilot arm ran 32.58 h of continuous training — `step_ms` mean 458.68 with no trend,
+    `vram_peak_gb` flat at 10.843, 77 °C, MFU 0.569 — and then took `Xid 79, GPU has fallen off the
+    bus`, followed by `Xid 154 … recovery action changed to 0x2 (OS Reboot)`. **No throughput series
+    is a health signal**: §1's decay-then-flat curve is the whole of what one can say, and it says
+    nothing about whether a multi-day run completes. The card *measures* undamaged (159.5 TFLOPS on a
+    63 s bf16 GEMM afterwards; the run resumed at MFU 0.5697 against a pre-fault 0.5694) and consumer
+    parts report `ECC: N/A`, so there is no correctable-error counter to consult as a precursor
+    either. **The fault is probably not the GPU**: the reboot then failed at Q-Code 52 (memory init)
+    and cleared only on an AC cut, which is the second memory-detection failure in five days, on a
+    box that is entirely at stock — so PSU and i9-14900K Vmin-shift outrank the card, and the CPU
+    hosts the PEG root port the 4090 hangs off. What bounded the damage was the **checkpoint
+    cadence** — 11.4 minutes of work lost out of 32.58 h — and what did not was any software layer,
+    because `Xid 154` means the driver itself declares in-process recovery impossible. **R4's
+    matched-AR arm needs 75.6 h from a machine that failed at 33 and cannot detect a memory error;
+    diagnose before committing it** (`sustained` §5, [OPEN](OPEN.md) G-11).
 
 23. **The 2026-08-03 A–D draw was contended, and this KB's own fixture proves it.** G-6's owed
     second draw disagrees systematically: every SDPA timing in the committed fixture is **~2.2×
