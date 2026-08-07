@@ -2123,6 +2123,14 @@ document, or the single concrete action it implies. Full notes and caveats in `r
 | *Autoregressive vs. Masked Diffusion Language Models: A Controlled Comparison* (2603.22075) | `vicentino2026controlled` | **contradicts §:** R4's 'same premise encoder, same parameter count, differing in one flag' — three constraints of which at most two can hold… |
 | *Scaling Behavior of Discrete Diffusion Language Models* (2512.10858) | `vonruette2026dlmscaling` | **contradicts §:** §8.1's fixed effective batch of 64 examples and per-tier peak LR. Also flags that masked diffusion is not the best noise type in… |
 | *Data-Constrained Language Model Pretraining: Improved Regularization and Scaling Laws* (2606.06888) | `xu2026dataconstrained` | **contradicts §:** §8.1's wd = 0.1 for both arms, and R4's definition of 'matched' as same-value-everywhere. The paper names insufficient AR… |
+| *DenseFormer: Enhancing Information Flow in Transformers via Depth Weighted Averaging* (2402.02622) | `pagliardini2024denseformer` | §5.2, C2 — Depth-weighted averaging over previous blocks; data efficiency at fixed parameters and no added activation memory |
+| *Hyper-Connections* (2409.19606) | `zhu2025hyperconnections` | §5.2, R8 — The residual stream widened to n streams; n=1 is worse than a residual connection, so width is the mechanism |
+| *MUDDFormer: Breaking Residual Bottlenecks in Transformers* (2502.12170) | `xiao2025muddformer` | §5.2, §5.1 — Dynamic per-position, per-input-stream dense connections at 0.23% parameters; the arm nearest SCMD's scale |
+| *mHC: Manifold-Constrained Hyper-Connections* (2512.24880) | `xie2025mhc` | §5.2, §5.4, R8 — The Birkhoff constraint restoring identity mapping, and the honest price of the n-wide residual stream |
+| *DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence* (2606.19348) | `deepseekai2026v4` | §5.2 — mHC shipped in a frontier model at >32T tokens; adoption evidence, not an effect size |
+| *go-mHC: Direct Parameterization via Generalized Orthostochastic Matrices* (2604.02309) | `dandachi2026gomhc` | §2.3 — Residual-stream count proposed as a scaling axis; unrefereed, and the one measurement says it saturates by n=4 |
+| *TBP-mHC: Full Expressivity through Transportation Polytopes* (2605.21724) | `lyubinin2026tbpmhc` | §5.4 — The doubly-stochastic parameterisation cost menu; unrefereed, held for the menu only |
+| *MobileLLM-R1: Exploring the Limits of Sub-Billion Language Model Reasoners* (2509.24945) | `zhao2026mobilellmr1` | §5.2, §5.3 — What the MobileLLM lab ships two years on: 15 layers at 140M, explained by a 128k vocabulary rather than a depth reversal |
 
 ---
 

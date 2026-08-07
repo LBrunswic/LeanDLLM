@@ -1,5 +1,104 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `790e2fa` — the 32 commits since the tenth edition: the **S16 pilot smoke** and its
+nineteenth report (RED on one row, routed to GAP-RUNS-007), seven new gap entries including the
+missing-gold corpus scan, **GAP-RUNS-004's hold-out landing** (`f7f6a87`) with the fourth
+`epochs_per_day` re-pin in the same commit, and **S17's hardware incident record** (`790e2fa`) ·
+**eleventh edition, audited 2026-08-07 12:55 UTC**
+
+**Standing: 78 findings · 16 open · 0 in flight · 62 closed.** Nothing is filed BLOCKER.
+
+> **THE TREE MOVED TWICE WHILE THIS WAS BEING WRITTEN, AND BOTH MOVES ARE THE REASON [WR-71](#wr-71)
+> IS FILED FIRST.** At **12:16:34Z today** the S17 SCMD pilot arm wrote its last checkpoint — step
+> 263,800 of 263,800, epoch 99, **100 epochs complete** — and at **12:37:25Z**, twenty-one minutes
+> later, `s17-pilot40m-ar` was created and is now training. **R4's pair is in flight as this
+> publishes.** Every finding below about the gate's own machinery is therefore live, not
+> prospective, and the two cheapest ones are cheap only while the AR arm is young.
+
+**What the emission itself did well, stated first because it is most of the work.** S16 landed **RED
+on one row and said so in its own commit title**, with the red routed to a ledger entry that names
+the mismatch rather than arguing with it: `[S16].do_not_proceed_if` says *"SUSTAINED grad norm"* and
+`StoreView.r8_baseline` returns a **peak** ratio, the two have disagreed since before any run
+existed, and the stage **kept the gated row's definition, its bound and its verdict** and added a
+report-only companion measuring the clause's own quantity (3.55 against 5.0, 0 of 547 buckets). That
+is WR-20's rule applied to the project's own gate under pressure to pass. The three-arm table it
+produced — SCMD @ 3e-4 peak 189.50 / sustained 3.55, AR @ 3e-4 8.87 / 1.31, SCMD @ 6e-4 41943.33 /
+**429.31 with 19 of 547 buckets over 5×** — separates an arm whose spikes are clipped from one that
+is genuinely unstable, which is a real result and independently corroborates [WR-60](#wr-60). The
+`pass1_nonzero` row took three attempts and the report **discloses its harness ceiling** (gold
+control 366/400) instead of dividing it out. And GAP-RUNS-004 was `xfail(strict=True)` from S16 until
+the split landed, so **closing it turned the suite red and forced the work** — the marker doing
+exactly what `CLAUDE.md` claims for it.
+
+**Eight new findings, and the two that matter are both about R4's own machinery rather than about
+the smoke.** [WR-71](#wr-71) (MAJOR): the pre-registration guard that makes R4's comparison a
+pre-registration **cannot fire on node1**. `declare_comparison` and `decide_comparison` both
+condition their refusal on `run.finished_at is not None`; `finished_at` is written only by
+`finish_run`, which `run.py:1336` deliberately does not call because `ExecStopPost=finalize` is meant
+to; **no scmd systemd unit exists on node1**, so all eight runs in the store — including the
+completed 100-epoch gate arm — read `status='running'`, `finished_at=NULL`. The three `r4_pass1_*`
+rules *are* genuinely pre-registered (declared 10 s before the SCMD arm's run row existed), but by
+timestamp luck, not by the mechanism. The same run carries `is_gate = 0`, so `--gate`'s three
+R4-grade refusals never ran on the arm R4's verdict comes from. [WR-70](#wr-70) (MAJOR): the plan
+keys **two deferred decisions to S16** — the BM25 `k1`/`b` re-decision against verified pass@1 and
+`qu2021rocketqa`'s per-`k1` false-negative sampling — with an explicit escape clause (*"the decision
+escalates to S17's full campaign — **and the report says so**"*). The committed S16 report contains
+**zero occurrences** of `bm25`, `k1`, `retrieval` or `rocketqa`, GAP-M2-002 still reads
+`open-measured-at-S7` with `blocks: []`, and `scmd/eval/diagnostics.py:85` asserts *"S16 samples it
+per `k1`"* in the present tense.
+
+**Then six records that lag their own work, four of them one commit old.** [WR-72](#wr-72): the
+fourth `epochs_per_day` re-pin (63.57 → **72.62**) moved the gate row and the two live plan
+documents, and **every derived calendar still reads 1.57 days per arm and 3.15 days for the pair** —
+including `[S16].do_not_proceed_if` itself, `plan/plan.md`'s P8 cell, four places in `whitepaper.md`
+and three in `CLAUDE.md`, and the S17 incident commit's own *"R4's pair needs 75.6 h"* argument. The
+completed arm settles it: **121,519 s = 33.76 h = 1.41 days**, pair **67.5 h = 2.81 days**.
+[WR-73](#wr-73): the PRE-REGISTRATION CHANGES table gained rows 11–13 on 2026-08-04 to close
+[WR-68](#wr-68) and was superseded the next day — no row 14, and its own parenthetical still quotes
+`{S3: 1, S9: 2, S16: 3, S18: 2}` where `_gate_deviations()` now returns `{S3: 1, S9: 2, S16: 4,
+S18: 3}`. [WR-74](#wr-74): `reports/gaps/S17.json` is read by **nothing** — the coupling test
+iterates reports, S17 has none — and it carries GAP-RUNS-004 at `fix-landed-at-S17` while
+`reports/gaps/S16.json` carries the same id at `open-blocks-S17`. [WR-75](#wr-75): the generated
+report boilerplate says *"A **training** run refuses a dirty tree"*, which is true only of a `--gate`
+run; the S16 report's own `run.ar_*` rows come from `s16-ar-lr3e4`, recorded `git_dirty = 1`.
+[WR-76](#wr-76): of `[S16].do_not_proceed_if`'s three clauses only two have a measurement row — *"loss
+is not decreasing by epoch 5"* has none at any stage, and neither does the plan's `loss_by_t[0]`
+criterion, although `step_metric.loss` and `loss_t0…t9` are recorded every step. [WR-77](#wr-77):
+`plan/plan.md`'s P8 row and `plan/P8-gate/objective.md:7` both read **"not started"** with S16 on the
+board and a completed 100-epoch arm on disk.
+
+**And one that is filed only because the control is missing, not because anything is wrong.**
+[WR-78](#wr-78): R4's two arms were launched from **different commits** — `f7f6a87` and `5bf9b72` —
+and nothing in the project compares them. This audit checked the scary reading and it does not hold:
+`git diff --name-only f7f6a87..5bf9b72` touches only plan prose, the scoreboard, the S17 ledger and a
+new measurement tool, **no file under `scmd/`, `configs/` or `config/`**, so the two arms run
+byte-identical training code. `matched_pair_diff` compares config fields and `run.arms_matched_fields_differ`
+compares 11 of 18 run-record fields; neither compares code, and on a pair where a `scmd/` file *had*
+moved the difference would be invisible.
+
+**Re-verified open and unchanged:** [WR-48](#wr-48) (the drop breakdown still sums to 2,998 against
+4,093, verbatim from node1), [WR-51](#wr-51), [WR-62](#wr-62) (no idle guard landed and the `gpu24`
+tier still has none), [WR-64](#wr-64)/[WR-65](#wr-65) (no `_adopted` invariance or resume row exists
+in any committed report — **and the 100-epoch R4 arm has now run on the adopted stack with both
+conditions still NOT TAKEN**), [WR-66](#wr-66) (GAP-M5-006 still `open-not-yet-under-test`, and its
+`fix` prose now also carries a superseded `steps_per_epoch = 3,014` against the split's 2,638).
+[WR-60](#wr-60) **narrows**: option (c) of its own `Close by` — *"pre-register a peak-LR point in
+`[S16]`'s smoke tier and take the answer from it"* — was **run and measured** (0.1973 against 0.2158,
+which this audit reproduced exactly as last-500-step means from node1's store), and the answer has
+not been written back into `configs/pilot40m.toml`, whose comment still lists all three options as
+open.
+
+**Reviewed against:** `plan/plan.md`, `plan/P8-gate/objective.md` (the plan text S16 and S17 are
+audited against), `config/gates.toml`, `reports/gaps/*.json`, the committed reports, node1's
+`reports/_raw/` session records and `$data_root` artifacts, and node1's live metric store.
+**Reviewer:** a separate audit thread, via the `stage-audit` skill. No tests were re-run. Five
+measurements were taken by this audit, all read-only and none on the GPU: the per-epoch loss series
+for all three smoke arms, the last-500-step loss means, the S17 arm's step/VRAM/MFU series across the
+fault, the run and comparison tables, and `_gate_deviations()` on the shipped `gates.toml`. Every
+`Verify` command below was executed verbatim during this pass.
+
+> **The tenth edition's header follows, kept as history. `reports/SCOREBOARD.md` settles status.**
+
 **Review of:** `631452d` — the six commits since the ninth edition's unblocking pass, which are the
 **adopted stack**: the adoption rule pre-registered (`786dba1`), the code landed **inert**
 (`79a56a0`), the flip with every derived figure re-pinned in the same commit (`d788b62`), and S9
@@ -251,7 +350,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-57](#wr-57) | MINOR | process | six stages are committed with no `SCOREBOARD.md` row, and the plan's start rule reads `green` | **CLOSED 2026-08-03** — all nineteen stages on the board (S13 `9344630aac701f19`, S10 `76cc4ac9e416d7a0`), and `plan/plan.md` states the RED-dependency rule Track A ran under plus P8's STOPPED state |
 | [WR-58](#wr-58) | MAJOR | S15 | `[S15]`'s stop clause is GAP-M4-001: the same three targets, already measured 197/200 at S7b and committed as a report-only `pass` | **CLOSED** (2026-08-03) — three mechanisms repaired in two modules, both rows re-measured together at 1.000000, identity enforced in `scoreboard.py verify` |
 | [WR-59](#wr-59) | MINOR | process | `SCOREBOARD.md`'s `dev` column counts DEVIATION *lines*, not blocks — `[S9]` reads 2 for one block, because the block quotes the sentence ordering the count | **CLOSED** (`DEVIATION_HEADER` anchors on `^#\s*DEVIATION`; two tests, one pinning the shipped file at `{S3:1, S9:1, S16:1, S18:1}`) |
-| [WR-60](#wr-60) | MAJOR | S16 | `configs/pilot40m.toml` runs at **half** §8.2's specified pilot peak LR, and no file in the repo records the deviation | **OPEN** — disclosed at the config site 2026-08-04; the value is deliberately unchanged |
+| [WR-60](#wr-60) | MAJOR | S16 | `configs/pilot40m.toml` runs at **half** §8.2's specified pilot peak LR, and no file in the repo records the deviation | **OPEN** — narrowed 2026-08-07: the smoke-tier sweep its own `Close by` named was **run** (3e-4 wins, 0.1973 vs 0.2158) and the answer is not written back into the config |
 | [WR-61](#wr-61) | MAJOR | S18 | `configs/main150m.toml` shipped `micro_batch = 16`, which OOMs on node1 and contradicts its own gate; three other documents said 8 | **CLOSED** (2026-08-04) — moved to 8 × 8, effective batch unchanged at 64 |
 | [WR-62](#wr-62) | MAJOR | process | the `gpu24` tier has no idle guard, so a report emitted while anything else holds the card carries contaminated rows and spurious failures — observed, 3 tests | **OPEN** |
 | [WR-63](#wr-63) | MAJOR | S9 | `make s9-measure` passes neither perf flag, so the documented re-derivation of the four re-pinned rows returns 341.9 ms against a committed 226.1 — and the `[m]` source strings never name the configuration | **CLOSED** — `PERF ?= --compile-model --flex-cross-attention`, `_perf_provenance()` in every throughput row, both pinned by tests |
@@ -261,6 +360,15 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-67](#wr-67) | MINOR | docs | the adopted-stack re-pin reached `gates.toml` and `CLAUDE.md` only; the whitepaper, the plan tree, two live `do_not_proceed_if` strings and `[S17]`'s seed-cost argument still quote the superseded calendars | **CLOSED** (propagation pass) — the durable half, a check of plan prose against `gates.toml` thresholds, is [WR-69](#wr-69) |
 | [WR-68](#wr-68) | MINOR | process | the PRE-REGISTRATION CHANGES table says "every gate that has moved" and omits the eight keys the three DEVIATION blocks moved — WR-19's defect, recurring | **CLOSED** (rows 11–13 added, with the `dev` column named as the second register) |
 | [WR-69](#wr-69) | MINOR | process | nothing compares plan prose against `config/gates.toml` thresholds — WR-50's guard reads committed reports only, and by its own statement cannot see a ± tolerance or a figure narrated in words | **CLOSED** — `test_a_gate_threshold_the_plan_restates_matches_config_gates_toml`, perturbation-tested on all three shapes after its first draft was found vacuous |
+| [WR-70](#wr-70) | MAJOR | S16 | the two decisions the plan keys to S16 — BM25 `k1`/`b` against verified pass@1, and per-`k1` false-negative sampling — did not land, and the escalation clause written for exactly that case ("and the report says so") is unexercised | **OPEN** |
+| [WR-71](#wr-71) | MAJOR | S17 | R4's pre-registration guard cannot fire: `finished_at` is written only by a systemd unit that does not exist on node1, so every run reads `finished_at = NULL` — and the gate arm itself ran `is_gate = 0` | **OPEN** |
+| [WR-72](#wr-72) | MINOR | docs | the fourth `epochs_per_day` re-pin moved the row and left every calendar derived from it at 1.57 days/arm and 3.15 days/pair — including `[S16].do_not_proceed_if`; the completed arm measures 33.76 h | **OPEN** |
+| [WR-73](#wr-73) | MINOR | process | the PRE-REGISTRATION CHANGES table stops one move short one day after WR-68 closed it, and its own `dev`-count parenthetical is stale against `_gate_deviations()` | **OPEN** |
+| [WR-74](#wr-74) | MINOR | process | `reports/gaps/S17.json` is read by no test — the coupling test iterates reports and S17 has none — and it contradicts `reports/gaps/S16.json` on GAP-RUNS-004's state | **OPEN** |
+| [WR-75](#wr-75) | MINOR | S16 | the generated report boilerplate claims "a *training* run refuses a dirty tree" unconditionally; only a `--gate` run does, and the S16 report's own AR rows come from a run recorded `git_dirty = 1` | **OPEN** |
+| [WR-76](#wr-76) | MINOR | S16 | `[S16].do_not_proceed_if`'s loss clause has no measurement row at any stage, and neither does the plan's `loss_by_t[0]` criterion — both instruments are recorded every step | **OPEN** |
+| [WR-77](#wr-77) | MINOR | process | `plan/plan.md`'s P8 row and `plan/P8-gate/objective.md:7` read "not started" against an emitted S16 and a completed 100-epoch arm; WR-50's state guard is anchored on stage rows, not phase rows | **OPEN** |
+| [WR-78](#wr-78) | MINOR | S17 | R4's two arms were launched from different commits and nothing compares code between them — verified harmless on this pair, undetectable on the next | **OPEN** |
 
 ---
 
@@ -3331,6 +3439,10 @@ measurements awaiting emission — the treatment `[S7c]` already gives itself.
 ### WR-48
 **`shard.n_examples`'s drop breakdown sums to 2,998 against its own stated 4,093.** · MINOR · S8b · **OPEN**
 
+> **Re-verified unchanged at the eleventh edition, 2026-08-07.** The `Verify` command below runs
+> verbatim on node1 today and returns the same source string and the same `itemised: 2998`. Nothing
+> in the 32 commits since the tenth edition touched the row.
+
 > **Re-derived at the eighth edition, and it got harder rather than staler.** The string is now in
 > the **committed** report, not only in node1's artifact — `reports/S8b-M2-dataset.json`,
 > `shard.n_examples`, verdict `pass`, byte-identical to the artifact text quoted below. The
@@ -4346,6 +4458,25 @@ inside a justification does not move the column. Cheapest correct cut: anchor th
 ### WR-60
 **`configs/pilot40m.toml` runs at half §8.2's specified pilot peak LR, and no file in the repo records the deviation.** · MAJOR · S16 · **OPEN** (found 2026-08-04, disclosed at the config site the same day)
 
+> **NARROWED at the eleventh edition, 2026-08-07 — option (c) of the `Close by` below was executed
+> and its answer has not been written back.** S16 ran a third arm at 6e-4 (`s16-scmd-lr6e4`, 20
+> epochs, same seed and same everything else) and the committed report carries four `run.lr6e4_*`
+> rows labelled *"(WR-60)"*, so the string `6e-4` now occurs in a report and the third `Verify`
+> command below no longer returns nothing. **3e-4 wins on every window tried**: last-500-step mean
+> loss **0.1973** against **0.2158**, last-100 0.1999 / 0.2184, last-1,000 0.1986 / 0.2174, final
+> epoch 0.1959 / 0.2152 — all reproduced by this audit from node1's store. And R8 separates them
+> harder than the loss does: at 6e-4 the sustained ratio is **429.31 with 19 of 547 buckets over
+> 5×**, against 3.55 and 0 of 547 at 3e-4.
+>
+> **What is still owed is the sentence, and the finding's own text said so before the run.**
+> `configs/pilot40m.toml:76-90` still presents all three options as open and ends *"the choice … is
+> the maintainer's"*, so a reader of the config in six months finds an undecided question beside a
+> settled measurement. Two honest caveats belong in whatever records it: the sweep was **not**
+> pre-registered in `[S16.thresholds]` — no LR key exists there — so this is a comparison run and
+> read after the fact, and keeping the incumbent is the mildest possible version of that (no
+> threshold moves, and the measurement agrees with the value already shipped); and one point at 20
+> epochs is not a pilot-length claim.
+
 `whitepaper.md:1506`, §8.2, specifying the pilot tier against §8.1's main-tier row:
 
 > Identical except: d=512, heads=8, n_enc=4, n_dec=6, vocab=16,384 (47.0M **[m]**); **peak LR 6e-4**;
@@ -4457,6 +4588,13 @@ were measured against it — is filed as the open half of this finding's class a
 
 ### WR-62
 **The `gpu24` tier has no idle guard, so a report emitted while anything else holds the card carries contaminated rows and spurious failures.** · MAJOR · process · **OPEN** (observed 2026-08-04)
+
+> **Re-verified unchanged at the eleventh edition, 2026-08-07, and the exposure has grown.**
+> `grep -rn "foreign_compute_apps" --include=*.py .` outside `gpu_probes.py` still returns nothing:
+> the probe suite refuses a busy card and the tier that emits committed evidence still does not.
+> What changed is the context — S16 emitted a `gpu24` tier from node1 while three 20-epoch arms had
+> been running on that card for two days, and R4's AR arm is on it now. Any `gpu24` emission taken
+> before the pair finishes is taken on a shared card by construction.
 
 Observed, not reasoned. `make report-S9` was started on node1 while a `scmd.model.cli s9-gate`
 measurement pass was still on the card. It emitted a report — **`RED`, evidence
@@ -4605,6 +4743,13 @@ switches whenever `[perf]` is non-default would make it structural rather than r
 ### WR-64
 **`impl_must_pass_s9_invariance = true` is not discharged: the committed invariance rows are byte-identical to the pre-flip report, so the suite ran on the unoptimised path — and the headroom on the row carrying S9's `do_not_proceed_if` is smaller than the measured flex-vs-dense difference.** · MAJOR · S9 · **OPEN** — instrument built 2026-08-04; the measurement is one `gpu24` command away
 
+> **Re-verified at the eleventh edition, 2026-08-07, and the window to take it cheaply has closed.**
+> `grep -c "main_perm_rel_err_fp32_adopted" reports/S9-M3-model.json` returns **0** — no committed
+> report carries an invariance row taken under the adopted path. The change since the tenth edition
+> is that **the 100-epoch R4 pilot arm has now been trained on that path**, with this condition and
+> [WR-65](#wr-65) both still `NOT TAKEN` in `[S9.thresholds]`'s own accounting. The card is also no
+> longer free: `make s9-measure` needs `gpu24` and the AR arm is holding 11.6 GB of it.
+
 > **The instrument exists now, and building it produced the finding's own confirmation.**
 > `invariance_over_seeds` takes `compile_model` / `flex_cross_attention` / `compile_mode`, `s9-gate`
 > passes them from the same flags the throughput pass reads, and the pairing rule (`flex` requires
@@ -4686,6 +4831,14 @@ decides the property transfers from the CPU `small`-tier equivalence test, that 
 ### WR-65
 **`impl_must_pass_s11_resume = true` is not discharged and cannot be by the instrument that produces the row: `resume_bitwise`'s loop script builds the bare model and `s11-gate` has no perf flag.** · MAJOR · S9→S11 · **OPEN** — instrument built 2026-08-04, and the compile half **passes**
 
+> **Re-verified 2026-08-07, with one piece of circumstantial evidence that is not the demonstration.**
+> `grep -c "resume_bitwise_adopted" reports/S11-M5-training.json` returns **0**. Separately, the S17
+> pilot arm **did** resume across a hard `Xid 79` fault under both switches, from step 253,248, and
+> ran to 263,800 with `mfu` 0.5686 against a pre-fault 0.5679 and loss continuous across the seam —
+> so the resume path works under the adopted stack in the ordinary sense. That is not
+> `resume_bitwise`: nothing compared tensors, and the condition asks for bitwise equality because
+> fusion changes reduction order. Worth recording so it is not mistaken for the discharge.
+
 > **"cannot be" is repaired, and the first half of the answer is in.** `_LOOP_SCRIPT` takes
 > `--compile-model` / `--flex-cross-attention`, `resume_bitwise()` forwards them to all three child
 > processes and records them in its result, `s11-gate` exposes both (off by default, so the committed
@@ -4749,6 +4902,13 @@ it (*"a GPU degradation … recorded as a named gap"*).
 
 ### WR-66
 **GAP-M5-006's pre-registered trigger fired — its two `gpu24` tests ran and passed, and micro-16 was measured at 10.485 GB — and the row its own block promised the running commit would tighten, the ledger state, and two plan documents all stand unmoved.** · MAJOR · S16 · **OPEN** — the row moved 2026-08-04; the ledger half needs node1
+
+> **Re-verified 2026-08-07: the ledger half is unchanged and has acquired a second staleness.**
+> `reports/gaps/S12.json`'s GAP-M5-006 still reads `state = "open-not-yet-under-test"` — against two
+> tests that ran and passed three days ago — and its `fix` prose now also carries
+> `steps_per_epoch (3,014)` and `total_steps (301,400)`, which GAP-RUNS-004's hold-out superseded on
+> 2026-08-05 with **2,638** and **263,800**. The entry is a paragraph about a measurement that has
+> been taken, describing an epoch that no longer exists. Re-emitting S12 needs node1's `gpu24`.
 
 > **Two of the three loci are closed.** `[S16].peak_vram_gb_max` is **11.533** (micro-16 measured
 > 10.484909568 + 10%, the same rule every other VRAM pin here uses), disclosed as a third DEVIATION
@@ -5224,15 +5384,544 @@ grep -n "Gold: positive passages" references/notes/karpukhin2020dpr.md; sed -n '
 
 ---
 
+### WR-70
+**The two decisions the plan keys to S16 did not land, and the escalation clause written for exactly that case is unexercised.** · MAJOR · S16 · **OPEN**
+
+`plan/P8-gate/objective.md` §S16, under the heading *"Two deferred decisions land at S16, keyed"*:
+
+> 1. **The BM25 `k1`/`b` re-decision against verified pass@1** (GAP-M2-002's deferral). Mean rank was
+>    the only objective available before a model existed; pass@1 is the objective it was a proxy for.
+>    **If the smoke's pass@1 is too weak to separate the grid, the decision escalates to S17's full
+>    campaign — and the report says so** rather than silently picking.
+> 2. **The `retrieval-hard` false-negative sampling, per `k1`** (`qu2021rocketqa`). The instrument is
+>    the surviving battery: run it on `TARGET` with the distractor substituted for the gold premise; a
+>    success is a demonstrated false negative. **Sample the rate, do not filter on it.**
+
+Observed. The committed `reports/S16-runs-runs.json` contains **zero occurrences** of `bm25`, `k1`,
+`retrieval`, `rocketqa` or `escalat`. `[S16.thresholds]` gained four keys in these 32 commits
+(`pass1_probe_targets`, `pass1_probe_draws`, `pass1_probe_split`, `pass1_train_control_report_only`)
+and none of them is either decision. `reports/gaps/S7.json`'s GAP-M2-002 still reads
+`open-measured-at-S7` with `blocks: []` — so the deferral is held by no ledger either. Classified by
+pass 4: both clauses are **absent** — not gated, not report-only, and not recorded as escalated.
+
+**And one file states the second one in the present tense.** `scmd/eval/diagnostics.py:85`:
+*"false-negative rate is what makes that reading safe. **S16 samples it per `k1`.**"* That is WR-36's
+class — a control asserted as built against code that does not do it — now inside the module whose
+docstring a later reader will trust when interpreting `premise_precision`.
+
+Why it matters, and it is not the BM25 grid. Escalating is very probably the *right* substantive
+call: 86 of 800 verified proofs at 20 epochs cannot separate a 50-cell grid, which is precisely the
+case the plan's escape clause anticipates. The defect is that the clause says **the report says so**
+and the report says nothing, so the difference between "we looked and the signal was too weak" and
+"nobody ran it" is not recoverable from the evidence chain — which is the whole property WR-11
+established and the reason the clause was written in that shape. The second decision is not a record
+gap at all: the per-`k1` false-negative sample was never taken, and `qu2021rocketqa`'s point is that
+it bounds how §9's `premise_precision` may be read, which is an S17 input.
+
+**Verify:**
+```bash
+python -c "import json; t=json.dumps(json.load(open('reports/S16-runs-runs.json'))).lower(); print({k: t.count(k) for k in ('bm25','k1','retrieval','rocketqa','escalat')})"
+grep -n "S16 samples it per" scmd/eval/diagnostics.py
+python -c "import json; print([(e['id'], e['state'], e['blocks']) for e in json.load(open('reports/gaps/S7.json')) if e['id']=='GAP-M2-002'])"
+```
+Returns `{'bm25': 0, 'k1': 0, 'retrieval': 0, 'rocketqa': 0, 'escalat': 0}`, the docstring line, and
+`[('GAP-M2-002', 'open-measured-at-S7', [])]`.
+
+**Close by:** either the S16 report carrying the escalation the plan's clause names — with the
+pass@1 count that makes "too weak to separate the grid" a measurement rather than an opinion — or
+GAP-M2-002's ledger moving to a state that names S17 as the owner and `blocks` saying so; and
+`scmd/eval/diagnostics.py:85` restated in the tense that matches the code. The false-negative
+sampling is work, not a record, and belongs wherever the maintainer decides it is affordable.
+
+---
+
+### WR-71
+**R4's pre-registration guard cannot fire on node1, and the gate arm itself is not a gate run.** · MAJOR · S17 · **OPEN**
+
+`plan/P8-gate/objective.md` §S16: *"**Pre-register R4 here.** Three `comparison` rows committed with
+`declared_at` set **before the runs finish**. `inconclusive` is a first-class verdict."* And
+`scmd/train/metrics.py:1385`, stating why the check is re-run at decision time:
+
+> Re-checking that `declared_at` precedes both runs' `finished_at` at DECISION time is not
+> redundant: `declare_comparison` can only see the runs that existed when it ran, and this is
+> the moment where a rule written after the fact would be used.
+
+**The three rules are genuinely pre-registered, and that part is sound.** node1's store holds
+`r4_pass1_file`, `r4_pass1_temporal` and `r4_pass1_novel_premises`, declared
+`2026-08-05T22:23:13Z` at `declared_git_sha f7f6a87`, naming arms `s17-pilot40m-scmd` /
+`s17-pilot40m-ar`, with `rule_json` carrying `mcnemar_p_max 0.01`, `pass1_gap_pp_min 2.0`,
+`n_theorems_min 1000`, `n_samples 64`, `denoise_steps 32` — declared **10 seconds before** the SCMD
+arm's run row was created.
+
+**But the mechanism that is supposed to guarantee that ordering is inert.** Both refusals are
+conditioned on a column nothing writes:
+
+- `metrics.py:1360` — `if row is not None and row.finished_at is not None:` (declare)
+- `metrics.py:1403` — `if r is not None and r.finished_at is not None and utc_epoch(...) < declared:` (decide)
+
+`finished_at` is set only by `_apply_status`, reached only from `finish_run`, and `run.py:1336`
+declines to call it by design: *"NOT `finish_run` — `ExecStopPost=finalize` writes the terminal
+status"*. **No scmd systemd unit exists on node1** (`systemctl --user list-units --all | grep -c
+scmd` returns `0`), so nothing has ever called it. Every one of the eight runs in the store except
+the one that *crashed at startup* reads `status='running'`, `finished_at=NULL` — including
+`s17-pilot40m-scmd`, which completed all 100 epochs at 12:16:34Z today. A rule declared after that
+run's curves were fully visible would have been accepted by both checks without a word.
+
+**The same run carries `is_gate = 0`.** `--gate` is documented as *"R4-grade: refuses a dirty tree, a
+synthetic corpus and an unnamed card"*, and it was not passed, so none of the three refusals ran on
+the arm R4's verdict will be computed from. Here they would all have passed anyway — `git_dirty = 0`,
+`corpus_id 9831f3a0…`, a named 4090 — so this is a missing guarantee rather than a wrong number. The
+AR arm launched at 12:37:25Z has `is_gate = 0` too.
+
+Why it matters. R4 is the project's kill gate and its credibility is *entirely* the claim that the
+decision rule was fixed before the numbers existed. That claim is currently true and unfalsifiable
+from the artifacts: it rests on two timestamps in a sqlite file, with the check that was built to
+enforce it structurally unable to. This is WR-38's shape — a clause binding only where someone
+separately did the right thing — one module along, on the one comparison that matters.
+
+**Verify:**
+```bash
+grep -n "finished_at is not None" scmd/train/metrics.py
+grep -n "NOT .finish_run." scmd/train/run.py
+ssh node1 'systemctl --user list-units --all 2>/dev/null | grep -c scmd'
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+for r in c.execute(\"SELECT run_id,is_gate,status,finished_at FROM run ORDER BY created_at\"): print(r)
+"'
+```
+The grep returns `1360` and `1403`; the unit count is `0`; seven of eight rows read
+`'running', None`.
+
+**Close by:** the R4 arms running under the unit that calls `ExecStopPost=finalize` (or `run.py`
+finalising on a clean exit), so `finished_at` exists and both checks bind; and the arms launched with
+`--gate` so the R4-grade refusals actually execute. **Cheap now and not later** — the AR arm is a few
+hundred steps into 263,800, and restarting it costs minutes. If the maintainer prefers not to touch a
+live arm, the alternative that costs nothing is a committed copy of the three `rule_json`/`rule_sha`
+rows with their `declared_at`, so the pre-registration is auditable from the repo rather than from a
+host.
+
+---
+
+### WR-72
+**The fourth `epochs_per_day` re-pin moved the row and left every calendar derived from it, including the stop clause that quotes one.** · MINOR · docs · **OPEN**
+
+`config/gates.toml` `[S16.thresholds]`, the DEVIATION block landed 2026-08-05:
+
+> DEVIATION — `epochs_per_day` re-derived 63.57 -> 72.62, 2026-08-05, in the SAME COMMIT as the
+> split that changes its denominator. … `epochs_per_day = 63.57 x 192,836 / 168,807 = 72.62`
+
+The re-pin is exemplary in itself: taken **while the row still passed** (72.62 sat inside the old
+band by 0.67%), disclosed old-and-new, arithmetic shown, and propagated into the two plan documents
+WR-69's guard reads. What did not move is everything the row is a numerator of.
+
+Observed at HEAD. The pilot's 100-epoch calendar is `100 / 72.62 = 1.377 days`, the pair
+`2.75 days`; both remain published as **1.57** and **3.15**:
+
+- `config/gates.toml:1970` — `[S16].do_not_proceed_if`: *"fix it before spending **1.57 DAYS** on the
+  pilot … 1.57 days is the adopted stack at **63.57 epochs/day**"*. The stop clause quotes, as its
+  reason to care, a rate the same file no longer pins.
+- `plan/plan.md:109`, the P8 state cell: *"the **1.57-day** pilot and the matched-AR arm sequentially
+  (**3.15 days** for the pair)"*.
+- `whitepaper.md:701`, `:846`, `:853`, `:1571`, `:1699`, `:1716`; `CLAUDE.md:651`, `:794`, `:822`;
+  `configs/pilot40m.toml:105-106`; `configs/base.toml:125`;
+  `references/gpu/notes/optimizations.md:196`; `references/gpu/OPEN.md:227`.
+
+**Not all of these are the same kind of statement, and the distinction narrows the finding.**
+`whitepaper.md` §5.4's table and the `configs/` and `references/gpu/` comments state a `[d]` from a
+named ms/step **over a named shard** — `1.57 days` genuinely is `100 / 63.57` over 192,836 rows, so
+they are correct arithmetic about a superseded epoch, and this project's own rule is that such a
+figure gains a new row rather than being edited. The two that are simply **stale** are the ones that
+say what the *next* run costs: `[S16].do_not_proceed_if`, which exists to price a mistake before it
+is made, and `plan/plan.md`'s P8 cell, which tells whoever starts P8 what they are committing to.
+- **And the S17 incident commit's own argument.** `790e2fa` reasons *"R4's pair needs **75.6 h** from
+  a machine that failed at 33"* — 75.6 h is `200 / 63.57` days — in a commit whose headline
+  measurement is that one arm ran 32.58 h for 96 of 100 epochs.
+
+**The completed arm now settles it as a measurement rather than a derivation.** `s17-pilot40m-scmd`
+finished 100 epochs at 12:16:34Z: `wall_s` 116,606.58 s before the fault plus 4,912.78 s after the
+resume = **121,519 s = 33.76 h = 1.41 days**, so the sequential pair is **67.5 h = 2.81 days**. The
+published 3.15 days overstates R4's calendar by 12%.
+
+Why it matters, given the direction is favourable. The whole point of `[S16]`'s clause is to price a
+mistake before it is paid for; a clause that misprices it by 12% in the *safe* direction is not
+dangerous, but it is the fourth instance of WR-49 → WR-53 → WR-67's class, and it is the first to
+appear **inside `config/gates.toml`**, the file the authority table names as winning on thresholds.
+WR-69's guard cannot see it on two counts, both by construction: a calendar in days is a `[d]` of a
+`[d]` with no threshold key, and the guard's glob is `plan/**/objective.md` + `plan/**/gates.md`,
+which does not include `plan/plan.md`.
+
+**Verify:**
+```bash
+grep -n "^epochs_per_day" config/gates.toml
+grep -n "1.57 DAYS" config/gates.toml
+grep -rn "1\.57\|3\.15 days" plan/plan.md | head -3
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+q=lambda s,*a: list(c.execute(s,a))[0]
+pre=q(\"SELECT MAX(wall_s) FROM step_metric WHERE run_id=? AND step<=253248\",\"s17-pilot40m-scmd\")[0]
+post=q(\"SELECT MAX(wall_s) FROM step_metric WHERE run_id=? AND step>253248\",\"s17-pilot40m-scmd\")[0]
+print(\"total_s\", pre+post, \"= h\", (pre+post)/3600, \"= days\", (pre+post)/86400)
+"'
+```
+**Close by:** the two live statements re-priced from 72.62 — `[S16].do_not_proceed_if` and
+`plan/plan.md`'s P8 cell — with the completed arm's measured **33.76 h** stated beside the derivation
+as the `[m]` it now is; the `[d]` tables gaining a row rather than an edit, in the shape §5.4 already
+uses for its three throughput generations; and, for the durable half, WR-69's guard extended to
+`plan/plan.md` or a check that a calendar restated in days agrees with `100 / epochs_per_day`.
+
+---
+
+### WR-73
+**The PRE-REGISTRATION CHANGES table stops one move short, one day after WR-68 closed it — and its own `dev` parenthetical is stale.** · MINOR · process · **OPEN**
+
+`config/gates.toml`, immediately under the table:
+
+> ROWS 11-13 WERE ADDED 2026-08-04 (WORK_REVIEW WR-68), AND THE OMISSION THEY FIX IS THIS TABLE'S
+> OWN RECURRING ONE. … There ARE two registers and the second is generated rather than remembered:
+> `SCOREBOARD.md`'s `dev` column counts these blocks per stage from the raw text and currently reads
+> `{S3: 1, S9: 2, S16: 3, S18: 2}`.
+
+Observed. Exactly one commit later (`f7f6a87`, 2026-08-05) two new `DEVIATION` blocks landed and
+three thresholds moved — `[S16].epochs_per_day` 63.57 → **72.62** and `[S18]`'s 22.13 → **25.28** —
+and neither register followed. Row 13 still ends at `-> 63.57` and `41.9 -> 16.2 -> 22.13`; there is
+no row 14. And the generated count the paragraph quotes as its own control now disagrees with it:
+`_gate_deviations()` returns `{'S3': 1, 'S9': 2, 'S16': 4, 'S18': 3}`, which is also what
+`SCOREBOARD.md`'s S16 row prints (`dev` = 4).
+
+Why it matters. This is WR-19 → WR-68's defect a third time, and the third recurrence is the
+argument: each remedy has been a pass over the table, and a pass is what does not prevent the next
+one. The narration is the sharper half — hard rule 4 of this review's own skill exists because
+`gates.toml` counts its own revisions, and here it does so against a number a function computes,
+which makes the staleness checkable and therefore worth a check rather than a paragraph.
+
+**Verify:**
+```bash
+python -c "import sys; sys.path.insert(0,'tools'); import scoreboard as sb; print(sb._gate_deviations())"
+grep -n "currently reads" config/gates.toml
+grep -n "| 13| S16" -A 6 config/gates.toml
+```
+The first returns `{'S3': 1, 'S9': 2, 'S16': 4, 'S18': 3}`; the second quotes `{S3: 1, S9: 2, S16: 3,
+S18: 2}`; the third shows row 13 ending at 63.57 / 22.13 / 11.533.
+
+**Close by:** row 14 for the 2026-08-05 hold-out re-pin, and the parenthetical either updated or —
+better, since it will go stale again — replaced by a sentence pointing at `_gate_deviations()` and a
+test asserting the table has one row per `DEVIATION` block. The latter is the only version of this
+that closes the class rather than the instance.
+
+---
+
+### WR-74
+**`reports/gaps/S17.json` is read by no test, and it contradicts `reports/gaps/S16.json` on the same gap id.** · MINOR · process · **OPEN**
+
+`tests/unit/test_reports_gap_prose.py`, `test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`:
+
+> `reports/gaps/<stage>.json` is the hand-maintained source; the report embeds a copy at emit
+> time. … An edited ledger must be propagated … in the same commit that edits it. This makes the
+> drift a red test instead of an audit finding.
+
+Observed. The test is driven by reports, not ledgers — `for jp in sorted(REPORTS.glob("S*.json"))`,
+then `ledger = REPORTS / "gaps" / f"{stage}.json"`, `if not ledger.exists(): continue`. There is no
+`reports/S17-*.json`, so the S17 ledger is never reached. `test_measure_ledger_coverage.py` maps
+`$data_root` artifact directories to stages and there is no `s17_v1`, so it does not reach it either;
+`grep -rn "gaps/S17\|S17.json" tests/ tools/ scmd/ Makefile` returns nothing at all. The file
+therefore carries two `major` entries — GAP-RUNS-008 (the missing-gold corpus scan) and GAP-RUNS-004
+— under no check of any kind.
+
+**The contradiction is deliberate and disclosed, which is why this is MINOR.** GAP-RUNS-004 appears
+in `reports/gaps/S16.json` as `open-blocks-S17` (frozen there because the committed S16 report embeds
+it) and in `reports/gaps/S17.json` as `fix-landed-at-S17`, and the S17 entry's own summary explains
+the split: *"S16's ledger carries the entry as it stood when S16 was emitted … this is the closing
+record."* That is the right call. What is missing is any control over it: nothing asserts that a gap
+id appearing in two ledgers has one live state and one frozen one, and nothing asserts that a ledger
+file corresponds to a stage that will emit.
+
+Why it matters. The gap ledger is the project's only sanctioned record of a known defect, and its
+integrity currently rests on a test that reaches a ledger *through* a report. A stage that files
+gaps before it emits — which is exactly what S17 is doing, correctly, so that GAP-RUNS-008 is on the
+record before pass@1 is read — is the case that test cannot see.
+
+**Verify:**
+```bash
+grep -rn "gaps/S17\|S17.json" tests/ tools/ scmd/ Makefile
+python -c "
+import json
+for f in ('reports/gaps/S16.json','reports/gaps/S17.json'):
+    print(f, [(e['id'], e['state']) for e in json.load(open(f)) if e['id'] == 'GAP-RUNS-004'])
+"
+ls reports/ | grep -c '^S17'
+```
+The first is silent; the second prints `open-blocks-S17` and `fix-landed-at-S17`; the third prints
+`0`.
+
+**Close by:** a check that walks `reports/gaps/*.json` rather than `reports/*.json` — every entry's
+`test:` path resolving (all ten currently do, see the sound section), every `id` appearing in at most
+one ledger with a live state, and a ledger whose stage has no report being allowed but named.
+
+---
+
+### WR-75
+**The generated report boilerplate claims a training run refuses a dirty tree; only a `--gate` run does, and the S16 report's own AR rows come from a dirty-tree run.** · MINOR · S16 · **OPEN**
+
+`tools/scoreboard.py:413`, emitted into every report whose tree was dirty:
+
+> Tree was dirty at generation time. Expected for a stage report: the code this report describes is
+> staged, not yet committed. **A *training* run refuses a dirty tree instead, since its numbers
+> would be attributable to no commit.**
+
+Observed. `metrics.py:1024` — `if gate and prov.git_dirty:` — and the message beside it says the
+opposite of the boilerplate in its last sentence: *"A non-gate run records git_dirty=1 and
+proceeds."* `run.py:905` states the doctrine correctly too: *"`git_dirty` is RECORDED for every run
+and REFUSED only for a gate one"*. So the refusal is real and narrow, and the boilerplate
+generalises it.
+
+**And the generalisation is live in the report that carries it.** `s16-ar-lr3e4` — the matched AR
+arm whose numbers are the committed report's `run.ar_epochs_per_day`, `run.ar_peak_vram_gb`,
+`run.ar_grad_norm_settled` and `run.ar_ptr_frac_pred` rows — is recorded `git_dirty = 1` at
+`git_sha 9e9b1ef`. A reader who takes the blockquote at face value concludes those four rows came
+from a committed tree; they did not, and the store is the only place that says so.
+
+Why it matters, and why MINOR rather than MAJOR. Nothing is wrong with the *run*: a non-gate smoke
+arm from a dirty tree is exactly what the doctrine permits, and the store recorded it honestly. What
+is wrong is a generated sentence that upgrades a conditional guarantee into an unconditional one, in
+the one place every report shows it. Closing it changes the record, not the work — which is the
+severity test this review applies.
+
+**Verify:**
+```bash
+sed -n '412,415p' tools/scoreboard.py
+sed -n '1024,1028p' scmd/train/metrics.py
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+for r in c.execute(\"SELECT run_id,is_gate,git_dirty,git_sha FROM run ORDER BY created_at\"): print(r)
+"'
+```
+**Close by:** the boilerplate saying *"a **gate** training run refuses a dirty tree; a non-gate run
+records `git_dirty = 1` and proceeds"*, which is what the two modules it describes actually do.
+
+---
+
+### WR-76
+**`[S16].do_not_proceed_if`'s loss clause has no measurement row at any stage, and neither does the plan's `loss_by_t[0]` criterion.** · MINOR · S16 · **OPEN**
+
+`config/gates.toml` `[S16].do_not_proceed_if`, first clause: *"**Loss is not decreasing by epoch
+5**; or R8 fires …; or R9 fires …"*. And `plan/P8-gate/objective.md` §S16's exit criteria: *"loss
+decreasing by epoch 5; **grad norm settled below its warm-up peak by step 5,000** (R8) and
+**`loss_by_t[0]` stable**; `ptr_frac_pred` inside the R9 band throughout"*.
+
+Observed, clause by clause. `required_measurements` is
+`["run.epochs_per_day", "run.peak_vram_gb", "run.grad_norm_settled", "run.ptr_frac_pred",
+"run.pass1_nonzero"]`, and the committed report's fifteen measurement keys contain no loss row of any
+kind. So of the stop clause's three limbs, R8 is gated (`run.grad_norm_settled`) and R9 is gated
+(`run.ptr_frac_pred`); the loss limb is **absent**. `loss_by_t[0]` is absent as well.
+
+**The instruments exist and are populated every step**, which is what makes this a record gap rather
+than a hole: `step_metric` carries `loss` and `loss_t0 … loss_t9` for all 60,280 logged steps of each
+arm. WR-38's guard passes because it requires only that *some* backticked identifier in a clause
+resolve, and `r8_sustained_ratio_max` does — the test says so in its own docstring (*"this test is
+the floor, not the ceiling"*), so this is the floor being the floor rather than the guard failing.
+
+**This audit measured the clause rather than filing it as unknown**, and it does not fire. Mean loss
+per epoch, epochs 0–5, `s16-scmd-lr3e4`: 0.4886, 0.3009, 0.2731, 0.2591, 0.2471, **0.2402** —
+strictly decreasing, and `loss_t0` with it (0.4706 → 0.1695, one non-monotone step at epoch 5,
+0.1687 → 0.1695). The AR arm and the 6e-4 arm are strictly decreasing too. So the report's
+gap-prose assertion (*"loss decreases (0.1973 final)"*) is **true**; it is simply evidenced by a
+final-window figure rather than by the quantity the clause names, and only in prose.
+
+Why it matters. `[S16]`'s clause is the last thing standing between a defect and the pilot pair, and
+one of its three limbs currently cannot be evaluated from any committed artifact. The cost of fixing
+it is one row.
+
+**Verify:**
+```bash
+python -c "
+import tomllib, json
+g = tomllib.load(open('config/gates.toml','rb'))
+print(g['S16']['required_measurements'])
+print([m['key'] for m in json.load(open('reports/S16-runs-runs.json'))['measurements']])
+"
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+for run in (\"s16-scmd-lr3e4\",\"s16-ar-lr3e4\",\"s16-scmd-lr6e4\"):
+    print(run)
+    for r in c.execute(\"SELECT epoch, COUNT(*), AVG(loss), AVG(loss_t0) FROM step_metric WHERE run_id=? GROUP BY epoch ORDER BY epoch LIMIT 6\",(run,)):
+        print(\"   epoch %2d  n=%-6d loss=%.4f  loss_t0=%s\" % (r[0], r[1], r[2], (\"%.4f\"%r[3]) if r[3] is not None else \"None\"))
+"'
+```
+**Close by:** a `run.loss_decreasing_by_epoch_5` row (and a `run.loss_t0_*` companion) in the S16
+measurement set, computed from the store the same way `run.grad_norm_sustained_report_only` is — the
+values above are already in hand, so this is an emission, not an experiment.
+
+---
+
+### WR-77
+**`plan/plan.md`'s P8 row and `plan/P8-gate/objective.md` read "not started" against an emitted S16 and a completed 100-epoch arm.** · MINOR · process · **OPEN**
+
+`plan/plan.md`'s authority table gives `objective.md` the question *"what property must hold when I
+stop"*, and `SCOREBOARD.md` is the authority for status. Both P8 documents state a state cell:
+
+- `plan/plan.md:109` — *"**not started** — **clear to start** (2026-08-03) … Next: S16's 20-epoch
+  smoke, then the 1.57-day pilot and the matched-AR arm sequentially"*
+- `plan/P8-gate/objective.md:7` — *"**Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** not
+  started"*
+
+Observed. `SCOREBOARD.md` has carried an S16 row since `a67f14e` (RED, `dev` 4, evidence
+`1c35bee7447daca2`), and node1 holds a completed 100-epoch S17 pilot arm plus a matched-AR arm
+started at 12:37:25Z today. P8 is not "not started"; it is most of the way through S17.
+
+**Why WR-50's guard does not catch it, which is the durable half.** `test_plan_tree.py:115` anchors
+on `STATE_ROW = ^\|\s*\*{0,2}(S(?:1[0-8]|[0-9])[bc]?)\*{0,2}\s*\|` — a **stage** row whose first cell
+is `S<n>` — and then fires only when the state cell says `green` against a non-green board. The P8
+row's first cell is `**P8**`, so it is not matched at all; and `objective.md`'s `> **State:**` line is
+prose, not a table row. The two shapes the tree uses for phase state are precisely the two the guard
+does not read.
+
+Why it matters. It is the smallest kind of drift and it is also the kind that made [WR-57](#wr-57)
+necessary: the plan's own start rule reads state cells, and a phase that has produced a report and a
+33-hour run while its document says "not started" is a document nobody is reading against reality.
+
+**Verify:**
+```bash
+grep -n "State:" plan/P8-gate/objective.md
+sed -n '109p' plan/plan.md | tr '|' '\n' | tail -2 | head -1
+grep -n "^| S16" reports/SCOREBOARD.md
+```
+**Close by:** both cells restated (S16 emitted RED and routed; S17's SCMD arm complete, AR arm
+running), and WR-50's state guard extended to the phase rows and to `objective.md`'s `**State:**`
+line — the two shapes it currently cannot see.
+
+---
+
+### WR-78
+**R4's two arms were launched from different commits, and nothing in the project compares code between them.** · MINOR · S17 · **OPEN**
+
+`whitepaper.md` §9's design, restated in `plan/P8-gate/objective.md`: the comparison is defended as
+**matched**, and `run.py`'s `MATCHED_FIELDS` is the machinery — nineteen config fields, with
+`compile_model`, `flex_cross_attention` and (since `f7f6a87`) `split` in it *"so a `--set` cannot
+unmatch the pair invisibly"*.
+
+Observed. `s17-pilot40m-scmd` records `git_sha f7f6a87`, `s17-pilot40m-ar` records `git_sha 5bf9b72`
+— three commits apart. Nothing compares them: `matched_pair_diff` compares resolved **config**
+fields, and the S16 report's `run.arms_matched_fields_differ` row compares run records and states its
+own reach honestly (*"Checked 11 of 18 matched fields; NOT checkable from a run's own record:
+['autocast', 'compile_model', 'flex_cross_attention', 'model_tier', 'shard', 'source',
+'tokenizer']"*). Neither reads `git_sha`, and neither could tell whether the two arms ran the same
+program.
+
+**On this pair it is harmless, and the check is one command.** `git diff --name-only
+f7f6a87..5bf9b72` returns seven paths: `plan/TO-PLAN.md`, `plan/plan.md`, `reports/SCOREBOARD.md`,
+`reports/gaps/S17.json`, `tests/fixtures/missing_gold.json`, `tests/unit/test_missing_gold.py`,
+`tools/measure/missing_gold.py`. **No file under `scmd/`, `configs/` or `config/`**, so the two arms
+run byte-identical training code and identical resolved configs. This finding is filed because the
+audit had to establish that by hand, and because on a pair where one `scmd/` file *had* moved the
+difference would be equally invisible — to `matched_pair_diff`, to the run-record check, and to the
+comparison table's verdict.
+
+Why it matters. §9's entire reading of a negative result — *"masked diffusion loses"* — depends on
+the two arms differing in one flag. Seven of nineteen matched fields are already not checkable from
+the run records, by the report's own disclosure; the code the arms ran is an eighth thing nobody
+compares, and it is the one with the widest blast radius.
+
+**Verify:**
+```bash
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+for r in c.execute(\"SELECT run_id,git_sha,git_dirty FROM run WHERE run_id LIKE %s\" % (chr(39)+\"s17-pilot40m-%\"+chr(39))): print(r)
+"'
+git diff --name-only f7f6a87..5bf9b72
+grep -n "MATCHED_FIELDS: Final" -A 6 scmd/train/run.py
+```
+**Close by:** `decide_comparison` refusing (or `declare_comparison` recording) a pair whose arms'
+`git_sha` differ by a diff touching `scmd/`, `configs/` or `config/` — the same shape as
+`matched_pair_diff`, one layer out; and the S17 report stating both arms' `git_sha` with that diff
+beside them.
+
+---
+
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. **The first seven are from the tenth
-edition and cover the adopted stack.** Then the next three are from the ninth
+Recorded so the next reviewer does not spend the time twice. **The first eight are from the eleventh
+edition and cover S16's emission and the S17 incident.** Then seven from the tenth
+edition covering the adopted stack. Then the next three are from the ninth
 edition and cover the S9/S11/S12/S15 emissions; the five after those are from the eighth and cover
 S9–S15; the six after those are from the seventh and cover S14, S7c and
 `corpus_v2`; the next seven are from the sixth and cover S7, S8 and the two S7b design commits; the
 eight after that are from the fifth and cover the in-flight S7 work and the 2026-08-01 references
 pass; the following six are from the fourth and cover S4–S6.
+
+- **The S17 incident record's `[m]` figures reproduce from node1's store, to the digit.** This was
+  the first thing checked, because `790e2fa` is the commit that re-prices R4's risk and it was
+  written from a `journalctl` reading. Over the last 3,967 pre-fault rows of `s17-pilot40m-scmd`:
+  mean `step_ms` **458.62** against the commit's 458.68 (the 0.06 is the truncated step at the
+  fault, which the commit excluded), `vram_peak_gb` **10.842577408** flat to nine decimals against
+  *"flat 10.843"*, mean `mfu` **0.5679** against *"MFU 0.569"*, and post-resume mean `mfu` **0.5686**
+  including the compile warm-up step — the commit's 0.5697-vs-0.5694 pair is that series with the
+  warm-up excluded. `step_ms` ≈ 458 is also the right number for a *reason*: `configs/pilot40m.toml`
+  ships micro-16 × accum-4 and 4 × 115.806 ms = 463 ms, so the optimizer step and the pinned
+  micro-batch step agree. The incident record is not a story told around a crash log.
+
+- **The hold-out really landed in the run, not only in the config.** The strongest available check is
+  the run's own shape: `s17-pilot40m-scmd` has `MAX(step) = 263,800` over 100 epochs, which is
+  `ceil(168,807 / 64) = 2,638 × 100` exactly — the three-way intersection's count, not the shard's
+  3,014. And the S16 arms, which pre-date the split, have 3,014 steps per epoch and 60,280 total,
+  which is the shard's. The two populations are visible in the artifacts and each run is on the one
+  its commit says.
+
+- **The 0.1973-vs-0.2158 pair that decides the peak-LR question reproduces exactly, and it is the
+  last-500-step mean.** `a67f14e` cites it as *"final loss"* without naming a window, which is the
+  kind of figure an audit normally cannot check. It resolves: last 500 steps give **0.1973** and
+  **0.2158** for `s16-scmd-lr3e4` and `s16-scmd-lr6e4`; last 100 give 0.1999 / 0.2184 and last 1,000
+  give 0.1986 / 0.2174, and the final *epoch* means are 0.1959 / 0.2152. So the quoted pair is one
+  consistent window on both arms, the ordering is stable under every window tried, and 3e-4 wins on
+  all of them. [WR-60](#wr-60)'s narrowing rests on this.
+
+- **GAP-RUNS-008's stratification is internally exact.** Every count in the missing-gold entry
+  reconciles: 10,518 + 2,479 = **12,997**; 61,230 + 135,699 = **196,929**; 12,997 / 196,929 =
+  **6.5998%**; 10,518 / 61,230 = **17.18%** against 2,479 / 135,699 = **1.83%**, ratio **9.40×**; and
+  10,518 / 12,997 = **80.9%** of the defect in the zero-gold stratum. The two populations it and
+  GAP-RUNS-006 use — 196,929 parsed blocks and 192,836 shard rows — are different and **both are
+  named at every use**, which is WR-31's lesson applied without being asked.
+
+- **Every gap ledger entry's `test:` path resolves to a real test function.** All ten across
+  `reports/gaps/S16.json` and `reports/gaps/S17.json`, checked by resolving `def <name>` in the named
+  file: `test_a_missing_measurement_produces_no_row_rather_than_a_passing_one`,
+  `test_the_eligible_view_draws_exactly_what_the_full_scan_draws`,
+  `test_the_objective_refuses_p_tac_without_the_spans_the_repl_supplies`,
+  `test_value_sep_is_recovered_from_the_source_when_the_record_predates_the_field`,
+  `test_the_sustained_row_is_a_different_quantity_and_cannot_become_the_gate`,
+  `test_a_failing_candidate_names_its_target_because_a_count_does_not`,
+  `test_the_ar_baseline_holds_the_same_pad_invariant_as_the_diffusion_arm`,
+  `test_the_shard_the_runner_reads_is_the_train_side_of_a_split`,
+  `test_missing_gold_is_a_property_of_the_corpus_not_of_the_eval_draw`. This is what
+  [WR-74](#wr-74) is *not* about: the ledgers are well-formed, they are simply unchecked.
+
+- **The S16 commit's trailer matches its session record exactly.** `2026-08-05T214940Z-node1.json`
+  on node1: `exitstatus 0`, outcomes `{'passed': 2372, 'skipped': 3}` (pytest reports an xfail as
+  skipped at the report hook; the trailer's *"3 xfailed"* is the same three),
+  `tiers_executed ['unit','cpu','lean','gpu','gpu24','measure']` matching the declared set,
+  `git_sha 440adf1aaff4` = the parent commit as the report's own header states, `not_run []`, and
+  `budget_violations ['lean: 953.6s > 720s budget']` — which the report also prints rather than
+  swallowing. `git rev-parse a67f14e:reports/S16-runs-runs.md` returns
+  `1691f5bd297baa0c50b4e8e22c65f5037626ed68`, the blob the trailer names.
+
+- **Only three thresholds moved in 32 commits, all disclosed, and nothing was removed.** Loading both
+  revisions of `gates.toml` with `tomllib` and diffing every leaf: `[S16].epochs_per_day` 63.57 →
+  72.62, `[S16].peak_vram_gb_max` 22.318 → 11.533, `[S18].epochs_per_day` 22.13 → 25.28. Each has a
+  `DEVIATION` block above it; six keys were added (four `pass1_probe_*`/control keys in `[S16]`, two
+  stratification keys in `[S17]`), all of them pre-registered *before* the instrument or the campaign
+  they govern; and the removed set is empty. The one row that moved **while still passing** —
+  `[S16].epochs_per_day`, 72.62 inside the old band by 0.67% — is the strongest available answer to
+  `[S9]`'s own test question, and it was taken.
+
+- **Both new citations resolve across all four surfaces.** `kim2025rainbowpadding`, which GAP-M3-004
+  credits with predicting the `<pad>` leak *in writing on 2026-08-03*, and `chen2024premiseorder`,
+  which `[S17]`'s condition 4 rests on, are each in `references/INDEX.md`, `references/scmd.bib` and
+  `references/notes/`, with an archived PDF. The GAP-M3-004 claim is a **pre-registration in the
+  strict sense** — the note predates the measurement — and it says so.
 
 - **Every arithmetic claim in the three new DEVIATION blocks re-derives, and none of the derived
   figures was re-measured.** `86,400 × 32 / (0.225533 × 192,836) = 63.5719` → the pinned 63.57;

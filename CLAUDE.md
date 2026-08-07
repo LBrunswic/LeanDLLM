@@ -91,9 +91,37 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Tenth edition, 2026-08-04 15:30
-UTC**, at `631452d` — the first to audit the adopted stack, **acted on the same day**. Standing:
-**69 findings · 60 closed · 9 open · 0 in flight.** Nothing is filed BLOCKER, and `[S15]`'s clause is resolved. The adopted
+**`WORK_REVIEW.md` audits the built work against that plan.** **Eleventh edition, 2026-08-07 12:55
+UTC**, at `790e2fa` — the first to audit S16's emission and the S17 incident. Standing:
+**78 findings · 62 closed · 16 open · 0 in flight.** Nothing is filed BLOCKER. **Two open findings are
+about R4's own machinery and both are live right now**, because the SCMD pilot arm finished its 100th
+epoch at 12:16Z on 2026-08-07 and the matched-AR arm started at 12:37Z. **WR-71**: the guard that
+makes R4's comparison a pre-registration cannot fire — `declare_comparison`/`decide_comparison` both
+condition on `run.finished_at is not None`, only `ExecStopPost=finalize` writes it, **no scmd systemd
+unit exists on node1**, so every run reads `finished_at = NULL`; the three `r4_pass1_*` rules are
+genuinely pre-registered (10 s before the run row existed) but by timestamp, not by mechanism, and the
+gate arm ran `is_gate = 0` so `--gate`'s three refusals never applied. **WR-70**: the two decisions
+`plan/P8-gate/objective.md` keys to S16 — the BM25 `k1`/`b` re-decision against verified pass@1 and
+`qu2021rocketqa`'s per-`k1` false-negative sampling — did not land, and the escape clause written for
+exactly that case (*"the decision escalates to S17's full campaign — and the report says so"*) is
+unexercised; `bm25`, `k1`, `retrieval` and `rocketqa` occur **zero** times in the committed S16
+report. Six records lag their own work: **WR-72** (the fourth `epochs_per_day` re-pin left every
+calendar at 1.57 days/arm and 3.15 days/pair, `[S16].do_not_proceed_if` included — the completed arm
+measures **33.76 h = 1.41 days**, pair **2.81 days**), **WR-73** (no row 14 in the PRE-REGISTRATION
+CHANGES table, one day after WR-68 added rows 11–13), **WR-74** (`reports/gaps/S17.json` is read by
+no test), **WR-75** (the report boilerplate's unconditional dirty-tree claim, against an AR arm
+recorded `git_dirty = 1`), **WR-76** (the stop clause's loss limb has no measurement row), **WR-77**
+(both P8 documents read "not started"). **WR-78** is filed only because the control is missing: R4's
+arms ran from different commits and nothing compares code — verified harmless here,
+`git diff --name-only f7f6a87..5bf9b72` touches no file under `scmd/`, `configs/` or `config/`.
+**What came through clean** is most of the work: S16 landed RED on one row and **kept the gated row's
+definition, bound and verdict** rather than redefining a gate it had watched fail, adding a
+report-only companion for the clause's own quantity; GAP-RUNS-004 was `xfail(strict)` so closing it
+turned the suite red and forced the split; and the S17 incident record's `[m]` figures reproduce from
+node1's store to the digit. **The tenth edition's paragraph follows, kept because its reasoning still
+reads.** **Tenth edition, 2026-08-04 15:30
+UTC**, at `631452d` — the first to audit the adopted stack, **acted on the same day**. Standing then:
+**69 findings · 62 closed · 7 open · 0 in flight.** `[S15]`'s clause is resolved. The adopted
 stack's arithmetic all re-derives and the two-commit discipline held; what the edition found is that
 **three of the six `impl_*` rows `786dba1` pre-registered are read by nothing and two of them were
 never measured** — `impl_must_pass_s9_invariance` (WR-64: the committed invariance rows are
@@ -915,7 +943,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **45 entries, 43
+`references/` is the archived evidence for every external claim in the whitepaper — **256 entries, 250
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -984,7 +1012,7 @@ Keyed as in `scmd.bib`. "Substantiates" points at the whitepaper section that ne
 
 
 **Everything below Tier B is a POINTER, not a table.** `references/INDEX.md` is the complete index —
-all 248 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
+all 256 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
 The tables used to be duplicated here so a bib key could be resolved without opening a file; that
 convenience cost ~17k tokens of every session's context, which is a bad trade against a grep. What
 stays here is the spine above (the entries that substantiate C1/C2/C3 and the §9 machinery) and the
@@ -1000,6 +1028,7 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **G.3** | 43 | 2026-08-03 | diffusion-LM hyperparameters: the `1/t` weight, masking granularity, samplers |
 | **G.4** | 45 | 2026-08-03 | pretraining design: LR schedule, EMA, weight decay, optimiser, seeds |
 | **G.5** | 16 | 2026-08-03 | scaling and the matched AR-vs-diffusion comparison — R4's methodology |
+| **G.6** | 8 | 2026-08-07 | **architecture evolution — the macro-design axis**: residual-stream topology (HC → mHC → shipped at 32T tokens) and the small-model recipe two years on |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
 stays where it is. **Read `references/INDEX.md` before searching for a paper, and
@@ -1016,7 +1045,7 @@ on. The first pass was 81 entries (822 fragments, 0 unreproducible after seven w
 `DISCREPANCIES.md`); the second added **64** against the questions the first left open, with **0
 withdrawals**; the third added **54** (16 architecture, 13 context, 13 diffusion, 12 pretraining;
 583 fragments, 0 unreproducible, 0 withdrawals) against the questions the second left numbered.
-Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, and the library is **248**.
+Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, **G.6 8**, and the library is **256**.
 **Every note records the scale a recipe was validated at**; most of this literature is decoder-only
 AR at ≥1B on single-pass data, and SCMD is none of those.
 
@@ -1056,6 +1085,49 @@ choosing LayerNorm for kernel availability. (4) **`warmup = 2,000` and `β2 = 0.
 inconsistent by 50×**: `ma2021warmup`'s `2/(1−β2)` returns 40 at 0.95 and 2,000 at 0.999, so the two
 values come from different recipes. Decide which, at P4, in the commit that re-pins
 `[S9.thresholds]`.
+
+**Tier G.6 — the macro-design axis, added 2026-08-07, because the 198 entries above vary what
+happens INSIDE a block and nothing varied the topology between blocks.** That is where architecture
+practice moved between 2024 and 2026, and the lane is one lineage: DenseFormer (2024) → HC (ICLR
+2025) → MUDDFormer (ICML 2025) → mHC (DeepSeek, Dec 2025) → shipped in DeepSeek-V4 at >32T tokens.
+**Five things to internalise before anyone prices this for SCMD.**
+
+- **`n = 1` is WORSE than a plain residual connection** — `zhu2025hyperconnections` Table 1, 2.822
+  against 2.811 V2 loss at OLMo-1B/500B tokens. The mechanism is the **width** of the residual
+  stream, not the learnability of its coefficients, so there is no cheap version that keeps one
+  stream and learns its weights. `n = 4` is the optimum and `n = 8` buys 0.002 nats, so the axis
+  saturates early — which is the measured answer to `dandachi2026gomhc`'s "a new scaling dimension".
+- **"Overhead is negligible" is a FLOP claim and the axis that binds is MEMORY TRAFFIC.**
+  `DISCREPANCIES.md` **G-11**: HC's own §4 says negligible; `xie2025mhc` §3.2, running the same
+  mechanism at 27B, measures I/O ~`n×` per residual layer, retained activations "often necessitating
+  gradient checkpointing", and **6.7% wall-clock at `n = 4` — after** TileLang fused kernels,
+  selective recomputation and DualPipe overlap. Read 6.7% as a floor, not a quote. This is the GPU
+  KB's own finding-23 confusion arriving from the literature: price memory separately from FLOPs.
+- **This is the "MoE-like" axis, and the framing is `xie2025mhc` §2's**: MoE is sparse capacity on
+  the *micro* axis (inside the block, FFN → experts); residual-stream widening is capacity on the
+  *macro* axis (between blocks). They are **orthogonal** — every mHC arm is an MoE model with mHC on
+  top, and HC's headline is an OLMoE arm. It matters here because SCMD **cannot** spend the MoE
+  trick (routing at 47M buys nothing one card can use, and `[S17]`'s matched-pair rule would have to
+  match a router across both arms) while the macro axis is open to it.
+- **Every refereed empirical arm in the lane is 405M–27B, single-pass, decoder-only, AR.** SCMD is
+  47M/145M, ~100 epochs over 21.2M tokens, encoder-decoder, masked-diffusion, pointer head. The one
+  claim made about the **data-constrained** regime is `pagliardini2024denseformer`'s (better
+  performance at the same data and similar parameters), and it is also the cheapest member — DWA
+  re-reads activations backprop already retains, so **no new activation memory**, against HC's
+  fourfold stream. The one reaching lowest is `xiao2025muddformer` (405M on 7B tokens, **0.23%
+  parameters and 0.4% computation** for 1.8×–2.4× compute-equivalence).
+- **MobileLLM did not reverse itself on depth, and this is the trap in reading its successor.**
+  `zhao2026mobilellmr1` ships **15 layers at 140M** where `liu2024mobilellm` ships 30 and calls ~30
+  optimal. The cause is the tokenizer: the LLaMA-3.2 **128k** vocabulary against 32k puts **52.6% of
+  the model in the tied embedding [d]**, halving the body left to be deep with at a comparable
+  budget per layer. **SCMD's ms16k puts 17.8% (pilot) / 8.7% (main) there [d]**, so the 2024 depth
+  evidence applies to SCMD *more* than to the successor model, not less — and `tao2024scalingvocab`
+  already says the data-constrained vocabulary optimum moves *down*, 16K → 10K.
+
+**Nothing in G.6 is adopted and the tier proposes nothing** — per `doc/techreport/`'s framing rule,
+architecture proposals are the maintainer's, and no number from this tier appears in
+`whitepaper.md` or `config/gates.toml`. Two of its eight entries are unrefereed preprints held only
+for a parameterisation cost menu, flagged in their own notes and in G-11.
 
 
 ## Citation hygiene
