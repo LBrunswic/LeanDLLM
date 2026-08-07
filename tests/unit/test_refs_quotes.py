@@ -72,11 +72,11 @@ MIN_FRAGMENT = 24
 
 #: Anti-vacuity floors, same idiom as test_refs_library.MIN_KEYS: if the extractor stops matching
 #: (a note format change, a regex typo) every test above would pass on zero fragments. These are
-#: the counts on 2026-08-03 rounded down, after Tier G's three passes took the library to 248
-#: entries and 242 archived PDFs: 233 of those notes quote, and they yield 2,155 fragments.
-#: Raise them with the library, never lower them — they went 30/100 -> 230/2100 here.
-MIN_CHECKED_FRAGMENTS = 2100
-MIN_QUOTING_NOTES = 230
+#: the counts on 2026-08-07 rounded down, after Tier G.6's macro-design pass took the library to
+#: 256 entries and 250 archived PDFs: 241 of those notes quote, and they yield 2,187 fragments.
+#: Raise them with the library, never lower them — they went 30/100 -> 230/2100 -> 240/2180 here.
+MIN_CHECKED_FRAGMENTS = 2180
+MIN_QUOTING_NOTES = 240
 
 #: pdftotext folds these inconsistently across versions; NFKC catches most ligatures but not the
 #: dash/quote variants. Applied before the alphanumeric strip, so only the ligatures truly matter —

@@ -1,15 +1,16 @@
 # SCMD reference library — index
 
-248 references supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the stated
+256 references supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the stated
 paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on
 2026-08-03 across three passes — and every number the whitepaper reuses was checked against the
 archived PDF (not against an abstract or a search snippet).
 
-**198 of the 248 are Tier G**, the P4/P5 build surface, added in three passes on 2026-08-03: 81,
-then 64, then 54. Tiers A–F are the 50 that preceded it.
+**206 of the 256 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+(81, then 64, then 54), and **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those
+three passes did not cover. Tiers A–F are the 50 that preceded them.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **242 of 248.** The six with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **250 of 256.** The six with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -387,6 +388,47 @@ magnitude. They are recorded in `DISCREPANCIES.md` rather than silently repaired
 | `vicentino2026controlled` | Autoregressive vs. Masked Diffusion Language Models: A Controlled Comparison | arXiv preprint (2026-03-23) · 2603.22075 | R4 — the only published head-to-head AR-vs-MDLM comparison at SCMD's scale (123-163M parameters, 50M tokens, one GPU), and the source of a… | [pdf](pdf/2603.22075.pdf) |
 | `vonruette2026dlmscaling` | Scaling Behavior of Discrete Diffusion Language Models | ICLR 2026 · 2512.10858 | §2.3 / §5.4 / §8.1 — the second independent diffusion scaling law, fitted with batch size and learning rate tuned per point rather than fixed, and a… | [pdf](pdf/2512.10858.pdf) |
 | `xu2026dataconstrained` | Data-Constrained Language Model Pretraining: Improved Regularization and Scaling Laws | arXiv preprint (v2, 2026-06-09) · 2606.06888 | R4 directly — re-runs the AR-vs-dLLM data-constrained comparison with the AR arm's regularisation tuned, and the diffusion advantage largely… | [pdf](pdf/2606.06888.pdf) |
+
+
+### Tier G.6 — Architecture evolution — the macro-design axis: residual-stream topology, and the small-model recipe two years on
+
+**Added 2026-08-07 (8 entries).** Tiers G.1–G.5 vary what happens *inside* a block — norm placement,
+activation, head count, init, position scheme, schedule. **None of the 198 covered the topology
+BETWEEN blocks**, which is where architecture practice actually moved between 2024 and 2026. The
+lane has one spine: `pagliardini2024denseformer` (aggregate across depth, cheap, and the only
+data-efficiency claim in the family) → `zhu2025hyperconnections` (widen the residual stream `n`-fold;
+`n = 1` is *worse* than a residual connection, so the width is the mechanism) → `xiao2025muddformer`
+(dynamic, per-position, per-input-stream, at 0.23% params) → `xie2025mhc` (the Birkhoff constraint
+that restores identity mapping, and the paper that prices the I/O) → `deepseekai2026v4` (shipped at
+32T tokens). `dandachi2026gomhc` and `lyubinin2026tbpmhc` are unrefereed preprints held only for the
+parameterisation cost menu — **flagged as such in their own notes, and nothing from them may reach
+`whitepaper.md` or `config/gates.toml`.**
+
+**Why this is the "MoE-like" axis.** `xie2025mhc` §2 splits architecture into *micro-design* (inside
+the block: attention variants, FFN → MoE) and *macro-design* (topology between blocks). MoE is the
+sparse-capacity trick on the micro axis; residual-stream widening is the capacity trick on the macro
+axis, and the two are orthogonal — every arm in `xie2025mhc` is an MoE model *with* HC or mHC on top,
+and HC's headline figure is an OLMoE arm. That matters here because SCMD cannot spend the MoE trick
+(routing at 47M buys nothing one card can use, and `[S17]`'s matched-pair rule would have to match a
+router across both arms) but the macro axis is open to it.
+
+**Read the scale column before reading anything else.** The refereed empirical arms in this lane run
+at **405M–27B**, single-pass, decoder-only, autoregressive. SCMD is 47M/145M, ~100 epochs over 21.2M
+tokens, encoder-decoder, masked-diffusion, with a pointer head. The one claim made directly about the
+data-constrained regime is DenseFormer's, and the one made lowest is MUDDFormer's 405M-on-7B-tokens
+arm. **Nothing here is adopted, and this tier proposes nothing** — per `doc/techreport/`'s framing
+rule, architecture proposals are the maintainer's.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `pagliardini2024denseformer` | DenseFormer: Enhancing Information Flow in Transformers via Depth Weighted Averaging | arXiv preprint · 2402.02622 | §5.2 and **C2** — a depth-weighted average over all previous block outputs, adding `d(d+3)/2` scalars per stack and, by its own argument, **no** activation memory (it re-reads what backprop already retains); the only entry in the family claiming **data efficiency at fixed parameters**, which is C2's own currency. Measured at depths up to 72 — the opposite end of the depth range from SCMD's 10–14 | [pdf](pdf/2402.02622.pdf) |
+| `zhu2025hyperconnections` | Hyper-Connections | ICLR 2025 · 2409.19606 | §5.2 and R8 — the origin: expand the residual stream to `n` streams with learnable depth- and width-connections. **`n = 1` is worse than a plain residual connection** (2.822 vs 2.811 V2 loss), `n = 4` is the optimum and `n = 8` adds 0.002 — so the *width* is the mechanism, not the learnability. Whole spread 0.034 nats at OLMo-1B/500B tokens; no loss spikes in any dynamic arm. Its "overhead is negligible" is a FLOP claim and `xie2025mhc` contradicts it on I/O — `DISCREPANCIES.md` G-11 | [pdf](pdf/2409.19606.pdf) |
+| `xiao2025muddformer` | MUDDFormer: Breaking Residual Bottlenecks in Transformers via Multiway Dynamic Dense Connections | ICML 2025 · 2502.12170 | §5.2/§5.1 — the best cost-to-benefit in the family and the arm closest to SCMD's scale: connection weights generated **per sequence position and per decoupled input stream** (Q, K, V, residual), 1.8×–2.4× compute-equivalence for **0.23% parameters and 0.4% computation**, from 405M-on-7B-tokens to 2.8B against the public Pythia family. Its "multiway" idea has no stated mapping onto a decoder block's *cross*-attention, which is the §5.1 decision it would force on SCMD | [pdf](pdf/2502.12170.pdf) |
+| `xie2025mhc` | mHC: Manifold-Constrained Hyper-Connections | arXiv preprint (DeepSeek) · 2512.24880 | §5.2/§5.4 and R8 — constrains each mixing matrix to the **Birkhoff polytope** so identity mapping is conserved across arbitrary depth, and is the paper that **prices HC honestly**: memory traffic ~`n×` per residual layer, retained activations often forcing gradient checkpointing, `n`-fold PP communication. **6.7% wall-clock at `n = 4`** — after TileLang fused kernels, selective recomputation and DualPipe overlap, so read it as a floor. Scaling 3B→27B, **all MoE, no dense arm and no small arm** | [pdf](pdf/2512.24880.pdf) |
+| `deepseekai2026v4` | DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence | arXiv preprint · 2606.19348 | §5.2 — **production adoption is a different kind of evidence from a paper**: mHC ships in a frontier model trained on >32T tokens, listed as contribution (2) of three. Not independent (same team as `xie2025mhc`) and carries no matched ablation of its own, so it licenses "this survives a production run", never an effect size. Its §5 "cost-effective mHC implementation via recomputation and fused kernels" corroborates the cost analysis rather than the origin paper's "negligible" | [pdf](pdf/2606.19348.pdf) |
+| `dandachi2026gomhc` | go-mHC: Direct Parameterization of Manifold-Constrained Hyper-Connections via Generalized Orthostochastic Matrices | arXiv preprint (**unrefereed**) · 2604.02309 | §2.3 — states the framing this tier is organised around, that the number of residual streams is "a new scaling dimension complementing that of traditional scaling laws". **A claim, not a result** — nothing here fits a scaling law in `n`, and the one measurement that exists (`zhu2025hyperconnections` Table 1) says the axis saturates by `n = 4`. Also corroborates, independently, that mHC's Sinkhorn constraint is *approximate* | [pdf](pdf/2604.02309.pdf) |
+| `lyubinin2026tbpmhc` | TBP-mHC: Full Expressivity for Manifold-Constrained Hyper Connections through Transportation Polytopes | arXiv preprint (**unrefereed**, single author, no affiliation) · 2605.21724 | §5.4 — the clearest published statement of the doubly-stochastic **cost menu**: mHC's Sinkhorn is approximate and iterative, mHC-lite is exact at factorial cost, KromHC is cheap on a restricted submanifold. Its own practical conclusion points away from itself: at `n = 4`, `n! = 24` and `(n−1)² = 9`, so the parameterisation debate is a large-`n` debate and the binding cost is the residual stream's I/O | [pdf](pdf/2605.21724.pdf) |
+| `zhao2026mobilellmr1` | MobileLLM-R1: Exploring the Limits of Sub-Billion Language Model Reasoners with Open Training Recipes | ICLR 2026 · 2509.24945 | §5.2/§5.3 — **what the MobileLLM lab ships two years after `liu2024mobilellm`**: 140M at **15 layers** where the 2024 paper ships 30 and calls ~30 optimal. Not a reversal — the LLaMA-3.2 **128k** vocabulary (against 32k) puts **52.6% of the model in the tied embedding** **[d]**, halving the body it had left to be deep with at a comparable budget per layer. SCMD's ms16k puts 17.8%/8.7% there, so the 2024 depth evidence applies to it *more*. A data/recipe paper: cite for what is shipped, never for why | [pdf](pdf/2509.24945.pdf) |
 
 ---
 

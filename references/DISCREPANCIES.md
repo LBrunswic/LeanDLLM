@@ -597,3 +597,56 @@ run inside one process is much cheaper than the first. **The recommendation stan
 moves**: either raise the `unit` budget deliberately, or shave the tier broadly — caching
 `pdftotext` output on disk would buy at most ~33 s of the 95.5 s and is no longer the obvious lever.
 An unactioned recurring warning is still the thing this repo's conventions exist to prevent.
+
+---
+
+## G-11 — HC and mHC price the same mechanism on different axes, and only one of them names the axis that binds on a single GPU (2026-08-07, Tier G.6)
+
+**Not a defect in either paper, and neither is corrected here.** Both statements are true; they are
+about different quantities, and a reader who carries only the first will size this wrong.
+
+`zhu2025hyperconnections` §4, on the `n`-wide residual stream it introduces:
+
+> "The parameters and computational overhead introduced by hyper-connections is negligible"
+
+`xie2025mhc` — the same mechanism, same expansion rate `n = 4`, run at 27B by a different team —
+Abstract and §3.2:
+
+> "additionally incurs notable memory access overhead"
+
+> "The analysis reveals that HC increases the memory access cost by a factor approximately
+> proportional to n."
+
+**The reconciliation.** HC's sentence is a **parameter and FLOP** claim and is correct as such: the
+mixing matrices are `n × n` per layer, which is nothing. mHC's is a **memory-traffic** claim, and it
+is the one that binds, because the residual stream is read and written every layer and `n`-fold I/O
+does not appear in a FLOP count at all. mHC §3.2 names two further costs HC's sentence also does not
+cover — retained activations for the learnable pre/post/res mappings, "often necessitating gradient
+checkpointing", and `n`-fold pipeline-parallel communication. DeepSeek's measured figure after a
+dedicated kernel programme (TileLang fused mixed-precision kernels, selective recomputation, DualPipe
+overlap) is **6.7% additional wall-clock at `n = 4`**.
+
+**Why this is worth a row rather than a footnote.** It is the exact shape of the mistake this
+project's own GPU knowledge base was built to stop — `references/gpu/notes/optimizations.md` scores
+every proposed change on four axes *of which three are not speed*, and its own worst rediscovery
+(finding 23, the A–D probe group) was a memory-versus-compute confusion. A reader who sizes HC from
+the origin paper's "negligible" would budget zero for the thing that costs 6.7% at DeepSeek's level
+of engineering effort and an unknown multiple of that in a naive PyTorch implementation on one 4090.
+**The rule the row states: for any residual-stream-widening proposal, price memory traffic
+separately, and treat a FLOP-and-parameter "negligible" as silent on it.**
+
+**Disposition: ✅ APPLIED at the point of entry.** Both notes carry the other's figure —
+`notes/zhu2025hyperconnections.md` refuses the sentence without mHC beside it, and
+`notes/xie2025mhc.md` reads the 6.7% as a floor. `INDEX.md` Tier G.6 states it in both rows. Nothing
+in `whitepaper.md` or `config/gates.toml` quotes either number, and nothing should until something
+is measured on node1.
+
+**A second, smaller provenance note, recorded so it is not rediscovered.** Two entries in Tier G.6 —
+`dandachi2026gomhc` and `lyubinin2026tbpmhc` — are **unrefereed preprints**, one single-author with
+no institutional affiliation. They are held for a *mathematical* claim (the parameterisation cost
+menu for doubly stochastic matrices), which is checkable in principle, not for an empirical one.
+Both notes carry the flag in their first paragraph and both state that no number from them may reach
+`whitepaper.md` or `config/gates.toml`. `deepseekai2026v4` is a third kind of source — a preview
+technical report with no matched ablation — and its note says it licenses "this survives a production
+run", never an effect size, and that it is the **same team** as `xie2025mhc`, so it is adoption
+rather than independent replication.
