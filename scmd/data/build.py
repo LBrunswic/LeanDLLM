@@ -9,8 +9,14 @@ the tier draw, the `K` sample, the shuffle and the pad — which is why a dep-in
 WHAT GETS DROPPED, AND WHY A DROP IS NEVER SILENT
 ─────────────────────────────────────────────────
 `sufficiency_frac = 1.0` is a `do_not_proceed_if` with no tolerance, and the only honest way to
-reach it is to emit no example whose gold dependency set cannot be presented in full. Four reasons
-an example is not emitted, each counted separately because they say different things:
+reach it is to emit no example whose gold dependency set cannot be presented in full. EIGHT
+reasons an example is not emitted (an earlier edition of this line said four — the position filter
+alone dropped 1,095), each counted separately because they say different things — and ONE reason
+an example is emitted DEGRADED: a block with no `deps.jsonl` row at all gets `deps = ()` below and
+ships as a zero-gold row. `n_no_deps` counts those together with genuinely-empty dep rows and
+cannot distinguish them; at corpus_v2 that conflation was 14,025 no-record (GAP-RUNS-009, the
+`iter_blocks`/`parsed_pairs` predicate seam) against 47,205 genuinely empty. The four originally
+listed:
 
   * **over K_MAX** — more premises than BASE has slots. 27 of 196,929 [m]; the other side of S3's
     K=64 coverage 0.99985, and the `|deps| > K` policy §7 asks to be pinned. Pinned here: excluded,

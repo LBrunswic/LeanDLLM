@@ -357,3 +357,70 @@ all 192,836 rows and measured 62.07, and 62.07 against 72.62 ± 15% passes by 0.
 wrong reason, which `[S16]`'s own block calls "strictly worse than one that is loose and says so".
 The ledger entry therefore moves when S17 emits, in the same commit, which is the propagation
 `test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from` enforces.
+
+### 20. The 2026-08-07 adversarial audit: resolutions, owners, sequencing
+
+**Context.** An adversarial verification campaign (three exploration agents, a 12-agent refutation
+workflow, a measured matrix over the bit-exact `$data` copy) re-derived every S16 finding, refuted
+one (GAP-RUNS-008 mechanism (1)), found the join-miss underneath the zero-gold stratum
+(GAP-RUNS-009), and left a set of residual defects, each now carried by a gap entry and an
+`xfail(strict)` test. This section is the resolution plan — what is done, what waits, and on what.
+
+**Done, 2026-08-07, behavior-inert (safe with the pair mid-flight).** `[S17.thresholds]` gains the
+pre-registered sub-stratum (`pass1_stratify_by_no_deps_record`), the three payload-integrity
+contracts (`per_target_counts`, `records_seed`, `append_once`) and the two disclosure rows
+(`sampler_pad_commit_both_directions_report_only`, `pass1_r10_reachability_report_only`) — all
+report-only or instrument contracts, no threshold moved. The false annotations at the defect sites
+are corrected (`iter_blocks`' docstring no longer claims `parsed_pairs`; `build.py`'s drop
+inventory; `smoke.py`'s `value_sep` mechanism; `sample.py`'s post-loop reachability comment). Six
+gap entries land on S17's ledger beside GAP-RUNS-008/-009, each with a test.
+
+**PRE-FULL BATCH — must land after the AR arm completes and before the FULL campaign's first
+payload; one commit, eval-side only, both arms identically.** Owner: whoever opens the S17 eval.
+
+- **GAP-M7-005 (G5).** Thread a `torch.Generator` from `spec.seed` through `EvalHarness.run` →
+  `sampler.sample`, constructed on the MODEL's device (this also routes `torch.multinomial` off
+  the CPU: measured ~1.7–2.0 s/call at the probe shape, ~60–70 GPU-idle hours at FULL scale, the
+  multinomial dominating the 404 MB/step transfer ~50×). Record the seed in the payload
+  (`pass1_payload_records_seed`). The `xfail(strict)` test flips red when this lands and forces
+  this ledger entry closed in the same commit.
+- **GAP-M7-004 (G4).** Decide repair's status for FULL — wire it (`EvalHarness(..., repair=)`,
+  with the protocol temperature applied to `repair.sampler`, and REFUSE at construction when
+  `repair_rounds > 0` and repair is None — the `_draw` pattern) or pre-register FULL-without-
+  repair explicitly. Note the headline is already repair-free (`repair_rounds_headline = 0`); the
+  silent loss is the C3 repair-yield diagnostic, which currently has NO producer. Note also the
+  latent trap: naively wiring repair replaces candidates in place and destroys the pre-repair
+  pass@k.
+- **F-18 / `pass1_payload_per_target_counts`.** One line: keep per-target `(n, c)`; emit
+  pass@k ≤ 32 report-only. Without it the FULL campaign publishes one point of a curve it paid to
+  compute.
+- **Append-once (`pass1_payload_append_once`).** The writer refuses an existing payload path; a
+  deliberate re-take gets a new stem. Bought by the 86-vs-83 record (the committed S16 figure is
+  no longer re-derivable from disk).
+- **GAP-M1-005 (G8).** `prepare_targets`' source-slice recovery gains the one-line consistency
+  guard (`src[char_start:i] == stmt_source`) so a records file read against a different local
+  mathlib raises instead of fabricating a separator and header on the 3.35%.
+- **Disclosure counters.** Emit `sampler_pad_commit_both_directions` per arm and the
+  `gold_path.py` reachability share beside pass@1 (the two ceilings: 0.915 harness, R10
+  structural).
+
+**DECIDED-BY-MEASUREMENT, after both arms exist.** GAP-M3-005 (G1) and the terminal-vs-deferring
+asymmetry (G2): the drawn-pad commit is live on BOTH arms (0.56/candidate diffusion, measured;
+AR unmeasurable until its checkpoint exists) and the audit's first "biases toward SCMD" reading
+was REFUTED — direction is an open empirical question. The disclosure counters above are the
+instrument; any RULE change to either sampler is a matched-pair protocol change and lands on both
+arms or neither, never between paired runs. Rainbow padding / loss reweighting (the 98.77% pad
+signal underneath all of it) stays a P4-class decision for the next corpus/training generation.
+
+**POST-R4, CORPUS-CHANGING (the GAP-RUNS-009 options (c)/(d) and R7).** Restricting `iter_blocks`
+to `parsed_pairs` (its docstring's original contract), extending `deps_one` to the `is_thm`
+population, and the `usedConstants` re-extraction all change `corpus_id` and void every corpus_v2
+figure — same rule as GAP-RUNS-006 option (3). Sequenced behind R4 explicitly. The seam itself is
+pinned by `test_the_two_population_predicates_disagree...` so it cannot drift silently meanwhile,
+and GAP-M2-013 (duplicate-name twins: side decided by the first record's file; latent, all-train
+today) plus GAP-M4-002 (19,748 unpointed gold slots over 4,620 rows; 13,801 slots at the Lp cap)
+are the other two items that ride the same rebuild.
+
+**What no one may do meanwhile**, restated from the gates block: read `[S17]` pass@1 without the
+strata; exclude the join-miss rows from the R4 read without its own pre-registration commit;
+quote 86/800 without its provenance caveat; or change a sampler rule on one arm.

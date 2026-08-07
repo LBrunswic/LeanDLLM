@@ -423,5 +423,15 @@
    }
   ]
  },
- "rule": "scmd.lean.verify.admissibility (stage 1) \u2014 a LOWER bound, it defers what it cannot justify; BASE is the GOLD DEP SET, not the shard's K slots"
+ "rule": "scmd.lean.verify.admissibility (stage 1) \u2014 a LOWER bound, it defers what it cannot justify; BASE is the GOLD DEP SET, not the shard's K slots",
+ "shard_labels": {
+  "builder_n_premise_truncated": 13481,
+  "gold_slots": 429538,
+  "rows_with_capped_slot": 11308,
+  "rows_with_slots_but_no_pointer": 4620,
+  "rule": "one pass over shards/corpus_v2 [m] hyperlolipop 2026-08-07 (bit-exact $data copy): per row, gold slots whose slot index never occurs as a V+j pointer id in the proof labels; and slots whose token length sits at the Lp truncation cap (lp - name_lp = 72). GAP-M4-002.",
+  "slots_at_lp_cap": 13801,
+  "unpointed_frac": 0.045975,
+  "unpointed_slots": 19748
+ }
 }

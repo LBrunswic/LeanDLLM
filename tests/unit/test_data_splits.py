@@ -296,3 +296,39 @@ def test_an_unknown_split_name_is_refused():
         split_indices(["a"], {"a": {"file": "train"}}, splits=("holdout",))
     with pytest.raises(SplitError, match="side must be"):
         split_indices(["a"], {"a": {"file": "train"}}, side="eval", splits=("file",))
+
+
+# ── GAP-M2-013: a duplicate name's SIDE is decided by its FIRST record's file ────────────────────
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M2-013: assignments are name-keyed and `cmd_build` maps a "
+                          "duplicated name to its FIRST record's file, so a twin living in a "
+                          "held-out file trains — invisibly to `assert_no_leakage`, which "
+                          "compares name sets")
+def test_a_duplicate_names_twin_in_a_held_out_file_must_not_train():
+    """The contract the current shapes cannot express: no row whose OWN file is held out trains.
+
+    `split_indices` is positional over `decls` precisely because 9 names duplicate — but the
+    assignment it consults is name-keyed with ONE side per name, and `cmd_build` derived that side
+    from the FIRST record's file (`decl_files.setdefault`). The twins live in DIFFERENT files
+    (measured 2026-08-07: all 8 duplicated names, files differ; all currently all-train on every
+    split, so the leak is LATENT — it fires on any re-split or rebuild that lands a twin's file
+    test-side, and `assert_no_leakage` compares name sets so it cannot see it). The repair is a
+    per-row assignment (or dropping duplicate-name rows at build), rides the same rebuild as
+    GAP-RUNS-009's options (c)/(d), and closes GAP-M2-013 when this flips.
+    """
+    from scmd.data.splits import split_indices
+
+    decls = ["aux", "Mathlib.Other.thm", "aux"]        # rows 0 and 2 share a name
+    row_files = {0: "Mathlib/A.lean", 1: "Mathlib/B.lean", 2: "Mathlib/HeldOut.lean"}
+    file_side = {"Mathlib/A.lean": "train", "Mathlib/B.lean": "train",
+                 "Mathlib/HeldOut.lean": "test"}
+    # The assignment as `cmd_build` builds it: one entry per NAME, side from the FIRST file seen.
+    assignment = {"aux": {"file": "train", "temporal": "train", "novel_premises": "train"},
+                  "Mathlib.Other.thm": {"file": "train", "temporal": "train",
+                                        "novel_premises": "train"}}
+    train = split_indices(decls, assignment, side="train",
+                          splits=("file", "temporal", "novel_premises"))
+    offending = [i for i in train if file_side[row_files[i]] == "test"]
+    assert not offending, (
+        f"rows {offending} train although their own files are held out — the duplicate name's "
+        "assignment was decided by its twin's file")

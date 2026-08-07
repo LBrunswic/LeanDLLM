@@ -323,9 +323,13 @@ class ConfidenceSampler:
                         forced=tuple(forced_now.sum(dim=1).tolist())))
 
             if bool(masked.any()):
-                # Reachable only if `steps` ran out with the quota starved by ties; resolve the
-                # remainder rather than returning a proof with `<mask>` in it, which nothing
-                # downstream can verify or render.
+                # Reachable ROUTINELY, not only via tie-starved quotas (as an earlier edition of
+                # this comment said): at `step == cfg.steps` the quota is `remaining`, but
+                # `_topk_mask`'s `& isfinite` still refuses every `pad_pred` position of a
+                # rankable row — so any row reaching the final step with both content-argmax and
+                # pad-argmax positions masked falls through to here. Resolve the remainder rather
+                # than returning a proof with `<mask>` in it, which nothing downstream can verify
+                # or render.
                 joint = model.decode(enc, y)
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
                 pred = constrained.argmax(dim=-1)

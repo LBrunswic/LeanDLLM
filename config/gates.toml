@@ -2232,6 +2232,63 @@ pass1_stratify_by_gold_count = true
 # rate to four decimals, so the draw is representative and `[S17]`'s campaign inherits the same third.
 pass1_zero_gold_frac_report_only = 0.3150
 
+# ── the zero-gold stratum SUBDIVIDES, and the sub-stratum is a JOIN DEFECT, not R7 — pre-registered
+# 2026-08-07, while the pilot arm ran and before either arm's pass@1 is read. GAP-RUNS-009
+# (`reports/gaps/S17.json`): 14,025 parsed blocks — 14,024 `instance`-keyword — have NO deps_v3
+# record at all, because `iter_blocks` selects on the elaborator's `is_thm` while the dependency
+# extraction covers source-keyword `parsed_pairs`; 13,926 of them ship in `corpus_v2` with BASE = ∅
+# (7.22% of rows, 22.9% of the zero-gold stratum). Their gold proofs still cite real premises, so
+# their gold-control ceiling is structurally LOWER than the genuine zero-dep class — collapsing the
+# two repeats, one level down, the exact averaging mistake `pass1_stratify_by_gold_count` exists to
+# prevent.
+#
+# VISIBILITY, ACKNOWLEDGED (the RUNS-006 rule): a post-emit re-take of the S16 probe already shows
+# zero-gold pass@1 0.2778 against has-gold 0.0237, so this pre-registration is taken with coarse
+# stratum numbers partially visible; the SUB-stratum split of that 0.2778 has never been computed,
+# and this row commits to reporting it before anyone has seen it.
+#
+# WHAT THIS ROW DOES NOT DO: it does not exclude these rows from the R4 read (GAP-RUNS-009 option
+# (b)) and does not foreclose that option — excluding them would change what the gated headline
+# means and needs its own pre-registration commit BEFORE the pair's numbers are read, or not at all.
+# The corpus repairs (options (c)/(d)) change `corpus_id` and are post-R4 by the same rule as R7's.
+pass1_stratify_by_no_deps_record = true
+pass1_no_deps_record_corpus_frac_report_only = 0.0722   # 13,926 / 192,836, the checkable anchor
+
+# ── the pass@1 payload's integrity rules — pre-registered 2026-08-07, before the FULL campaign ────
+# Three instrument requirements, each bought by a defect S16 already paid for. None is a threshold;
+# each is a contract the S17 emitter must satisfy and a test may enforce, and all three are inert
+# for the running pair (they bind the FULL campaign's payloads, not the arms' training).
+# (1) PER-TARGET (n, c): the S16 probe discarded per-target verified counts, so pass@2/3/4 are
+#     unrecoverable from a completed 800-candidate run whose draws were all taken (TO-PLAN §1,
+#     techreport F-18). The FULL campaign at n = 64 publishes a pass@k CURVE or it wasted 63/64 of
+#     its draws.
+# (2) SEED IN THE PAYLOAD: the committed S16 figure (86/800) is no longer re-derivable from disk —
+#     the unseeded probe was re-run after the report emit and overwrote its own artifact at a fixed
+#     path (on-disk 83/800, Δ ≈ 0.35 sd of an unseeded re-draw; benign, and exactly the class a
+#     recorded seed retires). A payload with no seed is a payload no one can reproduce.
+# (3) APPEND-ONCE: a payload a committed report cites may never be silently replaced. The writer
+#     refuses an existing path rather than overwriting it; a deliberate re-take gets a new stem.
+pass1_payload_per_target_counts = true
+pass1_payload_records_seed = true
+pass1_payload_append_once = true
+
+# ── sampler-boundary disclosure counters — pre-registered 2026-08-07, report-only ─────────────────
+# GAP-M3-005 (`reports/gaps/S17.json`): above T = 0 a taken position can commit a DRAWN `<pad>`
+# where its own argmax is content — measured on the pilot checkpoint at T = 0.7: 18 such commits
+# over 32 candidates (0.56/candidate), each a token `render_proof` silently deletes. The mirror
+# counter (`against_argmax`, a content token committed where the argmax is `<pad>`) is already 0 by
+# construction after GAP-M3-004. Both directions are emitted per arm so the FULL campaign's
+# candidates carry their own boundary-leak accounting, and the terminal-vs-deferring cost asymmetry
+# between the arms (structural; direction UNMEASURABLE until an AR checkpoint exists) is disclosed
+# beside them rather than argued. Report-only: no bound is pre-registered because no target value
+# is defensible before the first paired measurement.
+sampler_pad_commit_both_directions_report_only = true
+# R10's reachability ceiling (GAP-M3-004's disclosed cost, unreported at S16): a target whose every
+# content position is pad-argmax is unreachable at ANY temperature, and `gold_path.py` measures
+# exactly that. The FULL campaign's pass@1 sits under this ceiling AND the 0.915 harness ceiling;
+# report both or the headline reads as a model number when it is partly a decoding-rule number.
+pass1_r10_reachability_report_only = true
+
 # ── the gate's own power, pre-registered — added 2026-08-04, WR-51 ────────────────────────────────
 # WITH NO MEASUREMENT OF EITHER ARM IN HAND, WHICH IS WHAT MAKES IT A PRE-REGISTRATION. S16, S17 and
 # S18 have not run; nothing here re-emits a report and nothing here moves a bar with evidence behind

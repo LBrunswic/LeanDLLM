@@ -73,7 +73,19 @@ def _frac(num: int, den: int) -> float:
 
 
 def iter_blocks(records_path: str | Path) -> Iterator[dict[str, Any]]:
-    """Every theorem with BOTH halves recovered — S2's `parsed_pairs`, the S4/S5 population."""
+    """Every block with `is_thm` AND a proof — the ELABORATOR's predicate, NOT `parsed_pairs`.
+
+    An earlier edition of this docstring claimed `parsed_pairs`. The two predicates differ by
+    14,024 `instance` declarations (+1 empty-keyword): `ConstantInfo.isThm` is true for an
+    `instance` of a Prop-valued class, while `parsed_pairs` selects on the SOURCE keyword
+    (`extract.py` `is_theorem` documents exactly this trap). `deps_v3` is written over
+    `parsed_pairs` (`scmd/lean/corpus.py` `deps_one`), so every block this yields beyond that
+    population reaches `build_examples` with NO deps record and ships as a zero-gold row whose
+    proof still cites real premises — GAP-RUNS-009 (`reports/gaps/S17.json`), 7.22% of corpus_v2.
+    The seam is pinned by `tests/unit/test_tok_corpus_populations.py`; narrowing THIS predicate to
+    match, or widening the extraction to match this, is a `corpus_id`-changing repair sequenced
+    post-R4 — do not change either side without moving that test and the gap in the same commit.
+    """
     with Path(records_path).open("r", encoding="utf-8") as fh:
         for line in fh:
             for d in (json.loads(line).get("decls") or ()):

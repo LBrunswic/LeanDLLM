@@ -214,3 +214,80 @@ def test_the_campaign_temperature_is_the_one_this_file_pins():
     assert SamplerConfig().temperature == 0.0, (
         "the sampler's default is greedy, so every test that does not pass a temperature "
         "exercises the one regime in which R10 is correct")
+
+
+# ── GAP-M3-005: the OTHER direction — a drawn `<pad>` committed at a content-argmax position ─────
+#: Strong-but-losing `<pad>` at content positions: gold stays the argmax, so R10 (which keys on the
+#: argmax) never blocks these positions, and above `temperature = 0` the DRAW can return `<pad>`
+#: and be committed as-is (`commit = where(rankable, pred, greedy)` takes `pred` on rankable rows).
+#: 0.40 is deliberately harsher than the pilot checkpoint's content positions so the leak is
+#: reachable in a handful of seeds; the direction, not the rate, is what these tests pin. Measured
+#: on the real checkpoint at T = 0.7: 18 such commits over 32 candidates (0.56/candidate), each a
+#: token `render_proof` silently DELETES from the emitted source.
+P_DOUBT = 0.40
+
+
+class KnowsTheAnswerButDoubtsIt(KnowsTheAnswerAndTheLength):
+    """Gold argmax at `[0, PLEN)` with `<pad>` as a 0.40 runner-up; solid `<pad>` tail after."""
+
+    def decode(self, enc, y, **k):
+        b, ly = y.shape
+        logits = torch.full((b, ly, V + K), -30.0)
+        for i in range(ly):
+            if i < PLEN:
+                logits[:, i, 9 + i] = math.log(1.0 - P_DOUBT)
+                logits[:, i, PAD_ID] = math.log(P_DOUBT)
+            else:
+                logits[:, i, PAD_ID] = math.log(P_PAD)
+                for j in range(4):
+                    logits[:, i, 20 + j] = math.log((1.0 - P_PAD) / 4)
+        return logits
+
+
+class KnowsTheAnswerButDoubtsItCausal(KnowsTheAnswerButDoubtsIt):
+    def __init__(self) -> None:
+        super().__init__()
+        self.cfg = _CausalCfg()
+
+
+def _pad_deletions(y: torch.Tensor) -> int:
+    """Committed `<pad>` inside the proof body — each one a silently render-deleted token."""
+    return int((y[:PLEN] == PAD_ID).sum())
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M3-005: a rankable position commits the DRAW, and a drawn <pad> at "
+                          "a content-argmax position is committed, absorbed, and render-deleted")
+def test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content():
+    """The dual of R10's `against_argmax == 0`, and it does not hold yet.
+
+    GAP-M3-004 closed one direction: no CONTENT token where the argmax is `<pad>`. This is the
+    other: no `<pad>` token where the argmax is CONTENT. `take` guarantees only `greedy != pad`;
+    it says nothing about `pred`, so the drawn `<pad>` is committed, absorbing (nothing revises
+    it), and deleted by `render_proof` — invisible in the emitted source, visible only as a
+    missing token. Fixing it (commit `greedy` when the draw returns `<pad>` at a content-argmax
+    position, or re-mask) flips this test red-to-green and must close GAP-M3-005 on the S17
+    ledger in the same commit. Any rule change is a matched-pair protocol change: both arms or
+    neither, never between paired runs.
+    """
+    for seed in range(6):
+        s = ConfidenceSampler(SamplerConfig(steps=32, temperature=0.7))
+        y = s.sample(KnowsTheAnswerButDoubtsIt(), _batch(),
+                     generator=torch.Generator().manual_seed(seed)).y[0]
+        assert _pad_deletions(y) == 0, \
+            f"seed {seed}: {_pad_deletions(y)} drawn <pad> committed inside the proof body"
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M3-005: ArSampler keeps the drawn token wherever greedy != pad, so "
+                          "a drawn <pad> at a content-argmax position is committed terminally")
+def test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content():
+    """Same invariant, other arm — `honour_pad_argmax` guards only the argmax==pad direction."""
+    from scmd.model.sample import ArSampler
+
+    for seed in range(6):
+        s = ArSampler(temperature=0.7, honour_pad_argmax=True)
+        y = s.sample(KnowsTheAnswerButDoubtsItCausal(), _batch(),
+                     generator=torch.Generator().manual_seed(seed)).y[0]
+        assert _pad_deletions(y) == 0, \
+            f"seed {seed}: {_pad_deletions(y)} drawn <pad> committed inside the proof body"

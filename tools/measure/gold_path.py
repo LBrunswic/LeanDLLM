@@ -14,7 +14,7 @@ one line — `sample.py:281`:
     pad_pred = masked & (greedy == cfg.pad_id)
 
 `greedy` is the ARGMAX (`sample.py:264`), so it is a deterministic function of `y`; and
-`_topk_mask` ends `& torch.isfinite(scores)` (`sample.py:595`), so a position held at `-inf` can
+`_topk_mask` ends `& torch.isfinite(scores)` (`sample.py:618`), so a position held at `-inf` can
 never be taken however large the quota grows. The set of positions ELIGIBLE to be committed at a
 step is therefore `masked & ~pad_pred` — a function of the state alone, with no dependence on the
 temperature or on what any draw happened to return.

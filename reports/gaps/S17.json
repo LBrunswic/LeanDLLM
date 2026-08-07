@@ -18,6 +18,60 @@
     "test": "tests/unit/test_missing_gold.py::test_the_join_miss_is_the_instance_population_not_r7"
   },
   {
+    "id": "GAP-M3-005",
+    "severity": "major",
+    "state": "open-measured-at-S17",
+    "summary": "THE DUAL OF GAP-M3-004'S INVARIANT DOES NOT HOLD: above `temperature = 0` a taken position commits the DRAW (`sample.py` `commit = where(rankable, pred, greedy)`), and `take` guarantees only `greedy != pad` \u2014 so a drawn `<pad>` at a CONTENT-argmax position is committed, absorbing (nothing revises it), and then silently DELETED by `render_proof`, which drops `<pad>` wherever it appears. `ArSampler` has the same hole one arm over (`nxt` is kept wherever `greedy != pad`). Measured on the pilot checkpoint at T = 0.7 [m] hyperlolipop, 8 examples x 4 draws: 18 such commits over 32 candidates (0.56/candidate, 1.5e-3 of committed tokens), with a mid-proof cluster in one draw (positions 69/73/77) \u2014 deletion-shaped damage, invisible in the rendered source. The 2026-08-07 adversarial pass REFUTED the first reading of this defect ('re-opens the R10 cascade' \u2014 the ranking-slot cascade stays closed post-fix; the reopened channel is context-absorption -> deferral -> fallback pad) and REFUTED the companion claim that the arms' pad-rule asymmetry 'biases R4 toward SCMD' (the 57.3% figure is the all-masked diffusion statistic; the AR informed-visit proxy is ~3.6%, and every measured proxy leans the other way). Direction UNDECIDED until an AR checkpoint exists.",
+    "fix": "NOT FIXED, DELIBERATELY: any rule change to either sampler is a matched-pair protocol change and lands on BOTH arms or neither, never between paired runs \u2014 and the AR arm is mid-flight. The instrument comes first: `[S17.thresholds].sampler_pad_commit_both_directions_report_only` pre-registers per-arm counters for both leak directions (the GAP-M3-004 direction is 0 by construction; this one is the open half), so the FULL campaign's candidates carry their own boundary accounting. The candidate repairs, decided AFTER both arms exist and measured on identical targets: commit `greedy` when the draw returns `<pad>` at a content-argmax position (the mirror of the unrankable fallback), or re-mask the position. Bitwise inert at T = 0 either way, so S10/S11 fixtures cannot move. `plan/P8-gate/caveats.md` \u00a720 carries the sequencing.",
+    "blocks": "nothing mechanically \u2014 any sampler rule change is both-arms-or-neither, post-pair",
+    "test": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content"
+  },
+  {
+    "id": "GAP-M7-004",
+    "severity": "major",
+    "state": "open-measured-at-S17",
+    "summary": "THE FULL PROTOCOL'S REPAIR ROUNDS SILENTLY NEVER RUN, AND WOULD RUN GREEDILY IF WIRED. Three independent disablers, found 2026-08-07: (1) the CLI eval path builds `EvalHarness(sampler, tokenizer=..., vocab_size=...)` with NO `repair=` and NO `localiser=` (`scmd/eval/cli.py`), and `harness.py`'s guard reads `if protocol.repair_rounds and self.repair is not None` \u2014 a silent skip where the `_draw` refusal one door along REFUSES; (2) `RepairLoop()` defaults its own `ConfidenceSampler()` at `temperature = 0.0` (`repair.py`) and `_draw` replaces the temperature on `self.sampler` only, so a wired campaign would draw candidates at 0.7 and re-denoise them deterministically at 0.0 in every repair round; (3) `localise=False` disables repair independently. The HEADLINE is safe by pre-registration (`repair_rounds_headline = 0`); the silent loss is \u00a79's C3 repair-yield diagnostic, which currently has NO producer, and no `[S17]` required_measurement would notice its absence. LATENT TRAP for the fixing commit: naively wiring `repair=` replaces candidates in place and destroys the pre-repair pass@k.",
+    "fix": "PRE-FULL BATCH (`plan/P8-gate/caveats.md` \u00a720): either wire repair \u2014 refuse at run when `repair_rounds > 0` and `self.repair is None` (the `_draw` pattern), apply the protocol temperature to `repair.sampler`, and keep pre-repair candidates so the repair yield is a separate curve \u2014 or pre-register FULL-without-repair explicitly and route C3's diagnostic elsewhere. Both xfail(strict) tests flip when either lands and force this entry closed in the same commit.",
+    "blocks": "nothing at S16/S17-smoke scale; the C3 repair-yield diagnostic until resolved",
+    "test": "tests/unit/test_eval_harness.py::test_a_protocol_that_asks_for_repair_is_refused_when_no_repair_loop_is_wired"
+  },
+  {
+    "id": "GAP-M7-005",
+    "severity": "major",
+    "state": "open-measured-at-S17",
+    "summary": "THE TEMPERED MULTI-DRAW IS UNSEEDED AND CPU-BOUND. The pass@1 probe path calls `harness.run(...)` with no `torch.Generator` (the parameter exists and nothing on the CLI path passes it), and `_categorical(..., generator=None)` routes the FULL probability tensor to the CPU for `torch.multinomial` (`gdev = cpu`). Consequences, both realised or measured: (1) the committed S16 figure (86/800 = 0.1075) is NO LONGER RE-DERIVABLE from disk \u2014 the unseeded probe was re-run after the report emit and overwrote its own artifact at the fixed stem `data/s16_v1/pass1.json` (on-disk 83/800 = 0.10375, \u0394 \u2248 0.35 sd of an unseeded re-draw: benign noise, not report-integrity \u2014 the seeded target draw reproduces the identical 63/137 stratum split in both); (2) softmax+multinomial at the probe's per-step shape (6,144 x 16,448) costs 1.7\u20132.0 s/call on CPU [m] \u2014 ~45 min of the probe's wall time, and the FULL campaign draws ~80x the candidate volume (64,000 vs 800): ~60\u201370 h of CPU multinomial with the GPU idle, the multinomial dominating the 404 MB/step transfer ~50x.",
+    "fix": "PRE-FULL BATCH (`plan/P8-gate/caveats.md` \u00a720): thread a `torch.Generator` from `spec.seed` through `harness.run` -> `sampler.sample`, constructed on the MODEL's device (fixes reproducibility and the device routing in one line each); record the seed in the payload (`[S17.thresholds].pass1_payload_records_seed`); make the writer append-once (`pass1_payload_append_once`) so a payload a committed report cites can never be silently replaced. The xfail(strict) test pins the refuse-don't-default contract: `run` refuses `generator=None` at `temperature > 0, n > 1`. NOTE: two green tests in the same file call `run` unseeded at 0.8 and must gain a generator in the fixing commit.",
+    "blocks": "the FULL campaign's wall-clock and the reproducibility of every tempered figure",
+    "test": "tests/unit/test_eval_harness.py::test_a_tempered_multi_draw_with_no_generator_is_refused_rather_than_unreproducible"
+  },
+  {
+    "id": "GAP-M1-005",
+    "severity": "minor",
+    "state": "open-disclosed-at-S17",
+    "summary": "`prepare_targets`' `value_sep`/header recovery reads the LOCAL mathlib bytes with no consistency guard: it slices `src[char_start + len(stmt_source) : ...]` without checking that `src` at `char_start` begins with `stmt_source`. `contexts_for` deliberately re-roots foreign absolute paths (cross-host reading is the normal case), so a records file read against a drifted local checkout fabricates a plausible-looking separator AND header \u2014 silently, and exactly on the 3.35% of rows whose committed records predate the `value_sep` field. Never observed firing; the laptop and node1 pin the same mathlib rev today. Related but distinct: after ANY re-extraction the records carry `value_sep` on every row (`Decl.to_json` emits it unconditionally) and the recovery silently stops firing \u2014 that half is benign and now documented at the call site.",
+    "fix": "One line, PRE-FULL BATCH: `src[char_start : char_start + len(stmt_source)] == stmt_source`, raise on mismatch. The xfail(strict) test states the contract and flips when it lands.",
+    "blocks": "nothing \u2014 latent until a tree drifts; the guard is one line",
+    "test": "tests/unit/test_lean_corpus.py::test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused"
+  },
+  {
+    "id": "GAP-M2-013",
+    "severity": "minor",
+    "state": "open-measured-at-S17",
+    "summary": "A DUPLICATE NAME'S SPLIT SIDE IS DECIDED BY ITS FIRST RECORD'S FILE, AND ITS GOLD SET BY ITS LAST DEPS ROW. corpus_v2 carries 9 rows under 8 duplicated names; measured 2026-08-07 [m] hyperlolipop: every duplicated name's records live in DIFFERENT files, all are currently train-side in all three splits (the leak is LATENT), and 3 of the 8 names also occur inside dep sets. Two independent tie-breaks disagree: `cmd_build` maps a name to its FIRST record's file (`decl_files.setdefault`) so the name-keyed assignment carries one side for both rows \u2014 a twin in a held-out file would train, invisibly to `assert_no_leakage`, which compares name sets; and `load_deps` is LAST-wins, so both shard rows are baked with one twin's dep list \u2014 if the twins' real dependencies differ, one row carries the other's gold set and pointers. Four tie-break rules exist across the build (first-wins twice, last-wins twice).",
+    "fix": "Rides the GAP-RUNS-009 (c)/(d) rebuild, post-R4: a per-row join key (or dropping duplicate-name rows at build \u2014 9 rows). Until then the mechanism is pinned twice: `test_load_deps_is_last_wins_on_a_duplicated_name` (green, the tie-break cannot drift silently) and the xfail(strict) contract test (no row whose OWN file is held out may train). The latent-not-firing state is re-checkable in seconds from the shard + splits.json.",
+    "blocks": "nothing today \u2014 all twins are all-train; fires on any re-split or rebuild",
+    "test": "tests/unit/test_data_splits.py::test_a_duplicate_names_twin_in_a_held_out_file_must_not_train"
+  },
+  {
+    "id": "GAP-M4-002",
+    "severity": "minor",
+    "state": "open-measured-at-S17",
+    "summary": "4,620 ROWS CARRY GOLD SLOTS AND ZERO POINTER LABELS \u2014 19,748 of 429,538 gold slots (4.60%) are pointed at by no V+j label [m] hyperlolipop 2026-08-07, one shard pass, committed at `tests/fixtures/missing_gold.json.shard_labels`. The mechanism is the union of deliberate single-safe drops in the label build: `dep_occurrences` demotes case-labels and `name :=` bindings to `non_term`, drops `ambiguous` atoms with a bare continue, and `gold_labels` skips overlapping occurrences \u2014 none of which reaches a BuildStats counter, so the union was unmeasured until the 2026-08-07 audit. These rows still count as `has_gold` in the eval strata although the pointer head has no signal on their slots \u2014 directly under `ptr_frac_gold \u2248 0.6%` and `[S17]`'s stratified read. Beside it: 13,801 slots sit AT the Lp truncation cap (upper bound; the builder's `n_premise_truncated` reads 13,481) over 11,308 rows, with no row-level rate reported anywhere.",
+    "fix": "Two halves, neither urgent: per-cause counters in the builder (`unwritten`, `ambiguous`, overlap-skip, per-row truncation) so the rates are build outputs rather than audit scans; and the `term_spans` infotree-offsets pass (GAP-M4-001's lane) which subsumes the demotion classes. The fixture pin keeps the numbers from regressing silently meanwhile.",
+    "blocks": "nothing \u2014 disclosed and pinned",
+    "test": "tests/unit/test_missing_gold.py::test_unpointed_gold_slots_are_a_measured_population_not_a_footnote"
+  },
+  {
     "id": "GAP-RUNS-004",
     "severity": "major",
     "state": "fix-landed-at-S17",

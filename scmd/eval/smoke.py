@@ -169,10 +169,12 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
             "opens", "value_sep")
     # **A KEY PRESENT WITH VALUE `None` DEFEATS EVERY `.get(key, default)` DOWNSTREAM**, and
     # `lean_verifier` is built out of those: `ctx.get("value_sep", " := ")`,
-    # `ctx.get("prefix_source", "")`, `ctx.get("opens", ())`. `records.jsonl` does NOT carry
-    # `value_sep` for most declarations — `Decl.to_json` emits it only where the separator is not
-    # the default — so `{k: r.get(k) for k in keys}` wrote `value_sep: None` on nearly every target
-    # and `Target` was built with no separator at all.
+    # `ctx.get("prefix_source", "")`, `ctx.get("opens", ())`. S2's committed `records.jsonl`
+    # PREDATES the `value_sep` field (it landed at S3) — NOT, as an earlier edition of this
+    # comment claimed, because `Decl.to_json` emits it conditionally; it emits it UNCONDITIONALLY,
+    # so a re-extracted records file carries the field on every row and the recovery in
+    # `prepare_targets` silently stops firing. So `{k: r.get(k) for k in keys}` wrote
+    # `value_sep: None` on nearly every target and `Target` was built with no separator at all.
     #
     # It cost the whole of `[S16].run.pass1_nonzero`. The gold control that found it fed the GOLD
     # PROOF through this path and got 0 of 42 verified, on targets whose rendered source is

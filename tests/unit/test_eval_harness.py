@@ -614,3 +614,105 @@ def test_a_sampler_whose_temperature_cannot_be_set_is_refused_rather_than_drawn_
     with pytest.raises(EvalError, match="temperature"):
         h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
               protocol=PROBE)
+
+
+# ── GAP-M7-004 / GAP-M7-005: the FULL campaign's silent doors, pinned red until they refuse ──────
+class _InertRepair:
+    """A repair loop the harness can hold: its own sampler (T = 0 by default, like the real
+    `RepairLoop()`), and a `.run` that changes nothing so only the WIRING is under test."""
+
+    def __init__(self) -> None:
+        from scmd.model.sample import SamplerConfig
+
+        class _S:
+            cfg = SamplerConfig(steps=2, temperature=0.0)
+
+        self.sampler = _S()
+
+    def run(self, model, batch, y, spans, verify_fn):
+        class _R:
+            records = []
+
+        return _R()
+
+
+def _repair_protocol():
+    from scmd.eval.harness import EvalProtocol
+
+    return EvalProtocol(name="repair-probe", n=2, ks=(1,), repair_rounds=4, pool=1,
+                        temperature=0.8)
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M7-004: `run` skips repair silently when `self.repair is None` — "
+                          "the guard must REFUSE, the `_draw` pattern one door along")
+def test_a_protocol_that_asks_for_repair_is_refused_when_no_repair_loop_is_wired():
+    """`harness.py`'s guard reads `if protocol.repair_rounds and self.repair is not None` — a
+    protocol asking for 4 repair rounds against a harness holding none runs zero rounds and says
+    nothing. FULL carries `repair_rounds = 4` and the CLI path constructs the harness with no
+    `repair=` at all, so §9's C3 repair-yield diagnostic would silently never be measured. The
+    headline is safe by pre-registration (`repair_rounds_headline = 0`); the DIAGNOSTIC is the
+    silent loss. Same failure family as the `_draw` refusal above: a door the config check does
+    not cover. Fixing this closes GAP-M7-004 on the S17 ledger in the same commit.
+    """
+    import torch
+
+    h = EvalHarness(_RecordingSampler(has_cfg=True), tokenizer=_Tok(), vocab_size=V)
+    batch = {"target": torch.zeros(1, 4, dtype=torch.long),
+             "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
+    with pytest.raises(EvalError, match="repair"):
+        h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
+              protocol=_repair_protocol())
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M7-004: `_draw` replaces the temperature on `self.sampler` only — "
+                          "`repair.sampler` keeps its default 0.0 and every repair round would "
+                          "re-denoise greedily and deterministically")
+def test_the_protocols_temperature_reaches_the_repair_loops_sampler_too():
+    """`RepairLoop()` builds its own `ConfidenceSampler()` at `temperature = 0.0`
+    (`repair.py`), and nothing on the run path touches it: a campaign drawing candidates at 0.7
+    would repair them at 0.0, so `[S17]`'s repair-yield diagnostic would measure a deterministic
+    re-run and call it repair. The contract this test states: whatever `_draw` does to
+    `self.sampler`, it does to `self.repair.sampler` — or refuses the pair.
+    """
+    import torch
+
+    rep = _InertRepair()
+    h = EvalHarness(_RecordingSampler(has_cfg=True), tokenizer=_Tok(), vocab_size=V, repair=rep)
+    batch = {"target": torch.zeros(1, 4, dtype=torch.long),
+             "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
+    h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
+          protocol=_repair_protocol())
+    assert rep.sampler.cfg.temperature == pytest.approx(0.8), (
+        f"repair sampler still at {rep.sampler.cfg.temperature}; candidates would be drawn at "
+        "0.8 and repaired greedily at 0.0")
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M7-005: an unseeded tempered multi-draw is unreproducible by "
+                          "construction — the committed 86/800 is already unrecoverable — and "
+                          "`run` must refuse `generator=None` there rather than default to the "
+                          "ambient RNG")
+def test_a_tempered_multi_draw_with_no_generator_is_refused_rather_than_unreproducible():
+    """`_categorical(..., generator=None)` draws from the global CPU RNG: no seed is recorded
+    anywhere, so the payload cannot be re-derived (S16's committed pass@1 already met exactly this
+    — the artifact was re-taken and 86/800 is gone from disk), and the multinomial runs on the CPU
+    whatever device the model is on (~1.7–2.0 s/call at the probe shape; ~80× that volume at
+    FULL). The refuse-don't-default rule, third application. NOTE for the fixing commit: the two
+    green tests above call `run` with no generator at `temperature = 0.8` and must gain one in the
+    same commit, and `[S17.thresholds].pass1_payload_records_seed` is the payload half of the same
+    contract.
+    """
+    import torch
+
+    from scmd.eval.harness import EvalProtocol
+
+    proto = EvalProtocol(name="unseeded-probe", n=3, ks=(1,), repair_rounds=0, pool=1,
+                         temperature=0.7)
+    h = EvalHarness(_RecordingSampler(has_cfg=True), tokenizer=_Tok(), vocab_size=V)
+    batch = {"target": torch.zeros(1, 4, dtype=torch.long),
+             "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
+    with pytest.raises(EvalError, match="generator|seed"):
+        h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
+              protocol=proto)

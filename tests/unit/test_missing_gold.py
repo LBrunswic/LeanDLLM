@@ -164,3 +164,24 @@ def test_the_eval_draws_own_missing_gold_is_recorded_by_name():
         "a HAS-gold row denied the category axioms — R7, the simp set the source never names"
     assert by_decl["AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape"]["n_gold"] == 0, \
         "a ZERO-gold row: no dep record at all, so BASE is empty and every cited name is missing"
+
+
+def test_unpointed_gold_slots_are_a_measured_population_not_a_footnote():
+    """GAP-M4-002: 4,620 rows carry gold slots and ZERO pointer labels, and nothing counted them.
+
+    `dep_occurrences` demotes case-labels and `name :=` bindings, drops `ambiguous` atoms, and
+    `gold_labels` skips overlapping occurrences — each safe alone, and their union leaves 4.60% of
+    gold slots (19,748 of 429,538) pointed at by nothing, over rows `_strata` still calls
+    `has_gold`. The pointer head has no signal on those slots, which sits directly under
+    `ptr_frac_gold ≈ 0.6%` and under `[S17]`'s stratified read. Separately: 13,801 slots sit AT
+    the Lp truncation cap (an upper bound on truncation — exactly-full types land here too;
+    the builder's own `n_premise_truncated` reads 13,481). Pinned so the numbers survive the
+    scratchpad; the repair (per-cause counters in the builder, and the `term_spans` pass that
+    subsumes the demotions) rides GAP-M4-001's lane.
+    """
+    s = DOC["shard_labels"]
+    assert s["gold_slots"] == 429_538
+    assert s["unpointed_slots"] == 19_748 and s["rows_with_slots_but_no_pointer"] == 4_620
+    assert abs(s["unpointed_slots"] / s["gold_slots"] - s["unpointed_frac"]) < 1e-6
+    assert s["builder_n_premise_truncated"] <= s["slots_at_lp_cap"], (
+        "the at-cap count is the UPPER bound; the builder's truncation counter cannot exceed it")

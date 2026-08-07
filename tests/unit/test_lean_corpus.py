@@ -1032,3 +1032,34 @@ def test_no_evidence_means_the_default_stands_rather_than_an_empty_separator(tmp
     assert "value_sep" not in prepare_targets([no_end], tmp_path)[0]
     abutting = {**_row(_TERM_HEAD, stmt, "trivial"), "char_end": len(stmt) + len("trivial")}
     assert "value_sep" not in prepare_targets([abutting], tmp_path)[0]
+
+
+# ── GAP-M1-005: the `value_sep`/header recovery reads local bytes with no consistency guard ──────
+@pytest.mark.xfail(strict=True,
+                   reason="GAP-M1-005: `prepare_targets` slices whatever file the local tree "
+                          "holds; a record read against a different mathlib fabricates a "
+                          "separator and a header silently on the 3.35%")
+def test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused(tmp_path):
+    """The recovery is exact ONLY against the tree the record was extracted from.
+
+    `prepare_targets` computes `value_sep = src[char_start + len(stmt_source) : …]` and the header
+    from the same offsets, with no check that `src` at `char_start` actually BEGINS with
+    `stmt_source`. `contexts_for` deliberately re-roots foreign absolute paths (cross-host is the
+    normal case), so a records file from node1 read against a drifted local checkout produces a
+    plausible-looking garbage separator and header — silently, and only on the rows whose
+    `value_sep` predates the field. One line closes it:
+    `src[char_start : char_start + len(stmt_source)] == stmt_source`, raise on mismatch. Fixing
+    this closes GAP-M1-005 on the S17 ledger in the same commit.
+    """
+    from scmd.lean.corpus import prepare_targets
+
+    f = tmp_path / "Mathlib" / "Drifted.lean"
+    f.parent.mkdir(parents=True)
+    # The local tree moved: a different theorem now sits at these offsets.
+    f.write_text("theorem somebody_else : True :=\n  trivial\n", encoding="utf-8")
+    row = {"full_name": "t", "source_name": "t", "module": "Mathlib.Drifted",
+           "file": "Mathlib/Drifted.lean", "char_start": 0, "char_end": 30,
+           "stmt_source": "theorem t : 1 = 1", "proof_source": "rfl",
+           "prefix_source": "", "opens": [], "value_sep": None}
+    with pytest.raises(Exception, match="stmt_source"):
+        prepare_targets([row], tmp_path)
