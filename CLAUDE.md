@@ -93,7 +93,10 @@ silently resolved.
 
 **`WORK_REVIEW.md` audits the built work against that plan.** **Eleventh edition, 2026-08-07 12:55
 UTC**, at `790e2fa` — the first to audit S16's emission and the S17 incident. Standing:
-**78 findings · 62 closed · 16 open · 0 in flight.** Nothing is filed BLOCKER. **Two open findings are
+**78 findings · 67 closed · 11 open · 0 in flight.** Nothing is filed BLOCKER. **Five closed on the
+night of 2026-08-07** (`71c33a2`, `0284606`) — WR-72, WR-73, WR-74, WR-77, WR-78 — plus WR-70's
+ledger half and WR-71's own stated cheap alternative. The paragraph below is the edition as
+published; read the table in `WORK_REVIEW.md` for what has moved since. **Two open findings are
 about R4's own machinery and both are live right now**, because the SCMD pilot arm finished its 100th
 epoch at 12:16Z on 2026-08-07 and the matched-AR arm started at 12:37Z. **WR-71**: the guard that
 makes R4's comparison a pre-registration cannot fire — `declare_comparison`/`decide_comparison` both
@@ -817,10 +820,35 @@ invalidated by retraining the artifact it was measured on. S6 re-measures it.
 
 ### The gate
 
-**R4 kills the project.** Do not start the **4.52-day** main run (was 6.19 before the adopted stack)
-until pilot-40M beats a matched autoregressive baseline on verified pass@1. Everything else is
-downstream of that. The pilot pair itself is **3.15 days**, sequential — the two arms cannot
-co-reside on the card.
+**R4 kills the project.** Do not start the **3.96-day** main run until pilot-40M beats a matched
+autoregressive baseline on verified pass@1. Everything else is downstream of that. **The pilot pair
+is 2.81 days and that is now a MEASUREMENT** — the SCMD arm cost **33.67 h = 1.403 days** [m] node1
+2026-08-07, 263,800 steps at a mean 459.5 ms, against 1.377 days [d] predicted from
+`epochs_per_day = 72.62`. Sequential: the two arms cannot co-reside on the card. (The chain, kept
+rather than edited: 21.5 h at `Lp = 32` → 2.38 days unoptimised at 80 → 1.57 adopted stack → 1.377
+[d] on GAP-RUNS-004's hold-out → **1.403 [m]**; main 6.19 → 4.52 → 3.96.)
+
+**AND THE HEADLINE THE GATE READS SITS ON AN AMBIENT FLOOR NOBODY HAD MEASURED — GAP-M7-007,
+2026-08-07.** A ZERO-PARAMETER policy — emit one tactic word — closes **53 of the pilot's own 200
+`file`-split held-out targets (0.2650)**, `by aesop` alone **45 (0.2250)**, against the 47.2M
+checkpoint's pass@1 **0.10375** and its 27 targets ever solved. The mechanism is a code path, not an
+accident: a one-word tactic is a single atom at a tactic head, `verify.py:536`'s `_challengeable`
+defers such atoms and `usedConstants` is never charged to `outside_base`, so it is ADMISSIBLE BY
+CONSTRUCTION and reaches the 97,393-lemma default simp set without occupying a `BASE` slot. That is
+R3 and R7 arriving together as a measurement. **The decomposition is what to quote, and it cuts both
+ways**: on the 53 reachable targets the arm scores **0.34434**, on the other 147 **0.01701** — a
+20.2× ratio — and it ever-solves **5 of those 147**, which are real proofs no constant tactic
+reaches. It does NOT invalidate the gate (a floor common to both arms cancels in a discordant-cell
+test) and it is NOT the model failing to learn a better policy (gold is `by aesop` on 0 of 200 and
+the arm emitted it 0 times in 800). What it changes is that a 2 pp margin read against a 26.5 pp
+floor means something different from the same margin read against zero — which compounds
+`[S17.thresholds]`'s own MDE disclosure. Three report-only rows are pre-registered for it, before
+either arm's paired number exists; `doc/pass1-audit.md` is the reading and
+`tests/fixtures/ambient_baseline.json` the evidence.
+
+**And there is no validation loss anywhere in this project** — `eval_metric` has 0 rows across all 8
+runs and `Runner.fit` has no eval branch, so every loss figure is training loss on 168,807 examples
+seen 100 times. `MetricStore.log_eval` exists and is tested and has never been called.
 
 ---
 
