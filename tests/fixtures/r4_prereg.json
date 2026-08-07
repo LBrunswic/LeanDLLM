@@ -1,0 +1,85 @@
+{
+  "_provenance": {
+    "captured_at": "2026-08-07 \u2014 the laptop clock; the store's own `declared_at` and `created_at` are the evidence, not this field",
+    "snapshot": "the AR arm was mid-flight when this was taken \u2014 `status` and the SCMD arm's `finished_at` are the DEFECT WR-71 names, not stale capture: `finished_at` is written only by `ExecStopPost=finalize` and no scmd systemd unit exists on node1, so it reads NULL even for the arm that completed 100 epochs on 2026-08-07",
+    "source": "node1:/data/scmd/metrics.sqlite3, opened read-only (mode=ro)",
+    "why": "WORK_REVIEW WR-71's stated cheap alternative. R4's pre-registration exists only in a sqlite file on one host, so it is not auditable from any clone. This is that record, copied verbatim, so the rule R4 is decided under can be checked against `gates.toml` from the repo."
+  },
+  "comparison": [
+    {
+      "arm_a": "s17-pilot40m-scmd",
+      "arm_b": "s17-pilot40m-ar",
+      "decided_at": null,
+      "declared_at": "2026-08-05T22:23:13.034Z",
+      "declared_git_sha": "f7f6a87cae4e0ab58ba2ca7f4ab776c54326729d",
+      "evidence_json": "{}",
+      "metric": "pass@1/file",
+      "name": "r4_pass1_file",
+      "rule_json": "{\"denoise_steps\":32,\"mcnemar_p_max\":0.01,\"n_samples\":64,\"n_theorems_min\":1000,\"pass1_gap_pp_min\":2.0,\"repair_rounds_headline\":0}",
+      "rule_sha": "6d354debf449ca704e8fff18483650fe3e1af16c9140a7b7d4755c9a249db66b",
+      "verdict": "undecided"
+    },
+    {
+      "arm_a": "s17-pilot40m-scmd",
+      "arm_b": "s17-pilot40m-ar",
+      "decided_at": null,
+      "declared_at": "2026-08-05T22:23:13.072Z",
+      "declared_git_sha": "f7f6a87cae4e0ab58ba2ca7f4ab776c54326729d",
+      "evidence_json": "{}",
+      "metric": "pass@1/novel_premises",
+      "name": "r4_pass1_novel_premises",
+      "rule_json": "{\"denoise_steps\":32,\"mcnemar_p_max\":0.01,\"n_samples\":64,\"n_theorems_min\":1000,\"novel_premises_gap_pp_min\":0.0,\"pass1_gap_pp_min\":2.0,\"repair_rounds_headline\":0}",
+      "rule_sha": "f5383417a8d52a35ffa763715d62710f96be96531ce99a65791de892e63d4cd3",
+      "verdict": "undecided"
+    },
+    {
+      "arm_a": "s17-pilot40m-scmd",
+      "arm_b": "s17-pilot40m-ar",
+      "decided_at": null,
+      "declared_at": "2026-08-05T22:23:13.072Z",
+      "declared_git_sha": "f7f6a87cae4e0ab58ba2ca7f4ab776c54326729d",
+      "evidence_json": "{}",
+      "metric": "pass@1/temporal",
+      "name": "r4_pass1_temporal",
+      "rule_json": "{\"denoise_steps\":32,\"mcnemar_p_max\":0.01,\"n_samples\":64,\"n_theorems_min\":1000,\"pass1_gap_pp_min\":2.0,\"repair_rounds_headline\":0}",
+      "rule_sha": "6d354debf449ca704e8fff18483650fe3e1af16c9140a7b7d4755c9a249db66b",
+      "verdict": "undecided"
+    }
+  ],
+  "run": [
+    {
+      "arm": "scmd",
+      "config_hash": "2662ee9422862a01dc1d2d890c09b91641f43a013657c4fe195dfbb9a5af83be",
+      "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+      "created_at": "2026-08-05T22:23:23.825Z",
+      "finished_at": null,
+      "git_dirty": 0,
+      "git_sha": "f7f6a87cae4e0ab58ba2ca7f4ab776c54326729d",
+      "gpu_name": "NVIDIA GeForce RTX 4090",
+      "host": "node1",
+      "is_gate": 0,
+      "n_params": 47215617,
+      "run_id": "s17-pilot40m-scmd",
+      "status": "running",
+      "tier": "pilot40m",
+      "tokenizer_id": "ms16k:20a1bae6d3a3c819"
+    },
+    {
+      "arm": "ar",
+      "config_hash": "68aa1658b68fe8a18ffcbec5dc39d6ff5e9d2a68aba2525d54345ff8e33d32a5",
+      "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+      "created_at": "2026-08-07T12:37:25.276Z",
+      "finished_at": null,
+      "git_dirty": 0,
+      "git_sha": "5bf9b72617fd25452e34199bdbbda583d432ff2e",
+      "gpu_name": "NVIDIA GeForce RTX 4090",
+      "host": "node1",
+      "is_gate": 0,
+      "n_params": 47215617,
+      "run_id": "s17-pilot40m-ar",
+      "status": "running",
+      "tier": "ar40m",
+      "tokenizer_id": "ms16k:20a1bae6d3a3c819"
+    }
+  ]
+}
