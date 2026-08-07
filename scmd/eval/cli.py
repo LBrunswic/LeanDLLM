@@ -394,6 +394,17 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         n_targets = int(args.plumbing)
         print(f"PLUMBING CHECK: {n_targets} targets. The output is stamped and cannot become "
               "`run.pass1_nonzero`.", file=sys.stderr)
+    if args.draws:
+        # THE SAME FENCE AS `--plumbing`, AND FOR THE SAME REASON WRITTEN ONE DOCSTRING UP: `n` is
+        # read from `[S16.thresholds]` precisely so that a probe returning zero cannot be widened
+        # until it returns something. Overriding it is legitimate for a DIAGNOSTIC — pass@k for
+        # k <= n needs n draws and the pre-registered 4 cannot support k = 16 — and illegitimate for
+        # the gated row, so the payload is stamped and `scmd.report.s16` refuses it exactly as it
+        # refuses a plumbing run.
+        n_draws = int(args.draws)
+        print(f"DIAGNOSTIC DRAWS: n = {n_draws} rather than `[S16]`'s "
+              f"{gate['pass1_probe_draws']}. The output is stamped and cannot become "
+              "`run.pass1_nonzero`.", file=sys.stderr)
     side = "train" if args.train_control else "test"
     rows = probe_targets(reader.decls, assignment, split=split, n=n_targets, seed=spec.seed,
                          side=side, names_from=names_from)
@@ -475,6 +486,9 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                             repl_rev=repl_revision(paths), names=names,
                             held_out=False, run_id=args.run)
     if args.plumbing:
+        payload["plumbing_check"] = True
+    if args.draws:
+        payload["draws_override"] = int(args.draws)
         payload["plumbing_check"] = True
     if args.train_control:
         payload["control"] = "train"
@@ -738,6 +752,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "other element of the path identical. A pass@1 below 1.0 here is a defect "
                          "in the harness rather than in the checkpoint — the control that makes a "
                          "measured zero interpretable. Writes `pass1-gold-control.json`")
+    p1.add_argument("--draws", type=int, default=0,
+                    help="override `[S16].pass1_probe_draws` for a DIAGNOSTIC. pass@k needs n > k, "
+                         "so a per-target pass@16 curve needs n = 16 and the pre-registered 4 "
+                         "cannot support it. Stamps the output the same way --plumbing does, "
+                         "because `n` is read from the gate precisely so a zero cannot be widened "
+                         "away")
     p1.add_argument("--plumbing", type=int, default=0,
                     help="run the whole path on N targets to prove the wiring. Stamps the output so "
                          "`s16_measurements` refuses to read it as the gated row")
