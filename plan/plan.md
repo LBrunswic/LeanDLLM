@@ -26,11 +26,13 @@ A phase document is a claim about what the work should be, and it is as auditabl
 
 **If you are picking up work that is not a phase yet**, read [`TO-PLAN.md`](TO-PLAN.md). It is a
 post-it, not a plan: items raised but not yet given a phase, each with what is ALREADY measured
-about it so the next session does not rediscover it. Four are open as of 2026-08-06 — the report's
-architecture-generations section, the sampling/dataset clarifications the smoke surfaced, node1's
-unexplained headroom (402 W of a 600 W limit at 97% utilisation), and an industrial benchmarking
-suite. Nothing there is a commitment; when an item is planned it moves into a `plan/P*/` directory
-with the four support documents and its row becomes a pointer.
+about it so the next session does not rediscover it. Five are open as of 2026-08-07 — the report's
+architecture-generations section (**written**; the item is down to admitting mHC to
+`references/`), the sampling/dataset clarifications the smoke surfaced, node1's unexplained
+headroom (402 W of a 600 W limit at 97% utilisation), an industrial benchmarking suite, and a run
+that survives losing the card — whose **diagnosis half is ahead of R4 itself**. Nothing there is a
+commitment; when an item is planned it moves into a `plan/P*/` directory with the four support
+documents and its row becomes a pointer.
 
 ### The four support documents
 
@@ -324,8 +326,13 @@ the divergence should be recorded rather than silently resolved.
 Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
-- `WORK_REVIEW.md` — the audit of built work against the plan. **Tenth edition, 2026-08-04 at
-  `631452d`: 69 findings, 9 open, none BLOCKER.** It audits the adopted stack, and its
+- `WORK_REVIEW.md` — the audit of built work against the plan. **Eleventh edition, 2026-08-07 at
+  `790e2fa`: 78 findings, 16 open, none BLOCKER.** **Read WR-70 and WR-71 before reading anything
+  R4 produces**: the pre-registration guard on the R4 comparison cannot fire on node1
+  (`finished_at` is never written, so both `finished_at is not None` checks pass vacuously) and the
+  gate arm ran `is_gate = 0`; and the two decisions this tree keys to S16 did not land, with the
+  escalation clause written for that case unexercised. The tenth edition's line follows.
+  **Tenth edition, 2026-08-04 at `631452d`: 69 findings, 7 open, none BLOCKER.** It audits the adopted stack, and its
   documentation findings were acted on the same day — this tree's figures now answer to
   `config/gates.toml`. **Read WR-63…WR-66
   before P8**: `make s9-measure` no longer re-derives `[S9]`'s four throughput rows (it passes

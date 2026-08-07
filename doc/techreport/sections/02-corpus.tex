@@ -107,7 +107,12 @@ Two properties worth carrying: the head and tail of the ranking \emph{disagree} 
 at $k_1{=}3$), and the gold$\leftrightarrow$hard gap is \emph{negative}
 (\meas{$-21.82$} at the shipped setting) --- hard negatives are lexically closer to the target
 than the gold premises are, so the tier is not filterable by lexical score, the good direction for
-risk R2.
+risk R2. The re-decision that gap defers --- $k_1$/$b$ against \emph{verified} pass@1, plus
+\textcite{qu2021rocketqa}'s per-$k_1$ false-negative sampling --- \textbf{was keyed to S16 and did
+not happen}: \code{bm25}, \code{k1}, \code{retrieval} and \code{rocketqa} occur zero times in the
+committed S16 report. \code{plan/P8-gate/objective.md} wrote an escalation clause for exactly this
+case --- \emph{``the decision escalates to S17's full campaign, and the report says so''} --- and it
+had not been exercised (\wrfind{WR-70}, open). This sentence exercises it.
 
 A fourth ``tier'' is a transformation, not a distractor: \code{paraphrase} presents the gold
 premise restated in a \emph{provably-equivalent} form, in place of the original --- one slot, one
@@ -145,7 +150,73 @@ self-citations or below-target citations. Splits are threefold and all reported:
 (whole files, 5\% $=$ 408 files, byte-identical to the tokenizer split by construction), temporal
 (theorems added after a fixed mathlib date), and LeanDojo-style \code{novel\_premises}
 \parencite{yang2023leandojo} --- the sharpest split for a pointer-head model, since its failure
-mode is exactly memorised premise$\leftrightarrow$goal associations.
+mode is exactly memorised premise$\leftrightarrow$goal associations. Because \gategate{S17} scores
+\emph{one} checkpoint on all three, the trainable population is their three-way \emph{intersection}
+--- file \num{183019}, temporal \num{187197}, \code{novel\_premises} \num{183195}, intersecting at
+\meas{\num{168807}} train-side rows, i.e.\ \meas{12.46\%} held out rather than the $\sim$5\% one
+split suggests (\cref{sec:training-holdout}).
+
+\subsection{Two properties of the gold side, measured only once a model existed}\label{sec:corpus-gold}
+
+Sufficiency is gated at 1.0 and is true as defined --- every \emph{resolved} dependency is in
+\textsc{base}. \gategate{S16}'s gold control (feed the harness the gold proof, whose only correct
+answer is 1.0; \cref{sec:conv-ceiling}) probed the definition from the other side and found two
+things the corpus gates could not see, because both are about dependency sets that are \emph{empty}
+or \emph{incomplete} rather than about sets that leak.
+
+\paragraph{A third of the corpus has nothing to select (\gapid{GAP-RUNS-006}).}
+\meas{\num{60746}} of \code{corpus\_v2}'s \num{192836} rows --- \meas{31.50\%} --- carry
+\textbf{zero} gold slots, so every one of their $K$ slots is a distractor. That such rows exist was
+known: S3 measured 25.8\% zero-dependency proofs, and the mechanism is R7 (a \code{simp} proof whose
+source names no premise consumes 16 constants, one of them an ordinary mathlib lemma). What was
+never written down is the consequence for the gate. C1 is \emph{``with \textsc{base} given and
+sufficient, proving becomes selection and arrangement over a finite presented set''}, and on a third
+of the corpus there is nothing to select --- the pointer head has no correct answer, which is also
+the direct explanation of \code{ptr\_frac\_gold} $\approx 0.6\%$ (\cref{sec:conv-r9}). A row whose
+resolved dependency set is empty is \emph{vacuously} sufficient, and vacuous sufficiency is not the
+property C1 needs. Worse, these rows are not simply provable from the ambient theory $A$: their gold
+proofs cite real premises anyway, so under \S3's admissibility conjunct they are
+unsolvable-by-construction. \gategate{S17} responds by \emph{disaggregating} rather than filtering
+--- pass@1 reported stratified by $|gold|$, pre-registered before either arm ran
+(\cref{sec:eval-gate}) --- because a narrower eval set adopted after seeing that it helps is
+\wrfind{WR-20}'s move, and re-extracting dependencies from the elaborator's \code{usedConstants}
+(R7's actual fix) changes \code{corpus\_id} and voids every figure measured against
+\code{corpus\_v2}.
+
+\paragraph{6.60\% of gold proofs cite a premise their own \textsc{base} does not contain
+(\gapid{GAP-RUNS-008}).}
+\meas{\num{12997}} of the \num{196929} parsed blocks, corpus-wide, and it is the corpus rather than
+one eval draw: the draw's 4.50\% is 1.1\,sd below the corpus rate at $n = 200$. The figure is a
+\emph{lower} bound, because the pass calls the cheap verifier's stage~1, which defers what it cannot
+justify. Stratified, the two strata say opposite things --- \meas{17.18\%} on zero-gold rows against
+\meas{1.83\%} on has-gold rows, a 9.4$\times$ ratio with 81\% of the whole defect inside the previous
+paragraph's stratum. \textbf{So on rows that do present their premises the extraction is 98.2\%
+sufficient}, and that is the number C1's regime actually runs at. Three mechanisms are separable
+over \num{28002} citations of \num{13855} distinct names (54.7\% of affected rows miss exactly one),
+and they have different owners and different costs:
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item \textbf{\meas{27.6\%} of the citations are not theorems at all} --- \code{Set},
+  \code{IsIso}, \code{asIso}, \code{Iso.refl}, \code{forget2}. \code{NameUniverse.theorems} exists
+  precisely to separate type vocabulary from facts; S3's dependency extraction applies that filter
+  and stage-1 admissibility does not. This is \textbf{the extractor and the verifier disagreeing},
+  a harness defect that must not be reported as corpus insufficiency. It is a rule alignment, it
+  changes no corpus byte, and it is the one of the three worth doing before R4
+  (\hyperref[find:f16]{F-16}).
+\item The largest theorem class is the \textbf{category axioms} --- \code{Category.assoc} 310,
+  \code{comp\_id} 224, \code{id\_comp} 162 --- which fire through \code{simp} in almost every
+  category-theory proof. This is R7 end to end and its fix is the \code{usedConstants}
+  re-extraction, i.e.\ a new \code{corpus\_id}: \emph{not} before R4.
+\item \code{symm} 71 and \code{trans} 50 are a known leak --- the cheap verifier's own tactic-head
+  deferral not reaching every position. Small, and a lexer-position rule.
+\end{enumerate}
+
+\textbf{What does not follow is that the corpus should be altered now.} The rate applies to both R4
+arms identically, so it does not bias the comparison; what it does is \emph{compress} the signal the
+gate is trying to resolve, which is exactly why mechanism (1) --- free, and worth $\sim$27.6\% of
+the citations --- should land before \gategate{S17}'s pass@1 is read as a result rather than after.
+Re-derive with \code{tools/measure/missing\_gold.py -{}-all} (CPU, $\sim$50\,s, runs beside a live
+training run); the committed record is \code{tests/fixtures/missing\_gold.json}.
 
 \subsection{Two red rows, deferred deliberately}\label{sec:corpus-open}
 

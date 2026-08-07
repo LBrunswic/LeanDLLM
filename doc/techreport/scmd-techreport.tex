@@ -1,7 +1,7 @@
 \documentclass[11pt,a4paper]{article}
 % Report identity (update on regeneration).
-\newcommand{\reportcommit}{631452d}
-\newcommand{\reportdate}{2026-08-04}
+\newcommand{\reportcommit}{790e2fa}
+\newcommand{\reportdate}{2026-08-07}
 \input{preamble}
 \input{macros}
 
@@ -17,7 +17,8 @@ This report transcribes, it does not measure.}}
 \begin{document}
 \maketitle
 % The roadmap block shares page one with the abstract; reclaim the title block's default slack.
-\vspace{-2.2em}
+% Deepened 2026-08-07 when the abstract gained a revision paragraph and the strip spilled to page 2.
+\vspace{-2.4em}
 
 \begin{abstract}
 \noindent
@@ -33,6 +34,15 @@ choices, identifies internal inconsistencies in the optimizer configuration, and
 largest risks are not in the model but in the R4 comparison itself: baseline regularisation,
 epoch-count matching, and statistical power. Each finding ends in a concrete, pre-registerable
 proposal; all decisions remain the maintainer's.
+
+\smallskip\noindent
+\textbf{This revision (2026-08-07) is the first written against runs rather than projections.}
+Three 20-epoch smoke arms and the pilot's 100-epoch diffusion arm have executed on \code{node1}:
+\cref{sec:conv} reports what they converged to and how accurately the decoder samples --- including
+a padding pathology that belongs to the corpus rather than to the weights, and a hardware fault at
+32.58\,h whose only precursor was that there was none. \Cref{sec:arch-generations} restates the
+architecture as \emph{generation~1} of a series, with the generation-2 candidates the library
+measures at this scale and the constraint that none may land between R4's two arms.
 \end{abstract}
 
 \input{sections/00-roadmap}
@@ -45,9 +55,10 @@ proposal; all decisions remain the maintainer's.
 \input{sections/03-architecture}
 \input{sections/04-objective}
 \input{sections/05-training}
-\input{sections/06-evaluation}
-\input{sections/07-gaps}
-\input{sections/08-recommendations}
+\input{sections/06-convergence}
+\input{sections/07-evaluation}
+\input{sections/08-gaps}
+\input{sections/09-recommendations}
 
 \appendix
 \input{sections/A-provenance}

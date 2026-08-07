@@ -1,0 +1,402 @@
+\section{Convergence and sampling accuracy}\label{sec:conv}
+
+Every preceding section describes a design. This one describes what happened when it ran. It exists
+because the two questions a reader asks first of a from-scratch model --- \emph{did it converge} and
+\emph{does its decoder produce what it learned} --- are answered by different instruments than the
+gate is, and because between 2026-08-05 and 2026-08-07 both acquired real measurements for the first
+time. Nothing here is a gate: \gategate{S16} pins five rows and they are reported in
+\cref{sec:conv-smoke}; everything else in this section is report-only or a diagnostic that
+deliberately gates nothing.
+
+\subsection{What has run, and what has not}\label{sec:conv-what}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Training runs on \code{node1} as of \reportdate.}\label{tab:runs}
+\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\toprule
+run & arm & epochs & state & what it is for \\
+\midrule
+\code{s16-scmd-lr3e4} & diffusion & 20 & complete & \gategate{S16}'s gated arm \\
+\code{s16-ar-lr3e4} & matched AR & 20 & complete & the same five rows, report-only\tnote{a} \\
+\code{s16-scmd-lr6e4} & diffusion & 20 & complete & the peak-LR arm (\wrfind{WR-60}) \\
+\code{s17-pilot40m-scmd} & diffusion & 100 & complete\tnote{b} & R4's diffusion arm \\
+\code{s17-pilot40m-ar} & matched AR & 100 & \emph{running}\tnote{c} & R4's baseline \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] Read on \emph{both} arms deliberately: \code{plan/P8-gate/caveats.md} \S3 records that an
+  ablation run only where it will pass ``looks like diligence''.
+\item[b] Started 2026-08-05T22:23Z, reached step \num{263800} at 2026-08-07T12:16Z, across the fault
+  of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock, i.e.\ \derived{1.41} days per
+  arm and \derived{2.81} for the pair, against the \derived{1.38}/\derived{2.75} this report derives
+  from \gategate{S16}'s pinned rate (\wrfind{WR-72}).
+\item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished. \textbf{No stage
+  report has been emitted for either arm}, so every figure \gategate{S17} will carry is
+  \pendat{S17} in this report; what is committed about the pair is the incident record of
+  \cref{sec:conv-fault}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\textbf{The pair is therefore in flight, and it was committed without the hardware diagnosis the
+plan placed ahead of it} (\code{plan/TO-PLAN.md} \S5: \emph{``R4's pair needs 75.6\,h from a machine
+that failed at 33 and cannot detect a memory error, so diagnose first''}). That is the maintainer's
+call and this report does not re-argue it; what the report owes the reader is the exposure it
+leaves standing, which is \cref{sec:conv-fault} in full --- non-ECC memory that has failed detection
+twice in five days corrupts silently, so the failure mode this run is exposed to is not a crash but
+a result.
+
+\subsection{The 20-epoch smoke, and its one red row}\label{sec:conv-smoke}
+
+\gategate{S16} exists to buy a cheap look at a run shape before the expensive one, and it earned its
+place twice over --- once in its pre-flight, which caught a batch-assembly cost \meas{2.5$\times$}
+over budget and an \code{int32}/\code{int64} mismatch that killed a run at step~1, and once in the
+emission, which is committed \textcolor{red}{RED}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{\gategate{S16}'s five pre-registered rows plus the companions, \code{node1},
+session \code{2026-08-05T214940Z}. Nineteen complete epochs per arm.}\label{tab:s16}
+\begin{tabular}{@{}llll@{}}
+\toprule
+row & measured & bound & verdict \\
+\midrule
+\code{run.epochs\_per\_day}   & \meas{62.074}    & $63.57 \pm 15\%$ & pass \\
+\code{run.peak\_vram\_gb}     & \meas{10.842}    & $\le 11.533$ & pass \\
+\code{run.grad\_norm\_settled}& \meas{189.499}   & $\le 5.0$ & \textcolor{red}{\textbf{fail}} \\
+\code{run.grad\_norm\_sustained}& \meas{3.554}   & report-only & --- \\
+\code{run.ptr\_frac\_pred}    & \meas{0.004792}  & $\times[0.2, 5.0]$ of gold \meas{0.006216} & pass ($0.771\times$) \\
+\code{run.pass1\_nonzero}     & \meas{0.1075}    & $> 10^{-7}$ & pass (86/800) \\
+\code{run.arms\_matched\_fields\_differ} & \meas{0} & $= 0$ & pass\tnote{a} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] Of the two runs that \emph{happened}, not the two config files --- 11 of 18 matched fields
+  are checkable from a run's own record; \code{RunRow} stores a \code{config\_hash} rather than the
+  config, so \code{autocast}, \code{compile\_model}, \code{flex\_cross\_attention},
+  \code{model\_tier}, \code{shard}, \code{source} and \code{tokenizer} are not.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{The red row is not the stop clause, and the distinction is the finding.}
+\gategate{S16}'s \code{do\_not\_proceed\_if} names a \emph{sustained} grad-norm ratio and its
+threshold key carries the word (\code{r8\_sustained\_ratio\_max}). \code{StoreView.r8\_baseline}
+returns the worst post-warm-up bucket \emph{maximum} over the median post-warm-up bucket
+\emph{mean} --- a peak ratio, which one clipped step is enough to set --- and its docstring defends
+that numerator on its own terms (``R8's signature is a spike train, and a ratio of two smoothed
+series reports 1.0 straight through an instability''). Both readings are defensible; they are not
+the same number, and they have disagreed since before any run existed, which is what makes this a
+pre-existing mismatch \emph{surfaced} rather than a threshold argued with after the fact
+(\gapid{GAP-RUNS-007}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{The same quantity read two ways, all three arms, past step 5{,}000, 547 buckets each
+(\code{node1}). Baseline: worst bucket max \meas{45.3668} over median bucket mean
+\meas{0.2394}.}\label{tab:r8}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+arm & gated (peak) & sustained & buckets with mean $>5\times$ baseline \\
+\midrule
+SCMD @ $3\mathrm{e}{-4}$ & \meas{189.50} & \meas{3.55} & 0 of 547 \\
+AR @ $3\mathrm{e}{-4}$ & \meas{8.87} & \meas{1.31} & 0 of 547 \\
+SCMD @ $6\mathrm{e}{-4}$ & \meas{\num{41943.33}} & \meas{429.31} & \textbf{19 of 547} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The sustained measure is not merely the smaller number: it \emph{separates} an arm whose spikes are
+isolated and clipped from one that is genuinely unstable, and the isolated-spike arm is the one
+\code{configs/pilot40m.toml} launches. Read on the clause's own quantity the pre-registered stop
+condition does \textbf{not} fire --- loss decreasing (final \meas{0.1973}), sustained R8
+\meas{3.55}, R9 at $0.771\times$ gold. The gated row was nevertheless left exactly as pinned, and the
+stage committed RED, because redefining a row after watching it fail is \wrfind{WR-20}'s move
+whatever its merits; \code{test\_the\_sustained\_row\_is\_a\_different\_quantity\_and\_cannot\_become%
+\_the\_gate} asserts that direction, so a sustained figure far under the bar can never rescue a
+failing gated row. The durable repair is a decision that belongs to whoever sets \gategate{S17}'s
+bar: amend the clause to say \textsc{peak} (and 5.0 is then far too tight --- the stable AR arm reads
+8.87), or re-instrument the gated row onto the sustained quantity (and 5.0 is then about right, with
+3.55 passing and 429.31 failing). \Cref{tab:r8} is the evidence that decision should be taken in
+front of.
+
+\paragraph{The peak-LR arm is the same table read as an experiment.}
+\S8.2 specifies $6\mathrm{e}{-4}$ for the pilot and \code{configs/pilot40m.toml} ships
+$3\mathrm{e}{-4}$, an undisclosed halving that is open finding \wrfind{WR-60}. The smoke ran both:
+final loss \meas{0.1973} at $3\mathrm{e}{-4}$ against \meas{0.2158} at $6\mathrm{e}{-4}$, and
+\cref{tab:r8}'s third row shows the mechanism --- 19 of 547 buckets genuinely above baseline, a
+sustained ratio of 429 rather than 3.55. The config's value is corroborated by the run, which is a
+different and weaker thing than the value having been \emph{chosen} by it; the disclosure at the
+config site stands and the deviation from \S8.2 is still owed a line in the whitepaper.
+
+\subsection{R9 is a marginal rate, and the way it is read is part of the measurement}\label{sec:conv-r9}
+
+\code{run.ptr\_frac\_pred} passes at $0.771\times$ gold, and the series behind it is the healthy
+shape: the ratio rises \meas{0.596 $\to$ 0.774} across 17 epochs and plateaus with
+\code{ptr\_frac\_gold} stable at \meas{0.0062}. R9's named failures are collapse to $\sim$0 and to
+$\sim$100\%; the model began \emph{under}-using the pointer head and learned to use it more.
+
+Two qualifications travel with that, and both are measurement facts rather than model facts.
+First, \textbf{a per-step ratio of a rare class is noise}. \code{ptr\_frac\_gold} is $\sim$0.6\%, so
+one step carries about six gold pointer tokens among $\sim$38{,}000 scored positions; a single step
+row read during the first arm gave $0.51\times$ and looked like R9 drifting toward its 0.2 floor,
+where the $\sim$82-step bucketed series the gate actually reads says 0.774.
+\code{StoreView.series\_pack} is the only correct reader for any rate over a rare class. Second, and
+more consequential:
+\textbf{the row counts how often the model emits \emph{a} pointer, never whether it emits the
+\emph{right} one}. A model pointing at random slots at roughly the correct frequency reads
+identically to one pointing correctly slightly too rarely --- and the difference between those two
+is the whole of C1. Pointer precision and recall (at positions where gold is a pointer, does the
+argmax choose the same \emph{slot}) are a counting change over tensors
+\code{MdlmObjective.terms} already gathers, not a second forward pass; they must be added
+\emph{before} \gategate{S17}'s campaign rather than during it, because they change the training step
+and an arm that has them cannot be compared with one that does not.
+
+\subsection{The 100-epoch arm, and losing the card at 32.58 hours}\label{sec:conv-fault}
+
+R4's diffusion arm ran to completion. It did so across a hardware fault at \meas{32.58}\,h --- step
+\num{254745} of \num{263800}, epoch 96 of 100 --- when the card stopped answering the driver:
+\code{Xid 79, GPU has fallen off the bus}, followed by \code{Xid 154 \dots\ recovery action changed
+to 0x2 (OS Reboot)}, which is the driver declaring that no in-process recovery exists. Three things
+follow, and the first is the one that bears on every other measurement in this report.
+
+\textbf{No throughput series is a health signal.} Over the last \num{3967} step rows before the
+fault: \code{step\_ms} mean \meas{458.68} with no trend, \code{vram\_peak\_gb} \meas{10.843} flat to
+three decimals, loss 0.110--0.125, pre-clip grad norm 0.49--0.63, MFU 0.559--0.569, \meas{77}\,°C
+against a throttle near 83--88. A card that is nominal on every column this project measures can be
+20\,ms from falling off the bus, and \cref{sec:arch-throughput}'s flat sustain curves are evidence
+that the \emph{step} does not decay, not evidence that a multi-day run will complete.
+
+\textbf{The checkpoint cadence is the only thing that bounded the loss, and nothing bounded the wall
+time.} Checkpoints every \num{2638} steps ($\sim$20 min) meant the fault cost \meas{1497} steps
+$=$ \meas{11.4} minutes of work out of 32.58\,h. \code{node1} then sat with a dead GPU for
+\meas{3\,h\,48\,m}, and idle again after the reboot until a human looked --- 20$\times$ the work
+loss, and it would have been the same 3\,h\,48\,m had the fault struck at epoch~3. That is a
+systemd-shaped hole rather than a Python-shaped one: \code{daemon.py}'s intruder handling is about
+\emph{sharing} the card and Xid~154 is about \emph{losing} it.
+
+\textbf{The fault is probably not the GPU, which changes what the exposure is.} The card measures
+undamaged (\meas{159.5}\,TFLOPS on a 63\,s bf16 GEMM after the reboot; the arm resumed at MFU
+\meas{0.5697} against a pre-fault \meas{0.5694}) --- but the reboot itself then \emph{failed} at
+Q-Code \textbf{52}, AMI's \emph{``memory initialization error''}, and cleared only after cutting the
+PSU switch, which a warm reboot's rails cannot explain. That is the second memory-detection failure
+in five days on a box with nothing to blame: BIOS 2107, microcode \code{0x133}, RAPL at Intel's
+253/253/380\,W defaults, DRAM at its \textbf{JEDEC} 5600\,MT/s @ 1.1\,V rather than XMP. Ranked
+causes are PSU first (one story covers the Xid, the memory-init failure and the AC cut), then
+i9-14900K Vmin-shift degradation (the exact affected part; POST memory-training failure is a
+documented late symptom, and the CPU hosts the PEG root port the card hangs off), then DIMM contact.
+The memory is \textbf{non-ECC}, so a marginal period corrupts \emph{silently}. One fault in one
+4.3-day uptime is $n = 1$ --- an existence proof that the multi-day regime has a failure mode, not a
+rate. Full record: \code{references/gpu/notes/sustained.md} \S5, open questions at
+\code{references/gpu/OPEN.md} G-11.
+
+\begin{wrbox}{The consequence for R4, stated as the plan states it --- and what happened instead}
+The pair needs \textbf{75.6\,h} from a machine that failed at 33 and cannot detect a memory error.
+Resuming the diffusion arm's remainder was one risk and committing the matched-AR arm's
+$\sim$1.4 days is another; only the second needs the diagnosis first. Cheapest discriminators in
+order: overnight Memtest86+; DRAM down a notch to 5200/4800; the 12VHPWR and PSU cabling, then the
+PSU. \emph{An unattended-restart mechanism built before that answer makes things worse}, because it
+would relaunch into a marginal box and the corruption would be silent.
+\smallskip
+
+\noindent\textbf{The AR arm started 21 minutes after the diffusion arm finished, with none of that
+taken} (\cref{sec:conv-what}). Recorded rather than argued --- the decision is the maintainer's, and
+the point of writing a clause down \emph{before} a run is to leave the residual legible afterwards.
+What it costs if the box is in fact marginal is not a crash: a crash is the \emph{good} outcome and
+the checkpoint cadence already bounds it to minutes. It is a silently corrupted arm on the
+\emph{baseline} side of a kill gate, which is the one failure this project has no instrument for.
+\end{wrbox}
+
+\paragraph{A defect the incident exposed, and it is the dangerous one.}
+\code{resolve\_device} (\code{scmd/train/run.py:495}) ends
+\code{return "cuda" if torch.cuda.is\_available() else "cpu"} --- a \emph{silent} fallback. With the
+card gone, a relaunch of the matched-AR arm resolved to \code{cpu}, and the only thing that stopped
+it from training \textbf{R4's baseline on CPU and reporting it as the baseline} was the unrelated
+\code{perf.flex\_cross\_attention} guard at \code{run.py:1134}, which refuses a non-CUDA device for a
+\emph{performance} reason. With that flag off the arm runs --- slowly, and produces a garbage
+comparison nothing downstream would flag. R4 is the gate that kills the project, so a baseline that
+quietly trained on the wrong device is the worst available failure mode. A real device precondition
+belongs \emph{before} the fallback, not downstream of a perf flag; \code{check\_host\_allows} sits
+one function below and already exempts CPU runs deliberately, so the shape is a
+\code{require\_cuda}-style spec key rather than a new mechanism (\hyperref[find:f17]{F-17}).
+
+\subsection{Sampling accuracy: the geometry decides it before the sampler does}\label{sec:conv-pad}
+
+An eyeball reading of the pilot checkpoint --- ``the answers are largely correct but drowned in
+approximated elaboration, and the model cannot find the end of sequence'' --- turns out to have one
+mechanism behind both halves, and it is a property of the \emph{corpus in the decoder's shape}
+rather than of the weights. Measured over \code{corpus\_v2} (\code{tools/measure/demask\_probe.py}):
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+proof block, $64 \times L_y = \num{24576}$ positions & count & share \\
+\midrule
+\code{<pad>} & \meas{\num{24240}} & \meas{98.63\%} \\
+\code{<eos>} anywhere in the corpus & \meas{0} & --- \\[2pt]
+masked/scored positions & \meas{\num{11505}} & \\
+\quad of which gold is \code{<pad>} & \meas{\num{11364}} & \meas{98.77\%} \\
+\quad pointer rate among \emph{non-pad} gold & & \meas{8.51\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{There is no end-of-sequence token to find.} \code{EOS\_ID} is in
+\code{schemas.SPECIAL\_TOKENS} and occurs \meas{zero} times in the corpus; a gold proof is
+$[\text{content} \dots, \texttt{<pad>}, \texttt{<pad>}, \dots]$ and \code{proof\_mask} is the only
+record of where it stopped. So \meas{98.77\%} of the diffusion objective's signal is ``this position
+is \code{<pad>}'', the median gold proof is \meas{11} tokens in a 384-position block, and the tail is
+resolved by the sampler's \code{forced} fallback rather than by anything ranked. This also reframes
+R9: \code{ptr\_frac\_gold} $\approx 0.0062$ is a rate over positions that are 98.8\% pad, while among
+\emph{content} positions the gold pointer rate is \meas{8.51\%} --- 82$\times$ higher. \Cref{tab:s16}'s
+$0.771\times$ is a ratio of two pad-dominated marginals and is weaker evidence than it looks.
+
+This is \hyperref[find:f13]{F-13} arriving as a measurement on SCMD's own artifacts rather than as a
+transfer from \textcite{kim2025rainbowpadding}, and it sharpens the finding: the paper predicted a
+padding collapse and the corpus supplies the reason the prediction binds so hard here.
+
+\subsection{The sampler defect, measured as a trichotomy}\label{sec:conv-sampler}
+
+R10's mitigation --- exclude \code{<pad>} from confidence ranking --- was implemented against the
+\emph{sampled} token where \code{scmd/model/sample.py}'s own module docstring specifies the
+\emph{argmax}. At $\text{temperature} = 0$ the two tensors are identical, which is the only regime
+the entire suite exercised (\code{SamplerConfig} defaults to 0.0 and \gategate{S10}'s overfit gate
+runs there); above zero they diverge, and \S9 draws every candidate at 0.7 because
+\code{EvalProtocol.\_\_post\_init\_\_} refuses $n > 1$ at temperature 0 (\gapid{GAP-M3-004}).
+
+The mechanism is measured on the real checkpoint: the argmax is \code{<pad>} at \meas{1.0000} of
+masked tail positions with p50 $P(\texttt{pad}) = \meas{0.9994}$, so a tail position becomes rankable
+exactly on the $\sim$1.5e-3 of draws that leak --- and because every \emph{non}-leaking tail position
+is held at $-\infty$, those leaks are the only rankable positions left and win the slots. Over
+$\sim$\num{12000} draws that is \derived{18.2} expected leaks (predicted 18.2--22.9,
+observed \meas{20.9}), each permanent because the process is absorbing, each dragging $\sim$15
+further tokens the model then genuinely wants given the corrupted context.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Three sampler rules on the pilot checkpoint, $T = 0.7$, 16 targets, gold length
+\meas{10.6} (\code{tools/measure/demask\_recall\_probe.py}; every variant a \emph{subclass}, because
+\code{sample.py} is on R4's critical path).}\label{tab:sampler}
+\begin{tabularx}{\textwidth}{@{}lccX@{}}
+\toprule
+rule & pred.\ tokens & \code{against\_argmax} & reading \\
+\midrule
+keyed on the draw (as shipped) & \meas{326.3} & \meas{167.2} & 31$\times$ over gold; 96.6\% of emitted tokens not gold content \\
+exclusion off & \meas{7.2} & --- & 0.68$\times$ --- \emph{truncates}; R10 is load-bearing \\
+keyed on the argmax & \meas{19.2} & \meas{0} & the rule as the docstring always stated it \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item The middle row (\code{exclude\_pad\_from\_ranking = False}) is a control and not a candidate:
+  it reopens the truncation cascade, because the argmax is \code{<pad>} at \meas{57.3\%} of
+  \emph{content} positions too.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Keying on the argmax landed. Precision moves \meas{0.0337 $\to$ 0.2428} (7.2$\times$), F1
+\meas{0.062 $\to$ 0.241}, exactly-correct proofs \meas{3/64 $\to$ 5/64} on 64 targets with realistic
+gold length. The cost is stated rather than buried: \emph{content} accuracy falls
+\meas{0.1569 $\to$ 0.1249}, because keying on the argmax also excludes the 57.3\% of content
+positions whose argmax is wrongly \code{<pad>} --- which traces straight back to the 98.77\% pad
+share of the training signal and is a separate P4 decision (rainbow padding, or a loss reweighting),
+not a reason to keep the defect.
+
+\paragraph{The matching AR rule, and why it is an R4 finding rather than a sampler one.}
+\code{ArSampler} is built \code{eos\_id=None} over a corpus with no EOS, so \code{done} never fires
+and it samples all 384 positions --- but it was \meas{32$\times$} \emph{less} exposed to the identical
+per-position leak (\meas{373} draws against $\sim$\num{12000}, because 32 denoising steps give every
+position 32 chances to leak where a left-to-right pass gives it one). Less exposed is not symmetric,
+and the asymmetry ran in R4's headline \emph{against the arm that has to win}.
+\code{ArSampler.honour\_pad\_argmax} now commits \code{<pad>} wherever the model's own argmax is
+\code{<pad>}, giving the baseline the same invariant (\code{against\_argmax} $= 0$ on both arms). It
+is bitwise inert at $T = 0$, so \gategate{S10}'s overfit gate, every trajectory test and
+\gategate{S11}'s bitwise resume are unchanged and no committed figure moves. This is the general
+shape of the hazard \cref{sec:gaps-r4} is about: a defect that is \emph{symmetric in the code} can be
+asymmetric in the comparison, and only reading it on both arms finds that out.
+
+\subsection{An exact instrument, where an estimator was expected}\label{sec:conv-goldpath}
+
+The natural way to ask ``how likely is this decoder to produce the gold proof at temperature $T$''
+is a sum over reachable mask states, importance-sampled. Reading the sampler collapses it.
+\code{pad\_pred} keys on the argmax and \code{\_topk\_mask} ends \code{\& torch.isfinite(scores)},
+so the set of positions \emph{eligible} to be committed at a step is
+$\texttt{masked} \wedge \neg\texttt{pad\_pred}$ --- a function of the state alone, with no dependence
+on the temperature or on any draw. Where that set fits inside the quota, the gold-consistent
+trajectory is \emph{unique} and
+\begin{equation}
+\log P(G; T) \;=\; \textstyle\sum_{i \,\in\, \text{taken}} \log \mathrm{softmax}(L_i / T)[\,G_i\,]
+\end{equation}
+is exact rather than a bound. Because the eligible set does not move with $T$, \emph{one} sweep of at
+most $\text{steps} + 1$ decodes gives the whole temperature curve --- and pass@$k$ at every $k$
+follows as $1 - (1-p)^k$ without drawing $k$ samples.
+
+Exactness is two conditions and not one, and both are counted per step rather than assumed:
+\emph{determined} (the take-set is forced) and \emph{gold-invariant} (a fallback row whose every
+masked position has $\text{argmax} = \text{gold}$, so every ordering commits gold). Scoring the
+second as approximate would report a run as inexact on the $\sim$300 positions where the sampler is
+in fact deterministic. \code{\_quota} and \code{\_topk\_mask} are \emph{called}, never
+reimplemented: \code{argsort}'s tie-break is unspecified and fp32 confidence saturates at 1.0, so a
+second implementation of the selection would be biased in a way no test would catch. Shakedown over
+four real targets: \meas{113/128} steps exact, with all 13 inexact steps inside the one structurally
+unreachable target --- blocked at position 31 of a 36-token proof by an argmax of \code{<pad>}, which
+is \cref{sec:conv-pad}'s mechanism seen from the decoder side.
+
+\subsection{The harness ceiling every pass@1 in this project sits under}\label{sec:conv-ceiling}
+
+\gategate{S16}'s \code{pass1\_nonzero} $= \meas{0.1075}$ (86 of 800 sampled proofs over 200
+\code{file}-split targets at $n = 4$) is the first end-to-end evidence that the pipeline produces
+verifiable Lean. It has two disclosed qualifications, and both are load-bearing for how
+\cref{sec:eval} should be read.
+
+\textbf{A gold control was pre-registered beside it, because a measured zero is not interpretable.}
+Substituting the gold proof block for the sampler makes 1.0 the only correct answer; it reads
+\meas{366/400 $=$ 0.915}. The path there is itself the lesson: 0/42 before a
+\code{value\_sep: None} repair (a key present with value \code{None} defeats every
+\code{.get(key, default)} beneath it), then 354/400 once \code{value\_sep} was recovered from the
+source for the \meas{3.35\%} of declarations whose separator is not \code{ := }, then 366/400. The
+ceiling is \emph{disclosed} beside the figure rather than divided out, because a corrected rate would
+be an estimate presented as a measurement.
+
+\textbf{Thirteen of the 17 residual failures are the corpus, not the harness}, and they are
+\cref{sec:corpus-gold}'s two gaps arriving at the eval: 10 cite a name outside \textsc{base} and 3
+more do so while Lean is happy (\code{correct\_but\_inadmissible}); 10 of the 17 are zero-gold-slot
+rows. Stratified, the ceiling itself differs --- \meas{0.8413} on zero-gold rows against
+\meas{0.9489} on has-gold rows, a 10.8-point gap --- which is why \gategate{S17} pre-registers
+stratified reporting (\cref{sec:eval-gate}) rather than an aggregate: comparing a model number
+against a \emph{moving} ceiling is how a real effect gets averaged away. Separately measured, and the
+lead for the remaining name classes: only \meas{99/200} gold blocks render back to mathlib's own
+proof source exactly, with \meas{85 of the 101} differences pure name \emph{qualification} --- which
+is by design, since the eval decodes pointers to real names in order to verify in real Lean.
+
+\subsection{What these instruments still cannot answer}\label{sec:conv-owed}
+
+One hole is worth naming precisely because it is cheap and expires. \textbf{The pass@1 payload keeps
+no per-target verified counts}, only the aggregate --- so pass@2, pass@3 and pass@4 are
+\emph{unrecoverable} from a completed probe even though the draws were taken and verified. That is a
+one-line change to what the payload records, and it should land \emph{before} \gategate{S17}'s full
+campaign at $n = 64$: the estimator of \cref{sec:eval} is defined for every $k \le n$, and a campaign
+that keeps only $k = 1$ publishes one point of a curve it has already paid to compute
+(\hyperref[find:f18]{F-18}). Two further absences are recorded rather than fixed here: pointer
+precision/recall (\cref{sec:conv-r9}), which must not be added mid-campaign; and a repair-yield curve
+across rounds, whose preservation-bias probe ships but which no run has yet exercised
+(\cref{sec:objective-repair}).
+
+\begin{litverdict}{convergence and sampling (\cref{sec:gaps-objective}, \cnum{C-14}, \cnum{C-18})}
+\textbf{Confirms:} pre-clip gradient logging is R8's detector by construction and is what makes
+\cref{tab:r8} readable at all \parencite{takase2025spike}; the padding pathology is the one
+\textcite{kim2025rainbowpadding} predicted in writing before it was measured here, including the
+finding that R10's specified mitigation overshoots (\cnum{C-14}); confidence decoding remains
+exonerated on dependency ordering, which is the axis the pad defect does \emph{not} touch
+\parencite{kim2026confidenceshortcut}. \textbf{Challenges:} a decoder that emits 96.6\% non-gold
+tokens at $T = 0.7$ and 0.68$\times$ gold length with the exclusion off is a length-control problem
+before it is a capability problem, and temperature 0.7 --- a pre-registered protocol constant --- has
+\textbf{never been swept} in either direction \parencite{olausson2026twotemperatures}; entropy-bounded
+early stopping is an unclaimed 5$\times$ NFE lever on a section that now knows its own tail is
+deterministic \parencite{benhamu2025ebsampler}; and nothing in \cref{tab:s16} is a seed --- every row
+here is one run of one procedure \parencite{sellam2022multiberts,jia2025stablemdm}.
+\end{litverdict}

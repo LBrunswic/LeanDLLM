@@ -1,10 +1,14 @@
 \section{Gap analysis: what the literature changes, and what it confirms}\label{sec:gaps}
 
 This section answers the two questions directly: \emph{are we missing something}, and \emph{can
-the design be improved}. Findings are numbered F-1\dots F-15, ordered by decision surface and,
+the design be improved}. Findings are numbered F-1\dots F-19, ordered by decision surface and,
 within each surface, by stakes. Each ends with a concrete proposal, its cost, and the artifact it
 touches; \cref{sec:recs} collects them in one table. Contradictory evidence is never silently
 resolved --- every tension carries its ledger number (Appendix~\ref{app:contradictions}).
+F-1\dots F-15 come from the literature pass; \textbf{F-16\dots F-19 are new in this revision and
+come from runs} --- they are the findings the 20-epoch smoke and the pilot's diffusion arm produced
+that no reading of the library would have supplied. Each of the four sits in the surface it belongs
+to rather than in a block at the end, so the numbering is deliberately not document order.
 
 \subsection{What the literature confirms}\label{sec:gaps-confirms}
 
@@ -114,8 +118,10 @@ not two procedures.
 \textbf{Proposal} (amendment to un-run S17): add \code{mde\_pp\_max} --- computed from the
 measured agreement rate, asserted $\le$ \code{pass1\_gap\_pp\_min} --- so an underpowered
 configuration fails loudly; add \code{n\_seeds\_min} $= 2$ per arm (cost is real: one extra
-sequential pilot pair \superseded{$\approx$ 4.8 days}{$\approx$ \textbf{3.15 days} under the
-adopted stack} --- schedule it, or pre-register single-seed as a disclosed limitation); cluster
+sequential pilot pair \superseded{$\approx$ 4.8 days}{\superseded{3.15 days}{$\approx$
+\textbf{2.75 days}}} --- 4.8 was the unoptimised figure, 3.15 the adopted stack's, and 2.75 is the
+same stack over the smaller post-hold-out epoch; schedule it, or pre-register single-seed as a
+disclosed limitation); cluster
 standard errors by mathlib file (same-file theorems are not independent draws); resample $K$ draws
 per target at eval (nearly free, same REPL environment). The store's \code{inconclusive} verdict
 already exists --- \code{mde\_pp\_max} gives it teeth.
@@ -144,6 +150,30 @@ against $C_{\mathrm{crit}}$ (\cref{sec:gaps-data}).
 \textbf{Proposal} (new pre-registered line): every checkpoint-selection or early-stop rule in
 S16/S17 names verified pass@1 on a held-out dev slice as its criterion; NELBO curves are logged
 (they are R8's detector) but may not decide anything. One sentence in the gate; zero cost.
+
+\phantomsection\label{find:f16}
+\paragraph{F-16 --- The gate's own ceiling is depressed by a rule mismatch inside the harness, and
+the cheapest third of it is free to fix.}
+\emph{New in this revision; measured, not inferred.} Two corpus properties bound every pass@1 this
+project can report (\cref{sec:corpus-gold}). \meas{31.50\%} of \code{corpus\_v2} carries zero gold
+slots, so a third of the eval draw does not pose C1's question at all; and \meas{6.60\%} of gold
+proofs cite a premise their own \textsc{base} does not contain, of which \meas{17.18\%} falls in the
+zero-gold stratum against \meas{1.83\%} in the has-gold one. Both effects are \emph{symmetric across
+the R4 arms}, so neither biases the comparison --- what they do is compress the signal the gate is
+trying to resolve, which matters precisely because \hyperref[find:f3]{F-3} has already established
+that the gate's minimum detectable effect (\derived{3.42}--\derived{4.83}\,pp) sits above its own
+2\,pp floor. Compressing a signal that is already near the resolution limit is how a real effect
+becomes \code{inconclusive}. Of the three separable mechanisms, one is not a corpus fact at all:
+\meas{27.6\%} of the missing citations are \emph{not theorems} (\code{Set}, \code{IsIso},
+\code{asIso}), and they are missing because S3's dependency extraction applies
+\code{NameUniverse.theorems} and stage-1 admissibility does not --- the extractor and the verifier
+disagreeing. \textbf{Proposal} (repair before \gategate{S17}'s pass@1 is read, not a
+pre-registration change): align stage-1 admissibility's premise filter with S3's. It lifts the
+ceiling on both arms equally, changes no corpus byte and no \code{corpus\_id}, and is a rule
+alignment rather than a re-extraction. Do \emph{not} attempt the second mechanism (the category
+axioms, R7's \code{usedConstants} re-extraction) before R4: it changes \code{corpus\_id} and voids
+every figure measured against \code{corpus\_v2}. The stratified reporting \gategate{S17} already
+pre-registers is the complementary half and is orthogonal to this one.
 
 \subsection{Optimizer internal consistency}\label{sec:gaps-optim}
 
@@ -174,7 +204,7 @@ but single-rule.
 EMA decay scales exponentially with batch \parencite{busbridge2023scaleema}: $\rho = 0.999$
 quoted at batch 1024 corresponds to $0.999937$ at batch 64 ($\sim$16k-step horizon); SCMD's
 0.999 is a $\sim$1{,}000-step horizon. SCMD resamples distractors and names every epoch, so its
-training distribution has period 2{,}848--3{,}014 steps --- \emph{longer than the EMA horizon},
+training distribution has period \num{2638} steps per epoch --- \emph{longer than the EMA horizon},
 which therefore tracks whatever slot mixture the current epoch presents instead of averaging
 across the cycle. The horizon is also inside the 2{,}000-step warmup, so the EMA is
 initialisation-dominated when LR peaks. Countervailing: 0.999 sits inside the optimal
@@ -307,7 +337,7 @@ row named in \gategate{S9}'s own \code{do\_not\_proceed\_if}.
 them (better: read them from the run configs), name the perf configuration in the four measured
 source strings, and add \code{model.main\_perm\_rel\_err\_fp32\_adopted} and
 \code{train.resume\_bitwise\_adopted} \emph{beside} the existing rows rather than replacing them. If
-either moves, that is a finding P5 needs before a 4.52-day run, not after
+either moves, that is a finding P5 needs before a \derived{3.96}-day run, not after
 (\wrfind{WR-63}/\wrfind{WR-64}/\wrfind{WR-65}). The LSA-2 arm stays available and unclaimed.
 
 \phantomsection\label{find:f11}
@@ -345,6 +375,39 @@ priority tier: FiD's train-at-$K{=}16$/finetune-at-$K{=}64$ curriculum is a meas
 training-compute saving \parencite{izacard2021fid} if F-3's seed budget makes wall-clock binding
 --- the finetune leg is non-optional.
 
+\phantomsection\label{find:f19}
+\paragraph{F-19 --- The architecture is generation 1 of a series, and the series needs an entry
+criterion rather than a ranking.}
+\emph{New in this revision.} \Cref{sec:arch-generations} lays out the generation-2 surface the
+library actually measures at $\le$250\,M --- shape at iso-parameters, weight reuse, sublayer
+substitution, attention topology --- and this finding is what follows from it as a
+\emph{procedure}. Three constraints make ``adopt the best one'' inadmissible as stated.
+(i)~The null is strong and matched: 0.026 nats over $6 \to 24$ layers, non-monotone, at five seeds
+under masked denoising \parencite{narang2021modifications,zhao2026stilltransfer} --- so an
+instrument that cannot resolve $\sim$0.03 nats cannot rank these candidates, and most of them differ
+by less than that. (ii)~Nothing here may be selected on NELBO
+(\hyperref[find:f4]{F-4}; \cite{tay2022scale}), which removes the cheapest possible ranking
+signal and is not negotiable. (iii)~No generation-2 change may land \emph{between} R4's two arms:
+the gate's validity is one configuration field, and a shape change adopted mid-pair converts a kill
+gate into an uninterpretable three-way difference. The one family this report would rank first is
+weight reuse, for a reason specific to SCMD rather than borrowed: depth's usual defence is
+sequential computation, an iterative-refinement decoder already buys it across 32--64 steps, and
+\textcite{kasai2021deepshallow} measures the substitution and finds the \emph{sign flips} between
+autoregressive and parallel decoding --- which is exactly the axis R4's two arms differ on, so the
+depth question does not transfer between them. \textcite{carballo2026recursivemdm} and
+\textcite{lee2026loopmdm} are the only library sources that ask it inside a masked diffusion model,
+at 10.6\,M and at \code{pilot-40M}'s own $d{=}512$/8-head geometry.
+\textbf{Proposal} (new pre-registered measurement programme, after \gategate{S17} reads): a
+structure benchmark whose rows are \emph{report-only by construction} --- \code{status} is computed
+and a benchmark can never satisfy a \code{required\_measurement} --- built on
+\code{scmd.model.sample.overfit\_batch}, which is already \gategate{S10}'s gate, runs on CPU in
+under 400 steps, and whose docstring records the lesson a fresh probe would re-learn (the full
+budget is always spent, because stopping at the crossing measures the stopping rule). Measure the
+\code{torch.compile} warm-up \emph{first}: a micro-step is \meas{115.806}\,ms so 300 of them is
+\derived{34.7}\,s, and the binding cost of a structure sweep is warm-up paid once per distinct
+graph, not steps. Choosing an architecture after seeing which one wins is fine; choosing a
+\emph{threshold} that way is \wrfind{WR-20}'s move.
+
 \subsection{Objective, sampler, padding}\label{sec:gaps-objective}
 
 \phantomsection\label{find:f13}
@@ -366,6 +429,25 @@ tactic spans already require. \textbf{Proposal} (P4 corpus/tokenizer rebuild, pr
 adopt cyclic padding in the span-bearing rebuild; amend R10's action text; add the
 generated-length distribution to the smoke-tier report (F-8's fourth instrument) so the
 pathology is visible either way.
+
+\emph{Measured on SCMD's own artifacts, 2026-08-05, and it is worse than the transfer suggested}
+(\cref{sec:conv-pad,sec:conv-sampler}). The mechanism clause this finding asserted --- ``99.3\% of
+proofs shorter than $L_y$'' --- understates it: \meas{98.63\%} of proof-block positions are
+\code{<pad>}, \meas{98.77\%} of \emph{scored} positions have gold \code{<pad>}, the median gold
+proof is \meas{11} tokens in a 384-position block, and \code{<eos>} occurs \meas{zero} times in the
+corpus, so there is no termination signal to learn in the first place. A second defect was found
+sitting on top of that geometry (\gapid{GAP-M3-004}): R10's exclusion keyed off the \emph{sampled}
+token where the sampler's own docstring specifies the \emph{argmax}, invisible at $T = 0$ --- the
+only regime the suite exercised --- and worth \meas{326.3} predicted tokens against a gold
+\meas{10.6} at the $T = 0.7$ that \S9 actually draws at. \emph{Half of this finding has therefore
+landed}: keying on the argmax took precision \meas{0.0337 $\to$ 0.2428} and was mirrored onto the AR
+baseline, which was \meas{32$\times$} less exposed to the same leak and so had been quietly ahead in
+R4's headline. What has \emph{not} landed is this finding's own proposal --- cyclic padding still
+waits on the rebuild --- and the measurement strengthens the case rather than dissolving it: the
+argmax fix costs \meas{0.1569 $\to$ 0.1249} of content accuracy precisely because 57.3\% of
+\emph{content} positions have an argmax of \code{<pad>}, which is the 98.77\% training-signal share
+showing through. That is a P4 decision between rainbow padding and a loss reweighting, not a reason
+to keep either defect.
 
 \phantomsection\label{find:f14}
 \paragraph{F-14 --- Clean conditioning forfeits two capabilities that cost one training-time
@@ -400,6 +482,63 @@ sampler \parencite{jia2025stablemdm}, and MDLM itself --- the parameterisation S
 uses per-batch low-discrepancy stratification \parencite{kingma2021vdm,sahoo2024mdlm}; adopting
 it is spec-faithfulness, not a change, and is orthogonal to declining StraTS-with-EMA
 (\cnum{C-12}). All three are P4/P5-entry lines; none touches committed evidence.
+
+\subsection{Run integrity and what a finished run keeps}\label{sec:gaps-runs}
+
+Two findings that no reading of the literature produces, because both are properties of this
+repository executing on this machine.
+
+\phantomsection\label{find:f17}
+\paragraph{F-17 --- A device precondition sits downstream of a performance flag, and R4's baseline
+is what that endangers.}
+\emph{New in this revision.} \code{resolve\_device} (\code{scmd/train/run.py:495}) ends
+\code{return "cuda" if torch.cuda.is\_available() else "cpu"} --- a \emph{silent} fallback --- and
+the fault of \cref{sec:conv-fault} exercised it: with the card gone, a relaunch of the matched-AR
+arm resolved to \code{cpu}. The only thing that stopped it from training R4's baseline on CPU and
+reporting it as the baseline was the unrelated \code{perf.flex\_cross\_attention} guard at
+\code{run.py:1134}, which refuses a non-CUDA device for a \emph{performance} reason; with that flag
+off the arm runs, slowly, and produces a comparison nothing downstream would flag. Note what class
+of error this is. The project's entire discipline --- computed \code{status}, attested tiers,
+host-checked commit trailers --- is built to make \emph{unearned} evidence impossible, and this path
+produces evidence that is fully attested, fully reproducible, and about the wrong machine.
+Surrounding it is the durability question the same incident opened: the checkpoint cadence bounded
+the \emph{work} lost to \meas{11.4} minutes while nothing bounded the \meas{3\,h\,48\,m} of wall
+time, and no restart rule is implementable from the run's own rows because
+\emph{there was no precursor} --- \code{step\_ms} mean \meas{458.68} with no trend, VRAM flat to
+three decimals, MFU 0.559--0.569 to the last step. A GEMM smoke test is implementable (63\,s,
+\meas{159.5}\,TFLOPS is the reference); a health read off the training series is not.
+\textbf{Proposal} (small, and independent of everything else in this section): a
+\code{require\_cuda}-style spec key evaluated \emph{before} the fallback ---
+\code{check\_host\_allows} sits one function below and already exempts CPU runs deliberately, so
+this is a new key rather than a new mechanism. \emph{The window this was written for has closed}:
+the AR arm started 2026-08-07T12:37Z without it, so the proposal now covers every \emph{resume} of
+that arm and the pair after it, which is the same exposure one fault later. The unattended-restart
+half is deliberately \emph{not} proposed yet:
+the box has failed memory detection twice in five days on non-ECC DIMMs, and a supervisor that
+relaunches into a marginal machine converts a loud failure into a silent one
+(\code{references/gpu/OPEN.md} G-11).
+
+\phantomsection\label{find:f18}
+\paragraph{F-18 --- The pass@1 payload discards the counts that make pass@$k$ computable, and the
+loss is permanent per campaign.}
+\emph{New in this revision.} \Cref{sec:eval} adopts Codex's estimator, validated the strong way at
+S14 (\meas{1.0} agreement with exhaustive enumeration over all 638 triples with $n \le 12$), and
+\gategate{S17} draws $n = 64$ per theorem. The estimator needs $(n, c)$ \emph{per target}; the
+payload records the aggregate. So a completed campaign yields pass@1 and nothing else --- pass@2,
+pass@4, pass@8 are unrecoverable although every draw was taken \emph{and verified}, which is where
+the cost sits (verification is the expensive half at \meas{31.055}/s). This is not a
+pre-registration question and touches no threshold: the gate reads pass@1 either way. It is a
+recording question with an expiry, because re-deriving the curve later costs the campaign again.
+Two adjacent instruments are in the same class and are named here so the same commit can consider
+them: pointer precision/recall, which is a counting change over tensors
+\code{MdlmObjective.terms} already gathers but which \emph{must not} be added mid-campaign because it
+changes the training step (\cref{sec:conv-r9}); and the repair-yield curve across rounds, whose
+preservation-bias probe ships but which no run has exercised.
+\textbf{Proposal} (before \gategate{S17}'s full campaign): record per-target $(n, c)$ in the pass@1
+payload and emit pass@$k$ for $k \in \{1, 2, 4, 8, 16, 32\}$ as report-only rows beside the gated
+pass@1. Note that \cref{sec:conv-goldpath}'s exact gold-path instrument computes the same curve
+analytically for the \emph{gold} trajectory and is not a substitute --- it scores one designated
+proof, where pass@$k$ scores whatever the model produced.
 
 \subsection{Data and compute bookkeeping}\label{sec:gaps-data}
 

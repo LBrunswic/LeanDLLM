@@ -658,7 +658,7 @@ inter_repeat_spread_max = 0.03
 
 ## Appendix — ready-to-paste §7.4 finding
 
-To insert in `doc/techreport/sections/07-gaps.tex` immediately after F-9.
+To insert in `doc/techreport/sections/08-gaps.tex` immediately after F-9.
 
 ```latex
 \textbf{F-9b --- Half the step time is unexplained by either roofline, the attention is running on

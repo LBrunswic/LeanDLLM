@@ -66,7 +66,9 @@ S11, S12 (training) & M5 train & green & \\
 S13 (dashboard) & M6 report & green & \\
 S14 (pass@k) & M7 eval & green & estimator exact on all 638 checked triples \\
 S15 (R4 harness) & M7 eval & green & \code{gold\_oracle\_pass1} 1.0; \code{verify\_per\_s} 31.055\tnote{b} \\
-S16--S18 (runs, gate) & runs/gate & --- & not started; \emph{clear} to start \\
+S16 (20-epoch smoke) & runs & \textcolor{red}{RED} & \code{grad\_norm\_settled} 189.499 vs 5.0 --- a \emph{peak} ratio on a clause that says \emph{sustained}, which reads 3.554 (\gapid{GAP-RUNS-007})\tnote{c} \\
+S17 (R4 gate) & gate & --- & \textbf{in flight}: the diffusion arm completed 100 epochs 2026-08-07T12:16Z; the matched AR arm started 12:37Z and is running\tnote{d} \\
+S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
@@ -77,6 +79,14 @@ S16--S18 (runs, gate) & runs/gate & --- & not started; \emph{clear} to start \\
   regenerated fixture. \code{verify\_per\_s} is measured at \textbf{8} REPL workers, not 16: a
   verification worker \emph{retains} every header environment it elaborates, so 16 of them OOM
   \code{node1}, and 8 is also twice as fast.
+\item[c] Four of five pre-registered rows pass and the stage's own \code{do\_not\_proceed\_if} ---
+  which names the \emph{sustained} quantity --- does not fire. The gated row was left exactly as
+  pinned rather than re-instrumented after watching it fail; \cref{sec:conv-smoke}.
+\item[d] No S17 report is emitted, so every gate figure in \cref{tab:r4} remains \pendat{S17}. Five
+  gap entries opened at S16 route into it: \gapid{GAP-RUNS-004} (landed), \gapid{GAP-RUNS-005},
+  \gapid{GAP-RUNS-006}, \gapid{GAP-RUNS-007}, \gapid{GAP-RUNS-008}. Two findings about the gate's
+  own machinery are live while it runs: \wrfind{WR-71} (\cref{sec:training-guarantees}) and
+  \wrfind{WR-78} (the two arms launched from different commits, verified harmless on this pair).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -94,13 +104,24 @@ order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} 
 \code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
 --- never the prose, including the prose of this report.
 
-\emph{What this revision re-derived.} The 2026-08-04 revision is a targeted re-pin, not a fresh
-audit. Re-derived against \gategate{S9}, \gategate{S16}, \gategate{S18} and
-\code{reports/S9-M3-model.json}: every throughput, peak-VRAM, epochs/day and calendar figure, the
-status table, and the findings whose proposals the repository has since acted on (F-3, F-10). Every
-other figure is carried forward from the 2026-08-03 revision \emph{unchecked} --- it was true at
-commit \code{d273b3d} and has not been re-verified here. Where this report and the authorities above
-disagree, they win.
+\emph{What this revision re-derived.} The 2026-08-07 revision is the first written against
+\emph{runs}. Two surfaces are new --- \cref{sec:conv} (convergence and sampling accuracy) and
+\cref{sec:arch-generations} (the architecture restated as generation~1 of a series) --- and both
+were asked for in \code{plan/TO-PLAN.md} \S1 rather than invented here. Re-derived against
+\code{reports/S16-runs-runs.json}, \code{reports/gaps/S16.json}, \code{reports/gaps/S17.json},
+\gategate{S16}/\gategate{S17}/\gategate{S18} and
+\code{references/gpu/notes/sustained.md}: the status table, the roadmap, every calendar figure that
+moved when the train-side hold-out shrank the epoch, the corpus rows S16's gold control surfaced
+(\cref{sec:corpus-gold}), and the findings the repository has since acted on (F-3, F-10, F-13's
+argmax half). Findings F-16--F-19 are new. Everything else is carried forward from the 2026-08-04
+revision \emph{unchecked} --- it was true at commit \code{631452d} and has not been re-verified
+here. Where this report and the authorities above disagree, they win.
+
+\emph{One boundary this revision draws explicitly.} \gategate{S17}'s diffusion arm completed on
+\code{node1} and no stage report has been emitted from it. This report therefore states that the arm
+\emph{ran} --- a checkable fact about project state --- and quotes \pendat{S17} for every figure it
+will carry. The committed evidence about that run is the incident record of \cref{sec:conv-fault},
+not its metrics.
 
 \begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
 The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,

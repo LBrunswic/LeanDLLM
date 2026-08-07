@@ -16,17 +16,17 @@ against the literature is Appendix~\ref{app:provenance}.
 \midrule
 optimizer & \multicolumn{2}{l}{AdamW (fused), $\beta = (0.9, 0.95)$, $\epsilon = 10^{-8}$, wd $= 0.1$} \\
 wd exemptions & \multicolumn{2}{l}{none on LayerNorm, bias, embeddings --- pinned as a disclosed deviation\tnote{a}} \\
-peak LR & $6 \times 10^{-4}$ & $3 \times 10^{-4}$ \\
+peak LR & $6 \times 10^{-4}$ spec / $\mathbf{3 \times 10^{-4}}$ shipped\tnote{e} & $3 \times 10^{-4}$ \\
 schedule & \multicolumn{2}{l}{cosine to $3 \times 10^{-5}$ floor; step-indexed closed form, no stateful scheduler} \\
 warmup & \multicolumn{2}{l}{2{,}000 optimizer steps, linear $(s{+}1)/2000$} \\
 grad clip & \multicolumn{2}{l}{1.0, on unscaled grads after accumulation; \emph{logged} norm is pre-clip} \\
-micro-batch $\times$ accum & $32 \times 2$ & $16 \times 4$ as configured\tnote{d} \\
+micro-batch $\times$ accum & $16 \times 4$ as shipped & $8 \times 8$ as shipped\tnote{d} \\
 effective batch & \multicolumn{2}{l}{64 examples} \\
 dropout & \multicolumn{2}{l}{0.0 encoder / 0.1 decoder} \\
 EMA & \multicolumn{2}{l}{0.999, updated once per optimizer step; \emph{evaluate the EMA weights}} \\
 precision & \multicolumn{2}{l}{bf16 autocast, fp32 master weights; EMA shadow in float64\tnote{b}} \\
 epochs & \multicolumn{2}{l}{100 (the C2 repetition budget)} \\
-steps/epoch & \multicolumn{2}{l}{\derived{2848} on the superseded 182{,}250-example basis; 3{,}014 against \code{corpus\_v2}\tnote{c}} \\
+steps/epoch & \multicolumn{2}{l}{\derived{2638} $= \lceil \num{168807}/64 \rceil$ over the train-side intersection; $\times 100 = \num{263800}$\tnote{c}} \\
 diffusion & \multicolumn{2}{l}{$t \sim U(0.001, 0.999)$, linear schedule, $1/t$ weight, $p_{\mathrm{tac}} = 0.5$} \\
 sampling & \multicolumn{2}{l}{32 steps (eval) / 64 (final), confidence-ordered; 4 repair rounds} \\
 \bottomrule
@@ -36,15 +36,21 @@ sampling & \multicolumn{2}{l}{32 steps (eval) / 64 (final), confidence-ordered; 
   rank (never name matching) and records it as a deviation from the paper.
 \item[b] A measured decision: the fp32-vs-fp64 shadow error table lives in \code{ema.py}, at a
   cost of 16 $\to$ 20 bytes/param.
-\item[c] \gapid{GAP-M5-001}: \code{gates.toml} still pins $2848/\num{284800}$ derived from the v1
-  parse count; the shipped corpus gives $\lceil \num{192836}/64 \rceil = 3014$ and \num{301400}
-  ($+5.83\%$ wall-clock). The ledger routes the re-pin to the commit that takes S11 --- the
-  constants sit side by side in \code{loop.py:160} and the decision is explicitly the
-  maintainer's.
+\item[c] Three values in sequence, and the last is the live one. \gapid{GAP-M5-001} recorded that
+  \code{gates.toml} pinned $2848/\num{284800}$ from the v1 parse count where the shipped shard gives
+  $\lceil \num{192836}/64 \rceil = 3014$; the S16 smoke ran at 3{,}014. The hold-out of
+  \cref{sec:training-holdout} then made the epoch \emph{smaller}, and 2{,}638 is what the R4 arms
+  run at.
 \item[d] The S9 re-measure at $L_p = 80$ found main-150M no longer fits at micro-batch 16 --- it
   was measured at 8 (\cref{tab:repin}), so reaching the 64-example effective batch needs
-  $8 \times 8$ there; the re-derivation is \gapid{GAP-M5-006} and the config deliberately
-  refuses to predict it.
+  $8 \times 8$ there, and \code{configs/main150m.toml} was corrected from a split that cannot run
+  (\wrfind{WR-61}). The pilot ships $16 \times 4$ rather than \S8.2's $32 \times 2$, which is
+  \gapid{GAP-M5-006}'s halving, measured free at a cost of 2.6\% per example.
+\item[e] \code{configs/pilot40m.toml} runs at \emph{half} \S8.2's specified pilot peak LR. Open
+  finding \wrfind{WR-60}: disclosed at the config site, deliberately unchanged, and now
+  corroborated by a run rather than by an argument --- the $6\mathrm{e}{-4}$ smoke arm is the one
+  with 19 of 547 buckets genuinely above the R8 baseline (\cref{sec:conv-smoke}). Corroborated is
+  weaker than chosen, and \S8.2 is still owed the line.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -73,11 +79,63 @@ is a measured gate rather than a convention (\gategate{S11}, \gategate{S12}, all
   only early detector --- and the logged gradient norm is gated to be \emph{pre-clip}, because a
   post-clip norm is capped at 1.0 by construction and would make R8's kill criterion
   undetectable.
-\item \textbf{The comparison is pre-registered in the store itself.} A \code{comparison} table
-  row carries the R4 decision rule with a \code{declared\_at} timestamp and a rule hash; the API
-  refuses to declare against a run that already finished and refuses to re-declare with a changed
-  rule; \code{inconclusive} is a first-class verdict beside \code{a\_wins}/\code{b\_wins}.
+\item \textbf{The comparison is pre-registered in the store itself} --- \emph{but the refusal that
+  enforces it cannot currently fire.} A \code{comparison} table row carries the R4 decision rule
+  with a \code{declared\_at} timestamp and a rule hash; the API refuses to declare against a run
+  that already finished and refuses to re-declare with a changed rule; \code{inconclusive} is a
+  first-class verdict beside \code{a\_wins}/\code{b\_wins}. The already-finished refusal conditions
+  on \code{run.finished\_at is not None}, and \code{finished\_at} is written only by a systemd
+  \code{ExecStopPost} unit that \textbf{does not exist on \code{node1}} --- so every run reads
+  \code{NULL} and the guard is inert; the running gate arm is additionally recorded
+  \code{is\_gate = 0}, so \code{--gate}'s own three refusals never applied to it either
+  (\wrfind{WR-71}, open). The rules for R4's pass@1 comparison \emph{are} in fact pre-registered ---
+  declared 10\,s before the run row existed --- so nothing about this pair is compromised. What is
+  absent is the mechanism that would make that true of the \emph{next} one without a human
+  checking a timestamp, which is the property this bullet claims.
 \end{itemize}
+
+\subsection{The hold-out the loop did not have}\label{sec:training-holdout}
+
+The clause \emph{above} that P5 could not state, because nothing tested it: until 2026-08-05 the
+training loop \textbf{held nothing out}. \code{scmd/data/splits.py} defined all three splits and
+\code{cmd\_build} wrote \code{splits.json} beside the shard --- but the shard is \emph{one},
+\code{corpus\_v2/manifest.json} reads \code{"split": "all"}, and \code{ShardSource.from\_host} built
+a dataset over the whole of it. The 20-epoch smoke therefore trained on the test side of
+\code{file}, \code{temporal} and \code{novel\_premises} alike. That is harmless for \gategate{S16},
+whose \code{pass1\_min} asks one bit about the pipeline and whose row says so in its own source
+string --- and \emph{fatal} for \gategate{S17} conditions 1 and 3, because R1 is
+\emph{``if withholding the true dependencies does not collapse performance, the model is reciting
+mathlib''} and a model trained on its own eval set is precisely the case R1 exists to detect
+(\gapid{GAP-RUNS-004}). S6 and S8b measured zero leakage \emph{between} the splits, which is a
+different property and remains true; what was absent is the loop ever using them. This is the
+clearest single argument for \gategate{S16} existing at all: the defect was found by a 20-epoch
+run, not by a 1.4-day one.
+
+It landed as an index mask before S17's pair opened, and four of its design choices are worth
+carrying because each closes a failure the obvious implementation walks into:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item \textbf{The three-way intersection, not one split.} \gategate{S17} scores \emph{one}
+  checkpoint on all three, so a row is trainable only if it is train-side in all three:
+  \meas{\num{168807}} rows, \meas{12.46\%} held out rather than the $\sim$5\% one split suggests.
+\item \textbf{A mask, not per-split shards.} \code{split} is not an input to \code{\_corpus\_id}, so
+  per-split shards would carry the \emph{same} \code{corpus\_id} over different bytes --- and
+  \code{ckpt.require\_same\_config} compares exactly that on resume.
+\item \textbf{\code{IndexStream} shuffles the universe}, so \code{sampler\_index\_sha256}
+  fingerprints \emph{which} rows rather than how many: two different subsets of equal size
+  previously produced the same digest, and a resume across them would have been accepted.
+  \code{universe=None} reproduces \code{list(range(n))} bitwise, so S11's fixtures are unchanged.
+\item \textbf{\code{example\_id} stays the shard row.} Mapping positions to rows inside
+  \code{\_\_call\_\_} would make the identifier depend on the split and silently re-roll every
+  example's distractors.
+\end{itemize}
+
+The calendar moved with it, in the same commit and without a new measurement: \gategate{S16}'s
+\code{epochs\_per\_day} $63.57 \to \derived{72.62}$ and \gategate{S18}'s $22.13 \to \derived{25.28}$
+are the same un-edited ms/step over a smaller epoch --- \emph{no model got faster}. The re-pin
+happened \emph{while the row still passed} (72.62 sits inside the old band by 0.67\%), which is the
+strongest available form of the test \gategate{S9}'s deviation block states: would the re-pin have
+happened if the row had passed? It did pass, and the pin moved anyway, because the denominator moved.
 
 \subsection{Operations on \code{node1}}
 
@@ -100,6 +158,27 @@ measures \meas{115.806}\,ms and \meas{10.485\,GB}, so \gapid{GAP-M5-006}'s own d
 cost of 2.6\% per example, and \gategate{S16}'s VRAM bound was tightened to 11.533 accordingly. The
 gap's ledger entry still reads \code{open-not-yet-under-test} and needs a \code{gpu24} host to
 close (\wrfind{WR-66}).
+
+Three operational facts were established by running rather than by reasoning, and they are the
+reason \cref{sec:conv} exists as a separate section. \textbf{(1)~The batch source was not free.}
+\code{Runner.fit} calls it synchronously inside the optimizer step, and assembly measured
+\meas{42.68}\,ms per 16-example micro-batch against a \meas{115.81}\,ms GPU step --- 36.9\% of the
+step, 2.5$\times$ the budget before \gategate{S16}'s \code{epochs\_per\_day} leaves its band, and a
+projected 45.23 against a floor of 54.03. The smoke would have landed RED on a correct threshold
+after 22.8\,h of GPU. Profiled rather than papered over --- \gapid{GAP-M5-011} prescribed a
+prefetcher and 85\% of the cost was \emph{one line}, a per-example scan of the \num{100853}-name
+premise universe to remove a mean of 3.6 banned names --- it is now \meas{2.63}\,ms, a
+\meas{16.2$\times$} reduction, which puts it \emph{below} that gap's own ``is a prefetcher worth
+building'' line so its stated rule fires the other way (\gapid{GAP-RUNS-002}, closed).
+\textbf{(2)~Checkpoint retention had to be pinned before the AR arm, not after.}
+\code{ckpt.prune(\dots, keep\_last=\dots)} was called with no \code{keep\_steps}, which at one
+checkpoint per epoch retains epochs 85--100 --- while \cref{sec:eval-baseline} requires the AR arm's
+\emph{best-epoch} checkpoint and \textcite{muennighoff2023scaling} puts AR saturation near epoch~4,
+eighty epochs before \code{prune} would have deleted it. \code{ckpt.pin\_first = 16} now exempts the
+earliest checkpoints by position; recovering a pruned best-epoch checkpoint would have cost a
+re-run of the arm. \textbf{(3)~A multi-day run can lose the card outright}, and neither the
+supervisor nor the metrics stream can see it coming --- \cref{sec:conv-fault}, with the
+\code{resolve\_device} defect it exposed.
 
 \begin{litverdict}{training recipe (\cref{sec:gaps-optim}, \cnum{C-6}--\cnum{C-12})}
 \textbf{Confirms:} grad clip 1.0, bf16 autocast with fp32 masters, and the no-decay-on-norms

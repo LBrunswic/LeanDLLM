@@ -15,8 +15,12 @@ gate bans the naive $c/n$ estimator from ever appearing in a pass@k row. Decodin
 diagnostics --- Average Finalization Parallelism and Kendall's $\tau$ --- are taken from
 \textcite{zhong2026parallelism} Eq.~(6)/(7) exactly, with $\tau_b$ reported beside $\tau_a$
 because parallel finalization guarantees ties and $\tau_a$ deflates whenever $\mathrm{AFP} > 1$;
-both are exact on six hand-derived decoding orders (measured at S14). The 1--5\,s/kernel-check budget that
-sized the eval schedule predates the hypothesis-style substrate and is \pendat{S15}.
+both are exact on six hand-derived decoding orders (measured at S14). The 1--5\,s/kernel-check budget
+that sized the eval schedule has since been measured against a real pool --- \meas{31.055}
+verifications/s at 8 workers --- and the schedule stands. One thing the estimator is not yet given
+enough to compute: the pass@1 payload records no \emph{per-target} verified counts, so pass@$k$ at
+$k > 1$ is unrecoverable from a completed probe even where $n$ draws were taken and verified
+(\cref{sec:conv-owed}, \hyperref[find:f18]{F-18}).
 
 \subsection{The harness, and the two rows that were open}
 
@@ -38,6 +42,14 @@ workers is slower (\gapid{GAP-M7-001}, \gapid{GAP-M7-002}). Corrupted-gold rejec
 exactly 0.0 pass. The harness also pre-computes the stage-1 floor for the deps-removed arm
 (\meas{0.9362} of candidate citations already rejectable without Lean), so the collapse row
 cannot be quietly produced by a cheap filter alone.
+
+The oracle reading 1.000 is a statement about \emph{S15's} 200-target fixture. Run end to end at
+S16 --- gold proof through the sampler's own slot, decoded, rendered and verified --- the same
+construction reads \meas{0.915}, and the 8.5-point difference is not a regression but a wider
+surface: \cref{sec:conv-ceiling} decomposes it, and 13 of the 17 residual failures are
+\cref{sec:corpus-gold}'s two corpus gaps rather than harness defects. \textbf{Every pass@1 in this
+project sits under that ceiling}, it applies to both R4 arms identically so it does not bias the
+comparison, and it is disclosed beside each figure rather than divided out.
 
 \subsection{The ablation battery}\label{sec:eval-ablations}
 
@@ -102,12 +114,22 @@ condition~1 must not report ``3 of 4 met''):
 \begin{tablenotes}\footnotesize
 \item Protocol: $\ge \num{1000}$ theorems, $n = 64$ samples per theorem, 32 denoise steps, repair
   rounds $= 0$ in the headline (repair yield reported separately, per the C3 diagnostic).
+\item \textbf{Stratification, pre-registered 2026-08-05 before either arm ran.} pass@1 must be
+  reported split by $|gold|$ (\code{pass1\_stratify\_by\_gold\_count}), because \meas{31.50\%} of
+  \code{corpus\_v2} carries no gold slot and those rows do not pose C1's question
+  (\cref{sec:corpus-gold}) --- and because the \emph{harness ceiling itself} differs between the
+  strata, \meas{0.8413} against \meas{0.9489} (\cref{sec:conv-ceiling}). This is a
+  disaggregation and not a new gate: no threshold moves, no row joins
+  \code{required\_measurements}, the gated figures are computed over the same 1{,}000 theorems, and
+  \code{test\_the\_strata\_recombine\_into\_the\_headline\_rather\_than\_replacing\_it} asserts the
+  candidate-weighted recombination arithmetically.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
 
-S18 --- the 6.2-day main run (\gategate{S9} re-pin; 2.4 days was the $L_p{=}32$ figure) ---
-carries a one-line refusal: S17 did not pass, no exceptions.
+S18 --- the \derived{3.96}-day main run at \gategate{S18}'s \code{epochs\_per\_day} $= 25.28$
+(superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carries a
+one-line refusal: S17 did not pass, no exceptions.
 
 \subsection{External calibration}
 

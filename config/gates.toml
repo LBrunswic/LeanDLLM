@@ -2267,7 +2267,7 @@ gate_mde_pp_power = 0.80
 gate_discordant_frac_report_only = true
 gate_pass1_ci_report_only = true  # a paired interval on the gap, so the sign is visible when p > alpha
 #
-# NOT PINNED HERE, DELIBERATELY: `n_seeds_min`. `doc/techreport/sections/07-gaps.tex` F-3 proposes
+# NOT PINNED HERE, DELIBERATELY: `n_seeds_min`. `doc/techreport/sections/08-gaps.tex` F-3 proposes
 # 2 per arm (`sellam2022multiberts`, `jia2025stablemdm`, `picard2021seed`); `plan/P8-gate/caveats.md`
 # says ">= 3 seeds per arm before a single-seed difference means anything" (`wang2026blockwise`).
 # Two pre-registration documents disagree, and at **3.15 days** per extra seed pair the difference is

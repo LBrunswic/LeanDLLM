@@ -3,10 +3,10 @@
 % latter is authoritative for any stage's colour. Update this block whenever a phase moves.
 \phantomsection\addcontentsline{toc}{section}{Roadmap, and where the project stands}
 % Tighter than \section*'s default skips: this block has to share page one with the abstract.
-\vspace{0.6em}
+\vspace{0.05em}
 {\noindent\large\bfseries Roadmap, and where the project stands\par}\label{sec:roadmap}
 
-\vspace{-0.2em}
+\vspace{-0.5em}
 \begin{center}
 \begin{tikzpicture}[
   ph/.style   ={draw, rounded corners=1.6pt, minimum width=1.26cm, minimum height=0.54cm,
@@ -36,7 +36,7 @@
   ($(n8.north)+(0,0.28)$) -- (n8.north);
 \end{tikzpicture}
 \end{center}
-\vspace{-0.9em}
+\vspace{-0.95em}
 
 {\scriptsize\noindent
 \textcolor{rmdone}{$\blacksquare$}\,green \enspace
@@ -45,11 +45,11 @@
 \textcolor{black!45}{$\blacksquare$}\,not started \enspace
 (\code{SCOREBOARD.md} settles a stage's colour).\par}
 
-\vspace{0.3em}
+\vspace{0.1em}
 
 {\scriptsize
 \setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.05}
+\renewcommand{\arraystretch}{0.95}
 % Explicit widths, not tabularx: its X column would not shrink below the state column's demand and
 % the table overhung the right margin by 17pt. These four add to 15.1 cm inside a 15.8 cm block.
 \begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{9.4cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
@@ -65,17 +65,24 @@ P5 & train     & a 100-epoch run is resumable and honest --- bitwise across a pr
 P6 & report    & dashboard and committed report are one renderer, byte-stable & \textcolor{rmdone}{done} \\
 P7 & eval      & pass@k measures the model, not the harness & \textcolor{rmdone}{done} \\
 \midrule
-\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{next --- clear to start}} \\
+\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{in flight}} --- S16 RED on one row, routed; S17's diffusion arm has run \\
 \midrule
-P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{4.52 d}} \\
+P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{3.96 d}} \\
 \bottomrule
 \end{tabular}\par}
 
 \vspace{0.35em}
 
-{\scriptsize\noindent\textbf{What remains, in order.} \gategate{S16}'s 20-epoch smoke on both arms;
-then the pilot and its matched AR baseline \textbf{sequentially} --- $2 \times 20.289$\,GB does not
-fit one 25.281\,GB card --- for \textbf{3.15 days}; then \gategate{S17} reads R4, which
-\textbf{kills the project} if the pilot does not beat that arm on \emph{verified} pass@1. Track~B
-(substrate scope, \code{paraphrase.py}, the finetuning corpus) runs concurrently on CPU/REPL and
-gates the finetuning surface, not the gate.\par}
+{\scriptsize\noindent\textbf{What remains, in order.} \gategate{S16}'s 20-epoch smoke has \emph{run}
+on three arms and is committed \textcolor{red}{RED} on one row, whose stop clause does not fire
+(\cref{sec:conv-smoke}); \gategate{S17}'s \textbf{diffusion arm has run to 100 epochs}, across a
+hardware fault at 32.58\,h that cost 11.4 minutes of work and 3\,h\,48\,m of wall time
+(\cref{sec:conv-fault}) --- 33.76\,h of training wall clock, \derived{1.41} days. The
+\textbf{matched AR arm started 21 minutes later and is running now}; the two cannot co-reside
+($2 \times 20.289$\,GB does not fit one 25.281\,GB card), so the pair is \derived{2.81} days
+sequential. Then \gategate{S17} reads R4, which \textbf{kills the project} if the pilot does not
+beat that arm on \emph{verified} pass@1. \textbf{The hardware diagnosis the plan placed ahead of the
+AR arm was not taken} --- the box has failed memory detection twice in five days on non-ECC DIMMs,
+where a marginal period corrupts silently (\cref{sec:conv-fault}). Track~B (substrate scope,
+\code{paraphrase.py}, the finetuning corpus) runs concurrently on CPU/REPL and gates the finetuning
+surface, not the gate.\par}

@@ -15,7 +15,28 @@ an estimate.
 
 ## 1. Report: architecture generations, and a convergence/sampling-accuracy section
 
-**The ask.** The report should carry a section on ARCHITECTURE GENERATIONS. pilot-40M and main-150M
+**BOTH SECTIONS ARE WRITTEN (2026-08-07), and this row now records what remains rather than what is
+asked.** `doc/techreport/` is re-emitted at `790e2fa`, 45 → 57 pages, with **§3.6 "Generation 1, and
+the generation-2 surface"** (the shipped architecture restated as generation 1; a four-family
+candidate table drawn only from Tier G's own entries; the `narang2021modifications` null stated
+first; and the two rules that bound the surface — nothing selected on NELBO, and no generation-2
+change may land *between* R4's two arms) and **§6 "Convergence and sampling accuracy"** (the three
+smoke arms, the R8 peak-vs-sustained split, R9 read off `series_pack`, the 32.58 h fault, the pad
+geometry, the sampler trichotomy, the exact `P(gold | T)` instrument, and the 0.915 harness
+ceiling). Four new findings fall out: **F-16** (the extractor/verifier premise-filter mismatch,
+free, before pass@1 is read), **F-17** (`resolve_device`'s silent CPU fallback, before the AR arm),
+**F-18** (per-target verified counts, before the FULL campaign — the one-line fix this row named),
+**F-19** (the generation-2 programme, explicitly *after* `[S17]`). They enter `tab:recs` as rows
+1–3 and 20.
+
+**What is still owed on this item, and it is one thing.** *mHC has no library entry* — no bib key,
+no note, no archived PDF — and the report says so in §3.6 rather than citing it: the citation rule
+needs a verbatim quote, which needs the PDF. MobileLLM was already in Tier G as `liu2024mobilellm`.
+Admitting mHC costs one fetch, one `references/notes/` file, one `scmd.bib` entry and one
+`INDEX.md` row, after which `test_refs_library.py` checks the four against each other.
+
+**The original ask, kept because it is the specification the sections answer to.** The report should
+carry a section on ARCHITECTURE GENERATIONS. pilot-40M and main-150M
 follow one pattern; that pattern is meant to evolve — MobileLLM, mHC and the other transformer/LLM
 architectural evolutions that are *valid at our scale* — and the report should present the current
 design as generation 1 of a series rather than as the design. Plus a convergence and
@@ -234,3 +255,11 @@ that touches R4's own numbers — it lifts the pass@1 ceiling on both arms equal
 place compresses the signal the gate is trying to resolve. It is CPU work and it is small. Item 3 is
 measurement, costs no GPU while the pilot runs (`gpu_telemetry.py` allocates nothing), and feeds
 item 4. Item 4 is the largest and depends on 3. Item 1 is reporting and depends on nothing.
+
+**Updated 2026-08-07.** Item 1's two sections are written and the item is down to the mHC library
+entry. The report did not change the ordering above, but it did put numbers on it: item 2's first
+mechanism is **F-16** and item 4's design surface is **F-19**, both with the constraint that a
+benchmark can never satisfy a `required_measurement`. It also added a row that outranks everything
+here except item 5's diagnosis — **F-17**, `resolve_device`'s silent CPU fallback, which is small,
+independent of every other item, and the difference between a baseline that failed loudly and one
+that trained on the wrong device and reported the number.
