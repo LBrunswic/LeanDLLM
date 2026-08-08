@@ -1,0 +1,139 @@
+{
+  "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+  "geometry": {
+    "d_max": 208,
+    "k_max": 64,
+    "lp": 80,
+    "lt": 128,
+    "ly": 384,
+    "name_lp": 8,
+    "vocab_size": 16384
+  },
+  "host": "hyperlolipop",
+  "ly_ladder": [
+    {
+      "frac_truncated": 0.05656620133170155,
+      "ly": 96,
+      "n_truncated": 10908,
+      "rel_cost_vs_shipped": 0.25
+    },
+    {
+      "frac_truncated": 0.03646622000041486,
+      "ly": 128,
+      "n_truncated": 7032,
+      "rel_cost_vs_shipped": 0.3333
+    },
+    {
+      "frac_truncated": 0.024072268663527557,
+      "ly": 160,
+      "n_truncated": 4642,
+      "rel_cost_vs_shipped": 0.4167
+    },
+    {
+      "frac_truncated": 0.01608102221576884,
+      "ly": 192,
+      "n_truncated": 3101,
+      "rel_cost_vs_shipped": 0.5
+    },
+    {
+      "frac_truncated": 0.01093156879420855,
+      "ly": 224,
+      "n_truncated": 2108,
+      "rel_cost_vs_shipped": 0.5833
+    },
+    {
+      "frac_truncated": 0.007405256279947728,
+      "ly": 256,
+      "n_truncated": 1428,
+      "rel_cost_vs_shipped": 0.6667
+    },
+    {
+      "frac_truncated": 0.002644734385695617,
+      "ly": 320,
+      "n_truncated": 510,
+      "rel_cost_vs_shipped": 0.8333
+    },
+    {
+      "frac_truncated": 0.0,
+      "ly": 384,
+      "n_truncated": 0,
+      "rel_cost_vs_shipped": 1.0
+    }
+  ],
+  "n_examples": 192836,
+  "n_gold_slots": {
+    "max": 55,
+    "mean": 2.2274782716920076,
+    "min": 0,
+    "n": 192836,
+    "p50": 1.0,
+    "p75": 3.0,
+    "p90": 6.0,
+    "p95": 9.0,
+    "p99": 17.0,
+    "p99.9": 29.0
+  },
+  "premise_rest": {
+    "cap": 72,
+    "frac_at_cap": 0.032129869767052045,
+    "live_frac_of_cap": 0.3248345056523262,
+    "max": 72,
+    "mean": 23.388084406967486,
+    "min": 0,
+    "n": 429538,
+    "n_at_cap": 13801,
+    "p50": 19.0,
+    "p75": 29.0,
+    "p90": 45.0,
+    "p95": 60.0,
+    "p99": 72.0,
+    "p99.9": 72.0
+  },
+  "proof": {
+    "cap": 384,
+    "frac_at_cap": 2.5928768487211932e-05,
+    "live_frac_of_cap": 0.0666335183567038,
+    "max": 384,
+    "mean": 25.58727104897426,
+    "min": 1,
+    "n": 192836,
+    "n_at_cap": 5,
+    "p50": 11.0,
+    "p75": 25.0,
+    "p90": 63.0,
+    "p95": 105.0,
+    "p99": 233.0,
+    "p99.9": 358.0
+  },
+  "rule": "lengths from the shard's ragged OFFSET arrays; per-row counts from a differenced cumulative sum, never np.add.reduceat (which mishandles the 31.5% empty rows)",
+  "shard": "corpus_v2",
+  "strata": {
+    "has_gold_rows": 132090,
+    "total_gold_slots": 429538,
+    "zero_gold_frac": 0.3150137941048352,
+    "zero_gold_rows": 60746
+  },
+  "target": {
+    "cap": 128,
+    "frac_at_cap": 0.0001503868572258292,
+    "live_frac_of_cap": 0.2536403585819038,
+    "max": 128,
+    "mean": 32.46596589848369,
+    "min": 5,
+    "n": 192836,
+    "n_at_cap": 29,
+    "p50": 29.0,
+    "p75": 39.0,
+    "p90": 54.0,
+    "p95": 66.0,
+    "p99": 96.0,
+    "p99.9": 123.0
+  },
+  "truncation": {
+    "frac_of_has_gold_rows": 0.08560829737300325,
+    "note": "the builder's own `shard.premise_truncated` counts SLOTS and is a different quantity from the row count; both are reported so neither is mistaken for the other",
+    "rows_with_a_truncated_slot": 11308,
+    "slots_at_lp_cap": 13801
+  },
+  "wall_s": 0.12
+}
