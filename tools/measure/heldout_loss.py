@@ -137,6 +137,12 @@ def main() -> int:                                          # noqa: PLR0912, PLR
           f"populations {design.populations} · {len(design.rows)} rows x {design.m} draws = "
           f"{len(design.rows) * design.m} evaluations x {len(steps)} checkpoints", file=sys.stderr)
 
+    ac = (args.autocast or spec.autocast).lower()
+    if ac not in ("bf16", "fp32"):
+        raise SystemExit(f"--autocast must be bf16 or fp32, got {ac!r}")
+    ac_dtype = torch.bfloat16 if ac == "bf16" else None
+    print(f"autocast {ac} (the run trained under {spec.autocast})", file=sys.stderr)
+
     dest = Path(args.out) if args.out else (
         Path(cfg.data_root) / "data" / "heldout_loss" / f"{args.run}.json")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -144,15 +150,16 @@ def main() -> int:                                          # noqa: PLR0912, PLR
     if dest.is_file():
         prev = json.loads(dest.read_text(encoding="utf-8"))
         if prev.get("design", {}).get("design_sha") == design.design_sha:
+            was = str(prev.get("provenance", {}).get("autocast", ""))
+            if was and was != ac:
+                raise SystemExit(
+                    f"the artifact was scored under autocast {was!r} and this pass would use "
+                    f"{ac!r}. The design is the same; the PROGRAM is not, and a curve whose points "
+                    "were computed in two precisions is not one curve. Re-run whole, or pass "
+                    f"--autocast {was}.")
             done = {int(c["step"]): c for c in prev.get("checkpoints", [])}
             print(f"resuming: {len(done)} checkpoints already scored under this design",
                   file=sys.stderr)
-
-    ac = (args.autocast or spec.autocast).lower()
-    if ac not in ("bf16", "fp32"):
-        raise SystemExit(f"--autocast must be bf16 or fp32, got {ac!r}")
-    ac_dtype = torch.bfloat16 if ac == "bf16" else None
-    print(f"autocast {ac} (the run trained under {spec.autocast})", file=sys.stderr)
 
     src = ShardSource.from_host(cfg, spec, device=args.device)
     src.set_epoch(design.epoch)
@@ -211,7 +218,7 @@ def main() -> int:                                          # noqa: PLR0912, PLR
         for pop in (UNION, *SPLITS):
             row["populations"][pop or "union"] = aggregate(sc, design, pop)
         done[step] = row
-        _write(dest, args, cfg, design, done, arm, ident, meta)
+        _write(dest, args, cfg, design, done, arm, ident, meta, autocast=ac)
         print(f"  [{si + 1}/{len(steps)}] step {step}: "
               f"union {row['populations']['union']['loss']:.6f} "
               f"({row['wall_s']:.0f}s)", file=sys.stderr)
@@ -235,7 +242,7 @@ def main() -> int:                                          # noqa: PLR0912, PLR
             extra["trend"]["union_late"] = trend([(x / spe, y) for x, y in late])
             extra["trend"]["union_late"]["window_steps"] = [late[0][0], late[-1][0]]
             extra["trend"]["union_late"]["x_unit"] = "epoch"
-    _write(dest, args, cfg, design, done, arm, ident, meta0, extra=extra)
+    _write(dest, args, cfg, design, done, arm, ident, meta0, autocast=ac, extra=extra)
     print(f"wrote {dest}", file=sys.stderr)
     if "trend" in extra and "union_late" in extra["trend"]:
         u = extra["trend"]["union_late"]
@@ -253,7 +260,7 @@ def _steps_per_epoch(meta: Any) -> float:
 
 
 def _write(dest: Path, args: Any, cfg: Any, design: Any, done: dict[int, Any], arm: str,
-           ident: Any, meta: Any, *, extra: dict[str, Any] | None = None) -> None:
+           ident: Any, meta: Any, *, autocast: str = "", extra: dict[str, Any] | None = None) -> None:
     import torch
 
     doc = {
@@ -267,11 +274,15 @@ def _write(dest: Path, args: Any, cfg: Any, design: Any, done: dict[int, Any], a
             "estimands and must never share an axis.",
         "design": design.as_dict(),
         "micro_batch": args.micro_batch,
-        "autocast": args.autocast or "",
         "pilot": bool(args.pilot),
         "provenance": {
             "host": cfg.name, "device": args.device, "torch": torch.__version__,
             "corpus_id": ident["corpus_id"],
+            # THE RESOLVED VALUE, not the flag. `--autocast` is normally empty and the run's own
+            # `precision.autocast` is what applies; recording the flag would have written "" beside
+            # numbers computed in bf16, which is a provenance defect in a measurement artifact and
+            # is exactly what a reader would later have to guess at.
+            "autocast": autocast,
             "not_an_m_figure":
                 "a LOSS measured on this host's card. No throughput, MFU or peak-VRAM claim is "
                 "made and none could be: those rows are gpu24 and node1-only by design.",
