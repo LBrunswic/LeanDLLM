@@ -31,6 +31,7 @@ artifact whose `design_sha` matches.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import time
@@ -83,6 +84,10 @@ def main() -> int:                                          # noqa: PLR0912, PLR
     ap.add_argument("--draws", type=int, default=8,
                     help="stratified `t` midpoints per row; FORCED to 1 on the AR arm")
     ap.add_argument("--micro-batch", type=int, default=32)
+    ap.add_argument("--autocast", default="",
+                    help="bf16 | fp32; default = the run's own `precision.autocast`. THE TRAINING "
+                         "CURVE THIS IS COMPARED AGAINST WAS COMPUTED UNDER THE RUN'S SETTING, so "
+                         "matching it is the honest default and fp32 would be a second program")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--steps", default="all", help="all | lo-hi | a comma list of steps")
     ap.add_argument("--epoch", type=int, default=-1,
@@ -143,6 +148,12 @@ def main() -> int:                                          # noqa: PLR0912, PLR
             print(f"resuming: {len(done)} checkpoints already scored under this design",
                   file=sys.stderr)
 
+    ac = (args.autocast or spec.autocast).lower()
+    if ac not in ("bf16", "fp32"):
+        raise SystemExit(f"--autocast must be bf16 or fp32, got {ac!r}")
+    ac_dtype = torch.bfloat16 if ac == "bf16" else None
+    print(f"autocast {ac} (the run trained under {spec.autocast})", file=sys.stderr)
+
     src = ShardSource.from_host(cfg, spec, device=args.device)
     src.set_epoch(design.epoch)
     obj = MdlmObjective(p_tac=spec.p_tac, seed=spec.seed) if arm == "scmd" else ArObjective()
@@ -176,7 +187,9 @@ def main() -> int:                                          # noqa: PLR0912, PLR
                                            device=args.device, step=step)
         sc = Scored(step=step)
         sc.ensure(len(design.chunks), design.m)
-        with torch.no_grad(), ema.average_parameters(model):
+        ctx = (torch.autocast(device_type=args.device.split(":")[0], dtype=ac_dtype)
+               if ac_dtype is not None else contextlib.nullcontext())
+        with torch.no_grad(), ema.average_parameters(model), ctx:
             for ci, (batch, corr) in enumerate(built):
                 if arm == "scmd":
                     for j, c in enumerate(corr):
@@ -254,6 +267,7 @@ def _write(dest: Path, args: Any, cfg: Any, design: Any, done: dict[int, Any], a
             "estimands and must never share an axis.",
         "design": design.as_dict(),
         "micro_batch": args.micro_batch,
+        "autocast": args.autocast or "",
         "pilot": bool(args.pilot),
         "provenance": {
             "host": cfg.name, "device": args.device, "torch": torch.__version__,
