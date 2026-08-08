@@ -31,9 +31,15 @@ reads an existing authority.
 
 | surface | what it is for | authority |
 |---|---|---|
-| **Markdown in the repo** | the record. `git diff` between two mornings *is* the project's evolution history, for free | source of truth |
+| **In the repo**, `doc/pm/<date>-daily.html` | the record. `git diff` between two mornings *is* the project's evolution history, for free | source of truth |
 | **HTML on node1** (`ssh -L`) | the live view during a run, 15-second refresh, same renderer | derived |
 | **Published page** | one stable URL to open at 09:00, from anywhere | derived |
+
+The daily report is written into the repo **first** and published from a copy. That ordering was
+learned the same day it was designed: the first edition was authored in a scratch directory, which
+was cleaned mid-session, and only the published copy survived. A report that exists solely as a
+deployed page has no history and cannot be diffed against yesterday's — which is the whole reason
+the repo is the source of truth here.
 
 A dashboard whose only artifact is a running process has no history at all — which is the failure
 `reports/` was built to avoid one module along.

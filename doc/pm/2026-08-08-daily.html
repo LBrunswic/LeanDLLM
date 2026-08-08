@@ -1,0 +1,513 @@
+<title>SCMD — daily report, 2026-08-08</title>
+<style>
+  :root {
+    --ground: #EFF2F5;
+    --surface: #FFFFFF;
+    --surface-2: #F6F8FA;
+    --ink: #101720;
+    --ink-2: #48566A;
+    --ink-3: #6E7C90;
+    --rule: #D3DAE3;
+    --rule-2: #E4E9EF;
+    --prussian: #1B3A5C;
+    --prussian-soft: #E7EDF4;
+    --brass: #8A6317;
+    --brass-soft: #F6EFDF;
+    --ok: #226B4E;
+    --ok-soft: #E2F0E9;
+    --warn: #9A5F0C;
+    --warn-soft: #FAEEDD;
+    --crit: #98302C;
+    --crit-soft: #F8E7E5;
+    --shadow: 0 1px 2px rgba(16,23,32,.06), 0 8px 24px rgba(16,23,32,.05);
+    --display: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0C1117;
+      --surface: #141B23;
+      --surface-2: #1A222C;
+      --ink: #E4EAF1;
+      --ink-2: #A3B0C0;
+      --ink-3: #7A8798;
+      --rule: #2A3644;
+      --rule-2: #212B36;
+      --prussian: #8FB4DA;
+      --prussian-soft: #16283A;
+      --brass: #D8AC57;
+      --brass-soft: #2A2317;
+      --ok: #6FC79B;
+      --ok-soft: #14291F;
+      --warn: #DFA65A;
+      --warn-soft: #2B2115;
+      --crit: #E58B85;
+      --crit-soft: #2E1A19;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0C1117;
+    --surface: #141B23;
+    --surface-2: #1A222C;
+    --ink: #E4EAF1;
+    --ink-2: #A3B0C0;
+    --ink-3: #7A8798;
+    --rule: #2A3644;
+    --rule-2: #212B36;
+    --prussian: #8FB4DA;
+    --prussian-soft: #16283A;
+    --brass: #D8AC57;
+    --brass-soft: #2A2317;
+    --ok: #6FC79B;
+    --ok-soft: #14291F;
+    --warn: #DFA65A;
+    --warn-soft: #2B2115;
+    --crit: #E58B85;
+    --crit-soft: #2E1A19;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: var(--body); font-size: 16px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 24px 96px; }
+
+  .masthead { border-bottom: 2px solid var(--prussian); padding-bottom: 20px; margin-bottom: 28px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--ink-3); margin: 0 0 10px;
+    display: flex; flex-wrap: wrap; gap: 8px 18px;
+  }
+  h1 {
+    font-family: var(--display); font-weight: 600; font-size: clamp(30px, 4.4vw, 44px);
+    line-height: 1.12; margin: 0 0 12px; text-wrap: balance; letter-spacing: -.012em;
+  }
+  .standfirst { font-size: 17px; color: var(--ink-2); margin: 0; max-width: 68ch; text-wrap: pretty; }
+
+  .tiles {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin: 28px 0 40px;
+  }
+  .tile {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 3px;
+    padding: 14px 16px 15px; box-shadow: var(--shadow);
+    border-top: 3px solid var(--stripe, var(--prussian));
+  }
+  .tile-k {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--ink-3); margin: 0 0 6px;
+  }
+  .tile-v {
+    font-family: var(--mono); font-size: 23px; font-weight: 600; line-height: 1.15;
+    letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 0 0 5px;
+    color: var(--tone, var(--ink));
+  }
+  .tile-n { font-size: 13px; color: var(--ink-2); margin: 0; line-height: 1.45; }
+
+  section { margin: 0 0 44px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin: 0 0 16px;
+              border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+  .sec-num { font-family: var(--mono); font-size: 11px; color: var(--brass);
+             letter-spacing: .1em; flex: none; padding-top: 4px; }
+  h2 { font-family: var(--display); font-size: 25px; font-weight: 600; margin: 0;
+       letter-spacing: -.01em; text-wrap: balance; }
+  h3 { font-family: var(--body); font-size: 15px; font-weight: 650; margin: 26px 0 8px; }
+  p { margin: 0 0 14px; max-width: 72ch; text-wrap: pretty; }
+  ul { margin: 0 0 14px; padding-left: 20px; max-width: 72ch; }
+  li { margin-bottom: 7px; }
+  a { color: var(--prussian); text-underline-offset: 2px; }
+  a:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+  code { font-family: var(--mono); font-size: .88em; background: var(--surface-2);
+         border: 1px solid var(--rule-2); border-radius: 2px; padding: 1px 4px; }
+  strong { font-weight: 650; }
+
+  .scroll { overflow-x: auto; margin: 0 0 16px; border: 1px solid var(--rule);
+            border-radius: 3px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule-2);
+           white-space: nowrap; }
+  th { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+       color: var(--ink-3); background: var(--surface-2); font-weight: 500;
+       border-bottom: 1px solid var(--rule); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td.wrap-ok { white-space: normal; min-width: 260px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono);
+    font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;
+    padding: 2px 7px; border-radius: 2px; white-space: nowrap;
+  }
+  .p-run { background: var(--prussian-soft); color: var(--prussian); }
+  .p-ok  { background: var(--ok-soft); color: var(--ok); }
+  .p-end { background: var(--surface-2); color: var(--ink-3); }
+  .p-crit{ background: var(--crit-soft); color: var(--crit); }
+
+  .call {
+    border-left: 3px solid var(--tone, var(--brass)); background: var(--surface);
+    border-top: 1px solid var(--rule); border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 16px 18px; margin: 0 0 18px; border-radius: 0 3px 3px 0;
+  }
+  .call p:last-child { margin-bottom: 0; }
+  .call-k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em;
+            text-transform: uppercase; color: var(--tone, var(--brass)); margin: 0 0 7px;
+            font-weight: 600; }
+
+  .bar { height: 5px; background: var(--rule-2); border-radius: 3px; overflow: hidden; margin: 8px 0 0; }
+  .bar > i { display: block; height: 100%; background: var(--prussian); border-radius: 3px; }
+
+  .tl { list-style: none; padding: 0; margin: 0; max-width: none; }
+  .tl li { display: grid; grid-template-columns: 160px 1fr; gap: 18px;
+           padding: 12px 0; border-bottom: 1px solid var(--rule-2); margin: 0; }
+  .tl li:last-child { border-bottom: none; }
+  .tl .when { font-family: var(--mono); font-size: 12px; color: var(--ink-3);
+              font-variant-numeric: tabular-nums; padding-top: 2px; }
+  .tl .what { margin: 0; }
+  .tl .what b { font-weight: 650; display: block; margin-bottom: 2px; }
+  .tl .what span { color: var(--ink-2); font-size: 14px; }
+  @media (max-width: 640px) { .tl li { grid-template-columns: 1fr; gap: 4px; } }
+
+  footer { border-top: 1px solid var(--rule); padding-top: 18px; color: var(--ink-3); font-size: 13px; }
+  footer p { max-width: 72ch; }
+</style>
+
+<div class="wrap">
+
+  <div class="masthead">
+    <p class="eyebrow">
+      <span>SCMD · daily report</span>
+      <span>2026-08-08 · 16:25 UTC</span>
+      <span>node1 · kb/nn-pretraining · d50bab5</span>
+    </p>
+    <h1>The AR arm lands tonight. The thing that reads it does not exist yet.</h1>
+    <p class="standfirst">
+      R4's matched baseline is 80% through and finishes at 23:11Z. But the six measurements
+      <code>[S17]</code> requires to turn two arms into a verdict have no implementation anywhere in
+      the repo — so the gate's blocker is now a day of building, not a day of GPU.
+    </p>
+  </div>
+
+  <div class="tiles">
+    <div class="tile" style="--stripe: var(--prussian); --tone: var(--prussian);">
+      <p class="tile-k">AR arm finishes</p>
+      <p class="tile-v">23:11Z</p>
+      <p class="tile-n">6.8 h left · 211,600 / 263,800 · the ETA has moved <strong>4 s in 5 h</strong></p>
+      <div class="bar"><i style="width: 80.2%"></i></div>
+    </div>
+    <div class="tile" style="--stripe: var(--crit); --tone: var(--crit);">
+      <p class="tile-k">R4 verdict</p>
+      <p class="tile-v">Not buildable</p>
+      <p class="tile-n">6 of 6 required <code>gate.*</code> rows have no code. No <code>s17-*</code> target exists.</p>
+    </div>
+    <div class="tile" style="--stripe: var(--warn); --tone: var(--warn);">
+      <p class="tile-k">Ambient floor</p>
+      <p class="tile-v">0.2650</p>
+      <p class="tile-n">A zero-parameter policy beats the 47.2M pilot's 0.10375 on the same targets</p>
+    </div>
+    <div class="tile" style="--stripe: var(--ok); --tone: var(--ok);">
+      <p class="tile-k">Hardware</p>
+      <p class="tile-v">Nominal</p>
+      <p class="tile-n">11.04 GB · 77 °C · 28 h on this run. Undiagnosed since 08-07.</p>
+    </div>
+  </div>
+
+  <!-- 01 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>What is running</h2></div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>state</th><th>run</th><th>arm</th><th>done</th><th>steps</th><th>epoch</th><th>finishes (UTC)</th><th>heartbeat</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="pill p-run">running</span></td><td><code>s17-pilot40m-ar</code></td><td>ar</td><td class="num">80.2%</td><td class="num">211,600 / 263,800</td><td class="num">80</td><td class="num">2026-08-08T23:11:56Z</td><td class="num">56 s</td></tr>
+          <tr><td><span class="pill p-ok">complete</span></td><td><code>s17-pilot40m-scmd</code></td><td>scmd</td><td class="num">100.0%</td><td class="num">263,800 / 263,800</td><td class="num">99</td><td class="num">2026-08-07T12:16:28Z</td><td class="num">1.2 d</td></tr>
+          <tr><td><span class="pill p-end">ended early</span></td><td><code>s16-ar-lr3e4</code></td><td>ar</td><td class="num">20.0%</td><td class="num">60,280 / 301,400</td><td class="num">19</td><td>—</td><td class="num">2.95 d</td></tr>
+          <tr><td><span class="pill p-end">ended early</span></td><td><code>s16-scmd-lr6e4</code></td><td>scmd</td><td class="num">20.0%</td><td class="num">60,280 / 301,400</td><td class="num">19</td><td>—</td><td class="num">3.28 d</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <strong>The ETA is holding to four seconds across five hours</strong> — 23:11:52.7Z read at
+      11:31, 23:11:56.0Z at 16:23. Recent and lifetime step rates agree at ×1.000 (470.8 vs
+      471.0 ms). That agreement is the evidence the projection is reading the run rather than a
+      warm-up window, and it is carried on every row for exactly that reason.
+    </p>
+
+    <div class="call" style="--tone: var(--brass);">
+      <p class="call-k">Why the old runs say "ended early" and never "dead"</p>
+      <p>
+        The board has no <code>dead</code> state, and removing it was forced by the data. The three
+        S16 rows above satisfy every test for a crash — stale heartbeat, gone PID, short of target —
+        and each stopped because <code>--steps 60280</code> said to. A gone process is equally
+        consistent with a clean exit and with <code>Xid 79</code>, and with no finalizer writing
+        <code>finished_at</code> the store holds no third signal. The board names the ambiguity
+        instead of picking the dramatic reading.
+      </p>
+    </div>
+  </section>
+
+  <!-- 02 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>Where the project stands</h2></div>
+
+    <p>
+      20 stages committed · <strong>16 green, 4 RED</strong> · 5 failing measurement rows.
+      56 issues of which <strong>32 are live</strong> (10 major). 78 audit findings,
+      <strong>11 open</strong>, none a blocker.
+    </p>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>red stage</th><th>module</th><th>the row it is red on</th><th>measured</th><th>bound</th></tr></thead>
+        <tbody>
+          <tr><td><code>S7</code></td><td>M2</td><td><code>nearmiss.per_example</code></td><td class="num">1.776</td><td class="num">≥ 3</td></tr>
+          <tr><td><code>S8b</code></td><td>M2</td><td><code>assemble.k_freq_maxdev</code></td><td class="num">0.012705</td><td class="num">≤ 0.0041</td></tr>
+          <tr><td><code>S8b</code></td><td>M2</td><td><code>assemble.tier_mix_maxdev</code></td><td class="num">0.039</td><td class="num">≤ 0.0041</td></tr>
+          <tr><td><code>S9</code></td><td>M3</td><td><code>model.main_bf16_argmax_agree</code></td><td class="num">0.995469</td><td class="num">≥ 1</td></tr>
+          <tr><td><code>S16</code></td><td>runs</td><td><code>run.grad_norm_settled</code></td><td class="num">189.499</td><td class="num">≤ 5</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Each of those five is red on purpose and routed: S7's gate measures the withdrawn near-miss
+      tier, S8b's two were pre-registered as decidable at P4's entry by <em>adding</em> rows rather
+      than widening the two that fired, and S9's is an <code>xfail(strict)</code> carrying its gap
+      id. S16's is GAP-RUNS-007, disclosed with the gated row deliberately unmoved.
+    </p>
+
+    <div class="call" style="--tone: var(--brass);">
+      <p class="call-k">A counting error the registers fixed</p>
+      <p>
+        A first pass over the gap ledgers reported <strong>34 open issues</strong>. The real figure
+        is 56 issues, 32 live. A stage's ledger is committed with its report and never edited, so a
+        gap that moves later exists in two ledgers with two states — <strong>ten do today</strong>.
+        <code>GAP-RUNS-004</code> reads <code>open-blocks-S17</code> in S16's ledger and
+        <code>fix-landed-at-S17</code> in S17's; <code>GAP-F2-001</code> reads
+        <code>open-not-yet-under-test</code> at S4 and <code>closed-at-S6</code> at S6. Unioning them
+        double-counts every one and prints the superseded state beside the live one. The later stage
+        now wins, and the earlier state is kept as history.
+      </p>
+    </div>
+  </section>
+
+  <!-- 03 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>The decision owed</h2></div>
+
+    <div class="call" style="--tone: var(--crit);">
+      <p class="call-k">Blocker · needs your call</p>
+      <p>
+        <strong>R4's verdict cannot be computed by any code in this repo.</strong>
+        <code>[S17]</code> requires six measurements — <code>gate.deps_removed_ratio</code>,
+        <code>gate.mcnemar_p</code>, <code>gate.pass1_gap_pp</code>,
+        <code>gate.novel_premises_gap_pp</code>, <code>gate.shuffle_identical_frac</code>,
+        <code>gate.opaque_rel_drop</code>. None has an implementation. The string
+        <code>mcnemar</code> occurs once in the whole of <code>scmd/</code>, at
+        <code>scmd/train/cli.py:597</code>, where <code>r4-declare</code> writes the <em>rule</em>
+        into the comparison table. Nothing computes the statistic, there is no <code>s17-*</code>
+        make target, and <code>MetricStore.decide_comparison</code> has no CLI caller at all.
+      </p>
+    </div>
+
+    <p>
+      The parts exist. <code>scmd/eval/ablations.py</code> has <code>run_ablations</code> and
+      <code>deps_removed_floor</code>; <code>scmd/eval/passk.py</code> has the estimator, checked
+      against brute force at S14; <code>scmd/eval/gate.py</code> is the worked precedent for how a
+      stage's measurement pass is written. What is missing is the driver that runs the protocol at
+      <code>[S17]</code>'s declared shape — 1,000 theorems, n = 64, 32 denoise steps, three splits,
+      five ablations — and writes the six rows.
+    </p>
+
+    <h3>Two questions before I start building it</h3>
+    <ul>
+      <li>
+        <strong>Scope.</strong> Full pre-registered shape, or staged so that
+        <code>pass1_gap_pp</code> and <code>mcnemar_p</code> land first and the ablations follow?
+        Stage A's 200 × 4 probe took 40 minutes; the full campaign is roughly two orders of
+        magnitude more verification.
+      </li>
+      <li>
+        <strong>Does the ambient floor get its own pre-registered row?</strong> GAP-M7-007 is
+        measured and report-only. A 2 pp margin read against a 26.5 pp floor is a different claim
+        from the same margin against zero, and <code>[S17]</code>'s thresholds were pinned before
+        the floor was known. Nothing here proposes moving a threshold — that is the WR-20 refusal —
+        but whether the decomposition is pre-registered is a live choice, and it has to be made
+        <em>before</em> the paired numbers exist to count as one.
+      </li>
+    </ul>
+  </section>
+
+  <!-- 04 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>What changed</h2></div>
+
+    <ul class="tl">
+      <li>
+        <span class="when">08-08 16:20</span>
+        <p class="what"><b>The management view got its registers, and an hourly series</b>
+        <span>Quality rows with tolerances, issues, findings and stop clauses, read from the files
+        that already are them. <code>SCOREBOARD.md</code> is deliberately not parsed — it is
+        generated from the same JSONs — and one test compares the two to prove they cannot drift.
+        An hourly snapshot is now running on node1.</span></p>
+      </li>
+      <li>
+        <span class="when">08-08 11:30–11:36</span>
+        <p class="what"><b>The project got a held-out loss</b>
+        <span>Closes the gap that <code>eval_metric</code> had 0 rows across all 8 runs and every
+        loss figure was training loss. The pass now runs under the run's own autocast: 5.06× faster
+        and — the point — the <em>same program</em> as the curve it is read beside. 0.235981 fp32
+        vs 0.235969 bf16.</span></p>
+      </li>
+      <li>
+        <span class="when">08-08 00:40–00:45</span>
+        <p class="what"><b>Tier G.6 and the eleventh WORK_REVIEW</b>
+        <span>Eight entries on residual-stream topology (DenseFormer → HC → MUDDFormer → mHC), the
+        axis 198 prior entries never varied. Nothing adopted.</span></p>
+      </li>
+      <li>
+        <span class="when">08-07 23:42</span>
+        <p class="what"><b>The ambient floor was measured and pre-registered</b>
+        <span>GAP-M7-007. Three report-only rows, before either arm's paired number exists — which
+        is what makes it a pre-registration rather than a rationalisation.</span></p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- 05 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2>Tonight</h2></div>
+
+    <p>
+      Written and validated against the live store at
+      <code>plan/queue/2026-08-08-overnight.toml</code>.
+      <strong>It is not running — starting it is your call:</strong>
+      <code>python -m scmd.pm.supervisor run --queue plan/queue/2026-08-08-overnight.toml</code>.
+      Horizon 2026-08-09T10:00Z; no new job starts after it.
+    </p>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>job</th><th>guard</th><th>gpu</th><th>est.</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><td class="wrap-ok">Copy the 200 pinned target names to node1</td><td>—</td><td>no</td><td class="num">s</td></tr>
+          <tr><td class="num">2</td><td class="wrap-ok">Wait for the AR arm to reach 263,800 steps</td><td><code>run_complete</code></td><td>no</td><td class="num">~6.8 h</td></tr>
+          <tr><td class="num">3</td><td class="wrap-ok">pass@1 probe — SCMD arm, 200 pinned targets</td><td><code>run_complete</code></td><td>yes</td><td class="num">~40 m</td></tr>
+          <tr><td class="num">4</td><td class="wrap-ok">pass@1 probe — AR arm, <em>the same</em> 200 targets</td><td>after 3</td><td>yes</td><td class="num">~40 m</td></tr>
+          <tr><td class="num">5</td><td class="wrap-ok">Final board snapshot for the morning</td><td>after 4</td><td>no</td><td class="num">s</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      <strong>Both arms are re-probed, not just the new one.</strong> The SCMD arm's 0.10375 was
+      measured on the laptop (torch 2.13.0+cu130); the AR checkpoint is on node1 (2.10.0+cu128).
+      Verification is deterministic given the pinned REPL and sampling is seeded, so host
+      <em>should not</em> matter — but "should not" is not a control, and R4's entire claim is that
+      two runs differ in the arm and in nothing else. Ninety minutes removes the confound; the laptop
+      figure is kept as the earlier reading, not overwritten.
+    </p>
+
+    <p>
+      Both probes read the <em>same</em> pinned names file — the gold-oracle lesson applied. A
+      re-extracted draw once shared zero rows with a committed one and silently voided every test
+      keyed to declaration names.
+    </p>
+
+    <div class="call" style="--tone: var(--warn);">
+      <p class="call-k">If the card falls off the bus</p>
+      <p>
+        The guard never clears, the queue idles, and the morning report says so. Nothing relaunches:
+        the 08-07 <code>Xid 79</code> is exactly the case where a second attempt produces a second
+        corpse and destroys the evidence of the first, so GPU jobs default to
+        <code>on_fail = stop</code>. The hardware is still undiagnosed — overnight Memtest86+, DRAM
+        down a notch, then the 12VHPWR cabling and the PSU
+        (<code>references/gpu/OPEN.md</code> G-11).
+      </p>
+    </div>
+  </section>
+
+  <!-- 06 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">06</span><h2>To read</h2></div>
+
+    <p>Three, in the order they bear on the choices in front of you.</p>
+
+    <ul>
+      <li>
+        <strong><code>doc/pass1-audit.md</code></strong> — 5 pages. What the pilot's 83 verified
+        proofs are actually made of, and the ambient floor's decomposition: on the 53 reachable
+        targets the arm scores 0.34434, on the other 147 it scores 0.01701 — a 20.2× ratio — and it
+        ever-solves 5 of those 147, real proofs no constant tactic reaches. The most
+        decision-relevant document in the repo right now.
+      </li>
+      <li>
+        <strong><code>doc/techreport/</code> Part IV</strong> — the generation ladder G1…G7. The
+        ordering axis is not gain, it is <em>what each generation puts at risk</em>, and the two
+        with the most capacity are ruled out of R4 by arm symmetry rather than by evidence. G4 is
+        the last rung that is arm-symmetric.
+      </li>
+      <li>
+        <strong><code>references/notes/xie2025mhc.md</code></strong> + G-11 in
+        <code>DISCREPANCIES.md</code> — the macro-design axis, and the discrepancy worth
+        internalising: "overhead is negligible" is a FLOP claim, while the axis that binds is memory
+        traffic, measured at 6.7% wall-clock <em>after</em> fused kernels and DualPipe overlap. Read
+        6.7% as a floor.
+      </li>
+    </ul>
+  </section>
+
+  <!-- 07 ─────────────────────────────────────────── -->
+  <section>
+    <div class="sec-head"><span class="sec-num">07</span><h2>New tools</h2></div>
+
+    <div class="scroll">
+      <table>
+        <thead><tr><th>command</th><th>what it answers</th></tr></thead>
+        <tbody>
+          <tr><td><code>scmd.pm.cli jobs</code></td><td class="wrap-ok">What is running, how far, and when does it end</td></tr>
+          <tr><td><code>scmd.pm.cli status</code></td><td class="wrap-ok">Red stages and the row each is red on; live issues; open findings; work ahead</td></tr>
+          <tr><td><code>scmd.pm.cli … --markdown --out F</code></td><td class="wrap-ok">Either of the above as a committable record</td></tr>
+          <tr><td><code>scmd.pm.supervisor check --queue F --live</code></td><td class="wrap-ok">Would tonight's plan actually run? Evaluated against the real store</td></tr>
+          <tr><td><code>scmd.pm.supervisor run --queue F</code></td><td class="wrap-ok">Drain the queue, one job at a time, honouring the GPU lease</td></tr>
+          <tr><td><code>scmd.pm.snapshot</code></td><td class="wrap-ok">Append this hour's record — installed on node1 hourly at minute 7</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      77 unit tests, each named after a wrong answer a plausible implementation gives. Three real
+      bugs were caught by them rather than by a night: <code>:</code> is both the guard separator and
+      part of every UTC stamp; a dependency that was merely <em>running</em> was treated as failed,
+      skipping a whole queue tail; and the gap-ledger union was double-counting ten issues.
+    </p>
+
+    <p>
+      The design, the PRINCE2 mapping onto what already exists, and the three remaining slices are
+      in <code>doc/pm-dashboard.md</code>.
+    </p>
+  </section>
+
+  <footer>
+    <p>
+      Generated from <code>/data/scmd/metrics.sqlite3</code>, <code>reports/</code>,
+      <code>reports/gaps/</code>, <code>WORK_REVIEW.md</code> and <code>config/gates.toml</code>.
+      Figures marked in the repo as <strong>[m]</strong> are this project's own measurements and are
+      quoted, never restated — <code>config/gates.toml</code> is authoritative for thresholds,
+      <code>reports/SCOREBOARD.md</code> for stage status. Projections are labelled as such.
+      Whether a <code>do_not_proceed_if</code> has fired is not computed here: that is a judgement
+      recorded in <code>WORK_REVIEW.md</code>, and inferring it from a keyword match would be
+      inventing an exception report. Nothing in this report can satisfy a
+      <code>required_measurement</code>.
+    </p>
+  </footer>
+</div>
