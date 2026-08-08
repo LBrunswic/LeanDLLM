@@ -166,6 +166,11 @@ def render_status(p: Portfolio, *, markdown: bool) -> str:
 
     green = [s for s in p.stages if s.status.lower() == "green"]
     out += [
+        # Every count below is a property of THIS checkout, so the checkout is named before them.
+        # node1 read 48 issues against the laptop's 56 on the day this was written, purely because
+        # its tree was six commits behind; both were right, and the comparison was not.
+        f"_{p.provenance}_" if markdown else p.provenance,
+        "",
         f"{len(p.stages)} stages committed · {len(green)} green · {len(p.red_stages)} RED · "
         f"{len(p.failing_measurements)} failing measurement row(s)",
         f"{len(p.live_issues)} live issues of {len(p.issues)} · "

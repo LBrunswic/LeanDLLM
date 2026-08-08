@@ -104,6 +104,21 @@ def classify(state: str) -> Lifecycle:
     return Lifecycle.UNCLASSIFIED
 
 
+def _head_of(root: Path) -> tuple[str, bool]:
+    """`(short sha, dirty)`. Best effort: a tarball with no `.git` reports `("", False)` rather
+    than raising, because the registers themselves read fine without git."""
+    import subprocess
+    try:
+        sha = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=15, check=False)
+        st = subprocess.run(["git", "-C", str(root), "status", "--porcelain"],
+                            capture_output=True, text=True, timeout=15, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return "", False
+    return (sha.stdout.strip() if sha.returncode == 0 else "",
+            bool(st.stdout.strip()) if st.returncode == 0 else False)
+
+
 def state_stage(state: str, ledger_stage: str) -> str:
     """The stage a state is a fact ABOUT, which is not always the ledger that recorded it."""
     m = _STATE_STAGE.search(state or "")
@@ -312,19 +327,38 @@ def stop_clauses(gates_path: Path | str | None = None) -> tuple[StopClause, ...]
 # ══ the roll-up ══════════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Portfolio:
-    """Everything above, assembled once so a caller cannot read two of them from different trees."""
+    """Everything above, assembled once so a caller cannot read two of them from different trees.
+
+    EVERY COUNT HERE IS A PROPERTY OF THE CHECKOUT, AND `head` IS ON THE OBJECT BECAUSE OF IT.
+    The registers read committed files, so two hosts at different commits give different answers to
+    "how many issues are live" — node1 read 48 issues and 69 findings against the laptop's 56 and 78
+    on the day this was written, purely because its working tree was six commits behind. Both were
+    correct about the tree they were looking at, and a number printed without its commit invites
+    exactly the comparison that is not valid. Every rendering of a Portfolio prints `head`.
+    """
 
     stages: tuple[Stage, ...] = ()
     issues: tuple[Issue, ...] = ()
     findings: tuple[Finding, ...] = ()
     stop_clauses: tuple[StopClause, ...] = ()
+    root: str = ""
+    head: str = ""
+    dirty: bool = False
 
     @classmethod
     def load(cls, root: Path | str | None = None) -> Portfolio:
         r = Path(root) if root else REPO_ROOT
+        head, dirty = _head_of(r)
         return cls(stages=stages(r / "reports"), issues=issues(r / "reports" / "gaps"),
                    findings=findings(r / "WORK_REVIEW.md"),
-                   stop_clauses=stop_clauses(r / "config" / "gates.toml"))
+                   stop_clauses=stop_clauses(r / "config" / "gates.toml"),
+                   root=str(r), head=head, dirty=dirty)
+
+    @property
+    def provenance(self) -> str:
+        """The one line every rendering must carry. See the class docstring."""
+        return (f"{self.root} @ {self.head or 'unknown commit'}"
+                + (" (dirty tree)" if self.dirty else ""))
 
     # ── the four numbers a management view opens with ────────────────────────────────────────────
     @property

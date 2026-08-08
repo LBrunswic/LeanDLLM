@@ -227,3 +227,28 @@ def test_a_snapshot_carries_no_threshold_and_no_loss_curve(tmp_path):
     assert "threshold" not in flat and "target_steps" not in flat
     assert set(rec) == {"schema", "at", "host", "git_head", "git_branch", "git_dirty",
                         "store_error", "runs", "comparisons", "portfolio"}
+
+
+def test_every_count_is_stamped_with_the_checkout_it_came_from():
+    """The registers read committed files, so two hosts at different commits give different answers
+    to "how many issues are live" — node1 read 48 against the laptop's 56 on the day this was
+    written, six commits behind. Both were right about their own tree; a count printed without its
+    commit invites the comparison that is not valid."""
+    from scmd.pm.cli import render_status
+
+    p = Portfolio.load(REPO)
+    assert p.head, "a git checkout must report its HEAD"
+    assert p.provenance.startswith(str(REPO))
+    for md in (False, True):
+        assert p.provenance in render_status(p, markdown=md)
+
+
+def test_the_portfolio_loads_without_git(tmp_path):
+    """A tarball with no `.git` still has reports/ and ledgers; the registers must read it and say
+    the commit is unknown rather than raising."""
+    (tmp_path / "reports" / "gaps").mkdir(parents=True)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "gates.toml").write_text("", encoding="utf-8")
+    p = Portfolio.load(tmp_path)
+    assert p.head == ""
+    assert "unknown commit" in p.provenance
