@@ -1,0 +1,459 @@
+{
+  "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+  "differs_from_build": "cmd_build checks splits[0] only, against that split's own train side",
+  "host": "hyperlolipop",
+  "populations": {
+    "file": {
+      "frac": 0.002648466945095243,
+      "n_checked": 9817,
+      "n_names": 9817,
+      "n_near_dup": 26,
+      "n_rows": 9817,
+      "offenders": [
+        {
+          "jaccard": 0.9091,
+          "test": "Finset.forall_infs_iff",
+          "train": "Set.forall_infs_iff"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "Finset.forall_sups_iff",
+          "train": "Set.forall_sups_iff"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "LinearIsometry.comp_continuous_iff",
+          "train": "AffineIsometry.comp_continuous_iff"
+        },
+        {
+          "jaccard": 0.9375,
+          "test": "Mathlib.Tactic.Ring.natCast_add",
+          "train": "Mathlib.Tactic.Ring.Common.inv_add"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "MonCat.FilteredColimits.M.map_mk",
+          "train": "ModuleCat.FilteredColimits.M.mk_map"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "NonUnitalAlgebra.commute_of_mem_adjoin_of_forall_mem_commute",
+          "train": "Algebra.commute_of_mem_adjoin_of_forall_mem_commute"
+        },
+        {
+          "jaccard": 0.9231,
+          "test": "NonUnitalAlgebra.instIsMulCommutative_adjoin",
+          "train": "Algebra.instIsMulCommutative_adjoin"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "NonUnitalAlgebra.isMulCommutative_adjoin",
+          "train": "Algebra.isMulCommutative_adjoin"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "NonUnitalSubalgebra.coe_smul",
+          "train": "NonUnitalStarSubalgebra.coe_smul"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "NonUnitalSubalgebra.iSupLift_comp_inclusion",
+          "train": "NonUnitalStarSubalgebra.iSupLift_comp_inclusion"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "NonUnitalSubalgebra.iSupLift_inclusion",
+          "train": "NonUnitalStarSubalgebra.iSupLift_inclusion"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "NonUnitalSubalgebra.iSupLift_mk",
+          "train": "NonUnitalStarSubalgebra.iSupLift_mk"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "NonUnitalSubalgebra.iSupLift_of_mem",
+          "train": "NonUnitalStarSubalgebra.iSupLift_of_mem"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "NonUnitalSubalgebra.instSMulCommClass'",
+          "train": "NonUnitalStarSubalgebra.instSMulCommClass'"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "ProperCone.dual_iUnion",
+          "train": "PointedCone.dual_iUnion"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "ProperCone.dual_sUnion",
+          "train": "PointedCone.dual_sUnion"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "Set.Nonempty.eq_univ",
+          "train": "Finset.Nonempty.eq_univ"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "SimplexCategoryGenRel.\u03b4_comp_\u03b4",
+          "train": "SimplexCategory.\u03b4_comp_\u03b4"
+        },
+        {
+          "jaccard": 0.931,
+          "test": "SimplexCategoryGenRel.\u03b4_comp_\u03c3_of_gt",
+          "train": "SimplexCategory.\u03b4_comp_\u03c3_of_gt"
+        },
+        {
+          "jaccard": 0.931,
+          "test": "SimplexCategoryGenRel.\u03b4_comp_\u03c3_of_le",
+          "train": "SimplexCategory.\u03b4_comp_\u03c3_of_le"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "WithBot.map\u2082_coe_coe",
+          "train": "Option.map\u2082_coe_coe"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "WithBot.map\u2082_coe_left",
+          "train": "WithOne.map\u2082_coe_left"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "WithBot.map\u2082_coe_right",
+          "train": "WithOne.map\u2082_coe_right"
+        },
+        {
+          "jaccard": 0.9355,
+          "test": "groupCohomology.mapShortComplexH1_id_comp",
+          "train": "groupHomology.mapShortComplexH1_id_comp"
+        },
+        {
+          "jaccard": 0.9355,
+          "test": "groupCohomology.mapShortComplexH2_id_comp",
+          "train": "groupHomology.mapShortComplexH2_id_comp"
+        }
+      ]
+    },
+    "novel_premises": {
+      "frac": 0.005808526086505549,
+      "n_checked": 9641,
+      "n_names": 9641,
+      "n_near_dup": 56,
+      "n_rows": 9641,
+      "offenders": [
+        {
+          "jaccard": 0.9048,
+          "test": "AEMeasurable.const_mul",
+          "train": "AEMeasurable.mul_const"
+        },
+        {
+          "jaccard": 0.9583,
+          "test": "AEMeasurable.mul_iff_left",
+          "train": "AEMeasurable.mul_iff_right"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AddCommGroup.DirectLimit.induction_on",
+          "train": "Ring.DirectLimit.induction_on"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "AddCommGroup.mul_modEq_mul_right",
+          "train": "AddCommGroup.mul_modEq_mul_left"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "AddMonoidAlgebra.lift_unique",
+          "train": "MonoidAlgebra.lift_unique"
+        },
+        {
+          "jaccard": 0.913,
+          "test": "AddMonoidAlgebra.lift_unique'",
+          "train": "MonoidAlgebra.lift_unique'"
+        },
+        {
+          "jaccard": 0.9444,
+          "test": "AddMonoidAlgebra.nonUnitalAlgHom_ext'",
+          "train": "MonoidAlgebra.nonUnitalAlgHom_ext'"
+        },
+        {
+          "jaccard": 0.9394,
+          "test": "AddValuation.IsEquiv.comap",
+          "train": "Valuation.IsEquiv.comap"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "AddValuation.IsEquiv.trans",
+          "train": "Valuation.IsEquiv.trans"
+        },
+        {
+          "jaccard": 0.9535,
+          "test": "AddValuation.comap_comp",
+          "train": "Valuation.comap_comp"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "AddValuation.onQuot_comap_eq",
+          "train": "Valuation.onQuot_comap_eq"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AffineSubspace.sOppSide_lineMap_right",
+          "train": "AffineSubspace.sOppSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "AffineSubspace.sOppSide_vadd_right_iff",
+          "train": "AffineSubspace.sOppSide_vadd_left_iff"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AffineSubspace.sSameSide_lineMap_right",
+          "train": "AffineSubspace.sSameSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "AffineSubspace.sSameSide_vadd_right_iff",
+          "train": "AffineSubspace.sSameSide_vadd_left_iff"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "AffineSubspace.wOppSide_lineMap_right",
+          "train": "AffineSubspace.wOppSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "AffineSubspace.wSameSide_lineMap_right",
+          "train": "AffineSubspace.wSameSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9259,
+          "test": "Algebra.IsCentral.right_of_tensor_of_field",
+          "train": "Algebra.IsCentral.left_of_tensor_of_field"
+        },
+        {
+          "jaccard": 0.913,
+          "test": "Algebra.elemental.isClosedEmbedding_coe",
+          "train": "StarAlgebra.elemental.isClosedEmbedding_coe"
+        },
+        {
+          "jaccard": 0.931,
+          "test": "AlgebraicTopology.DoldKan.P_f_naturality",
+          "train": "AlgebraicTopology.DoldKan.Q_f_naturality"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AlgebraicTopology.DoldKan.Q_is_eventually_constant",
+          "train": "AlgebraicTopology.DoldKan.P_is_eventually_constant"
+        },
+        {
+          "jaccard": 0.9608,
+          "test": "AlgebraicTopology.DoldKan.map_P",
+          "train": "AlgebraicTopology.DoldKan.map_Q"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "AntitoneOn.convex_le",
+          "train": "AntitoneOn.convex_ge"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "AntitoneOn.convex_lt",
+          "train": "AntitoneOn.convex_gt"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "Asymptotics.IsBigOTVS.congr'",
+          "train": "Asymptotics.IsLittleOTVS.congr'"
+        }
+      ]
+    },
+    "temporal": {
+      "frac": 0.001241354850150736,
+      "n_checked": 5639,
+      "n_names": 5639,
+      "n_near_dup": 7,
+      "n_rows": 5639,
+      "offenders": [
+        {
+          "jaccard": 0.9091,
+          "test": "ContRepresentation.Equiv.ext",
+          "train": "Representation.Equiv.ext"
+        },
+        {
+          "jaccard": 0.9231,
+          "test": "ContRepresentation.Equiv.trans_apply",
+          "train": "Representation.Equiv.trans_apply"
+        },
+        {
+          "jaccard": 0.9355,
+          "test": "LinearMap.BilinForm.Isometry.comp_assoc",
+          "train": "QuadraticMap.Isometry.comp_assoc"
+        },
+        {
+          "jaccard": 0.913,
+          "test": "LinearMap.BilinForm.Isometry.toLinearMap_comp",
+          "train": "QuadraticMap.Isometry.toLinearMap_comp"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "Mathlib.Tactic.Algebra.rat_rawCast_neg",
+          "train": "Mathlib.Tactic.RingNF.rat_rawCast_neg"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "Mathlib.Tactic.LinearCombinationPrime.add_pf",
+          "train": "Mathlib.Tactic.LinearCombination.add_eq_eq"
+        },
+        {
+          "jaccard": 0.9429,
+          "test": "Mathlib.Tactic.LinearCombinationPrime.eq_of_add_pow",
+          "train": "Mathlib.Tactic.LinearCombination.eq_of_add_pow"
+        }
+      ]
+    },
+    "union": {
+      "frac": 0.003703857838445212,
+      "n_checked": 24029,
+      "n_names": 24029,
+      "n_near_dup": 89,
+      "n_rows": 24029,
+      "offenders": [
+        {
+          "jaccard": 0.9048,
+          "test": "AEMeasurable.const_mul",
+          "train": "AEMeasurable.mul_const"
+        },
+        {
+          "jaccard": 0.9583,
+          "test": "AEMeasurable.mul_iff_left",
+          "train": "AEMeasurable.mul_iff_right"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AddCommGroup.DirectLimit.induction_on",
+          "train": "Ring.DirectLimit.induction_on"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "AddCommGroup.mul_modEq_mul_right",
+          "train": "AddCommGroup.mul_modEq_mul_left"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "AddMonoidAlgebra.lift_unique",
+          "train": "MonoidAlgebra.lift_unique"
+        },
+        {
+          "jaccard": 0.913,
+          "test": "AddMonoidAlgebra.lift_unique'",
+          "train": "MonoidAlgebra.lift_unique'"
+        },
+        {
+          "jaccard": 0.9444,
+          "test": "AddMonoidAlgebra.nonUnitalAlgHom_ext'",
+          "train": "MonoidAlgebra.nonUnitalAlgHom_ext'"
+        },
+        {
+          "jaccard": 0.9394,
+          "test": "AddValuation.IsEquiv.comap",
+          "train": "Valuation.IsEquiv.comap"
+        },
+        {
+          "jaccard": 0.9,
+          "test": "AddValuation.IsEquiv.trans",
+          "train": "Valuation.IsEquiv.trans"
+        },
+        {
+          "jaccard": 0.9535,
+          "test": "AddValuation.comap_comp",
+          "train": "Valuation.comap_comp"
+        },
+        {
+          "jaccard": 0.9048,
+          "test": "AddValuation.onQuot_comap_eq",
+          "train": "Valuation.onQuot_comap_eq"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AffineSubspace.sOppSide_lineMap_right",
+          "train": "AffineSubspace.sOppSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "AffineSubspace.sOppSide_vadd_right_iff",
+          "train": "AffineSubspace.sOppSide_vadd_left_iff"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AffineSubspace.sSameSide_lineMap_right",
+          "train": "AffineSubspace.sSameSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9091,
+          "test": "AffineSubspace.sSameSide_vadd_right_iff",
+          "train": "AffineSubspace.sSameSide_vadd_left_iff"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "AffineSubspace.wOppSide_lineMap_right",
+          "train": "AffineSubspace.wOppSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.92,
+          "test": "AffineSubspace.wSameSide_lineMap_right",
+          "train": "AffineSubspace.wSameSide_lineMap_left"
+        },
+        {
+          "jaccard": 0.9259,
+          "test": "Algebra.IsCentral.right_of_tensor_of_field",
+          "train": "Algebra.IsCentral.left_of_tensor_of_field"
+        },
+        {
+          "jaccard": 0.913,
+          "test": "Algebra.elemental.isClosedEmbedding_coe",
+          "train": "StarAlgebra.elemental.isClosedEmbedding_coe"
+        },
+        {
+          "jaccard": 0.931,
+          "test": "AlgebraicTopology.DoldKan.P_f_naturality",
+          "train": "AlgebraicTopology.DoldKan.Q_f_naturality"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "AlgebraicTopology.DoldKan.Q_is_eventually_constant",
+          "train": "AlgebraicTopology.DoldKan.P_is_eventually_constant"
+        },
+        {
+          "jaccard": 0.9608,
+          "test": "AlgebraicTopology.DoldKan.map_P",
+          "train": "AlgebraicTopology.DoldKan.map_Q"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "AntitoneOn.convex_le",
+          "train": "AntitoneOn.convex_ge"
+        },
+        {
+          "jaccard": 0.9167,
+          "test": "AntitoneOn.convex_lt",
+          "train": "AntitoneOn.convex_gt"
+        },
+        {
+          "jaccard": 0.9286,
+          "test": "Asymptotics.IsBigOTVS.congr'",
+          "train": "Asymptotics.IsLittleOTVS.congr'"
+        }
+      ]
+    }
+  },
+  "rule": "scmd.data.splits.near_duplicate_pairs on scmd.data.build.target_text \u2014 the BUILD's own signature and threshold \u2014 but against the THREE-WAY TRAIN INTERSECTION the arms actually saw, and over all three test sides rather than `file` alone",
+  "shard": "corpus_v2",
+  "threshold": 0.9,
+  "train_universe_names": 168798,
+  "train_universe_rows": 168807,
+  "wall_s": 256.4
+}
