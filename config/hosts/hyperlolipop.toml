@@ -45,11 +45,20 @@ repl_pool_solo = 4
 index = 0
 name = "NVIDIA GeForce RTX 4090 Laptop GPU"
 vram_gb = 16
-# `tiny` only. pilot-40M's measured peak is 11.7 GB and main-150M's is 13.8 GB, which would *fit* —
-# but a peak-VRAM assertion measured against a 16 GB card is not the assertion the whitepaper
-# makes, and co-scheduling eval residency alongside would OOM. Keeping this list short is what
-# stops a well-meaning `--tier pilot40m` here from producing a number that looks comparable.
-tiers_allowed = ["tiny"]
+# `tiny` and `micro`, and the reason each is here is different.
+#
+# pilot-40M's measured peak is 11.7 GB and main-150M's is 13.8 GB, which would *fit* — but a
+# peak-VRAM assertion measured against a 16 GB card is not the assertion the whitepaper makes, and
+# co-scheduling eval residency alongside would OOM. Keeping this list short is what stops a
+# well-meaning `--tier pilot40m` here from producing a number that looks comparable.
+#
+# `micro` (2026-08-08) is the architecture-search tier: 11.1M parameters, 21.3% of the pilot's
+# fwd+bwd FLOPs, and the SAME data contract. It is allowed here because a SEARCH is the one thing
+# this card is genuinely good for — it ranks configurations against each other, and a ranking needs
+# neither node1's peak VRAM nor its clocks to be valid. What it still cannot produce is any gated
+# row: `gpu24` refuses a card under 23.5 GB and `[hardware].gpu_name` is empty for this tier, so
+# nothing measured here can reach a `required_measurement` by accident.
+tiers_allowed = ["tiny", "micro"]
 lock_path = "/media/maxbrain/DATA/scmd/locks/gpu0.lock"
 intruder_poll_s = 60
 

@@ -205,7 +205,11 @@ def test_only_node1_may_run_the_large_tiers(monkeypatch):
     node1 = paths.load_host_config("node1")
     laptop = paths.load_host_config("hyperlolipop")
     assert "main150m" in node1.gpu.tiers_allowed and node1.gpu.vram_gb >= 24
-    assert laptop.gpu.tiers_allowed == ("tiny",)
+    # `micro` joined `tiny` on 2026-08-08: the architecture-search tier, allowed here
+    # because ranking configurations against each other needs neither node1's peak
+    # VRAM nor its clocks. Neither tier can reach a gated row — `gpu24` refuses this
+    # card outright — which is what keeps the list safe to extend.
+    assert laptop.gpu.tiers_allowed == ("tiny", "micro")
     assert laptop.gpu.vram_gb < 24
     assert node1.is_train_host() and not laptop.is_train_host()
 

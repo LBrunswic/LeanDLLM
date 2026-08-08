@@ -1,0 +1,166 @@
+"""The architecture-search tier, and the guardrails that keep a sweep from producing evidence.
+
+`MICRO` exists because neither existing tier can rank an architecture: `SMALL` is 241K parameters
+and exercises structural properties that hold at any width, `PILOT` costs 33.7 h per run on node1.
+What makes a ranking transferable is that everything except the architecture is held identical to
+the pilot — and what makes a search tier SAFE is that nothing it produces can reach a gate.
+
+The distortion it cannot avoid is asserted here rather than left in a docstring: `V = 16,384` is
+fixed by the data contract, so shrinking `d` shrinks the body quadratically and the embedding only
+linearly, and `MICRO` carries **39.0%** of its parameters in the embedding against `PILOT`'s 17.8%.
+Any depth ranking from this tier has to be read against that number.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent.parent
+
+
+def _emb_share(c) -> float:
+    return c.d * (c.vocab_size + max(c.lt, c.lp) + c.ly + 2) / c.expected_params()
+
+
+def test_micro_holds_the_pilots_data_contract_and_varies_only_the_architecture():
+    """A sweep whose examples differ from the pilot's is measuring a different question.
+
+    `Lt`, `Ly`, `Lp`, `K_MAX` and the vocabulary are what an EXAMPLE is; `d`, `h`, `n_enc`, `n_dec`
+    are what the MODEL is. The tier changes only the second set, so the same shard, the same
+    tokenizer and the same slot budget feed both.
+    """
+    from scmd.model.scmd import MICRO, PILOT
+
+    assert (MICRO.lt, MICRO.ly, MICRO.lp, MICRO.k_max) == (PILOT.lt, PILOT.ly, PILOT.lp,
+                                                           PILOT.k_max)
+    assert MICRO.vocab_size == PILOT.vocab_size == 16384
+    assert (MICRO.d, MICRO.h, MICRO.n_enc, MICRO.n_dec) == (256, 8, 3, 4)
+    assert MICRO.d % MICRO.h == 0
+
+
+def test_micro_is_cheap_enough_to_sweep_and_big_enough_to_rank():
+    """The two numbers that decide whether the tier is worth having.
+
+    23.5% of the pilot's parameters and 21.3% of its fwd+bwd FLOPs — cheap enough that a batch of
+    arms fits a day on one card, and 46x `SMALL`, which is the gap between "exercises a structural
+    property" and "has an opinion about depth".
+    """
+    from scmd.model.scmd import MICRO, PILOT, SMALL
+    from scmd.train.run import flops_per_example
+
+    assert MICRO.expected_params() == 11_086_337
+    assert 0.20 < MICRO.expected_params() / PILOT.expected_params() < 0.25
+    assert MICRO.expected_params() > 40 * SMALL.expected_params()
+    rel = flops_per_example(MICRO).total / flops_per_example(PILOT).total
+    assert 0.20 < rel < 0.22
+
+
+def test_the_vocabulary_forces_an_embedding_share_the_pilot_does_not_have():
+    """`zhao2026mobilellmr1`'s confound, in this project's own design, as an assertion.
+
+    Its 15-layers-at-140M against `liu2024mobilellm`'s 30 is explained by a 128k vocabulary taking
+    52.6% of the model — not by a reversal on depth. SCMD's ms16k puts 17.8% there at `PILOT`. At
+    `MICRO` it is 39.0%, because `V` cannot shrink without changing `tokenizer_id` and therefore
+    `corpus_id`.
+
+    This test exists so that a depth ranking produced at this tier cannot be quoted without the
+    number that qualifies it, and so that a future widening of `MICRO` shows up here as a change.
+    """
+    from scmd.model.scmd import MICRO, PILOT
+
+    assert abs(_emb_share(PILOT) - 0.1832) < 0.001
+    assert abs(_emb_share(MICRO) - 0.3902) < 0.001
+    assert _emb_share(MICRO) > 2.0 * _emb_share(PILOT)
+
+
+def test_micro_builds_and_its_matched_ar_arm_has_the_same_parameter_count():
+    """§9's matched-baseline claim must hold at the search tier too, or a sweep cannot inform R4."""
+    from scmd.model.scmd import MICRO, build
+
+    m = build("micro")
+    assert m.n_params() == MICRO.expected_params()
+    assert build("micro", causal=True).n_params() == m.n_params()
+    assert m.cfg.causal is False
+
+
+def test_the_micro_config_declares_the_same_corpus_split_and_batch_as_the_pilot():
+    """A sweep that held out a different set, or ran a different effective batch, ranks nothing.
+
+    The effective batch is fixed at the pilot's 64 because peak LR is one of the axes a sweep
+    varies, and an LR ranking at a different batch is a ranking of a different quantity.
+    """
+    micro = tomllib.loads((REPO / "configs" / "micro.toml").read_text(encoding="utf-8"))
+    pilot = tomllib.loads((REPO / "configs" / "pilot40m.toml").read_text(encoding="utf-8"))
+    assert micro["run"]["model_tier"] == "micro" and micro["run"]["tier"] == "micro"
+    for k in ("source", "shard", "tokenizer", "split", "n_examples"):
+        assert micro["data"][k] == pilot["data"][k], k
+    assert (micro["optim"]["micro_batch"] * micro["optim"]["accum_steps"]
+            == pilot["optim"]["micro_batch"] * pilot["optim"]["accum_steps"] == 64)
+    assert micro["precision"]["autocast"] == pilot["precision"]["autocast"] == "bf16"
+    assert micro["perf"]["compile_model"] == micro["perf"]["flex_cross_attention"] is True
+    # Retain generously: `pilot40m.toml`'s `retain = 16` is what deleted the SCMD arm's epochs
+    # 17-84 permanently, and a held-out curve over a swept run is the reason to run it at all.
+    assert micro["ckpt"]["retain"] >= 32
+
+
+def test_the_laptop_may_run_micro_and_still_cannot_produce_a_gated_row():
+    """The guardrail. Extending `tiers_allowed` is only safe because `gpu24` is a separate refusal.
+
+    A search tier on a 16 GB card is legitimate — ranking configurations needs neither node1's peak
+    VRAM nor its clocks. What must remain impossible is a figure from this card reaching a
+    `required_measurement`, and that is enforced by the tier list being orthogonal to the capability
+    gate rather than by anyone remembering.
+    """
+    from scmd.common import paths
+
+    laptop = paths.load_host_config("hyperlolipop")
+    node1 = paths.load_host_config("node1")
+    assert laptop.gpu.tiers_allowed == ("tiny", "micro")
+    assert "pilot40m" not in laptop.gpu.tiers_allowed
+    assert laptop.gpu.vram_gb < 23.5 <= node1.gpu.vram_gb
+    micro = tomllib.loads((REPO / "configs" / "micro.toml").read_text(encoding="utf-8"))
+    # No `gpu_name`, so no peak-TFLOP denominator is claimed for an MFU measured here.
+    assert micro["hardware"]["gpu_name"] == ""
+
+
+def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
+    """`--steps` is the budget, because two architectures at equal EPOCHS are not comparable."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sweep", REPO / "tools" / "sweep.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    plan = mod._plan("lr", 4000, "configs/micro.toml")
+    assert len(plan) == 4
+    assert {j["steps"] for j in plan} == {4000}
+    assert len({j["run_id"] for j in plan}) == 4
+    assert all(j["run_id"].startswith("sweep-lr-") for j in plan)
+    with pytest.raises(SystemExit, match="unknown batch"):
+        mod._plan("nope", 10, "configs/micro.toml")
+    # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
+    # reproduce from the repo.
+    assert set(mod.BATCHES) == {"lr", "warmup", "wd"}
+
+
+def test_the_sweep_ranks_on_held_out_loss_and_says_so_in_its_own_artifact():
+    """The one property that makes the ranking worth anything.
+
+    The corpus is seen ~100 times by a full run and `eval_metric` was empty across every run this
+    project had made until 2026-08-08, so a sweep ranked on training loss would rank memorisation.
+    The artifact carries the statement so a reader of the JSON alone cannot mistake it.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("sweep", REPO / "tools" / "sweep.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    doc = mod.__doc__.upper()
+    assert "HELD-OUT LOSS" in doc and "NOT TRAINING LOSS" in doc
+    src = (REPO / "tools" / "sweep.py").read_text(encoding="utf-8")
+    assert '"ranked_on":' in src and '"not_a_measurement":' in src
+    assert "scmd.eval.heldout" in src or "heldout_loss.py" in src

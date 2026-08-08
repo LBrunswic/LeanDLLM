@@ -232,7 +232,34 @@ SMALL: Final[ScmdConfig] = ScmdConfig(vocab_size=2048, d=48, h=4, n_enc=2, n_dec
 #: all chosen away from `k_max = 16` for the same reason `SMALL`'s `d` is chosen away from 64.
 PERM: Final[ScmdConfig] = replace(SMALL, lt=12, ly=36, lp=14, k_max=16)
 
-TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN,
+#: The architecture-search tier: a MINIATURE of `PILOT`, not a reduction of it to nothing.
+#:
+#: `SMALL` is 241K parameters and exists to exercise structural properties — invariance, padding,
+#: the `-inf` rules — which hold at any width. It cannot rank an architecture, because at `d = 48`
+#: nothing about depth, head count or FFN width behaves the way it does at 512. `MICRO` is the
+#: smallest config for which a ranking has a reason to transfer: the SAME data contract
+#: (`lt`, `ly`, `lp`, `k_max` and the ms16k vocabulary are all `PILOT`'s), 23.5% of the parameters,
+#: **21.3% of the fwd+bwd FLOPs** [d].
+#:
+#: THE VOCABULARY IS WHY IT IS NOT SMALLER, AND THIS IS A REAL DISTORTION RATHER THAN A DETAIL.
+#: `V = 16,384` is fixed by the data contract — a smaller one changes `tokenizer_id` and therefore
+#: `corpus_id`. So the embedding is `d x (V + max(lt,lp) + ly + 2)` and shrinking `d` shrinks the
+#: BODY quadratically while shrinking the embedding only linearly. Measured over the candidates:
+#:
+#:     PILOT  d=512  47.2M params   embedding 17.8%
+#:            d=320  18.8M          embedding ~29%
+#:     MICRO  d=256  11.1M          embedding 39.0%
+#:            d=192   7.0M          embedding ~46%
+#:
+#: That is `zhao2026mobilellmr1`'s confound (Tier G.6) arriving in this project's own design: its
+#: 15-layers-at-140M against `liu2024mobilellm`'s 30 is explained by a 128k vocabulary taking 52.6%
+#: of the model, not by a reversal on depth. A depth-vs-width sweep run at `MICRO` is therefore run
+#: with more than twice the pilot's share of parameters outside the body, and **any depth ranking it
+#: produces has to be read against that** — which is why the number is stated here rather than left
+#: for someone to rediscover from `expected_params`.
+MICRO: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=256, h=8, n_enc=3, n_dec=4)
+
+TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM}
 
 

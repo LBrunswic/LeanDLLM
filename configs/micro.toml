@@ -1,0 +1,81 @@
+# The `micro` tier: architecture search on the laptop, on the real corpus.
+#
+# WHAT IT IS FOR. `SMALL` (241K) exercises structural properties that hold at any width and cannot
+# rank an architecture; `PILOT` (47.2M) costs 33.7 h per run on node1. `MICRO` is 11.1M parameters
+# and **21.3% of the pilot's fwd+bwd FLOPs** [d], with the SAME data contract — `Lt`, `Ly`, `Lp`,
+# `K_MAX` and the ms16k vocabulary are all `PILOT`'s — so a sweep here varies architecture and
+# nothing else.
+#
+# READ `scmd.model.scmd.MICRO`'s comment before ranking anything by depth. The 16,384-token
+# vocabulary is fixed by the data contract, so shrinking `d` shrinks the body quadratically and the
+# embedding only linearly: `MICRO` puts **39.0%** of its parameters in the embedding against the
+# pilot's 17.8%. That is `zhao2026mobilellmr1`'s confound in this project's own design, and it is a
+# reason to distrust a depth ranking from this tier specifically, not a reason to distrust the tier.
+#
+# HOW TO RUN IT: WITH `--steps`, NOT FOR 100 EPOCHS. 100 epochs over the full 168,807-row train
+# intersection is ~21 h on this card — the wrong unit for a sweep. A sweep wants EQUAL COMPUTE per
+# arm, which is what `--steps N` gives, and `tools/sweep.py` passes it.
+#
+# WHAT THIS CONFIG CANNOT YET DO, AND WHY. A *faithful miniature* would hold C2's repetition regime
+# — ~100 passes over a corpus scaled to the model — which needs a corpus SUBSAMPLE.
+# `shard_identity` compares `data.n_examples` against the trainable count computed from
+# `splits.json`, so a smaller declared count is refused; a subsample therefore needs either a new
+# `[data]` schema key or a separate shard. **The schema key is blocked**: `_require_exact` forces it
+# into `base.toml`, `config_hash` is in `IMMUTABLE_PROVENANCE`, and moving `configs/ar40m.toml`'s
+# hash while the matched-AR arm is training would leave that run unable to `--resume`. It lands with
+# the `[eval]` table once the arm finishes.
+
+include = "base.toml"
+
+[run]
+tier = "micro"
+model_tier = "micro"
+device = "auto"
+# Nominal only — a sweep caps the run with `--steps` and never reaches this.
+epochs = 100
+
+[data]
+source = "shards"
+shard = "corpus_v2"
+tokenizer = "ms16k"
+# The three-way train-side intersection, identical to `pilot40m.toml`'s. A sweep that held out a
+# different set from the arms it is meant to inform would be measuring a different question, and
+# `tools/measure/heldout_loss.py` scores the complement of exactly this.
+split = "file,temporal,novel_premises"
+n_examples = 168807
+
+[optim]
+# 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is
+# meaningful only against a fixed batch. The micro-batch is larger than the pilot's 16 because the
+# model is 4.7x smaller in FLOPs and this card has the memory for it.
+micro_batch = 32
+accum_steps = 2
+peak_lr = 3e-4
+floor_lr = 3e-5
+warmup_steps = 2000
+clip_norm = 1.0
+weight_decay = 0.1
+ema_decay = 0.999
+
+[precision]
+autocast = "bf16"
+
+[perf]
+# ON, matching the two run configs. A sweep that ranked architectures under a different compile
+# path from the one the winner would be trained under is ranking the wrong thing.
+compile_model = true
+flex_cross_attention = true
+
+[hardware]
+# Empty for the same reason as `tiny.toml`: this tier runs on either card, so no single peak is the
+# right MFU denominator and the record must say so rather than pick one. Nothing from this tier can
+# satisfy a `required_measurement` in any case — `gpu24` refuses a card under 23.5 GB.
+gpu_name = ""
+
+[ckpt]
+# Every 500 steps, and RETAIN GENEROUSLY. The pilot's `retain = 16` is what deleted epochs 17-84 of
+# the SCMD arm permanently; a sweep run is short enough that keeping everything costs little and a
+# held-out curve over a swept run is the whole point of running it.
+every_steps = 500
+retain = 64
+pin_first = 8
