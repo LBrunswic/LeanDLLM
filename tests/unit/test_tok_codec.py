@@ -200,3 +200,32 @@ def test_the_codec_string_always_opens_with_the_lead_space(repo):
         assert CODEC.decode(codec) == text
     assert CODEC.decode(CODEC.encode(" indented")) == " indented"
     assert CODEC.encode(" x") == LEAD + " x", "the lead is added, never merged into the text's own"
+
+
+def test_a_sampled_indent_marker_cannot_allocate_the_machine_out_of_memory():
+    """The defect that killed S17's pass@1 probe on node1, 2026-08-09.
+
+    `decode`'s docstring promises it is total on garbage: at sampling time the model emits
+    sequences that need not be well-formed, and `render_proof` must produce *something* the
+    verifier rejects with a real Lean error rather than a Python traceback. The implementation kept
+    the "does not raise" half and broke the "produces something" half — `" " * int(parts[i])` on a
+    marker whose digits the model invented allocated that many bytes and died with a `MemoryError`
+    on a 94 GB machine, taking the whole probe with it. Nothing catches `MemoryError`: `_score`
+    handles `PointerError` only, so one bad candidate ended the run.
+
+    The bound cannot change any real decode. The deepest leading indent over 400 sampled mathlib
+    files is 51 spaces and a proof is at most `Ly = 384` tokens, against a 4096 clamp.
+    """
+    from scmd.tok.codec import MAX_INDENT, LayoutCodec
+
+    c = LayoutCodec()
+    # The shape the model actually emitted: a marker with far more digits than any real indent.
+    # A marker is ` <mark><digits>` MID-STRING: `decode` strips one leading space as `LEAD`, so a
+    # marker at position 0 is not one. This is the shape a sampled proof actually carries.
+    for digits in ("999999999999", "1" + "0" * 30, str(MAX_INDENT + 1)):
+        out = c.decode(f"a {NEWLINE_MARK}{digits} x")
+        assert len(out) <= MAX_INDENT + 8, f"{digits!r} allocated {len(out)} chars"
+        assert out.startswith("a\n") and out.endswith("x")
+    # And it is still exact below the bound, so the clamp is invisible to every genuine round-trip.
+    assert c.decode(f"a {NEWLINE_MARK}51 y") == "a\n" + " " * 51 + "y"
+    assert c.decode(f"a {NEWLINE_MARK}0 z") == "a\nz"

@@ -93,6 +93,22 @@ _FORBIDDEN_WS: Final[re.Pattern[str]] = re.compile(r"[^\S \n]")
 #: property this module exists to provide.
 LEAD: Final[str] = " "
 
+#: The largest indent `decode` will materialise. **This is an ALLOCATION BOUND, not a format rule.**
+#:
+#: `decode` is documented to be total on garbage — at sampling time the model emits sequences that
+#: need not be well-formed, and `render_proof` must produce *something* the verifier rejects with a
+#: real Lean error rather than a Python traceback. The implementation honoured the "does not raise"
+#: half and not the "produces something" half: `" " * int(parts[i])` on a marker whose digits the
+#: model invented tries to allocate that many bytes. Measured 2026-08-09: it killed the S17 pass@1
+#: probe on node1 with a `MemoryError` — on a 94 GB machine — after the SCMD arm emitted one.
+#:
+#: 4096 is chosen to be unreachable by real Lean and far below anything that can hurt: the deepest
+#: leading indent over 400 sampled mathlib files is **51 spaces**, and a proof is at most `Ly = 384`
+#: tokens, so no decode of genuine corpus text can come near it. Clamping therefore cannot change
+#: any round-trip this project measures — it only turns an unbounded allocation into the garbage
+#: string the docstring already promises.
+MAX_INDENT: Final[int] = 4096
+
 
 class CodecError(ValueError):
     """The input cannot be encoded exactly — a marker character, or unsupported whitespace."""
@@ -265,7 +281,12 @@ class LayoutCodec:
             self._split_custom(codec)
         out = [parts[0]]
         for i in range(1, len(parts), 2):
-            out.append("\n" + " " * int(parts[i]) + parts[i + 1])
+            # `min` rather than a raise: see MAX_INDENT. A sampled marker can carry arbitrarily many
+            # digits, so the cast is bounded too — a 10,000-digit integer is not worth building to
+            # then clamp it.
+            digits = parts[i]
+            n = MAX_INDENT if len(digits) > 6 else min(int(digits), MAX_INDENT)
+            out.append("\n" + " " * n + parts[i + 1])
         return "".join(out)
 
     def _split_custom(self, codec: str) -> list[str]:
