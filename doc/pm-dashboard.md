@@ -1,7 +1,9 @@
 # The management view — jobs, horizon, and the daily cadence
 
-**Slice 1, 2026-08-08.** What exists today is the job board, the ETA, and the overnight queue.
-The PRINCE2 registers and the rendered dashboard pages are slices 2–5, sketched at the end.
+**Slices 1–2, 2026-08-08.** What exists today is the job board with real ETAs, the overnight
+queue and its supervisor, the management registers, and the hourly snapshot that gives slice 3
+something to be a history *of*. The evolution view, the report generator and the rendered pages
+are slices 3–5, sketched at the end.
 
 This document is **prose**, and `plan/plan.md`'s authority table binds it: it may not state a
 threshold (that is `config/gates.toml`), a stage status (`reports/SCOREBOARD.md`), or an `[m]`
@@ -82,27 +84,60 @@ from `CLAUDE.md`, which currently carries lessons, state, and orientation in one
 
 ---
 
-## What slice 1 built
+## What is built
 
 ```
 scmd/pm/jobs.py         liveness + ETA over the metric store, read-only
 scmd/pm/queue.py        the overnight queue: schema, guards, pure scheduler, append-only log
 scmd/pm/supervisor.py   drains a queue on the host that owns the card
-scmd/pm/cli.py          `jobs` — the board, as text or Markdown
+scmd/pm/registers.py    the management registers over reports/, the gap ledgers and WORK_REVIEW
+scmd/pm/snapshot.py     one JSONL line an hour — the series slice 3 reads
+scmd/pm/cli.py          `jobs` and `status`, as text or Markdown
 ```
-
-Two commands:
 
 ```bash
-python -m scmd.pm.cli jobs                     # the board, with real ETAs
-python -m scmd.pm.supervisor check --queue <f> --live    # would tonight's plan actually run?
+python -m scmd.pm.cli jobs                                # what is running, and when it ends
+python -m scmd.pm.cli status                              # red stages, live issues, work ahead
+python -m scmd.pm.supervisor check --queue <f> --live     # would tonight's plan actually run?
+python -m scmd.pm.supervisor run --queue <f>              # drain it, honouring the GPU lease
+python -m scmd.pm.snapshot                                # append this hour's record
 ```
 
-51 unit tests. Every one is named after a wrong answer a plausible implementation gives.
+77 unit tests. Every one is named after a wrong answer a plausible implementation gives.
+
+**The hourly cron is installed on node1** (minute 7, so it does not pile up on the hour):
+
+```
+7 * * * * cd $HOME/LeanDLLM && PYTHONNOUSERSITE=1 $HOME/miniconda3/envs/scmd/bin/python \
+          -m scmd.pm.snapshot >> /data/scmd/pm/cron.log 2>&1
+```
+
+It appends ~1 KB an hour to `$data_root/pm/history.jsonl` and is read-only over the metric store.
+Remove it with `crontab -e`.
+
+### The registers, and the one thing they have to get right
+
+A stage's report and its gap ledger are committed together and never edited — that is what makes
+them evidence. The consequence is that **a gap which moves after a stage ships exists in two
+ledgers with two different states, and ten of them do today.** `GAP-RUNS-004` reads
+`open-blocks-S17` in `S16.json` and `fix-landed-at-S17` in `S17.json`; `GAP-F2-001` reads
+`open-not-yet-under-test` in `S4.json` and `closed-at-S6` in `S6.json`.
+
+A naive union double-counts every one and prints the superseded state beside the live one — which
+is how a first pass reported 34 open issues when the resolved count is 56 issues, 32 live. The
+later stage wins, ordered by the stage the *state string* names rather than by the ledger that
+recorded it, and the earlier rows are kept as `history` so "open at S16, landed at S17" stays
+sayable.
+
+State strings are **not** collapsed to a boolean. Seven lifecycles are in use and they mean
+different things: `GAP-M4-001` is `fix-implemented` and its own prose says *"Open, not closed"*;
+`GAP-M1-006` is `fix-written-inert` because the repair exists and is switched OFF so both R4 arms
+are scored under one verifier. Both count as live work. An unrecognised state becomes
+`UNCLASSIFIED` and is surfaced, never guessed into the nearest bucket.
 
 ---
 
-## What slice 1 found
+## What building it found
 
 Three things, none of which was visible in any existing view.
 
@@ -160,12 +195,18 @@ held-out targets, so a 2 pp margin is read against that floor, not against zero)
 
 ## The remaining slices
 
-| slice | what | why it is not slice 1 |
+| slice | what | state |
 |---|---|---|
-| **2** | PRINCE2 registers as data — risks, issues, tolerances, stage boundaries, parsed from the files above | needs the plan model; nothing time-critical |
-| **3** | evolution: status/threshold/finding history from git, so "what changed this week" is a query | needs a snapshot series to exist first — the hourly cron starts it |
-| **4** | the 09:00 daily report generator, and the reading queue (`references/` is 256 entries and nothing tracks what has been read) | needs 2 and 3 to have something to report |
-| **5** | the rendered board and the proof-generation viewer as dashboard routes beside `denoise.py` | `scmd/report/denoise.py` already renders trajectories; this is wiring, not building |
+| **1** | job board, ETA, overnight queue + supervisor | **built** 2026-08-08 |
+| **2** | the registers — quality rows with tolerances, issues, findings, stop clauses, work ahead | **built** 2026-08-08 |
+| **3** | evolution: "what changed this week" as a query over the snapshot series and git | the series starts accumulating now; a week of it is worth more than a day of code |
+| **4** | the 09:00 report generator, and the reading queue (`references/` is 256 entries and nothing tracks what has been read) | needs 3 to have something to diff |
+| **5** | the rendered board and the proof-generation viewer as dashboard routes | `scmd/report/denoise.py` already renders trajectories; this is wiring, not building |
+
+**Risks are the one register not yet parsed.** `queries.py:risk_rows` already computes R1–R15 with
+a live reading wherever an instrument exists — and it needs a `StoreView` and a run id, so it
+belongs with slice 5's rendered board rather than with the file-only registers. It is not
+reimplemented here; when the board lands it calls that function.
 
 ---
 

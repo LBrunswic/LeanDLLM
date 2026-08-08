@@ -15,9 +15,11 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from scmd.common.paths import load_host_config
 from scmd.pm.jobs import JobState, JobView, comparisons, fmt_duration, job_views, leases, store
+from scmd.pm.registers import Portfolio
 from scmd.train.metrics import utc_stamp
 
 #: Glyphs, not colour. The board is read over ssh, in a terminal, in a Markdown file and on a
@@ -151,6 +153,110 @@ def render_board(views: Sequence[JobView], comps: Sequence[dict], lease_rows: Se
     return "\n".join(parts) + "\n"
 
 
+def render_status(p: Portfolio, *, markdown: bool) -> str:
+    """The project roll-up: what is red, what is owed, what is still live.
+
+    Ordered by what a reader can act on, not by where the data lives. Red stages first because a
+    red stage names a failing row; the work-ahead block last because it is the only section that
+    is about a future rather than a state.
+    """
+    h1, h2 = ("# ", "## ") if markdown else ("", "")
+    tbl = _md_table if markdown else _text_table
+    out = [f"{h1}Project status — {utc_stamp()}", ""]
+
+    green = [s for s in p.stages if s.status.lower() == "green"]
+    out += [
+        f"{len(p.stages)} stages committed · {len(green)} green · {len(p.red_stages)} RED · "
+        f"{len(p.failing_measurements)} failing measurement row(s)",
+        f"{len(p.live_issues)} live issues of {len(p.issues)} · "
+        f"{len(p.open_findings)} open audit findings of {len(p.findings)}",
+        "",
+    ]
+
+    if p.red_stages:
+        out += [f"{h2}Red stages, and the row each is red on", ""]
+        rows = []
+        for s in p.red_stages:
+            for m in s.failing:
+                rows.append([s.stage, s.module, m.key, _fmt(m.measured), f"{m.tol} {_fmt(m.target)}"])
+            if not s.failing:
+                rows.append([s.stage, s.module, "—", "—", "; ".join(s.status_reasons)[:60] or "—"])
+        out += [tbl(["stage", "module", "row", "measured", "bound"], rows), ""]
+
+    live_major = [i for i in p.live_issues if i.is_major]
+    if live_major:
+        out += [f"{h2}Live issues, major", ""]
+        out += [tbl(["id", "sev", "state", "stage", "one line"],
+                    [[i.id, i.severity, i.state, i.stage, _one_line(i.summary)]
+                     for i in live_major]), ""]
+
+    if p.open_findings:
+        out += [f"{h2}Open audit findings", ""]
+        out += [tbl(["id", "sev", "stage", "one line"],
+                    [[f.id, f.severity, f.stage, f.one_line[:88]] for f in p.open_findings]), ""]
+
+    moved = [i for i in p.issues if i.moved]
+    if moved:
+        out += [f"{h2}Issues whose state moved after a ledger froze", ""]
+        out.append("A stage's ledger is committed with its report and never edited, so a gap that "
+                   "moves later reads one way in the old ledger and another in the new. The later "
+                   "stage wins; both are shown.")
+        out.append("")
+        out += [tbl(["id", "now", "from"],
+                    [[i.id, f"{i.state} ({i.ledger})",
+                      "; ".join(f"{s} ({lg})" for lg, s in i.history)] for i in moved]), ""]
+
+    if p.unmeasured:
+        out += [f"{h2}Required measurements with no row in their stage's report", ""]
+        out += [tbl(["stage", "key"], [list(x) for x in p.unmeasured]), ""]
+
+    if p.unreported:
+        out += [f"{h2}Gated stages with no report — the work ahead", ""]
+        out += [tbl(["stage", "title", "required measurements"],
+                    [[c.stage, c.title[:52], ", ".join(c.required_measurements) or "—"]
+                     for c in p.unreported]), ""]
+
+    out += [
+        f"{h2}Where these come from", "",
+        "Stage status and every measurement row are read from `reports/<stage>-*.json`, never from "
+        "`SCOREBOARD.md` — the scoreboard is generated from the same files, so parsing the "
+        "rendering would add a way for the two to disagree. Issues are the gap ledgers, "
+        "deduplicated with the later stage winning. Findings are `WORK_REVIEW.md`'s table. Stop "
+        "clauses are `config/gates.toml`.",
+        "",
+        "Whether a `do_not_proceed_if` has FIRED is not computed here. That is a judgement made "
+        "against measurements and recorded in `WORK_REVIEW.md`; a register that inferred it from a "
+        "keyword match would be inventing an exception report.",
+    ]
+    return "\n".join(out) + "\n"
+
+
+def _fmt(v: Any) -> str:
+    if isinstance(v, float):
+        return f"{v:.6g}"
+    return "—" if v is None else str(v)
+
+
+def _one_line(text: str) -> str:
+    """A gap summary's first sentence, un-marked-up. The ledgers are written as paragraphs and a
+    register that printed them whole would be unreadable at exactly the width it is read at."""
+    flat = " ".join(text.replace("**", "").split())
+    cut = flat.split(". ")[0]
+    return (cut[:96] + "…") if len(cut) > 96 else cut
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    p = Portfolio.load(args.root or None)
+    text = render_status(p, markdown=args.markdown)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {args.out}", file=sys.stderr)
+    else:
+        print(text)
+    return 0
+
+
 def cmd_jobs(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
     db = Path(args.db) if args.db else cfg.metrics_db
@@ -190,6 +296,12 @@ def build_parser() -> argparse.ArgumentParser:
     jb.add_argument("--strict", action="store_true",
                     help="exit 1 if any run is stalled or dead — for a cron alert")
     jb.set_defaults(fn=cmd_jobs)
+
+    st = sub.add_parser("status", help="the project roll-up: red stages, live issues, work ahead")
+    st.add_argument("--markdown", action="store_true")
+    st.add_argument("--out", default="", help="write here instead of stdout")
+    st.add_argument("--root", default="", help="repo root (default: this checkout)")
+    st.set_defaults(fn=cmd_status)
     return ap
 
 
