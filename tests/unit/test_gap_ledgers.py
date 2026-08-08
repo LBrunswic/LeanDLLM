@@ -60,11 +60,13 @@ SHARED_IDS: dict[str, set[str]] = {
     "GAP-M2-001": {"S6", "S7b", "S8b"},
     "GAP-M2-002": {"S7", "S17"},
     "GAP-M2-003": {"S7", "S8", "S8b"},
+    "GAP-M2-011": {"S8b", "S17"},
     "GAP-M2-005": {"S8", "S8b"},
     "GAP-M3-004": {"S9", "S16"},
     "GAP-M4-001": {"S5", "S8"},
     "GAP-M7-004": {"S15", "S17"},
     "GAP-M7-005": {"S15", "S17"},
+    "GAP-RUNS-006": {"S16", "S17"},
     "GAP-RUNS-004": {"S16", "S17"},
 }
 
@@ -84,8 +86,12 @@ NO_REPAIR_FIELD = {("S4", "GAP-F2-001")}
 #: Recorded, not repaired — see the module docstring. GAP-M2-002 is the one entry that JOINED this
 #: set deliberately (2026-08-07): it is `low` in S7's frozen ledger and `minor` in S17's, and using
 #: the old vocabulary for a new entry to avoid the split would have hidden the vocabulary change
-#: instead of recording it.
-SEVERITY_SPLIT = {"GAP-M2-002", "GAP-M2-003", "GAP-M3-004", "GAP-M7-004", "GAP-M7-005"}
+#: instead of recording it. GAP-M2-011 joined it on 2026-08-08 for the same reason: `medium` in
+#: S8b's frozen ledger, `minor` in the S17 entry that narrows it. GAP-RUNS-006 did NOT — it is
+#: `major` in both, which is what the set looks like when a gap crosses ledgers after the
+#: vocabulary settled.
+SEVERITY_SPLIT = {"GAP-M2-002", "GAP-M2-003", "GAP-M2-011", "GAP-M3-004", "GAP-M7-004",
+                  "GAP-M7-005"}
 
 
 def _ledgers() -> dict[str, list[dict]]:
