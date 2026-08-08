@@ -132,7 +132,13 @@ condition~1 must not report ``3 of 4 met''):
   two repeats one level down the averaging mistake the stratification exists to prevent. Three
   payload contracts (\code{per\_target\_counts}, \code{records\_seed}, \code{append\_once}) and two
   report-only disclosure rows --- per-arm sampler-boundary counters in both directions
-  (\gapid{GAP-M3-005}) and R10's reachability ceiling --- were pinned in the same commit.
+  (\gapid{GAP-M3-005}) and R10's reachability ceiling --- were pinned in the same commit. The
+  corpus-side split has since been computed and is \meas{\num{46820}} genuinely dependency-free rows
+  against \meas{\num{13926}} with no deps record (\cref{sec:corpus-gold}).
+\item \textbf{Three more report-only rows, pre-registered 2026-08-07}, for the ambient floor of
+  \cref{sec:eval-ambient} (\gapid{GAP-M7-007}): \code{pass1\_ambient\_baseline},
+  \code{pass1\_ambient\_complement} and \code{pass1\_model\_minus\_ambient}, all
+  \code{\_report\_only}. They bind both arms identically and none of them moves a gated row.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -141,7 +147,116 @@ S18 --- the \derived{3.96}-day main run at \gategate{S18}'s \code{epochs\_per\_d
 (superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carries a
 one-line refusal: S17 did not pass, no exceptions.
 
-\subsection{External calibration}
+\subsection{The gate has thresholds, a protocol and no implementation}\label{sec:eval-verdict}
+
+Everything above is pre-registration, and this report has treated \pendat{S17} throughout as a
+statement about \emph{runs}: the arms are training, so the numbers do not exist yet. That reading is
+incomplete, and the completion is the most consequential single fact this revision adds.
+\gategate{S17} declares six \code{required\_measurements} and \textbf{not one of them is computed
+anywhere in the repository}:
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+required measurement & implementation \\
+\midrule
+\code{gate.deps\_removed\_ratio} & none \\
+\code{gate.mcnemar\_p} & none \\
+\code{gate.pass1\_gap\_pp} & none \\
+\code{gate.novel\_premises\_gap\_pp} & none \\
+\code{gate.shuffle\_identical\_frac} & none \\
+\code{gate.opaque\_rel\_drop} & none \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The string \code{mcnemar} occurs \textbf{once} in the whole of \code{scmd/} ---
+\code{train/cli.py:597}, where \code{r4-declare} writes the \emph{rule} into the \code{comparison}
+table --- and nothing computes the statistic. There is no \code{s17-*} make target.
+\code{MetricStore.decide\_comparison} exists, is tested, and \textbf{has no CLI caller}. Two
+independent passes reached this within a day of each other (\code{doc/pm-dashboard.md} and the
+overnight queue's own header), and the consequence is a re-cut critical path: \textbf{the matched-AR
+arm landing does not unblock R4 --- building the verdict does}, and that is CPU work that can run
+beside a GPU rather than after it. It is also the reason \wrfind{WR-71} is not merely a records
+finding: \code{declare\_comparison} and \code{decide\_comparison} both refuse on
+\code{run.finished\_at is not None}, no \code{scmd} systemd unit exists on \code{node1} to write it,
+and both arms carry \code{is\_gate = 0} --- so the guard the verdict would lean on cannot fire even
+once something calls it (\cref{sec:training-guarantees}). Read live from \code{node1}'s
+\code{metrics.sqlite3} on 2026-08-08: the \emph{completed} diffusion arm still reads
+\code{status = 'running'}, \code{finished\_at = NULL}.
+
+What exists and should be built \emph{from} rather than around: the seeded pass@1 probe and its
+payload contracts (\cref{sec:conv-owed}), the five \S9 ablation constructions
+(\cref{tab:ablations}), the pre-registration record copied read-only into
+\code{tests/fixtures/r4\_prereg.json}, and the thresholds of \cref{tab:r4} themselves. What is
+missing is the arithmetic between them and a target that writes \code{measurements.json}
+(\hyperref[find:f20]{F-20}).
+
+\subsection{Internal calibration: the floor pass@1 has never had}\label{sec:eval-ambient}
+
+The external anchor of \cref{sec:eval-external} asks how SCMD compares to published provers. The
+question it cannot ask is the one a kill gate needs: \emph{how much of a pass@1 is the model at
+all}. Measured 2026-08-07 and pre-registered the same evening, before any AR number existed
+(\gapid{GAP-M7-007}).
+
+\textbf{A zero-parameter policy --- emit one tactic word --- closes \meas{53} of the pilot's own 200
+\code{file}-split held-out targets, \meas{0.2650}}, against the 47.2\,M checkpoint's
+\meas{0.10375} and its \meas{27} targets ever solved. \code{by aesop} alone closes \meas{45}
+(\meas{0.2250}); then \code{by trivial} \meas{31}, \code{by tauto} \meas{30}, \code{rfl} \meas{25},
+\code{by simp\_all} \meas{16}, \code{by simpa} \meas{15}, \code{by simp} \meas{14}, and
+\code{by decide}, \code{by field\_simp}, \code{by linarith} and \code{by positivity} all \meas{0}.
+The best-of figure is a \emph{lower} bound --- 7 of the 3{,}000 calls hit the 30\,s timeout --- and
+the three-tactic anchor measured before the battery was widened reproduces exactly (25/14/45), which
+is what makes the wider run a measurement of the same thing rather than a different one.
+
+\textbf{The mechanism is a code path, not an accident, and it is R3 and R7 arriving together.} A
+one-word tactic is a single atom at a tactic head; \code{verify.py:536}'s \code{\_challengeable}
+defers such atoms, so \code{usedConstants} is never charged to \code{outside\_base}. The proof is
+therefore \emph{admissible by construction} on every target and reaches the \meas{\num{97393}}-lemma
+default simp set without occupying a \textsc{base} slot. Both risks were arguments until this was
+measured.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The arm's own pass@1 decomposed by whether a constant tactic reaches the target
+(\code{tools/measure/ambient\_baseline.py}, \code{tests/fixtures/ambient\_baseline.json};
+\meas{} \code{hyperlolipop}, 200 targets, $n = 4$, identical verifier and identical
+\textsc{base}).}\label{tab:ambient}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+population & targets & the arm's pass@1 \\
+\midrule
+ambient-\textbf{reachable} & \meas{53} & \meas{0.34434} \\
+ambient-\textbf{complement} & \meas{147} & \meas{0.01701} \\
+\midrule
+all & 200 & \meas{0.10375} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:ambient} is what to quote, and it cuts both ways. The \derived{20.2$\times$} ratio says
+most of the headline lives where a constant tactic already succeeds; the complement row says the arm
+still ever-solves \meas{5} of those 147, and those five are proofs no member of the battery reaches.
+The recombination is exact --- $53 \times 4 \times 0.34434 + 147 \times 4 \times 0.01701 =
+\derived{83}$ candidates --- so this is a partition of the measured figure, not a second estimate of
+it. And it is \emph{not} the model failing to learn the cheap policy: gold is \code{by aesop} on
+\meas{0} of the 200 targets and the arm emitted it \meas{0} times in 800 draws, so the floor is a
+scoring-rule artefact that the corpus never rewards and the model was never trained toward.
+
+\textbf{Two things this does not do, both deliberate.} It does not redefine the gated headline:
+\code{pass1\_gap\_pp\_min}, \code{mcnemar\_p\_max} and the rest are untouched, and a floor common to
+both arms cancels in a discordant-cell test --- McNemar reads the cells where the arms
+\emph{disagree}, and a target both arms close via ambient reachability enters neither. And it does
+not change $n$, \code{n\_theorems\_min}, or which targets the headline is computed over; either
+would change what the gate means and would need its own pre-registration commit before the pair's
+numbers are read. What it buys is that \textbf{a 2\,pp margin read against a \meas{26.5}\,pp floor
+means something different from the same margin read against an assumed zero} --- which compounds
+rather than duplicates \gategate{S17.thresholds}'s own minimum-detectable-effect disclosure
+(\hyperref[find:f3]{F-3}). The cost is disclosed too: at \code{n\_theorems\_min} $= 1000$ the
+15-member battery is \num{15000} verifications at \meas{$\sim$0.27}\,s each, \derived{$\sim$1.1}\,h
+of CPU/REPL per target set, which runs beside a GPU arm rather than instead of one.
+
+\subsection{External calibration}\label{sec:eval-external}
 
 The standing external number is LeanHammer's \textbf{43.0\%} with ground-truth premises
 \parencite{zhu2025premise}, and two qualifications must travel with it: the paper reports it as a

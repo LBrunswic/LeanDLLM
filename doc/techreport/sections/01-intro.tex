@@ -67,7 +67,7 @@ S13 (dashboard) & M6 report & green & \\
 S14 (pass@k) & M7 eval & green & estimator exact on all 638 checked triples \\
 S15 (R4 harness) & M7 eval & green & \code{gold\_oracle\_pass1} 1.0; \code{verify\_per\_s} 31.055\tnote{b} \\
 S16 (20-epoch smoke) & runs & \textcolor{red}{RED} & \code{grad\_norm\_settled} 189.499 vs 5.0 --- a \emph{peak} ratio on a clause that says \emph{sustained}, which reads 3.554 (\gapid{GAP-RUNS-007})\tnote{c} \\
-S17 (R4 gate) & gate & --- & \textbf{in flight}: the diffusion arm completed 100 epochs 2026-08-07T12:16Z; the matched AR arm started 12:37Z and is running\tnote{d} \\
+S17 (R4 gate) & gate & --- & \textbf{in flight}: the diffusion arm completed 100 epochs 2026-08-07T12:16Z; the matched AR arm started 12:37Z and is at epoch 96\tnote{d} \\
 S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
 \bottomrule
 \end{tabular}
@@ -82,14 +82,20 @@ S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
 \item[c] Four of five pre-registered rows pass and the stage's own \code{do\_not\_proceed\_if} ---
   which names the \emph{sustained} quantity --- does not fire. The gated row was left exactly as
   pinned rather than re-instrumented after watching it fail; \cref{sec:conv-smoke}.
-\item[d] No S17 report is emitted, so every gate figure in \cref{tab:r4} remains \pendat{S17}. Five
+\item[d] Epoch 96 of 100 at \code{node1}'s \code{metrics.sqlite3}, read 2026-08-08T22:07Z; step
+  \num{255454} of \num{263800}. No S17 report is emitted, so every gate figure in \cref{tab:r4}
+  remains \pendat{S17} --- and \textbf{the arm landing is not what unpins them}: \gategate{S17}'s six
+  \code{required\_measurements} have no implementation anywhere in the repository
+  (\hyperref[find:f20]{F-20}, \cref{sec:eval-verdict}). Five
   gap entries opened at S16 route into it --- \gapid{GAP-RUNS-004} (landed), \gapid{GAP-RUNS-005},
   \gapid{GAP-RUNS-006}, \gapid{GAP-RUNS-007}, \gapid{GAP-RUNS-008} --- joined on 2026-08-07 by
   \gapid{GAP-RUNS-009} and six more the same audit filed (\gapid{GAP-M3-005},
   \gapid{GAP-M7-004}, \gapid{GAP-M7-005}, \gapid{GAP-M1-005}, \gapid{GAP-M2-013},
-  \gapid{GAP-M4-002}). Two findings about the gate's
-  own machinery are live while it runs: \wrfind{WR-71} (\cref{sec:training-guarantees}) and
-  \wrfind{WR-78} (the two arms launched from different commits, verified harmless on this pair).
+  \gapid{GAP-M4-002}), and on 2026-08-08 by \gapid{GAP-M7-007} (\cref{sec:eval-ambient}),
+  \gapid{GAP-M2-014} (\cref{sec:training-holdout}) and \gapid{GAP-M1-006}. Two findings about the
+  gate's own machinery are live while it runs: \wrfind{WR-71} (\cref{sec:training-guarantees}) and
+  \wrfind{WR-78}/\gapid{GAP-RUNS-010} (the two arms launched from different commits, verified
+  harmless on this pair).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -119,7 +125,7 @@ is an entry in a gap ledger --- a defect recorded with its measurement, its owne
 state, the only admissible way to carry a known defect forward. \wrfind{WR-\emph{n}} is a standing
 finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan; \wrfind{WR-20} is
 cited most often and is the framing rule below. Finally, \textbf{R$n$} is a pre-registered
-\emph{risk} from the whitepaper's \S10, and this report cites ten of the fifteen:
+\emph{risk} from the whitepaper's \S10, and this report cites eleven of the fifteen:
 
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -129,6 +135,7 @@ cited most often and is the framing rule below. Finally, \textbf{R$n$} is a pre-
 \midrule
 \textbf{R1} & memorisation, not assembly & withholding the true dependencies fails to collapse pass@1 --- \emph{the gate's condition~1} \\
 \textbf{R2} & distractors trivially separable & near-100\% premise precision beside a low pass@1 \\
+\textbf{R3} & \textsc{base} not load-bearing & proofs that score while citing nothing presented --- measured against a zero-parameter floor (\cref{sec:eval-ambient}) \\
 \textbf{R4} & \textbf{diffusion loses to matched AR} & pilot pass@1 at 100 epochs --- \textbf{kills the project} \\
 \textbf{R5} & decoding order collapses to left-to-right & Kendall's $\tau \approx 1$, $\mathrm{AFP} \approx 1$ \\
 \textbf{R6} & the long-proof tail is excluded & $p99 = 336$ against $L_y = 384$; the excluded tail is \meas{0.69\%} \\
@@ -174,6 +181,22 @@ denominator, the encoder's FLOP share, and the $K$-curriculum's ratio), so a rea
 \emph{ran} --- a checkable fact about project state --- and quotes \pendat{S17} for every figure it
 will carry. The committed evidence about that run is the incident record of \cref{sec:conv-fault},
 not its metrics.
+
+\emph{What the 2026-08-08 pass re-derived, and what it did not.} The 29 commits since
+\code{c2e7f0e} were read as messages first and then as diffs on the authorities they touched.
+Re-checked against \code{config/gates.toml} (the ambient-floor block and pre-registration row 14),
+\code{reports/gaps/S17.json} (six new entries, two state moves), \code{WORK\_REVIEW.md}'s eleventh
+edition, \code{doc/review-2026-08-08.md} and the fixtures \code{ambient\_baseline.json},
+\code{corpus\_shape.json}, \code{premise\_frequency.json} and \code{holdout\_contamination.json}:
+\cref{sec:eval} in full (which gained \cref{sec:eval-ambient} and \cref{sec:eval-verdict}),
+\cref{sec:conv-what,sec:conv-heldout,sec:conv-ceiling}, the hold-out subsection of
+\cref{sec:training-holdout}, the gold-side paragraphs of \cref{sec:corpus-gold}, the status table,
+and \hyperref[find:f19]{F-19}'s landing. The run states in \cref{tab:runs} were read from
+\code{node1}'s \code{metrics.sqlite3} directly rather than from a document. \textbf{Everything else
+is carried forward unchecked} --- Part~IV's literature cards, \cref{sec:arch,sec:objective}, the
+provenance appendix and F-1--F-15 were last verified at \code{631452d} and \code{790e2fa} and were
+not re-read here. \Cref{tab:flopsplit} and the geometry arithmetic were re-derived at the previous
+revision and spot-checked, not re-derived, at this one.
 
 \begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
 The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,

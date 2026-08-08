@@ -193,6 +193,14 @@ unsolvable-by-construction. \gategate{S17} responds by \emph{disaggregating} rat
 (R7's actual fix) changes \code{corpus\_id} and voids every figure measured against
 \code{corpus\_v2}.
 
+\emph{The stratum's own subdivision has since been computed, which it had not been when
+\code{pass1\_stratify\_by\_no\_deps\_record} was pinned.} The \num{60746} rows are
+\meas{\num{46820}} genuinely dependency-free proofs $+$ \meas{\num{13926}} rows with no dependency
+record at all --- the \code{instance} population of the next paragraph, at \derived{7.22\%} of the
+corpus. \gapid{GAP-RUNS-009}'s ledger recorded that this split ``has never been computed''; on the
+corpus side it now is, and the two sub-strata are the ones whose gold-control ceilings differ
+structurally.
+
 \paragraph{6.60\% of gold proofs cite a premise their own \textsc{base} does not contain, and four
 fifths of that is one join defect (\gapid{GAP-RUNS-008}, \gapid{GAP-RUNS-009}).}
 \meas{\num{12997}} of the \num{196929} parsed blocks, corpus-wide --- the corpus rather than one
@@ -261,6 +269,21 @@ ceilings sit at 0.20--0.23 against a 0.25 endpoint. The pre-registered options (
 distribution and report the realised one; derive the bound from the measured raise rate; re-weight
 the mixture \emph{pre-registered in advance}) are on file in \code{plan/P4-model/objective.md}.
 
+\paragraph{One of the two has since been narrowed, and the narrowing changes which repair applies.}
+\code{tools/measure/premise\_frequency.py} (2026-08-08) measured what \gapid{GAP-M2-011} had never
+been read against: \textbf{no theorem in \code{corpus\_v2} cites more than \meas{55} distinct
+premises against $K_{\max} = 64$, so \code{over\_k\_max} $= \meas{0}$} --- the slot budget never
+truncates a gold set, on any row. Every \code{k\_freq} deviation is therefore a statement about how
+the \emph{distractor} draw fills the remaining slots, not about gold competing for them. The two
+readings imply different repairs, and the red row had been carrying the wrong one implicitly.
+
+The same pass measured \gapid{GAP-M2-002}'s own premise. Its explanation for BM25's missing interior
+optimum is that Lean has no stopwords, and that is now a measurement rather than an argument:
+\meas{\num{105567}} distinct premises are cited, \textbf{\meas{\num{51745}} of them
+(\meas{49.02\%}) exactly once}, the most-cited (\code{mul\_comm}) takes \meas{0.451\%} of all
+citations, the top 64 take \meas{8.07\%}, and the Gini is \meas{0.634}. There is no saturable head to
+point at, which is why removing term-frequency saturation kept helping to the grid's edge.
+
 \begin{litverdict}{corpus and task construction (\cref{sec:gaps-data}, \cnum{C-16})}
 \textbf{Confirms:} training \emph{with} distractors flattens the quality-vs-item-count
 degradation that retrieval-augmented models show at eval \parencite{jin2025longcontextrag}; a
@@ -270,7 +293,11 @@ premise-order sensitivity of standard LMs (over 30\% loss, \cite{chen2024premise
 the structural invariance of \cref{sec:arch}. \textbf{Challenges:} top-scoring BM25
 non-dependencies are not reliably non-premises (\cite{qu2021rocketqa}: 70\% of top-ranked
 unlabelled passages were positives), and the tier now fills $\sim$two-thirds of endpoint slots
---- deferred to S16, sampled per $k_1$; $K$ is never free even with position and distraction
+--- \emph{this was deferred to S16 and S16 did not take it}: the committed S16 report contains the
+strings \code{bm25}, \code{k1}, \code{retrieval} and \code{rocketqa} \meas{zero} times each, so
+\code{plan/P8-gate/objective.md}'s own escape clause (\emph{``the decision escalates to S17's full
+campaign --- and the report says so''}) is what applies, and \gapid{GAP-M2-002} is
+\code{open-escalated-to-S17} rather than pending at S16 (\wrfind{WR-70}); $K$ is never free even with position and distraction
 controlled \parencite{levy2024sametask}; and truncating over-length premises is the
 hallucination-correlated direction \parencite{ding2024truncations}, which is what the 0.90
 under-$L_p$ gate exists to bound.

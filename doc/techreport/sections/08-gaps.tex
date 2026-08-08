@@ -1,14 +1,16 @@
 \section{Gap analysis: what the literature changes, and what it confirms}\label{sec:gaps}
 
 This section answers the two questions directly: \emph{are we missing something}, and \emph{can
-the design be improved}. Findings are numbered F-1\dots F-19, ordered by decision surface and,
+the design be improved}. Findings are numbered F-1\dots F-20, ordered by decision surface and,
 within each surface, by stakes. Each ends with a concrete proposal, its cost, and the artifact it
 touches; \cref{sec:recs} collects them in one table. Contradictory evidence is never silently
 resolved --- every tension carries its ledger number (Appendix~\ref{app:contradictions}).
-F-1\dots F-15 come from the literature pass; \textbf{F-16\dots F-19 are new in this revision and
-come from runs} --- they are the findings the 20-epoch smoke and the pilot's diffusion arm produced
-that no reading of the library would have supplied. Each of the four sits in the surface it belongs
-to rather than in a block at the end, so the numbering is deliberately not document order.
+F-1\dots F-15 come from the literature pass; \textbf{F-16\dots F-19 came from runs} --- they are the
+findings the 20-epoch smoke and the pilot's diffusion arm produced that no reading of the library
+would have supplied --- and \textbf{F-20 is new in the 2026-08-08 revision and came from neither}:
+it is a property of the repository's own state, found by asking what would read the arms once they
+land. Each sits in the surface it belongs to rather than in a block at the end, so the numbering is
+deliberately not document order.
 
 \subsection{What the literature confirms}\label{sec:gaps-confirms}
 
@@ -50,12 +52,52 @@ re-deriving them at P4 would be wasted work:
 The findings here outrank everything else in this report: they concern whether the kill
 gate measures the architecture or an artifact. \textbf{This subsection was written when S16 and S17
 had not run, and that has changed} --- S16 is committed RED, S17's diffusion arm is complete and its
-AR arm is running (\cref{sec:conv-what}). F-1, F-2 and F-4 are amendments to a pre-registration that
+AR arm is at epoch 96 of 100 (\cref{sec:conv-what}). F-1, F-2 and F-4 are amendments to a
+pre-registration that
 is now partly spent: what they propose can still be pre-registered for the \emph{next} pair or for
 P9, and cannot be applied to the arms in flight without destroying the comparison. F-3's cheapest
-half landed before the arms started. F-16 is the only one here whose window is still open, because it
+half landed before the arms started. F-16 is the only \emph{comparison-validity} finding here whose
+window is still open, because it
 adds a stratum to a disaggregation rather than changing a run --- and its own first draft was a
-repair, which the project then measured as harmful.
+repair, which the project then measured as harmful. \textbf{F-20 comes first} and is a different
+kind of thing from all of them: not whether the comparison is valid, but whether anything computes
+it.
+
+\phantomsection\label{find:f20}
+\paragraph{F-20 --- The kill gate has thresholds, a protocol, a pre-registration record and no
+implementation.}
+\emph{New in this revision, and it outranks every other proposal here.} \gategate{S17} declares six
+\code{required\_measurements} --- \code{gate.deps\_}\allowbreak\code{removed\_ratio},
+\code{gate.mcnemar\_p}, \code{gate.pass1\_}\allowbreak\code{gap\_pp},
+\code{gate.novel\_}\allowbreak\code{premises\_gap\_pp},
+\code{gate.shuffle\_}\allowbreak\code{identical\_frac} and
+\code{gate.opaque\_}\allowbreak\code{rel\_drop} --- and \textbf{none of them is
+computed anywhere in the repository} (\cref{sec:eval-verdict}). \code{mcnemar} occurs once in all of
+\code{scmd/}, writing the rule rather than computing the statistic; there is no \code{s17-*} make
+target; \code{MetricStore.decide\_comparison} is implemented, tested and never called. The whole of
+this report has treated \pendat{S17} as a statement about runs, and \cref{tab:recs}'s ordering
+inherits that reading: rows are ranked by what they would cost a campaign that is about to happen.
+The campaign cannot happen. \textbf{R4's blocker was never GPU time}, and the diffusion arm having
+completed 100 epochs while nothing existed to read it is the sharpest available illustration of the
+pattern this report keeps finding --- a defensive default that skips is indistinguishable from one
+that succeeded (\cref{sec:conv-fault}), and here the default is that an unwritten verdict and a
+pending one look identical from the outside.
+
+Three properties make this cheaper than it sounds and worth doing \emph{before} the pair is read
+rather than after. The inputs all exist: the seeded pass@1 probe with its three payload contracts
+(\hyperref[find:f18]{F-18}), the five ablation constructions of \cref{tab:ablations}, the
+thresholds of \cref{tab:r4}, and \code{tests/fixtures/r4\_prereg.json} as the read-only
+pre-registration record. The work is CPU-side, so it runs beside a GPU arm rather than instead of
+one. And it is \wrfind{WR-20}-admissible in the narrowest sense available --- it computes rows that
+are already pinned and moves no bar --- which is precisely why it must be built \emph{before} the
+numbers are in hand: an implementation written after seeing the arms is an implementation with a
+degree of freedom nobody can audit out of it. Two dependencies come with it and are named rather
+than assumed: \wrfind{WR-71} (both arms read \code{finished\_at = NULL} and \code{is\_gate = 0}, so
+the guard the verdict would refuse on cannot fire) and \gapid{GAP-RUNS-010} (nothing compares the
+two arms' \emph{code}, only their config keys).
+\textbf{Proposal} (repair; no bar moves, no committed figure changes): implement the six rows and an
+\code{s17-gate} target that writes \code{measurements.json}, settle \wrfind{WR-71} first because the
+verdict's refusal path depends on it, and pre-register nothing new in the same commit.
 
 \phantomsection\label{find:f1}
 \paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide
@@ -450,6 +492,40 @@ budget is always spent, because stopping at the crossing measures the stopping r
 \derived{34.7}\,s, and the binding cost of a structure sweep is warm-up paid once per distinct
 graph, not steps. Choosing an architecture after seeing which one wins is fine; choosing a
 \emph{threshold} that way is \wrfind{WR-20}'s move.
+
+\emph{What landed (2026-08-08, \code{8e5aee3}), and it is not the instrument this finding asked
+for.} The repository built the search tier and its sweep: \code{MICRO}, a new \code{TIERS} key at
+\meas{\num{11086337}} parameters (\derived{23.48\%} of \code{pilot-40M}, \derived{21.28\%} of its
+forward$+$backward FLOPs) holding $L_t$, $L_y$, $L_p$, $K_{\max}$ and the ms16k vocabulary at the
+pilot's values, so a sweep varies the architecture and nothing else; a new config file rather than an
+edit, so no existing \code{config\_hash} moves and the running AR arm stays resumable; and
+\code{--steps} capping every arm identically, because \emph{equal compute is not equal epochs} and an
+arm 20\,\% cheaper per step would otherwise be handed 20\,\% more data. Two differences from the
+proposal above are worth stating rather than absorbing.
+
+\textbf{It ranks on held-out loss, not on \code{overfit\_batch}} --- and the commit argues the point
+this finding got wrong: a corpus seen $\sim$100 times means a sweep ranked on \emph{training} loss
+ranks memorisation, and \code{eval\_metric} was empty across every run this project had ever made
+until the day before (\cref{sec:conv-heldout}). That is a better instrument than the one proposed.
+It also sits against constraint~(ii) above and against \hyperref[find:f4]{F-4}: held-out loss is
+still NELBO, and \textcite{tay2022scale}'s inversion --- a model with the \emph{worse} pre-training
+loss winning downstream --- is the reason this report banned NELBO as a selection signal in the first
+place. The two are reconcilable only by scope, and the scope has to be said out loud: held-out NELBO
+may \emph{shortlist} generation-2 candidates cheaply; it may not \emph{choose} one, and nothing at
+\code{MICRO} may be promoted to a pilot arm without verified pass@1 behind it. That distinction is
+not yet written into any gate.
+
+\textbf{And the tier discloses a confound it cannot remove}, which is the part worth keeping.
+$V = \num{16384}$ is fixed by the data contract --- a smaller vocabulary changes
+\code{tokenizer\_id} and therefore \code{corpus\_id} --- so shrinking $d$ shrinks the body
+quadratically and the embedding only linearly, and \code{MICRO} carries \meas{39.02\%} of its
+parameters in the embedding against \code{pilot-40M}'s \meas{18.32\%}. That is exactly
+\textcite{zhao2026mobilellmr1}'s confound (\cref{sec:gen-lit}) arriving inside SCMD's own design,
+from the tier the library added in order to warn about it: \textbf{a depth ranking taken at
+\code{MICRO} must be read against that number}, and
+\code{test\_the\_vocabulary\_forces\_an\_embedding\_share\_the\_pilot\_does\_not\_have} is what stops
+it being quoted without one. The alternative, $d = 320$ at \derived{29\%}, costs $2\times$ the FLOPs
+per arm.
 
 \subsection{Objective, sampler, padding}\label{sec:gaps-objective}
 

@@ -139,6 +139,38 @@ compares name \emph{sets}. Measured 2026-08-07: all 8 names are currently train-
 splits, so nothing is leaking today and nothing was repaired mid-flight; the mechanism is pinned by
 one green test and one \code{xfail(strict)}, and it fires on any re-split.
 
+\paragraph{And the hold-out's contamination had only ever been checked on one split of three
+(\gapid{GAP-M2-014}).}
+\code{scmd/data/cli.py} calls \code{near\_duplicate\_pairs(splits[0], \dots)} --- the \code{file}
+split alone, against that split's own train side --- and \code{shard.near\_dup\_frac}
+$= \meas{0.002648}$ \emph{is} that number. Two things follow that nothing in the repository stated:
+\code{temporal}'s 5{,}639 test rows and \code{novel\_premises}' 9{,}641 had never been checked for a
+training near-twin at all, and together they are \derived{63\%} of the population any held-out figure
+in this report is computed over; and the train side compared against was each split's own, which is
+strictly larger than the three-way intersection the arms actually saw. Re-measured 2026-08-08
+against the \num{168807}-row intersection (Jaccard $\ge 0.9$ on the build's own \code{target\_text}
+signature, \code{tools/measure/holdout\_contamination.py}):
+
+\begin{center}\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+population & near-twins in the training intersection & \\
+\midrule
+union (\num{24029}) & \meas{89} $=$ \meas{0.3704\%} & the hold-out curve's population \\
+\code{file} & \meas{26} $=$ \meas{0.2648\%} & reproduces the build exactly \\
+\code{temporal} & \meas{7} $=$ \meas{0.1241\%} & never measured before \\
+\code{novel\_premises} & \meas{56} $=$ \meas{0.5809\%} & never measured before \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The absolute level is an order of magnitude below anything that would trouble a curve, and the
+\code{file} row reproducing \code{near\_dup\_frac} through a strictly \emph{smaller} train side is
+the control that says the instrument agrees with the build. The finding is the two rates that were
+unknown --- and that \code{novel\_premises} carries \derived{2.19$\times$} the \code{file} rate on
+the split \gategate{S17}'s condition~3 is read on (\cref{tab:r4}), which is the sharpest split by
+construction and now measurably the least clean.
+
 The calendar moved with it, in the same commit and without a new measurement: \gategate{S16}'s
 \code{epochs\_per\_day} $63.57 \to \derived{72.62}$ and \gategate{S18}'s $22.13 \to \derived{25.28}$
 are the same un-edited ms/step over a smaller epoch --- \emph{no model got faster}. The re-pin

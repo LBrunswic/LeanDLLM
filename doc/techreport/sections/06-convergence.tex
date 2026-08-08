@@ -22,7 +22,7 @@ run & arm & epochs & state & what it is for \\
 \code{s16-ar-lr3e4} & matched AR & 20 & complete & the same five rows, report-only\tnote{a} \\
 \code{s16-scmd-lr6e4} & diffusion & 20 & complete & the peak-LR arm (\wrfind{WR-60}) \\
 \code{s17-pilot40m-scmd} & diffusion & 100 & complete\tnote{b} & R4's diffusion arm \\
-\code{s17-pilot40m-ar} & matched AR & 100 & \emph{running}\tnote{c} & R4's baseline \\
+\code{s17-pilot40m-ar} & matched AR & 96 of 100 & \emph{running}\tnote{c} & R4's baseline \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
@@ -32,10 +32,14 @@ run & arm & epochs & state & what it is for \\
   of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock, i.e.\ \derived{1.41} days per
   arm and \derived{2.81} for the pair, against the \derived{1.38}/\derived{2.75} this report derives
   from \gategate{S16}'s pinned rate (\wrfind{WR-72}).
-\item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished. \textbf{No stage
-  report has been emitted for either arm}, so every figure \gategate{S17} will carry is
-  \pendat{S17} in this report; what is committed about the pair is the incident record of
-  \cref{sec:conv-fault}.
+\item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished; at step
+  \num{255454} of \num{263800} when \code{node1}'s \code{metrics.sqlite3} was read for this revision
+  (2026-08-08T22:07Z). Clean: one \code{start}, no resume. \textbf{No stage report has been emitted
+  for either arm}, so every figure \gategate{S17} will carry is \pendat{S17} in this report; what is
+  committed about the pair is the incident record of \cref{sec:conv-fault}. The \code{state} column
+  is this report's reading and not the store's: \emph{both} rows read
+  \code{status = 'running'}, \code{finished\_at = NULL} there, including the complete one, for the
+  reason \cref{sec:training-guarantees} gives (\wrfind{WR-71}).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -233,6 +237,90 @@ belongs \emph{before} the fallback, not downstream of a perf flag; \code{check\_
 one function below and already exempts CPU runs deliberately, so the shape is a
 \code{require\_cuda}-style spec key rather than a new mechanism (\hyperref[find:f17]{F-17}).
 
+\paragraph{And a second operational defect, whose damage is already done.}
+\code{ckpt.retain} $= 16$ with \code{pin\_first} $= 16$ means the diffusion arm holds checkpoints for
+epochs 1--16 and 85--100 and \textbf{nothing between}: epochs 17--84 are unlinked and recoverable
+only by a \meas{33.7}-hour retrain. The hold-out curve of \cref{sec:conv-heldout} therefore has a
+permanent hole exactly where \emph{when did the generalisation gap open} would be read. The AR arm
+escaped it only because a read-only mirror was started by hand while it was at epoch 31, and now
+holds 72 checkpoints against \code{node1}'s 32 --- a rescue that depended on somebody having started
+a shell loop, which is not a policy. What a policy would have to decide is \code{retain} on the run
+configs, the mirror as a supervised job, and whether ``keep every $N$th epoch'' is the shape that
+preserves a curve rather than two windows that preserve its ends.
+
+\subsection{The loss profile, and the hold-out that did not exist}\label{sec:conv-heldout}
+
+\Cref{sec:training-holdout} records that the training loop held nothing out until 2026-08-05, and
+that the index mask landed before S17's pair opened. A second absence survived it, one level along:
+\code{MetricStore.log\_eval} exists, is tested, and \textbf{had never been called} ---
+\code{eval\_metric} carried zero rows across every run this project has ever made, and
+\code{Runner.fit} has no eval branch. So every loss figure in this report, including
+\cref{tab:s16}'s, is \emph{training} loss over rows seen 100 times, which cannot distinguish
+continued generalisation from memorisation. \code{scmd/eval/heldout.py} and
+\code{tools/measure/heldout\_loss.py} landed 2026-08-08 and score a checkpoint over the complement of
+the training intersection.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{The two arms as of 2026-08-08 (\code{node1}'s store; the AR arm at epoch 81 when profiled,
+epoch 96 when this revision read the run row). Levels are \emph{not} comparable across arms --- the
+objectives differ --- so the informative rows are the ones where the two disagree in
+\emph{direction}.}\label{tab:armprofile}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & SCMD (100 ep, complete) & AR (81 ep, running) \\
+\midrule
+train loss, first $\to$ last & \meas{0.4906} $\to$ \meas{0.1098} & \meas{0.3615} $\to$ \meas{0.00381} \\
+slope, epochs 20--29 ($\div$mean) & \meas{$-0.641$\,\%/ep} & \meas{$-2.885$\,\%/ep} \\
+late-window slope & \meas{$-6.02$e-04}/ep ($t = -11.55$) & \meas{$-3.85$e-04}/ep ($t = -34.0$) \\
+\code{grad\_norm\_preclip} into the tail & \textbf{rising} to \meas{0.581} & \textbf{falling} to \meas{0.147} \\
+steps clipped & \meas{1.776\%} & \meas{0.0996\%}\tnote{a} \\
+\code{ptr\_frac\_pred} / gold & \meas{0.8597} --- from \emph{below} & \meas{1.00068} --- from \emph{above} \\
+run health & crash $+$ resume at step \num{253249} & clean; no resume \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] 202 of the AR arm's 215 clipped steps are in epoch 0.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+Both arms run the identical cosine, peak $3\mathrm{e}{-4}$ to floor $3\mathrm{e}{-5}$ at step
+\num{263800}; the diffusion arm ended exactly at its floor, so its late-window decline is \emph{not}
+an anneal artefact. Read together --- a still-falling loss, a gradient norm rising rather than
+settling, and a pointer rate approaching gold from below and still \meas{14\%} short --- the
+diffusion arm looks under-trained on three independent signals and the AR arm does not. That is a
+statement about where each arm sits on its own curve, and it is exactly the asymmetry
+\hyperref[find:f2]{F-2}'s best-epoch clause exists to stop the gate from reading as an architecture
+difference.
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+diffusion arm & held-out & training \\
+\midrule
+epoch 1 & \meas{0.5001} & $\approx$\,\meas{0.30} \\
+epoch 2 & \meas{0.3756} & $\approx$\,\meas{0.27} \\
+epoch 100 (512-row probe) & \meas{0.2360} & \meas{0.1098} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Held-out loss fell \derived{53\%} over the run, so the model generalises rather than memorising ---
+and the gap to training loss opened to \derived{2.15$\times$}. \textbf{Two points cannot fit a
+slope}, and whether held-out was still falling at epoch 100 or had already turned is precisely what
+decides whether there is room for longer training; the intermediate checkpoints that would answer it
+are the ones \code{ckpt.retain} destroyed above.
+
+One design detail is worth transcribing because the obvious implementation cannot work. The curve
+uses \textbf{common random numbers} --- the same rows, the same corruptions (drawn once and reused
+rather than re-derived from a seed) and the same deterministic $t$ grid at every checkpoint. The
+naive alternative re-draws per checkpoint, and its variance floor is the \emph{between-example}
+variance, which is capped by the 24{,}029 held-out rows: it cannot resolve a 1\,\% change at any
+number of draws. This is the same reasoning that makes McNemar the right shape for the gate
+(\cref{sec:eval}) --- pair the comparison and the shared variance cancels.
+
 \subsection{Sampling accuracy: the geometry decides it before the sampler does}\label{sec:conv-pad}
 
 An eyeball reading of the pilot checkpoint --- ``the answers are largely correct but drowned in
@@ -269,6 +357,34 @@ $0.771\times$ is a ratio of two pad-dominated marginals and is weaker evidence t
 This is \hyperref[find:f13]{F-13} arriving as a measurement on SCMD's own artifacts rather than as a
 transfer from \textcite{kim2025rainbowpadding}, and it sharpens the finding: the paper predicted a
 padding collapse and the corpus supplies the reason the prediction binds so hard here.
+
+\paragraph{The distribution behind that share, measured corpus-wide.}
+The table above is 64 rows; \code{tools/measure/corpus\_shape.py} took the same question over all
+\num{192836} (\code{tests/fixtures/corpus\_shape.json}). \code{BuildStats} had only ever counted what
+each budget \emph{rejected}, so $L_y = 384$ stood on one tail statement --- \meas{0.69\%} of proofs
+exceed it --- which says nothing about the body:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & mean & p50 & p90 & p99 & max & live \\
+\midrule
+proof ($L_y = 384$) & \meas{25.59} & \meas{11} & \meas{63} & \meas{233} & \meas{384} & \meas{6.7\%} \\
+target ($L_t = 128$) & \meas{32.47} & \meas{29} & \meas{54} & \meas{96} & \meas{128} & \meas{25.4\%} \\
+premise rest (cap 72) & \meas{23.39} & \meas{19} & \meas{45} & \meas{72} & \meas{72} & \meas{32.5\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The decoder's sequence is \meas{93.3\%} pad and the median proof is eleven tokens.}
+\code{references/gpu/notes/optimizations.md} prices the \emph{premise} side of this waste at
+$\sim$35\,\% of training FLOPs and packing at $1.866\times$; the \emph{proof} side is four times
+emptier and appears in none of those estimates, so \cref{tab:flopsplit}'s accounting understates the
+available headroom rather than overstating it. The committed ladder makes the trade explicit:
+$L_y = 256$ truncates \meas{0.74\%} of proofs (\num{1428} rows) for \derived{two thirds} of the
+decoder sequence, and $L_y = 320$ truncates \meas{0.26\%} for \derived{five sixths}. This is a
+post-R4 question --- $L_y$ is a schema field and moving it moves \code{corpus\_id} --- but it is one
+the project could not previously ask.
 
 \subsection{The sampler defect, measured as a trichotomy}\label{sec:conv-sampler}
 
@@ -444,6 +560,29 @@ average of a hard question and an easy one, and the easy one is currently carryi
 on the aggregate could pass on the third of the corpus where the pointer head has no correct answer.
 \textbf{The has-gold stratum is where R4's claim lives}, and \gategate{S17} reports it separately by
 construction.
+
+\paragraph{What the 100-epoch arm's own pass@1 is made of, audited candidate by candidate.}
+The 1{,}008-candidate audit (\code{doc/pass1-audit.md}, \code{doc/pass1-successes.md}) reads the
+diffusion arm's \meas{0.10375} rather than aggregating it, and three of its numbers change how
+\cref{sec:eval}'s headline should be received. \textbf{\meas{54} of the \meas{83} successes are the
+\code{rfl} family}, across \meas{17} distinct accepted proof strings in all, and \textbf{\meas{59} of
+83 cite no \textsc{base} name and emit no pointer at all} --- C1's regime not applying to most of
+what passes. \textbf{pass@$k$ is nearly flat}: \meas{0.10375} at $k = 1$ against \meas{0.135} at
+$k = 4$, with \meas{173} targets never solving and \meas{16} solving on all four draws, so \S9's
+$n = 64$ protocol will spend most of its budget re-confirming the same answer. And the failure side
+decomposes further than any payload row shows --- \meas{415} of 673 do not parse, \meas{94} parse and
+name nothing real, and \textbf{\meas{164} elaborated and failed on the mathematics}, i.e.\ \meas{164}
+of 800 candidates reached the goal state. That last quarter is the model doing Lean rather than
+producing noise, and it is invisible to a binary verified/not row.
+
+The scoring itself was attacked rather than trusted, and held: stage-1 admissibility's
+over-rejection costs \meas{0 of 35} on the audited candidates, and \code{render\_proof}'s pad
+deletion (\gapid{GAP-M3-005}) changes 4 of 187 statuses and flips \meas{1} verdict, so the
+corrected-pass@1 upper bound of \meas{0.14875} collapses back to the measured \meas{0.10375}. What
+the audit did \emph{not} exonerate is the denominator: \cref{sec:eval-ambient}'s ambient floor closes
+\meas{53} of the same 200 targets with no parameters at all, and \cref{tab:ambient} splits this
+subsection's pass@1 into a \meas{0.34434} where a constant tactic already succeeds and a
+\meas{0.01701} where none does.
 
 \subsection{What these instruments still cannot answer}\label{sec:conv-owed}
 
