@@ -317,6 +317,63 @@ back into item 4: a supervisor that relaunches training must be able to evict a 
 
 ---
 
+## 6. Checkpoint retention destroyed a curve, and will again — added 2026-08-08
+
+**A measured, irreversible loss, and the cheapest possible fix.** `configs/pilot40m.toml` ships
+`ckpt.retain = 16` with `pin_first = 16`, and `ckpt.prune` unlinks all three files of everything
+outside those windows. The S17 SCMD arm therefore has checkpoints for **epochs 1–16 and 85–100 and
+nothing between**: epochs 17–84 are gone, and only a 33.7-hour retrain would restore them. The
+held-out loss curve built on 2026-08-08 consequently has a permanent hole exactly where "when did
+the generalisation gap open" would be answered.
+
+**What is already done about it, and it is not a fix.** A read-only `rsync` mirror was started on
+2026-08-08 while the AR arm was at epoch 31, and it now holds **72** AR checkpoints against node1's
+32 — so ~40 epochs exist ONLY on the laptop, and the AR arm's curve can be dense where the SCMD
+arm's cannot. That is a rescue of one run by a shell loop somebody happened to start, which is
+exactly the kind of thing that should not be load-bearing.
+
+**Already measured:** 944 MB per checkpoint; 100 epochs = 92 GB; the laptop has 1.8 TB free and the
+link runs at 52 MB/s, so a full mirror is ~30 minutes spread over a run. `configs/micro.toml` was
+written on 2026-08-08 with `retain = 64` for this reason.
+
+**What a plan would decide:** whether `retain` rises on the run configs (cheap, and a config change
+that moves `config_hash`, so it lands with the `[eval]` table); whether the mirror becomes a
+supervised job rather than a loop; and whether `pin_first`/`retain` should be expressed as "keep
+every Nth epoch" rather than two windows, which is what actually preserves a curve.
+
+---
+
+## 7. R4's verdict has no implementation — added 2026-08-08
+
+**This is the critical path and it is CPU work.** `[S17]` declares six required measurements —
+`gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`, `gate.novel_premises_gap_pp`,
+`gate.shuffle_identical_frac`, `gate.opaque_rel_drop` — and **none of them is computed anywhere in
+the repo**. `mcnemar` occurs once in all of `scmd/`, at `scmd/train/cli.py:597`, where `r4-declare`
+writes the RULE into the comparison table; nothing computes the statistic. There is no `s17-*` make
+target. `MetricStore.decide_comparison` exists, is tested, and has no CLI caller.
+
+**So the matched-AR arm landing does not unblock R4.** Two independent passes reached this on
+2026-08-08 — `doc/pm-dashboard.md`'s design findings and `plan/queue/2026-08-08-overnight.toml`'s
+header — and both stated it as a day of building rather than a night of running.
+
+**Already measured / already built**, so a plan starts from here rather than from zero: the pass@1
+probe exists and is seeded (`scmd.eval.cli s16-pass1`, `--dump-candidates`, per-target `(n, c)`);
+the five §9 ablations run (`scmd/eval/ablations.py`); the pre-registration is committed and
+auditable from a clone (`tests/fixtures/r4_prereg.json`); and `[S17.thresholds]` pins every bound
+the verdict reads.
+
+**What a plan would build:** a McNemar over the two arms' PAIRED per-target outcomes on one target
+set; the four `pass1_gap` rows including the three splits; the two ablation rows; an `s17-gate`
+target writing `measurements.json`; and a `decide_comparison` caller. Plus the report-only rows
+already pre-registered for it — the MDE, the discordant fraction, the ambient floor's three, and
+`pass1_stratify_by_no_deps_record`, whose corpus half is computed and whose candidate half is not.
+
+**One thing to settle first, because it changes what the verdict reads:** WR-71. Both arms carry
+`is_gate = 0` and `finished_at = NULL`, so `decide_comparison`'s own guard cannot fire, and the
+pre-registration holds by timestamp rather than by mechanism.
+
+---
+
 ## Ordering, if it helps tomorrow
 
 **Item 5's diagnosis half is now ahead of all of these and ahead of R4 itself.** It is the only one

@@ -4,9 +4,10 @@
 > baseline on verified pass@1. **R1 first** — if the model is reciting mathlib, the comparison is
 > meaningless and must not be run as if it were valid.
 >
-> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** **in flight** (2026-08-07) — S16
+> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** **in flight** (2026-08-08) — S16
 > emitted RED on one row and routed (`a67f14e`); S17's SCMD arm is complete at epoch 99 and its
-> matched-AR arm is running, ETA 2026-08-08
+> matched-AR arm lands ≈ 2026-08-08T23:10Z. **The blocker is the VERDICT, not the arm:** all six
+> `[S17]` required measurements are unimplemented, so this phase cannot close on GPU time alone
 
 > ## ═══ SEAM ═══
 > **R4 kills the project.** Do not start the **3.96-day** main run until pilot-40M beats a matched AR
