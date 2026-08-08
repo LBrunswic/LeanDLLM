@@ -1,0 +1,161 @@
+{
+  "concentration": {
+    "cited_at_most_2": 73273,
+    "cited_at_most_5": 92418,
+    "cited_once_only": 51745,
+    "frac_cited_once_only": 0.4901626455236959,
+    "gini": 0.6340637757726229,
+    "head_share": {
+      "top_1": 0.004514152414920217,
+      "top_10": 0.029061456727926285,
+      "top_100": 0.10168599751360764,
+      "top_1000": 0.27466952865637034,
+      "top_10000": 0.570512969748893,
+      "top_64": 0.08067039470314617
+    },
+    "max_citations": 1939
+  },
+  "corpus_id": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+  "head": [
+    {
+      "citations": 1939,
+      "name": "mul_comm"
+    },
+    {
+      "citations": 1696,
+      "name": "le_antisymm"
+    },
+    {
+      "citations": 1520,
+      "name": "mul_assoc"
+    },
+    {
+      "citations": 1311,
+      "name": "mul_one"
+    },
+    {
+      "citations": 1186,
+      "name": "add_comm"
+    },
+    {
+      "citations": 1176,
+      "name": "le_rfl"
+    },
+    {
+      "citations": 1076,
+      "name": "one_mul"
+    },
+    {
+      "citations": 1001,
+      "name": "eq_or_ne"
+    },
+    {
+      "citations": 797,
+      "name": "le_trans"
+    },
+    {
+      "citations": 781,
+      "name": "Set"
+    },
+    {
+      "citations": 764,
+      "name": "smul_eq_mul"
+    },
+    {
+      "citations": 747,
+      "name": "sub_eq_add_neg"
+    },
+    {
+      "citations": 708,
+      "name": "map_mul"
+    },
+    {
+      "citations": 652,
+      "name": "zero_add"
+    },
+    {
+      "citations": 649,
+      "name": "div_eq_mul_inv"
+    },
+    {
+      "citations": 636,
+      "name": "add_zero"
+    },
+    {
+      "citations": 612,
+      "name": "map_zero"
+    },
+    {
+      "citations": 610,
+      "name": "CategoryTheory.Category.assoc"
+    },
+    {
+      "citations": 569,
+      "name": "Set.range"
+    },
+    {
+      "citations": 564,
+      "name": "Set.mem_setOf_eq"
+    },
+    {
+      "citations": 526,
+      "name": "Set.univ"
+    },
+    {
+      "citations": 507,
+      "name": "one_smul"
+    },
+    {
+      "citations": 473,
+      "name": "sub_eq_zero"
+    },
+    {
+      "citations": 466,
+      "name": "zero_lt_one"
+    },
+    {
+      "citations": 464,
+      "name": "one_ne_zero"
+    },
+    {
+      "citations": 448,
+      "name": "le_of_lt"
+    },
+    {
+      "citations": 448,
+      "name": "CategoryTheory.cat_disch"
+    },
+    {
+      "citations": 441,
+      "name": "add_assoc"
+    },
+    {
+      "citations": 431,
+      "name": "Set.mem_univ"
+    },
+    {
+      "citations": 413,
+      "name": "map_add"
+    }
+  ],
+  "host": "hyperlolipop",
+  "per_theorem_deps": {
+    "k_max": 64,
+    "max": 55,
+    "mean": 2.4008607679839025,
+    "n": 178910,
+    "over_k_max": 0
+  },
+  "population": {
+    "citing_rows": 132090,
+    "distinct_premises_cited": 105567,
+    "rows_with_a_deps_record": 178910,
+    "rows_with_no_deps_record": 13926,
+    "shard_rows": 192836,
+    "total_citations": 429538,
+    "zero_dep_rows": 46820
+  },
+  "rule": "one citation = one (theorem, premise) pair over the SHARD's rows; a premise named three times by one proof counts once, which is the unit BASE presents",
+  "shard": "corpus_v2",
+  "wall_s": 1.57
+}
