@@ -1,0 +1,105 @@
+# Validate with:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-08-laptop-night.toml --live
+# Run with:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-08-laptop-night.toml
+#
+# THE LAPTOP'S NIGHT. `2026-08-08-overnight.toml` is node1's and this file does not touch it: that
+# one lands the AR arm and probes both arms' pass@1 on one host; this one is the local GPU work that
+# has been paused all day.
+#
+# WHY IT IS A NIGHT QUEUE AT ALL. The laptop still overheats in the afternoon despite new thermal
+# paste (maintainer, 2026-08-08). Earlier today the held-out pass ran at 87 C, 99% util, power-capped
+# at 155 W with `clocks_throttle_reasons.active = 0x20` (SW_POWER_CAP) — it completed, but that is
+# the sustained state this queue is deliberately moving off the afternoon.
+#
+# WINDOW: 22:00 -> 09:00 local = 21:00Z -> 08:00Z (BST is UTC+1).
+#
+# **`timeout_s` IS THE THERMAL BOUND, NOT `until`.** `until` blocks new STARTS and never kills a
+# running job (`scmd/pm/queue.py` `next_runnable`), so a job that begins at 07:59Z with a generous
+# ceiling runs deep into the heat. The two `timeout_s` values below are sized so that even a
+# worst-case serial run — job 1 timing out at its full 7 h, job 2 then taking its full 3 h — ends by
+# 07:00Z, an hour inside the horizon.
+#
+# ON THE GPU LEASE AND THE GAME. `needs_gpu` takes an flock on `$data_root/locks/gpu0.lock`. Diablo
+# II does not take that lock, so a game running at 22:00 will NOT be refused — it will contend for
+# VRAM (it holds ~5.3 GB of 16). That is a possible OOM, not a lease failure, and it is the reason
+# job 1 carries `on_fail = "continue"` rather than the `needs_gpu` default of `stop`: the two jobs
+# are independent measurements and one dying is not a reason to lose the other.
+#
+# RE-ATTEMPTS NEED A NEW `name`. `CANCELLED` and `FAILED` are terminal and are replayed from
+# `queue-log.jsonl`, so re-running this file after a bad night SKIPS rather than retries. The name is
+# dated for exactly that reason; a second attempt is a new file, not an edit of this one.
+
+schema = 1
+name = "2026-08-08-laptop-night"
+created_at = "2026-08-08T18:05:00.000Z"
+
+# No NEW job starts after 08:00Z. A job already running is not killed by this.
+until = "2026-08-09T08:00:00.000Z"
+
+note = """
+Two independent measurements, in priority order.
+
+Job 1 finishes the held-out loss curve for the completed SCMD pilot arm — the measurement that
+decides whether R4's 100 epochs are enough, and the one thing no artifact in this project could
+answer before 2026-08-08 (`eval_metric` had zero rows across every run ever made). It is 2 of 32
+checkpoints done; the artifact resumes.
+
+Job 2 is the first architecture sweep this corpus has ever seen. `references/` Tier G has 206
+entries on how to choose an architecture and not one of them was tested here. It ranks on HELD-OUT
+loss, not training loss, because the corpus is seen ~100 times and a training-loss ranking would
+rank memorisation.
+
+Neither job can produce a gated row. Both are `--tier micro` or a loss measurement, and `gpu24`
+refuses this card.
+"""
+
+# ── 1. the held-out curve — the night's reason for existing ──────────────────────────────────────
+# Resumes `$data_root/data/heldout_loss/s17-pilot40m-scmd.json`: the 2 checkpoints already scored
+# under `design_sha 11b1b37ac89d3b43` are skipped, 30 remain at ~805 s each = 6.7 h.
+#
+# `on_fail = "continue"` OVERRIDES the `needs_gpu` default of `stop`. Deliberate: job 2 measures a
+# different thing and does not depend on this one's result, so a VRAM contention death here must not
+# cancel it. The `after` on job 2 is a SERIALISATION (one card), not a dependency.
+[[job]]
+id = "heldout-scmd"
+title = "Held-out loss curve: SCMD pilot arm, remaining 30 checkpoints, M=2 over 24,029 rows"
+argv = ["python", "tools/measure/heldout_loss.py",
+        "--run", "s17-pilot40m-scmd",
+        "--draws", "2", "--micro-batch", "32", "--steps", "all",
+        "--out", "/media/maxbrain/DATA/scmd/data/heldout_loss/s17-pilot40m-scmd.json"]
+guard = "after_utc:2026-08-08T21:00:00.000Z"
+needs_gpu = true
+timeout_s = 25200
+on_fail = "continue"
+note = "6.7 h estimated from two measured checkpoints at 810 s and 803 s. bf16 autocast, matching the run's own precision; the artifact records which was used and refuses to resume across a change."
+
+# ── 2. the first architecture sweep ──────────────────────────────────────────────────────────────
+# THE STEP COUNT IS ESTIMATED AND NOT MEASURED. ~450 ms/step is derived from `flops_per_example`
+# (micro is 21.28% of the pilot's fwd+bwd) against this card's observed throughput — the GPU has
+# been paused all day and no micro run has ever been timed. 4 arms x 4,000 steps at 450 ms is 2.0 h,
+# plus ~10 min of held-out scoring; `timeout_s` allows 3 h for the estimate being wrong by 50%.
+#
+# `tools/sweep.py` writes its artifact after every arm, so a timeout keeps whichever arms finished
+# and `--resume` picks up the rest.
+[[job]]
+id = "sweep-lr"
+title = "Architecture sweep: peak LR, 4 arms x 4,000 steps at the micro tier, ranked on held-out loss"
+argv = ["python", "tools/sweep.py",
+        "--batch", "lr", "--steps", "4000",
+        "--config", "configs/micro.toml",
+        "--draws", "2", "--limit", "4096", "--resume"]
+after = ["heldout-scmd"]
+needs_gpu = true
+timeout_s = 10800
+on_fail = "continue"
+note = "S16 measured lr3e4 beating lr6e4 by 8.96% at 20 epochs from two points, with lr6e4 blowing up in epoch 1 (44.5% of steps clipped) and never catching up. This is the same axis at four points, at a tier that can afford it, scored on held-out loss."
+
+# ── 3. what the morning reads ────────────────────────────────────────────────────────────────────
+[[job]]
+id = "board"
+title = "Job-board snapshot for the morning"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/media/maxbrain/DATA/scmd/pm/board-2026-08-09-laptop.md"]
+after = ["sweep-lr"]
+timeout_s = 300
+on_fail = "continue"
+note = "No GPU. Runs whatever happened above, including after a failure — a board that only appears on a good night is a board nobody can trust."
