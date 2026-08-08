@@ -1,0 +1,115 @@
+# Validate with:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-08-overnight.toml --live
+# Run with:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-08-overnight.toml
+#
+# THIS FILE IS INTENT. `$data_root/pm/queue-log.jsonl` is the record, and the two disagree the
+# moment anyone edits this after the fact — which is why the log, not this file, is what the
+# morning report reads.
+#
+# WHAT TONIGHT IS FOR, IN ONE LINE: land the AR arm, then measure BOTH arms' pass@1 on the SAME
+# 200 pinned targets on the SAME host, so that R4 has its first internally-matched number.
+#
+# WHY BOTH ARMS AND NOT JUST THE NEW ONE. The SCMD arm's 0.10375 was measured on hyperlolipop
+# (`doc/pass1-audit.md`, `$data_root/data/s17_v1/stageA-pass1.json`, torch 2.13.0+cu130), and the
+# AR arm's checkpoint is on node1 (torch 2.10.0+cu128). Verification is deterministic given the
+# pinned REPL 0cc6026 and sampling is seeded, so the host SHOULD NOT matter — but "should not"
+# is not a control, and R4's whole claim is that two runs differ in the arm and in nothing else
+# (`configs/ar40m.toml`). Re-probing both on node1 costs ~90 minutes of a night that has twelve
+# hours spare and removes the confound entirely. The laptop figure is kept as the earlier reading,
+# not overwritten.
+#
+# WHAT THIS QUEUE DELIBERATELY DOES NOT DO: it does not compute R4's verdict. `[S17]`'s six
+# required rows — `gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`,
+# `gate.novel_premises_gap_pp`, `gate.shuffle_identical_frac`, `gate.opaque_rel_drop` — have NO
+# implementation in the repo. `mcnemar` occurs once in the whole of `scmd/`, in
+# `train/cli.py:597`, where `r4-declare` writes the RULE into the comparison table; nothing
+# computes the statistic, there is no `s17-*` make target, and `MetricStore.decide_comparison`
+# has no CLI caller. That is a day of building, not a night of running, and a queue that pretended
+# otherwise would burn the night and produce nothing.
+
+schema = 1
+name = "2026-08-08-overnight"
+created_at = "2026-08-08T11:40:00.000Z"
+
+# No NEW job starts after this. The horizon is the "workload until 10am" contract made literal;
+# a job already running is never killed by it.
+until = "2026-08-09T10:00:00.000Z"
+
+note = """
+Entering the night with the AR arm at ~65% and an ETA of 2026-08-08T23:11Z. Everything below is
+guarded on that arm actually completing — nothing here starts on a schedule, because a schedule
+would fire whether or not the thing it depends on happened.
+"""
+
+# ── 1. the names file the whole night is pinned to ───────────────────────────────────────────────
+# The gold-oracle lesson (CLAUDE.md): a re-extracted draw shares zero rows with a committed one,
+# and silently voids every comparison keyed to declaration names. Both probes below read the SAME
+# 200 names, and this job is what puts them on node1. `rsync` over an existing identical file is a
+# no-op, so re-running the queue is safe.
+[[job]]
+id = "pin-names"
+title = "Copy the 200 pinned Stage A target names from the laptop to node1"
+argv = ["rsync", "-a",
+        "hyperlolipop:/media/maxbrain/DATA/scmd/data/s17_v1/stageA-names.jsonl",
+        "/data/scmd/data/s17_v1/stageA-names.jsonl"]
+timeout_s = 300
+on_fail = "stop"
+note = "If this fails the two probes would each draw their own 200 targets and measure nothing comparable."
+
+# ── 2. the AR arm has to actually land ───────────────────────────────────────────────────────────
+# A guard, not a sleep. `run_complete` is decided by `scmd.pm.jobs`, which reads the run's own
+# declared `total_steps` from its `start` event and never reads `status` (WR-71).
+[[job]]
+id = "await-ar"
+title = "Wait for s17-pilot40m-ar to reach its declared 263,800 steps"
+argv = ["/bin/true"]
+guard = "run_complete:s17-pilot40m-ar"
+after = ["pin-names"]
+timeout_s = 60
+on_fail = "stop"
+note = "ETA 2026-08-08T23:11Z at 470.9 ms/step. If the card falls off the bus this never clears, the queue idles, and the morning report says so — which is the correct outcome, not a failure."
+
+# ── 3. the two probes, same targets, same host, same draw ────────────────────────────────────────
+# SCMD first: it is the arm whose number already exists, so if the two node1 runs disagree with
+# the laptop's 0.10375 that is discovered on the arm where there is something to compare against.
+[[job]]
+id = "pass1-scmd"
+title = "pass@1 probe: SCMD arm, epoch 99, 200 pinned targets, n=4"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--out", "/data/scmd/data/s17_v1/node1-pass1-scmd.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-scmd.jsonl"]
+guard = "run_complete:s17-pilot40m-ar"
+after = ["await-ar"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "stop"
+note = "~40 min at Stage A's measured 2,428 s. Guarded on the AR arm too: the card is held until it exits."
+
+[[job]]
+id = "pass1-ar"
+title = "pass@1 probe: matched AR arm, epoch 99, THE SAME 200 targets, n=4"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s17-pilot40m-ar",
+        "--config", "configs/ar40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--out", "/data/scmd/data/s17_v1/node1-pass1-ar.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-ar.jsonl"]
+after = ["pass1-scmd"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "stop"
+note = "The AR sampler's temperature bug is fixed (S16 pre-flight finding 6): a sampler the protocol cannot reach is now REFUSED, so n=4 identical greedy draws cannot be reported as 4 samples."
+
+# ── 4. what the morning reads ────────────────────────────────────────────────────────────────────
+# `on_fail = "continue"`: a board snapshot failing must not cancel anything, and by this point
+# there is nothing left to cancel anyway.
+[[job]]
+id = "board-final"
+title = "Final job-board snapshot for the morning report"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-09-morning.md"]
+after = ["pass1-ar"]
+timeout_s = 300
+on_fail = "continue"

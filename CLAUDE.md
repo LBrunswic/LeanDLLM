@@ -729,6 +729,7 @@ published tables and no `[m]` figure is ever edited — `schemas.MEASURED` now c
 | `scmd/train/` | **M5** — loop, EMA, checkpoints, metric store, supervisor. |
 | `scmd/eval/` | **M7** — pass@k, the five §9 ablations, the R4 gate. |
 | `scmd/report/` | **M6** — dashboard; the same `render()` produces the live page and the committed report. |
+| `scmd/pm/` | **M8** — project management: the job board (liveness + ETA), the overnight work queue and its supervisor. Reads M5's store, M6's manifest, `gates.toml`, `reports/gaps/` and `plan/`; **writes nothing any gate reads** and is imported by no other module. `doc/pm-dashboard.md` is the design and the PRINCE2 mapping. |
 | `config/gates.toml` | **pre-registered** required tiers and thresholds per stage. Moving one needs a commit that says why. |
 | `reports/` | committed evidence: one `<stage>.json` + rendered `.md` per stage, plus `SCOREBOARD.md`. |
 

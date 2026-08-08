@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["scmd", "scmd.common", "scmd.lean", "scmd.tok", "scmd.data",
-            "scmd.model", "scmd.train", "scmd.eval", "scmd.report"]
+            "scmd.model", "scmd.train", "scmd.eval", "scmd.report", "scmd.pm"]
 
 # An editable install is OPTIONAL. `python -m scmd.train.run` from the repo root always works, which
 # matters because node1's /usr/bin/python3 may be PEP-668 externally-managed and there is no
