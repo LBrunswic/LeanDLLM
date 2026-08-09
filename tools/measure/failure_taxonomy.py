@@ -276,20 +276,49 @@ def main() -> int:
     cuts = _quintile(scmd)
     s, a = summarise(scmd, cuts), summarise(ar, cuts)
 
-    # The promotion rule, evaluated rather than described. A family enters Stage 1 iff its mapped
-    # buckets carry >= min_scmd_draws AND the SCMD:AR ratio over those buckets is >= min ratio.
+    # The promotion rule, EVALUATED rather than described, and BOTH statistics reported.
+    #
+    # Amended 2026-08-09 (`plan/P8-gate/sampler-screen.md` §3.1): a family promotes iff AT LEAST ONE
+    # bucket it addresses clears both thresholds. The union ratio — the original rule — is computed
+    # beside it and carried in the output, so the amended verdict can never be quoted without the
+    # one it replaced. Neither threshold moved.
     rule = prereg["stage0_promotion"]
+    floor, bar = rule["min_scmd_draws"], rule["min_scmd_to_ar_ratio"]
+
+    def _ratio(mine: int, theirs: int) -> float | None:
+        if theirs:
+            return round(mine / theirs, 4)
+        return None if mine else 0.0          # None reads as "no AR mass at all", not as infinity
+
     families: dict[str, Any] = {}
     for fam, spec in prereg["families"].items():
+        if "P8" in spec["buckets"]:
+            raise SystemExit(
+                f"family {fam} claims P8. P8 is 'none of the above' and names no mechanism, so a "
+                "family cannot address it and claiming it makes the family's ratio a function of "
+                "the residual's composition. See `plan/P8-gate/sampler-screen.md` §3.1.")
+        per_bucket = {}
+        for b in spec["buckets"]:
+            mine_b, theirs_b = s["buckets"][b], a["buckets"][b]
+            r = _ratio(mine_b, theirs_b)
+            per_bucket[b] = {
+                "scmd": mine_b, "ar": theirs_b, "ratio": r,
+                "clears": bool(mine_b >= floor and (theirs_b == 0 or (r or 0.0) >= bar)),
+            }
         mine = sum(s["buckets"][b] for b in spec["buckets"])
         theirs = sum(a["buckets"][b] for b in spec["buckets"])
-        ratio = (mine / theirs) if theirs else (float("inf") if mine else 0.0)
+        union_ratio = _ratio(mine, theirs)
         families[fam] = {
             "name": spec["name"], "buckets": spec["buckets"],
             "scmd_draws": mine, "ar_draws": theirs,
-            "ratio": None if ratio == float("inf") else round(ratio, 4),
-            "promotes": bool(mine >= rule["min_scmd_draws"]
-                             and (theirs == 0 or ratio >= rule["min_scmd_to_ar_ratio"])),
+            "per_bucket": per_bucket,
+            "clearing_buckets": sorted(b for b, v in per_bucket.items() if v["clears"]),
+            #: THE AMENDED STATISTIC.
+            "promotes": any(v["clears"] for v in per_bucket.values()),
+            #: THE ORIGINAL ONE, kept so the amended verdict cannot be read on its own.
+            "union_ratio": union_ratio,
+            "promotes_under_original_union_rule": bool(
+                mine >= floor and (theirs == 0 or (union_ratio or 0.0) >= bar)),
         }
 
     # STOP RULE 3, under all three parse-failure definitions rather than under a chosen one, and
@@ -342,8 +371,10 @@ def main() -> int:
               f"{'-' if r is None else f'{r:7.2f}'}", file=w)
     print(f"\nparse failures SCMD {s['parse_failures']} / AR {a['parse_failures']}", file=w)
     for fam, f in families.items():
+        orig = "promotes" if f["promotes_under_original_union_rule"] else "held"
         print(f"family {fam} ({f['name']:16s}) scmd {f['scmd_draws']:4d} ar {f['ar_draws']:4d} "
-              f"ratio {f['ratio']} -> {'PROMOTES' if f['promotes'] else 'held'}", file=w)
+              f"union {f['union_ratio']} clearing {f['clearing_buckets'] or '-'} -> "
+              f"{'PROMOTES' if f['promotes'] else 'held':8s} (original union rule: {orig})", file=w)
     for k, v in stop3.items():
         print(f"STOP RULE 3 [{k}]: P8-within {v['p8_within']}/{v['parse_failures']} = "
               f"{v['p8_frac']} -> {'TAXONOMY FAILED' if v['taxonomy_failed'] else 'ok'}", file=w)

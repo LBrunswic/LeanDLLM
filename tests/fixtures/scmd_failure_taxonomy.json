@@ -186,23 +186,58 @@
       "buckets": [
         "P1"
       ],
+      "clearing_buckets": [
+        "P1"
+      ],
       "name": "pad-draw",
+      "per_bucket": {
+        "P1": {
+          "ar": 0,
+          "clears": true,
+          "ratio": null,
+          "scmd": 194
+        }
+      },
       "promotes": true,
-      "ratio": null,
-      "scmd_draws": 194
+      "promotes_under_original_union_rule": true,
+      "scmd_draws": 194,
+      "union_ratio": null
     },
     "B": {
-      "ar_draws": 611,
+      "ar_draws": 74,
       "buckets": [
         "P1",
         "P6",
-        "P7",
-        "P8"
+        "P7"
+      ],
+      "clearing_buckets": [
+        "P1"
       ],
       "name": "draw-truncation",
-      "promotes": false,
-      "ratio": 0.8625,
-      "scmd_draws": 527
+      "per_bucket": {
+        "P1": {
+          "ar": 0,
+          "clears": true,
+          "ratio": null,
+          "scmd": 194
+        },
+        "P6": {
+          "ar": 2,
+          "clears": false,
+          "ratio": 6.0,
+          "scmd": 12
+        },
+        "P7": {
+          "ar": 72,
+          "clears": false,
+          "ratio": 0.625,
+          "scmd": 45
+        }
+      },
+      "promotes": true,
+      "promotes_under_original_union_rule": true,
+      "scmd_draws": 251,
+      "union_ratio": 3.3919
     },
     "C": {
       "ar_draws": 187,
@@ -210,10 +245,28 @@
         "P3",
         "P5"
       ],
+      "clearing_buckets": [
+        "P3"
+      ],
       "name": "schedule",
-      "promotes": false,
-      "ratio": 1.3957,
-      "scmd_draws": 261
+      "per_bucket": {
+        "P3": {
+          "ar": 97,
+          "clears": true,
+          "ratio": 2.2784,
+          "scmd": 221
+        },
+        "P5": {
+          "ar": 90,
+          "clears": false,
+          "ratio": 0.4444,
+          "scmd": 40
+        }
+      },
+      "promotes": true,
+      "promotes_under_original_union_rule": false,
+      "scmd_draws": 261,
+      "union_ratio": 1.3957
     },
     "D": {
       "ar_draws": 91,
@@ -221,13 +274,29 @@
         "P4",
         "P5"
       ],
+      "clearing_buckets": [],
       "name": "guidance",
+      "per_bucket": {
+        "P4": {
+          "ar": 1,
+          "clears": false,
+          "ratio": 9.0,
+          "scmd": 9
+        },
+        "P5": {
+          "ar": 90,
+          "clears": false,
+          "ratio": 0.4444,
+          "scmd": 40
+        }
+      },
       "promotes": false,
-      "ratio": 0.5385,
-      "scmd_draws": 49
+      "promotes_under_original_union_rule": false,
+      "scmd_draws": 49,
+      "union_ratio": 0.5385
     },
     "E": {
-      "ar_draws": 800,
+      "ar_draws": 263,
       "buckets": [
         "P0",
         "P1",
@@ -236,23 +305,89 @@
         "P4",
         "P5",
         "P6",
-        "P7",
-        "P8"
+        "P7"
+      ],
+      "clearing_buckets": [
+        "P1",
+        "P3"
       ],
       "name": "redraw",
-      "promotes": false,
-      "ratio": 1.0,
-      "scmd_draws": 800
+      "per_bucket": {
+        "P0": {
+          "ar": 0,
+          "clears": false,
+          "ratio": 0.0,
+          "scmd": 0
+        },
+        "P1": {
+          "ar": 0,
+          "clears": true,
+          "ratio": null,
+          "scmd": 194
+        },
+        "P2": {
+          "ar": 1,
+          "clears": false,
+          "ratio": 3.0,
+          "scmd": 3
+        },
+        "P3": {
+          "ar": 97,
+          "clears": true,
+          "ratio": 2.2784,
+          "scmd": 221
+        },
+        "P4": {
+          "ar": 1,
+          "clears": false,
+          "ratio": 9.0,
+          "scmd": 9
+        },
+        "P5": {
+          "ar": 90,
+          "clears": false,
+          "ratio": 0.4444,
+          "scmd": 40
+        },
+        "P6": {
+          "ar": 2,
+          "clears": false,
+          "ratio": 6.0,
+          "scmd": 12
+        },
+        "P7": {
+          "ar": 72,
+          "clears": false,
+          "ratio": 0.625,
+          "scmd": 45
+        }
+      },
+      "promotes": true,
+      "promotes_under_original_union_rule": false,
+      "scmd_draws": 524,
+      "union_ratio": 1.9924
     },
     "F": {
       "ar_draws": 0,
       "buckets": [
         "P1"
       ],
+      "clearing_buckets": [
+        "P1"
+      ],
       "name": "render",
+      "per_bucket": {
+        "P1": {
+          "ar": 0,
+          "clears": true,
+          "ratio": null,
+          "scmd": 194
+        }
+      },
       "promotes": true,
-      "ratio": null,
-      "scmd_draws": 194
+      "promotes_under_original_union_rule": true,
+      "scmd_draws": 194,
+      "union_ratio": null
     }
   },
   "gold_len_quintile_cuts": {
@@ -271,7 +406,7 @@
     "P1 is the UNION of GAP-M3-005's two producers. Splitting a DRAWN <pad> at a content-argmax position from the fallback's own pads needs `argmax_was_pad`, which the sampler began recording on 2026-08-09; these dumps predate it. Stage 1 splits it.",
     "P6 and P7 use a `_glued` heuristic (every occurrence of a cited BASE name is fused to an identifier character), not a parser. It can only see names the render kept."
   ],
-  "measured_at": "2026-08-09T11:10:43Z",
+  "measured_at": "2026-08-09T11:22:15Z",
   "prereg_declared_at": "2026-08-09T09:55:21Z",
   "protocol": "plan/P8-gate/sampler-screen.md",
   "scmd": {

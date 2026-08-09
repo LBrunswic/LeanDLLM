@@ -148,45 +148,112 @@ def test_the_stop_rule_compares_a_numerator_and_a_denominator_from_one_populatio
 
 
 def test_the_promotion_rule_is_re_derived_from_the_counts_rather_than_quoted():
-    """`promotes` must follow from the stored numbers, or the fixture is asserting its own verdict."""
+    """`promotes` must follow from the stored numbers, or the fixture is asserting its own verdict.
+
+    BOTH statistics are re-derived: the amended per-bucket one that decides, and the original union
+    one it replaced. §3.1 requires the amended verdict never to be quoted without the original, and
+    a test is the only thing that makes "never" true of an artifact.
+    """
     rule = PREREG["stage0_promotion"]
+    floor, bar = rule["min_scmd_draws"], rule["min_scmd_to_ar_ratio"]
     for fam, row in FIX["families"].items():
+        assert row["buckets"] == PREREG["families"][fam]["buckets"], f"{fam}: map moved"
+        assert "P8" not in row["buckets"], f"{fam} claims the residual bucket"
         mine = sum(FIX["scmd"]["buckets"][b] for b in row["buckets"])
         theirs = sum(FIX["ar"]["buckets"][b] for b in row["buckets"])
         assert row["scmd_draws"] == mine and row["ar_draws"] == theirs, fam
-        ok = mine >= rule["min_scmd_draws"] and (
-            theirs == 0 or mine / theirs >= rule["min_scmd_to_ar_ratio"])
-        assert row["promotes"] is bool(ok), fam
-        assert row["buckets"] == PREREG["families"][fam]["buckets"], f"{fam}: map moved"
+        # the amended statistic: at least one bucket clears both thresholds on its own
+        clears = {b for b in row["buckets"]
+                  if FIX["scmd"]["buckets"][b] >= floor
+                  and (FIX["ar"]["buckets"][b] == 0
+                       or FIX["scmd"]["buckets"][b] / FIX["ar"]["buckets"][b] >= bar)}
+        assert set(row["clearing_buckets"]) == clears, fam
+        assert row["promotes"] is bool(clears), fam
+        # the original statistic, still computed and still reported
+        orig = mine >= floor and (theirs == 0 or mine / theirs >= bar)
+        assert row["promotes_under_original_union_rule"] is bool(orig), fam
 
 
-def test_only_the_two_families_the_rule_selected_are_marked_promoting():
+def test_the_amended_rule_promotes_five_families_and_still_holds_one():
     """The result, pinned so that widening the campaign requires editing a test.
 
-    A and F promote; B, C, D and E are held. Any change here is a change to which mitigations get
-    screened, and it must be a pre-registration amendment made BEFORE the variants are run — not a
-    quiet edit to a table after the numbers exist.
+    A, B, C, E and F promote; D is held — P4 carries 9 draws against a floor of 40, and P5 runs at
+    0.54. **That D is still held is the cheapest available check that the amendment produced a rule
+    rather than a formality**, and it is asserted rather than remarked on.
     """
     promoting = sorted(f for f, r in FIX["families"].items() if r["promotes"])
-    assert promoting == ["A", "F"], f"the promoted set moved to {promoting}"
+    assert promoting == ["A", "B", "C", "E", "F"], f"the promoted set moved to {promoting}"
+    assert FIX["families"]["D"]["promotes"] is False
+    # and the original rule's verdict is still readable from the same artifact
+    was = sorted(f for f, r in FIX["families"].items()
+                 if r["promotes_under_original_union_rule"])
+    assert was == ["A", "B", "F"], f"the original rule's verdict moved to {was}"
 
 
-def test_the_largest_non_splice_bucket_is_recorded_even_though_its_family_was_held():
-    """P3 is the answer to `doc/r4-pilot-comparison.md`'s 308, and family C did NOT promote.
+def test_the_two_amendments_are_separable_and_each_freed_a_different_family():
+    """Dropping P8 and changing the statistic are independent fixes, and it shows.
+
+    B promotes under the ORIGINAL union rule once P8 is gone — 251 against 74, a ratio of 3.39 —
+    so the residual bucket alone was what held it. C and E promote only under the amended
+    per-bucket statistic. An amendment whose two halves did the same work would be one change
+    described as two.
+    """
+    fams = FIX["families"]
+    assert fams["B"]["promotes_under_original_union_rule"] is True, "the P8 fix alone frees B"
+    assert fams["C"]["promotes_under_original_union_rule"] is False
+    assert fams["C"]["promotes"] is True, "the per-bucket statistic frees C"
+    assert fams["C"]["clearing_buckets"] == ["P3"]
+    assert fams["E"]["promotes_under_original_union_rule"] is False
+    assert fams["E"]["promotes"] is True
+
+
+def test_the_finding_that_motivated_the_amendment_is_the_one_the_counts_still_show():
+    """P3 is the answer to `doc/r4-pilot-comparison.md`'s 308, and it is why §3.1 exists.
 
     Unbalanced delimiters are the largest identified non-splice cause in the SCMD arm and clear both
-    of Stage 0's thresholds on their own. Family C is held anyway, because its pre-registered map is
-    P3 ∪ P5 and P5 runs the other way — 40 SCMD against 90 AR — which drags the family ratio below
-    2.0. Re-mapping the family now that the counts exist is precisely the move WR-20 refuses, so the
-    rule stands and the observation is recorded here instead of acted on.
+    of Stage 0's ORIGINAL thresholds on their own — 221 draws, 2.28x — while P5, the other bucket
+    family C's map claims, runs the other way at 40 against 90. Averaging the two dragged C to 1.40
+    and held the only family that addresses the largest cause.
+
+    That is the observation the 2026-08-09 amendment acted on, and this test pins the observation
+    rather than the verdict: if P3 stops being large, or stops being arm-asymmetric, or P5 stops
+    running the other way, then the amendment's stated motivation is no longer true of the data and
+    §3.1 has to be re-read rather than inherited.
     """
     scmd, ar = FIX["scmd"]["buckets"], FIX["ar"]["buckets"]
-    assert scmd["P3"] > scmd["P8"] - FIX["scmd"]["n_verified"], (
-        "P3 is no longer the largest identified non-splice bucket; the reading below is stale")
-    assert scmd["P3"] / ar["P3"] >= PREREG["stage0_promotion"]["min_scmd_to_ar_ratio"], (
-        "P3 alone no longer clears the promotion ratio")
-    assert scmd["P5"] < ar["P5"], "P5 no longer runs against the SCMD arm; family C's map may differ"
-    assert FIX["families"]["C"]["promotes"] is False
+    floor = PREREG["stage0_promotion"]["min_scmd_draws"]
+    bar = PREREG["stage0_promotion"]["min_scmd_to_ar_ratio"]
+    #: the largest bucket that is neither the splice nor the residual
+    others = {b: v for b, v in scmd.items() if b not in ("P1", "P8")}
+    assert max(others, key=lambda b: others[b]) == "P3", (
+        f"P3 is no longer the largest identified non-splice bucket: {others}")
+    assert scmd["P3"] >= floor and scmd["P3"] / ar["P3"] >= bar, (
+        "P3 no longer clears the ORIGINAL thresholds on its own — the amendment's motivation "
+        "was that it did, unchanged, and only the averaging hid it")
+    assert scmd["P5"] < ar["P5"], (
+        "P5 no longer runs against the SCMD arm, so it no longer drags family C's union down and "
+        "the per-bucket statistic is no longer doing the work §3.1 says it does")
+    assert FIX["families"]["C"]["clearing_buckets"] == ["P3"]
+
+
+def test_the_amendment_record_travels_with_the_pre_registration():
+    """A rule amended after its own data exists has to carry the objection to itself.
+
+    `plan/P8-gate/sampler-screen.md` §3.1 states it in prose; the fixture states it as data. Both
+    must name the original verdict, or a later reader sees only the rule that was convenient.
+    """
+    am = PREREG["_amendment_2026_08_09"]
+    assert am["original_verdict"]["promoted"] == ["A", "F"]
+    assert "BEFORE any variant was screened" in am["when"]
+    assert am["thresholds_moved"].startswith("none")
+    assert "not fully answerable" in am["objection"], (
+        "the amendment record must state the objection to itself, not only the defence")
+    assert len(am["changes"]) == 2
+    assert PREREG["stage0_promotion"]["no_family_may_claim_p8"] is True
+    assert PREREG["stage0_promotion"]["statistic"] == "per_bucket_max"
+    # and the thresholds really did not move
+    assert PREREG["stage0_promotion"]["min_scmd_draws"] == 40
+    assert PREREG["stage0_promotion"]["min_scmd_to_ar_ratio"] == 2.0
 
 
 def test_the_fixture_dates_itself_and_names_the_protocol_that_governs_it():

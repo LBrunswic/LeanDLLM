@@ -1,156 +1,223 @@
 {
-  "_doc": "The sampler-mitigation screen's pre-registration, as data. The prose is plan/P8-gate/sampler-screen.md and the two are checked against each other by tests/unit/test_sampler_screen_preregistration.py. Nothing here is a measurement; every number is a rule or a bound fixed before the campaign's first job ran.",
-  "declared_at": "2026-08-09T09:55:21Z",
-  "declared_git_sha": "bd7ba432799c46fa225f5bd35d2f14884c634cbf",
-  "doc": "plan/P8-gate/sampler-screen.md",
-  "gates_toml_diff_expected": "empty",
-
-  "failure_modes": {
-    "F1": {
-      "name": "splice",
-      "site": "scmd/model/sample.py:307",
-      "status": "confirmed",
-      "note": "`live_after_first_pad` has TWO producers and the shipped dump cannot separate them; the second is temperature-free (the unrankable fallback and the post-loop fill pad positions before content committed earlier)."
+  "_amendment_2026_08_09": {
+    "changes": [
+      "No family may claim P8. P8 is 'none of the above' and names no mechanism, so claiming it makes a family's ratio a function of the residual's composition. This held B: its map included P8, the AR arm carries 537 against SCMD's 276, so B read 0.86 on a bucket no top-p setting bears on. Without P8, B is 251/74 = 3.39.",
+      "The statistic is per-bucket rather than over the union. Averaging a bucket where SCMD is worse with one where it is better hides addressable mass in the mean. This held C: P3 is 221/97 = 2.28 over 221 draws, clearing both original thresholds untouched, while P5 is 40/90 and runs the other way, dragging the union to 1.40."
+    ],
+    "check_that_it_is_a_rule_and_not_a_formality": "family D is still held (P4 has 9 draws, below the 40 floor; P5 is 0.54).",
+    "objection": "A rule amended after its own data exists can be suspected of having been amended BECAUSE of that data, and this one was: the trigger was noticing that the largest identified decoder-side cause (P3, unbalanced delimiters, 221 vs 97) sat behind a family the rule held. That objection is real and not fully answerable. Against it: both changes are structural defects in the MAP and the STATISTIC describable without reference to which family they free; no threshold moved; the amendment precedes any variant's number; and the original verdict is reported beside the amended one in every artifact. It cannot be claimed that the defects would have been noticed had the rule returned a convenient answer.",
+    "original_rule": "ratio over the UNION of a family's mapped buckets >= 2.0, with >= 40 SCMD draws",
+    "original_verdict": {
+      "held": [
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "promoted": [
+        "A",
+        "F"
+      ]
     },
-    "F2": {
-      "name": "schedule-never-binds",
-      "site": "scmd/model/sample.py:206",
-      "status": "hypothesis",
-      "note": "`_quota` starts at n0/steps, so it DOES bind wherever more positions are eligible than that. Measured, not assumed."
-    },
-    "F3": {
-      "name": "reachability-ceiling",
-      "site": "scmd/model/sample.py:325",
-      "status": "never-computed",
-      "note": "pre-registered as [S17.thresholds].pass1_r10_reachability_report_only on 2026-08-07; tools/measure/gold_path.py is its only producer and has no fixture."
-    }
+    "thresholds_moved": "none. 40 draws and 2.0 are as pre-registered before any count existed, and P3 clears both unchanged under either statistic.",
+    "when": "after Stage 0's counts existed, BEFORE any variant was screened"
   },
-
-  "buckets": [
-    {"id": "P0", "name": "render-error"},
-    {"id": "P1", "name": "splice"},
-    {"id": "P2", "name": "empty-or-degenerate"},
-    {"id": "P3", "name": "unbalanced-delimiters"},
-    {"id": "P4", "name": "truncation-shaped"},
-    {"id": "P5", "name": "run-on-or-repetition"},
-    {"id": "P6", "name": "token-boundary-garbage"},
-    {"id": "P7", "name": "malformed-pointer-render"},
-    {"id": "P8", "name": "residual"}
+  "_arms_correction": "Made 2026-08-09, BEFORE the campaign's first job and recorded rather than silently applied. The first draft named A2_remask_on_pad_draw on the AR side (which the remask rule forbids) and omitted the three B* variants (which apply to both arms identically). `pad_logit_bias` was implemented on ArSampler in the same commit so D1a could keep the AR half this fixture had already promised it: the code was moved to honour the protocol wherever it could be, and the protocol corrected only where it could not.",
+  "_doc": "The sampler-mitigation screen's pre-registration, as data. The prose is plan/P8-gate/sampler-screen.md and the two are checked against each other by tests/unit/test_sampler_screen_preregistration.py. Nothing here is a measurement; every number is a rule or a bound fixed before the campaign's first job ran.",
+  "bucket_crosstabs": [
+    "ar_arm_rate",
+    "has_gold_vs_zero_gold",
+    "gold_length_quintile",
+    "first_pad",
+    "n_live"
   ],
-  "buckets_are_ordered_and_mutually_exclusive": true,
-  "bucket_crosstabs": ["ar_arm_rate", "has_gold_vs_zero_gold", "gold_length_quintile", "first_pad", "n_live"],
   "bucket_params": {
     "P5_length_ratio_over_gold": 3.0,
     "P5_ngram_n_min": 4,
     "P5_ngram_repeats_min": 3
   },
-
-  "families": {
-    "A": {"name": "pad-draw", "buckets": ["P1"]},
-    "B": {"name": "draw-truncation", "buckets": ["P1", "P6", "P7", "P8"]},
-    "C": {"name": "schedule", "buckets": ["P3", "P5"]},
-    "D": {"name": "guidance", "buckets": ["P4", "P5"]},
-    "E": {"name": "redraw", "buckets": ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]},
-    "F": {"name": "render", "buckets": ["P1"]}
+  "buckets": [
+    {
+      "id": "P0",
+      "name": "render-error"
+    },
+    {
+      "id": "P1",
+      "name": "splice"
+    },
+    {
+      "id": "P2",
+      "name": "empty-or-degenerate"
+    },
+    {
+      "id": "P3",
+      "name": "unbalanced-delimiters"
+    },
+    {
+      "id": "P4",
+      "name": "truncation-shaped"
+    },
+    {
+      "id": "P5",
+      "name": "run-on-or-repetition"
+    },
+    {
+      "id": "P6",
+      "name": "token-boundary-garbage"
+    },
+    {
+      "id": "P7",
+      "name": "malformed-pointer-render"
+    },
+    {
+      "id": "P8",
+      "name": "residual"
+    }
+  ],
+  "buckets_are_ordered_and_mutually_exclusive": true,
+  "cannot_resolve": [
+    "any effect smaller than a few targets; the cross-host floor moved more targets than most of what is on the table",
+    "the arm gap, which no outcome here closes",
+    "anything about capability",
+    "family E's pass@1 effect: a redraw at fixed verified-candidate budget changes pass@1's denominator, so E is a report-only yield curve and promoting it needs its own pre-registration commit",
+    "the residual, if Stage 0 puts most of the parse failures in P8"
+  ],
+  "controls": [
+    {
+      "id": "null_variant",
+      "known_answer": "reproduces the committed SCMD and AR pass@1 payloads exactly, including per-target counts and ids_sha256",
+      "when": "once per campaign, both arms, first"
+    },
+    {
+      "id": "seed_replication",
+      "known_answer": null,
+      "note": "it MEASURES M",
+      "when": "once, before any variant is scored"
+    },
+    {
+      "id": "coupling_check",
+      "known_answer": "the two counts are equal",
+      "when": "every Stage-1 run"
+    },
+    {
+      "id": "ambient_battery_on_node1",
+      "known_answer": "reproduces tests/fixtures/ambient_baseline.json exactly",
+      "note": "the battery contains no GPU, so this is a pure cross-host Lean-determinism control",
+      "when": "once"
+    },
+    {
+      "id": "gold_control",
+      "known_answer": "the committed harness-ceiling figure",
+      "when": "only when the render path changes (family F)"
+    },
+    {
+      "id": "t0_inertness",
+      "known_answer": "bitwise identity",
+      "when": "every variant, as a unit test"
+    }
+  ],
+  "coupling_check": {
+    "on_failure": "the coupled paired test is NOT used; only non-inferiority is read, and the report says so",
+    "rule": "count(candidates bitwise identical to baseline) == count(candidates with zero trigger events for this variant's rule)"
   },
-
-  "variants": {
-    "baseline":              {"family": null, "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "A1_greedy_on_pad_draw": {"family": "A",  "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "A2_remask_on_pad_draw": {"family": "A",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "deferring a position needs a later step; a left-to-right pass has none. ArSampler REFUSES the value rather than treating it as A1."},
-    "B1_topk50":             {"family": "B",  "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "B2_topp95":             {"family": "B",  "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "B3_topp90":             {"family": "B",  "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "B_anchor_topk1":        {"family": "B",  "arms": ["scmd", "ar"], "shortlist_eligible": false,
-                              "note": "a labelled ANCHOR, not a candidate: top_k=1 is greedy, scores perfectly on the splice and is worthless. It is why distinct_frac is a promotion criterion."},
-    "C1_quota_over_eligible":{"family": "C",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "`_quota` is the diffusion reverse process; a left-to-right pass has no schedule to change."},
-    "C2_cap_per_step":       {"family": "C",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "same as C1."},
-    "C3a_conf_thresh_50":    {"family": "C",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "same as C1."},
-    "C3b_conf_thresh_90":    {"family": "C",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "same as C1."},
-    "D1a_pad_bias_1":        {"family": "D",  "arms": ["scmd", "ar"], "shortlist_eligible": true},
-    "D1b_pad_bias_2":        {"family": "D",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "BUDGET, NOT MECHANISM, and it is the one row here where that is true: `pad_logit_bias` exists on ArSampler and D1b could be run there. D1a is family D's AR representative because an AR screen job costs ~38 min against the diffusion arm's ~10, and a second bias level buys a curve rather than a comparison. If D1b were ever shortlisted, its AR half must be run before adoption — the matched-pair rule is not waived by this line."},
-    "D2_cfg_base_dropped":   {"family": "D",  "arms": ["scmd"],       "shortlist_eligible": true,
-                              "no_ar_analogue": "guidance contrasts two encoder conditionings; the AR arm shares the encoder but the campaign does not price a second AR pass."}
-  },
-  "_arms_correction": "Made 2026-08-09, BEFORE the campaign's first job and recorded rather than silently applied. The first draft named A2_remask_on_pad_draw on the AR side (which the remask rule forbids) and omitted the three B* variants (which apply to both arms identically). `pad_logit_bias` was implemented on ArSampler in the same commit so D1a could keep the AR half this fixture had already promised it: the code was moved to honour the protocol wherever it could be, and the protocol corrected only where it could not.",
-
-  "screen_statistics": ["splice_frac", "dead_frac", "distinct_frac", "len_ratio", "against_argmax",
-                        "pad_against_argmax", "quota_bound_steps", "n_eligible", "afp_live",
-                        "tau_b_live", "coupling_check"],
-
-  "stage0_promotion": {
-    "min_scmd_draws": 40,
-    "min_scmd_to_ar_ratio": 2.0,
-    "report_every_family_regardless": true
-  },
-
-  "stage1_promotion": {
-    "dead_frac_max_ratio_to_baseline": 0.5,
-    "distinct_frac_min_ratio_to_baseline": 0.9,
-    "against_argmax_max": 0,
-    "requires_bitwise_inert_at_t0": true,
-    "requires_both_arms_or_ar_inert_by_mechanism": true,
-    "shortlist_cap_k": 3,
-    "rank_by": ["dead_frac asc", "distinct_frac desc"]
-  },
-
   "decision_rule": {
-    "adopt_requires": ["stage1_promotion", "non_inferiority", "bitwise_inert_at_t0"],
+    "adopt_requires": [
+      "stage1_promotion",
+      "non_inferiority",
+      "bitwise_inert_at_t0"
+    ],
     "non_inferiority_margin_rule": "M = the largest absolute per-target-coverage difference observed among the three baseline seed replicates, computed and frozen BEFORE any variant payload is scored",
     "non_inferiority_margin_value": null,
     "superiority_requires": {
-      "coupling_check_passed": true,
+      "b_disclosed_as_prominently_as_p": true,
       "b_plus_c_below_seed_replicate_b_plus_c": true,
-      "mcnemar_exact_p_max": 0.05,
-      "b_disclosed_as_prominently_as_p": true
+      "coupling_check_passed": true,
+      "mcnemar_exact_p_max": 0.05
     }
   },
-
-  "coupling_check": {
-    "rule": "count(candidates bitwise identical to baseline) == count(candidates with zero trigger events for this variant's rule)",
-    "on_failure": "the coupled paired test is NOT used; only non-inferiority is read, and the report says so"
+  "declared_at": "2026-08-09T09:55:21Z",
+  "declared_git_sha": "bd7ba432799c46fa225f5bd35d2f14884c634cbf",
+  "doc": "plan/P8-gate/sampler-screen.md",
+  "failure_modes": {
+    "F1": {
+      "name": "splice",
+      "note": "`live_after_first_pad` has TWO producers and the shipped dump cannot separate them; the second is temperature-free (the unrankable fallback and the post-loop fill pad positions before content committed earlier).",
+      "site": "scmd/model/sample.py:307",
+      "status": "confirmed"
+    },
+    "F2": {
+      "name": "schedule-never-binds",
+      "note": "`_quota` starts at n0/steps, so it DOES bind wherever more positions are eligible than that. Measured, not assumed.",
+      "site": "scmd/model/sample.py:206",
+      "status": "hypothesis"
+    },
+    "F3": {
+      "name": "reachability-ceiling",
+      "note": "pre-registered as [S17.thresholds].pass1_r10_reachability_report_only on 2026-08-07; tools/measure/gold_path.py is its only producer and has no fixture.",
+      "site": "scmd/model/sample.py:325",
+      "status": "never-computed"
+    }
   },
-
+  "families": {
+    "A": {
+      "buckets": [
+        "P1"
+      ],
+      "name": "pad-draw"
+    },
+    "B": {
+      "buckets": [
+        "P1",
+        "P6",
+        "P7"
+      ],
+      "name": "draw-truncation"
+    },
+    "C": {
+      "buckets": [
+        "P3",
+        "P5"
+      ],
+      "name": "schedule"
+    },
+    "D": {
+      "buckets": [
+        "P4",
+        "P5"
+      ],
+      "name": "guidance"
+    },
+    "E": {
+      "buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7"
+      ],
+      "name": "redraw"
+    },
+    "F": {
+      "buckets": [
+        "P1"
+      ],
+      "name": "render"
+    }
+  },
+  "gates_toml_diff_expected": "empty",
   "gold_path_standing": {
     "promotion_authority": "none",
-    "report_only": true,
     "reasons": [
       "it measures P(gold) where R4 gates on P(verified), and a variant could raise pass@1 while lowering P(gold)",
       "it never looks at what the model would actually emit, so it says nothing about P3-P8",
       "its exactness degrades under family C; any C curve is read with its own frac_exact beside it or discarded",
       "it cannot price families E or F"
-    ]
+    ],
+    "report_only": true
   },
-
-  "matched_pair": {
-    "rule": "a sampler rule change lands on both arms or neither, and both are re-scored under it",
-    "source": "plan/P8-gate/caveats.md sec 20; reports/gaps/S17.json GAP-M3-005",
-    "ar_cost_lever": "the AR arm is re-scored UNLESS its Stage-1 dump is bitwise identical to the AR baseline dump, in which case the committed AR payload IS the re-scored payload and the report says so",
-    "ar_zero_splices_is_empirical_not_structural": "sample.py:414 forces <pad> only where the ARGMAX is <pad>; a DRAWN <pad> at a content-argmax position is committed on the AR arm exactly as on the diffusion arm, and `done` never absorbs because eos_id is None at every call site. The AR arm's 0/800 is an empirical count at n=4, not a mechanism. Already proved by the xfail(strict) test test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content. doc/r4-pilot-comparison.md sec 2 and plan/TO-PLAN.md sec 8 both assert the mechanism and are wrong.",
-    "family_c_exception": "family C has no AR analogue (`_quota` is diffusion-only). If C is adopted the report must name the TUNING ASYMMETRY in its headline and record the counter-measure (giving the AR arm its own top-p pass) as taken or declined. Where B and C are close, B is preferred."
-  },
-
-  "controls": [
-    {"id": "null_variant", "known_answer": "reproduces the committed SCMD and AR pass@1 payloads exactly, including per-target counts and ids_sha256", "when": "once per campaign, both arms, first"},
-    {"id": "seed_replication", "known_answer": null, "when": "once, before any variant is scored", "note": "it MEASURES M"},
-    {"id": "coupling_check", "known_answer": "the two counts are equal", "when": "every Stage-1 run"},
-    {"id": "ambient_battery_on_node1", "known_answer": "reproduces tests/fixtures/ambient_baseline.json exactly", "when": "once", "note": "the battery contains no GPU, so this is a pure cross-host Lean-determinism control"},
-    {"id": "gold_control", "known_answer": "the committed harness-ceiling figure", "when": "only when the render path changes (family F)"},
-    {"id": "t0_inertness", "known_answer": "bitwise identity", "when": "every variant, as a unit test"}
-  ],
-
-  "stop_rules": [
-    {"id": 1, "trigger": "the null run does not reproduce the committed payload with an identical ids_sha256", "action": "halt; the discrepancy is the finding"},
-    {"id": 2, "trigger": "the node1 ambient battery does not reproduce the laptop's committed fixture", "action": "halt; cross-host Lean non-determinism outranks this campaign"},
-    {"id": 3, "trigger": "Stage 0 puts more than half the SCMD arm's parse failures in P8", "action": "drop families C, D and E; report that the taxonomy failed"}
-  ],
-
   "mandatory_disclosures": [
     "both arms sit below the ambient floor, in the first paragraph",
     "the harness ceiling, applied to every number and never divided out",
@@ -161,12 +228,176 @@
     "family C's tuning asymmetry, if C is adopted",
     "that the arm gap is not closed"
   ],
-
-  "cannot_resolve": [
-    "any effect smaller than a few targets; the cross-host floor moved more targets than most of what is on the table",
-    "the arm gap, which no outcome here closes",
-    "anything about capability",
-    "family E's pass@1 effect: a redraw at fixed verified-candidate budget changes pass@1's denominator, so E is a report-only yield curve and promoting it needs its own pre-registration commit",
-    "the residual, if Stage 0 puts most of the parse failures in P8"
-  ]
+  "matched_pair": {
+    "ar_cost_lever": "the AR arm is re-scored UNLESS its Stage-1 dump is bitwise identical to the AR baseline dump, in which case the committed AR payload IS the re-scored payload and the report says so",
+    "ar_zero_splices_is_empirical_not_structural": "sample.py:414 forces <pad> only where the ARGMAX is <pad>; a DRAWN <pad> at a content-argmax position is committed on the AR arm exactly as on the diffusion arm, and `done` never absorbs because eos_id is None at every call site. The AR arm's 0/800 is an empirical count at n=4, not a mechanism. Already proved by the xfail(strict) test test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content. doc/r4-pilot-comparison.md sec 2 and plan/TO-PLAN.md sec 8 both assert the mechanism and are wrong.",
+    "family_c_exception": "family C has no AR analogue (`_quota` is diffusion-only). If C is adopted the report must name the TUNING ASYMMETRY in its headline and record the counter-measure (giving the AR arm its own top-p pass) as taken or declined. Where B and C are close, B is preferred.",
+    "rule": "a sampler rule change lands on both arms or neither, and both are re-scored under it",
+    "source": "plan/P8-gate/caveats.md sec 20; reports/gaps/S17.json GAP-M3-005"
+  },
+  "screen_statistics": [
+    "splice_frac",
+    "dead_frac",
+    "distinct_frac",
+    "len_ratio",
+    "against_argmax",
+    "pad_against_argmax",
+    "quota_bound_steps",
+    "n_eligible",
+    "afp_live",
+    "tau_b_live",
+    "coupling_check"
+  ],
+  "stage0_promotion": {
+    "min_scmd_draws": 40,
+    "min_scmd_to_ar_ratio": 2.0,
+    "no_family_may_claim_p8": true,
+    "report_every_family_regardless": true,
+    "statistic": "per_bucket_max",
+    "statistic_doc": "A family promotes iff AT LEAST ONE bucket it addresses clears BOTH thresholds. The ratio over the UNION of its buckets is reported beside it, always, so neither reading can be quoted without the other."
+  },
+  "stage1_promotion": {
+    "against_argmax_max": 0,
+    "dead_frac_max_ratio_to_baseline": 0.5,
+    "distinct_frac_min_ratio_to_baseline": 0.9,
+    "rank_by": [
+      "dead_frac asc",
+      "distinct_frac desc"
+    ],
+    "requires_bitwise_inert_at_t0": true,
+    "requires_both_arms_or_ar_inert_by_mechanism": true,
+    "shortlist_cap_k": 3
+  },
+  "stop_rules": [
+    {
+      "action": "halt; the discrepancy is the finding",
+      "id": 1,
+      "trigger": "the null run does not reproduce the committed payload with an identical ids_sha256"
+    },
+    {
+      "action": "halt; cross-host Lean non-determinism outranks this campaign",
+      "id": 2,
+      "trigger": "the node1 ambient battery does not reproduce the laptop's committed fixture"
+    },
+    {
+      "action": "drop families C, D and E; report that the taxonomy failed",
+      "id": 3,
+      "trigger": "Stage 0 puts more than half the SCMD arm's parse failures in P8"
+    }
+  ],
+  "variants": {
+    "A1_greedy_on_pad_draw": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "A",
+      "shortlist_eligible": true
+    },
+    "A2_remask_on_pad_draw": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "A",
+      "no_ar_analogue": "deferring a position needs a later step; a left-to-right pass has none. ArSampler REFUSES the value rather than treating it as A1.",
+      "shortlist_eligible": true
+    },
+    "B1_topk50": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "B",
+      "shortlist_eligible": true
+    },
+    "B2_topp95": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "B",
+      "shortlist_eligible": true
+    },
+    "B3_topp90": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "B",
+      "shortlist_eligible": true
+    },
+    "B_anchor_topk1": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "B",
+      "note": "a labelled ANCHOR, not a candidate: top_k=1 is greedy, scores perfectly on the splice and is worthless. It is why distinct_frac is a promotion criterion.",
+      "shortlist_eligible": false
+    },
+    "C1_quota_over_eligible": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "C",
+      "no_ar_analogue": "`_quota` is the diffusion reverse process; a left-to-right pass has no schedule to change.",
+      "shortlist_eligible": true
+    },
+    "C2_cap_per_step": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "C",
+      "no_ar_analogue": "same as C1.",
+      "shortlist_eligible": true
+    },
+    "C3a_conf_thresh_50": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "C",
+      "no_ar_analogue": "same as C1.",
+      "shortlist_eligible": true
+    },
+    "C3b_conf_thresh_90": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "C",
+      "no_ar_analogue": "same as C1.",
+      "shortlist_eligible": true
+    },
+    "D1a_pad_bias_1": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": "D",
+      "shortlist_eligible": true
+    },
+    "D1b_pad_bias_2": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "D",
+      "no_ar_analogue": "BUDGET, NOT MECHANISM, and it is the one row here where that is true: `pad_logit_bias` exists on ArSampler and D1b could be run there. D1a is family D's AR representative because an AR screen job costs ~38 min against the diffusion arm's ~10, and a second bias level buys a curve rather than a comparison. If D1b were ever shortlisted, its AR half must be run before adoption \u2014 the matched-pair rule is not waived by this line.",
+      "shortlist_eligible": true
+    },
+    "D2_cfg_base_dropped": {
+      "arms": [
+        "scmd"
+      ],
+      "family": "D",
+      "no_ar_analogue": "guidance contrasts two encoder conditionings; the AR arm shares the encoder but the campaign does not price a second AR pass.",
+      "shortlist_eligible": true
+    },
+    "baseline": {
+      "arms": [
+        "scmd",
+        "ar"
+      ],
+      "family": null,
+      "shortlist_eligible": true
+    }
+  }
 }

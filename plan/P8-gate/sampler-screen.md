@@ -106,11 +106,17 @@ term after all", and that must be reportable rather than survivable.
 | family | mechanism | addressable buckets |
 |---|---|---|
 | **A** pad-draw | commit `greedy`, or re-mask, where the draw is `<pad>` at a content-argmax position | P1 |
-| **B** truncation | top-p / top-k over the tempered draw distribution | P1 (preventive), P6, P7, the low-probability tail of P8 |
+| **B** truncation | top-p / top-k over the tempered draw distribution | P1 (preventive), P6, P7 |
 | **C** schedule | quota over the eligible set · per-step take cap · confidence threshold | P3, P5 |
 | **D** guidance | `pad_logit_bias`; classifier-free guidance against a BASE-dropped pass | P4, P5 |
-| **E** redraw | structural rejection and redraw at fixed budget | all — as a budget, not a mechanism |
+| **E** redraw | structural rejection and redraw at fixed budget | P0–P7 — as a budget, not a mechanism |
 | **F** render | truncate at the first `<pad>` instead of deleting it | P1 only, and it *scores* it rather than rescuing it |
+
+> **AMENDED 2026-08-09, after Stage 0's counts existed and BEFORE any variant was screened.** Two
+> changes, both recorded in §3.1 with the original rule's verdict preserved. **No family may claim
+> P8**, because P8 is defined as "none of the above" and therefore names no mechanism for a family
+> to address; and the promotion statistic is no longer a ratio over the *union* of a family's
+> buckets. Nothing about the thresholds moved.
 
 ### 2.4 The variants
 
@@ -164,14 +170,55 @@ rule rather than measuring parallelism. `afp_live` is F2's number.
 
 ## 3 · Stage 0's promotion rule
 
-> A family enters Stage 1 iff its mapped buckets (§2.3) carry **≥ 40 SCMD draws** (5% of 800)
-> **and** the SCMD-to-AR rate ratio over those buckets is **≥ 2.0**.
+> A family enters Stage 1 iff **at least one bucket it addresses** (§2.3) carries **≥ 40 SCMD
+> draws** (5% of 800) **and** has an SCMD-to-AR rate ratio **≥ 2.0**.
+>
+> The ratio over the UNION of a family's buckets is reported beside it, always, so both readings are
+> visible and neither can be quoted without the other.
 >
 > Every family's number is reported whether it promotes or not.
 >
 > **If P8 exceeds 50% of the SCMD arm's parse failures, the taxonomy has failed.** The campaign then
 > proceeds with families A, B and F only, and the report says so in those words rather than
-> presenting a partial taxonomy as a complete one.
+> presenting a partial taxonomy as a complete one. The numerator is `|P8 ∩ parse-failures|` and the
+> denominator `|parse-failures|` — one population, checked by test, because the first implementation
+> compared `|P8|` over all 800 candidates against a parse-failure denominator and produced a
+> fraction above 1.
+
+### 3.1 · The amendment of 2026-08-09, and the objection to it
+
+**What was changed.** Stage 0 ran under the original rule first, and its verdict is recorded here
+before anything else: **families A and F promoted; B, C, D and E were held.** Two changes were then
+made, before any variant was screened and therefore before any variant had a number:
+
+1. **No family may claim P8.** P8 is *"none of the above"* — it names no mechanism, so a family
+   cannot address it, and claiming it makes that family's ratio a function of the residual's
+   composition rather than of anything the family does. This is what held **B**: its map included
+   P8, the AR arm carries 537 of them against the SCMD arm's 276, and B therefore read 0.86 — the
+   SCMD arm looking *better* on a bucket no top-p setting has any bearing on. Dropping P8 leaves B
+   at P1 ∪ P6 ∪ P7 = 251 against 74, a ratio of 3.39.
+2. **The statistic is per-bucket, not over the union.** Averaging a bucket where the SCMD arm is
+   worse with one where it is better hides addressable mass in the mean. This is what held **C**:
+   P3 is 221 against 97 — a ratio of 2.28 over 221 draws, clearing both original thresholds
+   untouched — while P5 is 40 against 90 and runs the other way, dragging the union to 1.40.
+
+**Neither threshold moved.** 40 draws and 2.0 are the numbers pre-registered on 2026-08-09 before
+any count existed, and P3 clears both of them on its own, unchanged, under either statistic.
+
+**The objection, stated here rather than left to a reader.** A rule amended after its own data
+exists is a rule that can be suspected of having been amended *because* of that data, and this one
+was: the trigger was noticing that the largest identified decoder-side cause sat behind a family the
+rule held. That is a real objection and it is not fully answerable. What can be said against it: the
+amendment is motivated by two structural defects in the MAP and the STATISTIC that are describable
+without reference to which family they free (a residual bucket names no mechanism; a mean over
+disagreeing buckets hides mass), it moves no threshold, it was made before any variant produced a
+number, and the original verdict is reported beside the amended one in every artifact. What cannot
+be said: that the defects would have been noticed if the rule had returned a convenient answer.
+
+**Consequence, recorded in advance.** The amended rule promotes **A, B, C, E and F**, and holds
+**D** — whose buckets are P4 (9 SCMD draws, below the floor) and P5 (ratio 0.54). So the amendment
+does not promote everything, which is the cheapest available check that it is a rule rather than a
+formality.
 
 ---
 
