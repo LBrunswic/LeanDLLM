@@ -1,0 +1,73 @@
+\section{Experiment ledger}\label{app:experiments}
+
+Campaign-scale measurements that are \emph{not} gate rows: what was drawn, by which program, into
+which committed fixture, and what it said. Gate rows live in \code{config/gates.toml} and are
+reported by \cref{sec:conv}, \cref{sec:eval}; this table exists because the sampler campaign produced
+six substantial measurements in two days, none of which keys a gate, and a project that records only
+its gated rows loses that work to the commit log.
+
+Three columns are load-bearing. \emph{Fixture} is where the counts live, so a figure can be rechecked
+without the host that produced it. \emph{Host} is stated on every row because both machines commit
+and an unhosted \meas{} reads as \code{node1}. \emph{Gate} is \emph{no} on every row here, and a row
+that ever reads otherwise belongs in \cref{tab:provenance} instead.
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\textwidth}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.55cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\caption{Non-gated campaign measurements, newest last.}\label{tab:experiments}\\
+\toprule
+date / host & what was drawn & program & fixture & what it said \\
+\midrule
+\endfirsthead
+\multicolumn{5}{@{}l}{\emph{\dots continued}}\\
+\toprule
+date / host & what was drawn & program & fixture & what it said \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+2026-08-09 \code{node1} &
+1{,}600 committed candidates, both arms, no draws &
+\code{failure\_\allowbreak taxonomy} &
+\code{scmd\_\allowbreak failure\_\allowbreak taxonomy} &
+The residual bucket is \meas{276} SCMD against \meas{537} AR --- the largest failure category is not a diffusion-decoding story. P3 (unbalanced delimiters) is the one addressable bucket over 40 draws with a ratio above 2, at \derived{2.28}. \\
+
+2026-08-09 \code{node1} &
+200 targets $\times$ 8 draws $\times$ 13 variants &
+\code{sampler\_\allowbreak screen} &
+\code{scmd\_\allowbreak sampler\_\allowbreak screen} &
+\textbf{The pre-registered shortlist is EMPTY.} Family C clears \code{dead\_frac} at 0.33--0.36$\times$ and misses the diversity floor; A, B and D clear diversity and miss \code{dead\_frac}. Top-$p$ moves nothing; biasing \code{<pad>} down makes it worse. \\
+
+2026-08-09 \code{node1} \code{hyperlolipop} &
+800 committed candidates re-verified; 200 targets $\times$ 15 constant tactics &
+\code{verify\_\allowbreak pool} &
+\code{verify\_\allowbreak accel\_\allowbreak con\-trols} &
+Pooled verification is \meas{30.75}$\times$ the scored path and reproduces all \meas{800} verdicts (\meas{86/86} verified, \meas{0} status disagreements). Both hosts agree on \meas{64/64} sampled candidates and on the whole ambient battery. \\
+
+2026-08-09 \code{node1} &
+200 targets $\times$ 64 draws $\times$ 4 variants $=$ \meas{51{,}200} verified candidates &
+\code{score\_\allowbreak passk} &
+\code{scmd\_\allowbreak passk64} &
+\textbf{The first pass@$k$ for $k > 1$.} C1 leads at every $k$ and its margin widens (\derived{+3.9}\,pp at $k{=}1$, \derived{+5.2} at $k{=}32$); \textbf{removing the splice does not raise pass@1} (\meas{0.10000} against baseline \meas{0.10211}). Cross-host: \meas{5{,}184} candidates, \meas{0} disagreements. \\
+
+2026-08-09 \code{node1} &
+4 targets $\times$ 8 draws, three controls &
+\code{sampler\_\allowbreak screen} &
+\code{sampler\_\allowbreak screen\_\allowbreak re\-sume} &
+The resume port is byte-inert at its defaults; a 4+4 split resumed run reproduces one fresh 8-draw run; an injected half-written draw is discarded and redrawn whole, with \meas{0} duplicate rows. \\
+
+2026-08-09 \code{hyperlolipop} &
+nothing --- a prediction from the row above &
+Chao1 over the $n{=}64$ histogram &
+\code{scmd\_\allowbreak passk\_\allowbreak saturation\_\allowbreak prereg} &
+Predicts ever-solved at $n = 256$: baseline \derived{[38, 40]} (already saturated --- the instrument \emph{control}), C1 \derived{[52, 59]}, point \derived{55}. Both directions of a miss have a reading written in advance. \\
+
+\end{longtable}
+\endgroup
+
+\paragraph{What a row must carry to enter this table.} A committed fixture holding \emph{counts}
+rather than derived statistics; a producing program under \code{tools/measure/} or
+\code{scmd/eval/}; a host; and a one-clause finding that would be worth reading if every other row
+were deleted. A measurement with no fixture is not a row here --- it is a paragraph, and this project
+has a rule about which of those wins (\cref{sec:intro-read}).

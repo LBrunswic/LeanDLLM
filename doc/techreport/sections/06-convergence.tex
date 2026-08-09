@@ -591,9 +591,19 @@ in the only way it could be --- as a pre-registration rather than as a repair. \
 pass@1 payload kept no per-target verified counts}, only the aggregate, so pass@2, pass@3 and pass@4
 are \emph{unrecoverable} from that completed probe even though every draw was taken \emph{and
 verified}. \gategate{S17} now pins \code{pass1\_payload\_per\_target\_counts} before its own campaign
-runs, so the $n = 64$ campaign will publish a pass@$k$ curve rather than one point of a curve it has
+runs, so the $n = 64$ campaign would publish a pass@$k$ curve rather than one point of a curve it has
 already paid to compute (\hyperref[find:f18]{F-18}). The S16 probe's own curve is gone for good;
 re-deriving it would cost the probe again.
+
+\textbf{That campaign has since run, and \cref{tab:sampler-passk} is the curve} --- \meas{51{,}200}
+Lean-verified candidates over 200 targets, four sampler variants, $k$ to 32. The diffusion baseline
+reads \meas{0.10211} at $k = 1$ and \meas{0.17963} at $k = 32$, ever-solving \meas{38} of 200 targets
+across sixty-four draws. This subsection's own \emph{``pass@$k$ is nearly flat''} above, read off
+\meas{0.10375} at $k{=}1$ against \meas{0.135} at $k{=}4$ on $n = 4$, holds in direction and
+understates the slope: at $n = 64$ the baseline gains \derived{7.8}\,pp between $k = 1$ and $k = 32$.
+What it did not anticipate is that a \emph{schedule} change moves the whole curve up
+(\cref{sec:sampler-c1}) while removing this subsection's own splice defect does not
+(\cref{sec:sampler-passk}).
 
 Three absences remain, and they differ in kind. Pointer precision and recall
 (\cref{sec:conv-r9}) are cheap but \emph{must not} be added mid-campaign, because they change the
@@ -618,7 +628,9 @@ exonerated on dependency ordering, which is the axis the pad defect does \emph{n
 \parencite{kim2026confidenceshortcut}. \textbf{Challenges:} a decoder that emits 96.6\% non-gold
 tokens at $T = 0.7$ and 0.68$\times$ gold length with the exclusion off is a length-control problem
 before it is a capability problem, and temperature 0.7 --- a pre-registered protocol constant --- has
-\textbf{never been swept} in either direction \parencite{olausson2026twotemperatures}; entropy-bounded
+\textbf{never been swept} in either direction \parencite{olausson2026twotemperatures}, a claim that
+now survives a thirteen-variant sampler campaign which varied eight other axes and not that one
+(\cref{tab:sampler-knobs}); entropy-bounded
 early stopping is an unclaimed 5$\times$ NFE lever on a section that now knows its own tail is
 deterministic \parencite{benhamu2025ebsampler}; and nothing in \cref{tab:s16} is a seed --- every row
 here is one run of one procedure \parencite{sellam2022multiberts,jia2025stablemdm}.

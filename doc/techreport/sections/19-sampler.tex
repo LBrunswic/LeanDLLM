@@ -1,0 +1,132 @@
+\section{The sampler: what it can be told to do}\label{sec:sampler}
+
+\cref{sec:objective-sampling} specifies the reverse process and \cref{sec:conv-sampler} measures one
+defect in it. Neither describes the sampler as a \emph{design space}, and until 2026-08-09 the
+repository could not either: \code{SamplerConfig} exposed the schedule length, the temperature and
+R10's pad exclusion, and every other rule was a literal inside a hundred-line loop. A variant meant
+a subclass, and the one probe that had ever tried
+(\code{tools/measure/demask\_fix\_probe.py}, now deleted) forked the whole step kernel --- two of its
+four forks having since become the shipped baseline.
+
+This section is the axes. \cref{sec:sampler-campaign} is what happened when they were swept.
+
+\subsection{Eight knobs, each a statement about one failure}\label{sec:sampler-knobs}
+
+The knobs landed in one commit that changed no trajectory: every field defaults to the shipped
+behaviour, and a parametrised inertness test reproduces the pre-change trajectory bitwise on three
+stubs at $T \in \{0, 0.7\}$. That ordering is the same discipline the \code{torch.compile} adoption
+used (\cref{sec:arch-throughput}) --- land it inert, prove it inert, then measure --- and it is what
+makes any later difference attributable.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{\code{SamplerConfig}'s mitigation knobs (\code{scmd/model/sample.py}), all inert at their
+defaults. \emph{Failure} names the mode of \cref{sec:sampler-modes} each addresses; \emph{arms} says
+whether the matched AR sampler can express the same rule, which is R4's binding
+constraint.}\label{tab:sampler-knobs}
+\begin{tabularx}{\textwidth}{@{}llcX@{}}
+\toprule
+knob & default & failure & what it changes \\
+\midrule
+\code{pad\_draw\_policy} & \code{"commit"} & F1 & a drawn \code{<pad>} at a content-argmax position is committed (\code{"commit"}), replaced by the argmax (\code{"greedy"}), or withdrawn from the step (\code{"remask"}) \\
+\code{top\_p} & \code{None} & F1, B & nucleus over the \emph{tempered} draw; rank~0 is always kept, so \code{top\_k = 1} is exactly greedy \\
+\code{top\_k} & \code{0} & F1, B & as above, by count \\
+\code{pad\_logit\_bias} & \code{0.0} & F3 & added to the \code{<pad>} logit at masked positions \emph{before} any softmax, so it moves the argmax and therefore R10 \\
+\code{schedule\_domain} & \code{"block"} & F2 & what \code{\_quota}'s linear schedule is linear \emph{in} --- the whole $L_y$ block, or the eligible set \\
+\code{max\_take\_per\_step} & \code{0} & F2 & a hard cap on positions finalised per step \\
+\code{conf\_threshold} & \code{None} & F2 & finalise only above a confidence, never fewer than one per step \parencite{wu2025fastdllm} \\
+\code{guidance\_scale} & \code{1.0} & F3 & classifier-free guidance against a \textsc{base}-dropped unconditional; $1.0$ skips the second encode and decode entirely \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item Two design constraints are load-bearing and were found by building it. \code{pad\_logit\_bias}
+  must be applied \emph{out of place}: \code{Tensor.float()} on an fp32 tensor returns \emph{self},
+  and the constrained-logit tensor is reused later in the loop. And guidance must be applied
+  \emph{before} carry-over unmasking, or a resolved row computes $-\infty - (-\infty) = \mathrm{NaN}$.
+\item \code{\_quota} gained its \code{eligible} argument \textbf{keyword-only}, because three
+  external callers pass three positional arguments --- \code{tools/measure/gold\_path.py} and two
+  tests. A positional fourth parameter would have broken all three in the one direction nobody
+  checks: quietly, with a plausible number.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Three failure modes, and what was known about each}\label{sec:sampler-modes}
+
+\paragraph{F1 --- the splice, and it is the only one that was confirmed.}
+A rankable position commits the tempered \emph{draw}, while R10's exclusion keys on the
+\emph{argmax}; a drawn \code{<pad>} at a content-argmax position is therefore committed, is
+absorbing, and is deleted by \code{render\_proof}, which splices two fragments into one string
+(\gapid{GAP-M3-005}). Measured on the pilot arm: \meas{194} of 800 draws leave content alive after
+their first \code{<pad>}, \meas{0} of them succeed.
+
+\textbf{And the AR arm is not immune, which two committed documents said it was.}
+\code{ArSampler} forces \code{<pad>} only where the \emph{argmax} is \code{<pad>}; a drawn
+\code{<pad>} at a content-argmax position is committed there exactly as on the diffusion arm, and
+nothing absorbs after it because \code{done} is fed only by \code{eos\_id}, which is \code{None}
+everywhere. The repository's own \code{xfail(strict)} had said so all along. The AR arm's
+\meas{0} of 800 is an empirical count, not a mechanism --- \code{doc/r4-pilot-comparison.md}~\S2 and
+\code{plan/TO-PLAN.md}~\S8 both claimed the mechanism and are wrong.
+
+\paragraph{F2 --- the schedule may never bind, and this was a hypothesis.}
+The eligible set is the masked positions whose argmax is not \code{<pad>}. If it is smaller than the
+step's quota, then \code{take} \emph{is} the eligible set and the confidence ordering orders nothing:
+32 steps buy what 2 would. \code{\_quota} opens at $n_0/\text{steps} = 12$ at the shipped geometry,
+so it does bind wherever more than twelve positions are eligible --- which is why this was to be
+measured rather than assumed. The instrument is a new counter, \code{quota\_bound\_steps}, whose
+being zero \emph{is} the defect.
+
+\paragraph{F3 --- the reachability ceiling, pre-registered and never computed.}
+A gold content position whose argmax is \code{<pad>} is committed as pad by the unrankable fallback,
+and is therefore unreachable at \emph{any} temperature. \gategate{S17} pins
+\code{pass1\_r10\_reachability\_report\_only} for it; \code{tools/measure/gold\_path.py} exists to
+compute it and has no fixture. It remains \pend.
+
+\subsection{Six families, thirteen variants, and one anchor}\label{sec:sampler-families}
+
+Variants are a named table (\code{scmd/eval/variants.py}) rather than a fork, so the screen's winner
+is quoted into a Lean run \emph{by exact name} and the two stages cannot drift. \code{sample.py}
+holds no experiment table at all: it is on R4's critical path.
+
+\textbf{Family A} (pad-draw policy) and \textbf{F} (render at first \code{<pad>}) attack F1;
+\textbf{B} (truncation) attacks it by construction, since a nucleus that excludes \code{<pad>} makes
+the splice unreachable; \textbf{C} (schedule) attacks F2; \textbf{D} (pad bias) and \textbf{E}
+(guidance) attack F3. \code{B\_anchor\_topk1} is a \emph{labelled anchor and not a candidate}: greedy
+decoding scores perfectly on the splice and is worthless, which is precisely what a diversity floor
+exists to catch.
+
+\textbf{Family C has no AR analogue at all}, and the pre-registration says so before any of it ran:
+\code{\_quota} is the diffusion schedule and a left-to-right pass has no schedule to change. That is
+not a detail --- it is the one asymmetry \cref{sec:sampler-c1} has to account for, because
+\code{plan/P8-gate/caveats.md}~\S20 requires a sampler rule to land on both arms or neither.
+
+The protocol also corrected \emph{itself} before running: \code{A2\_remask} cannot exist on a
+left-to-right pass and \code{ArSampler} now refuses it, while \code{pad\_logit\_bias} was
+\emph{implemented} on \code{ArSampler} so family D could keep the AR half the document had promised.
+Code moved to honour the protocol where it could; the protocol was corrected only where it could not.
+
+\subsection{The funnel, pre-registered before any variant had a number}\label{sec:sampler-prereg}
+
+The protocol is \code{plan/P8-gate/\allowbreak sampler-screen.md}, with a machine-readable twin at
+\code{tests/fixtures/\allowbreak sampler\_screen\_prereg.json}. Both landed in one commit that contained
+no measurements at all:
+the nine failure buckets in a fixed, mutually exclusive order; the family-to-bucket map; both
+promotion rules; the shortlist cap $K = 3$; the decision rule; three stop rules; and the disclosures
+the write-up owes whatever it finds. \code{tests/\allowbreak unit/\allowbreak test\_\allowbreak sampler\_\allowbreak screen\_\allowbreak prereg\-istration.py}
+proves by timestamp that the protocol precedes every result it governs --- the same construction
+\code{test\_\allowbreak r4\_\allowbreak preregistration.py} uses for the gate itself.
+
+Three stages, each cheaper than the one it filters for: \textbf{Stage~0} classifies the 1{,}600
+candidates already on disk (pure Python, seconds); \textbf{Stage~1} draws new candidates and scores
+them \emph{without Lean} ($\sim$25\,min per variant against $\sim$29 for a scored run, of which Lean
+is $\sim$83\%); \textbf{Stage~2} verifies a shortlist.
+
+\begin{wrbox}{What this campaign may not do (\gategate{S17}, and WR-20)}
+\code{config/gates.toml} takes \textbf{no diff} from this campaign --- not a threshold, not a
+report-only row, not a comment inside \gategate{S17}. An empty \code{git diff config/gates.toml}
+across the whole campaign is itself one of the checks, and it has held through every commit.
+The screen writes its output through \code{tools/measure/}, never \code{scmd.eval.cli}, because every
+subcommand there writes a \code{measurements.json} that \code{tools/scoreboard.py} reads: a variant
+sweep must be \emph{structurally incapable} of producing a gated row, not merely careful.
+\end{wrbox}

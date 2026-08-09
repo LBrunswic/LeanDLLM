@@ -161,6 +161,23 @@ argmax half). Findings F-16--F-19 are new. Everything else is carried forward fr
 revision \emph{unchecked} --- it was true at commit \code{631452d} and has not been re-verified
 here. Where this report and the authorities above disagree, they win.
 
+\emph{What the 2026-08-09 revision re-derived, and nothing else.} Two sections and one appendix are
+new --- \cref{sec:sampler} (the sampler's design space), \cref{sec:sampler-campaign} (what a
+thirteen-variant campaign measured) and \cref{app:experiments} (a ledger for campaign-scale
+measurements that key no gate). They are \emph{appended} rather than inserted after Part~II, where
+they belong by topic, because an insertion renumbers \S8--\S18 and every cross-reference into them ---
+structural drift this report has already been bitten by once. Re-derived against
+\code{tests/\allowbreak fixtures/\allowbreak scmd\_\allowbreak failure\_\allowbreak taxonomy.json},
+\code{scmd\_\allowbreak sampler\_\allowbreak screen.json},
+\code{scmd\_\allowbreak passk64.json},
+\code{verify\_\allowbreak accel\_\allowbreak controls.json},
+\code{sampler\_screen\_\allowbreak resume.json}, \code{sampler\_screen\_\allowbreak prereg.json} and
+\code{plan/P8-gate/\allowbreak sampler-screen.md}: the three passages those results made stale ---
+\cref{sec:conv-owed}'s promise of a pass@$k$ curve, \cref{sec:conv}'s temperature-sweep clause, and
+\hyperref[find:f13]{F-13}'s decode-time padding remedy. \textbf{Everything outside those files is
+carried forward from the 2026-08-08 revision unchecked}, including every figure in Part~IV and the
+whole of \cref{sec:eval}'s gate arithmetic.
+
 \emph{And what a review of this edition then changed.} The text above was written at
 \code{790e2fa}; two commits landed the same day and \textbf{contradicted it in three places}, which
 is recorded here rather than silently absorbed. \code{0e16538} was an adversarial audit that

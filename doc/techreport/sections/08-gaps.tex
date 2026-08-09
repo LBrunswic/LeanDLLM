@@ -568,6 +568,18 @@ argmax fix costs \meas{0.1569 $\to$ 0.1249} of content accuracy precisely becaus
 showing through. That is a P4 decision between rainbow padding and a loss reweighting, not a reason
 to keep either defect.
 
+\emph{What landed (2026-08-09, \code{c3d2a9b}\,\ldots\,\code{75de51a}), and it is not what this
+finding proposed.} A thirteen-variant campaign swept the sampler's decision rules
+(\cref{sec:sampler}) and measured the padding remedies this finding is about. \textbf{Biasing
+\code{<pad>} down --- the intuitive form of the remedy, and the one axis of it that needs no rebuild
+--- makes the failure worse}, monotonically: \code{dead\_frac} \meas{1.171}$\times$ baseline at
+$-1$~nat and \meas{1.333}$\times$ at $-2$ (\cref{tab:sampler-screen}). And repairing the splice
+this finding's second half describes moves verified pass@1 by \derived{-0.2}\,pp over
+\meas{12{,}800} candidates (\cref{tab:sampler-passk}). Cyclic padding is untouched by both results
+--- it changes the training signal, not the decode rule, and still waits on the rebuild --- but the
+campaign removes the cheap decode-time substitute from the table, which is worth knowing before P4
+prices the expensive one.
+
 \phantomsection\label{find:f14}
 \paragraph{F-14 --- Clean conditioning forfeits two capabilities that cost one training-time
 flag.}

@@ -1,0 +1,259 @@
+\section{What the sampler campaign measured}\label{sec:sampler-campaign}
+
+\begin{wrbox}{Read this first, or the rest of the section will mislead}
+Every figure below sits under a floor with no model in it. A zero-parameter policy --- emit one
+tactic word --- closes \meas{53} of these same 200 targets (\cref{sec:eval-ambient},
+\gapid{GAP-M7-007}), and \code{by aesop} alone closes \meas{45}. The best sampler variant in this
+section ever-solves \meas{50} across \emph{sixty-four} draws. \textbf{Nothing here is a capability
+claim; it is decoder hygiene}, and the arm gap it was launched to close is not closed --- the matched
+AR arm's \meas{0.18125} still leads the best diffusion figure in this section by \derived{4.0}\,pp,
+and leads by more at its own best epoch.
+\end{wrbox}
+
+\subsection{Stage 0 --- the 308 unexplained failures, classified}\label{sec:sampler-stage0}
+
+\cref{sec:eval-gate} decomposes the SCMD arm's 452 parse failures into \meas{194} splices and
+\meas{308} with no filed cause. Stage~0 classifies all 1{,}600 committed candidates --- both arms,
+pure Python, no GPU --- into the nine pre-registered buckets.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Stage~0's nine buckets, both arms, 800 candidates each
+(\code{tools/measure/failure\_taxonomy.py}, \code{tests/fixtures/scmd\_failure\_taxonomy.json};
+\meas{} \code{node1}, over the committed pilot dumps). Buckets are ordered and mutually exclusive, so
+the columns partition the arm.}\label{tab:sampler-taxonomy}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+bucket & name & SCMD & AR & SCMD/AR \\
+\midrule
+P1 & splice                    & \meas{194} & \meas{0}   & --- \\
+P3 & unbalanced delimiters     & \meas{221} & \meas{97}  & \derived{2.28} \\
+P7 & malformed pointer render  & \meas{45}  & \meas{72}  & \derived{0.63} \\
+P5 & run-on or repetition      & \meas{40}  & \meas{90}  & \derived{0.44} \\
+P6 & token-boundary garbage    & \meas{12}  & \meas{2}   & \derived{6.00} \\
+P4 & truncation-shaped         & \meas{9}   & \meas{1}   & \derived{9.00} \\
+P2 & empty or degenerate       & \meas{3}   & \meas{1}   & \derived{3.00} \\
+P0 & render error              & \meas{0}   & \meas{0}   & --- \\
+\midrule
+P8 & \textbf{residual}         & \meas{276} & \meas{537} & \derived{0.51} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item \textbf{The AR column is what makes the table a finding rather than a census.} A bucket where
+  the arms are equal is model or corpus mass that no sampler change can touch. The residual is not
+  merely large --- it is \emph{twice as large on the AR arm}, so the biggest single category of
+  failure is emphatically not a diffusion-decoding story, and the campaign was scoped accordingly.
+\item P3 is the largest addressable bucket and the only one over 40 draws with a ratio above 2. That
+  is what put family~C into Stage~1, and it survived both statistics: within broad parse failures it
+  is \meas{195} against \meas{79}.
+\item Splice rises monotonically with gold length (\meas{18}, \meas{25}, \meas{32}, \meas{48},
+  \meas{71} by quintile) and the residual falls (\meas{86} to \meas{29}) --- two different
+  populations inside one arm.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{Stage 1 --- thirteen variants, and the shortlist was empty}\label{sec:sampler-stage1}
+
+Every variant, 200 pinned targets, $n = 8$, $T = 0.7$, seed 0, \code{node1}, no Lean.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{The complete Stage~1 screen, dropped variants and the anchor included
+(\code{tools/measure/sampler\_screen.py}, \code{tests/fixtures/scmd\_sampler\_screen.json};
+\meas{} \code{node1}, 200 targets $\times$ 8 draws $\times$ 13 variants). Ratios are to the run's own
+baseline. \emph{orig.} is the floor as first pre-registered; \emph{amd.} the amended one
+(\cref{sec:sampler-amendment}).}\label{tab:sampler-screen}
+\begin{tabular}{@{}llrrccc@{}}
+\toprule
+variant & family & dead$\times$ & distinct$\times$ & dead $\le 0.5$ & orig.\ $\ge 0.9$ & amd.\ $\ge 0.7$ \\
+\midrule
+\code{C1\_quota\_over\_eligible} & C & \meas{0.329} & \meas{0.838} & yes & no & yes \\
+\code{C2\_cap\_per\_step}        & C & \meas{0.335} & \meas{0.823} & yes & no & yes \\
+\code{C3a\_conf\_thresh\_50}     & C & \meas{0.354} & \meas{0.850} & yes & no & yes \\
+\code{C3b\_conf\_thresh\_90}     & C & \meas{0.355} & \meas{0.841} & yes & no & yes \\
+\midrule
+\code{B\_anchor\_topk1}          & --- & \meas{0.694} & \meas{0.143} & no & no & no \\
+\code{A2\_remask\_on\_pad\_draw} & A & \meas{0.899} & \meas{1.003} & no & yes & yes \\
+\code{A1\_greedy\_on\_pad\_draw} & A & \meas{0.919} & \meas{0.998} & no & yes & yes \\
+\code{B3\_topp90}                & B & \meas{0.966} & \meas{0.975} & no & yes & yes \\
+\code{B2\_topp95}                & B & \meas{0.980} & \meas{0.987} & no & yes & yes \\
+\code{B1\_topk50}                & B & \meas{0.993} & \meas{0.999} & no & yes & yes \\
+\code{D1a\_pad\_bias\_1}         & D & \meas{1.171} & \meas{1.026} & no & yes & yes \\
+\code{D1b\_pad\_bias\_2}         & D & \meas{1.333} & \meas{1.054} & no & yes & yes \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item \textbf{Under the rule as pre-registered the shortlist is empty}, and that verdict is
+  committed, never rewritten. Family~C clears \code{dead\_frac} decisively and misses the diversity
+  floor; families A, B and D clear diversity and miss \code{dead\_frac}. \code{D2\_cfg} refused (it
+  needs a caller-built unconditional batch this driver does not construct) and is reported as
+  refused rather than omitted.
+\item \textbf{Two of the campaign's own predictions died here.} \S2.3 of the pre-registration
+  asserted that top-$p$ fixes the splice \emph{by construction}; B1--B3 move \code{dead\_frac} by
+  0.7--3.4\%. And family~D --- biasing \code{<pad>} down, the intuitive repair --- makes things
+  \emph{worse} at both settings, monotonically in the bias.
+\item The anchor behaves exactly as designed: \code{top\_k = 1} is greedy, it scores well on the
+  splice, and \code{distinct\_frac} at \meas{0.143} catches it. It also fails \code{dead\_frac}, so
+  it is rejected twice over.
+\item \code{A1} takes \code{splice\_frac} from \meas{0.251} to \meas{0.014}, i.e.\ F1 is genuinely
+  removed, and \code{dead\_frac} barely moves. The candidates stop splicing and fail some other way.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{C1, stated as arithmetic}\label{sec:sampler-c1}
+
+C1 is one keyword --- \code{SamplerConfig(schedule\_domain="eligible")} --- and the whole of its
+effect is a three-line change to how many positions a step may finalise.
+
+\begin{itemize}\itemsep2pt
+\item \textbf{\code{"block"}, as shipped.} $\text{target} = \operatorname{round}(n_0 \cdot
+  (1 - \text{step}/\text{steps}))$, then $q = \max(\text{remaining} - \text{target},\, 0)$, floored at
+  1 while anything remains. Linear in $n_0$ --- the \emph{whole} $L_y$ block, $\sim$384 positions at
+  the shipped geometry --- so it opens at $384/32 = 12$.
+\item \textbf{\code{"eligible"}, C1.} $\text{left} = \max(\text{steps} - \text{step} + 1,\, 1)$, then
+  $q = \lceil \text{eligible}/\text{left} \rceil$, same floor of 1. Linear in what can actually be
+  \emph{taken}. $n_0$ is not read at all.
+\end{itemize}
+
+\noindent
+The eligible set is $\{\,\text{isfinite}(\text{rank}) \wedge \text{masked}\,\}$, computed \emph{after}
+the unrankable-fallback substitution, so on a row where every remaining position predicts
+\code{<pad>} it is the whole remaining masked set. At the final step \code{quota = remaining}
+unconditionally, so \textbf{C1 differs from the baseline on steps $1 \ldots \text{steps}-1$ only};
+the flag \code{bound} is recorded \emph{before} that override, which is why the counter measures the
+schedule and not the terminator.
+
+\paragraph{Why it was worth building.} \code{quota\_bound\_steps} counts the (example, step) pairs
+where the quota was strictly smaller than the eligible set. Its being \emph{zero} says the confidence
+ordering never had to choose: \code{take} was the eligible set entire, and 32 steps bought what 2
+would. Under \code{"eligible"}, $\lceil e/\text{left}\rceil < e$ whenever $e \ge 2$ and
+$\text{left} \ge 2$, so the quota binds \emph{by construction}. C1 does not make the sampler cleverer;
+it makes the existing confidence ordering load-bearing.
+
+\begin{wrbox}{The cost, stated where it cannot be missed: C1 has no AR analogue}
+\code{\_quota} \emph{is} the diffusion schedule, and a left-to-right pass has no schedule to change;
+\code{scmd/eval/variants.py} records \code{"ar": None} and \code{resolve\_ar} raises. Adopting C1
+therefore tunes one decoder and not the other, and
+\code{plan/P8-gate/caveats.md}~\S20's \emph{``both arms or neither''} cannot be honoured in the form
+it is written. The AR arm's number does not move --- but one decoder was tuned and the other was not,
+and the available counter-measure (giving the AR arm its own top-$p$ pass, family~B) has to be
+recorded as taken or declined rather than left unstated. \textbf{Family~B was the only family with a
+clean matched-pair story, and \cref{tab:sampler-screen} measures it inert.}
+\end{wrbox}
+
+\subsection{Verified pass@$k$, for the first time at $k > 1$}\label{sec:sampler-passk}
+
+\code{PROBE} pins $ks = (1,)$ and every committed payload in this project therefore carries
+\code{pass\_at\_1} and nothing else; \code{FULL} declares $(1, 8, 32)$ at $n = 64$ and has no
+producer, because R4 has never run (\hyperref[find:f18]{F-18}). The per-target counts were always
+there --- only the estimator call was missing.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{The first pass@$k$ curve for $k > 1$ in this project: 200 pinned targets $\times$ 64 draws
+$\times$ 4 variants $=$ \meas{51{,}200} Lean-verified candidates
+(\code{tools/measure/score\_passk.py} over \code{tools/measure/verify\_pool.py}'s verdicts,
+\code{tests/fixtures/scmd\_passk64.json}; \meas{} sampling on \code{node1} alone, verification
+sharded by target across both hosts). Estimator is \code{scmd.eval.passk} --- Codex's unbiased form,
+which refuses $n \le k$.}\label{tab:sampler-passk}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+variant & $k{=}1$ & $k{=}2$ & $k{=}4$ & $k{=}8$ & $k{=}16$ & $k{=}32$ & solved \\
+\midrule
+\code{C1\_quota\_over\_eligible} & \meas{0.14125} & \meas{0.16394} & \meas{0.18308} & \meas{0.20107} & \meas{0.21720} & \meas{0.23184} & \meas{50} \\
+\code{B2\_topp95}                & \meas{0.10492} & \meas{0.12047} & \meas{0.13621} & \meas{0.15250} & \meas{0.16781} & \meas{0.18206} & \meas{39} \\
+baseline                         & \meas{0.10211} & \meas{0.11813} & \meas{0.13373} & \meas{0.14998} & \meas{0.16558} & \meas{0.17963} & \meas{38} \\
+\code{A1\_greedy\_on\_pad\_draw} & \meas{0.10000} & \meas{0.11245} & \meas{0.12313} & \meas{0.13425} & \meas{0.14526} & \meas{0.15529} & \meas{33} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item \textbf{Repairing the splice does not raise pass@1.} \code{A1} takes \code{splice\_frac}
+  \meas{0.236}~$\to$~\meas{0.013} and lands at \meas{0.10000} against the baseline's \meas{0.10211}
+  --- flat at $k = 1$ and \emph{below} baseline at every $k > 1$, ever-solving \meas{33} targets
+  against \meas{38}. The campaign was founded on 194 spliced draws of which 0 succeeded, read as
+  recoverable mass. It is not recoverable: repairing the splice converts those draws into other
+  failures rather than into proofs. \code{doc/pass1-audit.md}'s H2 measured the same thing at one
+  verified bit in 800 and was written off as underpowered; at sixteen times the draws it reproduces.
+\item \textbf{C1's lead widens with $k$} --- \derived{+3.9}\,pp at $k = 1$, \derived{+5.2}\,pp at
+  $k = 32$ --- which is the opposite of what a diversity loss predicts, and is the measurement that
+  motivated \cref{sec:sampler-amendment}.
+\item \code{B2} is inert on pass@$k$ exactly as it was structurally: \meas{39} solved against
+  \meas{38}, inside any reasonable seed floor.
+\item The verification that produced this ran at \meas{30.75}$\times$ the scored path
+  (\meas{57}\,s against \meas{1{,}753}\,s on the committed 800) by grouping candidates per\ target
+  so one header environment serves all of them, and it reproduces all \meas{800} verdicts
+  --- \meas{86/86} verified, \meas{741/741} admissible, \meas{86/86} correct, \meas{0} status
+  disagreements. A partial failure then paid for the strongest available control: \meas{5{,}184} real
+  sampled candidates were verified twice on different machines with \meas{0} disagreements, including
+  on the status \emph{string}.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\subsection{The floor was amended, post-hoc, and the record says which clause did the work}\label{sec:sampler-amendment}
+
+C1 leads at every $k$ and fails the pre-registered diversity floor. Those two facts were committed
+\emph{before} the floor moved, and the floor then moved in a commit of its own, so the order of
+operations is auditable rather than reconstructed.
+
+\begin{wrbox}{The amendment, and the objection it cannot answer (\gategate{S17} unaffected)}
+\code{distinct\_frac\_min\_ratio\_to\_baseline}, $0.90 \to 0.70$. \textbf{This moves a threshold
+after a variant had a number}, which is the strongest form of the objection WR-20 exists to raise.
+Three clauses, of which only the third does the work:
+\emph{(i)} 0.90 was placed against a \emph{degenerate} anchor at \meas{0.143} with no measurement of
+where a non-degenerate variant sits --- the observed separation is $5.9\times$.
+\emph{(ii)} \code{distinct\_frac} is not scale-invariant: the same variant reads \meas{0.838} of
+baseline at $n = 8$ and \meas{0.718} at $n = 64$, so a ratio floor is meaningful only at a stated
+draw count. \textbf{This clause does not rescue C1} --- it fails 0.90 at both.
+\emph{(iii)} \textbf{Post-hoc.} The floor is a Lean-free \emph{proxy} for ``does this still benefit
+from more draws'', and \cref{tab:sampler-passk} answers that question directly, the other way.
+\textbf{What cannot be claimed} is that (i) and (ii) would have been written down had the rule
+returned a convenient answer.
+\end{wrbox}
+
+\noindent
+Two things make the amendment more defensible than it first looked, and both were found by
+re-deriving its consequence over the whole screen rather than over the two variants in view.
+\textbf{It promotes a \emph{family}, not a variant}: all four family-C members clear the amended
+floor, the cap $K = 3$ then cuts C3b, and the shortlist is $\{$C1, C2, C3a$\}$. And it promotes
+\emph{only} that family --- every member of A, B and D fails \code{dead\_frac} at 0.899 to 1.333
+against a 0.5 bar, so the diversity floor was never what held them. The degenerate anchor fails
+both criteria, so \code{dead\_frac} alone would still reject it if the diversity floor were deleted
+outright.
+
+\textbf{The consequence for the campaign is a cost, not a convenience.} Stage~2 runs the shortlist,
+so C2 and C3a stop being an optional sweep. Adopting C1 because it is the family member that
+happened to meet Lean first is a choice the amended rule does not license, and both are in flight.
+
+\subsection{What is still owed}\label{sec:sampler-owed}
+
+\begin{itemize}\itemsep2pt
+\item \textbf{The saturation point.} \code{C1}'s curve is still rising at $k = 32$. A 256-draw run on
+  \code{node1} is in flight, with the answer pre-registered from the $n = 64$ success histogram:
+  Chao1 richness puts the baseline at \derived{38.7} (already saturated, predicted interval
+  $[38, 40]$ --- an instrument \emph{control}, since a miss there withdraws the C1 reading) and C1 at
+  \derived{59.0} classic / \derived{55.0} bias-corrected, predicted interval $[52, 59]$.
+\item \textbf{The rest of the shortlist.} C2 and C3a have never met Lean.
+\item \textbf{F3.} \code{gold\_path.py} still has no fixture and
+  \code{pass1\_r10\_reachability\_report\_only} is still \pend.
+\item \textbf{Family E.} Guidance is implemented and has never been screened: it needs a
+  caller-built unconditional batch, and the driver refuses rather than running it unguided.
+\item \textbf{Nothing here has been adopted.} \code{SamplerConfig}'s defaults are unchanged, both
+  \gapid{GAP-M3-005} \code{xfail(strict)} tests still xfail, and the R4 arms have not been re-scored.
+\end{itemize}
+
+\begin{litverdict}{the sampler campaign (\cref{sec:sampler}, \cref{sec:sampler-campaign})}
+\textbf{Confirms:} \textcite{wu2025fastdllm}'s confidence-threshold family is where the gain is ---
+every variant that helped changes \emph{what a step may finalise}, not what it may sample.
+\textbf{Challenges:} the project's own decomposition of the R4 arm gap. \cref{sec:eval-gate}
+attributes a large identified share to the splice; removing the splice moves verified pass@1 by
+$\derived{-0.2}$\,pp. The gap is not where the audit put it.
+\textbf{Unresolved:} whether a diffusion-only schedule fix may be adopted at all under R4's
+matched-pair rule --- a \S7.1 protocol question, not a fact about the sampler.
+\end{litverdict}
