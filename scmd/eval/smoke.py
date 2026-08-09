@@ -312,6 +312,73 @@ def _failure_rows(result: Any, limit: int = FAILURE_ROWS) -> list[dict[str, Any]
     return rows
 
 
+def structural_row(ids: Sequence[int], *, vocab_size: int,
+                   resolved_at: Sequence[int] | None = None,
+                   argmax_was_pad: Sequence[bool] | None = None) -> dict[str, Any]:
+    """What a decoded block looks like STRUCTURALLY, from the ids alone. No Lean, no tokenizer.
+
+    Extracted from `candidate_rows` so the Lean-free variant screen
+    (`tools/measure/sampler_screen.py`) computes these columns with THE SAME CODE the scored path
+    uses. Two implementations of `live_after_first_pad` that disagreed by one edge case would make
+    the cheap stage's verdict untransferable to the expensive one, which is the whole architecture
+    of the funnel.
+
+    THE CORPUS WRITES NO `<eos>`, so `render_proof` does not CUT at a terminator — it DROPS
+    `<pad>`/`<mask>` wherever they fall. A live token after the first pad is therefore concatenated
+    into the proof rather than truncated away, and the only way to see that from an artifact is to
+    keep both the ids and the rendered string.
+
+    `resolved_at` AND `argmax_was_pad` ARE WHAT SEPARATE GAP-M3-005's TWO PRODUCERS, and their
+    absence is why the pilot's 194 spliced draws are a union rather than a measurement. That entry
+    says so itself: the dump "carries `first_pad` and `live_after_first_pad` but no per-position
+    argmax, so the 194 is the union of both". The two producers are
+
+      (a) a DRAWN `<pad>` committed where the position's own argmax was content — temperature-only,
+          and the one a `pad_draw_policy` repairs; and
+      (b) the unrankable fallback and the post-loop fill padding a position that sits BEFORE content
+          committed at an earlier step — temperature-FREE, present at `T = 0`, and untouched by any
+          policy in `PAD_DRAW_POLICIES`.
+
+    With `argmax_was_pad` the split is `pad_interior_against_argmax` against
+    `pad_interior_with_argmax`; with `resolved_at` the ORDER is recoverable, so "committed late into
+    a gap" and "committed early and then surrounded" stop being the same row. Both are optional
+    because the committed `--dump-candidates` JSONL predates them and must stay byte-identical when
+    they are absent.
+    """
+    from scmd.common.schemas import MASK_ID, PAD_ID
+
+    ids = [int(i) for i in ids]
+    pads = [i for i, x in enumerate(ids) if x == PAD_ID]
+    first_pad = pads[0] if pads else -1
+    live = [i for i, x in enumerate(ids) if x not in (PAD_ID, MASK_ID)]
+    ptr = [x - vocab_size for x in ids if x >= vocab_size]
+    last_live = live[-1] if live else -1
+    row: dict[str, Any] = {
+        "n_ids": len(ids),
+        "n_live": len(live),
+        "first_pad": first_pad,
+        # The stray-token check, as a boolean rather than as an invitation to recompute it.
+        "live_after_first_pad": bool(first_pad >= 0 and any(i > first_pad for i in live)),
+        "ptr_slots": ptr,
+        "n_ptr": len(ptr),
+    }
+    #: `<pad>` strictly INSIDE the live region — the positions `render_proof` deletes without trace.
+    #: `live_after_first_pad` is the same fact from the other side; this counts them.
+    interior = [i for i in pads if 0 <= i < last_live]
+    row["n_pad_interior"] = len(interior)
+    if argmax_was_pad is not None:
+        was = [bool(x) for x in argmax_was_pad]
+        row["pad_interior_against_argmax"] = sum(1 for i in interior if i < len(was) and not was[i])
+        row["pad_interior_with_argmax"] = sum(1 for i in interior if i < len(was) and was[i])
+    if resolved_at is not None:
+        steps = [int(s) for s in resolved_at]
+        row["resolved_at"] = steps
+        #: the step each INTERIOR pad was committed at, so "late into a gap" and "early and then
+        #: surrounded" are distinguishable rather than both reading as one splice.
+        row["pad_interior_steps"] = [steps[i] for i in interior if i < len(steps)]
+    return row
+
+
 def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], tokenizer: Any,
                    *, vocab_size: int) -> list[dict[str, Any]]:
     """One row per candidate, WITH THE PROOF TEXT — what `_failure_rows` structurally cannot give.
@@ -328,7 +395,6 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
     `result.targets`, the same rule `EvalHarness.run` states for `specs` against the batch — a join
     by `decl` would be an opportunity for them to disagree, and the shard has 9 duplicate names.
     """
-    from scmd.common.schemas import MASK_ID, PAD_ID
     from scmd.tok.render import render_proof
 
     if not (len(result.targets) == len(specs) == len(assembled)):
@@ -344,14 +410,9 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
         for c in t.candidates:
             v = getattr(c, "verdict", None)
             ids = [int(i) for i in getattr(c, "ids", ())]
-            # THE CORPUS WRITES NO `<eos>`, so `render_proof` does not CUT at a terminator — it
-            # DROPS `<pad>`/`<mask>` wherever they fall. A live token after the first pad is
-            # therefore concatenated into the proof rather than truncated away, and the only way to
-            # see that from an artifact is to keep both the ids and the rendered string.
-            pads = [i for i, x in enumerate(ids) if x == PAD_ID]
-            first_pad = pads[0] if pads else -1
-            live = [i for i, x in enumerate(ids) if x not in (PAD_ID, MASK_ID)]
-            ptr = [x - vocab_size for x in ids if x >= vocab_size]
+            st = structural_row(ids, vocab_size=vocab_size,
+                                resolved_at=(getattr(c, "resolved_at", ()) or None),
+                                argmax_was_pad=(getattr(c, "argmax_was_pad", ()) or None))
             src = str(getattr(c, "source", "") or "")
             rows.append({
                 "decl": str(getattr(t, "decl", "")),
@@ -368,13 +429,7 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
                 "axioms_ok": bool(getattr(v, "axioms_ok", True)),
                 "errors": [str(e)[:600] for e in (getattr(v, "errors", ()) or ())],
                 "render_error": str(getattr(c, "render_error", "") or ""),
-                "n_ids": len(ids),
-                "n_live": len(live),
-                "first_pad": first_pad,
-                # The stray-token check, as a boolean rather than as an invitation to recompute it.
-                "live_after_first_pad": bool(first_pad >= 0 and any(i > first_pad for i in live)),
-                "ptr_slots": ptr,
-                "n_ptr": len(ptr),
+                **st,
                 # Which BASE names the rendered source actually names. `n_ptr` counts pointers the
                 # model EMITTED; this counts names that SURVIVED into the proof — they differ when a
                 # pointer renders a name the surrounding text also spells.
@@ -388,4 +443,4 @@ def candidate_rows(result: Any, specs: Sequence[Any], assembled: Sequence[Any], 
 
 
 __all__ = ["CHUNK", "FAILURE_ROWS", "STRATA", "candidate_rows", "contexts_for", "load_eval_model",
-           "pass1_payload", "probe_targets"]
+           "pass1_payload", "probe_targets", "structural_row"]

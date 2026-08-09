@@ -308,6 +308,19 @@ class Sampled:
     pad_takes: int = 0
     #: positions withdrawn from `take` by `pad_draw_policy="remask"`; 0 under every other policy.
     remasked: int = 0
+    #: `(B, Ly)` bool — was THIS position's own argmax `<pad>` at the step it was committed?
+    #:
+    #: THE COLUMN GAP-M3-005's LEDGER SAYS THE CANDIDATE DUMP LACKS, in its own words: the dump
+    #: "carries `first_pad` and `live_after_first_pad` but no per-position argmax, so the 194 is the
+    #: union of both". The two mechanisms that produce an interior `<pad>` are (a) a DRAWN pad where
+    #: the argmax was content — temperature-only, repaired by `pad_draw_policy` — and (b) the
+    #: unrankable fallback or the post-loop fill padding a position before content committed
+    #: earlier, which is temperature-FREE and no policy touches. Without this tensor they are one
+    #: number; with it they are two, and only one of them is worth building a repair for.
+    #:
+    #: Always on: it is one `torch.where` on `(B, Ly)` per step against a full decoder pass, and the
+    #: whole campaign exists because this was not recorded the first time.
+    argmax_was_pad: Tensor | None = None
 
     @property
     def batch(self) -> int:
@@ -405,6 +418,7 @@ class ConfidenceSampler:
         masked = y == cfg.mask_id
         n0 = masked.sum(dim=1)
         resolved_at = torch.zeros_like(y)
+        argmax_pad = torch.zeros_like(y, dtype=torch.bool)
         conf_at = torch.zeros(y.shape, dtype=torch.float32, device=y.device) if trace else None
         records: list[StepRecord] = []
         would_revise = 0
@@ -538,6 +552,7 @@ class ConfidenceSampler:
                 pad_takes += int((take & is_pad).sum())
                 y = torch.where(take, commit, y)
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
+                argmax_pad = torch.where(take, greedy == cfg.pad_id, argmax_pad)
                 masked = masked & ~take
                 if conf_at is not None:
                     conf_at = torch.where(take, conf.float(), conf_at)
@@ -589,6 +604,10 @@ class ConfidenceSampler:
                 content_takes += int((masked & ~tail_is_pad).sum())
                 y = torch.where(masked, pred, y)
                 resolved_at = torch.where(masked, torch.full_like(resolved_at, step), resolved_at)
+                # The fill commits the argmax, so this branch is the DEFINITION of producer (b):
+                # every position it pads is one whose own argmax was `<pad>`, and none of them is
+                # repairable by a `pad_draw_policy`.
+                argmax_pad = torch.where(masked, pred == cfg.pad_id, argmax_pad)
                 if conf_at is not None:
                     tail = torch.softmax(logits, dim=-1).gather(
                         -1, pred.unsqueeze(-1)).squeeze(-1)
@@ -618,7 +637,7 @@ class ConfidenceSampler:
                        against_argmax=against_argmax, pad_against_argmax=pad_against_argmax,
                        n_eligible=n_eligible, quota_bound_steps=quota_bound_steps,
                        content_takes=content_takes, pad_takes=pad_takes,
-                       remasked=remasked_total)
+                       remasked=remasked_total, argmax_was_pad=argmax_pad)
 
 
 class ArSampler:
@@ -683,6 +702,7 @@ class ArSampler:
         y = torch.full((b, n), self.pad_id, dtype=torch.long, device=device)
         done = torch.zeros(b, dtype=torch.bool, device=device)
         against_argmax = pad_against_argmax = content_takes = pad_takes = 0
+        argmax_pad = torch.zeros((b, n), dtype=torch.bool, device=device)
         with torch.no_grad():
             for i in range(n):
                 bos = torch.full((b, 1), self.bos_id, dtype=torch.long, device=device)
@@ -724,6 +744,7 @@ class ArSampler:
                 y[:, i] = torch.where(done, torch.full_like(nxt, self.pad_id), nxt)
                 committed = y[:, i]
                 is_pad = committed == self.pad_id
+                argmax_pad[:, i] = greedy == self.pad_id
                 against_argmax += int((~is_pad & (greedy == self.pad_id)).sum())
                 pad_against_argmax += int((is_pad & (greedy != self.pad_id)).sum())
                 pad_takes += int(is_pad.sum())
@@ -733,7 +754,8 @@ class ArSampler:
         return Sampled(y=y, resolved_at=torch.arange(n, device=device).expand(b, n).contiguous(),
                        steps_taken=n, against_argmax=against_argmax,
                        pad_against_argmax=pad_against_argmax,
-                       content_takes=content_takes, pad_takes=pad_takes)
+                       content_takes=content_takes, pad_takes=pad_takes,
+                       argmax_was_pad=argmax_pad)
 
 
 # ══ the gated probe ══════════════════════════════════════════════════════════════════════════════

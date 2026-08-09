@@ -48,9 +48,11 @@ from scmd.model.sample import (  # noqa: E402
 from tests.unit.test_model_sample_temperature import (  # noqa: E402
     LY,
     PLEN,
+    K,
     KnowsTheAnswerAndTheLength,
     KnowsTheAnswerButDoubtsIt,
     KnowsTheAnswerButDoubtsItCausal,
+    V,
     _batch,
     _pad_deletions,
 )
@@ -488,3 +490,51 @@ def test_a_misspelled_knob_is_a_refusal_and_not_a_silent_baseline(kwargs, match)
     """
     with pytest.raises(SampleError, match=match):
         SamplerConfig(**kwargs)
+
+
+# ══ the per-position argmax, and the split it makes possible ═════════════════════════════════════
+def test_the_sampler_records_whether_each_positions_own_argmax_was_pad():
+    """`Sampled.argmax_was_pad` — the column GAP-M3-005's ledger says the candidate dump lacks.
+
+    The stub wants gold at `[0, PLEN)` and `<pad>` after, so the tensor must partition the block the
+    same way: content positions carry `False`, the tail carries `True`. A sampler that returned all
+    `False` would read as "the model wanted content everywhere", which is the opposite of what the
+    pilot measures, and it would flow into the taxonomy as a finding rather than as a bug.
+    """
+    out = _run(KnowsTheAnswerAndTheLength(), SamplerConfig(steps=32, temperature=0.0), 0)
+    assert out.argmax_was_pad is not None and out.argmax_was_pad.shape == out.y.shape
+    assert not bool(out.argmax_was_pad[0, :PLEN].any()), "a content position claims a pad argmax"
+    assert bool(out.argmax_was_pad[0, PLEN:].all()), "the tail does not claim a pad argmax"
+
+
+def test_the_two_interior_pad_mechanisms_come_apart_on_a_real_trajectory():
+    """End to end: draw at T = 0.7 under the shipped policy, then split the interior pads.
+
+    This is the measurement the pilot could not make. Under `"commit"` some interior pads are drawn
+    AGAINST a content argmax (producer a, repairable); under `"greedy"` that count must be zero
+    while producer (b) — the fallback's own pads — is untouched, because no policy can reach it.
+    """
+    from scmd.eval.smoke import structural_row
+
+    def split(policy: str) -> tuple[int, int]:
+        against = with_ = 0
+        for seed in SEEDS:
+            out = _run(KnowsTheAnswerButDoubtsIt(),
+                       SamplerConfig(steps=32, temperature=0.7, pad_draw_policy=policy), seed)
+            row = structural_row(out.y[0].tolist(), vocab_size=V + K,
+                                 argmax_was_pad=out.argmax_was_pad[0].tolist())
+            against += row["pad_interior_against_argmax"]
+            with_ += row["pad_interior_with_argmax"]
+        return against, with_
+
+    commit_against, _ = split("commit")
+    greedy_against, _ = split("greedy")
+    assert commit_against > 0, "the control produced no producer-(a) pads; the split is untested"
+    assert greedy_against == 0, "`greedy` left a drawn pad at a content-argmax position"
+
+
+def test_the_ar_arm_reports_the_same_column_so_the_two_arms_can_be_split_the_same_way():
+    """A comparison the project defends as matched needs the same instrument on both sides."""
+    out = ArSampler(temperature=0.0).sample(KnowsTheAnswerButDoubtsItCausal(), _batch())
+    assert out.argmax_was_pad is not None and out.argmax_was_pad.shape == out.y.shape
+    assert not bool(out.argmax_was_pad[0, :PLEN].any())

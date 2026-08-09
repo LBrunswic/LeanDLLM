@@ -303,6 +303,27 @@ class VerifyFn(TypingProtocol):
     def __call__(self, source: str, spec: TargetSpec) -> ProofVerdict: ...
 
 
+def _attach_trajectory(cands: Sequence[Any], sampled: Any) -> None:
+    """Copy `Sampled`'s per-position columns onto each candidate. Absent columns stay absent.
+
+    A sampler is not required to report them — `_GoldSampler` substitutes the gold block and has no
+    trajectory at all, and every stub in the suite predates them. Filling in zeros would be worse
+    than leaving them empty: an all-`False` `argmax_was_pad` reads as "the model wanted content at
+    every position", which is the exact opposite of what the pilot checkpoint measures (`<pad>` is
+    the argmax at ~1.0 of masked tail positions), and it would flow straight into the taxonomy as a
+    finding.
+    """
+    resolved = getattr(sampled, "resolved_at", None)
+    argmax_pad = getattr(sampled, "argmax_was_pad", None)
+    if resolved is None and argmax_pad is None:
+        return
+    for i, cand in enumerate(cands):
+        if resolved is not None:
+            cand.resolved_at = tuple(int(s) for s in resolved[i].tolist())
+        if argmax_pad is not None:
+            cand.argmax_was_pad = tuple(bool(b) for b in argmax_pad[i].tolist())
+
+
 def _set_temperature(sampler: Any, temperature: float) -> None:
     """Put the protocol's temperature on a sampler, whatever shape it keeps it in, or REFUSE.
 
@@ -449,6 +470,12 @@ class Candidate:
     #: `render_proof` refused these ids (an out-of-range pointer). Never a proof — an invariant
     #: failure — so it is recorded as its own state rather than counted as a wrong answer.
     render_error: str = ""
+    #: The trajectory that produced `ids`, per position: which step finalised it, and whether the
+    #: model's own argmax there was `<pad>`. Empty when the sampler does not report them (a stub, a
+    #: gold control) — never fabricated, because a zeroed `argmax_was_pad` would read as "the model
+    #: wanted content everywhere", which is the opposite of what the pilot measures.
+    resolved_at: tuple[int, ...] = ()
+    argmax_was_pad: tuple[bool, ...] = ()
 
     @property
     def verified(self) -> bool:
@@ -706,8 +733,15 @@ class EvalHarness:
         reasons: dict[str, int] = {}
 
         for draw in range(protocol.n):
-            y = self._draw(model, batch, protocol, generator)
+            sampled = self._draw(model, batch, protocol, generator)
+            y = sampled.y
             cands = [self._score(y[i].tolist(), specs[i], verify, draw) for i in range(b)]
+            # THE TRAJECTORY COLUMNS RIDE ON THE CANDIDATE, and they are attached AFTER `_score`
+            # rather than passed into it, because `_repair` calls `_score` again with ids that came
+            # from a different trajectory — a repaired candidate's `resolved_at` would be its
+            # PRE-repair one, silently. Attaching here means a repaired candidate simply keeps the
+            # draw's columns and says so by carrying `repair_rounds > 0` beside them.
+            _attach_trajectory(cands, sampled)
             if protocol.repair_rounds:
                 cands = self._repair(model, batch, y, specs, cands, verify, reasons)
             for i, cand in enumerate(cands):
@@ -734,8 +768,10 @@ class EvalHarness:
         inner = getattr(self.repair, "sampler", None)
         if inner is not None:
             _set_temperature(inner, protocol.temperature)
-        out = self.sampler.sample(model, batch, generator=generator)
-        return out.y
+        # Returns the whole `Sampled`, not just `y`. It used to return `y` alone, and that is why
+        # every committed candidate dump carries the ids and nothing about HOW they were reached —
+        # the omission GAP-M3-005 is unable to resolve its own 194 without.
+        return self.sampler.sample(model, batch, generator=generator)
 
     def _repair(self, model: Any, batch: Mapping[str, Any], y: Any, specs: Sequence[TargetSpec],
                 cands: list[Candidate], verify: VerifyFn,

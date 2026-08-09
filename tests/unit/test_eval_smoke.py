@@ -406,3 +406,98 @@ def test_both_strata_are_reported_even_when_one_is_empty():
                       held_out=False, run_id="r0")["strata"]
     assert s["zero_gold"] == {"n_targets": 0, "n_candidates": 0, "n_verified": 0, "pass_at_1": None}
     assert s["zero_gold"]["pass_at_1"] is None, "an empty stratum has no rate, and 0.0 is a lie"
+
+
+# ── the structural columns, and the split GAP-M3-005 could not make ──────────────────────────────
+def _pad():
+    from scmd.common.schemas import PAD_ID
+    return PAD_ID
+
+
+def test_structural_row_reads_the_shape_from_ids_alone_and_needs_no_lean_and_no_tokenizer():
+    """The whole point of extracting it: the Lean-free screen and the scored path share ONE
+    implementation of `live_after_first_pad`. Two that disagreed on one edge case would make the
+    cheap stage's verdict untransferable to the expensive one, which is the funnel's architecture.
+    """
+    from scmd.eval.smoke import structural_row
+
+    p = _pad()
+    row = structural_row([9, 10, p, 11, p, p], vocab_size=100)
+    assert row["n_ids"] == 6 and row["n_live"] == 3
+    assert row["first_pad"] == 2
+    assert row["live_after_first_pad"] is True
+    assert row["n_pad_interior"] == 1, "one pad strictly inside the live region"
+    # A clean proof with a pad TAIL is not a splice: the tail is how this corpus terminates.
+    clean = structural_row([9, 10, p, p], vocab_size=100)
+    assert clean["live_after_first_pad"] is False and clean["n_pad_interior"] == 0
+
+
+def test_the_per_position_argmax_separates_the_two_mechanisms_that_make_an_interior_pad():
+    """THE COLUMN GAP-M3-005's LEDGER SAYS THE DUMP LACKS, in its own words.
+
+    An interior `<pad>` has two producers and only one of them is repairable. (a) a DRAWN pad where
+    the position's own argmax was CONTENT — temperature-only, and what `pad_draw_policy` fixes;
+    (b) the unrankable fallback or the post-loop fill padding a position before content committed
+    earlier — temperature-FREE, present at `T = 0`, and untouched by any policy. Without this split
+    the pilot's 194 spliced draws are one number that cannot be acted on.
+    """
+    from scmd.eval.smoke import structural_row
+
+    p = _pad()
+    ids = [9, p, p, 11, p]                       # two interior pads, one live token after them
+    row = structural_row(ids, vocab_size=100,
+                         argmax_was_pad=[False, False, True, False, True])
+    assert row["n_pad_interior"] == 2
+    assert row["pad_interior_against_argmax"] == 1, "position 1: drew pad where it wanted content"
+    assert row["pad_interior_with_argmax"] == 1, "position 2: the model itself wanted pad"
+    assert (row["pad_interior_against_argmax"] + row["pad_interior_with_argmax"]
+            == row["n_pad_interior"]), "the split must partition the interior pads"
+
+
+def test_the_order_of_commitment_is_recoverable_so_late_and_early_pads_are_distinguishable():
+    """`resolved_at` turns "committed late into a gap" and "committed early and then surrounded"
+    from the same row into two, which is the difference between a schedule defect and a draw one."""
+    from scmd.eval.smoke import structural_row
+
+    p = _pad()
+    row = structural_row([9, p, 11, p], vocab_size=100, resolved_at=[1, 7, 2, 8])
+    assert row["resolved_at"] == [1, 7, 2, 8]
+    assert row["pad_interior_steps"] == [7], "the interior pad was committed at step 7"
+
+
+def test_the_columns_are_omitted_rather_than_zeroed_when_the_sampler_does_not_report_them():
+    """A zeroed `argmax_was_pad` would read as "the model wanted content at every position".
+
+    That is the OPPOSITE of what the pilot checkpoint measures — `<pad>` is the argmax at ~1.0 of
+    masked tail positions — and it would flow straight into the taxonomy as a finding. `_GoldSampler`
+    has no trajectory at all, and every stub in the suite predates these columns, so absent has to
+    stay absent.
+    """
+    from scmd.eval.smoke import structural_row
+
+    row = structural_row([9, 10, _pad()], vocab_size=100)
+    assert "pad_interior_against_argmax" not in row
+    assert "resolved_at" not in row and "pad_interior_steps" not in row
+
+
+def test_the_committed_dump_keys_survive_the_extraction():
+    """`candidate_rows` is what wrote every artifact `doc/r4-pilot-comparison.md` reads.
+
+    The refactor is only safe if the six columns it moved keep their names and meanings — a renamed
+    `live_after_first_pad` would silently zero the splice rate in the next analysis rather than
+    failing.
+    """
+    from scmd.eval.smoke import structural_row
+
+    row = structural_row([9, 10, _pad()], vocab_size=100)
+    assert set(row) >= {"n_ids", "n_live", "first_pad", "live_after_first_pad", "ptr_slots",
+                        "n_ptr"}
+
+
+def test_a_pointer_id_is_reported_as_its_slot_rather_than_as_its_token_id():
+    """Pointer ids are `V + slot`, so a dump that stored the raw id would make every slot look
+    out of range and `cites_base` unreadable against `K_MAX`."""
+    from scmd.eval.smoke import structural_row
+
+    row = structural_row([9, 100 + 3, 100 + 0, _pad()], vocab_size=100)
+    assert row["ptr_slots"] == [3, 0] and row["n_ptr"] == 2
