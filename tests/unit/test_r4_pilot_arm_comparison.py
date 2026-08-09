@@ -125,15 +125,40 @@ def test_the_splice_does_not_explain_most_of_the_parse_failures():
     assert unspliced_syntax / SCMD["syntax_failures"] > 0.65
 
 
-def test_conditional_on_parsing_the_two_arms_are_close_and_scmd_is_not_behind():
-    """DESCRIPTIVE ONLY — this conditions on a post-treatment outcome and the two conditioned
-    populations are different targets. It locates the gap; it does not predict a repair."""
-    s = SCMD["status_counts"]["ok"] / SCMD["reached_elaborator"]
-    a = AR["status_counts"]["ok"] / AR["reached_elaborator"]
-    assert SCMD["reached_elaborator"] == 344 and AR["reached_elaborator"] == 661
-    assert abs(s - 0.25) < 1e-9
-    assert abs(a - 145 / 661) < 1e-9
-    assert s > a                       # 0.2500 vs 0.2194 — the direction reverses
+def test_the_parse_failure_ratio_is_robust_to_how_a_parse_failure_is_defined():
+    """The load-bearing claim, and it survives all three readings of the error list: ~3x, on
+    definitions that put the SCMD arm's rate anywhere from 32% to 57%."""
+    sens = DOC["parse_failure_sensitivity"]
+    for k in ("broad_any", "strict_any", "strict_first"):
+        v = sens[k]
+        ratio = v["scmd_parse_failures"] / v["ar_parse_failures"]
+        assert 3.0 < ratio < 4.0, (k, ratio)
+        assert v["scmd_parse_failures"] / 800 > 0.30, k
+
+
+def test_the_conditional_reversal_is_NOT_robust_and_the_document_must_not_lean_on_it():
+    """DISCLOSED, NOT PICKED. Conditioning on parsing reverses the direction under two of the three
+    definitions and NOT under the strictest one (SCMD 0.1590 against AR 0.2028). Choosing the
+    definition that supports the reading is the move WR-20 refuses, applied to an analysis choice
+    rather than a threshold — so the fixture carries all three and this test pins the disagreement.
+
+    What survives is the weaker, robust statement: conditional on parsing the two arms are CLOSE,
+    where unconditionally they are 1.7x apart.
+    """
+    sens = DOC["parse_failure_sensitivity"]
+    conds = {}
+    for k in ("broad_any", "strict_any", "strict_first"):
+        v = sens[k]
+        conds[k] = (SCMD["status_counts"]["ok"] / v["scmd_reached"],
+                    AR["status_counts"]["ok"] / v["ar_reached"])
+    assert conds["broad_any"][0] > conds["broad_any"][1]        # reverses
+    assert conds["strict_any"][0] > conds["strict_any"][1]      # reverses
+    assert conds["strict_first"][0] < conds["strict_first"][1]  # does NOT reverse
+    # the robust statement: every definition brings the arms far closer than they are unconditionally
+    uncond = AR["pass_at_1"] / SCMD["pass_at_1"]
+    assert uncond > 1.68
+    for k, (s, a) in conds.items():
+        assert max(s, a) / min(s, a) < 1.30, k
 
 
 def test_restricting_to_targets_where_both_arms_parsed_removes_the_significance():

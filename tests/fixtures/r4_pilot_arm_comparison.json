@@ -1301,5 +1301,31 @@
   "note": "GAP-M7-008: the SAME checkpoint scored on two hosts produced this much discordance from nondeterminism alone.",
   "b_plus_c": 11,
   "n_targets": 200
+ },
+ "parse_failure_sensitivity": {
+  "note": "The parse-failure claim depends on how a 'parse failure' is read off the error list. All three definitions are recorded so the ROBUST part (the ~3x ratio) can be separated from the part that is NOT robust (whether conditioning on parsing reverses the direction). `broad_any` is the definition used in the prose.",
+  "definitions": {
+   "broad_any": "any error in the list matches a broad parse-ish pattern (includes `unknown tactic`)",
+   "strict_any": "any error in the list is a Lean PARSE error (`unexpected \u2026` / `unterminated`)",
+   "strict_first": "the FIRST error is a Lean parse error"
+  },
+  "broad_any": {
+   "scmd_parse_failures": 452,
+   "ar_parse_failures": 135,
+   "scmd_reached": 344,
+   "ar_reached": 661
+  },
+  "strict_any": {
+   "scmd_parse_failures": 413,
+   "ar_parse_failures": 107,
+   "scmd_reached": 383,
+   "ar_reached": 689
+  },
+  "strict_first": {
+   "scmd_parse_failures": 255,
+   "ar_parse_failures": 81,
+   "scmd_reached": 541,
+   "ar_reached": 715
+  }
  }
 }

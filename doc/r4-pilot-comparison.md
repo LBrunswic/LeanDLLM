@@ -72,7 +72,7 @@ so this defect is levied on one arm of a comparison the project defends as *matc
 
 **It is a contributor, not the whole story**: 308 of the 452 parse failures (68%) have no splice.
 
-### Conditioning on parsing reverses the direction — descriptively
+### Conditioning on parsing brings the arms close — and the *reversal* is not robust
 
 | | reached elaborator | ok | **pass@1 given it parsed** |
 |---|---:|---:|---:|
@@ -82,7 +82,22 @@ so this defect is levied on one arm of a comparison the project defends as *matc
 And restricted to the **140 of 200** targets where *each* arm emitted at least one parseable
 candidate: b = 6, c = 11, **p = 0.3323** — the 0.0347 does not survive.
 
-> **Both of these condition on a POST-TREATMENT outcome and the two conditioned populations are
+**But "parse failure" is a reading of the error list, and the reading changes the conclusion.**
+Three definitions, all recorded in the fixture rather than one chosen:
+
+| definition | SCMD | AR | ratio | SCMD given parsed | AR given parsed |
+|---|---:|---:|---:|---:|---:|
+| any error matches a broad parse-ish pattern *(used above)* | 452 | 135 | 3.35× | 0.2500 | 0.2194 |
+| any error is a Lean parse error (`unexpected …`) | 413 | 107 | 3.86× | 0.2245 | 0.2104 |
+| the **first** error is a Lean parse error | 255 | 81 | 3.15× | **0.1590** | **0.2028** |
+
+**The ~3× ratio is robust. The direction reversal is not** — under the strictest reading SCMD is
+still behind conditional on parsing. Picking the definition that supports the nicer reading is the
+move WR-20 refuses, applied to an analysis choice rather than a threshold, so the claim is narrowed
+to what survives all three: **conditional on parsing the arms are within 1.3× of each other, where
+unconditionally they are 1.69× apart.**
+
+> **All of these condition on a POST-TREATMENT outcome and the two conditioned populations are
 > different targets.** They show where the gap lives. They do **not** establish that repairing the
 > sampler would reverse the headline, and this document does not claim it. A target on which an arm
 > produces parseable output is, on average, an easier target for that arm.
