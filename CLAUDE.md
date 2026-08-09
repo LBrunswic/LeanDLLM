@@ -1,5 +1,13 @@
 # LeanDLLM — SCMD
 
+**New to this project? Read `HANDOFF.md` first.** This file is the briefing and it is ~100 KB: it is
+organised by what each stage paid for, which is what you grep when a stage surprises you, not what
+you read to find out which machine to sit at. `HANDOFF.md` is the first hour — read order, the two
+hosts, clone and environment setup (executed, not written from memory), the six rules that reject a
+commit, and where the data is. **`doc/node1-hardware-ops.md` is the companion for anyone with ssh to
+node1** — a BIOS reset there silently detaches `/data` and blocks the NVIDIA module, and that file
+carries the rescue.
+
 ## What this project is
 
 **SCMD** (Set-Conditioned Masked Diffusion) is a proposed from-scratch, Lean-in/Lean-out masked
