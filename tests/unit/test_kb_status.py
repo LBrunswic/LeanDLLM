@@ -79,6 +79,11 @@ def _gpu_probe_count() -> int:
     return len(set(re.findall(r'"([A-F]-[a-z0-9-]+)"', src)))
 
 
+def _train_probe_count() -> int:
+    from tools.measure.train_probes import PROBES as TRAIN_PROBES
+    return len(TRAIN_PROBES)
+
+
 def _notes(kb: Path) -> int:
     d = kb / "notes"
     return len(list(d.glob("*.md"))) if d.is_dir() else 0
@@ -196,7 +201,7 @@ def test_the_inventory_note_and_probe_counts_are_the_real_ones():
         "`references/`": (_notes(REFS), None),
         "`references/lean/`": (_notes(REFS / "lean"), _lean_probe_count()),
         "`references/gpu/`": (_notes(REFS / "gpu"), _gpu_probe_count()),
-        "`references/train/`": (_notes(REFS / "train"), None),
+        "`references/train/`": (_notes(REFS / "train"), _train_probe_count()),
     }
     rows = _inventory()
     assert len(rows) >= MIN_INVENTORY_ROWS, f"the inventory lists only {len(rows)} KBs"
@@ -215,6 +220,17 @@ def test_the_inventory_note_and_probe_counts_are_the_real_ones():
 
 
 # ── the counts: the four other surfaces, against the same derived numbers ────────────────────────
+
+def test_the_train_index_registry_line_matches_the_module():
+    """Same guard as the Lean one, on the KB that landed 2026-08-09 — so its INDEX cannot acquire
+    the "48 probes" defect that motivated this whole module."""
+    m = re.search(r"\*\*Registry:\s*(\d+)\s*probes", _read(REFS / "train" / "INDEX.md"))
+    assert m, "references/train/INDEX.md has no `**Registry: N probes**` line"
+    assert int(m.group(1)) == _train_probe_count(), (
+        f"references/train/INDEX.md states {m.group(1)} probes; the registry has "
+        f"{_train_probe_count()}"
+    )
+
 
 def test_the_lean_index_registry_line_matches_the_module():
     """The line that replaced the stale "48 probes". It is explicitly about NOW, so it may be
@@ -275,8 +291,14 @@ def test_the_producerless_fixtures_really_have_no_producer():
         "heldout_curves.json", "r4_pilot_arm_comparison.json", "pass1_host_reproducibility.json",
         "corpus_shape.json", "ambient_baseline.json", "holdout_contamination.json",
     ]
+    # `tools/measure/train_probes.py` is EXCLUDED, and the exclusion is the distinction this test is
+    # about. It READS all six as digested Layer-1 inputs; reading is not producing. That is exactly
+    # `references/train/OPEN.md` T-1: the KB makes the evidence checkable (a moved input is now a red
+    # test) without making it re-derivable, so the grade stays A. If the exclusion ever hides a real
+    # producer, that producer is in the wrong file.
     haystack = "\n".join(
         _read(p) for d in ("tools", "scmd") for p in (REPO / d).rglob("*.py")
+        if p.name != "train_probes.py"
     ) + _read(REPO / "Makefile")
     still_orphan = [f for f in orphans if f not in haystack]
     for f in orphans:

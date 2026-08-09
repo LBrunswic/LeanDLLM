@@ -1,0 +1,79 @@
+{
+ "inputs": {
+  "heldout_curves.json": {
+   "bytes": 6464,
+   "kind": "committed",
+   "path": "tests/fixtures/heldout_curves.json",
+   "sha256": "ca284f33d4d1fd6f8b4077743e16ebc6b733bbe40237b5a4d60640a593493323"
+  },
+  "r4_pilot_arm_comparison.json": {
+   "bytes": 39431,
+   "kind": "committed",
+   "path": "tests/fixtures/r4_pilot_arm_comparison.json",
+   "sha256": "91e351e77d444fb1c4f2cd073d82800d8e259a6364b0d84208ff05fa1099e6db"
+  }
+ },
+ "n_probes": 6,
+ "observations": {
+  "TL-ar-arm-turns-at-epoch-8": {
+   "best": 0.202621,
+   "best_epoch": 8,
+   "final": 0.422439,
+   "final_epoch": 100,
+   "late_slope": 0.0018273649,
+   "late_t": 38.041,
+   "n_checkpoints": 32,
+   "overshoot_frac": 1.084877
+  },
+  "TL-c2-degradation-ratio": {
+   "ar_late_slope": 0.0018273649,
+   "ratio_ar_over_scmd": 14.6815,
+   "scmd_late_slope": 0.0001244672
+  },
+  "TL-scmd-arm-is-past-its-optimum": {
+   "best": 0.223555,
+   "best_epoch": 88,
+   "final": 0.225133,
+   "final_epoch": 100,
+   "late_slope": 0.0001244672,
+   "late_t": 12.856,
+   "n_checkpoints": 32,
+   "overshoot_frac": 0.007059
+  },
+  "TR-retain-destroyed-a-curve": {
+   "ar": {
+    "gap_hi": 84,
+    "gap_lo": 17,
+    "missing": 68,
+    "present": 32
+   },
+   "scmd": {
+    "gap_hi": 84,
+    "gap_lo": 17,
+    "missing": 68,
+    "present": 32
+   }
+  },
+  "TV-ambient-floor-beats-both-arms": {
+   "any_constant_tactic_frac": 0.265,
+   "ar_pass1": 0.18125,
+   "by_aesop_frac": 0.225,
+   "floor_over_scmd": 2.465,
+   "n_targets": 200,
+   "scmd_pass1": 0.1075
+  },
+  "TV-pilot-arm-gap": {
+   "ar_pass1": 0.18125,
+   "ar_syntax_failures": 135,
+   "gap_pp": 7.375,
+   "mcnemar_b": 6,
+   "mcnemar_c": 17,
+   "n_targets": 200,
+   "p_exact": 0.03469,
+   "scmd_pass1": 0.1075,
+   "scmd_syntax_failures": 452
+  }
+ },
+ "registry_digest": "504a3b2a7f664196582f33a80e9ef36eae52573a5ed306d3bb216405b2bfa428",
+ "schema": "train_probes/1"
+}

@@ -76,11 +76,16 @@ Counts in this table are **derived by `tests/unit/test_kb_status.py`**, not reme
 | `references/` | the literature | 269 | — | — | `test_refs_library.py`, `test_refs_quotes.py` | — | — | yes |
 | `references/lean/` | the toolchain | 16 | 49 | `lean_probes/replies.json` | `test_lean_kb.py` | yes | `make lean-probes` | yes |
 | `references/gpu/` | the card | 12 | 13 | `gpu_probes/replies.json` | `test_gpu_kb.py` | **no** | **no** | yes |
-| `references/train/` | the run | 0 | 0 | — | — | — | — | **no** |
+| `references/train/` | the run | 8 | 6 | `train_probes/replies.json` | `test_train_kb.py` | `measure` tier | `make train-probes` | yes |
 
-`references/train/` is the hole this file exists to make visible. Its evidence base already exists as
-the six producerless fixtures above; what is missing is the registry, the digests, the consumer lines,
-the index and the force gate.
+`references/train/` **was** the hole this file existed to make visible, and it landed 2026-08-09 —
+8 notes, 6 derived probes, a digested fixture, a unit test and a `--force`-gated Make target. What it
+does NOT change is the grade of what it pins: the six fixtures still have no producer, so every
+training claim stays **A**. The KB makes the evidence *checkable* (a moved input is now a red test);
+it does not make it *re-derivable*. `references/train/OPEN.md` **T-1** is that remaining half.
+
+It also has something the GPU KB still lacks — a Make target and a force gate — which is now the
+only asymmetry left in the table.
 
 ---
 
