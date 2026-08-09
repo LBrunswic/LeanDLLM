@@ -1425,13 +1425,28 @@ for a parameterisation cost menu, flagged in their own notes and in G-11.
 checked against the expected title. **Tier D repos are pinned by commit and are not dependencies** —
 read them at the stage `INDEX.md` names; never import or vendor them.
 Nothing in the whitepaper's bibliography is fabricated, and every load-bearing number
-(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) is confirmed verbatim against the archived
-PDF.
+(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) was checked against the archived PDF **by
+a human reading it**. **"Confirmed verbatim" was too strong and is corrected here (2026-08-09):** of
+those four, only **43.0%** sits inside a fragment `test_refs_quotes.py` mechanically checks. `2.174`
+and `1.956` are in the note and in no checked fragment, and `R_D* 513` is a *derivation*
+(`prabhudesai2025diffusion.md:14` shows the arithmetic). The cause is structural and is not a
+defect: `NON_PROSE` splits a quote on `^ × · − ∝`, and `MIN_FRAGMENT = 24` drops the pieces, so **a
+formula is never checked** — 0 of 2,191 checked fragments carry superscript structure. That means no
+false verifications, which is the property that matters; it also means the guarantee covers prose,
+not maths. `references/OPEN.md` **R-9**.
 
-**Prefer `references/pdf/` over re-searching.** The audit found that a web-retrieved summary misreported
+**Prefer `references/pdf/` over re-searching — but `pdftotext` cannot read the maths, and 44 of the
+250 archived PDFs prove it.** The audit found that a web-retrieved summary misreported
 `prabhudesai2025diffusion`'s critical-compute fit as `2.12×10^15 · U^2.174` (actual:
-`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. Quotes in
-`notes/` are reproducible with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`.
+`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. **The
+same ambiguity is in our own text layer**: `pdftotext` renders that line `2.12 × 101.956 · U 2.174`,
+superscript flattened and digits concatenated. Measured 2026-08-09, **44 of 250 PDFs recover ZERO
+Greek characters** despite 23k–191k characters of text (54 more recover under ten); `pdffonts` shows
+the affected files embed a maths font with a **Builtin** encoding. Quotes in `notes/` are reproducible
+with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'` **for prose**; for a formula, use
+the pixel path in `references/SOLUTIONS.md` — `~/LeanAI/math-landscape/pdf_latex.py`, whose own
+measurement is 12/12 formulas against `pdftotext`'s 1/12, and note that **`marker` without
+`--force_ocr` reproduces the damage verbatim** because it too trusts the text layer.
 
 **When editing `whitepaper.md`:**
 - Never alter a figure marked **[m]** — those are this repo's own measurements of mathlib/`node1` and

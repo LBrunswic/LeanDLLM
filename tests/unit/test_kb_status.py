@@ -323,3 +323,48 @@ def test_the_inventory_open_md_column_is_derived_not_asserted():
             f"{kb} inventory says OPEN.md {stated!r}; the filesystem says "
             f"{'present' if real else 'absent'}"
         )
+
+
+# ── R-9: what the quote verifier can and cannot certify ──────────────────────────────────────────
+
+def test_the_quote_verifier_checks_prose_and_never_a_formula():
+    """R-9, pinned. `references/OPEN.md` and `CLAUDE.md` both now say the guarantee covers PROSE.
+
+    The mechanism is `NON_PROSE` splitting on `^ × · − ∝` plus `MIN_FRAGMENT = 24` dropping the
+    pieces, so a formula never reaches `_found_in_pdf` at all. That is what makes the corruption in
+    44 of 250 archived PDFs harmless HERE — no false verification is possible — and it is also why
+    "every load-bearing number is confirmed verbatim" was too strong.
+
+    If this ever goes red, a formula HAS become checkable and the two prose corrections should be
+    revisited rather than the test relaxed.
+    """
+    import sys
+    sys.path.insert(0, str(REPO / "tests" / "unit"))
+    from test_refs_quotes import _bib_eprints, _verbatim_fragments
+
+    superscripty = re.compile(r"\^|[⁰¹²³⁴⁵⁶⁷⁸⁹]|[₀-₉]|×\s*10")
+    eprints = _bib_eprints()
+    checked = offenders = 0
+    for note in sorted((REFS / "notes").glob("*.md")):
+        if note.stem not in eprints:
+            continue
+        for frag in _verbatim_fragments(_read(note)):
+            checked += 1
+            if superscripty.search(frag):
+                offenders += 1
+    assert checked >= 2000, f"only {checked} fragments parsed — the extractor moved, not the notes"
+    assert offenders == 0, (
+        f"{offenders} checked fragments now carry superscript structure. `_norm` keeps only "
+        f"alphanumerics, so it cannot tell `10^1.956` from `101.956` — the very ambiguity behind "
+        f"the 13-orders-of-magnitude error. Update references/OPEN.md R-9 before relaxing this."
+    )
+
+
+def test_the_load_bearing_number_claim_is_not_overstated():
+    """`CLAUDE.md` used to say all four load-bearing numbers were "confirmed verbatim". Only 43.0%
+    is inside a mechanically-checked fragment; the corrected sentence must say so."""
+    body = _read(REPO / "CLAUDE.md")
+    assert "confirmed verbatim against the archived\nPDF." not in body, \
+        "the overstated claim is back — see references/OPEN.md R-9"
+    assert "by\na human reading it" in body or "by a human reading it" in body, \
+        "CLAUDE.md no longer states HOW the load-bearing numbers were checked"

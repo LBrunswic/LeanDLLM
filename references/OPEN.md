@@ -123,6 +123,61 @@ The comment history does not record whether the gap is intentional headroom or t
 that never bumped it. **How to settle:** one commit raising it to the true count, with a sentence
 saying which it was. Cheap, and it should ride with the next tier addition rather than alone.
 
+## R-9. `pdftotext` cannot read the maths in 44 of the 250 archived PDFs, and the quote test does not try
+
+**Measured 2026-08-09**, over every archived PDF: **44 of 250 recover ZERO Greek characters** from
+their text layer despite carrying 23k–191k characters of text — an ML paper with no α, β, λ or σ in
+it does not exist, so that is a damage signature rather than a property of the papers. A further 54
+recover fewer than ten. `pdffonts` names the mechanism: the affected files embed a maths font with a
+**Builtin** encoding (Chinchilla's is `XCharterMathMI`), whose glyph names carry no usable mapping to
+Unicode.
+
+**The clearest single instance is in this project's own most-warned-about number.**
+`references/pdf/2507.15857.pdf`'s text layer renders `C_crit`'s fit as
+
+```
+Ccrit (U ) = 2.12 × 101.956 · U 2.174 .
+```
+
+— the superscript **flattened**, `10` and `1.956` concatenated. `CLAUDE.md`'s citation-hygiene
+section warns that "a web-retrieved summary misreported the fit as `2.12×10^15`", making a correct
+constant look 13 orders of magnitude wrong. **That is this exact ambiguity**: a reader handed
+`2.12 × 101.956` has to guess where the exponent starts. The warning is right and its recommended
+remedy — read the archived PDF — reproduces the ambiguity when the reader is `pdftotext`.
+
+**The quote test is NOT compromised by this, and the reason is worth stating precisely.**
+`test_refs_quotes.py`'s `NON_PROSE` splits a quote on any character outside
+`[A-Za-z0-9 ,.;:'"()%-]`, so `^`, `×`, `·`, `−` and `∝` are split points, and `MIN_FRAGMENT = 24`
+then drops the sub-fragments. **A formula is therefore never checked at all** — there are no false
+verifications, which is the safety property that matters. Confirmed by measurement: of 2,191 checked
+fragments, **zero** contain superscript structure.
+
+**What IS wrong is a sentence.** `CLAUDE.md` and `DISCREPANCIES.md` both state that *"every
+load-bearing number — 43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174` — is confirmed
+verbatim against the archived PDF."* Of those four, only **43.0%** sits inside a fragment the test
+checks. `2.174` and `1.956` appear in the note and in no checked fragment; `R_D* 513` is a
+*derivation* (`prabhudesai2025diffusion.md:14` shows the arithmetic from quoted inputs) rather than a
+quote. The numbers may well all be right — a human read them — but "confirmed verbatim" names a
+mechanical guarantee that exists for one of the four. Corrected in place.
+
+**There is a solution and it is not a search.** `~/LeanAI/math-landscape/pdf_latex.py` already solved
+this for an adjacent corpus and its findings transfer wholesale:
+
+- every text-layer reader inherits the corruption identically — **`marker` without `--force_ocr`
+  reproduces it verbatim**, and `-layout`/`-raw`/`-nodiag` are byte-identical to each other;
+- the only repair is to ignore the text layer and read the **rendered pixels**;
+- `olmocr` (a ~7B VLM, ~14.8 GB VRAM) measured **12/12 ground-truth formulas against pdftotext's
+  1/12**, and `--probe` reports it **READY on `hyperlolipop`** today;
+- transcription is cached on `(file content hash, span, backend)`, and a missing backend returns an
+  honest `available=False` rather than silently degrading — *"a degraded extraction that PRESENTS as
+  a clean one is the failure mode this whole file exists to remove"*, which is this KB's doctrine
+  arrived at independently.
+
+**How to settle it.** Not by OCR-ing 250 PDFs. The scoped version is a second, opt-in fragment class
+— *math* quotes, verified against a cached pixel transcription of the page they came from — so that
+a formula can be quoted and checked instead of being dropped. That is a real build with a GPU
+dependency, and it is the maintainer's call; see `SOLUTIONS.md`'s row.
+
 ## R-8. `references/.staging/` is 704 KB of raw agent transcripts that nothing indexes
 
 Thirteen tracked files (`review-tierG*.md`, `tierG*-pass3.md`, `review-tierG-consolidation.md`) —
