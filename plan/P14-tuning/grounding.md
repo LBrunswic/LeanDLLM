@@ -9,7 +9,7 @@ Where every claim in this phase's other three documents comes from.
 | the truncated schedule, and its three affected comparisons | `doc/training-retrospective.md` §5; GAP-RUNS-019 on `reports/gaps/S17.json`; `tests/unit/test_training_retrospective.py` |
 | `total_steps` is a config property `--steps` never touches | `scmd/train/run.py:415`, `:1330` |
 | `betas`/`eps` hardcoded and absent from `_SCHEMA` | `scmd/train/loop.py:274-275`; `scmd/train/run.py:106-119` |
-| no dropout module anywhere | `grep -rn "nn.Dropout\|F.dropout" scmd/` → nothing |
+| decoder dropout: specified 0.1, had NO implementation until 2026-08-09, `A-provenance.tex:40` recorded 0.1 as shipped | `tests/unit/test_model_dropout.py`; `scmd/model/layers.py`; now reachable as `optim.dropout_dec`, default 0.0 and bitwise-inert |
 | 42 provenance rows: 18 supported · 10 contested · 7 contradicted · 5 inconsistent · 2 untested | `doc/techreport/sections/A-provenance.tex` |
 | "did we train long enough" is closed for both arms | `doc/heldout-curves.md`; `tests/fixtures/heldout_curves.json` |
 | the ambient floor 0.2650 and its 53/147 decomposition | GAP-M7-007; `doc/pass1-audit.md`; `tests/fixtures/ambient_baseline.json` |
@@ -38,8 +38,10 @@ is none of those.
 | `t` sampling | `jia2025stablemdm` (i.i.d. is the "Pareto-worst unbiased sampler"); `kingma2021vdm` | MDLM's own App. D.3 already stratifies — F-15 |
 | depth / width | `raffel2020t5`, `tay2022scale`, `turc2019wellread`, `liu2024mobilellm` | **`narang2021modifications` is the null hypothesis**: 223M enc-dec under span corruption, iso-parameter, 5 seeds, depth 6→24L spans 0.026 nats *non-monotone* — less than one activation change |
 | selecting on loss | `tay2022scale`'s perplexity inversion — 143M beats 223M downstream on the *worse* pre-training loss | this is clause 1 of the selection rule, not a footnote |
-| seeds | `wang2026blockwise` (4M–134M, 8 seeds, frequent optimisation failures — MICRO's band); `bouthillier2021accounting`, `dodge2019showyourwork` *(pending Tier G.7)* | one seed per arm is what R4 currently has |
-| HP search methodology | **absent** — 0 of 256 notes; `references/OPEN.md` **R-3**, being filled as Tier G.7 | until then this phase's *design* has no literature behind it, only its axes |
+| seeds | `wang2026blockwise` (4M–134M, 8 seeds, frequent optimisation failures — MICRO's band) | one seed per arm is what R4 currently has; the reporting half is the G.7 row below |
+| HP search methodology | **Tier G.7, landed 2026-08-09** — `bergstra2012randomsearch` (grid vs random; the low-effective-dimensionality mechanism, and the indictment of `BATCHES`' coordinate shape); `li2018hyperband`, `jamieson2016successivehalving`, `li2020asha`, `falkner2018bohb` (multi-fidelity and the budget threshold); `snoek2012practicalbo`; `smith2017lrrange` (**the one search runnable tonight**) | `turner2021bbo` contradicts Bergstra head-on and both are held; `li2020asha`'s gains are a PARALLELISM result this phase cannot use — one GPU, arms in sequence |
+| seeds, and reporting one of them honestly | `bouthillier2021accounting` (more variance SOURCES beat more seeds, at 51× less compute — the evidence behind clause 2's noise floor); `dodge2019showyourwork` (expected performance as a function of BUDGET, which is how a one-seed-per-arm result should be reported) | both are reporting changes, not compute; neither makes a single seed sufficient |
+| searching the schedule itself | `jaderberg2017pbt`; `swersky2014freezethaw` for curve extrapolation over the 32 checkpoints already on disk | PBT needs a concurrent population and SCMD has one GPU; freeze-thaw's prior assumes decaying curves and both arms' held-out curves turn and rise |
 | μP / transfer instead of search | `yang2022mutransfer` — **Table 1: regularisation HPs are NOT μTransferable**, so what the pilot settles about wd/dropout cannot be carried to main | `lingle2024mutransfer`, `everett2024exponents` |
 
 ## Findings and recommendation rows this phase discharges

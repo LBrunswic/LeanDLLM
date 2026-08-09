@@ -52,7 +52,21 @@ in the whitepaper. Six remain logged-only, and **two of them bear directly on ho
 **How to settle:** neither is a search. Both are readings of measurements the project now owns, and
 they belong in `references/train/notes/learning-curves.md`.
 
-## R-3. Hyperparameter *search methodology* is absent from all 256 notes — **being filled as Tier G.7**
+## R-3. Hyperparameter *search methodology* is absent from all 256 notes — **ANSWERED 2026-08-09**
+
+> **ANSWERED — Tier G.7 landed, 13 entries.** `bergstra2012randomsearch` (grid vs random, and the
+> low-effective-dimensionality mechanism), `li2018hyperband` / `jamieson2016successivehalving` /
+> `li2020asha` (multi-fidelity, actionable here only since `heldout.py` gave the project a cheap
+> early signal on 2026-08-08), `falkner2018bohb`, `snoek2012practicalbo`, `turner2021bbo` (the
+> counter-evidence row), `jaderberg2017pbt`, `swersky2014freezethaw`, `dodge2019showyourwork` and
+> `bouthillier2021accounting` (both of which bind R4's one-seed-per-arm reporting directly),
+> `smith2017lrrange` (the one search runnable in minutes) and `akiba2019optuna`. Every arXiv id was
+> fetch-verified against its real title before its bib entry was written, and all 12 archivable
+> notes pass `test_refs_quotes.py`. `plan/P10-tuning/grounding.md` now cites the lane.
+>
+> **The tier holds a contradiction on purpose and does not resolve it** — Bergstra says random beats
+> grid, `turner2021bbo`'s title says model-based beats random. Both are archived; P10 declares no
+> threshold, so nothing here can settle a bound.
 
 Grepped across `references/notes/*.md` for random search, Bayesian optimisation, Hyperband,
 successive halving, BOHB, Optuna, ASHA, population-based training, grid search, multi-fidelity, LR
@@ -64,14 +78,13 @@ What the library has instead is the two adjacent surfaces — *transfer instead 
 *tuning-protocol validity* (`choi2019comparisons` — "the ranking flips when only the search space
 changes"; `wen2025optimizers` Table 4).
 
-**Why it is open rather than merely missing.** `tools/sweep.py`'s `BATCHES` are one-axis-at-a-time
-coordinate sweeps, which is the design Bergstra & Bengio's random-search result (JMLR 13, 2012)
-exists to indict, and nothing in the library could have said so. **Being settled by Tier G.7**; this
-row closes when that tier lands and `plan/P14-tuning/grounding.md` cites it.
+**Why it was open rather than merely missing.** `tools/sweep.py`'s `BATCHES` are one-axis-at-a-time
+coordinate sweeps, which is the design `bergstra2012randomsearch` exists to indict, and nothing in
+the library could have said so.
 
-*(The paper is named in prose rather than as a bib key on purpose: the key does not exist yet, and
-`test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist` refuses a forward
-reference — which is the guard working, not an obstacle. It becomes a key when G.7 lands.)*
+*(When this row was written that paper had to be named in prose, because
+`test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist` refuses a forward reference
+to a key that does not exist — the guard working, not an obstacle. It is a real key now.)*
 
 ## R-4. `p_tac = 0.5` has no support anywhere, and the only granularity measurement runs the other way
 
@@ -93,7 +106,7 @@ where this corpus has never checked:
 |---|---|---|
 | peak LR 3e-4 (spec 6e-4) | the level is **2–10× low**; `wen2025optimizers` names "AdamW w/ lr 6e-4" — SCMD's exact spec LR — as its *under-tuned baseline* | `li2025steplaw`, `wen2025optimizers` |
 | cosine → 3e-5 | the dominated "10×" rung of Linear-D2Z > Cosine-D2Z > WSD > cosine-10× > InvSqrt > Constant, margin *growing* as batch size falls | `bergsma2025d2z` |
-| no dropout | dropout is −0.9 with plentiful data and **+1.2 under repetition**, optimum 0.2–0.3, measured on a T5 encoder-decoder under MLM at 2⁸ epochs — SCMD's regime almost exactly | `xue2023repeat` |
+| dropout 0.0 (spec: 0.1 decoder) | dropout is −0.9 with plentiful data and **+1.2 under repetition**, optimum 0.2–0.3, measured on a T5 encoder-decoder under MLM at 2⁸ epochs — SCMD's regime almost exactly. **The knob now exists** (2026-08-09, default 0.0, bitwise-inert); it has still never been run at another value, and `MATCHED_FIELDS` forbids varying it per arm | `xue2023repeat`, `xu2026dataconstrained` |
 
 **These are not the same kind of open as R-3.** The literature is present and clear; what is missing
 is any measurement on this corpus, and until 2026-08-08 there was no tier to take one on. **How to
@@ -113,7 +126,13 @@ the count should stay small and deliberate, and because each addition is a decis
 oversight. **The rule:** a `NO_PDF` addition states its reason in the tier preamble that introduces
 it.
 
-## R-7. `MIN_KEYS` lags the library by 8, and nothing says whether that is slack or drift
+## R-7. `MIN_KEYS` lags the library by 8 — **ANSWERED 2026-08-09**
+
+> **ANSWERED — it was drift, and it is closed.** `MIN_KEYS` went 248 → **269**, the true bib count,
+> in the Tier G.7 commit. The bump is deliberately larger than the tier (13) because it also absorbs
+> the 8-key slack: 8 keys could have been deleted with nothing going red, which is not what an
+> anti-vacuity guard is for. The comment above the constant now records both halves separately, as
+> this row asked.
 
 `test_refs_library.py` floors the key count at **248** against a library of **256**. The floor is an
 anti-vacuity guard, so lagging is safe in the direction that matters — but 8 keys of slack means 8

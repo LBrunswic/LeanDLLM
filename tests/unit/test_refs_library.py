@@ -49,9 +49,12 @@ REFS = REPO / "references"
 #: HTTP 403 — its note names the Wayback Machine command that recovers the same PDF. Both were
 #: quote-checked against those copies; neither is reachable at `pdf/<eprint>.pdf`, and neither is
 #: covered by `test_refs_quotes.py`, which is the standing cost of a NO_PDF row.
+#: Tier G.7 (2026-08-09): `bergstra2012randomsearch` is JMLR-only — searched, zero arXiv hits on the
+#: exact title — and the tier's own preamble argues why the founding paper of the field is worth the
+#: seventh NO_PDF row. Its quotes were read from the public JMLR PDF, not from memory.
 NO_PDF = frozenset({
     "robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt",
-    "huang2020tfixup", "wang2021posbert",
+    "huang2020tfixup", "wang2021posbert", "bergstra2012randomsearch",
 })
 
 #: Anti-vacuity floor. Every assertion below is a set comparison, and a regex that silently stops
@@ -62,8 +65,13 @@ NO_PDF = frozenset({
 #: and two lanes independently wrote up arXiv:2410.18514, so the merged tier is 80.
 #: 130 -> 194 when Tier G's second pass deepened the same four lanes by 64, and 194 -> 248 when its
 #: third pass added 54 more (16 architecture, 13 context, 13 diffusion, 12 pretraining).
+#: 248 -> 269 when Tier G.7 landed the hyperparameter-search methodology lane (13 entries,
+#: 2026-08-09). This bump is LARGER than the tier because the floor had drifted 8 keys behind a
+#: 256-key library — slack in the safe direction, but 8 keys could have been deleted with nothing
+#: going red, which is not what an anti-vacuity guard is for. `references/OPEN.md` R-7 recorded the
+#: lag; raising it to the true count closes that row.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 248
+MIN_KEYS = 269
 
 #: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
 #: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until

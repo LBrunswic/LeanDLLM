@@ -5,9 +5,11 @@ paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 20
 2026-08-03 across three passes — and every number the whitepaper reuses was checked against the
 archived PDF (not against an abstract or a search snippet).
 
-**206 of the 256 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
-(81, then 64, then 54), and **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those
-three passes did not cover. Tiers A–F are the 50 that preceded them.
+**219 of the 269 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+(81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
+passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
+METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
+them.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
 - **PDFs** — `pdf/<arxiv-id>.pdf`. **250 of 256.** The six with no archived PDF have no arXiv
@@ -432,6 +434,7 @@ rule, architecture proposals are the maintainer's.
 
 ---
 
+<<<<<<< HEAD
 ## Tier H — the P12 RL/GFN sampler-policy surface (2026-08-11)
 
 **Added 2026-08-11 (4 entries) — the maintainer's four citations from the executive decision that
@@ -451,6 +454,54 @@ diffusion; nothing here is a number for a 47M encoder-decoder prover.
 | `zhou2026attnsampler` | Attention-Based Sampler for Diffusion Language Models | arXiv preprint · 2604.08564 | P12 — unmasking-order selection is **NP-hard** under log-likelihood maximisation, so every sampler is a heuristic; the tractable surrogate is optimised by descending attention-column sums (Attn-Sampler, training-free) — the zero-parameter control arm a trained policy must beat | [pdf](pdf/2604.08564.pdf) |
 | `ye2025dream` | Dream 7B: Diffusion Large Language Models | arXiv preprint · 2508.15487 | P12 — **sampler-aware training** at 7B: context-adaptive token-level noise rescheduling credited as load-bearing, plus arbitrary-order generation as a measured strength. Its other credited technique (AR init) is unavailable to a from-scratch design and adjacent to R11. First author = `ye2025beyond`'s; distinct paper, do not conflate | [pdf](pdf/2508.15487.pdf) |
 | `cui2026diffusionprobe` | Diffusion Probe: Generated Image Result Prediction Using CNN Probes | arXiv preprint (**cs.CV**) · 2602.23783 | P12 — cross-domain precedent for the baseline policy's shape: a lightweight CNN probe on early diffusion state predicts final quality and steers sampling off low-potential paths before they are paid for. Vision-domain; mechanism only, never a number | [pdf](pdf/2602.23783.pdf) |
+=======
+### Tier G.7 — Hyperparameter search METHODOLOGY: how to spend a fixed budget deciding among arms
+
+**Added 2026-08-09 (13 entries), because the library had nothing at all.** Grepped across all 256
+prior notes for random search, Bayesian optimisation, Hyperband, successive halving, BOHB, Optuna,
+ASHA, population-based training, grid search, multi-fidelity, LR range test and tuning budget:
+**zero hits**. What existed instead were the two adjacent surfaces — *transfer instead of search*
+(`yang2022mutransfer`, `li2025steplaw`, `everett2024exponents`, `hu2024minicpm`) and
+*tuning-protocol validity* (`choi2019comparisons`, `wen2025optimizers`).
+
+**Why a separate tier rather than more of G.4.** G.4 is the CONTENT axis — which optimiser, which
+schedule, which decay. G.7 is the PROTOCOL axis — how to allocate a fixed GPU budget across arms and
+how to report the result. `tools/sweep.py`'s own docstring states the consequence of having had
+neither: *"'which architecture' has been answered from the literature (Tier G, 206 entries) and never
+from this corpus."* This tier is what `plan/P10-tuning/` is grounded in.
+
+**The tier deliberately holds a contradiction and does not resolve it.**
+`bergstra2012randomsearch` is the founding argument for random over grid; `turner2021bbo` is a
+competition analysis whose title asserts the opposite about random vs model-based. Both are here,
+and `plan/P10-tuning/gates.md` declares no threshold, so nothing in this tier can settle a bound.
+
+**One `NO_PDF`, and the cost is stated rather than absorbed.** `bergstra2012randomsearch` is
+JMLR-only — searched 2026-08-09, zero arXiv hits on the exact title — so it lands outside
+`test_refs_quotes.py`'s reach, taking the count 6 → 7. Its quotes were read from the public JMLR PDF
+on 2026-08-09 rather than from memory, and `references/OPEN.md` **R-6** carries the standing cost.
+The judgement: a tier on search methodology that omitted the paper which founded the field would be
+a conspicuous hole, and the contradiction above needs both sides.
+
+**Read `references/OPEN.md` R-9 before quoting a formula from any of these.** Several are
+maths-heavy, and `pdftotext` cannot read the maths in 44 of this repo's 250 archived PDFs. Every
+quote below is PROSE, which is what `test_refs_quotes.py` can actually certify.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `bergstra2012randomsearch` | Random Search for Hyper-Parameter Optimization | JMLR 13 (2012) · **NO_PDF** | **The indictment of `tools/sweep.py`'s shape.** Every batch this project defines is a *coordinate* sweep — one axis varied, the rest pinned. Random search dominates grid exactly when few axes matter and you do not know which, because functions of interest have a **low effective dimensionality**. Contested head-on by `turner2021bbo`; the two disagree about *random vs model-based*, not about grids | *no pdf* |
+| `li2018hyperband` | Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization | JMLR 18 · ICLR 2017 · 1603.06560 | How to spend a fixed budget across arms when a **cheap early signal** exists — which SCMD acquired only on 2026-08-08, when `scmd/eval/heldout.py` made a partially-trained checkpoint scoreable. Before that no multi-fidelity method was implementable here at all | [pdf](pdf/1603.06560.pdf) |
+| `jamieson2016successivehalving` | Non-stochastic Best Arm Identification and Hyperparameter Optimization | AISTATS 2016 · 1502.07943 | The halving primitive under Hyperband, and the `n`-vs-`B/n` trade Hyperband hedges over. **Non-stochastic** is the right framing here: a loss curve is a converging sequence, not i.i.d. noise around a mean | [pdf](pdf/1502.07943.pdf) |
+| `li2020asha` | A System for Massively Parallel Hyperparameter Tuning | MLSys 2020 · 1810.05934 | Asynchronous halving — held for **what the single-GPU sequential case LOSES**. `plan/P10-tuning/` runs one laptop GPU with arms in sequence, where ASHA degrades to successive halving and its entire contribution is unavailable | [pdf](pdf/1810.05934.pdf) |
+| `falkner2018bohb` | BOHB: Robust and Efficient Hyperparameter Optimization at Scale | ICML 2018 · 1807.01774 | The budget threshold at which model-based search starts to pay. Its framing of the practitioner budget — *"not much larger than that of fully training a handful of models"* — is SCMD's situation exactly, and it records that Hyperband stops beating random search at LARGE budgets | [pdf](pdf/1807.01774.pdf) |
+| `snoek2012practicalbo` | Practical Bayesian Optimization of Machine Learning Algorithms | NeurIPS 2012 · 1206.2944 | The GP-BO baseline, and the cost model when one evaluation is hours. Its *"black art"* framing is this project's own situation stated by someone else — 14 of `A-provenance`'s 42 rows are inherited rather than searched. Predates multi-fidelity: assumes every evaluation runs to completion | [pdf](pdf/1206.2944.pdf) |
+| `turner2021bbo` | Bayesian Optimization is Superior to Random Search for ML Hyperparameter Tuning: Analysis of the Black-Box Optimization Challenge 2020 | NeurIPS 2020 Competition Track · 2104.10201 | **The counter-evidence row** — belongs in the coverage matrix's *bounds or complicates it* column against `bergstra2012randomsearch`. The transferable finding is smaller and sharper than the title: **the warping (log vs linear scale) does much of the work**, and SCMD's `lr` batch is four raw values rather than a log-uniform range — a search-space decision nobody recorded | [pdf](pdf/2104.10201.pdf) |
+| `jaderberg2017pbt` | Population Based Training of Neural Networks | DeepMind tech report · 1711.09846 | Schedule-as-search. Binds because SCMD's cosine is a **decided object**: `bergsma2025d2z` ranks its rung dominated and `A-provenance` grades the schedule row CONTRADICTED. Not affordable here — PBT trains a population concurrently and SCMD has one GPU | [pdf](pdf/1711.09846.pdf) |
+| `swersky2014freezethaw` | Freeze-Thaw Bayesian Optimization | arXiv preprint · 1406.3896 | Learning-curve extrapolation — what to do with the 32 checkpoints per arm already on disk. **Weakest transfer in the tier and flagged as such**: its GP prior assumes exponentially-decaying curves, and SCMD's held-out curves are non-monotone on both arms | [pdf](pdf/1406.3896.pdf) |
+| `dodge2019showyourwork` | Show Your Work: Improved Reporting of Experimental Results | EMNLP-IJCNLP 2019 · 1909.03004 | **Directly binds R4.** Expected validation performance as a function of BUDGET is the honest way to report a one-seed-per-arm comparison, which is exactly what S17 is. Asks for more reporting, not more compute — the cost is a column in an artifact | [pdf](pdf/1909.03004.pdf) |
+| `bouthillier2021accounting` | Accounting for Variance in Machine Learning Benchmarks | MLSys 2021 · 2103.03098 | How many seeds, and which variance sources — the evidence behind `plan/P10-tuning/objective.md` clause 2. Its counter-intuitive result is the useful one: **adding more sources of variation approaches the ideal estimator at a 51× compute reduction**, so the noise floor should not be bought with seeds alone | [pdf](pdf/2103.03098.pdf) |
+| `smith2017lrrange` | Cyclical Learning Rates for Training Neural Networks | WACV 2017 · 1506.01186 | **The one search SCMD could run tonight** — the LR range test is minutes and one arm, and it bears on the discrepancy the matrix already records (`li2025steplaw` puts the pilot optimum 2–10× above the shipped 3e-4). Held for the RANGE TEST, never for the cyclical schedule, which `bergsma2025d2z` does not rank | [pdf](pdf/1506.01186.pdf) |
+| `akiba2019optuna` | Optuna: A Next-generation Hyperparameter Optimization Framework | KDD 2019 · 1907.10902 | Not for adoption — for the **pruning-API semantics**. `tools/sweep.py` would need a report-and-maybe-stop interface to run any multi-fidelity method, and this is the reference design for it | [pdf](pdf/1907.10902.pdf) |
+>>>>>>> 8d94924 (S17(runs): Tier G.7 — the library had ZERO notes on how to spend a tuning budget, and now has 13)
 
 ---
 

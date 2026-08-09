@@ -855,7 +855,6 @@
   url          = {https://arxiv.org/abs/2501.00656}
 }
 
-
 % ── third pass (2026-08-03): depth vs width at fixed parameters, head/layer/embedding sharing, warmup removal, vocabulary and pointer heads ──
 
 @inproceedings{michel2019heads,
@@ -1359,7 +1358,6 @@
   url          = {https://arxiv.org/abs/2502.01951}
 }
 
-
 % ── third pass (2026-08-03): position embeddings in bidirectional encoders, attention sinks and registers, set encoders, un-padding ──
 
 @inproceedings{wang2021posbert,
@@ -1790,7 +1788,6 @@
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2606.21802}
 }
-
 
 % ── third pass (2026-08-03): self-conditioning, remasking and planned decoding, discrete-diffusion code generation, induction ──
 
@@ -2256,7 +2253,6 @@
   url          = {https://arxiv.org/abs/1910.05446}
 }
 
-
 % ── third pass (2026-08-03): schedules without a step count, post-hoc EMA, gradient clipping and scaling exponents, dropout under repetition ──
 
 @article{naveriani2026asrdlm,
@@ -2540,7 +2536,6 @@
   url          = {https://arxiv.org/abs/2606.06888}
 }
 
-
 % ===========================================================================
 % Tier G.6 — Architecture evolution: residual-stream topology and the
 % small-model recipe two years on. Added 2026-08-07 (8 entries).
@@ -2667,4 +2662,131 @@
   eprint       = {2602.23783},
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2602.23783}
+
+@inproceedings{bergstra2012randomsearch,
+  title        = {Random Search for Hyper-Parameter Optimization},
+  author       = {James Bergstra and Yoshua Bengio},
+  booktitle    = {JMLR 13 (2012) 281--305},
+  year         = {2012},
+  url          = {https://jmlr.org/papers/v13/bergstra12a.html}
+}
+
+@inproceedings{li2018hyperband,
+  title        = {Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization},
+  author       = {Lisha Li and Kevin Jamieson and Giulia DeSalvo and Afshin Rostamizadeh and Ameet Talwalkar},
+  booktitle    = {JMLR 18 (2018) · ICLR 2017},
+  year         = {2018},
+  eprint       = {1603.06560},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1603.06560}
+}
+
+@inproceedings{jamieson2016successivehalving,
+  title        = {Non-stochastic Best Arm Identification and Hyperparameter Optimization},
+  author       = {Kevin Jamieson and Ameet Talwalkar},
+  booktitle    = {AISTATS 2016},
+  year         = {2016},
+  eprint       = {1502.07943},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1502.07943}
+}
+
+@inproceedings{li2020asha,
+  title        = {A System for Massively Parallel Hyperparameter Tuning},
+  author       = {Liam Li and Kevin Jamieson and Afshin Rostamizadeh and Ekaterina Gonina and Moritz Hardt and Benjamin Recht and Ameet Talwalkar},
+  booktitle    = {MLSys 2020},
+  year         = {2020},
+  eprint       = {1810.05934},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1810.05934}
+}
+
+@inproceedings{falkner2018bohb,
+  title        = {BOHB: Robust and Efficient Hyperparameter Optimization at Scale},
+  author       = {Stefan Falkner and Aaron Klein and Frank Hutter},
+  booktitle    = {ICML 2018},
+  year         = {2018},
+  eprint       = {1807.01774},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1807.01774}
+}
+
+@inproceedings{snoek2012practicalbo,
+  title        = {Practical Bayesian Optimization of Machine Learning Algorithms},
+  author       = {Jasper Snoek and Hugo Larochelle and Ryan P. Adams},
+  booktitle    = {NeurIPS 2012},
+  year         = {2012},
+  eprint       = {1206.2944},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1206.2944}
+}
+
+@inproceedings{turner2021bbo,
+  title        = {Bayesian Optimization is Superior to Random Search for Machine Learning Hyperparameter Tuning: Analysis of the Black-Box Optimization Challenge 2020},
+  author       = {Ryan Turner and David Eriksson and Michael McCourt and Juha Kiili and Eero Laaksonen and Zhen Xu and Isabelle Guyon},
+  booktitle    = {NeurIPS 2020 Competition Track (PMLR 133)},
+  year         = {2021},
+  eprint       = {2104.10201},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2104.10201}
+}
+
+@inproceedings{jaderberg2017pbt,
+  title        = {Population Based Training of Neural Networks},
+  author       = {Max Jaderberg and Valentin Dalibard and Simon Osindero and Wojciech M. Czarnecki and Jeff Donahue and Ali Razavi and Oriol Vinyals and Tim Green and Iain Dunning and Karen Simonyan and Chrisantha Fernando and Koray Kavukcuoglu},
+  booktitle    = {DeepMind technical report},
+  year         = {2017},
+  eprint       = {1711.09846},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1711.09846}
+}
+
+@inproceedings{swersky2014freezethaw,
+  title        = {Freeze-Thaw Bayesian Optimization},
+  author       = {Kevin Swersky and Jasper Snoek and Ryan Prescott Adams},
+  booktitle    = {arXiv preprint},
+  year         = {2014},
+  eprint       = {1406.3896},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1406.3896}
+}
+
+@inproceedings{dodge2019showyourwork,
+  title        = {Show Your Work: Improved Reporting of Experimental Results},
+  author       = {Jesse Dodge and Suchin Gururangan and Dallas Card and Roy Schwartz and Noah A. Smith},
+  booktitle    = {EMNLP-IJCNLP 2019},
+  year         = {2019},
+  eprint       = {1909.03004},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1909.03004}
+}
+
+@inproceedings{bouthillier2021accounting,
+  title        = {Accounting for Variance in Machine Learning Benchmarks},
+  author       = {Xavier Bouthillier and Pierre Delaunay and Mirko Bronzi and Assya Trofimov and Brennan Nichyporuk and Justin Szeto and Naz Sepah and Edward Raff and Kanika Madan and Vikram Voleti and Samira Ebrahimi Kahou and Vincent Michalski and Dmitriy Serdyuk and Tal Arbel and Chris Pal and Gael Varoquaux and Pascal Vincent},
+  booktitle    = {MLSys 2021},
+  year         = {2021},
+  eprint       = {2103.03098},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2103.03098}
+}
+
+@inproceedings{smith2017lrrange,
+  title        = {Cyclical Learning Rates for Training Neural Networks},
+  author       = {Leslie N. Smith},
+  booktitle    = {WACV 2017},
+  year         = {2017},
+  eprint       = {1506.01186},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1506.01186}
+}
+
+@inproceedings{akiba2019optuna,
+  title        = {Optuna: A Next-generation Hyperparameter Optimization Framework},
+  author       = {Takuya Akiba and Shotaro Sano and Toshihiko Yanase and Takeru Ohta and Masanori Koyama},
+  booktitle    = {KDD 2019},
+  year         = {2019},
+  eprint       = {1907.10902},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1907.10902}
 }
