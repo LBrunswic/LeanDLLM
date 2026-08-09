@@ -99,8 +99,34 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Twelfth edition, 2026-08-09 21:10
-UTC**, at `b38bf58` — the first to audit the S17 campaign: the matched-AR arm, the pass@1 audit, the
+**`WORK_REVIEW.md` audits the built work against that plan.** **Thirteenth edition, 2026-08-09
+21:45 UTC**, at `ff4008b` — a trust pass over the twelfth edition (found complete but **unpublished**
+in the working tree and committed byte-identical at `0daa5c9` before anything else) plus the five
+commits after its audit point. Standing: **87 findings · 67 closed · 20 open · 0 in flight**, and
+**the BLOCKER stands**: WR-79 reproduces with live corroboration — node1's three `r4_pass1_*`
+comparison rows still read `verdict='undecided'` a full day after both arms' terminal checkpoints,
+and none of the five commits implements any `gate.*` row (`aa8c0b1`'s queue feeds
+`pass1_r10_reachability_report_only`, not the six). All fifteen open findings re-verified; every one
+reproduces; WR-48 narrowed to the node1 record refresh alone. **Five new findings.** **WR-83**
+(MAJOR): `CLAUDE.md`'s own **DIAGNOSE FIRST** list (Memtest86+, DRAM to 5200/4800, PSU check) was
+executed **nowhere** and no decision to skip it is recorded — no reboot since 2026-08-07 10:49 UTC,
+DRAM still at 5600 MT/s, no check record — while the AR arm's 34.6 h and two further days of GPU
+campaigns ran on the undiagnosed box, and the 3.96-day main run is next. **WR-84** (MINOR):
+`2249df9` corrected "three" stale AR-arm claims and there were five — `00-roadmap.tex:81` and
+`08-gaps.tex:55` still say it is running, in the shipped PDF — and the held-out-best p = 0.0002,
+the statistic most decisive against SCMD, appears nowhere in the LaTeX. **WR-85** (MINOR): one
+`\meas{}` figure fails re-derivation (AR held-out epoch 1, 0.321241 vs the fixture's 0.321236013,
+inherited from `doc/heldout-curves.md:44` since `836b1f0`) — the sole mismatch among every figure
+the audit recomputed. **WR-86** (MINOR): committed `HANDOFF.md` lists `references/train/` in its
+four-KB table — a directory that exists only on the unmerged `kb/training-review` branch. **WR-87**
+(MINOR): this file's own Known-gaps section contradicts the ledgers on three ids (GAP-M4-001
+`closed-at-S15`, GAP-M3-001 `closed-at-S9`, GAP-F2-001 `closed-at-S6` — the ledger wins). **What
+came through clean**: all five commit trailers match `reports/_raw/` sessions, every McNemar,
+strata, held-out and wall-clock figure in the techreport correction re-derives from fixture and
+store, the two-commit stamp design is sound, and zero thresholds moved. **The twelfth edition's
+paragraph follows, kept because its reasoning still reads.** **Twelfth edition, 2026-08-09 21:10
+UTC** (a local-time stamp — see `0daa5c9`), at `b38bf58` — the first to audit the S17 campaign: the
+matched-AR arm, the pass@1 audit, the
 held-out curves and the sampler screen. Standing: **82 findings · 67 closed · 15 open · 0 in
 flight**, and **one is filed BLOCKER, the first since WR-03**. **WR-79**: `[S17]`'s six
 `required_measurements` — `gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`,

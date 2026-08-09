@@ -1,5 +1,96 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `ff4008b` — the **five commits since the twelfth edition's audit point** (`5db58dc`
+the pass@1 payload provenance, `2fa4101` the GAP-M7-009 ledger entry, `aa8c0b1` the goldpath queue,
+`2249df9` the techreport's AR-arm correction, `ff4008b` its stamp), plus a full trust pass over the
+twelfth edition itself, which was found **complete but unpublished** in the working tree ·
+**thirteenth edition, audited 2026-08-09 21:45 UTC**
+
+**Standing: 87 findings · 20 open · 0 in flight · 67 closed.** **The BLOCKER stands.**
+[WR-79](#wr-79) reproduces with live corroboration this edition adds: node1's three `r4_pass1_*`
+comparison rows still read `verdict='undecided'`, `decided_at=NULL`, `evidence_json='{}'` — a full
+day after both arms' terminal checkpoints exist — and none of the five new commits implements any of
+the six `gate.*` rows. `5db58dc`'s diff has zero `gate.` occurrences; `aa8c0b1`'s queue feeds
+`[S17.thresholds].pass1_r10_reachability_report_only`, a report-only row, **not** the six (its own
+header's first "cannot do" line says so: *"It measures P(gold), and R4 gates on P(verified)"*); and
+the one S17-shaped guard found since, `tests/unit/test_pm_registers.py:176-177`, asserts
+count-and-prefix — the same class as the dotted-string check WR-79 already names.
+
+> **Publication note.** The twelfth edition was authored by a separate audit session at `b38bf58`
+> and never committed; three of the five commits (`aa8c0b1`, nine seconds after its last write,
+> then `2249df9` and `ff4008b`) landed after it could see them. This pass committed it
+> **byte-identical** first (`0daa5c9`), so each edition's text has its own sha, then applied its
+> own changes. One defect in its header is recorded in `0daa5c9`'s message rather than edited: its
+> stamp reads "21:10 UTC" while its last write was 21:06 local = **20:06 UTC** — the stamp records
+> local time as UTC. `tools/scoreboard.py verify` re-run at this publish: **every row `ok`**, the
+> same three long-standing stale-gate warnings, no new one. `git diff b38bf58..ff4008b --
+> config/gates.toml` is **empty** — zero threshold movement continues. node1's card is running the
+> p256 sampler campaign (slice 3/4 at 192 draws, supervisor PID 3949570 holding `gpu0.lease`); the
+> n=64 process the twelfth edition saw live was queue job p256-a and finished OK at 20:06:59Z.
+
+**All fifteen open findings were re-verified this edition, Verify blocks executed verbatim, and
+every one reproduces.** Ten unchanged: [WR-51](#wr-51), [WR-60](#wr-60), [WR-62](#wr-62),
+[WR-64](#wr-64), [WR-65](#wr-65), [WR-66](#wr-66), [WR-70](#wr-70), [WR-71](#wr-71) (now
+sharper: both completed R4 arms sit at step 263,800 and the store still reads them
+`status='running'`, `finished_at=NULL`, `is_gate=0`), [WR-75](#wr-75), [WR-76](#wr-76). One
+narrowed: [WR-48](#wr-48) — its second Close-by conjunct was satisfied at `0110451` and its
+generator fix landed at `94cf373` with a summing test, so only the node1 record refresh remains;
+its stale label-slip paragraph is corrected in place this edition. The twelfth edition's four
+([WR-79](#wr-79)–[WR-82](#wr-82)) all reproduce, with one expected perturbation: WR-80's first
+grep is no longer silent, but both hits are the audit's own pointer paragraphs describing the
+finding (`CLAUDE.md:141`, `plan/plan.md:342` as this publishes), not the project recording the
+result — the distinction verified by reading each diff hunk.
+
+**What the five commits did well, verified rather than assumed.** `2249df9`'s techreport correction
+was checked figure-by-figure against `tests/fixtures/r4_pilot_arm_comparison.json`,
+`tests/fixtures/heldout_curves.json` and node1's store: every McNemar (b=6/c=17 → p re-derived
+0.034690), every strata, parse, splice, sensitivity, host-reproducibility, held-out-slope and
+wall-clock figure reproduces (AR 34.6044 h to the digit; epoch-mean losses 0.490566→0.109827 and
+0.361514→0.001332 exact; pair 68.36 h = 2.848 days) — with two exceptions filed as
+[WR-84](#wr-84)/[WR-85](#wr-85). `ff4008b`'s two-commit stamp design is sound (a commit cannot
+carry its own hash, so the stamp commit's parent is the corrections commit and says so), the PDF
+was rebuilt in the stamp commit's minute with page 1 reading `2249df9`, and the Dropbox copy is
+byte-identical. `2fa4101`'s *"splice was not recoverable mass"* is **fixture-backed and
+test-enforced**, not prose (`tests/fixtures/scmd_passk64.json`, 51,200 Lean-verified candidates;
+`test_passk64.py::test_repairing_the_splice_does_not_raise_pass_at_1` green). All five commit
+trailers conform to `.githooks/commit-msg` and **every numeric `Tests:` claim matches a
+`reports/_raw/` session** — matched at the parent sha with `git_dirty: True`, the store's actual
+mechanism for pre-commit runs — including `5db58dc`'s eight new tests, which first ran 4-failed and
+caught a real defect before landing green.
+
+**Five new findings.** [WR-83](#wr-83) (**MAJOR**): `CLAUDE.md`'s **DIAGNOSE FIRST** list —
+overnight Memtest86+, DRAM to 5200/4800, the 12VHPWR/PSU check, written after the second
+memory-detection failure in five days — was executed **nowhere**: node1 has not rebooted since
+2026-08-07 10:49 UTC (Memtest86+ needs its own boot; no memtest image exists in `/boot`), DRAM
+still reads Configured 5600 MT/s @ 1.1 V, and no execution or decision record exists anywhere the
+absence protocol reaches — while the matched-AR arm's 34.6 h and two further days of GPU campaigns
+ran on the undiagnosed box, and the 3.96-day main run is next. [WR-84](#wr-84) (MINOR): `2249df9`
+said the report claimed "three times" that the arm had not finished; there were at least five, and
+two survive into the committed sections, the rebuilt PDF and the Dropbox copy
+(`00-roadmap.tex:81` *"is running now"*, `08-gaps.tex:55` *"at epoch 96 of 100"*) — and the
+held-out-best **p = 0.0002**, the statistic most decisive against SCMD, appears nowhere in the
+LaTeX. [WR-85](#wr-85) (MINOR): one `\meas{}` figure fails re-derivation — AR held-out epoch 1
+reads 0.321241 against the fixture's 0.321236013, inherited from `doc/heldout-curves.md:44`, which
+has disagreed with the fixture it landed beside since `836b1f0`; the sole mismatch among every
+figure this audit recomputed. [WR-86](#wr-86) (MINOR): committed `HANDOFF.md` lists
+`references/train/` in its four-KB table with *"read `INDEX.md` first"* — a directory that exists
+only on the unmerged `kb/training-review` branch (8 commits, 71 files, +4,160), so the second
+maintainer's briefing points at content their clone does not have. [WR-87](#wr-87) (MINOR):
+`CLAUDE.md`'s Known-gaps section contradicts the ledgers on three ids — GAP-M4-001 *"Open, not
+closed"* against `closed-at-S15` in `S5.json`+`S8.json`, GAP-M3-001 among *"Five gaps remain"*
+against `closed-at-S9`, GAP-F2-001 *"S6 re-measures it"* against `closed-at-S6` — the
+authority table's own rule (`reports/gaps/*.json` wins) applied to the briefing every session
+loads first.
+
+**Reviewed against:** `plan/plan.md`, `plan/P8-gate/`, `config/gates.toml`, `reports/gaps/*.json`,
+the committed reports and `reports/_raw/` session records, `tests/fixtures/`, `doc/techreport/`,
+and node1's live metric store, process table, GPU, kernel journal and DMI tables (all read-only).
+**Reviewer:** a separate audit thread, via the `stage-audit` skill, orchestrating seven
+verification agents. **No tests were re-run.** Every `Verify` command in the five new findings was
+executed verbatim by the publishing thread during this pass.
+
+> **The twelfth edition's header follows, kept as history. `reports/SCOREBOARD.md` settles status.**
+
 **Review of:** `b38bf58` — the **71 commits since the eleventh edition**, all of them S17: the
 matched-AR arm finishing and both arms being scored, the **pass@1 audit** and its ambient floor, the
 **held-out loss** the project had never had, the **checkpoint-retention** loss, the **cross-host
@@ -432,7 +523,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-45](#wr-45) | MAJOR | S8b | `make report-S8b` cannot emit a RED report — the measurement passes are inside the report recipe and abort it | **CLOSED** (`23c2f70` — `s8b-measure` split out, `report-S14` unchained, `test_makefile_report_recipes.py` makes the rule structural) |
 | [WR-46](#wr-46) | MAJOR | S8b | a second gated row fails (`assemble.tier_mix_maxdev` 0.0562 against 0.0041) and no ledger, plan document or brief records it | **CLOSED** (`23c2f70`/`a96f2e5` — GAP-M2-012 opened with `sibling_supply.py` behind it; a failing row with no OPEN ledger entry is now a red test) |
 | [WR-47](#wr-47) | MAJOR | S8b | corpus_v2's `[m]` figures are stated in `CLAUDE.md` and `plan/plan.md` while `SCOREBOARD.md` has no S8b row and no report exists | **CLOSED** (`0c8fec6`/`cadb1d6` — `reports/S8b-M2-dataset.{json,md}` committed from node1, `SCOREBOARD.md` row RED, `verify` ok `ce7e67f7e3bb1cb2`) |
-| [WR-48](#wr-48) | MINOR | S8b | `shard.n_examples`'s drop breakdown sums to 2,998 against its own stated 4,093 — the missing 1,095 is this stage's own new filter | **OPEN** (re-derived at the eighth edition; now a defect in the *committed* report, not only in the artifact) |
+| [WR-48](#wr-48) | MINOR | S8b | `shard.n_examples`'s drop breakdown sums to 2,998 against its own stated 4,093 — the missing 1,095 is this stage's own new filter | **OPEN** (narrowed at the thirteenth edition: the generator fix + summing test landed at `94cf373` and the CLAUDE.md label slip closed at `0110451`; only the node1 record refresh — the next `make shards`/S8b re-emit — remains) |
 | [WR-49](#wr-49) | MINOR | docs | `whitepaper.md` §5.2 still states `Lp = 64` / 4,224 tokens/example as current after S8b resolved 80 / 5,248 | **CLOSED** (`e6be251` — §5.2 carries the S8b row, the 8,320-token geometry relocated to the verifier-facing surface; the §5.4 half is now [WR-53](#wr-53)) |
 | [WR-50](#wr-50) | MINOR | process | `test_plan_tree.py` checks the tree's structure, not the numbers its documents restate — and the index row already disagrees with its own phase document | **CLOSED** (2026-08-04) — `94cf373` closed the stage-state half; the `[m]`-figure half is now `test_an_m_figure_the_plan_restates_matches_the_committed_report_it_cites`, which **fired unperturbed on its first run**, naming `plan/plan.md:323` restating `eval.gold_oracle_pass1 = 0.985` against a committed 1.0 |
 | [WR-51](#wr-51) | MAJOR | design | `[S17]` holds weight decay equal across the R4 arms, and that one choice is measured elsewhere to invert the AR-vs-diffusion verdict | **OPEN** — narrowed twice: the power half is now pre-registered in `[S17.thresholds]` (`0110451`); the per-arm regularisation and `n_seeds_min` are not |
@@ -467,6 +558,11 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-80](#wr-80) | MAJOR | S17 | the three documents a reader is told to read first carry the SCMD arm's number and the ambient floor; none records that the AR arm finished and won by 7.375 pp — `HANDOFF.md` was written 15.6 h after that result | **OPEN** |
 | [WR-81](#wr-81) | MINOR | S17 | `eval_metric` still has 0 rows and `Runner.fit` still has no eval branch; the held-out curve lives outside the store, and the in-loop half is in no TO-PLAN item and no gap ledger although its stated blocker is gone | **OPEN** |
 | [WR-82](#wr-82) | MINOR | S17 | GAP-RUNS-011's headline rests on a minimum GAP-RUNS-012 says the data does not support; the two entries are in the same file and neither names the other | **OPEN** |
+| [WR-83](#wr-83) | MAJOR | runs | `CLAUDE.md`'s "DIAGNOSE FIRST" list (overnight Memtest86+, DRAM to 5200/4800, the 12VHPWR/PSU check) was executed nowhere and no decision to skip it is recorded — while the AR arm's 34.6 h and two further days of GPU campaigns ran on the undiagnosed box, with the 3.96-day main run next | **OPEN** |
+| [WR-84](#wr-84) | MINOR | S17 | `2249df9` said the techreport claimed "three times" that the AR arm had not finished; there were at least five, two survive into the committed sections and the shipped PDF — and the held-out-best p = 0.0002, the statistic most decisive against SCMD, appears nowhere in the LaTeX | **OPEN** |
+| [WR-85](#wr-85) | MINOR | S17 | one `\meas{}` figure fails re-derivation: AR held-out epoch 1 reads 0.321241 against the fixture's 0.321236013, inherited from `doc/heldout-curves.md:44`, which has disagreed with the fixture it landed beside since `836b1f0` | **OPEN** |
+| [WR-86](#wr-86) | MINOR | docs | committed `HANDOFF.md` lists `references/train/` in its four-KB table ("read `INDEX.md` first") — a directory that exists only on the unmerged `kb/training-review` branch, so the newcomer's briefing points at content their clone does not have | **OPEN** |
+| [WR-87](#wr-87) | MINOR | docs | `CLAUDE.md`'s Known-gaps section contradicts the ledgers on three ids — GAP-M4-001 "Open, not closed" vs `closed-at-S15`, GAP-M3-001 among "Five gaps remain" vs `closed-at-S9`, GAP-F2-001 "S6 re-measures it" vs `closed-at-S6` — against the authority table's own rule that the ledger wins | **OPEN** |
 
 ---
 
@@ -3581,6 +3677,16 @@ targets. 137 is corpus_v2's count over 196,929 parsed blocks. `gates.toml` §3 a
 `plan/P3-dataset/objective.md` both say 135 and both attribute it to S7c, correctly; only
 `CLAUDE.md` pairs S7c's name with the corpus's number. Two populations, one label — WR-31's class.
 
+> **Corrected at the thirteenth edition — the paragraph above is history.** The label slip it
+> describes was repaired at `0110451` (2026-08-04): committed `CLAUDE.md` now reads *"958
+> self-citing + **137** citing an own-module premise declared at or below the target (S7c measured
+> the second at **135** over its 134,184 eligible targets; two populations … — WR-48)"* — exactly
+> the disambiguation asked for. The generator fix and
+> `test_the_drop_breakdown_sums_to_the_total_it_states` landed at `94cf373` (2026-08-02), whose own
+> message records the caveat that keeps this finding open: *"the string is baked into node1's
+> `shards/measurements.json`, so the corrected itemisation reaches the record only when `make
+> shards` next runs."* The open remainder is the record refresh alone.
+
 Why it matters. The drop ledger is how §7.2's data-ceiling argument is audited: every block not
 emitted is a training example the corpus does not have, and GAP-M2-001's whole case was made by
 counting them. A breakdown that silently omits a quarter of its own total is the kind of row a later
@@ -6112,7 +6218,11 @@ git log --format='%h %ci %s' -- HANDOFF.md | tail -1
 git log --format='%h %ci %s' -- CLAUDE.md | head -1
 git log --format='%h %ci %s' -- plan/plan.md | head -1
 ```
-The first command is **silent**. The second returns
+The first command is **silent**. *(Drift note, thirteenth edition: once this edition's pointer
+paragraphs were committed, the first command returns two hits — both inside the audit's own
+WORK_REVIEW-pointer paragraphs describing this finding, `CLAUDE.md:141` and `plan/plan.md:342` as
+of publication. A pointer describing the finding is not the project recording the result; the
+finding stands.)* The second returns
 `tests/unit/test_r4_pilot_arm_comparison.py`, `tests/fixtures/scmd_sampler_screen.json`,
 `doc/r4-pilot-comparison.md`, `WORK_REVIEW.md` (this entry, from the twelfth edition onward),
 `plan/TO-PLAN.md`, `reports/gaps/S17.json`, `plan/queue/2026-08-09-node1-crosstab.toml` and
@@ -6249,9 +6359,274 @@ entry in the same file qualifies names it, in the shape `test_reports_gap_prose.
 
 ---
 
+### WR-83
+**`CLAUDE.md`'s DIAGNOSE FIRST list was executed nowhere, no decision to skip it is recorded, and the box has since carried 2.5 more days of GPU work with the main run next.** · MAJOR · runs · **OPEN**
+
+`CLAUDE.md`, the Next-action block, written after the 2026-08-07 crash (`Xid 79` at epoch 96 of the
+SCMD arm, followed by a failed warm reboot at Q-Code 52 — the *second* memory-detection failure in
+five days):
+
+> The pair needs 75.6 h from a machine that failed at 33 and cannot detect a memory error, so
+> **DIAGNOSE FIRST** — overnight Memtest86+, then DRAM down a notch to 5200/4800, then the
+> 12VHPWR/PSU cabling and the PSU.
+
+The same prescription stands in `references/gpu/notes/sustained.md` §5 (finding 24),
+`references/gpu/OPEN.md` G-11, `doc/node1-hardware-ops.md` and `plan/TO-PLAN.md` §5.
+
+Observed, each an observation rather than an inference. **(1) Memtest86+ cannot have run**: node1's
+current boot began 2026-08-07 10:49:00 UTC and is continuous (`journalctl --list-boots`), Memtest86+
+requires booting its own image, and no memtest image exists — `ls /boot/ | grep -i memtest` exits 1
+and `/boot/efi/EFI/` contains only `BOOT` and `ubuntu`. **(2) DRAM was not downclocked**: `dmidecode
+-t 17` reads `Configured Memory Speed: 5600 MT/s`, `Configured Voltage: 1.1 V` on both DIMMs — the
+JEDEC setting the crash happened under. **(3) No PSU/cabling check is recorded anywhere the absence
+protocol reaches**: the grep over `reports/ doc/ references/gpu/ plan/ CLAUDE.md` for execution
+vocabulary (*ran, passed, complete, clean, result, downclocked, replaced, swapped, reseated,
+checked*) returns only the prescriptions themselves, and `git log --all --grep="memtest" -i`
+returns only the commits that carry them. Meanwhile the matched-AR arm ran **34.60 h**
+(2026-08-07 12:37 → 2026-08-08 23:13) and the sampler campaigns have held the card since — the
+box's kernel journal shows **zero** Xid/NVRM/MCE/ECC events since 2026-08-08, which is the good
+outcome of a bet the record does not admit was placed.
+
+Why MAJOR rather than MINOR, stated by the tie-break. Not because the bet was wrong — it was won,
+and n = 1 survival was already this project's own framing for the crash itself. Because the
+divergence between a standing instruction and the behaviour is **recorded nowhere**: no commit
+message, queue header, TO-PLAN item or gap entry says "proceeding undiagnosed because X". The
+remedy changes the *work* of whoever plans P9: `CLAUDE.md` still tells that person the diagnosis
+stands between them and any long commitment, `HANDOFF.md` §5 does not mention it at all, and the
+main-150M run — **3.96 days**, longer than both pilot arms combined, on non-ECC memory whose
+failure mode is *silent* corruption — is the next thing the plan schedules on this box. The
+instruction's own logic (a marginal period corrupts without an event, so "no events since" is weak
+evidence) is why the clean journal above cannot close this finding.
+
+Noted in passing, for the record rather than as a limb of the finding: `sudo -n` succeeds
+passwordlessly on the shared `maxbrain` account — the observation that made the DMI read possible.
+
+**Verify:**
+```bash
+ssh node1 'uptime; journalctl --list-boots --no-pager 2>/dev/null | tail -2'
+ssh node1 'ls /boot/ | grep -i memtest; echo "memtest-grep-exit:$?"'
+ssh node1 'sudo -n dmidecode -t 17 2>/dev/null | grep -iE "Configured Memory Speed|Configured Voltage" | sort -u'
+grep -rniE "memtest.*(ran|passed|complete|clean|result)|downclocked|psu (replaced|swapped|reseated|checked)" reports/ doc/ references/gpu/ plan/ CLAUDE.md
+```
+The boot list shows boot 0 beginning `2026-08-07 10:49:00 UTC` and still current; the memtest grep
+exits 1; dmidecode returns `5600 MT/s` / `1.1 V`; the final grep returns exactly one line —
+`references/gpu/notes/sustained.md:232`, the prescription.
+
+**Close by:** either the diagnostics performed with results recorded where the prescriptions live
+(`sustained.md` §5 / `OPEN.md` G-11), or a dated decision record amending `CLAUDE.md`'s DIAGNOSE
+FIRST paragraph and `plan/TO-PLAN.md` §5 — *before* the main-150M run commits 3.96 days to the same
+box. The 2026-08-03 incident shows the shape: that gate was withdrawn *in writing, with a reason*
+("the maintainer's own tinkering"), and this one has not been.
+
+---
+
+### WR-84
+**`2249df9` corrected "three" stale claims about the AR arm and there were at least five; two survive into the shipped PDF — and the correction omits the one statistic most decisive against SCMD.** · MINOR · S17 · **OPEN**
+
+`2249df9`'s subject: *"the matched AR arm finished, and the report said three times that it had
+not."* The `techreport-sync` skill's rule is that the report is reconciled against what the project
+has become, then re-stamped to the commit carrying the corrections — which `ff4008b` did.
+
+Observed. Two in-flight claims survive the correction, in the committed sections, the PDF rebuilt
+at `ff4008b` and the byte-identical Dropbox copy: `00-roadmap.tex:81` — *"matched AR arm started 21
+minutes later and is running now"*, with the superseded 2.81-day doubling three lines later against
+the corrected §6's measured 2.848 — and `08-gaps.tex:55` — *"AR arm is at epoch 96 of 100"*,
+present tense. So the report *still* contradicts itself about whether R4's baseline has run: the
+roadmap a reader hits first says running; §6/§7 say complete, measured, and won. Mitigation,
+credited: `01-intro.tex` §1.4's new paragraph names its checked surface and says everything else is
+*"carried forward unchecked"* — but the stale sentence in the roadmap is exactly the claim class
+the commit's own subject says it was fixing.
+
+Second limb. The held-out-best paired comparison — **b = 2, c = 19, McNemar p = 0.0002**, which
+`doc/r4-pilot-comparison.md` §4 calls *"two orders of magnitude more decisive"* and GAP-RUNS-011
+carries — appears **nowhere** in the LaTeX: `tab:armpair` reports the epoch-8 rate (0.15375) and
+coverage, and omits the paired test. The omission is one-sided in the flattering direction — the
+same asymmetry [WR-80](#wr-80) records for the orientation documents, reproduced inside the
+document that was just corrected to fix it.
+
+**Verify:**
+```bash
+grep -n "running now\|epoch 96" doc/techreport/sections/00-roadmap.tex doc/techreport/sections/08-gaps.tex
+grep -rn "0\.0002" doc/techreport/sections/; echo "exit=$?"
+```
+Returns exactly `00-roadmap.tex:81` and `08-gaps.tex:55`, then `exit=1`.
+
+**Close by:** the two sentences corrected and the p = 0.0002 row landing beside the p = 0.0347
+headline in `sec:eval-armpair`, in a commit the stamp then moves to (the convention `ff4008b`
+established); the durable half is a `checks.py` assertion that no section claims the AR arm in
+flight while `tab:runs` reads `complete`.
+
+---
+
+### WR-85
+**One `\meas{}` figure fails re-derivation, and its source document has disagreed with the fixture it landed beside since birth.** · MINOR · S17 · **OPEN**
+
+The techreport's own convention: `\meas{}` marks a figure as this project's measurement, and the
+audit standard everywhere else in the repo is that a committed figure re-derives from its committed
+artifact.
+
+Observed. `06-convergence.tex:366` reads `held-out, epoch 1 & \meas{0.500067} & \meas{0.321241}`;
+the committed fixture's value is `0.321236013` (`tests/fixtures/heldout_curves.json`,
+`arms.ar.series.union[0]`). The wrong digit string was inherited from `doc/heldout-curves.md:44`,
+and `git log -S` shows both the document's 0.321241 and the fixture's 0.321236013 landed in the
+**same commit**, `836b1f0` — the document has disagreed with its own fixture from the start.
+Magnitude 5.0e-6, cosmetic, and it is not a rounding (0.321236013 rounds to 0.321236). It is the
+**sole mismatch** among every figure this audit recomputed — the full McNemar set, the strata, the
+ambient decomposition, all six held-out regression slopes, the wall-clocks and the epoch-mean
+losses all reproduce exactly — which is precisely why the one that does not is worth a numbered
+finding rather than a shrug: the `\meas{}` promise is what makes the other hundred trustworthy
+without re-checking.
+
+**Verify:**
+```bash
+grep -n "0.321241" doc/techreport/sections/06-convergence.tex doc/heldout-curves.md
+python3 -c "
+import json
+print(json.load(open('tests/fixtures/heldout_curves.json'))['arms']['ar']['series']['union'][0])"
+git log --all --oneline -S"0.321241" -- doc/heldout-curves.md
+```
+Returns the two carrier lines, then `0.321236013`, then the single commit `836b1f0`.
+
+**Close by:** both carriers corrected from the fixture; durable half, the techreport's `checks.py`
+(which already validates stamp figures) gaining the fixture-vs-document comparison for the held-out
+table, in the shape `test_reports_gap_prose.py` established for gap prose.
+
+---
+
+### WR-86
+**The second maintainer's briefing points at a knowledge base their clone does not have.** · MINOR · docs · **OPEN**
+
+`HANDOFF.md` is *"the orientation a second maintainer needs"* (`c0987a7`), and `CLAUDE.md`'s first
+line now sends every newcomer to it.
+
+Observed. Committed `HANDOFF.md` references `references/train/` twice — line 117 (the branch table)
+and line 241, which lists it in the **four-knowledge-bases table** beside three KBs that exist on
+disk, with the same *"read `INDEX.md` first"* instruction as the others. The directory does not
+exist in the tree: it lives only on `kb/training-review`, 8 commits ahead of `kb/nn-pretraining`
+(71 files, +4,160/−101 — the fourth KB, Tier G.7's 13 tuning references, `plan/P10-tuning/`,
+decoder dropout, `schedule_total_steps`, paired sweep arms). Both mentions disclose the branch —
+the narrowing, and the working thread's good faith — but a newcomer following the table's
+instruction in their first hour gets `ls: cannot access 'references/train': No such file or
+directory`, in the one document written to prevent exactly that hour going badly.
+
+**Verify:**
+```bash
+grep -n "references/train" HANDOFF.md
+ls references/train 2>&1; echo "exit=$?"
+git log --oneline kb/nn-pretraining..kb/training-review | wc -l
+```
+Returns lines 117 and 241, then the `ls` error with `exit=2`, then `8`.
+
+**Close by:** merging `kb/training-review` (its 8 commits carry code changes — decoder dropout,
+`schedule_total_steps` — that need their own review, so this is not the audit's call to force), or
+the table row gaining an explicit "unmerged — `git switch kb/training-review`" marker until it
+lands.
+
+---
+
+### WR-87
+**`CLAUDE.md`'s Known-gaps section contradicts the gap ledgers on three ids, against the authority rule it teaches.** · MINOR · docs · **OPEN**
+
+`plan/plan.md`'s authority table, which `CLAUDE.md` itself summarises: gap state is settled by
+`reports/gaps/*.json` — *"never the prose"*.
+
+Observed, prose against ledger. **GAP-M4-001**: the Known-gaps section reads *"Open, not closed
+(`fix-implemented-at-S7b`)"* and *"the one S8 must act on"* — the ledgers read **`closed-at-S15`**
+in both `S5.json` and `S8.json`, and `CLAUDE.md`'s *own* S15 paragraph higher up records the
+closure (WR-58, both rows 1.000000). **GAP-M3-001**: listed among *"Five gaps remain"* — `S9.json`
+reads **`closed-at-S9`**. **GAP-F2-001**: *"S6 re-measures it"*, future tense — `S6.json` reads
+**`closed-at-S6`** (the `S4.json` sibling entry legitimately stays open). So the *"Five gaps
+remain, none blocking"* framing over-counts: of its five, the ledgers close two outright and one at
+its acting stage. The fourth, **GAP-M1-002**, is the *disclosed* sibling — `CLAUDE.md` says in so
+many words that its record is stale and *"the next audit should settle it"*; this audit verified
+the substance (`scmd/lean/tactics.py` implements both named fixes — the codepoint-position class
+and the `outermost()` antichain — while the record in `reports/S0-M0-harness.json` `gaps[2]` still
+reads `open-not-yet-under-test`) and the record update is the working thread's to make, in the
+commit that carries the evidence.
+
+Why it matters at MINOR and not below: over-counting open gaps is the benign direction, but
+`CLAUDE.md` is the briefing every session loads before anything else, its Known-gaps section is the
+reader's model of what is owed, and the class — briefing prose diverging from the machine-readable
+register — is [WR-80](#wr-80)'s class. `test_gap_ledgers.py` (WR-74's closure) checks the ledgers'
+internal consistency and reference resolution; nothing checks the briefing against them.
+
+**Verify:**
+```bash
+grep -n "Five gaps remain\|Open, not closed\|S6 re-measures it" CLAUDE.md
+python3 -c "
+import json
+for f in ('S5','S8','S9','S6'):
+    for e in json.load(open(f'reports/gaps/{f}.json')):
+        if e['id'] in ('GAP-M4-001','GAP-M3-001','GAP-F2-001'):
+            print(f'{f}.json', e['id'], e['state'])"
+```
+Returns the three prose lines (840, 858, 867 as this publishes — they drift with the file's upper
+sections), then `closed-at-S15` twice, `closed-at-S9`, `closed-at-S6`.
+
+**Close by:** the Known-gaps section re-derived against the ledgers — three sentences move to past
+tense and the count corrects itself — plus GAP-M1-002 settled whichever way the working thread
+decides, in the commit that carries the evidence. The durable half would extend WR-69's shape
+(plan prose vs `gates.toml`) to `CLAUDE.md`'s gap-state claims, but a manual fix is proportionate
+to three sentences.
+
+---
+
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. **The first nine are from the twelfth
+Recorded so the next reviewer does not spend the time twice. **The first block is the thirteenth
+edition's, covering the five commits after `b38bf58` and the live re-derivations.**
+
+- **All five commit trailers conform and every numeric `Tests:` claim matches a `reports/_raw/`
+  session.** The matching mechanism, worth internalising: the store never carries a commit's own
+  sha for its pre-commit run — each session records the **parent** sha with `git_dirty: True`.
+  `5db58dc`'s "2565 passed · 5 xfailed · 0 failed" matches session `195612Z` exactly (the 5 xfails
+  each carry a gap id); `2249df9`'s "269 passed" is exactly 15+251+3 in session `202729Z`. The
+  eight new sampler-record tests first ran **4-failed** (session `195554Z`) and caught a real
+  defect before landing green — the commit's own narrative, corroborated. Two caveats, noted not
+  filed: three of the eight assert on `cli.py`'s *source text* via `SRC.index` ordering ("outside
+  the demotion block" is enforced as textual position, which would not catch the records nested in
+  a later conditional — the property does hold in the shipped code, read from the diff), and
+  `cmd_s16_pass1`'s payload path itself has no executable test (it needs a checkpoint, the corpus
+  and a live REPL).
+- **`2fa4101`'s "the splice was not recoverable mass" is a measurement, not prose.** The figures
+  live in `tests/fixtures/scmd_passk64.json` (51,200 Lean-verified candidates, node1,
+  `measured_at 2026-08-09T17:05Z`): baseline `splice_frac` 0.236172 → A1 0.013359 with `pass@1`
+  0.102109 vs 0.100 and solved 38 vs 33 — and
+  `test_passk64.py::test_repairing_the_splice_does_not_raise_pass_at_1` asserts the inequalities on
+  the fixture. GAP-M7-009's `test:` field names two live, green assertions.
+- **`2249df9`'s transcriptions re-derive, fixture and store.** Every McNemar (b=6/c=17 →
+  p = 0.034690, published 0.0347), every strata rate, the parse/splice/sensitivity decomposition,
+  the host-reproducibility block (b=4/c=7, p = 0.548828), all six held-out regression slopes, the
+  epoch-mean training losses (0.490566→0.109827, 0.361514→0.001332, the 317× ratio) and the
+  wall-clocks (AR 34.6044 h; pair 68.36 h = 2.848 days) reproduce exactly — the two exceptions are
+  filed as [WR-84](#wr-84) and [WR-85](#wr-85). One pre-existing wrinkle noted, not new: the
+  store's SCMD `MAX(wall_s)` reads 32.39 h because the arm crashed and resumed, so the per-step
+  column cannot carry its across-fault total; 33.76 h (the incident record) and CLAUDE.md's 33.67 h
+  is a definitional wrinkle that predates these commits.
+- **`ff4008b`'s two-commit stamp design is sound.** A commit cannot contain its own hash, so the
+  stamp lands in a follow-on commit whose parent is the corrections commit and whose message says
+  exactly that; the previous convention (stamp what was *read against*) was one-behind-forever, and
+  the trade is disclosed. PDF rebuilt in the stamp commit's minute, 108 pages, page 1 reads
+  `2249df9`, Dropbox copy byte-identical.
+- **`aa8c0b1`'s queue is machine-parsed, and validates.** `scmd/pm/queue.py::parse_queue` is a
+  strict parser, `scmd.pm.supervisor check` re-run read-only during this audit: 3 jobs, no `after`
+  chains, exit 0. Caveat noted, not filed: no test parses committed `plan/queue/*.toml`, so the
+  `Tests: supervisor check validates` trailer is a one-time manual claim — proportionate for a
+  module that writes nothing any gate reads.
+- **The five wr/* branches are all fully merged into HEAD** (`git rev-list --count HEAD..<b>` = 0
+  for all five) and every merge claim in `HANDOFF.md`, `CLAUDE.md` and this file is accurate.
+- **The p256 screen's verdict discipline held under temptation.** Its summary at 128 draws carries
+  `"verdict_emitted": false` with `no_verdict_because` naming the protocol reason (the
+  pre-registered thresholds apply at 8 draws and `distinct_frac` is not scale-invariant) and
+  `"_doc": "NOT A GATED MEASUREMENT"` — the instrument refusing to emit a verdict off its
+  registered scale.
+- **Goldpath outputs are absent on node1, and that is the scheduled state**, not a failure: the
+  queue is dated 2026-08-10, the p256 supervisor holds `gpu0.lease`, and the goldpath queue's own
+  header forbids starting while it drains.
+- **node1's kernel journal is clean since 2026-08-08** — zero Xid/NVRM/MCE/ECC hits — recorded as
+  an observation, expressly not as the health guarantee [WR-83](#wr-83) explains it cannot be.
+
+**The next nine are from the twelfth
 edition and cover the S17 campaign — the arm comparison, the sampler screen, the held-out curves and
 the reference tier.** Then eight from the eleventh
 edition covering S16's emission and the S17 incident. Then seven from the tenth

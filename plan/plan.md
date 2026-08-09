@@ -326,9 +326,14 @@ the divergence should be recorded rather than silently resolved.
 Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
-- `WORK_REVIEW.md` — the audit of built work against the plan. **Twelfth edition, 2026-08-09 at
-  `b38bf58`: 82 findings, 15 open, ONE BLOCKER.** **Read WR-79 first, then WR-71 and WR-80, before
-  reading anything R4 produces.** **WR-79 (BLOCKER)**: `[S17]`'s six `required_measurements` have no
+- `WORK_REVIEW.md` — the audit of built work against the plan. **Thirteenth edition, 2026-08-09 at
+  `ff4008b`: 87 findings, 20 open, ONE BLOCKER** (the twelfth edition, at `b38bf58`, was found
+  complete but unpublished and is committed byte-identical at `0daa5c9`; the thirteenth re-verified
+  all fifteen of its open findings — every one reproduces). **Read WR-79 first, then WR-83, WR-71
+  and WR-80, before reading anything R4 produces — or committing the main run.** **WR-83** (MAJOR,
+  new): `CLAUDE.md`'s DIAGNOSE FIRST list (Memtest86+, DRAM downclock, PSU check) was executed
+  nowhere and no decision to skip it is recorded, while the AR arm's 34.6 h ran on the undiagnosed
+  box — and P9's 3.96-day main run is next on it. **WR-79 (BLOCKER)**: `[S17]`'s six `required_measurements` have no
   implementation and the absence is held only by prose — no gap-ledger entry, no `xfail(strict)`, and
   the guard named for the job checks only that the keys are dotted strings. **WR-71**: the
   pre-registration guard on the R4 comparison cannot fire on node1 (`finished_at` is never written,
