@@ -130,7 +130,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
 #: a config that declares none of them resolves exactly as before. Every default here is inert by
 #: construction and `tests/unit/test_train_optional_schema.py` is what says so.
 _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
-    "optim": ("beta1", "beta2", "eps", "schedule_total_steps"),
+    "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec"),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -144,6 +144,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
+    "dropout_dec": 0.0,
 }
 
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
@@ -358,6 +359,11 @@ class RunSpec:
     #: `--steps`: that flag caps how many steps RUN, `make s16-smoke` passes `--steps 60280`, and
     #: joining the two would silently redefine S16.
     schedule_total_steps: int = 0
+    #: `_OPTIONAL`, in `[optim]` beside `weight_decay` because it is regularisation and there is
+    #: no `[model]` table in `_SCHEMA`. Residual dropout in each DECODER layer. Specified at 0.1 by
+    #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
+    #: while `A-provenance.tex` recorded 0.1 as shipped. 0.0 keeps every committed figure exact.
+    dropout_dec: float = 0.0
 
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
@@ -389,6 +395,7 @@ class RunSpec:
             eps=float(opt.get("eps", _OPTIONAL_DEFAULTS["eps"])),
             schedule_total_steps=int(
                 opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
+            dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
             p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -1376,7 +1383,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
                                              store=store)
         lease.acquire()
     try:
-        model = build_model(spec.model_tier, causal=(spec.arm == "ar")).to(device)
+        model = build_model(spec.model_tier, causal=(spec.arm == "ar"),
+                            dropout_dec=spec.dropout_dec).to(device)
         n_params = sum(p.numel() for p in model.parameters())
         # `[perf]`, in this order and after `.to(device)`. The `BlockMask` is built on the device the
         # memory mask lives on, and `torch.compile` should see the parameters where they will be

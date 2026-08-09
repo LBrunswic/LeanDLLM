@@ -84,6 +84,15 @@ eps = 1e-8
 # `doc/training-retrospective.md` section 5.
 schedule_total_steps = 0
 
+# Residual dropout in each DECODER layer. §8.1 specifies 0.0 encoder / 0.1 decoder and the decoder
+# half WAS NEVER IMPLEMENTED — `grep -rn "nn.Dropout" scmd/` returned nothing until 2026-08-09,
+# while `A-provenance.tex:40` recorded 0.1 as the shipped value. It ships 0.0 here so the tier's
+# baseline is today's model; a sweep varies it. This is the axis `xue2023repeat` measures at -0.9
+# with plentiful data and +1.2 UNDER REPETITION (optimum 0.2-0.3), i.e. SCMD's own regime — and
+# `plan/P10-tuning/objective.md` puts it in the late/repetition group, so a 4,000-step screen
+# CANNOT rank it. It needs the C2 miniature.
+dropout_dec = 0.0
+
 [precision]
 autocast = "bf16"
 

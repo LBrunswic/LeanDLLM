@@ -104,20 +104,32 @@ subject.
 So **14 of 42 are contradicted, internally inconsistent, or untested**, and 24 of 42 are contested or
 worse. Three structural facts behind that table matter more than the counts:
 
-**(a) Four hyperparameters cannot be set at all.** `betas` and `eps` are hardcoded at
+**(a) Three hyperparameters could not be set at all.** `betas` and `eps` were hardcoded at
 `scmd/train/loop.py:274-275` and absent from `_SCHEMA` (`scmd/train/run.py:106-119`) — unreachable
 from TOML *and* from `--set`. So β₂ = 0.95, the row the provenance table marks **inconsistent** (it
 implies warmup ≈ 40 under `ma2021warmup`'s own `2/(1−β₂)`, against the shipped 2,000 — a 50× gap),
-is not merely unswept; it is unsweepable.
+was not merely unswept; it was unsweepable. **Reachable as of 2026-08-09** through the `_OPTIONAL`
+schema tier, declared in `configs/micro.toml` and nowhere else so that no existing `config_hash`
+moves. `--set optim.beta2=0.998` now works, and F-5 has an instrument.
 
-**(b) Decoder dropout is specified at 0.1, does not exist, and the provenance table records it as
-shipped.** `grep -rn "nn.Dropout\|F.dropout" scmd/` returns **nothing** — there is no dropout module
-anywhere in the model. §8.1 specifies 0.0 encoder / 0.1 decoder, and `A-provenance.tex:40` lists
-*"dropout, decoder & 0.1 & contested"*, i.e. the value column asserts a number for a feature that is
-absent. No GAP id, no gate row and no WR finding discloses this. It matters more than a missing knob
-usually would: `xue2023repeat` measures dropout at **−0.9 with plentiful data and +1.2 under
-repetition** on a T5 encoder-decoder under MLM at 2⁸ epochs — SCMD's regime almost exactly — so the
-one setting where the literature says dropout flips sign is the one this project cannot express.
+**(b) Decoder dropout was specified at 0.1, did not exist, and the provenance table recorded it as
+shipped.** As of the morning of 2026-08-09, `grep -rn "nn.Dropout\|F.dropout" scmd/` returned
+**nothing** — there was no dropout module anywhere in the model. §8.1 specifies 0.0 encoder / 0.1
+decoder, and `A-provenance.tex:40` lists *"dropout, decoder & 0.1 & contested"*, i.e. the value
+column asserted a number for a feature that was absent. No GAP id, no gate row and no WR finding
+disclosed it. It matters more than a missing knob usually would: `xue2023repeat` measures dropout at
+**−0.9 with plentiful data and +1.2 under repetition** on a T5 encoder-decoder under MLM at 2⁸
+epochs — SCMD's regime almost exactly — so the one setting where the literature says dropout flips
+sign was the one this project could not express.
+
+> **Implemented the same day.** `DecoderLayer` now carries an `nn.Dropout` on all three residual
+> branches, reached by `optim.dropout_dec` through `ScmdConfig`. It defaults to **0.0**, and
+> `tests/unit/test_model_dropout.py` proves the three properties every committed figure depends on:
+> at p = 0 it is **bitwise identity**, it **draws nothing from the generator** (so `[S11]`'s bitwise
+> resume holds), and it carries no parameters or buffers (so counts, `state_dict` keys and existing
+> checkpoints are unmoved). **This changes nothing about the completed round** — both arms trained
+> without it — and it does not make the axis tunable for R4, because `MATCHED_FIELDS` forbids
+> varying regularisation per arm. It makes the axis *measurable*, which it was not.
 
 **(c) The matched-pair rule makes some of this unfixable rather than merely unfixed.**
 `weight_decay = 0.1` on both arms is graded **contradicted**: `xu2026dataconstrained` measures the
@@ -209,7 +221,10 @@ hard to argue with:
   (`plan/P8-gate/sampler-screen.md`), not by retraining.
 - **The optimizer has never been tuned on this corpus, and until `schedule_total_steps` exists it
   cannot be** — which makes that key the cheapest unblocking change in the training half.
-- **The largest untested lever is the one the literature is loudest about and the code cannot
-  express**: regularisation under 100× repetition. Dropout does not exist; weight decay is matched
-  across arms by a rule; and `yang2022mutransfer` Table 1 says neither transfers from pilot to main
-  anyway.
+- **The largest untested lever is the one the literature is loudest about**: regularisation under
+  100× repetition. Dropout now exists but defaults to 0.0 and has never been run at any other value;
+  weight decay is matched across arms by a rule, and `xu2026dataconstrained` measures the
+  AR-vs-diffusion verdict *inverting* when it is tuned per arm; and `yang2022mutransfer` Table 1 says
+  neither transfers from pilot to main anyway. So the axis is now measurable at the search tier and
+  still not adoptable by R4 without a pre-registration change — those are two different problems and
+  only the first one moved.

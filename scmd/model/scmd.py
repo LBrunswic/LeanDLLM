@@ -170,6 +170,17 @@ class ScmdConfig:
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
+    #: Residual dropout inside each DECODER layer. §8.1 specifies 0.0 encoder / 0.1 decoder; the
+    #: decoder half had no implementation at all until 2026-08-09 while `A-provenance.tex` recorded
+    #: 0.1 as shipped. Default 0.0 keeps every committed figure and every existing checkpoint exact —
+    #: `nn.Dropout(0.0)` is bitwise identity and draws no RNG, so `[S11]`'s bitwise resume holds, and
+    #: it carries no parameters, so the count and the `state_dict` keys do not move.
+    #:
+    #: IT IS A MATCHED FIELD IN SPIRIT AND R4 CANNOT VARY IT PER ARM: `xu2026dataconstrained`
+    #: measures the AR-vs-diffusion verdict INVERTING when regularisation is tuned per arm, which is
+    #: exactly why `MATCHED_FIELDS` forbids it — a sweep here can price the axis, and adopting a
+    #: per-arm value is a pre-registration question, not a tuning one.
+    dropout_dec: float = 0.0
 
     def __post_init__(self) -> None:
         if self.d % self.h:
@@ -180,6 +191,8 @@ class ScmdConfig:
             raise ValueError(f"r9_cal_examples must be >= 1, got {self.r9_cal_examples}")
         if self.vocab_size <= N_SPECIAL:
             raise ValueError(f"vocab_size {self.vocab_size} must exceed the {N_SPECIAL} specials")
+        if not 0.0 <= self.dropout_dec < 1.0:
+            raise ValueError(f"dropout_dec must be in [0, 1), got {self.dropout_dec}")
 
     @property
     def out_dim(self) -> int:
@@ -278,7 +291,8 @@ class Scmd(nn.Module):
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
                                   final_norm=cfg.enc_final_norm)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
-        self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal)
+        self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
+                                               dropout=cfg.dropout_dec)
                                   for _ in range(cfg.n_dec)])
         self.nf = nn.LayerNorm(cfg.d)
         self.ptr = PointerHead(cfg.d)
