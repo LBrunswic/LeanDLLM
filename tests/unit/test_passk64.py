@@ -119,6 +119,57 @@ def test_the_floor_was_amended_and_the_original_verdict_survives_the_amendment()
     assert len(load_bearing) == 1, "the amendment must name which clause is post-hoc"
 
 
+def test_the_amended_floor_promotes_a_family_and_the_shortlist_is_re_derived_not_asserted():
+    """The correction to what the amendment does, pinned so it cannot drift back to the wrong claim.
+
+    When the amendment landed, its commit message said it "frees one variant, not the table". It
+    frees ALL FOUR of family C, and the pre-registered cap K = 3 then cuts C3b. That matters for two
+    reasons: the amendment is more defensible than the original claim (it promotes a coherent family
+    on a shared mechanism, not one favoured variant), and it is more demanding (Stage 2 runs the
+    shortlist, so C2 and C3a are instructed rather than optional).
+
+    Every number here is recomputed from `scmd_sampler_screen.json` in the same assertion that reads
+    it, so the fixture cannot record a shortlist its own measurements do not produce.
+    """
+    screen = json.loads(
+        (REPO / "tests" / "fixtures" / "scmd_sampler_screen.json").read_text(encoding="utf-8"))
+    s1, base = PREREG["stage1_promotion"], screen["variants"]["baseline"]
+    eligible = {k for k, v in PREREG["variants"].items() if v.get("shortlist_eligible")}
+    clear = []
+    for name, row in screen["variants"].items():
+        if name == "baseline" or name not in eligible:
+            continue
+        dr = row["dead_frac"] / base["dead_frac"]
+        xr = row["distinct_frac"] / base["distinct_frac"]
+        if dr <= s1["dead_frac_max_ratio_to_baseline"] and xr >= s1["distinct_frac_min_ratio_to_baseline"]:
+            clear.append((dr, -xr, name))
+    clear.sort()
+    got = [n for _, _, n in clear][:s1["shortlist_cap_k"]]
+
+    rec = PREREG["_amendment_2026_08_09_stage1"]["consequence_re_derived_from_the_committed_screen"]
+    assert rec["shortlist"] == got, f"the fixture records {rec['shortlist']}, the screen gives {got}"
+    assert len(clear) == rec["n_clearing_both_criteria"] == 4, "it is a family, not a variant"
+    assert rec["cut_by_the_cap"] == ["C3b_conf_thresh_90"]
+    assert all(n.startswith("C") for n in got), "the amendment promoted something outside family C"
+    assert rec["under_the_original_floor"]["n_clearing_both"] == 0
+
+
+def test_the_degenerate_anchor_is_rejected_by_both_criteria_and_not_only_by_the_floor():
+    """The floor's negative control, and it is stronger than the amendment needed it to be.
+
+    `B_anchor_topk1` is greedy decoding wearing a variant name: it scores well on the splice and is
+    worthless. It fails `distinct_frac` at 0.143x against the amended 0.70 — a 4.9x margin — AND
+    fails `dead_frac` at 0.694x against 0.5. A floor that stopped rejecting it would be a broken
+    floor, and `dead_frac` would still catch it, which is why the amendment cannot open that door.
+    """
+    screen = json.loads(
+        (REPO / "tests" / "fixtures" / "scmd_sampler_screen.json").read_text(encoding="utf-8"))
+    s1, base = PREREG["stage1_promotion"], screen["variants"]["baseline"]
+    a = screen["variants"][s1["distinct_frac_anchor_must_fail"]]
+    assert a["distinct_frac"] / base["distinct_frac"] < s1["distinct_frac_min_ratio_to_baseline"]
+    assert a["dead_frac"] / base["dead_frac"] > s1["dead_frac_max_ratio_to_baseline"]
+
+
 def test_the_amendment_did_not_rewrite_the_measurement_it_disagrees_with():
     """The screen's committed rows are the record of what the ORIGINAL rule returned.
 

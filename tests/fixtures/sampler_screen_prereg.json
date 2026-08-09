@@ -24,6 +24,135 @@
   },
   "_amendment_2026_08_09_stage1": {
     "check_that_it_is_a_rule_and_not_a_formality": "at 0.70, `B_anchor_topk1` (0.143x at n=8) still fails by 4.9x, and B2_topp95 - which clears the floor comfortably at 0.972x - is still not shortlisted, because it fails `dead_frac` at 0.981x against a 0.5 bar.",
+    "consequence_re_derived_from_the_committed_screen": {
+      "_doc": "Computed from tests/fixtures/scmd_sampler_screen.json (n=8) under the amended floor. CORRECTS the claim made when the amendment landed, that it 'frees one variant, not the table'. It frees ALL FOUR of family C.",
+      "consequence_for_the_campaign": "Stage 2 runs the SHORTLIST, so C2 and C3a are no longer an optional sweep \u2014 the protocol instructs them. Adopting C1 because it is the family member that happened to be measured first is a choice the amended rule does not license.",
+      "cut_by_the_cap": [
+        "C3b_conf_thresh_90"
+      ],
+      "n_clearing_both_criteria": 4,
+      "per_variant": [
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 0.919109,
+          "distinct_ratio": 0.997853,
+          "shortlist_eligible": true,
+          "variant": "A1_greedy_on_pad_draw"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 0.899179,
+          "distinct_ratio": 1.002863,
+          "shortlist_eligible": true,
+          "variant": "A2_remask_on_pad_draw"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 0.992966,
+          "distinct_ratio": 0.999284,
+          "shortlist_eligible": true,
+          "variant": "B1_topk50"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 0.98007,
+          "distinct_ratio": 0.987115,
+          "shortlist_eligible": true,
+          "variant": "B2_topp95"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 0.966002,
+          "distinct_ratio": 0.974946,
+          "shortlist_eligible": true,
+          "variant": "B3_topp90"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": false,
+          "clears_distinct_original": false,
+          "dead_ratio": 0.694021,
+          "distinct_ratio": 0.143164,
+          "shortlist_eligible": false,
+          "variant": "B_anchor_topk1"
+        },
+        {
+          "clears_dead": true,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": false,
+          "dead_ratio": 0.329426,
+          "distinct_ratio": 0.838225,
+          "shortlist_eligible": true,
+          "variant": "C1_quota_over_eligible"
+        },
+        {
+          "clears_dead": true,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": false,
+          "dead_ratio": 0.335287,
+          "distinct_ratio": 0.823193,
+          "shortlist_eligible": true,
+          "variant": "C2_cap_per_step"
+        },
+        {
+          "clears_dead": true,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": false,
+          "dead_ratio": 0.354045,
+          "distinct_ratio": 0.849678,
+          "shortlist_eligible": true,
+          "variant": "C3a_conf_thresh_50"
+        },
+        {
+          "clears_dead": true,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": false,
+          "dead_ratio": 0.355217,
+          "distinct_ratio": 0.841088,
+          "shortlist_eligible": true,
+          "variant": "C3b_conf_thresh_90"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 1.171161,
+          "distinct_ratio": 1.026485,
+          "shortlist_eligible": true,
+          "variant": "D1a_pad_bias_1"
+        },
+        {
+          "clears_dead": false,
+          "clears_distinct_amended": true,
+          "clears_distinct_original": true,
+          "dead_ratio": 1.332943,
+          "distinct_ratio": 1.054402,
+          "shortlist_eligible": true,
+          "variant": "D1b_pad_bias_2"
+        }
+      ],
+      "shortlist": [
+        "C1_quota_over_eligible",
+        "C2_cap_per_step",
+        "C3a_conf_thresh_50"
+      ],
+      "shortlist_cap_k": 3,
+      "under_the_original_floor": {
+        "n_clearing_both": 0,
+        "shortlist": []
+      },
+      "why_it_is_still_a_rule_and_not_a_formality": "It promotes exactly one FAMILY and no member of A, B or D \u2014 every one of those fails `dead_frac`, at 0.899x to 1.333x against a 0.5 bar, so the diversity floor was never what held them. `B_anchor_topk1` fails BOTH criteria (dead 0.694x, distinct 0.143x), so the degenerate case is rejected twice over and would be rejected by `dead_frac` alone."
+    },
     "durable_half": "The floor becomes SELF-CHECKING. `distinct_frac_anchor_must_fail` names `B_anchor_topk1`, which must be re-measured at the campaign's own draw count and must FAIL the amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor; this turns that from a paragraph into a test.",
     "original_verdict_preserved": {
       "C1_quota_over_eligible": {

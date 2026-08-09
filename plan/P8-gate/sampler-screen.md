@@ -274,10 +274,23 @@ a convenient answer. They were not noticed until it did not.
 amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor, and this
 is what turns that sentence into a test rather than a hope.
 
-**Check that it is a rule and not a formality.** At 0.70 the anchor still fails by 4.9×, and
-`B2_topp95` — which clears the diversity floor comfortably at 0.972× — is *still* not shortlisted,
-because it fails `dead_frac` at 0.981× against the 0.5 bar. The amendment frees one variant, not
-the table.
+**What the amendment actually promotes, re-derived from the committed screen rather than asserted.**
+When this amendment landed its commit message said it *"frees one variant, not the table"*. **That
+is wrong and the correction is the more interesting fact.** Under 0.70 the variants clearing *both*
+criteria are **all four of family C** — C1 (dead 0.329×, distinct 0.838×), C2 (0.335×, 0.823×), C3a
+(0.354×, 0.850×) and C3b (0.355×, 0.841×) — and the pre-registered cap `K = 3`, ranked by `dead_frac`
+ascending, then cuts C3b. The shortlist is **{C1, C2, C3a}**. Under the original 0.90 floor it was
+empty.
+
+**Check that it is a rule and not a formality.** It promotes exactly one *family* and no member of
+A, B or D: every one of those fails `dead_frac`, at 0.899× to 1.333× against a 0.5 bar, so the
+diversity floor was never what held them. `B_anchor_topk1` fails **both** criteria — dead 0.694×,
+distinct 0.143× — so the degenerate case is rejected twice over and would be rejected by `dead_frac`
+alone even if the diversity floor did not exist.
+
+**And it changes what the campaign owes.** Stage 2 runs the shortlist, so C2 and C3a are no longer
+an optional sweep — the protocol instructs them. Adopting C1 because it is the family member that
+happened to be measured first at Lean is a choice the amended rule does not license.
 
 ---
 
