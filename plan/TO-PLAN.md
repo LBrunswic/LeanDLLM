@@ -374,6 +374,53 @@ pre-registration holds by timestamp rather than by mechanism.
 
 ---
 
+## 8. The pilot pass@1 reads against SCMD, and the largest identified cause is a decoder defect — added 2026-08-09
+
+**The measurement.** Both S17 pilot arms, same host, same 200 pinned targets, same seed, `n = 4`:
+**SCMD 0.10750 · AR 0.18125**, gap **+7.375 pp to AR**, paired McNemar b = 6 / c = 17, exact
+**p = 0.0347**. `doc/r4-pilot-comparison.md` is the reading, with eleven tests over a counts-only
+fixture. **This is not R4** — R4 draws `n = 64` over 1,000 theorems — and nothing pre-registered
+moved because of it.
+
+**Why it belongs here rather than in a gate document.** The gap decomposes into a term that is about
+decoding and a term that is about proving, and on this draw the first dominates:
+
+- The SCMD arm fails to produce **parseable** Lean on ~3× as many draws as the AR arm (robust across
+  three definitions of "parse failure"; the level ranges 31.9%–56.5%, the ratio 3.15×–3.86×).
+- **GAP-M3-005 is one-sided and total**: 194 of 800 SCMD draws (24.25%) leave content alive after
+  their first `<pad>`, which `render_proof` deletes, and **none of the 194 succeeds**. The AR arm
+  has **zero** such draws — by mechanism, since `ArSampler` keeps `nxt` only where `greedy != pad`.
+  That entry had this backwards ("direction UNDECIDED", "every measured proxy leans the other way")
+  and now says so.
+
+**What that means for ordering.** Item 7 (R4's unimplemented verdict) is still the critical path and
+is unchanged. But a full `n = 64` campaign run before the splice is addressed would spend ~24% of one
+arm's draw budget on candidates that cannot succeed by construction, and would be measuring the
+sampler as much as the model. The repair is a decoder change, not a retrain, and both arms would need
+re-scoring under it — the matched-pair rule `plan/P8-gate/caveats.md` §20 already states.
+
+**Three options, none chosen here, all the maintainer's.**
+
+1. **Commit `greedy` when the draw returns `<pad>` at a content-argmax position** (or re-mask it) —
+   GAP-M3-005's own two candidates. Bitwise inert at `T = 0`, so S10/S11 fixtures cannot move.
+2. **Refuse to RENDER a proof with content after its first `<pad>`.** Cheaper, changes no sampler,
+   and converts a silent splice into a scored failure. It is a different question — honesty of the
+   render versus correctness of the draw — and it does not recover the lost draws.
+3. **Neither, and disclose.** The campaign runs as pre-registered and the report carries the
+   asymmetry. This is the only option that touches nothing, and it is not obviously wrong: a defect
+   measured and disclosed is not the same as one that biased a result silently.
+
+**One number for whichever is chosen**: if the 194 spliced draws scored at the arm's own unspliced
+rate (0.1419), the arm lands near **0.1419** — closing roughly half the 7.375 pp, not all of it.
+Arithmetic on this draw, not a prediction.
+
+**Two things that do not have a comfortable reading and are not explained by the above.** The AR
+arm's advantage is *larger* on `has_gold` (2.20×) than on `zero_gold` (1.41×) — `has_gold` is C1's
+own regime — and 308 of the SCMD arm's 452 parse failures have no splice at all and no filed cause.
+That second one is **R6/R8** arriving as a measurement rather than a risk-register entry.
+
+---
+
 ## Ordering, if it helps tomorrow
 
 **Item 5's diagnosis half is now ahead of all of these and ahead of R4 itself.** It is the only one
