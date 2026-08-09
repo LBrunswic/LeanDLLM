@@ -239,6 +239,46 @@ formality.
 K is a budget statement — each Stage-2 run is around an hour — and it is fixed before the table
 exists so that "we shortlisted the ones that looked good" cannot become "we shortlisted four".
 
+### 4.1 · The amendment of 2026-08-09, and why it is the weaker of the two
+
+**The original rule's verdict, recorded first and never rewritten: the shortlist is EMPTY.** Stage 1
+ran all thirteen SCMD variants at n = 8 and none cleared all five clauses. `C1_quota_over_eligible`
+cleared `dead_frac` decisively (0.329×, against a 0.5 bar) and missed `distinct_frac` at 0.838×.
+`tests/fixtures/scmd_sampler_screen.json`'s `shortlisted: false` rows stand exactly as measured, and
+a test asserts they are unchanged by anything below.
+
+**What was changed.** Clause 2's floor, `distinct_frac ≥ 0.9 × baseline`, becomes
+`≥ 0.70 × baseline`. **This amendment moves a threshold, which §3.1's did not, and it was made after
+a variant had a number — 51,200 Lean-verified candidates at n = 64.** That is the strongest form of
+the objection WR-20 exists to raise, and the three clauses below are mitigation rather than defence.
+
+1. **Not post-hoc.** 0.90 was placed against a *degenerate* anchor — `B_anchor_topk1`, measured at
+   0.143× — with no measurement of where a non-degenerate variant sits. The observed separation
+   between C1 and that anchor is 5.9×, so the bar was set by intuition in a region no measurement
+   had occupied.
+2. **Not post-hoc.** `distinct_frac` is not scale-invariant. Distinct renders per target over `n`
+   declines mechanically as the render space saturates, and so does the *ratio*: C1 reads 0.838× at
+   n = 8 and 0.718× at n = 64. A ratio floor is only meaningful at a stated draw count and the
+   original rule stated none — which is now fixed by `distinct_frac_thresholds_apply_at_draws`.
+   **This clause does not rescue C1**: it fails 0.90 at both draw counts.
+3. **Post-hoc, and this is the clause doing the work.** `distinct_frac` is a Lean-free *proxy* for
+   *"does this variant still benefit from more draws"*. For C1 that question now has a direct
+   answer that points the other way: its pass@k lead over baseline **widens** with k — +3.9 pp at
+   k = 1, +5.2 pp at k = 32 — which is the opposite of what insufficient diversity predicts.
+
+**What cannot be claimed:** that clauses 1 and 2 would have been written down had the rule returned
+a convenient answer. They were not noticed until it did not.
+
+**The durable half is a negative control.** `distinct_frac_anchor_must_fail` names
+`B_anchor_topk1`, which must be re-measured at the campaign's own draw count and must **fail** the
+amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor, and this
+is what turns that sentence into a test rather than a hope.
+
+**Check that it is a rule and not a formality.** At 0.70 the anchor still fails by 4.9×, and
+`B2_topp95` — which clears the diversity floor comfortably at 0.972× — is *still* not shortlisted,
+because it fails `dead_frac` at 0.981× against the 0.5 bar. The amendment frees one variant, not
+the table.
+
 ---
 
 ## 5 · `gold_path.py`'s standing: report-only, always

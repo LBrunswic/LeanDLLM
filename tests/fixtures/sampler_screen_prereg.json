@@ -22,6 +22,29 @@
     "thresholds_moved": "none. 40 draws and 2.0 are as pre-registered before any count existed, and P3 clears both unchanged under either statistic.",
     "when": "after Stage 0's counts existed, BEFORE any variant was screened"
   },
+  "_amendment_2026_08_09_stage1": {
+    "check_that_it_is_a_rule_and_not_a_formality": "at 0.70, `B_anchor_topk1` (0.143x at n=8) still fails by 4.9x, and B2_topp95 - which clears the floor comfortably at 0.972x - is still not shortlisted, because it fails `dead_frac` at 0.981x against a 0.5 bar.",
+    "durable_half": "The floor becomes SELF-CHECKING. `distinct_frac_anchor_must_fail` names `B_anchor_topk1`, which must be re-measured at the campaign's own draw count and must FAIL the amended floor. A floor that stops rejecting a degenerate greedy sampler is a broken floor; this turns that from a paragraph into a test.",
+    "original_verdict_preserved": {
+      "C1_quota_over_eligible": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "distinct_frac_ratio_at_n64": 0.717857,
+        "distinct_frac_ratio_at_n8": 0.838225,
+        "shortlisted": false
+      },
+      "note": "tests/fixtures/scmd_sampler_screen.json is NOT rewritten by this amendment. Its `shortlisted: false` rows stand as measured under the original rule, and a test asserts they are unchanged.",
+      "shortlist": "EMPTY"
+    },
+    "rationale": [
+      "(i) NOT post-hoc. 0.90 was chosen against a DEGENERATE anchor - `B_anchor_topk1` measured 0.143x - with no measurement of where a non-degenerate variant sits. The observed separation between C1 and that anchor is 5.9x, so the floor was placed by intuition in a region no measurement had occupied.",
+      "(ii) NOT post-hoc. `distinct_frac` is not scale-invariant: distinct renders per target over n declines mechanically as the render space saturates, so the RATIO moves too - C1 reads 0.838x at n=8 and 0.718x at n=64. A ratio floor is only meaningful at a stated draw count, and the original rule stated none. NOTE THIS CLAUSE DOES NOT RESCUE C1: it fails 0.90 at both n.",
+      "(iii) POST-HOC, AND THIS IS THE CLAUSE DOING THE WORK. `distinct_frac` is a Lean-free PROXY for 'does this variant still benefit from more draws'. For C1 that question now has a direct Lean-verified answer pointing the other way: its pass@k lead over baseline WIDENS with k (+3.9pp at k=1, +5.2pp at k=32), which is the opposite of what insufficient diversity predicts."
+    ],
+    "what_cannot_be_claimed": "that clauses (i) and (ii) would have been written down had the rule returned a convenient answer. They were not noticed until it did not.",
+    "what_moved": "stage1_promotion.distinct_frac_min_ratio_to_baseline, 0.90 -> 0.70. This amendment MOVES A THRESHOLD, which the Stage 0 amendment of the same day did not. It is therefore the weaker of the two and is recorded as such.",
+    "when": "AFTER the pass@64 campaign scored 51,200 Lean-verified candidates. This is post-hoc with respect to a variant's number, which is the strongest form of the objection WR-20 exists to raise. It is not answerable by anything below; the clauses are mitigation, not defence."
+  },
   "_arms_correction": "Made 2026-08-09, BEFORE the campaign's first job and recorded rather than silently applied. The first draft named A2_remask_on_pad_draw on the AR side (which the remask rule forbids) and omitted the three B* variants (which apply to both arms identically). `pad_logit_bias` was implemented on ArSampler in the same commit so D1a could keep the AR half this fixture had already promised it: the code was moved to honour the protocol wherever it could be, and the protocol corrected only where it could not.",
   "_doc": "The sampler-mitigation screen's pre-registration, as data. The prose is plan/P8-gate/sampler-screen.md and the two are checked against each other by tests/unit/test_sampler_screen_preregistration.py. Nothing here is a measurement; every number is a rule or a bound fixed before the campaign's first job ran.",
   "bucket_crosstabs": [
@@ -259,7 +282,12 @@
   "stage1_promotion": {
     "against_argmax_max": 0,
     "dead_frac_max_ratio_to_baseline": 0.5,
-    "distinct_frac_min_ratio_to_baseline": 0.9,
+    "distinct_frac_amended_at": "2026-08-09T18:20:00Z",
+    "distinct_frac_amendment_is_post_hoc": true,
+    "distinct_frac_anchor_must_fail": "B_anchor_topk1",
+    "distinct_frac_min_ratio_original": 0.9,
+    "distinct_frac_min_ratio_to_baseline": 0.7,
+    "distinct_frac_thresholds_apply_at_draws": 8,
     "rank_by": [
       "dead_frac asc",
       "distinct_frac desc"

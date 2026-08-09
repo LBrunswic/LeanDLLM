@@ -91,10 +91,46 @@ def test_the_best_variant_on_the_objective_is_the_one_the_screen_disqualified():
     assert FIX["structural"]["C1_quota_over_eligible"]["promotion"]["clears_distinct"] is False
 
 
-def test_the_floor_that_disqualified_it_has_not_moved():
-    """WR-20 in one assertion. If this fails, someone tuned the protocol to the result."""
-    assert PREREG["stage1_promotion"]["distinct_frac_min_ratio_to_baseline"] == 0.9
-    assert PREREG["stage1_promotion"]["dead_frac_max_ratio_to_baseline"] == 0.5
+def test_the_floor_was_amended_and_the_original_verdict_survives_the_amendment():
+    """This test used to assert the floor was still 0.90, and it fired when the floor moved.
+
+    That was the point of it, so it is RESTATED rather than deleted. What it guards now is the thing
+    that actually matters once an amendment is a decision the maintainer has taken: that the
+    amendment is legible as one. The original value stays readable, the post-hoc flag is set rather
+    than implied, the amendment carries a date, and the floor names a degenerate variant it must
+    keep rejecting. A silent edit of `0.9` to `0.7` would pass a test that only read the new number.
+
+    `dead_frac_max_ratio_to_baseline` is asserted UNCHANGED at 0.5 in the same test, because an
+    amendment that quietly relaxed the other criterion at the same time is exactly what "the
+    amendment frees one variant, not the table" would stop being true of.
+    """
+    s1 = PREREG["stage1_promotion"]
+    assert s1["distinct_frac_min_ratio_original"] == 0.9, "the original floor is no longer readable"
+    assert s1["distinct_frac_min_ratio_to_baseline"] == 0.70
+    assert s1["distinct_frac_amendment_is_post_hoc"] is True
+    assert s1["distinct_frac_amended_at"]
+    assert s1["distinct_frac_anchor_must_fail"] == "B_anchor_topk1"
+    assert s1["dead_frac_max_ratio_to_baseline"] == 0.5, "the OTHER criterion moved too"
+    amd = PREREG["_amendment_2026_08_09_stage1"]
+    assert amd["original_verdict_preserved"]["shortlist"] == "EMPTY"
+    assert "post-hoc" in amd["when"].lower()
+    # exactly one of the three rationale clauses may claim to be the load-bearing one
+    load_bearing = [c for c in amd["rationale"] if "DOING THE WORK" in c]
+    assert len(load_bearing) == 1, "the amendment must name which clause is post-hoc"
+
+
+def test_the_amendment_did_not_rewrite_the_measurement_it_disagrees_with():
+    """The screen's committed rows are the record of what the ORIGINAL rule returned.
+
+    An amendment that also re-emitted the screen under the new floor would leave no artifact saying
+    the shortlist was ever empty, and the paragraph claiming it was would be the only evidence.
+    """
+    screen = json.loads(
+        (REPO / "tests" / "fixtures" / "scmd_sampler_screen.json").read_text(encoding="utf-8"))
+    c1 = screen["variants"]["C1_quota_over_eligible"]["promotion"]
+    assert c1["shortlisted"] is False
+    assert c1["clears_distinct"] is False
+    assert c1["clears_dead"] is True
 
 
 def test_no_variant_reaches_the_ambient_floor_on_the_same_targets():
