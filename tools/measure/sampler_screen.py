@@ -213,6 +213,67 @@ def summarise(rows: list[dict[str, Any]], *, dead_buckets: set[str],
     return out
 
 
+def _promotion(summary: dict[str, Any]) -> None:
+    """The two screen criteria, evaluated against the run's OWN baseline rather than a remembered one."""
+    base = summary["variants"].get("baseline")
+    if not base or "dead_frac" not in base:
+        return
+    for name, s in summary["variants"].items():
+        if name == "baseline" or "dead_frac" not in s:
+            continue
+        s["promotion"] = {
+            "dead_frac_ratio": (round(s["dead_frac"] / base["dead_frac"], 6)
+                                if base["dead_frac"] else None),
+            "distinct_frac_ratio": (round(s["distinct_frac"] / base["distinct_frac"], 6)
+                                    if base["distinct_frac"] else None),
+            "clears_dead": bool(base["dead_frac"] and s["dead_frac"] <= 0.5 * base["dead_frac"]),
+            "clears_distinct": bool(base["distinct_frac"]
+                                    and s["distinct_frac"] >= 0.9 * base["distinct_frac"]),
+        }
+        s["promotion"]["shortlisted"] = bool(
+            s["promotion"]["clears_dead"] and s["promotion"]["clears_distinct"])
+
+
+def _summarise_only(out_dir: Path, *, arm: str, dead_buckets: set[str], tax_fix: dict[str, Any],
+                    host: str, measured_at: str = "") -> int:
+    """Re-read `screen-<arm>-*.jsonl` and re-emit the summary. No model, no GPU, no draws."""
+    files = sorted(out_dir.glob(f"screen-{arm}-*.jsonl"))
+    if not files:
+        raise SystemExit(f"no screen-{arm}-*.jsonl under {out_dir}")
+    loaded = {p.stem.split(f"screen-{arm}-", 1)[1]:
+              [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+              for p in files}
+    if "baseline" not in loaded:
+        raise SystemExit("no baseline JSONL — the coupling check has nothing to couple against")
+    base_sha = {f"{r['decl']}#{r['draw']}":
+                {"ids_sha": r["ids_sha"],
+                 "n_pad_against_argmax": r.get("n_pad_against_argmax", 0)}
+                for r in loaded["baseline"]}
+    summary: dict[str, Any] = {
+        "_doc": "Stage 1 of the sampler-mitigation campaign. NOT A GATED MEASUREMENT.",
+        "protocol": "plan/P8-gate/sampler-screen.md", "arm": arm, "host": host,
+        "resummarised_from_jsonl": True,
+        "measured_at": measured_at,
+        "dead_buckets": sorted(dead_buckets),
+        "taxonomy_fixture_measured_at": tax_fix.get("measured_at"),
+        "variants": {},
+    }
+    for name in ["baseline"] + [k for k in sorted(loaded) if k != "baseline"]:
+        s = summarise(loaded[name], dead_buckets=dead_buckets, baseline=base_sha)
+        s["jsonl"] = f"screen-{arm}-{name}.jsonl"
+        summary["variants"][name] = s
+    _promotion(summary)
+    for name, s in summary["variants"].items():
+        p = s.get("promotion", {})
+        print(f"  {name:24s} dead {s['dead_frac']:.4f} ({p.get('dead_frac_ratio', '-')}) "
+              f"distinct {s['distinct_frac']:.4f} ({p.get('distinct_frac_ratio', '-')}) "
+              f"-> {'SHORTLIST' if p.get('shortlisted') else 'no'}", file=sys.stderr)
+    (out_dir / f"screen-{arm}-summary.json").write_text(
+        json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"-> {out_dir}/screen-{arm}-summary.json", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     import torch
 
@@ -243,6 +304,16 @@ def main() -> int:
                     help="Stage 0's fixture. `dead_frac`'s bucket set is read from it rather than "
                          "typed here, so the two stages cannot disagree about what 'dead' means")
     ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--measured-at", default="",
+                    help="ISO-8601 UTC stamp for the emitted summary. Required for a fixture: "
+                         "`test_sampler_screen_preregistration.py` proves the protocol precedes "
+                         "every result it governs, and it can only do that against a dated one.")
+    ap.add_argument("--summarise-only", action="store_true",
+                    help="re-read the per-variant JSONLs already in --out-dir and re-emit the "
+                         "summary. No model, no GPU, no draws. Exists because a refusal on the last "
+                         "variant once discarded a completed 45-minute run whose per-candidate rows "
+                         "were already correct on disk, and because re-reading an analysis should "
+                         "never cost a re-draw.")
     args = ap.parse_args()
 
     cfg = load_host_config()
@@ -262,6 +333,10 @@ def main() -> int:
     dead_buckets = {"P0", "P1", "P2"} | {
         b for b in counts if counts[b] > 0 and verified.get(b, 0) == 0}
     dead_buckets.discard("P8")          # the residual holds every success; it is never dead
+
+    if args.summarise_only:
+        return _summarise_only(Path(args.out_dir), arm=args.arm, dead_buckets=dead_buckets,
+                               tax_fix=tax_fix, host=cfg.name, measured_at=args.measured_at)
 
     spec = RunSpec.load(Path(args.config))
     seed = spec.seed if args.seed < 0 else args.seed
@@ -314,10 +389,20 @@ def main() -> int:
     with ema.average_parameters(model):
         for variant in wanted:
             t0 = time.time()
-            got = screen_one(model, src, ds, rows, variant=variant, arm=args.arm,
-                             steps=args.steps, temperature=args.temperature, draws=args.draws,
-                             chunk=args.chunk, seed=seed, device=args.device,
-                             vocab_size=tok.vocab_size, tokenizer=tok)
+            try:
+                got = screen_one(model, src, ds, rows, variant=variant, arm=args.arm,
+                                 steps=args.steps, temperature=args.temperature, draws=args.draws,
+                                 chunk=args.chunk, seed=seed, device=args.device,
+                                 vocab_size=tok.vocab_size, tokenizer=tok)
+            except SystemExit as exc:
+                # A VARIANT THAT REFUSES MUST NOT COST THE OTHER TWELVE THEIR SUMMARY. `D2` refuses
+                # for a good reason — it needs a caller-built unconditional batch — and on the first
+                # full run that refusal fired after the last variant and before the write, throwing
+                # away 45 minutes of GPU output that was already correct on disk as JSONL.
+                summary["variants"][variant] = {"refused": str(exc),
+                                                "wall_s": round(time.time() - t0, 1)}
+                print(f"  {variant:24s} REFUSED: {exc}", file=sys.stderr)
+                continue
             jl = out_dir / f"screen-{args.arm}-{variant}.jsonl"
             with jl.open("w", encoding="utf-8") as fh:
                 for r in got["rows"]:
@@ -337,21 +422,7 @@ def main() -> int:
                   f"couple {cc.get('n_agree', '-')}/{cc.get('n_compared', '-')} "
                   f"({s['wall_s']:.0f}s)", file=sys.stderr)
 
-    # The promotion criteria, evaluated against the run's OWN baseline rather than a remembered one.
-    base = summary["variants"].get("baseline")
-    if base:
-        for name, s in summary["variants"].items():
-            if name == "baseline":
-                continue
-            s["promotion"] = {
-                "dead_frac_ratio": (round(s["dead_frac"] / base["dead_frac"], 6)
-                                    if base["dead_frac"] else None),
-                "distinct_frac_ratio": (round(s["distinct_frac"] / base["distinct_frac"], 6)
-                                        if base["distinct_frac"] else None),
-                "clears_dead": bool(base["dead_frac"] and s["dead_frac"] <= 0.5 * base["dead_frac"]),
-                "clears_distinct": bool(base["distinct_frac"]
-                                        and s["distinct_frac"] >= 0.9 * base["distinct_frac"]),
-            }
+    _promotion(summary)
     (out_dir / f"screen-{args.arm}-summary.json").write_text(
         json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"-> {out_dir}/screen-{args.arm}-summary.json", file=sys.stderr)

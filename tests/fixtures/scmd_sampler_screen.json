@@ -1,0 +1,650 @@
+{
+  "_doc": "Stage 1 of the sampler-mitigation campaign. NOT A GATED MEASUREMENT.",
+  "arm": "scmd",
+  "dead_buckets": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P6",
+    "P7"
+  ],
+  "host": "node1",
+  "measured_at": "2026-08-09T12:27:08Z",
+  "protocol": "plan/P8-gate/sampler-screen.md",
+  "resummarised_from_jsonl": true,
+  "taxonomy_fixture_measured_at": "2026-08-09T11:22:15Z",
+  "variants": {
+    "A1_greedy_on_pad_draw": {
+      "buckets": {
+        "P0": 0,
+        "P1": 23,
+        "P2": 2,
+        "P3": 759,
+        "P4": 0,
+        "P5": 132,
+        "P6": 0,
+        "P7": 0,
+        "P8": 684
+      },
+      "coupling_check": {
+        "agrees": true,
+        "n_agree": 1600,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 714,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.49,
+      "distinct_frac": 0.87125,
+      "jsonl": "screen-scmd-A1_greedy_on_pad_draw.jsonl",
+      "len_ratio": 1.186916,
+      "median_gold_len": 53.5,
+      "median_len": 63.5,
+      "n_candidates": 1600,
+      "n_pad_interior": 71,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 0,
+      "pad_interior_with_argmax": 71,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.919109,
+        "distinct_frac_ratio": 0.997853,
+        "shortlisted": false
+      },
+      "splice_frac": 0.014375
+    },
+    "A2_remask_on_pad_draw": {
+      "buckets": {
+        "P0": 0,
+        "P1": 34,
+        "P2": 2,
+        "P3": 731,
+        "P4": 0,
+        "P5": 128,
+        "P6": 0,
+        "P7": 0,
+        "P8": 705
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1567,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 747,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.479375,
+      "distinct_frac": 0.875625,
+      "jsonl": "screen-scmd-A2_remask_on_pad_draw.jsonl",
+      "len_ratio": 1.158879,
+      "median_gold_len": 53.5,
+      "median_len": 62.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 104,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 0,
+      "pad_interior_with_argmax": 104,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.899179,
+        "distinct_frac_ratio": 1.002863,
+        "shortlisted": false
+      },
+      "splice_frac": 0.02125
+    },
+    "B1_topk50": {
+      "buckets": {
+        "P0": 0,
+        "P1": 382,
+        "P2": 6,
+        "P3": 459,
+        "P4": 0,
+        "P5": 91,
+        "P6": 0,
+        "P7": 0,
+        "P8": 662
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 886,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 1288,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.529375,
+      "distinct_frac": 0.8725,
+      "jsonl": "screen-scmd-B1_topk50.jsonl",
+      "len_ratio": 0.897196,
+      "median_gold_len": 53.5,
+      "median_len": 48.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 641,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 583,
+      "pad_interior_with_argmax": 58,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.992966,
+        "distinct_frac_ratio": 0.999284,
+        "shortlisted": false
+      },
+      "splice_frac": 0.23875
+    },
+    "B2_topp95": {
+      "buckets": {
+        "P0": 0,
+        "P1": 383,
+        "P2": 9,
+        "P3": 444,
+        "P4": 0,
+        "P5": 97,
+        "P6": 0,
+        "P7": 0,
+        "P8": 667
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 985,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 991,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.5225,
+      "distinct_frac": 0.861875,
+      "jsonl": "screen-scmd-B2_topp95.jsonl",
+      "len_ratio": 0.878505,
+      "median_gold_len": 53.5,
+      "median_len": 47.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 832,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 618,
+      "pad_interior_with_argmax": 214,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.98007,
+        "distinct_frac_ratio": 0.987115,
+        "shortlisted": false
+      },
+      "splice_frac": 0.239375
+    },
+    "B3_topp90": {
+      "buckets": {
+        "P0": 0,
+        "P1": 367,
+        "P2": 11,
+        "P3": 446,
+        "P4": 0,
+        "P5": 99,
+        "P6": 0,
+        "P7": 0,
+        "P8": 677
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1030,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 762,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.515,
+      "distinct_frac": 0.85125,
+      "jsonl": "screen-scmd-B3_topp90.jsonl",
+      "len_ratio": 0.878505,
+      "median_gold_len": 53.5,
+      "median_len": 47.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 684,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 569,
+      "pad_interior_with_argmax": 115,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.966002,
+        "distinct_frac_ratio": 0.974946,
+        "shortlisted": false
+      },
+      "splice_frac": 0.229375
+    },
+    "B_anchor_topk1": {
+      "buckets": {
+        "P0": 0,
+        "P1": 16,
+        "P2": 0,
+        "P3": 576,
+        "P4": 0,
+        "P5": 168,
+        "P6": 0,
+        "P7": 0,
+        "P8": 840
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1089,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 203,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.37,
+      "distinct_frac": 0.125,
+      "jsonl": "screen-scmd-B_anchor_topk1.jsonl",
+      "len_ratio": 1.140187,
+      "median_gold_len": 53.5,
+      "median_len": 61.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 280,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 0,
+      "pad_interior_with_argmax": 280,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.694021,
+        "distinct_frac_ratio": 0.143164,
+        "shortlisted": false
+      },
+      "splice_frac": 0.01
+    },
+    "C1_quota_over_eligible": {
+      "buckets": {
+        "P0": 0,
+        "P1": 52,
+        "P2": 0,
+        "P3": 229,
+        "P4": 0,
+        "P5": 245,
+        "P6": 0,
+        "P7": 0,
+        "P8": 1074
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1050,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 188,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.175625,
+      "distinct_frac": 0.731875,
+      "jsonl": "screen-scmd-C1_quota_over_eligible.jsonl",
+      "len_ratio": 1.233645,
+      "median_gold_len": 53.5,
+      "median_len": 66.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 288,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 54,
+      "pad_interior_with_argmax": 234,
+      "promotion": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.329426,
+        "distinct_frac_ratio": 0.838225,
+        "shortlisted": false
+      },
+      "splice_frac": 0.0325
+    },
+    "C2_cap_per_step": {
+      "buckets": {
+        "P0": 0,
+        "P1": 98,
+        "P2": 0,
+        "P3": 188,
+        "P4": 0,
+        "P5": 235,
+        "P6": 0,
+        "P7": 0,
+        "P8": 1079
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1050,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 188,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.17875,
+      "distinct_frac": 0.71875,
+      "jsonl": "screen-scmd-C2_cap_per_step.jsonl",
+      "len_ratio": 1.214953,
+      "median_gold_len": 53.5,
+      "median_len": 65.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 443,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 147,
+      "pad_interior_with_argmax": 296,
+      "promotion": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.335287,
+        "distinct_frac_ratio": 0.823193,
+        "shortlisted": false
+      },
+      "splice_frac": 0.06125
+    },
+    "C3a_conf_thresh_50": {
+      "buckets": {
+        "P0": 0,
+        "P1": 79,
+        "P2": 0,
+        "P3": 223,
+        "P4": 0,
+        "P5": 230,
+        "P6": 0,
+        "P7": 0,
+        "P8": 1068
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1066,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 202,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.18875,
+      "distinct_frac": 0.741875,
+      "jsonl": "screen-scmd-C3a_conf_thresh_50.jsonl",
+      "len_ratio": 1.214953,
+      "median_gold_len": 53.5,
+      "median_len": 65.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 240,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 100,
+      "pad_interior_with_argmax": 140,
+      "promotion": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.354045,
+        "distinct_frac_ratio": 0.849678,
+        "shortlisted": false
+      },
+      "splice_frac": 0.049375
+    },
+    "C3b_conf_thresh_90": {
+      "buckets": {
+        "P0": 0,
+        "P1": 96,
+        "P2": 0,
+        "P3": 207,
+        "P4": 0,
+        "P5": 240,
+        "P6": 0,
+        "P7": 0,
+        "P8": 1057
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1050,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 188,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.189375,
+      "distinct_frac": 0.734375,
+      "jsonl": "screen-scmd-C3b_conf_thresh_90.jsonl",
+      "len_ratio": 1.252336,
+      "median_gold_len": 53.5,
+      "median_len": 67.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 526,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 128,
+      "pad_interior_with_argmax": 398,
+      "promotion": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.355217,
+        "distinct_frac_ratio": 0.841088,
+        "shortlisted": false
+      },
+      "splice_frac": 0.06
+    },
+    "D1a_pad_bias_1": {
+      "buckets": {
+        "P0": 0,
+        "P1": 488,
+        "P2": 6,
+        "P3": 505,
+        "P4": 0,
+        "P5": 85,
+        "P6": 0,
+        "P7": 0,
+        "P8": 516
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1113,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 277,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.624375,
+      "distinct_frac": 0.89625,
+      "jsonl": "screen-scmd-D1a_pad_bias_1.jsonl",
+      "len_ratio": 1.065421,
+      "median_gold_len": 53.5,
+      "median_len": 57.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 1214,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 933,
+      "pad_interior_with_argmax": 281,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 1.171161,
+        "distinct_frac_ratio": 1.026485,
+        "shortlisted": false
+      },
+      "splice_frac": 0.305
+    },
+    "D1b_pad_bias_2": {
+      "buckets": {
+        "P0": 0,
+        "P1": 624,
+        "P2": 2,
+        "P3": 511,
+        "P4": 0,
+        "P5": 73,
+        "P6": 0,
+        "P7": 0,
+        "P8": 390
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 1030,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 148,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.710625,
+      "distinct_frac": 0.920625,
+      "jsonl": "screen-scmd-D1b_pad_bias_2.jsonl",
+      "len_ratio": 1.401869,
+      "median_gold_len": 53.5,
+      "median_len": 75.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 2269,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 1549,
+      "pad_interior_with_argmax": 720,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 1.332943,
+        "distinct_frac_ratio": 1.054402,
+        "shortlisted": false
+      },
+      "splice_frac": 0.39
+    },
+    "baseline": {
+      "buckets": {
+        "P0": 0,
+        "P1": 401,
+        "P2": 6,
+        "P3": 446,
+        "P4": 0,
+        "P5": 92,
+        "P6": 0,
+        "P7": 0,
+        "P8": 655
+      },
+      "coupling_check": {
+        "agrees": false,
+        "n_agree": 714,
+        "n_baseline_zero_trigger": 714,
+        "n_bitwise_identical": 1600,
+        "n_compared": 1600,
+        "note": "only meaningful for a variant whose rule fires on IDENTIFIABLE candidates \u2014 families A and F. A truncation or schedule variant perturbs the draw stream on every trajectory, so disagreement there is expected and says nothing about the kernel."
+      },
+      "dead_buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P6",
+        "P7"
+      ],
+      "dead_frac": 0.533125,
+      "distinct_frac": 0.873125,
+      "jsonl": "screen-scmd-baseline.jsonl",
+      "len_ratio": 0.897196,
+      "median_gold_len": 53.5,
+      "median_len": 48.0,
+      "n_candidates": 1600,
+      "n_pad_interior": 737,
+      "n_render_errors": 0,
+      "pad_interior_against_argmax": 647,
+      "pad_interior_with_argmax": 90,
+      "splice_frac": 0.250625
+    }
+  }
+}
