@@ -119,3 +119,34 @@ def test_sharding_is_by_target_because_that_is_what_preserves_the_amortisation()
     src = (REPO / "tools" / "measure" / "verify_pool.py").read_text(encoding="utf-8")
     assert "targets[args.shard::args.of]" in src, "sharding no longer selects TARGETS"
     assert "SHARD BY TARGET" in src
+
+
+def test_both_hosts_agree_on_real_sampled_candidates_and_not_only_on_constant_proofs():
+    """The stronger half of STOP RULE 2, and the one that actually licenses sharding.
+
+    The ambient battery is fifteen CONSTANT proofs — well-formed Lean that either closes a goal or
+    does not. The candidates a diffusion sampler emits are nothing like that: 53% of them are
+    structurally dead, they carry unbalanced delimiters, spliced fragments and identifiers glued
+    together. Those are the inputs that would expose a parser or elaborator difference between two
+    machines if one existed, and the ambient battery cannot reach them.
+
+    Same sampled ids, both hosts, every field including the status STRING — a verdict that agreed on
+    the boolean and disagreed on the reason would mean the two hosts failed the same candidate for
+    different reasons, which is a toolchain difference wearing a passing result.
+    """
+    ch = FIX["cross_host_candidate_agreement"]
+    assert ch["n_compared"] >= 64
+    assert ch["node1_verified"] == ch["laptop_verified"]
+    for field, n in ch["disagree"].items():
+        assert n == 0, f"{n} candidates disagree on {field} across hosts — sharding is not licensed"
+
+
+def test_the_dispatch_is_worth_making_and_the_rates_say_by_how_much():
+    """The laptop is 4 workers against node1's 8 and is ~70% of its rate, not ~40%.
+
+    Worth pinning because the split is chosen from these numbers: a shard allocation that assumed
+    the laptop was half as fast would leave node1 idle at the end of every pass.
+    """
+    r = FIX["cross_host_candidate_agreement"]["rates"]
+    assert r["laptop_4_workers"] / r["node1_8_workers"] > 0.5
+    assert abs(r["combined"] - (r["node1_8_workers"] + r["laptop_4_workers"])) < 0.01

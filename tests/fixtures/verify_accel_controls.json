@@ -1,5 +1,22 @@
 {
   "_doc": "Two controls for the pooled cross-host verification accelerator. NOT A GATED MEASUREMENT.",
+  "cross_host_candidate_agreement": {
+    "disagree": {
+      "admissible": 0,
+      "correct": 0,
+      "status": 0,
+      "verified": 0
+    },
+    "doc": "The stronger half of STOP RULE 2: the ambient battery is 15 CONSTANT proofs, this is real sampled candidates \u2014 malformed, spliced, unbalanced \u2014 verified on both hosts from the same ids.",
+    "laptop_verified": 7,
+    "n_compared": 64,
+    "node1_verified": 7,
+    "rates": {
+      "combined": 24.24,
+      "laptop_4_workers": 10.2,
+      "node1_8_workers": 14.04
+    }
+  },
   "cross_host_lean_determinism": {
     "instrument": "tools/measure/ambient_baseline.py, 15 constant tactics x 200 pinned targets, NO GPU",
     "laptop": {
