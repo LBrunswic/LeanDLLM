@@ -48,7 +48,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+_REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(_REPO))
 
 from scmd.common.paths import load_host_config          # noqa: E402
 
@@ -76,10 +77,31 @@ def _mean(xs: list[float]) -> float | None:
     return round(statistics.fmean(xs), 6) if xs else None
 
 
+#: Multiplier for `--per-draw-seed`. Any odd constant much larger than the draw count works; it is
+#: named so the seeding rule is quotable rather than a literal buried in a call.
+PER_DRAW_SEED_STRIDE: int = 1_000_003
+
+
 def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, arm: str,
                steps: int, temperature: float, draws: int, chunk: int, seed: int, device: str,
-               vocab_size: int, tokenizer: Any, universe: Any = None) -> dict[str, Any]:
-    """One variant, every target, `draws` trajectories each. Returns per-candidate rows."""
+               vocab_size: int, tokenizer: Any, universe: Any = None,
+               per_draw_seed: bool = False, skip: frozenset[tuple[str, int]] = frozenset(),
+               sink: Any = None) -> dict[str, Any]:
+    """One variant, every target, `draws` trajectories each. Returns per-candidate rows.
+
+    `per_draw_seed` RESEEDS THE GENERATOR AT EVERY DRAW instead of once per variant, and it is off by
+    default so that every campaign already committed still reproduces bit for bit. Two things it buys
+    when it is on. Draw *d* becomes a function of `(seed, d)` alone, so a run killed at draw 200 can
+    be resumed at draw 200 rather than restarted — which is the whole reason it exists, on a host
+    that took `Xid 79` through a 32.6-hour run. And the common-random-number coupling gets *stronger*:
+    under one stream a variant and the baseline share draws only until their trajectories diverge,
+    while under per-draw seeding they re-couple at every draw index.
+
+    `skip` is the set of `(decl, draw)` pairs already on disk and `sink` is called with each new row
+    as it is produced. Both are inert when omitted. Passing `skip` without `per_draw_seed` would be a
+    silent lie — the resumed draws would come from a different point in one long stream — so `main`
+    refuses that combination rather than this function trusting its caller.
+    """
     import torch
 
     from scmd.eval.harness import TargetSpec, render_candidate
@@ -105,6 +127,12 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
 
     out: list[dict[str, Any]] = []
     for draw in range(draws):
+        if per_draw_seed:
+            gen.manual_seed(int(seed) * PER_DRAW_SEED_STRIDE + draw)
+        # A whole draw already on disk costs no forward pass. Partial draws cannot occur: the sink
+        # flushes per draw, so a killed process loses at most the draw it was inside.
+        if skip and all((ds[i].decl, draw) in skip for i in rows):
+            continue
         for lo in range(0, len(rows), chunk):
             sub = rows[lo:lo + chunk]
             batch = src(sub)
@@ -152,6 +180,10 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                 }
                 rec["bucket"] = tax.classify(rec)
                 out.append(rec)
+                if sink is not None:
+                    sink(rec)
+        if sink is not None:
+            sink(None)                          # end of draw: flush, so a kill costs one draw
     return {"rows": out,
             "sampler": {"variant": variant, "arm": arm, "steps": steps,
                         "temperature": temperature, "draws": draws, "seed": seed}}
@@ -222,10 +254,37 @@ def summarise(rows: list[dict[str, Any]], *, dead_buckets: set[str],
 
 
 def _promotion(summary: dict[str, Any]) -> None:
-    """The two screen criteria, evaluated against the run's OWN baseline rather than a remembered one."""
+    """The two screen criteria, evaluated against the run's OWN baseline rather than a remembered one.
+
+    THE THRESHOLDS ARE READ FROM THE PRE-REGISTRATION, NEVER TYPED HERE. `distinct_frac`'s floor was
+    amended on 2026-08-09 (0.90 -> 0.70, post-hoc, `plan/P8-gate/sampler-screen.md` §4.1), and a copy
+    of a threshold in the code is a copy that can disagree with the protocol without anything saying
+    so — which is exactly the class `--taxonomy` already exists to prevent for `dead_buckets`.
+
+    AND `shortlisted` IS NOT EMITTED AT A DRAW COUNT THE PROTOCOL DID NOT NAME. `distinct_frac` is
+    distinct renders per target over `n`, so it declines mechanically as the render space saturates:
+    the same variant reads 0.838x of baseline at n = 8 and 0.718x at n = 64. A ratio floor is
+    therefore only meaningful at a stated draw count, and a summary emitted at 256 draws carrying a
+    `shortlisted` key would read as a protocol verdict at a draw count the protocol never governed.
+    The ratios are still reported — they are informative — but the verdict is withheld and the reason
+    is written into the row rather than left to a reader.
+    """
     base = summary["variants"].get("baseline")
     if not base or "dead_frac" not in base:
         return
+    prereg = json.loads((_REPO / "tests" / "fixtures" / "sampler_screen_prereg.json")
+                        .read_text(encoding="utf-8"))["stage1_promotion"]
+    dead_max = float(prereg["dead_frac_max_ratio_to_baseline"])
+    distinct_min = float(prereg["distinct_frac_min_ratio_to_baseline"])
+    at_draws = int(prereg.get("distinct_frac_thresholds_apply_at_draws", 8))
+    applies = int(summary.get("draws", 0)) == at_draws
+    summary["promotion_thresholds"] = {
+        "dead_frac_max_ratio_to_baseline": dead_max,
+        "distinct_frac_min_ratio_to_baseline": distinct_min,
+        "distinct_frac_min_ratio_original": prereg.get("distinct_frac_min_ratio_original"),
+        "apply_at_draws": at_draws, "this_run_draws": summary.get("draws"),
+        "verdict_emitted": applies,
+    }
     for name, s in summary["variants"].items():
         if name == "baseline" or "dead_frac" not in s:
             continue
@@ -234,12 +293,20 @@ def _promotion(summary: dict[str, Any]) -> None:
                                 if base["dead_frac"] else None),
             "distinct_frac_ratio": (round(s["distinct_frac"] / base["distinct_frac"], 6)
                                     if base["distinct_frac"] else None),
-            "clears_dead": bool(base["dead_frac"] and s["dead_frac"] <= 0.5 * base["dead_frac"]),
+            "clears_dead": bool(base["dead_frac"]
+                                and s["dead_frac"] <= dead_max * base["dead_frac"]),
             "clears_distinct": bool(base["distinct_frac"]
-                                    and s["distinct_frac"] >= 0.9 * base["distinct_frac"]),
+                                    and s["distinct_frac"] >= distinct_min * base["distinct_frac"]),
         }
-        s["promotion"]["shortlisted"] = bool(
-            s["promotion"]["clears_dead"] and s["promotion"]["clears_distinct"])
+        if applies:
+            s["promotion"]["shortlisted"] = bool(
+                s["promotion"]["clears_dead"] and s["promotion"]["clears_distinct"])
+        else:
+            s["promotion"]["shortlisted"] = None
+            s["promotion"]["no_verdict_because"] = (
+                f"the pre-registered thresholds apply at {at_draws} draws and this run used "
+                f"{summary.get('draws')}; `distinct_frac` is not scale-invariant, so its ratio is "
+                "not comparable across draw counts")
 
 
 def _summarise_only(out_dir: Path, *, arm: str, dead_buckets: set[str], tax_fix: dict[str, Any],
@@ -316,6 +383,14 @@ def main() -> int:
                     help="ISO-8601 UTC stamp for the emitted summary. Required for a fixture: "
                          "`test_sampler_screen_preregistration.py` proves the protocol precedes "
                          "every result it governs, and it can only do that against a dated one.")
+    ap.add_argument("--per-draw-seed", action="store_true",
+                    help="reseed the generator per draw (seed*1000003 + draw) instead of once per "
+                         "variant. OFF BY DEFAULT so every committed campaign still reproduces "
+                         "bitwise. Required by --resume, because only under it is draw d a function "
+                         "of (seed, d) rather than of how far into one stream the run got.")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip (decl, draw) pairs already in the per-variant JSONL and APPEND. "
+                         "Refused without --per-draw-seed.")
     ap.add_argument("--summarise-only", action="store_true",
                     help="re-read the per-variant JSONLs already in --out-dir and re-emit the "
                          "summary. No model, no GPU, no draws. Exists because a refusal on the last "
@@ -323,6 +398,17 @@ def main() -> int:
                          "were already correct on disk, and because re-reading an analysis should "
                          "never cost a re-draw.")
     args = ap.parse_args()
+
+    if args.resume and not args.per_draw_seed:
+        # REFUSED RATHER THAN ALLOWED WITH A WARNING. Under one stream, draw d's tokens depend on
+        # how many draws preceded it in THAT PROCESS, so resuming at draw 200 continues a stream that
+        # never reached 200 — the rows would carry indices 200..255 and tokens from positions 0..55.
+        # Nothing downstream could detect it: the file would be the right length with the right keys.
+        # This is `heldout_loss.py`'s refusal to resume across a changed program, one tool along.
+        raise SystemExit(
+            "--resume requires --per-draw-seed. Without it the generator is seeded ONCE per variant, "
+            "so draw d is a function of how far into one stream the process got, not of (seed, d) — "
+            "and a resumed run would silently label early-stream draws with late indices.")
 
     cfg = load_host_config()
     if args.device.startswith("cuda") and cfg.name != "node1" and not args.force_local_gpu:
@@ -397,11 +483,33 @@ def main() -> int:
     with ema.average_parameters(model):
         for variant in wanted:
             t0 = time.time()
+            jl = out_dir / f"screen-{args.arm}-{variant}.jsonl"
+            # RESUME READS WHAT IS ALREADY THERE AND APPENDS; a fresh run truncates. The two must not
+            # be the same code path, or a re-run at a different --draws silently concatenates two
+            # campaigns into one file and `score_passk` reports the union as though it were one n.
+            prior: list[dict[str, Any]] = []
+            if args.resume and jl.exists():
+                prior = [json.loads(ln) for ln in jl.read_text(encoding="utf-8").splitlines()
+                         if ln.strip()]
+            skip = frozenset((r["decl"], int(r["draw"])) for r in prior)
+            if prior:
+                print(f"  {variant:24s} resuming: {len(prior)} candidate(s) already on disk",
+                      file=sys.stderr)
+            fh = jl.open("a" if args.resume else "w", encoding="utf-8")
+
+            def _sink(rec: dict[str, Any] | None, _fh: Any = fh) -> None:
+                if rec is None:
+                    _fh.flush()
+                    return
+                _fh.write(json.dumps(rec, sort_keys=True) + "\n")
+
             try:
                 got = screen_one(model, src, ds, rows, variant=variant, arm=args.arm,
                                  steps=args.steps, temperature=args.temperature, draws=args.draws,
                                  chunk=args.chunk, seed=seed, device=args.device,
-                                 vocab_size=tok.vocab_size, tokenizer=tok)
+                                 vocab_size=tok.vocab_size, tokenizer=tok,
+                                 per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink)
+                got["rows"] = prior + got["rows"]
             except SystemExit as exc:
                 # A VARIANT THAT REFUSES MUST NOT COST THE OTHER TWELVE THEIR SUMMARY. `D2` refuses
                 # for a good reason — it needs a caller-built unconditional batch — and on the first
@@ -411,10 +519,8 @@ def main() -> int:
                                                 "wall_s": round(time.time() - t0, 1)}
                 print(f"  {variant:24s} REFUSED: {exc}", file=sys.stderr)
                 continue
-            jl = out_dir / f"screen-{args.arm}-{variant}.jsonl"
-            with jl.open("w", encoding="utf-8") as fh:
-                for r in got["rows"]:
-                    fh.write(json.dumps(r, sort_keys=True) + "\n")
+            finally:
+                fh.close()
             if variant == "baseline":
                 base_sha = {f"{r['decl']}#{r['draw']}":
                             {"ids_sha": r["ids_sha"],

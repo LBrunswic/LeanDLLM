@@ -1,0 +1,52 @@
+{
+  "_doc": "Two pre-flight controls on the resume machinery, measured on node1 before the 3.4 h pass@256 run that depends on it. NOT A GATED MEASUREMENT.",
+  "geometry": "4 pinned targets from stageA-names.jsonl, C1_quota_over_eligible + baseline, 8 draws, T=0.7, steps=32, seed 0",
+  "host": "node1",
+  "inertness": {
+    "_doc": "Default flags must reproduce the committed code exactly, or the port changed something before anything turned a switch on. The same inert-first discipline the torch.compile port used.",
+    "candidate_jsonl_byte_identical": true,
+    "files_compared": [
+      "screen-scmd-baseline.jsonl",
+      "screen-scmd-C1_quota_over_eligible.jsonl"
+    ],
+    "new_program": "tools/measure/sampler_screen.py with --per-draw-seed and --resume added, both OFF",
+    "old_program": "tools/measure/sampler_screen.py at HEAD (pre-change)",
+    "summary_rows_reproduced": {
+      "C1_quota_over_eligible": {
+        "dead_frac": 0.125,
+        "distinct_frac": 0.5938,
+        "len_ratio": 0.828125,
+        "splice_frac": 0.0
+      },
+      "baseline": {
+        "dead_frac": 0.375,
+        "distinct_frac": 0.75,
+        "len_ratio": 0.671875,
+        "splice_frac": 0.1875
+      }
+    }
+  },
+  "measured_at": "2026-08-09T19:05:00Z",
+  "refusal": {
+    "_doc": "--resume without --per-draw-seed is refused at the CLI before any model loads.",
+    "exit_nonzero": true,
+    "message_contains": "--resume requires --per-draw-seed"
+  },
+  "resume_equivalence": {
+    "_doc": "A run split 4+4 with --resume must produce the same rows as one fresh 8-draw run. This is what per-draw seeding buys and it is the whole reason the flag exists.",
+    "fresh_draws": 8,
+    "note": "The intermediate 4-draw summary read dead 0.1250 / distinct 0.5625 \u2014 different, as it must be, since it describes half the draws. Only the completed resumed run matches.",
+    "resumed_summary_matches_fresh": {
+      "dead_frac": 0.0938,
+      "distinct_frac": 0.4062,
+      "len_ratio": 0.6875
+    },
+    "rows_fresh": 32,
+    "rows_identical": true,
+    "rows_resumed": 32,
+    "split_draws": [
+      4,
+      4
+    ]
+  }
+}
