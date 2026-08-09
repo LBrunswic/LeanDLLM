@@ -1,0 +1,161 @@
+{
+ "note": "The SAME checkpoint, the SAME 200 pinned targets, the SAME seed and the SAME n, scored on two hosts. sha256 of step_00263800.pt is identical on both, so this measures HOST NONDETERMINISM in the pass@1 draw and nothing else. It is also an accidental null control for R4's paired comparison machinery: the two 'arms' here are the same model, so McNemar must NOT find a difference.",
+ "checkpoint_sha256": "6040706f800eb9af2df6f50aa50338f247acc7eed1bc00317f2593d23b74ad81",
+ "checkpoint_identical_on_both_hosts": true,
+ "shared": {
+  "run_id": "s17-pilot40m-scmd",
+  "split": "file",
+  "seed": 0,
+  "n_targets": 200,
+  "n_draws": 4,
+  "n_candidates": 800,
+  "draw_device": "cuda",
+  "repl_rev": "0cc6026"
+ },
+ "hosts": {
+  "hyperlolipop": {
+   "torch": "2.13.0+cu130",
+   "gpu": "RTX 4090 Laptop",
+   "n_verified": 83,
+   "pass_at_1": 0.10375,
+   "n_recycles": 195,
+   "wall_s": 2428.2,
+   "targets_ever_solved": 27
+  },
+  "node1": {
+   "torch": "2.10.0+cu128",
+   "gpu": "RTX 4090",
+   "n_verified": 86,
+   "pass_at_1": 0.1075,
+   "n_recycles": 194,
+   "wall_s": 1752.6,
+   "targets_ever_solved": 30
+  }
+ },
+ "discordance": {
+  "targets_solved_on_both": 23,
+  "laptop_only": [
+   "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality",
+   "Multiset.powersetCard_coe'",
+   "PowerSeries.X_apply",
+   "groupCohomology.cocyclesMap_id"
+  ],
+  "node1_only": [
+   "EReal.nhds_coe",
+   "LinearIsometryEquiv.symm_apply_apply",
+   "LinearIsometryEquiv.toContinuousLinearEquiv_mul",
+   "Ordnode.Valid'.node4L_lemma\u2085",
+   "WeierstrassCurve.Affine.nonsingularPointEquiv_zero",
+   "groupCohomology.\u03c0_map",
+   "sSup_one"
+  ],
+  "b_laptop_only": 4,
+  "c_node1_only": 7,
+  "b_plus_c": 11,
+  "binary_flip_frac": 0.055,
+  "targets_with_different_count": [
+   "AdicCompletion.evalOne\u2090_comp_algebraMap_eq_mk",
+   "AffineEquiv.linear_ofLinearEquiv",
+   "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality",
+   "CommGrpTypeEquivalenceCommGrp.inverse_obj_one",
+   "EReal.nhds_coe",
+   "FreeMonoid.toList_ofList",
+   "LinearIsometryEquiv.symm_apply_apply",
+   "LinearIsometryEquiv.toContinuousLinearEquiv_mul",
+   "Multiset.powersetCard_coe'",
+   "NonUnitalAlgebra.mem_top",
+   "Ordnode.Valid'.node4L_lemma\u2085",
+   "PowerSeries.X_apply",
+   "SSet.Subcomplex.preimage_unionProd",
+   "Set.setOf_bijective",
+   "WeierstrassCurve.Affine.nonsingularPointEquiv_zero",
+   "groupCohomology.cocyclesMap_id",
+   "groupCohomology.\u03c0_map",
+   "hasStrictDerivAt_const_add_iff",
+   "sSup_one"
+  ],
+  "count_differs_frac": 0.095,
+  "total_candidate_flips": 23,
+  "candidate_flip_frac": 0.02875,
+  "mcnemar_exact_p": 0.548828,
+  "pass_at_1_delta_pp": 0.375
+ },
+ "per_target": {
+  "AdicCompletion.evalOne\u2090_comp_algebraMap_eq_mk": [
+   2,
+   1
+  ],
+  "AffineEquiv.linear_ofLinearEquiv": [
+   3,
+   4
+  ],
+  "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality": [
+   2,
+   0
+  ],
+  "CommGrpTypeEquivalenceCommGrp.inverse_obj_one": [
+   4,
+   3
+  ],
+  "EReal.nhds_coe": [
+   0,
+   1
+  ],
+  "FreeMonoid.toList_ofList": [
+   2,
+   1
+  ],
+  "LinearIsometryEquiv.symm_apply_apply": [
+   0,
+   1
+  ],
+  "LinearIsometryEquiv.toContinuousLinearEquiv_mul": [
+   0,
+   1
+  ],
+  "Multiset.powersetCard_coe'": [
+   1,
+   0
+  ],
+  "NonUnitalAlgebra.mem_top": [
+   4,
+   3
+  ],
+  "Ordnode.Valid'.node4L_lemma\u2085": [
+   0,
+   3
+  ],
+  "PowerSeries.X_apply": [
+   1,
+   0
+  ],
+  "SSet.Subcomplex.preimage_unionProd": [
+   2,
+   1
+  ],
+  "Set.setOf_bijective": [
+   3,
+   4
+  ],
+  "WeierstrassCurve.Affine.nonsingularPointEquiv_zero": [
+   0,
+   1
+  ],
+  "groupCohomology.cocyclesMap_id": [
+   1,
+   0
+  ],
+  "groupCohomology.\u03c0_map": [
+   0,
+   1
+  ],
+  "hasStrictDerivAt_const_add_iff": [
+   1,
+   3
+  ],
+  "sSup_one": [
+   0,
+   1
+  ]
+ }
+}

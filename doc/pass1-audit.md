@@ -267,12 +267,60 @@ read, or not at all.
 
 ---
 
+## Addendum, 2026-08-09 — the same probe, run twice, disagrees on 11 of 200 targets
+
+The audit above rests on one 200 × 4 draw. That draw was repeated on node1 as the first job of the
+S17 queue, for a different reason — removing the host as a confound before the two arms are compared
+— and the repeat is a reproducibility measurement nobody had made.
+
+**Everything the project controls was held fixed, and the control was checked rather than assumed.**
+`step_00263800.pt` has sha256 `6040706f…3b74ad81` on **both** machines; same 200 pinned names, seed
+0, `n = 4`, `draw_device = cuda`, REPL rev `0cc6026`. What differs is the GPU part and the torch
+build: hyperlolipop 2.13.0+cu130 on an RTX 4090 *Laptop*, node1 2.10.0+cu128 on the desktop card.
+
+| | hyperlolipop | node1 |
+|---|---:|---:|
+| pass@1 | 0.10375 (83/800) | **0.10750 (86/800)** |
+| targets ever solved | 27 | **30** |
+| wall | 2,428 s | 1,753 s |
+
+**The headline moves 0.375 pp and that is what hides it.** Underneath: **19 of 200 targets (9.5%)
+return a different success count**, **23 of 800 candidates flip (2.88%)**, and **11 of 200 targets
+(5.5%) flip binary solved status** — 4 solved only on the laptop, 7 only on node1, 23 on both. The
+flips very nearly cancel, so the aggregate looks stable while almost a tenth of the per-target rows
+underneath it moved.
+
+**The mechanism is ordinary**: bf16 kernel selection and CUDA RNG stream layout differ across GPU
+parts and torch builds. The draw *is* seeded and *is* reproducible on one host, which is exactly why
+this had never surfaced.
+
+**And the same run is an accidental null control for R4's comparison machinery, which passes it.**
+The two "arms" here are the same model, so the only correct verdict is *no difference* — and McNemar
+exact over b = 4 / c = 7 returns **p = 0.5488**. The paired design is not fooled by symmetric noise.
+The finding is about how to read a discordant count, not about the test being wrong.
+
+**What follows, and it changes nothing pre-registered.** `[S17]` condition 2 wants a gap ≥ 2.0 pp,
+which on 200 targets is 4 targets net; nondeterminism alone moved 11 and sent 7 one way. So **this
+probe's geometry cannot carry a 2 pp verdict** — which is not a statement about R4, whose protocol
+is `n = 64` over 1,000 theorems, 5× the targets and 16× the draws. It is a statement about the
+pilot probe: its numbers are a plumbing check and a stratification input, never a verdict, and any
+pass@1 *difference* read off a 200 × 4 draw needs this floor quoted beside it. Both arms must be
+drawn on one host — which the S17 queue already does, now as a requirement with a measurement behind
+it rather than a convenience.
+
+Chasing bitwise cross-host determinism is not proposed: it would mean pinning kernel selection on a
+card the project does not control, the same hazard `COMPILE_MODES` already refuses `max-autotune`
+for. Filed as **GAP-M7-008**, with `tests/fixtures/pass1_host_reproducibility.json` and six tests.
+
+---
+
 ## Record
 
 | where | what |
 |---|---|
 | `config/gates.toml` `[S17.thresholds]` | the three report-only rows and their visibility disclosure |
-| `reports/gaps/S17.json` | **GAP-M7-007** (the ambient floor), GAP-M7-005 → `fix-landed-at-S17`, GAP-RUNS-008 and GAP-M3-005 priced, GAP-M7-004's spurious XPASS |
+| `reports/gaps/S17.json` | **GAP-M7-007** (the ambient floor), **GAP-M7-008** (the host noise floor), GAP-M7-005 → `fix-landed-at-S17`, GAP-RUNS-008 and GAP-M3-005 priced, GAP-M7-004's spurious XPASS |
+| `tools/measure/…` → `tests/fixtures/pass1_host_reproducibility.json` | the two hosts' runs compared at target level, with six tests |
 | `tools/measure/ambient_baseline.py` | the instrument, with `tests/fixtures/ambient_baseline.json` and its test |
 | `tools/measure/pass1_successes.py` → `doc/pass1-successes.md` | every accepted proof, rendered |
 | `tests/unit/test_gap_ledgers.py` | WR-74's durable half — the ledgers are now read as ledgers |
