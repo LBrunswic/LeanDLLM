@@ -123,8 +123,14 @@ def main() -> int:
             "oleans. 16 drove a global OOM on node1 (2026-08-03, anon-rss 8.3 GB/worker) and was "
             "also HALF THE SPEED — 15.5-23.7 checks/s against 30.789 at 8 workers.")
     paths, mathlib_root, universe = _lean_bits_no_repl(cfg)
-    records = Path(args.records) if args.records else Path(cfg.data_root) / "corpus" / \
-        "extract_v2" / "records.jsonl"
+    # The versioned artifact name comes from `scmd.lean.corpus`, never from a literal here.
+    # `test_no_versioned_artifact_dir_is_written_twice_in_the_source` caught exactly that in this
+    # file: a hardcoded `extract_v2` is a copy that goes stale the day the extraction is re-cut,
+    # and it would go stale by silently reading an older corpus rather than by failing.
+    from scmd.lean.corpus import ARTIFACT_DIRS
+
+    records = (Path(args.records) if args.records else
+               Path(cfg.data_root) / "corpus" / ARTIFACT_DIRS["extract"] / "records.jsonl")
 
     cands = _load_candidates([Path(p) for p in args.candidates])
     out_path = Path(args.out)
