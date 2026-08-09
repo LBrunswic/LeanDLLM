@@ -1,0 +1,154 @@
+# R4's first internally-matched pass@1 — and it reads against SCMD
+
+**Measured 2026-08-09 on node1.** Both S17 pilot arms, the same 200 pinned `file`-split held-out
+targets, the same host, the same seed 0, the same `n = 4`, the same Lean (`repl_rev 0cc6026`).
+Artifacts: `$data_root/data/s17_v1/node1-pass1-{scmd,ar}.json` and their candidate dumps. Fixture:
+`tests/fixtures/r4_pilot_arm_comparison.json`, with eleven tests that recompute every statistic
+below from the stored counts.
+
+> **THIS IS NOT R4.** R4's protocol is `n = 64` over 1,000 theorems with all five ablations. This is
+> 200 targets at `n = 4` — what `[S16]`'s `pass1 > 0` row already calls a plumbing check. No
+> threshold moves in this document, no gate is evaluated, and `[S17]`'s pre-registered rows are
+> untouched. What follows is a measurement and a decomposition of it.
+
+---
+
+## 1 · The headline
+
+| | SCMD | AR |
+|---|---:|---:|
+| **pass@1** | **0.10750** (86/800) | **0.18125** (145/800) |
+| targets ever solved | 30 | 41 |
+| `has_gold` stratum | 0.05474 (30/548) | **0.12044** (66/548) |
+| `zero_gold` stratum | 0.22222 (56/252) | **0.31349** (79/252) |
+| wall | 1,753 s | 2,589 s |
+
+**The AR arm scores 7.375 pp higher.** Paired over the same targets: **b = 6** solved only by SCMD,
+**c = 17** solved only by AR, McNemar exact two-sided **p = 0.0347**.
+
+Read against `[S17]` condition 2 — *paired McNemar p < 0.01 AND gap ≥ 2.0 pp*, in SCMD's favour —
+the point estimate is against SCMD by more than the bar's width, and the evidence does not meet the
+bar's standard in either direction.
+
+**Two things must travel with that number.**
+
+- **Both arms lose to a constant.** GAP-M7-007 measured `by aesop` alone closing 45 of these same
+  200 targets — **0.2250**. Neither trained arm reaches it. A comparison between two models that are
+  both below a zero-parameter policy is still a valid *comparison*; it is not a capability claim.
+- **Half this discordance is the size of pure noise.** GAP-M7-008, measured hours earlier: the
+  *same* checkpoint scored on two hosts produced **11** discordant targets. Here b + c = 23.
+
+---
+
+## 2 · Where the gap lives, and it is not the mathematics
+
+The candidate dumps classify every failure by its own Lean error string.
+
+| | SCMD | AR |
+|---|---:|---:|
+| **fails to parse** | **452 / 800 = 0.5650** | **135 / 800 = 0.1688** |
+| unknown name | 8 | 62 |
+| elaborated, failed to close | 195 | 393 |
+| inadmissible | 55 | 61 |
+| REPL error | 4 | 4 |
+| **reached the elaborator** | **344** | **661** |
+
+**The SCMD arm fails to produce parseable Lean on 56.5% of its draws, against the AR arm's 16.9% —
+3.3×.** It is not losing arguments about mathematics; on most draws it never gets to have one.
+
+### GAP-M3-005 is an arm asymmetry, and it is a hard zero
+
+`live_after_first_pad > 0` — content still alive after the first `<pad>`, which `render_proof` then
+deletes, splicing two fragments into text Lean cannot read:
+
+| | draws with a splice | of which succeed |
+|---|---:|---:|
+| SCMD | **194 / 800 = 0.2425** | **0** |
+| AR | **0 / 800** | — |
+
+**Not one of the 194 succeeds.** All 86 of the SCMD arm's successes come from the unspliced 606
+(rate 0.1419). The AR arm cannot produce the shape at all — once it emits `<pad>` the tail is pad —
+so this defect is levied on one arm of a comparison the project defends as *matched*.
+
+**It is a contributor, not the whole story**: 308 of the 452 parse failures (68%) have no splice.
+
+### Conditioning on parsing reverses the direction — descriptively
+
+| | reached elaborator | ok | **pass@1 given it parsed** |
+|---|---:|---:|---:|
+| SCMD | 344 | 86 | **0.2500** |
+| AR | 661 | 145 | **0.2194** |
+
+And restricted to the **140 of 200** targets where *each* arm emitted at least one parseable
+candidate: b = 6, c = 11, **p = 0.3323** — the 0.0347 does not survive.
+
+> **Both of these condition on a POST-TREATMENT outcome and the two conditioned populations are
+> different targets.** They show where the gap lives. They do **not** establish that repairing the
+> sampler would reverse the headline, and this document does not claim it. A target on which an arm
+> produces parseable output is, on average, an easier target for that arm.
+
+### What does not have a comfortable reading
+
+The AR arm's advantage is **larger** on `has_gold` (2.20×) than on `zero_gold` (1.41×). `has_gold`
+is the stratum where premises are presented and selection is the task — **C1's own regime**. An
+"AR wins because it reaches ambient tactics better" story predicts the opposite ordering, so that
+story does not fit. Whether the syntax deficit is itself worse on longer `has_gold` proofs is
+untested and is the obvious next question.
+
+---
+
+## 3 · What this changes, and what it must not
+
+**It does not fire R4.** R4 is `n = 64` over 1,000 theorems and has not been run. `[S17]`'s rows
+stand exactly as pre-registered, and nothing here is a reason to move them — a threshold moved after
+seeing a measurement is the move WR-20 refuses, and that rule protects a *disappointing* result
+exactly as it protects a good one.
+
+**It does change what the next build is.** Before this, the critical path was R4's verdict machinery
+(six unimplemented `gate.*` rows, `decide_comparison` with no CLI caller). That is still owed. But a
+campaign that spends 24% of the SCMD arm's draw budget on candidates that cannot succeed by
+construction is measuring the sampler as much as the model, and GAP-M3-005 is already written up,
+already `xfail(strict)`, and is a decoder change rather than a retrain.
+
+**Three things are worth knowing before anyone prices a fix.**
+
+1. **The splice repair is bounded and computable in advance.** If the 194 spliced draws scored at
+   the arm's own unspliced rate (0.1419), the arm would land near **0.1419** overall — closing
+   roughly half the 7.375 pp gap and not all of it. That is arithmetic on this draw, not a
+   prediction; the repaired sampler would draw different proofs.
+2. **The remaining 308 unspliced parse failures are the larger term** and have no filed cause. That
+   is R6/R8 — length-driven diffusion instability and syntactic validity — as a measurement rather
+   than a risk register entry.
+3. **Any repair to the SCMD sampler unmatches the pair** unless both arms are re-scored under it,
+   the same argument `plan/P8-gate/caveats.md` §20 already makes for samplers and GAP-M1-006 already
+   makes for the verifier.
+
+---
+
+## 4 · The AR arm's best-epoch checkpoint
+
+`plan/P8-gate/objective.md:97` requires the AR arm's best checkpoint reported beside its epoch-100
+one, because a matched schedule may be well past it. `doc/heldout-curves.md` measured how far past:
+the AR arm's held-out minimum is at **epoch 8**, and epoch 100 is **+108.49%** above it.
+
+So the comparison above scores the AR arm at **2.08× its own best held-out loss** — and it still
+wins by 7.375 pp. The epoch-8 probe (`--at-step 21104`) is the obligation being discharged.
+
+**Its result is appended to this section when it lands** — it is still running as this is written,
+and the document is committed without it rather than held. Whatever it says is informative: a *higher* number
+widens the gap and strengthens the finding; a *lower* one is a dissociation between held-out NLL and
+pass@1 on the same checkpoints, which is `references/DISCREPANCIES.md`'s own logged concern — that
+`prabhudesai2025diffusion`'s critical-compute fit is a validation-loss crossover while R4's gate is
+pass@1 — arriving as a measurement inside this project.
+
+---
+
+## 5 · Record
+
+| where | what |
+|---|---|
+| `tests/fixtures/r4_pilot_arm_comparison.json` | counts and per-target outcomes; no derived statistics stored |
+| `tests/unit/test_r4_pilot_arm_comparison.py` | eleven tests, each recomputing its own statistic |
+| `reports/gaps/S17.json` | **GAP-M3-005** priced as an arm asymmetry; GAP-M7-008 (host floor) and GAP-M7-007 (ambient floor) are the two contexts above |
+| `doc/heldout-curves.md` | why the AR arm's epoch-100 checkpoint is 2.08× its own best |
+| `doc/pass1-audit.md` | the SCMD arm's failure taxonomy at 200 × 4, and the host-reproducibility addendum |

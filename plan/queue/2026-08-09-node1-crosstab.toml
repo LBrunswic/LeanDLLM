@@ -1,0 +1,89 @@
+# Validate with:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-09-node1-crosstab.toml --live
+# Run with:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-09-node1-crosstab.toml
+#
+# RUN THIS ON node1, and NOT while another `needs_gpu` queue is draining — two supervisors both take
+# the GPU flock and the loser FAILS immediately. `.local/chain-crosstab.sh` waits for the best-epoch
+# queue's supervisor to exit and then starts this one.
+#
+# WHY THIS EXISTS. The night's comparison (`doc/r4-pilot-comparison.md`) scores both arms at epoch
+# 100 and reads the AR arm 7.375 pp ahead. Two checkpoints of that 2x2 are measured and two are not:
+#
+#                       epoch 8              epoch 88            epoch 100
+#     SCMD              ---                  ---                 0.10750  [m]
+#     AR                running (best)       ---                 0.18125  [m]
+#
+# The AR arm's epoch-8 probe is the obligation `plan/P8-gate/objective.md:97` pre-registered. The
+# SYMMETRIC obligation has no text behind it and is owed anyway: if one arm is reported at its best
+# held-out checkpoint, so is the other, or the "best vs best" reading is itself handicapped — the
+# same argument the plan makes for epoch 100, pointed the other way.
+#
+# TWO JOBS, AND THEY ANSWER DIFFERENT QUESTIONS.
+#   e88 is the SCMD arm's own held-out minimum (`doc/heldout-curves.md`) and completes best-vs-best.
+#   e8  is the SAME EPOCH as the AR arm's best, which turns the epoch-8 column into a matched
+#       comparison rather than one arm's special case, and says whether SCMD's pass@1 also peaks
+#       early or is flat in the way its held-out curve is flat.
+#
+# WHAT IS DELIBERATELY NOT HERE. A seed replication of the epoch-100 pair, which is the measurement
+# the marginal p = 0.0347 most wants: `s16-pass1` HAS NO `--seed` FLAG. The draw is seeded once and
+# recorded (GAP-M7-005), so replication needs a code change and not a queue entry. Checked against
+# `--help` before writing this file rather than discovered at argparse.
+#
+# `--at-step` STAMPS `at_step` INTO EVERY PAYLOAD BELOW, so none of these can be read as a gated row.
+# That is the flag's whole point: choosing a step is choosing a result.
+
+schema = 1
+name = "2026-08-09-node1-crosstab"
+created_at = "2026-08-09T03:20:00.000Z"
+until = "2026-08-09T10:00:00.000Z"
+
+note = """
+Both jobs are `on_fail = "continue"` and the second does NOT depend on the first.
+
+That is a correction to my own error earlier tonight: in the `-b` queue I wrote in a comment that an
+`after` chain was "a SERIALISATION on one card, not a dependency on a result", which is false — a job
+whose `after` dependency FAILED is SKIPPED regardless of `on_fail`, and four jobs skipped in four
+minutes because of it. Here the ordering is the serialisation and neither job names the other.
+
+Sum of timeouts is 2.4 h against a window that closes at 10:00Z with ~6.7 h left, so even a
+worst case finishes inside it.
+"""
+
+# ── 1. SCMD at its own held-out minimum ──────────────────────────────────────────────────────────
+[[job]]
+id = "pass1-scmd-e88"
+title = "pass@1: SCMD arm at EPOCH 88 (step 232,144) — its own held-out best"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--at-step", "232144",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--out", "/data/scmd/data/s17_v1/node1-pass1-scmd-e88.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-scmd-e88.jsonl"]
+needs_gpu = true
+timeout_s = 4200
+on_fail = "continue"
+note = "Epoch 88 is the argmin of the measured curve, but it beats epoch 85 by 5.4e-05 — inside resolution. It is the arm's best MEASURED checkpoint, not a located optimum, and the payload must be read as that."
+
+# ── 2. SCMD at the AR arm's best epoch ───────────────────────────────────────────────────────────
+[[job]]
+id = "pass1-scmd-e8"
+title = "pass@1: SCMD arm at EPOCH 8 (step 21,104) — the AR arm's best epoch, matched"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--at-step", "21104",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--out", "/data/scmd/data/s17_v1/node1-pass1-scmd-e8.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-scmd-e8.jsonl"]
+needs_gpu = true
+timeout_s = 4200
+on_fail = "continue"
+note = "At epoch 8 the SCMD arm's held-out loss is 0.29031 against its own 0.22355 best — early and clearly under-trained. A pass@1 here that is NOT much worse than epoch 100's would be the same held-out-vs-pass@1 dissociation the AR arm may be showing, on the other arm."
+
+# ── 3. what the morning reads ────────────────────────────────────────────────────────────────────
+[[job]]
+id = "board"
+title = "Job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-09-crosstab.md"]
+timeout_s = 300
+on_fail = "continue"
+note = "No GPU, no `after`, and it runs whatever happened above — a board that only appears on a good night is a board nobody can trust."

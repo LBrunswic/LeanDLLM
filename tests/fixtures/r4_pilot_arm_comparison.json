@@ -1,0 +1,1305 @@
+{
+ "note": "R4's first internally-matched pass@1: both S17 pilot arms, the SAME 200 pinned `file`-split targets, the SAME host (node1), the SAME seed 0 and n = 4, the SAME Lean (`repl_rev 0cc6026`). This is the PILOT probe, not R4's protocol \u2014 R4 draws n = 64 over 1,000 theorems. Counts only; every statistic is recomputed by the tests.",
+ "measured_at": "2026-08-09",
+ "host": "node1",
+ "arms": {
+  "scmd": {
+   "run_id": "s17-pilot40m-scmd",
+   "pass_at_1": 0.1075,
+   "n_verified": 86,
+   "n_candidates": 800,
+   "n_targets": 200,
+   "n_draws": 4,
+   "seed": 0,
+   "split": "file",
+   "repl_rev": "0cc6026",
+   "draw_device": "cuda",
+   "wall_s": 1752.6,
+   "status_counts": {
+    "ok": 86,
+    "incorrect": 655,
+    "inadmissible": 55,
+    "error": 4
+   },
+   "syntax_failures": 452,
+   "repl_errors": 4,
+   "reached_elaborator": 344,
+   "strata": {
+    "has_gold": {
+     "n_candidates": 548,
+     "n_targets": 137,
+     "n_verified": 30,
+     "pass_at_1": 0.05474452554744526
+    },
+    "zero_gold": {
+     "n_candidates": 252,
+     "n_targets": 63,
+     "n_verified": 56,
+     "pass_at_1": 0.2222222222222222
+    }
+   },
+   "spliced_draws": 194,
+   "spliced_ok": 0,
+   "spliced_syntax_failures": 144,
+   "unspliced_draws": 606,
+   "unspliced_ok": 86,
+   "unspliced_syntax_failures": 308
+  },
+  "ar": {
+   "run_id": "s17-pilot40m-ar",
+   "pass_at_1": 0.18125,
+   "n_verified": 145,
+   "n_candidates": 800,
+   "n_targets": 200,
+   "n_draws": 4,
+   "seed": 0,
+   "split": "file",
+   "repl_rev": "0cc6026",
+   "draw_device": "cuda",
+   "wall_s": 2588.8,
+   "status_counts": {
+    "ok": 145,
+    "incorrect": 590,
+    "inadmissible": 61,
+    "error": 4
+   },
+   "syntax_failures": 135,
+   "repl_errors": 4,
+   "reached_elaborator": 661,
+   "strata": {
+    "has_gold": {
+     "n_candidates": 548,
+     "n_targets": 137,
+     "n_verified": 66,
+     "pass_at_1": 0.12043795620437957
+    },
+    "zero_gold": {
+     "n_candidates": 252,
+     "n_targets": 63,
+     "n_verified": 79,
+     "pass_at_1": 0.3134920634920635
+    }
+   },
+   "spliced_draws": 0,
+   "spliced_ok": 0,
+   "spliced_syntax_failures": 0,
+   "unspliced_draws": 800,
+   "unspliced_ok": 145,
+   "unspliced_syntax_failures": 135
+  }
+ },
+ "n_common_targets": 200,
+ "per_target": {
+  "AddCircle.ergodic_nsmul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "AdicCompletion.evalOne\u2090_comp_algebraMap_eq_mk": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "AdicCompletion.eval\u2090_of": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "AffineEquiv.linear_mk'": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "AffineEquiv.linear_ofLinearEquiv": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Algebra.IsEffective.of_section": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Algebra.IsStandardOpenImmersion.inst": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Algebra.PreSubmersivePresentation.jacobian_eq_jacobiMatrix_det": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Algebra.Smooth.DescentAux.coeffs_h_subset": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Algebra.SubmersivePresentation.linearIndependent_aeval_val_pderiv_relation": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 3
+  },
+  "AlgebraicGeometry.Proj.fromOfGlobalSections_resLE": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "AntisymmRel.symmGen_congr": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.CartesianMonoidalCategory.associator_hom_fst": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.CartesianMonoidalCategory.inv_prodComparison_map_fst": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.rightUnitor_naturality": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.CartesianMonoidalCategory.ofChosenFiniteProducts.tensorHom_comp_tensorHom": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 3
+  },
+  "CategoryTheory.Functor.OplaxMonoidal.\u03b7_of_cartesianMonoidalCategory": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 3
+  },
+  "CategoryTheory.Functor.rightDerivedZeroIsoSelf_inv_hom_id": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.Functor.rightDerivedZeroIsoSelf_inv_hom_id_app": {
+   "scmd_ok": 0,
+   "ar_ok": 1,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.FunctorToTypes.inl_comp_binaryCoproductIso_hom": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.GrothendieckTopology.OneHypercover.f_glueMorphisms": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 3
+  },
+  "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.Join.mapPairComp_inv_app_left": {
+   "scmd_ok": 0,
+   "ar_ok": 2,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.Limits.hasReflexiveCoequalizer_iff_hasCoequalizer": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "CategoryTheory.MorphismProperty.ind_underObj_pushout": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "CategoryTheory.ShortComplex.isIso_leftHomology\u03c0": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 2
+  },
+  "CategoryTheory.instIsIsoFunctorToRightDerivedZero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "CommGrpTypeEquivalenceCommGrp.inverse_obj_one": {
+   "scmd_ok": 3,
+   "ar_ok": 4,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "ContinuousAffineMap.contLinear_map_vsub": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "ContinuousAffineMap.vsub_contLinear": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "ContinuousLinearMap.hasDerivWithinAt_of_bilinear": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Cubic.coeff_eq_zero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 1
+  },
+  "Cubic.leadingCoeff_of_c_eq_zero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "DirSupClosed.mem_imp_of_antisymmRel": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "DirectedOn.maximal_iff_isGreatest": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "DirichletCharacter.changeLevel_injective": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "DirichletCharacter.conductor_changeLevel": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "DividedPowers.OfSquareZero.dpow_of_two_le": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "ENNReal.borelSpace": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "EReal.continuous_coe_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "EReal.liminf_add_gt_of_gt": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 3
+  },
+  "EReal.nhds_coe": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Equiv.cast_trans": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Equiv.trans_cancel_right": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "EuclideanDomain.gcd_eq_zero_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 1
+  },
+  "EuclideanDomain.zero_mod": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Filter.EventuallyLE.isLocalMax": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 1
+  },
+  "Filter.liminf_comp": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Finset.compls_subset_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Finset.image_infs": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Finset.infs_sups_subset_right": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Finset.sup_eq_biUnion": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 2
+  },
+  "Finset.truncatedInf_union_left": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 0
+  },
+  "Finsupp.filter_single_of_neg": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Finsupp.fst_sumFinsuppEquivProdFinsupp": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Finsupp.mem_frange": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Fintype.card_lt_of_surjective_not_injective": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "FirstOrder.Language.age.fg_substructure": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 2
+  },
+  "FirstOrder.Language.simpleGraph_model": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "FreeGroup.Red.reduce_left": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 0
+  },
+  "FreeGroup.reduce.self": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "FreeGroup.reduce_toWord": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 2
+  },
+  "FreeMonoid.toList_ofList": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "FreeMonoid.toList_one": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "HasDerivAt.add": {
+   "scmd_ok": 4,
+   "ar_ok": 1,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "HopfAlgCat.of_comul": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "IsApproximateSubgroup.nonempty": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 3
+  },
+  "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "LSeries.term_sub_apply": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "LSeriesHasSum.add": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "LSeries_congr": {
+   "scmd_ok": 0,
+   "ar_ok": 2,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "LinearIsometry.injective": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 0
+  },
+  "LinearIsometry.norm_map": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "LinearIsometryEquiv.coe_inv": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "LinearIsometryEquiv.symm_apply_apply": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "LinearIsometryEquiv.toContinuousLinearEquiv_mul": {
+   "scmd_ok": 1,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "LinearMap.coe_toContinuousLinearMap_symm": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "List.Vector.ne_cons_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "List.prod_hom\u2082": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 1
+  },
+  "List.prod_range_succ'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "LocallyConstant.flip_unflip": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Mathlib.Meta.NormNum.IsRat.of_raw": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "Mathlib.Tactic.FieldSimp.eq_div_of_eq_one_of_subst": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "Mathlib.Tactic.FieldSimp.zpow'_of_ne_zero_right": {
+   "scmd_ok": 0,
+   "ar_ok": 1,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Matrix.PosSemidef.zero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Matrix.coeff_charpoly_mem_ideal_pow": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 3
+  },
+  "MeasureTheory.Lp.coeFn_tsum": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.OuterMeasure.isCaratheodory_iUnion": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.StronglyMeasurable.const_mul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.StronglyMeasurable.fst": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.StronglyMeasurable.measurableSet_eq_fun": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "MeasureTheory.StronglyMeasurable.of_subsingleton_cod": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 3
+  },
+  "MeasureTheory.integral_neg'": {
+   "scmd_ok": 0,
+   "ar_ok": 1,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.lintegral_comp_eq_lintegral_meas_lt_mul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 0
+  },
+  "MeasureTheory.lintegral_eq_lintegral_meas_lt": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "MeasureTheory.lpNorm_abs": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "MeasureTheory.resolventTransform_zero_measure": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "ModularGroup.denom_S": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Module.FinitePresentation.prod": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "Module.finitePresentation_of_projective_of_exact": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "MonCat.FilteredColimits.M.mk_surjective": {
+   "scmd_ok": 0,
+   "ar_ok": 3,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Multiset.powersetCard_coe'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Multiset.powersetCard_le_powerset": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 1
+  },
+  "Multiset.revzip_powersetAux": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Multiset.revzip_powersetAux_perm": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "MvPolynomial.esymmAlgHom_fin_surjective": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 0
+  },
+  "MvPowerSeries.coeff_zero_mul_X": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "MvPowerSeries.constantCoeff_one": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Nat.divMaxPow_base_pow": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 0
+  },
+  "Nat.size_le": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "NonUnitalAlgebra.adjoin_union": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "NonUnitalAlgebra.mem_top": {
+   "scmd_ok": 3,
+   "ar_ok": 4,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "NonUnitalSubalgebra.mem_prod": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Ordnode.Valid'.balanceR": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 1
+  },
+  "Ordnode.Valid'.node4L_lemma\u2085": {
+   "scmd_ok": 3,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 2
+  },
+  "Ordnode.Valid'.rotateL_lemma\u2082": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "Ordnode.valid'_nil": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "Perfection.teichmuller\u2080_spec": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "Polynomial.Splits.C_mul_X_pow": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "Polynomial.Splits.coeff_zero_eq_prod_roots_of_monic": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "Polynomial.Splits.eval_root_derivative": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Polynomial.Splits.of_degree_eq_one": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Polynomial.dickson_one_one_comp_comm": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "PowerSeries.X_apply": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "PowerSeries.coeff_mul_X_pow'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "PowerSeries.coeff_one": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "PowerSeries.coeff_smul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "PowerSeries.expand_apply": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "PowerSeries.rescale_map": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "PowerSeries.smul_eq_C_mul": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.IndepSets.union_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 3
+  },
+  "ProbabilityTheory.Kernel.iIndep.iIndepSets'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 1
+  },
+  "ProbabilityTheory.Kernel.iIndepSets_congr": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.Kernel.indepSets_singleton_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.Kernel.instIsMarkovKernelSectLOfProd": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "ProbabilityTheory.Kernel.instIsZeroOrMarkovKernelSectROfProd": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.Kernel.map_comp_right": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.iCondIndepFun.condIndepFun_finsetProd_of_notMem": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.iCondIndepFun.condIndepFun_prodMk": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 2
+  },
+  "ProbabilityTheory.iIndepFun.indepFun_prodMk\u2080": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 2
+  },
+  "ProbabilityTheory.integral_tilted_mul_self": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "ProbabilityTheory.tilted_mul_apply_eq_ofReal_integral_cgf": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "ProbabilityTheory.tilted_mul_apply_eq_ofReal_integral_cgf'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "ProperCone.mem_dual": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "QuotientAddGroup.mk_int_mul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "RestrictedProduct.isUnit_of_eventually_isUnit": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "RestrictedProduct.mulSingle_eq_one_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "RingHom.finitePresentation_isStableUnderBaseChange": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 0
+  },
+  "RingHom.finitePresentation_stableUnderComposition": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 2
+  },
+  "SSet.Subcomplex.preimage_unionProd": {
+   "scmd_ok": 1,
+   "ar_ok": 3,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "Set.PiSetCoe.canLift'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Set.mem_of_mem_inter_left": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "Set.sep_setOf": {
+   "scmd_ok": 0,
+   "ar_ok": 3,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "Set.setOf_bijective": {
+   "scmd_ok": 4,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Set.ssubset_of_subset_of_ssubset": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 2
+  },
+  "Set.strictMonoOn_projIic": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "Set.union_subset": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "SimplexCategoryGenRel.\u03b4_comp_\u03c3_of_gt": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 1
+  },
+  "SimplexCategoryGenRel.\u03c3_comp_\u03c3": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 1
+  },
+  "SpectralMap.copy_eq": {
+   "scmd_ok": 4,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "Subgroup.fg_iff_submonoid_fg": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 1
+  },
+  "Sum.LiftRel.isRight_congr": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "TendstoUniformlyOn.inv": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "TopologicalSpace.productOfMemOpens_injective": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 3
+  },
+  "UV.sup_sdiff_mem_of_mem_compression_of_notMem": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "WeierstrassCurve.Affine.nonsingularPointEquivSubtype_some": {
+   "scmd_ok": 4,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "WeierstrassCurve.Affine.nonsingularPointEquiv_zero": {
+   "scmd_ok": 1,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 3
+  },
+  "WeierstrassCurve.Affine.pointEquivSubtype_some": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 2
+  },
+  "WithBot.ofDual_lt_ofDual_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "ZFSet.IsTransitive.inter": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 2
+  },
+  "ZFSet.isOrdinal_iff_forall_mem_isOrdinal": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "ZMod.toAddCircle_eq_zero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "bddAbove_Ioo": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "biSup_iInter_of_pairwise_disjoint": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "borel_eq_generateFrom_isClosed": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "borel_eq_generateFrom_of_subbasis": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 2
+  },
+  "coe_equiv_lpPiLp_symm": {
+   "scmd_ok": 4,
+   "ar_ok": 0,
+   "scmd_parseable": 4,
+   "ar_parseable": 3
+  },
+  "derivWithin_smul": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "dotProduct_eq_zero": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "groupCohomology.cocyclesMap_comp_isoCocycles\u2081_hom": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "groupCohomology.cocyclesMap_id": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "groupCohomology.\u03c0_map": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "hasStrictDerivAt_const_add_iff": {
+   "scmd_ok": 3,
+   "ar_ok": 4,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "iSup_inf_iSup": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "intervalIntegral.integral_comp_mul_deriv_of_deriv_nonpos": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 4
+  },
+  "intervalIntegral.integral_interval_add_Ioi": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  },
+  "isLocalMin_of_anti_mono'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 3
+  },
+  "le_egauge_pi": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "liminf_finset_inf": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 4
+  },
+  "lineDeriv_zero_of_not_lineDifferentiableAt": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "linearIndependent_subsingleton_index_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 4
+  },
+  "linearIndependent_sum": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 1,
+   "ar_parseable": 1
+  },
+  "lintegral_fderiv_lineMap_eq_edist": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 1
+  },
+  "lowerBounds_Ioo": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 4
+  },
+  "nonempty_unique": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 3,
+   "ar_parseable": 2
+  },
+  "sSup_one": {
+   "scmd_ok": 1,
+   "ar_ok": 4,
+   "scmd_parseable": 4,
+   "ar_parseable": 4
+  },
+  "setOf_riemannianEDist_lt_subset_nhds'": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 3
+  },
+  "toAntisymmetrization_le_toAntisymmetrization_iff": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 2,
+   "ar_parseable": 3
+  },
+  "zero_at_infty_of_norm_le": {
+   "scmd_ok": 0,
+   "ar_ok": 0,
+   "scmd_parseable": 0,
+   "ar_parseable": 2
+  }
+ },
+ "ambient_floor": {
+  "note": "GAP-M7-007, same 200 targets: a zero-parameter policy's reach.",
+  "any_constant_tactic_targets": 53,
+  "by_aesop_targets": 45,
+  "n_targets": 200
+ },
+ "host_noise_floor": {
+  "note": "GAP-M7-008: the SAME checkpoint scored on two hosts produced this much discordance from nondeterminism alone.",
+  "b_plus_c": 11,
+  "n_targets": 200
+ }
+}
