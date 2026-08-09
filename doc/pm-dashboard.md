@@ -69,7 +69,7 @@ new artifact — every row names a file that exists today.
 | PRINCE2 | in this project | authority |
 |---|---|---|
 | Business case (continued justification) | C1/C2/C3 and the **R4 kill gate** | `whitepaper.md`, `CLAUDE.md` |
-| Management stages | the ten phases **P0…P9** | `plan/plan.md` |
+| Management stages | the eleven phases **P0…P10** | `plan/plan.md` |
 | Stage plans | each phase's `objective.md` | `plan/P*/objective.md` |
 | Product descriptions | the module contracts (owns / must not own) | `plan/P*/objective.md` |
 | Quality register + tolerances | pre-registered thresholds and their bands | `config/gates.toml` |

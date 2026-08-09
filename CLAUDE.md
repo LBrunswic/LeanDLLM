@@ -112,7 +112,7 @@ over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verif
 measured against a real 16-worker pool, and WR-58 is CLOSED (standing 59 · 54 closed · 5
 open). **P8 may start** — read `plan/P8-gate/`'s four documents first.
 
-**The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
+**The staged plan lives at `plan/plan.md`** — eleven phases (P0…P9 build, **P10 tunes**), each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
 `caveats.md`, `gates.md`, `grounding.md`) so that whoever executes a stage does not rediscover what
 an earlier one paid for. **If you are executing a stage, read `plan/plan.md`'s row for your phase,

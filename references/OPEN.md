@@ -67,7 +67,7 @@ changes"; `wen2025optimizers` Table 4).
 **Why it is open rather than merely missing.** `tools/sweep.py`'s `BATCHES` are one-axis-at-a-time
 coordinate sweeps, which is the design Bergstra & Bengio's random-search result (JMLR 13, 2012)
 exists to indict, and nothing in the library could have said so. **Being settled by Tier G.7**; this
-row closes when that tier lands and `plan/P10-tuning/grounding.md` cites it.
+row closes when that tier lands and `plan/P14-tuning/grounding.md` cites it.
 
 *(The paper is named in prose rather than as a bib key on purpose: the key does not exist yet, and
 `test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist` refuses a forward
@@ -97,7 +97,7 @@ where this corpus has never checked:
 
 **These are not the same kind of open as R-3.** The literature is present and clear; what is missing
 is any measurement on this corpus, and until 2026-08-08 there was no tier to take one on. **How to
-settle:** `plan/P10-tuning/`. Note the standing trap the same matrix records — `yang2022mutransfer`
+settle:** `plan/P14-tuning/`. Note the standing trap the same matrix records — `yang2022mutransfer`
 Table 1 means whatever the pilot settles about *regularisation* cannot be carried to the main run.
 
 ## R-6. The `NO_PDF` rows are outside `test_refs_quotes.py` and always will be
