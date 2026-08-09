@@ -76,6 +76,20 @@ def test_the_sink_flushes_once_per_draw_so_a_kill_costs_at_most_one_draw():
     assert "_fh.flush()" in SRC
 
 
+def test_an_incomplete_draw_is_discarded_rather_than_resumed_inside():
+    """The supervisor kills on timeout, so the last draw on disk is routinely partial.
+
+    Keeping it would make the resumed run redraw that index in full and append a SECOND copy of the
+    targets already written. `score_passk` deduplicates those silently — they are identical under
+    per-draw seeding, so not even a verdict conflict fires — while `summarise` counts them twice and
+    every denominator quietly inflates. The file is rewritten to whole draws only, which is the one
+    state both readers agree about.
+    """
+    assert "complete = {d for d, rs in by_draw.items() if len(rs) == len(rows)}" in SRC
+    assert "discarding" in SRC and "incomplete draw" in SRC
+    assert "jl.write_text(" in SRC, "the partial draw is dropped in memory but left on disk"
+
+
 def test_a_fresh_run_truncates_and_a_resumed_run_appends():
     """Sharing one open mode would silently concatenate two campaigns into one file."""
     assert 'jl.open("a" if args.resume else "w", encoding="utf-8")' in SRC
@@ -157,3 +171,20 @@ def test_the_amended_floor_is_what_the_driver_now_applies():
     mod._promotion(s)
     assert s["variants"]["V"]["promotion"]["clears_distinct"] is True
     assert 0.6 / 0.8 < PREREG["stage1_promotion"]["distinct_frac_min_ratio_original"]
+
+
+def test_a_partial_draw_is_dropped_and_the_resumed_file_carries_no_duplicates():
+    """PRE-FLIGHT 3, node1. Two rows of a half-written draw injected, then resumed.
+
+    Measured rather than argued, because the failure it guards against is invisible in every
+    aggregate: duplicated rows have the right keys, the right content and the right count per
+    target, and only the denominators move.
+    """
+    r = PREFLIGHT["partial_draw_recovery"]
+    assert r["discarded_rows"] == 2 and r["discarded_draws"] == 1
+    assert r["duplicate_decl_draw_rows"] == 0
+    assert r["rows_after_resume_to_8_draws"] == 32
+    assert r["draws_present"] == list(range(8))
+    fresh = PREFLIGHT["resume_equivalence"]["resumed_summary_matches_fresh"]
+    assert r["summary_matches_the_fresh_run"] == fresh, (
+        "recovering from a partial draw landed somewhere other than the fresh run")

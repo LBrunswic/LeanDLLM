@@ -1,0 +1,213 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-09-node1-p256.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-09-node1-p256.toml
+#
+# WHAT THIS IS. The saturation run: 200 pinned targets x 256 draws x {baseline, C1}, then the family
+# the amended floor actually shortlists. `tests/fixtures/scmd_passk_saturation_prereg.json` predicts
+# the answer before this queue runs — baseline ever-solved in [38, 40], C1 in [52, 59] — so the run
+# is a TEST of a model of the sampler rather than a measurement looking for a number.
+#
+# WHY BASELINE IS HERE AND IS NOT A SPARE ARM. Chao1 says it is ALREADY saturated (38.67 against 38
+# observed at n=64). An arm with a predicted answer is a control on the instrument, and its
+# falsification clause is pre-registered: if baseline lands outside [38, 40] the independence
+# assumption fails and C1's reading is WITHDRAWN, not caveated.
+#
+# WHY THE SAMPLING IS FOUR JOBS AND NOT ONE. 256 draws x 2 variants is ~3.5 h, and this box took
+# `Xid 79` through a 32.6 h run on 2026-08-07. Each job raises `--draws` and passes `--resume`, so
+# each is ~50 min and picks up exactly where the last stopped. `--per-draw-seed` is what makes that
+# exact: draw d is a function of (seed, d) rather than of how far into one stream a process got, and
+# an incomplete draw is discarded and redrawn whole rather than resumed inside. Three pre-flights on
+# node1 back all of this — `tests/fixtures/sampler_screen_resume.json`.
+#
+# NO `after` CHAINS EXCEPT WHERE THE RESULT REALLY IS THE INPUT. A job whose `after` failed is
+# SKIPPED regardless of `on_fail`, which cost four jobs in four minutes on 2026-08-09. File order
+# already serialises: the supervisor runs one job at a time by construction.
+#
+# DO NOT START THIS WHILE ANOTHER needs_gpu QUEUE IS DRAINING. The flock at /data/scmd/locks/gpu0.lock
+# refuses immediately rather than waiting, and the loser FAILs.
+#
+# FRESH DIRECTORIES, DELIBERATELY. `verify_pool._key` is (variant, decl, draw) with no run and no
+# seed in it, so pointing at the pass@64 verdict file would silently reuse draws 0-63 as though they
+# were these draws — and nothing anywhere would say so.
+
+schema = 1
+name = "2026-08-09-node1-p256"
+created_at = "2026-08-09T19:15:00.000Z"
+until = "2026-08-10T10:00:00.000Z"
+note = "pass@256 saturation on {baseline, C1} + the shortlisted family C at n=64. ~6.5 h."
+
+# ── the saturation run: four resumable slices of one 256-draw pass ─────────────────────────────
+[[job]]
+id = "p256-a"
+title = "pass@256 slice 1/4: baseline + C1 to 64 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/p256"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "A NEW campaign, not an extension of p64: per-draw seeding means these draws 0-63 are not p64's."
+
+[[job]]
+id = "p256-b"
+title = "pass@256 slice 2/4: to 128 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "128", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/p256"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "p256-c"
+title = "pass@256 slice 3/4: to 192 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "192", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/p256"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "p256-d"
+title = "pass@256 slice 4/4: to 256 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/p256"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "p256-e"
+title = "pass@256 catch-up: a no-op if slice 4 finished, the recovery if any slice was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/p256"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "Deliberately not `after`-chained: an upstream FAIL is exactly when this must still run."
+
+# ── Lean, and the score ────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "verify-p256"
+title = "verify 102,400 candidates through the pooled verifier, 8 workers"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s17_v1/p256/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s17_v1/p256/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s17_v1/p256/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 10800
+on_fail = "continue"
+note = "Resumable by construction: it reads --out and skips keys already there. 8 workers, never 16."
+
+[[job]]
+id = "score-p256"
+title = "pass@k for k up to 128, joined from the verdict file"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s17_v1/p256/verdicts-node1.jsonl",
+        "--ks", "1,2,4,8,16,32,64,128",
+        "--measured-at", "2026-08-09T19:15:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s17_v1/p256/passk256.json"]
+after = ["verify-p256"]
+timeout_s = 900
+on_fail = "continue"
+note = "The one real `after` in the file: the verdicts ARE this job's input."
+
+# ── the family the amended floor actually shortlists ───────────────────────────────────────────
+[[job]]
+id = "familyc-a"
+title = "family C at n=64, slice 1/2: baseline + C2 + C3a + C3b to 32 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C2_cap_per_step,C3a_conf_thresh_50,C3b_conf_thresh_90",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "32", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/familyc64"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "C3b is cut by the K=3 cap and is drawn anyway: reporting only the shortlisted members would make the cap look like a criterion."
+
+[[job]]
+id = "familyc-b"
+title = "family C at n=64, slice 2/2"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C2_cap_per_step,C3a_conf_thresh_50,C3b_conf_thresh_90",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/familyc64"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "familyc-c"
+title = "family C catch-up"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C2_cap_per_step,C3a_conf_thresh_50,C3b_conf_thresh_90",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-09T19:15:00Z",
+        "--out-dir", "/data/scmd/data/s17_v1/familyc64"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "verify-familyc"
+title = "verify family C's 51,200 candidates"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s17_v1/familyc64/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s17_v1/familyc64/screen-scmd-C2_cap_per_step.jsonl",
+        "/data/scmd/data/s17_v1/familyc64/screen-scmd-C3a_conf_thresh_50.jsonl",
+        "/data/scmd/data/s17_v1/familyc64/screen-scmd-C3b_conf_thresh_90.jsonl",
+        "--out", "/data/scmd/data/s17_v1/familyc64/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 7200
+on_fail = "continue"
+
+[[job]]
+id = "score-familyc"
+title = "family C pass@k"
+argv = ["python", "tools/measure/score_passk.py",
+        "--verdicts", "/data/scmd/data/s17_v1/familyc64/verdicts-node1.jsonl",
+        "--ks", "1,2,4,8,16,32",
+        "--measured-at", "2026-08-09T19:15:00Z", "--host", "node1",
+        "--out", "/data/scmd/data/s17_v1/familyc64/passk64.json"]
+after = ["verify-familyc"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "board"
+title = "Final job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-09-p256.md"]
+timeout_s = 300
+on_fail = "continue"

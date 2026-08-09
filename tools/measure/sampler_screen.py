@@ -489,8 +489,25 @@ def main() -> int:
             # campaigns into one file and `score_passk` reports the union as though it were one n.
             prior: list[dict[str, Any]] = []
             if args.resume and jl.exists():
-                prior = [json.loads(ln) for ln in jl.read_text(encoding="utf-8").splitlines()
+                found = [json.loads(ln) for ln in jl.read_text(encoding="utf-8").splitlines()
                          if ln.strip()]
+                # AN INCOMPLETE DRAW IS DISCARDED, NOT RESUMED INSIDE. The supervisor kills a job on
+                # its timeout, and the sink flushes per draw, so the last draw on disk is routinely
+                # partial. Keeping it would make `screen_one` redraw that index in full and append a
+                # second copy of the targets already written: duplicates that `score_passk`
+                # deduplicates silently (they are identical under per-draw seeding) but that
+                # `summarise` would count twice, quietly inflating every denominator.
+                by_draw: dict[int, list[dict[str, Any]]] = {}
+                for r in found:
+                    by_draw.setdefault(int(r["draw"]), []).append(r)
+                complete = {d for d, rs in by_draw.items() if len(rs) == len(rows)}
+                prior = [r for r in found if int(r["draw"]) in complete]
+                if len(prior) != len(found):
+                    print(f"  {variant:24s} discarding {len(found) - len(prior)} row(s) from "
+                          f"{len(by_draw) - len(complete)} incomplete draw(s)", file=sys.stderr)
+                    # rewrite, so the file on disk always contains whole draws only
+                    jl.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in prior),
+                                  encoding="utf-8")
             skip = frozenset((r["decl"], int(r["draw"])) for r in prior)
             if prior:
                 print(f"  {variant:24s} resuming: {len(prior)} candidate(s) already on disk",
