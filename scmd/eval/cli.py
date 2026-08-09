@@ -353,6 +353,37 @@ class _GoldSampler:
         return Sampled(y=y, resolved_at=torch.zeros_like(y), steps_taken=0)
 
 
+def _sampler_record(sampler: Any, protocol: Any) -> dict[str, Any]:
+    """What drew the candidates, flattened into the payload. Never demotes it.
+
+    READ OFF THE OBJECT, NOT OFF THE ARGUMENTS. A record built from `args` describes what was asked
+    for; this describes what was constructed, which is what actually drew. The two differ exactly
+    where a default, a gate threshold or a variant table intervened — i.e. everywhere the question
+    is interesting.
+
+    `ArSampler` and `ConfidenceSampler` carry different attributes and neither is a `SamplerConfig`
+    holder in the same way, so the shape is a flat dict of whatever is present rather than a schema
+    both must satisfy. A missing key means the sampler has no such knob, which is information.
+    """
+    rec: dict[str, Any] = {"class": type(sampler).__name__,
+                           "protocol_temperature": float(getattr(protocol, "temperature", 0.0)),
+                           "protocol_n": int(getattr(protocol, "n", 0))}
+    cfg = getattr(sampler, "cfg", None)
+    fields = ("steps", "temperature", "exclude_pad_from_ranking", "pad_draw_policy", "top_p",
+              "top_k", "pad_logit_bias", "schedule_domain", "max_take_per_step", "conf_threshold",
+              "guidance_scale", "honour_pad_argmax")
+    for f in fields:
+        for holder in (cfg, sampler):
+            if holder is not None and hasattr(holder, f):
+                v = getattr(holder, f)
+                rec[f] = v if isinstance(v, (int, float, str, bool, type(None))) else str(v)
+                break
+    if cfg is not None and hasattr(cfg, "is_shipped_default"):
+        # a PROPERTY on `SamplerConfig`, not a method — calling it raises `'bool' is not callable`
+        rec["is_shipped_default"] = bool(cfg.is_shipped_default)
+    return rec
+
+
 def cmd_s16_pass1(args: argparse.Namespace) -> int:
     """`[S16]`'s fifth row. Needs a checkpoint, the corpus and a live REPL — node1 only.
 
@@ -427,9 +458,23 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                                        step=(int(args.at_step) or None),
                                        device=args.device)
     arm = str(meta.config_resolved.get("arm", "scmd"))
-    sampler = (ArSampler() if arm == "ar"
-               else ConfidenceSampler(SamplerConfig(steps=int(_gate_thresholds("S17")
-                                                              .get("denoise_steps", 32)))))
+    steps = int(_gate_thresholds("S17").get("denoise_steps", 32))
+    temperature = float(args.temperature) if args.temperature is not None else None
+    if args.sampler_variant:
+        # THE SCREEN'S WINNER IS QUOTED BY EXACT NAME, never re-typed as a config here. Stage 1 and
+        # Stage 2 read one table (`scmd.eval.variants`), so a variant that was screened and a
+        # variant that was scored cannot drift into being two different rules with one name.
+        from scmd.eval.variants import resolve, resolve_ar
+        if arm == "ar":
+            sampler = resolve_ar(args.sampler_variant,
+                                 temperature=0.0 if temperature is None else temperature)
+        else:
+            sampler = ConfidenceSampler(resolve(
+                args.sampler_variant, steps=steps,
+                temperature=0.0 if temperature is None else temperature))
+    else:
+        sampler = (ArSampler() if arm == "ar"
+                   else ConfidenceSampler(SamplerConfig(steps=steps)))
     if args.gold_control:
         # THE CONTROL THIS PROBE DID NOT HAVE, and its absence is why a 0/800 was unreadable.
         # `pass1_min = 1e-7` reads a zero as "the model proved nothing", but a zero is also what a
@@ -461,8 +506,12 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
 
     gen_device = _torch.device(args.device)
     generator = _torch.Generator(device=gen_device)
-    generator.manual_seed(int(spec.seed))
-    print(f"draw seed {spec.seed} on {gen_device}", file=sys.stderr)
+    draw_seed = int(spec.seed if args.draw_seed is None else args.draw_seed)
+    generator.manual_seed(draw_seed)
+    print(f"draw seed {draw_seed} on {gen_device}", file=sys.stderr)
+
+    if gen_device.type == "cuda":
+        _torch.cuda.reset_peak_memory_stats(gen_device)
 
     ds = src.base.epoch(0)
     merged = EvalResult(protocol=protocol)
@@ -512,12 +561,38 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
         payload["control"] = "train"
     if args.gold_control:
         payload["control"] = "gold"
+    # THE THREE SAMPLER FLAGS STAMP ON PRESENCE, NEVER ON RESULT — the same fence `--plumbing`,
+    # `--draws` and `--at-step` already use. A variant run that reproduced the gated number exactly
+    # would still be a different procedure, and `demoted_because` records WHICH flag demoted it so a
+    # reader does not have to diff two command lines to find out.
+    demoted: list[str] = []
+    if args.sampler_variant:
+        demoted.append(f"sampler_variant={args.sampler_variant}")
+    if args.temperature is not None:
+        demoted.append(f"temperature={args.temperature}")
+    if args.draw_seed is not None:
+        demoted.append(f"draw_seed={args.draw_seed}")
+    if demoted:
+        payload["demoted_because"] = demoted
+        payload["plumbing_check"] = True
     payload["wall_s"] = round(time.time() - t0, 1)
     payload["n_recycles"] = cyc.n_recycles
     # `[S17.thresholds].pass1_payload_records_seed`: the stream is part of the result, so it rides
     # in the artifact rather than in someone's memory of the command line.
-    payload["seed"] = int(spec.seed)
+    payload["seed"] = draw_seed
     payload["draw_device"] = str(gen_device)
+    # WHAT DREW THE NUMBER, RECORDED ON EVERY RUN INCLUDING THE GATED ONE, AND UNSTAMPED. Today
+    # `pass1_payload` records the seed and the device and nothing about steps, temperature or R10 —
+    # so two payloads drawn under different sampler rules are indistinguishable in the artifact.
+    # Recording what drew a number cannot change it, which is why this one does not demote.
+    payload["sampler"] = _sampler_record(sampler, protocol)
+    # AND WHAT IT COST. There are zero `torch.cuda` memory calls anywhere under `scmd/eval/`: every
+    # peak-VRAM figure in this project is a TRAINING step, and `CHUNK = 16` was sized to the REPL's
+    # `EnvCache` rather than to the card — its own comment says so. Nothing has ever recorded what
+    # the AR arm's 384 sequential decoder passes cost. Unstamped, for the same reason as above.
+    if gen_device.type == "cuda":
+        payload["peak_vram_gb"] = round(_torch.cuda.max_memory_allocated(gen_device) / 1e9, 3)
+        payload["eval_chunk"] = int(CHUNK)
     stem = ("pass1-plumbing.json" if args.plumbing
             else "pass1-gold-control.json" if args.gold_control
             else "pass1-train-control.json" if args.train_control else "pass1.json")
@@ -782,6 +857,16 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--device", default="cuda")
     p1.add_argument("--rss-gb", type=float, default=6.0)
     p1.add_argument("--out", default="", help="where to write pass1.json")
+    p1.add_argument("--sampler-variant", default="",
+                    help="a key of `scmd.eval.variants.VARIANTS`, quoted BY NAME from the Stage-1 "
+                         "screen so the two stages cannot drift. Stamps the payload: the sampler "
+                         "rule is what the gate compares, so choosing one is choosing a result")
+    p1.add_argument("--temperature", type=float, default=None,
+                    help="override the protocol's draw temperature. Stamps the payload — 0.7 is a "
+                         "pre-registered protocol constant and has never been swept")
+    p1.add_argument("--draw-seed", type=int, default=None,
+                    help="override `spec.seed` for the draw stream only. Stamps the payload; the "
+                         "seed rides in the artifact either way (GAP-M7-005)")
     p1.add_argument("--at-step", type=int, default=0,
                     help="score a NAMED checkpoint instead of the newest. 0 = newest, which is what "
                          "a gate wants: choosing a step is choosing a result. Use it for the "
