@@ -372,6 +372,62 @@ already pre-registered for it — the MDE, the discordant fraction, the ambient 
 `is_gate = 0` and `finished_at = NULL`, so `decide_comparison`'s own guard cannot fire, and the
 pre-registration holds by timestamp rather than by mechanism.
 
+**SCHEDULED 2026-08-09 (evening, on WORK_REVIEW's thirteenth edition): one day of building, one
+night of running.** The night queue is committed as the plan of record —
+`plan/queue/2026-08-10-night-node1-r4-verdict.toml` — and its header pre-registers the interface
+the day must provide, in WR-11's sense: the argv are pinned before the code exists, so building to
+them is compliance and deviating from them is a diff.
+
+**DAY 2026-08-10 — the build checklist, in dependency order:**
+
+1. **Settle WR-71 first** (it changes what the verdict reads). The preferred fix (a systemd
+   `ExecStopPost=finalize`) needed a live run and both arms are done, so the choice is between a
+   documented one-off backfill of `finished_at` for the two arm rows (marked as a backfill in
+   `notes`, never silently) and amending `decide_comparison`'s guard to accept a terminal-checkpoint
+   witness (step 263,800 event) in place of `finished_at`. Either way the decision lands in its own
+   commit and `tests/fixtures/r4_prereg.json` re-snapshots after it.
+2. **Pin the target sets**: `r4-targets-{file,temporal,novel_premises}.jsonl`, seeded draws from
+   the three-way hold-out, sizes per `[S17].n_theorems_min = 1000` read against
+   `plan/P8-gate/objective.md`'s protocol (whether 1,000 is per split or the headline set is that
+   document's call — resolve it there, in writing, before drawing). Committed like
+   `stageA-names.jsonl` so the draw is an input (the gold-oracle lesson).
+3. **`s17-pass1`**: the pass@1 surface that reads n, temperature and steps from
+   `[S17.thresholds]` rather than stamping them as diagnostic overrides (`s16-pass1 --draws`
+   deliberately stamps; the gate row must not be built from a stamped payload). Flags per the
+   queue's argv: `--arm`, `--run`, `--config`, `--names-from`, `--ablation
+   {deps_removed,base_shuffled,opaque_names}` (wrapping `scmd.data.ablate`, `acknowledged=True`,
+   through the same assembly path training used), `--paired-draws` for the shuffle arm,
+   `--out`/`--dump-candidates`. Verification inline via the S3 verifier at **8 workers** (the S15
+   lesson: 16 OOMs node1; 8 is 2× faster).
+4. **`s17-gate`**: computes the six `gate.*` rows from the payloads — paired per-target outcomes →
+   exact McNemar (`gate.mcnemar_p`), the headline gap (`gate.pass1_gap_pp`), the novel-premises gap
+   (`gate.novel_premises_gap_pp`), the two ablation rows (`gate.deps_removed_ratio` with its
+   absolute-pp companion, `gate.opaque_rel_drop`), `gate.shuffle_identical_frac` from the paired
+   draws — writes `measurements.json`, plus the pre-registered report-only rows (MDE at the
+   realised discordant rate, the paired CI, the ambient three).
+5. **The `decide_comparison` caller** (`r4-decide`): reads the three `r4_pass1_*` comparison rows'
+   pre-registered rules, writes the verdict with `evidence_json`, refuses if any input payload is
+   stamped or missing.
+6. **The durable guard WR-79's Close-by names**: an S17
+   `test_every_required_measurement_key_can_be_emitted` — or the generic guard promoted — so the
+   next stage cannot declare a row nothing computes. Plus a `reports/gaps/S17.json` entry for
+   WR-79 itself, owner and release condition, so the ledger holds the obligation until the code
+   lands.
+7. **Re-run `supervisor check --live` on the night queue** after 1–6 land; only then does the
+   22:00 hand-off arm it.
+
+**NIGHT 2026-08-10 → 11** — the queue (see its header for the budget arithmetic): both arms'
+headline payloads first, then novel_premises, then temporal, then the ablation arms, verdict at the
+end, board at dawn. The horizon guillotines the tail into a follow-on night rather than shrinking
+the protocol — `n = 64` is pre-registered and a smaller n quietly substituted is exactly what
+`pass1_payload_records_seed`/stamping exists to prevent.
+
+**What the verdict will probably say, written down before it runs:** the 200×4 evidence is −7.375 pp
+against a `pass1_gap_pp_min` of +2.0, so the expected reading is a FAIL on conditions 2–3, whose
+pre-registered action is *"kill before the main run"*. If that is the reading, it is the stage's
+deliverable, not its failure — and the §8 decoder-defect thread plus `du2026a3`'s any-order
+argument are the pre-registered places to take the question next.
+
 ---
 
 ## 8. The pilot pass@1 reads against SCMD, and the largest identified cause is a decoder defect — added 2026-08-09
