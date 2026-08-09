@@ -1,5 +1,99 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `b38bf58` — the **71 commits since the eleventh edition**, all of them S17: the
+matched-AR arm finishing and both arms being scored, the **pass@1 audit** and its ambient floor, the
+**held-out loss** the project had never had, the **checkpoint-retention** loss, the **cross-host
+reproducibility** measurement, the **sampler-mitigation campaign** with its two amendments, the PM
+layer, `HANDOFF.md` and `doc/node1-hardware-ops.md` ·
+**twelfth edition, audited 2026-08-09 21:10 UTC**
+
+**Standing: 82 findings · 15 open · 0 in flight · 67 closed.** **One is filed BLOCKER — the first
+since WR-03**, and it is not a discovery: the project diagnosed it first and put it on its own
+critical path. What this edition adds is that it is nowhere the evidence chain can see it.
+
+> **THE TREE MOVED THREE TIMES DURING THIS PASS AND IS MOVING NOW.** `b38bf58` landed at 20:53 local
+> while this was being written — a correction of two refuted *mechanism* claims, committed on its own
+> rather than folded into a results commit. Then `reports/gaps/S17.json` gained **GAP-M7-009**
+> (`2fa4101`, 21:0x), the working thread ledgering its own post-hoc diversity-floor amendment as a
+> gap; that is precisely the move [WR-79](#wr-79)'s locus argument asks for elsewhere, and it is
+> worth saying they made it unprompted and against themselves. `scmd/eval/cli.py` and an untracked
+> `tests/unit/test_eval_pass1_sampler_record.py` were also uncommitted, and landed as **`5db58dc`**
+> during the trust pass — checked against [WR-79](#wr-79) rather than assumed harmless: it touches
+> `scmd/eval/cli.py` and one test, implements no `gate.*` row, and all six still return zero hits.
+> node1's card is held by `tools/measure/sampler_screen.py` (pid 3949573) running the family-C
+> shortlist at n = 64. Everything below was re-derived against `b38bf58` plus that working tree, and
+> says which. `tools/scoreboard.py verify` re-run at publish time: **every row `ok`**, with the three
+> long-standing stale-gate warnings (S7b, S8b, and S16's `epochs_per_day 63.57 -> 72.62`) and no new
+> one.
+
+**What the campaign did well, stated first because it is most of the work and because two of its
+habits are new.** The **first internally-matched pass@1 reads against SCMD** — AR 0.18125 against
+SCMD 0.10750, +7.375 pp, McNemar exact p = 0.0347 — and it was committed under its own headline
+(`cf15263`, *"the AR arm wins the pilot pass@1 by 7.4 pp"*) with the uncomfortable sub-result stated
+in the commit body rather than buried (*"the AR arm's advantage is LARGER on `has_gold` … 'AR wins
+because it reaches ambient tactics better' predicts the opposite ordering and does not fit"*). The
+**obligation `plan/P8-gate/objective.md:97` pre-registered before either arm ran** — report the AR
+arm's best epoch beside epoch 100 — fired at the far end of what it anticipated and was discharged
+**by measurement, resolving against SCMD**: at AR's held-out optimum the McNemar p goes from 0.0347
+to **0.0002**, and GAP-RUNS-011 says in those words that *"the matched-schedule reading was the
+generous one to SCMD"*. The **sampler campaign amended a pre-registered floor after a variant had a
+number and wrote the objection to itself** (`plan/P8-gate/sampler-screen.md` §4.1: *"That is the
+strongest form of the objection WR-20 exists to raise, and the three clauses below are mitigation
+rather than defence"*), named which of its three rationale clauses is the post-hoc one, kept the
+original EMPTY verdict as a committed artifact, and turned the floor into a **negative control**
+(`distinct_frac_anchor_must_fail`) — then corrected its own commit message the next morning, because
+the amendment frees a *family*, not a variant. And **every statistic this audit could re-derive,
+re-derived exactly**: four McNemar exact p-values, the strata recombination, the ambient
+decomposition. Pass 5 is clean — **zero thresholds moved in 71 commits**.
+
+**Four new findings.** [WR-79](#wr-79) (**BLOCKER**): `[S17]`'s six `required_measurements` —
+`gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`, `gate.novel_premises_gap_pp`,
+`gate.shuffle_identical_frac`, `gate.opaque_rel_drop` — have **no implementation**. The string
+`gate.mcnemar_p` occurs in exactly one file in the repository: `config/gates.toml:2204`, where it is
+declared. It is richly recorded in *prose* — `plan/TO-PLAN.md` §7, `plan/plan.md`'s P8 cell,
+`doc/review-2026-08-08.md` §0, `doc/pm-dashboard.md`, four queue files, two techreport sections — and
+it is in **no `reports/gaps/*.json` entry, under no `xfail(strict)` with a GAP id, and behind no S17
+analogue of `test_every_required_measurement_key_can_be_emitted`**. The generic guard that names
+itself for this job, `test_every_gate_with_required_measurements_is_satisfiable`, checks only that
+the keys are dotted strings — and `tests/unit/test_report_s16.py:68` already says so of it in its own
+docstring: *"The check … promises and does not do."* [WR-80](#wr-80) (MAJOR): the three documents a
+reader is told to read first carry the SCMD arm's 0.10375 and the ambient floor and **none of them
+records that the AR arm finished, was scored twice, and won**. `HANDOFF.md` — written from scratch at
+19:55 on 2026-08-09, **15.6 hours after** `cf15263`, as the onboarding document for a second
+maintainer — lists *"three things about the gate that a newcomer would otherwise read wrong"* and the
+arm comparison is not among them; `CLAUDE.md` was edited at 20:02 the same evening and does not carry
+it; `plan/plan.md`'s P8 cell still reads *"its matched-AR arm is **running**, ETA 2026-08-08"*.
+[WR-81](#wr-81) (MINOR): `eval_metric` still has **0 rows**, `MetricStore.log_eval` still has zero
+production callers and `Runner.fit` still has no eval branch — all three honestly disclosed in
+`HANDOFF.md` §5 — but the in-loop half, deferred for a good stated reason (`config_hash` is in
+`IMMUTABLE_PROVENANCE` and the AR arm had to stay resumable), is tracked in no TO-PLAN item and no gap
+ledger, and the blocker that deferred it is gone. [WR-82](#wr-82) (MINOR): GAP-RUNS-011's headline
+claim rests on epoch 88 being the SCMD arm's held-out minimum, and GAP-RUNS-012 — **in the same
+file** — says that is *"NOT a claim the data supports"*. Neither entry names the other;
+`doc/heldout-curves.md` reconciles them and the ledger a later reader greps does not.
+
+**Re-verified open and unchanged:** [WR-48](#wr-48) (verbatim from node1: 4,093 stated, 2,998
+itemised), [WR-51](#wr-51), [WR-60](#wr-60), [WR-62](#wr-62), [WR-64](#wr-64) (four changed keys,
+headroom still 4.927e-07), [WR-65](#wr-65), [WR-66](#wr-66) (row tightened, ledger still
+`open-not-yet-under-test`), [WR-70](#wr-70) (`{'bm25': 0, 'k1': 0, 'retrieval': 0, 'rocketqa': 0}`),
+[WR-71](#wr-71), [WR-75](#wr-75), [WR-76](#wr-76). **WR-71 is now more consequential, not less:**
+both R4 arms are complete and all eight runs in node1's store still read `status='running',
+finished_at=NULL` with `is_gate = 0`, so neither arm of the pair the gate reads was ever eligible for
+the pre-registration guard. **Three findings' `Verify` blocks had drifted and are corrected in place
+this edition** — WR-60's two line anchors (`whitepaper.md:1506` → `1552`, `configs/pilot40m.toml:63`
+→ `91`) and its trailing "returns nothing" sentence, WR-65's pasted output, WR-66's three line
+numbers. Those are defects in *this file*, found by the trust pass, and they are the reason it runs.
+
+**Reviewed against:** `plan/plan.md`, `plan/P8-gate/{objective,sampler-screen}.md`,
+`config/gates.toml`, `reports/gaps/*.json`, the committed reports, `reports/_raw/` session records,
+`references/pdf/`, and node1's live metric store and GPU. **Reviewer:** a separate audit thread, via
+the `stage-audit` skill. **No tests were re-run.** Six read-only measurements were taken: node1's run
+table, its `eval_metric` count, its compute-apps list, the `corpus_v2` measurement source string, a
+`pdftotext` reproduction, and `tools/scoreboard.py verify`. Every `Verify` command below was executed
+verbatim during this pass.
+
+> **The eleventh edition's header follows, kept as history. `reports/SCOREBOARD.md` settles status.**
+
 **Review of:** `790e2fa` — the 32 commits since the tenth edition: the **S16 pilot smoke** and its
 nineteenth report (RED on one row, routed to GAP-RUNS-007), seven new gap entries including the
 missing-gold corpus scan, **GAP-RUNS-004's hold-out landing** (`f7f6a87`) with the fourth
@@ -369,6 +463,10 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-76](#wr-76) | MINOR | S16 | `[S16].do_not_proceed_if`'s loss clause has no measurement row at any stage, and neither does the plan's `loss_by_t[0]` criterion — both instruments are recorded every step | **OPEN** |
 | [WR-77](#wr-77) | MINOR | process | `plan/plan.md`'s P8 row and `plan/P8-gate/objective.md:7` read "not started" against an emitted S16 and a completed 100-epoch arm; WR-50's state guard is anchored on stage rows, not phase rows | **CLOSED** (2026-08-07 night) — both cells restated, and the new guard `test_no_phase_reads_not_started_when_one_of_its_stages_has_emitted_a_report` found a THIRD in `plan/P6-report/objective.md`, against an S13 green since 2026-08-03 |
 | [WR-78](#wr-78) | MINOR | S17 | R4's two arms were launched from different commits and nothing compares code between them — verified harmless on this pair, undetectable on the next | **CLOSED** (2026-08-07 night) — filed as GAP-RUNS-010 with a real check: `test_the_two_arms_ran_from_different_commits_and_the_diff_is_recorded_as_harmless` runs `git diff --name-only` between the arms' shas and fails on any path under `scmd/`, `configs/` or `config/`. Passes today: 7 files, none of them code |
+| [WR-79](#wr-79) | **BLOCKER** | S17 | `[S17]`'s six `required_measurements` have no implementation, and the absence is recorded only in prose — no gap ledger entry, no `xfail(strict)`, and the guard named for this job checks only that the keys are dotted strings | **OPEN** |
+| [WR-80](#wr-80) | MAJOR | S17 | the three documents a reader is told to read first carry the SCMD arm's number and the ambient floor; none records that the AR arm finished and won by 7.375 pp — `HANDOFF.md` was written 15.6 h after that result | **OPEN** |
+| [WR-81](#wr-81) | MINOR | S17 | `eval_metric` still has 0 rows and `Runner.fit` still has no eval branch; the held-out curve lives outside the store, and the in-loop half is in no TO-PLAN item and no gap ledger although its stated blocker is gone | **OPEN** |
+| [WR-82](#wr-82) | MINOR | S17 | GAP-RUNS-011's headline rests on a minimum GAP-RUNS-012 says the data does not support; the two entries are in the same file and neither names the other | **OPEN** |
 
 ---
 
@@ -4509,13 +4607,18 @@ perplexity by **0.02** across a 5× peak-LR change, which is the reason to suspe
 than the factor of two suggests. Three sources, three directions: this is a decision to make and
 record, not a defect to patch.
 
-**Verify:**
+**Verify:** *(re-anchored at the twelfth edition — the two line numbers below drifted as
+`whitepaper.md` and `configs/pilot40m.toml` grew, and the third command's claim was superseded by
+the eleventh edition's own narrowing. Both are corrected rather than restated.)*
 ```bash
-sed -n '1506p' whitepaper.md                       # "peak LR 6e-4"
-grep -n 'peak_lr' configs/pilot40m.toml            # 3e-4
+grep -n "peak LR 6e-4" whitepaper.md               # §8.2, now line 1552; was 1506
+grep -n 'peak_lr' configs/pilot40m.toml            # 3e-4, now line 91; was 63
 grep -rn '6e-4' configs/ scmd/ plan/ config/gates.toml reports/*.md WORK_REVIEW.md
 ```
-The third command returns nothing but this entry and the disclosure comment it prompted.
+The third command **no longer returns nothing**: since S16 ran the 6e-4 arm it also returns four
+`run.lr6e4_*` rows in `reports/S16-runs-runs.md` and their emitters in `scmd/report/`. That is the
+narrowing recorded in the box at the top of this finding, not a new fact — the finding stands on
+`configs/pilot40m.toml` still presenting all three options as open.
 
 **Close by:** the maintainer choosing among (a) restore 6e-4, (b) keep 3e-4 as a recorded decision
 with its reasoning, or (c) pre-register a peak-LR point in `[S16]`'s smoke tier and take the answer
@@ -4886,10 +4989,16 @@ grep -c "compile\|flex" scmd/train/cli.py
 grep -o "on cpu \[node1\]" reports/S11-M5-training.md | head -1
 ```
 ```
-181:model = build(args.tier).to(args.device)
-0
+183:model = build(args.tier).to(args.device)
+28
 on cpu [node1]
 ```
+*(Output re-taken at the twelfth edition. The first two lines have moved since this was written and
+the movement is the finding's own narrowing, not a refutation: the count went `0` → **28** when the
+instruments were built on 2026-08-04, so the CLI now carries the switches. The third line is
+unchanged, which is the half still owed — `reports/S11-M5-training.md` still reports
+`train.resume_bitwise` measured **on cpu**, so `impl_must_pass_s11_resume`'s flex half has still
+never run on CUDA.)*
 
 **Close by:** `_LOOP_SCRIPT` taking `--compile-model` / `--flex-cross-attention`, `s11-gate` carrying
 the same two flags `scmd.model.cli` now has, and one `gpu24` run of `make s11-measure` with both ON
@@ -4983,10 +5092,15 @@ print([(r[\"outcome\"],r[\"tier\"]) for r in d[\"results\"] if \"micro_16_fits_t
 ```
 state: open-not-yet-under-test
 says unrun: True
-1947:pilot_micro16_peak_vram_gb_measured = 10.485    # report-only [m] node1 2026-08-04, adopted stack.
-1958:peak_vram_gb_max = 22.318         # measured 20.289 + 10%; was 24.141 (21.946 + 10%) unoptimised
-2108:peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
+2126:pilot_micro16_peak_vram_gb_measured = 10.485    # report-only [m] node1 2026-08-04, adopted stack.
+2162:peak_vram_gb_max = 11.533         # micro-16 measured 10.485 + 10% — the split `configs/pilot40m.toml`
+2508:peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 10%) unoptimised
 ```
+*(Output re-taken at the twelfth edition. `[S16].peak_vram_gb_max` reads **11.533**, so the threshold
+half of this finding is closed as the box above records; the three line numbers moved with
+`gates.toml`'s growth. The ledger half is unchanged — `reports/gaps/S12.json`'s GAP-M5-006 still
+reads `open-not-yet-under-test` and still says the tests are unrun, on a stage whose re-emit needs
+node1's card, which R4 holds.)*
 (the `ssh` line returns `[('passed', 'gpu24'), ('passed', 'gpu24')]`)
 
 **Close by:** `[S16].peak_vram_gb_max` moved to the micro-16 measurement under the same +10% rule
@@ -5842,16 +5956,390 @@ beside them.
 
 ---
 
+### WR-79
+**`[S17]`'s six `required_measurements` have no implementation, and the absence is outside the evidence chain.** · BLOCKER · S17 · **OPEN**
+
+`config/gates.toml:2202-2205`, the stage block for the gate the project says kills it:
+
+> ```
+> required_measurements = ["gate.deps_removed_ratio", "gate.mcnemar_p", "gate.pass1_gap_pp",
+>                          "gate.novel_premises_gap_pp", "gate.shuffle_identical_frac",
+>                          "gate.opaque_rel_drop"]
+> ```
+
+And `plan/plan.md`'s P8 row, which is the plan text S17 is audited against: *"The kill gate. R1
+first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm,
+then not-worse on `novel_premises`."*
+
+Observed. **None of the six is computed anywhere.** Each of the six dotted keys returns zero hits
+under `scmd/`. `mcnemar` occurs once in the whole of `scmd/` — `scmd/train/cli.py:597`, where
+`r4-declare` copies `mcnemar_p_max` out of `gates.toml` into a comparison row, writing the *rule* and
+not the statistic. There is no `s17-*` target in the `Makefile`. `MetricStore.decide_comparison`
+(`scmd/train/metrics.py:1380`) has no caller outside `tests/`.
+
+**This is not a discovery and the finding does not claim it as one.** The project found it first and
+recorded it well: `doc/review-2026-08-08.md` §0 opens with the same table under the heading *"The
+finding that re-cuts the critical path"*, `plan/TO-PLAN.md` §7 is *"R4's verdict has no
+implementation — added 2026-08-08"*, `plan/plan.md`'s P8 cell says **THE CRITICAL PATH IS NOT THE
+ARM**, and `doc/pm-dashboard.md` and four `plan/queue/*.toml` headers repeat it. The searches in the
+skill's *Before you claim something is missing* protocol were all run and are in the `Verify` block:
+code, tests, tools, config; `gates.toml` deviation vocabulary; `git log --all --grep`; the reports,
+`CLAUDE.md` and `whitepaper.md`; and `references/{SOLUTIONS,DISCREPANCIES}.md`.
+
+**What is absent is the record the project's own rules require, and it is absent three ways.**
+`CLAUDE.md` states the rule: *"`xfail(strict=True)` with a GAP id is the only way to record a known
+gap — fixing it turns the suite red, which forces the report update."* There is (1) **no
+`reports/gaps/*.json` entry** for it — `reports/gaps/S17.json` carries **20 entries** as this
+publishes, the twentieth (`GAP-M7-009`) filed by the working thread *during this audit* to ledger its
+own post-hoc diversity-floor amendment, and several others opened the same week; none of them is
+this; (2) **no `xfail(strict)`**
+naming any `gate.*` row; and (3) **no S17 analogue of the test that exists for S16.**
+`tests/unit/test_report_s16.py:66` is `test_every_required_measurement_key_can_be_emitted`, and its
+docstring is the exact statement of the problem: *"The check
+`test_every_gate_with_required_measurements_is_satisfiable` promises and does not do."* That generic
+guard, at `tests/unit/test_harness_report.py:722`, asserts only
+`isinstance(k, str) and "." in k`. So the one test whose name says it covers this is known — in
+writing, in the repository — not to.
+
+Why it matters, and why BLOCKER rather than MAJOR. The skill's severity rule is *"a contract element
+is absent"*, and six of six is that rule's clearest possible case; the remedy changes the **work**,
+not the record, which is the tie-break the skill asks for. But the substantive reason is narrower and
+worse: **the one guard that could have caught this shape cannot see it.** WR-38 closed by making a
+`do_not_proceed_if` name a live instrument, and `[S17]`'s clause does — it names
+`deps_removed_ratio_max`, `deps_removed_abs_pp_max`, `mcnemar_p_max`, `pass1_gap_pp_min` and
+`novel_premises_gap_pp_min`, all five of which are real keys in `[S17.thresholds]`. So
+`test_every_stop_condition_names_a_live_instrument` **passes**, on a stop condition whose five named
+thresholds apply to measurements no code produces. A threshold with no measurement reads exactly like
+a threshold with one, and that is WR-38's finding displaced by one layer rather than closed.
+
+Narrower than it may sound, in one respect worth stating: S17 has emitted no report and claims no
+status, so nothing here says a green was computed past a hole. `tools/scoreboard.py` would refuse
+`green` for each missing key, exactly as `test_a_declared_measurement_that_was_never_taken_blocks_green`
+asserts. The defect is that the hole is held by prose and a work queue, in a project whose entire
+method is that prose is not where obligations live.
+
+**Verify:**
+```bash
+for k in deps_removed_ratio mcnemar_p pass1_gap_pp novel_premises_gap_pp shuffle_identical_frac opaque_rel_drop; do
+  n=$(grep -rn "gate\.$k" scmd/ 2>/dev/null | wc -l); echo "gate.$k -> $n hits in scmd/"
+done
+grep -rn "mcnemar" scmd/
+grep -n "^s17\|s17-" Makefile
+grep -rn "decide_comparison" scmd/ tools/ tests/
+grep -rn "gate\.mcnemar_p" scmd/ tests/ tools/ config/ reports/ CLAUDE.md whitepaper.md
+python -c "
+import json
+print([e['id'] for e in json.load(open('reports/gaps/S17.json'))])"
+sed -n '722,728p' tests/unit/test_harness_report.py
+sed -n '66,74p' tests/unit/test_report_s16.py
+```
+The first loop prints `0 hits` six times; `grep -rn mcnemar scmd/` returns the single
+`scmd/train/cli.py:597` line; the `Makefile` grep is silent; `decide_comparison` resolves only to its
+definition, a docstring and three test call sites; the repo-wide grep for `gate.mcnemar_p` returns
+`config/gates.toml:2204` and nothing else; and the S17 ledger's id list contains no entry for it.
+
+**Close by:** a `reports/gaps/S17.json` entry naming the six rows and their owner, **plus** the
+durable half — an S17 `test_every_required_measurement_key_can_be_emitted`, or better, promoting the
+generic guard so that a `required_measurements` key which no emitter can produce is a red test at
+every stage rather than at the one stage someone remembered to write it for. Closing it by building
+the six measurements alone, without the guard, leaves the next stage able to declare a row nothing
+computes.
+
+---
+
+### WR-80
+**The three documents a reader is told to read first do not record that the AR arm finished, was scored, and won.** · MAJOR · S17 · **OPEN**
+
+`plan/plan.md`'s P8 row, the plan text under audit, as it stands today:
+
+> S17's **SCMD arm is COMPLETE** at epoch 99 … and its **matched-AR arm is running**, ETA
+> 2026-08-08. … Its first held-out pass@1 is **0.10375** (83/800 at n = 4 over 200 `file`-split
+> targets)
+
+And `HANDOFF.md` §5, *"Where the project actually is"*, which introduces its own list as *"Three
+things about the gate that a newcomer would otherwise read wrong"*: the pair's 2.81-day cost, the
+ambient floor, and the absence of a validation loss.
+
+Observed. The AR arm finished, and `doc/r4-pilot-comparison.md` — committed at `cf15263`,
+**2026-08-09 04:18** — reports both arms on the same 200 pinned targets, same host, same seed, same
+`n = 4`: **SCMD 0.10750 (86/800) against AR 0.18125 (145/800)**, a 7.375 pp gap in the AR arm's
+favour, b = 6, c = 17, McNemar exact **p = 0.0347**. GAP-RUNS-011 then scored AR at its held-out
+optimum and the paired comparison became **b = 2, c = 19, p = 0.0002**. Neither figure appears in
+`CLAUDE.md`, in `HANDOFF.md`, or in `plan/plan.md`'s P8 cell. `plan/plan.md`'s cell still says the AR
+arm is running with an ETA two days past.
+
+**The dates are what make this a finding rather than a lag.** `cf15263` landed at 04:18 on
+2026-08-09. `HANDOFF.md` was **created** at 19:55 that evening (`c0987a7`) — 15.6 hours later — as
+the orientation document for a second maintainer sharing the `maxbrain` account on node1, and
+`CLAUDE.md` was edited at 20:02 (`5a0445f`) to point at it. Both were written after the result and
+neither carries it. `plan/plan.md` has not been touched since 2026-08-08 19:08.
+
+Narrower than "undisclosed", and the narrowing is the working thread's good faith: the result **is**
+recorded, in five places — `doc/r4-pilot-comparison.md` (its own document, with eleven tests
+recomputing every statistic from stored counts), `plan/TO-PLAN.md` §8, `reports/gaps/S17.json`
+(GAP-RUNS-011), `tests/fixtures/r4_pilot_arm_comparison.json`, and
+`plan/P8-gate/sampler-screen.md` §0. Nothing was hidden and the commit that landed it says so in its
+own title. What is wrong is the **locus**, and the asymmetry in it: the ambient floor — the other
+uncomfortable measurement of the same week — propagated into `gates.toml`, `CLAUDE.md`, `HANDOFF.md`
+and `plan/plan.md` within hours, and this one propagated into none of them.
+
+Why it matters, in terms of a claim the project rests on. `HANDOFF.md` §5 tells a newcomer *"R4 is
+the gate, and R4 kills the project. Do not start the 3.96-day main run until pilot-40M beats a
+matched autoregressive baseline on verified pass@1"* — and the only matched measurement that exists
+says pilot-40M does not. A reader who takes those three documents as the briefing they are advertised
+to be will believe the comparison is still pending. That is the position WR-11 and WR-20 exist to
+stop anyone being in, and it is sharper here than in any earlier instance of the class because the
+missing sentence is the one that reads against the project.
+
+Filed MAJOR rather than MINOR deliberately, against the skill's own tie-break. By remedy this is a
+record fix, which argues MINOR. It is filed MAJOR because the omitted item is the gate's own
+provisional verdict, the documents concerned are the three a session is instructed to read first, and
+two of the three were authored *after* the result — so this is not propagation lag, which is the
+condition WR-53/WR-67/WR-72 were about.
+
+Two qualifications belong in whatever records it, and both are already measured. The comparison is
+**200 targets at n = 4, not R4**: `doc/r4-pilot-comparison.md` opens by saying so in a blockquote, and
+GAP-M7-008 measured that host nondeterminism alone flips 11 of 200 targets against this comparison's
+b + c = 23. And **both arms sit below a zero-parameter policy** (GAP-M7-007, 53/200).
+
+**Verify:**
+```bash
+grep -n "7.375\|0.18125\|145/800" CLAUDE.md HANDOFF.md plan/plan.md
+grep -rln "7.375" --include="*.md" --include="*.toml" --include="*.py" --include="*.json" . | grep -v "^./.git/"
+grep -n "matched-AR arm is running" plan/plan.md
+git log -1 --format='%h %ci' cf15263
+git log --format='%h %ci %s' -- HANDOFF.md | tail -1
+git log --format='%h %ci %s' -- CLAUDE.md | head -1
+git log --format='%h %ci %s' -- plan/plan.md | head -1
+```
+The first command is **silent**. The second returns
+`tests/unit/test_r4_pilot_arm_comparison.py`, `tests/fixtures/scmd_sampler_screen.json`,
+`doc/r4-pilot-comparison.md`, `WORK_REVIEW.md` (this entry, from the twelfth edition onward),
+`plan/TO-PLAN.md`, `reports/gaps/S17.json`, `plan/queue/2026-08-09-node1-crosstab.toml` and
+`plan/P8-gate/sampler-screen.md` — and none of the three documents named above. The dates are
+`cf15263 2026-08-09 04:18:04`, `c0987a7 2026-08-09 19:55:57`, `5a0445f 2026-08-09 20:02:22`,
+`54b2193 2026-08-08 19:08:42`.
+
+**Close by:** the arm comparison's headline and its two qualifications landing in `HANDOFF.md` §5's
+list and in `CLAUDE.md`'s gate paragraph, and `plan/plan.md`'s P8 cell stating that the AR arm
+completed and was scored at both epoch 100 and its held-out best. The durable half is the harder and
+more valuable one: WR-77's guard
+(`test_no_phase_reads_not_started_when_one_of_its_stages_has_emitted_a_report`) is anchored on
+**report emission**, and S17 has no report, so nothing in the project can see a phase cell going
+stale during a stage that runs for weeks without emitting. A guard anchored on the gap ledger's own
+`[m]` claims — a phase cell may not describe a run as in flight when a committed ledger entry scores
+it — would close the class rather than the instance.
+
+---
+
+### WR-81
+**The held-out curve lives outside the store, and the in-loop half is tracked nowhere although its stated blocker is gone.** · MINOR · S17 · **OPEN**
+
+`plan/plan.md`'s P8 row: *"Held-out loss now exists (`scmd/eval/heldout.py`, 2026-08-08) after
+`eval_metric` was empty for the project's entire history; the curve that decides whether 100 epochs
+is enough is 2 of 32 checkpoints."*
+
+Observed, and the state is **honestly disclosed**, which is why this is MINOR and stated narrowly.
+`HANDOFF.md` §5 still tells a newcomer, correctly and in the present tense: *"There is no validation
+loss anywhere in this project. `eval_metric` has 0 rows across all 8 runs and `Runner.fit` has no
+eval branch … `MetricStore.log_eval` exists, is tested, and has never been called."* All three
+clauses re-verified today: `SELECT COUNT(*) FROM eval_metric` on node1's store returns **0**;
+`grep -rn log_eval scmd/ tools/` returns eleven lines and **no production caller** — five are
+docstrings, two are a synthetic store seeder (`metrics.py:1829/1831`), two a `scmd/eval/gate.py`
+demo (`:280/283`), one the definition, and the last is `RunHandle.log_eval`
+(`metrics.py:1590`), a one-line facade which `grep -rn "\.log_eval("` shows has no callers of its
+own; and `Runner.fit` has no eval branch. `doc/heldout-curves.md` §0 says the same in the past tense and is accurate about what
+changed.
+
+What changed is that the curve now **exists**, as `tools/measure/heldout_loss.py` writing
+`$data_root/data/heldout_loss/<run>.json` plus `tests/fixtures/heldout_curves.json` plus a document.
+What did not change is that it reaches neither `eval_metric` nor any committed report, so M6's
+dashboard cannot render it and no future run produces one while training.
+
+**The reason it was built offline is stated and is a good one**, which is the second reason this is
+MINOR. `3dde5f9`'s commit body: *"`config_hash` is in `IMMUTABLE_PROVENANCE` and covers the whole
+resolved config, so adding an `[eval]` key moves six hashes including `ar40m`'s — and the matched-AR
+arm is running. It could not `--resume` afterwards. … The in-loop half waits for the arm to finish,
+and imports this same module so the online and offline numbers are one implementation rather than
+two."* That is the right call and the right seam.
+
+**The arm has finished.** The condition the deferral was keyed to is gone, and the owed half is in no
+TO-PLAN item (§6 is checkpoint retention, §7 is the verdict) and in no `reports/gaps/*.json` entry —
+the same locus defect as [WR-79](#wr-79), one size down. It matters because C2 is a claim about the
+data-constrained regime that only a held-out curve can test, GAP-RUNS-011 has just produced this
+project's first evidence for it from an offline pass, and the main-150M run at P9 will otherwise
+train for four days producing training loss alone.
+
+**Verify:**
+```bash
+ssh node1 '~/miniconda3/envs/scmd/bin/python -c "
+import sqlite3
+c=sqlite3.connect(\"file:/data/scmd/metrics.sqlite3?mode=ro\",uri=True)
+print(\"eval_metric total:\", c.execute(\"SELECT COUNT(*) FROM eval_metric\").fetchone()[0])
+"'
+grep -rn "log_eval" scmd/ tools/ | grep -v "def log_eval"
+grep -n "def fit" -A 40 scmd/train/run.py | grep -n "eval\|log_eval\|heldout"
+grep -rn "Runner.fit\|eval branch\|in-loop" plan/TO-PLAN.md plan/plan.md reports/gaps/S17.json
+```
+The store returns `eval_metric total: 0`; the `log_eval` grep returns a docstring line, one seeder
+and one demo; the `Runner.fit` grep is **silent**; and the last command returns nothing.
+
+**Close by:** the in-loop half landing now that no arm is resumable — or, if it is deliberately
+deferred past R4 (a defensible choice: it moves `config_hash` for every config, and the R4 pair is
+already trained), a `reports/gaps/S17.json` entry saying so with the condition that releases it, so
+the obligation is held by the ledger rather than by one commit message.
+
+---
+
+### WR-82
+**GAP-RUNS-011's headline rests on a minimum GAP-RUNS-012 says the data does not support, and neither entry names the other.** · MINOR · S17 · **OPEN**
+
+`reports/gaps/S17.json`, GAP-RUNS-011's summary:
+
+> **R4'S MATCHED 100-EPOCH SCHEDULE IS NOT NEUTRAL BETWEEN THE ARMS: IT IS NEAR-OPTIMAL FOR THE
+> DIFFUSION ARM AND 92 EPOCHS PAST THE AR ARM'S OPTIMUM.** … The SCMD arm over the same epochs is
+> **+0.71%** above its own best (0.223555 -> 0.225133).
+
+`reports/gaps/S17.json`, GAP-RUNS-012's summary, four entries later in the same file:
+
+> Within the late block the best point (epoch 88) beats the first (epoch 85) by 5.4e-05, which is
+> inside resolution — so 'the minimum is at epoch 88' is NOT a claim the data supports, while 'the
+> arm is past its optimum by epoch 85' is.
+
+Observed. 0.223555 is the epoch-88 value, and RUNS-011's +0.71% is computed against it. RUNS-012
+records that `ckpt.retain = 16` destroyed epochs 17–84 on both arms and that **14.2% of the SCMD
+arm's total held-out descent happened inside that hole with no witness**. So +0.71% is a lower bound
+on the arm's distance from its true optimum, and *"near-optimal for the diffusion arm"* — the
+asymmetry the entry is named for — is an inference the surviving 32 checkpoints under-determine on
+one side of the comparison. RUNS-011 hedges the **AR** side of exactly this, carefully and in
+capitals (*"an OBSERVED minimum, lower than both neighbours, inside the surviving early block and
+needing none of the missing epochs"*), and does not hedge the SCMD side. `grep RUNS-012` against
+RUNS-011's entry returns nothing, and `grep RUNS-011` against RUNS-012's returns nothing.
+
+Much narrower than it sounds, and the narrowing is most of the story: **the caveat exists, is
+excellent, and is written where the argument is made.** `doc/heldout-curves.md:101-107` states it
+better than this finding does — *"The honest statement is not 'the minimum is at epoch 88'; it is
+the minimum lies somewhere in the 69-epoch hole `retain = 16` destroyed"* — and RUNS-012 exists at
+all because someone went and filed it. Nothing here is undisclosed and no number is wrong.
+
+Why it is worth a finding anyway. `reports/gaps/*.json` is the machine-readable register the project
+treats as authoritative for gap state, `plan/plan.md`'s authority table says so, and it is what a
+later reader greps when RUNS-011's headline turns up in the S17 report. A ledger entry that carries a
+conclusion and a sibling entry that qualifies it, with no link in either direction, is the ledger
+version of the defect WR-40 closed for report prose — and `test_reports_gap_prose.py` already
+established that a gap's prose is checkable against the measurements beside it.
+
+**Verify:**
+```bash
+python -c "
+import json
+for e in json.load(open('reports/gaps/S17.json')):
+    if e['id'] in ('GAP-RUNS-011','GAP-RUNS-012'):
+        b=json.dumps(e)
+        print(e['id'], '| names RUNS-012:', 'RUNS-012' in b, '| names RUNS-011:', 'RUNS-011' in b)"
+sed -n '101,107p' doc/heldout-curves.md
+```
+Prints `GAP-RUNS-011 | names RUNS-012: False | names RUNS-011: True` and
+`GAP-RUNS-012 | names RUNS-012: True | names RUNS-011: False`, then the paragraph that gets it right.
+
+**Close by:** GAP-RUNS-011's summary carrying one clause — that its SCMD-side +0.71% is measured
+against the best *surviving* checkpoint and that GAP-RUNS-012 bounds what that leaves unknown — and,
+for the durable half, `test_gap_ledgers.py` gaining a check that an entry whose conclusion another
+entry in the same file qualifies names it, in the shape `test_reports_gap_prose.py` already uses.
+
+---
+
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. **The first eight are from the eleventh
-edition and cover S16's emission and the S17 incident.** Then seven from the tenth
+Recorded so the next reviewer does not spend the time twice. **The first nine are from the twelfth
+edition and cover the S17 campaign — the arm comparison, the sampler screen, the held-out curves and
+the reference tier.** Then eight from the eleventh
+edition covering S16's emission and the S17 incident. Then seven from the tenth
 edition covering the adopted stack. Then the next three are from the ninth
 edition and cover the S9/S11/S12/S15 emissions; the five after those are from the eighth and cover
 S9–S15; the six after those are from the seventh and cover S14, S7c and
 `corpus_v2`; the next seven are from the sixth and cover S7, S8 and the two S7b design commits; the
 eight after that are from the fifth and cover the in-flight S7 work and the 2026-08-01 references
 pass; the following six are from the fourth and cover S4–S6.
+
+- **Every statistic in the arm comparison re-derives exactly, computed independently from the stored
+  counts.** Four McNemar exact two-sided p-values from `sum(C(n,i))/2^n`: the pilot comparison
+  (b = 6, c = 17) → **0.034690** against a claimed 0.0347; SCMD ep100 vs AR ep8 (b = 2, c = 19) →
+  **0.000221** against 0.0002; AR ep8 vs ep100 (b = 16, c = 10) → **0.326940** against 0.3269; and
+  GAP-M7-008's accidental null control (b = 4, c = 7) → **0.548828** against 0.5488. The strata
+  recombine into the headline candidate-weighted with no residue on either arm (548 + 252 = 800,
+  30 + 56 = 86, 66 + 79 = 145), which is what
+  `test_the_strata_recombine_into_the_headline_rather_than_replacing_it` was pre-registered to
+  assert. `Verify:` the script in this edition's working notes —
+  `python -c "from math import comb; ..."` — reproduces all four in one line each.
+
+- **The ambient decomposition is single-host and its arithmetic closes on the anchor.** The obvious
+  attack: GAP-M7-007 compares a *model's* per-target successes against a *constant-tactic battery*,
+  and GAP-M7-008 measured that host nondeterminism flips 11 of 200 targets — so a decomposition that
+  mixed hosts would be meaningless. It does not. `tests/fixtures/ambient_baseline.json` records
+  `"host": "hyperlolipop"` and `[S17]`'s block anchors the arm at *"[m] hyperlolipop"* with 83/800.
+  The decomposition closes on it exactly: `0.34434 × 212 = 73.0` reachable-target successes plus
+  `0.01701 × 588 = 10.0` on the complement is **83**, the hyperlolipop total. The cross-host quote in
+  `doc/r4-pilot-comparison.md` §1 (an ambient 45/200 from the laptop against node1 arm numbers) is
+  safe for a different reason: the battery involves no model, no sampler and no CUDA RNG, so
+  GAP-M7-008's mechanism — bf16 kernel selection and RNG stream layout — cannot reach it, and the
+  REPL is pinned at `0cc6026` on both.
+
+- **The sampler campaign's central self-imposed constraint holds, mechanically.**
+  `plan/P8-gate/sampler-screen.md` opens with *"`config/gates.toml` gets no diff from this campaign …
+  An empty `git diff config/gates.toml` across the whole campaign is itself one of the checks
+  below."* `git diff --stat daf5d9a..HEAD -- config/gates.toml` is **empty**, and
+  `tests/unit/test_sampler_screen_preregistration.py:148` asserts it structurally rather than by
+  diff. The floor amendment's negative control is real code, not a promise:
+  `test_the_degenerate_anchor_is_rejected_by_both_criteria_and_not_only_by_the_floor`
+  (`tests/unit/test_passk64.py:157`) reads `B_anchor_topk1` from the committed screen and asserts it
+  fails **both** criteria at the amended floor — 0.143× diversity against 0.70, and 0.694× dead_frac
+  against 0.5 — so the degenerate case is rejected twice and `dead_frac` alone would still catch it.
+
+- **The amended floor's value is not outcome-determining, which is the check the amendment itself
+  does not make.** The worry a post-hoc `0.90 → 0.70` invites is that 0.70 was chosen to admit
+  something at 0.71. It was not: the rule applies at `distinct_frac_thresholds_apply_at_draws = 8`,
+  where all four family-C variants read **0.823–0.850** and the degenerate anchor reads **0.143**.
+  Any floor in the open interval (0.143, 0.823) yields the identical shortlist, so the shipped value
+  sits in the middle of a wide indifference band rather than at its edge. The n = 64 figure that
+  clause 3 argues from (C1 at 0.718) is not the number the rule reads.
+
+- **No `[m]` figure in `whitepaper.md` has been edited.** Diffed line-by-line against the frozen
+  `references/whitepaper.v1.1.orig.md`: seven `[m]`-carrying lines are not present verbatim, and all
+  seven turn out to be supersessions appended beside the original rather than replacements. §10's R3
+  row now reads *"11.2% zero-dep proofs **[m]** — superseded by v2's **25.8%** **[m]**"*; R6's reads
+  *"336-token p99 vs Ly=384 **[m]**; at ms16k the excluded tail is 0.69% **[m]**"*; and `2.39 days`,
+  `41.9 epochs`, `17.1 GB` and `11.2%` each still occur two to five times in the current file. The
+  no-edit rule held across the largest amendment window the whitepaper has had.
+
+- **Pass 5 is empty: no threshold moved in 71 commits.** Parsed both `gates.toml` revisions with
+  `tomllib` and compared every leaf: **zero** numeric or boolean values changed, **zero** keys
+  removed, and the ten added keys are all `[S17.thresholds]` report-only rows or payload contracts
+  (`pass1_ambient_*`, `pass1_payload_*`, `pass1_stratify_by_no_deps_record`,
+  `pass1_r10_reachability_report_only`, `sampler_pad_commit_both_directions_report_only`). The only
+  changed value in the whole file is prose — `S16.do_not_proceed_if`, re-priced for WR-72, which is
+  closed. A campaign that produced this much measurement and moved no bar is the strongest single
+  fact in this edition.
+
+- **`scmd/pm/` really is inert, as `CLAUDE.md` claims.** The claim is *"writes nothing any gate reads
+  and is imported by no other module"*, and it is the kind of claim that decays silently. Checked
+  both halves: `grep -rn "scmd\.pm" scmd/ tools/` outside `scmd/pm/` returns **nothing**, and every
+  write in the package goes to a caller-supplied `--out` path, a snapshot JSONL or a supervisor log —
+  no `reports/`, no `$data_root` measurement artifact, no `gates.toml`.
+
+- **The architecture sweep adopted nothing and could not have moved a running arm.** `8e5aee3` adds
+  `MICRO` as a **new** `TIERS` key and `configs/micro.toml` as a **new** file, and its own acceptance
+  line states the reason: *"no existing config's `config_hash` moves and the running matched-AR arm
+  stays resumable."* `git diff --stat 790e2fa..HEAD -- configs/ config/` touches exactly three files
+  — `gates.toml` (report-only additions), `configs/micro.toml` (new) and a host config. Neither
+  `pilot40m.toml` nor `main150m.toml` nor `ar40m.toml` moved.
+
+- **Tier G.6's quotes reproduce from the archived PDFs, and the library's own four-surface check is
+  green.** Spot-checked the load-bearing G.6 claim — that hyper-connections at `n = 1` are *worse*
+  than a plain residual — against `references/pdf/2409.19606.pdf`: `pdftotext | grep` returns both
+  `2.811` and `2.822` at lines 789–790, matching `references/notes/zhu2025hyperconnections.md`'s
+  table. `test_refs_library` and `test_refs_quotes` outcomes read from `reports/_raw/` rather than
+  re-run (hard rule 1): **532 passed, 0 failed** across the last six sessions.
 
 - **The S17 incident record's `[m]` figures reproduce from node1's store, to the digit.** This was
   the first thing checked, because `790e2fa` is the commit that re-prices R4's risk and it was

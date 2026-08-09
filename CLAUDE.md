@@ -99,7 +99,28 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Eleventh edition, 2026-08-07 12:55
+**`WORK_REVIEW.md` audits the built work against that plan.** **Twelfth edition, 2026-08-09 21:10
+UTC**, at `b38bf58` — the first to audit the S17 campaign: the matched-AR arm, the pass@1 audit, the
+held-out curves and the sampler screen. Standing: **82 findings · 67 closed · 15 open · 0 in
+flight**, and **one is filed BLOCKER, the first since WR-03**. **WR-79**: `[S17]`'s six
+`required_measurements` — `gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`,
+`gate.novel_premises_gap_pp`, `gate.shuffle_identical_frac`, `gate.opaque_rel_drop` — have **no
+implementation**, and the absence is held only by prose (`plan/TO-PLAN.md` §7, `plan/plan.md`'s P8
+cell, `doc/review-2026-08-08.md` §0). It is in no `reports/gaps/*.json` entry, under no
+`xfail(strict)`, and behind no S17 analogue of `test_every_required_measurement_key_can_be_emitted` —
+while `test_every_stop_condition_names_a_live_instrument` **passes**, because `[S17]`'s clause names
+five real threshold keys whose measurements nothing computes. That is WR-38 displaced one layer, not
+closed. **WR-80** (MAJOR): `CLAUDE.md`, `HANDOFF.md` and `plan/plan.md`'s P8 cell record the SCMD
+arm's 0.10375 and the ambient floor and **none of them records that the AR arm finished and won** —
+0.18125 against 0.10750, +7.375 pp, McNemar p = 0.0347, widening to **p = 0.0002** at AR's held-out
+best; the cell still says the AR arm "is running". **WR-81** (MINOR): `eval_metric` still has 0 rows
+and the in-loop half is tracked nowhere though its blocker is gone. **WR-82** (MINOR): GAP-RUNS-011's
+headline rests on a minimum GAP-RUNS-012 says the data does not support. **What came through clean is
+most of it**: zero thresholds moved in 71 commits, every McNemar and stratification statistic
+re-derives exactly, the sampler campaign's "no `gates.toml` diff" constraint holds mechanically, no
+`[m]` figure in `whitepaper.md` was edited, and the post-hoc floor amendment is disclosed to a
+standard this audit could not improve on. **The eleventh edition's paragraph follows, kept because
+its reasoning still reads.** **Eleventh edition, 2026-08-07 12:55
 UTC**, at `790e2fa` — the first to audit S16's emission and the S17 incident. Standing:
 **78 findings · 67 closed · 11 open · 0 in flight.** Nothing is filed BLOCKER. **Five closed on the
 night of 2026-08-07** (`71c33a2`, `0284606`) — WR-72, WR-73, WR-74, WR-77, WR-78 — plus WR-70's

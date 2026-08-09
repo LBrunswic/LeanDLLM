@@ -326,12 +326,18 @@ the divergence should be recorded rather than silently resolved.
 Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
-- `WORK_REVIEW.md` — the audit of built work against the plan. **Eleventh edition, 2026-08-07 at
-  `790e2fa`: 78 findings, 16 open, none BLOCKER.** **Read WR-70 and WR-71 before reading anything
-  R4 produces**: the pre-registration guard on the R4 comparison cannot fire on node1
-  (`finished_at` is never written, so both `finished_at is not None` checks pass vacuously) and the
-  gate arm ran `is_gate = 0`; and the two decisions this tree keys to S16 did not land, with the
-  escalation clause written for that case unexercised. The tenth edition's line follows.
+- `WORK_REVIEW.md` — the audit of built work against the plan. **Twelfth edition, 2026-08-09 at
+  `b38bf58`: 82 findings, 15 open, ONE BLOCKER.** **Read WR-79 first, then WR-71 and WR-80, before
+  reading anything R4 produces.** **WR-79 (BLOCKER)**: `[S17]`'s six `required_measurements` have no
+  implementation and the absence is held only by prose — no gap-ledger entry, no `xfail(strict)`, and
+  the guard named for the job checks only that the keys are dotted strings. **WR-71**: the
+  pre-registration guard on the R4 comparison cannot fire on node1 (`finished_at` is never written,
+  so both `finished_at is not None` checks pass vacuously) and both arms ran `is_gate = 0`.
+  **WR-80**: the P8 cell below, `CLAUDE.md` and `HANDOFF.md` do not record that the AR arm finished
+  and won by 7.375 pp. **WR-70** also stands: the two decisions this tree keys to S16 did not land,
+  with the escalation clause written for that case unexercised. *(The eleventh edition's line here
+  read "78 findings, 16 open" against that edition's own table of 11 open; the count is re-derived
+  from the table this time.)* The tenth edition's line follows.
   **Tenth edition, 2026-08-04 at `631452d`: 69 findings, 7 open, none BLOCKER.** It audits the adopted stack, and its
   documentation findings were acted on the same day — this tree's figures now answer to
   `config/gates.toml`. **Read WR-63…WR-66
