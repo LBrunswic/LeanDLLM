@@ -161,7 +161,7 @@ id = "pass1-ar-best"
 title = "pass@1: matched AR arm at its HELD-OUT BEST epoch 8, the same 200 targets"
 argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
         "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
-        "--step", "21104",
+        "--at-step", "21104",
         "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
         "--out", "/data/scmd/data/s17_v1/node1-pass1-ar-best.json",
         "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-ar-best.jsonl"]
