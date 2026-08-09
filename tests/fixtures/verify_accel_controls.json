@@ -1,0 +1,85 @@
+{
+  "_doc": "Two controls for the pooled cross-host verification accelerator. NOT A GATED MEASUREMENT.",
+  "cross_host_lean_determinism": {
+    "instrument": "tools/measure/ambient_baseline.py, 15 constant tactics x 200 pinned targets, NO GPU",
+    "laptop": {
+      "best_of_battery": 53,
+      "n_targets": 200,
+      "n_timeouts": 7,
+      "per_tactic": {
+        "by aesop": 45,
+        "by assumption": 1,
+        "by decide": 0,
+        "by field_simp": 0,
+        "by linarith": 0,
+        "by norm_num": 7,
+        "by omega": 2,
+        "by positivity": 0,
+        "by ring": 1,
+        "by simp": 14,
+        "by simp_all": 16,
+        "by simpa": 15,
+        "by tauto": 30,
+        "by trivial": 31,
+        "rfl": 25
+      }
+    },
+    "laptop_fixture": "tests/fixtures/ambient_baseline.json",
+    "node1": {
+      "best_of_battery": 53,
+      "n_targets": 200,
+      "n_timeouts": 7,
+      "per_tactic": {
+        "by aesop": 45,
+        "by assumption": 1,
+        "by decide": 0,
+        "by field_simp": 0,
+        "by linarith": 0,
+        "by norm_num": 7,
+        "by omega": 2,
+        "by positivity": 0,
+        "by ring": 1,
+        "by simp": 14,
+        "by simp_all": 16,
+        "by simpa": 15,
+        "by tauto": 30,
+        "by trivial": 31,
+        "rfl": 25
+      },
+      "wall_s": 1047.0
+    },
+    "rule": "plan/P8-gate/sampler-screen.md sec 8 STOP RULE 2"
+  },
+  "host": "node1",
+  "measured_at": "2026-08-09T13:10:33Z",
+  "measured_rates": {
+    "pooled_verdicts_per_s_node1_8w": 14.04,
+    "sampling_s_per_candidate": 0.1181,
+    "single_session_verdicts_per_s": 0.4564
+  },
+  "pooled_verifier_equivalence": {
+    "agree": {
+      "admissible": {
+        "disagree": 0,
+        "new": 741,
+        "old": 741
+      },
+      "correct": {
+        "disagree": 0,
+        "new": 86,
+        "old": 86
+      },
+      "verified": {
+        "disagree": 0,
+        "new": 86,
+        "old": 86
+      }
+    },
+    "n_compared": 800,
+    "new_path": "tools/measure/verify_pool.py, ReplPool 8 workers, one job per target, 57 s",
+    "old_path": "scmd.eval.cli s16-pass1, one SessionCycler, 194 recycles over 800 candidates, 1753 s",
+    "source": "/data/s17_v1/node1-cand-scmd.jsonl (the committed s16-pass1 dump)",
+    "speedup": 30.75,
+    "status_disagree": 0
+  }
+}

@@ -136,6 +136,14 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                     "variant": variant, "arm": arm, "decl": row.decl, "draw": draw,
                     "source": source, "gold_proof": gold_src, "render_error": render_error,
                     "ids_sha": _ids_sha(ids),
+                    # WHAT THE POOLED VERIFIER NEEDS, so a dump is verifiable on any host later.
+                    # `base_names` is the real Lean name per slot — the thing a pointer renders as
+                    # and the thing `BASE` admissibility is checked against — and without it a
+                    # candidate JSONL is a proof with no statement of what it was allowed to use.
+                    # The target CONTEXT is deliberately not carried: it is large, and
+                    # `contexts_for` rebuilds it from `records.jsonl` on the verifying host, which
+                    # is also what makes the dump portable rather than node1-shaped.
+                    "base_names": list(row.names),
                     # `classify` reads `errors`, which a Lean-free stage does not have. Passing an
                     # empty list is honest: P4 and P6 key on error strings and therefore cannot fire
                     # here, so a screen bucket is never a claim about what Lean would have said.
