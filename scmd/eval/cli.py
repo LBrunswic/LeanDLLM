@@ -418,7 +418,13 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     if missing:
         raise SystemExit(f"{len(missing)} probe target(s) have no Lean context, e.g. {missing[:3]}")
 
+    # `--at-step` is the plan's best-epoch obligation made runnable. `load_eval_model` has always
+    # taken `step=`; nothing on this path passed it, so the probe could only ever score the NEWEST
+    # checkpoint — which is the right default for a gate (choosing a step would be choosing a
+    # result) and the wrong one for the comparison `plan/P8-gate/objective.md:97` requires:
+    # "The AR arm's best-epoch checkpoint is reported beside its epoch-100 one."
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
+                                       step=(int(args.at_step) or None),
                                        device=args.device)
     arm = str(meta.config_resolved.get("arm", "scmd"))
     sampler = (ArSampler() if arm == "ar"
@@ -486,6 +492,11 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                             repl_rev=repl_revision(paths), names=names,
                             held_out=False, run_id=args.run)
     if args.plumbing:
+        payload["plumbing_check"] = True
+    if args.at_step:
+        # Same fence as `--draws` and `--plumbing`: a hand-picked checkpoint is a legitimate
+        # DIAGNOSTIC and an illegitimate gated row, and only the stamp separates them.
+        payload["at_step"] = int(args.at_step)
         payload["plumbing_check"] = True
     if args.draws:
         payload["draws_override"] = int(args.draws)
@@ -764,6 +775,11 @@ def build_parser() -> argparse.ArgumentParser:
     p1.add_argument("--device", default="cuda")
     p1.add_argument("--rss-gb", type=float, default=6.0)
     p1.add_argument("--out", default="", help="where to write pass1.json")
+    p1.add_argument("--at-step", type=int, default=0,
+                    help="score a NAMED checkpoint instead of the newest. 0 = newest, which is what "
+                         "a gate wants: choosing a step is choosing a result. Use it for the "
+                         "best-epoch arm `plan/P8-gate/objective.md` requires reported BESIDE the "
+                         "matched-schedule one. Stamps the payload so it cannot become the gated row")
     p1.add_argument("--dump-candidates", default="",
                     help="also write a JSONL with ONE ROW PER CANDIDATE, carrying the rendered "
                          "proof source, the ids, the full verdict and the gold proof beside it. "
