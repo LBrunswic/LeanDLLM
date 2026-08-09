@@ -1,0 +1,73 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-10-node1-goldpath.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-10-node1-goldpath.toml
+#
+# A FOLLOW-ON to `2026-08-09-node1-p256.toml`. Do not start it while that queue is draining: both
+# are `needs_gpu`, the flock at /data/scmd/locks/gpu0.lock refuses immediately rather than waiting,
+# and the loser FAILs.
+#
+# WHY IT EXISTS. `[S17.thresholds].pass1_r10_reachability_report_only` was pre-registered on
+# 2026-08-07 and has never been computed. `tools/measure/gold_path.py` was written to compute it and
+# has no fixture, so a row the gate block declares has had no producer for two days. This is F3 of
+# the sampler campaign (`plan/P8-gate/sampler-screen.md` §1): a gold content position whose argmax is
+# `<pad>` is committed as pad by the unrankable fallback and is therefore unreachable at ANY
+# temperature. That is a ceiling on the arm's pass@1 which no sampler knob can lift, and nobody has
+# measured how high it sits.
+#
+# WHAT MAKES IT CHEAP. One gold-forced rollout yields the WHOLE temperature grid, because the
+# eligible set is a function of state alone rather than of the draw — so 0.01 to 3.0 costs one pass,
+# and "T = 0.7 has never been swept" gets its analytic half answered without 300 scored runs.
+#
+# THE FOUR THINGS IT CANNOT DO, so it stays report-only and can never promote a variant:
+#   1. It measures P(gold), and R4 gates on P(verified). Gold is `by aesop` on 0 of 200 targets while
+#      `by aesop` closes 45, so a variant could raise pass@1 and lower P(gold) — this instrument
+#      would grade it backwards.
+#   2. It says nothing about the 308 unexplained parse failures.
+#   3. Its exactness degrades under family C. `_supported(cfg)` REFUSES a config it does not model
+#      rather than reporting an exact curve for a sampler nobody runs, so the C1 row simply does not
+#      exist here — read `frac_exact` beside any curve or discard it.
+#   4. It cannot price families E or F at all.
+#
+# `--validate` re-derives the closed form against a brute-force replay on a subsample; without it the
+# curve is an assertion.
+
+schema = 1
+name = "2026-08-10-node1-goldpath"
+created_at = "2026-08-09T21:00:00.000Z"
+until = "2026-08-10T23:00:00.000Z"
+note = "F3's ceiling, on the 200 pinned targets. One rollout, no Lean, no draws."
+
+[[job]]
+id = "goldpath-pinned"
+title = "gold-path reachability + the whole temperature grid, 200 pinned targets, validated"
+argv = ["python", "tools/measure/gold_path.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--steps", "32", "--validate",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/goldpath/gold_path_pinned.json"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "Same 200 targets as every other row in this campaign, so the ceiling and the pass@k curve are about one population."
+
+[[job]]
+id = "goldpath-retry"
+title = "gold-path catch-up — a no-op if the job above finished"
+argv = ["python", "tools/measure/gold_path.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--steps", "32", "--validate",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/goldpath/gold_path_pinned_retry.json"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "Deliberately NOT `after`-chained: an upstream FAIL is exactly when this must still run. Writes a second stem because gold_path has no resume and payloads are write-once."
+
+[[job]]
+id = "board"
+title = "Final job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-10-goldpath.md"]
+timeout_s = 300
+on_fail = "continue"
