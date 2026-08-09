@@ -1,0 +1,200 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-10-night-node1-r4-verdict.toml
+# Arm (only after the day-build lands — see PRECONDITION):
+#             python -m scmd.pm.supervisor check --queue plan/queue/2026-08-10-night-node1-r4-verdict.toml --live
+# Run:        python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-10-night-node1-r4-verdict.toml
+#
+# THE NIGHT THE GATE GETS ITS NUMBERS. [S17]'s six required measurements have had no producer
+# since the block was written (WORK_REVIEW WR-79, the first BLOCKER since WR-03), while both R4
+# arms sit complete at step 263,800 and node1's three r4_pass1_* comparison rows read
+# verdict='undecided'. This queue runs the full pre-registered protocol — n_theorems_min = 1000,
+# n_samples = 64, denoise_steps = 32, temperature 0.7, every constant read from
+# [S17.thresholds] and never passed as a stamped override — over both arms and the three
+# ablation arms, verifies everything through the S3 verifier at 8 REPL workers (the S15 lesson:
+# 16 OOMs the box and 8 is 2x faster), computes the verdict, and writes the morning board.
+#
+# PRECONDITION — THIS QUEUE IS A PRE-REGISTRATION, NOT YET A RUNNABLE ARTIFACT. It was committed
+# on 2026-08-09, before `s17-pass1`, `s17-gate` and `r4-decide` exist, so that the day-build of
+# 2026-08-10 (plan/TO-PLAN.md §7, checklist items 1-6) builds TO these argv rather than the argv
+# being written around whatever got built. Until checklist item 7 — a green
+# `supervisor check --live` re-run against the built tree — this queue MUST NOT be armed for the
+# 22:00 hand-off. If the day slips, the night slips whole: there is no cheaper substitute for the
+# verdict, and a shrunken protocol quietly run instead is exactly what payload stamping exists to
+# refuse.
+#
+# ORDERING AND BUDGET, from measured rates, so the horizon is arithmetic rather than hope.
+# p256 measured ~500 draws/min on this card (25,600 draws in 51 min, slice-a). One (arm x set)
+# job at 1,000 targets x 64 draws = 64,000 draws is ~2.2 h sampling + ~35 min inline
+# verification at 30.8 checks/s — call it 3 h. Nine sampling jobs is ~27 h: MORE THAN ONE
+# NIGHT, and the queue says so rather than trimming n. Jobs are therefore ordered by what the
+# verdict needs first (headline file-split pair, then novel_premises — the two gates — then
+# temporal, then the ablations), `until` guillotines the tail, and whatever the horizon cuts
+# rolls forward into a 2026-08-11-night follow-on queue by copy — the goldpath precedent. The
+# verdict job runs at the end of WHICHEVER night completes its inputs: r4-decide refuses loudly
+# on a missing or stamped payload, and that refusal on the morning board is the correct reading
+# of an incomplete night.
+#
+# TWO ARMS, ONE CARD: every sampling job is needs_gpu and serialises on the gpu0 flock — the
+# arms cannot co-reside (25.281 GB card, 20.3 + 12.6 GB peaks). This queue must not be started
+# while the 2026-08-10 goldpath queue is draining; the flock refuses immediately and the loser
+# FAILs.
+#
+# WHAT THE VERDICT WILL PROBABLY SAY, written before it runs: the 200x4 comparison reads
+# -7.375 pp against pass1_gap_pp_min = +2.0, so the expected reading is FAIL on conditions 2-3,
+# whose pre-registered action is "kill before the main run". If that is the reading, it is this
+# stage's deliverable. The report must also say a PASS would be against the WEAKER available
+# baseline (fixed-order AR; du2026a3), per [S17].do_not_proceed_if's own text.
+#
+# Target sets: /data/scmd/data/s17_v1/r4/targets-{file,temporal,novel_premises}.jsonl — pinned,
+# seeded draws from the three-way hold-out, committed to the repo as fixtures by day-build item 2
+# (the gold-oracle lesson: the draw is an INPUT). Payloads are write-once; a partial draw is
+# discarded, never resumed inside (the 75de51a rule).
+
+schema = 1
+name = "2026-08-10-night-node1-r4-verdict"
+created_at = "2026-08-09T22:20:00.000Z"
+until = "2026-08-11T08:30:00.000Z"
+note = "R4's verdict inputs: both arms + three ablations at the pre-registered n=64, then the verdict itself."
+
+[[job]]
+id = "r4-scmd-file"
+title = "SCMD arm, file-split headline: 1,000 targets x 64 draws, protocol from [S17.thresholds]"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-file.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+note = "The headline row. gate.pass1_gap_pp and gate.mcnemar_p read this payload paired with the AR one."
+
+[[job]]
+id = "r4-ar-file"
+title = "AR arm, file-split headline: the same 1,000 targets, same draws, same verifier"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "ar", "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-ar-file.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-ar-file.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+note = "Paired member of the headline. Same names file — the pairing is by target, or McNemar means nothing."
+
+[[job]]
+id = "r4-scmd-novel"
+title = "SCMD arm, novel_premises split — gate.novel_premises_gap_pp's SCMD half"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-novel_premises.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-novel.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-novel.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+note = "Condition 3's split. not-worse (gap >= 0.0) is the bound; R2's reading rides on the same payload."
+
+[[job]]
+id = "r4-ar-novel"
+title = "AR arm, novel_premises split — the paired half"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "ar", "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-novel_premises.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-ar-novel.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-ar-novel.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "r4-scmd-temporal"
+title = "SCMD arm, temporal split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-temporal.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-temporal.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-temporal.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "r4-ar-temporal"
+title = "AR arm, temporal split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "ar", "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-temporal.jsonl",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-ar-temporal.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-ar-temporal.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+
+[[job]]
+id = "r4-scmd-deps-removed"
+title = "R1's arm: BASE deps removed, file split — gate.deps_removed_ratio + its absolute-pp companion"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl",
+        "--ablation", "deps_removed",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-deps-removed.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-deps-removed.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+note = "Condition 1 — checked FIRST by the verdict: a fail here means 'stop; fix splits' and the other rows mean nothing. Wraps scmd.data.ablate.DepsRemoved (acknowledged=True) through the same assembly path training used."
+
+[[job]]
+id = "r4-scmd-shuffle"
+title = "gate.shuffle_identical_frac: paired greedy draws under two BASE orderings, file split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl",
+        "--ablation", "base_shuffled", "--paired-draws",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/shuffle-scmd-file.json"]
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+note = "Cheap: one greedy draw per ordering per target, compared for identity. S9 measured the invariance on logits; this row measures it end-to-end where the gate can read it (bound: >= 0.995)."
+
+[[job]]
+id = "r4-scmd-opaque"
+title = "gate.opaque_rel_drop: the names ablation, file split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1",
+        "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl",
+        "--ablation", "opaque_names",
+        "--device", "cuda",
+        "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-opaque.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-opaque.jsonl"]
+needs_gpu = true
+timeout_s = 12600
+on_fail = "continue"
+note = "Slot names are randomised since S8b, so the informative arm is REAL names and the default is already opaque — the day-build resolves the sign convention against whitepaper §9 IN WRITING before this runs (bound: rel drop <= 0.25)."
+
+[[job]]
+id = "r4-verdict"
+title = "The verdict: six gate.* rows computed, three r4_pass1_* comparisons decided"
+argv = ["python", "-m", "scmd.eval.cli", "s17-gate",
+        "--payloads-dir", "/data/scmd/data/s17_v1/r4",
+        "--write-measurements", "/data/scmd/data/s17_v1/r4/measurements.json",
+        "--decide"]
+timeout_s = 900
+on_fail = "continue"
+note = "Deliberately NOT after-chained: it must run whatever the night produced, refuse loudly on any missing or stamped payload, and put that refusal on the morning board. --decide calls decide_comparison against the pre-registered rules; evidence_json carries the payload shas."
+
+[[job]]
+id = "board"
+title = "Morning job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-11-r4-verdict.md"]
+timeout_s = 300
+on_fail = "continue"
