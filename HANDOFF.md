@@ -61,6 +61,14 @@ silently.**
 finding 24 and `references/gpu/OPEN.md` G-11 carry it. n = 1 — this is an existence proof, not a
 failure rate.
 
+**Read `doc/node1-hardware-ops.md` §1 before you enter that BIOS.** Those first two steps mean going
+into it, and **any** BIOS reset — a flash, a CMOS clear, "Load Optimized Defaults" — silently
+detaches `/data` (the storage controller reverts to AHCI and `mdadm` refuses the IMSM array, while
+`nofail` in `/etc/fstab` lets the box boot normally with no `/data` at all) and blocks the NVIDIA
+module (Secure Boot comes back on). That file has the rescue commands, the exact menu path, and the
+list of settings to re-set. It is also where the `ssh node1` "No route to host" trap is written
+down — that failure does **not** mean the box is down.
+
 Note also what bounded the damage and what did not: the checkpoint cadence held the loss to 11.4
 minutes out of 32.58 h, while **nothing** bounded the 3 h 48 m of dead wall time, because `Xid 154`
 means the driver declares in-process recovery impossible.
