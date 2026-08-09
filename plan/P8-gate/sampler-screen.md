@@ -118,6 +118,25 @@ term after all", and that must be reportable rather than survivable.
 > to address; and the promotion statistic is no longer a ratio over the *union* of a family's
 > buckets. Nothing about the thresholds moved.
 
+**Two claims in the table above were REFUTED by the stages it governs. The table is not edited —
+it is what the promotion rule ran against — and the refutations are recorded here.**
+
+1. **Family B's "P1 (preventive)" was a by-construction argument and it does not hold empirically.**
+   The reasoning was sound in isolation: a nucleus that excludes `<pad>` at a content-argmax position
+   makes the splice unreachable at that position, so truncation should suppress P1 without being
+   aimed at it. Stage 1 measured `B1_topk50`, `B2_topp95` and `B3_topp90` at `dead_frac` **0.993×,
+   0.980× and 0.966×** of baseline — 0.7% to 3.4%, against family A's targeted repair which takes
+   `splice_frac` 0.251 → 0.014. The mechanism is real at a single position and does not survive
+   aggregation: `<pad>` is not in the tail of the distribution it would have to be in the tail of.
+   `P(pad)` has median **0.9994** at masked tail positions, so a nucleus keeps it.
+2. **Family A's AR half was assumed to be a no-op and is a real change.** §7.1 and two other
+   documents held that the AR arm cannot splice *by mechanism*. It can: `honour_pad_argmax` forces
+   `<pad>` only where the **argmax** is `<pad>` (`scmd/model/sample.py:735`), leaving a drawn `<pad>`
+   at a content-argmax position committed exactly as on the diffusion arm, with nothing absorbing
+   after it because `eos_id` is `None`. The AR arm's 0 of 800 is a count. This makes the
+   pre-registered "cite the committed AR payload rather than re-scoring it" cost lever *less* likely
+   to fire, which is the direction that costs time rather than saves it.
+
 ### 2.4 The variants
 
 Named here so the screen cannot gain a variant after seeing the table. The names are the keys of

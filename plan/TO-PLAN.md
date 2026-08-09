@@ -389,9 +389,14 @@ decoding and a term that is about proving, and on this draw the first dominates:
   three definitions of "parse failure"; the level ranges 31.9%–56.5%, the ratio 3.15×–3.86×).
 - **GAP-M3-005 is one-sided and total**: 194 of 800 SCMD draws (24.25%) leave content alive after
   their first `<pad>`, which `render_proof` deletes, and **none of the 194 succeeds**. The AR arm
-  has **zero** such draws — by mechanism, since `ArSampler` keeps `nxt` only where `greedy != pad`.
-  That entry had this backwards ("direction UNDECIDED", "every measured proxy leans the other way")
-  and now says so.
+  has **zero** such draws — as a *count*, not by mechanism. That entry had this backwards
+  ("direction UNDECIDED", "every measured proxy leans the other way") and now says so.
+  **CORRECTED 2026-08-09**: this bullet read *"by mechanism, since `ArSampler` keeps `nxt` only where
+  `greedy != pad`"*, which inverts the guard. `honour_pad_argmax` forces `<pad>` where the **argmax**
+  is `<pad>` (`scmd/model/sample.py:735`) and leaves the **draw** alone where the argmax is content
+  — so the AR arm commits a drawn `<pad>` at a content-argmax position exactly as the diffusion arm
+  does, and `done` never fires because `eos_id` is `None` everywhere. The empirical 0/800 stands; the
+  mechanism claimed for it does not, and family A's AR half is therefore a real change.
 
 **What that means for ordering.** Item 7 (R4's unimplemented verdict) is still the critical path and
 is unchanged. But a full `n = 64` campaign run before the splice is addressed would spend ~24% of one

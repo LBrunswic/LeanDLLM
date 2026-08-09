@@ -67,8 +67,20 @@ deletes, splicing two fragments into text Lean cannot read:
 | AR | **0 / 800** | — |
 
 **Not one of the 194 succeeds.** All 86 of the SCMD arm's successes come from the unspliced 606
-(rate 0.1419). The AR arm cannot produce the shape at all — once it emits `<pad>` the tail is pad —
-so this defect is levied on one arm of a comparison the project defends as *matched*.
+(rate 0.1419), so this defect is levied on one arm of a comparison the project defends as *matched*.
+
+> **CORRECTION, 2026-08-09.** This paragraph read *"The AR arm cannot produce the shape at all —
+> once it emits `<pad>` the tail is pad"*, and that is **false**. `ArSampler`'s
+> `honour_pad_argmax` forces `<pad>` only where the model's **argmax** is `<pad>`
+> (`scmd/model/sample.py:735`); it leaves the **draw** untouched wherever the argmax is content, so a
+> drawn `<pad>` at a content-argmax position is committed there exactly as on the diffusion arm.
+> Nothing absorbs afterwards either — `done` is fed only by `eos_id`, which is `None` at every call
+> site because the corpus writes no `<eos>`. **The AR arm's 0 of 800 is an empirical count, not a
+> mechanism**, and the repository's own `xfail(strict)` in
+> `tests/unit/test_model_sample_temperature.py` had said so the whole time. The correction does not
+> change any number on this page; it changes how the asymmetry may be argued, and it means family A's
+> AR half is a real change rather than a no-op. See `plan/P8-gate/sampler-screen.md` §2.3 and the
+> technical report §19.2.
 
 **It is a contributor, not the whole story**: 308 of the 452 parse failures (68%) have no splice.
 
