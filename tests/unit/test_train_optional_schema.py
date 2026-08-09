@@ -168,3 +168,69 @@ def test_the_sweep_driver_sets_the_schedule_for_every_arm():
             assert job["sets"].get("optim.schedule_total_steps") == "4000", \
                 f"{batch}/{job['arm']} would anneal over the full 100-epoch cosine"
             assert job["run_id"].startswith("sweep2-"), "--tag does not reach the run id"
+
+
+# ── B5: the paired ranking ───────────────────────────────────────────────────────────────────────
+
+def _arm(name: str, per_chunk: list[float], se_unpaired: float) -> dict:
+    return {"arm": name, "heldout": {"union": sum(per_chunk) / len(per_chunk)},
+            "se_unpaired": {"union": se_unpaired}, "per_chunk": {"union": per_chunk},
+            "design_sha": "d"}
+
+
+def test_pairing_resolves_a_delta_that_the_unpaired_se_cannot():
+    """WHY `tools/sweep.py` NOW PAIRS. Two arms score the same chunks under the same corruptions,
+    so the between-example term — this theorem is harder than that one — cancels exactly.
+
+    Modelled on the real failure: the 2026-08-09 `warmup` batch reported a spread of 0.0169 inside
+    its own `se_unpaired` of 0.0210 and was written down as a ranking anyway. Here the between-chunk
+    spread is large and the per-chunk difference is a constant, so the unpaired SE hides a
+    difference the paired SE resolves outright.
+    """
+    import sys
+    sys.path.insert(0, str(REPO))
+    from tools.sweep import _pair_against_best
+
+    # Big between-chunk spread (the term pairing cancels) plus a small per-chunk wobble on the
+    # difference (the term it cannot), so `se_delta` is small but non-degenerate.
+    base = [0.30 + 0.05 * ((i * 7) % 11) for i in range(132)]
+    diff = [0.004 + 0.0002 * (((i * 5) % 9) - 4) for i in range(132)]
+    a = _arm("best", base, se_unpaired=0.0210)
+    b = _arm("worse", [x + d for x, d in zip(base, diff)], se_unpaired=0.0210)
+    ranked = [a, b]
+    _pair_against_best(ranked)
+
+    p = b["paired_vs_best"]
+    assert p["reference_arm"] == "best" and p["n_chunks"] == 132
+    assert p["delta"] == pytest.approx(sum(diff) / len(diff), abs=1e-9)
+    assert p["se_delta"] < 0.0002, f"paired SE {p['se_delta']} is not small — vectors misaligned?"
+    assert p["pairing_gain"] > 50.0, "pairing bought nothing — the vectors are not aligned"
+    # The whole point: |z| clears 2 on a delta of 0.004 that the unpaired SE of 0.0210 would have
+    # left indistinguishable from zero — the `warmup` batch's exact situation.
+    assert abs(p["z"]) > 2.0
+    assert abs(p["delta"]) < p["se_unpaired_for_scale"], \
+        "this test only demonstrates something if the unpaired SE would have hidden the delta"
+
+
+def test_the_best_arm_is_the_reference_and_carries_no_delta():
+    import sys
+    sys.path.insert(0, str(REPO))
+    from tools.sweep import _pair_against_best
+
+    ranked = [_arm("a", [0.1] * 8, 0.01), _arm("b", [0.2] * 8, 0.01)]
+    _pair_against_best(ranked)
+    assert "paired_vs_best" not in ranked[0]
+    assert ranked[1]["paired_vs_best"]["delta"] == pytest.approx(0.1)
+
+
+def test_an_arm_without_per_chunk_vectors_says_so_rather_than_reporting_a_number():
+    """The two committed 2026-08-09 artifacts predate the persistence change, so pairing them post
+    hoc is impossible — and the code must say that instead of inventing a delta."""
+    import sys
+    sys.path.insert(0, str(REPO))
+    from tools.sweep import _pair_against_best
+
+    old = {"arm": "old", "heldout": {"union": 0.5}, "design_sha": "d"}     # no per_chunk
+    ranked = [_arm("new", [0.4] * 8, 0.01), old]
+    _pair_against_best(ranked)
+    assert "note" in old["paired_vs_best"] and "delta" not in old["paired_vs_best"]

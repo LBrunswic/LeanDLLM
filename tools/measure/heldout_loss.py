@@ -223,6 +223,16 @@ def main() -> int:                                          # noqa: PLR0912, PLR
 
         for pop in (UNION, *SPLITS):
             row["populations"][pop or "union"] = aggregate(sc, design, pop)
+        # THE PER-CHUNK VECTOR, so a comparison ACROSS runs is recoverable after the fact.
+        # `paired()` below differences two `Scored` objects, which exist only inside this process —
+        # so a sweep, whose arms are separate invocations, could not pair them at all: it read the
+        # aggregate `loss` and ranked on an UNPAIRED number. `sd_per_chunk`/`se_unpaired` were
+        # persisted but the vector was not, and the sd of a difference is not recoverable from two
+        # marginal sds. That is why the 2026-08-09 `warmup` batch reported a spread (0.0169) inside
+        # its own se_unpaired (0.0210) with no way to tighten it. 132 floats per population.
+        row["per_chunk"] = {
+            (pop or "union"): sc.per_chunk(design.chunks_in(pop)) for pop in (UNION, *SPLITS)
+        }
         done[step] = row
         _write(dest, args, cfg, design, done, arm, ident, meta, autocast=ac)
         print(f"  [{si + 1}/{len(steps)}] step {step}: "

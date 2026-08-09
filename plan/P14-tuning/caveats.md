@@ -48,14 +48,22 @@ first design decision" and it still is.**
   `config_hash`, so reopening `sweep-lr-lr3e4` raises `ProvenanceDrift`. A `--tag` is needed, and the
   old artifacts must not be overwritten.
 
-## 5. The paired estimator exists and the sweep does not call it
+## 5. The paired estimator is wired now — but not for the two committed batches
 
-`scmd/eval/heldout.py` has `paired()` — common random numbers, cancels the between-example term,
-reports `pairing_gain` — and `tools/sweep.py` prints a bare sorted list of unpaired losses.
-`tools/measure/heldout_loss.py` persists `sd_per_chunk` and `se_unpaired` but **not the per-chunk
-vector**, so pairing cannot be recovered post hoc from the two committed artifacts. Whether the
-`warmup` ordering survives a paired read is therefore genuinely open, and answering it needs both the
-persistence change and a re-run.
+**Repaired 2026-08-09.** `tools/measure/heldout_loss.py` persists the per-chunk vector per
+population, and `tools/sweep.py` pairs every arm against the best one, reporting
+`Δ / se_delta / z / pairing_gain` and naming any arm with `|z| < 2` as **unresolved at this budget**
+per `objective.md` clause 2.
+
+Why it matters, on synthetic vectors with a realistic between-chunk spread: a delta of **0.004** that
+an unpaired SE of **0.0210** leaves indistinguishable from zero is resolved at **z = 88**, a
+**465×** gain. That is the `warmup` batch's exact situation — spread 0.0169 inside `se_unpaired`
+0.0210.
+
+**What it does NOT fix.** The two 2026-08-09 artifacts were written before the persistence change,
+so they carry no per-chunk vectors and **cannot be paired post hoc** — the sd of a difference is not
+recoverable from two marginal sds. `_pair_against_best` says so per arm rather than inventing a
+number. Those batches need re-running anyway for GAP-RUNS-013, so nothing is lost.
 
 Note also that the committed batches scored `--limit 4096` of the 24,029 held-out rows, not all of
 them — cheap enough to rank, and not the full-curve population.

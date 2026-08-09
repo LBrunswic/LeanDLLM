@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import time
@@ -206,6 +207,11 @@ def main() -> int:
                 c = scored["checkpoints"][-1]
                 row["step"] = c["step"]
                 row["heldout"] = {k: v["loss"] for k, v in c["populations"].items()}
+                row["se_unpaired"] = {k: v.get("se_unpaired") for k, v in c["populations"].items()}
+                # Kept so the ranking below can be PAIRED. Two arms score the same chunks under the
+                # same corruptions (common random numbers by design), so the between-example term —
+                # this theorem is harder than that one — cancels exactly in the difference.
+                row["per_chunk"] = c.get("per_chunk", {})
                 row["design_sha"] = scored["design"]["design_sha"]
                 row["autocast"] = scored["provenance"].get("autocast", "")
         arms.append(row)
@@ -214,17 +220,71 @@ def main() -> int:
         print(f"  {job['arm']}: held-out union {h if h is None else round(h, 6)} "
               f"({row['train_s']:.0f}s train)", file=sys.stderr)
 
-    _write(dest, args, cfg, arms, t0)
     ranked = sorted((a for a in arms if a.get("heldout")),
                     key=lambda a: a["heldout"]["union"])
-    print("\nRANKING (held-out union, lower is better):", file=sys.stderr)
+    _pair_against_best(ranked)
+    _write(dest, args, cfg, arms, t0)
+
+    print("\nRANKING (held-out union, lower is better). Deltas are PAIRED against the best arm:",
+          file=sys.stderr)
     for r, a in enumerate(ranked, start=1):
-        print(f"  {r}. {a['arm']:12s} {a['heldout']['union']:.6f}  {a['sets']}", file=sys.stderr)
+        p = a.get("paired_vs_best") or {}
+        tail = ""
+        if r > 1 and p.get("se_delta"):
+            tail = (f"  Δ {p['delta']:+.6f} ± {p['se_delta']:.6f}  z {p['z']:+.2f}"
+                    f"  gain {p['pairing_gain']:.2f}x")
+        elif r == 1:
+            tail = "  (reference)"
+        print(f"  {r}. {a['arm']:12s} {a['heldout']['union']:.6f}{tail}  {a['sets']}",
+              file=sys.stderr)
+
+    unresolved = [a["arm"] for a in ranked[1:]
+                  if (a.get("paired_vs_best") or {}).get("z") is not None
+                  and abs(a["paired_vs_best"]["z"]) < 2.0]
+    if unresolved:
+        print(f"  UNRESOLVED AT THIS BUDGET (|z| < 2 against the best arm): {unresolved}. "
+              f"`plan/P10-tuning/objective.md` clause 2: a delta below the noise floor is not a "
+              f"ranking. Grow seeds or abandon the batch — do not read the order.", file=sys.stderr)
     if len({a["design_sha"] for a in ranked if a.get("design_sha")}) > 1:
         print("  WARNING: arms were scored under DIFFERENT held-out designs; the ranking is not "
               "a comparison.", file=sys.stderr)
     print(f"wrote {dest}", file=sys.stderr)
     return 0
+
+
+def _pair_against_best(ranked: list[dict[str, Any]]) -> None:
+    """Paired `arm - best` on the union, in place. THE POINT OF COMMON RANDOM NUMBERS.
+
+    Every arm scores the same chunks under the same corruptions, so the between-example term is
+    common and cancels exactly in the per-chunk difference. What survives is the sd of that
+    difference, which is what actually bounds how small a change this budget can resolve — and it is
+    typically far smaller than either arm's marginal `se_unpaired`.
+
+    Reported rather than assumed: `pairing_gain` is `se_unpaired / se_delta`, so a batch where
+    pairing bought nothing says so instead of looking precise.
+    """
+    if len(ranked) < 2:
+        return
+    best = ranked[0]
+    ref = (best.get("per_chunk") or {}).get("union")
+    for a in ranked[1:]:
+        cur = (a.get("per_chunk") or {}).get("union")
+        if not ref or not cur or len(cur) != len(ref):
+            a["paired_vs_best"] = {"note": "per-chunk vectors absent or misaligned — this arm was "
+                                           "scored by a heldout_loss.py that did not persist them"}
+            continue
+        d = [y - x for x, y in zip(ref, cur)]
+        n = len(d)
+        mean = sum(d) / n
+        sd = math.sqrt(sum((x - mean) ** 2 for x in d) / (n - 1)) if n > 1 else 0.0
+        se = sd / math.sqrt(n) if n else float("nan")
+        se_unpaired = (a.get("se_unpaired") or {}).get("union")
+        a["paired_vs_best"] = {
+            "reference_arm": best["arm"], "n_chunks": n, "delta": mean, "sd_delta": sd,
+            "se_delta": se, "z": (mean / se if se else float("nan")),
+            "se_unpaired_for_scale": se_unpaired,
+            "pairing_gain": (se_unpaired / se) if (se and se_unpaired) else None,
+        }
 
 
 def _write(dest: Path, args: Any, cfg: Any, arms: list[dict[str, Any]], t0: float) -> None:
