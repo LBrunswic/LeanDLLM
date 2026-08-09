@@ -1,0 +1,444 @@
+{
+  "_doc": "Stage 0 of the sampler-mitigation campaign. NOT A GATED MEASUREMENT.",
+  "ar": {
+    "buckets": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 1,
+      "P3": 97,
+      "P4": 1,
+      "P5": 90,
+      "P6": 2,
+      "P7": 72,
+      "P8": 537
+    },
+    "buckets_within_parse_failures": {
+      "broad_any": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 1,
+        "P3": 79,
+        "P4": 1,
+        "P5": 28,
+        "P6": 2,
+        "P7": 24,
+        "P8": 131
+      },
+      "strict_any": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 1,
+        "P3": 69,
+        "P4": 1,
+        "P5": 11,
+        "P6": 2,
+        "P7": 0,
+        "P8": 25
+      },
+      "strict_first": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 1,
+        "P3": 54,
+        "P4": 1,
+        "P5": 7,
+        "P6": 2,
+        "P7": 0,
+        "P8": 18
+      }
+    },
+    "by_gold_len_quintile": {
+      "Q1": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 10,
+        "P4": 0,
+        "P5": 60,
+        "P6": 0,
+        "P7": 0,
+        "P8": 94
+      },
+      "Q2": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 14,
+        "P4": 0,
+        "P5": 14,
+        "P6": 0,
+        "P7": 5,
+        "P8": 127
+      },
+      "Q3": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 1,
+        "P3": 12,
+        "P4": 0,
+        "P5": 3,
+        "P6": 0,
+        "P7": 15,
+        "P8": 129
+      },
+      "Q4": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 24,
+        "P4": 1,
+        "P5": 13,
+        "P6": 1,
+        "P7": 30,
+        "P8": 91
+      },
+      "Q5": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 37,
+        "P4": 0,
+        "P5": 0,
+        "P6": 1,
+        "P7": 22,
+        "P8": 96
+      }
+    },
+    "by_stratum": {
+      "has_gold": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 1,
+        "P3": 72,
+        "P4": 1,
+        "P5": 21,
+        "P6": 2,
+        "P7": 68,
+        "P8": 383
+      },
+      "zero_gold": {
+        "P0": 0,
+        "P1": 0,
+        "P2": 0,
+        "P3": 25,
+        "P4": 0,
+        "P5": 69,
+        "P6": 0,
+        "P7": 4,
+        "P8": 154
+      }
+    },
+    "n_candidates": 800,
+    "n_verified": 145,
+    "parse_failures": {
+      "broad_any": 266,
+      "strict_any": 109,
+      "strict_first": 83
+    },
+    "verified_by_bucket": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "P5": 8,
+      "P6": 0,
+      "P7": 4,
+      "P8": 133
+    }
+  },
+  "bucket_names": {
+    "P0": "render-error",
+    "P1": "splice",
+    "P2": "empty-or-degenerate",
+    "P3": "unbalanced-delimiters",
+    "P4": "truncation-shaped",
+    "P5": "run-on-or-repetition",
+    "P6": "token-boundary-garbage",
+    "P7": "malformed-pointer-render",
+    "P8": "residual"
+  },
+  "bucket_order": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "P7",
+    "P8"
+  ],
+  "bucket_ratio_scmd_over_ar": {
+    "P0": 0.0,
+    "P1": null,
+    "P2": 3.0,
+    "P3": 2.2784,
+    "P4": 9.0,
+    "P5": 0.4444,
+    "P6": 6.0,
+    "P7": 0.625,
+    "P8": 0.514
+  },
+  "families": {
+    "A": {
+      "ar_draws": 0,
+      "buckets": [
+        "P1"
+      ],
+      "name": "pad-draw",
+      "promotes": true,
+      "ratio": null,
+      "scmd_draws": 194
+    },
+    "B": {
+      "ar_draws": 611,
+      "buckets": [
+        "P1",
+        "P6",
+        "P7",
+        "P8"
+      ],
+      "name": "draw-truncation",
+      "promotes": false,
+      "ratio": 0.8625,
+      "scmd_draws": 527
+    },
+    "C": {
+      "ar_draws": 187,
+      "buckets": [
+        "P3",
+        "P5"
+      ],
+      "name": "schedule",
+      "promotes": false,
+      "ratio": 1.3957,
+      "scmd_draws": 261
+    },
+    "D": {
+      "ar_draws": 91,
+      "buckets": [
+        "P4",
+        "P5"
+      ],
+      "name": "guidance",
+      "promotes": false,
+      "ratio": 0.5385,
+      "scmd_draws": 49
+    },
+    "E": {
+      "ar_draws": 800,
+      "buckets": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8"
+      ],
+      "name": "redraw",
+      "promotes": false,
+      "ratio": 1.0,
+      "scmd_draws": 800
+    },
+    "F": {
+      "ar_draws": 0,
+      "buckets": [
+        "P1"
+      ],
+      "name": "render",
+      "promotes": true,
+      "ratio": null,
+      "scmd_draws": 194
+    }
+  },
+  "gold_len_quintile_cuts": {
+    "q1": 15,
+    "q2": 41,
+    "q3": 78,
+    "q4": 159
+  },
+  "host": "node1",
+  "inputs": {
+    "ar": "/data/scmd/data/s17_v1/node1-cand-ar.jsonl",
+    "scmd": "/data/scmd/data/s17_v1/node1-cand-scmd.jsonl"
+  },
+  "limits": [
+    "P4 loses its positional half: the dumps carry no line or column (`localise=False`), so only the `unexpected end of input` string test is computable. Disclosed rather than silently weakened.",
+    "P1 is the UNION of GAP-M3-005's two producers. Splitting a DRAWN <pad> at a content-argmax position from the fallback's own pads needs `argmax_was_pad`, which the sampler began recording on 2026-08-09; these dumps predate it. Stage 1 splits it.",
+    "P6 and P7 use a `_glued` heuristic (every occurrence of a cited BASE name is fused to an identifier character), not a parser. It can only see names the render kept."
+  ],
+  "measured_at": "2026-08-09T11:10:43Z",
+  "prereg_declared_at": "2026-08-09T09:55:21Z",
+  "protocol": "plan/P8-gate/sampler-screen.md",
+  "scmd": {
+    "buckets": {
+      "P0": 0,
+      "P1": 194,
+      "P2": 3,
+      "P3": 221,
+      "P4": 9,
+      "P5": 40,
+      "P6": 12,
+      "P7": 45,
+      "P8": 276
+    },
+    "buckets_within_parse_failures": {
+      "broad_any": {
+        "P0": 0,
+        "P1": 160,
+        "P2": 3,
+        "P3": 195,
+        "P4": 9,
+        "P5": 20,
+        "P6": 12,
+        "P7": 7,
+        "P8": 115
+      },
+      "strict_any": {
+        "P0": 0,
+        "P1": 137,
+        "P2": 3,
+        "P3": 188,
+        "P4": 9,
+        "P5": 12,
+        "P6": 12,
+        "P7": 3,
+        "P8": 55
+      },
+      "strict_first": {
+        "P0": 0,
+        "P1": 89,
+        "P2": 2,
+        "P3": 123,
+        "P4": 9,
+        "P5": 9,
+        "P6": 2,
+        "P7": 0,
+        "P8": 26
+      }
+    },
+    "by_gold_len_quintile": {
+      "Q1": {
+        "P0": 0,
+        "P1": 18,
+        "P2": 0,
+        "P3": 18,
+        "P4": 3,
+        "P5": 35,
+        "P6": 0,
+        "P7": 4,
+        "P8": 86
+      },
+      "Q2": {
+        "P0": 0,
+        "P1": 25,
+        "P2": 1,
+        "P3": 45,
+        "P4": 0,
+        "P5": 2,
+        "P6": 3,
+        "P7": 16,
+        "P8": 68
+      },
+      "Q3": {
+        "P0": 0,
+        "P1": 32,
+        "P2": 2,
+        "P3": 52,
+        "P4": 4,
+        "P5": 0,
+        "P6": 6,
+        "P7": 13,
+        "P8": 51
+      },
+      "Q4": {
+        "P0": 0,
+        "P1": 48,
+        "P2": 0,
+        "P3": 51,
+        "P4": 2,
+        "P5": 3,
+        "P6": 3,
+        "P7": 11,
+        "P8": 42
+      },
+      "Q5": {
+        "P0": 0,
+        "P1": 71,
+        "P2": 0,
+        "P3": 55,
+        "P4": 0,
+        "P5": 0,
+        "P6": 0,
+        "P7": 1,
+        "P8": 29
+      }
+    },
+    "by_stratum": {
+      "has_gold": {
+        "P0": 0,
+        "P1": 158,
+        "P2": 3,
+        "P3": 158,
+        "P4": 6,
+        "P5": 5,
+        "P6": 12,
+        "P7": 41,
+        "P8": 165
+      },
+      "zero_gold": {
+        "P0": 0,
+        "P1": 36,
+        "P2": 0,
+        "P3": 63,
+        "P4": 3,
+        "P5": 35,
+        "P6": 0,
+        "P7": 4,
+        "P8": 111
+      }
+    },
+    "n_candidates": 800,
+    "n_verified": 86,
+    "parse_failures": {
+      "broad_any": 521,
+      "strict_any": 419,
+      "strict_first": 260
+    },
+    "verified_by_bucket": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 0,
+      "P3": 0,
+      "P4": 0,
+      "P5": 2,
+      "P6": 0,
+      "P7": 0,
+      "P8": 84
+    }
+  },
+  "stop_rule_3": {
+    "broad_any": {
+      "p8_frac": 0.2207,
+      "p8_within": 115,
+      "parse_failures": 521,
+      "taxonomy_failed": false
+    },
+    "strict_any": {
+      "p8_frac": 0.1313,
+      "p8_within": 55,
+      "parse_failures": 419,
+      "taxonomy_failed": false
+    },
+    "strict_first": {
+      "p8_frac": 0.1,
+      "p8_within": 26,
+      "parse_failures": 260,
+      "taxonomy_failed": false
+    }
+  }
+}
