@@ -1327,5 +1327,60 @@
    "scmd_reached": 541,
    "ar_reached": 715
   }
+ },
+ "stratified": {
+  "note": "Stratified by whether the target presents any gold premise. `has_gold` is C1's own regime \u2014 premises presented, selection is the task. Counts under all three parse-failure definitions, because who leads CONDITIONALLY is not robust and the fixture must not pick.",
+  "has_gold": {
+   "scmd": {
+    "n_candidates": 548,
+    "ok": 30,
+    "repl_errors": 4,
+    "spliced": 158,
+    "median_gold_proof_chars": 84,
+    "parse_failures": {
+     "broad_any": 340,
+     "strict_any": 311,
+     "strict_first": 192
+    }
+   },
+   "ar": {
+    "n_candidates": 548,
+    "ok": 66,
+    "repl_errors": 4,
+    "spliced": 0,
+    "median_gold_proof_chars": 84,
+    "parse_failures": {
+     "broad_any": 108,
+     "strict_any": 82,
+     "strict_first": 63
+    }
+   }
+  },
+  "zero_gold": {
+   "scmd": {
+    "n_candidates": 252,
+    "ok": 56,
+    "repl_errors": 0,
+    "spliced": 36,
+    "median_gold_proof_chars": 7,
+    "parse_failures": {
+     "broad_any": 112,
+     "strict_any": 102,
+     "strict_first": 63
+    }
+   },
+   "ar": {
+    "n_candidates": 252,
+    "ok": 79,
+    "repl_errors": 0,
+    "spliced": 0,
+    "median_gold_proof_chars": 7,
+    "parse_failures": {
+     "broad_any": 27,
+     "strict_any": 25,
+     "strict_first": 18
+    }
+   }
+  }
  }
 }

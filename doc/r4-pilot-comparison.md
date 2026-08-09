@@ -102,13 +102,39 @@ unconditionally they are 1.69× apart.**
 > sampler would reverse the headline, and this document does not claim it. A target on which an arm
 > produces parseable output is, on average, an easier target for that arm.
 
-### What does not have a comfortable reading
+### The `has_gold` asymmetry, and what stratifying does to it
 
-The AR arm's advantage is **larger** on `has_gold` (2.20×) than on `zero_gold` (1.41×). `has_gold`
-is the stratum where premises are presented and selection is the task — **C1's own regime**. An
-"AR wins because it reaches ambient tactics better" story predicts the opposite ordering, so that
-story does not fit. Whether the syntax deficit is itself worse on longer `has_gold` proofs is
-untested and is the obvious next question.
+Unconditionally the AR arm's advantage is **larger** on `has_gold` (2.20×) than on `zero_gold`
+(1.41×). `has_gold` is the stratum where premises are presented and selection is the task —
+**C1's own regime** — so an "AR wins because it reaches ambient tactics better" story predicts the
+opposite ordering and does not fit. **That was written here as having no comfortable reading. It has
+one, and it is length.**
+
+| | median gold proof | SCMD spliced | SCMD parse-fail | AR parse-fail |
+|---|---:|---:|---:|---:|
+| `has_gold` | **84 chars** | **158 / 548 = 0.288** | 0.620 | 0.197 |
+| `zero_gold` | **7 chars** | 36 / 252 = 0.143 | 0.444 | 0.107 |
+
+The splice rate is **exactly 2×** on the stratum whose proofs are **12× longer**, and splice
+detection does not touch the error classifier at all — it is `live_after_first_pad`, a structural
+field. That is **R8** (length-driven diffusion instability) as a measurement.
+
+And conditioning on parsing collapses most of the stratum asymmetry:
+
+| definition | `has_gold` SCMD | `has_gold` AR | `zero_gold` SCMD | `zero_gold` AR |
+|---|---:|---:|---:|---:|
+| broad-any | 0.1471 | 0.1514 | **0.4000** | 0.3511 |
+| strict-any | 0.1288 | 0.1429 | **0.3733** | 0.3480 |
+| strict-first | 0.0852 | 0.1372 | 0.2963 | 0.3376 |
+
+**What is robust**: the parse-failure ratio is 3.0–4.5× in *both* strata, and in every definition
+the conditional gap is far smaller than the 2.20× unconditional one — `has_gold` narrows to
+1.03×–1.61×. **What is not**: who leads conditionally. AR leads `has_gold` under all three but by
+anywhere from 1.03× to 1.61×, and `zero_gold` flips with the definition.
+
+So the alarm is **substantially weakened and not eliminated**. What this does not support is the
+strong reading in either direction — neither "SCMD is beaten in C1's own regime" nor "it is only a
+decoder problem."
 
 ---
 

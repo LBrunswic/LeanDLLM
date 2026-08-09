@@ -186,9 +186,9 @@ def test_both_arms_score_below_the_zero_parameter_ambient_floor():
 
 def test_the_gap_is_wider_on_the_stratum_c1_is_a_claim_about():
     """`has_gold` is the stratum where premises are presented and selection is the task — C1's own
-    regime. `zero_gold` presents nothing to select from. The AR arm's advantage is LARGER on
-    `has_gold` (2.20x) than on `zero_gold` (1.41x), which is the opposite of what an
-    'ambient reach favours AR' story would predict."""
+    regime. `zero_gold` presents nothing to select from. UNCONDITIONALLY the AR arm's advantage is
+    LARGER on `has_gold` (2.20x) than on `zero_gold` (1.41x), which is the opposite of what an
+    'ambient reach favours AR' story predicts. The next two tests are what that survives."""
     s_has = SCMD["strata"]["has_gold"]["pass_at_1"]
     a_has = AR["strata"]["has_gold"]["pass_at_1"]
     s_zero = SCMD["strata"]["zero_gold"]["pass_at_1"]
@@ -196,3 +196,49 @@ def test_the_gap_is_wider_on_the_stratum_c1_is_a_claim_about():
     assert a_has / s_has > a_zero / s_zero
     assert abs(a_has / s_has - 2.2) < 0.05
     assert abs(a_zero / s_zero - 1.41) < 0.02
+
+
+def test_the_splice_rate_tracks_proof_length_which_is_r8_as_a_measurement():
+    """The stratum with 12x longer gold proofs has exactly 2x the splice rate. This uses
+    `live_after_first_pad`, a structural field, so it does not depend on the error classifier at
+    all — which is what makes it the firmest thing in the stratified analysis."""
+    st = DOC["stratified"]
+    hs, zs = st["has_gold"]["scmd"], st["zero_gold"]["scmd"]
+    assert hs["median_gold_proof_chars"] == 84
+    assert zs["median_gold_proof_chars"] == 7
+    assert hs["median_gold_proof_chars"] / zs["median_gold_proof_chars"] > 10
+    r_has = hs["spliced"] / hs["n_candidates"]
+    r_zero = zs["spliced"] / zs["n_candidates"]
+    assert abs(r_has / r_zero - 2.0) < 0.05
+    # and the AR arm has none in either stratum, so this is one-sided at every length
+    assert st["has_gold"]["ar"]["spliced"] == 0
+    assert st["zero_gold"]["ar"]["spliced"] == 0
+
+
+def test_conditioning_shrinks_the_stratum_asymmetry_without_settling_who_leads():
+    """The `has_gold` alarm is WEAKENED, not removed, and the direction is not determined.
+
+    Robust in all three definitions: the parse-failure ratio is large in BOTH strata, and the
+    conditional `has_gold` gap is far below the 2.20x unconditional one. Not robust: who leads.
+    Asserted as a disagreement so that neither strong reading can be quoted from this fixture.
+    """
+    st = DOC["stratified"]
+    leads = {}
+    for d in ("broad_any", "strict_any", "strict_first"):
+        for stratum in ("has_gold", "zero_gold"):
+            e = st[stratum]
+            cond = {}
+            for arm in ("scmd", "ar"):
+                v = e[arm]
+                reach = v["n_candidates"] - v["parse_failures"][d] - v["repl_errors"]
+                cond[arm] = v["ok"] / reach
+            ratio = v_ratio = max(cond.values()) / min(cond.values())
+            leads[(d, stratum)] = ("ar" if cond["ar"] > cond["scmd"] else "scmd", v_ratio)
+            assert ratio < 1.70, (d, stratum, ratio)      # always far below 2.20x
+            pf_ratio = (e["scmd"]["parse_failures"][d] / e["scmd"]["n_candidates"]) / \
+                       (e["ar"]["parse_failures"][d] / e["ar"]["n_candidates"])
+            assert 2.9 < pf_ratio < 4.6, (d, stratum, pf_ratio)
+    # `has_gold` leans AR in every definition; `zero_gold` genuinely flips — so no single reading
+    assert {leads[(d, "has_gold")][0] for d in ("broad_any", "strict_any", "strict_first")} == {"ar"}
+    assert len({leads[(d, "zero_gold")][0]
+                for d in ("broad_any", "strict_any", "strict_first")}) == 2
