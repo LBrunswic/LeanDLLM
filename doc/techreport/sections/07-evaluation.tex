@@ -91,8 +91,11 @@ the baseline is \emph{fixed-order} AR, and \textcite{du2026a3} argues an any-ord
 the stronger test --- ``a PASS here is a pass against the WEAKER of the two available tests''
 is in \gategate{S17}'s own refusal clause; and a matched-schedule AR arm at epoch 100 may be far
 past its optimum \parencite{muennighoff2023scaling}, so the fair C2 comparison also reports the
-AR arm's best-epoch checkpoint --- a checkpoint, not a second run. What else this comparison
-needs before it can be trusted is \cref{sec:gaps-r4}.
+AR arm's best-epoch checkpoint --- a checkpoint, not a second run. \textbf{That second caveat has
+since been measured and it is not marginal}: the AR arm's held-out minimum is at epoch \meas{8} and
+epoch 100 sits \meas{108.49\%} above it (\cref{sec:conv-curves}), so the gated reading scores it at
+\derived{2.08$\times$} its own best. Both checkpoints are reported in \cref{tab:armpair}. What else
+this comparison needs before it can be trusted is \cref{sec:gaps-r4}.
 
 \subsection{The gate, verbatim}\label{sec:eval-gate}
 
@@ -192,6 +195,113 @@ payload contracts (\cref{sec:conv-owed}), the five \S9 ablation constructions
 missing is the arithmetic between them and a target that writes \code{measurements.json}
 (\hyperref[find:f20]{F-20}).
 
+\subsection{The first internally-matched pass@1 pair --- and it reads against SCMD}\label{sec:eval-armpair}
+
+\begin{wrbox}{This is not R4, and nothing here moves a threshold}
+R4's protocol is $n = 64$ over \num{1000} theorems with all five ablations. What follows is
+\meas{200} targets at $n = \meas{4}$ --- what \gategate{S16}'s \code{pass1 > 0} row already calls a
+plumbing check --- run on both arms at once because both checkpoints now exist. No row of
+\gategate{S17} is evaluated and none moves. A disappointing measurement is exactly the case WR-20's
+rule protects, so it is reported at the same resolution a favourable one would have been.
+\end{wrbox}
+
+\noindent
+Both S17 arms, the same \meas{200} pinned \code{file}-split held-out targets, the same host, seed 0,
+$n = 4$ and Lean (\code{repl\_rev 0cc6026}); counts in
+\code{tests/fixtures/r4\_pilot\_arm\_comparison.json}, prose in
+\code{doc/r4-pilot-comparison.md}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{The pilot pair at $n = 4$ (\meas{} \code{node1} 2026-08-09), with the AR arm's
+best-epoch checkpoint beside its epoch-100 one as \code{plan/P8-gate/objective.md:97}
+requires.}\label{tab:armpair}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & SCMD (ep 100) & AR (ep 100) & AR (ep \meas{8})\tnote{a} \\
+\midrule
+\textbf{pass@1} & \meas{0.10750} (86/800) & \textbf{\meas{0.18125}} (145/800) & \meas{0.15375} (123/800) \\
+targets ever solved & \meas{30} & \meas{41} & \textbf{\meas{47}} \\
+\code{has\_gold} stratum & \meas{0.05474} & \meas{0.12044} & --- \\
+\code{zero\_gold} stratum & \meas{0.22222} & \meas{0.31349} & --- \\
+\midrule
+fails to parse & \meas{452}/800 $=$ \meas{0.5650} & \meas{135}/800 $=$ \meas{0.1688} & --- \\
+reached the elaborator & \meas{344} & \meas{661} & --- \\
+draws with a splice & \meas{194} (\meas{0} succeed) & \meas{0} & --- \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] The AR arm's held-out minimum (\cref{sec:conv-curves}); \code{--at-step 21104}, and the
+  payload stamps \code{at\_step} so it can never be read as a gated row. \textbf{It resolves the
+  opposite way from what the obligation anticipated}: the handicapped-baseline worry predicts the
+  best checkpoint scoring \emph{higher}, and it scores lower on the rate while covering \meas{six}
+  more theorems. The two disagree because epoch 100 is more \emph{consistent} --- \derived{3.54} of 4
+  draws per solved target against epoch 8's \derived{2.62}. Held-out loss and target coverage agree
+  with each other and against the headline rate.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\textbf{The AR arm scores \derived{7.375}\,pp higher.} Paired on the same targets: $b = \meas{6}$
+solved only by SCMD, $c = \meas{17}$ only by AR, McNemar exact two-sided $p = \meas{0.0347}$. Read
+against condition~2 of \cref{tab:r4} --- $p \le 0.01$ \emph{and} gap $\ge 2$\,pp, in SCMD's favour ---
+the point estimate is against SCMD by more than the bar's width, and the evidence does not meet the
+bar's standard in either direction.
+
+\textbf{Three things must travel with that number, and each of them shrinks it.}
+
+\begin{itemize}\itemsep2pt
+\item \textbf{Both arms lose to a constant.} \code{by aesop} alone closes \meas{45} of these same
+  200 targets, \meas{0.2250} (\cref{sec:eval-ambient}). A comparison between two models that are
+  both below a zero-parameter policy is still a valid \emph{comparison}; it is not a capability
+  claim.
+\item \textbf{Half the discordance is the size of pure noise} (\gapid{GAP-M7-008}, below):
+  $b + c = \meas{23}$ here against \meas{11} discordant targets from re-scoring \emph{one}
+  checkpoint on two hosts.
+\item \textbf{The gap is not where the audit put it.} \cref{sec:sampler-campaign} repairs the splice
+  and verified pass@1 moves \derived{$-0.2$}\,pp. The 194 spliced draws read as recoverable mass and
+  are not: repairing them converts those draws into other failures rather than into proofs.
+\end{itemize}
+
+\paragraph{Where the gap lives, and it is not the mathematics.} The SCMD arm fails to produce
+parseable Lean on \meas{56.5\%} of its draws against the AR arm's \meas{16.9\%} --- \derived{3.35}$\times$
+--- so on most draws it never gets to have an argument about mathematics. Conditioning on parsing
+brings the arms close, and \textbf{the direction of the reversal is not robust}: over three
+recorded definitions of ``parse failure'' the ratio holds at \derived{3.15}--\derived{3.86}$\times$
+while SCMD-given-parsed reads \meas{0.2500}, \meas{0.2245}, \meas{0.1590} against AR's \meas{0.2194},
+\meas{0.2104}, \meas{0.2028}. Picking the definition that supports the nicer reading is WR-20's move
+applied to an analysis choice rather than a threshold, so the claim is narrowed to what survives all
+three: \emph{conditional on parsing the arms are within \derived{1.3}$\times$, where unconditionally
+they are \derived{1.69}$\times$ apart.} All of these condition on a \textbf{post-treatment} outcome
+over two \emph{different} populations of targets; they locate the gap and establish nothing about
+what repairing the sampler would do.
+
+\paragraph{The \code{has\_gold} asymmetry has a reading, and it is length.} The AR advantage is
+\emph{larger} on \code{has\_gold} (\derived{2.20}$\times$) than on \code{zero\_gold}
+(\derived{1.41}$\times$) --- the wrong way round for any ``AR reaches ambient tactics better'' story,
+since \code{has\_gold} is C1's own regime. Median gold proof there is \meas{84} characters against
+\meas{7}, and the splice rate is exactly \derived{2}$\times$: \meas{0.288} against \meas{0.143}.
+Splice detection is \code{live\_after\_first\_pad}, a structural field that never touches the error
+classifier, so the two are independent instruments agreeing. That is \textbf{R8} ---
+length-driven diffusion instability --- arriving as a measurement rather than a register entry.
+
+\begin{wrbox}{The draw is not reproducible across hosts, and the discordance exceeds the gate's own margin (\gapid{GAP-M7-008})}
+The \emph{same} checkpoint --- sha256 \code{6040706f\dots} verified identical on both machines ---
+scored with the same 200 targets, seed 0, $n = 4$ and \code{draw\_device = cuda} gives
+\meas{0.10375} (83/800) on \code{hyperlolipop} and \meas{0.10750} (86/800) on \code{node1}. The
+headline moves \meas{0.375}\,pp, and \textbf{that is what hides the finding}: underneath it,
+$b = \meas{4}$ and $c = \meas{7}$ targets flip, \meas{11} in all, \meas{19} targets change their
+count, \meas{23} candidates flip. \gategate{S17} asks for a gap $\ge 2$\,pp, which on 200 targets is
+\derived{4} targets net --- so nondeterminism alone moves more than the effect. Three consequences,
+none of them a repair: chasing bitwise cross-host determinism means pinning kernel selection on a
+card the project does not control, the same hazard \code{COMPILE\_MODES} already refuses
+\code{max-autotune} for; \textbf{both R4 arms must be drawn on one host}, which the S17 queue already
+does and which is now a requirement with a measurement behind it; and the arms' recorded host must be
+stated in the report. It is also an accidental \emph{null control} for the gate's own machinery --- the
+two ``arms'' are one model, and McNemar correctly declines to find a difference at $p = \meas{0.549}$.
+\end{wrbox}
+
 \subsection{Internal calibration: the floor pass@1 has never had}\label{sec:eval-ambient}
 
 The external anchor of \cref{sec:eval-external} asks how SCMD compares to published provers. The
@@ -201,7 +311,9 @@ all}. Measured 2026-08-07 and pre-registered the same evening, before any AR num
 
 \textbf{A zero-parameter policy --- emit one tactic word --- closes \meas{53} of the pilot's own 200
 \code{file}-split held-out targets, \meas{0.2650}}, against the 47.2\,M checkpoint's
-\meas{0.10375} and its \meas{27} targets ever solved. \code{by aesop} alone closes \meas{45}
+\meas{0.10375} and its \meas{27} targets ever solved --- the \code{hyperlolipop} draw of that
+checkpoint, which \cref{sec:eval-armpair}'s host control reads as \meas{0.10750} on \code{node1}.
+\code{by aesop} alone closes \meas{45}
 (\meas{0.2250}); then \code{by trivial} \meas{31}, \code{by tauto} \meas{30}, \code{rfl} \meas{25},
 \code{by simp\_all} \meas{16}, \code{by simpa} \meas{15}, \code{by simp} \meas{14}, and
 \code{by decide}, \code{by field\_simp}, \code{by linarith} and \code{by positivity} all \meas{0}.

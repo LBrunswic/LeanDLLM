@@ -22,35 +22,40 @@ run & arm & epochs & state & what it is for \\
 \code{s16-ar-lr3e4} & matched AR & 20 & complete & the same five rows, report-only\tnote{a} \\
 \code{s16-scmd-lr6e4} & diffusion & 20 & complete & the peak-LR arm (\wrfind{WR-60}) \\
 \code{s17-pilot40m-scmd} & diffusion & 100 & complete\tnote{b} & R4's diffusion arm \\
-\code{s17-pilot40m-ar} & matched AR & 96 of 100 & \emph{running}\tnote{c} & R4's baseline \\
+\code{s17-pilot40m-ar} & matched AR & 100 & complete\tnote{c} & R4's baseline \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
 \item[a] Read on \emph{both} arms deliberately: \code{plan/P8-gate/caveats.md} \S3 records that an
   ablation run only where it will pass ``looks like diligence''.
 \item[b] Started 2026-08-05T22:23Z, reached step \num{263800} at 2026-08-07T12:16Z, across the fault
-  of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock, i.e.\ \derived{1.41} days per
-  arm and \derived{2.81} for the pair, against the \derived{1.38}/\derived{2.75} this report derives
+  of \cref{sec:conv-fault}: \textbf{33.76\,h} of training wall clock, i.e.\ \derived{1.41} days,
+  against the \derived{1.38} this report derives
   from \gategate{S16}'s pinned rate (\wrfind{WR-72}).
-\item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished; at step
-  \num{255454} of \num{263800} when \code{node1}'s \code{metrics.sqlite3} was read for this revision
-  (2026-08-08T22:07Z). Clean: one \code{start}, no resume. \textbf{No stage report has been emitted
-  for either arm}, so every figure \gategate{S17} will carry is \pendat{S17} in this report; what is
-  committed about the pair is the incident record of \cref{sec:conv-fault}. The \code{state} column
-  is this report's reading and not the store's: \emph{both} rows read
-  \code{status = 'running'}, \code{finished\_at = NULL} there, including the complete one, for the
-  reason \cref{sec:training-guarantees} gives (\wrfind{WR-71}).
+\item[c] Started 2026-08-07T12:37Z, 21 minutes after the diffusion arm finished, and reached step
+  \num{263800} at 2026-08-08T23:13Z: \meas{34.60\,h}, \derived{1.442} days. Clean: one \code{start},
+  no resume. \textbf{So the pair is a measurement and not a doubling} --- \meas{68.36}\,h $=$
+  \derived{2.848} days, where the previous revision, with one arm still running, reported
+  \derived{2.81} as $2 \times \derived{1.41}$.
+  \textbf{No stage report has been emitted
+  for either arm}, so every figure \gategate{S17} will carry is \pendat{S17} in this report. What is
+  committed about the pair is now more than the incident record of \cref{sec:conv-fault}: the
+  held-out curves of \cref{sec:conv-curves} and the pass@1 pair of \cref{sec:eval-armpair}, neither
+  of which keys a gate. The \code{state} column
+  is this report's reading and not the store's: \emph{both} rows still read
+  \code{status = 'running'}, \code{finished\_at = NULL} there, \emph{including both complete ones},
+  for the reason \cref{sec:training-guarantees} gives (\wrfind{WR-71}).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
 
-\textbf{The pair is therefore in flight, and it was committed without the hardware diagnosis the
+\textbf{The pair ran to completion without the hardware diagnosis the
 plan placed ahead of it} (\code{plan/TO-PLAN.md} \S5: \emph{``R4's pair needs 75.6\,h from a machine
-that failed at 33 and cannot detect a memory error, so diagnose first''}). That is the maintainer's
+that failed at 33 and cannot detect a memory error, so diagnose first''}). That was the maintainer's
 call and this report does not re-argue it; what the report owes the reader is the exposure it
 leaves standing, which is \cref{sec:conv-fault} in full --- non-ECC memory that has failed detection
-twice in five days corrupts silently, so the failure mode this run is exposed to is not a crash but
-a result.
+twice in five days corrupts silently, so the failure mode these runs were exposed to is not a crash
+but a result, and completing them does not retire it.
 
 \subsection{The 20-epoch smoke, and its one red row}\label{sec:conv-smoke}
 
@@ -240,8 +245,9 @@ one function below and already exempts CPU runs deliberately, so the shape is a
 \paragraph{And a second operational defect, whose damage is already done.}
 \code{ckpt.retain} $= 16$ with \code{pin\_first} $= 16$ means the diffusion arm holds checkpoints for
 epochs 1--16 and 85--100 and \textbf{nothing between}: epochs 17--84 are unlinked and recoverable
-only by a \meas{33.7}-hour retrain. The hold-out curve of \cref{sec:conv-heldout} therefore has a
-permanent hole exactly where \emph{when did the generalisation gap open} would be read. The AR arm
+only by a \meas{33.7}-hour retrain. The hold-out curve of \cref{sec:conv-curves} therefore has a
+permanent hole exactly where \emph{when did the generalisation gap open} would be read --- which cost
+the SCMD arm its minimum and, as it turned out, cost the AR arm nothing (\gapid{GAP-RUNS-012}). The AR arm
 escaped it only because a read-only mirror was started by hand while it was at epoch 31, and now
 holds 72 checkpoints against \code{node1}'s 32 --- a rescue that depended on somebody having started
 a shell loop, which is not a policy. What a policy would have to decide is \code{retain} on the run
@@ -264,12 +270,13 @@ the training intersection.
 \centering\footnotesize
 \begin{threeparttable}
 \caption{The two arms as of 2026-08-08 (\code{node1}'s store; the AR arm at epoch 81 when profiled,
-epoch 96 when this revision read the run row). Levels are \emph{not} comparable across arms --- the
+and it has since completed all 100). Levels are \emph{not} comparable across arms --- the
 objectives differ --- so the informative rows are the ones where the two disagree in
-\emph{direction}.}\label{tab:armprofile}
+\emph{direction}. \textbf{Every row here is \emph{training} loss, and \cref{sec:conv-curves}
+overturns the inference drawn from it below.}}\label{tab:armprofile}
 \begin{tabular}{@{}lrr@{}}
 \toprule
- & SCMD (100 ep, complete) & AR (81 ep, running) \\
+ & SCMD (100 ep, complete) & AR (at epoch 81) \\
 \midrule
 train loss, first $\to$ last & \meas{0.4906} $\to$ \meas{0.1098} & \meas{0.3615} $\to$ \meas{0.00381} \\
 slope, epochs 20--29 ($\div$mean) & \meas{$-0.641$\,\%/ep} & \meas{$-2.885$\,\%/ep} \\
@@ -290,10 +297,21 @@ Both arms run the identical cosine, peak $3\mathrm{e}{-4}$ to floor $3\mathrm{e}
 \num{263800}; the diffusion arm ended exactly at its floor, so its late-window decline is \emph{not}
 an anneal artefact. Read together --- a still-falling loss, a gradient norm rising rather than
 settling, and a pointer rate approaching gold from below and still \meas{14\%} short --- the
-diffusion arm looks under-trained on three independent signals and the AR arm does not. That is a
-statement about where each arm sits on its own curve, and it is exactly the asymmetry
+diffusion arm \emph{looks} under-trained on three independent signals and the AR arm does not. That
+is a statement about where each arm sits on its own curve, and it is exactly the asymmetry
 \hyperref[find:f2]{F-2}'s best-epoch clause exists to stop the gate from reading as an architecture
 difference.
+
+\begin{wrbox}{Retraction: the inference above is wrong, and the held-out curve reverses it}
+All three signals are read off the \emph{training} set, and every one of them is equally consistent
+with memorisation continuing after generalisation has stopped --- which is what
+\cref{sec:conv-curves} measures both arms doing. The diffusion arm is \emph{past} its optimum, not
+short of it (\meas{+0.71\%} above its own best at epoch 100), and the AR arm is past its own by
+\meas{+108.49\%}. The signals were not wrong; the inference from them was, and it is precisely the
+inference that having no held-out loss made unavoidable. The paragraph is kept rather than deleted
+because it is what training loss alone licenses, and the distance between it and
+\cref{sec:conv-curves} is the argument for the instrument.
+\end{wrbox}
 
 \begin{center}\small
 \begin{tabular}{@{}lrr@{}}
@@ -302,7 +320,7 @@ diffusion arm & held-out & training \\
 \midrule
 epoch 1 & \meas{0.5001} & $\approx$\,\meas{0.30} \\
 epoch 2 & \meas{0.3756} & $\approx$\,\meas{0.27} \\
-epoch 100 (512-row probe) & \meas{0.2360} & \meas{0.1098} \\
+epoch 100 (512-row probe) & \superseded{\meas{0.2360}}{\meas{0.225133}, \cref{sec:conv-curves}} & \meas{0.1098} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -310,8 +328,11 @@ epoch 100 (512-row probe) & \meas{0.2360} & \meas{0.1098} \\
 Held-out loss fell \derived{53\%} over the run, so the model generalises rather than memorising ---
 and the gap to training loss opened to \derived{2.15$\times$}. \textbf{Two points cannot fit a
 slope}, and whether held-out was still falling at epoch 100 or had already turned is precisely what
-decides whether there is room for longer training; the intermediate checkpoints that would answer it
-are the ones \code{ckpt.retain} destroyed above.
+decides whether there is room for longer training. That question was open when the sentence was
+written and \textbf{is now closed on both arms} --- over 32 checkpoints each rather than three
+points, on \meas{\num{24029}} rows rather than 512 --- which is \cref{sec:conv-curves}. The 512-row
+figure is superseded by the full pass rather than contradicted by it: \meas{0.2360} against
+\meas{0.225133} is \derived{4.7\%}, and the smaller probe was labelled a probe.
 
 One design detail is worth transcribing because the obvious implementation cannot work. The curve
 uses \textbf{common random numbers} --- the same rows, the same corruptions (drawn once and reused
@@ -320,6 +341,106 @@ naive alternative re-draws per checkpoint, and its variance floor is the \emph{b
 variance, which is capped by the 24{,}029 held-out rows: it cannot resolve a 1\,\% change at any
 number of draws. This is the same reasoning that makes McNemar the right shape for the gate
 (\cref{sec:eval}) --- pair the comparison and the shared variance cancels.
+
+\subsection{Both curves, and the question they close}\label{sec:conv-curves}
+
+Run over every surviving checkpoint of both arms
+(\code{tools/measure/heldout\_loss.py}, \code{tests/fixtures/heldout\_curves.json}; \meas{}
+\code{node1} 2026-08-09, \meas{\num{24029}} held-out rows, common random numbers, design shas
+\code{11b1b37a\dots} and \code{1a178540\dots}). \textbf{The two estimators are different estimands
+and never share an axis}: \code{mdlm\_selfnorm\_tgrid\_v1} against \code{ar\_nll\_allpos\_v1}, and
+every claim below is \emph{within} one arm, over epochs. The AR arm's draw count is reduced to
+$M = 1$ by the design rather than by budget --- \code{ArObjective}'s loss has no $t$ and is
+deterministic given the batch, so a second draw would repeat one number and inflate the reported
+$n$.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{Held-out loss over the 32 surviving checkpoints per arm. Epochs 17--84 do not exist on
+either arm (\gapid{GAP-RUNS-012}).}\label{tab:heldout}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & SCMD & AR \\
+\midrule
+held-out, epoch 1 & \meas{0.500067} & \meas{0.321241} \\
+\textbf{best held-out} & \meas{0.223555} @ ep \meas{88} & \meas{0.202621} @ ep \textbf{\meas{8}} \\
+held-out, epoch 100 & \meas{0.225133} & \meas{0.422439} \\
+\textbf{overshoot vs its own best} & \meas{+0.71\%} & \meas{+108.49\%} \\
+late-window slope (85--100) & \meas{$+1.2447$e-04}/ep ($t = +12.86$) & \meas{$+1.8274$e-03}/ep ($t = +38.04$) \\
+early-window slope (1--16) & \meas{$-1.0019$e-02}/ep & \meas{$-3.3064$e-03}/ep \\
+training loss, epoch 0 $\to$ 99 & \meas{0.490566} $\to$ \meas{0.109827} & \meas{0.361514} $\to$ \meas{0.001332} \\
+held-out $/$ training at epoch 100 & $\approx$\,\derived{2.05$\times$}\tnote{a} & \derived{317$\times$} \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item[a] Approximate, and the asymmetry is deliberate. SCMD's training loss draws a random $t$ per
+  example while the held-out pass uses a 2-point stratified midpoint grid, so the two are one
+  estimand under different $t$ quadrature; any midpoint bias is common to every checkpoint, which is
+  what makes the \emph{trend} safe and the \emph{level} ratio only indicative. AR's \derived{317}
+  is exact --- same normalisation on both sides.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\paragraph{The AR arm turns at epoch 8 and never recovers (\gapid{GAP-RUNS-011}).} The minimum is
+\emph{directly observed} rather than extrapolated: epoch 8 is below both neighbours, and all
+twenty-three observed adjacent transitions after it rise. By epoch 16 it has given back
+\meas{8.8\%} of its minimum, by epoch 85 \meas{95.0\%}, by epoch 100 \meas{108.5\%} --- while its
+training loss falls to \meas{0.001332}, still falling at $t = -15.04$ over the last fifteen epochs.
+Held-out at \derived{317$\times$} training loss is memorisation with no ambiguity left in it.
+\textcite{muennighoff2023scaling} puts AR's useful-repetition ceiling near 4 epochs; \textbf{measured
+here, 8} --- right in order of magnitude and mildly conservative.
+
+\paragraph{The SCMD arm is flat, and its true minimum is unobservable.} The late-window slope is
+positive and significant, and all three splits agree in sign (\code{file} $+8.94$e-05 at
+$t = +10.38$, \code{temporal} $+1.61$e-04 at $t = +24.44$, \code{novel\_premises} $+1.55$e-04 at
+$t = +10.32$), while over the same fifteen epochs training loss falls at $t = -24.38$: opposite
+signs, both highly significant, so the arm is past its optimum. \textbf{But barely} --- the whole
+85\,$\to$\,100 excursion is \meas{+0.68\%}, and epoch 88's best sits \meas{5.4e-05} below epoch 85,
+inside anything one would call resolution. So the honest statement is not \emph{``the minimum is at
+epoch 88''}; it is that the minimum lies inside the 69-epoch hole and the curve is already flat when
+it reappears. Epoch 16 reads \meas{0.262917} and epoch 85 \meas{0.223609}, so \derived{14.2\%} of
+the total descent happened with no witness. What \emph{is} settled is the question the curve was
+built for: \textbf{there is no room for longer training on this arm.}
+
+\begin{wrbox}{This is C2, measured --- and it is the project's first evidence for its own claim}
+\textbf{C2} has been a citation since the whitepaper and the project's own evidence for it was zero.
+Useful epochs: SCMD \meas{$\ge 85$} against AR \meas{8}, a $\ge 10\times$ ratio; late-window
+degradation \meas{$+1.24$e-04} against \meas{$+1.83$e-03}/epoch, \derived{14.7$\times$}. It points
+the way C2 predicts. Three bounds travel with it and none is small: it is $n = 1$ --- one corpus, one
+pair of runs, an existence proof at 47\,M parameters, not a scaling law; it is a \emph{loss} result
+where R4's gate is pass@1, so it inherits \code{references/DISCREPANCIES.md}'s standing objection
+that \textcite{prabhudesai2025diffusion}'s critical-compute fit is a validation-loss crossover rather
+than closing it; and the two arms share every hyperparameter by construction
+(\code{MATCHED\_FIELDS}), which is what makes the comparison matched and also means the schedule was
+chosen once and is separately optimal for neither.
+\end{wrbox}
+
+\paragraph{And it fires a clause pre-registered before either arm ran.}
+\code{plan/\allowbreak P8-gate/\allowbreak objective.md:97} required the AR arm's best-epoch checkpoint reported beside its
+epoch-100 one, on the reasoning that \emph{``reporting only epoch 100 would be winning against a
+handicapped baseline without saying so''}. That contingency has fired at the far end of what it
+anticipated: the gate as written scores a diffusion checkpoint \meas{0.71\%} off its own best against
+an AR checkpoint at \derived{2.08$\times$} its own. Both readings are legitimate and they answer
+different questions --- \emph{does SCMD beat AR under a matched schedule} (what \gategate{S17}
+pre-registered, and the gated number) against \emph{does SCMD beat AR at its best} (the obligation,
+and strictly harder). \textbf{Neither may be swapped for the other after seeing a result}, which
+binds harder than usual now that the difference between them is known and large;
+\cref{sec:eval-armpair} reports both. Building the probe needed \code{--at-step} on \code{s16-pass1},
+which did not exist --- \code{load\_eval\_model} has always accepted \code{step=} and nothing on the
+pass@1 path passed it --- and the flag stamps \code{at\_step} into its payload precisely so that a
+payload carrying it can never satisfy a gated row.
+
+\paragraph{What destroyed the rest of the curve (\gapid{GAP-RUNS-012}).} \code{ckpt.retain} $= 16$
+with \code{pin\_first} $= 16$ leaves epochs 1--16 and 85--100 and nothing between, on both arms.
+For the AR arm this costs nothing that matters, because its minimum falls inside the surviving early
+block; for the SCMD arm it is the whole question. The repair is \emph{not} to raise \code{retain}
+now: it is in the resolved run config, so it moves \code{config\_hash}, which is in
+\code{IMMUTABLE\_PROVENANCE} and would break a \code{--resume}. It goes in whichever commit next
+touches those configs for an independent reason. The durable rule is narrower than ``retain more'':
+a run whose purpose is to be measured \emph{over its length} must retain enough checkpoints to
+locate an extremum, and 16-of-100 at the two ends cannot locate one in the middle.
 
 \subsection{Sampling accuracy: the geometry decides it before the sampler does}\label{sec:conv-pad}
 
@@ -474,8 +595,11 @@ appears. Measured on the same checkpoint at $T = 0.7$: \meas{18} such commits ov
 (\meas{0.56}/candidate, \meas{1.5e-3} of committed tokens), once as a mid-proof cluster. It is
 deletion-shaped rather than a reopened ranking cascade, it is present on \emph{both} samplers, and it
 is deliberately \textbf{not} repaired: any sampler rule change is a matched-pair protocol change and
-must land on both arms or neither, never between paired runs --- and the AR arm is in flight. The
-instrument goes first and the repair waits for the pair.
+must land on both arms or neither, never between paired runs --- and at the time this was written the
+AR arm was in flight. The
+instrument goes first and the repair waits for the pair. Both arms have since landed, the knobs the
+repair would use are built and inert (\cref{sec:sampler}), and \cref{sec:sampler-campaign} measures
+what repairing it is worth: on verified pass@1, \derived{$-0.2$}\,pp.
 
 \subsection{An exact instrument, where an estimator was expected}\label{sec:conv-goldpath}
 

@@ -67,7 +67,9 @@ their first \code{<pad>}, \meas{0} of them succeed.
 nothing absorbs after it because \code{done} is fed only by \code{eos\_id}, which is \code{None}
 everywhere. The repository's own \code{xfail(strict)} had said so all along. The AR arm's
 \meas{0} of 800 is an empirical count, not a mechanism --- \code{doc/r4-pilot-comparison.md}~\S2 and
-\code{plan/TO-PLAN.md}~\S8 both claimed the mechanism and are wrong.
+\code{plan/TO-PLAN.md}~\S8 both claimed the mechanism, and both now carry the correction in place
+rather than having been edited to agree. The consequence is not cosmetic: family~A's AR half is a
+real change rather than the no-op the screen's own pre-registration assumed.
 
 \paragraph{F2 --- the schedule may never bind, and this was a hypothesis.}
 The eligible set is the masked positions whose argmax is not \code{<pad>}. If it is smaller than the

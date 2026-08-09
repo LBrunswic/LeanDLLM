@@ -27,6 +27,24 @@ date / host & what was drawn & program & fixture & what it said \\
 \bottomrule
 \endfoot
 
+2026-08-09 \code{node1} \code{hyperlolipop} &
+the same checkpoint, 200 targets $\times$ 4 draws, twice &
+\code{s16-pass1} &
+\code{pass1\_\allowbreak host\_\allowbreak repro\-ducibility} &
+\textbf{The draw is not reproducible across hosts.} \meas{0.10375} against \meas{0.10750} --- but \meas{11} targets flip and \meas{23} candidates do, against the \derived{4} net targets \gategate{S17}'s 2\,pp margin asks for. Null control: McNemar declines at \meas{0.549} (\cref{sec:eval-armpair}). \\
+
+2026-08-09 \code{node1} &
+32 checkpoints per arm over \meas{\num{24029}} held-out rows &
+\code{heldout\_\allowbreak loss} &
+\code{heldout\_\allowbreak curves} &
+\textbf{C2, measured for the first time.} AR turns at epoch \meas{8} and ends \meas{+108.49\%} above its own best at \meas{317$\times$} its training loss; SCMD ends \meas{+0.71\%} above its own and is flat. Useful epochs $\ge 10\times$ apart (\cref{sec:conv-curves}). \\
+
+2026-08-09 \code{node1} &
+both arms, 200 targets $\times$ 4 draws, $+$ the AR arm at epoch 8 &
+\code{s16-pass1} &
+\code{r4\_\allowbreak pilot\_\allowbreak arm\_\allowbreak comparison} &
+\textbf{The AR arm leads by \derived{7.375}\,pp} (\meas{0.18125} against \meas{0.10750}), McNemar \meas{0.0347}. Not R4 --- $n = 4$, 200 targets. SCMD fails to parse on \meas{56.5\%} of draws against \meas{16.9\%}; the AR arm's best-epoch checkpoint covers \meas{six} more theorems and scores lower (\cref{sec:eval-armpair}). \\
+
 2026-08-09 \code{node1} &
 1{,}600 committed candidates, both arms, no draws &
 \code{failure\_\allowbreak taxonomy} &

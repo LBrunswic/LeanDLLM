@@ -12,7 +12,7 @@ and leads by more at its own best epoch.
 
 \subsection{Stage 0 --- the 308 unexplained failures, classified}\label{sec:sampler-stage0}
 
-\cref{sec:eval-gate} decomposes the SCMD arm's 452 parse failures into \meas{194} splices and
+\cref{sec:eval-armpair} decomposes the SCMD arm's 452 parse failures into \meas{194} splices and
 \meas{308} with no filed cause. Stage~0 classifies all 1{,}600 committed candidates --- both arms,
 pure Python, no GPU --- into the nine pre-registered buckets.
 
@@ -202,7 +202,7 @@ C1 leads at every $k$ and fails the pre-registered diversity floor. Those two fa
 \emph{before} the floor moved, and the floor then moved in a commit of its own, so the order of
 operations is auditable rather than reconstructed.
 
-\begin{wrbox}{The amendment, and the objection it cannot answer (\gategate{S17} unaffected)}
+\begin{wrbox}{The amendment, and the objection it cannot answer (\gapid{GAP-M7-009}; \gategate{S17} unaffected)}
 \code{distinct\_frac\_min\_ratio\_to\_baseline}, $0.90 \to 0.70$. \textbf{This moves a threshold
 after a variant had a number}, which is the strongest form of the objection WR-20 exists to raise.
 Three clauses, of which only the third does the work:
@@ -231,6 +231,18 @@ outright.
 so C2 and C3a stop being an optional sweep. Adopting C1 because it is the family member that
 happened to meet Lean first is a choice the amended rule does not license, and both are in flight.
 
+\textbf{It is filed as a gap rather than resolved in prose} (\gapid{GAP-M7-009},
+\code{open-\allowbreak recorded-\allowbreak at-S17}), because a post-hoc threshold change is exactly the class WR-20 exists
+to make visible and burying it in a protocol document's \S4.1 leaves nothing a ledger sweep can
+find. Three of its consequences are already enforced: the original verdict is preserved unedited
+(\code{tests/fixtures/\allowbreak scmd\_\allowbreak sampler\_\allowbreak screen.json} still records
+the shortlist as empty and C1 as \code{shortlisted: false}), the floor is self-checking against its
+own degenerate anchor, and the screen now \emph{refuses} to emit \code{shortlisted} at any draw count
+other than the pre-registered 8, since the statistic does not transfer across $n$. What stays open is
+the durable half --- a general check that no future threshold moves after its own evidence exists
+without recording the move and preserving the original value. That is the same shape \wrfind{WR-69}
+asked for over plan prose against \code{gates.toml}, and nothing has built either.
+
 \subsection{What is still owed}\label{sec:sampler-owed}
 
 \begin{itemize}\itemsep2pt
@@ -251,7 +263,7 @@ happened to meet Lean first is a choice the amended rule does not license, and b
 \begin{litverdict}{the sampler campaign (\cref{sec:sampler}, \cref{sec:sampler-campaign})}
 \textbf{Confirms:} \textcite{wu2025fastdllm}'s confidence-threshold family is where the gain is ---
 every variant that helped changes \emph{what a step may finalise}, not what it may sample.
-\textbf{Challenges:} the project's own decomposition of the R4 arm gap. \cref{sec:eval-gate}
+\textbf{Challenges:} the project's own decomposition of the R4 arm gap. \cref{sec:eval-armpair}
 attributes a large identified share to the splice; removing the splice moves verified pass@1 by
 $\derived{-0.2}$\,pp. The gap is not where the audit put it.
 \textbf{Unresolved:} whether a diffusion-only schedule fix may be adopted at all under R4's
