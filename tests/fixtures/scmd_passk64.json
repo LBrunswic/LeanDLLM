@@ -1,0 +1,139 @@
+{
+  "_doc": "pass@k for k>1, the first ever emitted in this project. 200 pinned targets x 64 draws x 4 sampler variants = 51,200 Lean-verified candidates. NOT A GATED MEASUREMENT: no row here keys [S17.thresholds], and config/gates.toml has no diff across this campaign.",
+  "ambient_floor_same_targets": {
+    "battery_best_of": 53,
+    "by_aesop": 45,
+    "n_targets": 200,
+    "note": "GAP-M7-007. Every row above is read against this floor, not against zero."
+  },
+  "at_step": null,
+  "cross_host_candidate_agreement_p64": {
+    "_doc": "A free control: the laptop's A1 job died at 81 of 100 targets and node1 re-ran the whole shard, so 5,184 real sampled candidates were verified twice on different machines. 81x the committed 64-candidate control in verify_accel_controls.json.",
+    "disagree": {
+      "admissible": 0,
+      "correct": 0,
+      "status": 0,
+      "verified": 0
+    },
+    "laptop_verified": 451,
+    "n_compared": 5184,
+    "node1_verified": 451
+  },
+  "draws": 64,
+  "estimator": "scmd.eval.passk.pass_at_k (Codex, S14-green; refuses n<=k)",
+  "host": "node1",
+  "measured_at": "2026-08-09T17:05Z",
+  "n_targets": 200,
+  "pass_at_k": {
+    "A1_greedy_on_pad_draw": {
+      "n_candidates": 12800,
+      "pass_at": {
+        "1": 0.1,
+        "16": 0.145262,
+        "2": 0.112445,
+        "32": 0.15529,
+        "4": 0.123126,
+        "8": 0.134247
+      },
+      "pass_at_n_naive": 0.165,
+      "solved": 33,
+      "successes_per_solved": 38.7879
+    },
+    "B2_topp95": {
+      "n_candidates": 12800,
+      "pass_at": {
+        "1": 0.104922,
+        "16": 0.167814,
+        "2": 0.120466,
+        "32": 0.182064,
+        "4": 0.136209,
+        "8": 0.1525
+      },
+      "pass_at_n_naive": 0.195,
+      "solved": 39,
+      "successes_per_solved": 34.4359
+    },
+    "C1_quota_over_eligible": {
+      "n_candidates": 12800,
+      "pass_at": {
+        "1": 0.14125,
+        "16": 0.217195,
+        "2": 0.163943,
+        "32": 0.231844,
+        "4": 0.183081,
+        "8": 0.201068
+      },
+      "pass_at_n_naive": 0.25,
+      "solved": 50,
+      "successes_per_solved": 36.16
+    },
+    "baseline": {
+      "n_candidates": 12800,
+      "pass_at": {
+        "1": 0.102109,
+        "16": 0.165578,
+        "2": 0.118132,
+        "32": 0.179629,
+        "4": 0.133734,
+        "8": 0.149978
+      },
+      "pass_at_n_naive": 0.19,
+      "solved": 38,
+      "successes_per_solved": 34.3947
+    }
+  },
+  "protocol": "plan/P8-gate/sampler-screen.md",
+  "run": "s17-pilot40m-scmd",
+  "seed": 0,
+  "steps": 32,
+  "structural": {
+    "A1_greedy_on_pad_draw": {
+      "dead_frac": 0.478281,
+      "distinct_frac": 0.787578,
+      "len_ratio": 1.17757,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.909252,
+        "distinct_frac_ratio": 0.991736,
+        "shortlisted": false
+      },
+      "splice_frac": 0.013359
+    },
+    "B2_topp95": {
+      "dead_frac": 0.515781,
+      "distinct_frac": 0.771953,
+      "len_ratio": 0.878505,
+      "promotion": {
+        "clears_dead": false,
+        "clears_distinct": true,
+        "dead_frac_ratio": 0.980542,
+        "distinct_frac_ratio": 0.97206,
+        "shortlisted": false
+      },
+      "splice_frac": 0.235547
+    },
+    "C1_quota_over_eligible": {
+      "dead_frac": 0.17,
+      "distinct_frac": 0.570078,
+      "len_ratio": 1.214953,
+      "promotion": {
+        "clears_dead": true,
+        "clears_distinct": false,
+        "dead_frac_ratio": 0.323184,
+        "distinct_frac_ratio": 0.717855,
+        "shortlisted": false
+      },
+      "splice_frac": 0.042422
+    },
+    "baseline": {
+      "dead_frac": 0.526016,
+      "distinct_frac": 0.794141,
+      "len_ratio": 0.878505,
+      "promotion": null,
+      "splice_frac": 0.236172
+    }
+  },
+  "temperature": 0.7,
+  "verdict_conflicts": {}
+}
