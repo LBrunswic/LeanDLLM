@@ -85,8 +85,15 @@ git clone /data/git/LeanDLLM.git ~/LeanDLLM-<yourname>   # on node1
 cd ~/LeanDLLM-<yourname>
 git config core.hooksPath .githooks                      # see §4 — the hooks are the contract
 conda activate scmd                                      # python 3.13.14, torch 2.10.0+cu128
+export PYTHONHASHSEED=0                                  # the one thing `doctor` warns about
 make doctor                                              # run this FIRST whenever anything looks wrong
 ```
+
+That sequence was executed on node1 on 2026-08-09 against a fresh clone of `kb/nn-pretraining`, and
+`doctor` came back green on every line: host config resolved, `data_root` `/data/scmd` with 52.27 TB
+free, repl revision `0cc6026` matching its pin, **8,176 mathlib oleans**, torch 2.10.0+cu128 on the
+RTX 4090, and `tiers_allowed` including `pilot40m`/`main150m`. `PYTHONHASHSEED` unset is the only
+`warn` it emits — it wants 0 for reproducible set ordering.
 
 There is already a clone at `~/LeanDLLM` on node1 that the maintainer uses and that often has
 uncommitted work in it. **Clone your own** rather than sharing that tree.
