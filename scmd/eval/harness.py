@@ -303,6 +303,39 @@ class VerifyFn(TypingProtocol):
     def __call__(self, source: str, spec: TargetSpec) -> ProofVerdict: ...
 
 
+def _set_temperature(sampler: Any, temperature: float) -> None:
+    """Put the protocol's temperature on a sampler, whatever shape it keeps it in, or REFUSE.
+
+    Factored out of `_draw` because there are TWO samplers on this path and only one of them was
+    ever reached. `EvalHarness.sampler` draws the candidates; `RepairLoop` builds its own in
+    `__init__` and defaults it to `0.0`, so a campaign drew at 0.7 and then repaired greedily and
+    deterministically — every round re-denoising to the same tokens, and §9's C3 yield curve flat
+    for a reason having nothing to do with C3 (GAP-M7-004).
+
+    The refusal branch is the older half of the lesson and is kept verbatim. `ArSampler` KEEPS ITS
+    TEMPERATURE ON ITSELF rather than on a `cfg`, and until 2026-08-04 a `getattr(obj, "cfg", None)`
+    guard simply skipped it: §9's matched AR arm drew `n` IDENTICAL greedy proofs and reported them
+    as `n` samples — the exact failure `EvalProtocol.__post_init__` refuses at configuration,
+    arriving through the one door that check does not cover. R4 compares against that arm. A sampler
+    the protocol cannot reach is refused rather than drawn from, because a defensive `getattr` that
+    SKIPS is indistinguishable from one that succeeded.
+    """
+    from dataclasses import replace as _replace
+
+    cfg = getattr(sampler, "cfg", None)
+    if cfg is not None:
+        if getattr(cfg, "temperature", None) != temperature:
+            sampler.cfg = _replace(cfg, temperature=temperature)
+    elif hasattr(sampler, "temperature"):
+        sampler.temperature = float(temperature)
+    else:
+        raise EvalError(
+            f"{type(sampler).__name__} carries neither `cfg.temperature` nor `temperature`, so the "
+            "protocol's temperature cannot reach it. A sampler whose temperature the protocol "
+            "cannot set draws `n` identical candidates and reports them as `n` samples — refuse it "
+            "here rather than let the number look drawn.")
+
+
 # ══ rendering ════════════════════════════════════════════════════════════════════════════════════
 def render_candidate(ids: Sequence[int], spec: TargetSpec, vocab_size: int, *,
                      tokenizer: Any) -> str:
@@ -647,6 +680,26 @@ class EvalHarness:
                 "unrecoverable for exactly this reason (GAP-M7-005). Pass a `torch.Generator` "
                 "seeded from the run's `seed`, built on the MODEL's device so the multinomial does "
                 "not run on the CPU.")
+        # GAP-M7-004, and the ORDER of these two matters. The `repair is None` check must come
+        # FIRST, because the test that pins it builds a harness with no repair loop and matches on
+        # "repair" — and the ledger records that `d44f29c` shipped a spurious XPASS when
+        # `pytest.raises(match="repair")` was satisfied by an unrelated refusal that happened to
+        # interpolate `protocol.name = "repair-probe"`. A guard whose test can be satisfied by the
+        # wrong guard is not a guard.
+        if protocol.repair_rounds and self.repair is None:
+            raise EvalError(
+                f"{protocol.name}: repair_rounds = {protocol.repair_rounds} and this harness holds "
+                "no `repair=`. Until now the rounds were SKIPPED SILENTLY, so §9's C3 repair-yield "
+                "diagnostic had no producer and a protocol that asked for four rounds got zero "
+                "without saying so — refuse-don't-default, the same rule `_draw` applies to a "
+                "sampler whose temperature it cannot set (GAP-M7-004).")
+        # AND THERE IS DELIBERATELY NO SECOND REFUSAL FOR A MISSING `localiser=`. That case looks
+        # like the same defect and is not: without a localiser every candidate stops at
+        # `no-error-position`, which `_repair` RECORDS in `repair_reasons` — so the loop's failure to
+        # repair is attributable rather than silent, and
+        # `test_a_verifier_that_localises_nothing_makes_the_repair_stop_named_rather_than_silent`
+        # asserts exactly that as wanted behaviour. Refusing it would have broken two green tests
+        # that document a real outcome, which is how this comment came to exist.
         t0 = time.perf_counter()
         results = [TargetResult(decl=s.decl, protocol=protocol.name, gold_deps=s.gold_deps)
                    for s in specs]
@@ -655,7 +708,7 @@ class EvalHarness:
         for draw in range(protocol.n):
             y = self._draw(model, batch, protocol, generator)
             cands = [self._score(y[i].tolist(), specs[i], verify, draw) for i in range(b)]
-            if protocol.repair_rounds and self.repair is not None:
+            if protocol.repair_rounds:
                 cands = self._repair(model, batch, y, specs, cands, verify, reasons)
             for i, cand in enumerate(cands):
                 results[i].candidates.append(cand)
@@ -672,25 +725,15 @@ class EvalHarness:
         samples, which is the failure `EvalProtocol.__post_init__` refuses at configuration. Both
         checks exist because the sampler and the protocol are configured in different places.
         """
-        from dataclasses import replace as _replace
-
-        cfg = getattr(self.sampler, "cfg", None)
-        if cfg is not None:
-            if getattr(cfg, "temperature", None) != protocol.temperature:
-                self.sampler.cfg = _replace(cfg, temperature=protocol.temperature)
-        elif hasattr(self.sampler, "temperature"):
-            # `ArSampler` KEEPS ITS TEMPERATURE ON ITSELF, not on a `cfg`, and until 2026-08-04 the
-            # branch above simply skipped it. Its default is 0.0, so §9's matched AR arm drew `n`
-            # IDENTICAL greedy proofs — the exact failure `EvalProtocol.__post_init__` refuses at
-            # configuration, arriving through the one door that check does not cover, and producing
-            # a pass@k that is really a pass@1 repeated. R4 compares against this arm.
-            self.sampler.temperature = float(protocol.temperature)
-        else:
-            raise EvalError(
-                f"{type(self.sampler).__name__} carries neither `cfg.temperature` nor "
-                "`temperature`, so the protocol's temperature cannot reach it. A sampler whose "
-                "temperature the protocol cannot set draws `n` identical candidates and reports "
-                "them as `n` samples — refuse it here rather than let the number look drawn.")
+        _set_temperature(self.sampler, protocol.temperature)
+        # THE REPAIR LOOP BUILDS ITS OWN SAMPLER AND IT DEFAULTS TO 0.0 (`repair.py`'s
+        # `RepairLoop.__init__`). Without this line a campaign draws its candidates at 0.7 and then
+        # "repairs" them deterministically, so every repair round re-denoises to the same tokens and
+        # the C3 yield curve is flat for a reason that has nothing to do with C3. Same rule as
+        # above, applied to the second sampler nobody remembers exists (GAP-M7-004).
+        inner = getattr(self.repair, "sampler", None)
+        if inner is not None:
+            _set_temperature(inner, protocol.temperature)
         out = self.sampler.sample(model, batch, generator=generator)
         return out.y
 

@@ -480,7 +480,14 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                 specs = specs_from_assembled(assembled, contexts)
                 res = harness.run(model, batch, specs, verify, protocol=protocol,
                                   generator=generator)
+                # EVERY FIELD OF `EvalResult`, NOT JUST THE TARGETS. This read `targets.extend`
+                # alone, so each chunk's `repair_reasons` and `wall_s` were discarded — harmless
+                # while repair never ran, and a trap for the commit that wires it: the C3 yield
+                # diagnostic would come back empty from a loop that had produced it thirteen times.
                 merged.targets.extend(res.targets)
+                merged.wall_s += res.wall_s
+                for reason, count in res.repair_reasons.items():
+                    merged.repair_reasons[reason] = merged.repair_reasons.get(reason, 0) + count
                 if args.dump_candidates:
                     _dump_candidates(args.dump_candidates, res, specs, assembled, tok,
                                      vocab_size=tok.vocab_size, first=(lo == 0))

@@ -659,17 +659,22 @@ def _repair_protocol():
                         temperature=0.8)
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="GAP-M7-004: `run` skips repair silently when `self.repair is None` — "
-                          "the guard must REFUSE, the `_draw` pattern one door along")
 def test_a_protocol_that_asks_for_repair_is_refused_when_no_repair_loop_is_wired():
-    """`harness.py`'s guard reads `if protocol.repair_rounds and self.repair is not None` — a
-    protocol asking for 4 repair rounds against a harness holding none runs zero rounds and says
+    """GAP-M7-004's first half, CLOSED 2026-08-09. This was `xfail(strict)` until the guard landed.
+
+    `harness.py`'s guard used to read `if protocol.repair_rounds and self.repair is not None` — a
+    protocol asking for 4 repair rounds against a harness holding none ran zero rounds and said
     nothing. FULL carries `repair_rounds = 4` and the CLI path constructs the harness with no
     `repair=` at all, so §9's C3 repair-yield diagnostic would silently never be measured. The
-    headline is safe by pre-registration (`repair_rounds_headline = 0`); the DIAGNOSTIC is the
+    headline was safe by pre-registration (`repair_rounds_headline = 0`); the DIAGNOSTIC was the
     silent loss. Same failure family as the `_draw` refusal above: a door the config check does
-    not cover. Fixing this closes GAP-M7-004 on the S17 ledger in the same commit.
+    not cover.
+
+    NOTE what is NOT refused, because it looks like the same defect and is not: a harness with a
+    repair loop and no `localiser=`. Every candidate then stops at `no-error-position`, which
+    `repair_reasons` RECORDS —
+    `test_a_verifier_that_localises_nothing_makes_the_repair_stop_named_rather_than_silent` asserts
+    that as wanted behaviour. Attributable is not silent, and only silent is refused here.
     """
     import torch
 
@@ -686,16 +691,20 @@ def test_a_protocol_that_asks_for_repair_is_refused_when_no_repair_loop_is_wired
               protocol=_repair_protocol(), generator=_gen())
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="GAP-M7-004: `_draw` replaces the temperature on `self.sampler` only — "
-                          "`repair.sampler` keeps its default 0.0 and every repair round would "
-                          "re-denoise greedily and deterministically")
 def test_the_protocols_temperature_reaches_the_repair_loops_sampler_too():
-    """`RepairLoop()` builds its own `ConfidenceSampler()` at `temperature = 0.0`
-    (`repair.py`), and nothing on the run path touches it: a campaign drawing candidates at 0.7
-    would repair them at 0.0, so `[S17]`'s repair-yield diagnostic would measure a deterministic
-    re-run and call it repair. The contract this test states: whatever `_draw` does to
-    `self.sampler`, it does to `self.repair.sampler` — or refuses the pair.
+    """GAP-M7-004's second half, CLOSED 2026-08-09. Also `xfail(strict)` until `_set_temperature`.
+
+    `RepairLoop()` builds its own `ConfidenceSampler()` at `temperature = 0.0` (`repair.py`), and
+    nothing on the run path touched it: a campaign drawing candidates at 0.7 would repair them at
+    0.0, so `[S17]`'s repair-yield diagnostic would measure a deterministic re-run and call it
+    repair. The contract: whatever `_draw` does to `self.sampler`, it does to `self.repair.sampler`
+    — or refuses the pair.
+
+    THE GENERATOR IS LOAD-BEARING AND WAS MISSING WHILE THIS WAS AN XFAIL, which is a small lesson
+    about strict-xfail bookkeeping: at `temperature = 0.8, n = 2` with no generator, GAP-M7-005's
+    refusal fires first and the test would keep failing for a reason that has nothing to do with
+    the thing it is named after. An xfail hides which of two defects it is currently observing, so
+    the two must be separated in the commit that closes either.
     """
     import torch
 
@@ -704,7 +713,7 @@ def test_the_protocols_temperature_reaches_the_repair_loops_sampler_too():
     batch = {"target": torch.zeros(1, 4, dtype=torch.long),
              "premise_mask": torch.ones(1, 1, dtype=torch.bool)}
     h.run(None, batch, [_spec()], lambda src, sp: ProofVerdict(True, True, True),
-          protocol=_repair_protocol())
+          protocol=_repair_protocol(), generator=_gen())
     assert rep.sampler.cfg.temperature == pytest.approx(0.8), (
         f"repair sampler still at {rep.sampler.cfg.temperature}; candidates would be drawn at "
         "0.8 and repaired greedily at 0.0")
