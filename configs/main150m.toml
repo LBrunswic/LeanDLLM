@@ -83,10 +83,34 @@ gpu_name = "NVIDIA GeForce RTX 4090"
 peak_tflops = 161.4
 
 [ckpt]
-# 2,896 MB each at 20 B/param, 16 retained = 46.3 GB.
+# 2,896 MB each at 20 B/param.
 every_steps = 0
-retain = 16
-# As pilot40m: the early epochs are the ones a hindsight choice needs. 16 x 2,896 MB = 46.3 GB.
+# RAISED 16 -> 64 ON 2026-08-09, AND THE REASON IS A MEASURED LOSS RATHER THAN A PREFERENCE.
+# GAP-RUNS-012: `retain = 16` with `pin_first = 16` kept epochs 1-16 and 85-100 on BOTH R4 arms and
+# PERMANENTLY DESTROYED 17-84. For the AR arm that cost nothing — its held-out minimum is at epoch 8,
+# inside the surviving early block. For the SCMD arm it cost the whole question: the curve is still
+# falling hard at epoch 16 (slope -1.0019e-02, t = -4.92) and already flat-to-rising at 85
+# (+1.2447e-04, t = +12.86), so the turn is somewhere in the 69-epoch hole and 14.2% of the total
+# descent happened with no witness. That entry's own rule is the one applied here: A RUN WHOSE
+# PURPOSE IS TO BE MEASURED OVER ITS LENGTH MUST RETAIN ENOUGH CHECKPOINTS TO LOCATE AN EXTREMUM,
+# and 16-of-100 at the two ends cannot locate one in the middle.
+#
+# THE LEDGER SAID *WHEN*, NOT ONLY WHAT. `ckpt.retain` is in the resolved run config, so it moves
+# `config_hash`, which is in `IMMUTABLE_PROVENANCE` and would break a `--resume` — so GAP-RUNS-012
+# deliberately declined to raise it on a live pair and deferred it to "whichever commit next touches
+# these configs for an independent reason". Starting main-150M is that occasion: no main run exists
+# to resume, so the hash moves at the only moment it is free.
+#
+# DISK IS NOT THE CONSTRAINT AND WAS CHECKED RATHER THAN ASSUMED. 64 x 2,896 MB = 185 GB against
+# node1's 48 TB free on /data [m] 2026-08-09. The pilot's 16 x 940 MB = 15.0 GB was sized when the
+# array was the reason; it is not the reason now.
+retain = 64
+# WITH pin_first = 16 THIS KEEPS 1-16 AND 37-100 — 80 of 100, and epochs 17-36 are STILL DESTROYED.
+# That residue is deliberate and small (the pilot's turn was late, not early), but it is the same
+# defect one order down, so it is named rather than left to be rediscovered: `retain = 100` costs
+# 105 GB more on a 48 TB volume and closes it outright. GAP-RUNS-012's open question — whether
+# "keep every Nth epoch" is the shape that preserves a CURVE rather than two windows preserving its
+# ENDS — is not answered here either.
 pin_first = 16
 
 [supervise]

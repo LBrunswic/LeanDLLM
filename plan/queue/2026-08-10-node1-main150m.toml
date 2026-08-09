@@ -1,0 +1,145 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-10-node1-main150m.toml
+# Arm:       python -m scmd.pm.supervisor check --queue plan/queue/2026-08-10-node1-main150m.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-10-node1-main150m.toml
+#
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+# THIS QUEUE PROCEEDS AGAINST A PRE-REGISTERED REFUSAL. READ THIS BLOCK BEFORE THE JOBS.
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+#
+# `[S18].do_not_proceed_if` reads, verbatim:
+#
+#     S17 did not pass — the four R4 conditions pinned by
+#     `test_the_r4_gate_encodes_all_four_conditions`. No exceptions — this is the 4.52-day spend.
+#
+# S17 has not passed. It has not FAILED either: its six `gate.*` required measurements have no
+# producer anywhere in the repository (WORK_REVIEW WR-79, the first BLOCKER since WR-03), and
+# node1's three `r4_pass1_*` comparison rows read `verdict='undecided'`, `decided_at=NULL`,
+# `evidence_json='{}'`. The clause is therefore not merely unsatisfied — it is UNEVALUABLE.
+#
+# THE OVERRIDE IS THE MAINTAINER'S, TAKEN 2026-08-09, AND IT IS RECORDED HERE RATHER THAN
+# ABSORBED. Stated in their words: the model demonstrably learns — the best sampler variant
+# reaches pass@32 = 0.23184 and ever-solves 50 of 200 held-out targets, so the project moves to
+# main-150M and the laptop concurrently explores other architectures. WR-20's rule is about not
+# moving a bar after seeing the measurement it governs; this does not move `[S18]`'s bar, it
+# DECLINES it, in writing, with the evidence for and against both stated. `config/gates.toml`
+# takes no diff from this queue and the clause is left exactly as pinned, so a later reader sees a
+# refusal that was overridden rather than a refusal that was edited away.
+#
+# WHAT ARGUES FOR THE DECISION, kept honest:
+#   · Held-out loss fell 0.500067 -> 0.223555 over the run, 32 checkpoints, 24,029 rows, common
+#     random numbers [m] node1 2026-08-09. THIS is the strongest evidence that the model learns —
+#     stronger than any pass@k figure, because it is a direct measurement of generalisation.
+#   · C1_quota_over_eligible: pass@32 0.23184, 50 targets ever-solved of 200, over 51,200
+#     Lean-verified candidates (`tests/fixtures/scmd_passk64.json`).
+#   · The arm solves 5 of the 147 targets no constant tactic reaches — real proofs, not floor.
+#
+# WHAT ARGUES AGAINST IT, stated at the same resolution, because a queue that only records the
+# case for itself is not a record:
+#   · The one internally-matched pass@1 pair reads AGAINST SCMD: AR 0.18125 vs 0.10750, +7.375 pp,
+#     McNemar p = 0.0347 (`tests/fixtures/r4_pilot_arm_comparison.json`). That is the R4 question,
+#     asked at n = 4 on 200 targets rather than R4's protocol, and answered the wrong way.
+#   · A ZERO-PARAMETER policy closes 53 of the same 200 targets (0.2650) and `by aesop` alone
+#     closes 45 (GAP-M7-007). C1's 50 ever-solved at n = 64 is BELOW the constant-tactic battery's
+#     53 at n = 1. The pass@32 figure is not yet evidence of capability above the ambient floor.
+#   · main-150M is 145M parameters on the same 21.2M-token corpus. Nothing measured here says the
+#     defect is capacity; the measured defects are decoder-shaped (56.5% of SCMD draws fail to
+#     parse against AR's 16.9%) and the one repair screened for it bought -0.2 pp.
+#   · WR-83: node1's DIAGNOSE FIRST list was NEVER EXECUTED — no Memtest86+, no DRAM downclock, no
+#     PSU/12VHPWR check, and no recorded decision to skip. This box took `Xid 79` at 33 h into a
+#     32.6 h run on 2026-08-07 and its next POST failed at Q-Code 52, clearing only when the PSU
+#     switch was cut. Memory is NON-ECC, so a marginal period corrupts SILENTLY. This queue commits
+#     3.96 days to that box. `retain = 64` below is the only mitigation in it, and it mitigates
+#     LOSS, not corruption.
+#
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+# SEQUENCING — THIS QUEUE DISPLACES THE R4 VERDICT BY ~4 DAYS, AND THAT IS THE REAL COST
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+#
+# `plan/queue/2026-08-10-night-node1-r4-verdict.toml` is already written and prices itself at ~27 h
+# of sampling. main-150M is 3.96 days at [S18]'s 25.28 epochs/day. They cannot co-reside: main at
+# micro-8 holds 12.609 GB and an n=64 sampling job held 15,842 MiB on this card [m], which is
+# 28.4 GB against 25.281. So the order is a choice and it is worth one line of arithmetic:
+#
+#   verdict first:  ~27 h, then main starts ~1.1 days later and finishes ~5.1 days out.
+#                   WR-79 (BLOCKER) is retired first, and R4 gets its answer either way.
+#   main first:     main finishes ~4.0 days out; the verdict waits ~4 days and WR-79 stays the
+#                   project's only open BLOCKER for that whole period.
+#
+# THE ONE OPTION THAT AVOIDS THE TRADE and is NOT taken here: draw the R4 verdict on the LAPTOP
+# while node1 trains. GAP-M7-008 requires both arms be drawn on ONE host, not specifically on
+# node1, so a laptop pair satisfies it. It is not taken because the laptop is now the architecture
+# track (`plan/laptop-architecture-track.md`) and because CLAUDE.md records that it reboots
+# thermally under a sustained suite and loses the run silently — a 27-h campaign is exactly that.
+# If the architecture track is deferred, this becomes the best available ordering and costs nothing.
+#
+# THIS FILE ASSUMES "main first". Reorder by launching the verdict queue first; nothing here
+# depends on it, and no job below reads an S17 artifact.
+#
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+# PRECONDITIONS, ALL CHECKABLE BEFORE ARMING
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+#
+#   1. `plan/queue/2026-08-09-node1-p256.toml` has drained (13 jobs; ETA ~01:15Z). The gpu0.lock
+#      flock REFUSES rather than waits, so the loser FAILs — do not arm this while that drains.
+#   2. The tree is CLEAN. `--gate` refuses a gate run from a dirty tree (`metrics.open_run`), and
+#      that refusal is the point: the AR arm shipped `git_dirty = 1` (WR-75) and nothing caught it.
+#   3. `configs/main150m.toml` carries `retain = 64` — committed alongside this file. It moves
+#      `config_hash`, which is why it could only be done before the run rather than during it.
+#   4. Both `[perf]` flags on: `compile_model` and `flex_cross_attention`, inherited from base and
+#      overridden true here. [S18]'s 25.28 epochs/day is the ADOPTED-STACK figure and assumes them.
+#
+# WHY `--gate` AND NOT A PLAIN RUN. Both R4 arms ran `is_gate = 0`, so `--gate`'s three refusals
+# never applied to them (WR-71). S18 is the gated main run and takes them: dirty tree, synthetic
+# corpus, declared-card mismatch, disallowed tier, and a second trainer on the card. Note that
+# `finished_at` will still read NULL — only `ExecStopPost=finalize` writes it and no scmd systemd
+# unit exists on node1 (WR-71, unfixed). S18's four required measurements do not read it.
+
+schema = 1
+name = "2026-08-10-node1-main150m"
+created_at = "2026-08-10T00:00:00.000Z"
+until = "2026-08-15T12:00:00.000Z"
+note = "S18 main-150M, 100 epochs, 3.96 days. Proceeds against [S18].do_not_proceed_if by maintainer override of 2026-08-09 — see the header."
+
+# ── the run ───────────────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "main150m"
+title = "main-150M, 100 epochs, gated: 145.353M params, corpus_v2, adopted stack, retain = 64"
+argv = ["python", "-m", "scmd.train.run",
+        "--config", "configs/main150m.toml",
+        "--gate",
+        "--run-id", "s18-main150m"]
+needs_gpu = true
+timeout_s = 432000
+on_fail = "stop"
+note = """3.96 days at [S18].epochs_per_day = 25.28, micro-batch 8 x grad-accum 8, 12.609 GB peak.
+timeout_s is 5 days, not 4: the 2026-08-07 fault cost 3 h 48 m of dead wall time on top of the
+run, and a timeout tighter than the failure mode it has already seen guillotines a recoverable
+run. `on_fail = stop` because every job after this one reads its checkpoints."""
+
+# ── the resume, which is the ONLY thing that bounded the 2026-08-07 loss ───────────────────────
+[[job]]
+id = "main150m-resume"
+title = "resume main-150M if the first job died — a no-op if it reached step 263,800"
+argv = ["python", "-m", "scmd.train.run",
+        "--config", "configs/main150m.toml",
+        "--gate", "--resume",
+        "--run-id", "s18-main150m"]
+needs_gpu = true
+timeout_s = 432000
+on_fail = "continue"
+note = """DELIBERATELY NOT `after`-CHAINED, for the reason p256-e states: an upstream FAIL is
+exactly when this must still run. On 2026-08-07 `Xid 154` made in-process recovery impossible and
+the per-epoch checkpoint cadence bounded the loss to 11.4 minutes out of 32.58 h — while NOTHING
+bounded the 3 h 48 m of dead wall clock, because nobody was watching. This job is what watches.
+`--resume` requires `config_hash` unchanged, which is why `retain = 64` had to land BEFORE the run
+and must not be touched while it is in flight."""
+
+# ── the board ─────────────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "board"
+title = "Job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/data/s18_v1/board.md"]
+timeout_s = 300
+on_fail = "continue"
+note = "Reads M5's store; writes nothing any gate reads."
