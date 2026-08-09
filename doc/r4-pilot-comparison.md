@@ -175,12 +175,41 @@ the AR arm's held-out minimum is at **epoch 8**, and epoch 100 is **+108.49%** a
 So the comparison above scores the AR arm at **2.08× its own best held-out loss** — and it still
 wins by 7.375 pp. The epoch-8 probe (`--at-step 21104`) is the obligation being discharged.
 
-**Its result is appended to this section when it lands** — it is still running as this is written,
-and the document is committed without it rather than held. Whatever it says is informative: a *higher* number
-widens the gap and strengthens the finding; a *lower* one is a dissociation between held-out NLL and
-pass@1 on the same checkpoints, which is `references/DISCREPANCIES.md`'s own logged concern — that
-`prabhudesai2025diffusion`'s critical-compute fit is a validation-loss crossover while R4's gate is
-pass@1 — arriving as a measurement inside this project.
+**It landed, and it resolves the opposite way from what the obligation anticipated.**
+
+| AR arm | held-out | pass@1 | **targets ever solved** | successes per solved target |
+|---|---:|---:|---:|---:|
+| **epoch 8** (its held-out best) | **0.202621** | 0.15375 (123/800) | **47** | 2.62 |
+| epoch 100 (matched schedule) | 0.422439 | **0.18125** (145/800) | 41 | **3.54** |
+
+**The two checkpoints disagree about which is better, and which one wins depends on what you count.**
+Held-out loss prefers epoch 8 by a factor of two. **Target coverage agrees with it** — epoch 8 solves
+**47** theorems against epoch 100's 41. The **headline rate disagrees**, because epoch 100 is more
+*consistent*: it converts the targets it can solve into 3.54 of 4 draws against epoch 8's 2.62.
+Paired at target level the two are not distinguishable at all — b = 16, c = 10, **p = 0.3269**.
+
+So this is not the flat "held-out NLL and pass@1 dissociate" that `references/DISCREPANCIES.md`
+warns about. It is sharper: **pass@1 at `n = 4` conflates coverage with consistency, and across this
+arm's own checkpoints the two move in opposite directions.** The overfit checkpoint has lower output
+entropy, so at `T = 0.7` it repeats itself; the earlier one explores wider and lands less often.
+`pass@k` separates them and §9 draws `n = 64`, which would resolve it directly.
+
+### What it does to the comparison
+
+| reading | gap | b | c | McNemar exact |
+|---|---:|---:|---:|---:|
+| matched schedule — SCMD ep100 vs **AR ep100** | +7.375 pp | 6 | 17 | 0.0347 |
+| best-epoch — SCMD ep100 vs **AR ep8** | +4.625 pp | **2** | **19** | **0.0002** |
+
+**The best-epoch reading is worse for SCMD, not better.** The candidate-level gap narrows — 4.625 pp
+against 7.375 — but the paired test is two orders of magnitude more decisive, because AR at epoch 8
+covers 47 targets to SCMD's 30 and leaves only **two** that SCMD solves and it does not.
+
+The obligation was written on the worry that scoring AR at epoch 100 would be *"winning against a
+handicapped baseline without saying so."* Measured: at target level epoch 100 is AR's **weaker**
+checkpoint, so the matched-schedule comparison was, if anything, the generous one to SCMD. Raising
+the obligation was right; the direction it was expected to point was not, and this is why it is
+discharged by measurement rather than by argument.
 
 ---
 

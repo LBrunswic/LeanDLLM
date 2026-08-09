@@ -173,6 +173,54 @@ def test_restricting_to_targets_where_both_arms_parsed_removes_the_significance(
     assert p > 0.05
 
 
+# ══ the best-epoch obligation, discharged ════════════════════════════════════════════════════════
+def test_the_ar_arms_two_checkpoints_disagree_about_which_is_better():
+    """Coverage and consistency move in OPPOSITE directions across the same arm's checkpoints.
+
+    Held-out loss prefers epoch 8 by 2.08x. Target coverage agrees (47 vs 41). The headline RATE
+    disagrees (0.15375 vs 0.18125), because the overfit checkpoint converts what it can solve into
+    more of its four draws. So pass@1 at n = 4 is a blend of two things that are not moving
+    together, and this test pins the blend rather than either component.
+    """
+    e8 = DOC["ar_best_epoch"]
+    assert e8["at_step"] == 21104 and e8["epoch"] == 8
+    assert e8["heldout_loss"] < e8["epoch100_heldout_loss"] / 2       # 2.08x better on held-out
+    assert e8["targets_ever_solved"] == 47 > AR["targets_ever_solved"] == 41   # coverage agrees
+    assert e8["pass_at_1"] < AR["pass_at_1"]                          # headline rate disagrees
+    per_solved_8 = e8["n_verified"] / e8["targets_ever_solved"]
+    per_solved_100 = AR["n_verified"] / AR["targets_ever_solved"]
+    assert per_solved_8 < per_solved_100                              # 2.62 vs 3.54: consistency
+    assert abs(per_solved_8 - 2.617) < 0.01 and abs(per_solved_100 - 3.537) < 0.01
+
+
+def test_the_two_ar_checkpoints_are_not_distinguishable_paired():
+    """b = 16 / c = 10, p = 0.3269. Whatever the headline rates say, this data cannot tell the two
+    checkpoints apart at target level — which is why neither is described as 'the better one'."""
+    e8 = DOC["ar_best_epoch"]["per_target_ar_e8"]
+    b = sum(1 for t, v in e8.items() if v > 0 and PT[t]["ar_ok"] == 0)
+    c = sum(1 for t, v in e8.items() if v == 0 and PT[t]["ar_ok"] > 0)
+    assert (b, c) == (16, 10)
+    assert mcnemar_exact(b, c) > 0.30
+
+
+def test_the_best_epoch_reading_is_worse_for_scmd_not_better():
+    """The obligation was raised on the worry that epoch 100 handicapped the AR arm. Measured, the
+    opposite: against AR's epoch-8 checkpoint the candidate gap NARROWS (4.625 pp vs 7.375) while
+    the paired test becomes two orders of magnitude more decisive, because only TWO targets are
+    SCMD-only."""
+    e8 = DOC["ar_best_epoch"]
+    gap_pp = 100 * (e8["pass_at_1"] - SCMD["pass_at_1"])
+    assert abs(gap_pp - 4.625) < 1e-9
+    assert gap_pp < 100 * (AR["pass_at_1"] - SCMD["pass_at_1"])       # narrower on candidates
+    per = e8["per_target_ar_e8"]
+    b = sum(1 for t in PT if PT[t]["scmd_ok"] > 0 and per[t] == 0)
+    c = sum(1 for t in PT if per[t] > 0 and PT[t]["scmd_ok"] == 0)
+    assert (b, c) == (2, 19)
+    p = mcnemar_exact(b, c)
+    assert p < 0.001                                                  # 0.0002 — far more decisive
+    assert p < mcnemar_exact(6, 17) / 100
+
+
 # ══ context that must travel with the headline ═══════════════════════════════════════════════════
 def test_both_arms_score_below_the_zero_parameter_ambient_floor():
     """GAP-M7-007, the same 200 targets: `by aesop` alone closes 45 of them = 0.2250. Neither
