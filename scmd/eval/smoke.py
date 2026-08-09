@@ -370,6 +370,15 @@ def structural_row(ids: Sequence[int], *, vocab_size: int,
         was = [bool(x) for x in argmax_was_pad]
         row["pad_interior_against_argmax"] = sum(1 for i in interior if i < len(was) and not was[i])
         row["pad_interior_with_argmax"] = sum(1 for i in interior if i < len(was) and was[i])
+        #: THE WHOLE BLOCK, not just the interior — `Sampled.pad_against_argmax` per candidate.
+        #: The interior count says how much damage was done to the RENDERED proof; this one says
+        #: how often the RULE fired, including in the tail where a committed pad changes the
+        #: trajectory without changing the rendered text. The coupling check needs the second: a
+        #: candidate is expected to stay bitwise identical under a pad-draw variant exactly when
+        #: the rule never fired on it anywhere, and keying that on the interior count predicted
+        #: eight unchanged candidates where four moved.
+        row["n_pad_against_argmax"] = sum(
+            1 for i, t in enumerate(ids) if t == PAD_ID and i < len(was) and not was[i])
     if resolved_at is not None:
         steps = [int(s) for s in resolved_at]
         row["resolved_at"] = steps
