@@ -65,6 +65,13 @@ NO_PDF = frozenset({
 #: Raise it with the library, never lower it.
 MIN_KEYS = 248
 
+#: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
+#: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until
+#: 2026-08-09. A question is closed by being ANSWERED IN PLACE (a `> **ANSWERED …**` block above the
+#: original text, which is what the GPU ledger does), never by deleting the row — so this count is
+#: monotone and a drop means someone tidied a question away.
+MIN_OPEN_QUESTIONS = 8
+
 #: Anti-vacuity floor for the coverage matrix specifically. It used to be `MIN_KEYS - 5`, which
 #: assumed the matrix names very nearly every reference — true at 50 entries and false from Tier G
 #: on, because that tier's 81 entries answer *build decisions* and many bear on no §-level claim
@@ -290,9 +297,26 @@ def test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist():
         ("coverage matrix", _section(_read(REFS / "INDEX.md"), "## Coverage by claim", "## Provenance")),
         ("DISCREPANCIES.md", _read(REFS / "DISCREPANCIES.md")),
         ("SOLUTIONS.md", _read(REFS / "SOLUTIONS.md")),
+        ("OPEN.md", _read(REFS / "OPEN.md")),
+        ("STATUS.md", _read(REFS / "STATUS.md")),
     ):
         unknown = sorted({m.group(1) for m in KEY_IN_PROSE.finditer(body)} - bib)
         assert not unknown, f"{label} names keys with no bib entry: {unknown}"
+
+
+def test_the_library_carries_an_open_questions_ledger():
+    """Both measured KBs have carried one since they were written; the paper library was the one
+    without, so an unresolved citation question had nowhere to live but the last paragraph that
+    touched it. "Unresolved is a result, an absent row is not" — the rule is only real if the file
+    exists and is not empty."""
+    body = _read(REFS / "OPEN.md")
+    rows = re.findall(r"^## (R-\d+)\.", body, re.M)
+    assert len(rows) >= MIN_OPEN_QUESTIONS, (
+        f"references/OPEN.md lists {len(rows)} questions against a floor of "
+        f"{MIN_OPEN_QUESTIONS}. Questions are closed by being ANSWERED in place (the shape "
+        f"references/gpu/OPEN.md uses), never by deletion."
+    )
+    assert len(set(rows)) == len(rows), f"duplicate question ids in references/OPEN.md: {rows}"
 
 
 # ── Tier D: pinned repos, not references ─────────────────────────────────────────────────────────

@@ -1079,7 +1079,7 @@ seen 100 times. `MetricStore.log_eval` exists and is tested and has never been c
 ## GPU knowledge base
 
 **`references/gpu/` is the place to look before spending a day making the run faster.** Twelve
-notes, **23 findings**, three archived primary sources, all measured on node1's card and pinned to
+notes, **24 findings**, three archived primary sources, all measured on node1's card and pinned to
 it (AD102 · cc 8.9 · driver 610.43.02 · torch 2.10.0+cu128). Read `references/gpu/INDEX.md` first,
 and `notes/optimizations.md` — **the register** — before touching any of it: every proposed speedup
 is scored there on four axes, of which *three are not speed* (does it change the computed values,
@@ -1166,7 +1166,7 @@ learned Lean the hard way — S2's `infotree` flag, S3's dotted-namespace rule, 
 `unknown tactic` — and all of it was one REPL command away. Read `references/lean/INDEX.md` first.
 
 A claim there is pinned, not asserted: behavioural claims are **probes** (`scmd/lean/probes.py`,
-22 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
+49 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
 in the `lean` tier, one test per claim; structural claims quote the pinned toolchain source at
 `file:line`; anything measurable over mathlib gets a script under `tools/measure/`. Re-derive with
 `make lean-probes` (~8 s, one session). **A failing probe is a fact about Lean having changed, not a

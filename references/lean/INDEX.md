@@ -20,6 +20,13 @@ that `tests/unit/test_lean_kb.py` requires.
 Pinned at **Lean v4.31.0 · mathlib `fabf563a` · REPL `0cc6026`**, recorded in the fixture header and
 asserted against `scmd/common/schemas.py`.
 
+**Registry: 49 probes.** That figure is the size of `scmd.lean.probes.PROBES` *now*, and
+`tests/unit/test_kb_status.py` derives it from the module rather than reading it here — so this line
+cannot go stale in the way the green-run record below did. The live suite is therefore **50 tests**:
+one per probe plus `test_the_recorded_replies_were_produced_by_this_registry`. Do not read a
+historical "N passed" record as a statement about the registry's current size; the two are different
+quantities and this KB has already conflated them once.
+
 ```bash
 make lean-probes                                   # re-run the sweep (~8 s, one session)
 SCMD_TIERS=unit python -m pytest tests/unit/test_lean_kb.py            # consistency, no Lean
@@ -30,9 +37,18 @@ SCMD_TIERS=lean python -m pytest tests/integration/test_int_lean_probes.py   # l
 citing it is now making a claim about a version nobody runs. Read the diff, fix the note, then
 `make lean-probes-force`.
 
-**Probe suite last verified green: 2026-08-03 on `hyperlolipop`.** With the two
+**Probe suite last verified green: 2026-08-03 on `hyperlolipop`, AT 48 PROBES — one behind the
+registry.** `f7616f7`, later the same day, added the 49th
+(`E-open-ambiguity-is-resolved-by-elaboration`) and ran only `test_tok_align`, saying "full tier
+follows on node1"; no green record at 49 was ever written. So the paragraph below is an accurate
+record of a run that happened, and it is **not** a statement that today's registry is green. The
+owed run is one `SCMD_TIERS=lean` invocation. *(Reconstructed 2026-08-09 from
+`git log -- scmd/lean/probes.py`: 46 at `56eb372` → 48 at `7c9276f` → 49 at `f7616f7`.)*
+
+With the two
 `syntax-and-parsing` probes added for `[S15]`'s fired stop clause: **49 passed · 0 failed** — all 49
-`tests/integration/test_int_lean_probes.py` tests, the 48 probes plus the registry check — with
+`tests/integration/test_int_lean_probes.py` tests, the 48 probes then in the registry plus the
+registry check — with
 `test_lean_kb` 12 passed. `make lean-probes-force` re-recorded the fixture and the diff is **+30 / -2
 lines**: the 46 prior observations are byte-identical and the two new ones are pure additions, so
 nothing about Lean moved. The new pair carries its own second header
