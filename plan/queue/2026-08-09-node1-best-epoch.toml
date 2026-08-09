@@ -1,0 +1,45 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-09-node1-best-epoch.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-09-node1-best-epoch.toml
+#
+# A FOLLOW-ON, not a replacement. `2026-08-09-node1-night-d` is mid-flight and carries the two
+# held-out curves and the two epoch-100 probes. Re-running a superset under a new name would redo
+# 32 scored checkpoints, because the queue log partitions results by queue NAME — so the one job
+# that did not exist when `-d` started gets its own file instead.
+#
+# WHY IT EXISTS: `plan/P8-gate/objective.md:97` requires the AR arm's best-epoch checkpoint reported
+# BESIDE its epoch-100 one, and tonight's held-out curve finally says which epoch that is — **8**,
+# with the curve rising at every later checkpoint and reaching +95% over its own minimum by epoch
+# 85. Scoring only epoch 100 compares a near-optimal diffusion checkpoint against an AR checkpoint
+# at roughly twice its best held-out loss, which is the handicap the plan refuses.
+#
+# Chained by `.local/chain-best-epoch.sh`, which waits for `-d`'s supervisor to exit before starting
+# this one: two `needs_gpu` queues draining at once would both take the flock and the loser FAILs.
+
+schema = 1
+name = "2026-08-09-node1-best-epoch"
+created_at = "2026-08-09T02:20:00.000Z"
+until = "2026-08-09T11:00:00.000Z"
+note = "One probe and a board. Everything else already ran under 2026-08-09-node1-night-d."
+
+[[job]]
+id = "pass1-ar-best"
+title = "pass@1: matched AR arm at its HELD-OUT BEST epoch 8 (step 21104), the same 200 targets"
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1",
+        "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml",
+        "--at-step", "21104",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--out", "/data/scmd/data/s17_v1/node1-pass1-ar-best.json",
+        "--dump-candidates", "/data/scmd/data/s17_v1/node1-cand-ar-best.jsonl"]
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+note = "`--at-step` stamps the payload, so this can never be read as the gated row. Reported beside the epoch-100 figure, never instead of it."
+
+[[job]]
+id = "board-final"
+title = "Final job-board snapshot"
+argv = ["python", "-m", "scmd.pm.cli", "jobs", "--markdown",
+        "--out", "/data/scmd/pm/board-2026-08-09-final.md"]
+after = ["pass1-ar-best"]
+timeout_s = 300
+on_fail = "continue"
