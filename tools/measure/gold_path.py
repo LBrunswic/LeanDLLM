@@ -70,13 +70,14 @@ identically; and any proof Lean accepts counts, gold or not. A NON-ZERO curve th
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -113,20 +114,63 @@ def pass_at_k(p: float, k: int) -> float:
     return -math.expm1(k * math.log1p(-p))
 
 
+#: The knobs this replay MODELS. Everything else on `SamplerConfig` changes the kernel below in a
+#: way this file does not implement, and a `P(gold | T)` computed under a rule the sampler is not
+#: running is worse than no curve at all — it is exact, plausible, and about a different program.
+_MODELLED: Final[frozenset[str]] = frozenset({"steps", "exclude_pad_from_ranking", "temperature",
+                                              "pad_id", "mask_id", "pad_logit_bias"})
+
+
+def _supported(cfg) -> None:
+    """Refuse a config whose rule this replay does not implement. THE THIRD FORK PROBLEM.
+
+    `sample()` is one implementation of the step kernel and `rollout` below is a second — a
+    deliberate one, because the exactness argument in this module's docstring needs the eligible set
+    and the commit rule spelled out rather than called. `tools/measure/demask_fix_probe.py` was a
+    third, and it went stale silently: two of its four "variants" had become the shipped baseline
+    underneath it, and nothing failed.
+
+    That is the failure this guard prevents. `pad_draw_policy`, `top_p`/`top_k`, `schedule_domain`,
+    `max_take_per_step`, `conf_threshold` and `guidance_scale` each change which positions are taken
+    or what is committed there, and none of them is implemented below. A `P(gold | T)` curve emitted
+    under one of them would be a curve for a sampler nobody runs.
+
+    `pad_logit_bias` IS modelled, because it acts before the softmax and therefore just moves the
+    logits this replay already reads — which is also why it is the one F3 lever this tool can price.
+    """
+    from scmd.model.sample import SamplerConfig
+
+    default = SamplerConfig()
+    unmodelled = sorted(
+        f.name for f in dataclasses.fields(cfg)
+        if f.name not in _MODELLED and getattr(cfg, f.name) != getattr(default, f.name))
+    if unmodelled:
+        raise SystemExit(
+            f"gold_path replays the SHIPPED step kernel and does not implement {unmodelled}. "
+            "Its exactness claim is that `take` is a function of the state alone; these knobs "
+            "change `take` or the commit rule, so the curve would be exact about a sampler nobody "
+            "runs. Extend `rollout` and `_MODELLED` together, or measure this variant with "
+            "`tools/measure/sampler_screen.py` instead.")
+
+
 def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
     """Replay `ConfidenceSampler`'s step kernel, committing GOLD instead of the draw.
 
     `_quota` and `_topk_mask` are CALLED, not reimplemented: `argsort`'s tie-break is unspecified
     and fp32 `conf` saturates at exactly 1.0 for any runner-up below 2^-24, so a second
     implementation of the selection would be biased in a way no test would catch.
+
+    `_supported` is called first: this replay is a SECOND implementation of the commit rule, and a
+    second implementation that silently stops matching the first is how a prototype goes stale.
     """
     import torch
 
     from scmd.model.heads import carry_over_unmask
     from scmd.model.objective import encode_batch
-    from scmd.model.sample import _topk_mask
+    from scmd.model.sample import _bias_pad, _topk_mask
 
     cfg = sampler.cfg
+    _supported(cfg)
     B, ly = gold.shape
     nT = len(temps)
 
@@ -151,6 +195,13 @@ def rollout(model, batch, gold, *, sampler, temps, vocab_size, device):
             joint = model.decode(enc, y)
             constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
             #: fp32 for the ORDERING, because fp32 is the tensor `_topk_mask` sees (`sample.py:259`).
+            #: The pad bias goes on FIRST and on the same tensor `_score` reads, because it acts
+            #: before the softmax in `sample()` too — it moves `greedy`, and `greedy` is what R10
+            #: excludes on and what the fallback commits. Applying it only to the ordering would
+            #: price a lever that changed the eligible set but not the committed token, which is
+            #: neither of the two things it does.
+            constrained = _bias_pad(constrained.float(), masked, cfg.pad_logit_bias,
+                                    pad_id=cfg.pad_id) if cfg.pad_logit_bias else constrained
             probs = torch.softmax(constrained.float(), dim=-1)
             conf_max, greedy = probs.max(dim=-1)
 

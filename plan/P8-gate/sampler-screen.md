@@ -131,8 +131,23 @@ the same function.
 | `D1a_pad_bias_1`, `D1b_pad_bias_2` | D | `pad_logit_bias` of −1 / −2 nats at masked positions |
 | `D2_cfg_base_dropped` | D | classifier-free guidance against a BASE-dropped unconditional pass |
 
-AR-side screen: `baseline`, `A1_greedy_on_pad_draw`, `A2_remask_on_pad_draw`, `B2_topp95`,
-`D1a_pad_bias_1`. **Family C has no AR analogue** — `_quota` is diffusion-only. See §7.
+AR-side screen: `baseline`, `A1_greedy_on_pad_draw`, `B1_topk50`, `B2_topp95`, `B3_topp90`,
+`B_anchor_topk1`, `D1a_pad_bias_1`.
+
+**Two variants have no AR analogue, and which two is a property of the rules rather than of what was
+convenient to implement.** `A2_remask_on_pad_draw` defers a position to a later step, and a
+left-to-right pass has no later step to defer to — `ArSampler` **refuses** the value rather than
+quietly treating it as `A1`, because one name meaning two different rules on the two arms of a
+matched comparison is worse than a crash. Family **C** is the same argument at the level of the
+schedule: `_quota` is the diffusion reverse process and there is nothing corresponding to change.
+See §7 for what that costs a C adoption.
+
+*(Correction, made before the campaign's first job and recorded rather than silently applied: the
+first draft of this list named `A2_remask_on_pad_draw` on the AR side, which the rule above forbids,
+and omitted the three `B*` variants, which apply to both arms identically. `pad_logit_bias` was
+implemented on `ArSampler` in the same commit so that `D1a_pad_bias_1` could keep the AR half this
+document had already promised it — the code was moved to honour the protocol wherever it could be,
+and the protocol corrected only where it could not.)*
 
 ### 2.5 The screen statistics
 

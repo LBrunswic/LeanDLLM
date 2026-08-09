@@ -100,14 +100,18 @@ from typing import Final, Iterable, Sequence
 
 __all__ = [
     "Concordance",
+    "ContentMetrics",
     "DiagnosticsError",
     "PremisePRF",
     "afp",
     "concordance",
+    "content_metrics",
     "effective_steps",
     "finalization_steps_from_schedule",
     "kendall_tau",
     "kendall_tau_b",
+    "lcs_len",
+    "live_len",
     "micro_average",
     "premise_prf",
 ]
@@ -333,3 +337,88 @@ def micro_average(items: Iterable[PremisePRF]) -> PremisePRF:
         n_gold += it.n_gold
         n_correct += it.n_correct
     return PremisePRF(n_pred=n_pred, n_gold=n_gold, n_correct=n_correct)
+
+
+# ══ how a decoded proof compares to gold, as tokens ══════════════════════════════════════════════
+# Moved here from `tools/measure/demask_fix_probe.py` when that prototype was deleted: its `Patched`
+# fork of the step kernel had gone stale (two of its four variants had become the shipped baseline
+# underneath it), but these metrics had not, and a metric that lives in a tool is a metric the next
+# tool reimplements slightly differently.
+
+
+def lcs_len(a: Sequence[int], b: Sequence[int]) -> int:
+    """Longest common SUBSEQUENCE, the recall-oriented half of "the answer is in there somewhere".
+
+    `difflib`'s ratio is symmetric — `2M/(len(a)+len(b))` — so a 6-token proof recovered perfectly
+    inside 383 tokens of tail junk scores 0.03 and reads as "the model got it wrong". It did not: it
+    got the content right and the sampler buried it. Splitting that ratio into RECALL
+    (`lcs/len(gold)`, is the gold content present) and PRECISION (`lcs/len(pred)`, how much is
+    around it) is what tells a length defect from a content defect, and they have opposite remedies.
+    """
+    if not a or not b:
+        return 0
+    prev = [0] * (len(b) + 1)
+    for x in a:
+        cur = [0]
+        for j, y in enumerate(b):
+            cur.append(prev[j] + 1 if x == y else max(prev[j + 1], cur[j]))
+        prev = cur
+    return prev[-1]
+
+
+def live_len(ids: Sequence[int], *, pad_id: int) -> int:
+    """One past the last non-`<pad>` position. The corpus writes no `<eos>`, so `<pad>` is the mark.
+
+    NOT the count of non-`<pad>` tokens, deliberately: one stray token at position 300 makes a
+    6-token proof read as 301 long, and that is the defect being measured rather than an artefact of
+    measuring it. `ContentMetrics.junk_tail` counts the stray tokens themselves, and the two
+    together separate "the model cannot find the end" from "the sampler committed three of them".
+    """
+    for i in range(len(ids) - 1, -1, -1):
+        if ids[i] != pad_id:
+            return i + 1
+    return 0
+
+
+@dataclass(frozen=True)
+class ContentMetrics:
+    """One decoded proof against its gold, in the six numbers that have different remedies."""
+
+    gold_len: int
+    pred_len: int
+    junk_tail: int
+    #: over the GOLD-LENGTH PREFIX only, so a variant cannot buy length correctness with wrong
+    #: content — or the reverse.
+    content_acc: float
+    gold_recall: float
+    precision: float
+    prefix_acc: float
+    content_exact: bool
+    exact: bool
+
+    def as_dict(self) -> dict[str, float | int | bool]:
+        return {"gold_len": self.gold_len, "pred_len": self.pred_len, "junk_tail": self.junk_tail,
+                "content_acc": round(self.content_acc, 6),
+                "gold_recall": round(self.gold_recall, 6), "precision": round(self.precision, 6),
+                "prefix_acc": round(self.prefix_acc, 6), "content_exact": self.content_exact,
+                "exact": self.exact}
+
+
+def content_metrics(pred: Sequence[int], gold: Sequence[int], *, pad_id: int) -> ContentMetrics:
+    """Compare a decoded block to its gold block. Both are full `Ly` rows, `<pad>`-terminated."""
+    n = live_len(gold, pad_id=pad_id)
+    pl = live_len(pred, pad_id=pad_id)
+    g_ids, p_ids = list(gold[:n]), list(pred[:pl])
+    m = lcs_len(p_ids, g_ids)
+    pref = 0
+    for u, v in zip(p_ids, g_ids):
+        if u != v:
+            break
+        pref += 1
+    head = list(pred[:n])
+    return ContentMetrics(
+        gold_len=n, pred_len=pl,
+        junk_tail=sum(1 for t in pred[n:] if t != pad_id),
+        content_acc=sum(1 for u, v in zip(head, g_ids) if u == v) / max(n, 1),
+        gold_recall=m / max(n, 1), precision=m / max(pl, 1), prefix_acc=pref / max(n, 1),
+        content_exact=head == g_ids, exact=list(pred) == list(gold))

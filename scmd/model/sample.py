@@ -79,6 +79,13 @@ from scmd.model.objective import LossTerms, MdlmObjective, encode_batch, require
 #: every step is a full decoder pass and the repair loop runs up to four of these per candidate.
 DEFAULT_STEPS: Final[int] = 32
 
+#: What to do when the tempered DRAW returns `<pad>` at a position whose own argmax is content —
+#: GAP-M3-005's decision surface, enumerated so a typo is a refusal rather than a silent baseline.
+PAD_DRAW_POLICIES: Final[frozenset[str]] = frozenset({"commit", "greedy", "remask"})
+
+#: What `_quota`'s linear schedule is linear IN. See `SamplerConfig.schedule_domain`.
+SCHEDULE_DOMAINS: Final[frozenset[str]] = frozenset({"block", "eligible"})
+
 
 class SampleError(ValueError):
     """A sampling request that cannot be honoured — the wrong arm, or a shape that does not fit."""
@@ -92,6 +99,15 @@ class SamplerConfig:
     rule for one reason: `plan/P4-model/caveats.md` §4 requires the failure to be demonstrated, and
     a failure that cannot be turned back on cannot be demonstrated. It must never be `False` in a
     run, which is why `[S10]`'s test asserts the default rather than passing it explicitly.
+
+    EVERYTHING BELOW `mask_id` IS A MITIGATION KNOB AND EVERY ONE OF THEM DEFAULTS TO TODAY'S
+    BEHAVIOUR, BITWISE. That is the property the whole campaign rests on: `[S10]`'s overfit fixture,
+    `[S11]`'s bitwise resume and every committed temperature row must be unable to move when this
+    block grows. Two of the defaults are inert for a stronger reason than "the branch is skipped" —
+    at `temperature == 0` the draw IS the argmax, so `pad_draw_policy` cannot distinguish its three
+    values and `top_p`/`top_k` have nothing to truncate. `plan/P8-gate/sampler-screen.md` is the
+    protocol these serve; `scmd.eval.variants` is the table of named combinations, and it lives
+    there rather than here because this module is R4's critical path and an experiment table is not.
     """
 
     steps: int = DEFAULT_STEPS
@@ -103,11 +119,77 @@ class SamplerConfig:
     pad_id: int = PAD_ID
     mask_id: int = MASK_ID
 
+    # ── F1: what happens when the DRAW is `<pad>` at a position whose own argmax is content ───────
+    #: `"commit"` is today and is GAP-M3-005: the drawn `<pad>` is committed, is absorbing, and is
+    #: then deleted by `render_proof`, splicing two fragments. `"greedy"` commits the argmax there
+    #: instead; `"remask"` withdraws the position from `take` and lets a later step decide it.
+    pad_draw_policy: str = "commit"
+
+    # ── F1 by construction, and the cheapest guidance available ──────────────────────────────────
+    #: Nucleus / top-k over the TEMPERED draw distribution. `None`/`0` disable. These remove the
+    #: low-probability tail the whole leak class lives in, rather than repairing its consequences.
+    top_p: float | None = None
+    top_k: int = 0
+
+    # ── F3: the reachability lever ───────────────────────────────────────────────────────────────
+    #: Added to the `<pad>` logit at MASKED positions only, before any softmax — so it moves `greedy`
+    #: and therefore R10 itself. Negative makes `<pad>` lose argmaxes it holds today. It is the only
+    #: knob that can touch a target `gold_path` reports as unreachable at every temperature.
+    pad_logit_bias: float = 0.0
+
+    # ── F2: whether the confidence ordering ever binds ────────────────────────────────────────────
+    #: `"block"` is today's `_quota` — linear in `n0` over the whole `Ly` block. `"eligible"` spreads
+    #: the ELIGIBLE count over the REMAINING steps, so the ordering decides which of them goes first
+    #: instead of taking all of them at once.
+    schedule_domain: str = "block"
+    #: Hard cap on positions finalised per example per step. 0 disables.
+    max_take_per_step: int = 0
+    #: `wu2025fastdllm`'s rule: finalise only positions whose confidence clears this, but never fewer
+    #: than the row's best one, and never at `step == steps` where the budget is spent. `None`
+    #: disables.
+    conf_threshold: float | None = None
+
+    # ── classifier-free-style guidance ───────────────────────────────────────────────────────────
+    #: 1.0 is off, and off means the second encode and the second decode do not happen — not
+    #: `u + 1.0 * (c - u)`, which is arithmetically equal and not bitwise equal. The UNCONDITIONAL
+    #: batch is the caller's (`scmd.data.ablate` through `scmd.eval.ablations`), never built here:
+    #: `harness.py` states that rule one layer up and it applies one layer down.
+    guidance_scale: float = 1.0
+
     def __post_init__(self) -> None:
         if self.steps < 1:
             raise SampleError(f"steps must be >= 1, got {self.steps}")
         if self.temperature < 0.0:
             raise SampleError(f"temperature must be >= 0, got {self.temperature}")
+        if self.pad_draw_policy not in PAD_DRAW_POLICIES:
+            raise SampleError(f"pad_draw_policy must be one of {sorted(PAD_DRAW_POLICIES)}, "
+                              f"got {self.pad_draw_policy!r}")
+        if self.schedule_domain not in SCHEDULE_DOMAINS:
+            raise SampleError(f"schedule_domain must be one of {sorted(SCHEDULE_DOMAINS)}, "
+                              f"got {self.schedule_domain!r}")
+        if self.top_p is not None and not 0.0 < self.top_p <= 1.0:
+            raise SampleError(f"top_p must be in (0, 1], got {self.top_p}")
+        if self.top_k < 0:
+            raise SampleError(f"top_k must be >= 0, got {self.top_k}")
+        if self.max_take_per_step < 0:
+            raise SampleError(f"max_take_per_step must be >= 0, got {self.max_take_per_step}")
+        if self.conf_threshold is not None and not 0.0 <= self.conf_threshold <= 1.0:
+            raise SampleError(f"conf_threshold must be in [0, 1], got {self.conf_threshold}")
+        if self.guidance_scale <= 0.0:
+            raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
+
+    @property
+    def is_shipped_default(self) -> bool:
+        """True iff every mitigation knob is at the value the campaign started from.
+
+        `scmd.eval.variants` and the screen driver both need to say "this run used the shipped
+        sampler" in an artifact, and comparing eight fields at three call sites is how one of them
+        eventually gets forgotten.
+        """
+        return (self.pad_draw_policy == "commit" and self.top_p is None and self.top_k == 0
+                and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
+                and self.max_take_per_step == 0 and self.conf_threshold is None
+                and self.guidance_scale == 1.0)
 
 
 @dataclass(frozen=True)
@@ -138,13 +220,35 @@ class StepRecord:
     revise: tuple[int, ...] = ()
     #: positions finalised at this step only because nothing was rankable (R10's fallback).
     forced: tuple[int, ...] = ()
+    #: positions `_topk_mask` was ALLOWED to pick from — `masked & isfinite(rank)`. The denominator
+    #: of everything below, and the quantity `gold_path.py` calls the eligible set.
+    eligible: tuple[int, ...] = ()
+    #: what `_quota` returned, before the final step's `quota = remaining` override.
+    quota: tuple[int, ...] = ()
+    #: `quota < eligible` — DID the confidence ordering have to choose? A trajectory whose every
+    #: step reads `False` here took its whole eligible set every time, which means the ordering
+    #: ordered nothing and `steps` bought nothing. That is F2, per example and per step.
+    quota_bound: tuple[bool, ...] = ()
+    #: content committed at a position whose own argmax was `<pad>`. GAP-M3-004's invariant, which
+    #: is 0 by construction since 2026-08-05 — kept because every new policy must RE-prove it.
+    against_argmax: tuple[int, ...] = ()
+    #: `<pad>` committed at a position whose own argmax was content. GAP-M3-005's own counter, and
+    #: the column whose absence is why the 194 spliced draws are a union of two mechanisms.
+    pad_against_argmax: tuple[int, ...] = ()
+    #: of `taken`, how many were content and how many `<pad>`.
+    content_taken: tuple[int, ...] = ()
+    pad_taken: tuple[int, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {"step": self.step, "taken": list(self.taken),
                 "pad_blocked": list(self.pad_blocked), "remaining": list(self.remaining),
                 "mean_conf": [round(c, 6) for c in self.mean_conf],
                 "unrankable": list(self.unrankable), "revise": list(self.revise),
-                "forced": list(self.forced)}
+                "forced": list(self.forced), "eligible": list(self.eligible),
+                "quota": list(self.quota), "quota_bound": list(self.quota_bound),
+                "against_argmax": list(self.against_argmax),
+                "pad_against_argmax": list(self.pad_against_argmax),
+                "content_taken": list(self.content_taken), "pad_taken": list(self.pad_taken)}
 
 
 @dataclass(frozen=True)
@@ -184,6 +288,26 @@ class Sampled:
     confidence_at: Tensor | None = None
     #: per-step records, `()` unless `trace=True`.
     trace: tuple[StepRecord, ...] = ()
+    # ── the sampler's own defect counters. Scalars, ALWAYS ON — they are one `&` and one `.sum()`
+    # ── per step on `(B, Ly)`, which is nothing against a decoder pass, and their absence is the
+    # ── reason `tools/measure/demask_fix_probe.py` had to `object.__setattr__` a column onto a
+    # ── frozen dataclass to say anything about the defect it was built to measure.
+    #: content committed where the position's own argmax was `<pad>` (GAP-M3-004; 0 by construction).
+    against_argmax: int = 0
+    #: `<pad>` committed where the position's own argmax was content (GAP-M3-005). Together these
+    #: two discharge `[S17.thresholds].sampler_pad_commit_both_directions_report_only`, pre-registered
+    #: on 2026-08-07 and never once emitted.
+    pad_against_argmax: int = 0
+    #: Σ over steps of the eligible-set size, and the count of (example, step) pairs where the quota
+    #: was strictly smaller than it. `quota_bound_steps == 0` says the confidence ordering never
+    #: ordered anything — the whole eligible set was taken every step and `steps` bought nothing.
+    n_eligible: int = 0
+    quota_bound_steps: int = 0
+    #: how the block was spent: content positions against `<pad>` positions.
+    content_takes: int = 0
+    pad_takes: int = 0
+    #: positions withdrawn from `take` by `pad_draw_policy="remask"`; 0 under every other policy.
+    remasked: int = 0
 
     @property
     def batch(self) -> int:
@@ -203,21 +327,43 @@ class ConfidenceSampler:
         self.cfg = cfg or SamplerConfig()
 
     # ── the schedule ─────────────────────────────────────────────────────────────────────────────
-    def _quota(self, remaining: Tensor, n0: Tensor, step: int) -> Tensor:
+    def _quota(self, remaining: Tensor, n0: Tensor, step: int, *,
+               eligible: Tensor | None = None) -> Tensor:
         """How many positions each example finalises at `step` (1-indexed). Linear in the step.
 
         `target = n0 · (1 − step/steps)` rounded, so the last step's target is 0 and the loop
         terminates in `steps` steps whatever the confidences do. At least one per step while
         anything remains, because a quota that rounds to zero makes the schedule silently longer
         than `steps` and the sampler's cost stops being a function of its configuration.
+
+        `eligible` IS KEYWORD-ONLY AND DEFAULTS TO `None` BECAUSE THIS METHOD HAS THREE EXTERNAL
+        CALLERS that pass three positional arguments — `tools/measure/gold_path.py`, which replays
+        this kernel to compute an exact `P(gold | T)`, and two tests in
+        `test_model_sample_selection.py`. A positional fourth parameter would break all of them
+        silently in the one direction nobody checks: quietly, with a plausible number.
+
+        UNDER `schedule_domain = "eligible"` the schedule is linear in what can actually be TAKEN
+        rather than in the whole `Ly` block, and that is F2's repair. Today `n0` is the block —
+        ~384 at the shipped geometry, of which the model wants `<pad>` at all but a couple of dozen
+        — so `_quota` opens at `n0/steps` = 12 while the eligible set is often smaller than that,
+        and `take` is then the eligible set entire: the ordering orders nothing and 32 steps buy
+        what 2 would. Spreading `eligible` over the REMAINING steps makes the quota bind by
+        construction, and it still terminates: the eligible count falls by at least
+        `ceil(e / left)` each step, so it is exhausted by `steps`, and the `<pad>` tail is resolved
+        by the unrankable fallback and the post-loop fill exactly as before.
         """
-        frac = 1.0 - step / self.cfg.steps
-        target = torch.clamp((n0.double() * frac).round().long(), min=0)
-        q = torch.clamp(remaining - target, min=0)
-        return torch.where(remaining > 0, q.clamp(min=1), q)
+        if self.cfg.schedule_domain == "block" or eligible is None:
+            frac = 1.0 - step / self.cfg.steps
+            target = torch.clamp((n0.double() * frac).round().long(), min=0)
+            q = torch.clamp(remaining - target, min=0)
+            return torch.where(remaining > 0, q.clamp(min=1), q)
+        left = max(self.cfg.steps - step + 1, 1)
+        q = torch.ceil(eligible.double() / left).long()
+        return torch.where(remaining > 0, q.clamp(min=1), torch.zeros_like(q))
 
     # ── the trajectory ───────────────────────────────────────────────────────────────────────────
     def sample(self, model: Any, batch: Mapping[str, Any], *, y_init: Tensor | None = None,
+               batch_uncond: Mapping[str, Any] | None = None,
                generator: torch.Generator | None = None, trace: bool = False) -> Sampled:
         """One reverse trajectory. `trace=True` additionally records WHY each position won its slot.
 
@@ -226,9 +372,19 @@ class ConfidenceSampler:
         path, and a diagnostic that is always on is a diagnostic that eventually has to be explained
         in a throughput row. Nothing the trace records feeds back into the sampling decision, so a
         traced trajectory and an untraced one from the same seed are the same trajectory.
+
+        `batch_uncond` is required by, and only by, `guidance_scale != 1.0`. It is the CALLER's to
+        build — `scmd.data.ablate` through `scmd.eval.ablations` — because a sampler that knew how
+        to drop `BASE` would be M3 deciding an M2 question, and `EvalHarness`'s own docstring makes
+        exactly that argument one layer up.
         """
         require_arm(model, causal=False, who="ConfidenceSampler")
         cfg = self.cfg
+        if cfg.guidance_scale != 1.0 and batch_uncond is None:
+            raise SampleError(
+                f"guidance_scale = {cfg.guidance_scale} needs `batch_uncond`, and defaulting it to "
+                "the conditional batch would compute `u + w*(c-u)` with `c == u` — guidance that "
+                "silently does nothing. Build it with `scmd.data.ablate` and pass it.")
         if y_init is None:
             ly = int(batch["proof"].shape[1]) if "proof" in batch else int(model.cfg.ly)
             b = int(batch["target"].shape[0])
@@ -236,6 +392,15 @@ class ConfidenceSampler:
         else:
             y = y_init.clone().long()
         enc = encode_batch(model, batch)
+        #: `1.0` skips the second encode ENTIRELY rather than computing `u + 1.0*(c-u)`, which is
+        #: arithmetically the identity and not bitwise it. Inertness has to be exact or the whole
+        #: campaign's null-variant control is measuring floating-point instead of the sampler.
+        #: The flag is the SCALE, never `enc_u is not None`: an encoder is allowed to return `None`
+        #: (every stub in the suite does, and a cached encoder legitimately could), and keying the
+        #: branch off the value would then disable guidance silently — which is exactly how
+        #: `test_guidance_at_scale_one_performs_no_second_pass_at_all` found this line.
+        guided = cfg.guidance_scale != 1.0
+        enc_u = encode_batch(model, batch_uncond) if guided else None
 
         masked = y == cfg.mask_id
         n0 = masked.sum(dim=1)
@@ -244,11 +409,24 @@ class ConfidenceSampler:
         records: list[StepRecord] = []
         would_revise = 0
         forced = 0
+        against_argmax = 0
+        pad_against_argmax = 0
+        n_eligible = 0
+        quota_bound_steps = 0
+        content_takes = 0
+        pad_takes = 0
+        remasked_total = 0
         step = 0
         with torch.no_grad():
             while bool(masked.any()) and step < cfg.steps:
                 step += 1
                 joint = model.decode(enc, y)
+                if guided:
+                    # BEFORE `carry_over_unmask`, or a resolved position computes `-inf - (-inf)`
+                    # and the whole row goes NaN. The constraint is applied to the guided logits,
+                    # which is also the only order under which carry-over still means what §6 says.
+                    uncond = model.decode(enc_u, y)
+                    joint = uncond + cfg.guidance_scale * (joint - uncond)
                 # The unconstrained view first: `would_revise` is measured against it, and once
                 # carry-over has collapsed the resolved rows onto their observed id the question
                 # "would the model have changed this?" can no longer be asked.
@@ -256,14 +434,33 @@ class ConfidenceSampler:
                 disagree = (raw_pred != y) & ~masked
                 would_revise += int(disagree.sum())
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
-                probs = torch.softmax(constrained.float(), dim=-1)
+                logits = constrained.float()
+                if cfg.pad_logit_bias != 0.0:
+                    # F3's lever, and it acts BEFORE any softmax on purpose: it has to move `greedy`,
+                    # because R10 keys on `greedy` and a bias that only moved the draw would leave
+                    # every unreachable position exactly as unreachable as it was.
+                    logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                probs = torch.softmax(logits, dim=-1)
                 conf, pred = probs.max(dim=-1)
                 #: The ARGMAX, kept whatever the temperature does to `pred`. R10 is a statement
                 #: about what the MODEL believes, and above `temperature = 0` the draw is not that.
                 #: GAP-M3-004.
                 greedy = pred
                 if cfg.temperature > 0.0:
-                    pred = _categorical(constrained.float() / cfg.temperature, generator=generator)
+                    # Truncation applies to the TEMPERED tensor, after the division and before the
+                    # multinomial, so the nucleus is computed on the distribution actually drawn
+                    # from. Doing it before tempering would make the effective `p` a function of
+                    # `T`, which is a different knob wearing this one's name.
+                    draw = logits / cfg.temperature
+                    if cfg.top_k or cfg.top_p is not None:
+                        draw = _truncate(draw, top_k=cfg.top_k, top_p=cfg.top_p)
+                    pred = _categorical(draw, generator=generator)
+                    # `conf` stays the UNTEMPERED, UNRENORMALISED probability of the token about to
+                    # be committed. Renormalising over the nucleus would make the ranking key mean
+                    # "confidence relative to a support set that depends on `p` and `T`", so two
+                    # `top_p` settings would order positions differently for a reason that is not
+                    # about the model — and it would floor the key at `1/|nucleus|`, promoting
+                    # confidently-wrong low-entropy positions over genuinely confident ones.
                     conf = probs.gather(-1, pred.unsqueeze(-1)).squeeze(-1)
 
                 rank = conf.masked_fill(~masked, float("-inf"))
@@ -293,10 +490,31 @@ class ConfidenceSampler:
                                    conf.masked_fill(~masked, float("-inf")))
 
                 remaining = masked.sum(dim=1)
-                quota = self._quota(remaining, n0, step)
+                #: The take DOMAIN, named once and then used three times. This IS the set
+                #: `_topk_mask` can pick from — it ends `& isfinite(scores)`, so a `-inf` position
+                #: never wins however large the quota grows — and it is what F2 is a statement
+                #: about.
+                eligible = torch.isfinite(rank) & masked
+                n_elig = eligible.sum(dim=1)
+                quota = self._quota(remaining, n0, step, eligible=n_elig)
+                if cfg.max_take_per_step:
+                    quota = quota.clamp(max=cfg.max_take_per_step)
+                bound = quota < n_elig          # did the ordering have to choose? F2, per row.
                 if step == cfg.steps:
                     quota = remaining                   # the budget is spent; nothing may be left
                 take = _topk_mask(rank, quota)
+                if cfg.conf_threshold is not None and step < cfg.steps:
+                    take = _threshold_take(take, rank, cfg.conf_threshold)
+                # F1. `pad_drawn` is empty on an unrankable row by construction: there every masked
+                # position is `pad_pred`, and `take ⊆ masked`, so `~pad_pred & take` is empty. No
+                # guard is needed and adding one would suggest the branch could fire.
+                pad_drawn = take & (pred == cfg.pad_id) & ~pad_pred
+                if cfg.pad_draw_policy == "remask":
+                    # Withdraw BEFORE `forced_now`, or a position that was never committed is
+                    # counted as having been forced.
+                    remasked_now = pad_drawn
+                    take = take & ~pad_drawn
+                    remasked_total += int(remasked_now.sum())
                 forced_now = take & ~rankable.unsqueeze(1)
                 forced += int(forced_now.sum())
                 # The fallback commits the ARGMAX, not the draw. When an example has nothing
@@ -305,6 +523,19 @@ class ConfidenceSampler:
                 # ranking has stopped protecting against it. With this, `against_argmax` — tokens
                 # committed at a position whose own argmax is `<pad>` — is exactly 0.
                 commit = torch.where(rankable.unsqueeze(1), pred, greedy)
+                if cfg.pad_draw_policy == "greedy":
+                    commit = torch.where(pad_drawn, greedy, commit)
+                # Both directions of `[S17.thresholds].sampler_pad_commit_both_directions_report_only`,
+                # counted where they happen rather than reconstructed from a dump afterwards. The
+                # second is what tells the 194 spliced draws apart from the fallback's own interior
+                # pads, which is the separation GAP-M3-005's entry says the dump cannot make.
+                is_pad = commit == cfg.pad_id
+                against_argmax += int((take & ~is_pad & (greedy == cfg.pad_id)).sum())
+                pad_against_argmax += int((take & is_pad & (greedy != cfg.pad_id)).sum())
+                n_eligible += int(n_elig.sum())
+                quota_bound_steps += int(bound.sum())
+                content_takes += int((take & ~is_pad).sum())
+                pad_takes += int((take & is_pad).sum())
                 y = torch.where(take, commit, y)
                 resolved_at = torch.where(take, torch.full_like(resolved_at, step), resolved_at)
                 masked = masked & ~take
@@ -320,7 +551,16 @@ class ConfidenceSampler:
                         mean_conf=tuple((tot / n_take.clamp(min=1)).tolist()),
                         unrankable=tuple((~rankable).tolist()),
                         revise=tuple(disagree.sum(dim=1).tolist()),
-                        forced=tuple(forced_now.sum(dim=1).tolist())))
+                        forced=tuple(forced_now.sum(dim=1).tolist()),
+                        eligible=tuple(n_elig.tolist()),
+                        quota=tuple(quota.tolist()),
+                        quota_bound=tuple(bound.tolist()),
+                        against_argmax=tuple(
+                            (take & ~is_pad & (greedy == cfg.pad_id)).sum(dim=1).tolist()),
+                        pad_against_argmax=tuple(
+                            (take & is_pad & (greedy != cfg.pad_id)).sum(dim=1).tolist()),
+                        content_taken=tuple((take & ~is_pad).sum(dim=1).tolist()),
+                        pad_taken=tuple((take & is_pad).sum(dim=1).tolist())))
 
             if bool(masked.any()):
                 # Reachable ROUTINELY, not only via tie-starved quotas (as an earlier edition of
@@ -331,13 +571,26 @@ class ConfidenceSampler:
                 # than returning a proof with `<mask>` in it, which nothing downstream can verify
                 # or render.
                 joint = model.decode(enc, y)
+                if guided:
+                    uncond = model.decode(enc_u, y)
+                    joint = uncond + cfg.guidance_scale * (joint - uncond)
                 constrained = carry_over_unmask(joint, y, mask_id=cfg.mask_id)
-                pred = constrained.argmax(dim=-1)
+                logits = constrained.float()
+                if cfg.pad_logit_bias != 0.0:
+                    logits = _bias_pad(logits, masked, cfg.pad_logit_bias, pad_id=cfg.pad_id)
+                pred = logits.argmax(dim=-1)
                 forced += int(masked.sum())
+                # This branch commits the argmax by construction, so BOTH `*_argmax` counters take
+                # zero from it — recorded here rather than left implicit, because "the counter did
+                # not move" and "nothing incremented the counter" are the same number and not the
+                # same fact. `pad_takes`/`content_takes` do move: this is where the tail is spent.
+                tail_is_pad = masked & (pred == cfg.pad_id)
+                pad_takes += int(tail_is_pad.sum())
+                content_takes += int((masked & ~tail_is_pad).sum())
                 y = torch.where(masked, pred, y)
                 resolved_at = torch.where(masked, torch.full_like(resolved_at, step), resolved_at)
                 if conf_at is not None:
-                    tail = torch.softmax(constrained.float(), dim=-1).gather(
+                    tail = torch.softmax(logits, dim=-1).gather(
                         -1, pred.unsqueeze(-1)).squeeze(-1)
                     conf_at = torch.where(masked, tail, conf_at)
                     records.append(StepRecord(
@@ -348,10 +601,24 @@ class ConfidenceSampler:
                                          / masked.sum(dim=1).clamp(min=1)).tolist()),
                         unrankable=tuple((masked.sum(dim=1) > 0).tolist()),
                         revise=tuple(torch.zeros_like(n0).tolist()),
-                        forced=tuple(masked.sum(dim=1).tolist())))
+                        forced=tuple(masked.sum(dim=1).tolist()),
+                        # The fill orders nothing, so `eligible` is 0 and `quota_bound` is False
+                        # for every row: this step is the trajectory's admission that the schedule
+                        # ran out, and reporting it as an ordered step would hide exactly that.
+                        eligible=tuple(torch.zeros_like(n0).tolist()),
+                        quota=tuple(masked.sum(dim=1).tolist()),
+                        quota_bound=tuple((torch.zeros_like(n0) > 0).tolist()),
+                        against_argmax=tuple(torch.zeros_like(n0).tolist()),
+                        pad_against_argmax=tuple(torch.zeros_like(n0).tolist()),
+                        content_taken=tuple((masked & ~tail_is_pad).sum(dim=1).tolist()),
+                        pad_taken=tuple(tail_is_pad.sum(dim=1).tolist())))
         return Sampled(y=y, resolved_at=resolved_at, steps_taken=step,
                        would_revise=would_revise, forced=forced,
-                       confidence_at=conf_at, trace=tuple(records))
+                       confidence_at=conf_at, trace=tuple(records),
+                       against_argmax=against_argmax, pad_against_argmax=pad_against_argmax,
+                       n_eligible=n_eligible, quota_bound_steps=quota_bound_steps,
+                       content_takes=content_takes, pad_takes=pad_takes,
+                       remasked=remasked_total)
 
 
 class ArSampler:
@@ -368,7 +635,9 @@ class ArSampler:
 
     def __init__(self, *, bos_id: int = PROOF_ID, eos_id: int | None = None,
                  temperature: float = 0.0, pad_id: int = PAD_ID,
-                 honour_pad_argmax: bool = True) -> None:
+                 honour_pad_argmax: bool = True, pad_draw_policy: str = "commit",
+                 top_p: float | None = None, top_k: int = 0,
+                 pad_logit_bias: float = 0.0) -> None:
         self.bos_id = int(bos_id)
         self.eos_id = eos_id
         self.temperature = float(temperature)
@@ -379,6 +648,29 @@ class ArSampler:
         #: R4 ran under different termination rules in the metric the gate is decided on. Same name
         #: for the flag would be a lie (there is no ranking here); same invariant is the point.
         self.honour_pad_argmax = bool(honour_pad_argmax)
+        #: THE OTHER DIRECTION, AND IT IS NOT COVERED BY THE FLAG ABOVE — which is why two committed
+        #: documents are wrong about this arm. `honour_pad_argmax` forces `<pad>` where the model
+        #: WANTS `<pad>`; it leaves the DRAW untouched where the argmax is content, so a drawn
+        #: `<pad>` at a content-argmax position is committed here exactly as on the diffusion arm.
+        #: Nothing absorbs afterwards either: `done` is fed only by `eos_id`, which is `None` at
+        #: every call site because the corpus writes no `<eos>`. The AR arm's 0 splices in 800 pilot
+        #: draws is an EMPIRICAL count at one draw per position, not a mechanism —
+        #: `test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content` is
+        #: `xfail(strict)` and has said so all along. This knob is the matched-pair counterpart of
+        #: `SamplerConfig.pad_draw_policy`; `"remask"` has no meaning in a left-to-right pass (there
+        #: is no later step to defer to) and is refused rather than silently treated as `"greedy"`.
+        if pad_draw_policy not in {"commit", "greedy"}:
+            raise SampleError(
+                f"ArSampler.pad_draw_policy must be 'commit' or 'greedy', got {pad_draw_policy!r}. "
+                "'remask' is a diffusion-only policy: this arm has no later step to defer to.")
+        self.pad_draw_policy = pad_draw_policy
+        self.top_p = top_p
+        self.top_k = int(top_k)
+        #: F3's lever, present on BOTH arms so family D has a matched-pair story. There is no
+        #: `masked` here — every position of a left-to-right pass is being decided when it is
+        #: decided — so the bias applies to the whole row, which is the same rule the diffusion arm
+        #: applies to the only positions that are live for it.
+        self.pad_logit_bias = float(pad_logit_bias)
 
     def sample(self, model: Any, batch: Mapping[str, Any], *, ly: int | None = None,
                generator: torch.Generator | None = None) -> Sampled:
@@ -390,15 +682,24 @@ class ArSampler:
         enc = encode_batch(model, batch)
         y = torch.full((b, n), self.pad_id, dtype=torch.long, device=device)
         done = torch.zeros(b, dtype=torch.bool, device=device)
+        against_argmax = pad_against_argmax = content_takes = pad_takes = 0
         with torch.no_grad():
             for i in range(n):
                 bos = torch.full((b, 1), self.bos_id, dtype=torch.long, device=device)
                 y_in = torch.cat([bos, y[:, :-1]], dim=1)
                 logits = model.decode(enc, y_in)[:, i, :]
+                if self.pad_logit_bias != 0.0:
+                    bias = torch.zeros_like(logits)
+                    bias[:, self.pad_id] = self.pad_logit_bias
+                    logits = logits + bias
                 greedy = logits.argmax(dim=-1)
-                nxt = (greedy if self.temperature <= 0.0
-                       else _categorical((logits / self.temperature).unsqueeze(1),
-                                         generator=generator).squeeze(1))
+                if self.temperature <= 0.0:
+                    nxt = greedy
+                else:
+                    draw = logits / self.temperature
+                    if self.top_k or self.top_p is not None:
+                        draw = _truncate(draw, top_k=self.top_k, top_p=self.top_p)
+                    nxt = _categorical(draw.unsqueeze(1), generator=generator).squeeze(1)
                 # THE COUNTERPART OF GAP-M3-004, AND IT IS ABOUT R4'S HEADLINE. This corpus carries
                 # NO end-of-sequence token — `EOS_ID` occurs 0 times in corpus_v2 and `eos_id` is
                 # `None` at every call site — so `done` never fires and the block's boundary is
@@ -412,15 +713,27 @@ class ArSampler:
                 # itself wants `<pad>`, and at `temperature = 0` this is bitwise a no-op.
                 if self.honour_pad_argmax:
                     nxt = torch.where(greedy == self.pad_id, greedy, nxt)
+                if self.pad_draw_policy == "greedy":
+                    # The other direction, and it is a real change on this arm rather than the no-op
+                    # the pilot's 0/800 made it look like. See `__init__`.
+                    nxt = torch.where((nxt == self.pad_id) & (greedy != self.pad_id), greedy, nxt)
                 # Past `<eos>` the AR arm emits `<pad>`, so the two arms' outputs are the same shape
                 # and §9's verified-pass@1 compares like with like. Dead while `eos_id is None`,
                 # kept because a future corpus with a real terminator needs it and because it is
                 # NOT what the rule above does: this absorbs, that one decides per position.
                 y[:, i] = torch.where(done, torch.full_like(nxt, self.pad_id), nxt)
+                committed = y[:, i]
+                is_pad = committed == self.pad_id
+                against_argmax += int((~is_pad & (greedy == self.pad_id)).sum())
+                pad_against_argmax += int((is_pad & (greedy != self.pad_id)).sum())
+                pad_takes += int(is_pad.sum())
+                content_takes += int((~is_pad).sum())
                 if self.eos_id is not None:
                     done = done | (y[:, i] == self.eos_id)
         return Sampled(y=y, resolved_at=torch.arange(n, device=device).expand(b, n).contiguous(),
-                       steps_taken=n)
+                       steps_taken=n, against_argmax=against_argmax,
+                       pad_against_argmax=pad_against_argmax,
+                       content_takes=content_takes, pad_takes=pad_takes)
 
 
 # ══ the gated probe ══════════════════════════════════════════════════════════════════════════════
@@ -620,6 +933,65 @@ def _topk_mask(scores: Tensor, quota: Tensor) -> Tensor:
     out = torch.zeros_like(scores, dtype=torch.bool)
     out.scatter_(1, order, chosen)
     return out & torch.isfinite(scores)
+
+
+def _bias_pad(logits: Tensor, masked: Tensor, bias: float, *, pad_id: int) -> Tensor:
+    """Add `bias` to the `<pad>` logit at masked positions only. OUT OF PLACE, deliberately.
+
+    `Tensor.float()` on an fp32 tensor returns SELF, so `constrained.float()` is frequently the same
+    object as `constrained` — and `sample()` reuses `constrained` after the softmax. An in-place
+    write here would corrupt a tensor two branches away, which is the kind of defect that shows up
+    as a wrong number rather than as an exception.
+
+    Masked only, because an already-resolved position's distribution is `carry_over_unmask`'s
+    one-hot: biasing it would either do nothing (the observed id is not `<pad>`) or fight a
+    constraint §6 states as part of the reverse process.
+    """
+    delta = torch.zeros_like(logits)
+    delta[..., pad_id] = bias
+    return logits + delta * masked.unsqueeze(-1)
+
+
+def _truncate(logits: Tensor, *, top_k: int, top_p: float | None) -> Tensor:
+    """Nucleus / top-k truncation, as `-inf` on the excluded ids. RANK 0 IS ALWAYS KEPT.
+
+    That guarantee is what makes two claims true at once. `top_k = 1` is exactly greedy, so the
+    knob's own degenerate setting is a check on it. And a position whose argmax is content can no
+    longer draw `<pad>` once `<pad>` falls outside the nucleus — GAP-M3-005 prevented rather than
+    repaired, at any seed, which is a stronger statement than any policy in `PAD_DRAW_POLICIES`
+    makes.
+
+    `cumsum < p` rather than `<= p` on the shifted cumulative mass is what keeps rank 0: the mass
+    BEFORE the first element is 0, and 0 < p for every legal `top_p`.
+    """
+    out = logits
+    if top_k:
+        k = min(int(top_k), out.shape[-1])
+        kth = out.topk(k, dim=-1).values[..., -1:]
+        out = out.masked_fill(out < kth, float("-inf"))
+    if top_p is not None:
+        order = out.argsort(dim=-1, descending=True)
+        probs = torch.softmax(out.gather(-1, order), dim=-1)
+        before = probs.cumsum(dim=-1) - probs                  # mass strictly before each element
+        drop = torch.zeros_like(out, dtype=torch.bool).scatter_(-1, order, before >= top_p)
+        out = out.masked_fill(drop, float("-inf"))
+    return out
+
+
+def _threshold_take(take: Tensor, rank: Tensor, threshold: float) -> Tensor:
+    """`wu2025fastdllm`'s parallel-decoding rule: keep only takes clearing `threshold`.
+
+    A FLOOR ON TOP OF THE QUOTA'S CAP, never instead of it — and never below one per row, because a
+    row that takes nothing makes the loop longer than `steps` and the sampler's cost stops being a
+    function of its configuration, which is the same argument `_quota` already makes at its `min=1`.
+    """
+    keep = take & (rank >= threshold)
+    empty = take.any(dim=1) & ~keep.any(dim=1)
+    if bool(empty.any()):
+        best = rank.masked_fill(~take, float("-inf")).argmax(dim=1, keepdim=True)
+        keep = keep | (empty.unsqueeze(1)
+                       & torch.zeros_like(keep).scatter_(1, best, True))
+    return keep
 
 
 def _categorical(logits: Tensor, *, generator: torch.Generator | None) -> Tensor:
