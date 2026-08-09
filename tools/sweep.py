@@ -82,10 +82,25 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
 }
 
 
-def _plan(batch: str, steps: int, config: str) -> list[dict[str, Any]]:
+def _plan(batch: str, steps: int, config: str, *, tag: str = "") -> list[dict[str, Any]]:
+    """One job per arm. `sets` gains `optim.schedule_total_steps = steps` — see GAP-RUNS-019.
+
+    WITHOUT THAT LINE A SWEEP RANKS AN EARLY TRANSIENT. `--steps` caps how many optimizer steps run
+    and never touched `LrSchedule`, whose `total_steps` comes from `epochs x steps_per_epoch` =
+    263,800. So every arm of the 2026-08-09 `lr` and `warmup` batches finished at >= 99.98% of its
+    peak LR: the `lr` ranking measured descent speed at constant near-peak LR over 1.5 epochs (real,
+    but not an answer about a completed schedule, and its winner sat at the grid edge), and the
+    `warmup` ranking compared warmup FRACTIONS of 1%/10%/50% of the budget against 0.015%/0.15%/0.76%
+    in the real run. Both are retired as inputs to any decision;
+    `doc/training-retrospective.md` section 5 is the reading.
+
+    An arm may still override it — `BATCHES` entries are applied AFTER, so a batch that deliberately
+    varies the schedule length can.
+    """
     if batch not in BATCHES:
         raise SystemExit(f"unknown batch {batch!r}; known: {sorted(BATCHES)}")
-    return [{"arm": arm, "run_id": f"sweep-{batch}-{arm}", "sets": sets,
+    return [{"arm": arm, "run_id": f"sweep{tag}-{batch}-{arm}",
+             "sets": {"optim.schedule_total_steps": str(steps), **sets},
              "config": config, "steps": steps}
             for arm, sets in BATCHES[batch]]
 
@@ -139,14 +154,25 @@ def main() -> int:
                          "to RANK; the full set is for a published curve, not for a sweep")
     ap.add_argument("--resume", action="store_true", help="skip arms already in the artifact")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and exit")
-    ap.add_argument("--out", default="")
+    ap.add_argument("--tag", default="",
+                    help="suffix the run ids: `sweep<tag>-<batch>-<arm>`. NEEDED WHENEVER "
+                         "`configs/micro.toml` HAS MOVED — the id is the store's key, so reopening "
+                         "`sweep-lr-lr3e4` under a changed `config_hash` raises ProvenanceDrift. "
+                         "The 2026-08-09 batches are un-tagged and are kept as GAP-RUNS-019's "
+                         "evidence; do not overwrite them.")
+    ap.add_argument("--out", default="",
+                    help="artifact directory, or a path ending .json (its parent is used)")
     args = ap.parse_args()
 
     cfg = load_host_config()
-    plan = _plan(args.batch, args.steps, args.config)
+    plan = _plan(args.batch, args.steps, args.config, tag=args.tag)
+    # `--out` naming a FILE is how `$data_root/data/sweeps/warmup.json/` became a directory
+    # containing `warmup.json` on 2026-08-09. Accept either spelling rather than mkdir the file.
     out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / "sweeps"
+    if out_dir.suffix == ".json":
+        out_dir = out_dir.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    dest = out_dir / f"{args.batch}.json"
+    dest = out_dir / f"{args.batch}{args.tag}.json"
 
     print(f"sweep {args.batch!r}: {len(plan)} arms x {args.steps} steps on {args.config} "
           f"(host {cfg.name})", file=sys.stderr)

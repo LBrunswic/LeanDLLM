@@ -6,7 +6,7 @@ Where every claim in this phase's other three documents comes from.
 
 | claim | source |
 |---|---|
-| the truncated schedule, and its three affected comparisons | `doc/training-retrospective.md` §5; GAP-RUNS-013 on `reports/gaps/S17.json`; `tests/unit/test_training_retrospective.py` |
+| the truncated schedule, and its three affected comparisons | `doc/training-retrospective.md` §5; GAP-RUNS-019 on `reports/gaps/S17.json`; `tests/unit/test_training_retrospective.py` |
 | `total_steps` is a config property `--steps` never touches | `scmd/train/run.py:415`, `:1330` |
 | `betas`/`eps` hardcoded and absent from `_SCHEMA` | `scmd/train/loop.py:274-275`; `scmd/train/run.py:106-119` |
 | no dropout module anywhere | `grep -rn "nn.Dropout\|F.dropout" scmd/` → nothing |

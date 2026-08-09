@@ -41,7 +41,7 @@ makes.
 
 ## The prerequisite, and it is not optional
 
-**GAP-RUNS-013.** `total_steps = steps_per_epoch × epochs` is a config property
+**GAP-RUNS-019.** `total_steps = steps_per_epoch × epochs` is a config property
 (`scmd/train/run.py:415`) that `--steps` never touches (`run.py:1330`), so every arm of both
 committed sweep batches ended at **≥ 99.98% of its peak LR** and S16's 3e-4-vs-6e-4 smoke has the
 same defect. Until `optim.schedule_total_steps` exists, **no batch on the LR, warmup or schedule

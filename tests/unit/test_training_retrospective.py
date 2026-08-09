@@ -1,4 +1,4 @@
-"""GAP-RUNS-013: `--steps` caps how many steps run, not what the cosine is scheduled over.
+"""GAP-RUNS-019: `--steps` caps how many steps run, not what the cosine is scheduled over.
 
 `doc/training-retrospective.md` section 5 records that every LR and warmup comparison this project
 owns ran under a truncated schedule, so none of them measures the peak LR of a *completed* one. The
@@ -31,7 +31,7 @@ from scmd.train.run import RunSpec
 REPO = Path(__file__).resolve().parent.parent.parent
 LEDGER = REPO / "reports" / "gaps" / "S17.json"
 DOC = REPO / "doc" / "training-retrospective.md"
-GAP = "GAP-RUNS-013"
+GAP = "GAP-RUNS-019"
 
 #: Anti-vacuity floor. The ledger had 19 entries when this module was written and gains entries as
 #: S17 proceeds; a drop means someone deleted a gap rather than transitioning its `state`.
@@ -76,11 +76,16 @@ def test_every_test_a_gap_entry_names_actually_exists():
     assert not missing, "gap entries name tests that do not exist:\n  " + "\n  ".join(missing)
 
 
-# ── the mechanism GAP-RUNS-013 records ───────────────────────────────────────────────────────────
+# ── the mechanism GAP-RUNS-019 records ───────────────────────────────────────────────────────────
 
-def test_the_gap_is_filed():
+def test_the_gap_is_filed_and_not_yet_closed():
+    """The mechanism landed (`fix-implemented-at-S17`); the three rankings measured under it did
+    not, and re-running them is P10's work. `closed-` here would claim the sweeps are usable."""
     e = _entry(GAP)
-    assert e["state"].startswith("open-"), f"{GAP} reads {e['state']!r}; the rankings are not repaired"
+    assert e["state"] == "fix-implemented-at-S17", (
+        f"{GAP} reads {e['state']!r}. It may only close when the `lr` and `warmup` batches have "
+        f"been re-run under a completed schedule — the mechanism fix does not repair the rankings."
+    )
     assert "schedule_total_steps" in e["fix"], f"{GAP}'s fix no longer names the key that closes it"
 
 
@@ -109,7 +114,7 @@ def test_a_sweep_budget_leaves_the_cosine_essentially_untouched():
                        warmup_steps=spec.warmup_steps, total_steps=spec.total_steps)
     assert sched.lr(4_000) / spec.peak_lr > 0.9998, (
         "a 4,000-step arm no longer ends near its peak — either the schedule changed or "
-        "`schedule_total_steps` has landed, and GAP-RUNS-013's state should move"
+        "`schedule_total_steps` has landed, and GAP-RUNS-019's state should move"
     )
     assert sched.lr(spec.total_steps) == pytest.approx(spec.floor_lr), \
         "the cosine no longer reaches its floor"
@@ -137,7 +142,7 @@ def test_the_retrospective_points_rather_than_restates():
         if rel == "doc/training-retrospective.md":
             continue
         assert (REPO / rel).is_file(), f"the retrospective points at {rel}, which does not exist"
-    assert GAP not in body or "GAP-RUNS-013" in body
+    assert GAP not in body or "GAP-RUNS-019" in body
 
 
 def test_the_retrospective_creates_no_measurement():

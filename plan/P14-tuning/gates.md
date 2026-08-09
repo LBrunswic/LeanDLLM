@@ -38,7 +38,7 @@ inside its own reported `se_unpaired` (0.0210) and was written down as a ranking
 
 ## Entry criteria
 
-1. **GAP-RUNS-013 is repaired** — `optim.schedule_total_steps` reaches `LrSchedule`, verified from
+1. **GAP-RUNS-019 is repaired** — `optim.schedule_total_steps` reaches `LrSchedule`, verified from
    the store rather than from reading code: an arm's final LR must be at its floor, not at 99.98% of
    its peak.
 2. **Every existing `config_hash` is unmoved.** `pilot40m`, `ar40m`, `main150m`, `base` and `smoke`

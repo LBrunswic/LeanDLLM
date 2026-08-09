@@ -281,6 +281,18 @@ class TrainConfig:
     arm: str = "scmd"
     tier: str = "pilot40m"
     max_nonfinite_streak: int = 5
+    #: What the LR cosine anneals over. 0 means `total_steps`, i.e. the full `epochs x
+    #: steps_per_epoch` schedule, which is every run this project has ever made.
+    #:
+    #: IT IS OMITTED FROM `resolved()` WHEN 0, AND THAT IS LOAD-BEARING RATHER THAN TIDY.
+    #: `ckpt.config_diff` unions the two key sets, so a key present in the new config and absent from
+    #: a checkpoint written before it existed reads `<absent> -> 0` and `require_same_config` raises
+    #: `ConfigDrift`. Adding this field unconditionally would therefore make every existing
+    #: checkpoint unresumable — including the two finished R4 arms, whose provenance is in
+    #: `IMMUTABLE_PROVENANCE`. Omitting the default keeps `resolved()` byte-identical for them while
+    #: still RECORDING the value for any run that sets it, so a sweep arm resumed under a different
+    #: schedule is still caught. See GAP-RUNS-019 and `RunSpec.schedule_steps`.
+    schedule_total_steps: int = 0
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -300,16 +312,29 @@ class TrainConfig:
     def total_steps(self) -> int:
         return self.steps_per_epoch * self.epochs
 
+    @property
+    def schedule_steps(self) -> int:
+        """What the cosine anneals over. GAP-RUNS-019: this is NOT `--steps`, which caps how many
+        steps run and left every sweep arm finishing at >= 99.98% of its peak LR."""
+        return self.schedule_total_steps or self.total_steps
+
     def schedule(self) -> LrSchedule:
         return LrSchedule(peak=self.peak_lr, floor=self.floor_lr,
-                          warmup_steps=self.warmup_steps, total_steps=self.total_steps)
+                          warmup_steps=self.warmup_steps, total_steps=self.schedule_steps)
 
     def resolved(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)
         d["betas"] = list(self.betas)
+        # Omitted at its default so a checkpoint written before the field existed still resumes —
+        # see the field's own comment. `derived.schedule_steps` is likewise added only when it says
+        # something `total_steps` does not.
+        if not self.schedule_total_steps:
+            d.pop("schedule_total_steps", None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}
+        if self.schedule_total_steps:
+            d["derived"]["schedule_steps"] = self.schedule_steps
         return d
 
     def config_hash(self) -> str:

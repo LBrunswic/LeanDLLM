@@ -2,7 +2,7 @@
 
 What will bite, in the order it will.
 
-## 1. The truncated schedule — GAP-RUNS-013, and it has already bitten three times
+## 1. The truncated schedule — GAP-RUNS-019, and it has already bitten three times
 
 `total_steps = steps_per_epoch × epochs` (`scmd/train/run.py:415`); `--steps` sets only how many
 steps run (`run.py:1330`). Nothing joins them, so a 4,000-step arm of a 100-epoch config completes

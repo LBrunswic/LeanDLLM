@@ -180,6 +180,14 @@ a *sweep budget* while the config declares a 100-epoch schedule. The repair is a
 `not_a_measurement`, so nothing pre-registered is affected — but both rankings should be **retired as
 inputs to any decision**, and `A-provenance.tex`'s peak-LR row needs the qualification.
 
+**The mechanism was repaired the same day** (GAP-RUNS-019, `fix-implemented-at-S17`):
+`optim.schedule_total_steps` now reaches `LrSchedule`, `tools/sweep.py` sets it per arm, and a
+4,000-step arm ends at its floor (3e-05) instead of at 2.999611e-04. It arrived through an
+`_OPTIONAL` schema tier declared in `configs/micro.toml` and nowhere else, so no existing
+`config_hash` moved. **The three rankings are not repaired by it** — re-running them is P10, and
+`make s16-smoke` still carries the defect by design, because repairing *that* means moving
+`configs/pilot40m.toml`'s hash and the finished arms depend on it.
+
 Three consequences, none of them taken here:
 
 1. `A-provenance.tex`'s peak-LR row and `08-gaps.tex`'s F-5/F-7 need §5's qualification — routed to

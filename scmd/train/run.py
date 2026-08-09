@@ -116,6 +116,36 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "supervise": ("heartbeat_s", "intruder_poll_s", "trainer_cpus", "loader_cpus",
                   "loader_workers"),
 }
+#: Keys a config MAY declare and usually does not. They exist so a search tier can reach a knob the
+#: two run configs must not move, and the mechanism is the whole point:
+#:
+#:   `config_hash` is `sha256_obj` of the RESOLVED config, so a key ABSENT from a config leaves that
+#:   config's hash bit-identical. Declaring these in `configs/micro.toml` alone therefore reaches
+#:   five axes without touching `pilot40m`/`ar40m`/`main150m`/`base`/`smoke` — whose hashes are the
+#:   finished R4 arms' provenance, are recorded in `tests/fixtures/r4_prereg.json`, are in
+#:   `IMMUTABLE_PROVENANCE`, and would break `--resume` on those runs if they moved.
+#:
+#: The loosening is ONE-DIRECTIONAL. An unknown key is still refused, for the reason `_require_exact`
+#: gives; only a MISSING optional key is tolerated, and its default is today's shipped behaviour, so
+#: a config that declares none of them resolves exactly as before. Every default here is inert by
+#: construction and `tests/unit/test_train_optional_schema.py` is what says so.
+_OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
+    "optim": ("beta1", "beta2", "eps", "schedule_total_steps"),
+}
+
+#: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
+#: `beta1`/`beta2`/`eps` were literals in `scmd/train/loop.py:274-275`, absent from `_SCHEMA`, and so
+#: unreachable from TOML *and* from `--set` — which is why beta2 = 0.95, the row
+#: `A-provenance.tex` grades INCONSISTENT (it implies warmup ~40 under `ma2021warmup`'s own
+#: `2/(1-beta2)`, against a shipped 2,000), was not merely unswept but unsweepable.
+#: `schedule_total_steps = 0` means "use `spec.total_steps`", i.e. the full `epochs x steps_per_epoch`
+#: schedule. That is GAP-RUNS-019's repair: `--steps` caps how many steps RUN and must keep doing
+#: exactly that, because `make s16-smoke` passes `--steps 60280` and redefining the flag would
+#: silently redefine S16.
+_OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
+    "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
+}
+
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
 SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
@@ -227,7 +257,16 @@ def flops_per_example(cfg: Any, *, backward_multiple: float = 2.0) -> FlopCount:
 
 
 # ══ the resolved run ═════════════════════════════════════════════════════════════════════════════
-def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str]) -> None:
+def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str], *,
+                   required: Sequence[str] | None = None) -> None:
+    """Refuse an unknown key always; refuse a missing key unless it is optional.
+
+    `required` defaults to `allowed`, which is the original behaviour — exact equality. Passing a
+    narrower `required` admits `_OPTIONAL`'s keys without admitting typos: the `unknown` check still
+    reads `allowed`, so the only thing that changed is that a config may omit an optional key and
+    take its documented default.
+    """
+    req = allowed if required is None else required
     unknown = sorted(set(got) - set(allowed))
     if unknown:
         raise RunError(
@@ -235,7 +274,7 @@ def _require_exact(where: str, got: Mapping[str, Any], allowed: Sequence[str]) -
             f"{sorted(allowed)}). Refusing rather than ignoring: an override typo is caught by "
             "`apply_overrides`, but a key misspelled in the TOML itself has no override to catch "
             "and would silently do nothing for the whole run.")
-    missing = sorted(set(allowed) - set(got))
+    missing = sorted(set(req) - set(got))
     if missing:
         raise RunError(f"config table [{where}] is missing {missing}; `configs/base.toml` declares "
                        "every field and a tier file overrides — it does not subset.")
@@ -304,6 +343,22 @@ class RunSpec:
     trainer_cpus: str
     loader_cpus: str
     loader_workers: int
+    # ── `_OPTIONAL` — defaulted, so they sit after every required field ──────────────────────────
+    #: Each default is the literal the code already carried, so a config declaring none of them
+    #: resolves and hashes exactly as before. `beta1`/`beta2`/`eps` were hardcoded at
+    #: `scmd/train/loop.py:274-275` and absent from `_SCHEMA`, which is why `beta2 = 0.95` — the row
+    #: `A-provenance.tex` grades INCONSISTENT with `warmup_steps` by 50x — was unsweepable.
+    beta1: float = 0.9
+    beta2: float = 0.95
+    eps: float = 1e-8
+    #: GAP-RUNS-019's repair. 0 means "anneal over `total_steps`", the full `epochs x
+    #: steps_per_epoch` schedule — today's behaviour, and why every existing config is inert. A
+    #: positive value is what a SWEEP sets, so an arm capped at N optimizer steps also ANNEALS over
+    #: N and is scored at its own floor instead of at 99.98% of its peak. Deliberately NOT wired to
+    #: `--steps`: that flag caps how many steps RUN, `make s16-smoke` passes `--steps 60280`, and
+    #: joining the two would silently redefine S16.
+    schedule_total_steps: int = 0
+
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     # ── parsing ──────────────────────────────────────────────────────────────────────────────────
@@ -316,7 +371,7 @@ class RunSpec:
         for table, keys in _SCHEMA.items():
             if table not in cfg:
                 raise RunError(f"config has no [{table}] table; `configs/base.toml` declares it")
-            _require_exact(table, cfg[table], keys)
+            _require_exact(table, cfg[table], (*keys, *_OPTIONAL.get(table, ())), required=keys)
         r, dat, opt = cfg["run"], cfg["data"], cfg["optim"]
         spec = RunSpec(
             seed=int(cfg["seed"]), arm=str(r["arm"]), tier=str(r["tier"]),
@@ -329,6 +384,11 @@ class RunSpec:
             peak_lr=float(opt["peak_lr"]), floor_lr=float(opt["floor_lr"]),
             warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
             weight_decay=float(opt["weight_decay"]), ema_decay=float(opt["ema_decay"]),
+            beta1=float(opt.get("beta1", _OPTIONAL_DEFAULTS["beta1"])),
+            beta2=float(opt.get("beta2", _OPTIONAL_DEFAULTS["beta2"])),
+            eps=float(opt.get("eps", _OPTIONAL_DEFAULTS["eps"])),
+            schedule_total_steps=int(
+                opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
             p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -430,6 +490,22 @@ class RunSpec:
         return self.steps_per_epoch * self.epochs
 
     @property
+    def schedule_steps(self) -> int:
+        """What the LR cosine anneals over — `schedule_total_steps` when set, else `total_steps`.
+
+        GAP-RUNS-019 IN ONE PROPERTY. `--steps` caps how many optimizer steps RUN and never touched
+        this, so a 4,000-step sweep arm of a 100-epoch config annealed over 263,800 and finished at
+        >= 99.98% of its peak LR: both committed sweep batches, and S16's 3e-4-vs-6e-4 smoke, ranked
+        an early transient rather than a completed schedule. `doc/training-retrospective.md` section
+        5 is the reading.
+
+        Kept SEPARATE from `--steps` on purpose. That flag's meaning is load-bearing elsewhere —
+        `make s16-smoke` passes `--steps 60280`, and `--resume` runs a slice of a longer schedule,
+        where annealing over the slice would be wrong. A sweep opts in; nothing else changes.
+        """
+        return self.schedule_total_steps or self.total_steps
+
+    @property
     def ckpt_interval(self) -> int:
         """`ckpt.every_steps`, with 0 meaning "once per epoch" resolved against the REALISED count.
 
@@ -461,6 +537,8 @@ class RunSpec:
             accum_steps=self.accum_steps, epochs=self.epochs, seed=self.seed,
             peak_lr=self.peak_lr, floor_lr=self.floor_lr, warmup_steps=self.warmup_steps,
             clip_norm=self.clip_norm, weight_decay=self.weight_decay, ema_decay=self.ema_decay,
+            betas=(self.beta1, self.beta2), eps=self.eps,
+            schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
             tier=self.tier)
 

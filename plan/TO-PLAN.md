@@ -238,7 +238,7 @@ the contamination `notes/sustained.md` §2 records. **None of the three is a gat
 > *pilot* geometry on node1 — the figure this item actually needs — is still unmeasured, and it is a
 > ~3-minute run.
 >
-> **A prerequisite this item did not know it had**: GAP-RUNS-013. Both committed sweep batches ranked
+> **A prerequisite this item did not know it had**: GAP-RUNS-019. Both committed sweep batches ranked
 > an early transient, because `--steps` caps how many steps run and not what the cosine is scheduled
 > over. Any benchmark that caps steps inherits it.
 
@@ -574,7 +574,7 @@ useful epochs); *"did we train long enough"* **closed for both arms in opposite 
 +0.71% past its own best, AR **+108.49%** past its epoch-8 best; and 14 of `A-provenance`'s 42
 hyperparameter rows are contradicted, inconsistent or untested.
 
-**The new finding is GAP-RUNS-013 and it retires two rankings and qualifies a third.**
+**The new finding is GAP-RUNS-019 and it retires two rankings and qualifies a third.**
 `total_steps = steps_per_epoch × epochs` is a config property (`run.py:415`) that `--steps` never
 touches (`run.py:1330`), so both committed sweep batches and S16's 3e-4-vs-6e-4 smoke ended at
 **≥ 99.98% of peak LR** — every LR and warmup comparison this project owns measured an early
