@@ -73,7 +73,12 @@ open Lean Meta in
           ("name", Json.str (toString userName)),
           ("raw_name", Json.str (toString nm)),
           ("type", Json.str (toString ty)),
-          ("is_thm", Json.bool ci.isThm),
+          -- CORE LEAN ONLY, and this line is why. `ci.isThm` is a MATHLIB helper
+          -- (`Mathlib/Lean/Expr/Basic.lean`, definitionally this same match) — present in every
+          -- mathlib file's environment and in NONE of batteries', so the dump failed in all 175
+          -- batteries files at once while every mathlib file passed. A dump that runs in the
+          -- extracted file's own environment may assume nothing beyond core.
+          ("is_thm", Json.bool (match ci with | .thmInfo _ => true | _ => false)),
           ("is_private", Json.bool (isPrivateName nm)),
           ("has_value", Json.bool ci.value?.isSome),
           ("decl_start_line", Json.num dr.range.pos.line),
