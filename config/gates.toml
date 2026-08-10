@@ -252,6 +252,27 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | `[S16]`'s passed anyway   |
 # |   |       |                        |                     |          | while `[S18]`'s would     |
 # |   |       |                        |                     |          | have gone RED (WR-73)     |
+# | 15| S19   | source_sorry_frac_max  | 0.20 -> report-only,| 78 -> 78  | ALL PROOFS ARE ADMITTED   |
+# |   |       |                        | source_usable_proof |  (both   | (maintainer, 2026-08-10). |
+# |   |       |                        | _decls_min = 100    |  rules,  | Acquisition cost is fixed |
+# |   |       |                        | replaces it         |  same 78)| per repo and yield is the |
+# |   |       |                        |                     |          | COUNT of real proofs, so  |
+# |   |       |                        |                     |          | the ratio was a proxy for |
+# |   |       |                        |                     |          | a bar already present.    |
+# |   |       |                        |                     |          | LANDED INERT: max sorry   |
+# |   |       |                        |                     |          | frac among admitted is    |
+# |   |       |                        |                     |          | 0.1150, so the ratio bar  |
+# |   |       |                        |                     |          | never bound anything and  |
+# |   |       |                        |                     |          | the amendment provably    |
+# |   |       |                        |                     |          | moves no decision here.   |
+# |   |       |                        |                     |          | It binds on the NEXT      |
+# |   |       |                        |                     |          | cohort                    |
+#
+# ROW 15 IS THE FIRST MOVE IN THIS TABLE MADE BEFORE ITS STAGE HAD EMITTED A REPORT, and it is
+# recorded that way deliberately: `[S19]`'s measurements had no producer in code when it was written,
+# so the 78/78 above is arithmetic over the committed audit JSON rather than a re-derivation of a
+# published figure. `tools/corpus/source_admit.py` is the producer, and the S19 report is what turns
+# this row's "measured" column into evidence.
 #
 # ROW 14 WAS ADDED 2026-08-07, three days after WR-68 closed this table's omission by adding rows
 # 11-13 — which is the finding restating itself at the shortest possible interval and the reason the
@@ -2538,7 +2559,9 @@ required_tiers = ["unit", "cpu"]
 required_measurements = ["sources.cohort_size", "sources.as_committed_count",
                          "sources.audited_count", "sources.admitted_count",
                          "sources.rejected_count", "sources.admitted_sorry_frac_max",
-                         "sources.excluded_generated_bytes", "sources.oversize_file_count"]
+                         "sources.excluded_generated_bytes", "sources.oversize_file_count",
+                         "sources.admitted_usable_proof_decls", "sources.control_repos_audited",
+                         "sources.control_sorry_frac_spread", "sources.control_repos_admitted"]
 do_not_proceed_if = """
 The cohort is not re-derivable from a committed index revision — `cohort_re_derives` false, because
 `tools/corpus/reservoir_cohort.py` emitted a different list at the same index HEAD. An acquisition
@@ -2549,9 +2572,23 @@ Or the audit admits a repo it did not measure (`audited_ge_admitted` false).
 Or the rubric rejects nothing (`rejected_count_min`). This one is a gate on the INSTRUMENT, not on
 the ecosystem: teorth/analysis is 2.07 MB of deliberately incomplete textbook exercises and
 google-deepmind/formal-conjectures is statements with no proofs at all. A rubric that admits those
-is not measuring `source_sorry_frac_max`, it is reporting a field it failed to populate — the same
-failure shape as a defensive getattr guard that SKIPS being indistinguishable from one that
+is not measuring `source_usable_proof_decls_min`, it is reporting a field it failed to populate —
+the same failure shape as a defensive getattr guard that SKIPS being indistinguishable from one that
 succeeded (the S16 pre-flight lesson, EvalHarness._draw).
+
+AND THE CONTROL MUST ACTUALLY BE RUN, which is a separate clause because the first sweep did not run
+one: NONE of the four repos named above builds as-committed at our pin, so none was in the audited
+196, and `rejected_count = 118` was 118 tooling and micro-repos rather than the skeletons this
+paragraph is about. A control that was never drawn is the S16 lesson at one remove — the guard did
+not fire because it was never reached, and nothing in the output distinguishes that from passing.
+`control_repos_audited_min` is how many were put through the same `audit_tree`.
+
+THE PARAGRAPH ABOVE IS KEPT AND ITS FACTUAL CLAIMS ARE WITHDRAWN. Drawn on 2026-08-10, all four are
+corpora: con-nf has zero sorries in 2,844 theorems and equational_theories two in 8,617, and
+formal-conjectures — "statements with no proofs at all" — has 1,386 proved. They are outside cohort A
+by PIN, not content. So the verdict this clause reads is `control_sorry_frac_spread_min`, which asks
+whether the instrument discriminates at all, and the admitted count is reported rather than gated.
+The full table and the reasoning are in `[S19.thresholds]` beside those rows.
 """
 
 [S19.thresholds]
@@ -2570,6 +2607,54 @@ toolchain_prefix = "leanprover/lean4:v4.31"
 cohort_re_derives = true
 audited_ge_admitted = true
 rejected_count_min = 1
+# The control, added 2026-08-10 with pre-registration change 15, and REWRITTEN THE SAME DAY AFTER ITS
+# FIRST DRAW REFUTED THE CLAIM IT WAS BUILT ON. Both versions are recorded because the correction is
+# the finding.
+#
+# AS FIRST WRITTEN it asserted `control_repos_admitted_max = 0`: `rejected_count_min` was satisfied by
+# 118 rejections and not one of them was a repo the stop clause names — all four are outside the
+# cohort because none builds as-committed at v4.31.x — so the instrument test the clause demanded had
+# never been run, and the clause read as satisfied on 118 tooling repos. That much still stands and is
+# why these rows exist.
+#
+# WHAT THE FIRST DRAW SAID [m] 2026-08-10, same `audit_tree`, each at its own HEAD:
+#
+#   | repo                              | rev       | theorems | sorry | PROVED |
+#   |-----------------------------------|-----------|---------:|------:|-------:|
+#   | teorth/equational_theories        | 7e276a2d0 |    8,617 |     2 |  8,615 |
+#   | leanprover-community/con-nf       | 55b939a3a |    2,844 |     0 |  2,844 |
+#   | google-deepmind/formal-conjectures| e7964ca5f |    4,085 | 2,699 |  1,386 |
+#   | teorth/analysis                   | ffa7001c3 |    2,537 | 1,220 |  1,317 |
+#
+# ALL FOUR ARE CORPORA AND THE STOP CLAUSE'S DESCRIPTION OF THEM IS FALSE. `con-nf` has ZERO sorries
+# in 2,844 theorems and `equational_theories` two in 8,617 — complete formalizations, excluded from
+# cohort A by their PIN (v4.21.0-rc3 and v4.29.1) and not by their content, which makes them cohort-B
+# acquisition candidates rather than controls. `formal-conjectures` was called "statements with no
+# proofs at all" and carries 1,386 proved theorems. `teorth/analysis` is a textbook whose 1,317
+# proved theorems are, under the 2026-08-10 scope decision, admissible content: exercises are
+# admitted, and a repo is judged on the proofs it has.
+#
+# So the rubric admitting all four is the rubric WORKING, and gating at 0 would have reported RED for
+# a property that is not defective. A false RED costs exactly what a false green costs. This is
+# `[S8b]`'s `k_freq_maxdev` shape — a bound that was never satisfiable, recorded as mis-specified
+# rather than quietly re-fitted — with the difference that this one was caught on its first draw and
+# before commit, so no published figure rests on it.
+#
+# WHAT THE ROW ASSERTS NOW is the property the clause was actually worried about: not that these
+# repos are rejected, but that the instrument DISCRIMINATES rather than reporting a field it failed
+# to populate. Four repos whose measured sorry fractions span 0.000 to 0.661 cannot be produced by a
+# pass that is silently returning zeros, and `equational_theories` independently confirms the
+# `linguist-generated` path by recovering the documented 7.29 MB (2.65 MB counted against 9.94 MB
+# raw). The true zero-content control is tooling and it is IN the cohort and rejected: LSpec audits
+# at 0 usable declarations, aesop at 5.
+control_repos = ["teorth/analysis", "google-deepmind/formal-conjectures",
+                 "teorth/equational_theories", "leanprover-community/con-nf"]
+control_repos_audited_min = 4
+# The discrimination bar. Spread, not level: a degenerate audit returns one value for everything.
+control_sorry_frac_spread_min = 0.50
+# Report-only, and it reads 4. Kept visible rather than deleted, because the number is the evidence
+# that the clause's premise was wrong and the next reader should not re-derive that from scratch.
+control_repos_admitted_report_only = true
 # `requiredUpdate = true` means the build succeeded only AFTER `lake update` moved the package's
 # dependencies — the named revision is NOT self-consistent with its own `lake-manifest.json`, so
 # checking it out reproduces the manifest rather than the build. Gated at 1.0 over ADMITTED sources:
@@ -2598,7 +2683,26 @@ admitted_as_committed_frac = 1.0
 # to produce, not read. Recorded as a cost bar so that moving it is a cost argument and not a
 # quiet re-fit. Counted over DECLARATIONS, never files: a naive file-level grep scores 27 of
 # mathlib's own 8,169 files, essentially all docstrings and tactic documentation.
-source_sorry_frac_max = 0.20
+#
+# REPORT-ONLY SINCE 2026-08-10 (pre-registration change 15), superseded by
+# `source_usable_proof_decls_min` below. Two reasons, and the maintainer's scope decision is the
+# first: ALL PROOFS ARE ADMITTED — program certification, mathematics, logic, exercises — so a repo
+# is to be judged on the proofs it contains and not on the exercises beside them. The second is that
+# the fraction was always a proxy for the count. Acquisition cost is fixed per repo and yield is
+# `proof_decls - sorry_proof_decls`, so gating the ratio double-counts a quantity the count bar
+# already carries, and it rejects a large repo for a property that costs nothing.
+#
+# THE AMENDMENT MOVES NO ADMISSION DECISION ON THIS COHORT AND THAT IS WHY IT LANDS HERE RATHER THAN
+# AFTER THE NEXT SWEEP: over the 196 audited, `(sorry_frac <= 0.20 AND proof_decls >= 100)` and
+# `(proof_decls - sorry_proof_decls >= 100)` admit the IDENTICAL 78 sources — the highest sorry
+# fraction among admitted is 0.1150 (`leanprover/verso-manual`) and the count bar was doing all the
+# work. So the principle is restated in a commit where the number provably cannot move, which is the
+# discipline the S9 compile port paid for: land it inert, prove nothing shifted, then let it bind.
+# It binds on the NEXT cohort, not this one.
+#
+# The row-level guarantee is untouched and is what makes this safe: `[S21].emitted_sorry_count_max`
+# is 0, so no `sorry`-bearing declaration becomes an example whatever its source's rate.
+source_sorry_frac_max = 0.20   # report-only since 2026-08-10; see `source_usable_proof_decls_min`
 # The other half of the same cost model, and the one that rejects TOOLING rather than skeletons.
 # Most of the 249-package cohort contains no mathematics at all: `aesop` is 137 files and FIVE
 # theorem-shaped declarations, and `Cli`, `LSpec` and `Parser` are a command-line parser, a test
@@ -2613,6 +2717,14 @@ source_sorry_frac_max = 0.20
 # than mathlib is. 100 splits them, and moving it in either direction is a cost argument that needs
 # a commit saying which of the two considerations changed.
 source_proof_decls_min = 100
+# THE ADMISSION BAR SINCE 2026-08-10 (pre-registration change 15). Same number, counted over what is
+# actually acquired: `proof_decls - sorry_proof_decls`, the declarations that carry a proof. It
+# subsumes `source_sorry_frac_max` — an exercise repo fails on yield rather than on ratio, which is
+# the same verdict reached without asking a question the cost model does not need answered. The four
+# repos `[S19]`'s stop clause names as negative controls are rejected by THIS bar too, and the
+# instrument test that says so is run against them at their own HEADs rather than assumed, because
+# none of the four builds as-committed at our pin and so none was ever in the audited 196.
+source_usable_proof_decls_min = 100
 
 # ── 3 · THE DATA-DUMP TRAP, BOUNDED BY THE CORPUS WE ALREADY HAVE ───────────────────────────────
 # Lean is a convenient serialisation format and several repos abuse it. `CBirkbeck/LeanBridge` alone

@@ -325,3 +325,245 @@ def test_the_file_split_holds_out_each_source_separately(tmp_path: Path):
     only_m = {k: v for k, v in decl_files.items() if "/Mathlib/" in v}
     assert ({decl_files[d] for d in file_split_multi(only_m, [m]).test}
             == {h for h in held if "/Mathlib/" in h})
+
+
+# ══ the admission rubric ═════════════════════════════════════════════════════════════════════════
+# `source_admit.py` is the producer `[S19]`'s eight `required_measurements` did not have. Its whole
+# job is arithmetic over two committed JSONs, which is what makes `cohort_re_derives` checkable —
+# so these tests pin the arithmetic, not the ecosystem.
+import source_admit as sad  # noqa: E402
+
+_GATES = Path(__file__).resolve().parents[2] / "config" / "gates.toml"
+
+
+def _s19_thresholds() -> dict:
+    import tomllib
+    return tomllib.loads(_GATES.read_text(encoding="utf-8"))["S19"]["thresholds"]
+
+
+def _audit_row(**kw) -> dict:
+    base = dict(full_name="x/y", revision="d" * 40, ok=True, proof_decls=0, sorry_proof_decls=0,
+                sorry_frac=0.0, counted_bytes=0, counted_files=0, staging_bytes=0,
+                generated_bytes=0, oversize_files=[], oversize_bytes=0)
+    return base | kw
+
+
+def test_admission_counts_proofs_not_the_ratio():
+    """Pre-registration change 15. A repo is judged on the proofs it HAS.
+
+    `teorth/analysis` is the case the old rule and the new one disagree about in principle: 2,537
+    theorems at a 0.481 `sorry` rate is 1,317 real proofs, which under "all proofs are admitted"
+    is content. The ratio bar rejected it for a property that costs nothing to carry.
+    """
+    g = _s19_thresholds()
+    analysis = _audit_row(proof_decls=2537, sorry_proof_decls=1220, sorry_frac=0.481)
+    assert sad.usable(analysis) == 1317
+    assert sad.admit(analysis, g)[0], "the yield rule admits a textbook's proved half"
+    assert analysis["sorry_frac"] > g["source_sorry_frac_max"], "…which the ratio bar refused"
+
+
+def test_a_repo_with_no_proofs_is_still_rejected():
+    """The bar that does the work, and the one the cohort's tooling actually fails.
+
+    `LSpec` audits at 0 usable declarations and `aesop` at 5 — a test framework and a tactic
+    library. `source_sorry_frac_max` cannot see either: a repo with no theorems has a `sorry` rate
+    of exactly zero and sails through.
+    """
+    g = _s19_thresholds()
+    lspec = _audit_row(proof_decls=0, sorry_proof_decls=0, sorry_frac=0.0)
+    ok, why = sad.admit(lspec, g)
+    assert not ok and "usable_proof_decls 0" in why
+
+
+def test_a_failed_audit_is_never_admitted():
+    """`ok = False` must not reach the acquisition list however good its other fields look.
+
+    A fetch timeout leaves every count at its default, and defaults are zero — so this would be
+    rejected by the yield bar anyway. It is asserted separately because the two reasons are
+    independent, and a future rubric that admits on some other field must not inherit a hole.
+    """
+    g = _s19_thresholds()
+    broken = _audit_row(ok=False, error="fetch timeout >600s", proof_decls=99999)
+    ok, why = sad.admit(broken, g)
+    assert not ok and "audit failed" in why
+
+
+def test_oversize_files_is_a_list_and_reading_it_as_a_count_is_silent():
+    """`SourceAudit.oversize_files` holds `"path (n B)"` strings. `sum()` over them raises, but any
+    truthiness test succeeds — so a repo with 420 oversize files would report `1`."""
+    assert sad.n_oversize(_audit_row(oversize_files=["a (1 B)", "b (2 B)"])) == 2
+    assert sad.n_oversize(_audit_row(oversize_files=[])) == 0
+    assert sad.n_oversize(_audit_row(oversize_files=7)) == 7, "an already-counted field passes through"
+
+
+def test_the_committed_admitted_list_re_derives_from_the_committed_audit():
+    """`cohort_re_derives`, one layer up: the acquisition list is a FUNCTION of the two JSONs.
+
+    An acquisition list that cannot be recomputed is a hand-picked list wearing a tool's name. This
+    recomputes it and compares membership, so a hand edit to the committed file is a red test.
+    """
+    root = Path(__file__).resolve().parents[2] / "config" / "sources"
+    audit = json.loads((root / "v4.31-audit.json").read_text())
+    admitted = json.loads((root / "v4.31-admitted.json").read_text())
+    g = _s19_thresholds()
+
+    want = {s["full_name"] for s in audit["sources"] if sad.admit(s, g)[0]}
+    assert {r["full_name"] for r in admitted["admitted"]} == want
+    assert len(want) + len(admitted["rejected"]) == audit["audited"]
+    # `audited_ge_admitted`: an admission with no measurement behind it is the stop clause's case.
+    assert audit["audited"] >= len(want)
+
+
+def test_the_admitted_list_is_ordered_so_stopping_early_never_re_selects():
+    """Descending usable declarations IS the acquisition rule, which is why no N is pinned.
+
+    A fixed top-N would be a second decision taken after seeing the list; an order is a decision
+    taken before it. Any prefix of this list is the best prefix of that length.
+    """
+    admitted = json.loads((Path(__file__).resolve().parents[2] / "config" / "sources"
+                           / "v4.31-admitted.json").read_text())["admitted"]
+    counts = [r["usable_proof_decls"] for r in admitted]
+    assert counts == sorted(counts, reverse=True)
+
+
+def test_the_named_controls_are_corpora_and_the_stop_clause_said_otherwise():
+    """The first draw of `[S19]`'s control, pinned so the correction cannot be quietly undone.
+
+    The clause called these skeletons — "deliberately incomplete", "statements with no proofs at
+    all". Measured through the same `audit_tree`: con-nf has ZERO sorries in 2,844 theorems and
+    equational_theories two in 8,617. They are outside cohort A by PIN (v4.21.0-rc3, v4.29.1), not
+    by content, which makes them cohort-B acquisition candidates rather than controls. So the row
+    that gates is `control_sorry_frac_spread` — does the instrument discriminate — and the admitted
+    count is reported.
+    """
+    p = Path(__file__).resolve().parents[2] / "config" / "sources" / "negative-controls.json"
+    if not p.exists():
+        pytest.skip("negative-controls.json is emitted by `source_audit.py --repos` (network)")
+    g = _s19_thresholds()
+    by = {s["full_name"]: s for s in json.loads(p.read_text())["sources"]}
+
+    assert len(by) >= g["control_repos_audited_min"]
+    assert by["leanprover-community/con-nf"]["sorry_proof_decls"] == 0
+    assert sad.usable(by["teorth/equational_theories"]) > 8_000
+    assert sad.usable(by["google-deepmind/formal-conjectures"]) > 1_000, "'no proofs at all' is false"
+    assert all(sad.admit(s, g)[0] for s in by.values()), "all four are corpora under the yield rule"
+
+    fracs = [s["sorry_frac"] for s in by.values()]
+    assert max(fracs) - min(fracs) >= g["control_sorry_frac_spread_min"], (
+        "a pass that populated no field returns one value for every repo; the SPREAD is what "
+        "distinguishes measuring from reporting")
+
+
+# ══ the wiring: every seam is inert for ONE source and correct for two ═══════════════════════════
+from scmd.common.paths import read_lake_manifest  # noqa: E402
+from scmd.lean.extract import module_name_of  # noqa: E402
+from scmd.data.nearmiss import module_path  # noqa: E402
+
+
+def _pkg(root: Path, name: str, subdir: str, rev: str = "d" * 40) -> CorpusSource:
+    return CorpusSource(name=name, library_root=root, package_root=root / ".lake/packages" / name,
+                        subdir=subdir, rev=rev, toolchain="leanprover/lean4:v4.31.0")
+
+
+def test_a_package_absent_from_the_anchor_list_gets_a_bare_filename(tmp_path: Path):
+    """THE DEFECT the source list replaces, pinned as a positive control.
+
+    `module_name_of`'s anchor tuple is a closed six-name list — `Mathlib, Batteries, Std, Aesop, Qq,
+    Plausible` — and the pinned workspace resolves TEN packages. A path it cannot anchor falls
+    through to `p.stem`: a bare filename that is a plausible-looking module name resolving to
+    nothing. Silent, and downstream it is a module whose deps never join.
+    """
+    slt = tmp_path / ".lake/packages/SLT/SLT/Dudley.lean"
+    assert module_name_of(slt) == "Dudley", "the legacy walk still returns the bare stem"
+    assert module_name_of(slt, sources=[_pkg(tmp_path, "SLT", "SLT")]) == "SLT.Dudley"
+
+
+def test_module_names_are_unchanged_for_mathlib_with_and_without_sources(tmp_path: Path):
+    """The inert half. Every record in `extract_v2/records.jsonl` was written through the anchor
+    walk, so a mathlib path must resolve identically by either route or the resume set misses."""
+    m = _pkg(tmp_path, "mathlib", "Mathlib")
+    p = m.package_root / "Mathlib" / "Logic" / "Lemmas.lean"
+    assert module_name_of(p) == "Mathlib.Logic.Lemmas"
+    assert module_name_of(p, sources=[m]) == "Mathlib.Logic.Lemmas"
+
+
+def test_the_longest_package_root_wins(tmp_path: Path):
+    """A package vendored underneath another must not be claimed by the outer one — the same
+    longest-match rule `owning_source` uses, and for the same reason."""
+    outer = _pkg(tmp_path, "mathlib", "Mathlib")
+    inner = CorpusSource(name="inner", library_root=tmp_path,
+                         package_root=outer.package_root / "vendor" / "inner",
+                         subdir="Inner", rev="e" * 40, toolchain="leanprover/lean4:v4.31.0")
+    f = inner.package_root / "Inner" / "A.lean"
+    assert module_name_of(f, sources=[outer, inner]) == "Inner.A"
+    assert module_name_of(f, sources=[inner, outer]) == "Inner.A", "order must not decide it"
+
+
+def test_module_path_is_the_inverse_and_picks_the_package_by_prefix(tmp_path: Path):
+    """`module_path` joined the WHOLE module name onto `mathlib_root`, so `SLT.Dudley` resolved to
+    `<mathlib_root>/SLT/Dudley.lean` — a path under the wrong package that does not exist, and the
+    caller reads a missing file. The prefix that picks the package is the same one `NameUniverse`
+    uses for premise-vs-ambient, so the two cannot disagree."""
+    m, slt = _pkg(tmp_path, "mathlib", "Mathlib"), _pkg(tmp_path, "SLT", "SLT")
+    assert module_path("SLT.Dudley", m.package_root) == m.package_root / "SLT/Dudley.lean"
+    assert module_path("SLT.Dudley", m.package_root, sources=[m, slt]) == \
+        slt.package_root / "SLT/Dudley.lean"
+    # round trip
+    p = module_path("Mathlib.Logic.Lemmas", m.package_root, sources=[m, slt])
+    assert module_name_of(p, sources=[m, slt]) == "Mathlib.Logic.Lemmas"
+
+
+def test_the_lake_manifest_names_packages_the_anchor_tuple_never_did(tmp_path: Path):
+    """The workspace already knows what it contains and nothing in `scmd/` had ever asked it."""
+    (tmp_path / "lake-manifest.json").write_text(json.dumps({"version": "1.2.0", "packages": [
+        {"name": "mathlib", "rev": "f" * 40}, {"name": "SLT", "rev": "2" * 40},
+        {"name": "proofwidgets", "rev": "3" * 40}]}))
+    got = read_lake_manifest(tmp_path)
+    assert got == {"mathlib": "f" * 40, "SLT": "2" * 40, "proofwidgets": "3" * 40}
+    assert read_lake_manifest(tmp_path / "nope") == {}, "a Lean-disabled host has no workspace"
+
+
+def test_a_record_carries_its_library_only_when_there_is_one(tmp_path: Path):
+    """corpus_v2's `records.jsonl` must stay byte-identical, so the keys are OMITTED when empty."""
+    from scmd.lean.corpus import file_record
+    from scmd.lean.extract import FileExtract
+
+    ex = FileExtract(path=tmp_path / "A.lean", module="Mathlib.A")
+    plain = file_record(ex, source="theorem t : True := trivial\n", rel_path="Mathlib/A.lean",
+                        elapsed_s=0.1, keep_decls=False)
+    assert "library" not in plain and "pin" not in plain
+
+    tagged = file_record(ex, source="theorem t : True := trivial\n", rel_path="Batteries/A.lean",
+                         elapsed_s=0.1, keep_decls=False, library="batteries", pin="9647daaa8c")
+    assert tagged["library"] == "batteries" and tagged["pin"] == "9647daaa8c"
+
+
+def test_verify_pins_checks_the_workspace_pin_not_the_project_pin(tmp_path: Path):
+    """A corpus_v3 source at another toolchain would have failed at session start for correctly
+    being what it says it is — the pin is a property of the WORKSPACE, not of the project."""
+    from scmd.lean.repl import LeanPaths, verify_pins
+    from scmd.common.schemas import PINNED_LEAN_TOOLCHAIN
+
+    (tmp_path / "lean-toolchain").write_text("leanprover/lean4:v4.29.1\n")
+    default = LeanPaths(library=tmp_path, repl_dir=tmp_path / "repl")
+    assert any("expected" in p and PINNED_LEAN_TOOLCHAIN in p for p in verify_pins(default))
+
+    own = LeanPaths(library=tmp_path, repl_dir=tmp_path / "repl",
+                    expect_toolchain="leanprover/lean4:v4.29.1")
+    assert not any("lean-toolchain" in p for p in verify_pins(own))
+
+
+def test_the_env_names_table_is_per_source_and_mathlibs_path_does_not_move(tmp_path: Path):
+    """`A` is per-source and CANNOT be merged: at a different toolchain it is a different set, with
+    names moving between `Init.*` (ambient, free) and `Mathlib.*` (premise, must occupy a slot). A
+    row scored against a foreign `A` can be unprovable from its own BASE while `sufficiency_frac`
+    still reads 1.0. mathlib keeps the historic filename so corpus_v2's table does not re-dump."""
+    import argparse
+
+    from scmd.lean.cli import _env_names_path
+
+    cfg = type("C", (), {"data_root": tmp_path})()
+    args = argparse.Namespace(names="")
+    assert _env_names_path(args, cfg).name == "env_names_v1.tsv"
+    assert _env_names_path(args, cfg, "mathlib").name == "env_names_v1.tsv"
+    assert _env_names_path(args, cfg, "batteries").name == "env_names_v1.batteries.tsv"

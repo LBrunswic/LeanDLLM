@@ -44,7 +44,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -334,17 +334,26 @@ def corpus_files_by_source(sources: Sequence[CorpusSource]) -> list[tuple[Corpus
 
 # ══ one file ═════════════════════════════════════════════════════════════════════════════════════
 def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float,
-                keep_decls: bool = True) -> dict[str, Any]:
+                keep_decls: bool = True, library: str = "", pin: str = "") -> dict[str, Any]:
     """One JSONL line: the counts S2 measures, plus the declarations S3/S4/S6 consume.
 
     Spans are stored as OFFSETS, not as text. `TacticSpan.src_slice` and `.tactic_src` together are
     roughly twice the proof source, and every byte of them is recoverable from the file — whose
     sha256 is recorded here, so a consumer that re-slices is provably reading the same bytes. The
     corpus artifact is ~180k proofs; carrying redundant text would triple it for nothing.
+
+    `library` and `pin` are the row's provenance and are OMITTED WHEN EMPTY, which is what keeps
+    corpus_v2's `records.jsonl` byte-identical: a single-source run passes neither and the line is
+    exactly what it has always been. From corpus_v3 on, a row states which library it came from and
+    at which revision, so a shard can be partitioned by source without re-deriving it from paths
+    that may since have moved — and so the per-source ambient theory a row was scored against is
+    recoverable from the row rather than from a config.
     """
     rec: dict[str, Any] = {
         "module": ex.module,
         "file": rel_path,
+        **({"library": library} if library else {}),
+        **({"pin": pin} if pin else {}),
         "source_bytes": len(source.encode("utf-8")),
         "source_sha256": ids.sha256_str(source),
         "ok": ex.ok,
@@ -395,7 +404,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                 file_timeout_s: int | None = None,
                 dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
                 keep_decls: bool = True,
-                gate: HeavyGate | None = None) -> tuple[ReplResult, dict[str, Any] | None]:
+                gate: HeavyGate | None = None,
+                src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
     """Elaborate one file and reduce its reply to a record. Runs INSIDE a pool worker.
 
     Returns `(reply, record)`. The reply is handed back so `ReplPool` can classify a timeout or a
@@ -409,9 +419,15 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     """
     t0 = time.perf_counter()
     source = path.read_text(encoding="utf-8")
-    module = module_name_of(path, mathlib_root)
+    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
+    # things at once and they must agree: the module NAME (relative to that package's root, not to
+    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
+    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
+    srcs = (src,) if src is not None else ()
+    root = Path(src.package_root) if src is not None else Path(mathlib_root)
+    module = module_name_of(path, mathlib_root, sources=srcs)
     try:
-        rel = str(path.resolve().relative_to(Path(mathlib_root).resolve()))
+        rel = str(path.resolve().relative_to(root.resolve()))
     except ValueError:
         rel = str(path)
     n_bytes = len(source.encode("utf-8"))
@@ -433,7 +449,9 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
         ex = FileExtract(path=path, module=module)
         ex.problems.append("reply carried no env id; no commands in this file")
         return reply, file_record(ex, source=source, rel_path=rel,
-                                  elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls)
+                                  elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                                  library=(src.name if src else ""),
+                                  pin=(src.rev if src else ""))
 
     mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
@@ -448,7 +466,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
         ex.problems.append(f"lean error at {m.get('pos')}: {str(m.get('data'))[:200]}")
     ex.ok = not reply.errors and not dump_problems
     return reply, file_record(ex, source=source, rel_path=rel,
-                              elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls)
+                              elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                              library=(src.name if src else ""), pin=(src.rev if src else ""))
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
@@ -549,6 +568,19 @@ class _RecordWriter:
         self._fh.close()
 
 
+def _owner_of(p: Path, owner: Mapping[Path, Any], sources: Sequence[Any]) -> tuple[Any, ...]:
+    """The one source that owns `p`, as a 1-tuple for `module_name_of`, or `()`.
+
+    `owner` is populated only when this pass enumerated by source. When the caller supplied an
+    explicit `files` list there is no map, so fall back to every source and let `module_name_of`
+    pick by longest matching package root — which is the same answer, just computed per call.
+    """
+    s = owner.get(p)
+    if s is not None:
+        return (s,)
+    return tuple(sources)
+
+
 def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    files: Sequence[Path] | None = None,
                    workers: int = 8,
@@ -560,22 +592,38 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    recycle_after_files: int = DEFAULT_RECYCLE_AFTER_FILES,
                    pool_factory: Callable[[PoolConfig], Any] | None = None,
                    progress_every: int = 50,
+                   sources: Sequence[Any] = (),
                    on_progress: Callable[[str], None] | None = None) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
     mock pool in the `unit` tier. Everything that needs real Lean is inside `extract_one`.
+
+    `sources` enumerates per source and attributes each file to the one that owns it. THE RESUME KEY
+    STAYS THE MODULE NAME and does not need widening to `(source, module)`: Lean module names are
+    globally unique across a workspace by construction — two packages cannot both provide
+    `Foo.Bar` — so the only way they collided before was `module_name_of` returning a BARE FILENAME
+    for a package it had no anchor for, which is the defect this replaces rather than works around.
     """
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     records_path = out / "records.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
 
-    all_files = list(files) if files is not None else corpus_files(mathlib_root)
+    owner: dict[Path, Any] = {}
+    if files is not None:
+        all_files = list(files)
+    elif sources:
+        pairs = corpus_files_by_source(sources)
+        all_files = [p for _, p in pairs]
+        owner = {p: s for s, p in pairs}
+    else:
+        all_files = corpus_files(mathlib_root)
     stats = RunStats(n_requested=len(all_files))
 
     done = modules_already_done(records_path) if resume else set()
-    todo = [p for p in all_files if module_name_of(p, mathlib_root) not in done]
+    todo = [p for p in all_files
+            if module_name_of(p, mathlib_root, sources=_owner_of(p, owner, sources)) not in done]
     stats.n_skipped_resume = len(all_files) - len(todo)
     if limit:
         todo = todo[:limit]
@@ -605,9 +653,11 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
         budget = file_timeout_for(size)
         heavy = gate.is_heavy(size)
 
+        src = owner.get(p)
+
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             out = extract_one(session, p, mathlib_root, file_timeout_s=timeout_s,
-                              keep_decls=keep_decls, gate=gate)
+                              keep_decls=keep_decls, gate=gate, src=src)
             if heavy:
                 # RETIRE the session after a heavy file. It now holds a 2-3 GB environment it will
                 # never use again, and the pool's Pss check only runs when the worker takes its NEXT
@@ -619,7 +669,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                 # in the first full run, all reported as "worker N unavailable".
                 session.retire()
             return out
-        return Job(key=module_name_of(p, mathlib_root), work=work, timeout_s=budget)
+        return Job(key=module_name_of(p, mathlib_root, sources=(src,) if src else ()),
+                   work=work, timeout_s=budget)
 
     jobs = [make_job(p) for p in todo]
     n_heavy = sum(1 for p in todo if gate.is_heavy(p.stat().st_size))
@@ -898,7 +949,8 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
              file_timeout_s: int | None = None,
              dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
              population: str = DEFAULT_TARGET_POPULATION,
-             gate: HeavyGate | None = None) -> tuple[ReplResult, dict[str, Any] | None]:
+             gate: HeavyGate | None = None,
+             src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
     """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
 
     Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
@@ -916,9 +968,15 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
 
     t0 = time.perf_counter()
     source = path.read_text(encoding="utf-8")
-    module = module_name_of(path, mathlib_root)
+    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
+    # things at once and they must agree: the module NAME (relative to that package's root, not to
+    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
+    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
+    srcs = (src,) if src is not None else ()
+    root = Path(src.package_root) if src is not None else Path(mathlib_root)
+    module = module_name_of(path, mathlib_root, sources=srcs)
     try:
-        rel = str(path.resolve().relative_to(Path(mathlib_root).resolve()))
+        rel = str(path.resolve().relative_to(root.resolve()))
     except ValueError:
         rel = str(path)
     n_bytes = len(source.encode("utf-8"))
@@ -994,6 +1052,7 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
                         population: str = DEFAULT_TARGET_POPULATION,
                         pool_factory: Callable[[PoolConfig], Any] | None = None,
                         progress_every: int = 50,
+                        sources: Sequence[Any] = (),
                         on_progress: Callable[[str], None] | None = None) -> RunStats:
     """`extract_corpus`, but writing `deps.jsonl`. Same pool, gate, scheduling and resume rules.
 
@@ -1006,11 +1065,20 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     records_path = out / "deps.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
 
-    all_files = list(files) if files is not None else corpus_files(mathlib_root)
+    owner: dict[Path, Any] = {}
+    if files is not None:
+        all_files = list(files)
+    elif sources:
+        pairs = corpus_files_by_source(sources)
+        all_files = [p for _, p in pairs]
+        owner = {p: s for s, p in pairs}
+    else:
+        all_files = corpus_files(mathlib_root)
     stats = RunStats(n_requested=len(all_files))
 
     done = modules_already_done(records_path) if resume else set()
-    todo = [p for p in all_files if module_name_of(p, mathlib_root) not in done]
+    todo = [p for p in all_files
+            if module_name_of(p, mathlib_root, sources=_owner_of(p, owner, sources)) not in done]
     stats.n_skipped_resume = len(all_files) - len(todo)
     if limit:
         todo = todo[:limit]
@@ -1033,13 +1101,16 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
         budget = file_timeout_for(size)
         heavy = gate.is_heavy(size)
 
+        src = owner.get(p)
+
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             res = deps_one(session, p, mathlib_root, universe,
-                           file_timeout_s=timeout_s, population=population, gate=gate)
+                           file_timeout_s=timeout_s, population=population, gate=gate, src=src)
             if heavy:
                 session.retire()
             return res
-        return Job(key=module_name_of(p, mathlib_root), work=work, timeout_s=budget)
+        return Job(key=module_name_of(p, mathlib_root, sources=(src,) if src else ()),
+                   work=work, timeout_s=budget)
 
     jobs = [make_job(p) for p in todo]
     n_heavy = sum(1 for p in todo if gate.is_heavy(p.stat().st_size))

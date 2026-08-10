@@ -115,6 +115,13 @@ class LeanPaths:
     toolchain_bin: Path | None = None       # ~/.elan/bin — absent from node1's non-interactive PATH
     mathlib_root: Path | None = None
     mathlib_rev: str | None = None
+    #: What THIS workspace is expected to be pinned at. `None` means "the project pins in
+    #: `scmd.common.schemas`", which is every existing call site and is why this lands inert. A
+    #: corpus_v3 source at another toolchain sets them, and `verify_pins` compares against these
+    #: rather than against the global constants — otherwise a second workspace fails at session
+    #: start for being what it is supposed to be.
+    expect_toolchain: str | None = None
+    expect_rev: str | None = None
 
     @property
     def repl_bin(self) -> Path:
@@ -132,6 +139,24 @@ class LeanPaths:
         return cls(library=ln.library_root, repl_dir=ln.repl_dir,
                    toolchain_bin=ln.toolchain_bin, mathlib_root=ln.mathlib_root,
                    mathlib_rev=ln.mathlib_rev)
+
+    @classmethod
+    def from_source(cls, cfg: Any, source: Any) -> LeanPaths:
+        """The workspace for ONE `CorpusSource`, at that source's own pin.
+
+        The REPL binary is shared: it is built once per toolchain and `repl_dir` is host-level. What
+        is per-source is `library` — the lake workspace whose `lake env printenv LEAN_PATH` names the
+        oleans — and the pin the session asserts. `lean_path` is cached by `library`, so two sources
+        in two workspaces get two LEAN_PATHs and never each other's.
+
+        `[S21]` forbids running these concurrently across pins: two mathlib revisions are ~5.8 GB of
+        oleans EACH and share no page, which is the S15 OOM one module along.
+        """
+        base = cls.from_host(cfg)
+        return cls(library=source.library_root, repl_dir=base.repl_dir,
+                   toolchain_bin=base.toolchain_bin, mathlib_root=source.package_root,
+                   mathlib_rev=source.rev or None,
+                   expect_toolchain=source.toolchain or None, expect_rev=source.rev or None)
 
     def env(self) -> dict[str, str]:
         """A subprocess environment with elan on PATH.
@@ -291,13 +316,21 @@ def verify_pins(paths: LeanPaths) -> list[str]:
     Returns a list of problems, empty if all good. Called at pool start rather than trusted: the
     whole reason node1 reads a frozen copy is that the original is another project's live tree, and
     the check is what makes "frozen" verifiable rather than aspirational.
+
+    THE EXPECTED VALUES COME FROM THE PATHS WHEN THEY CARRY THEM, and from `scmd.common.schemas`
+    otherwise. Reading only the module constants made the check un-satisfiable for any corpus_v3
+    source at another toolchain: the pin is a property of the workspace, not of the project, and a
+    second workspace would have failed at session start for correctly being what it says it is. The
+    default is still the project pin, so every existing caller sees the identical check.
     """
+    want_tc = paths.expect_toolchain or PINNED_LEAN_TOOLCHAIN
+    want_rev = paths.expect_rev or PINNED_MATHLIB_REV
     problems: list[str] = []
     tc = paths.library / "lean-toolchain"
     if tc.is_file():
         got = tc.read_text(encoding="utf-8").strip()
-        if got != PINNED_LEAN_TOOLCHAIN:
-            problems.append(f"lean-toolchain is {got!r}, expected {PINNED_LEAN_TOOLCHAIN!r}")
+        if got != want_tc:
+            problems.append(f"lean-toolchain is {got!r}, expected {want_tc!r}")
     else:
         problems.append(f"no lean-toolchain at {tc}")
 
@@ -308,9 +341,9 @@ def verify_pins(paths: LeanPaths) -> list[str]:
             rev = out.stdout.strip() if out.returncode == 0 else ""
         except (OSError, subprocess.TimeoutExpired):
             rev = ""
-        if rev and rev != PINNED_MATHLIB_REV:
+        if rev and rev != want_rev:
             problems.append(
-                f"mathlib is at {rev}, expected {PINNED_MATHLIB_REV}. Every §3.2 [m] figure was "
+                f"package root is at {rev}, expected {want_rev}. Every §3.2 [m] figure was "
                 "measured against the pinned revision; a corpus built here would be attributable "
                 "to an unrecorded one."
             )

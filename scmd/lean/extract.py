@@ -315,11 +315,38 @@ def target_blocks(ex: FileExtract, population: str = DEFAULT_TARGET_POPULATION) 
     return select(ex)
 
 
-def module_name_of(path: Path, mathlib_root: Path | None = None) -> str:
-    """`.../Mathlib/Logic/Lemmas.lean` -> `Mathlib.Logic.Lemmas`."""
+#: Module-tree roots for the packages of the pinned workspace, tried when no source list is given.
+#: A CLOSED, HAND-WRITTEN ENUMERATION and that is the problem with it: the workspace also contains
+#: `SLT`, `Cli`, `ProofWidgets`, `ImportGraph` and `LeanSearchClient`, none of which is here, and a
+#: path it cannot anchor falls through to `p.stem` — a BARE FILENAME with no namespace, which is a
+#: plausible-looking module name that resolves to nothing. It is kept only because every record in
+#: `extract_v2/records.jsonl` was written through it, so changing what it returns for a mathlib path
+#: would move artifacts `[S20]` asserts cannot move. `sources` is the way out: see below.
+_LEGACY_ANCHORS: Final[tuple[str, ...]] = ("Mathlib", "Batteries", "Std", "Aesop", "Qq", "Plausible")
+
+
+def module_name_of(path: Path, mathlib_root: Path | None = None, *,
+                   sources: Sequence[Any] = ()) -> str:
+    """`.../Mathlib/Logic/Lemmas.lean` -> `Mathlib.Logic.Lemmas`.
+
+    WITH `sources`, THE ANSWER COMES FROM THE CONFIGURED PACKAGE ROOTS AND NOT FROM A NAME LIST.
+    A `CorpusSource` knows its `package_root` and its `subdir`, so the module name is just the path
+    relative to that root — which is correct for every package by construction, including the ones
+    whose directory differs in case from their lake package name (`batteries` ships `Batteries/`,
+    `proofwidgets` ships `ProofWidgets/`). Roots are tried longest-first so a package vendored
+    underneath another does not get claimed by the outer one.
+
+    WITHOUT `sources` the behaviour is byte-identical to what it has always been, which is why this
+    lands inert: every existing call site passes no sources and gets the legacy anchor walk.
+    """
     p = Path(path).resolve()
+    for s in sorted(sources, key=lambda s: len(str(s.package_root)), reverse=True):
+        try:
+            return ".".join(p.with_suffix("").relative_to(Path(s.package_root).resolve()).parts)
+        except ValueError:
+            continue
     parts = list(p.with_suffix("").parts)
-    for anchor in ("Mathlib", "Batteries", "Std", "Aesop", "Qq", "Plausible"):
+    for anchor in _LEGACY_ANCHORS:
         if anchor in parts:
             return ".".join(parts[parts.index(anchor):])
     if mathlib_root is not None:

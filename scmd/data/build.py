@@ -357,14 +357,30 @@ def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]
 
 
 def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geom: ShardGeometry,
-                   split: str, seed: int, build_config: Mapping[str, Any]) -> Manifest:
+                   split: str, seed: int, build_config: Mapping[str, Any],
+                   sources: Sequence[tuple[str, str]] | None = None) -> Manifest:
+    """The shard's identity. `sources` is the ordered `(name, revision)` list it was built from.
+
+    OMITTING IT, OR PASSING EXACTLY `[("mathlib", mathlib_rev)]`, HASHES WHAT THE SINGLE-LIBRARY
+    FORM HASHED — `scmd/common/ids.py` drops the key entirely in that case, so `6776fcb5c8fd4521`
+    and `9831f3a0501bc66a` do not move and every report keyed to them stays valid. A second source
+    makes the key appear and the id change, which is correct and unavoidable: a corpus drawn from a
+    different set of libraries is a different task, the same reasoning that puts `ambient_version`
+    in here.
+
+    The list also lands in `extra` so the shard states its own provenance rather than requiring the
+    reader to re-derive it from a config that may since have moved.
+    """
     from scmd.common.schemas import SHARD_SCHEMA
 
     cid = _corpus_id(mathlib_rev=mathlib_rev, repl_commit=repl_commit,
                      ambient_version=AMBIENT_VERSION, tokenizer_id_=tokenizer_id,
-                     build_config=dict(build_config))
+                     build_config=dict(build_config), sources=sources)
+    extra = dict(build_config)
+    if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
+        extra["sources"] = [[str(n), str(r)] for n, r in sources]
     return Manifest(schema=SHARD_SCHEMA, corpus_id=cid, tokenizer_id=tokenizer_id, geometry=geom,
-                    n_examples=0, split=split, seed=seed, extra=dict(build_config))
+                    n_examples=0, split=split, seed=seed, extra=extra)
 
 
 def corpus_input_shas(*, records: str | Path, deps: str | Path,

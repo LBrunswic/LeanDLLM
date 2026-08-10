@@ -41,12 +41,23 @@ files. What catches it is the staging measurement: 99.7% of its bytes are under 
 
 **Rule:** read `staging_bytes` and bytes-per-theorem beside the oversize count, never instead of it.
 
-## 5. `ForMathlib/` staging is universal, not occasional
+## 5. `ForMathlib/` staging is universal, not occasional — and it is DEDUPED, not dropped
 
 Carleson self-reports **9.6k of its 35.6k lines** are destined for upstreaming. A lemma proved
 downstream AND already upstreamed is two examples, one name, two proofs — near-duplicate
 contamination, and worse across the train/test boundary, because `novel_premises` holds out a
 theorem citing a premise no training theorem cites and a duplicate defeats exactly that.
+
+**The first design dropped `ForMathlib/`-shaped subtrees by path, and that is withdrawn
+(2026-08-10).** Path-dropping is a cheap proxy for a property `[S21].cross_library_dup_count_max = 0`
+already measures directly, and it fails hard on the live data: **`CBirkbeck/LeanBridge` has 3,642
+usable proof declarations of which nearly all sit inside its 140.4 MB staging tree**, so dropping by
+path discards the proofs in order to avoid the tables — which the per-file size bound has already
+removed (420 oversize files). The rule was never in `config/gates.toml`, only in plan prose, so
+nothing pre-registered moved.
+
+**Rule:** keep the subtree, let name-and-statement dedup decide, and keep `staging_bytes` reported
+so the size of the overlap stays visible before the merge rather than after it.
 
 ## 6. A file-level `sorry` grep is noise
 
@@ -66,3 +77,35 @@ elaborates — anonymous memory, shared with nothing — and 16 of them killed a
 their own copy of `S(?:1[0-8]|[0-9])[bc]?`, and `.githooks/commit-msg` a sixth. Adding `[S19]`
 reported it as *unclaimed by any phase*, which was true and was not why — no phase row COULD claim
 it, because the parser could not read the id. The four test copies are now one `_S`.
+
+## 9. A negative control that was never drawn reads exactly like one that passed
+
+`[S19]`'s stop clause named four repos the rubric MUST reject — `teorth/analysis`,
+`google-deepmind/formal-conjectures`, `teorth/equational_theories`, `leanprover-community/con-nf` —
+and the first sweep put **none** of them through it. All four fail to build as-committed at
+v4.31.x, so none is in the cohort, so none was in the audited 196; `rejected_count = 118` was 118
+tooling and micro-repos, and the clause read as satisfied on a control it had not run. That is the
+S16 `EvalHarness._draw` lesson one module along: a guard that SKIPS is indistinguishable in the
+output from one that succeeded.
+
+**Drawn on 2026-08-10 through the same `audit_tree`, the clause's description of all four is false:**
+
+| repo | rev | theorems | `sorry` | proved |
+|---|---|---:|---:|---:|
+| `teorth/equational_theories` | `7e276a2d0` | 8,617 | 2 | **8,615** |
+| `leanprover-community/con-nf` | `55b939a3a` | 2,844 | **0** | **2,844** |
+| `google-deepmind/formal-conjectures` | `e7964ca5f` | 4,085 | 2,699 | **1,386** |
+| `teorth/analysis` | `ffa7001c3` | 2,537 | 1,220 | **1,317** |
+
+`con-nf` and `equational_theories` are **complete formalizations** excluded from cohort A by their
+PIN (v4.21.0-rc3, v4.29.1) and not by their content — which makes them **cohort-B acquisition
+candidates worth 11,459 proved theorems between them**, found by a test built to reject them.
+`formal-conjectures`, called *"statements with no proofs at all"*, carries 1,386 proved. And under
+the 2026-08-10 scope decision — all proofs are admitted, exercises included — `teorth/analysis`'s
+1,317 are content.
+
+**Rule:** a control asserts a property of the INSTRUMENT, not a belief about named inputs. The row
+now gated is `control_sorry_frac_spread_min` — four repos spanning 0.000 to 0.661 cannot be produced
+by a pass silently returning zeros — with the admitted count reported beside it. Gating at zero
+would have reported RED for a property that is not defective, and a false RED costs what a false
+green costs.

@@ -1570,8 +1570,9 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  build_examples, build_manifest, corpus_input_shas,
                                  sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
-    from scmd.data.splits import (assert_no_leakage, file_split, near_duplicate_pairs,
-                                  novel_premise_violations, novel_premises_split, temporal_split)
+    from scmd.data.splits import (assert_no_leakage, file_split_multi, near_duplicate_pairs,
+                                  novel_premise_violations, novel_premises_split,
+                                  temporal_split_multi)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
     from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
@@ -1648,9 +1649,13 @@ def cmd_build(args: argparse.Namespace) -> int:
           file=sys.stderr, flush=True)
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"])
+    # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
+    # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
+    # by `[S20].legacy_corpus_v2_id` rather than argued.
+    src_pairs = [(s.name, s.rev) for s in cfg.lean.sources] or None
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
-                         build_config=cfgd)
+                         build_config=cfgd, sources=src_pairs)
 
     st = BuildStats()
     # S7c's position census, turned into a filter. One extra streaming pass over records.jsonl
@@ -1693,8 +1698,16 @@ def cmd_build(args: argparse.Namespace) -> int:
             # most of the tokens and makes unrelated theorems look alike. Measured both ways.
             statements[d["full_name"]] = target_text(d)
             pp_statements[d["full_name"]] = (d.get("pp_type") or "")
-    root = Path(cfg.lean.mathlib_root)
-    splits = [file_split(decl_files, root), temporal_split(decl_files, root),
+    # PER-SOURCE, not one shuffle over the concatenation. `file_split_multi` runs `seed0_split`
+    # inside each source and unions the holdouts, so mathlib's 408 files are chosen from mathlib's
+    # own 8,169 whatever else is present — a global shuffle would renumber them and `[S20]`'s
+    # `holdout_file_count` would go red for a reason having nothing to do with mathlib.
+    # `temporal_split_multi` dates each source in ITS OWN git repo and cuts globally; the scalar
+    # version relativised by string prefix, so a file outside the one root was silently undated,
+    # sorted oldest, and landed in TRAIN. `novel_premises_split` needs neither — it reads dep names
+    # and no path at all, the only one of the three already library-agnostic.
+    srcs = cfg.lean.sources
+    splits = [file_split_multi(decl_files, srcs), temporal_split_multi(decl_files, srcs),
               novel_premises_split({d: deps_by_name.get(d, ()) for d in emitted})]
     assert_no_leakage(splits)
     doc = write_splits(out_dir, splits)

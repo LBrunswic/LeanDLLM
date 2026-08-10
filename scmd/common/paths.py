@@ -36,6 +36,7 @@ a row, once per fix-and-rerun cycle, is the standard way a first-run setup waste
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import tomllib
@@ -284,6 +285,39 @@ def load_host_config(name: str | None = None) -> HostConfig:
 MATHLIB_SUBDIR: Final[str] = "Mathlib"
 
 
+def read_lake_manifest(library_root: str | Path) -> dict[str, str]:
+    """`{package_name: revision}` from a lake workspace's `lake-manifest.json`.
+
+    THE WORKSPACE ALREADY KNOWS WHAT IT CONTAINS AND NOTHING IN `scmd/` HAS EVER ASKED IT. The
+    package set was a hand-written six-tuple in `scmd/lean/extract.py` — `Mathlib, Batteries, Std,
+    Aesop, Qq, Plausible` — while the pinned workspace on node1 resolves TEN packages, so `SLT`,
+    `Cli`, `ProofWidgets`, `ImportGraph` and `LeanSearchClient` were absent from a list used to turn
+    a path into a module name, and a path it could not anchor fell through to a bare filename.
+
+    The manifest is also the authority on REVISIONS, which is what makes a per-source pin checkable
+    rather than declared: `[[lean.sources]]` states a rev, this reads the one lake actually resolved,
+    and `validate()` can compare them. A missing or unreadable manifest returns `{}` rather than
+    raising — a Lean-disabled host has no workspace, and the callers that need a package set say so
+    themselves.
+
+    NOTE the manifest names PACKAGES, not module-tree roots, and they differ in case and sometimes
+    entirely (`batteries` ships `Batteries/`, `proofwidgets` ships `ProofWidgets/`). So this is not a
+    substitute for `CorpusSource.subdir`; it answers "which packages, at which revisions", and the
+    directory a package's modules live in is the source list's business.
+    """
+    mf = Path(library_root) / "lake-manifest.json"
+    try:
+        doc = json.loads(mf.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    out: dict[str, str] = {}
+    for pkg in doc.get("packages", ()):
+        name = pkg.get("name")
+        if name:
+            out[str(name)] = str(pkg.get("rev") or "")
+    return out
+
+
 def _parse_sources(
     path: Path, ln: Mapping[str, Any], home: Path,
     library_root: Path | None, mathlib_root: Path | None,
@@ -468,6 +502,24 @@ def validate(cfg: HostConfig, *, require_lean: bool = False, require_data: bool 
                         f"    cd {ln.repl_dir} && git checkout {ln.repl_commit} && lake build\n"
                         f"  (master targets v4.33.0-rc1 and does NOT compile at v4.31.0)"
                     )
+            # EVERY source, not just the first. Checking only the scalars would let a second
+            # library's `package_root` be wrong and report the host healthy — and the failure that
+            # follows is enumeration silently finding zero files there, which reads as "that
+            # library contributed nothing" rather than as a broken path. An unknown source must be
+            # a hard error for the same reason an unknown host is.
+            for s in ln.sources:
+                if not Path(s.module_root).is_dir():
+                    problems.append(
+                        f"lean.sources[{s.name!r}] module_root {s.module_root} is not a directory "
+                        f"(package_root={s.package_root}, subdir={s.subdir!r})")
+                if not Path(s.library_root).is_dir():
+                    problems.append(
+                        f"lean.sources[{s.name!r}] library_root {s.library_root} is not a "
+                        "directory — there is no workspace to ask lake for LEAN_PATH")
+                elif not (Path(s.library_root) / "lean-toolchain").is_file():
+                    problems.append(
+                        f"lean.sources[{s.name!r}] library_root {s.library_root} has no "
+                        "lean-toolchain; it is not a lake workspace")
 
     if problems:
         raise PathValidationError(

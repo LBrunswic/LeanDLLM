@@ -49,6 +49,13 @@ def cmd_selfcheck(args: argparse.Namespace) -> int:
     chk(ok, f"REPL present at the pinned revision ({detail})")
     chk(verify_pins(paths) == [], f"pins verify ({'; '.join(verify_pins(paths)) or 'all good'})")
     chk("mathlib" in lean_path(paths), "LEAN_PATH comes from lake and mentions mathlib")
+    # Every configured source, not just the scalar. A second library whose module root is missing
+    # enumerates to zero files, which reads as "that library contributed nothing" rather than as a
+    # broken path — the corpus_v3 hazard's shape, one layer down from the ambient boundary.
+    for s in cfg.lean.sources:
+        chk(Path(s.module_root).is_dir(),
+            f"source {s.name!r}: module root {s.module_root} exists "
+            f"(pin {s.rev[:9] or '—'}, {s.toolchain or '—'}, prefixes {list(s.prefixes)})")
 
     if not args.with_lean:
         print("\n(run with --with-lean to exercise a real session)")
@@ -417,7 +424,7 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     Resumable by design — `records.jsonl` IS the checkpoint — so an interrupted run costs only the
     files that were in flight. Re-running with no arguments after a kill continues where it stopped.
     """
-    from scmd.lean.corpus import corpus_files, extract_corpus, measurements, summarise
+    from scmd.lean.corpus import corpus_files_by_source, extract_corpus, measurements, summarise
 
     paths, cfg = _paths(args)
     assert paths.mathlib_root is not None
@@ -425,13 +432,23 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "records.jsonl"
 
-    files = corpus_files(paths.mathlib_root)
-    print(f"corpus: {len(files)} files under {Path(paths.mathlib_root) / CORPUS_SUBDIR}\n"
+    # Enumerated PER SOURCE. With the single synthesized mathlib source this yields exactly what
+    # `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths — which is what lets
+    # the change land without re-extracting anything.
+    sources = cfg.lean.sources
+    pairs = corpus_files_by_source(sources)
+    files = [p for _, p in pairs]
+    for s in sources:
+        n = sum(1 for src, _ in pairs if src.name == s.name)
+        print(f"source: {s.name:<14} {n:>6} files under {s.module_root}  "
+              f"pin {s.rev[:9] or '—'}  prefixes {list(s.prefixes)}", flush=True)
+    print(f"corpus: {len(files)} files from {len(sources)} source(s)\n"
           f"out:    {records}\n"
           f"pool:   {args.workers} workers, warm=none, recycle every {args.recycle} files",
           flush=True)
 
-    stats = extract_corpus(paths, out_dir, files=files, workers=args.workers, limit=args.limit,
+    stats = extract_corpus(paths, out_dir, files=files, sources=sources,
+                           workers=args.workers, limit=args.limit,
                            resume=not args.no_resume, keep_decls=not args.counts_only,
                            recycle_after_files=args.recycle,
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
@@ -487,9 +504,24 @@ def cmd_corpus_summary(args: argparse.Namespace) -> int:
     return 1 if any(m.get("verdict") == "fail" for m in ms) else 0
 
 
-def _env_names_path(args: argparse.Namespace, cfg: Any) -> Path:
-    return Path(args.names) if getattr(args, "names", "") else \
-        Path(cfg.data_root) / "lean" / "env_names_v1.tsv"
+def _env_names_path(args: argparse.Namespace, cfg: Any, source: str | None = None) -> Path:
+    """The name table. ONE PER SOURCE, because `A` is per-source and cannot be merged.
+
+    `[S21]`'s stop clause calls this the row that cannot be caught later: `A` is defined
+    operationally by asking the elaborator for every constant after `import Mathlib` and tagging it
+    by module — 536,783 rows at our pin — and AT A DIFFERENT TOOLCHAIN IT IS A DIFFERENT SET, with
+    names moving between `Init.*` (ambient, free) and `Mathlib.*` (premise, must occupy a slot). A
+    row extracted at one pin and scored against another's `A` can be unprovable from its own `BASE`
+    while `sufficiency_frac` still reads 1.0, because sufficiency is checked against the ambient it
+    was given.
+
+    `source=None` keeps the historic filename `env_names_v1.tsv`, so corpus_v2's table is exactly
+    where it has always been and nothing re-dumps; a named source gets `env_names_v1.<name>.tsv`.
+    """
+    if getattr(args, "names", ""):
+        return Path(args.names)
+    stem = "env_names_v1" if source in (None, "mathlib") else f"env_names_v1.{source}"
+    return Path(cfg.data_root) / "lean" / f"{stem}.tsv"
 
 
 def cmd_env_names(args: argparse.Namespace) -> int:
@@ -789,7 +821,7 @@ def cmd_corpus_path(args: argparse.Namespace) -> int:
 def cmd_resolve_deps(args: argparse.Namespace) -> int:
     """S3's gate measurement: source-level dependencies for every proof in the corpus."""
     from scmd.lean.ambient import NameUniverse
-    from scmd.lean.corpus import (DEPS_DIR, corpus_files, deps_measurements, resolve_deps_corpus,
+    from scmd.lean.corpus import (DEPS_DIR, corpus_files_by_source, deps_measurements, resolve_deps_corpus,
                                   summarise_deps)
 
     paths, cfg = _paths(args)
@@ -811,8 +843,13 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "deps.jsonl"
 
-    universe = NameUniverse.load(names)
-    files = corpus_files(paths.mathlib_root)
+    # The premise boundary is the UNION over sources. A library whose prefix is not declared here
+    # has its declarations silently become part of the ambient theory `A` — free, never occupying a
+    # BASE slot, no error and no log line — which is corpus_v3's whole hazard and the reason this is
+    # threaded rather than defaulted.
+    sources = cfg.lean.sources
+    universe = NameUniverse.load(names, premise_prefixes=cfg.lean.premise_prefixes)
+    files = [p for _, p in corpus_files_by_source(sources)]
     if args.sample:
         # A SEEDED DRAW, because `--limit` is not one. `--limit N` slices `corpus_files()` in its
         # own order, which is alphabetical — so it is a `Mathlib/Algebra/…` prefix, and any figure
@@ -827,7 +864,7 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
           f"{universe.n_premises} Mathlib-defined)\nout:      {records}\n"
           f"pool:     {args.workers} workers, recycle every {args.recycle} files", flush=True)
 
-    stats = resolve_deps_corpus(paths, out_dir, universe, files=files, workers=args.workers,
+    stats = resolve_deps_corpus(paths, out_dir, universe, files=files, sources=sources, workers=args.workers,
                                 limit=args.limit, resume=not args.no_resume,
                                 population=args.population,
                                 recycle_after_files=args.recycle,

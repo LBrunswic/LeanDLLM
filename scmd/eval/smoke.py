@@ -119,7 +119,8 @@ def load_eval_model(cfg: Any, run_id: str, *, model_tier: str, device: str = "cu
     return model, ema, loaded.meta
 
 
-def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> dict[str, Any]:
+def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
+                 subdirs: Sequence[str] = ("Mathlib",)) -> dict[str, Any]:
     """`full_name -> the Lean context `lean_verifier` needs`, for an arbitrary set of declarations.
 
     Seven of the eight keys are in S2's `records.jsonl`; `header` is not, and is built by
@@ -142,6 +143,12 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
     which is what `corpus.py` and `fixtures.py` already treat as the portable name. A path with no
     `Mathlib` component is refused rather than passed through, because there is nothing to recover
     and a silent absolute is how this went wrong the first time.
+
+    `subdirs` is the set of module-tree roots to try, one per configured source. It defaults to
+    `("Mathlib",)`, so a caller that passes nothing gets exactly the previous behaviour; a corpus_v3
+    caller passes every source's `subdir` and a `Batteries/…` record is recovered instead of
+    raising. **Eval itself stays at mathlib `fabf563a`** (`[S21].eval_source_pin`), so this widening
+    is for records the smoke path may be handed, not a change to what is verified.
     """
     from scmd.lean.corpus import prepare_targets
     from scmd.tok.corpus import iter_blocks
@@ -155,14 +162,22 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path) -> 
         try:
             rel: Path = f.relative_to(mathlib_root)
         except ValueError:
+            # Cross-host recovery: an absolute path from another host is relativised at the LAST
+            # occurrence of a known package's module-tree root, never joined as-is — a foreign
+            # absolute path wins the join and reads that host's tree. `subdirs` carries one anchor
+            # per configured source, so a second library's record is recovered the same way rather
+            # than hard-raising; with no sources it is `("Mathlib",)`, which is what it has always
+            # been and why this stays inert.
             parts = f.parts
-            if "Mathlib" not in parts:
+            hit = next((a for a in subdirs if a in parts), None)
+            if hit is None:
+                want = " or ".join(f"`{s}`" for s in subdirs)
                 raise ValueError(
                     f"{d.get('full_name')}: record file {f} is neither under this host's mathlib "
-                    f"({mathlib_root}) nor recoverable as a module path — no `Mathlib` component. "
-                    "Refused rather than joined: an absolute path from another host wins the join "
-                    "and reads that host's tree.") from None
-            rel = Path(*parts[len(parts) - 1 - parts[::-1].index("Mathlib"):])
+                    f"({mathlib_root}) nor recoverable as a module path — no {want} "
+                    "component. Refused rather than joined: an absolute path from another host "
+                    "wins the join and reads that host's tree.") from None
+            rel = Path(*parts[len(parts) - 1 - parts[::-1].index(hit):])
         rows.append({**d, "file": str(rel)})
     prepared = prepare_targets(rows, mathlib_root)
     keys = ("full_name", "source_name", "module", "stmt_source", "header", "prefix_source",

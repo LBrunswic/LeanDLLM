@@ -932,15 +932,28 @@ def nearmiss_targets(records_path: Any, deps_path: Any, *, theorems: Any = None,
     return out, coverage
 
 
-def module_path(module: str, mathlib_root: Any) -> Any:
+def module_path(module: str, mathlib_root: Any, *, sources: Sequence[Any] = ()) -> Any:
     """`Mathlib.Logic.Lemmas` -> `<mathlib_root>/Mathlib/Logic/Lemmas.lean`.
 
     The inverse of `scmd.lean.extract.module_name_of`, and the reason this pass is host-portable:
     the artifact records a module name, and each host resolves it against its own frozen copy.
+
+    WITH `sources`, THE MODULE'S FIRST COMPONENT PICKS THE PACKAGE. Without it the whole module name
+    is joined onto `mathlib_root`, so `SLT.Dudley` resolves to `<mathlib_root>/SLT/Dudley.lean` —
+    a path under the WRONG package that simply does not exist, and the caller reads a missing file.
+    A source matches when the module starts with one of its `prefixes`, which is the same boundary
+    `NameUniverse` uses to decide premise-vs-ambient, so the two cannot disagree.
+
+    An unmatched module falls back to `mathlib_root`, which is what every existing caller gets today
+    because none passes sources — the inert path.
     """
     from pathlib import Path
 
-    return Path(mathlib_root) / (module.replace(".", "/") + ".lean")
+    rel = module.replace(".", "/") + ".lean"
+    for s in sources:
+        if any(module.startswith(p) for p in s.prefixes):
+            return Path(s.package_root) / rel
+    return Path(mathlib_root) / rel
 
 
 def nearmiss_one(session: Any, path: Any, rows: Sequence[dict[str, Any]], universe: Any, *,

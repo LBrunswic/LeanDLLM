@@ -37,8 +37,9 @@ spot that made GAP-M2-001, so its counts are a FLOOR. And a `sorry` inside a `ma
 `example` is counted like any other; `example`s are tallied separately so that a teaching repo full
 of worked exercises does not read as a proof corpus.
 
-Nothing here is a gate. `[S19.thresholds]` holds the bounds; this pass emits the measurements they
-are compared against, and `--fetch` is the only part that touches the network.
+Nothing here is a gate. `[S19.thresholds]` holds the bounds, `source_admit.py` applies them, and
+this pass emits only the raw fields. `fetch` and `resolve_head` are the only parts that touch the
+network.
 """
 
 from __future__ import annotations
@@ -252,6 +253,24 @@ def audit_tree(root: Path, full_name: str, revision: str, file_bytes_max: int) -
     return a
 
 
+def resolve_head(url: str, timeout_s: int) -> str:
+    """The default-branch sha of a repo we have no cohort record for.
+
+    `[S19]`'s negative controls are named by the stop clause and are all OUTSIDE the cohort — none of
+    the four builds as-committed at v4.31.x, which is why the first sweep never drew them. They still
+    have to go through the same `audit_tree`, so they need a revision, and HEAD is the only one that
+    exists for them. Recorded in the output like any other, so the control is re-runnable at the
+    revision it actually measured rather than at whatever HEAD becomes.
+    """
+    out = subprocess.run(["git", "ls-remote", url, "HEAD"], capture_output=True, text=True,
+                         timeout=timeout_s, check=True)
+    line = out.stdout.strip().split("\n")[0]
+    sha = line.split()[0] if line else ""
+    if len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+        raise ValueError(f"{url}: ls-remote HEAD returned {line!r}")
+    return sha
+
+
 def fetch(work: Path, url: str, revision: str, timeout_s: int) -> None:
     if work.exists():
         shutil.rmtree(work)
@@ -267,7 +286,11 @@ def fetch(work: Path, url: str, revision: str, timeout_s: int) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cohort", type=Path, required=True, help="JSON from reservoir_cohort.py")
+    ap.add_argument("--cohort", type=Path, help="JSON from reservoir_cohort.py")
+    ap.add_argument("--repos", nargs="*", default=[],
+                    help="audit these `owner/name[@rev]` outside any cohort (rev defaults to HEAD). "
+                         "This is how [S19]'s negative controls are drawn: they are named by the "
+                         "stop clause and none of them is IN the cohort")
     ap.add_argument("--work", type=Path, required=True, help="scratch dir for shallow checkouts")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--file-bytes-max", type=int, default=DEFAULT_FILE_BYTES_MAX)
@@ -276,14 +299,24 @@ def main() -> int:
     ap.add_argument("--only", nargs="*", help="audit only these full_names")
     ap.add_argument("--keep", action="store_true", help="do not delete each checkout after auditing")
     args = ap.parse_args()
+    if not args.cohort and not args.repos:
+        ap.error("one of --cohort or --repos is required")
 
-    cohort = json.loads(args.cohort.read_text())
-    cands = [c for c in cohort["candidates"] if c["as_committed"]]
-    if args.only:
-        want = {s.lower() for s in args.only}
-        cands = [c for c in cands if c["full_name"].lower() in want]
-    if args.limit:
-        cands = cands[: args.limit]
+    cohort: dict = {}
+    cands: list[dict] = []
+    if args.cohort:
+        cohort = json.loads(args.cohort.read_text())
+        cands = [c for c in cohort["candidates"] if c["as_committed"]]
+        if args.only:
+            want = {s.lower() for s in args.only}
+            cands = [c for c in cands if c["full_name"].lower() in want]
+        if args.limit:
+            cands = cands[: args.limit]
+    for spec in args.repos:
+        full_name, _, rev = spec.partition("@")
+        url = f"https://github.com/{full_name}"
+        cands.append({"full_name": full_name, "repo_url": url, "as_committed": False,
+                      "revision": rev or resolve_head(url, args.timeout_s)})
 
     args.work.mkdir(parents=True, exist_ok=True)
     results: list[SourceAudit] = []
@@ -315,6 +348,7 @@ def main() -> int:
     args.out.write_text(json.dumps({
         "cohort_index_head": cohort.get("index_head"),
         "toolchain_prefix": cohort.get("toolchain_prefix"),
+        "off_cohort": sorted(c["full_name"] for c in cands if not c["as_committed"]),
         "file_bytes_max": args.file_bytes_max,
         "audited": len(results),
         "sources": [asdict(r) for r in results],
