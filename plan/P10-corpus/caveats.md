@@ -174,3 +174,47 @@ learning) and `premise_prefixes = ["Batteries."]` leaves its names in `A` — a 
 ambient the way `Init` is. Cohort A also needs **no new env-names dump**: one workspace is one
 `import Mathlib` environment is one table, and `env_names_v1.tsv` already carries 5,556
 `Batteries.*` rows. Per-source tables are a cohort-B (own-pin) concern.
+
+## 15. A dump that runs in the file's own environment may assume nothing beyond core Lean
+
+`DumpModuleDecls.lean` projected `ci.isThm` — a MATHLIB helper (`Mathlib/Lean/Expr/Basic.lean`),
+reachable from every mathlib file and from no batteries file. **All 175 batteries files failed
+their decl dump at once** while the run's aggregate measurement rows all read PASS (8,344 files
+extracted, headers ≥ bar, spans 0) — one source silently contributing zero usable blocks inside a
+green summary. The fix inlines mathlib's own definition (`match ci with | .thmInfo _ => true`),
+behaviour-identical for every existing record; `DumpEnvNames.lean` carried the same helper latently
+(it runs after `import Mathlib`) and was fixed in the same motion.
+
+**Rule:** after extracting a new source, read the per-source `ok` count from the records, never the
+aggregate summary — a source-shaped hole hides inside corpus-shaped totals. Second rule: any Lean
+snippet the harness injects must elaborate against core alone, because it runs in whatever
+environment the extracted file happens to have.
+
+**And "core alone" has a floor the harness cannot go below.** After the fix, 101 of 175 extract and
+the remaining 74 fail on `Unknown identifier CoreM`: files whose import closure carries no Lean
+metaprogramming API at all cannot elaborate ANY dump snippet — `ppExpr` needs `MetaM`, ranges need
+`CoreM`, and imports cannot be added mid-environment (declaration ranges do not survive oleans,
+which is why extraction elaborates source in the first place). Bounded and batteries-specific: 179
+of 1,933 theorem headers (11.6%), and every other admitted source is mathlib-DOWNSTREAM, so its
+closure carries Lean meta by construction. Accepted for the pilot and recorded here rather than
+patched around; if a later source hits it at scale, the fix is a dump-less fallback (source-parse
+only), not a cleverer snippet.
+
+## 16. `deps_v4` is a reserved name, and the boundary widening must not squat it
+
+GAP-RUNS-009's repair (option d, decided 2026-08-07) designates `deps_v4` for the
+**population** widening (`--population elaborator`), pre-registers its control — every declaration
+in `deps_v3` keeps an IDENTICAL dep set, additions only — **and its Phase 2 is currently REFUSED by
+a fired pre-flight rule** (elaborator-population gold oracle < 1.000; the escalation is the
+maintainer's, coupled to GAP-M1-006). The S21c **boundary** widening changes dep sets *on purpose*
+(every theorem citing a batteries lemma gains deps), so it would violate that artifact's own control
+by design. Two orthogonal widenings, two artifacts, two controls:
+
+| widening | artifact | control | state |
+|---|---|---|---|
+| population (`elaborator`) | `deps_v4` | per-decl dep sets identical to `deps_v3`, additive only | REFUSED, maintainer's |
+| boundary (`Batteries.` premise) | **`deps_v3b`** | per-decl `deps ⊇ deps_v3`, delta exclusively `Batteries.*` | S21c, this round |
+
+**Rule:** before naming an artifact, grep the gap ledgers for the name — a pre-registered plan may
+already own it, controls attached. The S21e freeze reconciles the two (both widenings in one pass)
+only after the maintainer decides GAP-RUNS-009's escalation.
