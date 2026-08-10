@@ -567,3 +567,70 @@ def test_the_env_names_table_is_per_source_and_mathlibs_path_does_not_move(tmp_p
     assert _env_names_path(args, cfg).name == "env_names_v1.tsv"
     assert _env_names_path(args, cfg, "mathlib").name == "env_names_v1.tsv"
     assert _env_names_path(args, cfg, "batteries").name == "env_names_v1.batteries.tsv"
+
+
+# ══ the ambient version: computed from the boundary, never the constant ══════════════════════════
+from scmd.lean.ambient import ambient_version_of  # noqa: E402
+
+
+def test_the_ambient_version_is_computed_and_the_constant_never_moves():
+    """`AMBIENT_V1` is BUILT from the `AMBIENT_VERSION` constant, so flipping the constant to 2
+    would silently rewrite what `AMBIENT_V1` is while every consumer kept its name — the digest
+    `0d7206a64be4000c` is baked into every S15 oracle figure and both of R4's completed arms.
+    `[S21].ambient_version = 2` is therefore satisfied through `corpus_id`'s input, computed from
+    the premise boundary, with the constant untouched."""
+    from scmd.common.schemas import AMBIENT_VERSION
+
+    assert AMBIENT_VERSION == 1, "the constant is load-bearing and frozen"
+    assert AMBIENT_V1.digest == "0d7206a64be4000c"
+    assert ambient_version_of(("Mathlib.",)) == 1, "the corpus_v1/v2 boundary"
+    assert ambient_version_of(("Mathlib.", "Batteries.")) == 2, "any widening is version 2"
+    assert ambient_version_of(("Batteries.", "Mathlib.")) == 2, "order does not make it v1"
+
+
+def test_a_widened_boundary_moves_the_corpus_id_through_the_version():
+    """The second of the exactly-two inputs that move `corpus_id` for a two-source build (the other
+    is the `sources` list). Asserted apart from `sources` so a regression in either is named."""
+    from scmd.common.ids import corpus_id
+
+    v1 = corpus_id(**_BASE)
+    v2 = corpus_id(**{**_BASE, "ambient_version": ambient_version_of(("Mathlib.", "Batteries."))})
+    assert v1 != v2
+    assert corpus_id(**{**_BASE, "ambient_version": ambient_version_of(("Mathlib.",))}) == v1
+
+
+def test_build_manifest_defaults_keep_the_legacy_path_byte_identical(tmp_path: Path):
+    """`build_manifest` with no `ambient_version` and no `sources` must hash what it always hashed —
+    the same trick as the `sources` key, stated for the new parameter."""
+    from scmd.data.build import LEGACY_CORPORA, build_manifest
+    from scmd.common.ids import tokenizer_id as tok_id
+    from scmd.data.shard import ShardGeometry
+    from scmd.tok.artifacts import artifact_path
+
+    want, spec = next(iter(LEGACY_CORPORA.items()))
+    geom = ShardGeometry(vocab_size=16000)
+    man = build_manifest(tokenizer_id=tok_id(artifact_path(spec["tokenizer_key"])),
+                         mathlib_rev=spec["mathlib_rev"], repl_commit=spec["repl_commit"],
+                         geom=geom, split="all", seed=0, build_config=spec["build_config"])
+    assert man.corpus_id[:16] == want
+
+
+def test_audit_tree_audits_a_tree_that_lives_under_a_lake_directory(tmp_path: Path):
+    """The skip guard is RELATIVE to the audited root, and this is its positive control.
+
+    The original tested `.lake in p.parts` on the ABSOLUTE path, so auditing any package inside a
+    lake workspace — `.lake/packages/batteries/…`, which is where every cohort-A source lives —
+    skipped every file and returned all-zero counts with `ok: true`. Found when the batteries
+    re-audit at the workspace rev read 0 files for a package with 175. The package's own nested
+    `.lake` build tree must still be skipped, which is exactly the relative test.
+    """
+    pkg = tmp_path / ".lake" / "packages" / "batteries"
+    (pkg / "Batteries").mkdir(parents=True)
+    (pkg / "Batteries" / "A.lean").write_text("theorem t : True := trivial\n")
+    (pkg / ".lake" / "build").mkdir(parents=True)
+    (pkg / ".lake" / "build" / "Gen.lean").write_text("theorem gen : True := trivial\n")
+
+    a = sa.audit_tree(pkg, "x/batteries", "f" * 40, 262_144)
+    assert a.lean_files == 1, "the source file is seen although the root is under .lake"
+    assert a.proof_decls == 1
+    assert a.counted_files == 1, "the package's own .lake build tree is still skipped"

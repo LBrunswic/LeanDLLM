@@ -1,0 +1,80 @@
+# node1-v3 — node1 with the corpus_v3 premise boundary. SELECTED EXPLICITLY, NEVER BY HOSTNAME.
+#
+# WHY A SECOND FILE RATHER THAN AN EDIT TO node1.toml. The [[lean.sources]] array below WIDENS the
+# ambient boundary — Batteries.* moves from `A` (free, never a slot) to premise (must occupy one of
+# K=64) — and node1 is a SHARED box with R4's verdict queue live on it. `node1.toml` staying
+# byte-identical means every run that does not name this file, the verdict campaign included, sees
+# exactly the world it saw; a corpus_v3 pass opts in with `--host node1-v3` or `SCMD_HOST=node1-v3`.
+# The same inert-default discipline as the rest of P10: the flip is a per-command decision with a
+# paper trail, not a global that changed under someone's feet. `node1.toml` itself gains the array
+# at the S21e freeze, in the commit that freezes shards/corpus_v3, and this file retires then.
+#
+# Eval cannot be touched by this file even if misused: scmd/eval and verify.py read the frozen
+# AMBIENT_V1 constant, and the only production reader of cfg.lean.premise_prefixes is
+# cmd_resolve_deps (checked 2026-08-10, recorded in plan/P10-corpus/caveats.md).
+#
+# Everything except [[lean.sources]] is node1.toml VERBATIM — same paths, same pins, same pools —
+# so a figure produced under this file differs from one produced under node1.toml in exactly one
+# declared way: the premise boundary.
+
+[host]
+# "node1-v3", not "node1": _parse refuses a file whose declared name differs from its filename, and
+# the divergence is USEFUL — every run manifest written under this config names the config that
+# produced it, so a deps_v4 row is attributable to the widened boundary by its own record.
+name = "node1-v3"
+role = "train"
+cpu_p_cores = "0-15"
+cpu_e_cores = "16-31"
+ram_gb = 94
+
+[paths]
+data_root = "/data/scmd"
+
+[lean]
+enabled = true
+toolchain_bin = "/home/maxbrain/.elan/bin"
+library_root = "/data/scmd/lean/library-v4.31.0"
+mathlib_root = "/data/scmd/lean/library-v4.31.0/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+repl_dir = "/data/scmd/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+repl_pool_train = 4
+repl_pool_solo = 8
+
+# The first source IS the scalar — _parse_sources enforces package_root == mathlib_root and
+# rev == mathlib_rev, so this block cannot drift from the pins above without a hard error.
+[[lean.sources]]
+name = "mathlib"
+package_root = "/data/scmd/lean/library-v4.31.0/.lake/packages/mathlib"
+rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+subdir = "Mathlib"
+
+# THE REV IS THE WORKSPACE'S, NOT THE COHORT'S. Reservoir audited leanprover-community/batteries at
+# 9647daaa8c; the frozen workspace holds fa08db58 — whatever mathlib v4.31.0's own manifest
+# resolved — and the corpus must pin what it actually extracts. verify_pins compares against THIS
+# value (LeanPaths.from_source), and the local tree is re-audited lexically at this rev so the
+# S19-style figures exist for it. Same lake workspace as mathlib: cohort A shares one environment,
+# one LEAN_PATH, one env_names table — the boundary is prefixes over that table.
+[[lean.sources]]
+name = "batteries"
+package_root = "/data/scmd/lean/library-v4.31.0/.lake/packages/batteries"
+rev = "fa08db58b30eb033edcdab331bba000827f9f785"
+toolchain = "leanprover/lean4:v4.31.0"
+subdir = "Batteries"
+premise_prefixes = ["Batteries."]
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090"
+vram_gb = 24
+tiers_allowed = ["tiny", "pilot40m", "ar40m", "main150m", "stretch372m"]
+lock_path = "/data/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8787

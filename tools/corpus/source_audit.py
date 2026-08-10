@@ -204,7 +204,15 @@ def audit_tree(root: Path, full_name: str, revision: str, file_bytes_max: int) -
     totals: dict[str, int] = {}
 
     for p in sorted(root.rglob("*.lean")):
-        if ".lake" in p.parts or ".git" in p.parts:
+        rel_parts = p.relative_to(root).parts
+        # RELATIVE to the audited root, never the absolute path. The original tested `p.parts`,
+        # which contains the whole path — so auditing a tree that itself lives under a `.lake`
+        # directory (every package in a lake workspace: `.lake/packages/batteries/...`) skipped
+        # EVERY file and returned all-zero counts with `ok: true`. A skip indistinguishable from
+        # an empty repo, found when the batteries re-audit at the workspace rev read 0 files for a
+        # package with 175. What the guard is for — a checkout's own nested `.lake` build tree and
+        # `.git` — is exactly the relative test.
+        if ".lake" in rel_parts or ".git" in rel_parts:
             continue
         rel = p.relative_to(root).as_posix()
         try:

@@ -87,6 +87,30 @@ from scmd.common.schemas import AMBIENT_VERSION, PINNED_LEAN_TOOLCHAIN
 #: `str.startswith` takes a tuple natively, so every call site is the same expression it was.
 DEFAULT_PREMISE_PREFIXES: Final[tuple[str, ...]] = ("Mathlib.",)
 
+
+def ambient_version_of(premise_prefixes: tuple[str, ...]) -> int:
+    """The ambient-theory version a corpus with this premise boundary must hash.
+
+    COMPUTED FROM THE BOUNDARY, BECAUSE THE `AMBIENT_VERSION` CONSTANT CANNOT MOVE. `AMBIENT_V1`
+    below is constructed from that constant, and its digest `0d7206a64be4000c` is frozen by test and
+    baked into every S15 oracle figure and both of R4's completed arms — flipping the constant to 2
+    would silently rewrite what `AMBIENT_V1` *is* while every consumer kept its name. So the
+    constant stays 1 forever, `schemas_golden.json` stays byte-identical, and the version a build
+    folds into `corpus_id` comes from here: 1 exactly when the boundary is the corpus_v1/v2 one,
+    2 for any widening.
+
+    Why widening is a VERSION and not a parameter: moving one name from `A` to premise changes the
+    dependency set of every theorem citing it — `scmd/lean/ambient.py`'s own rule, *two runs under
+    different `A` are not comparable*. Admitting `batteries` alone moves 5,556 names, so a corpus
+    built with a widened boundary is a different task, and `[S21].thresholds` pre-registers exactly
+    this: `ambient_version = 2`.
+
+    Deliberately NOT one-version-per-prefix-set (a hash of the tuple, say): the tuple is already an
+    input to `corpus_id` via the `sources` list, so identity is covered; this integer exists for the
+    human-facing incomparability claim, and 1-vs-2 states it exactly.
+    """
+    return 1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2
+
 #: §3's *declared, frozen* automation set, verbatim. These discharge goals from global state (the
 #: simp set, `Polyrith`'s oracle, decision procedures) rather than from `BASE`, which is precisely
 #: why §3.1 records that 11.2% of mathlib proofs have no source-level dependencies at all and why

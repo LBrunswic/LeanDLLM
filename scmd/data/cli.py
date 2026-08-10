@@ -1651,11 +1651,16 @@ def cmd_build(args: argparse.Namespace) -> int:
                            deps_sha=shas["deps_sha"], records_sha=shas["records_sha"])
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
-    # by `[S20].legacy_corpus_v2_id` rather than argued.
+    # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
+    # premise boundary (`ambient_version_of`): 1 for the corpus_v1/v2 boundary, 2 for any widening,
+    # because the `AMBIENT_VERSION` constant is load-bearing for `AMBIENT_V1.digest` and can never
+    # flip. Together these are the exactly-two inputs that move `corpus_id` for a two-source build.
+    from scmd.lean.ambient import ambient_version_of
     src_pairs = [(s.name, s.rev) for s in cfg.lean.sources] or None
     man = build_manifest(tokenizer_id=tokenizer_id(args.which), mathlib_rev=cfg.lean.mathlib_rev,
                          repl_commit=cfg.lean.repl_commit, geom=geom, split="all", seed=args.seed,
-                         build_config=cfgd, sources=src_pairs)
+                         build_config=cfgd, sources=src_pairs,
+                         ambient_version=ambient_version_of(cfg.lean.premise_prefixes))
 
     st = BuildStats()
     # S7c's position census, turned into a filter. One extra streaming pass over records.jsonl

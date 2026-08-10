@@ -358,7 +358,8 @@ def sufficiency_violations(reader: Any, deps_by_name: Mapping[str, Sequence[str]
 
 def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geom: ShardGeometry,
                    split: str, seed: int, build_config: Mapping[str, Any],
-                   sources: Sequence[tuple[str, str]] | None = None) -> Manifest:
+                   sources: Sequence[tuple[str, str]] | None = None,
+                   ambient_version: int = AMBIENT_VERSION) -> Manifest:
     """The shard's identity. `sources` is the ordered `(name, revision)` list it was built from.
 
     OMITTING IT, OR PASSING EXACTLY `[("mathlib", mathlib_rev)]`, HASHES WHAT THE SINGLE-LIBRARY
@@ -370,11 +371,16 @@ def build_manifest(*, tokenizer_id: str, mathlib_rev: str, repl_commit: str, geo
 
     The list also lands in `extra` so the shard states its own provenance rather than requiring the
     reader to re-derive it from a config that may since have moved.
+
+    `ambient_version` defaults to the frozen constant — the corpus_v1/v2 path, byte-identical.
+    A widened premise boundary passes `ambient_version_of(prefixes)` = 2: the constant itself can
+    never move, because `AMBIENT_V1` is built from it and its digest is baked into every S15 and R4
+    artifact.
     """
     from scmd.common.schemas import SHARD_SCHEMA
 
     cid = _corpus_id(mathlib_rev=mathlib_rev, repl_commit=repl_commit,
-                     ambient_version=AMBIENT_VERSION, tokenizer_id_=tokenizer_id,
+                     ambient_version=ambient_version, tokenizer_id_=tokenizer_id,
                      build_config=dict(build_config), sources=sources)
     extra = dict(build_config)
     if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
