@@ -634,3 +634,30 @@ def test_audit_tree_audits_a_tree_that_lives_under_a_lake_directory(tmp_path: Pa
     assert a.lean_files == 1, "the source file is seen although the root is under .lake"
     assert a.proof_decls == 1
     assert a.counted_files == 1, "the package's own .lake build tree is still skipped"
+
+
+def test_the_owner_map_survives_an_explicit_files_list(tmp_path: Path):
+    """The CLI enumerates once (for its per-source banner) and passes BOTH `files` and `sources`
+    down. The first wiring built the owner map only on the `files is None` branch, so every record
+    from a CLI-driven multi-source run carried `library=None` — the provenance the whole exercise
+    exists to record, silently absent. Caught 15 records into the first real batteries run.
+
+    What is pinned: the map `extract_corpus`/`resolve_deps_corpus` now build unconditionally from
+    `sources` attributes every file, and the module/job key computed through it is the per-source
+    one — for an explicit files list too.
+    """
+    from scmd.lean.corpus import corpus_files_by_source, _owner_of
+
+    m = _tree(tmp_path, "mathlib", "Mathlib", ["A.lean"])
+    b = _tree(tmp_path, "batteries", "Batteries", ["B.lean"])
+    pairs = corpus_files_by_source([m, b])
+    owner = {p: s for s, p in pairs}          # what both passes now build, files list or not
+
+    assert [owner[p].name for _, p in pairs] == ["mathlib", "batteries"]
+    keys = [module_name_of(p, m.package_root, sources=_owner_of(p, owner, [m, b]))
+            for _, p in pairs]
+    assert keys == ["Mathlib.A", "Batteries.B"], keys
+    # And a file the map does not know falls back to every source, not to the bare stem.
+    stray = b.package_root / "Batteries" / "C.lean"
+    assert module_name_of(stray, m.package_root, sources=_owner_of(stray, owner, [m, b])) \
+        == "Batteries.C"

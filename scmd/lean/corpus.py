@@ -610,13 +610,16 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     records_path = out / "records.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
 
-    owner: dict[Path, Any] = {}
+    # The owner map is built WHENEVER sources are configured — including when the caller also hands
+    # an explicit `files` list, which is exactly what the CLI does (it enumerates once for the
+    # per-source banner and passes the result down). The first wiring built it only on the
+    # `files is None` branch, so every record from a CLI-driven multi-source run carried
+    # `library=None`: the provenance the whole exercise exists to record, silently absent.
+    owner: dict[Path, Any] = {p: s for s, p in corpus_files_by_source(sources)} if sources else {}
     if files is not None:
         all_files = list(files)
     elif sources:
-        pairs = corpus_files_by_source(sources)
-        all_files = [p for _, p in pairs]
-        owner = {p: s for s, p in pairs}
+        all_files = [p for p in owner]
     else:
         all_files = corpus_files(mathlib_root)
     stats = RunStats(n_requested=len(all_files))
@@ -991,7 +994,12 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     if not reply.ok:
         return reply, None
 
-    rec: dict[str, Any] = {"module": module, "file": rel, "source_sha256": ids.sha256_str(source),
+    rec: dict[str, Any] = {"module": module, "file": rel,
+                           # Same convention as `file_record`: omitted when empty, so deps_v3's
+                           # single-source rows are byte-identical to what they always were.
+                           **({"library": src.name} if src is not None and src.name else {}),
+                           **({"pin": src.rev} if src is not None and src.rev else {}),
+                           "source_sha256": ids.sha256_str(source),
                            "ok": True, "problems": [], "decls": []}
     if reply.env is None:
         rec["ok"] = False
@@ -1065,13 +1073,14 @@ def resolve_deps_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     records_path = out / "deps.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
 
-    owner: dict[Path, Any] = {}
+    # Same rule as `extract_corpus`: the owner map exists whenever sources are configured, whatever
+    # the caller passed for `files` — the CLI hands both, and a map built only on the files-is-None
+    # branch drops per-record provenance silently.
+    owner: dict[Path, Any] = {p: s for s, p in corpus_files_by_source(sources)} if sources else {}
     if files is not None:
         all_files = list(files)
     elif sources:
-        pairs = corpus_files_by_source(sources)
-        all_files = [p for _, p in pairs]
-        owner = {p: s for s, p in pairs}
+        all_files = [p for p in owner]
     else:
         all_files = corpus_files(mathlib_root)
     stats = RunStats(n_requested=len(all_files))

@@ -131,3 +131,46 @@ and `INCOMPLETE` is not a milder green. **Rule:** emit any report whose `require
 known exception rather than a property. The mechanism — which of `random.sample`, the pool
 construction or a version-dependent ordering moves between 3.12 and 3.13 — is not diagnosed here and
 is worth a gap of its own if a second figure ever depends on it.
+
+## 11. The deps re-resolution costs 99 minutes, not a night — the fixture on disk says so
+
+The plan priced corpus_v3's corpus-wide deps re-resolution as "an overnight node1 job".
+`deps_v3/SUMMARY.json` records `wall_s = 5954.7` for all 8,169 files at 16 workers. 8,344 files at
+8 nice'd workers ≈ 3.4 h. **Rule:** before pricing a pass, read the SUMMARY of the last time it
+ran; the number is committed precisely so nobody re-estimates it from fear.
+
+## 12. `AMBIENT_VERSION` is load-bearing and can never flip
+
+`AMBIENT_V1` is **constructed from the constant** (`ambient.py`), and its digest `0d7206a64be4000c`
+is frozen by test and baked into every S15 oracle figure and both of R4's completed arms. Setting
+the constant to 2 would silently rewrite what `AMBIENT_V1` *is* while every consumer kept its name.
+`[S21].ambient_version = 2` is satisfied through `corpus_id`'s input instead:
+`ambient_version_of(premise_prefixes)` — 1 exactly for `("Mathlib.",)`, 2 for any widening — with
+the constant and `schemas_golden.json` untouched. **Rule:** a frozen artifact's version constant is
+part of the artifact; new versions are computed at the call site, never edited into the constant.
+
+Verified beside it: the flip cannot reach eval even by misuse. `scmd/eval/` and `verify.py` read
+the frozen `AMBIENT_V1`; the only production reader of `cfg.lean.premise_prefixes` is
+`cmd_resolve_deps` (`scmd/lean/cli.py:851`). And the flip itself is an **opt-in file** —
+`config/hosts/node1-v3.toml` via `--host`/`SCMD_HOST` — so `node1.toml` stays byte-identical and
+every run that does not name it, R4's live verdict queue included, sees the world it always saw.
+
+## 13. The workspace's revision is not the cohort's, and the corpus pins what it extracts
+
+Reservoir audited `leanprover-community/batteries` at `9647daaa8c`; the frozen workspace holds
+**`fa08db58`** — whatever mathlib v4.31.0's own manifest resolved. The `[[lean.sources]]` entry
+pins the workspace rev, `verify_pins` checks against it, and the tree was re-audited lexically at
+that rev: **1,928 usable theorems in 256 files** (cohort said 1,922 — the drift is one release of
+batteries). **Rule:** for a source already inside a lake workspace, the manifest's rev is the pin
+and the audit is re-run at it — free, no fetch, now that `audit_tree`'s skip guard is relative to
+the audited root (it was absolute, so any tree under `.lake/packages/` audited as zero files with
+`ok: true`; fixed and pinned 2026-08-10).
+
+## 14. `BatteriesRecycling` stays ambient, on purpose
+
+The batteries package ships a second module tree — the deprecation holding pen, 1,514 names in the
+env table. `subdir = "Batteries"` excludes it from enumeration (its shims are not targets worth
+learning) and `premise_prefixes = ["Batteries."]` leaves its names in `A` — a deprecation alias is
+ambient the way `Init` is. Cohort A also needs **no new env-names dump**: one workspace is one
+`import Mathlib` environment is one table, and `env_names_v1.tsv` already carries 5,556
+`Batteries.*` rows. Per-source tables are a cohort-B (own-pin) concern.
