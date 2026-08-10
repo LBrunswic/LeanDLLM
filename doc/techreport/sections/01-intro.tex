@@ -302,10 +302,11 @@ provenance appendix, and the whole of \cref{sec:gaps}'s F-1--F-20 except where a
 above.
 
 \emph{And what the 2026-08-10 pass re-derived.} \textbf{The reconciliation was performed against
-\code{9781c4c}}; the two \gategate{S21} commits that landed while it ran (\code{eea1548},
-\code{a1987e3}, which the stamp names) were checked as touching \code{scmd/}, \code{tools/},
-\code{tests/} and one plan document only --- no gate block, no report, no scoreboard row and no
-audit finding --- so nothing this report reads moved under it. The 15 commits since \code{2249df9} were read as
+\code{9781c4c}.} Three \gategate{S21} commits landed from a concurrent session while it ran
+(\code{eea1548}, \code{a1987e3}, \code{7cdbb5f}) and each was checked as touching \code{scmd/},
+\code{tools/}, \code{tests/} and one plan document only --- no gate block, no report, no scoreboard
+row and no audit finding --- so nothing this report reads moved under it. The stamp names the commit
+that carries this revision's own corrections, which sits on top of all three. The 15 commits since \code{2249df9} were read as
 messages first, then as diffs on the authorities they touched: \code{config/gates.toml} (three new
 blocks, \gategate{S19}/\gategate{S20}/\gategate{S21}, and pre-registration row 15),
 \code{reports/SCOREBOARD.md} (two new green stages), \code{reports/gaps/S17.json}
