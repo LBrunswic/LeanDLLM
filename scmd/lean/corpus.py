@@ -51,6 +51,7 @@ from typing import Any
 
 from scmd.common import ids
 from scmd.common.log import get
+from scmd.common.paths import CorpusSource
 from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, FileExtract, dump_module_decls,
                                extract_from_reply, module_name_of, target_blocks)
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
@@ -310,6 +311,25 @@ def corpus_files(mathlib_root: str | Path, *, subdir: str = CORPUS_SUBDIR) -> li
             f"directory containing {subdir}/), not the {subdir}/ subtree itself."
         )
     return sorted(root.rglob("*.lean"))
+
+
+def corpus_files_by_source(sources: Sequence[CorpusSource]) -> list[tuple[CorpusSource, Path]]:
+    """Every source's population, tagged with the source that owns it, sources in declared order.
+
+    Deliberately a CONCATENATION of per-source `corpus_files` calls rather than one walk over a set
+    of roots: each source keeps its own deterministic `sorted(rglob)` ordering, so the mathlib
+    prefix of a multi-source list is byte-identical to the single-source list — which is what lets
+    `[S20]`'s `holdout_file_count = 408` hold across the change instead of being re-derived.
+
+    The tag is not decoration. Downstream, a path alone cannot say which library a declaration came
+    from: `scmd/eval/smoke.py` had to recover it by finding the last `Mathlib` component in an
+    absolute path and REFUSING anything without one, and `scmd/data/nearmiss.py:module_path` inverts
+    a module name against `mathlib_root` unconditionally. Both work only while there is one library.
+    """
+    out: list[tuple[CorpusSource, Path]] = []
+    for s in sources:
+        out.extend((s, p) for p in corpus_files(s.package_root, subdir=s.subdir))
+    return out
 
 
 # ══ one file ═════════════════════════════════════════════════════════════════════════════════════

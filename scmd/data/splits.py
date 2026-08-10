@@ -31,12 +31,14 @@ measures how much of that survives anyway.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
+from scmd.common.paths import CorpusSource
 from scmd.tok.split import seed0_split
 
 #: §7.3's three. Order is fixed because the manifest, the report and the eval harness all index by
@@ -117,6 +119,56 @@ def file_split(decl_files: Mapping[str, str], mathlib_root: str | Path) -> Split
                        f"{len(sp.train) + len(sp.holdout)} files, sha {sp.sha256[:16]}")
 
 
+def owning_source(path: str | Path, sources: Sequence[CorpusSource]) -> CorpusSource:
+    """Which source does this file belong to? LONGEST matching `package_root` wins.
+
+    Longest-prefix rather than first-match because one source's package root can sit inside
+    another's workspace — `<ws>/.lake/packages/mathlib` is under `<ws>`, which is exactly the layout
+    a first-party library plus its dependencies produces.
+
+    RAISES on no match, and that is the whole point of the function. The single-library code did the
+    equivalent by string prefix and fell through silently: `temporal_split` computed
+    `rel = f.relative_to(root) if f.startswith(root) else f`, so a file outside the one root kept its
+    ABSOLUTE path, missed every key in `dates`, was treated as undated, sorted oldest, and landed in
+    TRAIN. No error, no log line — a held-out-by-date file quietly training.
+    """
+    best: CorpusSource | None = None
+    p = str(Path(path).resolve())
+    for s in sources:
+        root = str(Path(s.package_root).resolve())
+        if p == root or p.startswith(root + os.sep):
+            if best is None or len(str(best.package_root)) < len(root):
+                best = s
+    if best is None:
+        raise SplitError(
+            f"{path} belongs to no configured corpus source "
+            f"({', '.join(f'{s.name}={s.package_root}' for s in sources) or 'none configured'}). "
+            "A file with no source cannot be dated, cannot be attributed, and must not be guessed at."
+        )
+    return best
+
+
+def file_split_multi(decl_files: Mapping[str, str], sources: Sequence[CorpusSource]) -> Split:
+    """Each source's own seed-0 holdout, unioned — NOT one shuffle over the concatenation.
+
+    Per-source, because a global shuffle would renumber mathlib's holdout and
+    `[S20].holdout_file_count = 408` would go red for a reason that has nothing to do with mathlib.
+    Each source holding out 1/20 of its own files also keeps the holdout proportional per library
+    rather than letting one large source dominate it by luck of the draw.
+    """
+    held: set[str] = set()
+    parts: list[str] = []
+    for s in sources:
+        sp = seed0_split(s.package_root, subdir=s.subdir)
+        held |= {str(p) for p in sp.holdout}
+        parts.append(f"{s.name}: {len(sp.holdout)}/{len(sp.train) + len(sp.holdout)} sha {sp.sha256[:8]}")
+    train, test = set(), set()
+    for decl, path in decl_files.items():
+        (test if str(path) in held else train).add(decl)
+    return Split(name="file", train=frozenset(train), test=frozenset(test),
+                 basis="scmd.tok.split.seed0_split per source — " + "; ".join(parts))
+
+
 # ══ temporal ═════════════════════════════════════════════════════════════════════════════════════
 _ISO: Final[re.Pattern[str]] = re.compile(r"^C(\d{4}-\d{2}-\d{2}T[\d:]+Z?)$")
 
@@ -180,6 +232,50 @@ def temporal_split(decl_files: Mapping[str, str], mathlib_root: str | Path, *,
                  basis=f"newest {len(held)} of {len(keyed)} files by `git log --diff-filter=A` "
                        f"creation date, cut at {keyed[cut][0] if cut < len(keyed) else '?'}; "
                        f"{n_undated} file(s) undated and treated as oldest")
+
+
+def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[CorpusSource], *,
+                         divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900) -> Split:
+    """Newest ≈5% of files by creation date, dated PER SOURCE and cut GLOBALLY.
+
+    Two decisions, and each is the opposite of `file_split_multi`'s:
+
+    * **Dating is per source**, because `git log` only knows about its own repository. One pass per
+      source, keyed `(source, relative path)` so two libraries with a `Basic.lean` cannot collide.
+    * **The cut is global**, because §7.3's question is "was this theorem written recently", and
+      recency is comparable across repositories in a way that file COUNT is not. Cutting per source
+      would hold out each library's newest 5% even where a whole library is older than mathlib's
+      oldest file, which is a different question.
+
+    Undated files are counted and REPORTED in the basis rather than silently sorted oldest. They
+    still sort oldest — that is the inherited behaviour and changing it would move corpus_v2 — but
+    a number nobody prints is a number nobody notices going up.
+    """
+    dated: dict[tuple[str, str], str] = {}
+    for s in sources:
+        for rel, stamp in file_creation_dates(s.package_root, subdir=s.subdir,
+                                              timeout_s=timeout_s).items():
+            dated[(s.name, rel)] = stamp
+
+    keyed: list[tuple[str, str, str]] = []
+    for f in sorted({str(p) for p in decl_files.values()}):
+        src = owning_source(f, sources)
+        rel = str(Path(f).resolve().relative_to(Path(src.package_root).resolve()))
+        keyed.append((dated.get((src.name, rel), ""), f"{src.name}/{rel}", f))
+    keyed.sort(key=lambda t: (t[0], t[1]))            # oldest first; undated sort first
+    cut = len(keyed) - len(keyed) // divisor
+    held = {f for _, _, f in keyed[cut:]}
+    train, test = set(), set()
+    for decl, path in decl_files.items():
+        (test if str(path) in held else train).add(decl)
+    n_undated = sum(1 for d, _, _ in keyed if not d)
+    per_src = ", ".join(f"{s.name}={sum(1 for _, k, _ in keyed if k.startswith(s.name + '/'))}"
+                        for s in sources)
+    return Split(name="temporal", train=frozenset(train), test=frozenset(test),
+                 basis=f"newest {len(held)} of {len(keyed)} files by per-source "
+                       f"`git log --diff-filter=A` creation date, cut GLOBALLY at "
+                       f"{keyed[cut][0] if cut < len(keyed) else '?'}; files per source: {per_src}; "
+                       f"{n_undated} undated and treated as oldest")
 
 
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════

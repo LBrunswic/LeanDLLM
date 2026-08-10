@@ -216,3 +216,112 @@ def test_a_failed_build_is_not_a_candidate(tmp_path: Path):
     ])
     cands, counters = rc.select(root, "leanprover/lean4:v4.31")
     assert cands == [] and counters.get("built_at_pin", 0) == 0
+
+
+# ══ S20: multi-source enumeration, splits and identity ═══════════════════════════════════════════
+from scmd.common.ids import corpus_id  # noqa: E402
+from scmd.data.splits import SplitError, file_split_multi, owning_source  # noqa: E402
+from scmd.lean.corpus import corpus_files, corpus_files_by_source  # noqa: E402
+
+
+def _src(root: Path, name: str, sub: str, rev: str = "0" * 40) -> CorpusSource:
+    return CorpusSource(name=name, library_root=root, package_root=root / name, subdir=sub,
+                        rev=rev, toolchain="leanprover/lean4:v4.31.0")
+
+
+def _tree(root: Path, name: str, sub: str, files: list[str]) -> CorpusSource:
+    for f in files:
+        p = root / name / sub / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("theorem t : True := trivial\n")
+    return _src(root, name, sub)
+
+
+# ── corpus_id: the property that keeps the project's measured history valid ──────────────────────
+_BASE = dict(mathlib_rev="fabf563a7c95a166b8d7b6efca11c8b4dc9d911f", repl_commit="0cc6026",
+             ambient_version=1, tokenizer_id_="t", build_config={"lp": 80})
+
+
+def test_a_one_mathlib_source_list_hashes_exactly_what_the_scalar_hashed():
+    """`6776fcb5c8fd4521` and `9831f3a0501bc66a` are pinned and every report is keyed to them.
+
+    A refactor that moved either would silently invalidate the project's entire measured history,
+    R4's two completed arms included — so the one-source list must not merely *look* equivalent,
+    it must hash to the same bytes. `sources` never enters the hashed object in that case.
+    """
+    assert corpus_id(**_BASE) == corpus_id(**_BASE, sources=[("mathlib", _BASE["mathlib_rev"])])
+
+
+def test_a_second_source_changes_the_corpus_id():
+    """Correctly and unavoidably: a corpus over a different set of libraries is a different task."""
+    one = corpus_id(**_BASE, sources=[("mathlib", _BASE["mathlib_rev"])])
+    two = corpus_id(**_BASE, sources=[("mathlib", _BASE["mathlib_rev"]), ("pfr", "01c9b666")])
+    assert one != two
+
+
+def test_source_order_is_part_of_the_identity():
+    a = corpus_id(**_BASE, sources=[("mathlib", "r1"), ("pfr", "r2")])
+    b = corpus_id(**_BASE, sources=[("pfr", "r2"), ("mathlib", "r1")])
+    assert a != b, "an ordered list must hash as ordered — the first source is the primary one"
+
+
+# ── enumeration ──────────────────────────────────────────────────────────────────────────────────
+def test_one_source_enumerates_byte_identically_to_the_scalar_call(tmp_path: Path):
+    s = _tree(tmp_path, "mathlib", "Mathlib", ["A.lean", "B/C.lean", "B/D.lean"])
+    assert [p for _, p in corpus_files_by_source([s])] == corpus_files(s.package_root)
+
+
+def test_each_source_keeps_its_own_sorted_order_and_the_prefix_is_stable(tmp_path: Path):
+    """The mathlib prefix of a multi-source list is the single-source list, which is what lets
+    `[S20].holdout_file_count = 408` hold across the change instead of being re-derived."""
+    m = _tree(tmp_path, "mathlib", "Mathlib", ["Z.lean", "A.lean"])
+    p = _tree(tmp_path, "pfr", "PFR", ["Main.lean"])
+    pairs = corpus_files_by_source([m, p])
+    assert [x.name for x, _ in pairs] == ["mathlib", "mathlib", "pfr"]
+    assert [q for _, q in pairs][:2] == corpus_files(m.package_root)
+
+
+# ── owning_source: the silent-fallthrough this replaces ──────────────────────────────────────────
+def test_a_file_belonging_to_no_source_raises_instead_of_being_undated(tmp_path: Path):
+    """The single-library code fell through silently. `temporal_split` computed
+    `rel = f.relative_to(root) if f.startswith(root) else f`, so a file outside the one root kept
+    its ABSOLUTE path, missed every key in `dates`, was treated as undated, sorted oldest and landed
+    in TRAIN — a held-out-by-date file quietly training, with no error and no log line."""
+    m = _tree(tmp_path, "mathlib", "Mathlib", ["A.lean"])
+    with pytest.raises(SplitError, match="belongs to no configured corpus source"):
+        owning_source(tmp_path / "elsewhere" / "X.lean", [m])
+
+
+def test_the_longest_matching_package_root_wins(tmp_path: Path):
+    """A package root can sit INSIDE another source's workspace — `<ws>/.lake/packages/mathlib` is
+    under `<ws>` — which is exactly the layout a first-party library plus its deps produces."""
+    outer = CorpusSource(name="ws", library_root=tmp_path, package_root=tmp_path,
+                         subdir="Ws", rev="0" * 40, toolchain="tc")
+    inner = CorpusSource(name="mathlib", library_root=tmp_path,
+                         package_root=tmp_path / ".lake" / "packages" / "mathlib",
+                         subdir="Mathlib", rev="0" * 40, toolchain="tc")
+    f = tmp_path / ".lake" / "packages" / "mathlib" / "Mathlib" / "A.lean"
+    f.parent.mkdir(parents=True)
+    f.write_text("theorem t : True := trivial\n")
+    assert owning_source(f, [outer, inner]).name == "mathlib"
+    assert owning_source(f, [inner, outer]).name == "mathlib", "order must not decide it"
+
+
+# ── file split ───────────────────────────────────────────────────────────────────────────────────
+def test_the_file_split_holds_out_each_source_separately(tmp_path: Path):
+    """Per-source, NOT one shuffle over the concatenation: a global shuffle would renumber mathlib's
+    holdout and `[S20].holdout_file_count = 408` would go red for a reason unrelated to mathlib."""
+    m = _tree(tmp_path, "mathlib", "Mathlib", [f"M{i}.lean" for i in range(40)])
+    p = _tree(tmp_path, "pfr", "PFR", [f"P{i}.lean" for i in range(40)])
+    decl_files = {f"d{i}": str(q) for i, (_, q) in enumerate(corpus_files_by_source([m, p]))}
+
+    both = file_split_multi(decl_files, [m, p])
+    held = {decl_files[d] for d in both.test}
+    # 40 // 20 = 2 per source, so 4 total, and both libraries are represented.
+    assert len(held) == 4
+    assert any("/Mathlib/" in h for h in held) and any("/PFR/" in h for h in held)
+
+    # mathlib's own held-out set is unchanged by pfr's presence — the property the gate rests on.
+    only_m = {k: v for k, v in decl_files.items() if "/Mathlib/" in v}
+    assert ({decl_files[d] for d in file_split_multi(only_m, [m]).test}
+            == {h for h in held if "/Mathlib/" in h})

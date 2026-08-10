@@ -29,7 +29,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 #: Hash prefix length used in human-facing ids (run ids, evidence ids). Full digests are stored;
 #: only the display form is truncated.
@@ -91,20 +91,36 @@ def tokenizer_id(artifact: str | Path) -> str:
 
 
 def corpus_id(*, mathlib_rev: str, repl_commit: str, ambient_version: int,
-              tokenizer_id_: str, build_config: Mapping[str, Any]) -> str:
+              tokenizer_id_: str, build_config: Mapping[str, Any],
+              sources: Sequence[tuple[str, str]] | None = None) -> str:
     """Identity of an extracted+canonicalised+tokenised corpus.
 
     Every input that can change a single training example is folded in. `ambient_version` is
     included because a different ambient theory `A` is literally a different task (§3): a lemma that
     was ambient becomes a required premise, so the dependency sets change.
+
+    `sources` is the ordered `(name, revision)` list of the libraries the corpus was built from.
+    **Omitting it, or passing exactly `[("mathlib", mathlib_rev)]`, hashes precisely what the
+    single-library form hashed** — no `sources` key enters the object — so `6776fcb5c8fd4521`
+    (corpus_v1) and `9831f3a0501bc66a` (corpus_v2) do not move. That is not a convenience: those two
+    ids are pinned by `tests/unit/test_data_corpus_identity.py` and by `LEGACY_CORPORA`, and every
+    report in `reports/` is keyed to them, so a refactor that shifted either would silently
+    invalidate the project's entire measured history including R4's two completed arms.
+
+    A second source makes the key appear, which changes the id — correctly and unavoidably. It is
+    the same reasoning as `ambient_version`: a corpus drawn from a different set of libraries is a
+    different task, not a bigger one.
     """
-    return sha256_obj({
+    obj: dict[str, Any] = {
         "mathlib_rev": mathlib_rev,
         "repl_commit": repl_commit,
         "ambient_version": int(ambient_version),
         "tokenizer_id": tokenizer_id_,
         "build_config": build_config,
-    })
+    }
+    if sources is not None and list(sources) != [("mathlib", mathlib_rev)]:
+        obj["sources"] = [[str(n), str(r)] for n, r in sources]
+    return sha256_obj(obj)
 
 
 def config_hash(resolved_config: Mapping[str, Any]) -> str:
