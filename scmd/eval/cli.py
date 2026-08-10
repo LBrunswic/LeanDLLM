@@ -719,10 +719,31 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
     if gen_device.type == "cuda":
         _torch.cuda.reset_peak_memory_stats(gen_device)
 
+    # ── SAMPLE-ONLY: THE THREE-STAGE SHAPE, AND WHY IT IS NOT AN OPTIMISATION ────────────────────
+    # Verifying INLINE through one `SessionCycler` measures 0.456 candidates/s on node1 (800 in
+    # 1,753 s). `verify_pool` measures **89.7/s** on the same host over 102,400 candidates — 196x —
+    # and `verify_pool`'s own docstring names the mechanism: a `header` is elaborated ONCE per
+    # target and then amortised over every candidate for it, where the cycler recycles roughly every
+    # four. **The amortisation improves with the draw count**: at `[S17].n_samples = 64` one header
+    # serves 64 candidates against `s16-pass1`'s 4.
+    #
+    # At R4's geometry that is the difference between a job that finishes and one that cannot exist:
+    # 1,000 x 64 = 64,000 candidates is **39 h inline** against the queue's own 3.5 h timeout, and
+    # ~2.3 h split three ways. `s17-pass1` stays the gated producer of the PAYLOAD; what moves out
+    # is the verification, to the pooled driver the p256 campaign already ran at this scale.
+    sample_only = bool(getattr(args, "sample_only", False))
+    if sample_only and not args.dump_candidates:
+        raise SystemExit("--sample-only requires --dump-candidates: the candidates ARE the output")
+
     ds = src.base.epoch(0)
     merged = EvalResult(protocol=protocol)
-    with SessionCycler(paths, rss_gb=args.rss_gb) as cyc:
+    from contextlib import nullcontext
+    with (nullcontext() if sample_only else SessionCycler(paths, rss_gb=args.rss_gb)) as cyc:
         def verify(source: str, spec_: Any) -> Any:
+            # A no-op under --sample-only. `cmd_s17_shuffle` uses the same shape and the harness
+            # tolerates `None`; every candidate is written to the dump and scored by `s17-score`.
+            if sample_only:
+                return None
             cyc.fresh()
             return lean_verifier(session=cyc.session, cache=cyc.cache, universe=universe)(
                 source, spec_)
@@ -745,8 +766,17 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
                 if args.dump_candidates:
                     _dump_candidates(args.dump_candidates, res, specs, assembled, tok,
                                      vocab_size=tok.vocab_size, first=(lo == 0))
-                print(f"  {len(merged.targets)}/{len(rows)} targets · pass@1 so far "
-                      f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
+                if sample_only:
+                    print(f"  {len(merged.targets)}/{len(rows)} targets sampled", file=sys.stderr)
+                else:
+                    print(f"  {len(merged.targets)}/{len(rows)} targets · pass@1 so far "
+                          f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
+
+    if sample_only:
+        print(f"SAMPLE-ONLY: {len(merged.targets)} targets -> {args.dump_candidates}. Verify with "
+              f"`tools/measure/verify_pool.py --workers 8`, then assemble with `s17-score`.",
+              file=sys.stderr)
+        return 0
 
     payload = pass1_payload(merged, n_targets=len(rows), split=args.split, n_draws=n_draws,
                             repl_rev=repl_revision(paths), names=names,
@@ -785,6 +815,84 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
     out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
           f"{payload['n_candidates']}) -> {out}", file=sys.stderr)
+    return 0
+
+
+def cmd_s17_score(args: argparse.Namespace) -> int:
+    """Stage 3: a candidate dump + its verdict shards -> the pass@1 payload `s17-gate` reads.
+
+    THE PAYLOAD IS THE SAME ARTIFACT `s17-pass1` WOULD HAVE WRITTEN INLINE, assembled from verdicts
+    a pooled driver produced instead. `per_target` keeps the `[decl, n, c]` LIST shape — 9 decl
+    names repeat over corpus_v2, and `verdict.paired_indicators` joins positionally precisely
+    because a name-keyed map would merge two targets into one pair.
+
+    THE ORDER IS THE CANDIDATE DUMP'S, NOT THE VERDICT FILE'S. Verdicts arrive from several workers
+    and possibly several hosts, in whatever order they finished; the dump is written per chunk in
+    target order. Pairing across arms is positional, so the two payloads must agree on order, and
+    the only source that always does is the pinned `--names-from` the sampler walked.
+    """
+    cand_rows: list[dict[str, Any]] = []
+    for ln in Path(args.candidates).read_text(encoding="utf-8").splitlines():
+        if ln.strip():
+            cand_rows.append(json.loads(ln))
+    verdicts: dict[tuple[str, int], bool] = {}
+    n_verdict_rows = 0
+    for p in args.verdicts:
+        for ln in Path(p).read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            r = json.loads(ln)
+            n_verdict_rows += 1
+            verdicts[(str(r["decl"]), int(r["draw"]))] = bool(r.get("verified", False))
+
+    order: list[str] = []
+    per: dict[str, list[int]] = {}
+    missing = 0
+    for r in cand_rows:
+        decl, draw = str(r["decl"]), int(r.get("draw", r.get("index", -1)))
+        if decl not in per:
+            per[decl] = [0, 0]
+            order.append(decl)
+        key = (decl, draw)
+        if key not in verdicts:
+            missing += 1
+            continue
+        per[decl][0] += 1
+        per[decl][1] += int(verdicts[key])
+    if missing:
+        # NOT ROUNDED DOWN INTO THE DENOMINATOR. A candidate with no verdict is a candidate the
+        # verifier never saw, and counting it as a failure would report an unfinished verification
+        # as a measured result — which is how a truncated job becomes a published pass@1.
+        raise SystemExit(
+            f"{missing} of {len(cand_rows)} candidates have no verdict. Finish the verification "
+            f"(`verify_pool` is resumable and skips keys already in its --out) before scoring; "
+            "scoring now would report an unfinished run as a measurement.")
+
+    n_cand = sum(n for n, _ in per.values())
+    n_ok = sum(c for _, c in per.values())
+    payload = {
+        "_doc": "pass@1 assembled from a candidate dump and pooled verdict shards. Same artifact "
+                "`s17-pass1` writes inline; the verification ran in `verify_pool`.",
+        "stage": "S17", "arm": args.arm, "run_id": args.run, "split": args.split,
+        "n_targets": len(per), "n_candidates": n_cand, "n_verified": n_ok,
+        "pass_at_1": round(n_ok / n_cand, 6) if n_cand else 0.0,
+        "n_draws": (n_cand // len(per)) if per else 0,
+        "per_target": [[d, per[d][0], per[d][1]] for d in order],
+        "targets": order,
+        "held_out": True,
+        "inputs": {"candidates": str(args.candidates), "verdicts": [str(p) for p in args.verdicts],
+                   "n_verdict_rows": n_verdict_rows},
+        "measured_at": args.measured_at,
+    }
+    if args.ablation:
+        payload["ablation"] = args.ablation
+    out = Path(args.out)
+    if out.exists():
+        raise SystemExit(f"{out} already exists (GAP-M7-005: a payload is write-once).")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"pass@1 = {payload['pass_at_1']:.6f} ({n_ok}/{n_cand}) over {len(per)} targets -> {out}",
+          file=sys.stderr)
     return 0
 
 
@@ -1284,6 +1392,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="override `[S17].n_samples` for a DIAGNOSTIC. Stamps the payload")
     p17.add_argument("--subset", action="store_true",
                      help="permit fewer than `n_theorems_min` targets. Stamps the payload")
+    p17.add_argument("--sample-only", action="store_true",
+                     help="skip verification and write only the candidate dump, for the pooled "
+                          "three-stage path. Inline verification is 196x slower than "
+                          "`verify_pool` at this geometry — 39 h/job against ~2.3 h split")
     p17.add_argument("--paired-draws", action="store_true",
                      help="dispatch to `s17-shuffle`: gate.shuffle_identical_frac rather than a "
                           "pass@1. The R4 queue was pre-registered against this entry point at "
@@ -1297,6 +1409,20 @@ def build_parser() -> argparse.ArgumentParser:
     p17.add_argument("--out", required=True)
     p17.add_argument("--dump-candidates", default="")
     p17.set_defaults(func=cmd_s17_pass1)
+
+    sc17 = sub.add_parser("s17-score",
+                          help="[S17]: assemble a pass@1 payload from a candidate dump and pooled "
+                               "verdict shards. No GPU, no Lean, seconds")
+    sc17.add_argument("--candidates", required=True)
+    sc17.add_argument("--verdicts", required=True, nargs="+")
+    sc17.add_argument("--run", default="")
+    sc17.add_argument("--arm", default="", choices=("", "scmd", "ar"))
+    sc17.add_argument("--split", default="file",
+                      choices=("file", "temporal", "novel_premises"))
+    sc17.add_argument("--ablation", default="")
+    sc17.add_argument("--measured-at", default="")
+    sc17.add_argument("--out", required=True)
+    sc17.set_defaults(func=cmd_s17_score)
 
     psh = sub.add_parser("s17-shuffle",
                          help="[S17]: gate.shuffle_identical_frac — paired greedy draws under two "
