@@ -77,7 +77,9 @@ Measuring it costs one smoke run.
 
 \subsection{(c) Layer-sparse cross-attention --- the largest sampling lever}
 
-\textcite{dejong2023fido} measures LSA at exactly this shape: $\approx 0.2$ EM average cost while
+\emph{The numeral is the sparsity factor, not a version}: LSA-$n$ means one decoder layer in every
+$n$ attends to the encoder and the rest are decoder-local, so LSA-2 and LSA-6 are different amounts
+of the same idea. \textcite{dejong2023fido} measures LSA at exactly this shape: $\approx 0.2$ EM average cost while
 cutting decoder time from 5.4 to 2.0\,ms, with the boundary explicit --- sparsity beyond a factor of
 six ``incurs greater performance penalties''. \textcite{xiao2019sharedattention} finds every-3rd-layer
 cross-attention is $+0.06$ BLEU at $+38.8\%$ throughput. The countervailing source is

@@ -74,3 +74,19 @@
   fl/.style    ={-{Latex[length=1.2mm]}, draw=black!45, line width=0.5pt},
   flc/.style   ={-{Latex[length=1.2mm]}, draw=rmgate, line width=0.8pt},
 }
+
+% ── Appendix D: the glossary ─────────────────────────────────────────────────────────────────────
+% One row = one term. `\gterm` typesets the headword and drops a link target in the same cell.
+%
+% `\hypertarget` rather than `\phantomsection\label`, deliberately, and against the house `find:`
+% idiom of 08-gaps.tex: `\phantomsection` synthesises its destination from the page counter, and a
+% `longtable` is the one construct in this report that boxes and re-measures its content in chunks.
+% `\hypertarget` is hyperref's primitive, needs no .aux round trip, and prints identically.
+%
+% NOTE FOR ANY LATER EDITOR: a mistyped `\gref` key produces NO diagnostic — the link silently goes
+% nowhere, so "0 undefined references" cannot catch it. Check with
+%   comm -23 <(grep -o '\\gref{[^}]*}'  sections/*.tex | sed 's/.*gref{//;s/}//' | sort -u) \
+%            <(grep -o '\\gterm{[^}]*}' sections/D-glossary.tex | sed 's/.*gterm{//;s/}//' | sort -u)
+\newcommand{\gterm}[2]{\hypertarget{gls:#1}{}\textbf{#2}}
+% A link INTO a glossary row. Prints its own text and adds no number, so it reads as prose.
+\newcommand{\gref}[2]{\hyperlink{gls:#1}{#2}}

@@ -86,10 +86,12 @@ S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
   \code{metrics.sqlite3} (read 2026-08-09); the AR arm's last step is at \meas{34.60}\,h of wall
   clock, so the pair cost \meas{68.36}\,h $=$ \derived{2.848} days rather than the \derived{2.81}
   this report previously obtained by doubling one arm. No S17 report is emitted, so every gate figure
-  in \cref{tab:r4} remains \pendat{S17} --- and \textbf{the arm landing is not what unpins them}:
+  in \cref{tab:r4} remains \pendat{S17} --- and \textbf{the arm landing was not what unpins them}:
   \gategate{S17}'s six
-  \code{required\_measurements} have no implementation anywhere in the repository
-  (\hyperref[find:f20]{F-20}, \cref{sec:eval-verdict}). What the landing \emph{did} produce is the
+  \code{required\_measurements} had no implementation anywhere in the repository until 2026-08-10,
+  when all six gained a producer and an \code{s17-gate} CLI
+  (\hyperref[find:f20]{F-20}, \cref{sec:eval-verdict}); the campaign that reads them has still not
+  run. What the landing \emph{did} produce is the
   first internally-matched pass@1 pair (\cref{sec:eval-armpair}) and the first held-out loss curves
   either arm has ever had (\cref{sec:conv-curves}), neither of which is a gate row. Five
   gap entries opened at S16 route into it --- \gapid{GAP-RUNS-004} (landed), \gapid{GAP-RUNS-005},
@@ -120,18 +122,30 @@ moved, kept visible with a pointer to what re-measures it. \textbf{Part~IV adds 
 another scale or another objective, whose transfer is an argument rather than an arithmetic.
 Nothing marked \textcolor{projviolet}{[p]} may satisfy a gate or settle a threshold, and the
 distinction from \textcolor{derivblue}{[d]} is exactly that a derivation can be checked and a
-transfer can only be argued. Where documents disagree, the authority
+transfer can only be argued. \textbf{A bare \textcolor{measgreen}{[m]} with no figure in front of
+it} stamps a whole block --- a table, a fixture, a host --- rather than a single number, and is read
+the same way. Where documents disagree, the authority
 order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} for status,
 \code{reports/*.json} for measured figures, gap ledgers \code{reports/gaps/*.json} for gap state
 --- never the prose, including the prose of this report.
 
-Three families of identifier recur and each indexes a different file. \gategate{S$n$} is a
-\emph{stage} of the plan and its pre-registered gate block in \code{config/gates.toml}; P0--P9 are
-the ten \emph{phases} those stages group into (front matter). \gapid{GAP-\emph{module}-\emph{nnn}}
+Two machines produce the figures, and the report names which. \code{node1} is the target hardware
+and the only host that may carry a throughput, MFU or peak-VRAM claim; \code{hyperlolipop} is a
+laptop with a different GPU part, used for development and for work whose answer does not depend on
+the machine. Where a \meas{} figure names \code{hyperlolipop}, it is one of the latter.
+
+Several families of identifier recur and each indexes a different file. \gategate{S$n$} is a
+\emph{stage} of the plan and its pre-registered gate block in \code{config/gates.toml}; P0--P10 are
+the eleven \emph{phases} those stages group into (front matter). \gapid{GAP-\emph{module}-\emph{nnn}}
 is an entry in a gap ledger --- a defect recorded with its measurement, its owner and its blocking
 state, the only admissible way to carry a known defect forward. \wrfind{WR-\emph{n}} is a standing
 finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan; \wrfind{WR-20} is
-cited most often and is the framing rule below. Finally, \textbf{R$n$} is a pre-registered
+cited most often and is the framing rule below. Two more registers are cited long before they are
+introduced, and are named here for that reason: \textbf{F-1\dots F-20} are this report's own
+\emph{findings}, stated in \cref{sec:gaps} and ranked in \cref{tab:recs}, and
+\textbf{\cnum{C-1}\dots \cnum{C-18}} --- always hyperlinked --- are rows of the \emph{contradiction
+ledger}, the places where the assembled literature disagrees with itself
+(\cref{app:contradictions}). Finally, \textbf{R$n$} is a pre-registered
 \emph{risk} from the whitepaper's \S10, and this report cites eleven of the fifteen:
 
 \begin{center}\footnotesize
@@ -154,6 +168,53 @@ cited most often and is the framing rule below. Finally, \textbf{R$n$} is a pre-
 \bottomrule
 \end{tabular}
 \end{center}
+
+\begin{wrbox}{Six letters that mean several things each, and how to tell which}\label{sec:intro-names}
+These registers were named independently, by the code, the plan and the pre-registration, and they
+collide. \textbf{Nothing here renames anything} --- a sampler variant's name is quoted into a Lean
+run by exact string, so renaming it in this report would break the guarantee that the screen and the
+run cannot drift. What follows is the \emph{tell}: in every case the two senses are already
+typographically distinct, and a reader has simply never been told the rule.
+
+\smallskip
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.15cm}>{\raggedright\arraybackslash}p{8.1cm}@{}}
+\toprule
+& the sense & the tell, already true in the text \\
+\midrule
+\textbf{C} & the three claims        & \textbf{C1}, \textbf{C2}, \textbf{C3} --- bold, no hyphen, defined above \\
+           & contradiction rows      & \cnum{C-1}\dots\cnum{C-18} --- hyphenated, \emph{always} a hyperlink \\
+           & sampler variants        & \code{C1\_quota\_over\_eligible}, \code{C2\_cap\_per\_step}, \code{C3a}, \code{C3b} --- typewriter, always suffixed; a bare \code{C1} in \cref{sec:sampler-campaign} is this one \\
+           & a sampler family        & preceded by the word \emph{family} \\
+\midrule
+\textbf{F} & this report's findings  & F-1\dots F-20 --- hyphenated and hyperlinked \\
+           & sampler failure modes   & F1, F2, F3 --- no hyphen, and only in \cref{sec:sampler-modes} \\
+           & a sampler family        & preceded by the word \emph{family} \\
+\midrule
+\textbf{P} & the plan's phases       & P0\dots P10 --- front matter and \code{plan/plan.md} only \\
+           & sampler failure buckets & P0\dots P8 --- only under the \emph{bucket} column of \cref{tab:sampler-taxonomy}. They disagree: bucket \code{P1} is the splice, phase \code{P1} is Lean \\
+\midrule
+\textbf{S} & plan stages             & \gategate{S9}, \gategate{S17} --- bracketed typewriter, and a block of \code{config/gates.toml} \\
+           & the verifier's passes   & ``stage~1'', ``stage~2'' --- the lower-case \emph{word} plus a digit \\
+           & the campaign's phases   & ``Stage~0/1/2'' --- capitalised word, \cref{sec:sampler-prereg} \\
+\midrule
+\textbf{G} & Part~IV's generations   & G1\dots G7 --- \emph{G} abbreviates \emph{generation} \\
+           & a library block         & Tier~G, G.1\dots G.6 --- always the word \emph{Tier} \\
+\midrule
+\textbf{K} & premise slots           & $K = 64$, the size of \textsc{base} \\
+           & the shortlist cap       & $K = 3$, and only in the sampler campaign \\
+           & attention projections   & always the pair $KV$ or $QO$, in \cref{tab:flopsplit} \\
+           & the draw budget         & lower-case $k$, in pass@$k$ \\
+\midrule
+\textbf{$n$} & layer counts          & $n_{\mathrm{enc}}$, $n_{\mathrm{dec}}$ (\cref{tab:tiers}) --- \emph{also} written $L_{\mathrm{enc}}$, $L_{\mathrm{dec}}$ in Part~IV \\
+           & sequence lengths        & $n_s$, $n_t$ --- Part~IV only \\
+\bottomrule
+\end{tabular}\par}
+\smallskip
+\noindent
+\Cref{app:glossary} defines each of these, and every other term this report uses without defining.
+\end{wrbox}
 
 \emph{What this revision re-derived.} The 2026-08-07 revision is the first written against
 \emph{runs}. Two surfaces are new --- \cref{sec:conv} (convergence and sampling accuracy) and
@@ -239,6 +300,29 @@ been cross-referencing to \cref{sec:eval-gate}, where it did not exist. \textbf{
 carried forward unchecked}, including Part~IV in full, \cref{sec:corpus,sec:arch,sec:objective}, the
 provenance appendix, and the whole of \cref{sec:gaps}'s F-1--F-20 except where a finding is named
 above.
+
+\emph{And what the 2026-08-10 pass re-derived.} \textbf{The reconciliation was performed against
+\code{9781c4c}}; the two \gategate{S21} commits that landed while it ran (\code{eea1548},
+\code{a1987e3}, which the stamp names) were checked as touching \code{scmd/}, \code{tools/},
+\code{tests/} and one plan document only --- no gate block, no report, no scoreboard row and no
+audit finding --- so nothing this report reads moved under it. The 15 commits since \code{2249df9} were read as
+messages first, then as diffs on the authorities they touched: \code{config/gates.toml} (three new
+blocks, \gategate{S19}/\gategate{S20}/\gategate{S21}, and pre-registration row 15),
+\code{reports/SCOREBOARD.md} (two new green stages), \code{reports/gaps/S17.json}
+(\gapid{GAP-RUNS-013}) and \code{WORK\_REVIEW.md}'s thirteenth edition. Re-read and changed:
+\cref{sec:eval-verdict}, where \textbf{this report's own rank-1 recommendation landed} and the
+subsection asserting that it had not is now the record of its landing; \cref{sec:eval-armpair},
+which gains the held-out-best paired test it had omitted (\wrfind{WR-84}); the front-matter roadmap
+and \cref{sec:gaps-r4}, both of which still said the AR arm was in flight (\wrfind{WR-84} again);
+\cref{tab:heldout}'s AR epoch-1 figure, corrected against its own fixture (\wrfind{WR-85}, the sole
+such mismatch the audit found); \cref{sec:sampler-campaign}, which gains
+\cref{sec:sampler-saturation} and \cref{sec:sampler-anatomy}; \cref{sec:corpus}, which gains
+\cref{sec:corpus-v3}; and \cref{tab:recs}'s row 1 and its reading order. The two P10 stage reports
+were read for their headline rows and \textbf{not audited}. \textbf{Everything else is carried
+forward unchecked} --- Part~IV in full, \cref{sec:arch,sec:objective,sec:training}, the provenance
+and contradictions appendices, and F-1--F-19, which were last verified at \code{631452d},
+\code{790e2fa} and \code{b38bf58}. \Cref{tab:flopsplit} and the geometry arithmetic were not
+re-derived at this revision.
 
 \begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
 The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,

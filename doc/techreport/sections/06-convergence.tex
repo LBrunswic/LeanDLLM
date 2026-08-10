@@ -363,7 +363,7 @@ either arm (\gapid{GAP-RUNS-012}).}\label{tab:heldout}
 \toprule
  & SCMD & AR \\
 \midrule
-held-out, epoch 1 & \meas{0.500067} & \meas{0.321241} \\
+held-out, epoch 1 & \meas{0.500067} & \meas{0.321236}\tnote{b} \\
 \textbf{best held-out} & \meas{0.223555} @ ep \meas{88} & \meas{0.202621} @ ep \textbf{\meas{8}} \\
 held-out, epoch 100 & \meas{0.225133} & \meas{0.422439} \\
 \textbf{overshoot vs its own best} & \meas{+0.71\%} & \meas{+108.49\%} \\
@@ -379,6 +379,14 @@ held-out $/$ training at epoch 100 & $\approx$\,\derived{2.05$\times$}\tnote{a} 
   estimand under different $t$ quadrature; any midpoint bias is common to every checkpoint, which is
   what makes the \emph{trend} safe and the \emph{level} ratio only indicative. AR's \derived{317}
   is exact --- same normalisation on both sides.
+\item[b] \textbf{Corrected 2026-08-10 (\wrfind{WR-85}); this is a transcription fix, not a
+  re-measurement.} Every published revision through \code{2249df9} printed \meas{0.321241} here,
+  against \code{tests/fixtures/heldout\_curves.json}'s \code{arms.ar.series.union[0]} $=$
+  \code{0.321236013} --- inherited from \code{doc/heldout-curves.md}, which has disagreed with the
+  fixture it landed beside since both entered the tree in the same commit (\code{836b1f0}). The
+  magnitude is 5.0e-6 and it is not a rounding. It is recorded rather than silently fixed because
+  it was the \emph{sole} mismatch among every figure that audit recomputed, and the \meas{} promise
+  is what lets a reader trust the other hundred without re-checking them.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

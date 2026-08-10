@@ -150,33 +150,36 @@ S18 --- the \derived{3.96}-day main run at \gategate{S18}'s \code{epochs\_per\_d
 (superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carries a
 one-line refusal: S17 did not pass, no exceptions.
 
-\subsection{The gate has thresholds, a protocol and no implementation}\label{sec:eval-verdict}
+\subsection{The gate had thresholds, a protocol and no implementation --- and now has a
+producer}\label{sec:eval-verdict}
 
-Everything above is pre-registration, and this report has treated \pendat{S17} throughout as a
-statement about \emph{runs}: the arms are training, so the numbers do not exist yet. That reading is
-incomplete, and the completion is the most consequential single fact this revision adds.
-\gategate{S17} declares six \code{required\_measurements} and \textbf{not one of them is computed
-anywhere in the repository}:
+Everything above is pre-registration, and this report treated \pendat{S17} throughout as a
+statement about \emph{runs}: the arms are training, so the numbers do not exist yet. That reading was
+incomplete, and its completion was the most consequential single fact the 2026-08-08 revision added.
+\gategate{S17} declares six \code{required\_measurements} and, as of \code{2249df9},
+\textbf{not one of them was computed anywhere in the repository}. The column on the right is what
+2026-08-10 changed:
 
 \begin{center}\footnotesize
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}lll@{}}
 \toprule
-required measurement & implementation \\
+required measurement & at \code{2249df9} & at \code{068f46b} (2026-08-10) \\
 \midrule
-\code{gate.deps\_removed\_ratio} & none \\
-\code{gate.mcnemar\_p} & none \\
-\code{gate.pass1\_gap\_pp} & none \\
-\code{gate.novel\_premises\_gap\_pp} & none \\
-\code{gate.shuffle\_identical\_frac} & none \\
-\code{gate.opaque\_rel\_drop} & none \\
+\code{gate.deps\_removed\_ratio}     & none & \code{verdict.deps\_removed\_ratio} \\
+\code{gate.mcnemar\_p}               & none & \code{verdict.mcnemar\_p} \\
+\code{gate.pass1\_gap\_pp}           & none & \code{verdict.pass1\_gap\_pp} \\
+\code{gate.novel\_premises\_gap\_pp} & none & \code{verdict.novel\_premises\_gap\_pp} \\
+\code{gate.shuffle\_identical\_frac} & none & \code{verdict.shuffle\_identical\_frac} \\
+\code{gate.opaque\_rel\_drop}        & none & \code{verdict.opaque\_rel\_drop} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The string \code{mcnemar} occurs \textbf{once} in the whole of \code{scmd/} ---
+At that commit \code{mcnemar} occurred \textbf{once} in the whole of \code{scmd/} ---
 \code{train/cli.py:597}, where \code{r4-declare} writes the \emph{rule} into the \code{comparison}
-table --- and nothing computes the statistic. There is no \code{s17-*} make target.
-\code{MetricStore.decide\_comparison} exists, is tested, and \textbf{has no CLI caller}. Two
+table --- and nothing computed the statistic. There was no \code{s17-*} make target.
+\code{MetricStore.}\allowbreak\code{decide\_comparison} existed, was tested, and \textbf{had no CLI
+caller}. Two
 independent passes reached this within a day of each other (\code{doc/pm-dashboard.md} and the
 overnight queue's own header), and the consequence is a re-cut critical path: \textbf{the matched-AR
 arm landing does not unblock R4 --- building the verdict does}, and that is CPU work that can run
@@ -188,12 +191,67 @@ once something calls it (\cref{sec:training-guarantees}). Read live from \code{n
 \code{metrics.sqlite3} on 2026-08-08: the \emph{completed} diffusion arm still reads
 \code{status = 'running'}, \code{finished\_at = NULL}.
 
-What exists and should be built \emph{from} rather than around: the seeded pass@1 probe and its
+What existed and should be built \emph{from} rather than around: the seeded pass@1 probe and its
 payload contracts (\cref{sec:conv-owed}), the five \S9 ablation constructions
 (\cref{tab:ablations}), the pre-registration record copied read-only into
-\code{tests/fixtures/r4\_prereg.json}, and the thresholds of \cref{tab:r4} themselves. What is
-missing is the arithmetic between them and a target that writes \code{measurements.json}
+\code{tests/fixtures/r4\_prereg.json}, and the thresholds of \cref{tab:r4} themselves. What was
+missing was the arithmetic between them and a target that writes \code{measurements.json}
 (\hyperref[find:f20]{F-20}).
+
+\emph{What landed (2026-08-10, \code{de5ec9e} and \code{068f46b}), and it is more than this report
+asked for.} \code{scmd/eval/verdict.py} computes all six rows and \code{scmd.eval.cli s17-gate}
+emits them, with \code{--write-\allowbreak measurements} writing the \code{measurements.json} of
+\hyperref[find:f20]{F-20}'s proposal and \code{--decide} becoming
+\code{decide\_comparison}'s first caller. The verdict half needs \textbf{no GPU and no Lean} --- it
+is arithmetic over payloads \code{s17-pass1} already wrote --- so a disagreement about the verdict
+never costs a GPU-day to re-litigate. Four properties of it are worth stating because each closes a
+way the gate could have returned a plausible wrong number: \code{--arm} is a \emph{declaration}
+checked against the checkpoint's own \code{arm} rather than a switch, so the queue pairing
+\code{--arm ar} with the wrong \code{--run} is refused rather than silently swapping the halves of
+the comparison; \code{paired\_indicators} joins \textbf{positionally} and asserts the declaration
+sequences are equal, because \code{pass1\_payload} writes \code{per\_target} as a list --- 9
+declaration names repeat over \code{corpus\_v2}'s \num{192836} rows and inside a paired test a
+name-merged pair is a fabricated agreement; a zero headline makes the R1 ratio \emph{undefined}
+rather than \code{0.0}, which as \code{0.0} would have \emph{passed} condition~1 while the splits
+were broken; and an absent row is \code{undecided}, never \code{fail}, with \code{--decide} refusing
+to write a verdict from one.
+
+Two things landed beside it that no finding here asked for, and both are the kind of over-delivery
+worth recording rather than absorbing. \textbf{The MDE is now a row the gate emits}, and it is what
+makes a non-significant $p$ readable: at the pilot's 200 targets and its realised discordance
+($b = 6$, $c = 17$) the minimum detectable gap is \meas{8.19}\,pp against
+\code{pass1\_gap\_pp\_min} $= 2.0$, so \textbf{that comparison could never have found the effect its
+own gate requires} and its $p = 0.0347$ (\cref{sec:eval-armpair}) is \emph{no power} rather than
+\emph{no effect}; at \code{n\_theorems\_min} $= 1000$ it is \meas{1.64}\,pp. The pre-registered
+1{,}000 is thereby \emph{confirmed by the instrument} rather than assumed --- which is the strongest
+form the report's own \cref{tab:r4} disclosure could have taken. And
+\code{tools/measure/r4\_targets.py} draws the three target sets \textbf{once} and writes them down,
+so nine GPU jobs spread over a day read one pinned file: that is S15's gold-oracle lesson applied
+before it could bite --- a draw recomputed from code is a draw that moves when the code does, and
+there it silently voided every test keyed to declaration names, while here it would have scrambled
+the pairing itself.
+
+\textbf{And the verification path moved rather than the geometry.} As pre-registered, each R4 job
+verifies 64{,}000 candidates through the inline \code{SessionCycler} at \meas{0.456}/s
+(\meas{800} candidates in \meas{1{,}753}\,s [m] \code{node1}) --- \derived{39.0}\,h for the SCMD arm
+and \derived{57.6}\,h for AR, against the queue's 3.5\,h budget, so all nine jobs would have died
+having produced nothing. The pooled \code{verify\_pool} path measures \meas{89.7}/s
+(\meas{102{,}400} candidates in \meas{1{,}142}\,s [m] \code{node1}), a \derived{196}$\times$
+difference that grows with the draw count because one elaborated header is amortised over every
+candidate for its target --- at \code{n\_samples} $= 64$ one header serves 64 candidates against
+\code{s16-pass1}'s 4. \textbf{What did not move is the point}: the obvious way to fit 39\,h into
+3.5 is to cut \code{n\_theorems\_min} or \code{n\_samples}, both pre-registered, and shrinking a
+geometry to fit a timeout is exactly \wrfind{WR-20}'s move --- the more so here, where the MDE row
+above says the 1{,}000 is load-bearing. The geometry is untouched and the verifier was replaced
+instead.
+
+\textbf{Two pieces of the proposal are not discharged.} There is still no \code{s17-*}
+\emph{make} target: the surface is the CLI subcommand, so \gategate{S17}'s rows are reachable but
+not reachable the way every other stage's are. And \wrfind{WR-71} is \textbf{unsettled} --- both arms
+still read \code{finished\_at = NULL} and \code{is\_gate = 0}, and what the new code does is
+\emph{report} \code{decide\_comparison}'s refusal rather than swallow it, which makes the failure
+loud without making the guard able to fire. F-20 asked for WR-71 to be settled \emph{first}; it was
+not, and the verdict path's refusal branch is therefore still untested against a live guard.
 
 \subsection{The first internally-matched pass@1 pair --- and it reads against SCMD}\label{sec:eval-armpair}
 
@@ -248,6 +306,19 @@ solved only by SCMD, $c = \meas{17}$ only by AR, McNemar exact two-sided $p = \m
 against condition~2 of \cref{tab:r4} --- $p \le 0.01$ \emph{and} gap $\ge 2$\,pp, in SCMD's favour ---
 the point estimate is against SCMD by more than the bar's width, and the evidence does not meet the
 bar's standard in either direction.
+
+\textbf{And against the AR arm's \emph{best} checkpoint the paired test is two orders of magnitude
+more decisive: $b = \meas{2}$, $c = \meas{19}$, exact two-sided $p = \meas{0.0002}$}
+(\gapid{GAP-RUNS-011}; re-derived here from \code{r4\_pilot\_arm\_comparison.json}'s
+\code{ar\_best\_epoch.per\_target\_ar\_e8} against \code{per\_target}, $p = 0.000221$). Note~a above
+reads epoch 8 as resolving \emph{favourably} --- a lower rate on more theorems --- and that is true
+of the rate and false of the pairing: on the discordant cells, the comparison the gate actually
+performs, epoch 8 is the worse outcome for SCMD of the two. \textbf{This report omitted that
+statistic through \code{2249df9} while carrying the epoch-8 rate and coverage} (\wrfind{WR-84}), and
+the omission ran one-sided in the flattering direction --- the same asymmetry \wrfind{WR-80} records
+for the orientation documents, reproduced inside the document that had just been corrected for it.
+It is stated here rather than in a footnote because condition~2's threshold is a $p$-value, and
+\meas{0.0002} is the smallest one this pair produces.
 
 \textbf{Three things must travel with that number, and each of them shrinks it.}
 

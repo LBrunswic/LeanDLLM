@@ -43,7 +43,8 @@
 \textcolor{rmpart}{$\blacksquare$}\,built, red rows routed forward \enspace
 \textcolor{rmgate}{$\blacksquare$}\,the kill gate \enspace
 \textcolor{black!45}{$\blacksquare$}\,not started \enspace
-(\code{SCOREBOARD.md} settles a stage's colour).\par}
+(\code{SCOREBOARD.md} settles a stage's colour; the chain is Track~A's critical path, and P10 runs
+beside it). \textbf{Notation used on this page is glossed at the foot of the next one.}\par}
 
 \vspace{0.1em}
 
@@ -65,9 +66,10 @@ P5 & train     & a 100-epoch run is resumable and honest --- bitwise across a pr
 P6 & report    & dashboard and committed report are one renderer, byte-stable & \textcolor{rmdone}{done} \\
 P7 & eval      & pass@k measures the model, not the harness & \textcolor{rmdone}{done} \\
 \midrule
-\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{in flight}} --- S16 RED on one row, routed; S17's diffusion arm has run \\
+\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{in flight}} --- S16 RED on one row, routed; \textbf{both S17 arms complete}; the verdict has a producer since 2026-08-10 \\
 \midrule
-P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{3.96 d}} \\
+P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{3.96 d}}, and on \wrfind{WR-83} \\
+P10 & corpus    & \code{corpus\_v3}: the corpus knows \emph{which library and which pin} each example came from --- a source list where there was a scalar, ambient theory $A$ per source, no cross-source duplicate & \textcolor{rmpart}{in flight} (Track~B, concurrent) --- S19, S20 \textcolor{rmdone}{green}; S21 next \\
 \bottomrule
 \end{tabular}\par}
 
@@ -78,11 +80,44 @@ on three arms and is committed \textcolor{red}{RED} on one row, whose stop claus
 (\cref{sec:conv-smoke}); \gategate{S17}'s \textbf{diffusion arm has run to 100 epochs}, across a
 hardware fault at 32.58\,h that cost 11.4 minutes of work and 3\,h\,48\,m of wall time
 (\cref{sec:conv-fault}) --- 33.76\,h of training wall clock, \derived{1.41} days. The
-\textbf{matched AR arm started 21 minutes later and is running now}; the two cannot co-reside
-($2 \times 20.289$\,GB does not fit one 25.281\,GB card), so the pair is \derived{2.81} days
-sequential. Then \gategate{S17} reads R4, which \textbf{kills the project} if the pilot does not
-beat that arm on \emph{verified} pass@1. \textbf{The hardware diagnosis the plan placed ahead of the
+\textbf{matched AR arm started 21 minutes later and has also completed} --- the same \num{263800}
+steps at \meas{34.60}\,h, finished 2026-08-08T23:13Z; the two cannot co-reside
+($2 \times 20.289$\,GB does not fit one 25.281\,GB card), so the measured sequential pair is
+\meas{68.36}\,h $=$ \derived{2.848} days. \textbf{The first paired reading is against SCMD} --- AR
+\meas{0.18125} to SCMD \meas{0.10750} on 200 targets at $n = 4$, McNemar \meas{0.0347}, widening to
+\meas{0.0002} at AR's held-out best --- and it is \emph{not} the R4 protocol
+(\cref{sec:eval-armpair}). Then \gategate{S17} reads R4, which \textbf{kills the project} if the
+pilot does not beat that arm on \emph{verified} pass@1; the six measurements that reading needs
+gained a producer on 2026-08-10 (\cref{sec:eval-verdict}) after having had none.
+\textbf{The hardware diagnosis the plan placed ahead of the
 AR arm was not taken} --- the box has failed memory detection twice in five days on non-ECC DIMMs,
-where a marginal period corrupts silently (\cref{sec:conv-fault}). Track~B (substrate scope,
-\code{paraphrase.py}, the finetuning corpus) runs concurrently on CPU/REPL and gates the finetuning
-surface, not the gate.\par}
+where a marginal period corrupts silently (\cref{sec:conv-fault}), and \wrfind{WR-83} now records
+that no decision to skip it exists either. Track~B has moved from the substrate fork to
+\textbf{P10} --- \code{corpus\_v3}, the multi-library corpus --- and runs concurrently on CPU/REPL.\par}
+
+\vspace{0.4em}
+
+{\scriptsize
+\noindent\textbf{Reading these two pages.} Every convention below is stated in full at
+\cref{sec:intro-read}, and \cref{app:glossary} defines every term this report uses without
+defining. This is the short form, placed here because these two pages use all of it first.\par
+\vspace{0.15em}
+\noindent\textbf{Markers.} \meas{}\,measured on this repo's corpus or on \code{node1}, and never
+edited once published \enspace·\enspace \derived{}\,derived, with the derivation shown at its source
+\enspace·\enspace \proj{}\,projected from another model or scale, and may never satisfy a gate
+\enspace·\enspace \pend{}\,awaiting a named stage; no number is quoted for an unrun stage.\par
+\vspace{0.15em}
+\noindent\textbf{Identifiers.} \gategate{S$n$}\,a plan \emph{stage} and its pre-registered gate
+block in \code{config/gates.toml} \enspace·\enspace P0--P10\,the \emph{phases} those stages group
+into, the row labels above \enspace·\enspace M0--M8\,the Python modules a stage owns
+\enspace·\enspace \gapid{GAP-\emph{module}-\emph{nnn}}\,a known defect recorded with its measurement
+and its blocking state \enspace·\enspace \wrfind{WR-$n$}\,a standing finding of the audit
+\code{WORK\_REVIEW.md} \enspace·\enspace R$n$\,a pre-registered \emph{risk}, of which \textbf{R4} is
+the kill gate.\par
+\vspace{0.15em}
+\noindent\textbf{Status words are computed, not asserted.} \textcolor{rmdone}{green} means every
+test tier the stage declares actually ran, with zero failures and every capability attestation
+validating; \textcolor{rmgate}{RED} means it ran and failed a pre-registered row, which three stages
+in this project do \emph{on purpose}; \code{xfail(strict)} is a test asserted to fail, tied to a
+\gapid{GAP} id, so that fixing the defect turns the suite red and forces the record to be
+updated.\par}

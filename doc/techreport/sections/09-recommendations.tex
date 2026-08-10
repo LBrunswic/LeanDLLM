@@ -6,16 +6,20 @@
 \Cref{tab:recs} collects every proposal from \cref{sec:gaps}, ranked. No row re-argues its case
 --- the evidence lives in its finding. \emph{Framing} states which of the two WR-20-admissible
 kinds each proposal is (\cref{sec:intro-read}); every row is a proposal for the maintainer's
-decision, and none is applied by this report. \textbf{Six rows have since been acted on \emph{by the
-repository}} --- F-10's BlockMask half and F-3's \code{mde\_pp} half on 2026-08-04, F-13's argmax
-half on 2026-08-05, F-16 and F-18 in full on 2026-08-07, and F-19's search tier on 2026-08-08 (in a
-different shape from the one proposed, \cref{sec:gaps-arch}) --- and each is marked \textbf{done}
+decision, and none is applied by this report. \textbf{Seven rows have since been acted on \emph{by
+the repository}} --- F-10's BlockMask half and F-3's \code{mde\_pp} half on 2026-08-04, F-13's argmax
+half on 2026-08-05, F-16 and F-18 in full on 2026-08-07, F-19's search tier on 2026-08-08 (in a
+different shape from the one proposed, \cref{sec:gaps-arch}), and \textbf{F-20 --- the row ranked
+first --- on 2026-08-10} --- and each is marked \textbf{done}
 where it landed and shown with its remainder where it did not.
 
-\emph{Reading the order.} \textbf{Row 1 is new in the 2026-08-08 revision and is placed first
-because it blocks the gate itself}: \gategate{S17}'s six required measurements have no
-implementation, so the pair completing produces no verdict, and every row below it is ranked against
-a campaign that cannot currently run. Rows 2--4 were new in the 2026-08-07 revision and were placed
+\emph{Reading the order.} \textbf{Row 1 was new in the 2026-08-08 revision and was placed first
+because it blocked the gate itself}: \gategate{S17}'s six required measurements had no
+implementation, so the pair completing produced no verdict, and every row below it was ranked against
+a campaign that could not run. \textbf{That row landed on 2026-08-10} and is kept in place rather
+than re-sorted, because where a blocking row sat is part of the record of what unblocked. What it
+did \emph{not} carry with it is the \wrfind{WR-71} precondition it names, so the ranking's
+dependency is discharged in code and not in the store. Rows 2--4 were new in the 2026-08-07 revision and were placed
 first \emph{there} because each had an \textbf{expiry rather than a rank}. Two of those expiries were
 met inside the window: rows 3 and 4 landed in \code{config/gates.toml} while the AR arm ran and
 before either arm's pass@1 is read, which is the only time either could have been taken.
@@ -45,7 +49,7 @@ repository has since acted on it.}\label{tab:recs}\\
 \endhead
 \bottomrule
 \endfoot
-1 & \hyperref[find:f20]{F-20} & \textbf{implement \gategate{S17}'s six \code{required\_}\allowbreak\code{measurements} and an \code{s17-gate} target writing \code{measure}\allowbreak\code{ments.json}} --- none is computed in the repo, so the arms landing yields no verdict; settle \wrfind{WR-71} first, since the refusal path depends on it & one day of CPU work; no GPU & \code{scmd/eval/}, \code{scmd/}\allowbreak\code{train/cli.py}; a make target & \cref{sec:eval-verdict}; \code{doc/review-}\allowbreak\code{2026-08-08.md} \S0; \wrfind{WR-71}; \gapid{GAP-RUNS-010} & repair --- must precede the pair being read \\
+1 & \hyperref[find:f20]{F-20} & \textbf{LANDED 2026-08-10} (\code{de5ec9e}, \code{068f46b}): all six rows in \code{scmd/eval/}\allowbreak\code{verdict.py}, \code{s17-gate --write-}\allowbreak\code{measurements}, and \code{decide\_}\allowbreak\code{comparison}'s first caller --- \emph{plus} an MDE row (\meas{8.19}\,pp at 200 targets, \meas{1.64} at 1{,}000) and a pinned target draw, neither asked for; the verifier moved \derived{196}$\times$ rather than the geometry. \emph{Remaining}: no \code{s17-*} \emph{make} target, and \wrfind{WR-71} was not settled first & spent & \code{scmd/eval/}, \code{scmd/}\allowbreak\code{train/cli.py}; a make target & \cref{sec:eval-verdict}; \code{doc/review-}\allowbreak\code{2026-08-08.md} \S0; \wrfind{WR-71}; \gapid{GAP-RUNS-010} & \textbf{done} --- built before the pair was read \\
 2 & \hyperref[find:f17]{F-17} & a \code{require\_cuda} spec key evaluated \emph{before} \code{resolve\_device}'s silent CPU fallback, so R4's baseline cannot train on the wrong device behind a perf flag & one key, one guard & \code{scmd/train/run.py:495}; run configs & \cref{sec:conv-fault}; \code{references/gpu/OPEN.md} G-11 & repair --- covers every resume of the running arm \\
 3 & \hyperref[find:f16]{F-16} & \textbf{LANDED 2026-08-07} as \code{pass1\_stratify\_by\_}\allowbreak\code{no\_deps\_record}, with the corpus anchor 0.0722 and its own visibility caveat. \emph{The earlier ``align the premise filter'' proposal is WITHDRAWN --- it breaks R1's floor 0.9076 $\to$ 0.8551} & spent & \gategate{S17.thresholds} & \gapid{GAP-RUNS-009}; \gapid{GAP-RUNS-008} & \textbf{done} --- pinned before the headline is read \\
 4 & \hyperref[find:f18]{F-18} & \textbf{LANDED 2026-08-07} as \code{pass1\_payload\_per\_target\_counts}, \emph{plus} \code{\_records\_seed} and \code{\_append\_once}, which this finding did not ask for and which are what make the number reproducible & spent & eval payload schema & \cite{chen2021codex}; S14's exactness result; \gapid{GAP-M7-005} & \textbf{done} --- before the campaign \\

@@ -51,11 +51,11 @@ re-deriving them at P4 would be wasted work:
 
 The findings here outrank everything else in this report: they concern whether the kill
 gate measures the architecture or an artifact. \textbf{This subsection was written when S16 and S17
-had not run, and that has changed} --- S16 is committed RED, S17's diffusion arm is complete and its
-AR arm is at epoch 96 of 100 (\cref{sec:conv-what}). F-1, F-2 and F-4 are amendments to a
+had not run, and that has changed} --- S16 is committed RED and \textbf{both S17 arms are complete}
+(\cref{sec:conv-what}), the AR arm having finished 2026-08-08T23:13Z. F-1, F-2 and F-4 are amendments to a
 pre-registration that
-is now partly spent: what they propose can still be pre-registered for the \emph{next} pair or for
-P9, and cannot be applied to the arms in flight without destroying the comparison. F-3's cheapest
+is now spent for this pair: what they propose can still be pre-registered for the \emph{next} pair or for
+P9, and cannot be applied retroactively to the arms that ran without destroying the comparison. F-3's cheapest
 half landed before the arms started. F-16 is the only \emph{comparison-validity} finding here whose
 window is still open, because it
 adds a stratum to a disaggregation rather than changing a run --- and its own first draft was a
@@ -98,6 +98,31 @@ two arms' \emph{code}, only their config keys).
 \textbf{Proposal} (repair; no bar moves, no committed figure changes): implement the six rows and an
 \code{s17-gate} target that writes \code{measurements.json}, settle \wrfind{WR-71} first because the
 verdict's refusal path depends on it, and pre-register nothing new in the same commit.
+
+\emph{What landed (2026-08-10, \code{de5ec9e} and \code{068f46b}), what it added, and what it did
+not.} All six rows are computed in \code{scmd/eval/}\allowbreak\code{verdict.py};
+\code{scmd.eval.cli s17-gate}\allowbreak\ \code{--write-}\allowbreak\code{measurements} writes the
+\code{measurements.json}; \code{--decide} is
+\code{decide\_}\allowbreak\code{comparison}'s first caller; and no threshold moved in either commit.
+The condition
+this finding placed on the \emph{order} of the work was honoured in the strongest available sense:
+\code{plan/queue/}\allowbreak\code{2026-08-10-}\allowbreak\code{night-node1-}\allowbreak\code{r4-verdict.toml}
+pre-registers the full command line at
+\code{fe4d955}, \textbf{before any of the code existed}, and the implementation then bent to it ---
+\code{--paired-draws} dispatches to the shuffle measurement rather than the pre-registration being
+edited to match a tidier decomposition. Two additions this finding did not ask for are what make
+its own argument checkable: the \textbf{MDE row} (\meas{8.19}\,pp at the pilot's 200 targets against
+a \meas{2.0}\,pp bar, \meas{1.64}\,pp at the pre-registered 1{,}000), which converts
+\cref{tab:r4}'s power disclosure from a caveat into an emitted number and confirms
+\code{n\_theorems\_min} by instrument; and \code{tools/measure/r4\_targets.py}, which pins the three
+target draws to a file so that nine jobs over a day cannot silently re-draw them. A separate commit
+replaced the verifier rather than the geometry --- \derived{196}$\times$, taking a job from
+\derived{39}\,h to inside its pre-registered 3.5\,h budget with \code{n\_theorems\_min} and
+\code{n\_samples} untouched (\cref{sec:eval-verdict}).
+\textbf{Two limbs are open.} There is no \code{s17-*} \emph{make} target --- the surface is the CLI
+subcommand alone --- and \wrfind{WR-71} was \emph{not} settled first as this finding required: both
+arms still read \code{finished\_at = NULL} and \code{is\_gate = 0}, so the refusal path is
+implemented and reported but has never been exercised against a guard that can fire.
 
 \phantomsection\label{find:f1}
 \paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide

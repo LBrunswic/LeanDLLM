@@ -3,7 +3,12 @@
 \Cref{sec:arch} describes one architecture. This part describes the \emph{series} it is the first
 member of --- seven generations, each a bundle of changes that can be measured, adopted or refused as
 a unit, ordered not by how much they promise but by \textbf{what each one puts at risk}. That
-ordering is the contribution of this part. A list of promising modifications is worth very little
+ordering is the contribution of this part. The cards are labelled \textbf{G1\dots G7}, where
+\emph{G} abbreviates \emph{generation}: G1 is the shipped architecture and G2\dots G7 are the
+candidate successors. They are unrelated to \textbf{Tier~G}, a block of the reference library that
+several of them draw on, and this part is also the only one that uses the
+\textcolor{projviolet}{[p]} \emph{projection} marker --- a figure carried from another model, scale
+or objective, which may never satisfy a gate (\cref{sec:intro-read}, \cref{sec:intro-names}). A list of promising modifications is worth very little
 here: the library contains dozens, most of them measured on decoder-only autoregressive models at
 $\ge$1\,B on single-pass natural-language corpora, and SCMD is none of those. What is worth
 something is knowing, before spending a GPU-week, which of them can be adopted without invalidating
@@ -224,6 +229,12 @@ cross-attn scores $+$ values & $2\,n_t n_s d L_{\mathrm{dec}}$ & 12.4 & 24.8 & 5
 \item[a] The encoder, the cross-attention $KV$ projections and the cross-attention score term. This
   row is why \cref{sec:gen-g2}'s packing gain is nearly \emph{scale-invariant}: the padded axis
   dominates the forward pass at every tier, not just at the pilot.
+\item \textbf{The notation, because this is the one place all of it collides.} $n_s = L_t + K L_p$
+  is the encoder's \emph{sequence length} and $n_t = L_y$ the decoder's. $L_{\mathrm{enc}}$ and
+  $L_{\mathrm{dec}}$ are \emph{layer counts} --- the same two quantities \cref{tab:tiers} writes as
+  $n_{\mathrm{enc}}$ and $n_{\mathrm{dec}}$, so $n$ and $L$ swap roles between Part~I and Part~IV and
+  the subscript is what tells them apart. And $K$ alone is the \meas{64} premise slots, while $KV$
+  and $QO$ are attention projections (\cref{sec:intro-names}).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

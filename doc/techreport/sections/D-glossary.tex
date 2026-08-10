@@ -1,0 +1,557 @@
+\section{Glossary}\label{app:glossary}
+
+Every term this report uses without defining, every term it defines far from its first use, and
+every identifier whose letter it shares with another register. Entries are self-contained: no row
+requires reading the section it points at. The reader this appendix is written for knows neural
+networks and diffusion models well and knows nothing about this repository's naming.
+
+\emph{Families}, one word per row: \textbf{identifier} (a numbered register --- stages, phases,
+findings, risks, gaps, contradictions, modules); \textbf{corpus} (how a training example is
+manufactured); \textbf{model} (architecture, geometry, objective, training); \textbf{evaluation}
+(metrics, the gate, the sampler's own statistics); \textbf{lean} (Lean~4 and the verifier);
+\textbf{process} (the repository's own machinery --- tiers, tracks, hosts, attestation, status
+words); \textbf{literature} (a method or architecture named only in Part~IV or in \code{references/}).
+
+Terms sort on letters and digits alone, case-insensitively, ignoring markup, spaces, hyphens and
+underscores: \code{dead\_frac} sorts as \emph{deadfrac}, $n_s$ as \emph{ns}, and \textbf{C1} and
+\textbf{C-1} sort to the same place. That last is deliberate --- they are a collision, so they share
+one row whose definition \emph{is} the disambiguation. \Cref{sec:intro-names} carries the full table
+of which letter belongs to which register and how to tell them apart in running text.
+
+Three rules bound what a row may say, and they exist so that this appendix cannot become a second
+place a number lives and drifts. A row states what the term means \emph{here}, not what it ought to
+mean. Where the body defines the term, the row agrees with the body and says where. And \textbf{no
+row carries a measured figure}: a configuration constant ($K = 64$, $L_p = 80$) is part of a
+definition, but every measured outcome stays in the table that measured it.
+
+\begingroup\footnotesize
+\setlength{\LTcapwidth}{\textwidth}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.9cm}%
+                    >{\raggedright\arraybackslash}p{1.9cm}%
+                    >{\raggedright\arraybackslash}p{9.9cm}@{}}
+\caption{Glossary. \emph{Family} is one of the seven words declared above. Where a term carries more
+than one sense, every sense it carries in this report is listed, because the collision is the thing
+worth knowing.}\label{tab:glossary}\\
+\toprule
+term & family & what it means, and where the report fixes it \\
+\midrule
+\endfirsthead
+\multicolumn{3}{@{}l}{\emph{\dots continued}}\\
+\toprule
+term & family & what it means, and where the report fixes it \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\gterm{admissible}{admissible, admissibility} & lean &
+\textbf{Proof sense.} A candidate proof is \emph{admissible} when every constant it cites lies in
+$\textsc{base} \cup A$ --- the presented premises plus the frozen ambient theory --- so a proof that
+reaches for a mathlib lemma nobody presented is rejected however well it typechecks. It is one of
+the three conjuncts of \gref{verified}{verified}. Decided in \textbf{two stages}: stage~1 is a cheap
+syntactic pass over the emitted source that never invokes Lean and may err only by being \emph{too
+permissive}, so it never rejects a correct proof; stage~2 is real elaboration in the target's true
+prefix environment, where Lean's \code{usedConstants} and \code{\#print axioms} settle it
+(\cref{sec:corpus-gold}, \cref{sec:eval}).
+\textbf{Process sense, unrelated.} A \emph{proposal} is admissible when it is one of the two things
+\wrfind{WR-20} permits: a new pre-registered line beside a gate whose evidence is already committed,
+or an amendment to a stage that has not yet run (\cref{sec:intro-read}). \\
+
+\gterm{afp}{AFP} & evaluation &
+\emph{Average Finalization Parallelism} --- the mean number of positions a masked-diffusion sampler
+commits per denoising step. $\mathrm{AFP} = 1$ is one token per step, which is autoregressive speed;
+above 1 is the parallelism diffusion is supposed to buy. Taken from
+\textcite{zhong2026parallelism}~\S5.1. \textbf{Not} ``average forward progress'', a phrase four
+repository documents used and that occurs zero times in the source paper (\cref{sec:eval}). \\
+
+\gterm{ambientfloor}{ambient floor} & evaluation &
+What a \emph{zero-parameter} policy scores on the same held-out targets: emit one constant tactic
+word and verify it. It exists because a one-word tactic is admissible by construction --- it
+occupies no \textsc{base} slot yet reaches Lean's whole default simp set --- so part of any pass@1
+is reachable without selecting anything at all. It is common to both arms and therefore cancels in a
+paired test, but it changes what a margin \emph{means} (\cref{sec:eval-ambient},
+\gapid{GAP-M7-007}). \\
+
+\gterm{ambienttheorya}{ambient theory $A$} & lean &
+The set of Lean constants a proof may cite \emph{for free}, without occupying one of the $K$
+presented \textsc{base} slots --- tactics, \code{Init.*}, the automation's own lemmas. Defined
+operationally by asking the elaborator for every constant after \code{import Mathlib} and tagging it
+by module: everything outside the premise-module boundary is $A$. \textbf{Two runs under different
+$A$ are not comparable}, which is why it is versioned and folded into \code{corpus\_id}
+(\cref{sec:corpus-gold}, \cref{sec:corpus-v3}). \\
+
+\gterm{arm}{arm} & process &
+\textbf{Two senses, and the tell is what the sentence is counting.}
+\emph{(i)~A training run} in a matched set. R4's two arms are the diffusion pilot and its matched
+autoregressive baseline: two 100-epoch runs separated by one configuration flag. An arm in this
+sense has a host, a wall clock, a checkpoint series and its own loss curve (\cref{tab:runs}).
+\emph{(ii)~A row of the ablation battery} --- \code{gold-only}, \code{headline},
+\code{deps-removed}, \code{shuffled}, \code{real-names} (\cref{tab:ablations}). That is an
+\emph{evaluation} configuration re-scored over an already-trained checkpoint, never a second
+training run. \\
+
+\gterm{attestation}{attestation} & process &
+A machine-checked claim, written into a report by the test run itself, that the host really had the
+capability a test tier requires --- CUDA present, the card above 23\,GB, the pinned Lean toolchain
+built. A stage is \code{green} only if every attestation its gate block declares validates, so a
+throughput figure cannot be committed from a machine that could not have produced it
+(\cref{sec:intro-read}; see \gref{tier}{tier}). \\
+
+\gterm{base}{\textsc{base}} & corpus &
+The list of premise statements presented to the model alongside the \gref{target}{\textsc{target}},
+one per slot, $K$ of them. It carries a \gref{sufficiency}{sufficiency} guarantee and contains both
+the true dependencies of the gold proof and distractors. The model's task is selection and
+arrangement over this set --- claim~C1 (\cref{sec:corpus-instance}). \\
+
+\gterm{c1}{C1 \quad C-1} & identifier &
+\textbf{Four registers share the letter}, told apart by typography. \textbf{C1, C2, C3} (bold, no
+hyphen) are the three claims the design rests on: selection over a presented set, tolerance of
+$\sim$100 epochs of repeated data, and native localised repair (\cref{sec:intro}). \textbf{C-1
+\dots C-18} (hyphenated, always a hyperlink) are rows of the contradiction ledger, where the
+assembled literature disagrees with itself (\cref{app:contradictions}).
+\code{C1\_quota\_\allowbreak over\_\allowbreak eligible}, \code{C2\_cap\_per\_step},
+\code{C3a} and \code{C3b} (typewriter, always suffixed) are sampler variants; \textbf{a bare
+\code{C1} anywhere in \cref{sec:sampler-campaign} or \cref{app:experiments} means the first of
+them} (\cref{tab:sampler-screen}). \textbf{Family~C} is the sampler family those variants belong to
+--- it changes the demasking \emph{schedule}, and it is the one family with no autoregressive
+analogue at all, because a left-to-right pass has no schedule to change
+(\cref{sec:sampler-families}). \\
+
+\gterm{cbs}{CBS} & model &
+Critical batch size --- the batch beyond which further parallelism stops buying sample efficiency.
+Cited in \cref{app:provenance} as the basis for a batch-size choice; SCMD never measures its own
+(\cref{app:provenance}). \\
+
+\gterm{corpusv1}{\code{corpus\_v1}, \code{corpus\_v2}, \code{corpus\_v3}, \code{corpus\_id}} & corpus &
+The three frozen builds of the training set. \code{corpus\_v1} is the first mathlib-only build;
+\code{corpus\_v2} is the shipped one, after the premise-bank join and at $L_p = 80$
+(\cref{sec:corpus-shipped}); \code{corpus\_v3} is the multi-library build under construction
+(\cref{sec:corpus-v3}). \code{corpus\_id} is a content hash folding in every input that can change a
+single example --- the mathlib revision, the REPL commit, the ambient version, the source list ---
+so two corpora with the same id are the same corpus and figures keyed to different ids are not
+comparable. \\
+
+\gterm{deadfrac}{\code{dead\_frac}} & evaluation &
+The share of a sampler variant's drawn candidates that land in a failure bucket known to yield
+nothing. The bucket set is \emph{derived, not typed}: buckets P0, P1 and P2 by definition, plus any
+bucket that produced zero verified candidates on the frozen Stage-0 dump, minus P8 (the residual,
+which holds every success). Read from that fixture rather than hard-coded, so the two campaign
+stages cannot mean different things by the same word. It is one of the two Stage-1 promotion
+criteria; the other is \gref{distinctfrac}{\code{distinct\_frac}}. Wherever the report prints it
+with a $\times$ it is a \emph{ratio to that run's own baseline}
+(\code{tools/measure/sampler\_screen.py}; \cref{sec:sampler-stage1}). \\
+
+\gterm{defeq}{defeq} & lean &
+Definitionally equal --- equal after Lean unfolds definitions, a stronger and more useful check than
+equality of printed text. A rendering verified \emph{defeq} is one Lean confirmed means the intended
+thing, not merely one that parses (\cref{sec:corpus-lp}). \\
+
+\gterm{deps}{deps, dependency} & lean &
+The premises a gold proof actually cites, resolved through the real Lean environment rather than by
+reading source text --- so a name that resolves differently inside its own namespace resolves
+correctly. \code{gold\_deps} is that set for one target, and \gref{sufficiency}{sufficiency} is the
+requirement that it be a subset of \textsc{base} (\cref{sec:corpus}). \\
+
+\gterm{distinctfrac}{\code{distinct\_frac}} & evaluation &
+A diversity floor: for each target, the number of \emph{distinct} rendered proof strings divided by
+the number of draws, averaged over targets. Its job is to reject greedy decoding, which scores
+perfectly on every failure-mode metric and is worthless because it returns the same candidate every
+time. \textbf{It is not scale-invariant} --- the same variant reads differently at $n = 8$ and
+$n = 64$ --- so a ratio floor on it is meaningful only at a stated draw count, and the screen
+refuses to emit a verdict at any other (\code{tools/measure/sampler\_screen.py};
+\cref{sec:sampler-amendment}). \\
+
+\gterm{d2z}{D2Z} & model &
+\emph{Decay-to-zero} --- a learning-rate schedule whose final value is zero rather than a fraction
+of the peak. Cited in \cref{app:provenance} for the schedule choice. \\
+
+\gterm{elaborator}{elaborate, elaborator} & lean &
+Lean's type-checker and term-builder: the component that turns surface syntax into a fully
+type-annotated term, resolving implicit arguments, instances and universes on the way. ``Does it
+elaborate'' is therefore a much stronger question than ``does it parse'', and it is the question
+stage~2 of \gref{admissible}{admissibility} asks (\cref{sec:corpus-gold}). \\
+
+\gterm{elbo}{ELBO, NELBO, NLL} & model &
+Evidence lower bound; its negation, which is what a masked-diffusion objective minimises; and
+negative log-likelihood. Used in this report chiefly to make one point: \textbf{a checkpoint or an
+architecture is never selected on any of them}, only on verified pass@1, because
+\cref{sec:gen-lit-depth} records a case where the better pre-training loss picks the worse
+downstream model (\cref{app:contradictions}, \hyperref[find:f4]{F-4}). \\
+
+\gterm{eversolved}{ever-solved} & evaluation &
+The number of distinct targets a variant solved on \emph{at least one} draw, out of the 200 scored.
+It is the saturation statistic --- unlike pass@$k$ it cannot fall as draws are added, so a flat
+ever-solved curve means more sampling is buying nothing (\cref{sec:sampler-saturation}). \\
+
+\gterm{f1}{F-1 \dots F-20 \quad F1, F2, F3 \quad family~F} & identifier &
+\textbf{Three registers share the letter.} \textbf{F-1\dots F-20} (hyphenated, always a hyperlink)
+are this report's own findings, stated in \cref{sec:gaps} and ranked in \cref{tab:recs}; each is a
+proposal for the maintainer, and none is applied by the report. \textbf{F1, F2, F3} (no hyphen) are
+the sampler's three diagnosed failure modes and occur only in \cref{sec:sampler-modes}.
+\textbf{Family~F} is one of the six sampler families, the one that renders at the first \code{<pad>}
+(\cref{sec:sampler-families}). \\
+
+\gterm{fid}{FiD, FiDO} & literature &
+\emph{Fusion-in-Decoder} and its efficiency successor: an encoder--decoder retrieval architecture
+that encodes each retrieved passage independently and lets the decoder attend over all of them at
+once. Structurally the closest published analogue to SCMD's $K$-slot premise encoder, which is why
+its train-at-small-$K$ / finetune-at-large-$K$ curriculum is priced in \cref{sec:gen-g7}. \\
+
+\gterm{g1}{G1 \dots G7} & identifier &
+The seven architecture \textbf{generations} of Part~IV --- \emph{G} abbreviates \emph{generation}.
+G1 is the shipped architecture; G2\dots G7 are candidate successors, each a single delta from it,
+ordered by how much of the design they disturb (\cref{sec:gen-ladder}). \textbf{Unrelated to
+\gref{tierg}{Tier~G}}, which is a block of the reference library, and unrelated to \code{tab:gen2}'s
+cross-cutting family letters A--E. \\
+
+\gterm{gap}{\gapid{GAP-\emph{module}-\emph{nnn}}} & identifier &
+An entry in a gap ledger (\code{reports/gaps/*.json}): a known defect recorded with its measurement,
+its owner and its blocking state. It is the only admissible way to carry a known defect forward, and
+the state string is not binary --- \code{open-measured-at-S17}, \code{fix-implemented-at-S7b} and
+\code{superseded-at-S7b} are different facts, and ``implemented'' is not ``closed''
+(\cref{sec:intro-read}). \\
+
+\gterm{geglu}{GEGLU} & literature &
+A gated feed-forward variant: the GELU-gated member of the GLU family, standard in modern
+transformer blocks. Named in Part~IV's architecture lane as a sublayer substitution candidate
+(\cref{sec:gen-g3}). \\
+
+\gterm{gqa}{GQA} & literature &
+Grouped-query attention --- several query heads sharing one key/value head, cutting the KV cache at
+inference. Named in Part~IV as a candidate delta (\cref{sec:gen-lit-attn}). \\
+
+\gterm{green}{\code{green}, \textcolor{rmgate}{RED}, \code{INCOMPLETE}} & process &
+A stage's status, and it is \textbf{computed, never asserted}. \code{green} requires that every test
+tier the stage's gate block declares actually executed, that there were zero failures and zero
+unexpected passes, and that every capability \gref{attestation}{attestation} validates.
+\code{INCOMPLETE} is what a stage gets when a required tier did not run --- it is not a milder
+green. A \textcolor{rmgate}{RED} stage has run its tiers and failed a pre-registered row; three
+stages in this project are RED \emph{on purpose}, each with its red rows named and routed
+(\cref{sec:intro-read}, \cref{tab:status}). \\
+
+\gterm{hyperlolipop}{\code{hyperlolipop}} & process &
+The project's second host --- a laptop with a 16\,GB mobile RTX~4090, used for development and for
+work that is host-independent. It cannot carry a throughput, MFU or peak-VRAM claim: different part,
+different power cap, different torch build. Where a \meas{} figure names it, the figure is one whose
+value does not depend on the machine; everything else is measured on \code{node1}
+(\cref{app:experiments}). \\
+
+\gterm{hypothesisstyle}{hypothesis-style} & corpus &
+One of the two candidate \gref{substrate}{substrates}. The premises are bound as \emph{hypotheses}
+of the theorem being proved --- \code{theorem t (p1 : B1) \dots : G := proof} --- so the statement
+the verifier sees is literally the one the model was shown. Its cost is that a hypothesis cannot be
+universe-polymorphic, which a measured majority of mathlib gold proofs require
+(\cref{sec:corpus-distractors}). \\
+
+\gterm{isab}{ISAB} & literature &
+Induced Set Attention Block \parencite{lee2019settransformer} --- set attention through a small
+learned set of inducing points, reducing set self-attention from quadratic to linear in the set
+size. Part~IV's G7 candidate for the premise encoder (\cref{sec:gen-g7}). \\
+
+\gterm{isoparameter}{iso-parameter} & literature &
+Comparing two architectures at \emph{equal parameter count}, so a measured difference is attributable
+to shape rather than to capacity. It is the discipline of \cref{sec:gen-g5}; note that
+iso-parameter is not iso-FLOP and not iso-wall-clock, and the report keeps the three separate. \\
+
+\gterm{k}{$K$, $k$} & model &
+\textbf{Four things wear this letter.} $K = 64$ is the number of premise slots in \textsc{base}, the
+one that matters most (\cref{sec:corpus-instance}). $k$ in \emph{pass@$k$} (lower case) is the draw
+budget a target is scored over. $K = 3$ is the sampler screen's shortlist cap
+(\cref{sec:sampler-prereg}). And $KV$ / $QO$ in \cref{tab:flopsplit} are attention key--value and
+query--output projections, nothing to do with slots. \\
+
+\gterm{lp}{$L_p$, $L_t$, $L_y$} & model &
+The three sequence-length budgets of one training example: $L_p = 80$ tokens per premise slot,
+$L_t = 128$ for the \gref{target}{\textsc{target}} statement, $L_y = 384$ for the generated proof.
+$L_p$ moved twice, $32 \to 64 \to 80$, and \cref{sec:corpus-lp} is the record of why --- a truncation
+budget cannot be sized from a mean (\cref{sec:corpus-instance}). \\
+
+\gterm{lsa}{LSA-$n$} & literature &
+Layer-sparse cross-attention: only one decoder layer in every $n$ attends to the encoder, the rest
+being decoder-local. \textbf{The numeral is the sparsity factor}, so LSA-2 is one layer in two and
+LSA-6 is one in six --- they are different amounts of the same idea, not a version number
+(\cref{sec:gen-g2}). \\
+
+\gterm{markers}{\meas{}\,[m] \quad \derived{}\,[d] \quad \proj{}\,[p] \quad \pend{}} & process &
+The four provenance markers, and the report's central convention. \textbf{[m]} is \emph{measured} on
+this repository's corpus or on the target machine, and is \textbf{never edited once published} --- a
+superseded measurement keeps its value and gains a pointer rather than changing. \textbf{[d]} is
+\emph{derived}, with its derivation shown at its source. \textbf{[p]} is a \emph{projection}, a
+figure carried across from another model, scale or objective, whose transfer is an argument rather
+than an arithmetic; nothing marked [p] may satisfy a gate, and it is used only in Part~IV.
+\textbf{PENDING} stands in place of a number awaiting a named stage; the report never quotes a
+number for an unrun stage. A bare \textbf{[m]} with no figure in front of it stamps a whole block ---
+a table, a fixture, a host --- rather than a single number (\cref{sec:intro-read}). \\
+
+\gterm{m0}{M0 \dots M8} & identifier &
+The nine Python modules the plan is organised around, and the owner named in every stage heading.
+M0 \code{scmd.common} (paths, frozen schemas, ids); M1 \code{scmd.lean} --- \textbf{the only module
+that may talk to Lean}; M2 \code{scmd.data}; M3 \code{scmd.model}, which never imports
+\code{scmd.lean}; M4 \code{scmd.tok}; M5 \code{scmd.train}; M6 \code{scmd.report}; M7
+\code{scmd.eval}; M8 \code{scmd.pm}, which writes nothing any gate reads. The boundaries are
+enforced, not conventional (\code{plan/plan.md}). \\
+
+\gterm{main150m}{\code{pilot-40M}, \code{main-150M}, \code{stretch-372M}, \code{MICRO}} & model &
+The model tiers. \code{pilot-40M} is what R4 trains and is the only tier with a completed run;
+\code{main-150M} is the tier the main run would use if the gate passes; \code{stretch-372M} has
+never been built and every row for it reads \pend{}; \code{MICRO} is a search tier added for
+generation-2 sweeps. The numeral in each name is a rounded pinned target, not the measured parameter
+count --- \cref{tab:tiers} carries both (\cref{sec:arch-geom}). \\
+
+\gterm{mcnemar}{McNemar's test} & evaluation &
+The exact paired test for two binary classifiers on the \emph{same} items. It reads only the
+\emph{discordant} cells --- targets one arm solved and the other did not, counted as $b$ and $c$ ---
+and ignores targets both got right or both got wrong. This is why an \gref{ambientfloor}{ambient
+floor} common to both arms cancels, and why $b + c$ rather than the target count is what bounds the
+comparison's power (\cref{sec:eval-armpair}; see \gref{mde}{MDE}). \\
+
+\gterm{mde}{MDE} & evaluation &
+Minimum detectable effect --- the smallest true gap the comparison as configured could have found,
+at a stated significance and power, given the discordance it actually realised. It is what makes a
+non-significant $p$ readable: if the MDE exceeds the gap the gate requires, a null result is
+\emph{no power} rather than \emph{no effect} (\cref{sec:eval-verdict}, \cref{tab:r4}). \\
+
+\gterm{mfu}{MFU} & model &
+Model FLOPs utilisation --- achieved FLOPs as a fraction of the accelerator's peak, in the
+definition of \textcite{chowdhery2022palm}. The efficiency number a training step is judged on
+(\cref{sec:arch-throughput}). \\
+
+\gterm{mhc}{mHC, HC, DWA, DenseFormer, MUDDFormer} & literature &
+One lineage, the \emph{macro} axis: widening or re-wiring the residual stream \emph{between} blocks
+rather than changing what happens inside one. \textbf{HC} is hyper-connections --- widen the residual
+stream from one row to $n$ and learn the mixing between blocks. \textbf{mHC} is
+\emph{manifold-constrained} hyper-connections, which additionally constrain each mixing matrix to
+the Birkhoff polytope (the doubly stochastic matrices) so the identity path composes across depth.
+\textbf{DenseFormer} adds depth-weighted averaging (\textbf{DWA}) over previous layers' outputs, and
+is the cheapest member because it re-reads activations backpropagation already retains.
+\textbf{MUDDFormer} is the multiway variant. Nothing here is adopted (\cref{sec:gen-g4}). \\
+
+\gterm{moe}{MoE} & literature &
+Mixture of experts --- sparse capacity on the \emph{micro} axis, inside the block. It appears in this
+report only to make the axis distinction: MoE and \gref{mhc}{mHC} are orthogonal, and SCMD can spend
+the macro axis but not the micro one at its scale (\cref{sec:gen-g4}). \\
+
+\gterm{ns}{$n_s$, $n_t$ \quad $L_{\mathrm{enc}}$, $L_{\mathrm{dec}}$} & model &
+\textbf{The letters swap roles between Part~I and Part~IV and nothing renames them, so read the
+subscript.} $n_s = L_t + K L_p$ is the encoder's \emph{sequence length} --- the target statement plus
+all $K$ premise slots --- and $n_t = L_y$ is the decoder's. But $n_{\mathrm{enc}}$ and
+$n_{\mathrm{dec}}$ in \cref{tab:tiers} are \emph{layer counts}, and the same two layer counts are
+written $L_{\mathrm{enc}}$ and $L_{\mathrm{dec}}$ in Part~IV's FLOP expressions. So $n$ with a
+subscript is a length in Part~IV and a layer count in Part~I (\cref{sec:gen-flops},
+\cref{tab:flopsplit}). \\
+
+\gterm{nearmiss}{near-miss} & corpus &
+A withdrawn distractor tier: a real premise mutated into a \emph{false} one. Built, measured, and
+then abandoned on three grounds, the decisive one being that a false premise lets a model derive
+anything and score on verified pass@1 without selecting --- which would corrupt R4 itself. Every
+slot in the shipped corpus carries a true statement (\cref{sec:corpus-distractors}). \\
+
+\gterm{novelpremises}{\code{file}, \code{temporal}, \code{novel\_premises}} & corpus &
+The three held-out splits, each testing a different generalisation. \code{file} holds out whole
+source files; \code{temporal} holds out later declarations; \code{novel\_premises} holds out
+theorems citing a premise no training theorem cites, which is the hardest and the one R4's third
+condition reads. A row is trainable only if it is train-side in all three
+(\cref{sec:corpus-shipped}). \\
+
+\gterm{olean}{olean} & lean &
+Lean's compiled object file for a module --- the pre-elaborated form imported instead of re-checking
+source. mathlib ships roughly 5.8\,GB of them, memory-mapped and shared between processes, which is
+why corpus workers scale cheaply and verification workers do not (\cref{sec:eval}). \\
+
+\gterm{oracle}{gold-proof oracle} & evaluation &
+The control that measures the \emph{harness} rather than the model: take mathlib's own proofs, run
+them through the identical scoring path, and require that they verify. A score below 1.000 means the
+pipeline is rejecting correct proofs, so every model number taken through it is an underestimate of
+unknown size. It is the precondition on scoring any checkpoint (\cref{sec:eval-gate}). \\
+
+\gterm{p0}{P0 \dots P10 \quad P0 \dots P8} & identifier &
+\textbf{Two registers share the letter, and they overlap numerically.} \textbf{P0\dots P10} are the
+eleven \emph{phases} of the plan, groups of stages along the module dependency graph, and appear in
+the front matter and in \code{plan/plan.md}. \textbf{P0\dots P8} in \cref{tab:sampler-taxonomy} are
+the nine pre-registered sampler \emph{failure buckets}, ordered and mutually exclusive, and occur
+only there and in \cref{sec:sampler-campaign}. They disagree: bucket \code{P1} is the splice, phase
+\code{P1} is Lean; bucket \code{P3} is unbalanced delimiters, phase \code{P3} is the dataset. \\
+
+\gterm{paraphrase}{paraphrase} & corpus &
+The tier that replaced \gref{nearmiss}{near-miss}: the gold premise restated in a provably
+equivalent form and presented \emph{instead of} it. One slot, one right answer --- it is not a
+distractor. It is sound only under a \gref{substrate}{substrate} where the premise the verifier sees
+is the one the model was shown (\cref{sec:corpus-distractors}). \\
+
+\gterm{passk}{pass@$k$, pass@1} & evaluation &
+The probability that at least one of $k$ sampled proofs verifies, estimated unbiasedly from $n > k$
+draws by Codex's estimator \parencite{chen2021codex}. \textbf{Verified} is the operative word: a
+proof counts only if Lean accepts it \emph{and} it is \gref{admissible}{admissible}. pass@1 is the
+headline the R4 gate reads (\cref{sec:eval}). \\
+
+\gterm{periln}{Peri-LN} & literature &
+A normalisation placement --- layer norm around the sublayer rather than strictly before or after
+it. A Part~IV sublayer candidate (\cref{sec:gen-g3}). \\
+
+\gterm{pointerhead}{pointer head} & model &
+The output head that emits a \emph{reference to a presented premise} rather than a token from the
+vocabulary \parencite{vinyals2015pointer}. It is how the architecture expresses selection: at decode
+time a pointer is spliced back into the proof text as that premise's name. The measurement that the
+mechanism is load-bearing is that on hard targets every \textsc{base} name in an accepted proof got
+there through a pointer (\cref{sec:arch-pointer}, \cref{sec:sampler-anatomy}). \\
+
+\gterm{preregistration}{pre-registration, pre-registered} & process &
+Writing a threshold, a rule or a protocol into \code{config/gates.toml} or a plan document
+\emph{before} the measurement it governs exists, so that the bar cannot be chosen to fit the result.
+It is the discipline the whole report is organised around, and \wrfind{WR-20} is the rule that a bar
+with committed evidence may not later move. Where one did move, the report says so and preserves the
+original value (\cref{sec:intro-read}, \cref{sec:sampler-amendment}). \\
+
+\gterm{probe}{\code{PROBE}, \code{FULL}} & evaluation &
+The two evaluation protocols. \code{PROBE} pins $k = 1$ and a small draw count: a plumbing check that
+a checkpoint emits something scorable. \code{FULL} is R4's real protocol --- $k \in \{1, 8, 32\}$ at
+$n = 64$ over at least 1{,}000 theorems with all five ablations. Every committed payload in this
+project is \code{PROBE}; \code{FULL} has no producer output yet (\cref{sec:sampler-passk}). \\
+
+\gterm{qknorm}{QK-norm} & literature &
+Normalising queries and keys before the attention dot product, a stability measure against
+attention-logit blowup. A Part~IV candidate and an R8 instrument (\cref{sec:gen-g3}). \\
+
+\gterm{r1}{R1 \dots R14} & identifier &
+The pre-registered \emph{risks} from the whitepaper's \S10 --- ways the design could be wrong, each
+named before any measurement. \textbf{R4 is the kill gate} and is cited more than all the others
+together: if the pilot does not beat a matched autoregressive arm on verified pass@1, the project
+stops. \Cref{sec:intro-read} tabulates the eleven of fifteen this report cites. \\
+
+\gterm{repl}{REPL} & lean &
+Lean~4's read-eval-print server, driven programmatically: the project's only channel to Lean. It is
+pinned to one commit, and it \textbf{retains every environment it elaborates}, which is the fact
+behind most of the project's memory arithmetic --- a corpus worker shares mathlib's memory-mapped
+\gref{olean}{oleans}, a verification worker does not (\cref{sec:eval}). \\
+
+\gterm{reportonly}{report-only} & process &
+A measurement row that is emitted and published but \emph{gates nothing}. It exists so a quantity can
+be watched before anyone knows enough to bound it, without a threshold being invented to justify
+collecting it. Turning a report-only row into a gated one is a pre-registration change and is
+recorded as such (\cref{sec:conv-smoke}). \\
+
+\gterm{s0}{\gategate{S0} \dots \gategate{S21} \quad stage~1, stage~2 \quad Stage~0, 1, 2} & identifier &
+\textbf{Three registers, and the typography separates them.} \textbf{\gategate{S\emph{n}}}, always
+bracketed and typewriter, is a plan \emph{stage} and its pre-registered gate block in
+\code{config/gates.toml}. \textbf{stage~1} and \textbf{stage~2}, lower case, are the verifier's two
+\gref{admissible}{admissibility} passes (\cref{sec:corpus-gold}). \textbf{Stage~0, 1, 2}, capitalised,
+are the sampler campaign's three phases --- taxonomy, screen, Lean run
+(\cref{sec:sampler-prereg}). \\
+
+\gterm{slot}{slot} & corpus &
+One of the $K = 64$ positions in \textsc{base}, each holding one premise statement rendered into at
+most $L_p$ tokens. A slot the draw does not fill is padded and must be \emph{inert} --- provably
+without effect on the model's output, which \cref{sec:arch-invariance} measures rather than asserts
+(\cref{sec:corpus-instance}). \\
+
+\gterm{sorry}{\code{sorry}} & lean &
+Lean's placeholder for an omitted proof. It typechecks and produces a warning, so a file full of
+\code{sorry} compiles cleanly while proving nothing --- which is why \code{sorry} density is how the
+corpus tells a formalisation from a skeleton, and why no \code{sorry}-bearing declaration may become
+a training example (\cref{sec:corpus-v3}). \\
+
+\gterm{splice}{splice, \code{splice\_frac}} & evaluation &
+\textbf{Two senses.} As a \emph{mechanism}, splicing is how a \gref{pointerhead}{pointer} becomes
+text: the premise's name is substituted in at decode time. As a \emph{defect} --- the sampler's
+failure mode F1, and what \code{splice\_frac} counts --- it is a candidate that keeps emitting live
+tokens after the first \code{<pad>}, so the rendered proof carries text from beyond the intended end.
+Measured as the fraction of candidates with \code{live\_after\_first\_pad}
+(\cref{sec:sampler-modes}). \\
+
+\gterm{stopclause}{stop clause, \code{do\_not\_proceed\_if}} & process &
+A pre-registered condition, written in prose inside a stage's gate block, that halts the project if
+it fires --- distinct from a threshold, and distinct from a RED row. A stage can be
+\textcolor{rmgate}{RED} without its stop clause firing, and that distinction is load-bearing wherever
+this report says a red row was ``routed forward'' rather than blocking (\cref{sec:conv-smoke},
+\cref{sec:eval-gate}). \\
+
+\gterm{subs}{SUBS} & model &
+The substitution parameterisation of masked diffusion \parencite{sahoo2024mdlm}: the network never
+places probability on the mask token, and a position once unmasked is carried over unchanged rather
+than revised. Those two invariants are what make the $1/t$ objective a proper bound, and
+\cref{sec:arch-invariance} tests them directly (\cref{sec:objective}). \\
+
+\gterm{substrate}{substrate} & corpus &
+\emph{How} a premise is presented to Lean when a generated proof is checked --- the open design fork
+of Track~B. The two candidates are \gref{hypothesisstyle}{hypothesis-style} (premises bound as
+hypotheses of the theorem) and substitute-back (premises spliced in as global constants). It is a
+fork rather than a fix: hypothesis-style is the only one under which
+\gref{paraphrase}{paraphrase} is sound, and it is the one measured to fail on universe polymorphism
+(\cref{sec:corpus-distractors}). \\
+
+\gterm{sufficiency}{sufficiency} & corpus &
+The guarantee that makes the task well-posed: for every emitted example, the gold proof's resolved
+dependencies are a subset of the presented \textsc{base}. It is gated at exactly 1.0 with no
+tolerance --- one violation would mean an example asking for a premise the model was never shown
+(\cref{sec:corpus-instance}). \\
+
+\gterm{target}{\textsc{target}} & corpus &
+The Lean statement to be proved, rendered into at most $L_t$ tokens. One training example is a
+(\textsc{target}, \gref{base}{\textsc{base}}, proof) triple (\cref{sec:corpus-instance}). \\
+
+\gterm{tier}{tier} & process &
+\textbf{Five unrelated senses}; nothing renames them, so the sense is fixed by what is being counted.
+\emph{(i)~Model tier} --- one of the shipped geometries, \gref{main150m}{\code{pilot-40M},
+\code{main-150M}, \code{stretch-372M}, \code{MICRO}}. \emph{(ii)~Distractor tier} --- one of the
+sources a non-gold slot is drawn from: \code{random}, \code{sibling}, \code{retrieval\_hard}, plus
+the withdrawn \gref{nearmiss}{near-miss} (\cref{sec:corpus-distractors}). \emph{(iii)~Test-execution
+tier} --- a \code{pytest} marker naming what a test needs: \code{unit} (the default, no marker),
+\code{cpu}, \code{lean}, \code{gpu}, \code{gpu24}, \code{measure}. A stage is \code{green} only on
+the tiers it actually executed, and a selected tier whose dependency is missing is an error rather
+than a skip, because a silently skipped Lean test is exactly the evidence a commit claims to carry
+(\code{pyproject.toml}). \emph{(iv)~Library tier} --- a block of \code{references/INDEX.md}; see
+\gref{tierg}{Tier~G}. \emph{(v)~Priority tier} --- an informal rank inside a recommendation, fixed by
+no register. \\
+
+\gterm{tierg}{Tier~G} & process &
+The largest block of the project's reference library \code{references/INDEX.md}: the entries
+assembled to cover the P4/P5 build surface, in six lanes --- G.1 architecture, G.2 context length,
+G.3 diffusion-LM hyperparameters, G.4 pretraining design, G.5 scaling and the matched comparison,
+G.6 architecture evolution. Part~IV treats ``already in Tier~G'' as an admissibility condition on a
+candidate rather than a convenience. \textbf{It is a tier of the library} --- unrelated to the model
+tiers, and unrelated to Part~IV's \gref{g1}{G1\dots G7}, whose \emph{G} is \emph{generation}. \\
+
+\gterm{tracka}{Track~A, Track~B} & process &
+The two concurrent workstreams. \textbf{Track~A} is the Lean-free critical path --- corpus freeze,
+model, training, the R4 gate --- and is what the kill gate sits on. \textbf{Track~B} is CPU/REPL
+work that runs beside it: the substrate decision, the finetuning corpus, and now
+\code{corpus\_v3}. R4 does not wait on Track~B (\cref{sec:intro}). \\
+
+\gterm{tupe}{TUPE} & literature &
+Transformer with Untied Positional Encoding --- computing positional and content attention terms
+separately rather than adding position into the token embedding. A Part~IV candidate, of interest
+because SCMD's premise slots have no meaningful order between them
+(\cref{sec:gen-lit-attn}). \\
+
+\gterm{varlen}{varlen packing, \code{cu\_seqlens}} & literature &
+Variable-length packing: instead of padding every premise to $L_p$, concatenate the real tokens and
+hand the attention kernel a \code{cu\_seqlens} array of cumulative sequence boundaries, so no
+computation is spent on \code{<pad>}. Named as the largest unclaimed throughput win in the project's
+optimisation register, with one unmeasured risk --- the current speedup depends on every shape being
+static, and packing makes them dynamic (\cref{sec:gen-g2}). \\
+
+\gterm{verified}{verified} & lean &
+The full acceptance predicate for a generated proof, and it is \emph{three} conjuncts:
+\code{closed} (no goals remain and no \code{sorry}), \gref{admissible}{\code{admissible}} (every
+cited constant is in $\textsc{base} \cup A$), and \code{axioms\_ok} (\code{\#print axioms} shows
+nothing unexpected). The third is not redundant: \code{native\_decide} produces a proof that is
+clean, error-free and \code{sorry}-free, and only the axiom check sees it
+(\cref{sec:corpus-gold}). \\
+
+\gterm{wr}{\wrfind{WR-\emph{n}}} & identifier &
+A standing finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan.
+\wrfind{WR-20} is cited most and is the framing rule on what a recommendation may propose;
+\wrfind{WR-79} is the only finding filed BLOCKER in this report's window. A finding is closed in the
+commit that carries its evidence, not when it is agreed with (\cref{sec:intro-read}). \\
+
+\gterm{xfail}{\code{xfail(strict)}} & process &
+A test asserted to fail, tied to a \gref{gap}{\gapid{GAP}} id. It is the only sanctioned way to
+record a known gap, and \code{strict} is what makes it work: if the gap is fixed the test
+\emph{passes}, the suite turns red on the unexpected pass, and whoever fixed it is forced to delete
+the marker and update the report. A gap you fixed but forgot to record is as bad as one you hid
+(\code{pyproject.toml}, \cref{sec:intro-read}). \\
+
+\end{longtable}
+\endgroup

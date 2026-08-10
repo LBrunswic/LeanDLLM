@@ -50,6 +50,10 @@ P8 & \textbf{residual}         & \meas{276} & \meas{537} & \derived{0.51} \\
 \item Splice rises monotonically with gold length (\meas{18}, \meas{25}, \meas{32}, \meas{48},
   \meas{71} by quintile) and the residual falls (\meas{86} to \meas{29}) --- two different
   populations inside one arm.
+\item \textbf{These P-numbers are failure buckets, not the plan's phases.} Bucket \code{P1} is the
+  splice where phase \code{P1} is Lean, and bucket \code{P3} is unbalanced delimiters where phase
+  \code{P3} is the dataset. The two registers were named independently and neither is renamed here
+  (\cref{sec:intro-names}).
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -105,6 +109,11 @@ variant & family & dead$\times$ & distinct$\times$ & dead $\le 0.5$ & orig.\ $\g
 \end{table}
 
 \subsection{C1, stated as arithmetic}\label{sec:sampler-c1}
+
+\emph{Which C1 this is.} Throughout this section and \cref{app:experiments}, a bare \code{C1} is the
+sampler variant \code{C1\_quota\_over\_eligible} --- never claim~C1 of \cref{sec:intro}, and never a
+row \cnum{C-1} of the contradiction ledger. Where the claim is meant it is named as the claim
+(\cref{sec:intro-names}).
 
 C1 is one keyword --- \code{SamplerConfig(schedule\_domain="eligible")} --- and the whole of its
 effect is a three-line change to how many positions a step may finalise.
@@ -243,14 +252,134 @@ the durable half --- a general check that no future threshold moves after its ow
 without recording the move and preserving the original value. That is the same shape \wrfind{WR-69}
 asked for over plan prose against \code{gates.toml}, and nothing has built either.
 
+\subsection{The saturation run missed both pre-registered intervals, and the clause it
+fired was its own}\label{sec:sampler-saturation}
+
+The 256-draw run completed on \code{node1} on 2026-08-10: \meas{200} pinned \code{file}-split
+targets $\times$ \meas{256} draws $\times$ two variants $=$ \meas{102{,}400} Lean-verified
+candidates from \code{s17-pilot40m-scmd} at epoch 99, $T = 0.7$, 32 steps, seed 0, in four resumable
+slices --- \meas{3.4}\,h of sampling and \meas{19} minutes of verification. Analysis lives in
+\code{doc/pass256-audit.md} and the fixtures \code{scmd\_passk256.json} and
+\code{sampler\_draw\_identity.json}; \textbf{no gate is fed and no key here occurs in
+\code{gates.toml}}.
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+& pass@1 & pass@64 & pass@128 & ever-solved & pre-registered \\
+\midrule
+baseline (control) & \meas{0.101387} & \meas{0.198327} & \meas{0.215044} & \textbf{\meas{45}}/200 & $[38, 40]$ \\
+\code{C1\_quota\_over\_eligible} & \meas{0.140254} & \meas{0.267231} & \meas{0.291383} & \textbf{\meas{64}}/200 & $[52, 59]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{Both landed above their intervals}, and the prediction was genuinely prior:
+\code{scmd\_passk\_}\allowbreak\code{saturation\_}\allowbreak\code{prereg.json} was committed at
+\code{10194eb} at 18:35Z, before the
+queue that produced these was armed at 19:15Z. Baseline was in the run as an \emph{instrument
+control} rather than as a second result --- Chao1 said it was already saturated at $n = 64$, so it
+had a known answer --- and its falsification clause was pre-registered verbatim: a miss there
+\emph{withdraws} the C1 reading. Baseline landed at \meas{45}, outside $[38, 40]$.
+\textbf{The C1 saturation reading is withdrawn} --- not restated with a caveat, and not re-derived
+from the 256 draws to give it a second chance, which is the move the clause exists to prevent.
+
+\begin{wrbox}{The better diagnosis is not an exemption (\gapid{GAP-RUNS-013}, \gategate{S17} unaffected)}
+The clause blames Chao1's independence assumption. The shards do not support that. Chao1 recomputed
+from \emph{this} run's own first 64 draws returns \meas{45.25} against a measured \meas{45} --- the
+estimator called it to within 0.25. What differs is the \emph{draws}: the p64 run the prediction was
+computed on has baseline $f_1 = \meas{2}$, this run's first 64 have $f_1 = \meas{5}$, and
+\textbf{Chao1 squares $f_1$}. A prediction computed from one run's draws is a prediction about that
+run.
+
+\textbf{The mechanism is \gapid{GAP-RUNS-013}: \code{--per-draw-seed} does not make draw $d$ the same
+draw in two runs.} Same checkpoint, same 200 targets, same seed, same temperature and steps, the flag
+on both --- and at an identical \code{(variant, decl, draw)} key the candidate is bitwise identical
+for only \meas{1{,}573}/\meas{12{,}800} $=$ \meas{0.1229} of baseline draws and
+\meas{2{,}889}/\meas{12{,}800} $=$ \meas{0.2257} of C1's. The one axis that differs between the runs
+is the \emph{variant list} (four names against two). \textbf{The within-run guarantee is untouched}
+--- a 4$+$4 \code{--resume} split reproduces a fresh 8-draw run row for row --- but that pre-flight
+held \code{--variants} fixed, so it neither covers this case nor is contradicted by it. Two
+explanations fit and this measurement separates neither, so none is asserted; they have different
+blast radii, since CUDA nondeterminism would also mean this section's coupling check measures
+something other than what it claims. \textbf{Until one fresh-directory re-draw settles it the
+operational rule is: pair inside one run}, which the matched-AR pass@$k$ arm must honour.
+
+\textbf{And Chao1 is unstable here, so the prefix-64 hit is not evidence it is reliable.} Baseline's
+own-run estimate reads \meas{45.25} at prefix 64, \meas{65.25} at 128 and \meas{45.17} at 256
+against a truth of \meas{45}, because $f_1$ moves $5 \to 9 \to 1$. \emph{Read the growth curve, not
+one Chao1.}
+\end{wrbox}
+
+\noindent
+\textbf{What the run did settle.} Baseline has saturated: flat at \meas{45} across its last 128
+draws, $f_1 = \meas{1}$ at $n = 256$. Four times the draws bought it \meas{6} targets over its first
+64 and \emph{nothing at all} over its last 128. C1 has not --- $53 \to 58 \to 61 \to \meas{64}$ across
+the four slices, $f_1 = \meas{9}$ at $n = 256$, own-run Chao1 \meas{74.12} --- so its asymptote is
+unresolved and 256 draws did not find it. Read against the ambient floor rather than against zero
+(\cref{sec:eval-ambient}, same 200 targets): \code{by aesop} alone closes \meas{45} and the
+15-tactic battery's best-of closes \meas{53}, so \textbf{baseline's 256 draws ever-solve exactly what
+one \code{by aesop} attempt does}. C1's \meas{64} is the first number in this campaign above the
+best-of battery, though 256 sampled draws against a deterministic one-shot floor is a budget
+mismatch rather than a like-for-like win.
+
+\subsection{What the accepted proofs are made of --- the sharpest datum on claim~C1 so
+far}\label{sec:sampler-anatomy}
+
+\emph{Both C1s appear in this subsection.} \code{C1} in typewriter and every bare \code{C1} beside a
+count is the sampler variant; \textbf{claim~C1} --- proving as selection over a presented set --- is
+always named as the claim, as in the title (\cref{sec:intro-names}).
+
+Nothing in this project had looked at proof content above $n = 4$. Splitting the 200 targets by
+\gapid{GAP-M7-007}'s partition --- the \meas{53} a zero-parameter constant tactic already reaches,
+against the \meas{147} it does not --- separates two populations that the headline rate averages
+together (\meas{} \code{node1}, \code{tests/fixtures/scmd\_proof\_anatomy.json}):
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{baseline} & \multicolumn{2}{c}{\code{C1\_quota\_over\_eligible}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+over verified candidates & reachable & \textbf{hard} & reachable & \textbf{hard} \\
+\midrule
+targets solved              & \meas{35} & \meas{10} & \meas{40} & \textbf{\meas{24}} \\
+one tactic word             & \meas{0.7927} & \meas{0.3559} & \meas{0.7083} & \meas{0.1806} \\
+median proof length (chars) & \meas{3} & \meas{26} & \meas{3} & \meas{28} \\
+cites a presented \textsc{base} premise & \meas{0.1810} & \meas{0.9424} & \meas{0.2667} & \meas{0.7531} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{The two columns are different tasks.} On the reachable targets the median accepted proof is
+\meas{3} characters and four-fifths of them are a single tactic word --- which is
+\cref{sec:eval-ambient}'s floor showing up in the proof text rather than in the rate. On the hard
+targets the median rises to \meas{26}--\meas{28} characters, the one-word share collapses, and
+\textbf{three-quarters to nineteen-twentieths of accepted proofs cite a premise that was presented in
+\textsc{base}}. That second column is the only one that can carry a capability claim, and it is where
+C1's advantage actually sits: \meas{24} hard targets against baseline's \meas{10}.
+
+\textbf{And the pointer 2$\times$2 is exactly diagonal.} Cross-tabulating ``the model emitted a
+pointer token'' against ``a \textsc{base} name survived into the rendered proof'' over verified
+candidates leaves both off-diagonal cells at \meas{0} for both variants. \emph{Every} \textsc{base}
+name in an accepted proof was put there by a pointer, and every pointer emission that reached an
+accepted proof produced one. For \textbf{C1} --- the claim that with \textsc{base} given and
+sufficient, proving is selection over a presented set --- this is the most direct evidence the
+project has produced: on the targets where selection is actually required, the selection mechanism
+is the one doing the work, and it is not being routed around by the ambient theory. It is also a
+\emph{narrow} result, on \meas{10} and \meas{24} targets of 200 from one checkpoint, and it says
+nothing about whether that mechanism beats autoregression --- \cref{sec:eval-armpair} is where that
+question is answered, and there it is answered against SCMD.
+
 \subsection{What is still owed}\label{sec:sampler-owed}
 
 \begin{itemize}\itemsep2pt
-\item \textbf{The saturation point.} \code{C1}'s curve is still rising at $k = 32$. A 256-draw run on
-  \code{node1} is in flight, with the answer pre-registered from the $n = 64$ success histogram:
-  Chao1 richness puts the baseline at \derived{38.7} (already saturated, predicted interval
-  $[38, 40]$ --- an instrument \emph{control}, since a miss there withdraws the C1 reading) and C1 at
-  \derived{59.0} classic / \derived{55.0} bias-corrected, predicted interval $[52, 59]$.
+\item \textbf{The saturation point --- \emph{answered, and the answer is a miss on both arms}}
+  (\cref{sec:sampler-saturation}). The 256-draw run completed on \code{node1} on 2026-08-10.
+  Baseline ever-solves \meas{45} of 200 against its pre-registered $[38, 40]$ and C1 \meas{64}
+  against $[52, 59]$: both landed \emph{above}. Baseline was the instrument \emph{control}, so its
+  clause applies as written and \textbf{the C1 saturation reading is withdrawn}.
 \item \textbf{The rest of the shortlist.} C2 and C3a have never met Lean.
 \item \textbf{F3.} \code{gold\_path.py} still has no fixture and
   \code{pass1\_r10\_reachability\_report\_only} is still \pend.

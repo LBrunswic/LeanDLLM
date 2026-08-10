@@ -284,6 +284,58 @@ optimum is that Lean has no stopwords, and that is now a measurement rather than
 citations, the top 64 take \meas{8.07\%}, and the Gini is \meas{0.634}. There is no saturable head to
 point at, which is why removing term-frequency saturation kept helping to the grid's edge.
 
+\subsection{\texorpdfstring{P10: \code{corpus\_v3} is a different \emph{task}, not a bigger
+corpus}{P10: corpus\_v3 is a different task}}\label{sec:corpus-v3}
+
+Everything above describes \code{corpus\_v2}: one library at one revision. \textbf{P10 opened
+2026-08-10} to extend it, on the argument that a single library at 21{,}240{,}825 tokens seen 100
+times \emph{is} the data constraint, so extending the corpus is the only lever that tests
+\textbf{C2} rather than assuming it. Two stages are \textcolor{rmdone}{green} and one is pending;
+this report has not audited them, and states their shape because a single row of
+\gategate{S21} bears directly on every figure it does carry.
+
+\gategate{S19} (\meas{38e3e64cbac6eec5}, \code{hyperlolipop}) is the acquisition list.
+\textbf{The port becomes a checkout}: Reservoir publishes \code{(package, toolchain, revision)}
+triples known to build, so of 796 indexed packages \meas{249} name a revision that builds at this
+project's exact pin and \meas{196} build \emph{as committed}; \meas{78} are admitted and \meas{118}
+rejected, carrying \meas{127{,}798} usable proof declarations $=$ \derived{68.9\%} of mathlib's
+\meas{185{,}370}. \gategate{S20} (\meas{0e1b328e26e84589}, \code{node1}) is the plumbing, and it
+landed \textbf{inert} in the discipline \cref{sec:arch-throughput} paid for: both legacy
+\code{corpus\_id}s unmoved, the ambient digest unmoved, enumeration byte-identical.
+
+\begin{wrbox}{The row this report must carry: \code{ambient\_version} $1 \to 2$}
+\code{scmd/lean/ambient.py} decides premise-versus-ambient for all \meas{488{,}820} names with a
+single string, \code{PREMISE\_MODULE\_PREFIX = "Mathlib."}. Everything else is the ambient theory
+$A$ --- free, never occupying one of $K = 64$ slots, never an error and never a log line --- so a
+naive multi-library build does not crash; it produces a corpus whose new theorems all have empty
+\textsc{base} sets and whose numbers look plausible. Admitting a second library therefore
+\emph{changes $A$}, and \gategate{S21} pins \code{ambient\_version} $= 2$ with
+\code{scmd/common/ids.py} folding it into \code{corpus\_id} so the change cannot be silent.
+
+\textbf{Two runs under different $A$ are not comparable.} \code{corpus\_v3} is consequently a
+different task rather than a larger \code{corpus\_v2}, and \textbf{every figure in this report keyed
+to \code{9831f3a0501bc66a} is incomparable to anything trained on it --- R4's two completed arms
+included} (\cref{sec:eval-armpair}, \cref{sec:conv-curves}). Evaluation is pinned to mathlib
+\code{fabf563a} for exactly that reason, so S15's gold oracle, the R4 gate and every \gategate{S17}
+row keep the environment they were measured in. A reader who quotes a v2 pass@1 beside a v3 one is
+contradicting a gate, not missing a paragraph.
+\end{wrbox}
+
+\noindent
+One methodological result from S19 is worth carrying because it is the pattern this report keeps
+finding, arriving from the other direction. \gategate{S19}'s stop clause named four repositories the
+admission rubric \emph{must} reject as content-free skeletons --- and none had ever been drawn, so
+the clause read as satisfied on 118 unrelated rejections. Drawn, \textbf{all four are corpora}:
+\code{con-nf} has \meas{0} \code{sorry} in \meas{2{,}844} theorems and \code{equational\_theories}
+\meas{2} in \meas{8{,}617}. They sit outside the cohort by \emph{pin}, not by content, which makes
+them acquisition candidates rather than controls. The gate was rewritten to assert that the
+instrument \emph{discriminates} (a measured \code{sorry} spread of \meas{0.661}) and to report the
+admitted count instead of gating it --- \gategate{S8b}'s \code{k\_freq\_maxdev} shape, a bound that
+was never satisfiable recorded as mis-specified rather than quietly re-fitted, with the difference
+that this one was caught on its first draw and before commit. \textbf{A false \textsc{red} costs
+what a false green costs}, and a control that was never drawn is indistinguishable from one that
+passed.
+
 \begin{litverdict}{corpus and task construction (\cref{sec:gaps-data}, \cnum{C-16})}
 \textbf{Confirms:} training \emph{with} distractors flattens the quality-vs-item-count
 degradation that retrieval-augmented models show at eval \parencite{jin2025longcontextrag}; a
