@@ -29,3 +29,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S15 | M7 eval | green | — | 2056p 2x 30nr | `unit,cpu,lean,gpu` | node1 | `15bd9989b0d809f8` | [S15-M7-eval.md](S15-M7-eval.md) |
 | S16 | runs runs | RED | 4 | 2372p 3x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `1c35bee7447daca2` | [S16-runs-runs.md](S16-runs-runs.md) |
 | S19 | M2 dataset | green | — | 2670p 5x 169nr | `unit,cpu` | hyperlolipop | `38e3e64cbac6eec5` | [S19-M2-dataset.md](S19-M2-dataset.md) |
+| S20 | M2 dataset | green | — | 2693p 5x 144nr | `unit,cpu,measure` | node1 | `0e1b328e26e84589` | [S20-M2-dataset.md](S20-M2-dataset.md) |
