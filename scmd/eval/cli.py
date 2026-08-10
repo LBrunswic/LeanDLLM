@@ -613,6 +613,390 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_s17_pass1(args: argparse.Namespace) -> int:
+    """R4's scoring pass: one arm, one split, optionally one ablation. Needs a checkpoint and Lean.
+
+    WHY THIS IS NOT `s16-pass1 --more-flags`. `[S16]`'s probe reads its shape from
+    `[S16.thresholds]` — 200 targets, 4 draws, `file` — and that is a PLUMBING check whose own
+    docstring says a probe whose `n` is a command-line argument can be widened until it returns
+    non-zero. R4's shape is `[S17.thresholds]`: `n_theorems_min = 1000`, `n_samples = 64`. Two
+    stages, two pre-registered geometries, two functions; a shared one with a stage flag would let
+    an S16 number be produced under S17's bar or the reverse.
+
+    `--arm` IS A DECLARATION THAT IS CHECKED, NOT A SWITCH. The arm is a property of the CHECKPOINT
+    (`meta.config_resolved["arm"]`), so passing `--arm ar` cannot make an SCMD checkpoint
+    autoregressive. What it does is let the queue state which arm it believes it is scoring, and
+    make a mismatch a refusal — the queue pairs `--arm ar` with `--run s17-pilot40m-ar`, and a
+    silent mismatch there would swap the two halves of the comparison the whole gate rests on.
+
+    THE TARGET SET IS AN INPUT AND `--names-from` IS REQUIRED. R4 pairs BY TARGET; two arms scored
+    over two independently-drawn sets have no pairs at all, and `gate.paired_indicators` refuses
+    them. Requiring the file here makes that impossible one layer earlier. It is also the S15
+    gold-oracle lesson applied: a draw recomputed from code is a draw that moves when the code does.
+    """
+    import dataclasses
+    import time
+
+    from scmd.data.splits import load_assignment
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
+    from scmd.eval.harness import (PROBE, EvalHarness, EvalResult, lean_verifier,
+                                   specs_from_assembled)
+    from scmd.eval.smoke import CHUNK, contexts_for, load_eval_model, pass1_payload, probe_targets
+    from scmd.lean.corpus import SessionCycler
+    from scmd.lean.repl import repl_revision
+    from scmd.model.sample import ArSampler, ConfidenceSampler, SamplerConfig
+    from scmd.train.run import RunSpec, ShardSource
+
+    if getattr(args, "paired_draws", False):
+        # THE PRE-REGISTERED COMMAND LINE WINS OVER THE INTERNAL SHAPE. `plan/queue/`'s R4 job was
+        # committed at `fe4d955` as `s17-pass1 --ablation base_shuffled --paired-draws`, before any
+        # of this code existed. The measurement is genuinely a different one — greedy, unverified,
+        # compared as text — so it lives in its own function; but the pre-registration named this
+        # entry point and a pre-registration is not something to edit because the implementation
+        # found a tidier decomposition.
+        return cmd_s17_shuffle(args)
+
+    cfg = load_host_config(args.host or None)
+    th = _gate_thresholds("S17")
+    n_draws = int(args.draws) if args.draws else int(th["n_samples"])
+    steps = int(th["denoise_steps"])
+    t0 = time.time()
+
+    spec = RunSpec.load(Path(args.config))
+    src = ShardSource.from_host(cfg, spec, device=args.device)
+    reader = src.base.reader
+    assignment = load_assignment(cfg.shard_root / spec.shard)
+
+    raw = Path(args.names_from).read_text(encoding="utf-8")
+    names_from = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
+                  if args.names_from.endswith(".jsonl") else json.loads(raw))
+    if len(names_from) < int(th["n_theorems_min"]) and not args.subset:
+        raise SystemExit(
+            f"{args.names_from} carries {len(names_from)} targets; `[S17].n_theorems_min` is "
+            f"{th['n_theorems_min']}. Pass --subset for a DIAGNOSTIC, which stamps the payload.")
+    rows = probe_targets(reader.decls, assignment, split=args.split, n=len(names_from),
+                         seed=spec.seed, side="test", names_from=names_from)
+    names = [reader.decls[i] for i in rows]
+    print(f"scoring {len(rows)} `{args.split}`-test targets at n={n_draws}", file=sys.stderr)
+
+    paths, mathlib_root, universe = _lean_bits(cfg)
+    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+    missing = [n for n in names if n not in contexts]
+    if missing:
+        raise SystemExit(f"{len(missing)} target(s) have no Lean context, e.g. {missing[:3]}")
+
+    model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
+                                       step=(int(args.at_step) or None), device=args.device)
+    arm = str(meta.config_resolved.get("arm", "scmd"))
+    if args.arm and args.arm != arm:
+        raise SystemExit(
+            f"--arm {args.arm} but run {args.run!r}'s checkpoint says arm={arm!r}. The arm is a "
+            "property of the checkpoint and this flag cannot change it. R4's two halves are told "
+            "apart by exactly this, so the mismatch is refused rather than reported.")
+
+    ablation = None
+    if args.ablation:
+        from scmd.data import ablate
+        # `DepsRemoved` REFUSES to be constructed without `acknowledged=True` — `gates.toml`'s S6
+        # `do_not_proceed_if` names it, because a training run that enables it by accident learns to
+        # ignore the encoder. Here it is the R1 CONTROL and asking for it in words is the point.
+        ablation = ablate.make(args.ablation, seed=spec.seed, acknowledged=True)
+        print(f"ABLATION {args.ablation}: applied to every assembled example before collation",
+              file=sys.stderr)
+
+    tok = _tokenizer(spec.tokenizer)
+    sampler = (ArSampler() if arm == "ar" else ConfidenceSampler(SamplerConfig(steps=steps)))
+    protocol = dataclasses.replace(PROBE, n=n_draws, ks=(1,))
+    harness = EvalHarness(sampler, tokenizer=tok, vocab_size=tok.vocab_size)
+
+    import torch as _torch
+    gen_device = _torch.device(args.device)
+    generator = _torch.Generator(device=gen_device)
+    draw_seed = int(spec.seed if args.draw_seed is None else args.draw_seed)
+    generator.manual_seed(draw_seed)
+    print(f"arm {arm} · draw seed {draw_seed} on {gen_device}", file=sys.stderr)
+    if gen_device.type == "cuda":
+        _torch.cuda.reset_peak_memory_stats(gen_device)
+
+    ds = src.base.epoch(0)
+    merged = EvalResult(protocol=protocol)
+    with SessionCycler(paths, rss_gb=args.rss_gb) as cyc:
+        def verify(source: str, spec_: Any) -> Any:
+            cyc.fresh()
+            return lean_verifier(session=cyc.session, cache=cyc.cache, universe=universe)(
+                source, spec_)
+
+        with ema.average_parameters(model):
+            for lo in range(0, len(rows), CHUNK):
+                idx = rows[lo:lo + CHUNK]
+                assembled = [ds[i] for i in idx]
+                if ablation is not None:
+                    assembled = [ablation.apply(ex, tokenizer=tok, vocab_size=tok.vocab_size)
+                                 for ex in assembled]
+                batch = _collate(assembled, src.pad_id, args.device)
+                specs = specs_from_assembled(assembled, contexts)
+                res = harness.run(model, batch, specs, verify, protocol=protocol,
+                                  generator=generator)
+                merged.targets.extend(res.targets)
+                merged.wall_s += res.wall_s
+                for reason, count in res.repair_reasons.items():
+                    merged.repair_reasons[reason] = merged.repair_reasons.get(reason, 0) + count
+                if args.dump_candidates:
+                    _dump_candidates(args.dump_candidates, res, specs, assembled, tok,
+                                     vocab_size=tok.vocab_size, first=(lo == 0))
+                print(f"  {len(merged.targets)}/{len(rows)} targets · pass@1 so far "
+                      f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
+
+    payload = pass1_payload(merged, n_targets=len(rows), split=args.split, n_draws=n_draws,
+                            repl_rev=repl_revision(paths), names=names,
+                            held_out=True, run_id=args.run)
+    payload["arm"] = arm
+    payload["stage"] = "S17"
+    payload["names_from"] = str(args.names_from)
+    payload["seed"] = draw_seed
+    payload["draw_device"] = str(gen_device)
+    payload["sampler"] = _sampler_record(sampler, protocol)
+    if ablation is not None:
+        payload["ablation"] = args.ablation
+    if args.subset:
+        payload["subset"] = True
+        payload["plumbing_check"] = True
+    if args.at_step:
+        payload["at_step"] = int(args.at_step)
+        payload["plumbing_check"] = True
+    if args.draws:
+        payload["draws_override"] = int(args.draws)
+        payload["plumbing_check"] = True
+    payload["wall_s"] = round(time.time() - t0, 1)
+    payload["n_recycles"] = cyc.n_recycles
+    if gen_device.type == "cuda":
+        payload["peak_vram_gb"] = round(_torch.cuda.max_memory_allocated(gen_device) / 1e9, 3)
+        payload["eval_chunk"] = int(CHUNK)
+
+    out = Path(args.out)
+    # `[S17.thresholds].pass1_payload_append_once`, the rule S16 bought with a real loss: its
+    # committed 86/800 is gone from disk because an unseeded re-run replaced it in place.
+    if out.exists():
+        raise SystemExit(
+            f"{out} already exists. A pass@1 payload is write-once (GAP-M7-005); pass --out with a "
+            "new stem for a deliberate re-take.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"pass@1 = {payload['pass_at_1']:.6f} ({payload['n_verified']}/"
+          f"{payload['n_candidates']}) -> {out}", file=sys.stderr)
+    return 0
+
+
+def cmd_s17_shuffle(args: argparse.Namespace) -> int:
+    """`gate.shuffle_identical_frac` — §5.1's permutation invariance, measured end to end.
+
+    A DIFFERENT MEASUREMENT FROM pass@1 AND THEREFORE A DIFFERENT PATH. The question is not whether
+    a proof verifies; it is whether the SAME target under two BASE orderings renders the SAME text.
+    So both draws are GREEDY (temperature 0, one draw each): invariance is a claim about the
+    function the model computes, and sampling noise would answer a different question — two
+    stochastic draws differ whatever the encoder does.
+
+    S9 already measured this on LOGITS at 2.48e-14 relative error. This is the row the GATE reads,
+    one layer out, where a `render_proof` that reorders slots or a pointer that survives a
+    permutation would show up and the logit test cannot see it.
+    """
+    import dataclasses
+
+    from scmd.data import ablate
+    from scmd.data.splits import load_assignment
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
+    from scmd.eval.harness import PROBE, EvalHarness, specs_from_assembled
+    from scmd.eval.smoke import CHUNK, contexts_for, load_eval_model, probe_targets
+    from scmd.model.sample import ArSampler, ConfidenceSampler, SamplerConfig
+    from scmd.train.run import RunSpec, ShardSource
+
+    cfg = load_host_config(args.host or None)
+    th = _gate_thresholds("S17")
+    spec = RunSpec.load(Path(args.config))
+    src = ShardSource.from_host(cfg, spec, device=args.device)
+    reader = src.base.reader
+    assignment = load_assignment(cfg.shard_root / spec.shard)
+    raw = Path(args.names_from).read_text(encoding="utf-8")
+    names_from = [json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
+    rows = probe_targets(reader.decls, assignment, split=args.split, n=len(names_from),
+                         seed=spec.seed, side="test", names_from=names_from)
+    names = [reader.decls[i] for i in rows]
+
+    paths, mathlib_root, _u = _lean_bits(cfg)
+    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+
+    model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
+                                       step=(int(args.at_step) or None), device=args.device)
+    arm = str(meta.config_resolved.get("arm", "scmd"))
+    tok = _tokenizer(spec.tokenizer)
+    sampler = (ArSampler() if arm == "ar"
+               else ConfidenceSampler(SamplerConfig(steps=int(th["denoise_steps"]))))
+    protocol = dataclasses.replace(PROBE, n=1, ks=(1,), temperature=0.0)
+    harness = EvalHarness(sampler, tokenizer=tok, vocab_size=tok.vocab_size)
+    shuffle = ablate.BaseShuffled(seed=spec.seed)
+
+    ds = src.base.epoch(0)
+    identical, differing, total = 0, [], 0
+    with ema.average_parameters(model):
+        for lo in range(0, len(rows), CHUNK):
+            idx = rows[lo:lo + CHUNK]
+            base = [ds[i] for i in idx]
+            perm = [shuffle.apply(ex, tokenizer=tok, vocab_size=tok.vocab_size) for ex in base]
+            texts = []
+            for assembled in (base, perm):
+                batch = _collate(assembled, src.pad_id, args.device)
+                specs = specs_from_assembled(assembled, contexts)
+                # `verify` is a no-op: this row is about the rendered TEXT, and spawning a REPL for
+                # 2,000 draws whose verdict nothing reads would be most of the job's wall clock.
+                res = harness.run(model, batch, specs, lambda s, sp: None, protocol=protocol)
+                texts.append([(t.candidates[0].source if t.candidates else "") for t in res.targets])
+            for j, (a, b) in enumerate(zip(*texts)):
+                total += 1
+                if a == b:
+                    identical += 1
+                elif len(differing) < 50:
+                    differing.append(reader.decls[idx[j]])
+            print(f"  {total}/{len(rows)} · identical {identical}", file=sys.stderr)
+
+    payload = {
+        "_doc": "gate.shuffle_identical_frac: greedy draws under two BASE orderings, compared as "
+                "rendered text. Both draws greedy on purpose — see `cmd_s17_shuffle`.",
+        "n_targets": total, "n_identical": identical, "n_differing": total - identical,
+        "identical_frac": round(identical / total, 6) if total else None,
+        "differing_decls": differing, "arm": arm, "run_id": args.run, "split": args.split,
+        "seed": spec.seed, "bound": float(th["shuffle_identical_frac_min"]),
+    }
+    out = Path(args.out)
+    if out.exists():
+        raise SystemExit(f"{out} already exists; pass --out with a new stem for a re-take.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"identical {identical}/{total} -> {out}", file=sys.stderr)
+    return 0
+
+
+def cmd_s17_gate(args: argparse.Namespace) -> int:
+    """R4's verdict: the six `gate.*` rows, from payloads `s17-pass1` already wrote.
+
+    NO GPU, NO LEAN, SECONDS. The expensive half is `s17-pass1` and it is resumable; this half is
+    arithmetic over its artifacts, so a disagreement about the verdict never costs a GPU-day to
+    re-litigate. That split is also what makes `--decide` safe to run twice.
+    """
+    from scmd.eval import verdict as G
+
+    th = _gate_thresholds("S17")
+    d = Path(args.payloads_dir)
+
+    def _load(stem: str) -> dict[str, Any] | None:
+        p = d / stem
+        return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+
+    pay = {k: _load(f"{k}.json") for k in (
+        "pass1-scmd-file", "pass1-ar-file", "pass1-scmd-novel", "pass1-ar-novel",
+        "pass1-scmd-temporal", "pass1-ar-temporal", "pass1-scmd-deps-removed",
+        "pass1-scmd-opaque", "shuffle-scmd-file")}
+    absent = [k for k, v in pay.items() if v is None]
+    if absent:
+        print(f"absent payload(s): {absent}", file=sys.stderr)
+
+    rows: dict[str, Any] = {}
+
+    def _try(name: str, fn: Any, *a: Any) -> None:
+        """A row that cannot be computed is ABSENT, never zero. `verdict` reads absence as
+        `undecided`, which is a different fact from a measured failure and must stay different."""
+        if any(x is None for x in a):
+            return
+        try:
+            rows[name] = fn(*a)
+        except G.GateError as exc:
+            print(f"  {name}: REFUSED — {exc}", file=sys.stderr)
+
+    _try("gate.pass1_gap_pp", G.pass1_gap_pp, pay["pass1-scmd-file"], pay["pass1-ar-file"])
+    _try("gate.mcnemar_p", G.mcnemar_p, pay["pass1-scmd-file"], pay["pass1-ar-file"])
+    _try("gate.novel_premises_gap_pp", G.novel_premises_gap_pp,
+         pay["pass1-scmd-novel"], pay["pass1-ar-novel"])
+    _try("gate.deps_removed_ratio", G.deps_removed_ratio,
+         pay["pass1-scmd-file"], pay["pass1-scmd-deps-removed"])
+    _try("gate.opaque_rel_drop", G.opaque_rel_drop,
+         pay["pass1-scmd-file"], pay["pass1-scmd-opaque"])
+    _try("gate.shuffle_identical_frac", G.shuffle_identical_frac, pay["shuffle-scmd-file"])
+
+    # THE REPORT-ONLY ROWS `[S17.thresholds]` PRE-REGISTERED, and the MDE is the one that decides how
+    # a non-significant p may be read: a gate that fails with an MDE above its own
+    # `pass1_gap_pp_min` has not tested that bound. Computed from the REALISED discordance.
+    report: dict[str, Any] = {}
+    head = rows.get("gate.pass1_gap_pp")
+    if head is not None:
+        b, c, n = head["b_scmd_only"], head["c_ar_only"], head["n_targets"]
+        report["gate_mde_pp"] = G.mde_pp(b, c, n, alpha=float(th["gate_mde_pp_alpha"]),
+                                         power=float(th["gate_mde_pp_power"]))
+        report["gate_discordant_frac"] = head["discordant_frac"]
+        report["gate_pass1_ci_pp"] = G.wilson_paired_ci_pp(
+            b, c, n, conf=1 - float(th["gate_mde_pp_alpha"]))
+        if report["gate_mde_pp"] is not None and \
+                report["gate_mde_pp"] > float(th["pass1_gap_pp_min"]):
+            report["mde_exceeds_the_bound_it_tests"] = (
+                f"MDE {report['gate_mde_pp']} pp > pass1_gap_pp_min "
+                f"{th['pass1_gap_pp_min']} pp — at the realised discordance this comparison could "
+                "not have detected the effect the gate requires. A non-significant p here is "
+                "'no power', not 'no effect'.")
+
+    v = G.verdict(rows, th)
+    out = {
+        "_doc": "R4's verdict. Computed by `scmd.eval.cli s17-gate` from the payloads named in "
+                "`inputs`; every row re-derives from them with no GPU and no Lean.",
+        "measured_at": args.measured_at, "payloads_dir": str(d),
+        "inputs": {k: (f"{k}.json" if v_ is not None else None) for k, v_ in pay.items()},
+        "thresholds": {k: th[k] for k in (
+            "deps_removed_ratio_max", "deps_removed_abs_pp_max", "mcnemar_p_max",
+            "pass1_gap_pp_min", "novel_premises_gap_pp_min", "shuffle_identical_frac_min",
+            "opaque_rel_drop_max", "n_theorems_min", "n_samples") if k in th},
+        "rows": rows, "report_only": report, **v,
+    }
+    for name in G.REQUIRED_ROWS:
+        r = rows.get(name)
+        print(f"  {name:34s} {'ABSENT' if r is None else r['value']}", file=sys.stderr)
+    print(f"\nVERDICT: {v['verdict'].upper()} — {v['why']}", file=sys.stderr)
+
+    if args.write_measurements:
+        p = Path(args.write_measurements)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"-> {p}", file=sys.stderr)
+
+    if args.decide:
+        # THE PRE-REGISTERED COMPARISON ROWS. `decide_comparison` REFUSES a rule that was never
+        # declared and a rule declared after a run finished, which is the whole mechanism WR-71
+        # found could not fire. A row that is `undecided` is left undecided rather than written as
+        # `inconclusive`: they are different facts and the store's own docstring says so.
+        if v["verdict"] == "undecided":
+            print("NOT DECIDING: the verdict is `undecided` because required rows are absent. "
+                  "An undecided gate is not an inconclusive one.", file=sys.stderr)
+            return 1
+        from scmd.common.paths import load_host_config as _lhc
+        from scmd.train.metrics import MetricStore
+        cfg = _lhc(args.host or None)
+        store = MetricStore.open(cfg)
+        mapping = {"r4_pass1_file": "gate.pass1_gap_pp",
+                   "r4_pass1_novel_premises": "gate.novel_premises_gap_pp",
+                   "r4_pass1_temporal": None}
+        for name, row_key in mapping.items():
+            if store.comparison(name) is None:
+                print(f"  {name}: never declared — skipped", file=sys.stderr)
+                continue
+            ev = dict(rows.get(row_key) or {}) if row_key else {}
+            ev["verdict_payload"] = str(args.write_measurements or "")
+            try:
+                got = store.decide_comparison(
+                    name, "pass" if v["verdict"] == "pass" else "fail", evidence=ev)
+                print(f"  {name}: {got['verdict']}", file=sys.stderr)
+            except Exception as exc:                      # noqa: BLE001 — reported, never swallowed
+                print(f"  {name}: REFUSED — {exc}", file=sys.stderr)
+    return 0 if v["verdict"] in ("pass", "fail") else 1
+
+
 def cmd_denoise_trace(args: argparse.Namespace) -> int:
     """A traced reverse trajectory over a few real targets, written as a JSON for the dashboard.
 
@@ -879,6 +1263,66 @@ def build_parser() -> argparse.ArgumentParser:
                          "VERIFIED candidate, so a pass@1's successes are otherwise never looked "
                          "at. Diagnostic: the gated payload is unchanged whether or not this is set")
     p1.set_defaults(func=cmd_s16_pass1)
+
+    p17 = sub.add_parser("s17-pass1",
+                         help="[S17]: R4's scoring pass — one arm, one split, one optional "
+                              "ablation, at the pre-registered 1,000 x 64. Needs Lean and a GPU")
+    p17.add_argument("--run", required=True)
+    p17.add_argument("--config", required=True)
+    p17.add_argument("--arm", default="", choices=("", "scmd", "ar"),
+                     help="the arm you BELIEVE you are scoring. Checked against the checkpoint's "
+                          "own `arm` and refused on mismatch; it cannot change what the model is")
+    p17.add_argument("--names-from", required=True,
+                     help="REQUIRED. R4 pairs by target, so both arms must read one pinned file")
+    p17.add_argument("--split", default="file",
+                     choices=("file", "temporal", "novel_premises"))
+    p17.add_argument("--ablation", default="",
+                     choices=("", "deps_removed", "base_shuffled", "opaque_names", "gold_only"),
+                     help="applied to every assembled example before collation. `deps_removed` is "
+                          "R1's control and is constructed with acknowledged=True here")
+    p17.add_argument("--draws", type=int, default=0,
+                     help="override `[S17].n_samples` for a DIAGNOSTIC. Stamps the payload")
+    p17.add_argument("--subset", action="store_true",
+                     help="permit fewer than `n_theorems_min` targets. Stamps the payload")
+    p17.add_argument("--paired-draws", action="store_true",
+                     help="dispatch to `s17-shuffle`: gate.shuffle_identical_frac rather than a "
+                          "pass@1. The R4 queue was pre-registered against this entry point at "
+                          "`fe4d955`, so the flag is kept even though the measurement has its own "
+                          "subcommand")
+    p17.add_argument("--at-step", type=int, default=0)
+    p17.add_argument("--draw-seed", type=int, default=None)
+    p17.add_argument("--device", default="cuda")
+    p17.add_argument("--rss-gb", type=float, default=6.0)
+    p17.add_argument("--host", default="")
+    p17.add_argument("--out", required=True)
+    p17.add_argument("--dump-candidates", default="")
+    p17.set_defaults(func=cmd_s17_pass1)
+
+    psh = sub.add_parser("s17-shuffle",
+                         help="[S17]: gate.shuffle_identical_frac — paired greedy draws under two "
+                              "BASE orderings, compared as rendered text. No Lean")
+    psh.add_argument("--run", required=True)
+    psh.add_argument("--config", required=True)
+    psh.add_argument("--names-from", required=True)
+    psh.add_argument("--split", default="file", choices=("file", "temporal", "novel_premises"))
+    psh.add_argument("--at-step", type=int, default=0)
+    psh.add_argument("--device", default="cuda")
+    psh.add_argument("--host", default="")
+    psh.add_argument("--out", required=True)
+    psh.set_defaults(func=cmd_s17_shuffle)
+
+    g17 = sub.add_parser("s17-gate",
+                         help="[S17]: R4's verdict — the six gate.* rows from the payloads. "
+                              "No GPU, no Lean, seconds")
+    g17.add_argument("--payloads-dir", required=True)
+    g17.add_argument("--write-measurements", default="")
+    g17.add_argument("--decide", action="store_true",
+                     help="write the three pre-registered r4_pass1_* verdicts. Refused for a rule "
+                          "that was never declared, and skipped entirely when the gate is "
+                          "`undecided` — which is not the same fact as `inconclusive`")
+    g17.add_argument("--measured-at", default="")
+    g17.add_argument("--host", default="")
+    g17.set_defaults(func=cmd_s17_gate)
 
     dt = sub.add_parser("denoise-trace",
                         help="a traced reverse trajectory over a few real targets -> a JSON the "
