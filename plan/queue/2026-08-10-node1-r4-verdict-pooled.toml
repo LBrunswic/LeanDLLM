@@ -1,0 +1,182 @@
+# R4 VERDICT — the three-stage shape. Generated; the pre-registered geometry is untouched.
+# 1,000 x 64 per arm per split, [S17].n_theorems_min / n_samples. Verification is POOLED:
+# inline is 0.456 cand/s and verify_pool is 89.7 (196x), so 39 h/job becomes ~2.3.
+# DO NOT run concurrently with another needs_gpu queue: the gpu0 flock refuses, it does not wait.
+
+schema = 1
+name = "2026-08-10-node1-r4-verdict-pooled"
+created_at = "2026-08-10T09:35:00.000Z"
+until = "2026-08-13T12:00:00.000Z"
+note = "R4 verdict inputs, pooled verification. Sampling + verify + score + shuffle + verdict."
+
+# ─────────────────────────────────────────────────────────────────────────────────────────────────
+# AMENDED 2026-08-10T18:30Z — REVISION 3. TWO DEFECTS FOUND AFTER `s-ar-file` DIED, AND THE SECOND
+# WOULD HAVE COST THE WHOLE CAMPAIGN.
+#
+# (1) THE AR TIMEOUT WAS THE SCMD TIMEOUT. `timeout_s = 18000` (5 h) was carried onto every sampling
+#     job when only the SCMD ones fit inside it. MEASURED, both on this queue's own logs:
+#       SCMD  64,000 candidates in  8,115 s = 7.89 cand/s  (s-scmd-file, 09:30:31 -> 11:45:46)
+#       AR    15,360 candidates in 17,280 s = 0.889 cand/s (s-ar-file, killed at its 5 h timeout)
+#     8.9x. An AR job is 20.0 h and was given 5. `s-ar-file` was killed at 240/1000 targets and the
+#     supervisor then CANCELLED all twelve downstream jobs, which is why node1 went idle. Sampling
+#     timeouts are now sized per arm from those two rates and not from each other.
+#
+# (2) THERE WAS NO VERIFY JOB. Every `score-*` job reads
+#     `/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl` and nothing in the queue wrote it — the file
+#     does not exist. `s17-score` REFUSES a partial verification rather than counting an unverified
+#     candidate as a failure, so all six score jobs would have exited, `verdict` would have found no
+#     payloads, and ~50 h of GPU would have produced nothing. This queue's own header said
+#     "8 sampling jobs + 1 verify + 8 score" and the verify job was lost when the temporal jobs were
+#     removed in revision 2. It is restored, split in two so the `file` rows are verifiable before
+#     the 20 h AR novel_premises job starts.
+#
+# `s-ar-file` IS NOT RE-RUN FROM ZERO. Its 15,360 candidates (240 targets, draws/target = 64,
+# mean 28.0 distinct sources) are on disk and the dump's target order matches `targets-file.jsonl`
+# EXACTLY on that prefix, checked. `s-ar-file-rest` samples the remaining 760 from
+# `targets-file-rest.jsonl` into a second dump; `score-ar-file` reads both, in order, and
+# `s17-score` walks the candidate rows as given, so the concatenation reproduces the order the
+# positional cross-arm pairing needs. That saves 4.8 h.
+#
+# THE CONTINUATION DRAWS AT `--draw-seed 1`, DELIBERATELY. `s17-pass1` seeds its generator once at
+# startup, so a continuation at seed 0 would hand targets 240-999 the exact random stream targets
+# 0-239 already consumed. pass@k only needs draws iid WITHIN a target, which either choice gives —
+# but re-using one stream across two disjoint target sets induces a dependence across targets that
+# the standard error behind `[S17]`'s MDE assumes away, for no gain. A fresh seed removes it. The
+# cost is that this arm's `file` dump has two draw seeds, recorded here and in GAP-RUNS-013, which
+# already documents that the draw stream is not reproducible across runs.
+#
+# NO THRESHOLD MOVES. `n_theorems_min = 1000` and `n_samples = 64` are untouched, every gated split
+# still runs at full geometry, and nothing here writes into `_STAGE_DIR`.
+#
+# ORDER: `file` COMPLETES FIRST. Five of the six `gate.*` rows are read from `file`
+# (pass1_gap_pp, mcnemar_p, deps_removed_ratio, opaque_rel_drop, shuffle_identical_frac) and one
+# from `novel_premises`. Finishing `file` and verifying it before the 20 h AR novel_premises job
+# means an overrun leaves five measured rows and a named absence, not an empty directory.
+#
+# BUDGET at 2026-08-10T18:30Z against the 2026-08-13T12:00Z horizon (65.5 h):
+#   s-ar-file-rest 15.2 · s-scmd-deps 2.3 · s-scmd-opaque 2.3 · shuffle 3.0 · verify-file 0.8
+#   s-scmd-novel 2.3 · s-ar-novel 20.0 · verify-novel 0.4 · score+verdict 0.2  = 46.5 h, margin 19.0
+#
+# REVISION 2 (2026-08-10T12:55Z), unchanged and still in force: THE TWO `temporal` SAMPLING JOBS AND
+# THEIR SCORE JOBS ARE REMOVED. `temporal` FEEDS NO `gate.*` ROW, so dropping it removed 23.2 h and
+# cost the verdict nothing. It also removed an ORDERING DEFECT: temporal used to run BEFORE the two
+# ablations the gate requires, so an overrun would have dropped the rows that matter and kept the
+# ones that do not. `s-scmd-file` is likewise absent because it FINISHED at 2026-08-10T11:45:46Z
+# with all 64,000 candidates on disk — `_dump_candidates` truncates on its first chunk, so leaving
+# it in would delete completed work and redo it. Its score job stays: the dump it reads is finished.
+# ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+# ── STAGE 1a: finish the `file` split ────────────────────────────────────────────────────────────
+
+[[job]]
+id = "s-ar-file-rest"
+title = "SAMPLE ar file targets 241-1000: 760 x 64, no Lean (continuation, seed 1)"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1", "--arm", "ar", "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-file-rest.jsonl", "--split", "file", "--sample-only", "--draw-seed", "1", "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-ar-file-rest.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/unused-ar-file-rest.json"]
+needs_gpu = true
+timeout_s = 64800
+
+[[job]]
+id = "s-scmd-deps"
+title = "SAMPLE R1 control: BASE removed, file split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl", "--split", "file", "--sample-only", "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file-deps_removed.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/unused-scmd-file-deps_removed.json", "--ablation", "deps_removed"]
+needs_gpu = true
+timeout_s = 14400
+
+[[job]]
+id = "s-scmd-opaque"
+title = "SAMPLE names ablation, file split"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl", "--split", "file", "--sample-only", "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file-opaque_names.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/unused-scmd-file-opaque_names.json", "--ablation", "opaque_names"]
+needs_gpu = true
+timeout_s = 14400
+
+[[job]]
+id = "shuffle"
+title = "gate.shuffle_identical_frac: paired greedy draws, two BASE orderings"
+argv = ["python", "-m", "scmd.eval.cli", "s17-shuffle", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-file.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/shuffle-scmd-file.json"]
+needs_gpu = true
+timeout_s = 10800
+
+# ── STAGE 2a: verify the `file` split. CPU/Lean, 8 workers — NOT 16, which OOMs node1 ────────────
+# Resumable and append-only: it skips every (decl, source) already in --out, so re-running it after
+# an interruption costs only what is left. That is also why one --out serves both verify jobs.
+
+[[job]]
+id = "verify-file"
+title = "VERIFY the four `file` dumps -> verdicts-node1.jsonl (pooled, 8 workers)"
+argv = ["python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file.jsonl", "/data/scmd/data/s17_v1/r4/cand-ar-file.jsonl", "/data/scmd/data/s17_v1/r4/cand-ar-file-rest.jsonl", "/data/scmd/data/s17_v1/r4/cand-scmd-file-deps_removed.jsonl", "/data/scmd/data/s17_v1/r4/cand-scmd-file-opaque_names.jsonl", "--out", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 21600
+
+# ── STAGE 3a: score the `file` split ─────────────────────────────────────────────────────────────
+
+[[job]]
+id = "score-scmd-file"
+title = "SCORE scmd-file -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--split", "file", "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-file.json"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "score-ar-file"
+title = "SCORE ar-file (both dumps, in pinned order) -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-ar-file.jsonl", "/data/scmd/data/s17_v1/r4/cand-ar-file-rest.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "ar", "--run", "s17-pilot40m-ar", "--split", "file", "--out", "/data/scmd/data/s17_v1/r4/pass1-ar-file.json"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "score-scmd-file-deps_removed"
+title = "SCORE scmd-file-deps_removed -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file-deps_removed.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--split", "file", "--ablation", "deps_removed", "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-deps-removed.json"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "score-scmd-file-opaque_names"
+title = "SCORE scmd-file-opaque_names -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-file-opaque_names.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--split", "file", "--ablation", "opaque_names", "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-opaque.json"]
+timeout_s = 900
+on_fail = "continue"
+
+# ── STAGE 1b/2b/3b: novel_premises, the sixth row ────────────────────────────────────────────────
+
+[[job]]
+id = "s-scmd-novel_premises"
+title = "SAMPLE scmd novel_premises: 1,000 x 64, no Lean"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-novel_premises.jsonl", "--split", "novel_premises", "--sample-only", "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-novel_premises.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/unused-scmd-novel_premises.json"]
+needs_gpu = true
+timeout_s = 14400
+
+[[job]]
+id = "s-ar-novel_premises"
+title = "SAMPLE ar novel_premises: 1,000 x 64, no Lean (20.0 h at the measured 0.889 cand/s)"
+argv = ["python", "-m", "scmd.eval.cli", "s17-pass1", "--arm", "ar", "--run", "s17-pilot40m-ar", "--config", "configs/ar40m.toml", "--names-from", "/data/scmd/data/s17_v1/r4/targets-novel_premises.jsonl", "--split", "novel_premises", "--sample-only", "--dump-candidates", "/data/scmd/data/s17_v1/r4/cand-ar-novel_premises.jsonl", "--device", "cuda", "--out", "/data/scmd/data/s17_v1/r4/unused-ar-novel_premises.json"]
+needs_gpu = true
+timeout_s = 86400
+
+[[job]]
+id = "verify-novel"
+title = "VERIFY the two novel_premises dumps -> the same verdicts file (append, resumable)"
+argv = ["python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-novel_premises.jsonl", "/data/scmd/data/s17_v1/r4/cand-ar-novel_premises.jsonl", "--out", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--workers", "8"]
+timeout_s = 14400
+
+[[job]]
+id = "score-scmd-novel_premises"
+title = "SCORE scmd-novel_premises -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-scmd-novel_premises.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "scmd", "--run", "s17-pilot40m-scmd", "--split", "novel_premises", "--out", "/data/scmd/data/s17_v1/r4/pass1-scmd-novel.json"]
+timeout_s = 900
+on_fail = "continue"
+
+[[job]]
+id = "score-ar-novel_premises"
+title = "SCORE ar-novel_premises -> the payload s17-gate reads"
+argv = ["python", "-m", "scmd.eval.cli", "s17-score", "--candidates", "/data/scmd/data/s17_v1/r4/cand-ar-novel_premises.jsonl", "--verdicts", "/data/scmd/data/s17_v1/r4/verdicts-node1.jsonl", "--arm", "ar", "--run", "s17-pilot40m-ar", "--split", "novel_premises", "--out", "/data/scmd/data/s17_v1/r4/pass1-ar-novel.json"]
+timeout_s = 900
+on_fail = "continue"
+
+# ── THE VERDICT ──────────────────────────────────────────────────────────────────────────────────
+
+[[job]]
+id = "verdict"
+title = "THE VERDICT: six gate.* rows, three r4_pass1_* comparisons decided"
+argv = ["python", "-m", "scmd.eval.cli", "s17-gate", "--payloads-dir", "/data/scmd/data/s17_v1/r4", "--write-measurements", "/data/scmd/data/s17_v1/r4/measurements.json", "--decide"]
+timeout_s = 900
+on_fail = "continue"

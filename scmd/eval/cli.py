@@ -670,7 +670,15 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
     raw = Path(args.names_from).read_text(encoding="utf-8")
     names_from = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
                   if args.names_from.endswith(".jsonl") else json.loads(raw))
-    if len(names_from) < int(th["n_theorems_min"]) and not args.subset:
+    # THE BOUND IS ON THE PAYLOAD, SO IT IS CHECKED WHERE THE PAYLOAD IS BUILT. Under
+    # `--sample-only` this command writes candidates and no payload at all: the target count of the
+    # eventual measurement is decided by `s17-score`, which may CONCATENATE several dumps (a
+    # sampling job split across timeouts is exactly why `--candidates` takes more than one). Firing
+    # here would refuse a legitimate 760-target continuation of a 240-target dump whose sum is the
+    # pre-registered 1,000, so the identical check now lives in `cmd_s17_score` over the assembled
+    # row set — where the number it tests is the number that gets published.
+    if not getattr(args, "sample_only", False) and \
+            len(names_from) < int(th["n_theorems_min"]) and not args.subset:
         raise SystemExit(
             f"{args.names_from} carries {len(names_from)} targets; `[S17].n_theorems_min` is "
             f"{th['n_theorems_min']}. Pass --subset for a DIAGNOSTIC, which stamps the payload.")
@@ -832,9 +840,10 @@ def cmd_s17_score(args: argparse.Namespace) -> int:
     the only source that always does is the pinned `--names-from` the sampler walked.
     """
     cand_rows: list[dict[str, Any]] = []
-    for ln in Path(args.candidates).read_text(encoding="utf-8").splitlines():
-        if ln.strip():
-            cand_rows.append(json.loads(ln))
+    for cp in args.candidates:
+        for ln in Path(cp).read_text(encoding="utf-8").splitlines():
+            if ln.strip():
+                cand_rows.append(json.loads(ln))
     verdicts: dict[tuple[str, int], bool] = {}
     n_verdict_rows = 0
     for p in args.verdicts:
@@ -848,8 +857,19 @@ def cmd_s17_score(args: argparse.Namespace) -> int:
     order: list[str] = []
     per: dict[str, list[int]] = {}
     missing = 0
+    seen_keys: set[tuple[str, int]] = set()
     for r in cand_rows:
         decl, draw = str(r["decl"]), int(r.get("draw", r.get("index", -1)))
+        if (decl, draw) in seen_keys:
+            # ONE DRAW, ONE ROW. Reachable only since `--candidates` began taking several dumps:
+            # passing the same dump twice, or two dumps whose target sets overlap, would inflate
+            # every affected target's denominator and report a doubled n as a measurement. This is
+            # the same failure `_dump_candidates`'s `first` truncation refuses one artifact along.
+            raise SystemExit(
+                f"duplicate candidate ({decl}, draw {draw}) across "
+                f"{len(args.candidates)} dump(s). The dumps passed to --candidates must partition "
+                "the target set, not overlap.")
+        seen_keys.add((decl, draw))
         if decl not in per:
             per[decl] = [0, 0]
             order.append(decl)
@@ -868,6 +888,16 @@ def cmd_s17_score(args: argparse.Namespace) -> int:
             f"(`verify_pool` is resumable and skips keys already in its --out) before scoring; "
             "scoring now would report an unfinished run as a measurement.")
 
+    # `[S17].n_theorems_min`, MOVED HERE FROM THE SAMPLER (see `cmd_s17_pass1`). This command is
+    # where the assembled target count first exists, so it is the first place the pre-registered
+    # bound can be tested against the number that will actually be published.
+    th_min = int(_gate_thresholds("S17")["n_theorems_min"])
+    if len(per) < th_min and not args.subset:
+        raise SystemExit(
+            f"{len(per)} targets assembled from {len(args.candidates)} dump(s); "
+            f"`[S17].n_theorems_min` is {th_min}. If a sampling job was split, pass every dump to "
+            "--candidates; pass --subset for a DIAGNOSTIC, which stamps the payload.")
+
     n_cand = sum(n for n, _ in per.values())
     n_ok = sum(c for _, c in per.values())
     payload = {
@@ -880,12 +910,15 @@ def cmd_s17_score(args: argparse.Namespace) -> int:
         "per_target": [[d, per[d][0], per[d][1]] for d in order],
         "targets": order,
         "held_out": True,
-        "inputs": {"candidates": str(args.candidates), "verdicts": [str(p) for p in args.verdicts],
+        "inputs": {"candidates": [str(p) for p in args.candidates],
+                   "verdicts": [str(p) for p in args.verdicts],
                    "n_verdict_rows": n_verdict_rows},
         "measured_at": args.measured_at,
     }
     if args.ablation:
         payload["ablation"] = args.ablation
+    if args.subset:
+        payload["subset"] = True
     out = Path(args.out)
     if out.exists():
         raise SystemExit(f"{out} already exists (GAP-M7-005: a payload is write-once).")
@@ -1413,13 +1446,20 @@ def build_parser() -> argparse.ArgumentParser:
     sc17 = sub.add_parser("s17-score",
                           help="[S17]: assemble a pass@1 payload from a candidate dump and pooled "
                                "verdict shards. No GPU, no Lean, seconds")
-    sc17.add_argument("--candidates", required=True)
+    sc17.add_argument("--candidates", required=True, nargs="+",
+                      help="one or more candidate dumps, CONCATENATED IN THE ORDER GIVEN. Several "
+                           "exist when a sampling job was split across timeouts: the cross-arm "
+                           "pairing is positional, so the argv order must be the pinned "
+                           "`--names-from` order and this command does not re-sort it")
     sc17.add_argument("--verdicts", required=True, nargs="+")
     sc17.add_argument("--run", default="")
     sc17.add_argument("--arm", default="", choices=("", "scmd", "ar"))
     sc17.add_argument("--split", default="file",
                       choices=("file", "temporal", "novel_premises"))
     sc17.add_argument("--ablation", default="")
+    sc17.add_argument("--subset", action="store_true",
+                      help="permit fewer than `n_theorems_min` assembled targets. Stamps the "
+                           "payload, which `s17-gate` reads")
     sc17.add_argument("--measured-at", default="")
     sc17.add_argument("--out", required=True)
     sc17.set_defaults(func=cmd_s17_score)
