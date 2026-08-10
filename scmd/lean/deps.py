@@ -196,6 +196,14 @@ def lean_atoms(src: str) -> list[Atom]:
                 if i < n and src[i] == "«":
                     j = src.find("»", i)
                     if j < 0:
+                        # A lone `«` with no closer anywhere ahead. `break` alone left `i == start`,
+                        # the emit guard below skipped, and the OUTER loop re-read the same
+                        # character forever — 13 CPU-hours on `Mathlib.Tactic.Linter.Style`, the
+                        # one file in 8,344 whose guillemets are unbalanced (3 `«`, 2 `»`). Step
+                        # over it: the token cannot be an identifier, and a scanner's every branch
+                        # must advance. Inert on every input that ever terminated, by construction.
+                        if i == start:
+                            i += 1
                         break
                     i = j + 1
                 elif i < n and is_id_first(src[i]):

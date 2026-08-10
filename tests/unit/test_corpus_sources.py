@@ -661,3 +661,44 @@ def test_the_owner_map_survives_an_explicit_files_list(tmp_path: Path):
     stray = b.package_root / "Batteries" / "C.lean"
     assert module_name_of(stray, m.package_root, sources=_owner_of(stray, owner, [m, b])) \
         == "Batteries.C"
+
+
+# ══ the lexer: every branch advances, and the one that did not is pinned ═════════════════════════
+def test_a_lone_guillemet_cannot_hang_the_lexer():
+    """`lean_atoms`'s `«` branch broke without advancing when no `»` followed, and the outer loop
+    re-read the same character forever — 13 CPU-hours on `Mathlib.Tactic.Linter.Style`, the one
+    file in 8,344 with unbalanced guillemets (3 `«`, 2 `»`). A scanner's every branch must advance.
+
+    Guarded by SIGALRM rather than trusted: if the hang comes back, this test dies in 5 s with a
+    named failure instead of wedging the suite the way the corpus pass wedged.
+    """
+    import signal
+
+    from scmd.lean.deps import lean_atoms
+
+    def boom(*a):
+        raise TimeoutError("lean_atoms hung on a lone «")
+
+    old = signal.signal(signal.SIGALRM, boom)
+    signal.alarm(5)
+    try:
+        assert [a.text for a in lean_atoms("«x")] == ["«", "x"]
+        assert [a.text for a in lean_atoms("a « b")] == ["a", "«", "b"]
+        # Balanced guillemets are untouched — the fix is inert on every input that terminated.
+        assert [a.text for a in lean_atoms("theorem «weird name» : «T» := foo")] \
+            == ["theorem", "«weird name»", "«T»", "foo"]
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old)
+
+
+@pytest.mark.xfail(strict=True, reason="GAP-M1-007: no char-literal handling, so a quote inside "
+                   "one desyncs the string skipper and atoms silently vanish until re-sync; not "
+                   "fixed at S21c because deps_v3b's 8,344 files share the current lexer and a "
+                   "mid-artifact semantics change would make it internally inconsistent")
+def test_a_quote_char_literal_desyncs_the_lexer():
+    """After `'\"'` the skipper treats real code as string: `foo` and `bar` both vanish."""
+    from scmd.lean.deps import lean_atoms
+
+    got = [a.text for a in lean_atoms("""'"' foo « bar""")]
+    assert "foo" in got and "bar" in got
