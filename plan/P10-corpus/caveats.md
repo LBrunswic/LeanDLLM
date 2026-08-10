@@ -109,3 +109,25 @@ now gated is `control_sorry_frac_spread_min` — four repos spanning 0.000 to 0.
 by a pass silently returning zeros — with the admitted count reported beside it. Gating at zero
 would have reported RED for a property that is not defective, and a false RED costs what a false
 green costs.
+
+## 10. The `measure` tier is NOT host-independent, and one test proves it
+
+`tests/unit/test_data_assemble_measure.py::test_the_committed_golden_batch_rebuilds_from_the_shard`
+**passes on node1 (Python 3.13.14) and fails on hyperlolipop (Python 3.12)** against the identical
+shard — same `corpus_id 9831f3a0501bc66a`, same `array_sha` for every array, verified by comparing
+both hosts' manifests. The difference is one distractor slot: golden `1468`, rebuilt `7048` at
+`premise[0][1][2]`.
+
+It is **not a regression and not hash-seed noise**. It reproduces at `14be7ed` (before any P10
+work), at `bcd8ae9^` (before the S16 pre-flight's `_EligibleView` rewrite, which is therefore
+exonerated of the 16.2× optimisation having moved the draw), and at `cadb1d6` — *the commit that
+generated the fixture*. It is stable across `PYTHONHASHSEED` 0, 1 and 12345, so nothing is iterating
+a set.
+
+**Cost when learned:** S20's report cannot be emitted green from the laptop, because `[S20]`
+requires the `measure` tier and `status` is computed — one failing test in a required tier is RED,
+and `INCOMPLETE` is not a milder green. **Rule:** emit any report whose `required_tiers` include
+`measure` from node1, and treat "the `measure` tier has run green on both hosts" as a claim with a
+known exception rather than a property. The mechanism — which of `random.sample`, the pool
+construction or a version-dependent ordering moves between 3.12 and 3.13 — is not diagnosed here and
+is worth a gap of its own if a second figure ever depends on it.
