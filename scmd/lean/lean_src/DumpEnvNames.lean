@@ -82,7 +82,11 @@ open Lean in
         -- from whether they are ambient. Recorded here so that question can be answered from data.
         let flag := (if isPrivateName nm then "p" else "") ++
                     (if isProtected env nm then "P" else "") ++
-                    (if ci.isThm then "t" else "")
+                    -- Core-only, same reason as DumpModuleDecls: `isThm` is mathlib's helper. This
+                    -- dump happens to run after `import Mathlib`, where it resolves — but a dump
+                    -- snippet that works only in environments containing mathlib is a latent copy
+                    -- of the bug that cost all 175 batteries files their decl dump.
+                    (if (match ci with | .thmInfo _ => true | _ => false) then "t" else "")
         rows := rows.push (s ++ "\t" ++ m ++ "\t" ++ (if flag == "" then "." else flag))
   IO.FS.writeFile "SCMD_OUT_PATH" (String.intercalate "\n" rows.toList)
   IO.println s!"SCMD_DONE {rows.size} skipped {skipped}"
