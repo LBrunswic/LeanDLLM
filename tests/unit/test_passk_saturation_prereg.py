@@ -101,10 +101,29 @@ def test_both_directions_of_a_miss_are_given_a_reading_in_advance():
 
 
 def test_the_prediction_precedes_the_artifact_it_predicts():
-    """It may not be written after the thing it forecasts exists — the whole point of the file."""
+    """It may not be written after the thing it forecasts exists — the whole point of the file.
+
+    AMENDED 2026-08-10, WHEN THE RESULT LANDED. This read `assert not (REPO /
+    FIX["predicts"]).exists()`, which is the strongest available check right up until the run
+    finishes and then becomes a check that the work was never done. The successor is the ordering
+    the absence was standing in for: the prediction's `declared_at` must precede the stamp the run
+    was armed under. That stamp is `--measured-at`, taken from
+    `plan/queue/2026-08-09-node1-p256.toml`'s own `created_at` and therefore fixed before the first
+    slice drew anything — so it bounds the result from below, which is the direction that matters.
+
+    The amendment WEAKENS the test and says so rather than pretending otherwise: a non-existent file
+    cannot be a postdiction, and two timestamps in two files can both be written by the same hand.
+    What still holds it up is that `scmd_passk_saturation_prereg.json` was committed at `10194eb`,
+    before any 256-draw candidate existed, and git is the record that check defers to.
+    """
     assert FIX["predicts"] == "tests/fixtures/scmd_passk256.json"
-    assert not (REPO / FIX["predicts"]).exists(), (
-        "the predicted artifact already exists; this fixture is a postdiction, not a prediction")
+    result = REPO / FIX["predicts"]
+    if not result.exists():
+        return                                  # the pre-result state: nothing to order against
+    measured_at = json.loads(result.read_text(encoding="utf-8"))["measured_at"]
+    assert FIX["declared_at"] < measured_at, (
+        f"the prediction is stamped {FIX['declared_at']} and the run it predicts is stamped "
+        f"{measured_at}; a prediction declared after its own run was armed is a postdiction")
 
 
 def test_this_prediction_keys_no_gate():

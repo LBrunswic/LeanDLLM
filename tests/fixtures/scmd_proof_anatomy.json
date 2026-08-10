@@ -1,0 +1,1598 @@
+{
+  "_doc": "Anatomy of the generated proofs: what verifies, how it fails, and in what pattern. NOT A GATED MEASUREMENT.",
+  "ambient": {
+    "best_of_battery": 53,
+    "by_aesop": 45,
+    "n_reachable": 53,
+    "source": "/media/maxbrain/DATA/scmd/data/s17_v1/ambient-node1.summary.json"
+  },
+  "host": "node1",
+  "measured_at": "2026-08-09T19:15:00Z",
+  "screens": "/media/maxbrain/DATA/scmd/data/s17_v1/p256",
+  "variants": {
+    "C1_quota_over_eligible": {
+      "ambient_crosstab": {
+        "_doc": "GAP-M7-007's 53 constant-tactic-reachable targets, against what this variant ever solves. The `hard` row is the only one that can carry a capability claim.",
+        "cites_base_frac_on_hard": 0.753095,
+        "cites_base_frac_on_reachable": 0.266701,
+        "hard_examples": [
+          {
+            "decl": "Cubic.leadingCoeff_of_c_eq_zero",
+            "distinct_accepted": 2,
+            "gold_proof": "by\n  rw [Cubic.of_c_eq_zero ha hb hc, Polynomial.leadingCoeff_C]",
+            "modal_cites_base": [
+              "Cubic.of_c_eq_zero",
+              "Polynomial.leadingCoeff_C"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 33,
+            "modal_proof": "by\n  rw [Cubic.of_c_eq_zero ha hb hc, Polynomial.leadingCoeff_C]",
+            "n_draws": 256,
+            "n_success": 35
+          },
+          {
+            "decl": "EReal.continuous_coe_iff",
+            "distinct_accepted": 1,
+            "gold_proof": "isEmbedding_coe.continuous_iff.symm",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": true,
+            "modal_n": 8,
+            "modal_proof": "isEmbedding_coe.continuous_iff.symm",
+            "n_draws": 256,
+            "n_success": 8
+          },
+          {
+            "decl": "EReal.nhds_coe",
+            "distinct_accepted": 1,
+            "gold_proof": "(isOpenEmbedding_coe.map_nhds_eq r).symm",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 76,
+            "modal_proof": "(isOpenEmbedding_coe.map_nhds_eq r).symm",
+            "n_draws": 256,
+            "n_success": 76
+          },
+          {
+            "decl": "Finset.compls_subset_iff",
+            "distinct_accepted": 1,
+            "gold_proof": "by rw [← Finset.compls_subset_compls, Finset.compls_compls]",
+            "modal_cites_base": [
+              "Finset.compls_compls",
+              "Finset.compls_subset_compls"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  rw [← Finset.compls_subset_compls, Finset.compls_compls]",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "Finset.infs_sups_subset_right",
+            "distinct_accepted": 1,
+            "gold_proof": "Finset.image₂_distrib_subset_right inf_sup_right",
+            "modal_cites_base": [
+              "Finset.image₂_distrib_subset_right",
+              "inf_sup_right"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 27,
+            "modal_proof": "Finset.image₂_distrib_subset_right inf_sup_right",
+            "n_draws": 256,
+            "n_success": 27
+          },
+          {
+            "decl": "FreeGroup.reduce_toWord",
+            "distinct_accepted": 5,
+            "gold_proof": "by\n  rintro ⟨L⟩\n  exact FreeGroup.reduce.idem",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 7,
+            "modal_proof": "by\n  rintro (_ | _)\n  · simp",
+            "n_draws": 256,
+            "n_success": 14
+          },
+          {
+            "decl": "HasDerivAt.add",
+            "distinct_accepted": 1,
+            "gold_proof": "HasDerivAtFilter.add hf hg",
+            "modal_cites_base": [
+              "HasDerivAtFilter.add"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 256,
+            "modal_proof": "HasDerivAtFilter.add hf hg",
+            "n_draws": 256,
+            "n_success": 256
+          },
+          {
+            "decl": "LSeries.term_sub_apply",
+            "distinct_accepted": 21,
+            "gold_proof": "by\n  rw [LSeries.term_sub, Pi.sub_apply]",
+            "modal_cites_base": [
+              "LSeries.term_sub",
+              "Pi.sub_apply"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 51,
+            "modal_proof": "by\n  simp only [LSeries.term_sub, Pi.sub_apply, LSeries.term_sub, LSeries.term_sub]",
+            "n_draws": 256,
+            "n_success": 138
+          },
+          {
+            "decl": "LinearIsometry.injective",
+            "distinct_accepted": 1,
+            "gold_proof": "Isometry.injective (LinearIsometry.isometry f₁)",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 2,
+            "modal_proof": "f₁.isometry.injective",
+            "n_draws": 256,
+            "n_success": 2
+          },
+          {
+            "decl": "LinearIsometryEquiv.symm_apply_apply",
+            "distinct_accepted": 3,
+            "gold_proof": "e.toLinearEquiv.symm_apply_apply x",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 235,
+            "modal_proof": "e.toEquiv.symm_apply_apply x",
+            "n_draws": 256,
+            "n_success": 239
+          },
+          {
+            "decl": "Mathlib.Tactic.FieldSimp.zpow'_of_ne_zero_right",
+            "distinct_accepted": 1,
+            "gold_proof": "by\n  simp [Mathlib.Tactic.FieldSimp.zpow', hn]",
+            "modal_cites_base": [
+              "Mathlib.Tactic.FieldSimp.zpow'"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 23,
+            "modal_proof": "by\n  simp [Mathlib.Tactic.FieldSimp.zpow', hn]",
+            "n_draws": 256,
+            "n_success": 23
+          },
+          {
+            "decl": "MeasureTheory.integral_neg'",
+            "distinct_accepted": 1,
+            "gold_proof": "MeasureTheory.integral_neg f",
+            "modal_cites_base": [
+              "MeasureTheory.integral_neg"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by simp [← MeasureTheory.integral_neg]",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "MeasureTheory.lpNorm_abs",
+            "distinct_accepted": 1,
+            "gold_proof": "MeasureTheory.lpNorm_norm hf p",
+            "modal_cites_base": [
+              "MeasureTheory.lpNorm_norm"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "MeasureTheory.lpNorm_norm hf p",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "MeasureTheory.resolventTransform_zero_measure",
+            "distinct_accepted": 1,
+            "gold_proof": "by\n  ext\n  simp [MeasureTheory.resolventTransform_def]",
+            "modal_cites_base": [
+              "MeasureTheory.resolventTransform_def"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  ext x\n  by_cases hx : x = 0\n  · simp [hx, MeasureTheory.resolventTransform_def, MeasureTheory.resolventTransform_def]\n  · simp [MeasureTheory.resolventTransform_def, hx]",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "ModularGroup.denom_S",
+            "distinct_accepted": 2,
+            "gold_proof": "by simp [ModularGroup.S, ModularGroup.denom_apply]",
+            "modal_cites_base": [
+              "ModularGroup.S",
+              "ModularGroup.denom_apply",
+              "Set.range_subset_iff",
+              "UpperHalfPlane.moebius_im"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  simp [ModularGroup.S, Set.range_subset_iff, UpperHalfPlane.moebius_im, ModularGroup.denom_apply]",
+            "n_draws": 256,
+            "n_success": 2
+          },
+          {
+            "decl": "MvPowerSeries.coeff_zero_mul_X",
+            "distinct_accepted": 1,
+            "gold_proof": "by\n  have : ¬Finsupp.single s 1 ≤ 0 := fun h => by simpa using h s\n  simp only [MvPowerSeries.X, MvPowerSeries.coeff_mul_monomial, if_neg this]",
+            "modal_cites_base": [
+              "MvPowerSeries.X",
+              "MvPowerSeries.coeff",
+              "MvPowerSeries.coeff_mul_monomial",
+              "MvPowerSeries.mul_assoc",
+              "dite_apply"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  classical\n  simp [MvPowerSeries.coeff_mul_monomial, MvPowerSeries.X, MvPowerSeries.mul_assoc, dite_apply]",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "PowerSeries.coeff_one",
+            "distinct_accepted": 1,
+            "gold_proof": "PowerSeries.coeff_C n 1",
+            "modal_cites_base": [
+              "PowerSeries.coeff_C"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 4,
+            "modal_proof": "PowerSeries.coeff_C n 1",
+            "n_draws": 256,
+            "n_success": 4
+          },
+          {
+            "decl": "Set.setOf_bijective",
+            "distinct_accepted": 2,
+            "gold_proof": "Function.bijective_id",
+            "modal_cites_base": [
+              "Set.mem_bijective"
+            ],
+            "modal_is_one_tactic": true,
+            "modal_n": 222,
+            "modal_proof": "Set.mem_bijective",
+            "n_draws": 256,
+            "n_success": 240
+          },
+          {
+            "decl": "SimplexCategoryGenRel.σ_comp_σ",
+            "distinct_accepted": 1,
+            "gold_proof": "by\n  apply CategoryTheory.Quotient.sound\n  exact FreeSimplexQuiver.homRel.σ_comp_σ H",
+            "modal_cites_base": [
+              "CategoryTheory.Quotient.sound",
+              "FreeSimplexQuiver.homRel.σ_comp_σ"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 2,
+            "modal_proof": "CategoryTheory.Quotient.sound _ (FreeSimplexQuiver.homRel.σ_comp_σ H)",
+            "n_draws": 256,
+            "n_success": 2
+          },
+          {
+            "decl": "ZFSet.isOrdinal_iff_forall_mem_isOrdinal",
+            "distinct_accepted": 2,
+            "gold_proof": "fun ⟨h₁, h₂⟩ ↦ ZFSet.isOrdinal_iff_forall_mem_isTransitive.2\n    ⟨h₁, fun y hy ↦ (h₂ y hy).isTransitive⟩",
+            "modal_cites_base": [
+              "ZFSet.isOrdinal_iff_forall_mem_isTransitive"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 3,
+            "modal_proof": "by simp +contextual [ZFSet.isOrdinal_iff_forall_mem_isTransitive]",
+            "n_draws": 256,
+            "n_success": 4
+          },
+          {
+            "decl": "derivWithin_smul",
+            "distinct_accepted": 1,
+            "gold_proof": "derivWithin_fun_smul hc hf",
+            "modal_cites_base": [
+              "derivWithin_fun_smul"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 67,
+            "modal_proof": "derivWithin_fun_smul hc hf",
+            "n_draws": 256,
+            "n_success": 67
+          },
+          {
+            "decl": "dotProduct_eq_zero",
+            "distinct_accepted": 5,
+            "gold_proof": "dotProduct_eq _ _ fun u => (h u).symm ▸ (zero_dotProduct u).symm",
+            "modal_cites_base": [
+              "dotProduct_eq"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  apply dotProduct_eq\n  simpa",
+            "n_draws": 256,
+            "n_success": 5
+          },
+          {
+            "decl": "groupCohomology.cocyclesMap_id",
+            "distinct_accepted": 7,
+            "gold_proof": "HomologicalComplex.cyclesMap_id _ _",
+            "modal_cites_base": [
+              "groupCohomology.cocyclesMap"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 109,
+            "modal_proof": "by\n  simp [groupCohomology.cocyclesMap]",
+            "n_draws": 256,
+            "n_success": 148
+          },
+          {
+            "decl": "hasStrictDerivAt_const_add_iff",
+            "distinct_accepted": 1,
+            "gold_proof": "hasDerivAtFilter_const_add_iff c",
+            "modal_cites_base": [
+              "hasDerivAtFilter_const_add_iff"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 78,
+            "modal_proof": "hasDerivAtFilter_const_add_iff c",
+            "n_draws": 256,
+            "n_success": 78
+          }
+        ],
+        "hard_targets": [
+          "Cubic.leadingCoeff_of_c_eq_zero",
+          "EReal.continuous_coe_iff",
+          "EReal.nhds_coe",
+          "Finset.compls_subset_iff",
+          "Finset.infs_sups_subset_right",
+          "FreeGroup.reduce_toWord",
+          "HasDerivAt.add",
+          "LSeries.term_sub_apply",
+          "LinearIsometry.injective",
+          "LinearIsometryEquiv.symm_apply_apply",
+          "Mathlib.Tactic.FieldSimp.zpow'_of_ne_zero_right",
+          "MeasureTheory.integral_neg'",
+          "MeasureTheory.lpNorm_abs",
+          "MeasureTheory.resolventTransform_zero_measure",
+          "ModularGroup.denom_S",
+          "MvPowerSeries.coeff_zero_mul_X",
+          "PowerSeries.coeff_one",
+          "Set.setOf_bijective",
+          "SimplexCategoryGenRel.σ_comp_σ",
+          "ZFSet.isOrdinal_iff_forall_mem_isOrdinal",
+          "derivWithin_smul",
+          "dotProduct_eq_zero",
+          "groupCohomology.cocyclesMap_id",
+          "hasStrictDerivAt_const_add_iff"
+        ],
+        "median_len_on_hard": 28,
+        "median_len_on_reachable": 3.0,
+        "n_reachable_targets": 53,
+        "one_tactic_frac_on_hard": 0.180626,
+        "one_tactic_frac_on_reachable": 0.708333,
+        "solved_hard": 24,
+        "solved_reachable": 40,
+        "success_rate_on_hard": 0.22347,
+        "success_rate_on_reachable": 0.567187
+      },
+      "buckets": {
+        "_doc": "The screen wrote its buckets with errors=[] because it is Lean-free, which makes P4 and P6 unreachable there. `rebucketed` joins the verdicts back on.",
+        "as_the_screen_published": {
+          "P1": 2074,
+          "P2": 9,
+          "P3": 6608,
+          "P5": 7806,
+          "P8": 34703
+        },
+        "rebucketed_with_lean_errors": {
+          "P1": 2074,
+          "P2": 9,
+          "P3": 6608,
+          "P4": 203,
+          "P5": 7738,
+          "P6": 157,
+          "P7": 3395,
+          "P8": 31016
+        }
+      },
+      "errors": {
+        "_doc": "Templates are the FIRST error of each failing candidate, identifiers and literals blanked. Families are a coarse ORDERED classification over templates, first match wins; the order predates every count. Note that Lean's field-projection message names a missing constant and therefore lands in `unknown-name`, so `field-projection` holds only the messages that do not — see the `_FAMILIES` comment in the tool.",
+        "distinct_templates": 171,
+        "families": {
+          "elaboration": 2104,
+          "field-projection": 64,
+          "other": 7859,
+          "parse": 7098,
+          "type-mismatch": 8545,
+          "unknown-name": 11905,
+          "unsolved": 5487
+        },
+        "family_by_rebucket": {
+          "P1": {
+            "elaboration": 120,
+            "field-projection": 1,
+            "other": 172,
+            "parse": 1308,
+            "type-mismatch": 105,
+            "unknown-name": 171,
+            "unsolved": 97
+          },
+          "P2": {
+            "other": 7,
+            "parse": 1
+          },
+          "P3": {
+            "elaboration": 309,
+            "field-projection": 7,
+            "other": 538,
+            "parse": 4500,
+            "type-mismatch": 303,
+            "unknown-name": 381,
+            "unsolved": 215
+          },
+          "P4": {
+            "parse": 201,
+            "unknown-name": 2
+          },
+          "P5": {
+            "elaboration": 136,
+            "field-projection": 15,
+            "other": 1292,
+            "parse": 407,
+            "type-mismatch": 496,
+            "unknown-name": 3239,
+            "unsolved": 1255
+          },
+          "P6": {
+            "elaboration": 8,
+            "other": 32,
+            "parse": 98,
+            "type-mismatch": 3,
+            "unknown-name": 12,
+            "unsolved": 4
+          },
+          "P7": {
+            "elaboration": 151,
+            "field-projection": 2,
+            "other": 654,
+            "parse": 44,
+            "type-mismatch": 725,
+            "unknown-name": 1168,
+            "unsolved": 601
+          },
+          "P8": {
+            "elaboration": 1380,
+            "field-projection": 39,
+            "other": 5164,
+            "parse": 539,
+            "type-mismatch": 6913,
+            "unknown-name": 6932,
+            "unsolved": 3315
+          }
+        },
+        "n_with_errors": 43062,
+        "parse_failure_definitions": {
+          "_doc": "doc/r4-pilot-comparison.md §2's three, imported from failure_taxonomy so this file cannot invent a fourth.",
+          "broad_any": 20319,
+          "strict_any": 8865,
+          "strict_first": 6591
+        },
+        "templates_top": [
+          {
+            "family": "unknown-name",
+            "n": 4874,
+            "template": "Unknown constant ‹x›"
+          },
+          {
+            "family": "type-mismatch",
+            "n": 4724,
+            "template": "Type mismatch"
+          },
+          {
+            "family": "unknown-name",
+            "n": 4717,
+            "template": "Unknown identifier ‹x›"
+          },
+          {
+            "family": "other",
+            "n": 4409,
+            "template": "Tactic ‹x› failed: Did not find an occurrence of the pattern"
+          },
+          {
+            "family": "type-mismatch",
+            "n": 3493,
+            "template": "Application type mismatch: The argument"
+          },
+          {
+            "family": "unknown-name",
+            "n": 2314,
+            "template": "Invalid field ‹x›: The environment does not contain ‹x›, so it is not possible to project the field ‹x› from an expression"
+          },
+          {
+            "family": "unsolved",
+            "n": 2019,
+            "template": "‹x› made no progress"
+          },
+          {
+            "family": "unsolved",
+            "n": 1917,
+            "template": "unsolved goals"
+          },
+          {
+            "family": "parse",
+            "n": 1304,
+            "template": "unexpected token ‹t›; expected ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 1109,
+            "template": "unexpected token ‹t›; expected term"
+          },
+          {
+            "family": "other",
+            "n": 883,
+            "template": "No applicable extensionality theorem found for type"
+          },
+          {
+            "family": "elaboration",
+            "n": 844,
+            "template": "Function expected at"
+          },
+          {
+            "family": "parse",
+            "n": 827,
+            "template": "unexpected end of input; expected ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 722,
+            "template": "unexpected end of input; expected ‹t›, ‹t› or ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 584,
+            "template": "unexpected token ‹t›; expected ‹t› or ‹t›"
+          },
+          {
+            "family": "unsolved",
+            "n": 559,
+            "template": "Failed to rewrite using equation theorems for ‹x›"
+          },
+          {
+            "family": "parse",
+            "n": 506,
+            "template": "unknown tactic"
+          },
+          {
+            "family": "other",
+            "n": 487,
+            "template": "Tactic ‹x› failed: There are no additional binders or ‹x› bindings in the goal to introduce"
+          },
+          {
+            "family": "unsolved",
+            "n": 425,
+            "template": "Tactic ‹x› failed: could not unify the conclusion of ‹x›"
+          },
+          {
+            "family": "parse",
+            "n": 409,
+            "template": "unexpected identifier; expected ‹t›"
+          },
+          {
+            "family": "unsolved",
+            "n": 370,
+            "template": "failed to synthesize instance of type class"
+          },
+          {
+            "family": "parse",
+            "n": 332,
+            "template": "unexpected token ‹t›; expected ‹t›, ‹t› or ‹t›"
+          },
+          {
+            "family": "type-mismatch",
+            "n": 308,
+            "template": "Type mismatch: After simplification, term"
+          },
+          {
+            "family": "other",
+            "n": 292,
+            "template": "This extensionality tactic only applies to equalities, not"
+          },
+          {
+            "family": "parse",
+            "n": 278,
+            "template": "unexpected token ‹t›; expected rcasesPat"
+          },
+          {
+            "family": "elaboration",
+            "n": 266,
+            "template": "Expected resulting type of eliminator to be an application of one of its parameters (the motive), but found"
+          },
+          {
+            "family": "other",
+            "n": 254,
+            "template": "header env: session poisoned: REPL closed its output stream. Not recoverable — the request/reply stream may be desynchronised, and continuing risks attributing one proof's verdict "
+          },
+          {
+            "family": "elaboration",
+            "n": 197,
+            "template": "typeclass instance problem is stuck"
+          },
+          {
+            "family": "other",
+            "n": 189,
+            "template": "(deterministic) timeout at ‹x›, maximum number of heartbeats (‹n›) has been reached"
+          },
+          {
+            "family": "other",
+            "n": 187,
+            "template": "Insufficient number of fields for ‹x› constructor: Constructor ‹x› has ‹n› explicit field, but only ‹n› was provided"
+          }
+        ]
+      },
+      "n_candidates": 51200,
+      "n_missing_verdict": 0,
+      "n_solved": 64,
+      "n_targets": 200,
+      "n_verified": 7181,
+      "patterns": {
+        "draw_bins_of_32": {
+          "_doc": "Exchangeability check: pass@1 and the error mix must not drift with the draw index, or the pass@k estimator's iid assumption is reading a trend.",
+          "family_mix": {
+            "0": {
+              "other": 978,
+              "parse": 893,
+              "type-mismatch": 1061,
+              "unknown-name": 1429,
+              "unsolved": 727
+            },
+            "1": {
+              "other": 977,
+              "parse": 885,
+              "type-mismatch": 1069,
+              "unknown-name": 1512,
+              "unsolved": 661
+            },
+            "2": {
+              "other": 980,
+              "parse": 914,
+              "type-mismatch": 1056,
+              "unknown-name": 1491,
+              "unsolved": 674
+            },
+            "3": {
+              "other": 995,
+              "parse": 879,
+              "type-mismatch": 1072,
+              "unknown-name": 1494,
+              "unsolved": 671
+            },
+            "4": {
+              "other": 982,
+              "parse": 893,
+              "type-mismatch": 1105,
+              "unknown-name": 1457,
+              "unsolved": 682
+            },
+            "5": {
+              "other": 977,
+              "parse": 898,
+              "type-mismatch": 1078,
+              "unknown-name": 1513,
+              "unsolved": 681
+            },
+            "6": {
+              "other": 974,
+              "parse": 879,
+              "type-mismatch": 1040,
+              "unknown-name": 1482,
+              "unsolved": 705
+            },
+            "7": {
+              "other": 996,
+              "parse": 857,
+              "type-mismatch": 1064,
+              "unknown-name": 1527,
+              "unsolved": 686
+            }
+          },
+          "n": {
+            "0": 6400,
+            "1": 6400,
+            "2": 6400,
+            "3": 6400,
+            "4": 6400,
+            "5": 6400,
+            "6": 6400,
+            "7": 6400
+          },
+          "rate": {
+            "0": 0.141563,
+            "1": 0.141563,
+            "2": 0.140625,
+            "3": 0.140781,
+            "4": 0.14125,
+            "5": 0.138437,
+            "6": 0.140469,
+            "7": 0.137344
+          },
+          "verified": {
+            "0": 906,
+            "1": 906,
+            "2": 900,
+            "3": 901,
+            "4": 904,
+            "5": 886,
+            "6": 899,
+            "7": 879
+          }
+        },
+        "gold_length_quintile_cuts": [
+          15.0,
+          41.0,
+          75.0,
+          156.6
+        ],
+        "n_targets_always_solved": 6,
+        "n_targets_never_solved": 136,
+        "per_target_success_histogram": {
+          "0": 136,
+          "1": 9,
+          "2": 4,
+          "4": 3,
+          "5": 1,
+          "7": 1,
+          "8": 2,
+          "14": 3,
+          "17": 1,
+          "19": 1,
+          "23": 1,
+          "27": 1,
+          "31": 1,
+          "35": 1,
+          "36": 1,
+          "48": 1,
+          "67": 1,
+          "76": 1,
+          "78": 1,
+          "112": 1,
+          "138": 1,
+          "140": 2,
+          "148": 1,
+          "157": 1,
+          "189": 1,
+          "206": 1,
+          "216": 1,
+          "217": 1,
+          "220": 1,
+          "229": 1,
+          "239": 1,
+          "240": 1,
+          "241": 1,
+          "243": 1,
+          "244": 1,
+          "245": 1,
+          "253": 1,
+          "254": 3,
+          "255": 2,
+          "256": 6
+        },
+        "splice_by_gold_length_quintile": {
+          "0": {
+            "n": 10496,
+            "splice_frac": 0.005716
+          },
+          "1": {
+            "n": 10240,
+            "splice_frac": 0.008789
+          },
+          "2": {
+            "n": 9984,
+            "splice_frac": 0.012821
+          },
+          "3": {
+            "n": 10240,
+            "splice_frac": 0.022168
+          },
+          "4": {
+            "n": 10240,
+            "splice_frac": 0.153223
+          }
+        }
+      },
+      "sophistication": {
+        "_doc": "Over VERIFIED candidates only. Every rate is also split by whether the target is reachable by a zero-parameter constant tactic (GAP-M7-007).",
+        "distinct_tactic_heads": 23,
+        "exact_gold_match_frac": 0.708954,
+        "len_chars": {
+          "mean": 15.0847,
+          "median": 5
+        },
+        "len_chars_gold": {
+          "mean": 13.7651,
+          "median": 3
+        },
+        "literal_concentration": {
+          "distinct_sources": 150,
+          "top": [
+            {
+              "n": 3377,
+              "source": "rfl"
+            },
+            {
+              "n": 256,
+              "source": "HasDerivAtFilter.add hf hg"
+            },
+            {
+              "n": 256,
+              "source": "Set.mem_prod"
+            },
+            {
+              "n": 256,
+              "source": "DFunLike.ext' h"
+            },
+            {
+              "n": 252,
+              "source": "Set.mem_univ x"
+            },
+            {
+              "n": 244,
+              "source": "sSup_singleton"
+            },
+            {
+              "n": 235,
+              "source": "e.toEquiv.symm_apply_apply x"
+            },
+            {
+              "n": 222,
+              "source": "Set.mem_bijective"
+            },
+            {
+              "n": 200,
+              "source": ".rfl"
+            },
+            {
+              "n": 196,
+              "source": "by\n  ext\n  simp"
+            }
+          ],
+          "top1_share_of_successes": 0.470269
+        },
+        "n_live_tokens": {
+          "mean": 2.7974,
+          "median": 1
+        },
+        "n_tactics": {
+          "mean": 0.2285,
+          "median": 0
+        },
+        "n_tactics_among_by_proofs": {
+          "_doc": "conditioned on the proof being a tactic block at all — a term proof has no tactics and averaging zeros over it says nothing about the tactic ones",
+          "max": 4,
+          "mean": 1.2633,
+          "median": 1,
+          "n": 1299
+        },
+        "one_tactic_frac": 0.607436,
+        "pointer": {
+          "_doc": "n_ptr counts pointer tokens the model EMITTED; cites_base counts BASE names that survived into the rendered text. `smoke.structural_row` records that they differ.",
+          "cites_base_frac": 0.359699,
+          "mean_n_cites_base": 0.4192,
+          "mean_n_ptr": 0.4658,
+          "n_ptr_by_cites_base_2x2": {
+            "n_ptr=False_cites=False": 4598,
+            "n_ptr=False_cites=True": 0,
+            "n_ptr=True_cites=False": 0,
+            "n_ptr=True_cites=True": 2583
+          },
+          "with_n_ptr_gt_0_frac": 0.359699
+        },
+        "tactic_heads_top": {
+          "LSeries.term_sub": 4,
+          "Pi.sub_apply": 2,
+          "Set.prod_inter_prod": 1,
+          "aesop": 190,
+          "apply": 5,
+          "by_cases": 1,
+          "cases": 20,
+          "classical": 1,
+          "constructor": 3,
+          "dsimp": 2,
+          "exact": 4,
+          "ext": 274,
+          "grind": 32,
+          "induction": 2,
+          "intro": 5,
+          "rcases": 1,
+          "rfl": 31,
+          "rintro": 13,
+          "rw": 38,
+          "simp": 982,
+          "simpa": 24,
+          "subst": 3,
+          "tauto": 3
+        },
+        "term_proof_frac": 0.819106
+      },
+      "variant": "C1_quota_over_eligible"
+    },
+    "baseline": {
+      "ambient_crosstab": {
+        "_doc": "GAP-M7-007's 53 constant-tactic-reachable targets, against what this variant ever solves. The `hard` row is the only one that can carry a capability claim.",
+        "cites_base_frac_on_hard": 0.942373,
+        "cites_base_frac_on_reachable": 0.181048,
+        "hard_examples": [
+          {
+            "decl": "EReal.nhds_coe",
+            "distinct_accepted": 1,
+            "gold_proof": "(isOpenEmbedding_coe.map_nhds_eq r).symm",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 3,
+            "modal_proof": "(isOpenEmbedding_coe.map_nhds_eq _).symm",
+            "n_draws": 256,
+            "n_success": 3
+          },
+          {
+            "decl": "Finset.infs_sups_subset_right",
+            "distinct_accepted": 2,
+            "gold_proof": "Finset.image₂_distrib_subset_right inf_sup_right",
+            "modal_cites_base": [
+              "Finset.image₂_distrib_subset_right",
+              "inf_sup_right"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 29,
+            "modal_proof": "Finset.image₂_distrib_subset_right inf_sup_right",
+            "n_draws": 256,
+            "n_success": 30
+          },
+          {
+            "decl": "HasDerivAt.add",
+            "distinct_accepted": 1,
+            "gold_proof": "HasDerivAtFilter.add hf hg",
+            "modal_cites_base": [
+              "HasDerivAtFilter.add"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 222,
+            "modal_proof": "HasDerivAtFilter.add hf hg",
+            "n_draws": 256,
+            "n_success": 222
+          },
+          {
+            "decl": "LinearIsometryEquiv.symm_apply_apply",
+            "distinct_accepted": 1,
+            "gold_proof": "e.toLinearEquiv.symm_apply_apply x",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": false,
+            "modal_n": 31,
+            "modal_proof": "e.toEquiv.symm_apply_apply x",
+            "n_draws": 256,
+            "n_success": 31
+          },
+          {
+            "decl": "Mathlib.Tactic.FieldSimp.zpow'_of_ne_zero_right",
+            "distinct_accepted": 1,
+            "gold_proof": "by\n  simp [Mathlib.Tactic.FieldSimp.zpow', hn]",
+            "modal_cites_base": [
+              "Mathlib.Tactic.FieldSimp.zpow'"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  simp [Mathlib.Tactic.FieldSimp.zpow', hn]",
+            "n_draws": 256,
+            "n_success": 1
+          },
+          {
+            "decl": "MeasureTheory.integral_neg'",
+            "distinct_accepted": 2,
+            "gold_proof": "MeasureTheory.integral_neg f",
+            "modal_cites_base": [
+              "MeasureTheory.integral_neg"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 2,
+            "modal_proof": "by simp [← MeasureTheory.integral_neg]",
+            "n_draws": 256,
+            "n_success": 3
+          },
+          {
+            "decl": "MeasureTheory.resolventTransform_zero_measure",
+            "distinct_accepted": 3,
+            "gold_proof": "by\n  ext\n  simp [MeasureTheory.resolventTransform_def]",
+            "modal_cites_base": [
+              "MeasureTheory.resolventTransform_def"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 1,
+            "modal_proof": "by\n  ext\n  simp [MeasureTheory.resolventTransform_def]",
+            "n_draws": 256,
+            "n_success": 3
+          },
+          {
+            "decl": "Set.setOf_bijective",
+            "distinct_accepted": 2,
+            "gold_proof": "Function.bijective_id",
+            "modal_cites_base": [],
+            "modal_is_one_tactic": true,
+            "modal_n": 131,
+            "modal_proof": "Set.mem_bijective",
+            "n_draws": 256,
+            "n_success": 210
+          },
+          {
+            "decl": "groupCohomology.cocyclesMap_id",
+            "distinct_accepted": 4,
+            "gold_proof": "HomologicalComplex.cyclesMap_id _ _",
+            "modal_cites_base": [
+              "groupCohomology.cocyclesMap"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 3,
+            "modal_proof": "by\n  simp [groupCohomology.cocyclesMap, Polynomial.algebraMap_eq]",
+            "n_draws": 256,
+            "n_success": 8
+          },
+          {
+            "decl": "hasStrictDerivAt_const_add_iff",
+            "distinct_accepted": 2,
+            "gold_proof": "hasDerivAtFilter_const_add_iff c",
+            "modal_cites_base": [
+              "hasDerivAtFilter_const_add_iff"
+            ],
+            "modal_is_one_tactic": false,
+            "modal_n": 78,
+            "modal_proof": "hasDerivAtFilter_const_add_iff c",
+            "n_draws": 256,
+            "n_success": 79
+          }
+        ],
+        "hard_targets": [
+          "EReal.nhds_coe",
+          "Finset.infs_sups_subset_right",
+          "HasDerivAt.add",
+          "LinearIsometryEquiv.symm_apply_apply",
+          "Mathlib.Tactic.FieldSimp.zpow'_of_ne_zero_right",
+          "MeasureTheory.integral_neg'",
+          "MeasureTheory.resolventTransform_zero_measure",
+          "Set.setOf_bijective",
+          "groupCohomology.cocyclesMap_id",
+          "hasStrictDerivAt_const_add_iff"
+        ],
+        "median_len_on_hard": 26.0,
+        "median_len_on_reachable": 3,
+        "n_reachable_targets": 53,
+        "one_tactic_frac_on_hard": 0.355932,
+        "one_tactic_frac_on_reachable": 0.792654,
+        "solved_hard": 10,
+        "solved_reachable": 35,
+        "success_rate_on_hard": 0.230469,
+        "success_rate_on_reachable": 0.513504
+      },
+      "buckets": {
+        "_doc": "The screen wrote its buckets with errors=[] because it is Lean-free, which makes P4 and P6 unreachable there. `rebucketed` joins the verdicts back on.",
+        "as_the_screen_published": {
+          "P1": 12138,
+          "P2": 192,
+          "P3": 14588,
+          "P5": 2848,
+          "P8": 21434
+        },
+        "rebucketed_with_lean_errors": {
+          "P1": 12138,
+          "P2": 192,
+          "P3": 14588,
+          "P4": 396,
+          "P5": 2808,
+          "P6": 793,
+          "P7": 3235,
+          "P8": 17050
+        }
+      },
+      "errors": {
+        "_doc": "Templates are the FIRST error of each failing candidate, identifiers and literals blanked. Families are a coarse ORDERED classification over templates, first match wins; the order predates every count. Note that Lean's field-projection message names a missing constant and therefore lands in `unknown-name`, so `field-projection` holds only the messages that do not — see the `_FAMILIES` comment in the tool.",
+        "distinct_templates": 200,
+        "families": {
+          "elaboration": 2767,
+          "field-projection": 53,
+          "other": 2435,
+          "parse": 19191,
+          "type-mismatch": 2693,
+          "unknown-name": 10862,
+          "unsolved": 5008
+        },
+        "family_by_rebucket": {
+          "P1": {
+            "elaboration": 808,
+            "field-projection": 10,
+            "other": 514,
+            "parse": 6165,
+            "type-mismatch": 305,
+            "unknown-name": 2030,
+            "unsolved": 1191
+          },
+          "P2": {
+            "elaboration": 6,
+            "other": 70,
+            "parse": 36,
+            "type-mismatch": 3
+          },
+          "P3": {
+            "elaboration": 522,
+            "field-projection": 6,
+            "other": 566,
+            "parse": 9120,
+            "type-mismatch": 307,
+            "unknown-name": 1661,
+            "unsolved": 1328
+          },
+          "P4": {
+            "parse": 394,
+            "unknown-name": 2
+          },
+          "P5": {
+            "elaboration": 155,
+            "field-projection": 1,
+            "other": 151,
+            "parse": 470,
+            "type-mismatch": 140,
+            "unknown-name": 1160,
+            "unsolved": 353
+          },
+          "P6": {
+            "elaboration": 14,
+            "field-projection": 1,
+            "other": 18,
+            "parse": 320,
+            "type-mismatch": 33,
+            "unknown-name": 330,
+            "unsolved": 77
+          },
+          "P7": {
+            "elaboration": 222,
+            "field-projection": 4,
+            "other": 126,
+            "parse": 282,
+            "type-mismatch": 43,
+            "unknown-name": 2208,
+            "unsolved": 71
+          },
+          "P8": {
+            "elaboration": 1040,
+            "field-projection": 31,
+            "other": 990,
+            "parse": 2404,
+            "type-mismatch": 1862,
+            "unknown-name": 3471,
+            "unsolved": 1988
+          }
+        },
+        "n_with_errors": 43009,
+        "parse_failure_definitions": {
+          "_doc": "doc/r4-pilot-comparison.md §2's three, imported from failure_taxonomy so this file cannot invent a fourth.",
+          "broad_any": 33477,
+          "strict_any": 26222,
+          "strict_first": 15890
+        },
+        "templates_top": [
+          {
+            "family": "unknown-name",
+            "n": 8908,
+            "template": "Unknown identifier ‹x›"
+          },
+          {
+            "family": "unsolved",
+            "n": 3411,
+            "template": "unsolved goals"
+          },
+          {
+            "family": "parse",
+            "n": 3301,
+            "template": "unknown tactic"
+          },
+          {
+            "family": "parse",
+            "n": 2934,
+            "template": "unexpected token ‹t›; expected ‹t›"
+          },
+          {
+            "family": "elaboration",
+            "n": 1900,
+            "template": "Function expected at"
+          },
+          {
+            "family": "type-mismatch",
+            "n": 1875,
+            "template": "Type mismatch"
+          },
+          {
+            "family": "parse",
+            "n": 1875,
+            "template": "unexpected token ‹t›; expected term"
+          },
+          {
+            "family": "parse",
+            "n": 1515,
+            "template": "unexpected identifier; expected ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 1469,
+            "template": "unexpected end of input; expected ‹t›"
+          },
+          {
+            "family": "unsolved",
+            "n": 1334,
+            "template": "‹x› made no progress"
+          },
+          {
+            "family": "unknown-name",
+            "n": 1186,
+            "template": "Unknown constant ‹x›"
+          },
+          {
+            "family": "parse",
+            "n": 1142,
+            "template": "unexpected end of input; expected ‹t›, ‹t› or ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 1029,
+            "template": "unexpected token ‹t›; expected ‹t› or ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 966,
+            "template": "unexpected end of input; expected ‹t› or ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 801,
+            "template": "unexpected token ‹t›; expected ‹t›, ‹t› or ‹t›"
+          },
+          {
+            "family": "type-mismatch",
+            "n": 778,
+            "template": "Application type mismatch: The argument"
+          },
+          {
+            "family": "unknown-name",
+            "n": 768,
+            "template": "Invalid field ‹x›: The environment does not contain ‹x›, so it is not possible to project the field ‹x› from an expression"
+          },
+          {
+            "family": "parse",
+            "n": 677,
+            "template": "unexpected token ‹t›; expected ‹t›, ‹t›"
+          },
+          {
+            "family": "parse",
+            "n": 657,
+            "template": "unexpected token ‹t›; expected ‹t›, ‹t›, ‹t›, ‹t› or term"
+          },
+          {
+            "family": "elaboration",
+            "n": 513,
+            "template": "‹x› requires either an expected type or a value."
+          },
+          {
+            "family": "parse",
+            "n": 494,
+            "template": "unexpected token ‹t›; expected ‹t›, ‹t› or term"
+          },
+          {
+            "family": "parse",
+            "n": 440,
+            "template": "unexpected token ‹t›; expected rcasesPat"
+          },
+          {
+            "family": "parse",
+            "n": 437,
+            "template": "unexpected token ‹t›; expected ‹t› or tactic"
+          },
+          {
+            "family": "parse",
+            "n": 352,
+            "template": "unexpected end of input; expected ‹t›, ‹t›"
+          },
+          {
+            "family": "other",
+            "n": 282,
+            "template": "Tactic ‹x› failed"
+          },
+          {
+            "family": "other",
+            "n": 270,
+            "template": "No applicable extensionality theorem found for type"
+          },
+          {
+            "family": "other",
+            "n": 265,
+            "template": "Tactic ‹x› failed: Did not find an occurrence of the pattern"
+          },
+          {
+            "family": "parse",
+            "n": 211,
+            "template": "unexpected end of input"
+          },
+          {
+            "family": "other",
+            "n": 197,
+            "template": "header env: session poisoned: REPL closed its output stream. Not recoverable — the request/reply stream may be desynchronised, and continuing risks attributing one proof's verdict "
+          },
+          {
+            "family": "other",
+            "n": 159,
+            "template": "Invalid dotted identifier notation: The name ‹x› must be atomic"
+          }
+        ]
+      },
+      "n_candidates": 51200,
+      "n_missing_verdict": 0,
+      "n_solved": 45,
+      "n_targets": 200,
+      "n_verified": 5191,
+      "patterns": {
+        "draw_bins_of_32": {
+          "_doc": "Exchangeability check: pass@1 and the error mix must not drift with the draw index, or the pass@k estimator's iid assumption is reading a trend.",
+          "family_mix": {
+            "0": {
+              "elaboration": 350,
+              "parse": 2369,
+              "type-mismatch": 361,
+              "unknown-name": 1399,
+              "unsolved": 597
+            },
+            "1": {
+              "elaboration": 338,
+              "parse": 2435,
+              "type-mismatch": 321,
+              "unknown-name": 1310,
+              "unsolved": 600
+            },
+            "2": {
+              "elaboration": 345,
+              "parse": 2424,
+              "type-mismatch": 329,
+              "unknown-name": 1361,
+              "unsolved": 615
+            },
+            "3": {
+              "elaboration": 338,
+              "parse": 2389,
+              "type-mismatch": 328,
+              "unknown-name": 1378,
+              "unsolved": 637
+            },
+            "4": {
+              "elaboration": 353,
+              "parse": 2324,
+              "type-mismatch": 341,
+              "unknown-name": 1418,
+              "unsolved": 633
+            },
+            "5": {
+              "elaboration": 327,
+              "parse": 2400,
+              "type-mismatch": 336,
+              "unknown-name": 1402,
+              "unsolved": 659
+            },
+            "6": {
+              "elaboration": 347,
+              "parse": 2413,
+              "type-mismatch": 348,
+              "unknown-name": 1330,
+              "unsolved": 619
+            },
+            "7": {
+              "elaboration": 369,
+              "parse": 2437,
+              "type-mismatch": 329,
+              "unknown-name": 1264,
+              "unsolved": 648
+            }
+          },
+          "n": {
+            "0": 6400,
+            "1": 6400,
+            "2": 6400,
+            "3": 6400,
+            "4": 6400,
+            "5": 6400,
+            "6": 6400,
+            "7": 6400
+          },
+          "rate": {
+            "0": 0.100781,
+            "1": 0.104844,
+            "2": 0.101094,
+            "3": 0.101875,
+            "4": 0.102813,
+            "5": 0.098281,
+            "6": 0.099844,
+            "7": 0.101562
+          },
+          "verified": {
+            "0": 645,
+            "1": 671,
+            "2": 647,
+            "3": 652,
+            "4": 658,
+            "5": 629,
+            "6": 639,
+            "7": 650
+          }
+        },
+        "gold_length_quintile_cuts": [
+          15.0,
+          41.0,
+          75.0,
+          156.6
+        ],
+        "n_targets_always_solved": 3,
+        "n_targets_never_solved": 155,
+        "per_target_success_histogram": {
+          "0": 155,
+          "1": 1,
+          "2": 3,
+          "3": 5,
+          "4": 2,
+          "8": 1,
+          "10": 1,
+          "14": 1,
+          "20": 1,
+          "21": 1,
+          "24": 1,
+          "30": 1,
+          "31": 1,
+          "35": 1,
+          "36": 1,
+          "42": 1,
+          "62": 1,
+          "79": 1,
+          "98": 1,
+          "143": 1,
+          "157": 1,
+          "206": 1,
+          "210": 1,
+          "220": 1,
+          "222": 1,
+          "229": 1,
+          "235": 1,
+          "245": 1,
+          "246": 1,
+          "251": 2,
+          "252": 1,
+          "253": 1,
+          "254": 2,
+          "255": 1,
+          "256": 3
+        },
+        "splice_by_gold_length_quintile": {
+          "0": {
+            "n": 10496,
+            "splice_frac": 0.102325
+          },
+          "1": {
+            "n": 10240,
+            "splice_frac": 0.158887
+          },
+          "2": {
+            "n": 9984,
+            "splice_frac": 0.21234
+          },
+          "3": {
+            "n": 10240,
+            "splice_frac": 0.266113
+          },
+          "4": {
+            "n": 10240,
+            "splice_frac": 0.448437
+          }
+        }
+      },
+      "sophistication": {
+        "_doc": "Over VERIFIED candidates only. Every rate is also split by whether the target is reachable by a zero-parameter constant tactic (GAP-M7-007).",
+        "distinct_tactic_heads": 13,
+        "exact_gold_match_frac": 0.845887,
+        "len_chars": {
+          "mean": 8.655,
+          "median": 3
+        },
+        "len_chars_gold": {
+          "mean": 9.9031,
+          "median": 3
+        },
+        "literal_concentration": {
+          "distinct_sources": 72,
+          "top": [
+            {
+              "n": 3189,
+              "source": "rfl"
+            },
+            {
+              "n": 256,
+              "source": "DFunLike.ext' h"
+            },
+            {
+              "n": 247,
+              "source": "Set.mem_univ x"
+            },
+            {
+              "n": 246,
+              "source": "Set.mem_prod"
+            },
+            {
+              "n": 222,
+              "source": "HasDerivAtFilter.add hf hg"
+            },
+            {
+              "n": 201,
+              "source": ".rfl"
+            },
+            {
+              "n": 131,
+              "source": "Set.mem_bijective"
+            },
+            {
+              "n": 92,
+              "source": "by\n  aesop"
+            },
+            {
+              "n": 79,
+              "source": "Function.bijective_id"
+            },
+            {
+              "n": 78,
+              "source": "hasDerivAtFilter_const_add_iff c"
+            }
+          ],
+          "top1_share_of_successes": 0.614332
+        },
+        "n_live_tokens": {
+          "mean": 1.7729,
+          "median": 1
+        },
+        "n_tactics": {
+          "mean": 0.1029,
+          "median": 0
+        },
+        "n_tactics_among_by_proofs": {
+          "_doc": "conditioned on the proof being a tactic block at all — a term proof has no tactics and averaging zeros over it says nothing about the tactic ones",
+          "max": 2,
+          "mean": 1.3284,
+          "median": 1.0,
+          "n": 402
+        },
+        "one_tactic_frac": 0.743017,
+        "pointer": {
+          "_doc": "n_ptr counts pointer tokens the model EMITTED; cites_base counts BASE names that survived into the rendered text. `smoke.structural_row` records that they differ.",
+          "cites_base_frac": 0.267579,
+          "mean_n_cites_base": 0.2751,
+          "mean_n_ptr": 0.2753,
+          "n_ptr_by_cites_base_2x2": {
+            "n_ptr=False_cites=False": 3802,
+            "n_ptr=False_cites=True": 0,
+            "n_ptr=True_cites=False": 0,
+            "n_ptr=True_cites=True": 1389
+          },
+          "with_n_ptr_gt_0_frac": 0.267579
+        },
+        "tactic_heads_top": {
+          "aesop": 97,
+          "cases": 3,
+          "constructor": 2,
+          "ext": 124,
+          "ext1": 2,
+          "grind": 35,
+          "induction": 1,
+          "lia": 1,
+          "rfl": 16,
+          "rw": 2,
+          "simp": 247,
+          "simp_rw": 1,
+          "simpa": 3
+        },
+        "term_proof_frac": 0.922558
+      },
+      "variant": "baseline"
+    }
+  },
+  "verdicts": [
+    "/media/maxbrain/DATA/scmd/data/s17_v1/p256/verdicts-node1.jsonl"
+  ]
+}

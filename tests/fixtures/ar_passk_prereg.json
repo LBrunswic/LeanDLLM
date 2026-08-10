@@ -1,0 +1,88 @@
+{
+  "_doc": "PRE-REGISTRATION for the matched AR arm's pass@k. Written from the committed n=4 arm comparison and the SCMD screen's own growth curve, BEFORE any AR candidate was verified. NOT A GATED MEASUREMENT.",
+  "declared_at": "2026-08-10T08:05:00Z",
+  "predicts": "tests/fixtures/ar_passk16.json",
+
+  "what_existed_when_this_was_declared": {
+    "_doc": "Stated at this resolution because the honest claim here is WEAKER than `scmd_passk_saturation_prereg.json`'s, and a reader must not have to reconstruct which.",
+    "the_candidates_exist": "The 3,200 AR candidates (200 targets x 16 draws) had finished sampling at 08:00Z. Their token ids are on disk.",
+    "the_verdicts_do_not": "No Lean verification had been run on any of them: `verify_pool.py` had not been invoked, no verdict shard existed, and pass@k is a function of the verdicts alone. Every quantity predicted below is a function of the verdicts.",
+    "what_had_been_read": "The row count of the candidate JSONL, and nothing else. Not `screen-ar-summary.json`, not a candidate's source, not a bucket.",
+    "so_the_claim_is": "This predicts a Lean verdict that did not exist, from a candidate set that did. It is not the stronger claim that the prediction predates the run.",
+    "inputs_and_all_of_them_predate_the_run": [
+      "tests/fixtures/r4_pilot_arm_comparison.json — the AR arm at n=4, committed 2026-08-09",
+      "tests/fixtures/scmd_passk256.json — the SCMD screen's own ever-solved growth curve"
+    ]
+  },
+
+  "geometry": {
+    "run": "s17-pilot40m-ar",
+    "checkpoint": "epoch 99, step 263,800 — the terminal checkpoint, matched to the SCMD arm's",
+    "variant": "baseline",
+    "why_baseline_only": "`C1_quota_over_eligible` has no AR analogue — `scmd/eval/variants.py` records `ar: None` because it changes the diffusion schedule and a left-to-right pass has none. Scoring AR under a diffusion-only variant is the tuning asymmetry `plan/P8-gate/sampler-screen.md` §7 refuses.",
+    "n_targets": 200,
+    "n_draws": 16,
+    "temperature": 0.7,
+    "seed": 0,
+    "host": "hyperlolipop",
+    "why_16_and_not_256": "MEASURED, not assumed: on this host the AR arm samples at 0.178 candidates/s against the SCMD arm's 1.533 — 8.6x slower per candidate, because it decodes 384 tokens sequentially where the diffusion arm takes 32 steps. 256 draws is 80 h here and ~15 h on node1. 16 draws is 5.0 h AND is the compute-matched partner of SCMD@128 (16 x 8.6 = 138), which is already measured — so one run buys both the draw-matched and the compute-matched comparison."
+  },
+
+  "estimator_inputs_from_n4": {
+    "_doc": "The AR arm's per-target success counts at n=4, from the committed fixture. Recomputed here rather than quoted so the arithmetic is checkable.",
+    "success_histogram": {"0": 159, "1": 4, "2": 2, "3": 3, "4": 32},
+    "S_obs": 41,
+    "f1": 4,
+    "f2": 2,
+    "chao1": 45.0,
+    "chao1_bias_corrected": 43.0,
+    "note": "Strongly bimodal, like the SCMD arm: 32 of the 41 solved targets succeed on ALL FOUR draws and only 4 are singletons. Chao1 from n=4 rests on 4 singletons and is weak — the p256 run measured this estimator swinging 45.25 -> 65.25 -> 45.17 across prefixes of the SAME run."
+  },
+
+  "prediction": {
+    "ever_solved_at_n16": {
+      "point_estimate": 47,
+      "in": [44, 50],
+      "two_estimators_and_they_disagree": {
+        "chao1_asymptote_from_n4": 45.0,
+        "growth_transfer_from_the_scmd_screen": 47.07,
+        "how": "The SCMD baseline screen ever-solves 27 at n=4 and 31 at n=16, a multiplier of 1.1481; applied to AR's 41 that is 47.07.",
+        "the_tension_is_the_point": "The growth transfer EXCEEDS the Chao1 asymptote, which is arithmetically impossible if both are right. Chao1-at-n=4 is the weaker of the two (4 singletons), and the growth transfer assumes AR's pass@k has the same SHAPE as confidence-ordered diffusion's — which is exactly what the literature below says is false, and in the direction that makes 47 a floor rather than a ceiling. The interval is widened upward for that reason and the reasoning is written here rather than after the number."
+      },
+      "reading_if_at_or_below_43": "AR saturates FASTER than the SCMD arm, not slower. That contradicts Ni et al. as transferred below, and the slope reading is withdrawn rather than caveated.",
+      "reading_if_above_50": "AR's pass@k is steeper than either estimator allows, which strengthens the literature's prediction and weakens any SCMD test-time-scaling claim further."
+    },
+
+    "pass_at_1_is_the_CONTROL": {
+      "point_estimate": 0.171,
+      "in": [0.145, 0.197],
+      "how": "The committed AR pass@1 is 0.18125, measured through `scmd.eval.cli s17-pass1`. This run uses the SCREEN driver, and on the SCMD arm the two paths differ: screen 0.101387 against the campaign's 0.10750, a ratio of 0.9431. Applied to AR: 0.1710. The band is +/- 15%.",
+      "falsifies_if_outside": "The screen and campaign drivers do not differ by a common factor across arms, so no statistic below may be compared against a campaign-measured SCMD or AR number. The draw-matched comparison against the SCMD SCREEN baseline survives — both sides are screen — and every cross-path claim is WITHDRAWN rather than caveated.",
+      "role": "CONTROL. It is the one quantity here with an independent committed value, which is what makes it able to fail."
+    },
+
+    "the_slope_test": {
+      "_doc": "The literature claim this run exists to test, on SCMD's own corpus.",
+      "source": "references/notes/olausson2026twotemperatures.md, quoting Ni et al. (2026): 'low-confidence remasking, despite its strong greedy performance, exhibits notably flatter pass@k curves than autoregressive (left-to-right) decoding'; and 'the two metrics rank the strategies oppositely: confidence-ordered wins at k = 1, AR-order wins as k grows.'",
+      "scmd_is_confidence_ordered": true,
+      "measured_scmd_slopes_at_256_draws": {
+        "baseline_pass8_over_pass1": 1.4597,
+        "C1_pass8_over_pass1": 1.4429
+      },
+      "predicted": "AR's pass@8 / pass@1 > 1.4597 — strictly steeper than the SCMD baseline's.",
+      "reading_if_below": "The transfer FAILS on this corpus. Ni et al.'s finding is on natural-language reasoning benchmarks at a different scale, and a Lean corpus whose gold proofs are median 3 characters may not have branching points to defer in the first place. That reading is available in advance so it cannot be constructed afterwards.",
+      "and_note_scmd_does_not_win_at_k_equals_1_here": "The second half of the quoted claim already fails: confidence-ordered is supposed to win at k = 1 and SCMD's screen pass@1 is 0.1014 against AR's committed 0.18125. So SCMD may be behind at BOTH ends, which is a worse outcome than the literature describes and must be reported as such if it happens."
+    },
+
+    "the_compute_matched_reading": {
+      "_doc": "Pre-declared so that the choice of which k to compare is not made after seeing which choice flatters SCMD.",
+      "why": "AR costs 8.6x more GPU-seconds per draw [m]. A draw-matched pass@k comparison therefore gives AR 8.6x the compute. At equal wall clock the fair pairing is AR@16 against SCMD@138, and SCMD@128 is the measured rung nearest that.",
+      "the_pairing": "AR pass@15 against SCMD baseline pass@128 (0.215044) and SCMD C1 pass@128 (0.291383).",
+      "predicted": "AR pass@15 in [0.24, 0.28] — above the SCMD baseline's 0.215044 and below C1's 0.291383, i.e. the compute-matched comparison SPLITS: the untuned diffusion arm loses and the best diffusion variant wins.",
+      "reading_if_it_does_not_split": "Whichever way it falls, both rungs are reported. Reporting only the C1 comparison would be quoting a variant with no AR analogue against an AR arm, which is the asymmetry §7 refuses."
+    }
+  },
+
+  "not_a_gate": "No key here appears in config/gates.toml or [S17.thresholds]. This measures no `gate.*` row and cannot satisfy a `required_measurement`.",
+  "why_the_intervals_are_what_they_are": "Every bound above is derived from a committed number by an arithmetic step written down beside it. Where two estimators disagree, both are given and the interval spans them; where the literature predicts a direction, the interval is widened in that direction and the widening is stated. None of it is a guess dressed as a bound."
+}

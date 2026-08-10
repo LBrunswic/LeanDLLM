@@ -1,0 +1,63 @@
+{
+  "_doc": "Does draw d produce the same candidate in two runs under the same seed? Measured over the p64 and p256 saturation runs. NOT A GATED MEASUREMENT.",
+  "a": "/media/maxbrain/DATA/scmd/data/s17_v1/p64",
+  "b": "/media/maxbrain/DATA/scmd/data/s17_v1/p256",
+  "compared_on": "ids_sha \u2014 the candidate's own token digest, not its verdict",
+  "host": "hyperlolipop",
+  "max_draw": 64,
+  "measured_at": "2026-08-10T01:30:00Z",
+  "measurement_by": "tools/measure/passk_saturation.py draw-identity \u2014 the `variants` and `verdict_flags` blocks are its output verbatim. The `scope` block below is recorded from the two queue files and is not computed.",
+  "mechanism": "NOT ESTABLISHED, deliberately. Two explanations fit these counts and this measurement does not separate them: the variant list perturbing a stream the per-draw seed does not fully isolate, and CUDA nondeterminism in the sampling kernels. The settling experiment is one run: re-draw run B's two-variant list a second time into a fresh directory and compare. Identical means the variant axis is the cause; not identical means the seeding is not deterministic at all.",
+  "scope": {
+    "both": {
+      "checkpoint": "s17-pilot40m-scmd epoch 99, step 263,800",
+      "n_targets": 200,
+      "names_from": "$data_root/data/s17_v1/stageA-names.jsonl",
+      "per_draw_seed": true,
+      "seed": 0,
+      "steps": 32,
+      "temperature": 0.7
+    },
+    "run_a": {
+      "dir": "$data_root/data/s17_v1/p64",
+      "queue": "run by hand on 2026-08-09; verdicts pooled from laptop + node1",
+      "variants_passed": [
+        "baseline",
+        "A1_greedy_on_pad_draw",
+        "B2_topp95",
+        "C1_quota_over_eligible"
+      ]
+    },
+    "run_b": {
+      "dir": "$data_root/data/s17_v1/p256",
+      "queue": "plan/queue/2026-08-09-node1-p256.toml, four --resume slices",
+      "variants_passed": [
+        "baseline",
+        "C1_quota_over_eligible"
+      ]
+    },
+    "the_one_axis_that_differs": "--variants: four in run A, two in run B."
+  },
+  "variants": {
+    "C1_quota_over_eligible": {
+      "a_file": "screen-scmd-C1_quota_over_eligible.jsonl",
+      "b_file": "screen-scmd-C1_quota_over_eligible.jsonl",
+      "identical_frac": 0.225703,
+      "n_common": 12800,
+      "n_identical": 2889
+    },
+    "baseline": {
+      "a_file": "screen-scmd-baseline.jsonl",
+      "b_file": "screen-scmd-baseline.jsonl",
+      "identical_frac": 0.122891,
+      "n_common": 12800,
+      "n_identical": 1573
+    }
+  },
+  "verdict_flags": {
+    "n_common": 25600,
+    "n_disagree": 933,
+    "note": "strictly weaker than the ids_sha comparison: two different candidates can both fail, so agreement here does not imply the same draw."
+  },
+  "what_is_not_refuted": "The WITHIN-run guarantee. `tests/fixtures/sampler_screen_resume.json` measured a run split 4+4 under --resume reproducing one fresh 8-draw run with `rows_identical: true`, and it held --variants fixed at the same two names on both sides. p256's own four slices are resumes of each other at a fixed variant list and nothing here questions them. What is measured is that the guarantee does not extend ACROSS runs whose --variants differ."
+}
