@@ -2510,3 +2510,261 @@ peak_vram_gb_max = 13.870         # measured 12.609 + 10%; was 14.863 (13.512 + 
 # qualifications travel with this number — it is a reported upper bound rather than a realised score
 # (realised: 33.3% / 37.3%), and its premise sets are kernel-level while SCMD's are source-level.
 leanhammer_calibration = 0.430
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+# P10 — corpus_v3: the pretraining corpus beyond mathlib4.
+#
+# WHY THESE THREE BLOCKS EXIST BEFORE THEIR CODE DOES
+# ───────────────────────────────────────────────────
+# corpus_v2 is one library at one revision. Extending it is the only lever that tests C2 (masked
+# diffusion tolerating ~100 epochs of repeated data) rather than assuming it, because C2 is a claim
+# about a data-CONSTRAINED regime and 21,240,825 tokens seen 100 times is the constraint.
+#
+# The whole stage has one structural hazard and it is worth stating once, at the top, because all
+# three blocks below are shaped by it: **a second library's declarations become part of the ambient
+# theory `A` by default, silently.** `scmd/lean/ambient.py:77` decides premise-vs-ambient for all
+# 488,820 names with a single string, `PREMISE_MODULE_PREFIX = "Mathlib."`. Everything else is `A` —
+# free, never occupying one of K=64 slots, never an error, never a log line. So the failure mode of
+# a naive multi-library build is not a crash; it is a corpus whose new theorems all have empty
+# `BASE` sets and whose numbers look plausible. Every gate here exists to make one silent thing loud.
+#
+# THRESHOLDS BELOW PREDATE EVERY LINE OF P10 CODE, which is the half that cannot be repaired
+# afterwards (WR-37). Where a bound is a COST judgement rather than a measurement, it says so.
+
+[S19]
+module = "M2"
+title = "corpus_v3 sources: the Reservoir cohort at our pin, and the content audit that admits a repo"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["sources.cohort_size", "sources.as_committed_count",
+                         "sources.audited_count", "sources.admitted_count",
+                         "sources.rejected_count", "sources.admitted_sorry_frac_max",
+                         "sources.excluded_generated_bytes", "sources.oversize_file_count"]
+do_not_proceed_if = """
+The cohort is not re-derivable from a committed index revision — `cohort_re_derives` false, because
+`tools/corpus/reservoir_cohort.py` emitted a different list at the same index HEAD. An acquisition
+list that cannot be recomputed is a hand-picked list wearing a tool's name.
+
+Or the audit admits a repo it did not measure (`audited_ge_admitted` false).
+
+Or the rubric rejects nothing (`rejected_count_min`). This one is a gate on the INSTRUMENT, not on
+the ecosystem: teorth/analysis is 2.07 MB of deliberately incomplete textbook exercises and
+google-deepmind/formal-conjectures is statements with no proofs at all. A rubric that admits those
+is not measuring `source_sorry_frac_max`, it is reporting a field it failed to populate — the same
+failure shape as a defensive getattr guard that SKIPS being indistinguishable from one that
+succeeded (the S16 pre-flight lesson, EvalHarness._draw).
+"""
+
+[S19.thresholds]
+# ── 1 · WHICH REVISION OF A PACKAGE ─────────────────────────────────────────────────────────────
+# Reservoir builds every indexed package on a rota and publishes `{built, toolchain, requiredUpdate,
+# revision, runAt}`. A successful row is a `(package, toolchain, revision)` triple KNOWN to build,
+# so the version-pinning problem collapses: THE PORT BECOMES A CHECKOUT. There is no Lean 4 -> Lean 4
+# porting tool (mathlib's `@[deprecated] alias` mechanism has a six-month deletion policy and no
+# machine-readable rename map; a hard break is `git bisect` archaeology), so avoiding the port is
+# worth far more than automating it.
+toolchain_prefix = "leanprover/lean4:v4.31"
+# The three rows the stop clause reads. Booleans rather than counts because each is a property of
+# the INSTRUMENT — did the cohort recompute, did every admission have a measurement behind it, did
+# the rubric discriminate at all — and a property that can only be true or false should not be
+# reported as a number that could be "nearly".
+cohort_re_derives = true
+audited_ge_admitted = true
+rejected_count_min = 1
+# `requiredUpdate = true` means the build succeeded only AFTER `lake update` moved the package's
+# dependencies — the named revision is NOT self-consistent with its own `lake-manifest.json`, so
+# checking it out reproduces the manifest rather than the build. Gated at 1.0 over ADMITTED sources:
+# a corpus assembled from manifests that needed rescuing has a hole in its provenance, and the
+# alternative (re-resolve ourselves and freeze the result) makes the mathlib revision "whatever lake
+# picked that day", which is exactly the unpinned dependency `config/hosts/node1.toml:30` refuses.
+#
+# This costs a slightly older snapshot and nothing else, and the cost is measured rather than
+# assumed: `compfiles` has four requiredUpdate builds at v4.31.0 on top of a clean one from
+# 2026-06-17, and `pfr` has the same shape. Weeks, on a corpus.
+admitted_as_committed_frac = 1.0
+
+# ── 2 · WHICH REPOS ARE A CORPUS RATHER THAN A SKELETON ─────────────────────────────────────────
+# `sorry` density is unmeasured across the whole ecosystem and it decides the question. TWO
+# different bars, for two different reasons, and conflating them is the error to avoid:
+#
+#   * ROW level, a CORRECTNESS bar, gated in [S21]: a `sorry`-bearing declaration never becomes an
+#     example, because its "proof" is `sorry`. That is `emitted_sorry_count_max = 0` below.
+#   * SOURCE level, a COST bar, here: acquisition is roughly fixed per repo (clone + toolchain +
+#     `lake exe cache get` + a REPL pass) while yield scales with (1 - sorry_frac) x theorems.
+#
+# 0.20 is a COST JUDGEMENT, NOT A MEASUREMENT, and no measurement of the ecosystem's distribution
+# existed when this line was written. The reasoning: past a fifth, the per-usable-theorem
+# acquisition cost is up 25% and the CONTENT argument dominates anyway — a repo that is mostly
+# exercises is a textbook skeleton, and its unproved statements are the thing a prover is supposed
+# to produce, not read. Recorded as a cost bar so that moving it is a cost argument and not a
+# quiet re-fit. Counted over DECLARATIONS, never files: a naive file-level grep scores 27 of
+# mathlib's own 8,169 files, essentially all docstrings and tactic documentation.
+source_sorry_frac_max = 0.20
+# The other half of the same cost model, and the one that rejects TOOLING rather than skeletons.
+# Most of the 249-package cohort contains no mathematics at all: `aesop` is 137 files and FIVE
+# theorem-shaped declarations, and `Cli`, `LSpec` and `Parser` are a command-line parser, a test
+# framework and a parser-combinator library. `source_sorry_frac_max` cannot see them — a repo with
+# no theorems has a sorry rate of zero and sails through.
+#
+# 100 is where a source contributes ~0.05% of corpus_v2's 192,836 examples. The cost model argues
+# for a HIGHER bar: acquisition is ~30 min of node1 wall-clock per source whatever its size (`lake
+# exe cache get` alone is ~1.1 GB), so at 100 theorems the fixed cost is ~18 s per theorem against
+# mathlib's ~0.1 s — 180x worse. The DIVERSITY argument pulls the other way and is real but not
+# measurable here: a small repo in a domain mathlib does not cover may be worth more per theorem
+# than mathlib is. 100 splits them, and moving it in either direction is a cost argument that needs
+# a commit saying which of the two considerations changed.
+source_proof_decls_min = 100
+
+# ── 3 · THE DATA-DUMP TRAP, BOUNDED BY THE CORPUS WE ALREADY HAVE ───────────────────────────────
+# Lean is a convenient serialisation format and several repos abuse it. `CBirkbeck/LeanBridge` alone
+# would inject 1.57 GB of LMFDB modular-form tables with single files at 56.4 MB and zero proof
+# content; `PrimeNumberTheoremAnd`'s `IEANTN/` subtree is dominated by explicit-constant tables at
+# 376 KB and 328 KB. GitHub's `/languages` API silently excludes files marked `linguist-generated`
+# in `.gitattributes` — so `equational_theories` reports 2.65 MB against 9.94 MB in the raw tree —
+# which means byte counts CANNOT be taken from that API and must be measured on a checkout.
+#
+# The bound is taken from mathlib rather than invented: over all 8,169 files [m] node1 2026-08-10,
+# p50 = 7,565 bytes, p90 = 27,965, p99 = 56,030, and the LARGEST FILE IN MATHLIB IS 75,441 BYTES.
+# 262,144 is 3.5x that maximum — generous enough that no hand-written Lean file should approach it
+# (compfiles' largest, `Imo2026P3.lean` at ~164 KB of dense competition proof, clears it), and tight
+# enough to catch every dump above. A file over the bound is EXCLUDED and its bytes reported, never
+# silently dropped.
+source_file_bytes_max = 262144
+# `.gitattributes`-marked generated trees are excluded whatever their size, and the excluded total
+# is reported so the exclusion is auditable rather than a number that quietly shrank.
+exclude_linguist_generated = true
+
+# ── 4 · REPORT-ONLY: what the audit records but does not judge ──────────────────────────────────
+# Prior art, checked before extraction rather than after: `internlm/Lean-Github` already carries
+# 218,866 tactic-level rows from 100+ Lean 4 repos. It is not this corpus (tactic steps, not
+# whole-proof `(TARGET, BASE, proof)` triples under a sufficiency guarantee) but it overlaps the
+# acquisition list, and the overlap is worth knowing before spending REPL-hours on it.
+prior_art_overlap_report_only = true
+# `ForMathlib/`-shaped staging subtrees are the duplicate vector [S21] gates. Reported here per
+# source so the size of the problem is known before the merge, not discovered by it.
+formathlib_bytes_report_only = true
+
+[S20]
+module = "M2"
+title = "Multi-library plumbing: a source LIST where there was a scalar, landed inert"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["sources.configured_count", "corpus.legacy_ids_stable",
+                         "corpus.v2_reverify_exit", "sources.premise_prefix_count"]
+do_not_proceed_if = """
+The corpus id moves for a ONE-SOURCE configuration — `legacy_corpus_v1_id` or `legacy_corpus_v2_id`
+failing to re-derive. Both are pinned by tests/unit/test_data_corpus_identity.py and by
+scmd/data/build.py's LEGACY_CORPORA; a refactor that moves either has silently invalidated every
+report in reports/ and every figure keyed to those ids, R4's two completed arms included.
+
+Or `v2_reverify_exit` is non-zero (the one expected S7b stale-gate warning aside) with a one-source
+list. THE REFACTOR LANDS INERT FIRST and this is the row that says it did — the same discipline the
+adopted stack paid for at S9, where the ported pass returned 341.906 against a pin of 341.916 with
+the flags off, so the port provably changed nothing before anything turned it on. A refactor whose
+correctness is argued rather than measured is a refactor that moved something.
+
+Or corpus_v2's file split moves (`holdout_file_count`), which can only happen if the enumeration
+did.
+
+Or `premise_prefix_is_a_set` is false — a module-level premise-prefix SCALAR surviving anywhere
+scmd.lean.ambient can reach. It is the silent failure at the top of this section, and leaving a
+scalar beside the set is leaving the bug with a second name.
+"""
+
+[S20.thresholds]
+# EXACT EQUALITY, not a tolerance: these are content hashes, and "close" is meaningless for a hash.
+legacy_corpus_v1_id = "6776fcb5c8fd4521"
+legacy_corpus_v2_id = "9831f3a0501bc66a"
+# corpus_v2's file split must be byte-identical after the refactor. It is computed from the
+# mathlib-only source list, so it CANNOT move unless the enumeration did — which is the point of
+# asserting it rather than reasoning about it. 408 = 8,169 // 20 (`HOLDOUT_DIVISOR`), and
+# `scmd/tok/split.py`'s glob order is deliberately NOT `rglob` order: the two differ from index 12
+# of mathlib and move 34 of the 408 files. The duplication between `split.py` and `corpus.py` stays
+# duplicated for that reason; both become per-source, neither becomes the other.
+holdout_file_count = 408
+v2_reverify_exit = 0
+# The structural half of the refactor, asserted rather than reviewed: after S20 the premise-module
+# boundary is a per-source SET and no scalar survives beside it. A boolean because a half-migrated
+# boundary is the exact state in which the silent failure at the top of this section still happens,
+# and "mostly a set" is not a state worth reporting.
+premise_prefix_is_a_set = true
+
+[S21]
+module = "M2"
+title = "corpus_v3: acquisition, per-source extraction, the cross-source merge and the freeze"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
+                         "shard.near_dup_frac", "shard.cross_library_dup_count",
+                         "shard.emitted_sorry_count", "shard.source_count",
+                         "shard.examples_per_source", "premise.under_lp_frac"]
+do_not_proceed_if = """
+Any sufficiency violation, even one (`sufficiency_frac`); or any split overlap (`leakage_count`).
+Both are inherited verbatim from `[S6]` and `[S8b]` and neither is relaxed because the corpus grew —
+a guarantee that holds per-library and not across the union is not the guarantee §3 states.
+
+Or a `sorry`-bearing declaration is emitted as an example (`emitted_sorry_count`). Its proof is the
+absence of a proof; training on it teaches the token.
+
+Or a row is scored against an ambient theory that is not its own source's. THIS IS THE ONE THAT
+CANNOT BE CAUGHT LATER: `A` is defined operationally by asking the elaborator for every constant
+after `import Mathlib` and tagging it by module — 536,783 rows at our pin — and at a different
+toolchain it is a DIFFERENT SET, with names moving between `Init.*` (ambient, free) and `Mathlib.*`
+(premise, must occupy a slot). A row extracted at one pin and scored against another's `A` can be
+unprovable from its own `BASE` while `sufficiency_frac` still reads 1.0, because sufficiency is
+checked against the ambient it was given. Per-source `A` is not an optimisation; it is what makes
+the other two rows mean anything.
+
+Or extraction runs concurrently across pins. The S15 lesson, one module along: a verification worker
+RETAINS every header environment it elaborates — anonymous memory, shared with nothing — and 16 of
+them killed a worker at anon-rss 8.3 GB. Two mathlib revisions are ~5.8 GB of oleans EACH and do not
+share a page.
+"""
+
+[S21.thresholds]
+# ── inherited from [S8b], re-measured on corpus_v3, unchanged ───────────────────────────────────
+# Restated rather than referenced, because a gate that resolves through another stage's block is a
+# gate whose value depends on edits made for another stage's reasons.
+sufficiency_frac = 1.0            # gold_deps subset of BASE, for every emitted example. No exceptions.
+leakage_count_max = 0
+near_dup_frac_max = 0.005         # normalised-statement Jaccard >= 0.9 across splits
+emitted_sorry_count_max = 0
+
+# ── the cross-source rows, which are new because the hazard is new ──────────────────────────────
+# THE DUPLICATE VECTOR IS `ForMathlib/`, AND IT IS UNIVERSAL RATHER THAN OCCASIONAL. Downstream
+# projects stage results destined for upstreaming in exactly such a subtree: Carleson self-reports
+# 9.6k of its 35.6k lines are intended for mathlib, and `formal-conjectures` carries a 408 KB
+# `FormalConjecturesForMathlib/`. A lemma proved in Carleson AND already upstreamed into mathlib is
+# then TWO examples with the same name and different proofs — near-duplicate contamination, and
+# worse across the train/test boundary, because `novel_premises` holds out a theorem citing a
+# premise no training theorem cites and a duplicated premise defeats precisely that.
+#
+# ZERO, not "few", and the unit is CROSS-source pairs. It is deliberately NOT "no two emitted
+# examples share a full_name": mathlib's own `decls.txt` carries 9 duplicate names over corpus_v2's
+# 192,836 rows, `write_splits` partitions `set(decls)`, and each split's `n_train` is exactly 9
+# below its row count — so a within-source name collision is a known, positionally-handled property
+# of the corpus we already ship, and gating it at 0 would fail on mathlib alone.
+cross_library_dup_count_max = 0
+# Collisions resolve mathlib-wins, because mathlib is the pin every other source is measured
+# against and the one whose extraction is already gated at S2/S3/S6/S8b.
+dup_resolution = "mathlib_wins"
+
+# ── the ambient theory changed, and that is a fact about the task, not a setting ─────────────────
+# `AMBIENT_VERSION` 1 -> 2. `scmd/common/ids.py` folds it into `corpus_id` precisely so that this is
+# unfalsifiable-proof: "a lemma that was ambient becomes a required premise, so the dependency sets
+# change", and `scmd/lean/ambient.py` puts it bluntly — *two runs under different `A` are not
+# comparable*. So corpus_v3 is a DIFFERENT TASK and not a bigger corpus_v2, and every figure keyed
+# to `9831f3a0501bc66a` is incomparable to anything trained on it, R4's two completed arms included.
+# Stated here rather than in prose so that a later reader who quotes a v2 pass@1 beside a v3 one is
+# contradicting a gate rather than missing a paragraph.
+ambient_version = 2
+# EVAL STAYS AT MATHLIB `fabf563a`. S15's gold oracle (1.000000), the R4 gate and every `[S17]` row
+# keep the environment they were measured in; multi-environment verification is a scheduling
+# problem and becomes one when a stage asks for it, not as a side effect of the corpus growing.
+eval_source_pin = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+
+# ── what is NOT pinned here, deliberately ───────────────────────────────────────────────────────
+# `shard.n_examples` and `epochs_per_day` have no bound in this block. corpus_v3's size is the
+# OUTCOME of the admission rubric, not an input to it, and a target row would invite exactly the
+# move `[S8b]` refused when `k_freq_maxdev` failed: choosing the corpus to fit the number. The
+# throughput consequence is real and belongs to whoever re-pins `[S16]`/`[S18]` in the commit that
+# freezes v3 — a bigger corpus LOWERS `epochs_per_day` against a +/-10-15% band, which is the same
+# coupling GAP-RUNS-004 made visible in the other direction when the three-way hold-out made the
+# epoch smaller and the row went red for the corpus SHRINKING.

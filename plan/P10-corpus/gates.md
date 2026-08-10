@@ -1,0 +1,70 @@
+# P10 gates — digest only
+
+**`config/gates.toml` is authoritative for every threshold below.** These are snapshots; if one
+disagrees, the file wins and this document is stale.
+
+All three blocks were committed **before any P10 code existed** — the WR-11/WR-37 discipline, and
+the half that cannot be repaired afterwards.
+
+## `[S19]` — sources
+
+Tiers `unit, cpu`. No Lean, no GPU: JSON parsing plus a lexical scan of checkouts.
+
+| row | value | kind |
+|---|---|---|
+| `toolchain_prefix` | `leanprover/lean4:v4.31` | selection |
+| `admitted_as_committed_frac` | 1.0 | provenance |
+| `source_sorry_frac_max` | 0.20 | **cost bar, not a measurement** |
+| `source_proof_decls_min` | 100 | **cost bar, not a measurement** |
+| `source_file_bytes_max` | 262144 | from mathlib's own max, 75,441 B |
+| `cohort_re_derives` · `audited_ge_admitted` · `rejected_count_min` | true · true · 1 | instrument |
+
+**What a firing means: STOP and fix the instrument, not the ecosystem.** `rejected_count_min` in
+particular gates the RUBRIC — a pass there with zero rejections means the field was not populated,
+which is the `EvalHarness._draw` failure shape (a guard that SKIPS reads exactly like one that
+succeeded).
+
+Both cost bars say in their own comments that they are cost judgements with no measurement of the
+ecosystem's distribution behind them. Moving either is a cost argument in a commit message, not a
+re-fit after seeing the answer.
+
+## `[S20]` — plumbing
+
+Tiers `unit, cpu, measure`.
+
+| row | value | why |
+|---|---|---|
+| `legacy_corpus_v1_id` | `6776fcb5c8fd4521` | EXACT equality — a hash has no tolerance |
+| `legacy_corpus_v2_id` | `9831f3a0501bc66a` | ditto |
+| `holdout_file_count` | 408 | can only move if the enumeration did |
+| `v2_reverify_exit` | 0 | **the inert-refactor row** |
+| `premise_prefix_is_a_set` | true | no scalar survives beside the set |
+
+**What a firing means: STOP.** A refactor that moves either corpus id has silently invalidated
+every report in `reports/` and every figure keyed to them, R4's two completed arms included. The
+discipline is S9's: land inert, measure that nothing moved, then turn it on.
+
+## `[S21]` — the freeze
+
+Tiers `unit, cpu, lean, measure`.
+
+| row | value | provenance |
+|---|---|---|
+| `sufficiency_frac` | 1.0 | inherited verbatim from `[S6]`/`[S8b]` |
+| `leakage_count_max` | 0 | ditto |
+| `near_dup_frac_max` | 0.005 | ditto |
+| `emitted_sorry_count_max` | 0 | **correctness**, unlike S19's cost bar |
+| `cross_library_dup_count_max` | 0 | CROSS-source pairs only |
+| `dup_resolution` | `mathlib_wins` | mathlib is the gated pin |
+| `ambient_version` | 2 | the task changed |
+| `eval_source_pin` | `fabf563a…` | eval does not move |
+
+**`cross_library_dup_count_max = 0` is deliberately not "no two examples share a name."** mathlib's
+own `decls.txt` carries **9 duplicate names** over corpus_v2's 192,836 rows — each split's `n_train`
+is exactly 9 below its row count — so gating that would fail on mathlib alone.
+
+**Nothing pins `shard.n_examples` or `epochs_per_day`, deliberately.** corpus_v3's size is the
+OUTCOME of the rubric, not an input to it; a target row would invite choosing the corpus to fit the
+number. The throughput coupling is real and belongs to whoever re-pins `[S16]`/`[S18]` in the commit
+that freezes v3 — a bigger corpus LOWERS `epochs_per_day` against a ±10–15% band, the same coupling
+GAP-RUNS-004 made visible in the other direction.

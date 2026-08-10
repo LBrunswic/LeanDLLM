@@ -38,10 +38,20 @@ SUPPORT = ("objective.md", "caveats.md", "gates.md", "grounding.md")
 
 #: `| **P3** | [dataset](P3-dataset/) | M2 `scmd.data` | S6, S7, S7b, S7c, **S8b**, S8 | …`
 PHASE_ROW = re.compile(
-    r"^\|\s*\*\*(P\d)\*\*\s*\|\s*\[[^\]]+\]\((?P<dir>[^)]+?)/?\)\s*\|[^|]*\|(?P<stages>[^|]*)\|")
+    r"^\|\s*\*\*(P\d+)\*\*\s*\|\s*\[[^\]]+\]\((?P<dir>[^)]+?)/?\)\s*\|[^|]*\|(?P<stages>[^|]*)\|")
 LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
 #: `S8b` / `S0b` / `S16` — the same shape `.githooks/commit-msg` will accept in a subject line.
-STAGE = re.compile(r"S(?:1[0-8]|[0-9])[bc]?")
+#:
+#: ONE definition, interpolated into the four regexes below. It used to be four copies capped at
+#: `S18`, and the cap was invisible until P10 added `[S19]`: `test_every_pre_registered_stage_is
+#: _claimed_by_exactly_one_phase` reported the stage as unclaimed, which is true but is not why —
+#: no phase row COULD claim it, because the parser could not read the id. A pattern duplicated
+#: five times (six, with the commit hook) fails in whichever copy you forget.
+#: Longest branch FIRST — alternation is leftmost-first, so `[0-9]` leading makes `S10`
+#: match as `S1` and every two-digit stage read as unclaimed. The pre-P10 pattern had
+#: `1[0-8]` first for exactly this reason.
+_S: str = r"S(?:2[0-9]|1[0-9]|[0-9])[bc]?"
+STAGE = re.compile(_S)
 
 
 def _phase_rows() -> list[tuple[str, str, list[str]]]:
@@ -57,7 +67,7 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 10, f"expected ten phases in plan/plan.md's table, parsed {len(rows)}"
+    assert len(rows) == 11, f"expected eleven phases in plan/plan.md's table, parsed {len(rows)}"
     missing = [
         f"{phase}: {d}/{doc}"
         for phase, d, _ in rows
@@ -112,9 +122,9 @@ def test_every_pre_registered_stage_is_claimed_by_exactly_one_phase():
 # ══ WR-50: the tree restates stage state, and `SCOREBOARD.md` is the authority for it ════════════
 #: `| **S8b** | **A** | **BUILT** … RED on two rows … |` — stage, track, state. The state cell is
 #: everything after the second pipe, because it is prose and its shape is deliberately not fixed.
-STATE_ROW = re.compile(r"^\|\s*\*{0,2}(S(?:1[0-8]|[0-9])[bc]?)\*{0,2}\s*\|[^|]*\|(?P<state>[^|]*)\|")
+STATE_ROW = re.compile(rf"^\|\s*\*{{0,2}}({_S})\*{{0,2}}\s*\|[^|]*\|(?P<state>[^|]*)\|")
 #: `| S8b | M2 dataset | RED | … |` — `tools/scoreboard.py index` writes it, status in column 3.
-BOARD_ROW = re.compile(r"^\|\s*(S(?:1[0-8]|[0-9])[bc]?)\s*\|[^|]*\|\s*(?P<status>\S+)\s*\|")
+BOARD_ROW = re.compile(rf"^\|\s*({_S})\s*\|[^|]*\|\s*(?P<status>\S+)\s*\|")
 
 
 def _scoreboard() -> dict[str, str]:
@@ -184,7 +194,7 @@ def test_a_phase_document_names_the_red_its_own_stage_landed_on():
 PHASE_INDEX_ROW = re.compile(r"^\|\s*\*{0,2}(P[0-9])\*{0,2}\s*\|")
 #: `> **Stages:** S16, S17 · **Depends on:** P5, P6, P7 · **State:** not started`
 OBJ_STATE = re.compile(r"\*\*State:\*\*(?P<state>.*)")
-STAGE_ID = re.compile(r"\bS(?:1[0-8]|[0-9])[bc]?\b")
+STAGE_ID = re.compile(rf"\b{_S}\b")
 
 
 def _emitted() -> set[str]:

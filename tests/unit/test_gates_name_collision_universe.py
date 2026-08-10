@@ -34,7 +34,7 @@ import pytest
 
 from scmd.common.paths import repo_root
 from scmd.lean import ambient as ambient_mod
-from scmd.lean.ambient import PREMISE_MODULE_PREFIX, NameUniverse
+from scmd.lean.ambient import DEFAULT_PREMISE_PREFIXES, NameUniverse
 
 #: `ambient.py`'s defining sentence. Whitespace-normalised first because it wraps mid-clause.
 _DEFINITION = re.compile(
@@ -220,7 +220,7 @@ def test_the_premise_predicate_is_the_module_prefix_and_nothing_else():
     """Pins WHY ambient is excluded by `is_premise`: one prefix test, no name-shape heuristic."""
     u = _synthetic()
     for name, module in u.modules.items():
-        assert u.is_premise(name) == module.startswith(PREMISE_MODULE_PREFIX)
+        assert u.is_premise(name) == module.startswith(DEFAULT_PREMISE_PREFIXES)
         assert u.is_premise(name) != u.is_ambient(name)
 
 

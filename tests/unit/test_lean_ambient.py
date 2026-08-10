@@ -13,7 +13,7 @@ import pytest
 
 from scmd.common.schemas import AMBIENT_VERSION
 from scmd.lean.ambient import (AMBIENT_V1, AUTOMATION_TACTICS, NON_IDENTIFIER_TOKENS,
-                               PREMISE_MODULE_PREFIX, NameUniverse, iter_rows)
+                               DEFAULT_PREMISE_PREFIXES, NameUniverse, iter_rows)
 
 ROWS = [
     ("le_trans", "Mathlib.Order.Defs.PartialOrder", "."),
@@ -59,9 +59,27 @@ def test_an_unknown_name_is_neither_premise_nor_ambient(universe):
 
 
 def test_the_module_prefix_is_the_whole_rule(universe):
-    assert PREMISE_MODULE_PREFIX == "Mathlib."
+    assert DEFAULT_PREMISE_PREFIXES == ("Mathlib.",)
     for name, module in universe.modules.items():
-        assert universe.is_premise(name) == module.startswith(PREMISE_MODULE_PREFIX)
+        assert universe.is_premise(name) == module.startswith(DEFAULT_PREMISE_PREFIXES)
+
+
+def test_a_second_source_widens_the_boundary_and_nothing_else(universe):
+    """The corpus_v3 hazard, as a test: a prefix that is NOT declared is silently ambient.
+
+    No exception, no log line — the second library's declarations simply become free, and the
+    corpus that results has empty `BASE` sets and plausible numbers. So the widening is asserted
+    in both directions: declared names become premises, and everything else is untouched.
+    """
+    rows = [(n, m, "t") for n, m in universe.modules.items()] + [("PFR.thm", "PFR.Main", "t")]
+    narrow = NameUniverse.from_rows(rows)
+    wide = NameUniverse.from_rows(rows, premise_prefixes=("Mathlib.", "PFR."))
+
+    assert not narrow.is_premise("PFR.thm") and narrow.is_ambient("PFR.thm")
+    assert wide.is_premise("PFR.thm") and not wide.is_ambient("PFR.thm")
+    assert wide.n_premises == narrow.n_premises + 1
+    for name in universe.modules:
+        assert wide.is_premise(name) == narrow.is_premise(name)
 
 
 # ══ flags ════════════════════════════════════════════════════════════════════════════════════════

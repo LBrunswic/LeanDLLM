@@ -74,7 +74,18 @@ from scmd.common.schemas import AMBIENT_VERSION, PINNED_LEAN_TOOLCHAIN
 
 #: Modules whose declarations are candidate premises. Everything else — `Init.*`, `Std.*`, `Lean.*`,
 #: `Batteries.*`, `Aesop.*`, `Qq.*`, `Plausible.*`, `ProofWidgets.*` — is part of `A`.
-PREMISE_MODULE_PREFIX: Final[str] = "Mathlib."
+#:
+#: A TUPLE, NOT A STRING, AND THE PLURALITY IS THE POINT. For corpus_v2 it has one element and
+#: behaves exactly as the scalar did. For corpus_v3 it carries one entry per configured
+#: `CorpusSource`, because a second library whose prefix is missing here does not raise — its
+#: declarations quietly become part of `A`, free, never occupying one of K=64 slots, and the corpus
+#: that results has empty `BASE` sets and entirely plausible numbers. That failure is silent and
+#: unfalsifiable from outside, which is why the boundary is data on `NameUniverse` and
+#: `AmbientTheory` rather than a module-level constant anything can read without saying which
+#: library it meant.
+#:
+#: `str.startswith` takes a tuple natively, so every call site is the same expression it was.
+DEFAULT_PREMISE_PREFIXES: Final[tuple[str, ...]] = ("Mathlib.",)
 
 #: §3's *declared, frozen* automation set, verbatim. These discharge goals from global state (the
 #: simp set, `Polyrith`'s oracle, decision procedures) rather than from `BASE`, which is precisely
@@ -145,7 +156,8 @@ class AmbientTheory:
 
     version: int
     toolchain: str
-    premise_module_prefix: str
+    #: One prefix per corpus source. See `DEFAULT_PREMISE_PREFIXES`.
+    premise_module_prefixes: tuple[str, ...]
     automation: frozenset[str]
     structural: frozenset[str]
     keywords: frozenset[str]
@@ -158,7 +170,12 @@ class AmbientTheory:
         return ids.sha256_str("\n".join([
             f"version={self.version}",
             f"toolchain={self.toolchain}",
-            f"premise_module_prefix={self.premise_module_prefix}",
+            # The key stays SINGULAR and the value stays comma-joined so that a one-element tuple
+            # serialises byte-identically to the scalar this field replaced. `AMBIENT_V1.digest` is
+            # pinned at 0d7206a64be4000c by test and describes the corpus_v2 task; the refactor must
+            # not move it, and preserving the wire format rather than the type is how. Same trick as
+            # `corpus_id`'s one-source encoding.
+            f"premise_module_prefix={','.join(self.premise_module_prefixes)}",
             "automation=" + ",".join(sorted(self.automation)),
             "structural=" + ",".join(sorted(self.structural)),
             "keywords=" + ",".join(sorted(self.keywords)),
@@ -166,13 +183,13 @@ class AmbientTheory:
         ]))[:16]
 
     def is_ambient_module(self, module: str) -> bool:
-        return not module.startswith(self.premise_module_prefix)
+        return not module.startswith(self.premise_module_prefixes)
 
 
 AMBIENT_V1: Final[AmbientTheory] = AmbientTheory(
     version=AMBIENT_VERSION,
     toolchain=PINNED_LEAN_TOOLCHAIN,
-    premise_module_prefix=PREMISE_MODULE_PREFIX,
+    premise_module_prefixes=DEFAULT_PREMISE_PREFIXES,
     automation=AUTOMATION_TACTICS,
     structural=STRUCTURAL_TACTICS,
     keywords=LEAN_KEYWORDS,
@@ -208,6 +225,15 @@ class NameUniverse:
     #: vocabulary rather than facts; §7 decides at S6 whether they consume a premise slot, and this
     #: is what lets that be decided from data instead of from a hand-written exclusion list.
     theorems: frozenset[str] = frozenset()
+    #: The premise/ambient boundary for THIS table. One entry per configured `CorpusSource`
+    #: (`LeanConfig.premise_prefixes`), defaulting to mathlib alone so corpus_v2 is unchanged.
+    #:
+    #: It lives here rather than as a module constant because the table and the boundary must travel
+    #: together: a name table dumped at one toolchain says which constants exist and in which module,
+    #: and asking a DIFFERENT pin's boundary about it is the failure `[S21]`'s stop clause calls
+    #: uncatchable-later — `sufficiency_frac` still reads 1.0, because sufficiency is checked against
+    #: the ambient it was handed.
+    premise_prefixes: tuple[str, ...] = DEFAULT_PREMISE_PREFIXES
 
     # ── identity ─────────────────────────────────────────────────────────────────────────────────
     @property
@@ -216,7 +242,7 @@ class NameUniverse:
 
     @property
     def n_premises(self) -> int:
-        return sum(1 for m in self.modules.values() if m.startswith(PREMISE_MODULE_PREFIX))
+        return sum(1 for m in self.modules.values() if m.startswith(self.premise_prefixes))
 
     # ── membership ───────────────────────────────────────────────────────────────────────────────
     def __contains__(self, name: object) -> bool:
@@ -231,12 +257,12 @@ class NameUniverse:
     def is_premise(self, name: str) -> bool:
         """May this constant occupy a `BASE` slot? Anything else is part of `A` (§3)."""
         m = self.modules.get(name)
-        return m is not None and m.startswith(PREMISE_MODULE_PREFIX)
+        return m is not None and m.startswith(self.premise_prefixes)
 
     def is_ambient(self, name: str) -> bool:
         """Known to the environment but part of `A` — free to the model, never in `BASE`."""
         m = self.modules.get(name)
-        return m is not None and not m.startswith(PREMISE_MODULE_PREFIX)
+        return m is not None and not m.startswith(self.premise_prefixes)
 
     def visible(self, name: str, *, from_module: str | None = None) -> bool:
         """Can `from_module` cite `name`? Public always; private only from its own module."""
@@ -247,7 +273,8 @@ class NameUniverse:
 
     # ── construction ─────────────────────────────────────────────────────────────────────────────
     @classmethod
-    def from_rows(cls, rows: Iterable[tuple[str, str, str]]) -> NameUniverse:
+    def from_rows(cls, rows: Iterable[tuple[str, str, str]], *,
+                  premise_prefixes: tuple[str, ...] = DEFAULT_PREMISE_PREFIXES) -> NameUniverse:
         modules: dict[str, str] = {}
         private_modules: dict[str, str] = {}
         protected: set[str] = set()
@@ -266,10 +293,12 @@ class NameUniverse:
                 if "t" in flags:
                     theorems.add(name)
         return cls(modules=modules, protected=frozenset(protected),
-                   private_modules=private_modules, theorems=frozenset(theorems))
+                   private_modules=private_modules, theorems=frozenset(theorems),
+                   premise_prefixes=premise_prefixes)
 
     @classmethod
-    def load(cls, path: str | Path) -> NameUniverse:
+    def load(cls, path: str | Path, *,
+             premise_prefixes: tuple[str, ...] = DEFAULT_PREMISE_PREFIXES) -> NameUniverse:
         """Read the TSV `dump_env_names` wrote. Malformed rows are an error, never a skip."""
         p = Path(path)
         rows: list[tuple[str, str, str]] = []
@@ -284,7 +313,7 @@ class NameUniverse:
                 rows.append((parts[0], parts[1], parts[2]))
         if not rows:
             raise ValueError(f"{p}: empty name table — the Lean dump did not run")
-        return cls.from_rows(rows)
+        return cls.from_rows(rows, premise_prefixes=premise_prefixes)
 
     def is_theorem(self, name: str) -> bool:
         """A proof of a Prop, as opposed to type vocabulary. See `theorems`."""
@@ -292,6 +321,7 @@ class NameUniverse:
 
     def as_dict(self) -> dict[str, object]:
         return {"n_public": self.n_public, "n_premises": self.n_premises,
+                "premise_prefixes": list(self.premise_prefixes),
                 "n_protected": len(self.protected), "n_private": len(self.private_modules),
                 "n_theorems": len(self.theorems),
                 "n_modules": len(set(self.modules.values()))}
