@@ -1046,7 +1046,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **256 entries, 250
+`references/` is the archived evidence for every external claim in the whitepaper — **260 entries, 254
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1132,6 +1132,7 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **G.4** | 45 | 2026-08-03 | pretraining design: LR schedule, EMA, weight decay, optimiser, seeds |
 | **G.5** | 16 | 2026-08-03 | scaling and the matched AR-vs-diffusion comparison — R4's methodology |
 | **G.6** | 8 | 2026-08-07 | **architecture evolution — the macro-design axis**: residual-stream topology (HC → mHC → shipped at 32T tokens) and the small-model recipe two years on |
+| **H** | 4 | 2026-08-11 | **the P12 RL/GFN sampler-policy surface** — the maintainer's four citations from the executive decision: the MDP/GRPO unmasking-policy precedent, the NP-hardness + attention-rule control arm, sampler-aware training at 7B, and a cs.CV CNN-probe mechanism precedent |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
 stays where it is. **Read `references/INDEX.md` before searching for a paper, and

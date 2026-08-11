@@ -2132,6 +2132,17 @@ document, or the single concrete action it implies. Full notes and caveats in `r
 | *TBP-mHC: Full Expressivity through Transportation Polytopes* (2605.21724) | `lyubinin2026tbpmhc` | §5.4 — The doubly-stochastic parameterisation cost menu; unrefereed, held for the menu only |
 | *MobileLLM-R1: Exploring the Limits of Sub-Billion Language Model Reasoners* (2509.24945) | `zhao2026mobilellmr1` | §5.2, §5.3 — What the MobileLLM lab ships two years on: 15 layers at 140M, explained by a 128k vocabulary rather than a depth reversal |
 
+**The RL/GFN sampler-policy surface (added 2026-08-11)** — the maintainer's four citations from
+the executive decision that opened the trainable-denoising-policy phase (`plan/P12-rl/`); the
+sampler question §6 fixed by heuristic becomes a policy.
+
+| work | key | relation |
+|---|---|---|
+| *Learning Unmasking Policies for Diffusion Language Models* (2512.09106) | `jazbec2025unmasking` | §6 sampling — masked-diffusion sampling as an MDP, dLLM as environment; lightweight confidence-reading policy trained with GRPO; the direct precedent for the P12 environment |
+| *Attention-Based Sampler for Diffusion Language Models* (2604.08564) | `zhou2026attnsampler` | §6 sampling — unmasking-order selection is NP-hard; attention-column-sum rule as a training-free control arm |
+| *Dream 7B: Diffusion Large Language Models* (2508.15487) | `ye2025dream` | §6/§8.1 — sampler-aware training at 7B (context-adaptive token-level noise rescheduling); AR-init caveat adjacent to R11 |
+| *Diffusion Probe: Generated Image Result Prediction Using CNN Probes* (2602.23783) | `cui2026diffusionprobe` | cross-domain (cs.CV) — a lightweight CNN probe on early diffusion state predicts final quality and steers sampling; mechanism precedent for the policy shape, never a number |
+
 ---
 
 

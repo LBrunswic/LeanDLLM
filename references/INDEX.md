@@ -432,6 +432,28 @@ rule, architecture proposals are the maintainer's.
 
 ---
 
+## Tier H — the P12 RL/GFN sampler-policy surface (2026-08-11)
+
+**Added 2026-08-11 (4 entries) — the maintainer's four citations from the executive decision that
+retired R4 and opened P12** (`plan/plan.md`, "The 2026-08-11 executive decision"; the phase is
+`plan/P12-rl/`). The lane is the decision's point 5: the sampler is naive, and Lean's verifiable
+reward makes the denoising strategy trainable. One entry is the direct precedent
+(`jazbec2025unmasking` — the same MDP as S23's env spec, policy trained with **GRPO**), one is the
+training-free control arm (`zhou2026attnsampler`), one the training-side mirror (`ye2025dream`,
+sampler-aware noise rescheduling), and one a **computer-vision** cross-domain precedent for the
+CNN-probe policy shape (`cui2026diffusionprobe` — flagged in its own note; no figure from it may
+ground an SCMD claim). Scale caveat as everywhere in this library: 7B-class general models or T2I
+diffusion; nothing here is a number for a 47M encoder-decoder prover.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `jazbec2025unmasking` | Learning Unmasking Policies for Diffusion Language Models | arXiv preprint · 2512.09106 | P12/S23 directly — masked-diffusion sampling formalised as an MDP with the dLLM as environment; a lightweight policy over token confidences picks unmasking decisions, trained with **GRPO** (KL term dropped from scratch); heuristics degrade with larger blocks and the trained policy wins in the full-diffusion setting. Same lab lane as `olausson2026twotemperatures`/`frkovic2026remasking` | [pdf](pdf/2512.09106.pdf) |
+| `zhou2026attnsampler` | Attention-Based Sampler for Diffusion Language Models | arXiv preprint · 2604.08564 | P12 — unmasking-order selection is **NP-hard** under log-likelihood maximisation, so every sampler is a heuristic; the tractable surrogate is optimised by descending attention-column sums (Attn-Sampler, training-free) — the zero-parameter control arm a trained policy must beat | [pdf](pdf/2604.08564.pdf) |
+| `ye2025dream` | Dream 7B: Diffusion Large Language Models | arXiv preprint · 2508.15487 | P12 — **sampler-aware training** at 7B: context-adaptive token-level noise rescheduling credited as load-bearing, plus arbitrary-order generation as a measured strength. Its other credited technique (AR init) is unavailable to a from-scratch design and adjacent to R11. First author = `ye2025beyond`'s; distinct paper, do not conflate | [pdf](pdf/2508.15487.pdf) |
+| `cui2026diffusionprobe` | Diffusion Probe: Generated Image Result Prediction Using CNN Probes | arXiv preprint (**cs.CV**) · 2602.23783 | P12 — cross-domain precedent for the baseline policy's shape: a lightweight CNN probe on early diffusion state predicts final quality and steers sampling off low-potential paths before they are paid for. Vision-domain; mechanism only, never a number | [pdf](pdf/2602.23783.pdf) |
+
+---
+
 ## Tier D — reference implementations
 
 **Not dependencies.** node1 carries `tokenizers`, `pytest` and `rich`, with `constraints.txt` pinning
