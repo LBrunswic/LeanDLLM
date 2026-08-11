@@ -218,3 +218,24 @@ by design. Two orthogonal widenings, two artifacts, two controls:
 **Rule:** before naming an artifact, grep the gap ledgers for the name — a pre-registered plan may
 already own it, controls attached. The S21e freeze reconciles the two (both widenings in one pass)
 only after the maintainer decides GAP-RUNS-009's escalation.
+
+## 17. Admitting a library as premises makes its MISSING types mathlib's problem
+
+corpus_v3_pilot emits **192,272 examples — 564 fewer than corpus_v2 — while adding 1,196 batteries
+rows.** The arithmetic: −1,760 mathlib rows, of which the dominant term is
+`n_unrenderable_premise` 139 → **2,142**. Mechanism: the widened boundary turned ~4,286
+Batteries-declared names into premises; a mathlib block citing one must render that premise's TYPE
+into a `BASE` slot, and for names declared in the 74 CoreM-floor files there is no record and no
+bank entry — so the block is dropped whole, which is why `sufficiency_frac` still reads 1.0 (§6's
+rule: an example whose deps cannot all be presented is not emitted at all). The resolver-drift dep
+`congr_arg` costs rows the same way (`no type record for 'congr_arg'`, visible in `drop_examples`).
+
+**The repair is already invented and is S21e work, not a new mechanism:** GAP-M2-001's bank join —
+one `import Mathlib` REPL pass rendering the missing names' types defeq-verified (S7b's
+`render_premise`), joined where S2 records are absent. The affected universe is small (hundreds of
+names, not 9,328). **Rule:** when a boundary widens, the premise-rendering coverage must widen with
+it, or the cost lands as silently smaller yield from OTHER sources' rows.
+
+Verified beside it, from the same build: cross-source duplicate `full_name`s among emitted = **0**;
+`n_uncodable` unchanged (ms16k covers batteries text outright); mean `|deps|` 2.5955 → 2.623 and
+`n_deps_total` +8,396 — the 5,556-name shift, visible end to end.
