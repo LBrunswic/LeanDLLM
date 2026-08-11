@@ -702,3 +702,29 @@ def test_a_quote_char_literal_desyncs_the_lexer():
 
     got = [a.text for a in lean_atoms("""'"' foo « bar""")]
     assert "foo" in got and "bar" in got
+
+
+# ══ the temporal parser: one repo is one timezone policy, and the parser knew only one ═══════════
+def test_the_date_parser_accepts_every_iso_offset_and_normalises_to_utc():
+    """mathlib's history is bot-merged UTC, so `%aI` prints `Z` and the old `Z?$` regex had matched
+    every line it had ever seen — then matched ZERO of batteries' 1,268 commits (`-04:00`, `+10:00`,
+    `+09:00`) and the temporal split died with "is it a git checkout?" on a good checkout.
+
+    Normalisation matters beyond parsing: the cut compares STRINGS, and lexicographic order equals
+    chronological order only within one fixed offset. The pinned pair is the inversion —
+    lexicographically later, chronologically five hours earlier.
+    """
+    from scmd.data.splits import _ISO, _utc
+
+    for line, want in [
+        ("C2026-06-15T13:35:23Z", "2026-06-15T13:35:23Z"),            # mathlib: byte-identity
+        ("C2026-06-15T05:31:20-04:00", "2026-06-15T09:31:20Z"),       # batteries, US east
+        ("C2026-06-14T15:43:15+10:00", "2026-06-14T05:43:15Z"),       # batteries, AU
+    ]:
+        m = _ISO.match(line)
+        assert m, line
+        assert _utc(m.group(1)) == want
+
+    a = _utc("2026-06-15T01:00:00+10:00")
+    b = _utc("2026-06-14T23:00:00-04:00")
+    assert a < b, "the string cut must order by INSTANT, not by local wall clock"

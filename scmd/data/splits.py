@@ -35,6 +35,7 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
@@ -170,7 +171,35 @@ def file_split_multi(decl_files: Mapping[str, str], sources: Sequence[CorpusSour
 
 
 # ══ temporal ═════════════════════════════════════════════════════════════════════════════════════
-_ISO: Final[re.Pattern[str]] = re.compile(r"^C(\d{4}-\d{2}-\d{2}T[\d:]+Z?)$")
+#: `git log --format=C%aI` lines. The offset alternates are LOAD-BEARING: mathlib's entire history
+#: is bot-merged in UTC, so `%aI` prints `Z` and the original `Z?$` regex matched every line it had
+#: ever seen — then matched ZERO of batteries' 1,268 commits, authored by humans in `-04:00`,
+#: `+10:00`, `+09:00`, and the temporal split died with "is it a git checkout?" on a perfectly good
+#: checkout. A parser validated against one repo is validated against one timezone policy.
+_ISO: Final[re.Pattern[str]] = re.compile(
+    r"^C(\d{4}-\d{2}-\d{2}T[\d:]+(?:Z|[+-]\d{2}:\d{2})?)$")
+
+
+def _utc(stamp: str) -> str:
+    """An ISO stamp normalised to UTC, formatted exactly as mathlib's `Z` form.
+
+    NORMALISED BECAUSE THE CUT COMPARES STRINGS. Lexicographic order equals chronological order
+    only within a single fixed offset — `2026-06-15T01:00+10:00` is lexicographically LATER than
+    `2026-06-14T23:00-04:00` and chronologically five hours EARLIER. corpus_v2 never saw the hazard
+    (one repo, one offset); a multi-source cut across author timezones would quietly misorder the
+    boundary. For a `Z` stamp this function is the identity byte-for-byte, which is what keeps
+    mathlib's temporal split unmoved.
+    """
+    from datetime import timezone
+
+    s = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return stamp
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def file_creation_dates(mathlib_root: str | Path, *, subdir: str = "Mathlib",
@@ -198,7 +227,7 @@ def file_creation_dates(mathlib_root: str | Path, *, subdir: str = "Mathlib",
     for line in out.stdout.splitlines():
         m = _ISO.match(line)
         if m:
-            stamp = m.group(1)
+            stamp = _utc(m.group(1))
         elif line.strip() and stamp:
             dates[line.strip()] = stamp        # newest-first, so the last write is the add
     if not dates:
