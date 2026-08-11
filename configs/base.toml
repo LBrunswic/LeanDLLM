@@ -40,6 +40,12 @@ device = "auto"
 # A gate run refuses a dirty tree and a synthetic corpus. `--gate` sets it; it is here so a tier file
 # that is only ever run as a gate can say so once.
 gate = false
+# When true, `resolve_device` REFUSES a non-CUDA resolution instead of falling back to CPU. The
+# fallback bit on 2026-08-07 (TO-PLAN §5, F-17): with the card off the bus after Xid 79, a relaunch
+# of the matched-AR arm resolved 'auto' to 'cpu' silently, and only an unrelated perf guard stopped
+# a multi-day baseline from training on the wrong device. False here because smoke/tiny are CPU
+# configs by design; the multi-day GPU configs (pilot40m, ar40m via include, main150m) set true.
+require_cuda = false
 
 [data]
 # 'shards' reads `$data_root/shards/<shard>`; 'synthetic' draws batches of the right geometry from a

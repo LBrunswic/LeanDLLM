@@ -259,6 +259,37 @@ def test_a_config_key_nothing_reads_is_refused_rather_than_ignored():
         R.RunSpec.from_resolved(cfg)
 
 
+def test_require_cuda_turns_the_silent_cpu_fallback_into_a_refusal(monkeypatch):
+    """F-17 (TO-PLAN §5): after Xid 79 took the card off the bus, `device = "auto"` resolved to CPU
+    silently, and only an unrelated perf guard stopped the matched-AR arm from training R4's
+    baseline on the wrong device. The refusal must fire on BOTH paths to a non-CUDA result — the
+    fallback and an explicit `device = "cpu"` — and must not depend on which machine runs the test,
+    so CUDA availability is forced off rather than assumed."""
+    import torch
+
+    spec = _spec(**{"run.require_cuda": True, "run.device": "auto"})
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    with pytest.raises(R.RunError, match="require_cuda"):
+        R.resolve_device(spec)
+    spec = _spec(**{"run.require_cuda": True, "run.device": "cpu"})
+    with pytest.raises(R.RunError, match="require_cuda"):
+        R.resolve_device(spec)
+    # And false keeps the fallback: smoke stays a config that runs anywhere.
+    assert R.resolve_device(_spec(**{"run.device": "cpu"})) == "cpu"
+
+
+def test_the_multi_day_configs_declare_require_cuda():
+    """The guard only protects a run whose config declares it. The three configs whose runs are
+    measured in days must; `ar40m` gets it by including `pilot40m`, which also puts it under
+    `MATCHED_FIELDS` ("checked to agree" rather than "happen to agree")."""
+    assert "require_cuda" in R.MATCHED_FIELDS
+    for name in ("pilot40m", "ar40m", "main150m"):
+        assert R.RunSpec.load(CONFIGS / f"{name}.toml").require_cuda, name
+    for name in ("smoke", "tiny"):
+        assert not R.RunSpec.load(CONFIGS / f"{name}.toml").require_cuda, (
+            f"{name} is a run-anywhere config; require_cuda there would break the everywhere tier")
+
+
 def test_a_config_that_subsets_a_table_is_refused():
     cfg = config_mod.resolve(CONFIGS / "smoke.toml")
     del cfg["optim"]["clip_norm"]

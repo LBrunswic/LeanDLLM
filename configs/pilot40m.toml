@@ -43,6 +43,10 @@ arm = "scmd"
 tier = "pilot40m"
 model_tier = "pilot"
 device = "auto"
+# F-17: a 1.4-day run must never silently resolve to CPU (the post-Xid-79 relaunch shape).
+# `ar40m.toml` includes this file, so both R4-era arms inherit the refusal — and `require_cuda` is
+# in MATCHED_FIELDS, so they are checked to agree rather than happening to.
+require_cuda = true
 epochs = 100
 
 [data]

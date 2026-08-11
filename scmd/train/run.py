@@ -104,7 +104,7 @@ ARMS: Final[tuple[str, ...]] = ("scmd", "ar")
 #: that is not here — an unrecognised key in a committed TOML has no override to typo, so nothing
 #: else in the pipeline would ever look at it and its author would never learn that.
 _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
-    "run": ("arm", "tier", "model_tier", "epochs", "device", "gate"),
+    "run": ("arm", "tier", "model_tier", "epochs", "device", "gate", "require_cuda"),
     "data": ("source", "shard", "tokenizer", "n_examples", "split"),
     "optim": ("micro_batch", "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm",
               "weight_decay", "ema_decay"),
@@ -140,7 +140,7 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "split",
     "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
-    "autocast", "compile_model", "flex_cross_attention",
+    "autocast", "compile_model", "flex_cross_attention", "require_cuda",
 )
 
 
@@ -262,6 +262,13 @@ class RunSpec:
     #: ~5% any single split suggests). In `MATCHED_FIELDS` because a `--set` on one arm would
     #: otherwise train the two arms on different populations with nothing to notice it.
     split: str
+    #: `run.require_cuda`. TO-PLAN §5's F-17, the defect the Xid-79 incident exposed: with the card
+    #: gone, `device = "auto"` resolved to CPU SILENTLY, and the only thing that stopped the
+    #: matched-AR arm from training R4's baseline on CPU and reporting it as the baseline was the
+    #: unrelated `perf.flex_cross_attention` guard refusing a non-CUDA device for a *performance*
+    #: reason. A device precondition belongs before the fallback, not downstream of a perf flag —
+    #: so the two multi-day configs declare it, and `resolve_device` refuses rather than resolves.
+    require_cuda: bool
     micro_batch: int
     accum_steps: int
     peak_lr: float
@@ -308,7 +315,8 @@ class RunSpec:
         spec = RunSpec(
             seed=int(cfg["seed"]), arm=str(r["arm"]), tier=str(r["tier"]),
             model_tier=str(r["model_tier"]), epochs=int(r["epochs"]), device=str(r["device"]),
-            gate=bool(r["gate"]), source=str(dat["source"]), shard=str(dat["shard"]),
+            gate=bool(r["gate"]), require_cuda=bool(r["require_cuda"]),
+            source=str(dat["source"]), shard=str(dat["shard"]),
             tokenizer=str(dat["tokenizer"]), n_examples=int(dat["n_examples"]),
             split=str(dat["split"]),
             micro_batch=int(opt["micro_batch"]), accum_steps=int(opt["accum_steps"]),
@@ -493,13 +501,31 @@ class RunPaths:
 
 
 def resolve_device(spec: RunSpec) -> str:
+    """Resolve `run.device`, refusing a non-CUDA result when the config demands the card.
+
+    The refusal exists because the fallback bit, and nearly bit hard (TO-PLAN §5, F-17): after the
+    2026-08-07 Xid-79 fault took the card off the bus, a relaunch of the matched-AR arm resolved
+    `"auto"` to `"cpu"` silently — a multi-day baseline training slowly on the wrong device,
+    producing a garbage comparison nothing downstream would flag. `run.require_cuda = true` in a
+    config turns that into a loud error HERE, before anything is allocated, whatever the reason the
+    card is missing (fallen off the bus, wrong host, torch without CUDA)."""
     if spec.device != "auto":
-        return spec.device
-    try:
-        import torch
-    except ImportError:
-        return "cpu"
-    return "cuda" if torch.cuda.is_available() else "cpu"
+        resolved = spec.device
+    else:
+        try:
+            import torch
+        except ImportError:
+            resolved = "cpu"
+        else:
+            resolved = "cuda" if torch.cuda.is_available() else "cpu"
+    if spec.require_cuda and resolved != "cuda":
+        raise RunError(
+            f"run.require_cuda is true and the device resolves to {resolved!r} "
+            f"(run.device = {spec.device!r}). This config describes a CUDA training run; a CPU "
+            "resolution here means the card is gone (the Xid-79 shape), the host is wrong, or "
+            "torch has no CUDA — every one of which must fail loudly rather than train slowly on "
+            "the wrong device (TO-PLAN §5, F-17).")
+    return resolved
 
 
 def check_host_allows(spec: RunSpec, cfg: HostConfig, device: str) -> None:

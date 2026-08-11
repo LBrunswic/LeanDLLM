@@ -45,6 +45,8 @@ arm = "scmd"
 tier = "main150m"
 model_tier = "main"
 device = "auto"
+# F-17: the 3.96-day spend must never silently resolve to CPU (the post-Xid-79 relaunch shape).
+require_cuda = true
 epochs = 100
 
 [data]
