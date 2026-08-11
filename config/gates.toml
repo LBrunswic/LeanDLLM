@@ -2946,3 +2946,103 @@ eval_source_pin = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
 # freezes v3 — a bigger corpus LOWERS `epochs_per_day` against a +/-10-15% band, which is the same
 # coupling GAP-RUNS-004 made visible in the other direction when the three-way hold-out made the
 # epoch smaller and the row went red for the corpus SHRINKING.
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+# P11/P12 — the 2026-08-11 executive decision's build surface. Three additive blocks; nothing
+# above this line moved in the commit that added them (the 2b5ad4c precedent: the diff is
+# ADDITIVE). [S22] is the decision's priority 1, [S23]/[S24] its priority 2; priority 3 is [S18],
+# amended above. Like [S19]-[S21], these exist before their code does: a required_measurements
+# key with no producer yet is the row-15 pattern — the stage's own build turns it into evidence,
+# and test_a_declared_measurement_that_was_never_taken_blocks_green holds the stage INCOMPLETE
+# until it does.
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S22]
+module = "runs"
+title = "pilot-40M on corpus_v3 — priority 1 of the 2026-08-11 decision"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_file",
+                         "eval.pass32_file"]
+do_not_proceed_if = """
+corpus_v3 is not FROZEN — `ambient_version_required` (= 2, the S21e freeze: bank render,
+cross-source dedup, the [S16]/[S18]-style throughput re-pin landing HERE in the same commit, and
+the S21 report) has no matching frozen shard; or loss is not decreasing by `n_epochs_check` = 5
+(`[S16]`'s clause shape — fix it before spending the multi-day run); or the training corpus_id is
+`9831f3a0501bc66a` (that is corpus_v2 — this stage exists to train on v3, and a v2 run here would
+silently duplicate the S17 arm instead of measuring the corpus).
+"""
+[S22.thresholds]
+# THE HEADLINE IS VERIFIED pass@32, per the 2026-08-09 executive decision (verified pass@32+ is
+# the ranking key — `plan/laptop-architecture-track.md` §3) and the 2026-08-11 retirement of
+# pass@1-headlined R4. `eval.pass32_file` has no producer as of this block's writing (the pass@k
+# machinery exists — `scmd/eval/passk.py`, `tools/measure/passk_saturation.py` — but no gated
+# emitter); building it is part of this stage, the row-15 pattern.
+n_epochs = 100
+n_epochs_check = 5                # the loss-decreasing check point, [S16]'s shape
+ambient_version_required = 2      # the S21e freeze; [S21].ambient_version is the source of truth
+# EVAL STAYS AT MATHLIB fabf563a ([S21].eval_source_pin): a v3-trained model is scored on the
+# same held-out mathlib targets and the same oracle environment every prior figure used. And
+# EVERY v3 figure is incomparable to every v2-keyed figure — [S21]'s ambient block states it as a
+# gate; quoting a v2 pass@k beside a v3 one contradicts that gate.
+#
+# ── what is NOT pinned here, deliberately (mirrors [S21]'s closing block) ───────────────────────
+# `epochs_per_day` and `peak_vram_gb_max` are owed by the S21e freeze commit, which knows the
+# frozen shard's size — pinning them now would pin a corpus that does not exist yet. The freeze
+# commit adds them HERE with the derivation shown, [S18]-style, before this stage's run starts.
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S23]
+module = "M9"
+title = "RL/GFN denoising-policy module — env, policy, two trainers, verifiable reward"
+required_tiers = ["unit", "cpu"]
+required_measurements = ["rl.env_parity_frac", "rl.reward_oracle_agreement"]
+do_not_proceed_if = """
+`env_parity_frac_min` is not met — the environment's fixed confidence-policy must reproduce
+`ConfidenceSampler`'s trajectory EXACTLY (the DDPD fixed-planner identity: the shipped sampler is
+the fixed-planner special case of the planner/denoiser factorisation, so an env that cannot
+reproduce it is measuring a different process, and every figure it produces is about the wrong
+sampler); or `reward_oracle_agreement_min` is not met — a reward adapter that disagrees with S3's
+gold oracle on proofs the oracle scores 1.000 is a reward that trains the policy against the
+verifier's bugs rather than against Lean.
+"""
+[S23.thresholds]
+# The module contract is plan/P12-rl/objective.md; the environment spec is the maintainer's,
+# verbatim: observable = per-position logits/probabilities (+ mask state), action = which token
+# to demask/remask. Two trainers behind one policy interface from day one (decision 2026-08-11):
+# a GRPO-style group-relative policy gradient on the verified binary reward, and a GFN
+# trajectory-balance objective over denoising orders. Policy-only (frozen model) and whole-model
+# finetuning are both in contract; S24 runs policy-only first.
+env_parity_frac_min = 1.0         # fixed-policy env trace == ConfidenceSampler trace, id-for-id,
+                                  # over the committed sampler fixtures (both schedule domains)
+reward_oracle_agreement_min = 1.0 # reward adapter verdict == S3 verifier verdict over the
+                                  # 200-target gold-oracle fixture (S15's repaired 1.000000 set)
+# Report-only, no bar — the baseline policy's shape is a design starting point, not a gate:
+policy_param_count_report_only = true   # the shallow CNN-on-logits + max-pooling baseline
+policy_forward_ms_report_only = true    # per-step overhead on top of the model forward
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S24]
+module = "runs"
+title = "denoising-policy finetuning, smoke scale — policy-only on the pilot checkpoint"
+required_tiers = ["all"]
+required_measurements = ["rl.policy_pass32_delta_pp", "run.rl_wall_hours"]
+do_not_proceed_if = """
+S23 is not green — its `env_parity_frac_min` and `reward_oracle_agreement_min` rows are the
+instruments there, and a finetune on an unverified environment or reward is GPU spent training
+against an artifact; or the protocol run is not the pre-registered one — `smoke_targets` (the
+pinned stageA set) and `verify_workers` are pinned below, and resizing either after seeing a
+delta voids the row; or the frozen-model constraint is violated (this stage finetunes the POLICY
+ONLY, on the s17-pilot40m-scmd terminal checkpoint at step 263,800 — whole-model finetuning is a
+later stage's decision, taken against this stage's measured delta, not before it).
+"""
+[S24.thresholds]
+# PROTOCOL, pre-registered before any policy has trained: the 200 pinned file-split targets
+# (stageA-names.jsonl — the same set every pass@k figure above used), verified pass@32 before vs
+# after, 8-worker pooled verification (the S15 lesson: 16 OOMs node1, 8 is 2x faster), reward =
+# the binary verified verdict, temperature and steps as the sampler campaign's anchor.
+# rl.policy_pass32_delta_pp carries NO success bar deliberately: the stage's deliverable is the
+# MEASURED delta with its CI, whichever sign it lands — a negative delta on an honest protocol is
+# the result "the naive sampler is not the bottleneck", which is worth exactly as much as a
+# positive one. What would make the row meaningless is a protocol change after seeing it; hence
+# the pre-registration here, in the block that exists before the module does.
+smoke_targets = 200               # the pinned stageA set; a larger set is a later decision
+verify_workers = 8                # the S15 figure — memory cliff at 16, and 8 is faster

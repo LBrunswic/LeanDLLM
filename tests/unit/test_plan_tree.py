@@ -67,7 +67,7 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 11, f"expected eleven phases in plan/plan.md's table, parsed {len(rows)}"
+    assert len(rows) == 13, f"expected thirteen phases in plan/plan.md's table, parsed {len(rows)}"
     missing = [
         f"{phase}: {d}/{doc}"
         for phase, d, _ in rows

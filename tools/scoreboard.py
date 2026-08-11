@@ -55,6 +55,7 @@ GATES = REPO / "config" / "gates.toml"
 MODULE_NAMES = {
     "M0": "harness", "M1": "lean", "M2": "dataset", "M3": "model",
     "M4": "tokenizer", "M5": "training", "M6": "dashboard", "M7": "eval",
+    "M9": "rl",
     "runs": "runs", "gate": "gate",
 }
 
