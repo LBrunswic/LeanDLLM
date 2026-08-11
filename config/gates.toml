@@ -275,6 +275,27 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     | AGAINST  | is the ranking key. Zero  |
 # |   |       |                        |                     | SCMD)    | numeric thresholds moved; |
 # |   |       |                        |                     |          | full record above `[S17]` |
+# | 17| S24   | do_not_proceed_if      | + a limb refusing   | never    | THE TRAINING           |
+# |   |       |   (+ rollout_targets_  | a policy trained on | run (no  | DISTRIBUTION WAS       |
+# |   |       |    split, _disjoint)   | the targets the     | driver   | UNPINNED. The block    |
+# |   |       |                        | delta is read on    | existed  | pinned where the delta |
+# |   |       |                        |                     | yet)     | is MEASURED and said   |
+# |   |       |                        |                     |          | nothing about where the|
+# |   |       |                        |                     |          | policy LEARNS. Added   |
+# |   |       |                        |                     |          | 2026-08-11 before the  |
+# |   |       |                        |                     |          | first rollout. It      |
+# |   |       |                        |                     |          | makes the stage HARDER |
+# |   |       |                        |                     |          | to reach, which is the |
+# |   |       |                        |                     |          | direction that needs   |
+# |   |       |                        |                     |          | no defence — row 16 is |
+# |   |       |                        |                     |          | the other one          |
+#
+# ROW 17 IS AN ADDITION, NOT A MOVE, and it is in this table anyway. Nothing was re-pinned and no
+# number changed, so `_gate_deviations()` will not count it and the membership test would not have
+# asked for it; it is here because the table's own header calls a change in REACHABILITY the kind
+# that matters most, and a new refusal changes reachability exactly as a removed one does — in the
+# safe direction. Recorded so that the next reader can see the clause was tightened before the
+# stage ran rather than after a delta was seen, which is the only fact that makes it worth anything.
 #
 # ROW 16 IS THE FIRST ROW THAT RETIRES A GATE RATHER THAN RE-PINNING ONE, AND THE FIRST WHOSE CAUSE
 # IS A DECISION RATHER THAN A MEASUREMENT. The full record — what is claimed, what is NOT claimed
@@ -3033,6 +3054,14 @@ pinned stageA set) and `verify_workers` are pinned below, and resizing either af
 delta voids the row; or the frozen-model constraint is violated (this stage finetunes the POLICY
 ONLY, on the s17-pilot40m-scmd terminal checkpoint at step 263,800 — whole-model finetuning is a
 later stage's decision, taken against this stage's measured delta, not before it).
+
+Or the policy was trained on the targets the delta is read on — `rollout_targets_disjoint` false,
+or `rollout_targets_split` naming a split whose train side is not disjoint from the 200 pinned
+evaluation targets. Added 2026-08-11, before the first rollout and before any driver existed: the
+block above pinned where the delta is MEASURED and said nothing about where the policy LEARNS, and
+a policy trained on the 200 targets it is then scored on would produce a delta that measures
+memorisation of a 200-row set. `test_rl_rollout_targets_are_disjoint_from_the_eval_set` is the
+instrument.
 """
 [S24.thresholds]
 # PROTOCOL, pre-registered before any policy has trained: the 200 pinned file-split targets
@@ -3046,3 +3075,23 @@ later stage's decision, taken against this stage's measured delta, not before it
 # the pre-registration here, in the block that exists before the module does.
 smoke_targets = 200               # the pinned stageA set; a larger set is a later decision
 verify_workers = 8                # the S15 figure — memory cliff at 16, and 8 is faster
+
+# ── WHERE THE POLICY LEARNS, added 2026-08-11 before the first rollout ───────────────────────────
+# The block above is a measurement protocol and was silent on the training distribution, which is
+# the one degree of freedom that can manufacture a positive delta out of nothing: 200 targets is a
+# small enough set for a 2,529-parameter policy to overfit the ORDER that solves them. So the
+# rollouts draw from the `file` split's TRAIN side and the evaluation stays on the 200 pinned
+# held-out targets, disjoint by construction and asserted by test rather than by intent.
+#
+# `file` and not `temporal`/`novel_premises`: the 200 pinned targets are the file split's held-out
+# side (every pass@k figure in this project used them), so the file split is the one whose train
+# side is disjoint from them BY DEFINITION. Choosing a different split here would make disjointness
+# an empirical property to check per draw instead of a structural one.
+rollout_targets_split = "file"
+rollout_targets_disjoint = true
+# Report-only, no bar: how many distinct targets the finetune actually consumed and how many draws
+# per group. They describe the run rather than gate it — but a delta read without them is a delta
+# whose sample size is unknown, and GRPO's group is the unit that teaches (only DISCORDANT groups
+# contribute gradient, which is McNemar's observation wearing a training loop).
+rollout_targets_used_report_only = true
+rollout_group_size_report_only = true

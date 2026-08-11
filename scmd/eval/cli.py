@@ -55,7 +55,8 @@ S14_DIR = "s14_v1"
 #: WR-21. `denoise` is not a stage and carries no `measurements.json`; it is here because the
 #: Makefile's two-step trace/render pair needs ONE definition of the path between them, and a path
 #: written twice is a path that can differ.
-_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1", "S23": "s23_v1", "denoise": "denoise"}
+_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1", "S23": "s23_v1", "S24": "s24_v1",
+              "denoise": "denoise"}
 #: `[S14]`'s exhaustive bound. Enumeration is C(n, k) subsets per triple, so this is the largest n
 #: where the brute force is cheap; `passk.BRUTEFORCE_N_MAX` is the same number and owns it.
 TOL: float = 1e-12
@@ -331,6 +332,59 @@ def cmd_s23_gate(args: argparse.Namespace) -> int:
 
     detail["wall_s"] = round(time.time() - t0, 1)
     return _write(cfg, args, ms, detail, stage="S23")
+
+
+def cmd_s24_gate(args: argparse.Namespace) -> int:
+    """`[S24]`'s two rows from the before/after verdict files and the finetune's own summary.
+
+    No Lean, no GPU, seconds — every expensive thing this reads was produced by
+    `tools/measure/{rl_finetune,sampler_screen,verify_pool}.py` and left on disk. The stage is
+    driven from M7's CLI for the same reason `s23-gate` is: `scmd.eval.cli` is where a gated row
+    is written, and M9 writes no gate input except through a stage's own report.
+
+    The ambient strata come from `ambient_baseline.py`'s per-target JSONL — the zero-parameter
+    policy's own record — so "reachable" means what GAP-M7-007 measured it to mean rather than
+    what this command decides it means.
+    """
+    from scmd.rl import s24 as rs
+
+    t0 = time.time()
+    cfg = load_host_config(args.host or None)
+
+    before = rs.per_target_counts(rs.load_verdicts(args.before))
+    after = rs.per_target_counts(rs.load_verdicts(args.after))
+
+    strata: dict[str, list[str]] = {}
+    if args.ambient:
+        reachable, hard = [], []
+        for ln in Path(args.ambient).read_text(encoding="utf-8").splitlines():
+            if not ln.strip():
+                continue
+            r = json.loads(ln)
+            (reachable if any((r.get("closed") or {}).values()) else hard).append(str(r["decl"]))
+        strata = {"ambient_reachable": reachable, "ambient_hard": hard}
+
+    detail: dict[str, Any] = {"host": cfg.name,
+                              "delta": rs.delta(before, after, k=args.k, seed=args.seed,
+                                                strata=strata or None)}
+    if args.summary:
+        doc = json.loads(Path(args.summary).read_text(encoding="utf-8"))
+        detail.update({k: doc.get(k) for k in
+                       ("at_step", "trainer", "rounds", "targets_per_round", "group",
+                        "verify_workers", "policy_param_count", "rollout_targets_split",
+                        "rollout_targets_disjoint")})
+        detail["wall_hours"] = doc.get("wall_hours")
+
+    ms = rs.s24_measurements(detail, _gate_thresholds("S24"))
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:32s} {m['measured']!s:>10s} "
+              f"{m['tol']} {m['target']}")
+    if "run.rl_wall_hours" not in {m["key"] for m in ms}:
+        print("NOT MEASURED: ['run.rl_wall_hours'] — pass --summary "
+              "<out-dir>/finetune-<trainer>-summary.json", file=sys.stderr)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    return _write(cfg, args, ms, detail, stage="S24")
 
 
 def cmd_oracle(args: argparse.Namespace) -> int:
@@ -1403,6 +1457,27 @@ def build_parser() -> argparse.ArgumentParser:
                           "2x faster")
     s23.add_argument("--out", default="")
     s23.set_defaults(func=cmd_s23_gate)
+
+    s24 = sub.add_parser("s24-gate",
+                         help="[S24]: the paired pass@32 delta with its CI, from two verdict "
+                              "dumps, plus the finetune's wall clock. No Lean, no GPU")
+    s24.add_argument("--before", required=True, nargs="+",
+                     help="verdict JSONL(s) for the SHIPPED sampler on the pinned targets")
+    s24.add_argument("--after", required=True, nargs="+",
+                     help="verdict JSONL(s) for the same targets under the trained policy")
+    s24.add_argument("--summary", default="",
+                     help="rl_finetune.py's finetune-<trainer>-summary.json — carries "
+                          "run.rl_wall_hours and the run's shape")
+    s24.add_argument("--ambient", default="",
+                     help="ambient_baseline.py's per-target JSONL, for GAP-M7-007's "
+                          "reachable/hard decomposition. Omitting it drops the strata from the "
+                          "row's source string rather than inventing one")
+    s24.add_argument("--k", type=int, default=32,
+                     help="the headline k. The estimator refuses n <= k, so each arm must have "
+                          "drawn strictly more than this")
+    s24.add_argument("--seed", type=int, default=0, help="the paired bootstrap's seed")
+    s24.add_argument("--out", default="")
+    s24.set_defaults(func=cmd_s24_gate)
 
     orc = sub.add_parser("oracle", help="[S15]'s do_not_proceed_if: the gold-proof oracle. Needs Lean")
     orc.add_argument("--n", type=int, default=200)
