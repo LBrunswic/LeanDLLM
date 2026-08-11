@@ -275,6 +275,29 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     | AGAINST  | is the ranking key. Zero  |
 # |   |       |                        |                     | SCMD)    | numeric thresholds moved; |
 # |   |       |                        |                     |          | full record above `[S17]` |
+# | 18| S25   | [S25] +                | (absent) -> full    | not yet  | GAP-M5-007's fix: tactic  |
+# |   |       | [S25.thresholds]       | stanza — six gated  | (stanza  | spans reach the objective |
+# |   |       | ADDED (tactic spans    | rows, four          | predates | through the shard, and    |
+# |   |       | through the shard      | report-only         | its own  | the p_tac value is        |
+# |   |       | boundary)              |                     | code)    | MEASURED, not assumed     |
+# |   |       |                        |                     |          | (maintainer, 2026-08-11)  |
+# | 19| S26   | [S26] +                | (absent) -> full    | not yet  | every base tactic one     |
+# |   |       | [S26.thresholds]       | stanza              | (stanza  | token, as NEW artifact    |
+# |   |       | ADDED (tactic-complete |                     | predates | keys — ms16k/ms32k stay   |
+# |   |       | tokenizer artifacts)   |                     | its own  | byte-frozen (maintainer,  |
+# |   |       |                        |                     | code)    | 2026-08-11)               |
+#
+# ROWS 18-19 ARE NUMBERED AROUND A ROW 17 THAT IS NOT IN THIS FILE YET. The in-flight S21 session
+# holds an uncommitted row 17 ([S21] yield rules) in the shared working tree, and the numbering was
+# coordinated by session message on 2026-08-11 so that neither session renumbers the other. If row
+# 17 never lands, the hole in the numbering is this paragraph's record of why. Both rows follow row
+# 15's shape — a stanza written before its stage emitted anything, so its thresholds are bars the
+# stage can MISS — and they are ADDITIVE: no existing threshold, tier or clause moved, which `git
+# diff` on this file confirms mechanically. Two figures the stanzas' comments cite are SESSION
+# measurements, not evidence (row 17's own disclaimer shape, adopted here on an auditor session's
+# advice): 73 of the 83 frozen base tactics are already single tokens in ms16k, and the merge-splice
+# prototype completes the other 10 with 13 vocab entries. Each carries its re-derivation command in
+# the stanza comment; the S26 report is what turns either into evidence.
 #
 # ROW 16 IS THE FIRST ROW THAT RETIRES A GATE RATHER THAN RE-PINNING ONE, AND THE FIRST WHOSE CAUSE
 # IS A DECISION RATHER THAN A MEASUREMENT. The full record — what is claimed, what is NOT claimed
@@ -3046,3 +3069,175 @@ later stage's decision, taken against this stage's measured delta, not before it
 # the pre-registration here, in the block that exists before the module does.
 smoke_targets = 200               # the pinned stageA set; a larger set is a later decision
 verify_workers = 8                # the S15 figure — memory cliff at 16, and 8 is faster
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S25]
+module = "M2"
+title = "tactic spans through the shard boundary — GAP-M5-007, measured not assumed"
+required_tiers = ["unit", "cpu", "measure", "gpu24"]
+required_measurements = ["shard.spans_present_frac", "shard.spans_exact_frac",
+                         "shard.span_boundary_in_occurrence_count", "shard.span_map_error_count",
+                         "shard.spans_rederive_frac", "shard.v2_array_identity",
+                         "noise.tactic_atomic_frac_corpus", "obj.span_covered_frac_mean",
+                         "train.p_tac_step_ms_frac", "train.p_tac_loss_final"]
+do_not_proceed_if = """
+A tactic boundary fell strictly inside a premise occurrence
+(`span_boundary_in_occurrence_count_max`) or a span failed to map (`span_map_error_count_max`) —
+both are 'never happens' claims and a non-zero count is a defect to diagnose, not a rate to
+tolerate; or the seeded re-derivation sample is not exact (`spans_rederive_frac`) — the shard's
+spans must be a pure function of the committed inputs, or the audit cannot certify the corpus it
+did not fully re-derive; or the five legacy arrays of the v2-input rebuild differ from corpus_v2's
+committed array_sha (`v2_array_identity`) — the gold_labels refactor is then NOT byte-preserving
+and every label in the new corpus is suspect, spans included; or `spans_exact_frac_min` is not
+met; or any run config flips `[objective].p_tac` above 0 before this stage's smoke rows exist and
+before the corpus that run reads carries spans — and the `epochs_per_day`/`peak_vram` pins the
+S21e freeze owes `[S22]` must be measured AT the adopted value (`p_tac_repin_with_adopted`),
+because the span path is on the training step's critical path and a pin measured at 0.0 does not
+price it.
+"""
+[S25.thresholds]
+# THE GAP THIS STAGE CLOSES, in its ledger's own words (reports/gaps/S12.json, GAP-M5-007): "THE
+# MISSING PIECE IS ONE COLUMN." `MdlmObjective.draw` refuses `p_tac > 0` without per-example
+# `spans`; `scmd.tok.align` computes tactic spans exactly (S5: `span_align_frac` 0.9967 against a
+# pre-registered 0.995, `span_separable_frac` 1.000000); `Example`/`write_shard`/`collate` drop
+# them. The fix is a sixth ragged shard array (`spans.u16`/`spans.off`, SHARD_SCHEMA stays 2 — the
+# five existing arrays mean exactly what they meant, and a spans-less reading of a spans-bearing
+# shard is complete for every consumer at p_tac = 0), a `collate` key shipped on READER CAPABILITY
+# rather than row content (a corpus_v2 batch carries no key, so the objective's refusal still
+# fires; a v3 all-term-proof batch carries empty lists, which `corrupt` handles row-wise), and the
+# coordinate mapping: spans land on the FINAL label sequence via gold_labels' own cut/shift
+# arithmetic, factored out rather than re-derived, so the labels and their spans cannot disagree
+# about where a token came from. `corpus_id` deliberately does not move — spans are a derived view
+# of inputs already folded (records_sha, tokenizer_id) — and the discriminator across any future
+# span-algorithm change is `shard_manifest_sha`, which hashes `spans.u16`.
+spans_exact_frac_min = 0.99            # S5 measured 0.9967 over the PLAIN tokenization against its
+                                       # own 0.995 floor. The population HERE differs — spans mapped
+                                       # onto the final label sequence, pointer tokens inserted at
+                                       # occurrence cuts — so the floor sits under the S5 figure by
+                                       # more than S5's own margin, and the measured value lands
+                                       # beside it in the report, expected ~0.9967.
+span_boundary_in_occurrence_count_max = 0   # a tactic boundary strictly inside a premise-name
+                                       # occurrence: counted and snapped outward, never silent, and
+                                       # the count is a defect to diagnose (a name is within one
+                                       # tactic, so this "cannot happen" — which is why it is gated
+                                       # rather than trusted)
+span_map_error_count_max = 0           # a span whose mapping raised: the example ships without it
+                                       # and the count is gated, so a firing is loud
+spans_rederive_frac = 1.0              # seeded 2,000-row sample re-run through the build
+                                       # arithmetic: ids AND span pairs byte-for-byte, plus the
+                                       # per-span text roundtrip (decoded token slice == canonical
+                                       # codec slice) on every exact span in the sample
+v2_array_identity = true               # the v2-input rebuild's five legacy arrays sha-equal
+                                       # corpus_v2's committed array_sha name-for-name, and
+                                       # n_examples matches. Simultaneously the compatibility story
+                                       # (corpus_v2 itself is NEVER written to — its manifest sha is
+                                       # attested in S8b's report and pinned by checkpoints) and the
+                                       # corpus-scale proof that the gold_labels refactor changed
+                                       # no byte of any label.
+tactic_atomic_frac_corpus = 1.0        # [S10]'s bound re-measured over REAL corpus spans through
+                                       # the real ScmdDataset -> collate -> batch_spans ->
+                                       # corrupt(p_tac = 1.0) path, 100 seeded batches, CPU — the
+                                       # S16 lesson: where a module has a synthetic and a real
+                                       # source, one test must cross the seam with the real one
+p_tac_repin_with_adopted = true        # protocol pin, not a measurement: the [S22] throughput pin
+                                       # the S21e freeze owes must name the p_tac it ran at
+# ── report-only: no honest prior exists for a bound ─────────────────────────────────────────────
+spans_present_frac_report_only = true  # term-mode proofs have no tactic spans; S3's 25.8% zero-dep
+                                       # bucket is the nearest measured cousin, not this population
+spans_separable_frac_report_only = true # S5 measured 1.000000 on the plain surface; the live
+                                       # counter here is `n_merged` from atomic_units, and a non-1.0
+                                       # merely coarsens the mask (spans merge, [S10]'s gate cannot
+                                       # break), so a bar would gate nothing the mechanism risks
+spans_present_by_source_report_only = true  # corpus_v3: per-library span coverage of the records —
+                                       # a source whose extraction lacked spans ships zero-span
+                                       # rows, counted, never silent
+p_tac_smoke_report_only = true         # THE "MEASURED, NOT ASSUMED" HALF, pre-registered before any
+                                       # arm runs (maintainer decision 2026-08-11: measure first).
+                                       # Three arms, p_tac in {0.0, 0.5, 1.0}, pilot tier, same
+                                       # seed, ONE EPOCH each (the S16 lesson: a short REAL run
+                                       # before a long one), on the first spans-bearing shard
+                                       # available, arms compared within one corpus only. Per arm:
+                                       # train.p_tac_loss_final (descriptive, NOT a decision
+                                       # statistic — granularity changes q(y_t|y_0), so arms'
+                                       # losses are not on one scale), train.p_tac_step_ms_frac
+                                       # (vs the 0.0 arm, steps 100+; corrupt's unit_index is a
+                                       # per-example Python loop whose cost has never been priced),
+                                       # obj.span_covered_frac_mean and n_merged. The smoke ADOPTS
+                                       # NOTHING: the value for [S22]'s config is the maintainer's
+                                       # recorded decision — 0.5 is scmd.model.noise.P_TAC and is
+                                       # supported by NO source (whitepaper correction 2026-08-03;
+                                       # leang2026pythagoras's regime is 1.0), which is why arms,
+                                       # not a value, are pre-registered here. If step_ms_frac
+                                       # reads > ~1.05 the named follow-up is precomputing
+                                       # unit_index per example — PROFILED first, not built (the
+                                       # GAP-M5-011 lesson: 85% of a cost can be one line).
+
+# ═════════════════════════════════════════════════════════════════════════════════════════════════
+[S26]
+module = "M4"
+title = "tactic-complete tokenizer artifacts — every base tactic one token, as NEW keys"
+required_tiers = ["unit", "cpu", "measure"]
+required_measurements = ["tok.tactic_single_frac", "tok.ms16kt_roundtrip_frac",
+                         "tok.ms16kt_span_alignment_frac", "tok.ms16kt_span_separable_frac",
+                         "tok.frozen_artifacts_unchanged", "tok.ms16kt_chars_per_token"]
+do_not_proceed_if = """
+`tactic_single_frac` is under 1.0 — the artifact's one job is that every frozen base tactic is a
+single token, and a miss means the splice's fixed point did not cover a decomposition; or
+`ms16kt_roundtrip_frac` is under 1.0 — GAP-TOK-001's bar, zero exceptions, and a completion that
+costs a byte of any text is not a completion; or either span row is under its bar
+(`ms16kt_span_separable_frac_min`, `ms16kt_span_alignment_frac_min`) — `[S5]`'s own threshold
+comment names this exact hazard: a tokenizer change can break separability WITHOUT touching
+alignment, silently, so no new artifact ships without re-measuring both; or
+`frozen_artifacts_unchanged` is false — ms16k and ms32k are provenance for corpus_v1/v2, the S21c
+pilot corpus and the s17 checkpoints, and one changed byte there orphans all of them.
+"""
+[S26.thresholds]
+# WHY NEW KEYS AND NOT A CHANGE TO ms16k (maintainer decision 2026-08-11, AskUserQuestion): any
+# byte change to a shipped artifact moves its tokenizer_id, which folds into every corpus_id and
+# is immutable run provenance — corpus_v1/v2, the S21c pilot corpus and the s17 checkpoints would
+# all stop re-deriving. So completion lands as NEW artifacts (ms16kt, and ms32kt for symmetry)
+# beside byte-frozen originals, the exact shape [S4] already uses for `legacy`.
+#
+# WHY NOT `added_tokens`: HF's post-training route is structurally broken here three ways — the
+# first added id is V, which `render_proof` cannot distinguish from pointer slot 0; the pure
+# (node1) implementation never reads `added_tokens`, so the two paths would silently disagree on
+# any text containing a tactic; and `check_vocab_layout` reads only `model.vocab`, so the mutation
+# would pass the layout gate while emitting ids past V. The mechanism is MERGE-SPLICE COMPLETION
+# instead: each missing tactic's current BPE piece decomposition is chained left-to-right into new
+# merges, with each intermediate and final string added as an ordinary vocab entry — both
+# implementations reach the new tokens through ordinary merge application, and vocab size stays
+# EXACTLY V by training the base V-minus-B and splicing to the fixed point.
+#
+# SESSION MEASUREMENT, NOT YET EVIDENCE (the S26 report is what turns it into evidence): 73 of the
+# 83 frozen base tactics (scmd/lean/ambient.py, AUTOMATION | STRUCTURAL) are already single tokens
+# in ms16k; the 10 missing are any_goals, constructorm, focus, interval_cases, nlinarith,
+# nth_rewrite, polyrith, refine', rfl', skip, and the splice completes them with 13 entries (3
+# intermediates). ms32k misses 6 of the same set. Re-derive: encode each tactic's leading-space
+# form through scmd.tok.pure.PureTokenizer against the shipped artifacts and count ids.
+# Query-form tactics (exact?, apply?, rw?) are NOT in the frozen sets and stay multi-token — the
+# completion list is pinned beside a cross-check test against ambient.py's digest-frozen sets, and
+# extending it is a change to that pinned list, not to the frozen sets.
+tactic_single_frac = 1.0               # all 83, leading-space (metaspace) form, exactly one token,
+                                       # on every completed artifact
+ms16kt_roundtrip_frac = 1.0            # the S4 corpus bar: every parsed text byte-exact through
+                                       # encode/decode, zero exceptions
+ms16kt_span_alignment_frac_min = 0.995 # [S5]'s own pre-registered floor, re-measured on the new
+                                       # artifact over the same corpus population
+ms16kt_span_separable_frac_min = 1.0   # [S5]'s measured 1.000000, re-measured — structurally safe
+                                       # (a spliced merge never crosses whitespace, and tactics are
+                                       # whitespace-separated) but MEASURED, not assumed
+frozen_artifacts_unchanged = true      # sha256 of the shipped ms16k and ms32k tokenizer.json each
+                                       # equal their committed CARD's tokenizer_id — the negative
+                                       # test that the completion touched nothing it must not
+ms16kt_unk_max = 0.0                   # the S4 bar; the base retrain uses the same alphabet rule
+# ── report-only ─────────────────────────────────────────────────────────────────────────────────
+ms16kt_chars_per_token_report_only = true   # expected ~= ms16k's 3.8206: the splice trades the ~13
+                                       # rarest learned merges for the tactic entries; the delta is
+                                       # priced here, not bounded — no honest prior for a bar
+bare_form_tactic_frac_report_only = true    # tactics in non-leading position ("(nlinarith" after a
+                                       # paren): how many of the 83 are ALSO single tokens bare —
+                                       # the guarantee is scoped to the leading-space form on
+                                       # purpose, and this row prices what that scope excludes
+ms32kt_rows_report_only = true         # ms32kt is built for symmetry and measured the same way;
+                                       # its rows gate nothing until a consumer stage names it
+                                       # (main-150M's corpus/tokenizer pairing is a P9-era decision)
