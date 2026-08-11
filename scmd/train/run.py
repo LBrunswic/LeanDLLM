@@ -680,7 +680,16 @@ class ShardSource:
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
-        return {k: batch[k].to(self.device) for k in keep}
+        out = {k: batch[k].to(self.device) for k in keep}
+        # S25: the spans key rides when the collate shipped it — plain pair-lists with no device
+        # move (`batch_spans` rebuilds `Span`s at the objective; `corrupt` slices tensors with
+        # Python ints). This explicit `keep` list was the THIRD place the spans path was silently
+        # severed — collate's key existed, the objective's adapter existed, and the loop dropped
+        # the key between them; the smoke's own refusal at step 0 is what found it, which is the
+        # S16 run-a-short-real-run lesson collecting for the third time in one stage.
+        if "spans" in batch:
+            out["spans"] = batch["spans"]
+        return out
 
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda") -> ShardSource:

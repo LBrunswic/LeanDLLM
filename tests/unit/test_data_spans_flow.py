@@ -172,3 +172,22 @@ def test_a_real_shard_reaches_the_objective_at_p_tac_one(tmp_path, repo):
     spans_t = batch_spans(batch["spans"])
     assert tactic_atomic_frac(draw.masked, spans_t) == 1.0, \
         "[S10]'s bound, over REAL corpus spans through the REAL path"
+
+
+def test_the_loops_source_carries_the_spans_key_to_the_device_batch():
+    """The THIRD silent severance of the spans path, found by the smoke's own refusal at step 0.
+
+    `ShardSource.__call__` moves an explicit keep-list of seven tensors to the device; `spans` is
+    a list and was simply not in the list, so a spans-bearing corpus reached `MdlmObjective.draw`
+    key-less and the refusal fired against a corpus that HAD spans. Collate's capability rule and
+    the objective's adapter were both correct — the seam between them was not, and no unit test
+    crossed it until this one.
+    """
+    pytest.importorskip("torch")
+    from scmd.train.run import ShardSource
+
+    src = ShardSource(_ds(_Reader(spans=True)), pad_id=0, device="cpu")
+    out = src([0, 1, 2, 3])
+    assert "spans" in out and isinstance(out["spans"], list) and len(out["spans"]) == 4
+    bare = ShardSource(_ds(_Reader(spans=False)), pad_id=0, device="cpu")
+    assert "spans" not in bare([0, 1]), "a pre-S25 corpus still produces a key-less batch"
