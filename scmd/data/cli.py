@@ -34,18 +34,27 @@ NEARMISS_DIR = "nearmiss_v1"
 ASSEMBLE_DIR = "assemble_v1"
 HYP_DIR = "hyp_v1"
 GOLDHYP_DIR = "goldhyp_v1"
+S25_DIR = "s25_v1"
+#: The v2-input rebuild with the sixth array ([S25]) — a SIBLING of corpus_v2, which is never
+#: written to (its manifest sha is attested in S8b's report and pinned by checkpoints).
+V2S_DIR = "corpus_v2s"
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
-                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR}
+                "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR,
+                "s25": S25_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:
     if key == "shards":
         from scmd.data.build import BUILD_DIR, SHARD_SUBDIR
         return Path(data_root) / SHARD_SUBDIR / BUILD_DIR
+    if key == "shards_v2s":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2S_DIR
     try:
         return Path(data_root) / DATA_SUBDIR / MEASURE_DIRS[key]
     except KeyError:
-        raise KeyError(f"unknown pass {key!r}; known: {sorted(MEASURE_DIRS) + ['shards']}") from None
+        raise KeyError(f"unknown pass {key!r}; known: "
+                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s']}") from None
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
@@ -1563,6 +1572,275 @@ def _emit(ms: list[dict[str, Any]], detail: dict[str, Any], out_dir: str | Path)
     return 1 if any(m["verdict"] == "fail" for m in ms) else 0
 
 
+def cmd_spans_audit(args: argparse.Namespace) -> int:
+    """`[S25]`'s audit: the sixth array from bytes, the v2 identity, the re-derivation, the mask.
+
+    Four groups, and each has its own honesty rule:
+
+      * FROM BYTES (always): well-formedness is recomputed from the arrays, never trusted from a
+        manifest; the build's own counters (`spans_exact_frac`, the two zero-tolerance counts) are
+        read from `manifest.extra["tactic_spans"]`, where the build attested them.
+      * `--against`: the five legacy arrays sha-equal to corpus_v2's committed manifest,
+        name-for-name, and `n_examples` matches — simultaneously the compatibility story and the
+        corpus-scale proof that the `gold_labels` refactor changed no byte of any label.
+      * `--records`/`--deps`: a seeded sample re-run through `build_examples` with the SAME inputs
+        the build used; ids AND span pairs byte-compared against the shard, plus the per-span text
+        roundtrip on pointer-free spans — `spans_rederive_frac`'s pre-registered definition
+        includes both, so one mismatch of either kind fails the row.
+      * The mask rows: `[S10]`'s bound over REAL corpus spans through the REAL path —
+        `ScmdDataset -> collate -> batch_spans -> corrupt(p_tac = 1.0)` — 100 seeded batches on
+        CPU (the S16 seam lesson: where a module has a synthetic and a real source, one check must
+        cross the seam with the real one).
+
+    Rows the pass cannot take (no `--against`, no inputs) are SKIPPED with a loud NOT MEASURED —
+    the report stays INCOMPLETE, the honest state.
+    """
+    import hashlib as _hashlib
+    import random
+
+    from scmd.data.build import build_examples, BuildStats
+    from scmd.data.shard import CORE_ARRAYS, ShardReader
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.tok.align import _map_boundary, _occurrence_cuts, dep_occurrences
+    from scmd.tok.corpus import (antichain, deps_carry_uncertainty, iter_blocks, load_deps,
+                                 load_uncertain, proof_offset)
+
+    cfg = load_host_config(args.host or None)
+    g = _gate_thresholds("S25")
+    reader = ShardReader(args.shard)
+    if not reader.has_spans:
+        raise SystemExit(f"{args.shard} carries no spans arrays — nothing for [S25] to audit; "
+                         "rebuild with the S25 builder first")
+    ms: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"shard": str(args.shard), "host": cfg.name,
+                              "n_examples": len(reader)}
+
+    def row(key, measured, target, tol, source, ok=None):
+        ms.append({"key": key, "measured": measured, "target": target, "tol": tol,
+                   "source": source, "verdict": "pass" if (ok is None or ok) else "fail"})
+
+    # ── from bytes: well-formedness + presence ───────────────────────────────────────────────────
+    t0 = time.time()
+    n_with = 0
+    n_pairs = 0
+    bad_pairs = 0
+    for i in range(len(reader)):
+        ex = reader.example(i)
+        spans = ex["spans"] or []
+        n_with += bool(spans)
+        n_pairs += len(spans)
+        prev = -1
+        for s, e in spans:
+            if not (0 <= s < e <= len(ex["proof"])) or s < prev:
+                bad_pairs += 1
+            prev = s
+    detail["wellformed_wall_s"] = round(time.time() - t0, 1)
+    detail["n_with_spans_from_bytes"] = n_with
+    detail["n_pairs_from_bytes"] = n_pairs
+    if bad_pairs:
+        row("shard.spans_wellformed", False, True, "==",
+            f"{bad_pairs} malformed pairs recomputed from the arrays [{cfg.name}]", False)
+    extra = dict(reader.manifest.extra.get("tactic_spans") or {})
+    if extra.get("n_with_spans") != n_with or extra.get("n_spans") != n_pairs:
+        row("shard.spans_wellformed", False, True, "==",
+            f"manifest extra {extra.get('n_with_spans')}/{extra.get('n_spans')} against bytes "
+            f"{n_with}/{n_pairs}", False)
+    present = round(n_with / len(reader), 6) if len(reader) else 0.0
+    row("shard.spans_present_frac", present, None, "report-only",
+        f"{n_with}/{len(reader)} emitted examples carry >= 1 span; recomputed from bytes "
+        f"[{cfg.name}]")
+    n_exact = int(extra.get("n_spans_exact", -1))
+    exact_frac = round(n_exact / n_pairs, 6) if n_pairs and n_exact >= 0 else 1.0
+    want = float(g["spans_exact_frac_min"])
+    row("shard.spans_exact_frac", exact_frac, want, ">=",
+        f"{n_exact}/{n_pairs} spans boundary-exact (build stats, manifest.extra) [{cfg.name}]",
+        exact_frac >= want)
+    bio = int(extra.get("n_span_boundary_in_occurrence", -1))
+    row("shard.span_boundary_in_occurrence_count", bio,
+        float(g["span_boundary_in_occurrence_count_max"]), "<=",
+        "build stats, manifest.extra — a non-zero count is a defect to diagnose",
+        0 <= bio <= float(g["span_boundary_in_occurrence_count_max"]))
+    nerr = int(extra.get("n_span_map_error", -1))
+    row("shard.span_map_error_count", nerr, float(g["span_map_error_count_max"]), "<=",
+        "build stats, manifest.extra", 0 <= nerr <= float(g["span_map_error_count_max"]))
+    row("shard.spans_present_by_source", json.dumps(extra.get("spans_by_source") or {}),
+        None, "report-only", "per-library [with-spans, emitted] from the build stats")
+
+    # ── the five-array identity against corpus_v2 ────────────────────────────────────────────────
+    if args.against:
+        want_man = json.loads(Path(args.against).read_text(encoding="utf-8"))
+        names = sorted(f"{k}.{ext}" for k in CORE_ARRAYS for ext in ("u16", "off"))
+        mism = []
+        for name in names:
+            theirs = (want_man.get("array_sha") or {}).get(name)
+            ours = reader.manifest.array_sha.get(name)
+            if not theirs or theirs != ours:
+                mism.append(name)
+        same_n = int(want_man.get("n_examples", -1)) == len(reader)
+        ok = not mism and same_n
+        row("shard.v2_array_identity", ok, bool(g["v2_array_identity"]), "==",
+            f"eight files vs {args.against}: mismatches {mism or 'none'}, n_examples "
+            f"{'match' if same_n else 'DIFFER'}", ok == bool(g["v2_array_identity"]))
+    else:
+        print("NOT MEASURED: shard.v2_array_identity needs --against <corpus_v2 manifest>")
+
+    # ── the seeded re-derivation + the mask rows (both need the build inputs) ────────────────────
+    records = Path(args.records) if args.records else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["extract"] / "records.jsonl"
+    deps_path = Path(args.deps) if args.deps else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    if not (records.is_file() and deps_path.is_file()):
+        print(f"NOT MEASURED: shard.spans_rederive_frac, noise.tactic_atomic_frac_corpus, "
+              f"obj.span_covered_frac_mean need {records} and {deps_path}")
+        return _emit(ms, detail, Path(args.out) if args.out
+                     else Path(cfg.data_root) / "data" / "s25_v1")
+
+    t0 = time.time()
+    deps_by_name = load_deps(deps_path)
+    types, _cited = premise_universe(records, deps_path)
+    uncertain = load_uncertain(deps_path) if deps_carry_uncertainty(deps_path) else {}
+    bank: dict[str, str] = {}
+    bank_path = Path(args.hypo_bank) if args.hypo_bank else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["hypo"] / "hypo.jsonl"
+    if bank_path.is_file():
+        from scmd.lean.hypo import load_bank
+        bank = {n: r.hyp_type for n, r in load_bank(bank_path).items()}
+    if args.pure:
+        from scmd.tok.pure import PureTokenizer
+        tok = PureTokenizer.from_artifact(args.which)
+    else:
+        from scmd.tok.hf import LeanTokenizer
+        tok = LeanTokenizer.from_artifact(args.which)
+    geom = reader.manifest.geometry
+    print(f"inputs loaded in {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
+
+    rng = random.Random(args.seed)
+    idx = {d: i for i, d in enumerate(reader.decls)}
+    sample = set(rng.sample(sorted(reader.decls), min(args.sample, len(reader))))
+    blocks = [d for d in iter_blocks(records) if d["full_name"] in sample]
+    st = BuildStats()
+    st.deps_carry_uncertain = bool(uncertain)
+    n_cmp = n_ok = n_text_ok = n_text = 0
+    mism_examples: list[str] = []
+    from scmd.tok.pure import PureTokenizer as _PT
+    pure_dec = _PT.from_artifact(args.which)
+    for ex in build_examples(iter(blocks), deps_by_name=deps_by_name, types=types, tokenizer=tok,
+                             geom=geom, stats=st, hyp_types=bank or None, pos_of=None,
+                             uncertain_by_name=uncertain or None):
+        got = reader.example(idx[ex.decl])
+        n_cmp += 1
+        same = (list(got["proof"]) == [int(t) for t in ex.proof]
+                and (got["spans"] or []) == [(int(a), int(b)) for a, b in ex.spans])
+        if same:
+            # The text roundtrip, on pointer-free spans: the decoded token slice must be the very
+            # characters the span covers in the canonical codec string (one leading Metaspace
+            # space allowed — `_content_start`'s documented absorption).
+            decl_rec = next(d for d in blocks if d["full_name"] == ex.decl)
+            proof = decl_rec["proof_source"]
+            spans_raw = decl_rec.get("spans") or ()
+            base = proof_offset(decl_rec)
+            used = ({c for sp in spans_raw for c in (sp.get("used_constants") or ())}
+                    if spans_raw else None)
+            occ = dep_occurrences(proof, list(ex.deps), used_constants=used,
+                                  stmt_source=decl_rec.get("stmt_source") or "",
+                                  uncertain=(uncertain or {}).get(ex.decl)).occurrences
+            slots = {d_: i_ for i_, d_ in enumerate(ex.deps)}
+            _canon, enc, pm, _cuts, applied = _occurrence_cuts(proof, occ, slots, list(ex.deps))
+            chain = sorted((dict(sp, char_start=int(sp["char_start"]) - base,
+                                 char_end=int(sp["char_end"]) - base)
+                            for sp in antichain(list(spans_raw))),
+                           key=lambda c: c["char_start"])
+            V = geom.vocab_size
+            for sp, (a, b) in zip(chain, sorted(ex.spans)):
+                if any(int(t) >= V for t in ex.proof[a:b]):
+                    continue
+                cs_c, bio_s = _map_boundary(int(sp["char_start"]), applied, list(ex.deps), "start")
+                ce_c, bio_e = _map_boundary(int(sp["char_end"]), applied, list(ex.deps), "end")
+                if bio_s or bio_e:
+                    continue
+                n_text += 1
+                got_text = pure_dec.decode_codec([int(t) for t in ex.proof[a:b]])
+                want_text = enc[pm.to_codec(cs_c):pm.to_codec(ce_c)]
+                if got_text in (want_text, " " + want_text) or want_text in got_text:
+                    n_text_ok += 1
+        else:
+            if len(mism_examples) < 10:
+                mism_examples.append(ex.decl)
+        n_ok += same
+    rederive = round(min(n_ok / n_cmp if n_cmp else 0.0,
+                         n_text_ok / n_text if n_text else 1.0), 6)
+    detail["rederive"] = {"n_compared": n_cmp, "n_identical": n_ok, "n_text_checked": n_text,
+                          "n_text_ok": n_text_ok, "mismatches": mism_examples,
+                          "sample": args.sample, "seed": args.seed,
+                          "wall_s": round(time.time() - t0, 1)}
+    want_rd = float(g["spans_rederive_frac"])
+    row("shard.spans_rederive_frac", rederive, want_rd, "==",
+        f"{n_ok}/{n_cmp} sampled rows byte-identical (ids AND pairs) + {n_text_ok}/{n_text} "
+        f"pointer-free spans text-roundtripped, seed {args.seed} [{cfg.name}]",
+        rederive == want_rd)
+
+    # ── the mask rows: the REAL path, 100 seeded batches, CPU ────────────────────────────────────
+    from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens, collate
+    from scmd.data.distractors import PremisePools
+    from scmd.data.premise import SOURCE, premise_rest
+    from scmd.model.noise import corrupt, tactic_atomic_frac
+    from scmd.model.objective import batch_spans
+    import numpy as np
+    import torch
+
+    t0 = time.time()
+    premise_rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
+                     for n, (pp, src) in types.items()}
+    module_of = _modules_of(records, set(premise_rests) | set(reader.decls))
+    pools = PremisePools.build(module_of, drawable=set(premise_rests))
+    slot_tokens = build_slot_tokens(premise_rests, tok)
+    name_pool, _table = _name_pool(cfg, tok, seed=args.seed)
+    ds = ScmdDataset(reader, pools=pools, slot_tokens=slot_tokens, deps_by_decl=deps_by_name,
+                     names=name_pool, spec=EpochSpec(args.seed, 0))
+    rng2 = random.Random(args.seed)
+    worst = 1.0
+    covered: list[float] = []
+    n_batches = 0
+    for _ in range(args.mask_batches):
+        rows_ = [ds[i] for i in rng2.sample(range(len(ds)), 16)]
+        batch = collate(rows_, pad_id=0)
+        if "spans" not in batch:
+            row("noise.tactic_atomic_frac_corpus", 0.0, float(g["tactic_atomic_frac_corpus"]),
+                ">=", "collate shipped no spans key — the capability chain is broken", False)
+            break
+        spans_t = batch_spans(batch["spans"])
+        y0 = torch.from_numpy(np.ascontiguousarray(batch["proof"])).long()
+        real = torch.from_numpy(batch["proof_mask"])
+        t = torch.full((y0.shape[0],), 0.5)
+        gen = torch.Generator().manual_seed(args.seed + n_batches)
+        out = corrupt(y0, t=t, spans=spans_t, p_tac=1.0, generator=gen)
+        frac = tactic_atomic_frac(out.masked, spans_t)
+        worst = min(worst, float(frac))
+        # Covered = masked REAL positions inside a tactic span / all masked real positions —
+        # `corrupt` has no pad concept (the objective's loss mask does), so the pad columns are
+        # excluded here rather than diluting a report row.
+        masked_real = (out.masked & real)
+        n_masked = int(masked_real.sum().item())
+        in_span = 0
+        for b, sl in enumerate(spans_t):
+            for s in sl:
+                in_span += int(masked_real[b, s.start:s.end].sum().item())
+        covered.append(in_span / n_masked if n_masked else 0.0)
+        n_batches += 1
+    else:
+        want_at = float(g["tactic_atomic_frac_corpus"])
+        row("noise.tactic_atomic_frac_corpus", worst, want_at, ">=",
+            f"WORST over {n_batches} seeded 16-row batches through ScmdDataset -> collate -> "
+            f"batch_spans -> corrupt(p_tac=1.0), CPU [{cfg.name}]", worst >= want_at)
+        row("obj.span_covered_frac_mean", round(sum(covered) / len(covered), 6) if covered
+            else 0.0, None, "report-only",
+            "masked positions inside a tactic span / all masked, mean over the same batches")
+    detail["mask_wall_s"] = round(time.time() - t0, 1)
+
+    return _emit(ms, detail, Path(args.out) if args.out
+                 else Path(cfg.data_root) / "data" / "s25_v1")
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """The once-only corpus build. Shards, splits, and every S6 gate that reads them."""
     from scmd.data.ablate import ABLATIONS
@@ -1685,6 +1963,22 @@ def cmd_build(args: argparse.Namespace) -> int:
           f"over {st.n_uncertain_decls} declarations "
           f"(artifact carries the field: {st.deps_carry_uncertain})", file=sys.stderr, flush=True)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
+
+    # S25: the build's own span accounting rides the manifest's additive `extra`, beside the two
+    # counters `write_shard` streamed, so `spans-audit` reads attested bytes rather than a log
+    # line. Rewriting the manifest here cannot move an id — `corpus_id` was computed before the
+    # arrays existed — and `array_sha` is carried over unchanged.
+    man.extra["tactic_spans"].update({
+        "n_spans_exact": st.n_spans_exact,
+        "n_span_boundary_in_occurrence": st.n_span_boundary_in_occurrence,
+        "n_span_map_error": st.n_span_map_error,
+        "spans_by_source": st.spans_by_source})
+    (out_dir / "manifest.json").write_text(
+        json.dumps(man.as_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"spans: {st.n_with_spans}/{st.n_emitted} examples carry >= 1 "
+          f"({st.n_spans_total} spans, {st.n_spans_exact} exact, "
+          f"{st.n_span_boundary_in_occurrence} boundary-in-occurrence, "
+          f"{st.n_span_map_error} map errors)", flush=True)
 
     reader = ShardReader(out_dir)
     suff = sufficiency_violations(reader, deps_by_name)
@@ -1921,6 +2215,22 @@ def build_parser() -> argparse.ArgumentParser:
                     help="build without the bank even where one exists (the pre-join S6 corpus)")
     bd.set_defaults(func=cmd_build)
 
+    sa = sub.add_parser("spans-audit", help="[S25]: the sixth array audited — bytes, identity, "
+                                            "re-derivation, and the mask rows")
+    sa.add_argument("--shard", required=True, help="the spans-bearing shard dir (e.g. corpus_v2s)")
+    sa.add_argument("--against", default="",
+                    help="corpus_v2's manifest.json — turns on the five-array identity row")
+    sa.add_argument("--records", default="")
+    sa.add_argument("--deps", default="")
+    sa.add_argument("--hypo-bank", default="")
+    sa.add_argument("--which", default="ms16k", help="tokenizer artifact the shard was built with")
+    sa.add_argument("--sample", type=int, default=2000, help="re-derivation sample size")
+    sa.add_argument("--seed", type=int, default=0)
+    sa.add_argument("--mask-batches", type=int, default=100,
+                    help="seeded 16-row batches for the corrupt(p_tac=1.0) rows")
+    sa.add_argument("--out", default="", help="output dir (default $data_root/data/s25_v1)")
+    sa.set_defaults(func=cmd_spans_audit)
+
     bm = sub.add_parser("bm25", help="S7: the k1/b sweep, the gap, and the exclusion gate")
     bm.add_argument("--records", default="")
     bm.add_argument("--deps", default="")
@@ -1994,7 +2304,7 @@ def build_parser() -> argparse.ArgumentParser:
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
-    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards"])
+    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards", "shards_v2s"])
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 

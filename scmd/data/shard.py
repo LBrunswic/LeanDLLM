@@ -36,8 +36,15 @@ from scmd.common.ids import sha256_file
 from scmd.common.schemas import (D_MAX, K_MAX, LP, LT, LY, NAME_LP, SHARD_SCHEMA,
                                  VOCAB_SIZES, out_dim)
 
-#: One row per example, so a reader can slice without parsing anything.
-ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "dep_index")
+#: The ragged arrays `write_shard` writes — one `.u16` + one `.off` each, one row per example, so
+#: a reader can slice without parsing anything. Until S25 this tuple listed a `dep_index` that was
+#: never written and never read (a leftover from a design where the relabel lived on disk); it is
+#: corrected in the commit that makes the tuple load-bearing, because `spans` is OPTIONAL — a
+#: pre-S25 shard has five arrays, a spans-bearing one has six, and `ShardReader` treats the
+#: difference as a capability (`has_spans`), never an error.
+ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len", "spans")
+#: The arrays every shard has, whatever its vintage — what `write_shard` streams unconditionally.
+CORE_ARRAYS: Final[tuple[str, ...]] = ("target", "proof", "premise", "premise_len")
 MANIFEST: Final[str] = "manifest.json"
 
 
@@ -143,12 +150,24 @@ class Example:
     proof: Sequence[int]
     premises: Sequence[Sequence[int]]
     deps: Sequence[str]
+    #: Tactic spans as `[tok_start, tok_end)` pairs over `proof` — the FINAL label sequence, which
+    #: is what `noise.corrupt` masks (S25 / GAP-M5-007). Defaulted so every pre-S25 constructor
+    #: stays valid; `()` is also the honest value for a term-mode proof, which has no tactics.
+    spans: Sequence[tuple[int, int]] = ()
 
     def check(self, geom: ShardGeometry) -> None:
         if len(self.target) > geom.lt:
             raise ShardError(f"{self.decl}: target is {len(self.target)} tokens, Lt is {geom.lt}")
         if len(self.proof) > geom.ly:
             raise ShardError(f"{self.decl}: proof is {len(self.proof)} tokens, Ly is {geom.ly}")
+        prev = -1
+        for s, e in self.spans:
+            if not (0 <= s < e <= len(self.proof)):
+                raise ShardError(f"{self.decl}: span [{s}, {e}) outside a "
+                                 f"{len(self.proof)}-token proof")
+            if s < prev:
+                raise ShardError(f"{self.decl}: spans are not sorted by start ({s} after {prev})")
+            prev = s
         if len(self.premises) > geom.k_max:
             raise ShardError(f"{self.decl}: {len(self.premises)} premises, K_MAX is {geom.k_max}")
         if len(self.premises) != len(self.deps):
@@ -173,16 +192,28 @@ class Example:
 
 def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: Manifest,
                 geom: ShardGeometry) -> Manifest:
-    """Stream examples into the five arrays. O(1) memory in the number of examples."""
+    """Stream examples into the six arrays. O(1) memory in the number of examples.
+
+    `spans` is the sixth (S25): `(s, e)` pairs flattened into `spans.u16` — every index is
+    `< Ly = 384 < 65536`, so the layout's uint16 argument covers it — with `spans.off` counting
+    u16 elements exactly as `premise_len.off` counts lengths. Written UNCONDITIONALLY by this
+    builder (a build with zero spans writes a zero-length `.u16`, which the reader's empty-file
+    fallback already handles), attested automatically by the `array_sha` glob below, and
+    summarised in `manifest.extra["tactic_spans"]` — the documented additive escape hatch.
+    `SHARD_SCHEMA` stays 2: the five existing arrays mean exactly what they meant, and a
+    spans-less reading of a spans-bearing shard is complete for every consumer at `p_tac = 0`.
+    """
     import numpy as np
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     geom.check()
-    buf: dict[str, list[int]] = {k: [] for k in ("target", "proof", "premise", "premise_len")}
-    off: dict[str, list[int]] = {k: [0] for k in ("target", "proof", "premise", "premise_len")}
+    buf: dict[str, list[int]] = {k: [] for k in ARRAYS}
+    off: dict[str, list[int]] = {k: [0] for k in ARRAYS}
     decls: list[str] = []
     n = 0
+    n_with_spans = 0
+    n_spans = 0
     for ex in examples:
         ex.check(geom)
         decls.append(ex.decl)
@@ -191,7 +222,11 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
         for p in ex.premises:
             buf["premise"].extend(p)
             buf["premise_len"].append(len(p))
-        for k in ("target", "proof", "premise", "premise_len"):
+        for s, e in ex.spans:
+            buf["spans"].extend((s, e))
+        n_with_spans += bool(ex.spans)
+        n_spans += len(ex.spans)
+        for k in ARRAYS:
             off[k].append(len(buf[k]))
         n += 1
     for k, arr in buf.items():
@@ -201,6 +236,11 @@ def write_shard(out_dir: str | Path, examples: Iterator[Example], *, manifest: M
 
     manifest.n_examples = n
     manifest.geometry = geom
+    # `corpus_id` was computed in `build_manifest` before this ran, so nothing here can move an
+    # id; `extra` is additive by contract and `shard_manifest_sha` (which hashes `array_sha`,
+    # `spans.u16` included) is what discriminates span vintages where provenance matters.
+    manifest.extra["tactic_spans"] = {"format": "token_pairs_v1", "n_with_spans": n_with_spans,
+                                      "n_spans": n_spans}
     manifest.array_sha = {p.name: sha256_file(p) for p in sorted(out.glob("*.u16"))}
     manifest.array_sha.update({p.name: sha256_file(p) for p in sorted(out.glob("*.off"))})
     (out / MANIFEST).write_text(json.dumps(manifest.as_dict(), indent=2, sort_keys=True) + "\n",
@@ -227,9 +267,21 @@ class ShardReader:
         self._a = {k: (np.memmap(self.dir / f"{k}.u16", dtype=np.uint16, mode="r")
                        if (self.dir / f"{k}.u16").stat().st_size
                        else np.empty(0, dtype=np.uint16))
-                   for k in ("target", "proof", "premise", "premise_len")}
+                   for k in CORE_ARRAYS}
         self._o = {k: np.fromfile(self.dir / f"{k}.off", dtype=np.int64)
-                   for k in ("target", "proof", "premise", "premise_len")}
+                   for k in CORE_ARRAYS}
+        # CAPABILITY, not content (S25): a pre-S25 shard has no spans files and reads exactly as
+        # it always did — `has_spans = False`, `example()["spans"] = None`, and `collate` then
+        # ships no key, so `MdlmObjective`'s `p_tac > 0` refusal stays live for it. A
+        # spans-bearing shard whose every row is a term proof still `has_spans = True` with empty
+        # lists per row, which `noise.corrupt` handles row-wise.
+        self.has_spans = ((self.dir / "spans.u16").is_file()
+                          and (self.dir / "spans.off").is_file())
+        if self.has_spans:
+            self._a["spans"] = (np.memmap(self.dir / "spans.u16", dtype=np.uint16, mode="r")
+                                if (self.dir / "spans.u16").stat().st_size
+                                else np.empty(0, dtype=np.uint16))
+            self._o["spans"] = np.fromfile(self.dir / "spans.off", dtype=np.int64)
         self.decls = (self.dir / "decls.txt").read_text(encoding="utf-8").split("\n")[:-1]
         if len(self.decls) != self.manifest.n_examples:
             raise ShardError(f"{len(self.decls)} decl ids against a manifest claiming "
@@ -248,8 +300,14 @@ class ShardReader:
         for ln in lens:
             out.append(prem[at:at + int(ln)])
             at += int(ln)
+        if self.has_spans:
+            flat = self._slice("spans", i)
+            spans: list[tuple[int, int]] | None = [(int(flat[j]), int(flat[j + 1]))
+                                                   for j in range(0, len(flat), 2)]
+        else:
+            spans = None
         return {"decl": self.decls[i], "target": self._slice("target", i),
-                "proof": self._slice("proof", i), "premises": out}
+                "proof": self._slice("proof", i), "premises": out, "spans": spans}
 
     def verify_arrays(self) -> list[str]:
         """Re-hash every array against the manifest. The determinism claim, checkable on disk."""

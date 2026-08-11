@@ -51,8 +51,9 @@ from scmd.common.ids import corpus_id as _corpus_id
 from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY
 from scmd.data.premise import HYP, SOURCE, premise_rest, render_premise
 from scmd.data.shard import Example, Manifest, ShardGeometry
-from scmd.tok.align import canonical_text, dep_occurrences, encode_continuation, gold_labels
+from scmd.tok.align import dep_occurrences, encode_continuation, gold_labels_with_spans
 from scmd.tok.codec import CODEC
+from scmd.tok.corpus import antichain, proof_offset
 
 #: Where the build writes, under `$data_root/`. One definition — the WR-21 lesson.
 #:
@@ -104,6 +105,18 @@ class BuildStats:
     deps_carry_uncertain: bool = False
     n_uncertain_decls: int = 0
     n_uncertain_left_as_written: int = 0
+    #: S25 / GAP-M5-007: the sixth array's own accounting, over EMITTED examples. The two
+    #: zero-tolerance counters are `[S25]`'s "cannot happen" claims — a tactic boundary strictly
+    #: inside a premise occurrence, and a span whose mapping raised — counted here because a
+    #: silent drop at build time would surface three stages later as a masking rate nobody can
+    #: explain. `spans_by_source` is the per-library coverage row (a corpus_v3 source whose
+    #: extraction lacked spans ships zero-span rows, counted, never silent).
+    n_with_spans: int = 0
+    n_spans_total: int = 0
+    n_spans_exact: int = 0
+    n_span_boundary_in_occurrence: int = 0
+    n_span_map_error: int = 0
+    spans_by_source: dict[str, list[int]] = field(default_factory=dict)
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -116,6 +129,10 @@ class BuildStats:
         d = dict(self.__dict__)
         d["n_dropped"] = self.n_dropped
         d["emit_frac"] = round(self.n_emitted / self.n_blocks, 6) if self.n_blocks else 0.0
+        d["spans_present_frac"] = (round(self.n_with_spans / self.n_emitted, 6)
+                                   if self.n_emitted else 0.0)
+        d["spans_exact_frac"] = (round(self.n_spans_exact / self.n_spans_total, 6)
+                                 if self.n_spans_total else 1.0)
         d["drop_examples"] = self.drop_examples[:20]
         return d
 
@@ -270,8 +287,18 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if unsure:
             stats.n_uncertain_decls += 1
             stats.n_uncertain_left_as_written += al.n_uncertain
+        # S25: the labels and their tactic spans come from ONE call — the spans are mapped through
+        # the same cut/shift arithmetic the labels are built with, so they index the FINAL
+        # sequence (what `corrupt` masks). The raw spans are file-absolute; rebase by the proof's
+        # own offset and take the antichain, which is what S5 measured and what §6's granularity
+        # is defined on (nested children would only be merged away by `atomic_units` at train
+        # time).
+        chain = [dict(sp, char_start=int(sp["char_start"]) - proof_offset(decl),
+                      char_end=int(sp["char_end"]) - proof_offset(decl))
+                 for sp in antichain(list(spans))] if spans else []
         try:
-            ids = gold_labels(proof, occ, slots, tokenizer, geom.vocab_size, base_names=deps)
+            ids, lspans = gold_labels_with_spans(proof, occ, slots, tokenizer, geom.vocab_size,
+                                                 base_names=deps, tactic_spans=chain)
         except Exception as exc:
             stats.n_label_error += 1
             _note(stats, name, f"labels: {exc}")
@@ -332,7 +359,19 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if uses_bank:
             stats.n_recovered_via_bank += 1
         stats.n_emitted += 1
-        yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps)
+        # The span counters describe EMITTED examples only — every drop path has continued by
+        # here, so `spans_present_frac`'s denominator is the corpus a run actually reads.
+        stats.n_with_spans += bool(lspans.pairs)
+        stats.n_spans_total += lspans.n
+        stats.n_spans_exact += lspans.n_exact
+        stats.n_span_boundary_in_occurrence += lspans.n_boundary_in_occurrence
+        stats.n_span_map_error += lspans.n_map_error
+        lib = str(decl.get("library") or "mathlib")
+        per = stats.spans_by_source.setdefault(lib, [0, 0])
+        per[0] += bool(lspans.pairs)
+        per[1] += 1
+        yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps,
+                      spans=lspans.pairs)
 
 
 def _note(stats: BuildStats, name: str, why: str) -> None:

@@ -183,7 +183,24 @@ f2-gate: ## S6: premise.under_lp_frac — GAP-F2-001's gate over the real premis
 	$(PY) -m scmd.data.cli --pure f2-gate
 
 shards: ## S6's once-only build: records + deps -> shards, splits, and every S6 gate
-	$(PY) -m scmd.data.cli --pure build
+	$(PY) -m scmd.data.cli --pure build $(if $(OUT),--out $(OUT))
+
+# ── S25 ────────────────────────────────────────────────────────────────────────
+# corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical
+# ([S25].v2_array_identity is the gate), the sixth carrying tactic spans. node1, ~25 min.
+# corpus_v2 itself is NEVER written to; the paths come from `data-path`, never spelled (WR-21).
+corpus-v2s: ## [S25]: rebuild the v2 inputs with spans into $data_root/shards/corpus_v2s
+	$(PY) -m scmd.data.cli --pure build --out $$($(PY) -m scmd.data.cli data-path shards_v2s)
+
+spans-audit: ## [S25]: bytes, the v2 identity, the seeded re-derivation, and the mask rows
+	$(PY) -m scmd.data.cli --pure spans-audit \
+	  --shard $$($(PY) -m scmd.data.cli data-path shards_v2s) \
+	  --against $$($(PY) -m scmd.data.cli data-path shards --file manifest.json)
+
+report-S25: ## S25's evidence chain: the audit rows (+ the smoke rows when taken), suite, report
+	$(MAKE) report STAGE=S25 MODULE=M2 TIERS=unit,cpu,measure,gpu24 \
+	  MEASUREMENTS=$(or $(MEASUREMENTS),$$($(PY) -m scmd.data.cli data-path s25 --file measurements.json)) \
+	  GAPS=reports/gaps/S12.json
 
 report-S6: ## S6's evidence chain: both passes' measurements, the suite, the report
 	$(PY) -m scmd.lean.cli merge-measurements \

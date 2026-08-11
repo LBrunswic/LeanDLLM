@@ -180,3 +180,74 @@ def test_the_manifest_records_what_a_rebuild_would_need(tmp_path):
     assert doc["geometry"]["lp"] == LP and doc["geometry"]["vocab_size"] == V
     assert set(doc["array_sha"]) >= {"proof.u16", "target.u16", "premise.u16"}
     assert Manifest.from_dict(doc).n_examples == 4
+
+
+# ── the sixth array (S25 / GAP-M5-007) ───────────────────────────────────────────────────────────
+
+def test_spans_survive_the_write_read_roundtrip_exactly(tmp_path):
+    exs = [Example(decl="a", target=[1], proof=[2, 3, 4, 5], premises=[], deps=[],
+                   spans=[(0, 2), (2, 4)]),
+           Example(decl="b", target=[1], proof=[2, 3], premises=[], deps=[], spans=[]),
+           Example(decl="c", target=[1], proof=[2, 3, 4], premises=[], deps=[],
+                   spans=[(1, 3)])]
+    _write(tmp_path, exs)
+    r = ShardReader(tmp_path)
+    assert r.has_spans
+    assert r.example(0)["spans"] == [(0, 2), (2, 4)]
+    assert r.example(1)["spans"] == [], "a zero-span example reads an EMPTY list, not None"
+    assert r.example(2)["spans"] == [(1, 3)]
+    extra = r.manifest.extra["tactic_spans"]
+    assert extra["format"] == "token_pairs_v1"
+    assert extra["n_with_spans"] == 2 and extra["n_spans"] == 3
+
+
+def test_a_pre_s25_shard_reads_as_it_always_did_and_reports_no_capability(tmp_path):
+    """Capability, not content: absent files -> has_spans False, example()['spans'] is None.
+
+    None vs [] is the load-bearing distinction — collate ships the key on the READER capability,
+    so a corpus_v2 batch carries no key and the objective's p_tac refusal stays live for it.
+    """
+    _write(tmp_path, [_example(i) for i in range(3)])
+    for f in ("spans.u16", "spans.off"):
+        (tmp_path / f).unlink()
+    man = json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))
+    man["extra"].pop("tactic_spans", None)
+    man["array_sha"] = {k: v for k, v in man["array_sha"].items() if not k.startswith("spans")}
+    (tmp_path / MANIFEST).write_text(json.dumps(man), encoding="utf-8")
+    r = ShardReader(tmp_path)
+    assert not r.has_spans
+    assert r.example(0)["spans"] is None
+    assert r.verify_arrays() == []
+
+
+def test_span_pairs_are_attested_by_the_manifest_like_every_other_array(tmp_path):
+    _write(tmp_path, [Example(decl="a", target=[1], proof=[2, 3], premises=[], deps=[],
+                              spans=[(0, 2)])])
+    man = json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))
+    assert "spans.u16" in man["array_sha"] and "spans.off" in man["array_sha"]
+    p = tmp_path / "spans.u16"
+    data = bytearray(p.read_bytes())
+    data[0] ^= 1
+    p.write_bytes(bytes(data))
+    bad = ShardReader(tmp_path).verify_arrays()
+    assert len(bad) == 1 and bad[0].startswith("spans.u16")
+
+
+@pytest.mark.parametrize("spans,msg", [
+    ([(0, 99)], "outside"),
+    ([(3, 2)], "outside"),
+    ([(2, 2)], "outside"),
+    ([(2, 4), (0, 1)], "not sorted"),
+])
+def test_a_malformed_span_is_refused_at_write_time(tmp_path, spans, msg):
+    ex = Example(decl="d", target=[1], proof=[2, 3, 4, 5], premises=[], deps=[], spans=spans)
+    with pytest.raises(ShardError, match=msg):
+        _write(tmp_path, [ex])
+
+
+def test_overlapping_spans_are_legal_because_atomic_units_owns_the_merge(tmp_path):
+    """S5's separability question travels as data; noise.atomic_units merges at train time."""
+    ex = Example(decl="d", target=[1], proof=[2, 3, 4, 5], premises=[], deps=[],
+                 spans=[(0, 3), (2, 4)])
+    _write(tmp_path, [ex])
+    assert ShardReader(tmp_path).example(0)["spans"] == [(0, 3), (2, 4)]
