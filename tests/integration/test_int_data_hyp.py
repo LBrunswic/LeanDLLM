@@ -121,6 +121,13 @@ def test_every_fixture_rendering_reaches_a_base_slot_through_the_hyp_route(rows)
         def encode_codec(self, codec_text):
             return [ord(c) % 512 for c in codec_text]
 
+        # S25 grew the builder's tokenizer protocol: `gold_labels_with_spans` records per-token
+        # codec offsets during the one emission loop, so a stub without this method drops every
+        # block as a label error. One char = one token here, so the offsets are the identity tiling.
+        def encode_codec_with_offsets(self, codec_text):
+            return ([ord(c) % 512 for c in codec_text],
+                    [(i, i + 1) for i in range(len(codec_text))])
+
     bank = {r["name"]: r["hyp_type"] for r in rows}
     blocks = [{"full_name": f"Scmd.t{i}", "proof_source": "by exact trivial",
                "pp_type": "True", "stmt_source": f"theorem t{i} : True"}

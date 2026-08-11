@@ -39,6 +39,12 @@ class DepsRemoved:
     into the proof: the model is asked to emit the name it can no longer point at. That keeps the
     two arms comparable — same target, same proof — with the only difference being whether BASE
     carries the premises.
+
+    AND THE REWRITE COSTS THE SPANS (S25): expanding a pointer into premise-text tokens shifts
+    every later position, so the shard's tactic spans no longer index this proof and are dropped
+    (`spans=()`), never remapped — an R1 arm trains token-wise whatever `p_tac` says. A §9
+    comparability fact the maintainer ratifies at the S25 report, recorded here because the
+    docstring is where the arm's definition lives.
     """
 
     #: Not a default. Constructing this type is the explicit act `gates.toml` requires.
@@ -65,7 +71,7 @@ class DepsRemoved:
                 run = []
             out.extend(tokenizer.encode_codec(ex.deps[i - vocab_size]))
         out.extend(run)
-        return replace(ex, proof=out, premises=[], deps=[])
+        return replace(ex, proof=out, premises=[], deps=[], spans=())
 
 
 @dataclass(frozen=True)

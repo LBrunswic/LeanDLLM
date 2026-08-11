@@ -105,11 +105,17 @@ class ScmdDataset:
         ex["deps"] = list(self.deps_by_decl.get(decl, ()))
         if self.ablation is not None:
             from scmd.data.shard import Example
+            # The reader's CAPABILITY (spans is None vs a list) must survive the round trip
+            # through `Example`, whose `spans` field cannot hold None — so it is remembered here
+            # and re-applied after. `DepsRemoved` returns `spans=()` (the rewrite shifts every
+            # position), which correctly reads back as "capability, zero spans".
+            had_spans = ex["spans"] is not None
             e = Example(decl=decl, target=ex["target"], proof=ex["proof"],
-                        premises=ex["premises"], deps=ex["deps"])
+                        premises=ex["premises"], deps=ex["deps"], spans=ex["spans"] or ())
             e = self.ablation.apply(e, tokenizer=None, vocab_size=self.vocab_size)
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
-                  "premises": e.premises, "deps": list(e.deps)}
+                  "premises": e.premises, "deps": list(e.deps),
+                  "spans": list(e.spans) if had_spans else None}
         return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
                         vocab_size=self.vocab_size, names=self.names,
                         hard=self.hard_by_decl.get(decl, ()),
@@ -188,9 +194,20 @@ def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: 
             prem[b, s, :len(toks)] = toks
             prem_len[b, s] = len(toks)
             prem_mask[b, s] = True
-    return {"target": target, "target_mask": tgt_mask, "proof": proof, "proof_mask": proof_mask,
-            "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask, "k": ks,
-            "decls": [a.decl for a in batch]}
+    out = {"target": target, "target_mask": tgt_mask, "proof": proof, "proof_mask": proof_mask,
+           "premise": prem, "premise_len": prem_len, "premise_mask": prem_mask, "k": ks,
+           "decls": [a.decl for a in batch]}
+    # S25: the `spans` key is shipped on CAPABILITY, not content — every row of a spans-bearing
+    # shard carries a list (possibly empty), every row of a pre-S25 shard carries None, and a
+    # batch mixes the two only if someone concatenates readers, which nothing does. A key-less
+    # batch is what keeps `MdlmObjective`'s `p_tac > 0` refusal live for corpus_v2; an all-empty
+    # batch (`[[], …]`) is a term-proof batch `corrupt` handles row-wise. The value is plain
+    # lists of pairs — exactly what `scmd.model.objective.batch_spans` consumes — and it must
+    # NEVER reach torch's `default_collate`, which would zip it (the GAP-M5-011 prefetcher note
+    # in `torch_collate`).
+    if all(a.spans is not None for a in batch):
+        out["spans"] = [[(int(s), int(e)) for s, e in a.spans] for a in batch]
+    return out
 
 
 #: The golden batch's coordinates. Fixed here rather than passed in, because the artifact's whole
@@ -227,8 +244,24 @@ def write_golden(path: Any, batch: Mapping[str, Any]) -> Any:
 
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
+    out = dict(batch)
+    # S25: a ragged `spans` key cannot go through a bare `np.asarray` (it would build an object
+    # array on some shapes and crash on others). The golden reader is corpus_v2, so today the key
+    # never appears and `batch_golden.npz` is byte-stable across S25; the flat-pairs + offsets
+    # encoding below is for the day a spans-bearing golden is pinned, so that day is a decision
+    # and not a crash.
+    spans = out.pop("spans", None)
+    if spans is not None:
+        flat: list[int] = []
+        offs: list[int] = [0]
+        for row in spans:
+            for s, e in row:
+                flat.extend((int(s), int(e)))
+            offs.append(len(flat))
+        out["spans_flat"] = np.asarray(flat, dtype=np.int32)
+        out["spans_off"] = np.asarray(offs, dtype=np.int64)
     np.savez_compressed(p, **{k: (np.asarray(v) if k != "decls" else np.asarray(v, dtype=object))
-                              for k, v in batch.items()})
+                              for k, v in out.items()})
     return p
 
 
@@ -248,6 +281,11 @@ def torch_collate(batch: Sequence[Assembled], **kw: Any) -> dict[str, Any]:
 
     Masks stay `bool`. Only the integer arrays move, and `int64` is what every torch op that INDEXES
     with them requires.
+
+    The `spans` key (S25) is a plain list of pair-lists and passes through UNTOUCHED — lists lack
+    `.dtype`. A future `DataLoader` prefetcher (GAP-M5-011's deferred fix) must keep it away from
+    torch's `default_collate`, which would zip the rows into tensors of the wrong shape;
+    `batch_spans` at the objective is the one consumer and it wants the lists.
     """
     import torch
 

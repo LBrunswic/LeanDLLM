@@ -291,7 +291,14 @@ class MdlmObjective:
                 f"p_tac = {self.p_tac} but the batch carries no `spans`. §6's tactic granularity "
                 "comes from the REPL's syntax tree, not from a regex, and M3 cannot recover it — "
                 "the tokeniser-side spans must be collated in. Set p_tac = 0 to train token-wise.")
-        return corrupt(y0, t=t, schedule=self.schedule, spans=spans, p_tac=self.p_tac,
+        # `batch_spans` HERE, not at a call site: the batch carries plain pairs (the collate
+        # contract — a frozen dataclass does not survive a DataLoader), and until S25's seam test
+        # no batch had ever carried the key, so this line's absence was invisible: the raw pairs
+        # went straight to `corrupt`, which wants `Span`s, and the first real spans-bearing batch
+        # died on `.start`. The named test said "rebuilt at the objective" and checked the adapter
+        # in isolation — the S16 lesson, one module further down than S16 found it.
+        return corrupt(y0, t=t, schedule=self.schedule,
+                       spans=batch_spans(spans) if spans is not None else None, p_tac=self.p_tac,
                        generator=self.generator, mask_id=self.mask_id)
 
     # ── the loss ─────────────────────────────────────────────────────────────────────────────────
