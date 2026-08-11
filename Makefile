@@ -200,7 +200,7 @@ spans-audit: ## [S25]: bytes, the v2 identity, the seeded re-derivation, and the
 report-S25: ## S25's evidence chain: the audit rows (+ the smoke rows when taken), suite, report
 	$(MAKE) report STAGE=S25 MODULE=M2 TIERS=unit,cpu,measure,gpu24 \
 	  MEASUREMENTS=$(or $(MEASUREMENTS),$$($(PY) -m scmd.data.cli data-path s25 --file measurements.json)) \
-	  GAPS=reports/gaps/S12.json
+	  GAPS=reports/gaps/S25.json
 
 report-S6: ## S6's evidence chain: both passes' measurements, the suite, the report
 	$(PY) -m scmd.lean.cli merge-measurements \
@@ -432,7 +432,7 @@ s12-measure: ## S12: store write overhead and query latency (add --mfu-from on n
 report-S12: ## S12's evidence chain: the suite and the report. Run `make s12-measure` first
 	$(MAKE) report STAGE=S12 MODULE=M5 TIERS=unit,cpu,gpu24 \
 	  MEASUREMENTS=$$($(PY) -m scmd.train.cli data-path --stage S12 --file measurements.json) \
-	  GAPS=reports/gaps/S12.json
+	  GAPS=reports/gaps/S25.json
 
 s8b-measure: ## S8b's measurement passes: f2 + assemble. Non-zero on a failing row, by design
 	$(PY) -m scmd.data.cli f2-gate --bank $$($(PY) -m scmd.lean.cli corpus-path hypo)

@@ -68,13 +68,16 @@ SHARED_IDS: dict[str, set[str]] = {
     "GAP-M7-005": {"S15", "S17"},
     "GAP-RUNS-006": {"S16", "S17"},
     "GAP-RUNS-004": {"S16", "S17"},
+    "GAP-M5-007": {"S12", "S25"},
 }
 
 #: Ledgers with no committed report. S17 is the R4 kill gate: its ledger carries the pre-registration
 #: and its report cannot be emitted until both arms have run (and since the 2026-08-11 retirement,
 #: never will be — the ledger stays as the record). S21 is mid-flight P10: GAP-M1-007 was filed at
-#: S21c and the S21 report lands with the S21e freeze. Allowed, and named so both stay visible.
-ORPHAN_LEDGERS = {"S17", "S21"}
+#: S21c and the S21 report lands with the S21e freeze. S25 is mid-flight P13: GAP-M2-016 was
+#: filed the day the v2-input rebuild measured, and the S25 report lands with the p_tac smoke
+#: (same session, hours). Allowed, and named so all three stay visible.
+ORPHAN_LEDGERS = {"S17", "S21", "S25"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

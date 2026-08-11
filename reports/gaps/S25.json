@@ -1,0 +1,20 @@
+[
+  {
+    "blocks": [],
+    "fix": "Implemented across five commits on p13/masking (pre-registration 2dfa83a; the mapping, the sixth array, the collate capability, the audit) and MEASURED on node1 against the corpus_v2s rebuild: spans_exact_frac 0.996833 over 303,422 spans (floor 0.99; S5's plain-surface figure was 0.9967), span_boundary_in_occurrence_count 0, span_map_error_count 0, spans_rederive_frac 1.0 over the seeded 2,000-row sample (ids AND pairs byte-identical, pointer-free spans text-roundtripped), and [S10]'s tactic_atomic_frac re-measured at 1.0 over REAL corpus spans through the REAL ScmdDataset -> collate -> batch_spans -> corrupt(p_tac=1.0) path. Building the path found TWO latent defects the gap's own absence had been hiding: MdlmObjective.draw passed raw span pairs to corrupt without its own batch_spans adapter (the named test checked the adapter in isolation; the first real spans-bearing batch died on .start — fixed in the collate commit), and the S16 seam lesson held one module further down. The p_tac VALUE stays 0.0 everywhere: the three-arm smoke prices the knob and the adoption is the maintainer's recorded decision, per [S25.thresholds]'s pre-registered protocol.",
+    "id": "GAP-M5-007",
+    "severity": "medium",
+    "state": "fix-implemented-at-S25",
+    "summary": "§6's tactic-granularity masking cannot be switched on, and the corpus is why. Filed at S12 (reports/gaps/S12.json, whose frozen entry this supersedes under the later-stage-wins rule): MdlmObjective masks whole tactics with probability p_tac and needs per-example spans in the batch; collate ships none because the shard stores none, so p_tac > 0 raises and every run trains token-wise — retiring the only consumer of the 3.40% of the token budget S5 spent on span exactness.",
+    "test": "tests/unit/test_data_spans_flow.py::test_a_real_shard_reaches_the_objective_at_p_tac_one"
+  },
+  {
+    "blocks": [],
+    "fix": "Two ways out, both the maintainer's: locate or restore the v2-era deps_v3/records bytes (if archived) and rebuild the comparison against them, or amend the row by pre-registration table entry to the same-inputs control definition the companion row already measures. Nothing in S25's code is implicated — the control at the refactor's parent (corpus_v2ref, built at 3616c91 on the same current inputs) reproduces the rebuild EXACTLY: all eight core array files sha-identical, same 192,846 examples, same corpus_id 2a063f6c33c8d9f1 — so the delta against corpus_v2's committed 192,836 is the INPUTS having evolved on disk since its 2026-08-02 build (the S15-and-later resolver evolution the P10 cell already names for v3 comparisons; corpus_v2's frozen id vector folds neither deps_sha nor records_sha, so its id 'still re-deriving' never covered the data bytes). The S15 gold-oracle methodology, applied: a drift the parent-commit control reproduces is latent input evolution, not the change under test.",
+    "id": "GAP-M2-016",
+    "severity": "minor",
+    "state": "open-measured-at-S25",
+    "summary": "shard.v2_array_identity is RED as registered, and the cause is input evolution, not the refactor. [S25] pre-registered the five-array identity of the v2-input rebuild against corpus_v2's COMMITTED manifest as the corpus-scale proof that the gold_labels refactor is byte-preserving. Measured: the rebuild emits 192,846 examples against corpus_v2's 192,836 and the arrays differ — but the same-inputs CONTROL at the refactor's parent reproduces the rebuild byte-for-byte (v2_array_identity_ctrl = True, 8/8 files), so the registered row's stated diagnosis ('the refactor is then not byte-preserving') is refuted by its own companion while the row keeps its definition, bound and verdict (the S16 keep-the-gated-row rule).",
+    "test": "tests/unit/test_measure_ledger_coverage.py::test_every_measurement_artifact_names_its_failing_rows_in_a_gap_ledger"
+  }
+]
