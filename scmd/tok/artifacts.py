@@ -1,18 +1,27 @@
 """Where the tokenizer artifacts live, and what each one is for. Stdlib only.
 
-Three artifacts, and the difference between them is the whole of GAP-TOK-001:
+Five artifacts. The difference between the first three is the whole of GAP-TOK-001; the last two
+are S26's tactic-complete twins:
 
 | key      | vocab  | pre-tokenizer            | decode      | status |
 |----------|--------|--------------------------|-------------|--------|
 | `legacy` | 32,768 | `WhitespaceSplit`        | **lossy**   | frozen evidence; never trained on |
-| `ms32k`  | 32,768 | layout codec + Metaspace | byte-exact  | main-150M (§8.1) |
-| `ms16k`  | 16,384 | layout codec + Metaspace | byte-exact  | pilot-40M (§8.2) |
+| `ms32k`  | 32,768 | layout codec + Metaspace | byte-exact  | main-150M (§8.1); **byte-frozen since S26** |
+| `ms16k`  | 16,384 | layout codec + Metaspace | byte-exact  | pilot-40M (§8.2); **byte-frozen since S26** |
+| `ms32kt` | 32,768 | layout codec + Metaspace | byte-exact  | tactic-complete twin, built for symmetry |
+| `ms16kt` | 16,384 | layout codec + Metaspace | byte-exact  | tactic-complete; corpus_v3's candidate |
 
 `legacy` is kept, read-only, for exactly one reason: it is the artifact §4's published **4.809
 chars/token** was measured on, and that figure is a load-bearing `[m]` number that the whitepaper
 still carries. Deleting it would leave a measurement no one could reproduce. It is pinned by test
 in both directions — the compression it earns *and* the whitespace it destroys — so the trade the
 project accepted at S4 stays visible instead of becoming folklore.
+
+`ms16kt`/`ms32kt` are `scmd.tok.complete`'s merge-splice completions ([S26]): the same trainer,
+the base trained `B` entries short, and every frozen base tactic spliced in as ordinary merges so
+its leading-space form is ONE token. They are NEW keys rather than retrains because a byte change
+to `ms16k`/`ms32k` would move tokenizer_ids that are provenance for corpus_v1/v2, the S21c pilot
+corpus and the s17 checkpoints — `[S26].frozen_artifacts_unchanged` is the negative test.
 
 WHY THE NAMES LIVE HERE AND NOWHERE ELSE
 ────────────────────────────────────────
@@ -55,6 +64,9 @@ class ArtifactSpec:
     #: `False` for `legacy`: it is evidence, and re-training it would destroy the 4.809 provenance.
     retrainable: bool
     why: str
+    #: `True` for the S26 twins: `train_bpe.train_one` trains the base `B` short and merge-splices
+    #: `scmd.tok.complete.COMPLETION_TACTICS` to exactly `vocab_size` (the fixed-point loop).
+    completed: bool = False
 
     @property
     def path(self) -> Path:
@@ -75,10 +87,25 @@ ARTIFACTS: Final[dict[str, ArtifactSpec]] = {
     "legacy": ArtifactSpec(
         "legacy", "legacy", LEGACY_FILE, 32768, False,
         "GAP-TOK-001's exhibit and §4's 4.809 provenance. Read-only, never trained on."),
+    "ms32kt": ArtifactSpec(
+        "ms32kt", "ms32kt", TOKENIZER_FILE, 32768, True,
+        "ms32k's tactic-complete twin ([S26]) — built for symmetry; gates nothing until a "
+        "consumer stage names it.", completed=True),
+    "ms16kt": ArtifactSpec(
+        "ms16kt", "ms16kt", TOKENIZER_FILE, 16384, True,
+        "ms16k's tactic-complete twin ([S26]) — every frozen base tactic is one token; "
+        "corpus_v3's candidate artifact, maintainer ratification pending.", completed=True),
 }
 
-#: The two artifacts a model may be trained against. `legacy` is deliberately absent.
+#: The two artifacts `[S4]`/`[S5]`'s measurement machinery is keyed to (`ms32k_chars_per_token`
+#: and friends read thresholds BY KEY). `legacy` is deliberately absent, and so are the completed
+#: twins: their rows live under `[S26]`, measured by their own pass, so the S4/S5 loops neither
+#: KeyError on an unpinned key nor silently double their corpus cost.
 TRAINABLE: Final[tuple[str, ...]] = ("ms32k", "ms16k")
+
+#: The S26 twins. A model may train against these too — `run.tokenizer_identity` and the shard
+#: builder resolve any `ARTIFACTS` key — but every `[S26]` row is theirs alone.
+COMPLETED: Final[tuple[str, ...]] = ("ms32kt", "ms16kt")
 
 #: The delimiters split off a pre-token's TAIL, isolated after Metaspace.
 #:
@@ -104,8 +131,9 @@ HOLDOUT_DIR: Final[str] = "holdout_v1"
 ROUNDTRIP_DIR: Final[str] = "roundtrip_v1"
 ALIGN_DIR: Final[str] = "align_v1"
 REPL_DIR: Final[str] = "repl_v1"
+S26_DIR: Final[str] = "s26_v1"
 MEASURE_DIRS: Final[dict[str, str]] = {"holdout": HOLDOUT_DIR, "roundtrip": ROUNDTRIP_DIR,
-                                       "align": ALIGN_DIR, "repl": REPL_DIR}
+                                       "align": ALIGN_DIR, "repl": REPL_DIR, "s26": S26_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:

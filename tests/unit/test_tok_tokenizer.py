@@ -12,7 +12,7 @@ import json
 import pytest
 
 from scmd.common.schemas import SPECIAL_TOKENS, UNK_ID
-from scmd.tok.artifacts import TRAINABLE, artifact_path
+from scmd.tok.artifacts import COMPLETED, TRAINABLE, artifact_path
 from scmd.tok.codec import CODEC, METASPACE
 from scmd.tok.hf import LeanTokenizer
 from scmd.tok.pure import PureTokenizer
@@ -32,9 +32,14 @@ def _decl_texts(repo, limit: int = 0) -> list[str]:
     return out[:limit] if limit else out
 
 
-@pytest.fixture(scope="module", params=sorted(TRAINABLE))
+@pytest.fixture(scope="module", params=sorted(TRAINABLE + COMPLETED))
 def both(request):
-    """`(key, hf, pure)` — the same artifact through both implementations."""
+    """`(key, hf, pure)` — the same artifact through both implementations.
+
+    The S26 twins are in the params on purpose: their spliced merges exist only in
+    `model.merges`, so id-for-id parity here is the proof the completion never leaned on HF's
+    added-token machinery, which `PureTokenizer` does not read.
+    """
     key = request.param
     return key, LeanTokenizer.from_artifact(key), PureTokenizer.from_artifact(key)
 

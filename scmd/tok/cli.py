@@ -268,6 +268,162 @@ def cmd_align_corpus(args: argparse.Namespace) -> int:
     return 1 if failing(ms) else 0
 
 
+def _s26_row(key: str, measured: Any, target: Any, tol: str, source: str,
+             ok: bool | None = None) -> dict[str, Any]:
+    """Same dict shape as `scmd.tok.measure._row`, local so no private import crosses modules."""
+    return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+            "verdict": "pass" if (ok is None or ok) else "fail"}
+
+
+def cmd_s26_measure(args: argparse.Namespace) -> int:
+    """`[S26]`'s pass: tactic completeness, frozen bytes, and the corpus rows on the completed twins.
+
+    The CPU rows always run. The corpus rows — round-trip and the two `[S5]`-hazard span rows —
+    need S2's `records.jsonl` and S3's `deps.jsonl`, and when either is absent they are SKIPPED
+    with a loud NOT MEASURED: the report then stays INCOMPLETE, which is the honest state (the
+    S15/S23 split). Thresholds come from `[S26.thresholds]`, never from literals here.
+
+    The completeness row is the WORST over the completed artifacts through the PURE path — the
+    implementation node1 actually runs — so a splice reachable only via HF's added-token machinery
+    could never pass it. The span rows run `ms16kt` first and `ms32kt` second; only `ms16kt`'s are
+    gated (`ms32kt` gates nothing until a consumer stage names it).
+    """
+    import hashlib
+
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    from scmd.tok.artifacts import COMPLETED
+    from scmd.tok.complete import COMPLETION_TACTICS
+    from scmd.tok.corpus import run as align_run
+    from scmd.tok.pure import PureTokenizer
+
+    cfg = load_host_config(args.host or None)
+    g = _gate_thresholds("S26")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name, "completed_keys": list(COMPLETED),
+                              "n_tactics": len(COMPLETION_TACTICS)}
+
+    # ── completeness + bare form, pure path ──────────────────────────────────────────────────────
+    frac, multi, bare = {}, {}, {}
+    for key in COMPLETED:
+        tok = PureTokenizer.from_artifact(key)
+        multi[key] = [t for t in COMPLETION_TACTICS
+                      if len(tok.encode_codec(CODEC.encode(t))) != 1]
+        frac[key] = 1.0 - len(multi[key]) / len(COMPLETION_TACTICS)
+        # Bare form: "(tac" as exactly two tokens — the open paren's pre-token merges with the
+        # tactic unless the bare spelling is reachable. Report-only; the guarantee is scoped to
+        # the leading-space form and this row prices what that scope excludes.
+        bare[key] = sum(1 for t in COMPLETION_TACTICS
+                        if len(tok.encode_codec(CODEC.encode("(" + t))) == 2) \
+            / len(COMPLETION_TACTICS)
+    detail["multi_token"] = multi
+    single = min(frac.values())
+    want = float(g["tactic_single_frac"])
+    rows.append(_s26_row(
+        "tok.tactic_single_frac", single, want, "==",
+        f"worst over {sorted(COMPLETED)}: {len(COMPLETION_TACTICS)} frozen base tactics, "
+        f"leading-space form, pure path [{cfg.name}]", single == want))
+    for key in COMPLETED:
+        rows.append(_s26_row(f"tok.{key}_bare_form_tactic_frac", round(bare[key], 6), None,
+                             "report-only", "'(tac' encodes as 2 tokens — paren + bare tactic"))
+
+    # ── the frozen originals did not move ────────────────────────────────────────────────────────
+    frozen = {}
+    for key in ("ms32k", "ms16k"):
+        spec = artifact(key)
+        card = json.loads(spec.card_path.read_text(encoding="utf-8"))
+        frozen[key] = hashlib.sha256(spec.path.read_bytes()).hexdigest() == card["tokenizer_id"]
+    detail["frozen"] = frozen
+    ok = all(frozen.values())
+    want_frozen = bool(g["frozen_artifacts_unchanged"])
+    rows.append(_s26_row(
+        "tok.frozen_artifacts_unchanged", ok, want_frozen, "==",
+        "sha256(shipped tokenizer.json) == committed CARD.tokenizer_id, ms32k and ms16k",
+        ok == want_frozen))
+
+    # ── chars/token, from each twin's CARD (the holdout figure) ──────────────────────────────────
+    for key in COMPLETED:
+        card = json.loads(artifact(key).card_path.read_text(encoding="utf-8"))
+        rows.append(_s26_row(f"tok.{key}_chars_per_token", round(card["chars_per_token"], 6),
+                             None, "report-only",
+                             f"CARD holdout figure, 408 files [{card.get('host', '')}]"))
+
+    # ── corpus rows: round-trip + the [S5]-hazard span pair ──────────────────────────────────────
+    records = Path(args.records) if args.records else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["extract"] / "records.jsonl"
+    deps = Path(args.deps) if args.deps else \
+        Path(cfg.corpus_root) / ARTIFACT_DIRS["deps"] / "deps.jsonl"
+    if not (records.is_file() and deps.is_file()):
+        print(f"NOT MEASURED: corpus rows need {records} and {deps} — run on the host that has "
+              "them. The [S26] report stays INCOMPLETE without these rows.")
+    else:
+        from scmd.tok.corpus import iter_blocks
+
+        toks = {k: _open_tokenizer(k, pure=args.pure) for k in COMPLETED}
+        n = {k: 0 for k in toks}
+        rt = {k: 0 for k in toks}
+        unk = {k: 0 for k in toks}
+        t0 = time.time()
+        blocks = 0
+        for decl in iter_blocks(records):
+            blocks += 1
+            for field in ("stmt_source", "proof_source"):
+                text = decl.get(field)
+                if not text:
+                    continue
+                try:
+                    CODEC.check(text)
+                except Exception:
+                    continue
+                for k, tok in toks.items():
+                    ids = tok.encode(text)
+                    n[k] += 1
+                    unk[k] += tok.count_unk(ids)
+                    rt[k] += tok.decode(ids) == text
+            if args.limit and blocks >= args.limit:
+                break
+        detail["roundtrip"] = {k: {"n": n[k], "ok": rt[k], "unk": unk[k]} for k in toks}
+        detail["roundtrip_wall_s"] = round(time.time() - t0, 1)
+        for key in COMPLETED:
+            f = (rt[key] / n[key]) if n[key] else 0.0
+            src = f"{rt[key]}/{n[key]} corpus texts byte-exact [{cfg.name}]"
+            if key == "ms16kt":
+                want_rt = float(g["ms16kt_roundtrip_frac"])
+                rows.append(_s26_row("tok.ms16kt_roundtrip_frac", f, want_rt, "==", src,
+                                     f == want_rt))
+                unk_max = float(g["ms16kt_unk_max"])
+                rows.append(_s26_row("tok.ms16kt_unk", unk[key], unk_max, "<=", src,
+                                     unk[key] <= unk_max))
+            else:
+                rows.append(_s26_row(f"tok.{key}_roundtrip_frac", f, None, "report-only", src))
+                rows.append(_s26_row(f"tok.{key}_unk", unk[key], None, "report-only", src))
+        for key in COMPLETED:
+            t0 = time.time()
+            st = align_run(records, deps, {key: toks[key]}, limit=args.limit,
+                           on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+            d = st.as_dict()
+            detail[f"align_{key}"] = {kk: d[kk] for kk in
+                                      ("span_alignment_frac", "span_separable_frac", "n_spans",
+                                       "n_with_spans")}
+            detail[f"align_{key}_wall_s"] = round(time.time() - t0, 1)
+            src = f"{d['n_spans']} spans over {d['n_with_spans']} span-bearing proofs [{cfg.name}]"
+            if key == "ms16kt":
+                amin = float(g["ms16kt_span_alignment_frac_min"])
+                smin = float(g["ms16kt_span_separable_frac_min"])
+                rows.append(_s26_row("tok.ms16kt_span_alignment_frac", d["span_alignment_frac"],
+                                     amin, ">=", src, d["span_alignment_frac"] >= amin))
+                rows.append(_s26_row("tok.ms16kt_span_separable_frac", d["span_separable_frac"],
+                                     smin, ">=", src, d["span_separable_frac"] >= smin))
+            else:
+                rows.append(_s26_row(f"tok.{key}_span_alignment_frac", d["span_alignment_frac"],
+                                     None, "report-only", src))
+                rows.append(_s26_row(f"tok.{key}_span_separable_frac", d["span_separable_frac"],
+                                     None, "report-only", src))
+
+    format_rows(rows, print)
+    _write_pass("s26", args, cfg, rows, detail)
+    return 1 if failing(rows) else 0
+
+
 def cmd_s5_measure(args: argparse.Namespace) -> int:
     """`tok.repl_clean_frac`: the 200 gold proofs, put through the tokenizer, still elaborate.
 
@@ -432,6 +588,13 @@ def main(argv: list[str] | None = None) -> int:
     ac.add_argument("--limit", type=int, default=0, help="stop after N blocks")
     ac.add_argument("--out", default="", help="output dir (default `tok-path align`)")
     ac.set_defaults(func=cmd_align_corpus)
+
+    s26 = sub.add_parser("s26-measure", help="[S26]: completeness, frozen bytes, twin corpus rows")
+    s26.add_argument("--records", default="", help="S2's records.jsonl")
+    s26.add_argument("--deps", default="", help="S3's deps.jsonl")
+    s26.add_argument("--limit", type=int, default=0, help="stop after N blocks (smoke only)")
+    s26.add_argument("--out", default="", help="output dir (default `tok-path s26`)")
+    s26.set_defaults(func=cmd_s26_measure)
 
     s5 = sub.add_parser("s5-measure", help="the 200 gold proofs through the tokenizer, vs real Lean")
     s5.add_argument("--gold", default="tests/fixtures/gold_oracle.jsonl")

@@ -19,7 +19,7 @@ PYTEST  ?= $(PY) -m pytest
 export PYTHONNOUSERSITE = 1
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor \
+.PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor s26-measure report-S26 \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
@@ -315,6 +315,18 @@ s23-lean: ## S23's reward-agreement row: the adapter against the live oracle cha
 report-S23: ## S23's evidence chain: the suite and the report. Run `make s23-lean` first
 	$(MAKE) report STAGE=S23 MODULE=M9 TIERS=unit,cpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S23 --file measurements.json)
+
+# ── S26 ────────────────────────────────────────────────────────────────────────
+# The CPU rows (tactic completeness, frozen bytes, CARD figures) always run; the corpus rows —
+# round-trip and the two [S5]-hazard span rows on the completed twins — need S2's records.jsonl
+# and S3's deps.jsonl and are skipped with a loud NOT MEASURED where absent, leaving the report
+# INCOMPLETE. Both hosts carry the inputs; the pass attests host + what it read (WR-30).
+s26-measure: ## [S26]: completeness, frozen bytes, and the twins' corpus rows
+	$(PY) -m scmd.tok.cli s26-measure
+
+report-S26: ## S26's evidence chain: the s26 pass output, suite, report
+	$(MAKE) report STAGE=S26 MODULE=M4 TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.tok.cli tok-path s26 --file measurements.json)
 
 # ── S16 ────────────────────────────────────────────────────────────────────────
 # THE ONLY TARGET HERE THAT TAKES HOURS IS `s16-smoke`, AND IT IS NOT IN THE REPORT CHAIN — three

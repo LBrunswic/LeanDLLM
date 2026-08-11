@@ -131,27 +131,77 @@ def measure_holdout(tok: Any, holdout: Sequence[Path], *,
     return chars, tokens, ok, unk
 
 
-def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
-              encoded_files: Sequence[str], mathlib_rev: str, host: str,
-              codec: LayoutCodec = CODEC,
-              on_progress: Callable[[str], None] | None = None) -> TrainReport:
-    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+def _train_base(vocab_size: int, *, alphabet: Sequence[str], encoded_files: Sequence[str],
+                codec: LayoutCodec = CODEC) -> Any:
+    """One BPE training run at `vocab_size`, NOT saved and NOT layout-checked.
 
-    if not spec.retrainable:
-        raise ValueError(
-            f"{spec.key} is not retrainable: {spec.why} Retraining it would destroy the provenance "
-            "of a published [m] figure.")
-    from tokenizers import Regex
+    Factored out for the completion loop: a completed artifact trains its base at `V - B`, a size
+    `check_vocab_layout` rightly refuses as shippable, so the check belongs to the caller that
+    saves the FINAL document.
+    """
+    from tokenizers import Regex, Tokenizer, decoders, models, pre_tokenizers, trainers
 
-    t0 = time.time()
     tok = Tokenizer(models.BPE(unk_token=SPECIAL_TOKENS[-1]))
     tok.pre_tokenizer = pre_tokenizers.Sequence([
         pre_tokenizers.Metaspace(replacement=codec.metaspace, prepend_scheme="never"),
         pre_tokenizers.Split(pattern=Regex(TRAILING_SPLIT_PATTERN), behavior="isolated")])
     tok.decoder = decoders.Metaspace(replacement=codec.metaspace, prepend_scheme="never")
     tok.train(list(encoded_files), trainers.BpeTrainer(
-        vocab_size=spec.vocab_size, special_tokens=list(SPECIAL_TOKENS),
+        vocab_size=vocab_size, special_tokens=list(SPECIAL_TOKENS),
         initial_alphabet=list(alphabet), min_frequency=BPE_MIN_FREQUENCY, show_progress=False))
+    return tok
+
+
+#: The completion budget loop's round bound. Convergence is immediate in practice — the ~B rarest
+#: merges do not participate in any tactic's decomposition — and a bound turns "in practice" into
+#: an error message rather than an infinite loop the day it stops being true.
+COMPLETION_MAX_ROUNDS: Final[int] = 4
+
+
+def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
+              encoded_files: Sequence[str], mathlib_rev: str, host: str,
+              codec: LayoutCodec = CODEC,
+              on_progress: Callable[[str], None] | None = None) -> TrainReport:
+    from tokenizers import Tokenizer
+
+    if not spec.retrainable:
+        raise ValueError(
+            f"{spec.key} is not retrainable: {spec.why} Retraining it would destroy the provenance "
+            "of a published [m] figure.")
+
+    t0 = time.time()
+    extra: dict[str, Any] = {}
+    if spec.completed:
+        from scmd.tok.complete import complete_doc, completion_budget
+
+        budget = 0
+        for _ in range(COMPLETION_MAX_ROUNDS):
+            tok = _train_base(spec.vocab_size - budget, alphabet=alphabet,
+                              encoded_files=encoded_files, codec=codec)
+            doc = json.loads(tok.to_str())
+            need = completion_budget(doc)
+            if on_progress:
+                on_progress(f"{spec.key}: base at {spec.vocab_size - budget} needs {need} "
+                            "spliced entries")
+            if need == budget:
+                break
+            budget = need
+        else:
+            raise RuntimeError(
+                f"{spec.key}: completion budget did not reach a fixed point in "
+                f"{COMPLETION_MAX_ROUNDS} rounds — the dropped tail participates in a tactic's "
+                "decomposition, which the splice design assumes it does not")
+        completed, plans = complete_doc(doc)
+        # Round-trip through HF's own serializer: proves the completed document is HF-loadable
+        # and gives the saved artifact the same formatting a trained one gets.
+        tok = Tokenizer.from_str(json.dumps(completed))
+        extra = {"completed_tactics": [p.tactic for p in plans],
+                 "n_spliced": budget,
+                 "base_vocab_size": spec.vocab_size - budget,
+                 "splices": {p.tactic: list(p.pieces) for p in plans}}
+    else:
+        tok = _train_base(spec.vocab_size, alphabet=alphabet, encoded_files=encoded_files,
+                          codec=codec)
     wall = time.time() - t0
     if on_progress:
         on_progress(f"{spec.key}: trained in {wall:.0f}s, measuring the holdout")
@@ -170,7 +220,7 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
         chars_per_token=chars / tokens, roundtrip_files=ok, unk_tokens=unk,
         n_merges=len(json.loads(spec.path.read_text(encoding="utf-8"))["model"]["merges"]),
         train_wall_s=round(wall, 1), mathlib_rev=mathlib_rev, host=host,
-        tokenizer_id=_tid(spec.path))
+        tokenizer_id=_tid(spec.path), extra=extra)
     spec.card_path.write_text(json.dumps(rep.as_dict(), indent=2, sort_keys=True) + "\n",
                               encoding="utf-8")
     return rep
