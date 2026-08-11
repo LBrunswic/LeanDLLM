@@ -1684,6 +1684,25 @@ def cmd_spans_audit(args: argparse.Namespace) -> int:
     else:
         print("NOT MEASURED: shard.v2_array_identity needs --against <corpus_v2 manifest>")
 
+    # ── the same-inputs control (the S15 gold-oracle methodology) ────────────────────────────────
+    # `v2_array_identity` above compares against corpus_v2's COMMITTED manifest, as [S25]
+    # pre-registered — but corpus_v2's inputs may have evolved on disk since its build
+    # (`corpus_id` does not fold them for the frozen vector), and then the row conflates two
+    # causes. The control separates them: a build at the REFACTOR'S PARENT on the same current
+    # inputs. A delta the control REPRODUCES is latent input evolution; a delta it does not is
+    # the refactor — exactly how the S15 gold-oracle draw drift was attributed.
+    if args.control:
+        ctrl = json.loads(Path(args.control).read_text(encoding="utf-8"))
+        names = sorted(f"{k}.{ext}" for k in CORE_ARRAYS for ext in ("u16", "off"))
+        mism = [n for n in names
+                if (ctrl.get("array_sha") or {}).get(n) != reader.manifest.array_sha.get(n)]
+        same_n = int(ctrl.get("n_examples", -1)) == len(reader)
+        ok = not mism and same_n
+        row("shard.v2_array_identity_ctrl", ok, True, "==",
+            f"five arrays vs the same-inputs control at the refactor's parent "
+            f"({Path(args.control).parent.name}): mismatches {mism or 'none'}, n_examples "
+            f"{'match' if same_n else 'DIFFER'}", ok)
+
     # ── the seeded re-derivation + the mask rows (both need the build inputs) ────────────────────
     records = Path(args.records) if args.records else \
         Path(cfg.corpus_root) / ARTIFACT_DIRS["extract"] / "records.jsonl"
@@ -2220,6 +2239,9 @@ def build_parser() -> argparse.ArgumentParser:
     sa.add_argument("--shard", required=True, help="the spans-bearing shard dir (e.g. corpus_v2s)")
     sa.add_argument("--against", default="",
                     help="corpus_v2's manifest.json — turns on the five-array identity row")
+    sa.add_argument("--control", default="",
+                    help="manifest of a same-inputs build at the refactor's PARENT — separates "
+                         "input evolution from refactor drift (the S15 control methodology)")
     sa.add_argument("--records", default="")
     sa.add_argument("--deps", default="")
     sa.add_argument("--hypo-bank", default="")
