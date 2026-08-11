@@ -24,6 +24,7 @@ export PYTHONNOUSERSITE = 1
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
+        s23-measure s23-lean report-S23 \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -298,6 +299,22 @@ report-S15: ## S15's evidence chain: the suite and the report. Run `make s15-lea
 	$(MAKE) report STAGE=S15 MODULE=M7 TIERS=unit,cpu,lean,gpu \
 	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S15 --file measurements.json) \
 	  GAPS=reports/gaps/S15.json
+
+# ── S23 ──────────────────────────────────────────────────────────────────────────────────────────
+# The S15 split, inherited: `s23-measure` takes the CPU rows (the parity battery over the
+# committed fixture, and the report-only policy shape) and prints `NOT MEASURED:
+# ['rl.reward_oracle_agreement']`. Only `s23-lean` produces the agreement row — the M9 adapter,
+# composed over render_candidate -> lean_verifier by M7 (M9 spawns nothing), against gold +
+# ids-corrupted candidates from the 200-target gold-oracle fixture, 8 pooled workers.
+s23-measure: ## S23: the CPU rows (env parity battery, policy shape)
+	$(PY) -m scmd.eval.cli s23-gate
+
+s23-lean: ## S23's reward-agreement row: the adapter against the live oracle chain. Needs Lean
+	$(PY) -m scmd.eval.cli s23-gate --with-lean
+
+report-S23: ## S23's evidence chain: the suite and the report. Run `make s23-lean` first
+	$(MAKE) report STAGE=S23 MODULE=M9 TIERS=unit,cpu \
+	  MEASUREMENTS=$$($(PY) -m scmd.eval.cli data-path --stage S23 --file measurements.json)
 
 # ── S16 ────────────────────────────────────────────────────────────────────────
 # THE ONLY TARGET HERE THAT TAKES HOURS IS `s16-smoke`, AND IT IS NOT IN THE REPORT CHAIN — three

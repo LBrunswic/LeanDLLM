@@ -55,7 +55,7 @@ S14_DIR = "s14_v1"
 #: WR-21. `denoise` is not a stage and carries no `measurements.json`; it is here because the
 #: Makefile's two-step trace/render pair needs ONE definition of the path between them, and a path
 #: written twice is a path that can differ.
-_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1", "denoise": "denoise"}
+_STAGE_DIR = {"S14": S14_DIR, "S15": "s15_v1", "S23": "s23_v1", "denoise": "denoise"}
 #: `[S14]`'s exhaustive bound. Enumeration is C(n, k) subsets per triple, so this is the largest n
 #: where the brute force is cheap; `passk.BRUTEFORCE_N_MAX` is the same number and owns it.
 TOL: float = 1e-12
@@ -288,6 +288,49 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
 
     detail["wall_s"] = round(time.time() - t0, 1)
     return _write(cfg, args, ms, detail, stage="S15")
+
+
+# ══ [S23] ════════════════════════════════════════════════════════════════════════════════════════
+def cmd_s23_gate(args: argparse.Namespace) -> int:
+    """M9's stage, driven from M7's CLI — deliberately.
+
+    `[S23]`'s second required row composes `render_candidate -> lean_verifier` and hands it to
+    `scmd.rl.reward.VerifyReward`, and M9's contract is that the REPL-owning caller lives OUTSIDE
+    `scmd/rl/` (`test_scmd_rl_never_imports_scmd_lean`). So the caller is here, beside the S15
+    machinery it reuses: the same gold fixture, the same `_lean_bits`, the same split — CPU rows
+    always, `--with-lean` for the agreement row, and an omitted row renders the stage INCOMPLETE
+    rather than decorated.
+    """
+    from scmd.rl import gate as rg
+
+    t0 = time.time()
+    cfg = load_host_config(args.host or None)
+
+    detail: dict[str, Any] = {
+        "host": cfg.name,
+        "parity": rg.parity_battery(Path(args.battery) if args.battery else None),
+        "policy": rg.policy_shape(),
+    }
+    if args.with_lean:
+        from scmd.eval import gate as g
+        from scmd.eval.agreement import reward_agreement
+
+        rows = _gold_rows(args.gold)[:args.n]
+        paths, mathlib_root, universe = _lean_bits(cfg)
+        detail["agreement"] = reward_agreement(
+            rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
+            tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, workers=args.workers)
+
+    ms = rg.s23_measurements(detail, _gate_thresholds("S23"))
+    for m in ms:
+        print(f"  {m['verdict'].upper():4s} {m['key']:32s} {m['measured']!s:>10s} "
+              f"{m['tol']} {m['target']}")
+    if "rl.reward_oracle_agreement" not in {m["key"] for m in ms}:
+        print("NOT MEASURED: ['rl.reward_oracle_agreement'] — needs a REPL host; "
+              "run `make s23-lean`", file=sys.stderr)
+
+    detail["wall_s"] = round(time.time() - t0, 1)
+    return _write(cfg, args, ms, detail, stage="S23")
 
 
 def cmd_oracle(args: argparse.Namespace) -> int:
@@ -1342,6 +1385,24 @@ def build_parser() -> argparse.ArgumentParser:
                           "~320, so the default can only understate the campaign's rate")
     s15.add_argument("--out", default="")
     s15.set_defaults(func=cmd_s15_gate)
+
+    s23 = sub.add_parser("s23-gate",
+                         help="[S23]: the parity battery + policy shape; --with-lean adds the "
+                              "reward-agreement row")
+    s23.add_argument("--gold", default="", help=f"path to {GOLD_FIXTURE}")
+    s23.add_argument("--n", type=int, default=200, help="agreement targets (--with-lean only)")
+    s23.add_argument("--battery", default="",
+                     help="override the committed parity-battery fixture (tests only)")
+    s23.add_argument("--with-lean", action="store_true",
+                     help="spawn a REPL pool and take rl.reward_oracle_agreement — the M9 "
+                          "adapter over gold + ids-corrupted candidates in each target's true "
+                          "prefix environment")
+    s23.add_argument("--workers", type=int, default=8,
+                     help="ReplPool sessions. 8, not 16 — a verification worker retains its "
+                          "elaborated environments; 16 OOMed node1 on 2026-08-03 and 8 measured "
+                          "2x faster")
+    s23.add_argument("--out", default="")
+    s23.set_defaults(func=cmd_s23_gate)
 
     orc = sub.add_parser("oracle", help="[S15]'s do_not_proceed_if: the gold-proof oracle. Needs Lean")
     orc.add_argument("--n", type=int, default=200)

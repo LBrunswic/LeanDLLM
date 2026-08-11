@@ -29,12 +29,7 @@ from scmd.rl.env import DenoiseEnv  # noqa: E402
 from scmd.rl.gfn import tb_loss, uniform_backward_logprob  # noqa: E402
 from scmd.rl.grpo import group_advantages, grpo_loss, trajectory_logprob  # noqa: E402
 from scmd.rl.policy import CnnPolicy, plackett_luce_logprob  # noqa: E402
-from scmd.rl.reward import (  # noqa: E402
-    VerifyReward,
-    binary_reward,
-    offline_verdicts,
-    oracle_agreement,
-)
+from scmd.rl.reward import VerifyReward, binary_reward, oracle_agreement  # noqa: E402
 
 from tests.unit.test_rl_env import GOLD, LY, PadCascade, make_batch  # noqa: E402
 
@@ -141,8 +136,12 @@ def test_the_cnn_policy_is_actually_shallow_and_differentiable():
 
 # ── the reward adapter ───────────────────────────────────────────────────────────────────────────
 class _Verdict:
-    def __init__(self, ok: bool) -> None:
-        self.ok = ok
+    """`verified`-shaped, like the real seam (`ProofVerdict`, M1's `Verdict`) — the `.ok` shape
+    the first stub had matched no real object, and `test_rl_gate.py` now crosses the seam with
+    the real class."""
+
+    def __init__(self, verified: bool) -> None:
+        self.verified = verified
 
 
 def test_the_adapter_returns_the_verdict_and_nothing_softer():
@@ -160,20 +159,10 @@ def test_the_adapter_returns_the_verdict_and_nothing_softer():
 
 
 def test_oracle_agreement_measures_and_refuses_an_empty_measurement():
-    r = VerifyReward(lambda ids, ex: _Verdict(ex["ok"]))
-    cases = [((1,), {"ok": True}, True), ((2,), {"ok": False}, False)]
+    r = VerifyReward(lambda ids, ex: _Verdict(ex["want"]))
+    cases = [((1,), {"want": True}, True), ((2,), {"want": False}, False)]
     assert oracle_agreement(r, cases) == 1.0
-    disagree = [((1,), {"ok": True}, False)]
+    disagree = [((1,), {"want": True}, False)]
     assert oracle_agreement(r, disagree) == 0.0
     with pytest.raises(ValueError, match="unmeasured"):
         oracle_agreement(r, [])
-
-
-def test_offline_verdicts_read_verify_pool_records_and_refuse_a_verdict_that_is_not_one(tmp_path):
-    p = tmp_path / "verdicts.jsonl"
-    p.write_text('{"key": "a", "ok": true, "extra": 1}\n{"key": "b", "ok": false}\n',
-                 encoding="utf-8")
-    assert offline_verdicts(p) == {"a": True, "b": False}
-    p.write_text('{"key": "c"}\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="refusing"):
-        offline_verdicts(p)

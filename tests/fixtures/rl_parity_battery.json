@@ -1,0 +1,12 @@
+{
+  "_doc": "The [S23] env-parity battery: every configuration rl.env_parity_frac is measured over. Each case runs env_parity (scmd/rl/env.py) — one trajectory through the policy hook under the fixed ConfidencePolicy against one with no hook, compared id-for-id on y, resolved_at and steps_taken, token draws seeded identically on both sides. The battery is a COMMITTED fixture so the gated row's domain cannot silently shrink: tests/unit/test_rl_gate.py asserts it covers both schedule domains and both substrates (the R10 pad-cascade adversary stub, and a real tiny seed-0 Scmd at temperature, where an unshared draw generator would make parity pass on luck). Geometry is the sampler test suite's own tiny shape.",
+  "geometry": {"v": 48, "k": 4, "lt": 8, "lp": 6, "ly": 16, "plen": 10},
+  "cases": [
+    {"name": "cascade-block-t0", "kind": "cascade", "schedule_domain": "block", "steps": 16, "temperature": 0.0, "b": 1, "seed": 0, "batch_seed": 0},
+    {"name": "cascade-eligible-t0", "kind": "cascade", "schedule_domain": "eligible", "steps": 16, "temperature": 0.0, "b": 1, "seed": 0, "batch_seed": 0},
+    {"name": "scmd-block-t07", "kind": "scmd", "schedule_domain": "block", "steps": 8, "temperature": 0.7, "b": 2, "seed": 11, "batch_seed": 3},
+    {"name": "scmd-eligible-t07", "kind": "scmd", "schedule_domain": "eligible", "steps": 8, "temperature": 0.7, "b": 2, "seed": 11, "batch_seed": 3},
+    {"name": "scmd-block-t10", "kind": "scmd", "schedule_domain": "block", "steps": 5, "temperature": 1.0, "b": 2, "seed": 7, "batch_seed": 5},
+    {"name": "scmd-eligible-t10", "kind": "scmd", "schedule_domain": "eligible", "steps": 5, "temperature": 1.0, "b": 2, "seed": 7, "batch_seed": 5}
+  ]
+}

@@ -15,8 +15,10 @@ WHAT THIS MODULE MUST NOT OWN (plan/P12-rl/objective.md)
   * Sampler knobs — `SamplerConfig` and its semantics stay in `scmd.model.sample`; named
     experiment combinations stay in `scmd.eval.variants`. This module adds a POLICY, never a knob.
   * Lean — nothing here spawns `lake`/`lean`/`repl`. Rewards arrive through an injected
-    `VerifyFn`-shaped callable (`scmd.eval.harness`'s seam) or from `tools/measure/verify_pool.py`
-    output read as data. `test_rl_boundaries.py` asserts the import direction.
+    callable one render away from `scmd.eval.harness`'s `VerifyFn` (the REPL-owning caller
+    composes it — `scmd/eval/agreement.py`), or from `tools/measure/verify_pool.py` output read
+    as data. `test_rl_env.py::test_scmd_rl_never_imports_scmd_lean` asserts the import direction
+    over every file here, function bodies included.
   * Anything a gate reads, until `[S23]`/`[S24]` emit their own reports.
 
 THE TWO ACTIONS, AND WHERE EACH LIVES
