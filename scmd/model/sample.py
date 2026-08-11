@@ -65,7 +65,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Protocol, runtime_checkable
 
 import torch
 from torch import Tensor
@@ -89,6 +89,56 @@ SCHEDULE_DOMAINS: Final[frozenset[str]] = frozenset({"block", "eligible"})
 
 class SampleError(ValueError):
     """A sampling request that cannot be honoured — the wrong arm, or a shape that does not fit."""
+
+
+@dataclass(frozen=True)
+class PolicyObs:
+    """What a denoising policy may read at one step — P12's observable, materialised.
+
+    The 2026-08-11 decision's environment spec, verbatim: *observable = logits/probabilities;
+    action = token to demask/remask*. This is that observable, taken at the exact point in the loop
+    where the shipped sampler is about to rank — every tensor is the loop's own, not a copy of the
+    trajectory, so a policy reads precisely what the confidence ordering reads plus the full
+    constrained logits. Frozen, and every field documents which loop variable it is.
+    """
+
+    #: 1-indexed step and the schedule's budget.
+    step: int
+    steps: int
+    #: `(B, Ly)` — the current block; `mask_id` where undecided.
+    y: Tensor
+    #: `(B, Ly)` bool — positions still masked at this step.
+    masked: Tensor
+    #: `(B, Ly)` bool — the loop's `eligible`: what `_topk_mask` may pick from, R10 applied.
+    eligible: Tensor
+    #: `(B, Ly)` float — the SHIPPED ranking (confidence with R10 exclusion and the unrankable
+    #: fallback already applied). `-inf` outside its support. A policy that returns this tensor
+    #: unchanged IS the shipped sampler — the DDPD fixed-planner identity `[S23]` gates on.
+    rank: Tensor
+    #: `(B, Ly)` float — untempered probability of the token about to be committed.
+    conf: Tensor
+    #: `(B, Ly)` long — the argmax ids (R10 is a statement about these).
+    greedy: Tensor
+    #: `(B, Ly, V+K)` float — the carry-over-constrained logits, post `pad_logit_bias`.
+    logits: Tensor
+    #: `(B,)` long — how many positions `_quota` grants this step (final-step override applied).
+    quota: Tensor
+    #: `(B,)` long — masked positions left, per example.
+    remaining: Tensor
+
+
+@runtime_checkable
+class DenoisePolicy(Protocol):
+    """A trainable ordering over the demask action — the M9 seam, typed where it plugs in.
+
+    `rank(obs)` returns `(B, Ly)` float scores. The sampler keeps every invariant itself: scores
+    apply only where the shipped ranking is finite (its own support), so R10's exclusion, the
+    unrankable fallback, the absorbing property and the quota/termination arithmetic hold whatever
+    the policy returns. The Protocol lives here (M3) because the sampler must be able to TYPE the
+    seam without importing `scmd.rl` — M9 imports M3, never the reverse.
+    """
+
+    def rank(self, obs: PolicyObs) -> Tensor: ...
 
 
 @dataclass(frozen=True)
@@ -336,8 +386,21 @@ class ConfidenceSampler:
     re-encoding it per denoising step is the single most expensive mistake available here.
     """
 
-    def __init__(self, cfg: SamplerConfig | None = None) -> None:
+    def __init__(self, cfg: SamplerConfig | None = None, *,
+                 policy: DenoisePolicy | None = None) -> None:
         self.cfg = cfg or SamplerConfig()
+        #: P12's seam. `None` — the default, and the only value any gate-adjacent caller passes —
+        #: is BITWISE today's sampler: the hook is one `if` that never fires. A policy re-orders
+        #: the take WITHIN the shipped ranking's support (see `DenoisePolicy`); it is refused
+        #: beside `conf_threshold`, whose `[0, 1]` bar is a statement about probabilities and
+        #: would silently mean nothing against arbitrary scores.
+        self.policy = policy
+        if policy is not None and self.cfg.conf_threshold is not None:
+            raise SampleError(
+                "a DenoisePolicy and conf_threshold cannot be combined: the threshold compares "
+                "the ranking key against a probability bar, and a policy's scores are not "
+                "probabilities — the combination is either a silent no-op or a silent take-all, "
+                "depending only on the policy's output scale.")
 
     # ── the schedule ─────────────────────────────────────────────────────────────────────────────
     def _quota(self, remaining: Tensor, n0: Tensor, step: int, *,
@@ -516,6 +579,18 @@ class ConfidenceSampler:
                 bound = quota < n_elig          # did the ordering have to choose? F2, per row.
                 if step == cfg.steps:
                     quota = remaining                   # the budget is spent; nothing may be left
+                if self.policy is not None:
+                    # P12's seam. The policy re-orders WITHIN the shipped ranking's support:
+                    # `-inf` stays `-inf`, so R10's exclusion, the unrankable fallback and
+                    # `_topk_mask`'s own `& isfinite` guard bind the policy exactly as they bind
+                    # the confidence key. `torch.where` rather than handing the policy the take:
+                    # a policy that could widen the support would be a policy that can re-open
+                    # GAP-M3-004 from outside this file.
+                    scores = self.policy.rank(PolicyObs(
+                        step=step, steps=cfg.steps, y=y, masked=masked, eligible=eligible,
+                        rank=rank, conf=conf, greedy=greedy, logits=logits,
+                        quota=quota, remaining=remaining))
+                    rank = torch.where(torch.isfinite(rank), scores.float(), rank)
                 take = _topk_mask(rank, quota)
                 if cfg.conf_threshold is not None and step < cfg.steps:
                     take = _threshold_take(take, rank, cfg.conf_threshold)
