@@ -728,3 +728,62 @@ def test_the_date_parser_accepts_every_iso_offset_and_normalises_to_utc():
     a = _utc("2026-06-15T01:00:00+10:00")
     b = _utc("2026-06-14T23:00:00-04:00")
     assert a < b, "the string cut must order by INSTANT, not by local wall clock"
+
+
+# ══ S21d: acquisition, and per-source extraction ═════════════════════════════════════════════════
+def _source_at(tmp: Path, name: str, subdir: str) -> CorpusSource:
+    return CorpusSource(name=name, library_root=tmp, package_root=tmp, subdir=subdir,
+                        rev="0" * 40, toolchain="leanprover/lean4:v4.31.0")
+
+
+def test_a_lakefile_root_module_is_the_whole_library_and_a_missing_one_falls_back_to_leaves(tmp_path):
+    """`_lib_modules` decides what `env-names --source` imports, and the fallback must be nameable.
+
+    Lake's convention is `Foo.lean` beside `Foo/`, importing everything. Where it is absent an
+    intermediate directory is NOT importable without its own `Foo/Bar.lean`, so the leaves are the
+    only set that is both complete and nameable — importing `Foo.Bar` there would fail the dump.
+    """
+    from scmd.lean.cli import _lib_modules
+
+    (tmp_path / "Foo").mkdir()
+    (tmp_path / "Foo" / "Bar").mkdir()
+    (tmp_path / "Foo" / "A.lean").write_text("", encoding="utf-8")
+    (tmp_path / "Foo" / "Bar" / "B.lean").write_text("", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo.A", "Foo.Bar.B"]
+
+    (tmp_path / "Foo.lean").write_text("import Foo.A\n", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo"]
+
+    assert _lib_modules(_source_at(tmp_path, "gone", "Gone")) == []
+
+
+def test_selecting_a_source_narrows_the_workspace_and_an_unknown_name_is_refused(tmp_path):
+    """`--source` is how `[S21]`'s one-workspace-at-a-time clause is obeyed: the pass gets THAT
+    source's workspace, its pin, and its files — never two olean sets in one process."""
+    import argparse
+
+    from scmd.common.paths import GpuConfig, HostConfig
+    from scmd.lean.cli import _select_source
+    from scmd.lean.repl import LeanPaths
+
+    a = _source_at(tmp_path / "a", "alpha", "Alpha")
+    b = CorpusSource(name="beta", library_root=tmp_path / "b", package_root=tmp_path / "b",
+                     subdir="Beta", rev="1" * 40, toolchain="leanprover/lean4:v4.31.0")
+    cfg = HostConfig(name="h", role="dev", source=tmp_path / "h.toml", data_root=tmp_path,
+                     lean=LeanConfig(enabled=True, toolchain_bin=None, library_root=tmp_path / "a",
+                                     mathlib_root=tmp_path / "a", mathlib_rev="0" * 40,
+                                     toolchain="leanprover/lean4:v4.31.0",
+                                     repl_dir=tmp_path / "repl", repl_commit="0cc6026",
+                                     sources=(a, b)),
+                     gpu=GpuConfig())
+    host_paths = LeanPaths.from_host(cfg)
+
+    paths, sources = _select_source(argparse.Namespace(source=""), cfg, host_paths)
+    assert paths is host_paths and [s.name for s in sources] == ["alpha", "beta"]
+
+    paths, sources = _select_source(argparse.Namespace(source="beta"), cfg, host_paths)
+    assert [s.name for s in sources] == ["beta"]
+    assert paths.library == tmp_path / "b" and paths.expect_rev == "1" * 40
+
+    with pytest.raises(SystemExit, match="not configured"):
+        _select_source(argparse.Namespace(source="gamma"), cfg, host_paths)

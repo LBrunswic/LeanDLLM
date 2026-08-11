@@ -35,6 +35,30 @@ def _paths(args: argparse.Namespace) -> tuple[LeanPaths, object]:
     return LeanPaths.from_host(cfg), cfg
 
 
+def _select_source(args: argparse.Namespace, cfg: Any, paths: LeanPaths) -> tuple[LeanPaths, tuple]:
+    """`(paths, sources)` for `--source NAME`, or the host-wide pair when it is absent.
+
+    ONE WORKSPACE AT A TIME IS NOT A PREFERENCE, IT IS `[S21]`'s STOP CLAUSE. Two mathlib revisions
+    are ~5.8 GB of oleans EACH and share no page, so a pass that spanned two workspaces would hold
+    both — the S15 OOM one module along. `LeanPaths.from_source` gives the named source's own
+    workspace, its own `lake env printenv LEAN_PATH`, and its own pin for `verify_pins` to assert;
+    the files are filtered to that source, and the merge happens on the extracted data.
+
+    Selecting nothing keeps the historic behaviour exactly: `from_host` and every configured
+    source, which for a one-source host is what every corpus pass has always done.
+    """
+    name = getattr(args, "source", "") or ""
+    if not name:
+        return paths, tuple(cfg.lean.sources)
+    match = [s for s in cfg.lean.sources if s.name == name]
+    if not match:
+        raise SystemExit(
+            f"--source {name!r} is not configured on host {cfg.name!r}. Configured: "
+            f"{[s.name for s in cfg.lean.sources]}. A source is extracted from the [[lean.sources]] "
+            "entry that pins it; there is no path from a name alone to a workspace.")
+    return LeanPaths.from_source(cfg, match[0]), (match[0],)
+
+
 def cmd_selfcheck(args: argparse.Namespace) -> int:
     """The vendored driver's `_self_check`, as a command. Also runs as pytest in the `lean` tier."""
     paths, cfg = _paths(args)
@@ -427,6 +451,7 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     from scmd.lean.corpus import corpus_files_by_source, extract_corpus, measurements, summarise
 
     paths, cfg = _paths(args)
+    paths, sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
     out_dir = _corpus_dir(args, cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -435,7 +460,6 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     # Enumerated PER SOURCE. With the single synthesized mathlib source this yields exactly what
     # `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths — which is what lets
     # the change land without re-extracting anything.
-    sources = cfg.lean.sources
     pairs = corpus_files_by_source(sources)
     files = [p for _, p in pairs]
     for s in sources:
@@ -524,20 +548,64 @@ def _env_names_path(args: argparse.Namespace, cfg: Any, source: str | None = Non
     return Path(cfg.data_root) / "lean" / f"{stem}.tsv"
 
 
+def _lib_modules(source: Any) -> list[str]:
+    """The modules to import so a source's own declarations are IN the dumped environment.
+
+    Lake's convention is a root file `Foo.lean` beside the `Foo/` tree that imports everything, and
+    most packages follow it — so that one import is the whole library. Where it is absent the
+    top-level modules under `Foo/` are imported instead, which is the widest thing that can be
+    named without reading the lakefile's globs. Ordered, so the command is reproducible.
+    """
+    root = Path(source.package_root)
+    sub = source.subdir
+    if (root / f"{sub}.lean").is_file():
+        return [sub]
+    tree = root / sub
+    if not tree.is_dir():
+        return []
+    # No root file: import every module in the tree. `Foo/Bar/Baz.lean` is `Foo.Bar.Baz`, and an
+    # intermediate directory is NOT importable without its own `Foo/Bar.lean`, so the leaves are
+    # the only set that is both complete and nameable.
+    return sorted(".".join(p.relative_to(root).with_suffix("").parts) for p in tree.rglob("*.lean"))
+
+
 def cmd_env_names(args: argparse.Namespace) -> int:
     """Dump every constant `import Mathlib` reaches, with its defining module. S3's name table.
 
     One `import Mathlib` and one `#eval`, not a corpus pass: measured 536,783 rows in 6.7 s. This is
     what turns "resolved against the environment" (§7 step 3) into something a pure function can do.
     """
+    from scmd.common.paths import read_lake_manifest
     from scmd.lean.ambient import NameUniverse, dump_env_names
 
     paths, cfg = _paths(args)
-    out = _env_names_path(args, cfg)
+    paths, sources = _select_source(args, cfg, paths)
+    src = sources[0] if getattr(args, "source", "") else None
+    out = _env_names_path(args, cfg, src.name if src else None)
+
+    extra = ""
+    if src is not None:
+        # THE TABLE IS THE SOURCE'S OWN `A`, so it is dumped from the source's own environment. A
+        # constant's classification is a function of the module that DEFINES it, and a source's
+        # modules exist in no other workspace — extracting its files against mathlib's table would
+        # make every one of its own declarations invisible to resolution, which is unfalsifiable
+        # later because sufficiency is checked against the ambient it was given (`[S21]`'s clause).
+        mods = _lib_modules(src)
+        if not mods:
+            print(f"--source {src.name}: no importable module found under {src.module_root}",
+                  file=sys.stderr)
+            return 2
+        extra = "\n".join(f"import {m}" for m in mods)
+        print(f"source {src.name}: importing {len(mods)} module(s) beside Mathlib "
+              f"(first: {mods[0]})", file=sys.stderr)
+
     with ReplSession(paths) as s:
-        r = s.import_mathlib()
+        # `import Mathlib` stays the base in every workspace here: every acquired source builds
+        # against mathlib at our pin, and a table missing it would classify a mathlib lemma cited
+        # by this source as an unknown rather than as a premise.
+        r = s.import_mathlib(extra=extra)
         if not r.ok or r.env is None:
-            print(f"import Mathlib failed: {r.error or r.errors[:1]}", file=sys.stderr)
+            print(f"import failed: {r.error or r.errors[:1]}", file=sys.stderr)
             return 2
         t0 = time.perf_counter()
         path, n = dump_env_names(s, r.env, out)
@@ -825,10 +893,16 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
                                   summarise_deps)
 
     paths, cfg = _paths(args)
+    paths, sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
-    names = _env_names_path(args, cfg)
+    # The name table is the SELECTED source's, for the reason `_env_names_path` gives: `A` is
+    # per-source and cannot be merged. A source resolved against another's table would have its own
+    # declarations invisible to resolution while `sufficiency_frac` still read 1.0.
+    names = _env_names_path(args, cfg, sources[0].name if getattr(args, "source", "") else None)
     if not names.is_file():
-        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        print(f"no name table at {names}. Run `env-names"
+              f"{' --source ' + args.source if getattr(args, 'source', '') else ''}` first.",
+              file=sys.stderr)
         return 2
     out_dir = Path(args.out) if args.out else Path(cfg.corpus_root) / DEPS_DIR
     # A WIDENED POPULATION MAY NOT LAND ON THE DEFAULT ARTIFACT, and this is a refusal rather than a
@@ -843,11 +917,11 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "deps.jsonl"
 
-    # The premise boundary is the UNION over sources. A library whose prefix is not declared here
-    # has its declarations silently become part of the ambient theory `A` — free, never occupying a
-    # BASE slot, no error and no log line — which is corpus_v3's whole hazard and the reason this is
-    # threaded rather than defaulted.
-    sources = cfg.lean.sources
+    # The premise boundary is the UNION over sources — `cfg.lean.premise_prefixes`, NOT the
+    # selected source's alone, and that asymmetry is the point. `--source` narrows which FILES are
+    # resolved (one workspace at a time, `[S21]`'s clause); it must not narrow the BOUNDARY, or a
+    # source's citation of another admitted library would resolve as ambient and never occupy a
+    # slot — the silent failure this phase exists to remove.
     universe = NameUniverse.load(names, premise_prefixes=cfg.lean.premise_prefixes)
     files = [p for _, p in corpus_files_by_source(sources)]
     if args.sample:
@@ -999,6 +1073,8 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--heavy-bytes", type=int, default=40_000,
                     help="the heavy threshold; above the corpus p90 of 27.9 KB, so ~3%% of files")
     ec.add_argument("--progress-every", type=int, default=50)
+    ec.add_argument("--source", default="",
+                    help="extract only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")
     ec.set_defaults(func=cmd_extract_corpus)
 
     cs = sub.add_parser("corpus-summary", help="re-derive the S2 figures from records.jsonl")
@@ -1036,6 +1112,11 @@ def main(argv: list[str] | None = None) -> int:
 
     en = sub.add_parser("env-names", help="dump the import-Mathlib name table (S3's resolution universe)")
     en.add_argument("--names", default="", help="output TSV ($data_root/lean/env_names_v1.tsv)")
+    en.add_argument("--source", default="",
+                    help="dump this source's OWN table (env_names_v1.<name>.tsv), from its own "
+                         "workspace with its own modules imported. `A` is per-source and cannot "
+                         "be merged — [S21]'s stop clause calls this the row that cannot be "
+                         "caught later")
     en.set_defaults(func=cmd_env_names)
 
     cp = sub.add_parser("corpus-path", help="resolve a corpus artifact dir (the Makefile uses this)")
@@ -1065,6 +1146,8 @@ def main(argv: list[str] | None = None) -> int:
                          "corpus build already iterates, which is GAP-RUNS-009's repair. Widening "
                          "MUST write to a fresh --out: deps_v3's bytes are what S3's committed "
                          "report re-derives from")
+    rd.add_argument("--source", default="",
+                    help="resolve only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")
     rd.set_defaults(func=cmd_resolve_deps)
 
     ds = sub.add_parser("deps-summary", help="re-derive S3's figures from deps.jsonl")
