@@ -728,3 +728,153 @@ def test_the_date_parser_accepts_every_iso_offset_and_normalises_to_utc():
     a = _utc("2026-06-15T01:00:00+10:00")
     b = _utc("2026-06-14T23:00:00-04:00")
     assert a < b, "the string cut must order by INSTANT, not by local wall clock"
+
+
+# ═══════════════════════ S21d discovery — beyond Reservoir (the web sweep) ═══════════════════════
+#
+# The committed artifacts are `config/sources/web-<date>-{candidates,audit,admitted}.json`, found
+# by glob so the date is data rather than a constant these tests would silently pin.
+
+import github_discovery as gd  # noqa: E402
+
+_SOURCES_DIR = Path(__file__).resolve().parents[2] / "config" / "sources"
+
+
+def _one(pattern: str) -> Path:
+    hits = sorted(_SOURCES_DIR.glob(pattern))
+    assert hits, f"no committed {pattern} — the S21d web-discovery artifact set is incomplete"
+    return hits[-1]
+
+
+@pytest.mark.parametrize(
+    ("toolchain", "cls"),
+    [
+        ("leanprover/lean4:v4.31.0", "pin_v431"),
+        ("leanprover/lean4:v4.31.0-rc2", "pin_v431"),
+        ("leanprover/lean4:v4.3.0", "other_pin"),  # v4.3 must NOT prefix-match v4.31
+        ("leanprover/lean4:v4.33.0", "other_pin"),
+        ("leanprover/lean4:nightly-2026-07-01", "other_pin"),
+        ("leanprover-community/lean:3.51.1", "lean3_or_none"),
+        ("", "lean3_or_none"),
+        (None, "lean3_or_none"),
+    ],
+)
+def test_pin_classification_is_prefix_exact(toolchain, cls):
+    assert gd.classify_toolchain(toolchain) == cls
+
+
+def test_v4_3_cannot_prefix_match_v4_31_by_construction():
+    """`v4.31` as a bare prefix would match `v4.310` if such a tag ever existed; the classifier
+    matches `leanprover/lean4:v4.31` which `v4.3.0` does not start with. This is the test that
+    documents WHY the classifier compares against the full `org/repo:tag` prefix rather than a
+    version substring."""
+    assert gd.classify_toolchain("leanprover/lean4:v4.3.0") == "other_pin"
+
+
+def test_the_committed_web_candidates_exclude_everything_reservoir_already_owns():
+    """Dedup is the artifact's defining property: a web candidate that is already a Reservoir
+    package would re-enter the S19 pipeline through a second door with a second revision."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    cohort = json.loads((_SOURCES_DIR / "v4.31-cohort.json").read_text())
+    controls = json.loads((_SOURCES_DIR / "negative-controls.json").read_text())
+    known = {c["full_name"].lower() for c in cohort["candidates"]}
+    known |= {s["full_name"].lower() for s in controls["sources"]}
+    web = {c["full_name"].lower() for c in cands["candidates"]}
+    assert not (web & known), sorted(web & known)[:10]
+
+
+def test_the_web_candidates_name_their_own_caps():
+    """No silent caps: every search shard records total vs retrieved, and the code-search channel
+    (hard-capped at 1,000 by the API) must carry an explicit `truncated` flag."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    for q, meta in cands["queries"].items():
+        assert meta["retrieved"] <= 1000, q
+        assert "total_count" in meta, q
+        if meta["total_count"] > 1000:
+            assert meta.get("truncated") is True, q
+    cs = cands["code_search"]
+    if not cs.get("skipped"):
+        assert isinstance(cs.get("truncated"), bool)
+    assert cands["counters"]["candidates"] == len(cands["candidates"])
+
+
+def test_a_paper_pointer_is_recorded_but_never_fed_to_git():
+    """The `paper_pointer` class exists so an academic lead whose repo URL lives only inside a PDF
+    is kept with its evidence instead of becoming a git-fetch failure row. The audit must draw
+    only from classes that name something cloneable."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    by_name = {c["full_name"]: c for c in cands["candidates"]}
+    for c in cands["candidates"]:
+        if c.get("pin_class") == "paper_pointer":
+            assert c["host"] != "github", c["full_name"]
+    audit = json.loads(_one("web-*-audit.json").read_text())
+    for s in audit["sources"]:
+        cls = by_name.get(s["full_name"], {}).get("pin_class")
+        assert cls in {"pin_v431", "other_pin", "unclassified_host"}, (s["full_name"], cls)
+
+
+def test_the_sweep_found_its_own_recall_anchors():
+    """The run-time recall control, pinned: two famous formalization artifacts that
+    `language:Lean` structurally cannot see (GitHub labels one HTML, one is Lean inside a
+    Rust-project monorepo) and that are NOT Reservoir members. A sweep that misses these is a
+    sweep whose non-primary-language channel silently broke."""
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    web = {c["full_name"].lower() for c in cands["candidates"]}
+    for anchor in ("cedar-policy/cedar-spec", "hrmacbeth/math2001"):
+        assert anchor in web, f"recall anchor {anchor} missing from the committed candidates"
+
+
+def test_audit_tree_reads_the_checkout_toolchain_and_manifest(tmp_path: Path):
+    (tmp_path / "lean-toolchain").write_text("leanprover/lean4:v4.31.0\n")
+    (tmp_path / "lake-manifest.json").write_text(json.dumps(
+        {"packages": [{"name": "batteries", "rev": "b" * 40},
+                      {"name": "mathlib", "rev": "a" * 40}]}))
+    (tmp_path / "A.lean").write_text("theorem t : True := trivial\n")
+    (tmp_path / "Mathlib").mkdir()
+    (tmp_path / "Mathlib" / "Copy.lean").write_text("theorem c : True := trivial\n")
+    a = sa.audit_tree(tmp_path, "x/y", "0" * 40, 262_144)
+    assert a.toolchain == "leanprover/lean4:v4.31.0"
+    assert a.manifest_mathlib_rev == "a" * 40
+    # The mathlib-shadow instrument: a counted file under a top-level Mathlib/ is vendored
+    # library content, not new work — the S21d web-discovery pricing checkpoint's top rows were mathlib4
+    # copies reading ~188k "usable" declarations each.
+    assert a.vendored_lib_files == 1 and a.counted_files == 2
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    b = sa.audit_tree(bare, "x/z", "0" * 40, 262_144)
+    assert b.toolchain is None and b.manifest_mathlib_rev is None
+    assert b.vendored_lib_files == 0
+
+
+def test_the_committed_web_admitted_re_derives_from_its_audit():
+    """Same discipline as `test_the_committed_admitted_list_re_derives_from_the_committed_audit`:
+    a hand edit to the admitted file is a red test, and the pairing key proves the audit and the
+    candidates file belong to one sweep."""
+    gate = _s19_thresholds()
+    cands = json.loads(_one("web-*-candidates.json").read_text())
+    audit = json.loads(_one("web-*-audit.json").read_text())
+    admitted = json.loads(_one("web-*-admitted.json").read_text())
+    assert cands["retrieved_at"] == audit["web_retrieved_at"] == admitted["web_retrieved_at"]
+    want = {s["full_name"] for s in audit["sources"] if sad.admit(s, gate)[0]}
+    got = {r["full_name"] for r in admitted["admitted"]}
+    assert got == want
+    order = [r["usable_proof_decls"] for r in admitted["admitted"]]
+    assert order == sorted(order, reverse=True)
+    assert admitted["counters"]["admitted"] == len(admitted["admitted"])
+
+
+def test_a_mismatched_candidates_audit_pair_is_refused(tmp_path: Path):
+    """The web analogue of the cohort/audit head check: an audit drawn from one sweep may not be
+    admitted against another sweep's candidates."""
+    import argparse
+
+    c = tmp_path / "c.json"
+    a = tmp_path / "a.json"
+    c.write_text(json.dumps({"retrieved_at": "2026-08-11T00:00:00Z", "candidates": []}))
+    a.write_text(json.dumps({"web_retrieved_at": "2026-08-10T00:00:00Z", "audited": 0,
+                             "sources": []}))
+    args = argparse.Namespace(
+        gates=Path(__file__).resolve().parents[2] / "config" / "gates.toml",
+        web_candidates=c, audit=a, out=tmp_path / "o.json")
+    assert sad.web_main(args) == 2
+    assert not (tmp_path / "o.json").exists()

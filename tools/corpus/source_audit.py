@@ -50,6 +50,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
@@ -166,6 +167,19 @@ class SourceAudit:
     axiom_count: int = 0
     largest_file: str | None = None
     largest_bytes: int = 0
+    #: The checkout's own `lean-toolchain` and its manifest's mathlib rev, populated since the S21d web discovery
+    #: (2026-08-11). The cohort path never needed them — Reservoir names the toolchain — but a
+    #: web-discovered repo's pin is otherwise known only from a raw-file fetch made BEFORE the
+    #: checkout existed, and the checkout is the authority. `None` = file absent, not "unknown".
+    toolchain: str | None = None
+    manifest_mathlib_rev: str | None = None
+    #: Counted files living under a top-level `Mathlib/`, `Batteries/` or `Std/` directory. The
+    #: S21d web-discovery pricing checkpoint's top rows were mathlib4 COPIES — fresh re-uploads GitHub's fork
+    #: filter cannot see, plus projects vendoring mathlib source inside their own tree — each
+    #: reading ~188k "usable" declarations that are not new content. This field is the cheap
+    #: measurement that lets the admit pass CLASSIFY them instead of headline-ing them; the
+    #: admission rule itself does not move.
+    vendored_lib_files: int = 0
 
 
 def linguist_generated_globs(root: Path) -> list[re.Pattern]:
@@ -200,6 +214,16 @@ def linguist_generated_globs(root: Path) -> list[re.Pattern]:
 
 def audit_tree(root: Path, full_name: str, revision: str, file_bytes_max: int) -> SourceAudit:
     a = SourceAudit(full_name=full_name, revision=revision, ok=True)
+    try:
+        a.toolchain = (root / "lean-toolchain").read_text(errors="replace").strip() or None
+    except OSError:
+        pass
+    try:
+        pkgs = json.loads((root / "lake-manifest.json").read_text(errors="replace")).get("packages")
+        a.manifest_mathlib_rev = next((p.get("rev") for p in pkgs or []
+                                       if isinstance(p, dict) and p.get("name") == "mathlib"), None)
+    except (OSError, json.JSONDecodeError, AttributeError):
+        pass
     gen_pats = linguist_generated_globs(root)
     totals: dict[str, int] = {}
 
@@ -237,6 +261,8 @@ def audit_tree(root: Path, full_name: str, revision: str, file_bytes_max: int) -
         if is_staging:
             a.staging_files += 1
             a.staging_bytes += size
+        if rel_parts[0] in ("Mathlib", "Batteries", "Std"):
+            a.vendored_lib_files += 1
 
         try:
             src = strip_comments(p.read_text(errors="replace"))
@@ -295,10 +321,24 @@ def fetch(work: Path, url: str, revision: str, timeout_s: int) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cohort", type=Path, help="JSON from reservoir_cohort.py")
+    ap.add_argument("--candidates", type=Path,
+                    help="JSON from github_discovery.py — the S21d web-discovery sweep. Rows are audited at "
+                         "their resolved HEAD (a web candidate has no Reservoir-named revision, "
+                         "the same situation as the negative controls), and the file's "
+                         "`retrieved_at` is copied into the output so the admit pass can refuse a "
+                         "candidates/audit pair that never belonged together")
+    ap.add_argument("--pin-classes", nargs="*", default=["pin_v431", "other_pin"],
+                    help="with --candidates: audit only these `pin_class` buckets. The default "
+                         "excludes `lean3_or_none` (nothing to acquire) but keeps both Lean-4 "
+                         "buckets — `other_pin` is what SIZES the cohort-B decision")
     ap.add_argument("--repos", nargs="*", default=[],
                     help="audit these `owner/name[@rev]` outside any cohort (rev defaults to HEAD). "
                          "This is how [S19]'s negative controls are drawn: they are named by the "
                          "stop clause and none of them is IN the cohort")
+    ap.add_argument("--resume", action="store_true",
+                    help="reuse `ok` rows already present in --out and audit only the rest. A "
+                         "failed row is always re-audited: a transient fetch failure frozen into "
+                         "the artifact would be a skip reading as a measurement")
     ap.add_argument("--work", type=Path, required=True, help="scratch dir for shallow checkouts")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--file-bytes-max", type=int, default=DEFAULT_FILE_BYTES_MAX)
@@ -306,63 +346,118 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="audit only the first N (0 = all)")
     ap.add_argument("--only", nargs="*", help="audit only these full_names")
     ap.add_argument("--keep", action="store_true", help="do not delete each checkout after auditing")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="concurrent fetch+audit threads. 1 preserves the historical serial "
+                         "behaviour; the S21d web-discovery sweep runs 12 because ~4,000 shallow fetches "
+                         "serially is a wall-clock cost with no accuracy return")
     args = ap.parse_args()
-    if not args.cohort and not args.repos:
-        ap.error("one of --cohort or --repos is required")
+    if not args.cohort and not args.repos and not args.candidates:
+        ap.error("one of --cohort, --candidates or --repos is required")
 
     cohort: dict = {}
+    web: dict = {}
     cands: list[dict] = []
     if args.cohort:
         cohort = json.loads(args.cohort.read_text())
         cands = [c for c in cohort["candidates"] if c["as_committed"]]
-        if args.only:
-            want = {s.lower() for s in args.only}
-            cands = [c for c in cands if c["full_name"].lower() in want]
-        if args.limit:
-            cands = cands[: args.limit]
+    if args.candidates:
+        web = json.loads(args.candidates.read_text())
+        # `revision: ""` = resolve HEAD at fetch time and record what it was — the same contract
+        # `--repos` uses for the negative controls. Ordered by descending size so the sweep's most
+        # informative rows land first and an interrupted run still measured something.
+        cands += sorted((({"full_name": c["full_name"], "repo_url": c["repo_url"], "revision": "",
+                           "as_committed": False, "size_kb": c.get("size_kb") or 0})
+                         for c in web["candidates"] if c.get("pin_class") in set(args.pin_classes)),
+                        key=lambda c: (-c["size_kb"], c["full_name"]))
+    if args.only:
+        want = {s.lower() for s in args.only}
+        cands = [c for c in cands if c["full_name"].lower() in want]
+    if args.limit:
+        cands = cands[: args.limit]
     for spec in args.repos:
         full_name, _, rev = spec.partition("@")
         url = f"https://github.com/{full_name}"
         cands.append({"full_name": full_name, "repo_url": url, "as_committed": False,
                       "revision": rev or resolve_head(url, args.timeout_s)})
 
+    done: dict[str, dict] = {}
+    if args.resume and args.out.exists():
+        done = {s["full_name"]: s for s in json.loads(args.out.read_text())["sources"]
+                if s.get("ok")}
+
     args.work.mkdir(parents=True, exist_ok=True)
-    results: list[SourceAudit] = []
-    for i, c in enumerate(cands, 1):
+
+    def audit_one(c: dict) -> SourceAudit:
         name, rev, url = c["full_name"], c["revision"], c["repo_url"]
-        dest = args.work / name.replace("/", "__")
-        print(f"[{i:>3}/{len(cands)}] {name} @ {rev[:9]}", flush=True)
+        dest = args.work / name.replace("/", "__").replace(":", "_")
         try:
+            if not rev:
+                rev = resolve_head(url, args.timeout_s)
             fetch(dest, url, rev, args.timeout_s)
         except subprocess.TimeoutExpired:
-            results.append(SourceAudit(name, rev, ok=False, error=f"fetch timeout >{args.timeout_s}s"))
-            continue
+            return SourceAudit(name, rev, ok=False, error=f"fetch timeout >{args.timeout_s}s")
         except subprocess.CalledProcessError as e:
-            msg = (e.stderr or b"").decode(errors="replace").strip().splitlines()
-            results.append(SourceAudit(name, rev, ok=False, error=(msg[-1] if msg else "fetch failed")[:200]))
-            continue
+            # `resolve_head` captures with text=True (str stderr); `fetch` without (bytes). The
+            # first dead repo whose ls-remote failed hit `.decode` on a str, the exception escaped
+            # the worker and ended a 2,400-row sweep — the exact failure the per-repo isolation
+            # exists to prevent, one layer up from where it was pointing.
+            raw = e.stderr or b""
+            text = raw.decode(errors="replace") if isinstance(raw, bytes) else raw
+            msg = text.strip().splitlines()
+            return SourceAudit(name, rev, ok=False, error=(msg[-1] if msg else "fetch failed")[:200])
+        except Exception as e:  # noqa: BLE001 — one bad repo must not end the sweep
+            return SourceAudit(name, rev, ok=False, error=f"{type(e).__name__}: {e}"[:200])
         try:
             a = audit_tree(dest, name, rev, args.file_bytes_max)
         except Exception as e:  # noqa: BLE001 — one bad repo must not end the sweep
             a = SourceAudit(name, rev, ok=False, error=f"{type(e).__name__}: {e}"[:200])
-        results.append(a)
-        print(f"        {a.lean_files:>5} files  {a.counted_bytes/1e6:>7.2f} MB  "
-              f"{a.proof_decls:>6} thm  sorry {a.sorry_frac:.3f}"
-              f"{'  OVERSIZE ' + str(len(a.oversize_files)) if a.oversize_files else ''}", flush=True)
-        if not args.keep:
-            shutil.rmtree(dest, ignore_errors=True)
+        finally:
+            if not args.keep:
+                shutil.rmtree(dest, ignore_errors=True)
+        return a
 
+    # Threads, not processes: `fetch` is a subprocess and `audit_tree` is file IO plus a small
+    # regex pass, so the GIL is idle for most of each repo. Batched so results land in CANDS
+    # ORDER whatever the completion order — the artifact must not encode scheduling noise — and
+    # the checkpoint after each batch is what makes --resume worth having at this scale.
+    results: list[SourceAudit] = []
+    for c in cands:
+        if c["full_name"] in done:
+            results.append(SourceAudit(**done[c["full_name"]]))
+    todo = [c for c in cands if c["full_name"] not in done]
+    n_done = 0
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
+        for lo in range(0, len(todo), 25):
+            batch = todo[lo:lo + 25]
+            for a in ex.map(audit_one, batch):
+                results.append(a)
+                n_done += 1
+                tag = (f"{a.lean_files:>5} files  {a.counted_bytes/1e6:>7.2f} MB  "
+                       f"{a.proof_decls:>6} thm  sorry {a.sorry_frac:.3f}") if a.ok \
+                    else f"FAILED: {a.error}"
+                print(f"[{n_done:>4}/{len(todo)}] {a.full_name:50s} {tag}", flush=True)
+            _write(args, cohort, web, cands, results)
+
+    _write(args, cohort, web, cands, results)
+    print(f"\nwrote {args.out}  ({len(results)} audited, {sum(1 for r in results if not r.ok)} failed)")
+    return 0
+
+
+def _write(args, cohort: dict, web: dict, cands: list[dict], results: list[SourceAudit]) -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps({
+    out = {
         "cohort_index_head": cohort.get("index_head"),
         "toolchain_prefix": cohort.get("toolchain_prefix"),
         "off_cohort": sorted(c["full_name"] for c in cands if not c["as_committed"]),
         "file_bytes_max": args.file_bytes_max,
         "audited": len(results),
         "sources": [asdict(r) for r in results],
-    }, indent=1, sort_keys=True) + "\n")
-    print(f"\nwrote {args.out}  ({len(results)} audited, {sum(1 for r in results if not r.ok)} failed)")
-    return 0
+    }
+    if web:
+        # The pairing key `source_admit.py --web` refuses to run without: an audit belongs to
+        # exactly the candidate sweep it drew from, same discipline as `cohort_index_head`.
+        out["web_retrieved_at"] = web.get("retrieved_at")
+    args.out.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
 
 
 if __name__ == "__main__":

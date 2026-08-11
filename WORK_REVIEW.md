@@ -1,5 +1,93 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `3616c91` — the **34 commits since the thirteenth edition's audit point** (`ff4008b`):
+the six `gate.*` producers landing, **R4's retirement by executive decision**, the P10 corpus_v3
+stages S19/S20/S21c, the P11/P12 plan blocks, and **S23 — the M9 RL/GFN denoising-policy module,
+green from node1** · **fourteenth edition, audited 2026-08-11 12:30 UTC**
+
+**Standing: 93 findings · 23 open · 0 in flight · 70 closed.** **THE BLOCKER IS CLOSED.**
+[WR-79](#wr-79) is discharged on both halves: the six `gate.*` rows have producers
+(`scmd/eval/verdict.py`, and `s17-pass1`/`s17-score`/`s17-shuffle`/`s17-gate` in `scmd/eval/cli.py`,
+landed `de5ec9e`/`068f46b`), and `916399a` retired the gate itself, so nothing is owed. Each of the
+six dotted keys now returns 5–9 hits under `scmd/` where the thirteenth edition measured zero.
+**Two more close** — [WR-83](#wr-83) against the dated skip-decision the finding said was missing
+(`config/gates.toml` beside `[S18.thresholds]`, *"the maintainer accepts the hardware risk … in
+favour of calendar time"*; the diagnosis itself is still unrun and the risk is unchanged), and
+[WR-84](#wr-84) on both halves. One narrows: [WR-85](#wr-85) — the techreport figure is corrected
+and *disclosed as a correction* in its own table note, and only `doc/heldout-curves.md:44` still
+carries 0.321241.
+
+> **THE TREE IS MOVING AS THIS PUBLISHES, AND ONE FINDING BELOW IS ABOUT THE PART THAT IS
+> UNCOMMITTED.** Nineteen tracked files and three untracked ones are dirty — the S21d corpus_v3
+> source-discovery work, and with it `[S21]`'s **entire yield rule** ([WR-91](#wr-91)). A second
+> session (`fix-tactic-spans-shard-boundary`, branch `p13/masking`) messaged this thread mid-audit
+> announcing pre-registration rows 18–19 for `[S25]`/`[S26]`; nothing of theirs is in the tree yet
+> and nothing below reads it. `tools/scoreboard.py verify` re-run at this publish: **every row
+> `ok`**, the same three long-standing stale-gate warnings (S7b, S8b, S16's `epochs_per_day 63.57
+> -> 72.62`), no new one.
+
+**Pass 5 is clean to a degree worth stating: `git diff ff4008b..HEAD -- config/gates.toml` removes
+or changes ZERO threshold lines in 34 commits.** The diff is purely additive — `[S19]`…`[S24]`,
+`[S23]`'s two gated rows, `[S21]`'s cross-source rows — and the two changes that are *not* numbers
+are both in the pre-registration table with their own narration: **row 16**, the first row in this
+project that retires a gate rather than re-pinning one, and **row 17**, the first whose "measured"
+column cites a figure the file itself labels as not-evidence. Row 16 records what is NOT claimed
+(R4 did not pass; the protocol never ran; the only paired evidence reads against SCMD at
+p = 0.0347) and answers the falsifiability question in its own text (*"had the paired pass@1 read
+FOR SCMD, this retirement would not have been written"*). That is WR-20's refused move taken
+deliberately, as an executive decision, with the adverse evidence beside it — and this audit's
+judgement is that the disclosure is the strongest available form of it.
+
+**Six new findings, and five of the six are the same shape: a decision that moved the project and
+did not move the documents that carry it.** [WR-88](#wr-88) (**MAJOR**): the 2026-08-11 retirement
+did not reach `doc/techreport/`. The shipped PDF — built 2026-08-10 14:00, stamped `829832d`, and
+the copy in the maintainer's Dropbox — and every LaTeX source in the tree still present R4 as the
+live kill gate (`01-intro.tex:34` *"must beat a matched autoregressive baseline … before the
+multi-day main run is allowed to start"*; `00-roadmap.tex:89` *"which **kills the project**"*), and
+**F-20, the report's own rank-1 recommendation, still claims the six `gate.*` rows are computed
+nowhere — contradicted by a paragraph eleven lines earlier in the same document.** WR-83 is quoted
+there as open. `916399a`'s own "what moved" list does not name `doc/techreport/`, and no document
+records it as owed. [WR-89](#wr-89) (MAJOR): `plan/P9-main/`'s three documents still gate S18 on
+the **replaced** limb — `objective.md:6` *"**Depends on:** P8 **passed** — no exceptions"*,
+`caveats.md` §1 titled *"There is no branch where this runs without S17 passing"*, `gates.md:18`
+quoting the clause verbatim — while `plan/plan.md`'s P9 row was updated in the same commit; and
+`gates.md`'s "verbatim" quote was already stale by one re-pin before the retirement touched it
+(*"the 6.2-day spend"* against a committed *"4.52-day"*). [WR-90](#wr-90) (MINOR):
+`plan/P12-rl/objective.md:12` reads **State: not started** against a green S23 — and WR-77's guard
+cannot see it, because the stage id and `**State:**` fall on **different lines** after a wrap and
+the guard reads `line[:m.start()]`. [WR-91](#wr-91) (MINOR): `[S21]`'s yield rule — `yield_ladder`,
+`yield_refuse_below`, the `shard.yield_vs_v2` required measurement and pre-registration row 17 —
+exists in **no commit on any branch**; `git log --all -S yield_ladder` is empty. Its substance is
+sound and its own row is unusually candid about its evidence, but pre-registration is a commit
+timestamp, and this is the moment at which saying so is cheap. [WR-92](#wr-92) (MINOR): M9's module
+contract says *"nothing imports M9"* and M7 imports it at two sites — including
+`scmd/eval/agreement.py:81`, the one that **produces S23's own gated `rl.reward_oracle_agreement`
+row**. [WR-93](#wr-93) (MINOR): `6a19946`'s `Tests:` trailer reads *"unit green through this
+branch's commits"* while `test_gap_ledgers.py` had two live failures introduced by `ce20015` on
+that same branch — the six commits after it all disclosed the red in their own trailers and this
+one did not.
+
+**What came through clean, verified rather than assumed.** S23's session record matches its trailer
+to the digit on node1 (`2026-08-11T104347Z-node1`, sha `e11d5321`, `git_dirty False`, 2,726 passed,
+169 not_run) — found in the second checkout `~/LeanDLLM-s23`, not the primary one. M9's *"never
+spawns Lean"* contract holds under an AST check that reads function bodies too. The DDPD
+fixed-planner identity S23's parity row cites reproduces from the archived PDF at
+`2410.06264` line 635. Every open finding's `Verify` block was executed verbatim; node1's store
+still reads all eight runs `finished_at = NULL` / `is_gate = 0`, all three comparisons `undecided`,
+and `eval_metric` at 0 rows. And the working thread filed **three gap entries against itself**
+during this window — GAP-M1-008, GAP-M2-015 and **GAP-M2-016, the corpus not being reproducible
+across Python versions** — the last of which is the most consequential thing found in these 34
+commits and was found by the project, not by this audit.
+
+**Reviewed against:** `plan/plan.md`, `plan/P9-main/`, `plan/P10-corpus/`, `plan/P11-v3pilot/`,
+`plan/P12-rl/`, `config/gates.toml`, `reports/gaps/*.json`, the committed reports,
+`reports/_raw/` on both hosts, `doc/techreport/` and its built PDF, `references/` (Tier H), and
+node1's live metric store, boot record and DMI tables (all read-only). **Reviewer:** a separate
+audit thread, via the `stage-audit` skill. **No tests were re-run.**
+
+> **The thirteenth edition's header follows, kept as history. `reports/SCOREBOARD.md` settles
+> status.**
+
 **Review of:** `ff4008b` — the **five commits since the twelfth edition's audit point** (`5db58dc`
 the pass@1 payload provenance, `2fa4101` the GAP-M7-009 ledger entry, `aa8c0b1` the goldpath queue,
 `2249df9` the techreport's AR-arm correction, `ff4008b` its stamp), plus a full trust pass over the
@@ -554,15 +642,21 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-76](#wr-76) | MINOR | S16 | `[S16].do_not_proceed_if`'s loss clause has no measurement row at any stage, and neither does the plan's `loss_by_t[0]` criterion — both instruments are recorded every step | **OPEN** |
 | [WR-77](#wr-77) | MINOR | process | `plan/plan.md`'s P8 row and `plan/P8-gate/objective.md:7` read "not started" against an emitted S16 and a completed 100-epoch arm; WR-50's state guard is anchored on stage rows, not phase rows | **CLOSED** (2026-08-07 night) — both cells restated, and the new guard `test_no_phase_reads_not_started_when_one_of_its_stages_has_emitted_a_report` found a THIRD in `plan/P6-report/objective.md`, against an S13 green since 2026-08-03 |
 | [WR-78](#wr-78) | MINOR | S17 | R4's two arms were launched from different commits and nothing compares code between them — verified harmless on this pair, undetectable on the next | **CLOSED** (2026-08-07 night) — filed as GAP-RUNS-010 with a real check: `test_the_two_arms_ran_from_different_commits_and_the_diff_is_recorded_as_harmless` runs `git diff --name-only` between the arms' shas and fails on any path under `scmd/`, `configs/` or `config/`. Passes today: 7 files, none of them code |
-| [WR-79](#wr-79) | **BLOCKER** | S17 | `[S17]`'s six `required_measurements` have no implementation, and the absence is recorded only in prose — no gap ledger entry, no `xfail(strict)`, and the guard named for this job checks only that the keys are dotted strings | **OPEN** |
-| [WR-80](#wr-80) | MAJOR | S17 | the three documents a reader is told to read first carry the SCMD arm's number and the ambient floor; none records that the AR arm finished and won by 7.375 pp — `HANDOFF.md` was written 15.6 h after that result | **OPEN** |
+| [WR-79](#wr-79) | **BLOCKER** | S17 | `[S17]`'s six `required_measurements` have no implementation, and the absence is recorded only in prose — no gap ledger entry, no `xfail(strict)`, and the guard named for this job checks only that the keys are dotted strings | **CLOSED** (2026-08-11) — producers landed at `de5ec9e`/`068f46b` (`scmd/eval/verdict.py` + four `s17-*` CLI subcommands; 5–9 hits per key where there were 0), and `916399a` retired the gate, so nothing is owed. The generic guard is unchanged and the successor pattern is now DISCLOSED instead: `[S21]`/`[S22]` declare keys with no producer and say so, held INCOMPLETE by `test_a_declared_measurement_that_was_never_taken_blocks_green` |
+| [WR-80](#wr-80) | MAJOR | S17 | the three documents a reader is told to read first carry the SCMD arm's number and the ambient floor; none records that the AR arm finished and won by 7.375 pp — `HANDOFF.md` was written 15.6 h after that result | **OPEN** — narrowed 2026-08-11: `CLAUDE.md` (three sites) and `plan/plan.md` (three) now carry it, and the "matched-AR arm is running" string is gone. **`HANDOFF.md` still does not**, and it now compounds: `HANDOFF.md:209` still frames the whole project on the retired gate — *"beats a matched autoregressive baseline on verified pass@1. Everything else is downstream"* — beside the SCMD arm's 0.10375 at `:217`. See [WR-88](#wr-88) for the same shape in `doc/techreport/` |
 | [WR-81](#wr-81) | MINOR | S17 | `eval_metric` still has 0 rows and `Runner.fit` still has no eval branch; the held-out curve lives outside the store, and the in-loop half is in no TO-PLAN item and no gap ledger although its stated blocker is gone | **OPEN** |
 | [WR-82](#wr-82) | MINOR | S17 | GAP-RUNS-011's headline rests on a minimum GAP-RUNS-012 says the data does not support; the two entries are in the same file and neither names the other | **OPEN** |
-| [WR-83](#wr-83) | MAJOR | runs | `CLAUDE.md`'s "DIAGNOSE FIRST" list (overnight Memtest86+, DRAM to 5200/4800, the 12VHPWR/PSU check) was executed nowhere and no decision to skip it is recorded — while the AR arm's 34.6 h and two further days of GPU campaigns ran on the undiagnosed box, with the 3.96-day main run next | **OPEN** |
-| [WR-84](#wr-84) | MINOR | S17 | `2249df9` said the techreport claimed "three times" that the AR arm had not finished; there were at least five, two survive into the committed sections and the shipped PDF — and the held-out-best p = 0.0002, the statistic most decisive against SCMD, appears nowhere in the LaTeX | **OPEN** |
-| [WR-85](#wr-85) | MINOR | S17 | one `\meas{}` figure fails re-derivation: AR held-out epoch 1 reads 0.321241 against the fixture's 0.321236013, inherited from `doc/heldout-curves.md:44`, which has disagreed with the fixture it landed beside since `836b1f0` | **OPEN** |
+| [WR-83](#wr-83) | MAJOR | runs | `CLAUDE.md`'s "DIAGNOSE FIRST" list (overnight Memtest86+, DRAM to 5200/4800, the 12VHPWR/PSU check) was executed nowhere and no decision to skip it is recorded — while the AR arm's 34.6 h and two further days of GPU campaigns ran on the undiagnosed box, with the 3.96-day main run next | **CLOSED** (`916399a`) — **WONTFIX in substance, risk accepted:** the dated skip-decision this finding said was missing is recorded beside `[S18.thresholds]` and in `plan/plan.md`'s P9 row. The finding was about the ABSENCE OF A DECISION and that is repaired; the diagnosis is still unrun (no reboot since 2026-08-07 10:49 UTC, no memtest image, DRAM at 5600 MT/s — all re-verified 2026-08-11) and the hardware risk is unchanged |
+| [WR-84](#wr-84) | MINOR | S17 | `2249df9` said the techreport claimed "three times" that the AR arm had not finished; there were at least five, two survive into the committed sections and the shipped PDF — and the held-out-best p = 0.0002, the statistic most decisive against SCMD, appears nowhere in the LaTeX | **CLOSED** (`829832d`) — both halves. `00-roadmap.tex` now reads *"the matched AR arm started 21 minutes later and **has also completed**"* and `08-gaps.tex` *"**both S17 arms are complete**"*; `\\meas{0.0002}` appears at `00-roadmap.tex:88` and twice in `07-evaluation.tex`. The greps for `"running now"` and `"epoch 96"` are now silent |
+| [WR-85](#wr-85) | MINOR | S17 | one `\meas{}` figure fails re-derivation: AR held-out epoch 1 reads 0.321241 against the fixture's 0.321236013, inherited from `doc/heldout-curves.md:44`, which has disagreed with the fixture it landed beside since `836b1f0` | **OPEN** — narrowed 2026-08-11: the techreport half is repaired and **disclosed as a correction rather than silently fixed** (`06-convergence.tex:382-390`, table note b, naming this finding). `doc/heldout-curves.md:44`, the upstream source, still reads 0.321241 |
 | [WR-86](#wr-86) | MINOR | docs | committed `HANDOFF.md` lists `references/train/` in its four-KB table ("read `INDEX.md` first") — a directory that exists only on the unmerged `kb/training-review` branch, so the newcomer's briefing points at content their clone does not have | **OPEN** |
 | [WR-87](#wr-87) | MINOR | docs | `CLAUDE.md`'s Known-gaps section contradicts the ledgers on three ids — GAP-M4-001 "Open, not closed" vs `closed-at-S15`, GAP-M3-001 among "Five gaps remain" vs `closed-at-S9`, GAP-F2-001 "S6 re-measures it" vs `closed-at-S6` — against the authority table's own rule that the ledger wins | **OPEN** |
+| [WR-88](#wr-88) | MAJOR | docs | the 2026-08-11 R4 retirement did not reach `doc/techreport/`: the LaTeX and the shipped/Dropbox PDF present the kill gate as live and decisive, F-20 still claims the six `gate.*` rows are computed nowhere against a paragraph eleven lines earlier in the same document, and WR-83 is quoted as open | **OPEN** |
+| [WR-89](#wr-89) | MAJOR | S18 | `plan/P9-main/`'s objective, caveats and gates all still gate S18 on the REPLACED `do_not_proceed_if` limb — "P8 **passed** — no exceptions", "There is no branch where this runs without S17 passing" — while `plan/plan.md`'s P9 row was updated in the same commit; and `gates.md`'s verbatim quote was already stale by one re-pin | **OPEN** |
+| [WR-90](#wr-90) | MINOR | S23 | `plan/P12-rl/objective.md:12` reads **State: not started** against a green S23, and WR-77's guard cannot see it: the stage id and `**State:**` fall on different lines after a wrap, and the guard reads only `line[:m.start()]` | **OPEN** |
+| [WR-91](#wr-91) | MINOR | S21 | `[S21]`'s whole yield rule — `yield_ladder`, `yield_refuse_below`, the `shard.yield_vs_v2` required measurement and pre-registration row 17 — is in no commit on any branch, so a rule described as pre-registered is anchored to an mtime | **OPEN** |
+| [WR-92](#wr-92) | MINOR | S23 | M9's module contract says "nothing imports M9" and M7 imports it at two sites, one of which produces S23's own gated `rl.reward_oracle_agreement` row; the deviation is disclosed in the source's docstrings and in no plan document | **OPEN** |
+| [WR-93](#wr-93) | MINOR | process | `6a19946`'s `Tests:` trailer claims "unit green through this branch's commits" while two `test_gap_ledgers` failures introduced by `ce20015` on that branch were live; the six commits after it each disclosed the red and this one did not | **OPEN** |
 
 ---
 
@@ -6063,7 +6157,7 @@ beside them.
 ---
 
 ### WR-79
-**`[S17]`'s six `required_measurements` have no implementation, and the absence is outside the evidence chain.** · BLOCKER · S17 · **OPEN**
+**`[S17]`'s six `required_measurements` have no implementation, and the absence is outside the evidence chain.** · BLOCKER · S17 · **CLOSED (2026-08-11 — `de5ec9e`/`068f46b` build the producers; `916399a` retires the gate)**
 
 `config/gates.toml:2202-2205`, the stage block for the gate the project says kills it:
 
@@ -6154,7 +6248,7 @@ computes.
 ---
 
 ### WR-80
-**The three documents a reader is told to read first do not record that the AR arm finished, was scored, and won.** · MAJOR · S17 · **OPEN**
+**The three documents a reader is told to read first do not record that the AR arm finished, was scored, and won.** · MAJOR · S17 · **OPEN** — narrowed 2026-08-11: `CLAUDE.md` and `plan/plan.md` now carry it at three sites each and the "matched-AR arm is running" string is gone; **`HANDOFF.md` still does not**, and now compounds — `HANDOFF.md:209` still frames the project on the retired gate (*"beats a matched autoregressive baseline on verified pass@1. Everything else is downstream"*)
 
 `plan/plan.md`'s P8 row, the plan text under audit, as it stands today:
 
@@ -6360,7 +6454,7 @@ entry in the same file qualifies names it, in the shape `test_reports_gap_prose.
 ---
 
 ### WR-83
-**`CLAUDE.md`'s DIAGNOSE FIRST list was executed nowhere, no decision to skip it is recorded, and the box has since carried 2.5 more days of GPU work with the main run next.** · MAJOR · runs · **OPEN**
+**`CLAUDE.md`'s DIAGNOSE FIRST list was executed nowhere, no decision to skip it is recorded, and the box has since carried 2.5 more days of GPU work with the main run next.** · MAJOR · runs · **CLOSED (`916399a` — the dated skip-decision beside `[S18.thresholds]`; risk accepted, diagnosis still unrun)**
 
 `CLAUDE.md`, the Next-action block, written after the 2026-08-07 crash (`Xid 79` at epoch 96 of the
 SCMD arm, followed by a failed warm reboot at Q-Code 52 — the *second* memory-detection failure in
@@ -6421,7 +6515,7 @@ box. The 2026-08-03 incident shows the shape: that gate was withdrawn *in writin
 ---
 
 ### WR-84
-**`2249df9` corrected "three" stale claims about the AR arm and there were at least five; two survive into the shipped PDF — and the correction omits the one statistic most decisive against SCMD.** · MINOR · S17 · **OPEN**
+**`2249df9` corrected "three" stale claims about the AR arm and there were at least five; two survive into the shipped PDF — and the correction omits the one statistic most decisive against SCMD.** · MINOR · S17 · **CLOSED (`829832d`)**
 
 `2249df9`'s subject: *"the matched AR arm finished, and the report said three times that it had
 not."* The `techreport-sync` skill's rule is that the report is reconciled against what the project
@@ -6459,7 +6553,7 @@ flight while `tab:runs` reads `complete`.
 ---
 
 ### WR-85
-**One `\meas{}` figure fails re-derivation, and its source document has disagreed with the fixture it landed beside since birth.** · MINOR · S17 · **OPEN**
+**One `\meas{}` figure fails re-derivation, and its source document has disagreed with the fixture it landed beside since birth.** · MINOR · S17 · **OPEN** — narrowed 2026-08-11: the techreport half is repaired AND disclosed as a correction; `doc/heldout-curves.md:44` still reads 0.321241
 
 The techreport's own convention: `\meas{}` marks a figure as this project's measurement, and the
 audit standard everywhere else in the repo is that a committed figure re-derives from its committed
@@ -6571,10 +6665,427 @@ to three sentences.
 
 ---
 
+### WR-88
+**The 2026-08-11 R4 retirement did not reach `doc/techreport/` — the shipped report still presents the kill gate as live, and its own rank-1 recommendation is refuted eleven lines earlier in the same document.** · MAJOR · docs · **OPEN**
+
+The authority, `config/gates.toml`'s retirement block above `[S17]`: *"RETIRED AS MIS-SPECIFIED —
+EXECUTIVE DECISION, 2026-08-11 (maintainer). This stage will not emit."* And `plan/plan.md`'s P8
+cell, the plan text S17 is audited against: *"**EXECUTIVE DECISION 2026-08-11 — R4 IS RETIRED AS
+MIS-SPECIFIED.**"*
+
+Observed. `doc/techreport/` — the 81-page account whose PDF is copied to the maintainer's Dropbox —
+carries **no occurrence of the retirement anywhere**; `grep -rln "RETIRED\|retired as mis-specified"
+doc/techreport/sections/` exits 1. What it does carry:
+
+- `01-intro.tex:34`, §"The gate that decides everything": *"The project pre-registers a kill gate,
+  **R4**: the 40M-parameter pilot must beat a matched autoregressive baseline … on *verified*
+  pass@1 **before the multi-day main run is allowed to start**."* The `[S18]` limb that said so was
+  replaced by `916399a`.
+- `00-roadmap.tex:89`: *"Then S17 reads R4, which **kills the project** if the pilot does not beat
+  that arm on *verified* pass@1."*
+- **F-20, `08-gaps.tex:67`, the report's own top-ranked recommendation** (*"New in this revision,
+  and it outranks every other proposal here"*): *"**none of them is computed anywhere in the
+  repository**"*, followed by *"The campaign cannot happen"* and a Proposal to *"implement the six
+  rows and an `s17-gate` target."* Both are false as of `de5ec9e`/`068f46b` — and the same document
+  says so at `00-roadmap.tex:91`, *"gained a producer on 2026-08-10 … after having had none."*
+  **The two statements are eleven lines and one section apart and contradict each other.**
+- `00-roadmap.tex:92-95`: *"**The hardware diagnosis the plan placed ahead of the AR arm was not
+  taken** … and WR-83 now records that no decision to skip it exists either."* A dated decision now
+  exists ([WR-83](#wr-83), closed this edition).
+
+The PDF is worse than the sources, because it is the artifact that leaves the repo: built
+2026-08-10 14:00, stamped `829832d`, and its abstract sells the report on *"the **pre-registered R4
+kill gate that decides whether the project proceeds**."* The Dropbox copy
+(`scmd-techreport-2026-08-10.pdf`) is byte-identical, 1,540,525 bytes.
+
+Why it matters. This is [WR-80](#wr-80)'s shape — a decision that moved the project not reaching
+the documents a reader is pointed at — displaced onto the one document that is **outward-facing**.
+It is not a discovery in the sense that the working thread hid it: `916399a`'s commit message lists
+what moved, and `doc/techreport/` is honestly not on that list. But nothing anywhere records the
+report as now stale: `plan/TO-PLAN.md` has no item, no gap ledger names it, and the four techreport
+mentions in the plan tree are all about other things. So the obligation is held by nobody, which is
+this project's own definition of an absence.
+
+Filed MAJOR rather than MINOR under the skill's remedy tie-break, and the choice is worth stating:
+it reads MINOR as "the record is wrong". It is filed MAJOR because F-20 is not merely stale — it is
+a **recommendation the report ranks first and asks the maintainer to act on**, and acting on it
+would mean building what already exists.
+
+**Verify:**
+```bash
+grep -rn "kills the project" doc/techreport/sections/00-roadmap.tex
+sed -n '34,36p' doc/techreport/sections/01-intro.tex
+grep -n "none of them is" doc/techreport/sections/08-gaps.tex
+grep -n "gained a producer on 2026-08-10" doc/techreport/sections/00-roadmap.tex
+grep -rln "RETIRED\|retired as mis-specified" doc/techreport/sections/; echo "retired-grep-exit:$?"
+git show 916399a --stat | grep techreport; echo "techreport-in-retirement-commit-exit:$?"
+pdftotext -q -f 1 -l 1 doc/techreport/build/scmd-techreport.pdf - | grep -n "pre-registered R4"
+ls -la --time-style=+%F_%H:%M doc/techreport/build/scmd-techreport.pdf ~/Dropbox/LeanDLLM-literature/scmd-techreport-2026-08-10.pdf
+```
+Both `-exit:1` lines print, which is the finding: the retirement appears in no section file and
+`916399a` touched none of them. The PDF grep returns line 12 of its title page.
+
+**Close by:** a `techreport-sync` pass that lands the retirement in `00-roadmap`, `01-intro` and
+`08-gaps` (F-20 retired or restated against `de5ec9e`, since a recommendation that has been
+implemented is not a recommendation), re-stamps to the commit carrying the corrections under the
+existing two-commit design, rebuilds, and refreshes the Dropbox copy. Until that runs, one line in
+`plan/TO-PLAN.md` naming the report as owed would move this from unheld to held.
+
+---
+
+### WR-89
+**`plan/P9-main/`'s three documents still gate the 3.96-day main run on the `do_not_proceed_if` limb that `916399a` replaced — and one of them was quoting a version already superseded before that.** · MAJOR · S18 · **OPEN**
+
+`config/gates.toml`, `[S18].do_not_proceed_if` as it stands today:
+
+> *"This stage is authorised by the 2026-08-11 executive decision … The original limb read "S17 did
+> not pass — the four R4 conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`. No
+> exceptions" — **that limb is REPLACED by the decision**."*
+
+`plan/plan.md`'s P9 row was updated in that same commit: *"P8 **retired by executive decision
+2026-08-11** — the "passed, no exceptions" requirement is replaced by the decision."*
+
+Observed — the phase's own four documents, which `plan/plan.md` tells an executor to read *before
+starting the stage*, were not:
+
+| file | what it still says |
+|---|---|
+| `plan/P9-main/objective.md:6` | *"**Depends on:** P8 **passed** — no exceptions · **State:** not started"* — and line 8, *"It exists only if R4 passed."* |
+| `plan/P9-main/caveats.md:5` | §1's heading: *"**There is no branch where this runs without S17 passing**"* |
+| `plan/P9-main/gates.md:18` | *"**`do_not_proceed_if`** — "S17 did not pass … **No exceptions**"" · "The shortest and the most absolute clause in the file."* |
+
+**And the quote was already wrong before the retirement touched it, in a way that shows how these
+documents drift.** `gates.md` quotes the clause as ending *"this is the **6.2-day** spend"*;
+`caveats.md` quotes the same sentence as *"the **2.4-day** spend"*; the committed clause at
+`ff4008b` read *"the **4.52-day** spend"*. Three renderings of one "verbatim" quotation, none of
+them the committed text, in the phase whose whole job is to authorise a multi-day GPU spend.
+
+Why it matters. `[S18]` is **priority 3** of the executive decision and is the next multi-day run
+after the corpus_v3 pilot. Whoever executes it is instructed by `plan/plan.md` to read these four
+documents, and all three of the ones that mention the gate tell them to stop unless R4 passed —
+which it did not, and which no longer binds. That is a stop instruction and an authorisation
+pointing opposite ways, with the *stale* one in the document the executor reads last. `[S18]`'s
+remaining live stop conditions (the `epochs_per_day` band, `peak_vram_gb_max`, loss decreasing by
+epoch 5) are in `gates.md`'s table and are unaffected.
+
+Narrower than it may sound, and the narrowing is real: `config/gates.toml` is the authority for
+thresholds and `plan/plan.md` for the phase state, and both are correct. Nothing computed is wrong,
+no green was reached past a hole, and this is a propagation failure of exactly the shape
+[WR-67](#wr-67) closed once already — with the durable half, [WR-69](#wr-69)'s
+`test_a_gate_threshold_the_plan_restates_matches_config_gates_toml`, unable to see it because that
+guard reads restated **numeric thresholds** and this is a restated **clause**.
+
+**Verify:**
+```bash
+sed -n '6p' plan/P9-main/objective.md
+sed -n '5,8p' plan/P9-main/caveats.md
+sed -n '17,20p' plan/P9-main/gates.md
+git show 916399a --stat | grep "P9-main"; echo "p9-in-retirement-exit:$?"
+git show ff4008b:config/gates.toml | grep -n "day spend"
+```
+The three `sed`s print the stale text; the `grep` is silent with `exit:1` (the retirement commit
+touched no P9 document); the last line prints `2446:No exceptions — this is the 4.52-day spend …`,
+which is neither 6.2 nor 2.4.
+
+**Close by:** the three documents restated against the amended `[S18].do_not_proceed_if` — with the
+calendar quoted once, from `gates.toml`, rather than three times from memory — in one commit. The
+durable half would extend WR-69's guard to `do_not_proceed_if` prose a plan document quotes; a
+quoted clause is a mechanically comparable string in a way a narrated threshold is not, so this one
+is cheaper than the guard that already exists.
+
+---
+
+### WR-90
+**`plan/P12-rl/objective.md` reads "State: not started" against a green S23, and WR-77's guard is blind to it because the stage id wrapped onto the previous line.** · MINOR · S23 · **OPEN**
+
+`reports/SCOREBOARD.md`: `| S23 | M9 rl | green | — | 2726p 6x 169nr | unit,cpu | node1 |
+7b73a47504148a72 |`. `plan/plan.md`'s P12 row agrees: *"**S23 GREEN** (2026-08-11 from node1,
+evidence 7b73a47504148a72 …)"*.
+
+`plan/P12-rl/objective.md:11-12`, the document that opens *"**This document is authoritative.** It
+is the plan text S23/S24 are audited against"*:
+
+> ```
+> > **Stages:** S23 (module), S24 (smoke finetune) · **Depends on:** P4, P5, P7 + the
+> > `s17-pilot40m-scmd` terminal checkpoint · **State:** not started · **Priority 2** of the
+> ```
+
+Observed. `tests/unit/test_plan_tree.py:232-242`,
+`test_no_phase_reads_not_started_when_one_of_its_stages_has_emitted_a_report` — the guard
+[WR-77](#wr-77) closed on — searches for `**State:**` and then reads the stage ids off
+`line[:m.start()]`, with the comment *"The stage list is on the SAME line."* Here it is not: the
+entry wrapped, `S23` sits on line 11, `**State:**` on line 12, and the prefix the guard reads is
+`> \`s17-pilot40m-scmd\` terminal checkpoint · `. `STAGE_ID` is `\bS(?:2[0-9]|1[0-9]|[0-9])[bc]?\b`
+— case-sensitive and word-anchored, so the lowercase `s17` inside the checkpoint name does not
+match either. The guard sees **no stage ids at all** and passes vacuously.
+
+Why it matters, in one sentence: WR-77's finding was that a phase can read "not started" against an
+emitted report, and the repair holds only for phases whose entry fits on one line — which is a
+property of how long the *dependency list* is, not of anything the guard is about. The blindness is
+silent, and it costs nothing until a phase's blurb grows.
+
+This is deliberately not filed against the working thread's judgement of P12's state: an argument
+that P12 "has not started" because S24 has not run is defensible prose. What is not defensible is
+that the mechanism written to adjudicate exactly this cannot see the line.
+
+**Verify:**
+```bash
+python3 - <<'EOF'
+import importlib.util, pathlib
+spec = importlib.util.spec_from_file_location("t", "tests/unit/test_plan_tree.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print("S23 emitted:", "S23" in m._emitted())
+for i, line in enumerate(pathlib.Path("plan/P12-rl/objective.md").read_text().splitlines(), 1):
+    mm = m.OBJ_STATE.search(line)
+    if mm:
+        print(f"line {i} state={mm.group('state').strip()!r}")
+        print("  stages the guard sees:", set(m.STAGE_ID.findall(line[:mm.start()])) or "NONE -> guard blind")
+EOF
+sed -n '11,12p' plan/P12-rl/objective.md
+```
+Prints `S23 emitted: True`, then `line 12 state='not started · **Priority 2** of the'` and
+`stages the guard sees: NONE -> guard blind`.
+
+**Close by:** P12's `**State:**` restated, plus the guard reading the whole `>`-quoted block (or
+the file's first 20 lines) rather than one line. A cheap perturbation test — move any existing
+phase's stage id onto the preceding line and confirm the guard still fires — is what would have
+caught this and is what should land with it.
+
+---
+
+### WR-91
+**`[S21]`'s entire yield rule — the refusal that stops P11 starting on a corpus that did not grow — exists in no commit on any branch.** · MINOR · S21 · **OPEN**
+
+`config/gates.toml`, `[S21.thresholds]` in the working tree:
+
+> *"ADDED 2026-08-11 (pre-registration row 17) … **THIS IS A RULE, NOT A TARGET** … the bands and
+> the escalation ORDER are fixed here, now, while the sweep's outcome is unknown. **That is the
+> only moment at which fixing them is honest.**"*
+
+and `plan/plan.md`'s P10 cell: *"**THE YIELD RULE IS PRE-REGISTERED (2026-08-11, table row 17)**."*
+
+Observed. `yield_ladder`, `yield_refuse_below` and the `shard.yield_vs_v2` required measurement are
+**absent from `HEAD` and from every commit on every branch**: `git log --all -S "yield_ladder" --
+config/gates.toml` returns nothing, and `git show HEAD:config/gates.toml | grep -c` the three
+strings returns `0`. Both files carrying the claim — `config/gates.toml` and `plan/plan.md` — are
+`M` in `git status`. The rule, the refusal clause it adds to `do_not_proceed_if`, the required
+measurement and the table row that narrates all three are one unsaved edit from never having
+existed.
+
+This is [WR-11](#wr-11) exactly, and the skill names it as the check to run *while it is still
+cheap*: pre-registration is a commit timestamp, never an mtime.
+
+**Three narrowings, all of them real, and the finding is filed MINOR because of them.** (1) **No
+committed document makes a false claim** — `plan/plan.md`'s "PRE-REGISTERED" sentence is itself
+uncommitted, so unlike WR-11 there is nothing in the tree asserting an anchoring that does not
+exist. (2) **The substance is intact.** The rule governs the S21d 77-source sweep, which has not
+run; what *has* run is the two-source pilot at 192,272, and the block prices its bands against that
+(*"1.25 sits BELOW the pessimistic projection"* of ×1.41) rather than around it. Setting a refusal
+at 1.25 after observing 0.997× is a tightening, which is the safe direction. (3) **Row 17 is
+unusually candid about its own evidence** — it is the first row in the table whose "measured"
+column the file itself labels as not-evidence: *"no `reports/S21-*.json` exists, no SCOREBOARD row,
+and `scoreboard verify` re-derives none of it … What the row must NOT be read as is a claim that
+192,272 has been verified."* That paragraph is the standard this finding would otherwise have to
+ask for.
+
+What is left after those three is small and not nothing: the one property of a pre-registration
+that cannot be repaired afterwards is the timestamp, and right now there isn't one.
+
+**Verify:**
+```bash
+git log --all --oneline -S "yield_ladder" -- config/gates.toml; echo "log-hits-above:none-means-uncommitted"
+git show HEAD:config/gates.toml | grep -c "yield_ladder\|yield_refuse_below\|shard.yield_vs_v2"
+git status --short config/gates.toml
+grep -o "THE YIELD RULE IS PRE-REGISTERED (2026-08-11, table row 17)" plan/plan.md
+git status --short plan/plan.md
+```
+The `git log` prints nothing; the `grep -c` prints `0`; both `git status` lines print ` M`.
+
+**Close by:** committing `[S21]`'s yield block, its `do_not_proceed_if` limb, the
+`shard.yield_vs_v2` key and pre-registration row 17 **before the S21d sweep runs** — the rule is
+worth exactly as much as the interval between its commit and the measurement it governs. Nothing
+else about it needs to change.
+
+---
+
+### WR-92
+**M9's module contract says "nothing imports M9", and M7 imports it at two sites — one of which produces S23's own gated row.** · MINOR · S23 · **OPEN**
+
+`plan/P12-rl/objective.md:64-65`, the module contract, in the document that calls itself *"the plan
+text S23/S24 are audited against"*:
+
+> **Import direction:** M9 imports M3 (model, sampler), M5 (trainer, checkpoints, metric store)
+> and M7's interfaces; **nothing imports M9.**
+
+Observed — two sites, both in M7:
+
+- `scmd/eval/agreement.py:81` — `from scmd.rl.reward import VerifyReward`. This is the function
+  that measures `rl.reward_oracle_agreement`, one of `[S23]`'s two `required_measurements` and half
+  its `do_not_proceed_if`.
+- `scmd/eval/cli.py:304` — `from scmd.rl import gate as rg`, inside `cmd_s23_gate`.
+
+So the stage's own gate is computed by a module the contract says may not import it.
+
+**The code is right and the sentence is wrong, which is why this is MINOR.** The design is
+deliberate, sound, and explained where it happens: M9 must not spawn Lean (a separate contract
+clause, held by `test_scmd_rl_never_imports_scmd_lean`, an AST walk that reads function bodies —
+verified clean), so the REPL-owning caller has to live outside `scmd/rl/`, and
+`scmd/eval/agreement.py`'s header says so in its first paragraph (*"WHY THIS LIVES IN M7 AND NOT IN
+`scmd/rl/`"*). Both imports are function-local, so no import cycle exists. What is absent is any
+record **in the plan document the clause lives in**: the contract still states the absolute, no
+`DEVIATION` block covers it, and `SCOREBOARD.md`'s `dev` column reads `—` for S23.
+
+Why it matters at all, given the code is fine. The clause is not decorative — it is the M8
+precedent, and M8's version (*"imported by no other module"*) is what keeps the PM layer out of the
+evidence chain. For M9 the true invariant is narrower and better: *M9 imports no Lean, and its
+callers own the REPL*. Stating the narrow one would cost a sentence and would stop the next reader
+from either believing the absolute or quietly breaking it.
+
+**Verify:**
+```bash
+grep -n "nothing imports M9" plan/P12-rl/objective.md
+grep -rn "from scmd.rl" scmd/ --include='*.py' | grep -v "^scmd/rl/"
+```
+Prints `65:and M7's interfaces; nothing imports M9.`, then the two import sites.
+
+**Close by:** the contract sentence restated to the invariant that is actually held — M9 imports no
+`scmd.lean`, and its REPL-owning callers live in M7 — with the two sites named, in the commit that
+next touches P12's objective. Nothing in `scmd/` needs to move.
+
+---
+
+### WR-93
+**`6a19946`'s `Tests:` trailer claims "unit green through this branch's commits" while two unit-tier failures introduced on that branch were live; the six commits after it each disclosed the red and this one did not.** · MINOR · process · **OPEN**
+
+`CLAUDE.md`'s honesty controls: *"`status` is computed … A skipped Lean test is exactly the evidence
+a commit claims to carry, so it must never pass silently."* And the `Tests:` trailer is the
+per-commit form of that claim; `.githooks/commit-msg` enforces its shape.
+
+Observed. `ce20015` (2026-08-11 00:58) created `reports/gaps/S21.json` with a `GAP-M1-007` entry
+carrying **no `fix` field**, while `tests/unit/test_gap_ledgers.py` read `ORPHAN_LEDGERS = {"S17"}`
+— two live failures in the `unit` tier, the pair `e11d532` later repaired. Three commits later,
+`6a19946`'s trailer reads:
+
+> ```
+> Tests: unit green through this branch's commits; the pilot's 12 gate rows PASS on node1; scoreboard
+>        verify EXIT=0 at the previous commit and no report is touched here
+> ```
+
+Both halves of the claim are wrong in the same direction: the unit tier was **not** green, and the
+`scoreboard verify EXIT=0` is attributed to *the previous commit* rather than this one.
+
+**The contrast is what makes this worth filing rather than shrugging at.** Every one of the six
+commits after it states the red explicitly and by name — `916399a`, `05ba4ca`, `fc301ee`,
+`1794876`, `46cf566`, `5613b54` all carry *"2 FAILED — the same two pre-existing
+`test_gap_ledgers` failures … (owed by S21)"* — and `e11d532`'s message opens by saying the pair
+*"held the unit tier red repo-wide since `6a19946`"* and *"every commit since has carried them in
+its `Tests:` trailer"*. So the project's practice is right and this one commit is the exception; and
+`ce20015` and `6b1e859`, which actually introduced the failures, are clean because they claimed
+only **scoped** runs (`test_corpus_sources 99 passed`), which is the honest form.
+
+Why it matters. [WR-43](#wr-43) closed by adding a commit-msg counts check, and that check reads
+*numbers*. `6a19946` carries a **narrative** claim — "unit green" — with no counts in it, so it
+passes the hook by containing nothing checkable. That is the same displacement WR-79 described one
+layer up: the guard sees the shape and not the content.
+
+One narrowing, stated because it is the difference between this and a serious finding: `6a19946`
+emitted no report, claimed no `status`, and touched no scoreboard row (its own trailer says so), so
+no computed green was reached past the red. The defect is confined to the trailer.
+
+**Verify:**
+```bash
+git log -1 --format='%B' 6a19946 | sed -n '/^Tests:/,/^Host:/p'
+git show 6a19946:reports/gaps/S21.json | python3 -c "import json,sys; print([(e['id'],'fix' in e) for e in json.load(sys.stdin)])"
+git show 6a19946:tests/unit/test_gap_ledgers.py | grep -n "^ORPHAN_LEDGERS"
+git log --oneline --diff-filter=A -- reports/gaps/S21.json
+```
+Prints the trailer, then `[('GAP-M1-007', False)]` (no `fix` field), then
+`75:ORPHAN_LEDGERS = {"S17"}` (no `S21`), then `ce20015` as the commit that added the ledger — the
+two failing conditions, both live at `6a19946`, both established without running a test.
+
+**Close by:** history is immutable, so this closes on the durable half — the counts check extended
+to refuse a `Tests:` trailer that asserts a tier is green without giving that tier's counts, so a
+narrative green cannot pass a hook built to read numbers.
+
+
+---
+
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. **The first block is the thirteenth
-edition's, covering the five commits after `b38bf58` and the live re-derivations.**
+Recorded so the next reviewer does not spend the time twice. **This first block is the fourteenth
+edition's, covering the 34 commits after `ff4008b`.**
+
+- **Zero threshold lines were removed or changed in 34 commits.** `git diff ff4008b..HEAD --
+  config/gates.toml | grep -cE "^-[a-z_]+ *="` returns `0`. The whole diff is additive — `[S19]`
+  through `[S24]`, `[S23]`'s two gated rows, `[S21]`'s cross-source and ambient rows — and the two
+  non-numeric moves are both in the pre-registration table with their own narration (rows 16 and
+  17). Under a retirement of the project's own kill gate, that is the strongest single fact in this
+  edition.
+- **The retirement is recorded to the standard the file demands, and this audit could not improve
+  on the disclosure.** The block above `[S17]` states what is NOT claimed (R4 did not pass; the
+  protocol never ran; the only paired evidence reads against SCMD, AR 0.18125 vs 0.10750,
+  p = 0.0347, p = 0.0002 at AR's held-out best), calls the move *"the exact move WR-20 refuses"* in
+  its own words, and answers the falsifiability question unprompted. `916399a`'s commit message
+  repeats all of it. Whether the decision is *right* is the maintainer's; whether it is *recorded*
+  is this audit's, and it is.
+- **S23's session record matches its trailer to the digit** — but only in the second checkout.
+  `2026-08-11T104347Z-node1.json` lives in `~/LeanDLLM-s23`, not `~/LeanDLLM`: sha `e11d5321`
+  (= the report's `git_head`), `git_dirty False`, **2,726 passed, 169 not_run**, tiers `unit,cpu`,
+  exactly as the commit claims. Worth knowing before concluding a session is missing.
+  (`2026-08-10T100536Z-node1`, S20's, is on neither host — `reports/_raw/` is gitignored and
+  prunable, so its counts are no longer independently checkable. Not filed: the report's own
+  provenance carries `started_at 2026-08-10T10:05:36Z`, the host, the interpreter and the fixture
+  attestation, and `scoreboard verify` re-derives the report `ok`.)
+- **M9's "never spawns Lean" contract holds under an AST check that reads function bodies.**
+  `tests/unit/test_rl_env.py::test_scmd_rl_never_imports_scmd_lean` walks every file in
+  `scmd/rl/` and flags `scmd.lean` imports at any depth; it is green and the grep agrees. The
+  REPL-owning half genuinely lives in M7 (`scmd/eval/agreement.py`), which is the right side of the
+  boundary — see [WR-92](#wr-92) for the one sentence of the contract that does not match.
+- **The DDPD identity S23's parity row cites reproduces from the archived PDF.** `liu2025ddpd`
+  Remark 3.2, quoted in `references/notes/liu2025ddpd.md` and again in `rl.env_parity_frac`'s
+  source string: *"Under this perspective, masked diffusion (Eq. (8)) can be interpreted as a
+  denoiser-only modeling paradigm with a fixed planner."* `pdftotext -q
+  references/pdf/2410.06264.pdf - | grep -n "denoiser-only"` puts it at line 635. **The phrase
+  greps as two lines, not one** — `pdftotext` breaks it mid-quote, so a full-sentence grep returns
+  nothing and looks like a failed reproduction. Grep a fragment.
+- **Tier H's four citations are registered where the project says they should be**, and
+  `jazbec2025unmasking` returning **0 hits in `CLAUDE.md`** is correct, not a miss: `CLAUDE.md`
+  carries the tier row and the spine only, by its own stated policy (*"Everything below Tier B is a
+  POINTER, not a table"*). It is in `references/INDEX.md` (2), `scmd.bib` (1) and the whitepaper's
+  Appendix B (1).
+- **Pre-registration table rows 15–17 are all present, and row 17 discloses against itself.** It is
+  the first row whose "measured" column cites a figure the file labels as not-evidence, and it says
+  so in three sentences rather than being caught doing it: *"192,272 is S21c's build log: no
+  `reports/S21-*.json` exists, no SCOREBOARD row, and `scoreboard verify` re-derives none of it …
+  What the row must NOT be read as is a claim that 192,272 has been verified."*
+  `plan/plan.md`'s P10 cell repeats the disclaimer in its own words. [WR-91](#wr-91) is about the
+  row's commit status, not its honesty.
+- **Every open finding's `Verify` block was executed verbatim — all 23, `WR-60` excepted because it has none — and every one reproduces.** node1's
+  store still reads all eight runs `finished_at = NULL` and `is_gate = 0` with `s17-pilot40m-scmd`
+  at `status='running'` (WR-71), all three `r4_pass1_*` comparisons `undecided` with
+  `decided_at NULL`, `eval_metric` at **0 rows** (WR-81), and `s16-ar-lr3e4` at `git_dirty = 1`
+  (WR-75). WR-64's four changed rows and 4.927e-7 headroom, WR-66's `open-not-yet-under-test`,
+  WR-70's `{bm25:0, k1:0, retrieval:0, rocketqa:0}` over the S16 report, WR-82's mutual
+  non-reference, WR-86's absent `references/train/` and WR-87's three ledger contradictions all
+  stand unchanged.
+- **The working thread filed three gap entries against itself in this window, and one of them is
+  the most consequential finding in the 34 commits.** GAP-M2-016: *"THE CORPUS IS NOT REPRODUCIBLE
+  ACROSS PYTHON VERSIONS, AND `corpus_id` CANNOT SEE IT"* — the golden batch rebuilds differently
+  on 3.12 and 3.13.14 against an identical shard and identical `array_sha`, reproducing at three
+  ancestor commits including the one that generated the fixture, stable across three
+  `PYTHONHASHSEED` values. It was found by trying to emit S20 from the laptop and reading a red
+  required tier rather than working around it, it exonerates the `_EligibleView` rewrite by name,
+  and it ships with a holding guard. Alongside it, GAP-M1-008 (the CoreM environment floor, bounded
+  at 11.6% of one source) and GAP-M2-015 (admitting a library makes its missing types mathlib's
+  problem: −564 examples). No finding below duplicates them.
+- **`e11d532` repaired a suite-red debt by transcription and said so.** Both fixes are the ledger
+  entry's own sentence moved into the field the schema requires, plus `S21` added to
+  `ORPHAN_LEDGERS`; the commit explicitly offers the fix field back to the S21 session
+  (*"nothing here changes what GAP-M1-007 claims, measures, or blocks"*). That is the right way to
+  clear another thread's debt.
+
+**The block below is the thirteenth edition's, covering the five commits after `b38bf58` and its
+live re-derivations.**
 
 - **All five commit trailers conform and every numeric `Tests:` claim matches a `reports/_raw/`
   session.** The matching mechanism, worth internalising: the store never carries a commit's own

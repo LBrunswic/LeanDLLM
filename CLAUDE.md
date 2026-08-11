@@ -109,7 +109,42 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Thirteenth edition, 2026-08-09
+**`WORK_REVIEW.md` audits the built work against that plan.** **Fourteenth edition, 2026-08-11
+12:30 UTC**, at `3616c91` — the 34 commits since the thirteenth edition: the six `gate.*` producers,
+**R4's retirement**, P10's S19/S20/S21c, the P11/P12 blocks, and **S23 green**. Standing:
+**93 findings · 70 closed · 23 open · 0 in flight**, and **THE BLOCKER IS CLOSED** — WR-79 is
+discharged on both halves (producers at `de5ec9e`/`068f46b`, each of the six keys now 5–9 hits under
+`scmd/` where there were 0; and `916399a` retires the gate, so nothing is owed). **WR-83 closes**
+against the dated skip-decision beside `[S18.thresholds]` — risk accepted, the diagnosis still
+unrun and the hardware risk unchanged — and **WR-84 closes** on both halves; **WR-85 narrows** to
+`doc/heldout-curves.md:44` alone. **Pass 5 is clean to a degree worth stating: `git diff
+ff4008b..HEAD -- config/gates.toml` removes or changes ZERO threshold lines in 34 commits** — the
+diff is purely additive, and the retirement is recorded to the file's own standard (what is NOT
+claimed, plus the falsifiability answer, in pre-registration row 16). **Six new findings, five of
+them one shape: a decision that moved the project and did not move the documents that carry it.**
+**WR-88** (MAJOR): the retirement did not reach `doc/techreport/` — the LaTeX and the shipped
+2026-08-10 PDF (Dropbox copy included) still present R4 as the live kill gate, and **F-20, the
+report's own rank-1 recommendation, still says the six `gate.*` rows are computed nowhere, against
+a paragraph eleven lines earlier in the same document** that says they gained a producer; nothing
+records the report as owed. **WR-89** (MAJOR): `plan/P9-main/`'s objective, caveats and gates still
+gate the 3.96-day main run on the REPLACED "P8 passed — no exceptions" limb while `plan/plan.md`'s
+P9 row was updated in the same commit — and `gates.md`'s "verbatim" quote was already stale by one
+re-pin (6.2-day vs a committed 4.52-day). **WR-90** (MINOR): `plan/P12-rl/objective.md` reads
+"State: not started" against a green S23 and WR-77's guard is blind to it, because the stage id and
+`**State:**` fall on different lines after a wrap. **WR-91** (MINOR): `[S21]`'s whole yield rule —
+`yield_ladder`, `yield_refuse_below`, `shard.yield_vs_v2` and pre-registration row 17 — is in **no
+commit on any branch**, so a rule described as pre-registered is anchored to an mtime; narrowed
+three ways, and row 17 is unusually candid about its own evidence. **WR-92** (MINOR): M9's contract
+says "nothing imports M9" and M7 imports it at two sites, one of which produces S23's own gated row.
+**WR-93** (MINOR): `6a19946`'s trailer claims "unit green through this branch's commits" against two
+live `test_gap_ledgers` failures; the six commits after it each disclosed the red and it did not.
+**What came through clean**: S23's session record matches its trailer to the digit (in the second
+checkout `~/LeanDLLM-s23`), M9 never imports `scmd.lean` under an AST check that reads function
+bodies, the DDPD fixed-planner quote reproduces from the archived PDF, and the working thread filed
+**three gap entries against itself** — GAP-M1-008, GAP-M2-015 and **GAP-M2-016, the corpus not being
+reproducible across Python versions**, the most consequential thing in these 34 commits and found by
+the project rather than by the audit. **The thirteenth edition's paragraph follows, kept because its
+reasoning still reads.** **Thirteenth edition, 2026-08-09
 21:45 UTC**, at `ff4008b` — a trust pass over the twelfth edition (found complete but **unpublished**
 in the working tree and committed byte-identical at `0daa5c9` before anything else) plus the five
 commits after its audit point. Standing: **87 findings · 67 closed · 20 open · 0 in flight**, and
