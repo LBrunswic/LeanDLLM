@@ -26,11 +26,11 @@ A phase document is a claim about what the work should be, and it is as auditabl
 
 **If you are picking up work that is not a phase yet**, read [`TO-PLAN.md`](TO-PLAN.md). It is a
 post-it, not a plan: items raised but not yet given a phase, each with what is ALREADY measured
-about it so the next session does not rediscover it. Five are open as of 2026-08-07 — the report's
-architecture-generations section (**written**; the item is down to admitting mHC to
-`references/`), the sampling/dataset clarifications the smoke surfaced, node1's unexplained
-headroom (402 W of a 600 W limit at 97% utilisation), an industrial benchmarking suite, and a run
-that survives losing the card — whose **diagnosis half is ahead of R4 itself**. Nothing there is a
+about it so the next session does not rediscover it. Eight items stand as of 2026-08-11, and the
+file's own ordering section was re-cut by
+[the 2026-08-11 executive decision](#the-2026-08-11-executive-decision--r4-retired-method-first) —
+notably §5's diagnosis half (WR-83) is **withdrawn, risk accepted**, and §7's verdict build is
+**discharged and superseded** by R4's retirement. Nothing there is a
 commitment; when an item is planned it moves into a `plan/P*/` directory with the four support
 documents and its row becomes a pointer.
 
@@ -108,8 +108,8 @@ and why the R4 gate survives the split intact.
 | **P5** | [train](P5-train/) | M5 `scmd.train` | S11, S12 | A 100-epoch run is **resumable and honest**: bitwise resume across a process boundary, grad accumulation correct under unequal token counts, and a crash-safe store whose logged grad norm is pre-clip. | S8b, P4 | **done** (2026-08-03) — S11 `21ed65b768263c8a`, S12 `252767dd994af569`, both from node1 with `gpu24` executed |
 | **P6** | [report](P6-report/) | M6 `scmd.report` | S13 | The dashboard and the committed report are **the same renderer**, byte-stable, read-only, and structurally unable to show green for an INCOMPLETE manifest. | P5 | **done** (2026-08-03) — S13 `9344630aac701f19`, 933.7 ms on 3M rows |
 | **P7** | [eval](P7-eval/) | M7 `scmd.eval` | S14, S15 | pass@k **measures the model, not the harness**: the estimator checked against brute force, `n > k` enforced, and the gold-proof oracle at 1.000 on **pretraining-substrate** targets before any checkpoint is scored. | P1, P2, P4, P5 *(S14: P0 only)* | **done** — S14 green (2026-08-02, `1942c8a`), S15 green (2026-08-03) after the fired stop clause's three mechanisms were repaired and re-measured (WR-58, CLOSED) |
-| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | **in flight** (2026-08-07) — entered 2026-08-03 once `[S15]`'s fired clause was resolved (`eval.gold_oracle_pass1` 1.000000, S15 green; [WR-58](../WORK_REVIEW.md#wr-58) CLOSED). S16 **emitted RED** on one row (`run.grad_norm_settled`, `a67f14e`) and routed; **BOTH S17 ARMS ARE COMPLETE** (cell corrected 2026-08-09, closing WR-80's plan limb — it read "matched-AR arm is running, ETA 2026-08-08" for a day after the result landed): SCMD at epoch 99, 263,800 steps, **33.67 h = 1.403 days** [m] node1 (across the Xid-79 fault; 1.57/2.38/4.77 were the earlier figures and 1.377 the [d] from `epochs_per_day = 72.62`), and the matched-AR arm at the same 263,800 steps, **34.60 h** [m], finished 2026-08-08T23:13Z — the measured pair is **68.36 h = 2.848 days** (2.81 was the one-arm doubling). The two arms cannot co-reside on the card. **The 200-target n=4 comparison reads AGAINST SCMD**: AR **0.18125** (145/800) vs SCMD **0.10750** (86/800), +7.375 pp to AR, McNemar b=6/c=17 exact **p = 0.0347**, widening to b=2/c=19 **p = 0.0002** at AR's held-out best (`doc/r4-pilot-comparison.md`, GAP-RUNS-011). Two qualifications ride with it wherever it is quoted: it is 200 targets at n = 4, **NOT the R4 protocol** (`[S17.thresholds]` pins `n_theorems_min = 1000, n_samples = 64, denoise_steps = 32`), and host nondeterminism alone flips 11 of 200 targets (GAP-M7-008) against this comparison's b+c = 23; and **both arms sit below the zero-parameter ambient floor** (GAP-M7-007, 53/200). The SCMD arm's first held-out pass@1 was **0.10375** (83/800, hyperlolipop draw; node1 draws 0.10750), audited 2026-08-07: scoring accurate, successes dominated by `rfl`. **THE CRITICAL PATH IS NOT THE ARM (2026-08-08).** `[S17]`'s six required measurements — `gate.deps_removed_ratio`, `gate.mcnemar_p`, `gate.pass1_gap_pp`, `gate.novel_premises_gap_pp`, `gate.shuffle_identical_frac`, `gate.opaque_rel_drop` — have **no implementation**: `mcnemar` occurs once in all of `scmd/` (`train/cli.py:597`, writing the RULE), there is no `s17-*` make target, and `decide_comparison` has no CLI caller. The AR arm landing unblocked nothing on its own — the arm is finished and the gate still cannot read. Held-out loss now exists (`scmd/eval/heldout.py`, 2026-08-08) after `eval_metric` was empty for the project's entire history; the curve that decides whether 100 epochs is enough is 2 of 32 checkpoints. **NEXT STAGE (re-cut 2026-08-09 on WORK_REVIEW's thirteenth edition): the R4 verdict — one day of building, one night of running.** DAY 2026-08-10: implement the verdict path per `plan/TO-PLAN.md` §7's checklist — the six `gate.*` emitters behind an `s17-pass1`/`s17-gate` CLI surface that reads its protocol from `[S17.thresholds]` (never `--draws`-stamped as diagnostic), a `decide_comparison` caller, the WR-71 settle (both arms still read `finished_at = NULL`, `is_gate = 0`), and the pinned ≥1,000-target sets per split. NIGHT 2026-08-10→11, 22:00 hand-off: **`plan/queue/2026-08-10-night-node1-r4-verdict.toml`** — the full pre-registered protocol, both arms plus the deps-removed / shuffle / opaque ablation arms at n = 64, steps = 32, 8-worker verification (the S15 lesson), verdict computed at the end, board at dawn; the queue's header carries the budget arithmetic and the horizon guillotines the tail into a follow-on night rather than shrinking the protocol. **The expected reading, given the 200×4 evidence, is a FAIL on conditions 2–3, whose pre-registered action is "kill before the main run" — emitting that honestly IS the stage.** Review: `doc/review-2026-08-08.md` · WORK_REVIEW WR-79 (BLOCKER), WR-80, WR-83 |
-| **P9** | [main](P9-main/) | runs | S18 | main-150M trained and evaluated, reported against the 43.0% LeanHammer calibration line **with both of §9's qualifications attached**. | P8 (**passed**, no exceptions) · **and WR-83 resolved** — the DIAGNOSE FIRST list (overnight Memtest86+, DRAM to 5200/4800, PSU/cabling) executed and recorded, or a dated decision withdrawing it, before 3.96 days are committed to non-ECC hardware whose failure mode is silent (WORK_REVIEW WR-83, 2026-08-09) | not started |
+| **P8** | [gate](P8-gate/) | runs · **R4** | S16, S17 | **The kill gate.** R1 first (deps-removed ≤ 0.20× and ≤ 5 pp), then a paired McNemar comparison against a matched AR arm, then not-worse on `novel_premises`. Pre-registered before the runs finish. **Verification runs on the pretraining substrate** — the fork does not gate it. | P5, P6, P7 | **retired (2026-08-11)** — entered 2026-08-03 once `[S15]`'s fired clause was resolved (`eval.gold_oracle_pass1` 1.000000; WR-58 CLOSED). S16 **emitted RED** on one row (`run.grad_norm_settled`, `a67f14e`) and routed. **BOTH S17 ARMS COMPLETE**: SCMD at epoch 99, 263,800 steps, **33.67 h = 1.403 days** [m] node1 (across the Xid-79 fault), matched-AR at the same 263,800 steps, **34.60 h** [m], finished 2026-08-08T23:13Z — pair **68.36 h = 2.848 days**. **The 200-target n=4 comparison reads AGAINST SCMD**: AR **0.18125** (145/800) vs SCMD **0.10750** (86/800), +7.375 pp to AR, McNemar b=6/c=17 exact **p = 0.0347**, widening to b=2/c=19 **p = 0.0002** at AR's held-out best (`doc/r4-pilot-comparison.md`, GAP-RUNS-011) — with its two standing qualifications (200 targets at n = 4 is **NOT the R4 protocol**; host nondeterminism flips 11 of 200 against b+c = 23, GAP-M7-008) and **both arms below GAP-M7-007's zero-parameter ambient floor** (53/200). The six `gate.*` producers **LANDED 2026-08-10** (`scmd/eval/verdict.py`; `s17-pass1`/`s17-score`/`s17-gate`/`r4-decide` in `scmd/eval/cli.py`; `de5ec9e`/`068f46b`) — this cell's earlier "no implementation" reading was discharged by those commits, which is WR-79's build half closed. The pre-registered ~46.5 h verdict campaign (`plan/queue/2026-08-10-node1-r4-verdict-pooled.toml`, revision 3) started 2026-08-10T18:16Z and was **CANCELLED mid-flight 2026-08-11** — the running AR sampling job stopped, all 15 jobs terminal `cancelled` in node1's queue log. Cause: **EXECUTIVE DECISION 2026-08-11 — R4 IS RETIRED AS MIS-SPECIFIED.** The maintainer's reading: a paired single-success pass@1 headline mismeasures a diversity method — SCMD's pass@k curve saturates more slowly than the matched AR arm's, verified pass@32+ is already the ranking key (executive decision 2026-08-09, `laptop-architecture-track.md` §3), and the pass@256 saturation POC (`doc/pass256-audit.md`: pass@128 **0.215044** shipped sampler / **0.291383** under a screened scheduling variant; **24 of the 147 ambient-hard targets** solved that no zero-parameter tactic reaches; unexpected at 40M) already answers what the gate was asking. **The authority for this cell is the retirement block above `[S17]` in `config/gates.toml`** (pre-registration table row 16), which records equally what is NOT claimed — **R4 did not pass**; the protocol never ran; the only paired evidence reads against SCMD on the gate's own metric — and the falsifiability answer (the retirement would not have been written had that evidence read FOR SCMD). S17 emits no report and gets no SCOREBOARD row; every threshold is unmoved; the protocol stays runnable by a later decision. See [the 2026-08-11 executive decision](#the-2026-08-11-executive-decision--r4-retired-method-first) below for the re-cut priorities. WORK_REVIEW WR-79/WR-80/WR-83 settle against these records at the next audit. |
+| **P9** | [main](P9-main/) | runs | S18 | main-150M trained and evaluated, reported against the 43.0% LeanHammer calibration line **with both of §9's qualifications attached**. | P8 **retired by executive decision 2026-08-11** — the "passed, no exceptions" requirement is replaced by the decision (`config/gates.toml` pre-registration row 16; the amended `[S18].do_not_proceed_if`) · WR-83 **withdrawn — risk accepted** (maintainer, 2026-08-11; the dated skip-decision the finding said was missing is recorded beside `[S18.thresholds]`) | not started — **priority 3** of the 2026-08-11 decision: starts only after the corpus_v3 pilot (priority 1) completes on the card |
 | **P10** | [corpus](P10-corpus/) | M2 `scmd.data` · M1 `scmd.lean` | S19, S20, S21 | The corpus knows **which library and which pin** each example came from: a source LIST where there was a scalar `mathlib_root`, an ambient theory `A` resolved per source rather than by one hardcoded string, no cross-source duplicate, and corpus_v2 still re-deriving byte-identically from the same code. | P1, P2, P3 (Track A) | **in flight** (2026-08-10) — Track B, CPU/REPL, deliberately alongside P8's GPU work. **S19 GREEN** (`38e3e64cbac6eec5`, hyperlolipop): 249 of 796 Reservoir packages name a revision that builds at our exact pin and 196 build AS COMMITTED, so the port is replaced by a checkout. **78 admitted / 118 rejected**, now EMITTED by `tools/corpus/source_admit.py` rather than asserted in prose — the eight `sources.*` rows had no producer, which was WR-79's shape in a new phase. Non-mathlib admitted **127,798 usable proof declarations = 68.9% of mathlib's 185,370** (lexical declaration heads, a FLOOR, and all proof domains: program certification, mathematics, logic, exercises). **THE NEGATIVE CONTROL REFUTED ITS OWN PREMISE**: `[S19]`'s stop clause named four repos the rubric must reject and none had ever been drawn; drawn, all four are corpora — con-nf ZERO sorries in 2,844 theorems, equational_theories two in 8,617 — outside cohort A by PIN, not by content, so they are cohort-B candidates worth 11,459 proved theorems. The gate now asserts that the instrument DISCRIMINATES (`sorry_frac` spread 0.661) and reports the admitted count. **S20 GREEN** (`0e1b328e26e84589`, node1) and landed INERT: `scoreboard verify` EXIT=0, `AMBIENT_V1.digest` unmoved at `0d7206a64be4000c`, both legacy corpus ids unmoved, enumeration 8,169 files in identical order. The source list now reaches enumeration, both splits, `corpus_id`, the record's `library`/`pin`, per-source `verify_pins` and the ambient table. **S21c DONE (2026-08-11)** — the blocking item: batteries end to end. corpus_v3_pilot builds GREEN from two sources: 192,272 examples (1,196 batteries), sufficiency 1.0 with 0 violations, leakage 0, near-dup 0.002657, novel_premises 0.049999, mathlib's 408-file holdout byte-identical (sha 76acfc79) beside batteries' 8/175, temporal cut GLOBAL at 2026-03-24 with 0 undated, cross-source duplicate names 0, `corpus_id cf260241367513e2`. The boundary widening is controlled by EXPERIMENT: same-code narrow-vs-wide over the 1,630 affected modules — 0 superset violations, 0 drift, 2,091 decls gaining 2,191 Batteries deps; the naive v3-vs-v3b comparison FAILS (249 shrinks, 1.23% drift) and every deviation is the S15 resolver evolution, isolated and named (caveat 16). Paid for along the way: the owner-map bug, the `ci.isThm` mathlib-helper assumption (all 175 batteries dumps failed inside a green summary), the CoreM floor (74 files, bounded), the guillemet lexer hang (13 CPU-hours, 2-char repro, GAP-M1-007 filed for the char-literal desync it exposed), and the `Z?$` timezone parser (mathlib is bot-UTC; batteries is humans — caveat 15/17). deps_v4 is NOT touched: reserved by GAP-RUNS-009's fired pre-flight; the boundary artifact is deps_v3b. **S21d next** (acquire.py + the 77-source sweep), then S21e (bank-render the missing Batteries types — caveat 17 — cross-source Jaccard dedup, the freeze at AMBIENT_VERSION 2, [S16]/[S18] re-pin, the S21 report). corpus_v3 stays a DIFFERENT TASK: every v2-keyed figure incomparable, R4's two completed arms included. |
 
 ### Dependency graph
@@ -153,6 +153,54 @@ time after P0. Under strict staging it is still built in DAG order, and that is 
 value of strict order is that a green phase means its predecessors were green when it ran.
 
 ---
+
+## The 2026-08-11 executive decision — R4 retired, method-first
+
+**The decision, in the maintainer's own five points.** (1) The pass@256 saturation POC already
+validates what R4 was asking, from the project-leader viewpoint: it shows **diversity** — SCMD's
+pass@k curve saturates more slowly than the matched AR arm's — and targets solved by SCMD that no
+zero-parameter tactic reaches are a key result (`doc/pass256-audit.md`: pass@128 0.215044 shipped /
+0.291383 screened variant; 24 of the 147 ambient-hard targets). (2) Obtaining such results at 40M
+was unexpected. (3) A larger corpus is expected to bring significant improvement. (4) A larger
+model is expected to handle more sophisticated proofs. (5) The sampler is very naive, and
+lightweight improvements plus sampler-aware training and RL/GFN finetuning of the denoising
+strategy are available because Lean provides a **verifiable reward**.
+
+**What was decided.** Spending ~46.5 h of GPU on the pre-registered pass@1 verdict campaign for a
+result already in hand does not make sense; the priority is pushing the method out. **R4 is
+RETIRED AS MIS-SPECIFIED** — the wording is deliberate: the gate's single-success pass@1 headline
+mismeasures a diversity method, and the 2026-08-09 decision that verified pass@32+ is the ranking
+key had already moved the project's evaluation standard off pass@1. The authority record is the
+retirement block above `[S17]` in `config/gates.toml` (pre-registration table row 16), and it
+carries the two disclosures this plan repeats wherever the retirement is quoted: **R4 did not
+PASS** (the protocol never ran, and the only paired evidence — AR 0.18125 vs SCMD 0.10750 at
+200×4, p = 0.0347 — reads against SCMD on the gate's own metric), and retiring a gate after
+watching its metric read the other way is the move WR-20 refuses, taken here as an executive
+decision with the adverse evidence recorded beside it. The verdict campaign was cancelled
+mid-flight on node1 (all 15 jobs terminal `cancelled` in the queue log); the six `gate.*`
+producers stay in the tree, so the protocol remains runnable by a later decision. **WR-83 is
+withdrawn the same day** — risk accepted, the dated line beside `[S18.thresholds]`.
+
+**The three priorities.**
+
+1. **Pilot training on corpus_v3** — P10 finishes S21d/S21e (the 77-source sweep, the bank
+   render, the freeze at `AMBIENT_VERSION = 2`), then the v3 pilot phase trains pilot-40M on the
+   frozen shard, evaluated at verified pass@32 on the mathlib-`fabf563a` eval pin. The S19
+   projection over all 78 admitted sources is a **+68.9% declaration floor** over mathlib alone;
+   the realised two-source pilot shard is 192,272 examples until S21e's bank join repairs the
+   widened-boundary drop (P10 caveat 17).
+2. **An RL/GFN module** — a new module that finetunes the denoising strategy against Lean's
+   verifiable reward. Environment: observable = per-position logits/probabilities; action = which
+   token to demask/remask. It must support a simple trainable denoising policy (a shallow CNN on
+   logits with max-pooling) and both a GRPO-style group-relative trainer and a GFN
+   trajectory-balance trainer, for the policy alone (frozen model) or the whole model. CPU-side
+   build, concurrent with the GPU runs.
+3. **Main training on corpus_v2** — S18/P9 as specified, authorised by this decision in place of
+   the retired gate, sequenced after priority 1 on the one card.
+
+**What did not move.** Zero numeric thresholds; no `[m]` figure; no gate key added or removed.
+The moving parts are prose, one refusal clause (`[S18].do_not_proceed_if`), and the plan tree
+itself — which is why this section exists in the same commit as the gates.toml record.
 
 ## The 2026-08-02 reorganisation — pretraining first
 
@@ -311,8 +359,14 @@ promised. §9's whole argument rests on it.
 - **C3** — masked diffusion makes *localised*, verifier-guided proof repair native rather than
   bolted on.
 
-**R4 kills the project.** Do not start the 2.4-day main run until pilot-40M beats a matched
-autoregressive baseline on verified pass@1.
+**R4 killed nothing, and it no longer can: it was RETIRED AS MIS-SPECIFIED on 2026-08-11** by
+executive decision. The sentence this paragraph carried since S0 — do not start the main run until
+pilot-40M beats a matched autoregressive baseline on verified pass@1 — is kept above as history;
+the maintainer's reading is that single-success pass@1 mismeasures a diversity method, and the
+project's evaluation standard is **verified pass@32+** (executive decision 2026-08-09). The full
+record, including the adverse paired evidence and the falsifiability answer, is the retirement
+block above `[S17]` in `config/gates.toml`; the re-cut priorities are in
+[the 2026-08-11 decision section](#the-2026-08-11-executive-decision--r4-retired-method-first).
 
 ---
 

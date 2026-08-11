@@ -1,3 +1,20 @@
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+# CANCELLED 2026-08-11 BY EXECUTIVE DECISION — DO NOT LAUNCH. R4 IS RETIRED AS MIS-SPECIFIED.
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+# The campaign ran from 2026-08-10T18:16Z (supervisor pid 2131376, this queue, revision 3) until
+# 2026-08-11, sampling the AR file arm, and was stopped mid-flight: watchdog, supervisor and the
+# running `s-ar-file-rest` job were killed by hand and ALL 15 JOBS are terminal `cancelled` in
+# `/data/scmd/pm/queue-log-r4-rev3.jsonl` — so a relaunched supervisor finds every job terminal
+# and exits, by design. The verdict was never computed and is no longer owed: the maintainer
+# judged ~46.5 h of GPU not worth spending on a question the pass@256 saturation POC already
+# answers from the project-leader viewpoint. The full decision record — including what is NOT
+# claimed (R4 did not pass; the 200x4 paired evidence reads against SCMD on the gate's own
+# metric) — is the retirement block above `[S17]` in `config/gates.toml` (pre-registration table
+# row 16) and `plan/plan.md`'s 2026-08-11 decision section. The six `gate.*` producers stay in
+# the tree; re-arming this queue is a decision, not a default, and partial artifacts under
+# `/data/scmd/data/s17_v1/r4/` (targets, ~240+760-target AR candidate dumps) are kept as-is.
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+#
 # R4 VERDICT — the three-stage shape. Generated; the pre-registered geometry is untouched.
 # 1,000 x 64 per arm per split, [S17].n_theorems_min / n_samples. Verification is POOLED:
 # inline is 0.456 cand/s and verify_pool is 89.7 (196x), so 39 h/job becomes ~2.3.

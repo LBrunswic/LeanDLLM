@@ -267,6 +267,24 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | moves no decision here.   |
 # |   |       |                        |                     |          | It binds on the NEXT      |
 # |   |       |                        |                     |          | cohort                    |
+# | 16| S17   | the R4 gate itself     | kill gate ->        | never    | RETIRED AS MIS-SPECIFIED  |
+# |   | S18   | [S18].do_not_proceed_if| RETIRED (decision); | run (the | (maintainer, 2026-08-11): |
+# |   |       |   ("S17 did not pass — | the S17-passed limb | 200x4    | pass@1 single-draw        |
+# |   |       |   No exceptions")      | -> the 2026-08-11   | pilot    | mismeasures a diversity   |
+# |   |       |                        | executive decision  | read     | method; verified pass@32+ |
+# |   |       |                        |                     | AGAINST  | is the ranking key. Zero  |
+# |   |       |                        |                     | SCMD)    | numeric thresholds moved; |
+# |   |       |                        |                     |          | full record above `[S17]` |
+#
+# ROW 16 IS THE FIRST ROW THAT RETIRES A GATE RATHER THAN RE-PINNING ONE, AND THE FIRST WHOSE CAUSE
+# IS A DECISION RATHER THAN A MEASUREMENT. The full record — what is claimed, what is NOT claimed
+# (R4 did not pass; the only paired evidence reads against SCMD on the gate's own metric), and the
+# falsifiability answer (the row would not exist had that evidence read the other way) — lives in
+# the retirement block above `[S17]`. No numeric threshold moved, no key was added or removed, and
+# no DEVIATION block accompanies it (nothing was re-pinned). The moving part is
+# `[S18].do_not_proceed_if`, whose "No exceptions" limb was replaced — which is exactly the kind of
+# change this table's header calls the one that matters most: a removal that makes a stage easier
+# to reach without any number moving.
 #
 # ROW 15 IS THE FIRST MOVE IN THIS TABLE MADE BEFORE ITS STAGE HAD EMITTED A REPORT, and it is
 # recorded that way deliberately: `[S19]`'s measurements had no producer in code when it was written,
@@ -2218,6 +2236,42 @@ pass1_probe_split = "file"        # the headline split. `novel_premises` is deli
 pass1_train_control_report_only = true
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
+# RETIRED AS MIS-SPECIFIED — EXECUTIVE DECISION, 2026-08-11 (maintainer). This stage will not emit.
+#
+# The gate's headline is paired verified pass@1 — a single-success indicator per theorem, however
+# many draws feed it. The maintainer's reading is that this mismeasures the method the project
+# exists to test: SCMD's observed value is DIVERSITY — its pass@k curve saturates more slowly than
+# the matched AR arm's — and the 2026-08-09 executive decision that verified pass@32+ is the
+# ranking key (`plan/laptop-architecture-track.md` §3) had already moved the project's own
+# evaluation standard off pass@1. The pass@256 saturation study (`doc/pass256-audit.md`, committed
+# `ecac23c` — NOT a gated measurement, its own header says so) is the POC the decision rests on:
+# pass@128 = 0.215044 for the shipped sampler and 0.291383 under a screened scheduling variant, on
+# the 200 pinned file-split targets at the pilot-40M terminal checkpoint, with 24 of the 147
+# targets beyond GAP-M7-007's ambient battery solved — proofs no zero-parameter constant tactic
+# reaches. Obtaining that at 40M was unexpected. On that basis the ~46.5 h pre-registered verdict
+# campaign (`plan/queue/2026-08-10-node1-r4-verdict-pooled.toml`) was judged not worth its GPU
+# time for a result already in hand, and was CANCELLED 2026-08-11 — the running AR sampling job
+# was stopped and all 15 jobs are terminal `cancelled` in node1's queue log.
+#
+# WHAT THIS BLOCK DOES NOT CLAIM. R4 did not PASS. The protocol below was never run, and the only
+# paired evidence on record reads AGAINST SCMD on this gate's own metric: AR 0.18125 vs SCMD
+# 0.10750 at 200 targets x n = 4, McNemar exact p = 0.0347, widening to p = 0.0002 at AR's
+# held-out best (`doc/r4-pilot-comparison.md`, GAP-RUNS-011). Retiring a gate after watching its
+# metric read the other way is the exact move WR-20 refuses and the reason this file's header
+# calls the fixed rule "the anti-p-hacking device" — so the retirement is recorded as an EXECUTIVE
+# DECISION with the adverse evidence beside it, never presented as a measurement outcome. The
+# falsifiability question, answered honestly: had the paired pass@1 read FOR SCMD, this
+# retirement would not have been written.
+#
+# WHAT STAYS. Every threshold below is unmoved, no key was added or removed, and the six `gate.*`
+# producers exist (`scmd/eval/verdict.py`, the `s17-pass1`/`s17-score`/`s17-gate`/`r4-decide` CLI,
+# landed `de5ec9e`/`068f46b`), so the protocol remains runnable by a later decision — for the
+# writeup, or for an any-order arm — but nothing is owed. S17 emits no report, gets no
+# `SCOREBOARD.md` row, and its three metric-store comparisons stay `undecided`
+# (`test_the_guard_that_should_enforce_the_pre_registration_cannot_fire_and_that_is_recorded`).
+# `[S18]`'s refusal limb is amended in this same commit — pre-registration table row 16 — and the
+# successor evaluation standard for the runs that follow is verified pass@32 (the 2026-08-11
+# decision section in `plan/plan.md`).
 [S17]
 module = "gate"
 title = "R4 KILL GATE — pilot x2 at 100 epochs, full eval, five ablations"
@@ -2463,11 +2517,23 @@ required_tiers = ["all"]
 required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "eval.pass1_file",
                          "eval.pass1_novel_premises"]
 do_not_proceed_if = """
-S17 did not pass — the four R4 conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`.
-No exceptions — this is the 4.52-day spend (re-pinned twice below, and both are kept: "2.4 days" was
-the `Lp = 32` figure for main-150M and is now the PILOT's; 6.19 days was the unoptimised `Lp = 80`
-figure; 4.52 days is the adopted stack at 22.13 epochs/day).
+This stage is authorised by the 2026-08-11 executive decision (the retirement block above `[S17]`,
+pre-registration table row 16). The original limb read "S17 did not pass — the four R4 conditions
+pinned by `test_the_r4_gate_encodes_all_four_conditions`. No exceptions" — that limb is REPLACED
+by the decision; the four conditions stay pinned by that same test but no longer gate this spend.
+What still stops it: `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, or loss
+not decreasing by epoch 5 (`[S16]`'s clause shape). Sequencing, per the decision's priority order:
+this run is PRIORITY 3 and starts only after the corpus_v3 pilot (priority 1) completes on the
+card. This is the 3.96-day spend (calendar history kept: "2.4 days" was the `Lp = 32` figure for
+main-150M and is now the PILOT's; 6.19 days was the unoptimised `Lp = 80` figure; 4.52 days the
+adopted stack at 22.13 epochs/day; 3.96 days at 25.28 over the 168,807-row hold-out).
 """
+# WR-83 WITHDRAWN — RISK ACCEPTED (maintainer, 2026-08-11). The DIAGNOSE-FIRST list (overnight
+# Memtest86+, DRAM down to 5200/4800, PSU/12VHPWR cabling check; `plan/TO-PLAN.md` §5, WORK_REVIEW
+# WR-83) was not executed and will not block this run or the corpus_v3 pilot: the maintainer
+# accepts the hardware risk — non-ECC memory, two POST memory-detection failures in five days on
+# record — in favour of calendar time. This dated line is the recorded skip-decision WR-83 said
+# was missing; the next audit closes the finding against it, not against a diagnosis.
 [S18.thresholds]
 # DEVIATION — the two run-shape pins, re-taken at `Lp = 80` from P4's measurement (node1,
 # 2026-08-03). The `[S16]` block above states the pre-registration argument in full and it applies

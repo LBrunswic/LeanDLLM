@@ -21,9 +21,19 @@ board, nineteen reports, `reports/SCOREBOARD.md` authoritative and read first.**
 RED and each is RED on purpose, with its red rows named and routed: S7 (a gate measuring a
 withdrawn construction), S8b (two rows whose rules `[S8b]` §1b pre-registered) and S9 (one
 `xfail(strict)` row, GAP-M3-003, whose pilot tier — the arm R4 gates on — is 1.000000).
-**What remains is the pilot + matched-AR pair itself** — R4 needs ~4.8 days of continuous
-uptime on node1 (the 2026-08-03 crash was the maintainer's own tinkering, not an unexplained
-fault — stated 2026-08-03). **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
+**That sentence's successor: both R4 arms RAN (2026-08-07/08) and R4 itself was RETIRED AS
+MIS-SPECIFIED by executive decision on 2026-08-11** — the maintainer's reading is that a
+single-success pass@1 headline mismeasures a diversity method (SCMD's pass@k saturates more
+slowly than the matched AR arm's; `doc/pass256-audit.md` is the POC), verified **pass@32+** is
+the evaluation standard, and the priorities are now **(1) the corpus_v3 pilot, (2) the RL/GFN
+denoising-policy module, (3) main-150M on corpus_v2**. The verdict campaign was cancelled
+mid-flight; the retirement block above `[S17]` in `config/gates.toml` (pre-registration row 16)
+is the authority and records equally what is NOT claimed — R4 did not pass, and the only paired
+evidence (AR 0.18125 vs SCMD 0.10750 at 200×4, p = 0.0347) reads against SCMD on the gate's own
+metric. Read it and `plan/plan.md`'s 2026-08-11 decision section before touching anything
+R4-adjacent. (Kept history: R4 needed ~4.8 days of continuous uptime on node1, and the
+2026-08-03 crash was the maintainer's own tinkering, not an unexplained fault — stated
+2026-08-03.) **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
 **(1) A verification REPL worker is not a corpus REPL worker, and 16 of them OOM node1.**
 `recommend_workers` measures the CORPUS pool at 13.98 GB total for 16, because mathlib's ~5.8 GB of
 oleans are mmapped and SHARED (marginal Pss 0.87 GB). A verification worker instead RETAINS every
@@ -876,8 +886,17 @@ invalidated by retraining the artifact it was measured on. S6 re-measures it.
 
 ### The gate
 
-**R4 kills the project.** Do not start the **3.96-day** main run until pilot-40M beats a matched
-autoregressive baseline on verified pass@1. Everything else is downstream of that. **The pilot pair
+**RETIRED AS MIS-SPECIFIED — EXECUTIVE DECISION 2026-08-11.** The rule this section carried from
+S0 ("R4 kills the project. Do not start the 3.96-day main run until pilot-40M beats a matched
+autoregressive baseline on verified pass@1") no longer binds: the maintainer retired the gate on
+the reading that single-success pass@1 mismeasures a diversity method, with verified pass@32+ the
+ranking key (executive decision 2026-08-09) and the pass@256 saturation POC as the evidence in
+hand. The authority record — including what is NOT claimed (R4 did not pass; the pre-registered
+protocol never ran; the 200×4 paired comparison reads AGAINST SCMD, AR 0.18125 vs 0.10750,
+p = 0.0347; and the falsifiability answer) — is the retirement block above `[S17]` in
+`config/gates.toml`, pre-registration table row 16. `[S18]` main-150M is authorised by the
+decision as **priority 3**, after the corpus_v3 pilot. Everything below this line is the gate's
+history, kept unedited because its measurements still bind. **The pilot pair
 is 2.81 days and that is now a MEASUREMENT** — the SCMD arm cost **33.67 h = 1.403 days** [m] node1
 2026-08-07, 263,800 steps at a mean 459.5 ms, against 1.377 days [d] predicted from
 `epochs_per_day = 72.62`. Sequential: the two arms cannot co-reside on the card. (The chain, kept

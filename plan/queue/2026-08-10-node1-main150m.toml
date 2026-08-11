@@ -3,6 +3,17 @@
 # Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-10-node1-main150m.toml
 #
 # ══════════════════════════════════════════════════════════════════════════════════════════════
+# SUPERSEDED IN PART, 2026-08-11 — AND SEQUENCED: DO NOT LAUNCH BEFORE THE CORPUS_V3 PILOT.
+# The refusal this queue proceeded against no longer stands: R4 was RETIRED AS MIS-SPECIFIED by
+# executive decision on 2026-08-11 and `[S18].do_not_proceed_if`'s "S17 did not pass" limb was
+# replaced by that decision (`config/gates.toml`, retirement block above `[S17]`, pre-registration
+# row 16) — so the block below is now history: an override of a clause that has since been amended
+# in the open. What binds instead is the decision's priority order: this run is PRIORITY 3 and
+# starts only after the corpus_v3 pilot (priority 1) completes on the card. The evidence tables
+# below are kept unedited; note the "UNEVALUABLE" framing and "no producer" claim were true when
+# written and were discharged 2026-08-10 (`scmd/eval/verdict.py`, `de5ec9e`/`068f46b`).
+# ══════════════════════════════════════════════════════════════════════════════════════════════
+#
 # THIS QUEUE PROCEEDS AGAINST A PRE-REGISTERED REFUSAL. READ THIS BLOCK BEFORE THE JOBS.
 # ══════════════════════════════════════════════════════════════════════════════════════════════
 #

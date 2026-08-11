@@ -315,6 +315,15 @@ TFLOPS is the reference). G-11 lists the four decisions this needs, including th
 back into item 4: a supervisor that relaunches training must be able to evict a benchmark, which is
 `daemon.py`'s intruder machinery pointed the other way.
 
+**WITHDRAWN 2026-08-11 — the diagnosis half only, by executive decision, risk accepted.** The
+DIAGNOSE-FIRST list above (Memtest86+, DRAM downclock, PSU/cabling) was never executed, and the
+maintainer's dated decision beside `[S18.thresholds]` in `config/gates.toml` records that it will
+not be: the hardware risk on non-ECC memory with two POST memory-detection failures on record is
+accepted in favour of calendar time, for the corpus_v3 pilot and the main run both. That line is
+the recorded skip-decision WR-83 said was missing — the finding closes against a decision, not a
+diagnosis. **The build half stands unchanged** (the restart path, and F-17's `resolve_device`
+silent-CPU-fallback fix, which remains the cheapest item on this list).
+
 ---
 
 ## 6. Checkpoint retention destroyed a curve, and will again — added 2026-08-08
@@ -428,6 +437,19 @@ pre-registered action is *"kill before the main run"*. If that is the reading, i
 deliverable, not its failure — and the §8 decoder-defect thread plus `du2026a3`'s any-order
 argument are the pre-registered places to take the question next.
 
+**DISCHARGED AND SUPERSEDED, 2026-08-11.** The build half of this item LANDED on 2026-08-10 —
+`scmd/eval/verdict.py` computes all six `gate.*` rows, `s17-pass1`/`s17-score`/`s17-gate`/
+`r4-decide` exist in `scmd/eval/cli.py`, `tools/measure/r4_targets.py` pins the target sets
+(`de5ec9e`, `068f46b`) — so this item's opening sentence stopped being true a day after it was
+scheduled. The run half was cancelled: the pooled campaign (revision 3) sampled the AR file arm
+from 2026-08-10T18:16Z until 2026-08-11, when the **executive decision retiring R4 as
+mis-specified** stopped it mid-flight — all 15 jobs are terminal `cancelled` in node1's queue log,
+and the queue file carries the annotation. The verdict was never computed and is no longer owed;
+the producers stay in the tree, runnable by a later decision. Authority: the retirement block
+above `[S17]` in `config/gates.toml` (pre-registration row 16) and `plan/plan.md`'s 2026-08-11
+decision section. Steps 1 (WR-71) and 6's ledger half were overtaken by the retirement and land
+with the next audit, not with a run.
+
 ---
 
 ## 8. The pilot pass@1 reads against SCMD, and the largest identified cause is a decoder defect — added 2026-08-09
@@ -510,3 +532,13 @@ independent of every other item, and the difference between a baseline that fail
 that trained on the wrong device and reported the number. **Note 2026-08-07, after the audit:
 F-16's first form is withdrawn (GAP-RUNS-008/-009); its rewrite is in the maintainer's
 techreport edition, and item 2's follow-ups block names what to verify at its commit.**
+
+**RE-CUT 2026-08-11 by the executive decision** (`plan/plan.md`, "The 2026-08-11 executive
+decision — R4 retired, method-first"). The two paragraphs above are kept as history; neither
+ordering stands. Item 5's diagnosis half is withdrawn (risk accepted) and item 7 is discharged and
+superseded — see their own dated updates. What ranks now is the decision's three priorities:
+**(1)** the corpus_v3 pilot (P10's S21d/S21e, then the v3 pilot phase), **(2)** the RL/GFN
+denoising-policy module (CPU build, concurrent with the GPU runs), **(3)** main-150M on corpus_v2
+(S18, authorised by the decision, after priority 1 on the card). Of this file's residue, **F-17
+(`resolve_device`) is the one item that should land before any of the three** — it is small,
+orthogonal, and every priority above it launches multi-day GPU runs on the box it protects.
