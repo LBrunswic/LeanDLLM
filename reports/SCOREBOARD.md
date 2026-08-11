@@ -31,3 +31,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S19 | M2 dataset | green | — | 2670p 5x 169nr | `unit,cpu` | hyperlolipop | `38e3e64cbac6eec5` | [S19-M2-dataset.md](S19-M2-dataset.md) |
 | S20 | M2 dataset | green | — | 2693p 5x 144nr | `unit,cpu,measure` | node1 | `0e1b328e26e84589` | [S20-M2-dataset.md](S20-M2-dataset.md) |
 | S23 | M9 rl | green | — | 2726p 6x 169nr | `unit,cpu` | node1 | `7b73a47504148a72` | [S23-M9-rl.md](S23-M9-rl.md) |
+| S26 | M4 tokenizer | green | — | 2818p 6x 144nr | `unit,cpu,measure` | node1 | `cc5e56161cbd0517` | [S26-M4-tokenizer.md](S26-M4-tokenizer.md) |
