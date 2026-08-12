@@ -289,6 +289,40 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | direction that needs   |
 # |   |       |                        |                     |          | no defence — row 16 is |
 # |   |       |                        |                     |          | the other one          |
+# | 18| S18   | do_not_proceed_if      | "starts only after  | 25.18    | SEQUENCING ONLY,       |
+# |   |       |   (the SEQUENCING limb | the corpus_v3 pilot |  e/day,  | REVERSED (maintainer,  |
+# |   |       |    only)               | (priority 1)        |  12.611  | 2026-08-12): the card  |
+# |   |       |                        | completes on the    |  GB —    | was idle, the corpus_v3|
+# |   |       |                        | card" -> may start  |  both in | freeze is CPU/REPL work|
+# |   |       |                        | while P10's freeze  |  band    | of unknown length, and |
+# |   |       |                        | runs on CPU         |  before  | the two do not contend:|
+# |   |       |                        |                     |  the run | S12's core split. The  |
+# |   |       |                        |                     |          | THREE MEASUREMENT limbs|
+# |   |       |                        |                     |          | are UNTOUCHED and two  |
+# |   |       |                        |                     |          | were checked BEFORE the|
+# |   |       |                        |                     |          | spend. This makes the  |
+# |   |       |                        |                     |          | stage EASIER to reach, |
+# |   |       |                        |                     |          | so it needs the defence|
+# |   |       |                        |                     |          | row 17 did not — see   |
+# |   |       |                        |                     |          | the note below         |
+#
+# ROW 18 MOVES A GATE IN THE UNSAFE DIRECTION AND THEREFORE OWES THE TEST WR-20 SETS: would this
+# change have been made if the rows had FAILED? The honest answer is that it is not that kind of
+# clause. The sequencing limb encodes a PRIORITY — which of two authorised runs gets a
+# single-GPU card first — and not a property of the run being authorised. Nothing about
+# main-150M's evidence improves because it went first, and no `[S18]` measurement is read
+# differently for it. What the change costs is real and is stated rather than minimised: the
+# priority-1 corpus_v3 pilot now waits ~4 days behind a priority-3 run. That is a calendar
+# decision the maintainer is entitled to make and it is recorded here because it is exactly the
+# kind of change that otherwise survives only in a chat log.
+#
+# WHAT WAS *NOT* TOUCHED, and this is the half that keeps the row honest. The clause's three
+# measurement limbs — `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, loss
+# not decreasing by epoch 5 — stand exactly as written. The first two are checkable before the
+# spend and were checked before this edit was made, not after: 25.18 epochs/day against a band of
+# [22.752, 27.808] and 12.611 GB against 13.870, both from `scmd.model.cli throughput --tier main
+# --batches 8` with the adopted stack on, which is the config's own micro-batch. The third can
+# only be read from the run and is the one that can still stop it.
 #
 # ROW 17 IS AN ADDITION, NOT A MOVE, and it is in this table anyway. Nothing was re-pinned and no
 # number changed, so `_gate_deviations()` will not count it and the membership test would not have
@@ -2545,7 +2579,14 @@ by the decision; the four conditions stay pinned by that same test but no longer
 What still stops it: `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, or loss
 not decreasing by epoch 5 (`[S16]`'s clause shape). Sequencing, per the decision's priority order:
 this run is PRIORITY 3 and starts only after the corpus_v3 pilot (priority 1) completes on the
-card. This is the 3.96-day spend (calendar history kept: "2.4 days" was the `Lp = 32` figure for
+card. SEQUENCING LIMB REVERSED (maintainer, 2026-08-12) — pre-registration table row 18. This run
+may start while P10's corpus_v3 freeze is still being built, because the freeze is CPU/REPL work
+and does not contend for the card (S12's core split), and the card was otherwise idle. The
+original sentence is kept above unedited because it is the thing that was changed. The PRIORITY
+ORDER ITSELF IS NOT REVOKED and the cost is stated rather than absorbed: the priority-1 corpus_v3
+pilot now waits behind this run's ~4 days. The three MEASUREMENT limbs above are untouched, and
+the two that can be read before the spend were read before it: 25.18 epochs/day against
+[22.752, 27.808] and 12.611 GB against 13.870 [m] node1 2026-08-12. This is the 3.96-day spend (calendar history kept: "2.4 days" was the `Lp = 32` figure for
 main-150M and is now the PILOT's; 6.19 days was the unoptimised `Lp = 80` figure; 4.52 days the
 adopted stack at 22.13 epochs/day; 3.96 days at 25.28 over the 168,807-row hold-out).
 """

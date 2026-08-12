@@ -12,6 +12,24 @@
 # starts only after the corpus_v3 pilot (priority 1) completes on the card. The evidence tables
 # below are kept unedited; note the "UNEVALUABLE" framing and "no producer" claim were true when
 # written and were discharged 2026-08-10 (`scmd/eval/verdict.py`, `de5ec9e`/`068f46b`).
+#
+# THE SEQUENCING SENTENCE ABOVE IS REVERSED, 2026-08-12 (maintainer) — LAUNCHED.
+# `config/gates.toml` now carries the amendment in `[S18].do_not_proceed_if` and as
+# pre-registration table ROW 18, and this header is edited to match rather than left to
+# contradict it: a queue that says DO NOT LAUNCH beside a gate that permits the launch is the
+# disagreement `plan/plan.md`'s authority table exists to prevent, and the gate wins. The reason
+# is scheduling, not evidence: the card was idle, P10's corpus_v3 freeze is CPU/REPL work that
+# does not contend for it (S12's core split), and the freeze's length was unknown. What it COSTS
+# is the priority-1 v3 pilot waiting behind ~4 days of priority-3 work, and that is the whole of
+# the trade — no `[S18]` measurement is read differently for having gone first.
+#
+# THE TWO PRE-SPEND LIMBS WERE CHECKED BEFORE THE LAUNCH, NOT AFTER IT [m] node1 2026-08-12:
+# `scmd.model.cli throughput --tier main --device cuda --compile-model --flex-cross-attention
+# --batches 8` (the config's own micro-batch) returned step_ms 162.612, peak_vram 12.610537984 GB
+# and 22.0426 epochs/day over 192,836 rows = 25.18 over GAP-RUNS-004's 168,807-row hold-out, which
+# is the basis `[S18].epochs_per_day = 25.28` is stated on. Band [22.752, 27.808]: PASS. VRAM
+# against 13.870: PASS. The third limb — loss not decreasing by epoch 5 — can only be read from
+# the run, and is the one that can still stop it.
 # ══════════════════════════════════════════════════════════════════════════════════════════════
 #
 # THIS QUEUE PROCEEDS AGAINST A PRE-REGISTERED REFUSAL. READ THIS BLOCK BEFORE THE JOBS.
