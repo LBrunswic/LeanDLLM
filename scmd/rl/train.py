@@ -133,7 +133,16 @@ class PolicyTrainer:
         # `log_z` is trainer state, not policy state — see the header. It is created for both arms
         # so the optimizer's parameter set does not depend on the objective, which keeps a resumed
         # `state_dict` loadable across an arm change.
-        self.log_z = torch.nn.Parameter(torch.tensor(float(self.cfg.log_z_init)))
+        #
+        # On the POLICY's device, for the same reason `trajectory_logprob` moves the buffer there:
+        # a trainer whose only parameter sits on a different device from the rest is one mixed-
+        # device op away from failing, and the GFN arm is where it would fail first (`tb_loss`
+        # combines `log_z` with a `logpf` that came off the policy). 0-dim CPU tensors happen to
+        # interoperate with CUDA ones, so this would have read as working until an op that does
+        # not — the failure a `--trainer gfn` run would have hit and a CPU test never can.
+        self.log_z = torch.nn.Parameter(
+            torch.tensor(float(self.cfg.log_z_init),
+                         device=next(policy.parameters()).device))
         params = list(policy.parameters()) + [self.log_z]
         self.opt = torch.optim.Adam(params, lr=self.cfg.lr)
 
@@ -151,10 +160,12 @@ class PolicyTrainer:
                                         normalise=self.cfg.normalise_advantages))
             else:
                 per_draw: list[Tensor] = []
+                # `.to(log_z.device)` for the same reason `grpo_loss` moves its rewards: `r` is a
+                # Lean verdict off a subprocess, and `log_z` now lives on the policy.
                 for b, r in zip(g.buffers, g.rewards):
                     logpf = trajectory_logprob(self.policy, b, g.example)
                     logpb = uniform_backward_logprob(b, g.example)
-                    per_draw.append(tb_loss(self.log_z, logpf, logpb, r,
+                    per_draw.append(tb_loss(self.log_z, logpf, logpb, r.to(self.log_z.device),
                                             reward_floor=self.cfg.reward_floor))
                 losses.append(torch.stack(per_draw).mean())
         total = torch.stack(losses).mean()
