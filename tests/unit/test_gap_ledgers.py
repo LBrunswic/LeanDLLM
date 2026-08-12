@@ -74,7 +74,19 @@ SHARED_IDS: dict[str, set[str]] = {
 #: and its report cannot be emitted until both arms have run (and since the 2026-08-11 retirement,
 #: never will be — the ledger stays as the record). S21 is mid-flight P10: GAP-M1-007 was filed at
 #: S21c and the S21 report lands with the S21e freeze. Allowed, and named so both stay visible.
-ORPHAN_LEDGERS = {"S17", "S21"}
+#:
+#: THREE JOINED ON 2026-08-12, and all three are the same shape: a stage whose MEASUREMENT exists
+#: and whose REPORT is blocked on something other than the measurement, which is exactly the window
+#: in which a failing row would otherwise be recorded nowhere.
+#:   · S18 — main-150M is RUNNING (started 17:00:02Z, ~3.96 days). GAP-RUNS-015 files the fired
+#:     `peak_vram_gb_max` limb NOW rather than at emit, because the derivation defect behind it is
+#:     clearest while the run is in front of us and because the emit is four days away.
+#:   · S24 — the measurement is complete; the report needs `required_tiers = ["all"]`, and `gpu`
+#:     and `gpu24` cannot execute while S18 holds `/data/scmd/locks/gpu0.lock`. GAP-RUNS-014.
+#:   · S25 — the span build has a measurement set and NO `[S25]` block in `gates.toml` at all, so
+#:     it resolves to a stage by directory name alone. GAP-M2-015 records the failing identity row
+#:     and says plainly that the missing gate block is itself the thing to settle.
+ORPHAN_LEDGERS = {"S17", "S18", "S21", "S24", "S25"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a
