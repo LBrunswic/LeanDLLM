@@ -19,7 +19,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from scmd.common.paths import load_host_config, repo_root
 from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
@@ -60,6 +60,42 @@ def _gate_thresholds(stage: str = "S6") -> dict[str, Any]:
     import tomllib
     with (repo_root() / "config" / "gates.toml").open("rb") as fh:
         return (tomllib.load(fh).get(stage) or {}).get("thresholds", {})
+
+
+#: The rows that describe the SPLIT GEOMETRY rather than a corpus, and which every corpus build's
+#: report states whichever stage is judging it. `[S6]` and `[S8b]` each declare all three with the
+#: same values (0.05 / 0.005 / 408); `[S21]` deliberately declares none of them, because its block
+#: restates only what corpus_v3 changed and the geometry is not it — §7.3's ≈5% and the tokenizer's
+#: 408-file holdout are properties of the partition, unaffected by which libraries it partitions.
+_SPLIT_GEOMETRY_KEYS: Final[tuple[str, ...]] = (
+    "novel_premises_test_frac", "novel_premises_test_frac_tol", "holdout_file_count")
+
+
+def _build_gate(stage: str) -> dict[str, Any]:
+    """`[stage].thresholds`, completed with the split geometry when the block does not restate it.
+
+    MERGED HERE AND NOT IN `gates.toml`. Adding the three rows to `[S21]` would be a fourth copy of
+    a number nothing re-derives, and `build_measurements` hard-indexes all three — so a corpus_v3
+    build against `[S21]` alone dies with a `KeyError` after the whole corpus has been written,
+    which is where this function came from.
+
+    The two donors must AGREE, and the disagreement is a hard error rather than a merge order: if a
+    later stage moves `novel_premises_test_frac` in one block and not the other, silently taking
+    `[S6]`'s would judge a corpus against a bound whose owner had changed it.
+    `test_the_two_donor_blocks_agree_on_every_geometry_row` fails the same way one layer earlier.
+    """
+    gate = _gate_thresholds(stage)
+    if all(k in gate for k in _SPLIT_GEOMETRY_KEYS):
+        return dict(gate)
+    s6, s8b = _gate_thresholds("S6"), _gate_thresholds("S8b")
+    disagree = [k for k in _SPLIT_GEOMETRY_KEYS if s6.get(k) != s8b.get(k)]
+    if disagree:
+        raise SystemExit(
+            f"[S6] and [S8b] disagree on {disagree} — the split-geometry rows [{stage}] inherits. "
+            "One of them was moved for one stage's reasons; decide which value [" + stage +
+            "] is judged against and say so in that block rather than letting merge order pick.")
+    missing = {k: s6[k] for k in _SPLIT_GEOMETRY_KEYS if k in s6}
+    return {**missing, **gate}
 
 
 def premise_universe(records_path: Path,
@@ -1570,9 +1606,10 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  build_examples, build_manifest, corpus_input_shas,
                                  sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
-    from scmd.data.splits import (assert_no_leakage, file_split_multi, near_duplicate_pairs,
-                                  novel_premise_violations, novel_premises_split,
-                                  temporal_split_multi)
+    from scmd.data.splits import (assert_no_leakage, attribute_sources, classify_sorry,
+                                  cross_source_duplicates, examples_per_source, file_split_multi,
+                                  near_duplicate_pairs, novel_premise_violations,
+                                  novel_premises_split, temporal_split_multi)
     from scmd.lean.corpus import ARTIFACT_DIRS
     from scmd.tok.artifacts import ARTIFACTS, tokenizer_id
     from scmd.tok.corpus import (declaration_positions, deps_carry_uncertainty, iter_blocks,
@@ -1695,14 +1732,30 @@ def cmd_build(args: argparse.Namespace) -> int:
     decl_files: dict[str, str] = {}
     statements: dict[str, str] = {}
     pp_statements: dict[str, str] = {}
+    # EVERY file a name was parsed from, not the first. `decl_files` is first-wins because the
+    # splits need one path per declaration; attribution needs the SET, because collapsing it is
+    # exactly how a mathlib/Carleson collision becomes invisible and gets credited to one library.
+    files_of_decl: dict[str, set[str]] = {}
+    # Over every emitted block rather than the first per name, and OR-ed across them: the direction
+    # of safety on `[S21].emitted_sorry_count_max = 0` is to over-report.
+    sorry_of_decl: dict[str, dict[str, bool]] = {}
     for d in iter_blocks(records):
-        if d["full_name"] in emitted and d["full_name"] not in decl_files:
-            decl_files[d["full_name"]] = d["file"]
+        name = d["full_name"]
+        if name not in emitted:
+            continue
+        files_of_decl.setdefault(name, set()).add(d["file"])
+        v = classify_sorry(d.get("proof_source") or "")
+        if v.bearing:
+            prev = sorry_of_decl.get(name, {"atom": False, "literal": False})
+            sorry_of_decl[name] = {"atom": prev["atom"] or v.atom,
+                                   "literal": prev["literal"] or v.literal}
+        if name not in decl_files:
+            decl_files[name] = d["file"]
             # The SOURCE signature, not `pp_type`: the elaborator's form opens every statement
             # with the same instance-binder preamble, which for a long CategoryTheory signature is
             # most of the tokens and makes unrelated theorems look alike. Measured both ways.
-            statements[d["full_name"]] = target_text(d)
-            pp_statements[d["full_name"]] = (d.get("pp_type") or "")
+            statements[name] = target_text(d)
+            pp_statements[name] = (d.get("pp_type") or "")
     # PER-SOURCE, not one shuffle over the concatenation. `file_split_multi` runs `seed0_split`
     # inside each source and unions the holdouts, so mathlib's 408 files are chosen from mathlib's
     # own 8,169 whatever else is present — a global shuffle would renumber them and `[S20]`'s
@@ -1726,6 +1779,44 @@ def cmd_build(args: argparse.Namespace) -> int:
     nd_pp = near_duplicate_pairs(splits[0], pp_statements, threshold=args.near_dup_threshold)
     nv = novel_premise_violations(splits[2], deps_by_name)
 
+    # `[S21]`'s four cross-source rows. Attribution first, because both counts read it: the owner
+    # map resolves a multi-library name by the block's own pre-registered `dup_resolution`, and the
+    # collision map it returns beside it is the numerator of the gate that certifies the map exact.
+    owner, multi_source = attribute_sources(files_of_decl, srcs)
+    per_source = examples_per_source(reader.decls, owner)
+    xdup = cross_source_duplicates(reader.decls, owner, multi_source, statements,
+                                   threshold=args.near_dup_threshold)
+    print(f"cross-source: {xdup.count} duplicate pairs over {xdup.n_sources} sources "
+          f"({xdup.n_name_collision_pairs} by name + {xdup.n_statement_pairs} by statement; "
+          f"statement half ran: {xdup.statement_half_ran}, {xdup.n_statements_read} statements, "
+          f"{xdup.wall_s:.1f}s)", file=sys.stderr, flush=True)
+    n_sorry_atom = sum(1 for v in sorry_of_decl.values() if v["atom"])
+    print(f"emitted sorry: {len(sorry_of_decl)} declarations ({n_sorry_atom} seen by the atom "
+          f"lexer, {len(sorry_of_decl) - n_sorry_atom} by the raw-word scan only)",
+          file=sys.stderr, flush=True)
+
+    # Which block judges this build — derived from the CORPUS, not defaulted. The measured
+    # `xdup.n_sources` (libraries contributing at least one emitted row) is the fact that decides:
+    # more than one and the two `[S21]` correctness rows have a pre-registered bound that must be
+    # evaluated, so the block is `[S21]`; exactly one and the build is the world `[S6]`/`[S8b]`
+    # were written for, and their rows stay byte-identical to what `make shards` produced before
+    # this flag existed. An EXPLICIT single-source stage on a multi-source corpus is refused
+    # outright: under `[S6]` the rows fall to report-only and a corpus with cross-library
+    # duplicates or a `sorry`-bearing proof renders GREEN with `cross_library_dup_count_max = 0`
+    # never evaluated. `[S21]` on a single-source corpus is allowed — its bounds still evaluate,
+    # over quantities that are trivially clean — so a dry run of the v3 block needs no second host.
+    stage = args.stage or ("S21" if xdup.n_sources > 1 else "S6")
+    if args.stage in ("S6", "S8b") and xdup.n_sources > 1:
+        raise SystemExit(
+            f"--stage {args.stage} refused: this corpus draws emitted rows from "
+            f"{xdup.n_sources} sources, and [{args.stage}] pre-registers no bound for "
+            f"shard.cross_library_dup_count or shard.emitted_sorry_count — judging a "
+            f"multi-source corpus by a single-source block turns both correctness rows "
+            f"report-only and a contaminated corpus renders GREEN. Use --stage S21 (or omit "
+            f"--stage; the block is derived from the build).")
+    print(f"stage: {stage}" + ("" if args.stage else
+          f" (derived: {xdup.n_sources} contributing source(s))"), file=sys.stderr, flush=True)
+
     detail: dict[str, Any] = {
         "host": cfg.name, "out": str(out_dir), "which": args.which,
         "corpus_id": man.corpus_id, "tokenizer_id": man.tokenizer_id,
@@ -1741,9 +1832,16 @@ def cmd_build(args: argparse.Namespace) -> int:
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
         "near_dup_pptype": nd_pp.as_dict(),
         "novel_premise_violations": nv[:20], "ablations": list(ABLATIONS),
+        "sources": [s.name for s in srcs],
+        "examples_per_source": per_source,
+        "cross_source": xdup.as_dict(),
+        "emitted_sorry": {
+            "count": len(sorry_of_decl), "atom_count": n_sorry_atom,
+            "decls": {k: sorry_of_decl[k] for k in sorted(sorry_of_decl)[:20]},
+        },
         "array_sha": man.array_sha, "wall_s": round(time.time() - t0, 1),
     }
-    ms = build_measurements(detail, _gate_thresholds())
+    ms = build_measurements(detail, _build_gate(stage))
     print(json.dumps({k: v for k, v in detail.items() if k != "array_sha"},
                      indent=2, sort_keys=True))
     for m in ms:
@@ -1780,7 +1878,7 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
     leak = sum(1 for s in detail["splits"].values() if False)     # assert_no_leakage already raised
     nd = detail["near_dup"]
     want_nd = float(gate["near_dup_frac_max"])
-    return [
+    rows = [
         row("shard.n_examples", detail["n_examples"], "—", "report-only",
             f"emitted of {b['n_blocks']} parsed blocks{on}. Dropped {b['n_dropped']}: "
             f"{b['n_over_kmax']} over K_MAX, {b['n_unrenderable_premise']} with a premise that has "
@@ -1872,6 +1970,87 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id "
             "and the build config. What makes '§9's two arms saw the same data' checkable"),
     ]
+    rows += _cross_source_rows(detail, gate, row, on)
+    return rows
+
+
+def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
+                       row: Any, on: str) -> list[dict[str, Any]]:
+    """`[S21]`'s four rows, emitted only by a build that measured them.
+
+    Absent rather than defaulted, exactly as `[S16]`'s emitter does it: a build whose `detail`
+    predates these quantities must render INCOMPLETE, never a green row over a zero nobody counted.
+    The two correctness rows are GATED whenever the judging block declares their bound and
+    report-only when it does not — `[S6]` and `[S8b]` pre-register neither, and inventing a bound
+    for them here would be this emitter deciding a threshold `gates.toml` is the authority on.
+    """
+    out: list[dict[str, Any]] = []
+    if "cross_source" in detail:
+        x = detail["cross_source"]
+        want = gate.get("cross_library_dup_count_max")
+        partition = ("The two extra-row counts PARTITION the "
+                     f"{x['n_rows'] - x['n_names']} rows that repeat a name: "
+                     f"{x['n_cross_source_extra_rows']} of a name several libraries declare, "
+                     f"{x['n_intra_source_extra_rows']} of a name only one does — mathlib's own "
+                     "`decls.txt` carries 9 of the latter and gating them at 0 would fail on "
+                     "mathlib alone, which is why the unit is CROSS-source pairs")
+        halves = (f"{x['n_name_collision_pairs']} source-pairs over names two libraries both "
+                  f"declare + {x['n_statement_pairs']} cross-source statement near-duplicates "
+                  f"(Jaccard >= 0.9) under DIFFERENT names, which is what upstreaming renames "
+                  f"produce and no name check sees. Statement half ran: "
+                  f"{x['statement_half_ran']} over {x['n_statements_read']} statements in "
+                  f"{x['wall_s']}s ({x['n_dense_indexed']} indexed declarations too lexically "
+                  f"common to block on, compared exhaustively). Resolution "
+                  f"{x['dup_resolution']!r}{on}")
+        if want is None:
+            out.append(row("shard.cross_library_dup_count", x["count"], "—", "report-only",
+                           f"{halves}. REPORT-ONLY here: only `[S21]` pre-registers a bound for "
+                           f"this quantity. {partition}"))
+        else:
+            out.append(row("shard.cross_library_dup_count", x["count"], int(want), "<=",
+                           f"{halves}. {partition}", x["count"] <= int(want)))
+        out.append(row("shard.source_count", x["n_sources"], "—", "report-only",
+                       f"libraries contributing at least one emitted row, of "
+                       f"{len(detail.get('sources', ()))} configured "
+                       f"({', '.join(detail.get('sources', ())) or 'none'}){on}. Report-only: "
+                       "corpus_v3's source list is the OUTCOME of S19's admission rubric, and a "
+                       "target count here would be the move `[S8b]` refused — choosing the corpus "
+                       "to fit the number"))
+    if "examples_per_source" in detail:
+        per = detail["examples_per_source"]
+        total = sum(per.values())
+        out.append(row("shard.examples_per_source", ";".join(f"{k}={per[k]}" for k in sorted(per)),
+                       "—", "report-only",
+                       f"emitted ROWS per library, counted positionally over `decls.txt` because "
+                       f"9 names repeat in mathlib alone and `{{name: index}}` is always wrong "
+                       f"here. Sums to {total} of {detail['n_examples']} — a COMPLETENESS check "
+                       f"(every row attributed), not evidence any row went to the right library: "
+                       f"the shard records no per-row provenance, so attribution is per NAME and "
+                       f"is exact exactly when `shard.cross_library_dup_count` is 0{on}"))
+    if "emitted_sorry" in detail:
+        s = detail["emitted_sorry"]
+        want_s = gate.get("emitted_sorry_count_max")
+        src = (f"emitted declarations whose proof source contains `sorry`. The count is the UNION "
+               f"of two detectors and {s['atom_count']} of them are seen by the atom lexer. The "
+               f"raw whole-word scan runs unconditionally beside the lexer as defence-in-depth: a "
+               f"lexer defect under-reports on a zero-tolerance correctness gate (GAP-M1-007's "
+               f"char-literal desync was exactly that class, on exactly the tactic and parser "
+               f"files corpus_v3 adds), while the raw scan cannot under-report whatever the "
+               f"lexer's state machine does. A gap between the two rows is comment and "
+               f"string-literal text — or the next lexer defect, made visible{on}")
+        if want_s is None:
+            out.append(row("shard.emitted_sorry_count", s["count"], "—", "report-only",
+                           f"{src}. REPORT-ONLY here: only `[S21]` pre-registers a bound"))
+        else:
+            out.append(row("shard.emitted_sorry_count", s["count"], int(want_s), "<=", src,
+                           s["count"] <= int(want_s)))
+        out.append(row("shard.emitted_sorry_atom_count", s["atom_count"], "—", "report-only",
+                       "the precise half of the row above — `sorry` as an identifier the atom "
+                       "lexer saw, strings and comments already excluded. Below the gated count by "
+                       "the number of proofs mentioning the word in prose only; any further "
+                       "divergence is the raw scan catching a lexer defect (GAP-M1-007's class), "
+                       "which is what keeps this row worth reporting beside the union"))
+    return out
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1919,6 +2098,16 @@ def build_parser() -> argparse.ArgumentParser:
                          "under corpus_root, consulted when present")
     bd.add_argument("--no-hypo-bank", action="store_true",
                     help="build without the bank even where one exists (the pre-join S6 corpus)")
+    # Which block's thresholds judge this build, in `--stage`'s `assemble` sense. DERIVED, not
+    # defaulted: with the flag absent, `cmd_build` reads the measured `xdup.n_sources` — more than
+    # one library contributing an emitted row selects `[S21]`, else `[S6]`, so `make shards` and
+    # every S6/S8b re-derivation (single-source by construction) keep producing exactly the rows
+    # they produced before the flag existed. An EXPLICIT S6/S8b is refused on a multi-source build:
+    # under those blocks the two `[S21]` correctness rows fall to report-only, and a corpus with
+    # cross-library duplicates or a `sorry`-bearing proof would render GREEN with
+    # `cross_library_dup_count_max = 0` never evaluated — the silent-green hazard the derivation
+    # exists to remove.
+    bd.add_argument("--stage", default=None, choices=("S6", "S8b", "S21"))
     bd.set_defaults(func=cmd_build)
 
     bm = sub.add_parser("bm25", help="S7: the k1/b sweep, the gap, and the exclusion gate")

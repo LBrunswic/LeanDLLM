@@ -140,3 +140,123 @@ def test_the_drop_breakdown_sums_to_the_total_it_states():
         "missing from the sentence that exists to list drop reasons is invisible exactly where a "
         "reader goes to look for it.")
     assert "position-impossible" in src, "S8b's own filter must appear by name"
+
+
+# ── [S21]: the cross-source rows, and the gate that can supply their block's missing geometry ────
+
+#: What a corpus_v3 build adds to `DETAIL`. Two libraries, one clean corpus.
+V3 = {
+    **DETAIL, "n_examples": 192272,
+    "sources": ["mathlib", "batteries"],
+    "examples_per_source": {"mathlib": 191076, "batteries": 1196},
+    "cross_source": {"count": 0, "n_rows": 192272, "n_names": 192263, "n_sources": 2,
+                     "n_name_collision_pairs": 0, "n_statement_pairs": 0,
+                     "n_cross_source_extra_rows": 0, "n_intra_source_extra_rows": 9,
+                     "n_statements_read": 192263, "statement_half_ran": True,
+                     "n_dense_indexed": 0, "dup_resolution": "mathlib_wins",
+                     "collisions": [], "near_dups": [], "wall_s": 12.3},
+    "emitted_sorry": {"count": 0, "atom_count": 0, "decls": {}},
+}
+
+
+def test_the_s21_gate_supplies_the_geometry_rows_s21_deliberately_does_not_restate(gates):
+    """The `KeyError` a corpus_v3 build died on AFTER writing the whole corpus.
+
+    `build_measurements` hard-indexes `novel_premises_test_frac`, its `_tol` and
+    `holdout_file_count`; `[S21]` declares none of the three, because they describe the split
+    geometry rather than the corpus and its block restates only what corpus_v3 changed. Mutated
+    `_build_gate` back to `return _gate_thresholds(stage)`: `KeyError:
+    'novel_premises_test_frac'` — the failure this whole function exists to prevent.
+    """
+    from scmd.data.cli import _build_gate
+
+    gate = _build_gate("S21")
+    rows = {r["key"]: r for r in build_measurements(V3, gate)}
+    required = {k for k in gates["S21"]["required_measurements"] if k.startswith("shard.")}
+    assert required <= set(rows), sorted(required - set(rows))
+    # And [S21]'s OWN rows must have survived the merge rather than being shadowed by a donor.
+    assert gate["cross_library_dup_count_max"] == 0
+    assert gate["dup_resolution"] == "mathlib_wins"
+    assert gate["emitted_sorry_count_max"] == 0
+
+
+def test_the_two_donor_blocks_agree_on_every_geometry_row(gates):
+    """`_build_gate` merges `[S6]`'s copy of the three; `[S8b]` carries its own.
+
+    They agree today (0.05 / 0.005 / 408) and the merge is only sound while they do — so a future
+    stage moving one of them in one block goes red HERE, rather than being decided silently by the
+    order of a dict literal. Mutated `[S8b].holdout_file_count` to 409 in `gates.toml`: red, and
+    `_build_gate("S21")` raises `SystemExit` naming the row.
+    """
+    from scmd.data.cli import _SPLIT_GEOMETRY_KEYS
+
+    s6 = gates["S6"]["thresholds"]
+    s8b = gates["S8b"]["thresholds"]
+    for k in _SPLIT_GEOMETRY_KEYS:
+        assert k in s6 and k in s8b, f"{k} vanished from a donor block"
+        assert s6[k] == s8b[k], f"[S6].{k}={s6[k]!r} against [S8b].{k}={s8b[k]!r}"
+    assert (s6["novel_premises_test_frac"], s6["novel_premises_test_frac_tol"],
+            s6["holdout_file_count"]) == (0.05, 0.005, 408), \
+        "the values the merge was checked against; moving one needs a commit that says why"
+
+
+def test_the_cross_source_and_sorry_rows_are_judged_and_can_actually_fail(gates):
+    """WR-27's failure shape on `[S21]`'s two correctness rows: a target displayed, no comparison.
+
+    Mutated the two verdict expressions to `True`: both assertions below go red. Mutated
+    `_cross_source_rows` to emit the count without `int(want)`: the report-only branch is taken and
+    the `<=` assertion goes red.
+    """
+    from scmd.data.cli import _build_gate
+
+    gate = _build_gate("S21")
+    clean = {r["key"]: r for r in build_measurements(V3, gate)}
+    assert clean["shard.cross_library_dup_count"]["tol"] == "<="
+    assert clean["shard.cross_library_dup_count"]["verdict"] == "pass"
+    assert clean["shard.emitted_sorry_count"]["verdict"] == "pass"
+
+    dirty = {**V3,
+             "cross_source": {**V3["cross_source"], "count": 1, "n_name_collision_pairs": 1},
+             "emitted_sorry": {"count": 2, "atom_count": 1, "decls": {}}}
+    bad = {r["key"]: r for r in build_measurements(dirty, gate)}
+    assert bad["shard.cross_library_dup_count"]["verdict"] == "fail"
+    assert bad["shard.emitted_sorry_count"]["verdict"] == "fail"
+
+    # WR-27's general form, over the rows this change adds: report-only implies a `—` target, and a
+    # numeric target implies a computed verdict. There is no third shape.
+    for key, r in clean.items():
+        if r["tol"] == "report-only":
+            assert r["target"] == "—", key
+        else:
+            assert r["target"] != "—", key
+
+
+def test_a_build_that_never_measured_the_cross_source_rows_emits_no_row_for_them():
+    """Absent, not defaulted — the `[S16]` rule. A green 0 over a quantity nobody counted is the
+    one output a correctness gate must never produce, and S6's own `DETAIL` predates all four."""
+    keys = set(rows())
+    assert not (keys & {"shard.cross_library_dup_count", "shard.source_count",
+                        "shard.examples_per_source", "shard.emitted_sorry_count"})
+
+
+def test_under_s6_the_two_correctness_rows_are_report_only_rather_than_invented(gates):
+    """`[S6]` and `[S8b]` pre-register no bound for either quantity, so the emitter states the
+    figure and says it is ungated instead of inventing a threshold `gates.toml` owns."""
+    from scmd.data.cli import _build_gate
+
+    r = {x["key"]: x for x in build_measurements(V3, _build_gate("S6"))}
+    assert r["shard.cross_library_dup_count"]["tol"] == "report-only"
+    assert r["shard.emitted_sorry_count"]["tol"] == "report-only"
+    assert "only `[S21]` pre-registers" in r["shard.emitted_sorry_count"]["source"]
+
+
+def test_the_examples_per_source_row_does_not_claim_its_sum_proves_attribution(gates):
+    """The self-check `sum == n_examples` holds by construction under the alphabetical collapse the
+    review found, so the row must not present it as evidence that a row went to the right library.
+    Mutated the prose back to 'self-check': red."""
+    from scmd.data.cli import _build_gate
+
+    src = {r["key"]: r for r in
+           build_measurements(V3, _build_gate("S21"))}["shard.examples_per_source"]["source"]
+    assert "COMPLETENESS check" in src
+    assert "cross_library_dup_count" in src, "the row must name what DOES certify the attribution"
