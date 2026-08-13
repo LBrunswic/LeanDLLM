@@ -350,11 +350,13 @@ def test_the_field_head_rule_is_off_and_flipping_it_is_a_matched_pair_decision()
     """GAP-M1-006's repair is written and INERT. Both halves are pinned, deliberately.
 
     `FIELD_HEAD_RULE = False` is not indecision: `admissibility` decides `admissible`, so this
-    changes what pass@1 counts, and `[S17]`'s two arms must be scored under ONE verifier or the
-    comparison measures the rule as well as the model. The SCMD arm's pass@1 was already running
-    when this landed. If this assertion ever fails, the flip happened — and the commit that did it
-    owes both arms re-scored under the same value, GAP-M1-006 closed, and GAP-RUNS-009's pre-flight
-    re-run.
+    changes what any pass@k counts. The original pin was `[S17]`'s matched-pair rule (both arms
+    under ONE verifier; the SCMD arm was already running when this landed); that blocker expired
+    with R4's retirement (2026-08-11), and the switch stays off anyway because the corpus_v3
+    freeze in flight is boundary-only — one variable per freeze. If this assertion ever fails,
+    the flip happened — and the commit that did it owes GAP-M1-006 closed, GAP-RUNS-009's
+    pre-flight re-run over the committed draw, and the floor re-derived on the corpus the flip
+    is read on (the ledger entry carries the exact commands).
     """
     from scmd.lean import verify as V
 
@@ -400,8 +402,11 @@ def test_the_field_head_rule_admits_the_proof_it_was_written_for(u, monkeypatch)
 
 
 @pytest.mark.xfail(strict=True, reason=(
-    "GAP-M1-006: the repair is written and measured but INERT (`FIELD_HEAD_RULE = False`) because "
-    "the SCMD arm's pass@1 is in flight and both arms must be scored under one verifier"))
+    "GAP-M1-006: the repair is written and measured but INERT (`FIELD_HEAD_RULE = False`). The "
+    "original blocker — [S17]'s two arms under one verifier — expired with R4's retirement "
+    "(2026-08-11); it stays inert through the boundary-only corpus_v3 freeze (one variable per "
+    "freeze), per the ledger. Earliest turn-on: a post-S21 commit that re-runs the GAP-RUNS-009 "
+    "pre-flight and re-derives the floor on the corpus it will be read on"))
 def test_a_where_clause_field_head_is_not_a_term_reference(u):
     """GAP-M1-006, measured by the GAP-RUNS-009 pre-flight (2026-08-07, laptop, 67 targets).
 
