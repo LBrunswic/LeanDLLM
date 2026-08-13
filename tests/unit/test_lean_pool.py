@@ -32,11 +32,17 @@ class MockSession:
     created: list["MockSession"] = []
     closed: list["MockSession"] = []
 
-    def __init__(self, *, delay: float = 0.0, pss_gb: float = 4.0):
+    def __init__(self, *, delay: float = 0.0, pss_gb: float = 4.0,
+                 grow_gb_per_send: float = 0.0):
         self.poisoned: str | None = None
         self.jobs_served = 0
         self.delay = delay
         self._pss = pss_gb
+        #: GAP-RUNS-014: a constant RSS cannot express a runaway, so the in-job bound would be
+        #: untestable against it. Growth is MONOTONE per request served, which is the real
+        #: session's shape — a verification worker retains every environment it elaborates.
+        self.grow_gb_per_send = grow_gb_per_send
+        self.spent = False
         self.pid = next(_pid_counter)
         self.seen: list[str] = []
         MockSession.created.append(self)
@@ -54,6 +60,7 @@ class MockSession:
     def send(self, payload, *, timeout_s=300):
         if self.poisoned is not None:
             raise ReplPoisoned(f"poisoned: {self.poisoned}")
+        self._pss += self.grow_gb_per_send
         key = payload.get("key", "?")
         self.seen.append(key)
         if self.delay:
@@ -74,6 +81,11 @@ class MockSession:
         self.jobs_served += 1
         # The echo: `env` carries the key so a crossed reply is visible.
         return ReplResult(True, raw={"env": 1, "echo": key}, outcome=ReplOutcome.CLEAN)
+
+    def retire(self):
+        """Deliberate closure, as `ReplSession.retire` — `spent` is what the pool reads."""
+        self.spent = True
+        self.close()
 
     def close(self):
         self.poisoned = self.poisoned or "closed"
