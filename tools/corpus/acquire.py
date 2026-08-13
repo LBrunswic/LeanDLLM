@@ -311,7 +311,31 @@ def load_previous(path: Path) -> dict[str, Acquired]:
     return out
 
 
-def emit_sources_toml(records: list[Acquired], path: Path) -> int:
+#: The committed enumeration screens, keyed by repo `full_name`. Read here rather than spelled into
+#: the emitted TOML by hand, so regenerating the source list cannot lose an exclusion — the failure
+#: shape this whole pass exists to prevent, one level up.
+#:
+#: Anchored to the REPO ROOT via this module's own location, never a bare relative path: a relative
+#: `Path` resolves against whatever cwd the operator happens to be in, and `config/sources/...`
+#: from anywhere but the repo root is a `FileNotFoundError` wearing the right filename — or, worse,
+#: a stale copy in a second checkout.
+SCREENS_PATH = Path(__file__).resolve().parents[2] / "config" / "sources" / "generated-subtrees.json"
+
+
+def load_screens(path: Path = SCREENS_PATH) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`(defaults, per-repo screens)` from `config/sources/generated-subtrees.json`.
+
+    A MISSING FILE IS AN ERROR, not an empty screen. Silently emitting a source list with no
+    exclusions would put `CBirkbeck/LeanBridge`'s 1.57 GB of LMFDB tables back into the corpus and
+    nothing downstream would say why the file count moved — the same class of silent-filter defect
+    the screen was built against.
+    """
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    return dict(doc.get("defaults") or {}), dict(doc.get("screens") or {})
+
+
+def emit_sources_toml(records: list[Acquired], path: Path,
+                      screens_path: Path = SCREENS_PATH) -> int:
     """The `[[lean.sources]]` blocks for every source that BUILT.
 
     `name` is the module tree lowercased, because that name keys the `library` field on every
@@ -319,12 +343,44 @@ def emit_sources_toml(records: list[Acquired], path: Path) -> int:
     workspace by construction, so two packages cannot both ship `Foo/`, and the tree name is
     therefore the one identifier that cannot collide. A collision here is a real ambiguity and is
     raised rather than suffixed away.
+
+    `exclude_paths`, `drop_degenerate_proofs` and `degenerate_closers` come from
+    `generated-subtrees.json`. Every source emitted here is an ACQUIRED one — mathlib and batteries
+    live in the frozen workspace and are `in_workspace`, never `built` — so the degenerate default
+    applies to all of them and to none of mathlib, which is the asymmetry the maintainer decided on
+    2026-08-12 and which `_parse_sources` enforces at load rather than trusting this emitter to
+    have got right. The DEFAULT screen is the narrowed decide-family + term-`rfl` set
+    (2026-08-13); a repo wanting the wide closers names them in its screens entry, and closers on
+    a repo whose screen is off are refused here because the emitted source would be refused at
+    load anyway.
+
+    An exclusion whose module-tree prefix belongs to no library of this repo is RAISED: a screen
+    that silently matches nothing is a screen that was renamed out from under its config.
     """
+    defaults, screens = load_screens(screens_path)
+    default_degenerate = bool(defaults.get("drop_degenerate_proofs", False))
     blocks: list[str] = []
     seen: dict[str, str] = {}
     for r in records:
         if r.status != "built":
             continue
+        screen = screens.get(r.full_name) or {}
+        excludes = [str(x) for x in (screen.get("exclude_paths") or ())]
+        unclaimed = [e for e in excludes if e.split("/", 1)[0] not in r.libs]
+        if unclaimed:
+            raise ValueError(
+                f"{screens_path}: {r.full_name} excludes {unclaimed}, whose module tree is not "
+                f"among this repo's libs {r.libs} at rev {r.revision[:9]}. An exclusion that "
+                "matches nothing is an exclusion that was silently retired by a rename."
+            )
+        degenerate = bool(screen.get("drop_degenerate_proofs", default_degenerate))
+        closers = [str(x) for x in (screen.get("degenerate_closers") or ())]
+        if closers and not degenerate:
+            raise ValueError(
+                f"{screens_path}: {r.full_name} lists degenerate_closers {closers} with the "
+                "degenerate screen off — the emitted source would be refused at load "
+                "(scmd.common.paths._parse_sources); fix the screens file instead."
+            )
         for lib in r.libs:
             name = lib.lower()
             if name in seen:
@@ -334,6 +390,15 @@ def emit_sources_toml(records: list[Acquired], path: Path) -> int:
                     "provenance ambiguous in exactly the direction that is unfalsifiable later."
                 )
             seen[name] = r.full_name
+            mine = [e for e in excludes if e.split("/", 1)[0] == lib]
+            extra = ""
+            if mine:
+                extra += "exclude_paths = [" + ", ".join(f'"{e}"' for e in mine) + "]\n"
+            if degenerate:
+                extra += "drop_degenerate_proofs = true\n"
+            if closers:
+                extra += ("degenerate_closers = ["
+                          + ", ".join(f'"{c}"' for c in closers) + "]\n")
             blocks.append(
                 f"# {r.full_name} @ {r.revision[:9]} — {r.audited_usable} usable proof decls "
                 f"[audited at the acquired rev]\n"
@@ -344,6 +409,7 @@ def emit_sources_toml(records: list[Acquired], path: Path) -> int:
                 f'subdir = "{lib}"\n'
                 f'rev = "{r.revision}"\n'
                 f'toolchain = "{r.toolchain}"\n'
+                f"{extra}"
             )
     path.write_text("\n".join(blocks), encoding="utf-8")
     return len(blocks)

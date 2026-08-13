@@ -442,13 +442,32 @@ def _corpus_dir(args: argparse.Namespace, cfg: Any) -> Path:
     return Path(cfg.corpus_root) / EXTRACT_DIR
 
 
+def _print_enumeration_screen(enum: Any) -> None:
+    """Say what the enumeration refused, before the pool spends an hour on what is left.
+
+    Printed unconditionally, including the zero case: a filter whose output is only visible when it
+    fired is a filter nobody checks was configured. The counts also reach `SUMMARY.json` through
+    `RunStats.filters`; this is the operator's copy, at the moment it could still be corrected.
+    """
+    d = enum.as_dict()
+    print(f"screen: cap {d['file_bytes_max']} B ({d['file_bytes_max_from']})  "
+          f"linguist_generated {'on' if d['exclude_linguist_generated'] else 'OFF'}  "
+          f"admitted {d['n_files_admitted']}  skipped {d['n_files_skipped']}", flush=True)
+    for name, row in d["skipped_by_source"].items():
+        print(f"        {name:<14} oversize {row.get('oversize', 0):>4}  "
+              f"excluded_path {row.get('excluded_path', 0):>5}  "
+              f"linguist_generated {row.get('linguist_generated', 0):>5} "
+              f"({row.get('linguist_generated_bytes', 0)} B)  {row.get('bytes', 0):>12} B",
+              flush=True)
+
+
 def cmd_extract_corpus(args: argparse.Namespace) -> int:
     """The S2 gate measurement: every `Mathlib/**/*.lean` file through the REPL, once.
 
     Resumable by design — `records.jsonl` IS the checkpoint — so an interrupted run costs only the
     files that were in flight. Re-running with no arguments after a kill continues where it stopped.
     """
-    from scmd.lean.corpus import corpus_files_by_source, extract_corpus, measurements, summarise
+    from scmd.lean.corpus import enumerate_sources, extract_corpus, measurements, summarise
 
     paths, cfg = _paths(args)
     paths, sources = _select_source(args, cfg, paths)
@@ -457,15 +476,18 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "records.jsonl"
 
-    # Enumerated PER SOURCE. With the single synthesized mathlib source this yields exactly what
-    # `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths — which is what lets
-    # the change land without re-extracting anything.
-    pairs = corpus_files_by_source(sources)
+    # Enumerated PER SOURCE and SCREENED. With the single synthesized mathlib source this yields
+    # exactly what `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths, since
+    # mathlib's largest file is 75,441 B against the 262,144 B pin and it excludes nothing — which
+    # is what lets the change land without re-extracting anything.
+    enum = enumerate_sources(sources, file_bytes_max=args.file_bytes_max)
+    pairs = enum.pairs
     files = [p for _, p in pairs]
     for s in sources:
         n = sum(1 for src, _ in pairs if src.name == s.name)
         print(f"source: {s.name:<14} {n:>6} files under {s.module_root}  "
               f"pin {s.rev[:9] or '—'}  prefixes {list(s.prefixes)}", flush=True)
+    _print_enumeration_screen(enum)
     print(f"corpus: {len(files)} files from {len(sources)} source(s)\n"
           f"out:    {records}\n"
           f"pool:   {args.workers} workers, warm=none, recycle every {args.recycle} files",
@@ -477,6 +499,7 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
                            recycle_after_files=args.recycle,
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                            progress_every=args.progress_every,
+                           file_bytes_max=args.file_bytes_max,
                            on_progress=lambda m: print(m, flush=True))
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
@@ -889,7 +912,7 @@ def cmd_corpus_path(args: argparse.Namespace) -> int:
 def cmd_resolve_deps(args: argparse.Namespace) -> int:
     """S3's gate measurement: source-level dependencies for every proof in the corpus."""
     from scmd.lean.ambient import NameUniverse
-    from scmd.lean.corpus import (DEPS_DIR, corpus_files_by_source, deps_measurements, resolve_deps_corpus,
+    from scmd.lean.corpus import (DEPS_DIR, deps_measurements, enumerate_sources, resolve_deps_corpus,
                                   summarise_deps)
 
     paths, cfg = _paths(args)
@@ -923,7 +946,12 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     # source's citation of another admitted library would resolve as ambient and never occupy a
     # slot — the silent failure this phase exists to remove.
     universe = NameUniverse.load(names, premise_prefixes=cfg.lean.premise_prefixes)
-    files = [p for _, p in corpus_files_by_source(sources)]
+    # THE SAME SCREEN AS THE EXTRACTION, and it has to be: a file the extraction never elaborated
+    # has no declarations to resolve deps for, so resolving it here would spend REPL-hours producing
+    # rows that join to nothing. `enumerate_sources` is the one definition of the population.
+    enum = enumerate_sources(sources)
+    _print_enumeration_screen(enum)
+    files = [p for _, p in enum.pairs]
     if args.sample:
         # A SEEDED DRAW, because `--limit` is not one. `--limit N` slices `corpus_files()` in its
         # own order, which is alphabetical — so it is a `Mathlib/Algebra/…` prefix, and any figure
@@ -1072,6 +1100,12 @@ def main(argv: list[str] | None = None) -> int:
                          "16 measured 71 GB in use and pushed every one past its timeout")
     ec.add_argument("--heavy-bytes", type=int, default=40_000,
                     help="the heavy threshold; above the corpus p90 of 27.9 KB, so ~3%% of files")
+    ec.add_argument("--file-bytes-max", type=int, default=None,
+                    help="per-file cap; a larger file is EXCLUDED and reported, never silently "
+                         "dropped. Default [S19].source_file_bytes_max (262,144 B, 3.5x mathlib's "
+                         "largest file). 0 disables the screen, and SUMMARY.json records which of "
+                         "the two a zero is. One acquired repo ships a 56,421,608 B LMFDB table, "
+                         "for which file_timeout_for would compute a 7.6-DAY budget")
     ec.add_argument("--progress-every", type=int, default=50)
     ec.add_argument("--source", default="",
                     help="extract only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")

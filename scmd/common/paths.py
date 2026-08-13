@@ -125,6 +125,48 @@ class CorpusSource:
     #: `subdir`", which is the right answer for every library that names its module tree after
     #: itself — i.e. all of them, by lake convention.
     premise_prefixes: tuple[str, ...] = ()
+    #: Subtrees and files of THIS source that never enter the corpus, as paths relative to
+    #: `package_root` — i.e. carrying the module-tree prefix, `LeanBridge/ForMathlib/...` and not
+    #: `ForMathlib/...`. A trailing `/` means "this directory and everything under it"; anything
+    #: else is one file.
+    #:
+    #: WHY THIS IS CONFIG AND NOT A TABLE IN `scmd/lean/corpus.py`. The generated-content screen of
+    #: 2026-08-12 read all 57 acquired sources and found four exclusion entries — two
+    #: machine-generated subtrees and two single-file tables — across three repos
+    #: (`config/sources/generated-subtrees.json`). A hardcoded table would make "which subtrees are
+    #: excluded" a property of the extractor rather than of the acquisition, so a corpus built from
+    #: a different source list could not state its own exclusions — the same provenance argument
+    #: that put `library` and `pin` on every record.
+    exclude_paths: tuple[str, ...] = ()
+    #: Opt-in to the degenerate-proof screen: reject a declaration whose whole proof is one trivial
+    #: closer (`scmd.lean.corpus.is_degenerate_proof`). DEFAULTS OFF, AND THE DEFAULT IS THE POINT.
+    #:
+    #: corpus_v2 was extracted with no such screen, and `[S20]`'s stop clause gates on
+    #: `9831f3a0501bc66a` still re-deriving; turning this on for mathlib would delete rows from that
+    #: corpus and move the id. The boundary widening is deliberately the ONE variable of the
+    #: corpus_v3 freeze, so a new source opts in and mathlib cannot — `_parse_sources` REFUSES the
+    #: flag on the source that carries the mathlib scalars rather than trusting the default.
+    #:
+    #: Measured motivation, hawkrobe/linglib 2026-08-12: 37.2% degenerate (6,463
+    #: `decide`/`native_decide` plus ~5,579 term-mode `rfl`) across 6,330 DISTINCT statements, so
+    #: near-duplicate filtering cannot reach them — each is a (statement, no premises, trivial
+    #: proof) triple, which teaches selection over `BASE` nothing. Filtering retains 20,477 of
+    #: 32,599.
+    #:
+    #: WHAT THE FLAG NOW MEANS (narrowed 2026-08-13): the DEFAULT screen removes only the closers
+    #: that linglib measurement covered — `by decide`, `by decide +kernel`, `by native_decide`, and
+    #: term-mode `:= rfl` (re-measured from the pinned checkout: 5,790 same-line). The wide set
+    #: (`simp`, `norm_num`, `omega`, `trivial`, tactic `rfl`) is `degenerate_closers` below.
+    drop_degenerate_proofs: bool = False
+    #: EXPLICIT per-source widening of the degenerate screen, from
+    #: `scmd.lean.corpus.DEGENERATE_CLOSERS_OPT_IN` (`rfl`, `simp`, `norm_num`, `omega`,
+    #: `trivial`). Requires `drop_degenerate_proofs = true` — closers on a source whose screen is
+    #: off are refused at load, because a configured screen that silently does not run is the S16
+    #: getattr lesson as a config key. Same-line counts across all 68 pinned checkouts
+    #: [m] 2026-08-13: `by omega` 1,911, `by simp` 1,202, `by norm_num` 880, `by trivial` 8 — of
+    #: which linglib holds only 173 — so these closers delete ORDINARY LEMMAS in an ordinary
+    #: mathematics library and are per-source evidence-based decisions, never a cohort default.
+    degenerate_closers: tuple[str, ...] = ()
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -366,6 +408,9 @@ def _parse_sources(
             rev=str(s["rev"]),
             toolchain=str(s["toolchain"]),
             premise_prefixes=tuple(s.get("premise_prefixes", ())),
+            exclude_paths=tuple(str(x) for x in s.get("exclude_paths", ())),
+            drop_degenerate_proofs=bool(s.get("drop_degenerate_proofs", False)),
+            degenerate_closers=tuple(str(x) for x in s.get("degenerate_closers", ())),
         ))
 
     names = [s.name for s in out]
@@ -388,6 +433,32 @@ def _parse_sources(
             f"{path}: [lean].mathlib_rev is {ln['mathlib_rev']!r} but [[lean.sources]][0] pins "
             f"{first.rev!r}. Same reason."
         )
+    if first.drop_degenerate_proofs:
+        # THE ASYMMETRY IS ENFORCED, NOT DEFAULTED. The degenerate-proof screen is a corpus_v3
+        # decision (2026-08-12) taken for the acquired sources, whose 37.2%-degenerate tail teaches
+        # selection over `BASE` nothing. Applying it to mathlib would delete rows from corpus_v2 and
+        # move `corpus_id` off `9831f3a0501bc66a`, which is exactly the artifact `[S20]`'s
+        # `legacy_corpus_v2_id` row exists to hold still — and the freeze is deliberately
+        # one-variable (the ambient boundary widening), so a second variable arriving through a
+        # config key nobody re-read is the failure to prevent. A default of False would only make it
+        # unlikely; this makes it a load error, and the escape is a commit that deletes this check
+        # and says which corpus id it is prepared to move.
+        raise ValueError(
+            f"{path}: [[lean.sources]][0] ({first.name!r}) sets drop_degenerate_proofs — but source "
+            "0 IS the mathlib scalar, and screening its declarations moves corpus_v2's "
+            "corpus_id 9831f3a0501bc66a, which [S20].legacy_corpus_v2_id pins. The screen is for "
+            "the acquired sources; declare it on those."
+        )
+    for s in out:
+        if s.degenerate_closers and not s.drop_degenerate_proofs:
+            # A LOAD error, not an extraction-time one: closers on a source whose screen is off
+            # would sit in the config screening nothing, and a screen that silently does not run is
+            # indistinguishable from one that found nothing — the S16 getattr lesson as config.
+            raise ValueError(
+                f"{path}: source {s.name!r} sets degenerate_closers "
+                f"{list(s.degenerate_closers)} without drop_degenerate_proofs = true. Closers "
+                "widen a screen that must be ON; set the flag or delete the list."
+            )
     return tuple(out)
 
 
