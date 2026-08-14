@@ -19,6 +19,7 @@ import json
 import random
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -592,6 +593,22 @@ def _lib_modules(source: Any) -> list[str]:
     return sorted(".".join(p.relative_to(root).with_suffix("").parts) for p in tree.rglob("*.lean"))
 
 
+def unbuilt_modules(source: Any, mods: Sequence[str]) -> list[str]:
+    """Which of `mods` have no compiled `.olean` in this source's workspace.
+
+    A LIBRARY ITS OWN LAKEFILE LEAVES OUT OF `defaultTargets` IS NEVER BUILT BY `lake build`, and
+    importing it is indistinguishable from success — see `ReplSession.import_mathlib`, which
+    carries the mechanism. This is the cheap half of that guard and the one that names the repair:
+    the probe there proves the environment is empty, this says WHICH module is missing and why.
+    Measured 2026-08-14: 14 of the 79 configured sources were in this state, every one of them a
+    test driver, tutorial, alpha split or deliberately-isolated target.
+
+    Filesystem only — no Lean, no session — so it can run before a 10-minute import is paid for.
+    """
+    lib = Path(source.package_root) / ".lake" / "build" / "lib" / "lean"
+    return [m for m in mods if not (lib / (m.replace(".", "/") + ".olean")).is_file()]
+
+
 def cmd_env_names(args: argparse.Namespace) -> int:
     """Dump every constant `import Mathlib` reaches, with its defining module. S3's name table.
 
@@ -617,6 +634,15 @@ def cmd_env_names(args: argparse.Namespace) -> int:
         if not mods:
             print(f"--source {src.name}: no importable module found under {src.module_root}",
                   file=sys.stderr)
+            return 2
+        unbuilt = unbuilt_modules(src, mods)
+        if unbuilt:
+            print(f"--source {src.name}: {len(unbuilt)} of {len(mods)} module(s) have no .olean "
+                  f"under {Path(src.package_root) / '.lake/build/lib/lean'} "
+                  f"(first: {unbuilt[0]}). Importing them would SUCCEED against an empty "
+                  f"environment rather than fail, so this refuses instead. Build the library in "
+                  f"its workspace (`lake build {src.subdir}`) — a lakefile that leaves a lib out "
+                  f"of defaultTargets never builds it.", file=sys.stderr)
             return 2
         extra = "\n".join(f"import {m}" for m in mods)
         print(f"source {src.name}: importing {len(mods)} module(s) beside Mathlib "
