@@ -573,24 +573,51 @@ def _env_names_path(args: argparse.Namespace, cfg: Any, source: str | None = Non
 
 
 def _lib_modules(source: Any) -> list[str]:
-    """The modules to import so a source's own declarations are IN the dumped environment.
+    """EVERY module of a source — the root module when `<Sub>.lean` exists, PLUS every `.lean` file
+    under `<Sub>/` (`Foo/Bar/Baz.lean` → `Foo.Bar.Baz`). Sorted, so the command is reproducible.
 
-    Lake's convention is a root file `Foo.lean` beside the `Foo/` tree that imports everything, and
-    most packages follow it — so that one import is the whole library. Where it is absent the
-    top-level modules under `Foo/` are imported instead, which is the widest thing that can be
-    named without reading the lakefile's globs. Ordered, so the command is reproducible.
+    A CANDIDATE LIST, NOT AN IMPORT LIST: `cmd_env_names` filters it through `unbuilt_modules`.
+
+    WHY THE WHOLE TREE, AND WHY IT IS A CORRECTNESS ARGUMENT RATHER THAN A WIDENING
+    ───────────────────────────────────────────────────────────────────────────────
+    This used to return `[sub]` alone whenever `<Sub>.lean` existed, on lake's convention that the
+    root file imports the whole library. Most root files do not: the dumped table then held only
+    THAT ONE FILE's transitive closure. `scmd.lean.deps.resolve` answers `None` for a token absent
+    from the `NameUniverse`, so a name missing from the table is a LOST dependency and not an
+    ambient one — it disappears from `deps.jsonl` with nothing raised. Measured over the 46 tables
+    the 2026-08-13/14 sweep had written: **12,985 of 55,431 declarations (23.4%) belong to modules
+    absent from their own source's table**. `leanbridge`'s root file is literally
+    `import LeanBridge.Example`, and its table carries 379,233 `Mathlib.*` rows and ZERO
+    `LeanBridge.*` rows; `BET.lean` imports 3 modules and comments out 12.
+
+    A source file can only cite names in its OWN import closure, or it would not compile. So the
+    union of every module's closure is a provable SUPERSET of every name any file of this source can
+    cite. That is also why dropping `import Mathlib` (see `cmd_env_names`) loses nothing: the
+    mathlib names this source actually uses arrive through the source's own imports, carrying their
+    real `Mathlib.*` module attribution, so `is_premise`/`is_ambient` classify them exactly as
+    before.
+
+    THE ROOT MODULE IS KEPT BESIDE THE TREE, NEVER INSTEAD OF IT. It is one module and it may import
+    packages the tree does not contain. It is also not evidence that it was BUILT, independently of
+    any partial build: hawkrobe/linglib's lakefile reads ``lean_lib Linglib where globs :=
+    #[.submodules `Linglib]``, and `.submodules` builds the tree and never the root module — so
+    after a clean `lake build Linglib` (6,648 jobs, exit 0, measured 2026-08-14) `Linglib.lean`
+    exists at the package root and `.lake/build/lib/lean/Linglib.olean` does not, by design. That is
+    the third reason the old root-only branch could not work for linglib: it returned `["Linglib"]`,
+    the one module guaranteed absent.
     """
     root = Path(source.package_root)
     sub = source.subdir
+    mods: set[str] = set()
     if (root / f"{sub}.lean").is_file():
-        return [sub]
+        mods.add(sub)
     tree = root / sub
-    if not tree.is_dir():
-        return []
-    # No root file: import every module in the tree. `Foo/Bar/Baz.lean` is `Foo.Bar.Baz`, and an
-    # intermediate directory is NOT importable without its own `Foo/Bar.lean`, so the leaves are
-    # the only set that is both complete and nameable.
-    return sorted(".".join(p.relative_to(root).with_suffix("").parts) for p in tree.rglob("*.lean"))
+    if tree.is_dir():
+        # `Foo/Bar/Baz.lean` is `Foo.Bar.Baz`. An intermediate DIRECTORY is not importable without
+        # its own `Foo/Bar.lean` — and where that file exists `rglob` already yields it, so the set
+        # of `.lean` files is exactly the set of nameable modules.
+        mods.update(".".join(p.relative_to(root).with_suffix("").parts) for p in tree.rglob("*.lean"))
+    return sorted(mods)
 
 
 def unbuilt_modules(source: Any, mods: Sequence[str]) -> list[str]:
@@ -635,24 +662,62 @@ def cmd_env_names(args: argparse.Namespace) -> int:
             print(f"--source {src.name}: no importable module found under {src.module_root}",
                   file=sys.stderr)
             return 2
-        unbuilt = unbuilt_modules(src, mods)
-        if unbuilt:
-            print(f"--source {src.name}: {len(unbuilt)} of {len(mods)} module(s) have no .olean "
-                  f"under {Path(src.package_root) / '.lake/build/lib/lean'} "
-                  f"(first: {unbuilt[0]}). Importing them would SUCCEED against an empty "
-                  f"environment rather than fail, so this refuses instead. Build the library in "
-                  f"its workspace (`lake build {src.subdir}`) — a lakefile that leaves a lib out "
-                  f"of defaultTargets never builds it.", file=sys.stderr)
+        # A PARTIAL BUILD IS IMPORTED, NOT REFUSED — but it is never silent. `unbuilt_modules`
+        # refuses if ANY named module lacks an olean, which was right when `mods` was one root file
+        # and is wrong for a full leaf list: `game` has 226 of 415 unbuilt, `leancert` 100 of 270,
+        # and refusing those loses the 189 and the 170 that ARE built. The filter happens here, at
+        # the call site, so the guard keeps its own tested contract.
+        lib_dir = Path(src.package_root) / ".lake" / "build" / "lib" / "lean"
+        unbuilt = set(unbuilt_modules(src, mods))
+        usable = [m for m in mods if m not in unbuilt]
+        if not usable:
+            print(f"--source {src.name}: NONE of the {len(mods)} module(s) have an .olean under "
+                  f"{lib_dir}. Importing them would SUCCEED against an empty environment rather "
+                  f"than fail, so this refuses instead. Build the library in its workspace "
+                  f"(`lake build {src.subdir}`) — a lakefile that leaves a lib out of "
+                  f"defaultTargets never builds it.", file=sys.stderr)
             return 2
-        extra = "\n".join(f"import {m}" for m in mods)
-        print(f"source {src.name}: importing {len(mods)} module(s) beside Mathlib "
-              f"(first: {mods[0]})", file=sys.stderr)
+        if unbuilt:
+            # Two different facts, reported as two, because only one of them is damage. A missing
+            # ROOT olean is the normal state of a ``globs := #[.submodules `Foo]`` library (linglib,
+            # measured 2026-08-14: 6,648 jobs, exit 0, no `Linglib.olean` and none intended), so
+            # wording it as a partial build would make a fully-built source read as broken in the
+            # sweep record. Missing TREE modules are a real partial build and say so.
+            bits = []
+            if src.subdir in unbuilt:
+                bits.append(f"the root module {src.subdir} is not built — NORMAL for a lakefile "
+                            f"whose lib is a `globs := #[.submodules `{src.subdir}]` glob, which "
+                            f"builds the tree and never the root")
+            tree_unbuilt = sorted(unbuilt - {src.subdir})
+            if tree_unbuilt:
+                bits.append(f"{len(tree_unbuilt)} tree module(s) unbuilt — a PARTIAL BUILD "
+                            f"(first: {', '.join(tree_unbuilt[:5])})")
+            print(f"--source {src.name}: skipping {len(unbuilt)} of {len(mods)} module(s) with no "
+                  f".olean under {lib_dir}: " + "; ".join(bits) + ".", file=sys.stderr)
+        extra = "\n".join(f"import {m}" for m in usable)
+        print(f"source {src.name}: importing {len(usable)} of {len(mods)} module(s), WITHOUT "
+              f"`import Mathlib` (first: {usable[0]})", file=sys.stderr)
 
     with ReplSession(paths) as s:
-        # `import Mathlib` stays the base in every workspace here: every acquired source builds
-        # against mathlib at our pin, and a table missing it would classify a mathlib lemma cited
-        # by this source as an unknown rather than as a premise.
-        r = s.import_mathlib(extra=extra)
+        # `import Mathlib` IS DROPPED WHENEVER A SOURCE IS SELECTED, and is kept for the plain
+        # mathlib table (no `--source`, `extra == ""`). It is not a free widening of the
+        # environment, it is wrong twice over, measured 2026-08-14 over the 79 configured sources:
+        #   * 11 sources have no mathlib in their workspace AT ALL (they do not depend on it) —
+        #     `error: unknown module prefix 'Mathlib'` (regex, lean4lean, manual, itree,
+        #     existentialrules, foam, lentil, coinductive, heaplang, possiblyinfinitetrees,
+        #     tutorial);
+        #   * 6 that DO have mathlib COLLIDE with it — `import PFR` after `import Mathlib` gives
+        #     `import PFR.Mathlib.Probability.IdentDistrib failed, environment already contains
+        #     'ProbabilityTheory.IdentDistrib.prodMk' from Mathlib.Probability.IdentDistribIndep`,
+        #     a backported declaration (also brownianmotion, primenumbertheoremand,
+        #     certifyingdatalog, palamedes, infinitycosmos). The source's own `lake build` never
+        #     hits this because it imports mathlib MODULES, not `Mathlib`.
+        # Both then land in Lean's empty-environment fallback, which `import_mathlib`'s probe
+        # catches. Nothing is lost by dropping it: a source file can only cite names in its own
+        # import closure, so importing every one of its modules yields a SUPERSET of what any of
+        # its files can name — and the mathlib names it really uses arrive through those imports
+        # with their true `Mathlib.*` module tag, so the premise/ambient split is unchanged.
+        r = s.import_mathlib(extra=extra, with_mathlib=src is None)
         if not r.ok or r.env is None:
             print(f"import failed: {r.error or r.errors[:1]}", file=sys.stderr)
             return 2

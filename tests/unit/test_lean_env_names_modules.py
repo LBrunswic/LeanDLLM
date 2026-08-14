@@ -1,0 +1,262 @@
+"""What `env-names` imports for a source, and what it refuses to.
+
+TWO DEFECTS ARE PINNED HERE, both measured on the corpus_v3 sweep of 2026-08-13/14 and both fixed by
+the same change.
+
+**The table held one file's closure.** `_lib_modules` returned `[Foo]` whenever `Foo.lean` existed
+beside the `Foo/` tree, on lake's convention that the root file imports the library. Most root files
+do not. `scmd.lean.deps.resolve` answers `None` for a token absent from the `NameUniverse`, so a
+name missing from the table is a LOST dependency and not an ambient one — silently, into
+`deps.jsonl`. Over the 46 tables the sweep had written, 12,985 of 55,431 declarations (23.4%)
+belonged to modules absent from their own source's table; `leanbridge`'s root file is
+`import LeanBridge.Example` and its table has 379,233 `Mathlib.*` rows and zero `LeanBridge.*` rows.
+
+**`import Mathlib` beside the source broke 17 of 79 sources.** 11 have no mathlib in their workspace
+(`unknown module prefix 'Mathlib'`); 6 collide with it on a backported declaration (`import PFR`
+after `import Mathlib`). Both then land in Lean's empty-environment fallback.
+
+Importing every module of the source, and only those, fixes both: a source file can only cite names
+in its own import closure, so the union over its modules is a provable superset of what any of its
+files can name — mathlib names included, arriving with their true `Mathlib.*` module tag.
+
+The third thing pinned here is that **a missing root olean is not damage**. hawkrobe/linglib's
+lakefile is ``lean_lib Linglib where globs := #[.submodules `Linglib]``, and `.submodules` builds
+the tree and never the root module: after a clean `lake build Linglib` (6,648 jobs, exit 0, measured
+2026-08-14) `Linglib.lean` exists and `Linglib.olean` does not, by design. The root must therefore
+be a CANDIDATE that the olean filter may drop, and the drop must not be reported as a partial build.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from scmd.lean import ambient as ambient_mod
+from scmd.lean import cli as cli_mod
+from scmd.lean.cli import _lib_modules, cmd_env_names
+from scmd.lean.repl import ReplResult, ReplSession
+
+
+@dataclass
+class _Src:
+    package_root: str
+    subdir: str = "Foo"
+    name: str = "foo"
+
+    @property
+    def module_root(self) -> Path:
+        return Path(self.package_root) / self.subdir
+
+
+def _tree(tmp_path: Path, *, root_file: bool, leaves: tuple[str, ...],
+          built: tuple[str, ...] | None = None) -> _Src:
+    """A workspace: `leaves` are dotted module names whose `.lean` exists; `built` get an `.olean`.
+
+    `built=None` means "everything named in `leaves`, plus the root if it has a file" — the ordinary
+    fully-built case.
+    """
+    src = _Src(package_root=str(tmp_path))
+    if root_file:
+        (tmp_path / f"{src.subdir}.lean").write_text("-- root\n", encoding="utf-8")
+    for mod in leaves:
+        p = tmp_path / (mod.replace(".", "/") + ".lean")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("-- leaf\n", encoding="utf-8")
+    if built is None:
+        built = (*leaves, *((src.subdir,) if root_file else ()))
+    lib = tmp_path / ".lake" / "build" / "lib" / "lean"
+    lib.mkdir(parents=True, exist_ok=True)
+    for mod in built:
+        o = lib / (mod.replace(".", "/") + ".olean")
+        o.parent.mkdir(parents=True, exist_ok=True)
+        o.write_bytes(b"\x00")
+    return src
+
+
+# ══ _lib_modules ═════════════════════════════════════════════════════════════════════════════════
+def test_the_root_module_and_every_leaf_are_returned_together(tmp_path):
+    """The defect, stated as a test: a root file must not REPLACE the tree.
+
+    `BET.lean` imports 3 of its 16 modules and comments out 12, so a root-only list is 3/16ths of
+    the library's names — and the 13 that are missing resolve to `None`, i.e. vanish.
+    """
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.Bar", "Foo.Bar.Baz", "Foo.Qux"))
+
+    assert _lib_modules(src) == ["Foo", "Foo.Bar", "Foo.Bar.Baz", "Foo.Qux"]
+
+
+def test_an_intermediate_file_beside_its_own_directory_is_one_module(tmp_path):
+    """`Foo/Bar.lean` beside `Foo/Bar/` is itself importable and is emitted once, not twice."""
+    src = _tree(tmp_path, root_file=False, leaves=("Foo.Bar", "Foo.Bar.Baz"))
+
+    assert _lib_modules(src) == ["Foo.Bar", "Foo.Bar.Baz"]
+
+
+def test_a_source_with_no_root_file_still_returns_its_tree(tmp_path):
+    src = _tree(tmp_path, root_file=False, leaves=("Foo.A", "Foo.B"))
+
+    assert _lib_modules(src) == ["Foo.A", "Foo.B"]
+    assert "Foo" not in _lib_modules(src), "no `Foo.lean`, so `Foo` is not a nameable module"
+
+
+def test_a_root_file_with_no_tree_is_the_whole_list(tmp_path):
+    src = _tree(tmp_path, root_file=True, leaves=())
+
+    assert _lib_modules(src) == ["Foo"]
+
+
+def test_a_source_with_neither_root_file_nor_tree_is_empty(tmp_path):
+    assert _lib_modules(_Src(package_root=str(tmp_path))) == []
+
+
+# ══ the command ══════════════════════════════════════════════════════════════════════════════════
+class _FakeSession(ReplSession):
+    """The real `ReplSession`, with only the process replaced.
+
+    `import_mathlib` — the code that composes the header, which is what these tests read — is the
+    real method. A hand-written stand-in would test a copy of the thing under test.
+    """
+
+    last: _FakeSession | None = None
+
+    def __init__(self, paths=None):  # noqa: D107 - test double
+        self.sent: list[dict] = []
+        self._base_env = None
+        _FakeSession.last = self
+
+    def __enter__(self) -> _FakeSession:
+        return self
+
+    def __exit__(self, *exc: object) -> bool:
+        return False
+
+    def send(self, payload, *, timeout_s=None):  # type: ignore[override]
+        self.sent.append(dict(payload))
+        return ReplResult(True, raw={"env": 1, "messages": []}, elapsed_s=0.0)
+
+    @property
+    def header(self) -> str:
+        return self.sent[0]["cmd"]
+
+
+@pytest.fixture
+def harness(tmp_path, monkeypatch):
+    """`run(src) -> (rc, header|None, stderr)` for `cmd_env_names`, with no Lean and no host config.
+
+    Everything outside the module-selection logic is stubbed: the host config, the source selection,
+    the session's process, the dump and the summary. What is NOT stubbed is `_lib_modules`,
+    `unbuilt_modules`, the call site's filter, or `ReplSession.import_mathlib` — those are the code
+    under test.
+    """
+    out = tmp_path / "names.tsv"
+
+    def _dump(session, env, path, **kw):
+        Path(path).write_text("A\tFoo\t.\n", encoding="utf-8")
+        return Path(path), 1
+
+    monkeypatch.setattr(cli_mod, "ReplSession", _FakeSession)
+    monkeypatch.setattr(ambient_mod, "dump_env_names", _dump)
+    monkeypatch.setattr(ambient_mod, "NameUniverse",
+                        SimpleNamespace(load=lambda p: SimpleNamespace(as_dict=lambda: {})))
+
+    def run(src: _Src | None):
+        cfg = SimpleNamespace(name="test", data_root=str(tmp_path))
+        monkeypatch.setattr(cli_mod, "_paths", lambda a: (SimpleNamespace(), cfg))
+        monkeypatch.setattr(cli_mod, "_select_source",
+                            lambda a, c, p: (p, (src,) if src is not None else ()))
+        _FakeSession.last = None
+        args = SimpleNamespace(host="", source=(src.name if src else ""), names=str(out))
+        rc = cmd_env_names(args)
+        sess = _FakeSession.last
+        return rc, (sess.header if sess is not None and sess.sent else None)
+
+    return run
+
+
+def test_a_selected_source_is_imported_without_import_mathlib(harness, tmp_path, capsys):
+    """DEFECT 1. `import Mathlib` beside the source is wrong for 17 of 79 configured sources — 11
+    have no mathlib in the workspace, 6 collide with it on a backported declaration — and Lean's
+    answer to both is a near-empty environment reported as success."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A", "Foo.B"))
+
+    rc, header = harness(src)
+
+    assert rc == 0
+    assert header == "import Foo\nimport Foo.A\nimport Foo.B"
+    assert "import Mathlib" not in header
+
+
+def test_the_plain_mathlib_table_still_imports_mathlib(harness):
+    """The no-`--source` case is corpus_v2's own table and must not move."""
+    rc, header = harness(None)
+
+    assert rc == 0 and header == "import Mathlib"
+
+
+def test_a_partially_built_source_imports_what_is_built_and_reports_the_rest(harness, tmp_path,
+                                                                            capsys):
+    """DEFECT 2's consequence. `unbuilt_modules` refuses if ANY named module lacks an olean, which
+    was right for a one-module root list and would refuse every partially-built source once the
+    list is the whole tree — `game` is 226 of 415 unbuilt, `leancert` 100 of 270. The built ones are
+    imported, the skipped ones are counted and named, so a partial build is visible in the sweep
+    record instead of silent."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A", "Foo.B", "Foo.C"),
+                built=("Foo", "Foo.A"))
+
+    rc, header = harness(src)
+    err = capsys.readouterr().err
+
+    assert rc == 0
+    assert header == "import Foo\nimport Foo.A", "only the modules with an olean are imported"
+    assert "skipping 2 of 4" in err
+    assert "2 tree module(s) unbuilt" in err and "PARTIAL BUILD" in err
+    assert "Foo.B" in err and "Foo.C" in err, "the skipped modules are named, not just counted"
+    assert "importing 2 of 4" in err
+
+
+def test_a_submodules_glob_library_is_not_reported_as_damaged(harness, tmp_path, capsys):
+    """The linglib shape: ``globs := #[.submodules `Linglib]`` builds the TREE and never the root,
+    so a fully-built source has a root `.lean` and no root `.olean`. Measured 2026-08-14 — 6,648
+    jobs, exit 0, `Linglib.olean` absent by design. It must import the tree (the old root-only
+    branch returned `["Linglib"]`, the one module guaranteed absent) and the report must not read as
+    a partial build, because nothing is wrong."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A", "Foo.B"), built=("Foo.A", "Foo.B"))
+
+    rc, header = harness(src)
+    err = capsys.readouterr().err
+
+    assert rc == 0
+    assert header == "import Foo.A\nimport Foo.B"
+    assert "root module Foo is not built" in err and "NORMAL" in err
+    assert "PARTIAL BUILD" not in err, "a .submodules glob's missing root is not a partial build"
+
+
+def test_a_source_with_nothing_built_is_refused(harness, tmp_path, capsys):
+    """The guard `9bcd8b6` landed, kept: importing an absent module SUCCEEDS against an empty
+    environment, so a source with no oleans at all must refuse rather than dump 0 of its names."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A",), built=())
+
+    rc, header = harness(src)
+    err = capsys.readouterr().err
+
+    assert rc == 2
+    assert header is None, "nothing is imported and no session is opened against an empty env"
+    assert "NONE of the 2 module(s)" in err and "lake build Foo" in err
+
+
+def test_a_source_with_no_modules_at_all_is_refused(harness, tmp_path, capsys):
+    rc, header = harness(_Src(package_root=str(tmp_path)))
+
+    assert rc == 2 and header is None
+    assert "no importable module found" in capsys.readouterr().err
+
+
+def test_a_header_of_nothing_is_refused_rather_than_sent():
+    """`with_mathlib=False` with no `extra` would establish an empty environment and report success
+    — the exact failure the probe exists for, arriving through the composition instead."""
+    s = _FakeSession()
+    with pytest.raises(ValueError, match="needs `extra`"):
+        s.import_mathlib(extra="", with_mathlib=False)
+    assert s.sent == []

@@ -847,12 +847,17 @@ def _source_at(tmp: Path, name: str, subdir: str) -> CorpusSource:
                         rev="0" * 40, toolchain="leanprover/lean4:v4.31.0")
 
 
-def test_a_lakefile_root_module_is_the_whole_library_and_a_missing_one_falls_back_to_leaves(tmp_path):
-    """`_lib_modules` decides what `env-names --source` imports, and the fallback must be nameable.
+def test_the_root_module_is_added_to_the_leaves_and_never_substituted_for_them(tmp_path):
+    """`_lib_modules` decides what `env-names --source` imports, and every module must be nameable.
 
-    Lake's convention is `Foo.lean` beside `Foo/`, importing everything. Where it is absent an
-    intermediate directory is NOT importable without its own `Foo/Bar.lean`, so the leaves are the
-    only set that is both complete and nameable — importing `Foo.Bar` there would fail the dump.
+    THIS TEST ASSERTED THE DEFECT UNTIL 2026-08-14 — `== ["Foo"]` once `Foo.lean` existed, on lake's
+    convention that the root file imports the whole library. Most root files do not, so the dumped
+    name table held one file's transitive closure: 12,985 of 55,431 declarations (23.4%) over the 46
+    tables the corpus_v3 sweep had written belonged to modules absent from their own source's table,
+    and a name absent from the table resolves to `None`, i.e. is a LOST dependency rather than an
+    ambient one. The root stays in the list — it may import packages the tree does not contain — but
+    beside the leaves, never instead of them. An intermediate DIRECTORY is still not importable
+    without its own `Foo/Bar.lean`, which is why the walk enumerates `.lean` files.
     """
     from scmd.lean.cli import _lib_modules
 
@@ -863,7 +868,7 @@ def test_a_lakefile_root_module_is_the_whole_library_and_a_missing_one_falls_bac
     assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo.A", "Foo.Bar.B"]
 
     (tmp_path / "Foo.lean").write_text("import Foo.A\n", encoding="utf-8")
-    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo"]
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo", "Foo.A", "Foo.Bar.B"]
 
     assert _lib_modules(_source_at(tmp_path, "gone", "Gone")) == []
 

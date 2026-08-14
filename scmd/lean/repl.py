@@ -585,9 +585,16 @@ class ReplSession:
     #: cheapest such name: it is in `Prelude`, so a probe that cannot see it saw no core at all.
     _CORE_PROBE: Final[str] = "#check Nat"
 
-    def import_mathlib(self, *, extra: str = "",
+    def import_mathlib(self, *, extra: str = "", with_mathlib: bool = True,
                        timeout_s: int = DEFAULT_IMPORT_TIMEOUT_S) -> ReplResult:
         """Pay the mathlib elaboration ONCE and remember the environment id (~13.8 s measured).
+
+        `with_mathlib=False` builds the header out of `extra` ALONE, for a workspace where
+        `import Mathlib` is not merely unnecessary but wrong: 11 of corpus_v3's 79 sources have no
+        mathlib in their workspace (`unknown module prefix 'Mathlib'`) and 6 more collide with it
+        (`import PFR` after `import Mathlib` fails on a backported declaration the environment
+        already contains). Everything else about the call is unchanged — the probe below is what
+        makes either header safe. See `scmd.lean.cli.cmd_env_names` for the full measurement.
 
         AN UNRESOLVABLE IMPORT COMES BACK AS SUCCESS, WHICH IS WHY `extra` IS PROBED. Lean's
         `processHeader` answers an import it cannot resolve with a near-empty fallback environment
@@ -605,9 +612,14 @@ class ReplSession:
 
         The probe therefore runs ONLY when `extra` is given: a bare `import Mathlib` cannot be
         silently absent (nothing downstream would work at all), and every corpus pass that opens a
-        session per job would otherwise pay a round trip for a case it cannot be in.
+        session per job would otherwise pay a round trip for a case it cannot be in. A header with
+        `with_mathlib=False` always carries `extra`, so it is always probed.
         """
-        cmd = "import Mathlib\n" + extra if extra else "import Mathlib"
+        lines = (["import Mathlib"] if with_mathlib else []) + ([extra] if extra else [])
+        if not lines:
+            raise ValueError("import_mathlib(with_mathlib=False) needs `extra`: an empty header "
+                             "would establish an empty environment and report success.")
+        cmd = "\n".join(lines)
         r = self.send({"cmd": cmd}, timeout_s=timeout_s)
         if not (r.ok and r.env is not None):
             return r
