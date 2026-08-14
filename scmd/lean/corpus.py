@@ -321,11 +321,15 @@ CAP_FROM_ARGUMENT: Final[str] = "argument"    # an explicit `file_bytes_max=` fr
 CAP_FROM_DISABLED: Final[str] = "disabled"    # an explicit 0 — deliberately off, and it says so
 
 #: One trivial closer, and nothing else, is a degenerate proof — and the DEFAULT set holds only the
-#: members the linglib measurement actually covered. Measured over hawkrobe/linglib on 2026-08-12:
-#: 6,463 `decide`/`native_decide` plus ~5,579 term-mode `rfl`, 37.2% of the repo, spread over 6,330
-#: DISTINCT statements — so this is not a near-duplicate problem and near-dup filtering cannot
-#: reach it. Re-measured 2026-08-13 over the pinned checkout (same-line `:= by X` / `:= rfl` lower
-#: bounds): linglib `by decide` 4,584, `by native_decide` 944, term `:= rfl` 5,790.
+#: members the linglib measurement actually covered. Roughly a THIRD of hawkrobe/linglib's lexical
+#: theorem/lemma declarations are one-token proofs, spread over thousands of DISTINCT statements —
+#: so this is not a near-duplicate problem and near-dup filtering cannot reach it. THE RATE IS
+#: CHUNKER-SENSITIVE, so it is a range and not a figure: 0.2950 (8,955/30,361) end-anchored, 0.3642
+#: (11,050/30,344) keyword-bounded, both 2026-08-13, methods in GAP-M2-016. A 2026-08-12 draft's
+#: 37.2% (6,463 + ~5,579 over 32,599) re-derived under no documented chunker and is WITHDRAWN.
+#: Same-line lower bounds over the pinned checkout, 2026-08-13, which is the figure that survived
+#: independent re-derivation: linglib `by decide` 4,584, `by native_decide` 944, term `:= rfl`
+#: 5,790.
 #:
 #: NARROWED FROM EIGHT MEMBERS TO THIS ON 2026-08-13, because the wide set was defaulted on for
 #: every acquired source on the strength of that single-repo table-dump measurement. Same-line

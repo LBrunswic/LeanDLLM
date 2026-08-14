@@ -109,7 +109,28 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Thirteenth edition, 2026-08-09
+**`WORK_REVIEW.md` audits the built work against that plan.** **Fourteenth edition, 2026-08-14**, at
+`9bcd8b6` — the first to audit the S18 launch, the S24 gate campaign, the 2026-08-13 Track B
+closures and the five S21e round-3 integrations. Standing: **100 findings · 70 closed · 30 open ·
+0 in flight**, and **NOTHING IS FILED BLOCKER**: WR-79 is re-scoped **BLOCKER → MAJOR**, because the
+six `gate.*` rows now have producers (`scmd/eval/verdict.py:52-54` plus the `s17-*`/`r4-decide` CLI)
+and the obligation to measure them is void under the 2026-08-11 retirement, whose own block says
+nothing is owed. Three of the six findings the session assessed closeable did close (WR-83 on the
+maintainer's recorded risk-acceptance, WR-84, WR-70); WR-85 narrowed, WR-86 and WR-87 reproduce
+verbatim. **Thirteen new findings, most of them against the week this file describes** — read
+`WORK_REVIEW.md` for all of them, but four bind on work in flight: **WR-88** (corpus_v2 does not
+rebuild to 192,836 — the control at the span refactor's *parent* already emits 192,846, which
+refutes GAP-M2-015's attribution by the row it cites), **WR-91** (`[S22]`, priority 1, declares
+`eval.pass1_file`/`eval.pass32_file` with **zero** producers — WR-79's durable half, recurred),
+**WR-92** (corpus_v3's content screens were fitted over the 57 acquired checkouts, delete rows from
+a gated count, and appear 0 times in `gates.toml` — filed three commits after the same round refused
+a gate row on WR-20 grounds), and **WR-98** (`git log --all -S'v2_array_identity'` returns exactly
+one commit, the ledger's: no committed code emits the ten S25 rows, including the failing one that
+buys the `measure` tier its green). One figure did not re-derive: GAP-M2-016's 3,551 reads **3,511**
+under two independent lexers, while its `table_N_rowN_kN_margin = 1,425` is exact and
+lexer-invariant. `scoreboard.py verify` EXIT=0; zero numeric thresholds moved in 630 lines of
+`gates.toml` diff. **The thirteenth edition's paragraph follows, kept because its reasoning still
+reads.** **Thirteenth edition, 2026-08-09
 21:45 UTC**, at `ff4008b` — a trust pass over the twelfth edition (found complete but **unpublished**
 in the working tree and committed byte-identical at `0daa5c9` before anything else) plus the five
 commits after its audit point. Standing: **87 findings · 67 closed · 20 open · 0 in flight**, and

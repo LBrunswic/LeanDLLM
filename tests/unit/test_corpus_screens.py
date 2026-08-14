@@ -370,7 +370,8 @@ class _Ex:
 
 
 def test_an_opted_in_source_drops_the_trivial_declarations_and_keeps_the_rest(tmp_path: Path):
-    """The screen's ACTUAL EFFECT, reachable without a REPL. hawkrobe/linglib is 37.2% of this."""
+    """The screen's ACTUAL EFFECT, reachable without a REPL. Roughly a third of hawkrobe/linglib is
+    this shape — a range, 0.295-0.364 by chunker, never the withdrawn 37.2% (GAP-M2-016)."""
     from scmd.lean.corpus import apply_degenerate_screen
 
     ex = _Ex(["by decide", "by simp [Nat.add_comm]", "native_decide", "rfl", "by simp",

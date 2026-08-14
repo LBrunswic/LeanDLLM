@@ -396,9 +396,15 @@ Related, and not superseded by anything here:
   and WR-80, before reading anything R4 produces — or committing the main run.** **WR-83** (MAJOR,
   new): `CLAUDE.md`'s DIAGNOSE FIRST list (Memtest86+, DRAM downclock, PSU check) was executed
   nowhere and no decision to skip it is recorded, while the AR arm's 34.6 h ran on the undiagnosed
-  box — and P9's 3.96-day main run is next on it. **WR-79 (BLOCKER)**: `[S17]`'s six `required_measurements` have no
+  box — and P9's 3.96-day main run is next on it. (WR-83 CLOSED at the fourteenth edition: the
+  maintainer's recorded risk-acceptance sits beside `[S18.thresholds]`, dated before the launch; the
+  diagnostics were still never run, and that residual is WR-93.) **WR-79 (was BLOCKER, re-scoped
+  MAJOR at the fourteenth edition, 2026-08-14)**: `[S17]`'s six `required_measurements` have no
   implementation and the absence is held only by prose — no gap-ledger entry, no `xfail(strict)`, and
-  the guard named for the job checks only that the keys are dotted strings. **WR-71**: the
+  the guard named for the job checks only that the keys are dotted strings. The rows now have
+  producers and the obligation is void under R4's retirement, so it no longer blocks; **its durable
+  half recurred as WR-91**, where `[S22]` — priority 1 — declares two `eval.*` rows with zero
+  producers. **WR-71**: the
   pre-registration guard on the R4 comparison cannot fire on node1 (`finished_at` is never written,
   so both `finished_at is not None` checks pass vacuously) and both arms ran `is_gate = 0`.
   **WR-80**: `CLAUDE.md` and `HANDOFF.md` still do not record that the AR arm finished and won by

@@ -147,11 +147,15 @@ class CorpusSource:
     #: corpus_v3 freeze, so a new source opts in and mathlib cannot — `_parse_sources` REFUSES the
     #: flag on the source that carries the mathlib scalars rather than trusting the default.
     #:
-    #: Measured motivation, hawkrobe/linglib 2026-08-12: 37.2% degenerate (6,463
-    #: `decide`/`native_decide` plus ~5,579 term-mode `rfl`) across 6,330 DISTINCT statements, so
+    #: Measured motivation, hawkrobe/linglib: roughly a THIRD of its lexical theorem/lemma
+    #: declarations are proved by a single token, across thousands of DISTINCT statements, so
     #: near-duplicate filtering cannot reach them — each is a (statement, no premises, trivial
-    #: proof) triple, which teaches selection over `BASE` nothing. Filtering retains 20,477 of
-    #: 32,599.
+    #: proof) triple, which teaches selection over `BASE` nothing. THE RATE IS CHUNKER-SENSITIVE
+    #: and is stated as a range on purpose: 0.2950 (8,955/30,361) end-anchored, 0.3642
+    #: (11,050/30,344) keyword-bounded, both 2026-08-13; see GAP-M2-016 in `reports/gaps/S21.json`
+    #: for the two methods. A 2026-08-12 draft's 37.2% (6,463 + ~5,579 over 32,599) re-derived
+    #: under no documented chunker and is WITHDRAWN — do not restate it. The operational number is
+    #: neither: `RunStats.filters` reports the per-closer drops the screen actually made.
     #:
     #: WHAT THE FLAG NOW MEANS (narrowed 2026-08-13): the DEFAULT screen removes only the closers
     #: that linglib measurement covered — `by decide`, `by decide +kernel`, `by native_decide`, and
@@ -435,7 +439,7 @@ def _parse_sources(
         )
     if first.drop_degenerate_proofs:
         # THE ASYMMETRY IS ENFORCED, NOT DEFAULTED. The degenerate-proof screen is a corpus_v3
-        # decision (2026-08-12) taken for the acquired sources, whose 37.2%-degenerate tail teaches
+        # decision (2026-08-12) taken for the acquired sources, whose one-token-proof tail teaches
         # selection over `BASE` nothing. Applying it to mathlib would delete rows from corpus_v2 and
         # move `corpus_id` off `9831f3a0501bc66a`, which is exactly the artifact `[S20]`'s
         # `legacy_corpus_v2_id` row exists to hold still — and the freeze is deliberately
