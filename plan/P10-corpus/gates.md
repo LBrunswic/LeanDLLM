@@ -68,3 +68,24 @@ OUTCOME of the rubric, not an input to it; a target row would invite choosing th
 number. The throughput coupling is real and belongs to whoever re-pins `[S16]`/`[S18]` in the commit
 that freezes v3 — a bigger corpus LOWERS `epochs_per_day` against a ±10–15% band, the same coupling
 GAP-RUNS-004 made visible in the other direction.
+
+**And nothing pins `shard.source_count` either — which is NOT the same decision, and is PROPOSED to
+change.** Both it and `shard.examples_per_source` are in `[S21].required_measurements`;
+`[S21.thresholds]` bounds neither; `tools/scoreboard.py` checks key PRESENCE, and the RED path needs
+`verdict == "fail"`, which the producer never emits for this row. So a corpus built from 48 of the 79
+frozen sources is exactly as green as one built from all 79 (WORK_REVIEW WR-103).
+`plan/P10-corpus/AMENDMENT-2026-08-15.md` item 1 proposes the rows below. **They are NOT in
+`config/gates.toml`, and this table does not pretend they are:**
+
+| row | value | provenance |
+|---|---|---|
+| *(proposed)* source accounting | `shard.source_count + |exclusions| == <configured count>` | AMENDMENT-2026-08-15 item 1 — awaiting the maintainer |
+| *(proposed)* `sources.excluded_count` | report-only, target `—` | `[S19]`'s `sources.excluded_generated_bytes` doctrine |
+
+The distinction from `shard.n_examples` is the whole argument: that row would bound the corpus's
+SIZE, and this one bounds nothing. Every source is either in the corpus or named in
+`config/sources/v3-exclusions.json` with a reason from a fixed vocabulary, and **both branches are
+green** — a corpus may legitimately shrink. What it forbids is a source vanishing *silently*, which
+is the failure `selfcheck`'s one `Path(...).is_dir()` cannot see. The shape is `[S8b]`'s `lp_ladder`
+(the rule pre-registered, the value not); the species is `[S19.thresholds].audited_ge_admitted`, a
+relational gate between two counts of one population that this phase's own gate block already uses.

@@ -239,3 +239,102 @@ it, or the cost lands as silently smaller yield from OTHER sources' rows.
 Verified beside it, from the same build: cross-source duplicate `full_name`s among emitted = **0**;
 `n_uncodable` unchanged (ms16k covers batteries text outright); mean `|deps|` 2.5955 → 2.623 and
 `n_deps_total` +8,396 — the 5,556-name shift, visible end to end.
+
+## 18. A source's name table can be silently PARTIAL, and the loss is a dropped dependency
+
+`_lib_modules` returned `[Sub]` whenever `<Sub>.lean` existed beside the `<Sub>/` tree, on lake's
+convention that a root file imports its library. Most root files do not: `LeanBridge.lean` is
+literally `import LeanBridge.Example`, and `BET.lean` imports 3 of its 16 modules and comments out
+12. The dumped table then held only that one file's transitive closure. Over the 46 tables the
+2026-08-13/14 sweep wrote, **12,985 of 55,431 declarations (23.4%) belong to modules absent from
+their own source's table**, leanbridge at 11,606/11,606 = 100%.
+
+Nothing downstream could have caught it, and that is the part worth keeping. `resolve()`
+(`scmd/lean/deps.py:487`) answers `None` for a token absent from the universe, so the citation
+becomes a LOST dependency rather than an ambient one — it leaves `deps.jsonl` with nothing raised.
+**A table is never WRONG about what it contains.**
+
+**Rule:** a table's module set is checked against the source's own `.lean` tree, never assumed from
+a root file. Fixed at `27e5efb`; every table written before it is DISCARDED, which is why v3c is
+kept unmodified as evidence and no corpus_v3 artifact may be built from a v3c table.
+
+## 19. An unresolvable import reports SUCCESS, and the probe that catches it can be defeated
+
+Lean's `processHeader` answers an import it cannot resolve with a near-empty fallback environment
+plus a diagnostic in the header's own `messages`; the pinned REPL (`0cc6026`) threads that value
+into `Command.mkState` and never copies it into the reply. When the whole command is import lines
+there are no later messages, so the caller sees `ok=True`, `errors=[]` and a real environment id for
+an environment that does not contain `Nat`. `9bcd8b6` added the probe that catches it: `#check Nat`
+against the established environment.
+
+**Then `b6626e8` defeated that probe with its own fix.** Dropping `import Mathlib` took `CoreM` with
+it (caveat 20), so `import Lean` is now prepended to every source's header unconditionally — and
+`Nat` is in `import Lean`'s closure. The probe now answers *"core is here"* for an environment in
+which none of the source resolved. Measured 2026-08-15, both re-run after that fix: `leanbridge`
+returned `rc 0` in 18.49 s with a table of exactly 153,759 rows — `Lean` 67,188 + `Init` 47,433 +
+`Std` 39,138 and nothing else — holding ZERO `LeanBridge.*` and ZERO `Mathlib.*`, against 2,205
+`.lean` files; `flttest` returned 539,943 rows with `Mathlib` and `FLT` and ZERO `FLTTest.*`. The
+sweep recorded both `done`.
+
+**Rule:** a sentinel must live in the thing under test. Probing for a name the HARNESS imports tests
+the harness. `env-names` now refuses a source whose table holds no row from its own module tree
+(`own_modules_in_table`) and moves the refused table to `.rejected` so no later phase reads it;
+the sweep re-derives the same count from the artifact, so a table written before the check existed
+cannot resume as settled. GAP-M1-009.
+
+## 20. The dump snippet has its own dependencies — caveat 15, a second time
+
+Caveat 15's rule is *"any Lean snippet the harness injects must elaborate against core alone,
+because it runs in whatever environment the extracted file happens to have."* It fired again, from
+the other direction. `DumpEnvNames.lean:59` is `#eval show CoreM Unit from do`, and `CoreM` is not
+core — it lives in the toolchain's `Lean` library, which mathlib had been importing transitively.
+Dropping `import Mathlib` (caveat 18's fix) therefore took `CoreM` with it, and **9 of 79 sources**
+died at `DumpEnvNames.lean:59:11` with `Unknown identifier 'CoreM'` — coinductive, existentialrules,
+ffi, foam, heaplang, itree, leanbridge, possiblyinfinitetrees, ssg — every one a library that does
+not itself import `Lean`.
+
+**Rule:** the snippet imports what the SNIPPET needs, independently of what the source imports, and
+the two import lists are written as two things. Recurrence rather than a new fact is the point: the
+first instance was read as "assume nothing beyond core", which is unachievable for a snippet needing
+`CoreM`. The achievable form is "declare your own dependency", and `import Lean` is a toolchain
+module present in every workspace at the REPL's own version, so it cannot collide the way `Mathlib`
+did.
+
+## 21. Admission is per-REPO; sources are per-LIB; and a structural criterion cannot see emptiness
+
+`config/sources/v4.31-acquired.json` holds **78 repo** records, each with one `audited_usable`
+declaration count. The 79 `[[lean.sources]]` are those repos' **libs** expanded — and **14 repos
+contribute more than one**. Every lib inherits its repo's count: `ImperialCollegeLondon/FLT` reads
+`audited_usable: 1052` for both `FLT` and `FLTTest`. The lib names say what the population is —
+`AlgoleanTests`, `CslibTests`, `FLTTest`, `LatticeCryptoTest`, `PrimeCertTest`, `VCVioTest`,
+`Tutorial`, `LMLTutorial`, `Dashboard`, `Utils`.
+
+The freeze dropped 5 of them (`palamedestest`, `polyfuntest`, `lentiltest`, `inprogress`,
+`hashsigtest`) on a **structural** criterion, stated in its own commit: *"algoleantests stays, it has
+a module root and so does not meet the rootless criterion."* Having a module root says nothing about
+having declarations. **`FLTTest` has a module root and ZERO declarations** — 8 lines over two files,
+`import FLTTest.MathlibCompatibility` and then a comment plus `import Mathlib` / `import FLT`. It is
+a CI compatibility target, it passed the freeze, and it is the extract phase's `zero_yield`.
+
+**Rule:** a per-lib source needs a per-lib measurement. Where the rubric measures the repo, record
+the inheritance explicitly, and prefer a predicate over the lib's own content to one over its
+directory shape. `config/sources/v3-exclusions.json` is where a lib that cannot contribute is named,
+with a reason from a fixed vocabulary — because the only alternative is a source vanishing from a
+green corpus.
+
+## 22. Three code fixes inside a running fleet, because no single source was smoke-tested first
+
+`env-names` was re-run across all 79 sources before any *non-mathlib* source had been taken end to
+end. The sweep then paid for three defects in sequence — caveat 18 at `9bcd8b6`+`27e5efb`, caveat 20
+at `b6626e8`, caveat 19 found afterwards by audit rather than by the run — across **two sweep runs**,
+v3c spanning 8.89 h and v3d 16.30 h, with 24.27 h of commit time between the first fix and the third.
+Each fix invalidated the tables written before it.
+
+**Rule:** run one source of EACH CLASS end to end before committing the fleet — here that would have
+been one mathlib-downstream source, one mathlib-free source, and one whose lakefile leaves its lib
+out of `defaultTargets`. The classes are cheap to enumerate from the config and were not.
+
+**And a second rule the same run earned:** a long sweep's own record is mutable state. Quoting
+"14 of 79" from it, as `9bcd8b6`'s message did, produces a number that was true for one minute — it
+read 10 at 08:07Z and 8 at 08:20Z the same morning (WR-101). Quote a sweep figure with the timestamp
+it was read at, or do not quote it.
