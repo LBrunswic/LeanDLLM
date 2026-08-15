@@ -22,9 +22,12 @@ qualified name.
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from scmd.lean.cli import _redo_module_filter
 from scmd.lean.extract import dump_module_decls
 from scmd.lean.repl import ReplResult, ReplSession
 
@@ -165,3 +168,64 @@ def test_a_truncated_reply_is_still_detected_on_the_recovered_path():
 
     assert len(decls) == 1
     assert any("probably truncated" in p for p in problems)
+
+
+# ══ --redo-modules, the repair instrument ════════════════════════════════════════════════════════
+# GAP-M1-010 was per-MODULE, not per-source: one of the 235 affected records is a single mathlib
+# module, and reaching it through `--source mathlib` would re-extract 8,167 files to change nothing.
+
+
+def _pairs(tmp_path, *names):
+    """`(source, path)` pairs whose module names are `names`, under one fake package root."""
+    from scmd.common.paths import CorpusSource
+
+    root = tmp_path / "pkg"
+    src = CorpusSource(name="pkg", package_root=str(root), library_root=str(root / "Pkg"),
+                       subdir="Pkg", rev="", toolchain="")
+    out = []
+    for n in names:
+        p = root / Path(*n.split(".")).with_suffix(".lean")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("", encoding="utf-8")
+        out.append((src, p))
+    return out
+
+
+def _args(path):
+    return SimpleNamespace(redo_modules=str(path))
+
+
+def test_redo_modules_narrows_the_enumeration_to_exactly_the_named_set(tmp_path):
+    pairs = _pairs(tmp_path, "Pkg.A", "Pkg.B", "Pkg.C")
+    listing = tmp_path / "redo.txt"
+    listing.write_text("Pkg.A\nPkg.C\n", encoding="utf-8")
+
+    sel = _redo_module_filter(_args(listing), pairs, SimpleNamespace(mathlib_root=None))
+
+    assert sel is not None and len(sel) == 2
+    assert {p.stem for _, p in sel} == {"A", "C"}
+
+
+def test_a_named_module_that_matches_nothing_is_refused_rather_than_skipped(tmp_path):
+    """THE REFUSAL. A typo resolving to "extract fewer files, report success" would reproduce the
+    silent-zero failure this flag exists to repair."""
+    pairs = _pairs(tmp_path, "Pkg.A")
+    listing = tmp_path / "redo.txt"
+    listing.write_text("Pkg.A\nPkg.Typo\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="Pkg.Typo"):
+        _redo_module_filter(_args(listing), pairs, SimpleNamespace(mathlib_root=None))
+
+
+def test_an_empty_redo_list_is_refused_because_it_would_extract_nothing_and_exit_clean(tmp_path):
+    listing = tmp_path / "redo.txt"
+    listing.write_text("# only a comment\n\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="names no module"):
+        _redo_module_filter(_args(listing), _pairs(tmp_path, "Pkg.A"),
+                            SimpleNamespace(mathlib_root=None))
+
+
+def test_without_the_flag_the_enumeration_is_untouched(tmp_path):
+    assert _redo_module_filter(SimpleNamespace(redo_modules=""), _pairs(tmp_path, "Pkg.A"),
+                               SimpleNamespace(mathlib_root=None)) is None

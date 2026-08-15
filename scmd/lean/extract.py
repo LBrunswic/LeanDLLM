@@ -84,6 +84,10 @@ _DUMP_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpModuleDecls.lean
 #: header for the measurement; the short version is that a module not reaching `Lean` has no
 #: `Lean.CoreM` — and no `Lean.Environment.const2ModIdx` either, so no amount of qualifying helps.
 _DUMP_IMPORTED_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpImportedModuleDecls.lean"
+#: Marks a problem line that records a RECOVERY rather than a failure. The line is kept — a summary
+#: showing only the recovery cannot tell a repaired module from one that never needed repairing —
+#: but `ok` must not read it as a defect, or 376 repaired modules report as 376 broken ones.
+DUMP_RECOVERED = "decl dump recovered via import path"
 
 
 @dataclass(frozen=True)
@@ -138,7 +142,7 @@ def dump_module_decls(session: ReplSession, env: int, *, module: str | None = No
             # The original complaint is KEPT. It is the evidence that this module took the fallback,
             # and a summary that shows only the recovery cannot tell a repaired module from one that
             # never needed repairing.
-            return recovered, [f"decl dump recovered via import path ({len(recovered)} decls) "
+            return recovered, [f"{DUMP_RECOVERED} ({len(recovered)} decls) "
                                f"after: {problems[0][:160]}"]
         problems = problems + fb_problems
     if n_declared is not None and n_declared != len(out):

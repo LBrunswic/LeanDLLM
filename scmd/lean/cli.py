@@ -462,6 +462,38 @@ def _print_enumeration_screen(enum: Any) -> None:
               flush=True)
 
 
+def _redo_module_filter(args: argparse.Namespace, pairs: Sequence[tuple[Any, Path]],
+                        paths: LeanPaths) -> list[tuple[Any, Path]] | None:
+    """`--redo-modules`: narrow the enumeration to a named module set, or `None` if not requested.
+
+    A NAMED MODULE THAT MATCHES NOTHING IS A HARD ERROR. The whole point of this flag is to repair
+    records that were silently short, so a typo'd or screened-out name resolving to "extract fewer
+    files, report success" would reproduce the failure it exists to undo — the same reasoning that
+    makes a deselected tier a session error rather than a skip.
+    """
+    from scmd.lean.extract import module_name_of
+
+    if not args.redo_modules:
+        return None
+    src = Path(args.redo_modules)
+    want = {ln.strip() for ln in src.read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.startswith("#")}
+    if not want:
+        raise SystemExit(f"--redo-modules {src} names no module.")
+    named = {p: module_name_of(p, paths.mathlib_root, sources=(s,)) for s, p in pairs}
+    sel = [(s, p) for s, p in pairs if named[p] in want]
+    missing = sorted(want - {named[p] for _, p in sel})
+    if missing:
+        raise SystemExit(
+            f"--redo-modules: {len(missing)} of {len(want)} module(s) matched no enumerated file: "
+            + ", ".join(missing[:10]) + ("" if len(missing) <= 10 else f", +{len(missing) - 10}")
+            + ". A module is enumerated only if its source is selected and it survives the size and "
+              "subtree screens, so check --source and --file-bytes-max before assuming it is gone.")
+    print(f"redo:   {len(sel)} file(s) for {len(want)} named module(s), resume DISABLED for them; "
+          f"every other record in the artifact is left untouched", flush=True)
+    return sel
+
+
 def cmd_extract_corpus(args: argparse.Namespace) -> int:
     """The S2 gate measurement: every `Mathlib/**/*.lean` file through the REPL, once.
 
@@ -483,6 +515,9 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
     # is what lets the change land without re-extracting anything.
     enum = enumerate_sources(sources, file_bytes_max=args.file_bytes_max)
     pairs = enum.pairs
+    redo = _redo_module_filter(args, pairs, paths)
+    if redo is not None:
+        pairs = redo
     files = [p for _, p in pairs]
     for s in sources:
         n = sum(1 for src, _ in pairs if src.name == s.name)
@@ -496,7 +531,8 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
 
     stats = extract_corpus(paths, out_dir, files=files, sources=sources,
                            workers=args.workers, limit=args.limit,
-                           resume=not args.no_resume, keep_decls=not args.counts_only,
+                           resume=not (args.no_resume or args.redo_modules),
+                           keep_decls=not args.counts_only,
                            recycle_after_files=args.recycle,
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                            progress_every=args.progress_every,
@@ -1283,6 +1319,15 @@ def main(argv: list[str] | None = None) -> int:
                          "largest file). 0 disables the screen, and SUMMARY.json records which of "
                          "the two a zero is. One acquired repo ships a 56,421,608 B LMFDB table, "
                          "for which file_timeout_for would compute a 7.6-DAY budget")
+    ec.add_argument("--redo-modules", default="",
+                    help="path to a file of module names, one per line: re-extract EXACTLY those "
+                         "and nothing else, appending (`summarise` keeps the last record per "
+                         "module). Implies --no-resume for the selected modules and leaves every "
+                         "other record untouched. This is the repair instrument for a defect that "
+                         "was per-MODULE rather than per-source — GAP-M1-010 cost 235 records "
+                         "across 18 libraries, one of them a single mathlib module, and "
+                         "re-extracting mathlib's other 8,167 files to reach it would be hours "
+                         "spent to change nothing")
     ec.add_argument("--progress-every", type=int, default=50)
     ec.add_argument("--source", default="",
                     help="extract only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")

@@ -53,7 +53,8 @@ from typing import Any, Final
 from scmd.common import ids
 from scmd.common.log import get
 from scmd.common.paths import CorpusSource, repo_root
-from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, FileExtract, dump_module_decls,
+from scmd.lean.extract import (DEFAULT_TARGET_POPULATION, DUMP_RECOVERED, FileExtract,
+                               dump_module_decls,
                                extract_from_reply, module_name_of, target_blocks)
 from scmd.lean.pool import Job, JobResult, PoolConfig, ReplPool
 from scmd.lean.repl import LeanPaths, ReplOutcome, ReplResult
@@ -862,7 +863,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                                   library=(src.name if src else ""),
                                   pin=(src.rev if src else ""))
 
-    mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     # PREPENDED, not appended. A failing decl dump makes every root unjoined, so it also generates up
     # to 40 "no elaborator record" lines — and `file_record` keeps only the first 20 problems, which
@@ -873,7 +875,11 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     # `ok=False` is what makes it countable instead of merely logged.
     for m in reply.errors[:5]:
         ex.problems.append(f"lean error at {m.get('pos')}: {str(m.get('data'))[:200]}")
-    ex.ok = not reply.errors and not dump_problems
+    # A RECOVERED dump is not a failed one. The note stays in `problems` as the evidence that
+    # this module took the fallback, but counting it in `ok` would report every repair as a
+    # defect and sink `n_files_ok` by the exact number of files the repair fixed.
+    fatal = [p for p in dump_problems if not p.startswith(DUMP_RECOVERED)]
+    ex.ok = not reply.errors and not fatal
 
     degenerate = apply_degenerate_screen(ex, src)
     return reply, file_record(ex, source=source, rel_path=rel,
@@ -1500,10 +1506,12 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
         rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
         return reply, rec
 
-    mods, dump_problems = dump_module_decls(session, reply.env, timeout_s=dump_timeout_s)
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     rec["problems"] = (dump_problems + ex.problems)[:20]
-    rec["ok"] = not reply.errors and not dump_problems
+    rec["ok"] = not reply.errors and not [p for p in dump_problems
+                                          if not p.startswith(DUMP_RECOVERED)]
 
     idx = LineIndex(source)
     # ONE walk of the infotree for the whole file, then a binary search per declaration. The first
