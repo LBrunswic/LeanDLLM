@@ -71,6 +71,10 @@ class BuildStats:
     n_emitted: int = 0
     n_over_kmax: int = 0
     n_unrenderable_premise: int = 0
+    #: Blocks dropped because another source owns the name under `[S21].dup_resolution`.
+    #: Counted rather than silent: a screen that deletes rows from a gated count and reports
+    #: nothing is the WR-92 shape, and this one deletes them from `shard.n_examples`.
+    n_cross_source_loser: int = 0
     n_over_ly: int = 0
     n_over_lt: int = 0
     n_uncodable: int = 0
@@ -110,7 +114,7 @@ class BuildStats:
     def n_dropped(self) -> int:
         return (self.n_over_kmax + self.n_unrenderable_premise + self.n_over_ly + self.n_over_lt
                 + self.n_uncodable + self.n_label_error
-                + self.n_self_cite + self.n_below_target)
+                + self.n_self_cite + self.n_below_target + self.n_cross_source_loser)
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
@@ -168,6 +172,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    stats: BuildStats, hyp_types: Mapping[str, str] | None = None,
                    pos_of: Mapping[str, tuple[str, int]] | None = None,
                    uncertain_by_name: Mapping[str, Sequence[str]] | None = None,
+                   keep_files: Mapping[str, frozenset[str]] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -212,6 +217,18 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if on_progress and stats.n_blocks % 20000 == 0:
             on_progress(f"{stats.n_blocks} blocks, {stats.n_emitted} emitted")
         name, proof = decl["full_name"], decl["proof_source"]
+        # `[S21].dup_resolution = "mathlib_wins"`, EXECUTED rather than merely declared. A lemma
+        # staged in a downstream `ForMathlib/` subtree and already upstreamed is two blocks with one
+        # name; `attribute_sources` names the winner and this is where the loser's block is dropped.
+        # Only names DECLARED BY MORE THAN ONE SOURCE appear in `keep_files`, so the common path
+        # never looks anything up. Measured over the 34 sources extracted by 2026-08-15: 39 names,
+        # >= 41 collision pairs, `brownianmotion` alone staging 27 `CountableSupClosed.*`.
+        if keep_files is not None and name in keep_files:
+            if str(decl.get("file") or "") not in keep_files[name]:
+                stats.n_cross_source_loser += 1
+                _note(stats, name, "declared by another source too; `mathlib_wins` keeps that block")
+                continue
+
         deps = list(deps_by_name.get(name, ()))
         stats.n_deps_total += len(deps)
 

@@ -176,32 +176,55 @@ def test_no_stage_on_a_multi_source_build_derives_s21_and_gates_the_two_correctn
     assert seam["rows"]["shard.source_count"]["measured"] == 2
 
 
-def test_the_planted_collision_and_sorry_are_the_only_gated_failures(seam):
-    """MAJOR 2's repair: the seam itself. `cmd_build`'s own loop must carry EVERY file a name was
-    parsed from into `attribute_sources`, and its own `classify_sorry` pass must see every block.
+def test_the_planted_collision_is_RESOLVED_and_the_sorry_is_the_only_gated_failure(seam):
+    """MAJOR 2's repair: the seam itself. The pre-build pass must carry EVERY file a name was parsed
+    from into `attribute_sources`, and `cmd_build`'s own `classify_sorry` pass must see every block.
 
-    The round-2 mutation was run against this test and is red: replacing the loop's
-    `files_of_decl.setdefault(name, set()).add(d["file"])` with a first-wins collapse
-    (`if name not in files_of_decl: files_of_decl[name] = {d["file"]}`) makes `Shared.dup`'s
-    batteries file invisible, `cross_library_dup_count` measures 0, and the verdict flips to pass
-    — a fully green suite shipping the exact mis-attribution defect 1 named. Dropping the
-    `classify_sorry` accumulation does the same to the sorry row.
+    REWRITTEN 2026-08-15 with `dup_resolution = "mathlib_wins"` EXECUTED (maintainer decision, same
+    day). `[S21.thresholds]` pre-registered the bound AND the resolution together, and only the
+    ranking had ever been implemented — no row was dropped, so a collision blocked the build and
+    `dup_resolution` described nothing that happened. It now drops the loser's block, which is why
+    `shard.cross_library_dup_count`'s NAME half reads 0 here: the pair does not exist in the corpus,
+    rather than existing and being tolerated. The statement half — the same statement under two
+    DIFFERENT names, which is what upstreaming renames produce — has no name to resolve by and can
+    still fail.
+
+    THE MUTATION GUARD SURVIVES AND IS STRONGER. Replacing the pre-build pass's
+    `files_all.setdefault(name, set()).add(d["file"])` with a first-wins collapse makes
+    `Shared.dup`'s batteries file invisible, so nothing is resolved: `cross_source_dropped_rows`
+    falls to 0 AND `cross_library_dup_count` rises to 1 and goes red. Two rows move instead of one,
+    and in opposite directions, so a green suite cannot ship the mis-attribution defect. Dropping
+    the `classify_sorry` accumulation still hides the sorry row.
     """
     x = seam["rows"]["shard.cross_library_dup_count"]
-    assert x["measured"] == 1 and x["verdict"] == "fail", \
-        "one name declared by both libraries is one cross-source pair, and it must FAIL the gate"
-    assert seam["detail"]["cross_source"]["collisions"][0]["decl"] == "Shared.dup"
-    assert set(seam["detail"]["cross_source"]["collisions"][0]["sources"]) == \
-        {"mathlib", "batteries"}
+    assert x["measured"] == 0 and x["verdict"] == "pass", \
+        "the collision is RESOLVED by mathlib_wins, so no cross-source pair remains in the corpus"
+
+    d = seam["rows"]["shard.cross_source_dropped_rows"]
+    assert d["measured"] == 1, \
+        "and the resolution must be REPORTED — a screen that deletes rows from `shard.n_examples` " \
+        "and says nothing is the WR-92 shape"
 
     s = seam["rows"]["shard.emitted_sorry_count"]
     assert s["measured"] == 1 and s["verdict"] == "fail"
     assert "B.sorry_thm" in seam["detail"]["emitted_sorry"]["decls"]
 
     failing = {k for k, r in seam["rows"].items() if r["verdict"] == "fail"}
-    assert failing == {"shard.cross_library_dup_count", "shard.emitted_sorry_count"}, \
-        "the fixture is built so the two planted defects are the ONLY red rows"
+    assert failing == {"shard.emitted_sorry_count"}, \
+        "the sorry is now the only planted defect that is not resolvable by a pre-registered rule"
     assert seam["rc"] == 1, "a failing gated row must fail the build"
+
+
+def test_the_resolution_credits_the_surviving_row_to_mathlib(seam):
+    """`mathlib_wins` must keep MATHLIB's block, not whichever the iteration reached first.
+
+    The alphabet would credit `Shared.dup` to batteries, and the row's own advertised self-check
+    (`sum(examples_per_source.values()) == n_examples`) still holds under that error, because the
+    collapse conserves rows while moving them to the wrong library.
+    """
+    per = seam["detail"]["examples_per_source"]
+    assert sum(per.values()) == seam["detail"]["n_examples"]
+    assert seam["detail"]["build"]["n_cross_source_loser"] == 1
 
 
 def test_an_explicit_single_source_stage_is_refused_on_a_multi_source_corpus(seam):
@@ -313,3 +336,60 @@ def test_the_excluded_count_is_emitted_even_when_nothing_is_excluded():
 
     assert "sources.excluded_count" in r
     assert r["sources.excluded_count"]["measured"] == 0
+
+
+# ══ `mathlib_wins` as a DROP, not only a rank ════════════════════════════════════════════════════
+# `[S21.thresholds]` pre-registered BOTH the bound (`cross_library_dup_count_max = 0`) and its
+# resolution (`dup_resolution = "mathlib_wins"`), and only the rank was implemented:
+# `cross_source_duplicates` charges `k(k-1)/2` from `multi_source`, which `attribute_sources` builds
+# from FILE SETS, gated only on the name being emitted at all — so dropping the loser's rows did not
+# lower the count. Measured over the 34 sources extracted by 2026-08-15: 39 names with a
+# theorem-and-proof declared by more than one library, >= 41 pairs, `brownianmotion` alone staging
+# 27 `CountableSupClosed.*` lemmas already in mathlib.
+
+def _block(name, file, module, stmt="theorem X : True", proof=" := trivial"):
+    return {"full_name": name, "is_thm": True, "file": str(file), "module": module,
+            "stmt_source": stmt, "pp_type": "True", "proof_source": proof,
+            "char_start": 0, "char_end": len(stmt) + len(proof)}
+
+
+def _emit(blocks, keep_files):
+    """`build_examples` over `blocks`, with the join suite's character-code tokenizer."""
+    from scmd.data.build import BuildStats, build_examples
+    from scmd.data.shard import ShardGeometry
+    from tests.unit.test_data_build_join import FakeTok
+
+    st = BuildStats()
+    out = list(build_examples(iter(blocks), deps_by_name={}, types={}, tokenizer=FakeTok(),
+                              geom=ShardGeometry(vocab_size=16384), stats=st,
+                              keep_files=keep_files))
+    return out, st
+
+
+def test_the_losing_block_is_dropped_and_counted_not_merely_out_ranked(tmp_path):
+    """The pair must stop existing, not be tolerated. And the drop must be COUNTED — it comes out
+    of `shard.n_examples`, which is the WR-92 shape."""
+    ml, other = tmp_path / "Mathlib" / "A.lean", tmp_path / "Carleson" / "ForMathlib.lean"
+    got, stats = _emit([_block("Shared.lemma", ml, "Mathlib.A"),
+                        _block("Shared.lemma", other, "Carleson.ForMathlib")],
+                       {"Shared.lemma": frozenset({str(ml)})})
+
+    assert len(got) == 1, "exactly one library's block may survive a resolved collision"
+    assert stats.n_cross_source_loser == 1
+    assert stats.n_dropped >= 1, "the drop must reach n_dropped, or emit_frac lies"
+
+
+def test_a_name_only_one_source_declares_is_never_looked_up(tmp_path):
+    """The hot path must not pay for the rare case: 39 names of 295,110."""
+    f = tmp_path / "Mathlib" / "A.lean"
+    got, stats = _emit([_block("Solo.lemma", f, "Mathlib.A")], {"Other.name": frozenset()})
+
+    assert len(got) == 1 and stats.n_cross_source_loser == 0
+
+
+def test_without_the_map_nothing_is_dropped(tmp_path):
+    """Single-source builds pass `keep_files=None`, and corpus_v2 must not move."""
+    f = tmp_path / "Mathlib" / "A.lean"
+    got, stats = _emit([_block("A.b", f, "Mathlib.A"), _block("A.b", f, "Mathlib.A")], None)
+
+    assert len(got) == 2 and stats.n_cross_source_loser == 0

@@ -1607,6 +1607,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
     from scmd.data.splits import (assert_no_leakage, attribute_sources, classify_sorry,
+                                 owning_source,
                                   cross_source_duplicates, examples_per_source, file_split_multi,
                                   near_duplicate_pairs, novel_premise_violations,
                                   novel_premises_split, temporal_split_multi)
@@ -1707,6 +1708,23 @@ def cmd_build(args: argparse.Namespace) -> int:
     pos_of = declaration_positions(records)
     print(f"positions: {len(pos_of)} declarations", file=sys.stderr, flush=True)
 
+    # `[S21].dup_resolution = "mathlib_wins"`, resolved BEFORE the build because the losing block
+    # must never be emitted. One more streaming pass, in `declaration_positions`' shape — and the
+    # map it produces holds only the names MORE THAN ONE SOURCE declares (39 over the 34 sources
+    # extracted by 2026-08-15), not all 295k, so the build's hot path looks nothing up.
+    keep_files: dict[str, frozenset[str]] = {}
+    if len(cfg.lean.sources) > 1:
+        files_all: dict[str, set[str]] = {}
+        for d in iter_blocks(records):
+            files_all.setdefault(d["full_name"], set()).add(d["file"])
+        owner_all, multi_all = attribute_sources(files_all, cfg.lean.sources)
+        for n in multi_all:
+            keep_files[n] = frozenset(f for f in files_all[n]
+                                      if owning_source(f, cfg.lean.sources).name == owner_all[n])
+        print(f"dup resolution: {len(keep_files)} name(s) declared by more than one source; "
+              f"mathlib_wins keeps {sum(len(v) for v in keep_files.values())} block(s)",
+              file=sys.stderr, flush=True)
+
     blocks = iter_blocks(records)
     if args.limit:
         import itertools
@@ -1715,6 +1733,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
         hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
+        keep_files=keep_files or None,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -1742,6 +1761,11 @@ def cmd_build(args: argparse.Namespace) -> int:
     for d in iter_blocks(records):
         name = d["full_name"]
         if name not in emitted:
+            continue
+        # The SAME predicate the build applied. Without it a resolved collision still charges
+        # its pair: this loop filters on `name in emitted`, and the loser's NAME is emitted
+        # (from the winner's block), so the loser's FILE would rejoin the set here.
+        if name in keep_files and d["file"] not in keep_files[name]:
             continue
         files_of_decl.setdefault(name, set()).add(d["file"])
         v = classify_sorry(d.get("proof_source") or "")
@@ -2041,6 +2065,18 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
                 "a source vanishing silently, which `cmd_selfcheck`'s one `Path(...).is_dir()` "
                 "cannot see (WR-103)",
                 x["n_sources"] + len(excl) == len(configured)))
+        out.append(row("shard.cross_source_dropped_rows",
+                       int((detail.get("build") or {}).get("n_cross_source_loser", 0)),
+                       "—", "report-only",
+                       f"blocks NOT emitted because another library owns the name under "
+                       f"`dup_resolution = {x['dup_resolution']!r}`. This is the resolution "
+                       f"EXECUTED, and it is reported because a screen that deletes rows from a "
+                       f"gated count and reports nothing is the WR-92 shape — these rows come out "
+                       f"of `shard.n_examples`. It is also why "
+                       f"`shard.cross_library_dup_count`'s NAME half now reads 0 by construction: "
+                       f"the resolution removes the pair rather than the gate tolerating it. The "
+                       f"statement half (different names, Jaccard >= 0.9) has no name to resolve "
+                       f"by and can still fail{on}"))
         out.append(row("sources.excluded_count", len(excl), "—", "report-only",
                        f"configured sources expected to contribute nothing, with reasons: "
                        f"{'; '.join(f'{n}={r}' for n, r in sorted(excl.items())) or 'none'}. "
