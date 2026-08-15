@@ -612,3 +612,52 @@ def ensure_data_layout(cfg: HostConfig) -> list[Path]:
             p.mkdir(parents=True, exist_ok=True)
             made.append(p)
     return made
+
+
+# ══ the corpus_v3 source ledger ══════════════════════════════════════════════════════════════════
+
+#: `config/sources/v3-exclusions.json`'s fixed reason vocabulary. FIXED rather than free text so the
+#: ledger cannot become a dumping ground: a new kind of exclusion needs a new term, which is a diff
+#: someone reads. Kept here rather than read from the file so that the file cannot widen its own
+#: vocabulary — the check would otherwise pass by construction.
+EXCLUSION_REASONS: Final[frozenset[str]] = frozenset({
+    "deferred_toolchain",     # never built at our pin, so the emitter never produced it
+    "rootless_test_lib",      # a test-tree lib with no module root
+    "subtree_screened",       # kept, but with a subtree removed (see generated-subtrees.json)
+    "no_declarations",        # the lib contains no theorem or lemma at all
+    "not_a_proof_corpus",     # a maintainer scope decision about content
+    "unbuildable_library",    # the workspace exists but its library does not build at our pin
+})
+
+SOURCE_EXCLUSIONS_PATH: Final[str] = "config/sources/v3-exclusions.json"
+
+
+def source_exclusions(root: Path | None = None) -> dict[str, str]:
+    """`{source name: reason}` for every source expected to contribute NO emitted row.
+
+    This is the right-hand side of `[S21]`'s source-accounting identity: a configured source either
+    contributes at least one example or appears here with a reason, and
+    `shard.source_count + |exclusions|` equals the configured count. The identity bounds no size —
+    both branches are green and a corpus may legitimately shrink. What it forbids is a source
+    VANISHING SILENTLY, which is the failure `cmd_selfcheck`'s one `Path(...).is_dir()` cannot see
+    and which WR-103 filed: with no bound at all, a corpus built from 48 of 79 frozen sources is
+    exactly as green as one built from all 79.
+
+    An unknown reason RAISES rather than being accepted as free text. The vocabulary is the whole
+    anti-dumping-ground device, and a file that could introduce its own terms would satisfy any
+    check written against it.
+    """
+    p = (root or repo_root()) / SOURCE_EXCLUSIONS_PATH
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    out: dict[str, str] = {}
+    for name, entry in (doc.get("exclusions") or {}).items():
+        if name.startswith("_"):
+            continue                                  # `_what`, and other prose keys
+        reason = str((entry or {}).get("reason", ""))
+        if reason not in EXCLUSION_REASONS:
+            raise ValueError(
+                f"{p}: source {name!r} claims reason {reason!r}, which is not in the fixed "
+                f"vocabulary {sorted(EXCLUSION_REASONS)}. A new kind of exclusion needs a new term "
+                "in scmd.common.paths.EXCLUSION_REASONS, which is a diff someone reads.")
+        out[name] = reason
+    return out

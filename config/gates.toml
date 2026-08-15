@@ -2970,7 +2970,8 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
                          "shard.near_dup_frac", "shard.cross_library_dup_count",
                          "shard.emitted_sorry_count", "shard.source_count",
-                         "shard.examples_per_source", "premise.under_lp_frac"]
+                         "shard.examples_per_source", "premise.under_lp_frac",
+                         "sources.excluded_count"]
 do_not_proceed_if = """
 Any sufficiency violation, even one (`sufficiency_frac`); or any split overlap (`leakage_count`).
 Both are inherited verbatim from `[S6]` and `[S8b]` and neither is relaxed because the corpus grew —
@@ -3035,6 +3036,37 @@ ambient_version = 2
 # keep the environment they were measured in; multi-environment verification is a scheduling
 # problem and becomes one when a stage asks for it, not as a side effect of the corpus growing.
 eval_source_pin = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+
+# ── every configured source is accounted for, and neither branch is a target ─────────────────────
+# APPROVED 2026-08-15 (maintainer), `plan/P10-corpus/AMENDMENT-2026-08-15.md` item 1, BEFORE the v3
+# shard exists. THE RULE: every source in the committed `[[lean.sources]]` array either contributes
+# >= 1 emitted example, or appears in `config/sources/v3-exclusions.json` with a reason from that
+# file's fixed vocabulary -- and `shard.source_count + |exclusions|` equals the configured count.
+#
+# WHAT IT CLOSES. `shard.source_count` and `shard.examples_per_source` were both in
+# `required_measurements` with NO bound in this block; `tools/scoreboard.py:178-179` checks key
+# PRESENCE, and both status computers go RED only on `verdict == "fail"`, which the producer never
+# emitted because it passed no `ok`. So an emitted count of 48 was exactly as green as 79 --
+# WR-103, whose own suggested close this is. `cmd_selfcheck`'s per-source check is one
+# `Path(s.module_root).is_dir()` (scmd/lean/cli.py:80-83), which every source that later failed to
+# produce a usable name table passes, because its directory exists.
+#
+# WHY THIS IS NOT `shard.n_examples` WEARING A DIFFERENT NAME, which the emitter itself argued
+# against at scmd/data/cli.py:2016-2018 ("a target count here would be the move `[S8b]` refused --
+# choosing the corpus to fit the number"). It bounds no SIZE and cannot be met by choosing which
+# sources to keep: BOTH BRANCHES ARE GREEN. A corpus may legitimately shrink -- excluding a source
+# with a reason satisfies the identity exactly as emitting from it does. What it forbids is a
+# source vanishing SILENTLY, which is a different quantity from how big the corpus is.
+#
+# THE IN-PHASE PRECEDENT IS `[S19.thresholds].audited_ge_admitted`: a relational gate between two
+# counts of one population, with its own `do_not_proceed_if` limb and a producer that computes the
+# comparison explicitly. This is the same species one stage later, not a new gate shape.
+source_accounting = true
+# `sources.excluded_count` joins `required_measurements` as REPORT-ONLY with target "—", following
+# `[S19]`'s `sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE rather than a
+# number that quietly shrank. The vocabulary lives in `scmd.common.paths.EXCLUSION_REASONS` rather
+# than in the JSON it validates, because a file that can widen its own vocabulary satisfies any
+# check written against it.
 
 # ── the temporal split is cut at ONE library's calendar, and that library is named ───────────────
 # A GLOBAL RANK IS NOT A GLOBAL DATE, and at 79 sources the difference decides whether the split

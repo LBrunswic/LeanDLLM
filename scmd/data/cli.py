@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any, Final
 
-from scmd.common.paths import load_host_config, repo_root
+from scmd.common.paths import load_host_config, repo_root, source_exclusions
 from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
 
 #: Where M2's measurement passes write, under `$data_root/`. One definition — the WR-21 lesson.
@@ -1833,6 +1833,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         "near_dup_pptype": nd_pp.as_dict(),
         "novel_premise_violations": nv[:20], "ablations": list(ABLATIONS),
         "sources": [s.name for s in srcs],
+        # The right-hand side of `[S21]`'s accounting identity, carried in `detail` so the
+        # emitter reads a measured build rather than re-opening config at report time.
+        "source_exclusions": source_exclusions(),
         "examples_per_source": per_source,
         "cross_source": xdup.as_dict(),
         "emitted_sorry": {
@@ -2009,13 +2012,41 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
         else:
             out.append(row("shard.cross_library_dup_count", x["count"], int(want), "<=",
                            f"{halves}. {partition}", x["count"] <= int(want)))
-        out.append(row("shard.source_count", x["n_sources"], "—", "report-only",
-                       f"libraries contributing at least one emitted row, of "
-                       f"{len(detail.get('sources', ()))} configured "
-                       f"({', '.join(detail.get('sources', ())) or 'none'}){on}. Report-only: "
-                       "corpus_v3's source list is the OUTCOME of S19's admission rubric, and a "
-                       "target count here would be the move `[S8b]` refused — choosing the corpus "
-                       "to fit the number"))
+        configured = list(detail.get("sources", ()))
+        # Only exclusions for sources THIS build configured. A two-source pilot does not owe an
+        # accounting for the 77 it never enumerated.
+        excl = {n: r for n, r in (detail.get("source_exclusions") or {}).items()
+                if n in set(configured)}
+        basis = (f"libraries contributing at least one emitted row, of {len(configured)} configured "
+                 f"({', '.join(configured) or 'none'}){on}")
+        if not gate.get("source_accounting"):
+            out.append(row("shard.source_count", x["n_sources"], "—", "report-only",
+                           f"{basis}. Report-only: only `[S21]` pre-registers the accounting "
+                           "identity, and inventing one here would be this emitter deciding a rule "
+                           "`gates.toml` is the authority on"))
+        else:
+            missing = sorted(set(configured) - set(excl) - set(detail.get(
+                "examples_per_source", {})))
+            out.append(row(
+                "shard.source_count", x["n_sources"], f"{len(configured)} - {len(excl)} excluded",
+                "==",
+                f"{basis}. THE ACCOUNTING IDENTITY, `[S21]`: every configured source either "
+                f"contributes >= 1 emitted example or is named in "
+                f"`config/sources/v3-exclusions.json` with a reason, and "
+                f"`shard.source_count + |exclusions|` equals the configured count. "
+                f"{x['n_sources']} + {len(excl)} vs {len(configured)}"
+                + (f". UNACCOUNTED: {', '.join(missing)}" if missing else "")
+                + ". This bounds no SIZE and cannot be met by choosing which sources to keep — "
+                "both branches are green and a corpus may legitimately shrink. What it forbids is "
+                "a source vanishing silently, which `cmd_selfcheck`'s one `Path(...).is_dir()` "
+                "cannot see (WR-103)",
+                x["n_sources"] + len(excl) == len(configured)))
+        out.append(row("sources.excluded_count", len(excl), "—", "report-only",
+                       f"configured sources expected to contribute nothing, with reasons: "
+                       f"{'; '.join(f'{n}={r}' for n, r in sorted(excl.items())) or 'none'}. "
+                       f"Report-only and listed in `required_measurements`, following `[S19]`'s "
+                       f"`sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE "
+                       f"rather than a number that quietly shrank{on}"))
     if "examples_per_source" in detail:
         per = detail["examples_per_source"]
         total = sum(per.values())

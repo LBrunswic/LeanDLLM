@@ -233,3 +233,83 @@ def test_no_stage_on_a_single_source_build_derives_s6_and_keeps_its_rows_report_
     assert "only `[S21]` pre-registers" in rows["shard.emitted_sorry_count"]["source"]
     assert rows["shard.source_count"]["measured"] == 1
     assert rc == 0, "a clean single-source corpus under the derived [S6] block must build green"
+
+
+# ══ the source-accounting identity ═══════════════════════════════════════════════════════════════
+# `[S21.thresholds].source_accounting`, approved 2026-08-15 (AMENDMENT item 1, WR-103's own close).
+# Until it landed, `shard.source_count` passed no `ok` and rendered `verdict: "pass"` for ANY
+# integer, so a corpus built from 48 of 79 frozen sources was exactly as green as one from all 79.
+# These tests exist because a gate that cannot go red is not a gate — WR-79's shape.
+
+def _rows(configured, contributing, exclusions, *, accounting=True):
+    from scmd.data.cli import _cross_source_rows
+
+    # `row` is a closure inside `build_measurements`; this is its body verbatim
+    # (scmd/data/cli.py:1875-1877), which is what `_cross_source_rows` is handed.
+    def row(key, measured, target, tol, source, ok=None):
+        return {"key": key, "measured": measured, "target": target, "tol": tol, "source": source,
+                "verdict": "pass" if (ok is None or ok) else "fail"}
+
+    detail = {
+        "sources": list(configured),
+        "source_exclusions": dict(exclusions),
+        "examples_per_source": {n: 1 for n in contributing},
+        "n_examples": len(contributing),
+        "cross_source": {
+            "n_sources": len(contributing), "count": 0, "n_rows": len(contributing),
+            "n_names": len(contributing), "n_name_collision_pairs": 0, "n_statement_pairs": 0,
+            "n_cross_source_extra_rows": 0, "n_intra_source_extra_rows": 0,
+            "statement_half_ran": True, "n_statements_read": len(contributing),
+            "wall_s": 0.0, "n_dense_indexed": 0, "dup_resolution": "mathlib_wins"},
+    }
+    gate = {"source_accounting": True} if accounting else {}
+    return {r["key"]: r for r in _cross_source_rows(detail, gate, row, "")}
+
+
+def test_a_source_that_vanishes_silently_turns_the_identity_red():
+    """THE DEFECT WR-103 FILED. `linglib` is configured, emits nothing, and is on no ledger."""
+    r = _rows(["mathlib", "batteries", "linglib"], ["mathlib", "batteries"], {})
+
+    assert r["shard.source_count"]["verdict"] == "fail"
+    assert "linglib" in r["shard.source_count"]["source"], \
+        "the row must NAME the unaccounted source; a bare count sends the reader hunting"
+
+
+def test_a_source_excluded_with_a_reason_satisfies_the_identity():
+    """BOTH BRANCHES ARE GREEN. A corpus may legitimately shrink — that is what makes this not a
+    size target, and it is the distinction `scmd/data/cli.py:2016-2018` argued the other way."""
+    r = _rows(["mathlib", "batteries", "flttest"], ["mathlib", "batteries"],
+              {"flttest": "no_declarations"})
+
+    assert r["shard.source_count"]["verdict"] == "pass"
+    assert r["sources.excluded_count"]["measured"] == 1
+    assert "flttest=no_declarations" in r["sources.excluded_count"]["source"]
+
+
+def test_an_exclusion_for_a_source_this_build_never_configured_is_not_counted():
+    """A two-source pilot does not owe an accounting for the 77 it never enumerated — otherwise the
+    identity fails on every partial build for sources that are not in it."""
+    r = _rows(["mathlib", "batteries"], ["mathlib", "batteries"],
+              {"flttest": "no_declarations", "manual": "not_a_proof_corpus"})
+
+    assert r["shard.source_count"]["verdict"] == "pass"
+    assert r["sources.excluded_count"]["measured"] == 0
+
+
+def test_the_identity_is_report_only_until_the_judging_block_declares_it():
+    """`[S6]`/`[S8b]` pre-register no accounting rule, and inventing one here would be this emitter
+    deciding a threshold `gates.toml` is the authority on — the same shape the two correctness rows
+    already follow."""
+    r = _rows(["mathlib", "batteries", "linglib"], ["mathlib"], {}, accounting=False)
+
+    assert r["shard.source_count"]["verdict"] == "pass"
+    assert r["shard.source_count"]["tol"] == "report-only"
+
+
+def test_the_excluded_count_is_emitted_even_when_nothing_is_excluded():
+    """`sources.excluded_count` is in `required_measurements`, and a key that appears only sometimes
+    makes the stage INCOMPLETE on the builds where it does not."""
+    r = _rows(["mathlib"], ["mathlib"], {})
+
+    assert "sources.excluded_count" in r
+    assert r["sources.excluded_count"]["measured"] == 0
