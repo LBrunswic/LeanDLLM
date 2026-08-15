@@ -174,7 +174,7 @@ def test_host_name_falls_back_to_hostname(monkeypatch):
 
 
 # ══ the committed host configs ═══════════════════════════════════════════════════════════════════
-@pytest.mark.parametrize("host", ["node1", "hyperlolipop"])
+@pytest.mark.parametrize("host", ["node1", "hyperlolipop", "node1-v3"])
 def test_committed_host_configs_parse_and_agree_with_the_pins(host, monkeypatch, repo):
     """Every committed host config must load, and its Lean pins must match `scmd.common.schemas`.
 

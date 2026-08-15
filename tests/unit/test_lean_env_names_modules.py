@@ -146,22 +146,28 @@ def harness(tmp_path, monkeypatch):
     """`run(src) -> (rc, header|None, stderr)` for `cmd_env_names`, with no Lean and no host config.
 
     Everything outside the module-selection logic is stubbed: the host config, the source selection,
-    the session's process, the dump and the summary. What is NOT stubbed is `_lib_modules`,
-    `unbuilt_modules`, the call site's filter, or `ReplSession.import_mathlib` — those are the code
-    under test.
+    the session's process and the dump. What is NOT stubbed is `_lib_modules`, `unbuilt_modules`,
+    the call site's filter, `ReplSession.import_mathlib`, or `NameUniverse` — those are the code
+    under test. The universe is REAL and loads the rows `_dump` wrote, because the own-module
+    refusal reads it and a stand-in would test a copy of the predicate rather than the predicate.
+
+    `rows` defaults to one row under the source's own module, which is what a healthy dump produces.
+    Pass rows attributed elsewhere to get the empty-environment case.
     """
     out = tmp_path / "names.tsv"
+    state: dict[str, list[tuple[str, str, str]]] = {"rows": [("A", "Foo", ".")]}
 
     def _dump(session, env, path, **kw):
-        Path(path).write_text("A\tFoo\t.\n", encoding="utf-8")
-        return Path(path), 1
+        Path(path).write_text(
+            "".join(f"{n}\t{m}\t{f}\n" for n, m, f in state["rows"]), encoding="utf-8")
+        return Path(path), len(state["rows"])
 
     monkeypatch.setattr(cli_mod, "ReplSession", _FakeSession)
     monkeypatch.setattr(ambient_mod, "dump_env_names", _dump)
-    monkeypatch.setattr(ambient_mod, "NameUniverse",
-                        SimpleNamespace(load=lambda p: SimpleNamespace(as_dict=lambda: {})))
 
-    def run(src: _Src | None):
+    def run(src: _Src | None, rows: list[tuple[str, str, str]] | None = None):
+        if rows is not None:
+            state["rows"] = rows
         cfg = SimpleNamespace(name="test", data_root=str(tmp_path))
         monkeypatch.setattr(cli_mod, "_paths", lambda a: (SimpleNamespace(), cfg))
         monkeypatch.setattr(cli_mod, "_select_source",
@@ -280,3 +286,85 @@ def test_a_header_of_nothing_is_refused_rather_than_sent():
     with pytest.raises(ValueError, match="needs `extra`"):
         s.import_mathlib(extra="", with_mathlib=False)
     assert s.sent == []
+
+
+# ══ the table is checked against the source it claims to describe ════════════════════════════════
+def test_own_modules_in_table_reads_public_and_private_rows_under_the_sources_tree(tmp_path):
+    """Private declarations count. The question is whether the environment held the source at all,
+    not whether it held anything another module may cite — and a source whose own rows are all
+    private still loaded. `from_rows` files those under `private_modules`, so reading only
+    `modules` would call such a source empty."""
+    from scmd.lean.ambient import NameUniverse
+    from scmd.lean.cli import own_modules_in_table
+
+    u = NameUniverse.from_rows([("Nat.succ", "Init.Prelude", "."),
+                                ("Foo.pub", "Foo.A", "t"),
+                                ("Foo.priv", "Foo.B", "p"),
+                                ("Other", "Foobar.C", ".")])
+
+    assert own_modules_in_table(_Src(package_root="/w", subdir="Foo"), u) == {"Foo.A", "Foo.B"}, (
+        "`Foobar.C` must not count: the prefix is `Foo.`, not the bare string `Foo`")
+
+
+def test_a_table_with_none_of_its_own_source_is_refused_though_the_import_succeeded(harness,
+                                                                                    tmp_path,
+                                                                                    capsys):
+    """DEFECT 3, and the one the probe cannot see. `ReplSession.import_mathlib` asks `#check Nat`,
+    chosen when the header was `import Mathlib` plus the source. `import Lean` is now prepended
+    unconditionally — it is the dump snippet's own `CoreM` dependency — and `Nat` is in its closure,
+    so the probe answers "core is here" for an environment in which none of the source resolved.
+
+    Measured on node1 2026-08-15, both re-run AFTER that fix: `leanbridge` returned rc 0 in 18.49 s
+    with a table of exactly 153,759 rows — `Lean` 67,188 + `Init` 47,433 + `Std` 39,138, which is
+    `import Lean`'s closure and nothing else — holding ZERO `LeanBridge.*` and ZERO `Mathlib.*`,
+    against 2,205 `.lean` files in its tree. `flttest` returned 539,943 rows including `Mathlib`
+    and `FLT` and ZERO `FLTTest.*`. Both were recorded `done` by the sweep.
+
+    Nothing downstream can see it: `resolve()` answers None off-table, `build.py` emits the row with
+    `deps = ()`, and `sufficiency_violations` compares the shard against that same truncated
+    `deps.jsonl`, so `sufficiency_frac` reads 1.0 over rows whose gold premises have no slot.
+
+    Mutated the refusal to `if False:` — this test goes red on the rc and
+    `test_a_refused_table_is_moved_aside...` on the quarantine, two of seventeen, and the other
+    fifteen stay green.
+    """
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A",))
+
+    rc, header = harness(src, rows=[("Nat.succ", "Init.Prelude", "."),
+                                    ("Lean.Expr.app", "Lean.Expr", ".")])
+    err = capsys.readouterr().err
+
+    assert rc == 2
+    assert header == "import Lean\nimport Foo\nimport Foo.A", "the import itself reported success"
+    assert "NONE of them come from this source" in err
+    assert "lake build Foo" in err
+
+
+def test_a_refused_table_is_moved_aside_so_no_later_phase_reads_it(harness, tmp_path, capsys):
+    """`cmd_resolve_deps` loads `env_names_v1.<source>.tsv` by path and cannot know this one was
+    refused. A non-zero exit stops the sweep STEP and leaves the artifact where the next run finds
+    it — GAP-M1-008's "v3c tables are DISCARDED rather than reused", one phase earlier. Kept rather
+    than deleted, because it is the evidence for the refusal."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A",))
+    out = tmp_path / "names.tsv"
+
+    rc, _ = harness(src, rows=[("Nat.succ", "Init.Prelude", ".")])
+
+    assert rc == 2
+    assert not out.exists(), "the refused table must not be left where the deps phase reads it"
+    assert (tmp_path / "names.tsv.rejected").is_file()
+    assert "moved to" in capsys.readouterr().err
+
+
+def test_a_source_that_did_load_is_not_refused_for_being_small(harness, tmp_path, capsys):
+    """The bar is ZERO own rows, not a coverage fraction. Five of v3d's 77 sources are barely BUILT
+    (`leanmlir` 0.16 of its `.lean` tree, `interop` 0.22, `bet` 0.25, `game` 0.46, `tomathlib` 0.57)
+    while their tables cover every module that HAS an olean — correct tables of partial libraries,
+    which a fraction bar would fail. Gating a fraction would also be WR-20's move: the distribution
+    (median 0.972 over 77) was measured before any bar was written."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A", "Foo.B", "Foo.C"))
+
+    rc, _ = harness(src, rows=[("Nat.succ", "Init.Prelude", ".")] * 9 + [("Foo.x", "Foo.A", "t")])
+
+    assert rc == 0
+    assert "own_modules" in capsys.readouterr().out, "coverage is reported, never gated"

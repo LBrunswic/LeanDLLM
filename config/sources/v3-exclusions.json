@@ -1,0 +1,47 @@
+{
+ "_what": "The corpus_v3 source ledger: every source the acquisition produced that is NOT expected to contribute an emitted example, with the reason. Two sections, because they act at different times. `disposals` are pre-freeze — libs that never reached the committed [[lean.sources]] array at all — and exist so `config/hosts/node1-v3.toml`'s header prose can be CHECKED rather than believed. `exclusions` are post-freeze: sources that ARE in the frozen array and are not expected to yield, so that `shard.source_count + |exclusions| == <configured count>` closes.",
+ "_why_this_file_exists": "The freeze (7ee30de, 2026-08-13) recorded its disposals as a comment block in config/hosts/node1-v3.toml, naming the 8 rc2 sources, the 5 rootless test-tree libs and the 3 subtree screens. Prose cannot fail. A source that later vanishes from the corpus -- because its name table came back empty, because its build was never finished, or because nobody noticed -- is indistinguishable from a source deliberately left out, and [S21] bounds neither `shard.source_count` nor `shard.examples_per_source` (scoreboard.py checks key PRESENCE; the RED path needs verdict == 'fail'; the producer at scmd/data/cli.py emits verdict 'pass' for any integer). So an emitted count of 48 is exactly as green as 79. This file is the other half of the accounting identity.",
+ "_not_a_target_count": "This is NOT a bar on corpus size and does not invite choosing the corpus to fit a number, which is the objection scmd/data/cli.py's own row prose raises against pinning `shard.source_count` and which [S8b] refused when `k_freq_maxdev` failed. Both branches are green: a source is either in the corpus or named here with a reason. What it forbids is a source disappearing SILENTLY. The in-phase precedent is [S19.thresholds].audited_ge_admitted -- a relational gate between two counts of one population, with its own stop-clause limb -- and the auditability doctrine is [S19]'s `sources.excluded_generated_bytes`: the excluded total is reported so the exclusion is auditable rather than a number that quietly shrank.",
+ "_reason_vocabulary": "Every entry's `reason` is one of: `deferred_toolchain` (never built at our pin, so the emitter never produced it), `rootless_test_lib` (a test-tree lib with no module root), `subtree_screened` (kept, but with a subtree removed -- see config/sources/generated-subtrees.json), `no_declarations` (the lib contains no theorem or lemma at all), `not_a_proof_corpus` (a maintainer scope decision about content). A fixed vocabulary rather than free text, so this file cannot become a dumping ground: a new kind of exclusion needs a new term, which is a diff someone reads.",
+ "_measured": "2026-08-15 on node1, against /data/scmd/lean/sources-v4.31 at the pinned revisions and the sweep record at /data/scmd/corpus/v3d/sweep.json (read 00:55Z). Declaration counts are lexical theorem/lemma heads over each source's own `subdir` tree, excluding `.lake`.",
+ "schema": 1,
+
+ "disposals": {
+  "_what": "Libs the acquisition produced that never reached the committed array. Reproduces the `Disposals applied` block of config/hosts/node1-v3.toml so a test can check the two agree. 82 libs are emitted from the 57 built repos; 5 are dropped here; 77 remain, plus mathlib and batteries = the 79 configured.",
+  "deferred_toolchain": {
+   "reason": "deferred_toolchain",
+   "repos": ["DhyeyMavani2003/chip-firing-with-lean", "MichaelStollBayreuth/Heights",
+             "kbuzzard/ClassFieldTheory", "kkytola/VirasoroProject", "npflueger/demazure",
+             "riccardobrasca/KummerCriterion", "uda-lab/lerayHopf", "vihdzp/CombinatorialGames"],
+   "_why": "All 8 pin leanprover/lean4:v4.31.0-rc2, not v4.31.0, so acquisition deferred them and never built them; each carries `libs: []` in config/sources/v4.31-acquired.json, so `acquire.py --emit-sources` produces no block for them. Listed for completeness: they are not in the emitted 82 either, and nothing downstream could have counted them."
+  },
+  "rootless_test_libs": {
+   "reason": "rootless_test_lib",
+   "libs": ["HashSigTest", "InProgress", "LentilTest", "PalamedesTest", "PolyFunTest"],
+   "_why": "Dropped from the emitted 82 by maintainer decision 2026-08-12/13 on a STRUCTURAL criterion: no module root. The criterion is quoted in the freeze commit -- 'algoleantests stays, it has a module root and so does not meet the rootless criterion'. Verified 2026-08-15: these 5 are exactly the libs present in v4.31-acquired.json's `libs` arrays and absent from the 79 configured sources. NOTE the criterion's blind spot, which is why `flttest` is in `exclusions` below: having a module root says nothing about having declarations."
+  },
+  "subtree_screened": {
+   "reason": "subtree_screened",
+   "repos": ["CBirkbeck/LeanBridge", "AlexKontorovich/PrimeNumberTheoremAnd", "b-mehta/PrimeCert"],
+   "_why": "NOT excluded -- kept with a subtree removed, per config/sources/generated-subtrees.json, which is authoritative for the paths. Recorded here only so this ledger accounts for every disposal the freeze header mentions. CORRECTION 2026-08-15: that header names 'lean4-mlir minus the certificate tree via its screens entry' as the third screened source. There is no lean4-mlir entry in `screens`; the third is b-mehta/PrimeCert (PrimeCert/SmallPrimes.lean). `leanmlir`'s partial build -- 34 of its 213 `.lean` modules carry an olean -- is therefore explained by no screen, and is an open question rather than a recorded decision."
+  }
+ },
+
+ "exclusions": {
+  "_what": "Sources IN the frozen array that are not expected to contribute an emitted example. Each is counted by the accounting identity, so removing an entry without the source starting to yield turns the row red.",
+  "manual": {
+   "reason": "not_a_proof_corpus",
+   "_why": "MAINTAINER DECISION 2026-08-15, taken together with the mathlib-free admissibility question and recorded before the v3 build. leanprover/verso-manual is the Lean language reference manual written in Verso: 230 `.lean` files, 2,048 lexical declarations, of which only 184 are theorem or lemma -- the rest are `def`s and document structure. The ground is content-type, not count: a reference manual is documentation that happens to be written in Lean, and corpus_v3's targets are proofs. It shares its checkout with `tutorial`, which is excluded on the same ground."
+  },
+  "tutorial": {
+   "reason": "not_a_proof_corpus",
+   "_why": "The second lib of leanprover/verso-manual, same checkout and same decision as `manual` (2026-08-15). 3 `.lean` files, 121 declarations, 49 theorem/lemma. Its `library_root` is the whole verso-manual checkout, so a naive per-source declaration count double-counts it against `manual` -- one of the reasons per-repo admission inherited by per-lib sources is now a P10 caveat."
+  },
+  "flttest": {
+   "reason": "no_declarations",
+   "_why": "MEASURED, not decided: FLTTest contains ZERO declarations. Its entire content is 8 lines over two files -- `FLTTest/FLTTest.lean` is `import FLTTest.MathlibCompatibility`, and that file is a comment ('Check that no FLT declarations conflict with Mathlib') plus `import Mathlib` and `import FLT`. It is a CI compatibility target. It reached the frozen array because admission is per-REPO and sources are per-LIB: ImperialCollegeLondon/FLT reads `audited_usable: 1052` in v4.31-acquired.json and BOTH its libs, `FLT` and `FLTTest`, inherit that count -- and the freeze's rootless criterion could not see the emptiness, because `FLTTest.lean` exists. It is the extract phase's `zero_yield` in /data/scmd/corpus/v3d/sweep.json, and its name table holds 539,943 rows of which zero are `FLTTest.*`."
+  }
+ },
+
+ "_deliberately_absent": "`leanbridge`, `linglib` and `utils` are NOT listed here, though none of them currently yields. That is the point of the rule rather than an oversight: `env-names` now REFUSES a source whose table holds no row from its own module tree (scmd/lean/cli.py:own_modules_in_table), so each is a named failure that must be repaired -- built in its workspace -- or excluded on the record with a reason. Deciding that in advance would use this file to hide the defect it exists to expose. Measured 2026-08-15: leanbridge has 2,205 `.lean` files and 2 oleans, and its table is exactly `import Lean`'s closure; linglib and utils have no table at all."
+}

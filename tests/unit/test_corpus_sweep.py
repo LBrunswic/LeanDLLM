@@ -887,3 +887,74 @@ def test_the_skip_door_reopens_through_main_on_the_next_night_without_the_flag(t
     assert [a[a.index("--source") + 1] for a in calls] == ["batteries"], (
         "a skipped source must re-plan when the skip is withdrawn, and a done one must not re-run")
     assert statuses() == {"env-names:mathlib": "done", "env-names:batteries": "done"}
+
+
+# ══ an env-names step is judged by its table, not by its exit code ═══════════════════════════════
+def _write_table(paths: sw.SweepPaths, source: str, rows: list[tuple[str, str, str]]) -> Path:
+    paths.names_dir.mkdir(parents=True, exist_ok=True)
+    p = paths.names_for(source)
+    p.write_text("".join(f"{n}\t{m}\t{f}\n" for n, m, f in rows), encoding="utf-8")
+    return p
+
+
+def test_count_own_names_separates_a_sources_own_rows_from_everything_it_imported(tmp_path):
+    """`decls` is the rows under the source's premise prefixes — the same `startswith` on the same
+    column that `NameUniverse.is_premise` applies, so "own" means what it means to resolution."""
+    paths = sw.SweepPaths.under(tmp_path)
+    _write_table(paths, "pfr", [("Nat.succ", "Init.Prelude", "."),
+                                ("Foo.bar", "Mathlib.Algebra.Group", "t"),
+                                ("Baz.qux", "PFR.RhoFunctional", "t")])
+    y = sw.count_own_names(paths.names_for("pfr"), ("PFR.",))
+    assert (y.records, y.decls) == (3, 1)
+    assert not y.is_hole
+
+
+def test_a_name_table_holding_none_of_its_own_source_is_a_hole_and_not_a_success(tmp_path):
+    """THE DEFECT THIS EXISTS FOR, measured on node1 2026-08-15: `leanbridge`'s env-names step
+    returned rc 0 in 18.49 s and its table was exactly `import Lean`'s closure — 153,759 rows of
+    `Lean`/`Init`/`Std`, ZERO `LeanBridge.*`, ZERO `Mathlib.*` — against 2,205 `.lean` files in its
+    tree. `flttest` returned 539,943 rows with `Mathlib` and `FLT` and ZERO `FLTTest.*`. Both were
+    recorded `done`, because before this an env-names step with `rc == 0` fell through with all
+    five counters zero and `is_hole` needs `ok > 0`.
+
+    Nothing downstream can see it: `resolve()` answers None off-table, `build.py` emits the row with
+    `deps = ()`, and `sufficiency_violations` compares the shard against that same truncated
+    `deps.jsonl` — so `sufficiency_frac` reads 1.0 over rows whose gold premises have no slot.
+
+    Mutated `execute`'s new branch back to `y = SourceYield()`: this test goes red on the status and
+    `test_a_partial_build_still_passes...` goes red on the counters — two of the three, because both
+    read what the branch computes. The `count_own_names` unit test above stays green, which is the
+    useful part of the result: it pins the counter and says nothing about the driver wiring it in.
+    """
+    paths = sw.SweepPaths.under(tmp_path)
+    _write_table(paths, "leanbridge", [("Nat.succ", "Init.Prelude", "."),
+                                       ("Lean.Expr.app", "Lean.Expr", ".")])
+    to_run, _ = sw.plan_steps([_src("leanbridge", "LeanBridge")], ["env-names"], paths,
+                              boundary=["LeanBridge."])
+    records, _ = _run(to_run, paths, prefixes={"leanbridge": ("LeanBridge.",)})
+
+    step = records["env-names:leanbridge"]
+    assert step.rc == 0, "the child succeeded — that is exactly the failure mode"
+    assert step.status == "zero_yield"
+    assert step.records == 2 and step.decls == 0
+    assert step.counted_from == str(paths.names_for("leanbridge"))
+    assert "does not contain the source" in step.error
+    assert step.status not in sw.TERMINAL_STATUSES, "it must re-run rather than resume as settled"
+
+
+def test_a_partial_build_still_passes_because_its_table_is_correct_about_what_was_built(tmp_path):
+    """The bar is ZERO own rows, not a coverage fraction, and this is the case that decides it.
+    Measured over v3d's 77 tables: five sources are barely BUILT (`leanmlir` 0.16 of its `.lean`
+    tree, `interop` 0.22, `bet` 0.25, `game` 0.46, `tomathlib` 0.57) while their tables cover every
+    module that HAS an olean. Those tables are correct tables of partial libraries and a fraction
+    bar would fail them; the two that fire are the ones whose environment never held the source.
+    Gating a fraction would also be WR-20's move, since the distribution is already measured."""
+    paths = sw.SweepPaths.under(tmp_path)
+    _write_table(paths, "game", [("Nat.succ", "Init.Prelude", ".")] * 9
+                 + [("Level.intro", "Game.Levels.Tutorial", "t")])
+    to_run, _ = sw.plan_steps([_src("game", "Game")], ["env-names"], paths, boundary=["Game."])
+    records, _ = _run(to_run, paths, prefixes={"game": ("Game.",)})
+
+    step = records["env-names:game"]
+    assert step.status == "done"
+    assert (step.records, step.decls) == (10, 1), "one own row out of ten is a build gap, not a hole"

@@ -636,6 +636,37 @@ def unbuilt_modules(source: Any, mods: Sequence[str]) -> list[str]:
     return [m for m in mods if not (lib / (m.replace(".", "/") + ".olean")).is_file()]
 
 
+def own_modules_in_table(source: Any, universe: Any) -> set[str]:
+    """Which modules of `source`'s own tree actually appear in the table it just wrote.
+
+    THE PROBE THAT WAS SUPPOSED TO CATCH AN EMPTY ENVIRONMENT CANNOT SEE THIS ONE, which is why the
+    check lives here and reads the artifact rather than the session. `ReplSession.import_mathlib`
+    asks `#check Nat` — a sentinel chosen when the header was `import Mathlib` plus the source, so
+    an unresolved import took `Nat` down with it. `import Lean` is now prepended UNCONDITIONALLY
+    (the dump snippet's own `CoreM` dependency), and `Nat` is in `import Lean`'s closure, so the
+    probe now answers "core is here" for an environment in which none of the source resolved.
+
+    Measured 2026-08-15 on node1, both re-run AFTER the `import Lean` fix: `leanbridge` returned
+    `rc 0` in 18.49 s with a table of exactly 153,759 rows — `Lean` 67,188 + `Init` 47,433 + `Std`
+    39,138, which is `import Lean`'s closure and nothing else — carrying ZERO `LeanBridge.*` rows
+    and ZERO `Mathlib.*` rows, against 2,205 `.lean` files in its tree. `flttest` returned 539,943
+    rows including `Mathlib` and `FLT` and ZERO `FLTTest.*`. The sweep recorded both as `done`.
+
+    Private declarations count: a source whose only own rows are private still LOADED, and the
+    question here is whether the environment contains the source at all, not whether it is useful.
+
+    Filesystem-free and session-free — one pass over a dict the caller has already built.
+    """
+    sub = source.subdir
+    prefix = sub + "."
+    seen: set[str] = set()
+    for mapping in (universe.modules, universe.private_modules):
+        for module in mapping.values():
+            if module == sub or module.startswith(prefix):
+                seen.add(module)
+    return seen
+
+
 def cmd_env_names(args: argparse.Namespace) -> int:
     """Dump every constant `import Mathlib` reaches, with its defining module. S3's name table.
 
@@ -742,6 +773,47 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     u = NameUniverse.load(path)
     for k, v in u.as_dict().items():
         print(f"  {k:16s} {v}")
+    if src is not None:
+        # A TABLE THAT CONTAINS NONE OF ITS OWN SOURCE IS THE ONE FAILURE NOTHING DOWNSTREAM CAN
+        # SEE, so it is refused here, at the only phase where the cause is unambiguous. Downstream
+        # it is invisible by construction: `resolve()` answers `None` for a token the table does not
+        # carry (`scmd/lean/deps.py:753`), so the dependency becomes `unresolved` rather than an
+        # error; `scmd/data/build.py:334` emits the row anyway with `deps = ()`; and
+        # `sufficiency_violations` compares the shard against that SAME truncated `deps.jsonl`, so
+        # `shard.sufficiency_frac` reads 1.0 over rows whose gold premises have no slot. The shard
+        # gate is a lagging indicator that cannot tell this apart from "every block over `K_MAX`".
+        #
+        # The bar is ZERO, not a coverage fraction, and that is deliberate. A module declaring
+        # nothing (an `import`-only re-export) contributes no rows, so "the table covers every built
+        # module" is false for 69 of the 77 swept sources and would be a bar no healthy source can
+        # meet. Coverage is REPORTED below and gated nowhere: choosing a fraction after seeing the
+        # distribution is the move WR-20 refuses, and the distribution is already measured (median
+        # 0.972 over 77, [m] node1 2026-08-15).
+        own = own_modules_in_table(src, u)
+        coverage = len(own) / len(mods) if mods else 0.0
+        print(f"  {'own_modules':16s} {len(own)} of {len(mods)} in tree, {len(usable)} built "
+              f"({coverage:.3f} of tree present in table) — report-only")
+        if not own:
+            print(f"--source {src.name}: the table has {n} rows and NONE of them come from this "
+                  f"source ({len(mods)} module(s) in its tree, {len(usable)} with an .olean, "
+                  f"imported without error). The import reported success against an environment "
+                  f"that does not contain the source: `import Lean` resolved, so the `#check Nat` "
+                  f"probe passed, and the source's own modules did not. This table would resolve "
+                  f"NONE of this source's own citations — every one becomes a dropped dependency "
+                  f"rather than an error, and `sufficiency_frac` would still read 1.0. Build the "
+                  f"library in its workspace (`lake build {src.subdir}`) and re-run, or exclude "
+                  f"the source on the record.", file=sys.stderr)
+            # THE REFUSED TABLE IS MOVED ASIDE, NOT LEFT WHERE THE NEXT PHASE READS IT.
+            # `cmd_resolve_deps` loads `env_names_v1.<source>.tsv` by path and has no way to know
+            # this one was refused — a non-zero exit here would stop the sweep step and leave the
+            # artifact behind for any later run to consume, which is GAP-M1-008's "v3c tables are
+            # DISCARDED rather than reused" one phase earlier. Kept rather than deleted, under a
+            # suffix nothing globs, because it is the evidence for the refusal.
+            rejected = path.with_suffix(path.suffix + ".rejected")
+            path.replace(rejected)
+            print(f"--source {src.name}: table moved to {rejected} so no later phase reads it.",
+                  file=sys.stderr)
+            return 2
     return 0
 
 

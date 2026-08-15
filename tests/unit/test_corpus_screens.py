@@ -795,3 +795,81 @@ def test_an_empty_enumeration_still_reports_its_cap():
     e = Enumeration(pairs=[], skipped=[], file_bytes_max=262_144, file_bytes_max_from=CAP_FROM_GATES)
     d = e.as_dict()
     assert d["n_files_skipped"] == 0 and d["file_bytes_max_from"] == CAP_FROM_GATES
+
+
+# ══ (b3) the corpus_v3 source ledger ═════════════════════════════════════════════════════════════
+# `config/sources/v3-exclusions.json` is the machine-readable half of the freeze's `Disposals
+# applied` comment block. The prose cannot fail; these can. See the file's own `_why_this_file_exists`.
+def _v3_ledger() -> dict:
+    return json.loads((repo_root() / "config" / "sources" / "v3-exclusions.json")
+                      .read_text(encoding="utf-8"))
+
+
+def _v3_sources() -> list[dict]:
+    import tomllib
+    doc = tomllib.loads((repo_root() / "config" / "hosts" / "node1-v3.toml")
+                        .read_text(encoding="utf-8"))
+    return doc["lean"]["sources"]
+
+
+def test_the_emitted_libs_minus_the_recorded_disposals_are_exactly_the_frozen_sources():
+    """THE FREEZE'S ARITHMETIC, CHECKED. `acquire.py --emit-sources` produces one block per lib of
+    every `built` repo — 82 of them — and the committed array is that minus the maintainer's
+    disposals, plus the two workspace sources. Until this test the identity was a comment.
+
+    Mutated by deleting one `[[lean.sources]]` block from node1-v3.toml: red, naming the lib.
+    """
+    acquired = json.loads((repo_root() / "config" / "sources" / "v4.31-acquired.json")
+                          .read_text(encoding="utf-8"))
+    emitted = {lib for e in acquired["acquired"] if e["status"] == "built"
+               for lib in (e.get("libs") or ())}
+    dropped = set(_v3_ledger()["disposals"]["rootless_test_libs"]["libs"])
+    configured = {s["subdir"] for s in _v3_sources()}
+
+    assert len(emitted) == 82, "the emitter's output moved; the disposal arithmetic is stated on 82"
+    assert dropped <= emitted, "a disposal that names no emitted lib was retired by a rename"
+    assert emitted - dropped == configured - {"Mathlib", "Batteries"}
+    assert len(configured) == 79
+
+
+def test_every_deferred_repo_really_was_deferred_and_produced_no_lib():
+    """The 8 rc2 repos are listed as disposals for completeness, and the claim that the emitter
+    could never have produced them is checkable: `deferred_toolchain` with an empty `libs`."""
+    acquired = json.loads((repo_root() / "config" / "sources" / "v4.31-acquired.json")
+                          .read_text(encoding="utf-8"))
+    by_name = {e["full_name"]: e for e in acquired["acquired"]}
+
+    for repo in _v3_ledger()["disposals"]["deferred_toolchain"]["repos"]:
+        e = by_name[repo]
+        assert e["status"] == "deferred_toolchain"
+        assert not e.get("libs"), f"{repo} produced a lib; it cannot be a deferred disposal"
+
+
+def test_every_exclusion_names_a_configured_source_and_a_reason_from_the_vocabulary():
+    """An exclusion that matches no configured source is an exclusion silently retired by a rename —
+    the same failure `emit_sources_toml` raises on for an unclaimed `exclude_paths` entry. The fixed
+    vocabulary is what keeps this file from becoming free-text cover for anything that stopped
+    working."""
+    ledger = _v3_ledger()
+    names = {s["name"] for s in _v3_sources()}
+    vocab = {"deferred_toolchain", "rootless_test_lib", "subtree_screened", "no_declarations",
+             "not_a_proof_corpus"}
+
+    exclusions = {k: v for k, v in ledger["exclusions"].items() if not k.startswith("_")}
+    assert exclusions, "an empty ledger would make the accounting identity vacuous"
+    for name, entry in exclusions.items():
+        assert name in names, f"{name} is excluded but is not a configured source"
+        assert entry["reason"] in vocab, f"{name}: {entry['reason']!r} is not in the vocabulary"
+        assert entry["_why"].strip(), f"{name}: an exclusion without a reason is a silent drop"
+
+
+def test_the_sources_that_currently_yield_nothing_are_not_quietly_pre_excluded():
+    """`leanbridge`, `linglib` and `utils` produce nothing today, and listing them here would use
+    the ledger to hide the defect it exists to expose. `env-names` refuses them by measurement
+    instead (`own_modules_in_table`), so each must be repaired or excluded ON THE RECORD.
+
+    This is the test that would go red if a future session made a red sweep green by editing config.
+    """
+    exclusions = {k for k in _v3_ledger()["exclusions"] if not k.startswith("_")}
+
+    assert exclusions.isdisjoint({"leanbridge", "linglib", "utils"})

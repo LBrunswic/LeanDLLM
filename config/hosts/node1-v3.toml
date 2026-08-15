@@ -80,8 +80,18 @@ premise_prefixes = ["Batteries."]
 #   - 5 rootless test-tree libs dropped from the emitted 82: palamedestest, polyfuntest,
 #     lentiltest, inprogress, hashsigtest;
 #   - the 3 machine-generated sources stay, SUBTREE-FILTERED per config/sources/
-#     generated-subtrees.json (LeanBridge minus the LMFDB tree, lean4-mlir minus the certificate
-#     tree via its screens entry, PrimeNumberTheoremAnd minus IEANTN/BKLNW + LogTables.lean);
+#     generated-subtrees.json (LeanBridge minus the LMFDB tree, PrimeNumberTheoremAnd minus
+#     IEANTN/BKLNW + LogTables.lean, PrimeCert minus SmallPrimes.lean);
+#     CORRECTED 2026-08-15: this line named "lean4-mlir minus the certificate tree via its screens
+#     entry" as the third. There is no lean4-mlir entry in `screens` and there never was — the
+#     third is b-mehta/PrimeCert. `leanmlir`'s partial build (34 of its 213 `.lean` modules carry
+#     an olean) is therefore explained by NO screen, and is an open question rather than a
+#     recorded decision.
+#
+# EVERY DISPOSAL ABOVE IS ALSO IN config/sources/v3-exclusions.json, which is the machine-readable
+# copy: `test_the_emitted_libs_minus_the_recorded_disposals_are_exactly_the_frozen_sources` checks
+# that the emitted 82 minus the 5 dropped libs is exactly the 77 acquired blocks below. Prose
+# cannot fail, and this block was wrong for two days.
 #   - every acquired source carries drop_degenerate_proofs with the narrowed default closer set
 #     (decide family + term-rfl); wide closers are per-source opt-in, none taken.
 # premise_prefixes is omitted on purpose: LeanConfig defaults it to `<subdir>.`, so each block

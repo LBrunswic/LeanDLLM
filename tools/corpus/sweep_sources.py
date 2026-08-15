@@ -341,6 +341,39 @@ class SourceYield:
         return self.ok > 0 and self.decls == 0 and self.theorem_headers == 0
 
 
+def count_own_names(path: Path, prefixes: Sequence[str]) -> SourceYield:
+    """How many rows of a written name table come from the source's OWN module tree.
+
+    `records` is every row, `decls` the rows whose MODULE is under one of this source's premise
+    prefixes — the same `str.startswith` test `NameUniverse.is_premise` applies to the same column,
+    so "own" means here exactly what it means to resolution. A table with `records > 0` and
+    `decls == 0` is `is_hole` by the definition caveat 15 gave the extract phase, so the existing
+    status branch names it without a new rule.
+
+    WHY THE SWEEP RE-DERIVES WHAT `env-names` ALREADY REFUSES. The CLI check (`own_modules_in_table`,
+    `scmd/lean/cli.py`) exits non-zero, which this driver already records as `failed` — but only for
+    a step it RUNS. On resume, a table written before that check existed is read by nothing and its
+    step keeps whatever status it was given: v3d's `leanbridge` and `flttest` are recorded `done`,
+    with `rc 0`, against tables containing zero rows of their own source. Reading the artifact is
+    what makes the record self-checking rather than a memory of one run's exit codes.
+
+    Two columns, streamed — the tables run to ~550 MB and are never loaded whole.
+    """
+    if not path.is_file() or not prefixes:
+        return SourceYield()
+    pfx = tuple(prefixes)
+    total = own = 0
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            total += 1
+            parts = line.split("\t")
+            if len(parts) > 1 and parts[1].startswith(pfx):
+                own += 1
+    return SourceYield(records=total, ok=total, decls=own, theorem_headers=own)
+
+
 def _iter_jsonl(path: Path) -> Iterator[dict[str, Any]]:
     """Stream a JSONL file, dropping a truncated final line rather than guessing at it.
 
@@ -785,7 +818,17 @@ def execute(to_run: list[Step], records: dict[str, Step], paths: SweepPaths,
             step.decls, step.theorem_headers = y.decls, y.theorem_headers
             step.counted_from = str(src_file)
         else:
-            y = SourceYield()
+            # AN env-names STEP IS COUNTED FROM ITS TABLE, for the same reason caveat 15 gave for
+            # counting extract from the records: the pass's exit code is a memory of one run, and
+            # the artifact is the thing the next phase actually reads. Before this, every
+            # `env-names` step with `rc == 0` fell through to `done` with all five counters zero,
+            # which is how v3d recorded `leanbridge` and `flttest` as successes against tables
+            # holding not one row of their own source.
+            src_file = paths.names_for(step.source)
+            y = count_own_names(src_file, source_prefixes.get(step.source, ()))
+            step.records, step.ok = y.records, y.ok
+            step.decls, step.theorem_headers = y.decls, y.theorem_headers
+            step.counted_from = str(src_file)
 
         if rc != 0:
             step.status = "failed"
@@ -799,17 +842,26 @@ def execute(to_run: list[Step], records: dict[str, Step], paths: SweepPaths,
             # failed their decl dump at once while every aggregate row read PASS; a source that
             # produced records and not one declaration is a hole whatever the summary says.
             step.status = "zero_yield"
-            step.error = (f"{y.ok} of {y.records} rows ok and ZERO declarations. P10 caveat 15: a "
-                          "dump snippet that assumes anything beyond core Lean fails for a whole "
-                          "source at once, inside a green aggregate.")
+            step.error = (
+                (f"the name table at {step.counted_from} has {y.records} rows and ZERO from this "
+                 "source's own modules. The import reported success against an environment that "
+                 "does not contain the source — `import Lean` resolves, so the `#check Nat` probe "
+                 "passes whatever happened to the source's own modules. Every citation this source "
+                 "makes would resolve to nothing, and `sufficiency_frac` would still read 1.0."
+                 ) if step.phase == "env-names" else
+                (f"{y.ok} of {y.records} rows ok and ZERO declarations. P10 caveat 15: a dump "
+                 "snippet that assumes anything beyond core Lean fails for a whole source at once, "
+                 "inside a green aggregate."))
         else:
             step.status = "done"
             step.error = ""
         records[step.key] = step
         flush()
         if echo:
-            extra = (f"  records {step.records} (ok {step.ok}, failed {step.failed})  "
-                     f"decls {step.decls}" if step.phase != "env-names" else "")
+            extra = (f"  rows {step.records}  own-module {step.decls}"
+                     if step.phase == "env-names" else
+                     f"  records {step.records} (ok {step.ok}, failed {step.failed})  "
+                     f"decls {step.decls}")
             print(f"      {step.status.upper()} in {step.wall_s:.1f}s{extra}", flush=True)
     return to_run
 
