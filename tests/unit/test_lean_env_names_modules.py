@@ -184,8 +184,27 @@ def test_a_selected_source_is_imported_without_import_mathlib(harness, tmp_path,
     rc, header = harness(src)
 
     assert rc == 0
-    assert header == "import Foo\nimport Foo.A\nimport Foo.B"
+    assert header == "import Lean\nimport Foo\nimport Foo.A\nimport Foo.B"
     assert "import Mathlib" not in header
+
+
+def test_the_snippets_own_dependency_is_imported_because_mathlib_no_longer_carries_it(harness,
+                                                                                      tmp_path):
+    """`DumpEnvNames.lean` is `#eval show CoreM Unit from do`, and `CoreM` lives in the toolchain's
+    `Lean` library, which `import Mathlib` used to supply transitively. Dropping Mathlib took it
+    with it: 9 of 79 sources died at `DumpEnvNames.lean:59:11` with `Unknown identifier 'CoreM'`,
+    each a library that does not itself import `Lean`. It leads the header — a toolchain module
+    present in every workspace at the REPL's own version, so unlike `Mathlib` it cannot collide
+    (the collisions there were sources re-declaring mathlib lemmas; a source re-declaring a core
+    `Lean.*` constant could not compile). Its names land under module `Lean.*`, outside every
+    configured `premise_prefixes`, so they stay ambient exactly as they were."""
+    src = _tree(tmp_path, root_file=True, leaves=("Foo.A",))
+
+    rc, header = harness(src)
+
+    assert rc == 0
+    assert header.splitlines()[0] == "import Lean"
+    assert header.count("import Lean\n") == 1, "exactly once, and first"
 
 
 def test_the_plain_mathlib_table_still_imports_mathlib(harness):
@@ -209,7 +228,8 @@ def test_a_partially_built_source_imports_what_is_built_and_reports_the_rest(har
     err = capsys.readouterr().err
 
     assert rc == 0
-    assert header == "import Foo\nimport Foo.A", "only the modules with an olean are imported"
+    assert header == "import Lean\nimport Foo\nimport Foo.A", \
+        "only the modules with an olean are imported, beside the snippet's own `Lean`"
     assert "skipping 2 of 4" in err
     assert "2 tree module(s) unbuilt" in err and "PARTIAL BUILD" in err
     assert "Foo.B" in err and "Foo.C" in err, "the skipped modules are named, not just counted"
@@ -228,7 +248,7 @@ def test_a_submodules_glob_library_is_not_reported_as_damaged(harness, tmp_path,
     err = capsys.readouterr().err
 
     assert rc == 0
-    assert header == "import Foo.A\nimport Foo.B"
+    assert header == "import Lean\nimport Foo.A\nimport Foo.B"
     assert "root module Foo is not built" in err and "NORMAL" in err
     assert "PARTIAL BUILD" not in err, "a .submodules glob's missing root is not a partial build"
 

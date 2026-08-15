@@ -694,9 +694,23 @@ def cmd_env_names(args: argparse.Namespace) -> int:
                             f"(first: {', '.join(tree_unbuilt[:5])})")
             print(f"--source {src.name}: skipping {len(unbuilt)} of {len(mods)} module(s) with no "
                   f".olean under {lib_dir}: " + "; ".join(bits) + ".", file=sys.stderr)
-        extra = "\n".join(f"import {m}" for m in usable)
-        print(f"source {src.name}: importing {len(usable)} of {len(mods)} module(s), WITHOUT "
-              f"`import Mathlib` (first: {usable[0]})", file=sys.stderr)
+        # `import Lean` IS THE DUMP SNIPPET'S OWN DEPENDENCY, not the source's, and it is required
+        # because `import Mathlib` is gone: `DumpEnvNames.lean` is `#eval show CoreM Unit from do`,
+        # and `CoreM` lives in the toolchain's `Lean` library. Mathlib imported it transitively, so
+        # dropping Mathlib took `CoreM` with it — 9 of 79 sources (coinductive, existentialrules,
+        # ffi, foam, heaplang, itree, leanbridge, possiblyinfinitetrees, ssg) died at
+        # `DumpEnvNames.lean:59:11` with `Unknown identifier 'CoreM'`, every one of them a library
+        # that does not itself import `Lean`. It is a TOOLCHAIN module, present in every workspace
+        # by construction and at the same version as the REPL, so it cannot collide the way
+        # `Mathlib` did: the collisions measured there were sources re-declaring mathlib lemmas,
+        # and a source that re-declared a `Lean.*` core constant could not have compiled.
+        # Verified on `foam`: `import Lean` + `import Foam` elaborates the snippet, 203,955
+        # constants. Its own names land in the table under module `Lean.*`, outside every
+        # configured `premise_prefixes`, so they are ambient — the classification `A` already gave
+        # them via Mathlib.
+        extra = "\n".join(["import Lean"] + [f"import {m}" for m in usable])
+        print(f"source {src.name}: importing {len(usable)} of {len(mods)} module(s) + `Lean`, "
+              f"WITHOUT `import Mathlib` (first: {usable[0]})", file=sys.stderr)
 
     with ReplSession(paths) as s:
         # `import Mathlib` IS DROPPED WHENEVER A SOURCE IS SELECTED, and is kept for the plain
