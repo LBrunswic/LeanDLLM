@@ -80,6 +80,10 @@ _DECL_KEYWORD = re.compile(
 _DUMP_PREFIX = "SCMD_DECL "
 _DUMP_DONE = "SCMD_DONE "
 _DUMP_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpModuleDecls.lean"
+#: The fallback dump, for a module whose OWN environment cannot run a metaprogram. See that file's
+#: header for the measurement; the short version is that a module not reaching `Lean` has no
+#: `Lean.CoreM` — and no `Lean.Environment.const2ModIdx` either, so no amount of qualifying helps.
+_DUMP_IMPORTED_SRC = Path(__file__).resolve().parent / "lean_src" / "DumpImportedModuleDecls.lean"
 
 
 @dataclass(frozen=True)
@@ -109,14 +113,60 @@ class ModuleDecl:
         return f"{self.full_name} : {self.pp_type}"
 
 
-def dump_module_decls(session: ReplSession, env: int, *,
+def dump_module_decls(session: ReplSession, env: int, *, module: str | None = None,
                       timeout_s: int = 600) -> tuple[list[ModuleDecl], list[str]]:
-    """Ask the elaborator for every declaration THIS MODULE added. Returns `(decls, problems)`."""
-    code = _DUMP_SRC.read_text(encoding="utf-8")
+    """Ask the elaborator for every declaration THIS MODULE added. Returns `(decls, problems)`.
+
+    Falls back to `DumpImportedModuleDecls.lean` when the module's own environment cannot run the
+    snippet at all. THE FALLBACK IS NOT A RETRY OF THE SAME THING: it builds a fresh
+    `import Lean` + `import <module>` environment and selects by module index, because the primary
+    path's failure is that the environment contains no `Lean.*` whatever — measured on node1
+    2026-08-15, `Lean.CoreM` and `Lean.Environment.const2ModIdx` are both "Unknown identifier" in the
+    environment of `Batteries.Control.AlternativeMonad`.
+
+    **The trigger is "produced nothing AND complained", never "produced nothing".** A module whose
+    body is `import`s and re-exports legitimately adds no declaration and must not pay for a second
+    environment; the same distinction `zero_yield` draws one layer up. So a clean empty module takes
+    the cheap path and a broken one takes the expensive one, which is the only ordering that does not
+    make the common case pay for the rare one.
+    """
+    out, problems, n_declared = _run_decl_dump(session, _DUMP_SRC.read_text(encoding="utf-8"),
+                                               env, timeout_s=timeout_s)
+    if not out and problems and module:
+        recovered, fb_problems = _dump_via_import(session, module, timeout_s=timeout_s)
+        if recovered:
+            # The original complaint is KEPT. It is the evidence that this module took the fallback,
+            # and a summary that shows only the recovery cannot tell a repaired module from one that
+            # never needed repairing.
+            return recovered, [f"decl dump recovered via import path ({len(recovered)} decls) "
+                               f"after: {problems[0][:160]}"]
+        problems = problems + fb_problems
+    if n_declared is not None and n_declared != len(out):
+        # The snippet counts what it emitted; a mismatch means the message body was truncated, which
+        # would silently drop declarations from the corpus.
+        problems.append(f"decl dump emitted {n_declared} records but {len(out)} were parsed — "
+                        "the REPL message was probably truncated")
+    return out, problems
+
+
+def _dump_via_import(session: ReplSession, module: str, *,
+                     timeout_s: int) -> tuple[list[ModuleDecl], list[str]]:
+    """Re-ask for `module`'s declarations from an `import Lean` + `import <module>` environment."""
+    r = session.header_env(f"import Lean\nimport {module}", timeout_s=timeout_s)
+    if not r.ok or r.env is None:
+        return [], [f"decl dump fallback header failed: {r.error[:200]}"]
+    code = _DUMP_IMPORTED_SRC.read_text(encoding="utf-8").replace("{MODULE}", module)
+    out, problems, _ = _run_decl_dump(session, code, r.env, timeout_s=timeout_s)
+    return out, [f"decl dump fallback: {p}" for p in problems]
+
+
+def _run_decl_dump(session: ReplSession, code: str, env: int, *,
+                   timeout_s: int) -> tuple[list[ModuleDecl], list[str], int | None]:
+    """Send one dump snippet and parse its `SCMD_DECL` / `SCMD_DONE` lines."""
     r = session.run(code, env=env, timeout_s=timeout_s)
     problems: list[str] = []
     if not r.ok:
-        return [], [f"decl dump {r.outcome.value}: {r.error[:200]}"]
+        return [], [f"decl dump {r.outcome.value}: {r.error[:200]}"], None
     for m in r.errors:
         problems.append(f"decl dump error: {str(m.get('data'))[:200]}")
 
@@ -144,12 +194,7 @@ def dump_module_decls(session: ReplSession, env: int, *,
                 decl_start=Pos(int(d["decl_start_line"]), int(d["decl_start_col"])),
                 decl_end=Pos(int(d["decl_end_line"]), int(d["decl_end_col"])),
                 sel=Pos(int(d["sel_line"]), int(d["sel_col"]))))
-    if n_declared is not None and n_declared != len(out):
-        # The snippet counts what it emitted; a mismatch means the message body was truncated, which
-        # would silently drop declarations from the corpus.
-        problems.append(f"decl dump emitted {n_declared} records but {len(out)} were parsed — "
-                        "the REPL message was probably truncated")
-    return out, problems
+    return out, problems, n_declared
 
 
 @dataclass(frozen=True)
@@ -666,7 +711,8 @@ def extract_file(path: str | Path, session: ReplSession, *, mathlib_root: Path |
         out = FileExtract(path=p, module=module, ok=False)
         out.problems.append(f"{reply.outcome.value}: {reply.error[:300]}")
         return out
-    mods, dump_problems = ([], []) if reply.env is None else dump_module_decls(session, reply.env)
+    mods, dump_problems = (([], []) if reply.env is None
+                           else dump_module_decls(session, reply.env, module=module))
     out = extract_from_reply(reply, source, p, module, module_decls=mods,
                              strict_spans=strict_spans)
     out.problems.extend(dump_problems)

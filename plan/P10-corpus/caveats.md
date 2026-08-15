@@ -338,3 +338,32 @@ out of `defaultTargets`. The classes are cheap to enumerate from the config and 
 "14 of 79" from it, as `9bcd8b6`'s message did, produces a number that was true for one minute — it
 read 10 at 08:07Z and 8 at 08:20Z the same morning (WR-101). Quote a sweep figure with the timestamp
 it was read at, or do not quote it.
+
+## 23. A repair applied to one of two identical snippets, and the phase where it was NOT applied
+
+`b6626e8` gave `DumpEnvNames.lean` its own `import Lean` and caveat 20 was written as though the
+`CoreM` problem were closed. It was closed for `env-names`. **There are two dump snippets**, and the
+other one — `DumpModuleDecls.lean`, sent by `scmd.lean.extract` into the environment `run_file`
+produced — opens `#eval show CoreM Unit from do` for exactly the same reason and was not touched. It
+could not be: that pass *receives* an environment and cannot add an import to one, which is why the
+repair had to be a second snippet against a second environment rather than a second import.
+
+The cost was already on disk when caveat 20 was written: **235 of v3d's 11,478 extract records
+contributed zero declarations** — batteries 59 of 175, existentialrules 51 of 51, foam 38 of 38,
+game 29 of 414, and one mathlib module. GAP-M1-010 carries the measurement.
+
+Two things make this worth a caveat rather than a ledger line alone.
+
+**It is per-MODULE, not per-source, so no per-source check could see it.** mathlib and batteries both
+contain affected modules, and both are sources whose aggregate looks healthy. The sweep, the
+per-source status and `headers_parsed_frac 0.9818` were all consistent with a clean run.
+
+**And the fix that landed for the sibling phase actively hid it.** Caveat 20 names nine sources that
+died at `DumpEnvNames.lean:59:11`; six of those nine are in the 235, and once `b6626e8` made their
+*name tables* correct, the natural reading was that the `CoreM` family was done. A repair is scoped
+to a call site, not to a cause.
+
+**Rule:** when a fix is written for a shared cause, grep for the cause rather than the file — here
+`grep -rn CoreM scmd/lean/lean_src/` returns both snippets and would have cost one minute. And state
+the scope in the caveat: caveat 20 should have read *"the env-names dump snippet"*, not *"the dump
+snippet"*, and this one says so rather than editing it.
