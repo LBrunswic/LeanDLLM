@@ -367,3 +367,32 @@ to a call site, not to a cause.
 `grep -rn CoreM scmd/lean/lean_src/` returns both snippets and would have cost one minute. And state
 the scope in the caveat: caveat 20 should have read *"the env-names dump snippet"*, not *"the dump
 snippet"*, and this one says so rather than editing it.
+
+## 24. A global RANK is not a global DATE, and one of them stops measuring at 79 sources
+
+`temporal_split_multi` held out the newest 1/20 of the **pooled** file list. That is the same thing
+as a cut date only while the sources' histories overlap, and at 79 they do not. Measured 2026-08-15:
+mathlib's pin has newest file `2026-06-13T14:25:04Z`, **2,109 non-mathlib files are newer**, and the
+holdout is 1,672 — so **mathlib held out ZERO of its 9,719 dated files**, and `linglib` took 684 of
+the 1,672 (41%). The split would have stopped measuring *"can it prove things written later"* and
+started measuring *"can it prove things written elsewhere, in another library's notation."* Worse,
+`[S21].eval_source_pin` scores on mathlib `fabf563a`, so a temporal holdout with no mathlib file in
+it has **no scorable target at all**.
+
+The function's own docstring argued for the global cut on the grounds that *"recency is comparable
+across repositories"*. That is right, and it is an argument for a shared **date** — the pooled rank
+was standing in for one, and the substitution is invisible until the histories separate.
+
+**Nothing could have caught it, and that is the part to carry forward.** `assert_no_leakage` passes.
+The holdout is still ~5% of files. `shard.temporal_test_frac` is report-only by pre-registration.
+The `basis` string that would have shown it is free text nothing parses. And `temporal_split_multi`
+**had no test at all** — the sibling `temporal_split` had four.
+
+**Rule:** a split rule stated as a FRACTION OF A POOL changes meaning when the pool changes
+composition, and a multi-source corpus changes the pool by construction. When a rule is generalised
+from one source to many, re-derive what it selects — do not check only that it still selects the
+right *number*. Every quantity that would have flagged this was a count, and every count was fine.
+
+**And a second, cheaper rule:** `basis` was designed to carry exactly the fact that was missing. It
+now reports how much of the anchor was actually held, because a free-text field nobody parses is
+still read by people — but only if the number is in it.

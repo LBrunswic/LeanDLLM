@@ -557,3 +557,153 @@ def test_an_identifier_that_merely_contains_sorry_is_not_a_sorry():
     assert sorry_bearing_proof("by exact Foo.notSorryAtAll") is False
     assert classify_sorry("by simp").bearing is False
     assert classify_sorry("by\n  sorry").atom is True
+
+
+# ══ the temporal split's anchor ══════════════════════════════════════════════════════════════════
+# `temporal_split_multi` had NO test until 2026-08-15, which is how a global pooled rank survived
+# into a 79-source freeze while holding mathlib out of its own temporal split. See
+# `doc/corpus-review-2026-08-15.md` §7.1 and the function's own docstring.
+
+def _dated(monkeypatch, table):
+    """Stub `file_creation_dates` — `{source_name: {rel: stamp}}`. The real one shells out to git."""
+    import scmd.data.splits as sp
+
+    def fake(package_root, *, subdir="", timeout_s=900):
+        for name, rels in table.items():
+            if Path(package_root).name == name:
+                return dict(rels)
+        return {}
+    monkeypatch.setattr(sp, "file_creation_dates", fake)
+
+
+def _decl_files(*pairs):
+    """`{decl_name: path}` from `(source, rel, n_decls)` triples."""
+    out = {}
+    for src, rel, n in pairs:
+        for i in range(n):
+            out[f"{src.name}.{rel.replace('/', '.').replace('.lean', '')}.d{i}"] = \
+                str(Path(src.package_root) / rel)
+    return out
+
+
+def test_the_temporal_cut_is_the_anchors_calendar_not_the_pooled_rank(tmp_path, monkeypatch):
+    """THE DEFECT, at the shape that produced it: a newer library must not evict the anchor.
+
+    20 mathlib files dated 2026-01-01..20 and 20 linglib files ALL dated 2026-06-26 — the measured
+    shape, where every non-anchor file postdates every anchor file. Under the old pooled rank the
+    newest 40//20 = 2 files are both linglib and mathlib holds out ZERO.
+    """
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, linglib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "linglib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "linglib": {f"Lib/L{i:02d}.lean": "2026-06-26T00:00:00Z" for i in range(20)}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        *[(linglib, f"Lib/L{i:02d}.lean", 1) for i in range(20)])
+
+    sp = temporal_split_multi(decls, [mathlib, linglib], divisor=20)
+
+    held_ml = {d for d in sp.test if d.startswith("mathlib.")}
+    assert len(held_ml) == 1, "the anchor must hold out its own newest 1/divisor, not zero"
+    assert "mathlib.Mathlib.M19.d0" in held_ml, "and it must be the anchor's NEWEST file"
+    # Every linglib file postdates the cut, so all 20 are held too — that is the split's question
+    # ("written at or after this date"), not a bug.
+    assert len({d for d in sp.test if d.startswith("linglib.")}) == 20
+
+
+def test_a_non_anchor_file_older_than_the_cut_is_not_held_out(tmp_path, monkeypatch):
+    """The anchor's date is a real threshold, not a label meaning "every other library"."""
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, old = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "old", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "old": {"Lib/A.lean": "2020-01-01T00:00:00Z", "Lib/B.lean": "2026-12-01T00:00:00Z"}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        (old, "Lib/A.lean", 1), (old, "Lib/B.lean", 1))
+
+    sp = temporal_split_multi(decls, [mathlib, old], divisor=20)
+
+    assert "old.Lib.A.d0" in sp.train, "a 2020 file is not 'written later' whatever library it is in"
+    assert "old.Lib.B.d0" in sp.test
+
+
+def test_a_single_source_corpus_is_unchanged_by_the_anchor_rule(tmp_path, monkeypatch):
+    """THE corpus_v2 INVARIANT. `[S20]` gates `legacy_corpus_v2_id`, so this selection must stay the
+    positional slice it has always been — the stamp comparison may only ever ADD non-anchor files.
+
+    Ties at the cut stamp are the case that would betray it: a stamp-based rule holds out all four
+    files dated 2026-01-05, a positional one holds out exactly one.
+    """
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib = _src(tmp_path, "mathlib", "Mathlib")
+    stamps = {f"Mathlib/M{i:02d}.lean": "2026-01-05T00:00:00Z" for i in range(20)}
+    _dated(monkeypatch, {"mathlib": stamps})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)])
+
+    sp = temporal_split_multi(decls, [mathlib], divisor=20)
+
+    assert len(sp.test) == 1, "an all-ties single source must still hold out exactly n//divisor"
+    assert len(sp.train) == 19
+
+
+def test_an_absent_anchor_raises_rather_than_falling_back_to_the_pooled_rank(tmp_path, monkeypatch):
+    """The fallback IS the defect, so it must not exist."""
+    from scmd.data.splits import SplitError, temporal_split_multi
+
+    a = _src(tmp_path, "carleson", "Lib")
+    _dated(monkeypatch, {"carleson": {"Lib/A.lean": "2026-01-01T00:00:00Z"}})
+
+    with pytest.raises(SplitError, match="anchor source 'mathlib' contributes no file"):
+        temporal_split_multi(_decl_files((a, "Lib/A.lean", 1)), [a], divisor=20)
+
+
+def test_an_undated_anchor_cut_raises_rather_than_holding_out_everything(tmp_path, monkeypatch):
+    """An empty cut stamp compares <= every real date, so every dated file everywhere would be held."""
+    from scmd.data.splits import SplitError, temporal_split_multi
+
+    mathlib = _src(tmp_path, "mathlib", "Mathlib")
+    _dated(monkeypatch, {"mathlib": {}})            # nothing dated: every stamp is ""
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)])
+
+    with pytest.raises(SplitError, match="no dated file at its own cut position"):
+        temporal_split_multi(decls, [mathlib], divisor=20)
+
+
+def test_the_basis_records_how_much_of_the_anchor_was_actually_held(tmp_path, monkeypatch):
+    """`basis` is free text nothing parses, which is half of why this went unseen. It must at least
+    carry the number a reader would have needed."""
+    from scmd.data.splits import temporal_split_multi
+
+    mathlib, linglib = _src(tmp_path, "mathlib", "Mathlib"), _src(tmp_path, "linglib", "Lib")
+    _dated(monkeypatch, {
+        "mathlib": {f"Mathlib/M{i:02d}.lean": f"2026-01-{i + 1:02d}T00:00:00Z" for i in range(20)},
+        "linglib": {"Lib/L.lean": "2026-06-26T00:00:00Z"}})
+    decls = _decl_files(*[(mathlib, f"Mathlib/M{i:02d}.lean", 1) for i in range(20)],
+                        (linglib, "Lib/L.lean", 1))
+
+    sp = temporal_split_multi(decls, [mathlib, linglib], divisor=20)
+
+    assert "1 of 20 mathlib files held" in sp.basis
+    assert "2026-01-20T00:00:00Z" in sp.basis
+
+
+def test_the_anchor_the_code_uses_is_the_anchor_gates_toml_pins():
+    """A pinned value nothing reads is WR-79's shape, and this one decides a split.
+
+    `[S21.thresholds].temporal_anchor` and `scmd.data.splits.TEMPORAL_ANCHOR` must be one value, or
+    the pre-registration documents a rule the build does not run.
+    """
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+    from scoreboard import load_gates                                    # noqa: PLC0415
+
+    from scmd.data.splits import TEMPORAL_ANCHOR
+
+    pinned = load_gates()["S21"]["thresholds"]["temporal_anchor"]
+    assert pinned == TEMPORAL_ANCHOR, (
+        f"gates.toml pins temporal_anchor={pinned!r} and splits.py uses {TEMPORAL_ANCHOR!r}; the "
+        "temporal split would be cut at a calendar the pre-registration does not name")

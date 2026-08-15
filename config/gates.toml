@@ -316,6 +316,42 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # decision the maintainer is entitled to make and it is recorded here because it is exactly the
 # kind of change that otherwise survives only in a chat log.
 #
+# | 19| S21   | temporal_anchor        | ADDED = "mathlib".  | 0 of     | A GLOBAL RANK IS NOT A |
+# |   |       |   (the temporal split's| The cut was the     | 9,719    | GLOBAL DATE. At 79     |
+# |   |       |    cut rule)           | newest 1/20 of the  | mathlib  | sources the histories  |
+# |   |       |                        | POOLED file list;   | files    | do not overlap: 2,109  |
+# |   |       |                        | it is now the newest| held out | non-mathlib files are  |
+# |   |       |                        | 1/20 of the ANCHOR's| under the| newer than mathlib's   |
+# |   |       |                        | files, as a DATE    | old rule | newest, against a      |
+# |   |       |                        | applied to every    |          | holdout of 1,672 — so  |
+# |   |       |                        | source              |          | the split held mathlib |
+# |   |       |                        |                     |          | out of itself entirely |
+# |   |       |                        |                     |          | and `linglib` took 41% |
+# |   |       |                        |                     |          | of it. With eval pinned|
+# |   |       |                        |                     |          | to mathlib `fabf563a`  |
+# |   |       |                        |                     |          | that holdout has NO    |
+# |   |       |                        |                     |          | scorable target at all |
+#
+# ROW 19 IS AN ADDITION LIKE ROW 17, AND IT PASSES WR-20 ON THE ONLY TEST THAT MATTERS: it was
+# decided BEFORE the shard it governs exists. corpus_v3 has not been built, so there is no delta to
+# fit the rule to; the measurement that motivated it is a property of the SOURCES (file dates in
+# `git log`), which is knowable without a corpus and was knowable before the freeze. Had this been
+# found after a v3 pass@32 existed, the honest options would have been to ship the split as-is or to
+# rebuild and say so — and the second is what `doc/corpus-review-2026-08-15.md` §10 recommends in
+# as many words ("a build under an unresolved temporal rule would have to be discarded").
+#
+# IT MOVES NOTHING PUBLISHED. The rule is byte-identical for a single-source corpus — the anchor
+# list IS the pooled list, and the selection is still the same positional slice, ties included — so
+# corpus_v1 and corpus_v2 do not move. That is pinned twice: by
+# `test_a_single_source_corpus_is_unchanged_by_the_anchor_rule`, whose all-ties fixture is exactly
+# the case a stamp-based rule would betray, and by `legacy_corpus_v2_id` re-deriving.
+#
+# AND THE DURABLE HALF IS THAT NOTHING COULD HAVE CAUGHT IT. `assert_no_leakage` passed, the holdout
+# was still ~5% of files, `shard.temporal_test_frac` is report-only by pre-registration, `basis` is
+# free text nothing parses, and `temporal_split_multi` HAD NO TEST. Six now exist, and the anchor
+# the code uses is asserted equal to the anchor this file pins — a threshold nothing reads being
+# WR-79's shape, and this one decides a split rather than a report line.
+#
 # WHAT WAS *NOT* TOUCHED, and this is the half that keeps the row honest. The clause's three
 # measurement limbs — `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, loss
 # not decreasing by epoch 5 — stand exactly as written. The first two are checkable before the
@@ -2999,6 +3035,36 @@ ambient_version = 2
 # keep the environment they were measured in; multi-environment verification is a scheduling
 # problem and becomes one when a stage asks for it, not as a side effect of the corpus growing.
 eval_source_pin = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+
+# ── the temporal split is cut at ONE library's calendar, and that library is named ───────────────
+# A GLOBAL RANK IS NOT A GLOBAL DATE, and at 79 sources the difference decides whether the split
+# measures anything. `temporal_split_multi` held out the newest 1/20 of the POOLED file list, which
+# equals an anchor date only while the sources' histories overlap. They do not: mathlib's pin has
+# newest file 2026-06-13T14:25:04Z and 2,109 non-mathlib files are newer, against a holdout of
+# 1,672 -- so mathlib held out ZERO of its 9,719 dated files and `linglib` alone took 684 of the
+# 1,672 (41%). The split would have stopped measuring "can it prove things written later" and
+# started measuring "can it prove things written elsewhere, in another library's notation" -- and
+# because `eval_source_pin` below scores on mathlib `fabf563a`, a temporal holdout containing no
+# mathlib file has NO SCORABLE TARGET AT ALL.
+#
+# Nothing could have caught it and that is the durable half: `assert_no_leakage` passes, the holdout
+# is still ~5% of files, `shard.temporal_test_frac` is report-only by pre-registration, the `basis`
+# string is free text nothing parses, and `temporal_split_multi` had NO TEST. Measured
+# 2026-08-15 (`doc/corpus-review-2026-08-15.md` §7.1), re-derived independently the same day, and
+# decided by the maintainer the same day -- BEFORE the v3 shard exists, which is the only window in
+# which this could be chosen rather than fitted.
+#
+# THE RULE: the anchor's own newest `1/divisor` fixes a DATE, and every file of every source at or
+# after that date is held out. The anchor keeps exactly its ~5%; other libraries contribute in
+# proportion to how much of their work postdates it, which is the quantity the split is about. A
+# missing or undated anchor RAISES -- falling back to the pooled rank is the defect itself.
+# Byte-identical for a single-source corpus, so corpus_v1 and corpus_v2 do not move; pinned by
+# test_a_single_source_corpus_is_unchanged_by_the_anchor_rule and by `legacy_corpus_v2_id`.
+temporal_anchor = "mathlib"
+# WHY mathlib AND NOT "the largest source": because the anchor must be the library the EVAL pin
+# scores in. `eval_source_pin` is mathlib `fabf563a`, so mathlib's calendar is the only one whose
+# "later" is measurable end to end. If a future stage moves evaluation off mathlib, this row moves
+# with it and not before.
 
 # ── what is NOT pinned here, deliberately ───────────────────────────────────────────────────────
 # `shard.n_examples` and `epochs_per_day` have no bound in this block. corpus_v3's size is the

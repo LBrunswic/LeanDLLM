@@ -264,18 +264,49 @@ def temporal_split(decl_files: Mapping[str, str], mathlib_root: str | Path, *,
                        f"{n_undated} file(s) undated and treated as oldest")
 
 
+#: The source whose calendar defines "later" for the `temporal` split. See `temporal_split_multi`.
+TEMPORAL_ANCHOR = "mathlib"
+
+
 def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[CorpusSource], *,
-                         divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900) -> Split:
-    """Newest ≈5% of files by creation date, dated PER SOURCE and cut GLOBALLY.
+                         divisor: int = HOLDOUT_DIVISOR, timeout_s: int = 900,
+                         anchor: str = TEMPORAL_ANCHOR) -> Split:
+    """Newest ≈5% of files by creation date, dated PER SOURCE and cut at the ANCHOR's calendar.
 
     Two decisions, and each is the opposite of `file_split_multi`'s:
 
     * **Dating is per source**, because `git log` only knows about its own repository. One pass per
       source, keyed `(source, relative path)` so two libraries with a `Basic.lean` cannot collide.
-    * **The cut is global**, because §7.3's question is "was this theorem written recently", and
-      recency is comparable across repositories in a way that file COUNT is not. Cutting per source
-      would hold out each library's newest 5% even where a whole library is older than mathlib's
-      oldest file, which is a different question.
+    * **The cut is one global DATE**, because §7.3's question is "was this theorem written
+      recently", and recency is comparable across repositories in a way that file COUNT is not.
+      Cutting per source would hold out each library's newest 5% even where a whole library is
+      older than mathlib's oldest file, which is a different question.
+
+    THE DATE IS THE ANCHOR'S, AND A GLOBAL RANK IS WHAT BROKE. Until 2026-08-15 the cut was the
+    newest `1/divisor` of the POOLED file list, which is the same thing as an anchor date only while
+    the sources' histories overlap. At 79 sources they do not: mathlib's pin has newest file
+    `2026-06-13T14:25:04Z` and **2,109 non-mathlib files are newer**, against a holdout of 1,672 —
+    so mathlib held out **ZERO of its 9,719 dated files** and `linglib` alone took 684 of the 1,672
+    (41%). The split would have stopped measuring *"can it prove things written later"* and started
+    measuring *"can it prove things written elsewhere, in another library's notation"* — and since
+    `[S21].eval_source_pin` scores on mathlib `fabf563a`, a temporal holdout with no mathlib file in
+    it has no scorable target at all.
+
+    Nothing could have caught it: `assert_no_leakage` passes, the holdout is still ~5% of files, the
+    `basis` string is free text nothing parses, `shard.temporal_test_frac` is report-only by
+    pre-registration, and this function had no test. Measured and decided 2026-08-15;
+    `doc/corpus-review-2026-08-15.md` §7.1 is the measurement.
+
+    So: the anchor's own newest `1/divisor` fixes a DATE, and every file of every source at or after
+    that date is held out. The anchor keeps exactly its ~5%; other libraries contribute in
+    proportion to how much of their work postdates it, which is the quantity the split is about.
+
+    **This is byte-identical for a single-source corpus**, which is why corpus_v1 and corpus_v2 do
+    not move: with one source the anchor list IS the pooled list and the selection is still the same
+    positional slice. The stamp comparison only ever adds NON-anchor files.
+
+    A missing or undated anchor RAISES. Falling back to the pooled rank would silently restore the
+    defect this refusal exists to prevent.
 
     Undated files are counted and REPORTED in the basis rather than silently sorted oldest. They
     still sort oldest — that is the inherited behaviour and changing it would move corpus_v2 — but
@@ -291,21 +322,38 @@ def temporal_split_multi(decl_files: Mapping[str, str], sources: Sequence[Corpus
     for f in sorted({str(p) for p in decl_files.values()}):
         src = owning_source(f, sources)
         rel = str(Path(f).resolve().relative_to(Path(src.package_root).resolve()))
-        keyed.append((dated.get((src.name, rel), ""), f"{src.name}/{rel}", f))
+        keyed.append((dated.get((src.name, rel), ""), f"{src.name}/{rel}", f, src.name))
     keyed.sort(key=lambda t: (t[0], t[1]))            # oldest first; undated sort first
-    cut = len(keyed) - len(keyed) // divisor
-    held = {f for _, _, f in keyed[cut:]}
+
+    anchored = [t for t in keyed if t[3] == anchor]
+    if not anchored:
+        raise SplitError(
+            f"temporal split: anchor source {anchor!r} contributes no file, so there is no calendar "
+            f"to cut on. Sources present: {sorted({t[3] for t in keyed})}. Cutting on the pooled "
+            "rank instead is the defect this refusal exists to prevent — it held mathlib out of its "
+            "own temporal split at 79 sources.")
+    cut = len(anchored) - len(anchored) // divisor
+    held = {f for _, _, f, _ in anchored[cut:]}
+    cut_stamp = anchored[cut][0] if cut < len(anchored) else ""
+    if not cut_stamp:
+        raise SplitError(
+            f"temporal split: anchor source {anchor!r} has no dated file at its own cut position "
+            f"({cut} of {len(anchored)}), so the cut date would be the empty string and every dated "
+            "file in every source would be held out.")
+    held |= {f for st, _, f, name in keyed if name != anchor and st >= cut_stamp}
+
     train, test = set(), set()
     for decl, path in decl_files.items():
         (test if str(path) in held else train).add(decl)
-    n_undated = sum(1 for d, _, _ in keyed if not d)
-    per_src = ", ".join(f"{s.name}={sum(1 for _, k, _ in keyed if k.startswith(s.name + '/'))}"
+    n_undated = sum(1 for d, _, _, _ in keyed if not d)
+    per_src = ", ".join(f"{s.name}={sum(1 for _, _, _, n in keyed if n == s.name)}"
                         for s in sources)
+    n_anchor_held = sum(1 for _, _, f, n in keyed if n == anchor and f in held)
     return Split(name="temporal", train=frozenset(train), test=frozenset(test),
                  basis=f"newest {len(held)} of {len(keyed)} files by per-source "
-                       f"`git log --diff-filter=A` creation date, cut GLOBALLY at "
-                       f"{keyed[cut][0] if cut < len(keyed) else '?'}; files per source: {per_src}; "
-                       f"{n_undated} undated and treated as oldest")
+                       f"`git log --diff-filter=A` creation date, cut at the {anchor!r} calendar's "
+                       f"{cut_stamp} ({n_anchor_held} of {len(anchored)} {anchor} files held); "
+                       f"files per source: {per_src}; {n_undated} undated and treated as oldest")
 
 
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
