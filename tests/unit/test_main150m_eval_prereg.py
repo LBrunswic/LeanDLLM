@@ -1,0 +1,100 @@
+"""The main-150M evaluation campaign's pre-registration, pinned against the queue that runs it.
+
+WHAT THIS DEFENDS. `tests/fixtures/main150m_eval_prereg.json` fixes the PROTOCOL (targets, variants,
+temperature, steps, seeding, chunk, draws), the COMPARISON BASIS (the pilot's committed p256 curve),
+the RANKING KEY (ambient-complement C1 pass@32) and the reading for each outcome — before any
+candidate was drawn from `s18-main150m`'s terminal checkpoint. A protocol that can drift from the
+queue that executes it is not a pre-registration, so the two are compared field by field here; and
+the comparison numbers are read from the committed pilot fixture rather than retyped, so the
+"pilot" column of `doc/main150m-eval.md` cannot quietly move.
+
+WHAT IT DOES NOT DO. Nothing here reads a result. `config/gates.toml` takes no diff from the
+campaign and this test asserts that too: none of the campaign's output keys is a gate key.
+"""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from datetime import UTC, datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent.parent
+FIX = json.loads(
+    (REPO / "tests" / "fixtures" / "main150m_eval_prereg.json").read_text(encoding="utf-8"))
+QUEUE = tomllib.loads(
+    (REPO / "plan" / "queue" / "2026-08-16-node1-main150m-eval.toml").read_text(encoding="utf-8"))
+PILOT = json.loads(
+    (REPO / "tests" / "fixtures" / "scmd_passk256.json").read_text(encoding="utf-8"))
+GATES = (REPO / "config" / "gates.toml").read_text(encoding="utf-8")
+
+
+def _jobs(prefix: str) -> list[dict]:
+    return [j for j in QUEUE["job"] if j["id"].startswith(prefix)]
+
+
+def _flag(argv: list[str], name: str) -> str:
+    return argv[argv.index(name) + 1]
+
+
+def test_the_declaration_precedes_the_queue_that_runs_it():
+    declared = datetime.fromisoformat(FIX["declared_at"].replace("Z", "+00:00"))
+    created = datetime.fromisoformat(QUEUE["created_at"].replace("Z", "+00:00"))
+    assert declared.tzinfo is not None and declared <= created
+    assert declared < datetime(2026, 8, 17, tzinfo=UTC), "the fixture claims a 2026-08-16 declaration"
+
+
+def test_every_campaign_job_draws_the_pre_registered_protocol():
+    """Targets, variants, seeding, chunk and the checkpoint rule are the fixture's, in every slice."""
+    slices = _jobs("p64-") + _jobs("p256-")
+    assert len(slices) == 7, [j["id"] for j in slices]
+    for j in slices:
+        argv = j["argv"]
+        assert _flag(argv, "--run") == FIX["run"]["run_id"]
+        assert _flag(argv, "--config") == FIX["run"]["config"]
+        assert _flag(argv, "--names-from").endswith("s17_v1/stageA-names.jsonl")
+        assert _flag(argv, "--variants").split(",") == FIX["protocol"]["variants"]
+        assert int(_flag(argv, "--chunk")) == FIX["protocol"]["chunk"]
+        assert "--per-draw-seed" in argv and "--resume" in argv
+        assert "--at-step" not in argv, "no step is chosen: newest = the terminal checkpoint"
+        assert "--temperature" not in argv and "--steps" not in argv, \
+            "T = 0.7 and 32 steps are sampler_screen's defaults, the pilot's protocol"
+    draws = sorted({int(_flag(j["argv"], "--draws")) for j in slices})
+    assert draws == [32, 64, 128, 192, 256]
+    assert max(draws) == FIX["protocol"]["draws"]["phase_2"]
+    assert 64 == FIX["protocol"]["draws"]["phase_1"]
+
+
+def test_the_comparison_basis_is_the_committed_pilot_curve_not_a_retyped_one():
+    for variant, want in FIX["comparison_basis"]["pilot"].items():
+        got = PILOT["pass_at_k"][variant]
+        for k in ("1", "8", "32", "64", "128"):
+            assert abs(got["pass_at"][k] - want[f"pass_at_{k}"]) < 1e-9, (variant, k)
+        assert got["solved"] == want["ever_solved_at_256"], variant
+    assert FIX["comparison_basis"]["ambient_floor_same_targets"]["battery_best_of"] == \
+        PILOT["ambient_floor_same_targets"]["battery_best_of"] == 53
+
+
+def test_the_other_splits_are_paired_across_both_models():
+    for split in ("np", "tp"):
+        main, pilot = _jobs(f"{split}-main")[0]["argv"], _jobs(f"{split}-pilot")[0]["argv"]
+        assert _flag(main, "--names-from") == _flag(pilot, "--names-from")
+        assert _flag(main, "--draws") == _flag(pilot, "--draws") == "8"
+        assert _flag(main, "--variants") == _flag(pilot, "--variants")
+        assert _flag(main, "--split") == _flag(pilot, "--split")
+        assert _flag(pilot, "--run") == "s17-pilot40m-scmd"
+        # separate verdict files: verify_pool's key carries no run id
+        assert _flag(main, "--out-dir") != _flag(pilot, "--out-dir")
+
+
+def test_the_gold_control_runs_first_and_is_stamped_as_a_control():
+    first = QUEUE["job"][0]
+    assert first["id"] == "gold-control" and "--gold-control" in first["argv"]
+    assert _flag(first["argv"], "--config") == FIX["run"]["config"]
+
+
+def test_the_campaign_adds_no_gate_key():
+    """`config/gates.toml` takes no diff from this track — asserted, not promised."""
+    for key in ("passk64", "passk256", "main150m_eval", "eval.pass32_complement", "s18_v1/p256"):
+        assert key not in GATES, key
+    assert "not_a_gate" in FIX
