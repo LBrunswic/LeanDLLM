@@ -380,6 +380,31 @@ report-S16: ## S16's evidence chain: the suite and the report. Run `make s16-mea
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S16 --file measurements.json) \
 	  GAPS=reports/gaps/S16.json
 
+# ── S18 ────────────────────────────────────────────────────────────────────────
+# THE RUN IS THE 3.96-DAY SPEND AND IT IS NOT IN THIS CHAIN (`plan/queue/2026-08-10-node1-main150m.toml`,
+# finished 2026-08-16 12:59:47Z). Neither is the evaluation campaign that produces the eval rows'
+# inputs — `plan/queue/2026-08-16-node1-main150m-eval.toml`, ~24 h of sampling, pooled verification and
+# held-out loss through `tools/measure/`, pre-registered at tests/fixtures/main150m_eval_prereg.json.
+# `s18-measure` READS what both wrote; it is seconds, opens no card and runs no Lean.
+#
+# `run.peak_vram_gb` SHIPS RED BY DECISION (GAP-RUNS-015, reports/gaps/S18.json): the pin derives a
+# training peak from a bench that never allocates optimizer state, the run exceeded it at step 2, and
+# the bar is not moved after the measurement it governs. Expect `s18-measure` to exit 1 for it.
+s18-measure: ## [S18]: the four rows + companions from the store and the campaign's verdict shards
+	$(PY) -m scmd.report.cli s18-gate --run $(or $(RUN),s18-main150m) \
+	  $(if $(VERDICTS_FILE),--verdicts-file $(VERDICTS_FILE)) \
+	  $(if $(VERDICTS_NOVEL),--verdicts-novel $(VERDICTS_NOVEL)) \
+	  $(if $(VERDICTS_TEMPORAL),--verdicts-temporal $(VERDICTS_TEMPORAL)) \
+	  $(if $(PILOT_VERDICTS_NOVEL),--pilot-verdicts-novel $(PILOT_VERDICTS_NOVEL)) \
+	  $(if $(PILOT_STRATA),--pilot-strata-from $(PILOT_STRATA)) \
+	  $(if $(HELDOUT),--heldout-from $(HELDOUT)) $(if $(PILOT_HELDOUT),--pilot-heldout-from $(PILOT_HELDOUT)) \
+	  $(if $(GOLD_CONTROL),--gold-control-from $(GOLD_CONTROL))
+
+report-S18: ## S18's evidence chain: the suite (all tiers, node1) and the report. Run `make s18-measure` first
+	$(MAKE) report STAGE=S18 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S18 --file measurements.json) \
+	  GAPS=reports/gaps/S18.json
+
 # ── S13 ──────────────────────────────────────────────────────────────────────────────────────────
 # The only stage whose gate needs neither a GPU, a corpus, nor Lean: `[S13]` requires `unit, cpu`
 # and its two figures come from a synthetic store this pass builds itself.

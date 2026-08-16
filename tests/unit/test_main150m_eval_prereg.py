@@ -62,7 +62,7 @@ def test_every_campaign_job_draws_the_pre_registered_protocol():
     draws = sorted({int(_flag(j["argv"], "--draws")) for j in slices})
     assert draws == [32, 64, 128, 192, 256]
     assert max(draws) == FIX["protocol"]["draws"]["phase_2"]
-    assert 64 == FIX["protocol"]["draws"]["phase_1"]
+    assert FIX["protocol"]["draws"]["phase_1"] == 64
 
 
 def test_the_comparison_basis_is_the_committed_pilot_curve_not_a_retyped_one():

@@ -47,6 +47,7 @@ from scmd.report.render import REFRESH_SECONDS, external_urls, render
 #: Under `$data_root/data/`. One definition, resolved through `data-path` — the WR-21 lesson.
 S13_DIR = "s13_v1"
 S16_DIR = "s16_v1"
+S18_DIR = "s18_v1"
 
 #: The row count `[S13].render_ms_3m_rows_max` is written against. One run rather than ten, which
 #: is the harsher reading: a single run page must aggregate every one of these rows, where ten runs
@@ -400,9 +401,125 @@ def cmd_s16_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s18_gate(args: argparse.Namespace) -> int:
+    """`[S18]`'s four rows and the campaign's companions, from the store and the campaign's files.
+
+    Takes a RUN ID and FILE PATHS, never "the newest": a stage report names what it read. The two
+    run-shape rows come from the metric store through `s16.arm_detail` (the same window rule
+    `[S16]` used); the eval rows come from verdict shards the `tools/measure/` campaign wrote
+    (`--verdicts-file`, `--verdicts-novel`), so this command never samples, never verifies and never
+    opens the card. A file not given DROPS its rows and the report renders INCOMPLETE — the designed
+    behaviour, exactly as `s16-gate` without `--pass1-from`.
+    """
+    from scmd.report.s16 import arm_detail
+    from scmd.report.s18 import s18_measurements, verdict_counts
+
+    cfg = load_host_config(args.host or None)
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    try:
+        detail: dict[str, Any] = {"host": cfg.name, "scmd": arm_detail(view, args.run)}
+    finally:
+        view.close()
+
+    passk: dict[str, Any] = {}
+    conflicts: dict[str, int] = {}
+    files: dict[str, list[str]] = {}
+    for split, paths in (("file", args.verdicts_file), ("novel_premises", args.verdicts_novel),
+                         ("temporal", args.verdicts_temporal)):
+        if not paths:
+            continue
+        counts, conf = verdict_counts(paths)
+        passk[split] = counts
+        for k, v in conf.items():
+            conflicts[k] = conflicts.get(k, 0) + v
+        files[split] = list(paths)
+    if passk:
+        detail["passk"] = passk
+        detail["passk_conflicts"] = conflicts
+        detail["passk_files"] = files
+    else:
+        print("NOT measuring `eval.pass1_file` / `eval.pass1_novel_premises` (no --verdicts-*): the "
+              "report will render INCOMPLETE, which is the designed behaviour — the campaign in "
+              "plan/queue/2026-08-16-node1-main150m-eval.toml produces the shards.", file=sys.stderr)
+
+    # The ambient partition (GAP-M7-007), committed: the strata every aggregate is read against.
+    amb = repo_root() / "tests" / "fixtures" / "ambient_baseline.json"
+    if amb.exists():
+        a = json.loads(amb.read_text(encoding="utf-8"))
+        detail["strata"] = {"reachable": list(a.get("reachable_decls") or []),
+                            "source": "tests/fixtures/ambient_baseline.json"}
+    # The pilot's committed p256 curve — the "beside" column, never a target.
+    pf = repo_root() / "tests" / "fixtures" / "scmd_passk256.json"
+    if pf.exists():
+        pk = json.loads(pf.read_text(encoding="utf-8"))
+        prov = "tests/fixtures/scmd_passk256.json, s17-pilot40m-scmd step 263,800, 256 draws"
+        detail["pilot"] = {"file": {
+            v: {"provenance": prov,
+                **{f"pass_at_{k}": vals["pass_at"].get(str(k)) for k in (1, 8, 32, 64, 128)}}
+            for v, vals in (pk.get("pass_at_k") or {}).items()}}
+    if args.pilot_strata_from:
+        # `tools/measure/passk_strata.py`'s output: `{"variants": {variant: {stratum: {...}}}}`.
+        st = json.loads(Path(args.pilot_strata_from).read_text(encoding="utf-8"))
+        detail.setdefault("pilot", {})["file_strata"] = st.get("variants", st)
+    if args.pilot_verdicts_novel:
+        # A paired pilot number for novel_premises, drawn by the same campaign under the same protocol.
+        counts, _ = verdict_counts(args.pilot_verdicts_novel)
+        from scmd.report.s18 import stratum_pass_at_k
+        detail.setdefault("pilot", {})["novel_premises"] = {
+            v: {"provenance": "the campaign's np-pilot job, same 200 targets and 8 draws",
+                **{f"pass_at_{k}": (r or {}).get("pass_at_k")
+                   for k in (1, 8) for r in [stratum_pass_at_k(c, None, k)]}}
+            for v, c in counts.items()}
+
+    if args.heldout_from:
+        h = json.loads(Path(args.heldout_from).read_text(encoding="utf-8"))
+        cks = sorted(h.get("checkpoints") or [], key=lambda c: int(c["step"]))
+        if cks:
+            def _flat(c: dict[str, Any]) -> dict[str, Any]:
+                pops = c["populations"]
+                return {"step": int(c["step"]), "n_rows": pops["union"].get("n_rows"),
+                        **{k: float(pops[k]["loss"]) for k in pops}}
+            best = min(cks, key=lambda c: float(c["populations"]["union"]["loss"]))
+            detail["heldout"] = {"terminal": _flat(cks[-1]), "best": _flat(best),
+                                 "n_checkpoints": len(cks), "source": args.heldout_from}
+            if args.pilot_heldout_from:
+                ph = json.loads(Path(args.pilot_heldout_from).read_text(encoding="utf-8"))
+                pcks = sorted(ph.get("checkpoints") or [], key=lambda c: int(c["step"]))
+                if pcks:
+                    detail["heldout"]["pilot_terminal_union"] = float(
+                        pcks[-1]["populations"]["union"]["loss"])
+    if args.gold_control_from:
+        detail["gold_control"] = json.loads(Path(args.gold_control_from).read_text(encoding="utf-8"))
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s18_measurements(detail, thresholds(load_gates(), "S18"))
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()["S18"]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S18_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slim = {k: v for k, v in detail.items() if k != "passk"}   # the per-target lists are the shards
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim, "stage": "S18"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / (S16_DIR if args.stage == "S16" else S13_DIR)
+    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR}.get(args.stage, S13_DIR)
     print(out / args.file if args.file else out)
     return 0
 
@@ -487,6 +604,30 @@ def build_parser() -> argparse.ArgumentParser:
     sg.add_argument("--out", default="")
     sg.set_defaults(func=cmd_s16_gate)
 
+    s18 = sub.add_parser("s18-gate",
+                         help="[S18]: main-150M's two run-shape rows from the store and its two eval "
+                              "rows from the campaign's verdict shards, plus report-only companions")
+    s18.add_argument("--run", required=True, help="the main-150M run id (s18-main150m)")
+    s18.add_argument("--verdicts-file", nargs="*", default=[],
+                     help="verify_pool verdict JSONL(s) over the 200 file-split targets; without "
+                          "them `eval.pass1_file` and its companions are DROPPED")
+    s18.add_argument("--verdicts-novel", nargs="*", default=[],
+                     help="verdict JSONL(s) over the novel_premises targets -> eval.pass1_novel_premises")
+    s18.add_argument("--verdicts-temporal", nargs="*", default=[], help="report-only companions")
+    s18.add_argument("--pilot-verdicts-novel", nargs="*", default=[],
+                     help="the pilot's verdicts on the SAME novel_premises targets (the campaign's "
+                          "np-pilot job) — the paired number, report-only")
+    s18.add_argument("--pilot-strata-from", default="",
+                     help="JSON {variant: {complement|reachable: {pass_at_32}}} for the pilot on the "
+                          "same strata (tools/measure/passk_strata.py) — report-only")
+    s18.add_argument("--heldout-from", default="", help="heldout_loss.py artifact for the run")
+    s18.add_argument("--pilot-heldout-from", default="",
+                     help="the pilot's heldout_loss.py artifact; its terminal union loss beside")
+    s18.add_argument("--gold-control-from", default="",
+                     help="`s16-pass1 --gold-control` payload under configs/main150m.toml")
+    s18.add_argument("--out", default="")
+    s18.set_defaults(func=cmd_s18_gate)
+
     dn = sub.add_parser("denoise",
                         help="render a denoise-trace JSON as a standalone HTML page")
     dn.add_argument("trace", help="the JSON `scmd.eval.cli denoise-trace` wrote")
@@ -496,7 +637,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
-    dp.add_argument("--stage", default="S13", choices=["S13", "S16"])
+    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 
