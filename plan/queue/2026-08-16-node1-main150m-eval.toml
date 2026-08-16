@@ -55,7 +55,24 @@ timeout_s = 3600
 on_fail = "continue"
 note = "The control the pilot's zero needed (S16). Stamped `control = gold`; can never be a gated row."
 
-# ── 1. pass@64 on the pilot's 200 file-split targets, two resumable slices + catch-up ─────────
+# ── 1. held-out loss on a 20-checkpoint subset FIRST (~2 h): the terminal-checkpoint timing probe read
+#       union 0.2572 against the pilot's 0.2251 at the same step, so the curve is the reading the
+#       pre-registration's P1 tie-break needs, and it decides whether a stamped best-held-out-epoch arm
+#       is added while the card still has the night ────────────────────────────────────────────────
+[[job]]
+id = "heldout-subset"
+title = "held-out loss, 20 checkpoints (epochs 1,2,4,8,12,16,37,40,45,...,100), draws 2, micro 16"
+argv = ["python", "tools/measure/heldout_loss.py",
+        "--run", "s18-main150m", "--config", "configs/main150m.toml",
+        "--draws", "2", "--micro-batch", "16",
+        "--steps", "2638,5276,10552,21104,31656,42208,97606,105520,118710,131900,145090,158280,171470,184660,197850,211040,224230,237420,250610,263800",
+        "--out", "/data/scmd/data/s18_v1/heldout/s18-main150m-subset.json"]
+needs_gpu = true
+timeout_s = 21600
+on_fail = "continue"
+note = "The retained set has a 20-epoch hole at 17-36 (retain = 64 + pin_first = 16); the subset samples both blocks."
+
+# ── 2. pass@64 on the pilot's 200 file-split targets, two resumable slices + catch-up ─────────
 [[job]]
 id = "p64-a"
 title = "pass@256 campaign, slice 1: baseline + C1 to 32 draws"
@@ -121,20 +138,6 @@ argv = ["python", "tools/measure/score_passk.py",
 after = ["verify-64"]
 timeout_s = 900
 on_fail = "continue"
-
-# ── 2. held-out loss on a 20-checkpoint subset, so a curve exists tonight ────────────────────
-[[job]]
-id = "heldout-subset"
-title = "held-out loss, 20 checkpoints (epochs 1,2,4,8,12,16,37,40,45,...,100), draws 2, micro 16"
-argv = ["python", "tools/measure/heldout_loss.py",
-        "--run", "s18-main150m", "--config", "configs/main150m.toml",
-        "--draws", "2", "--micro-batch", "16",
-        "--steps", "2638,5276,10552,21104,31656,42208,97606,105520,118710,131900,145090,158280,171470,184660,197850,211040,224230,237420,250610,263800",
-        "--out", "/data/scmd/data/s18_v1/heldout/s18-main150m-subset.json"]
-needs_gpu = true
-timeout_s = 21600
-on_fail = "continue"
-note = "The retained set has a 20-epoch hole at 17-36 (retain = 64 + pin_first = 16); the subset samples both blocks."
 
 # ── 3. novel_premises and temporal at 8 draws, both models, paired ────────────────────────────
 [[job]]
