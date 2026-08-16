@@ -13,12 +13,18 @@
   },
   "protocol": {
     "targets": "the 200 pinned file-split held-out targets at $data_root/data/s17_v1/stageA-names.jsonl — the set EVERY pass@k figure in this project has used (S16 probe, S17 pilot pass@1, p64, p256, sampler campaign, ambient floor). Same set, same order.",
-    "variants": ["baseline", "C1_quota_over_eligible"],
+    "variants": [
+      "baseline",
+      "C1_quota_over_eligible"
+    ],
     "why_these_two": "the two arms the pilot's p256 saturation run drew, so every prefix of the curve is paired with a committed pilot number (tests/fixtures/scmd_passk256.json). No new sampler variant is introduced by this campaign.",
     "temperature": 0.7,
     "steps": 32,
     "seed": "the run config's own seed (0), --per-draw-seed: draw d is a function of (seed, d), so slices resume exactly and draw indices are comparable across models",
-    "draws": {"phase_1": 64, "phase_2": 256},
+    "draws": {
+      "phase_1": 64,
+      "phase_2": 256
+    },
     "chunk": 4,
     "why_chunk_4": "chunk 16 (the pilot's default) OOMs the 24 GB card at 22.9 GB allocated for this tier; chunk 8 peaks at 20.0 GB (0.30 s/draw), chunk 4 at 12.4 GB (0.34 s/draw). The safe one is taken; it changes nothing but batching.",
     "verification": "tools/measure/verify_pool.py, 8 workers (the S15 figure), fresh directory $data_root/data/s18_v1/p256/ because verify_pool._key is (variant, decl, draw) with no run in it",
@@ -30,16 +36,41 @@
   "comparison_basis": {
     "source": "tests/fixtures/scmd_passk256.json — s17-pilot40m-scmd, epoch 99 step 263,800, T 0.7, 32 steps, seed 0, 256 draws, measured 2026-08-09 on node1",
     "pilot": {
-      "C1_quota_over_eligible": {"pass_at_1": 0.140254, "pass_at_8": 0.202363, "pass_at_32": 0.245224, "pass_at_64": 0.267231, "pass_at_128": 0.291383, "ever_solved_at_256": 64},
-      "baseline": {"pass_at_1": 0.101387, "pass_at_8": 0.147988, "pass_at_32": 0.181932, "pass_at_64": 0.198327, "pass_at_128": 0.215044, "ever_solved_at_256": 45}
+      "C1_quota_over_eligible": {
+        "pass_at_1": 0.140254,
+        "pass_at_8": 0.202363,
+        "pass_at_32": 0.245224,
+        "pass_at_64": 0.267231,
+        "pass_at_128": 0.291383,
+        "ever_solved_at_256": 64
+      },
+      "baseline": {
+        "pass_at_1": 0.101387,
+        "pass_at_8": 0.147988,
+        "pass_at_32": 0.181932,
+        "pass_at_64": 0.198327,
+        "pass_at_128": 0.215044,
+        "ever_solved_at_256": 45
+      }
     },
-    "ambient_floor_same_targets": {"battery_best_of": 53, "by_aesop": 45, "fixture": "tests/fixtures/ambient_baseline.json (reachable_decls)", "note": "GAP-M7-007. Every row is read against this floor, not against zero."},
+    "ambient_floor_same_targets": {
+      "battery_best_of": 53,
+      "by_aesop": 45,
+      "fixture": "tests/fixtures/ambient_baseline.json (reachable_decls)",
+      "note": "GAP-M7-007. Every row is read against this floor, not against zero."
+    },
     "ar_pilot_pass1_200x4": 0.18125,
     "caveat": "the pilot's draw stream and this one are different streams from different models; the pairing is by TARGET (per-target success counts), never by draw index"
   },
   "ranking_key": {
     "primary": "C1_quota_over_eligible verified pass@32 on the AMBIENT-COMPLEMENT stratum (the 147 targets no constant tactic reaches), per plan/laptop-architecture-track.md §3 and the 2026-08-09 executive decision (verified pass@32+)",
-    "reported_beside": ["aggregate pass@{1,8,32,64,128} both variants", "ever-solved count both variants", "reachable-53 stratum pass@32", "held-out loss at the terminal checkpoint and its curve", "eval.pass1_file / eval.pass1_novel_premises at the [S18] key names, from the pooled verdicts (pass@1 estimator over all draws), for the S18 report to consume"],
+    "reported_beside": [
+      "aggregate pass@{1,8,32,64,128} both variants",
+      "ever-solved count both variants",
+      "reachable-53 stratum pass@32",
+      "held-out loss at the terminal checkpoint and its curve",
+      "eval.pass1_file / eval.pass1_novel_premises at the [S18] key names, from the pooled verdicts (pass@1 estimator over all draws), for the S18 report to consume"
+    ],
     "not_ranked_on": "training loss (0.04-0.13 at the end — 168,807 rows seen 100 times) and anything the AR pilot arm did: no AR-150M exists, so the only paired comparison is pilot-40M SCMD vs main-150M SCMD on the same corpus and targets"
   },
   "predictions": {
@@ -70,6 +101,24 @@
     "held_out": "heldout/s18-main150m-subset.json, heldout/s18-main150m.json",
     "other_splits": "np-main/, np-pilot/, tp-main/, tp-pilot/",
     "control": "gold-control/pass1-gold-control.json",
-    "analysis": "doc/main150m-eval.md — analysis, not evidence"
+    "analysis": "doc/main150m-eval.md — analysis, not evidence",
+    "campaign_b": "p64-shardvocab/screen-scmd-{baseline,C1_quota_over_eligible}.jsonl, verdicts-node1.jsonl, passk64.json, strata64.json; gold-control-shardvocab/pass1-gold-control.json"
+  },
+  "amendment_2026_08_16T14_35Z": {
+    "trigger": "queue A's first job, the gold-control under configs/main150m.toml, read pass@1 = 0.30 (120/400 verified; status ok 120 / inadmissible 76 / incorrect 202 / error 2; s18_v1/gold-control/pass1-gold-control.json, 14:00:50Z) — the first falsification clause. Queue A was stopped at 14:02Z after that job; no campaign candidate had been drawn from the model.",
+    "explanation": "GAP-RUNS-016 (reports/gaps/S18.json). configs/main150m.toml sets tokenizer = ms32k; corpus_v2 is ms16k-encoded (manifest.tokenizer_id 20a1bae6…, geometry.vocab_size 16384) and nothing compared the two. Every pointer label in the shard is 16384 + slot; the MAIN tier's model (ScmdConfig.vocab_size = 32768) read those ids as ordinary vocabulary tokens for all 263,800 steps (store: ptr_frac_gold mean 0.0, ptr_frac_pred 2e-5; the pilot 0.0059 / 0.0047), and the eval path under main150m.toml decodes them the same way. Under the shard's convention (configs/main150m-eval-shardvocab.toml — tokenizer the ONLY changed field; ms32k ⊃ ms16k, all 16,384 ids decode identically under both) the gold proof verified at 0.909–0.919 through 176/200 targets before the probe's timeout, i.e. the harness's known ceiling (S16: 0.915, GAP-RUNS-005). The harness is sound; the RUN trained pointer-blind.",
+    "what_changes": {
+      "config_for_sampling": "configs/main150m-eval-shardvocab.toml (queue B); the run's checkpoint is untouched",
+      "scope": "REDUCED to pass@64 on the 200 pinned file targets (both variants), the held-out subset (no decoding involved; kept under main150m.toml), and the gold-control at full 200 under the corrected decode. The 256-draw extension and the novel_premises/temporal splits are NOT drawn — spending ~20 h of GPU on a run known to be pointer-blind is the maintainer's decision.",
+      "unchanged": "targets, variants, T 0.7, 32 steps, per-draw seeding, chunk 4, verify_pool 8 workers, score_passk, the strata, the comparison basis, the ranking key definition"
+    },
+    "revised_readings": {
+      "P1_scale_helps": "EXPECTED FALSE FOR A REASON THAT IS NOT SCALE: a slot index reshuffled every epoch is not learnable through a vocabulary row, so main-150M's verified pass@k on premise-citing targets should sit near chance, and its aggregate near the ambient floor (the reachable-53 stratum, GAP-M7-007). A P1 miss here says nothing about C2 or about 145M parameters; it says the run's labels never reached the pointer head. The held-out curve is read the same way — its NELBO at citation positions is ~log(#slots) by construction.",
+      "P2_complement": "the primary key (C1 pass@32 on the 147-target complement) is expected at or below the pilot's 0.102709; if it is materially ABOVE it, the mechanism above is wrong and must be re-examined before anything is claimed",
+      "P3_pass1_floor": "unchanged in statement; trivially expected true",
+      "the_reading_that_matters": "the number to carry into the S18 report is the fraction of ever-solved targets that lie inside the reachable-53 versus the complement, and the store's ptr_frac_gold = 0.0 — the evidence that the 3.96-day spend trained a model that never saw a pointer label"
+    },
+    "what_the_prereg_got_wrong": "its instrument clause said the gold-control must read 1.000000 'as at S15/S16'. S15's oracle (a different path) reads 1.000000; S16's gold-control through THIS path read 0.915 (GAP-RUNS-005's harness ceiling). The clause should have said ~0.915. Recorded rather than edited: the miss is what made the 0.30 unmistakable.",
+    "declared_before": "any candidate is drawn by queue B (created_at 2026-08-16T14:35:00Z)"
   }
 }

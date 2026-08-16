@@ -24,13 +24,18 @@ FIX = json.loads(
     (REPO / "tests" / "fixtures" / "main150m_eval_prereg.json").read_text(encoding="utf-8"))
 QUEUE = tomllib.loads(
     (REPO / "plan" / "queue" / "2026-08-16-node1-main150m-eval.toml").read_text(encoding="utf-8"))
+#: Queue B — the reduced, corrected campaign after queue A's gold-control fired (the fixture's
+#: `amendment_2026_08_16T14_35Z`). Same protocol, the decode config swapped, the scope cut.
+QUEUE_B = tomllib.loads(
+    (REPO / "plan" / "queue" / "2026-08-16-node1-main150m-eval-b.toml").read_text(encoding="utf-8"))
+EVAL_CONFIG = "configs/main150m-eval-shardvocab.toml"
 PILOT = json.loads(
     (REPO / "tests" / "fixtures" / "scmd_passk256.json").read_text(encoding="utf-8"))
 GATES = (REPO / "config" / "gates.toml").read_text(encoding="utf-8")
 
 
-def _jobs(prefix: str) -> list[dict]:
-    return [j for j in QUEUE["job"] if j["id"].startswith(prefix)]
+def _jobs(prefix: str, queue: dict = QUEUE) -> list[dict]:
+    return [j for j in queue["job"] if j["id"].startswith(prefix)]
 
 
 def _flag(argv: list[str], name: str) -> str:
@@ -98,3 +103,55 @@ def test_the_campaign_adds_no_gate_key():
     for key in ("passk64", "passk256", "main150m_eval", "eval.pass32_complement", "s18_v1/p256"):
         assert key not in GATES, key
     assert "not_a_gate" in FIX
+
+
+# ── the amendment: queue B draws the SAME protocol under the shard's decode convention ──────────
+def test_the_amendment_precedes_queue_b_and_names_what_fired():
+    am = FIX["amendment_2026_08_16T14_35Z"]
+    created = datetime.fromisoformat(QUEUE_B["created_at"].replace("Z", "+00:00"))
+    assert created == datetime(2026, 8, 16, 14, 35, tzinfo=UTC)
+    assert "0.30" in am["trigger"] and "GAP-RUNS-016" in am["explanation"]
+    assert am["what_changes"]["config_for_sampling"].startswith(EVAL_CONFIG)
+
+
+def test_queue_b_keeps_every_protocol_field_but_the_decode_config():
+    slices = _jobs("p64-", QUEUE_B)
+    assert len(slices) == 3, [j["id"] for j in slices]
+    for j in slices:
+        argv = j["argv"]
+        assert _flag(argv, "--run") == FIX["run"]["run_id"]
+        assert _flag(argv, "--config") == EVAL_CONFIG
+        assert _flag(argv, "--names-from").endswith("s17_v1/stageA-names.jsonl")
+        assert _flag(argv, "--variants").split(",") == FIX["protocol"]["variants"]
+        assert int(_flag(argv, "--chunk")) == FIX["protocol"]["chunk"]
+        assert "--per-draw-seed" in argv and "--resume" in argv and "--at-step" not in argv
+        assert "--temperature" not in argv and "--steps" not in argv
+    assert sorted({int(_flag(j["argv"], "--draws")) for j in slices}) == [32, 64]
+    gold = QUEUE_B["job"][0]
+    assert gold["id"].startswith("gold-control") and _flag(gold["argv"], "--config") == EVAL_CONFIG
+    held = _jobs("heldout", QUEUE_B)[0]["argv"]
+    assert _flag(held, "--config") == FIX["run"]["config"], \
+        "held-out loss decodes nothing and is read under the run's OWN config"
+
+
+def test_the_eval_config_differs_from_the_run_config_in_the_tokenizer_only():
+    """The amendment's whole claim: one field, and the model untouched."""
+    from scmd.train.run import RunSpec
+    import dataclasses
+    a = dataclasses.asdict(RunSpec.load(REPO / FIX["run"]["config"]))
+    b = dataclasses.asdict(RunSpec.load(REPO / EVAL_CONFIG))
+    diff = {k for k in a if a[k] != b[k] and k != "resolved"}
+    assert diff == {"tokenizer"}, diff
+    assert (a["tokenizer"], b["tokenizer"]) == ("ms32k", "ms16k")
+
+
+def test_ms32k_is_a_strict_superset_of_ms16k_id_for_id():
+    """What makes decoding an ms32k-labelled model's ids with ms16k READ the tokens as the training
+    data meant them: every one of the 16,384 shared ids decodes to the same string under both."""
+    from scmd.tok.hf import LeanTokenizer
+    a, b = LeanTokenizer.from_artifact("ms16k"), LeanTokenizer.from_artifact("ms32k")
+    assert (a.vocab_size, b.vocab_size) == (16384, 32768)
+    for i in range(0, a.vocab_size, 97):          # every 97th id, ~169 probes; the full sweep is 16,384
+        assert a.decode([i]) == b.decode([i]), i
+    for i in (0, 1, 2, 3, 100, 16383):
+        assert a.decode([i]) == b.decode([i]), i
