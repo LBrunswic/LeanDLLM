@@ -404,6 +404,25 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     | uncommit-| a target: n_examples stays|
 # |   |       |                        |                     | ted      | unpinned and the RESPONSE |
 # |   |       |                        |                     | (S21c)   | is what is bound          |
+# | 23| S27   | [S27] +                | (absent) -> full    | not yet  | GAP-RUNS-016's correction |
+# |   |       | [S27.thresholds]       | stanza — eight      | (stanza  | ladder, rung 1: a real-   |
+# |   |       | ADDED (the correction  | gated rows,         | predates | shard smoke PAIR whose    |
+# |   |       | ladder's smoke pair)   | pass@k report-only  | its own  | rows are the instruments  |
+# |   |       |                        |                     | runs)    | whose absence let s18     |
+# |   |       |                        |                     |          | train pointer-blind       |
+# |   |       |                        |                     |          | (maintainer, 2026-08-16)  |
+#
+# ROW 23 FOLLOWS ROW 15's SHAPE — a stanza written before its stage ran anything, so its bands are
+# pre-registration in the full sense. The two gold-pointer bands cite SHARD measurements, not run
+# measurements: pointer ids over `n_examples x Ly` from the arrays (corpus_v2 0.00623 predicted vs
+# the pilot pair's realised 0.005900/0.005897; corpus_v2_ms32k 0.005769 predicted, no run yet), so
+# the only figures a run will be judged by existed before the run. `corpus_v2_ms32k` itself
+# (corpus_id 37a4dffa1fb8eb4e, 193,249 examples, built 2026-08-16 with `--which ms32k --out`,
+# S6-suite green: sufficiency 1.0, leakage 0, near-dup 0.002643) is the maintainer's per-tier
+# re-encode decision executed — §8.1's pairing made buildable instead of asserted. The +413 rows
+# against the same-code ms16k rebuild (192,846, corpus_v2ref) are the over-length drops shrinking
+# under ms32k's compression — a property of the tokenizer change, disclosed here rather than
+# discovered later.
 #
 # ROW 22 WAS WRITTEN AS "ROW 17" ON 2026-08-11 13:09 UTC IN THE LAPTOP'S WORKING TREE AND COMMITTED ON
 # 2026-08-16 AT THE RECONCILIATION — node1's unfetched lineage had meanwhile taken 17-19 and p13/masking's
@@ -3528,3 +3547,62 @@ bare_form_tactic_frac_report_only = true    # tactics in non-leading position ("
 ms32kt_rows_report_only = true         # ms32kt is built for symmetry and measured the same way;
                                        # its rows gate nothing until a consumer stage names it
                                        # (main-150M's corpus/tokenizer pairing is a P9-era decision)
+
+[S27]
+module = "runs"
+title = "GAP-RUNS-016 correction ladder, rung 1 — the real-shard smoke pair (200k examples/tier)"
+required_tiers = ["all"]
+required_measurements = ["run.smoke_steps_pilot", "run.smoke_steps_main",
+                         "run.corpus_is_pinned_pilot", "run.corpus_is_pinned_main",
+                         "run.ptr_frac_gold_pilot", "run.ptr_frac_gold_main",
+                         "run.ptr_frac_pred_pilot", "run.ptr_frac_pred_main",
+                         "run.smoke_loss_ratio_pilot", "run.smoke_loss_ratio_main",
+                         "eval.gold_control_pilot", "eval.gold_control_main",
+                         "eval.pass32_file_pilot", "eval.pass32_file_main"]
+do_not_proceed_if = """
+Any gated row above is red — this rung exists to be failable cheaply, and a red row here is the
+defect the ladder was built to catch, caught at ~1 GPU-hour instead of 3.96 days. Specifically:
+`ptr_gold_lo_main`/`ptr_gold_hi_main` violated means the main tier is STILL not reading pointer
+labels after the re-encode; `gold_control_min` violated means the eval's decode does not read the
+checkpoint's ids as the training data meant them; `loss_end_over_start_max` violated means the
+smoke never trained. Or the protocol is not the pre-registered one — `smoke_steps` = 3,125 (the
+maintainer's 200k-examples rung size) and a run capped elsewhere, or a main smoke whose
+`run.corpus_is_pinned_main` row shows corpus_v2's id (9831f3a0...), is the defect re-run, not the
+rung. The rungs above this one (pilot-40M and main-150M at 100 epochs, then the corpus_v3 pair)
+DO NOT START until this stage is green — the maintainer's 2026-08-16 go/no-go ladder decision —
+and each gets its own pre-registered block before its spend, this stage's shape again.
+`test_every_required_s27_measurement_has_the_emitter` is the producer guard (WR-91's lesson:
+declare a producer or do not declare the row — `scmd.report.cli s27-gate` is the producer).
+"""
+[S27.thresholds]
+# ── protocol, pinned before any run (the [S24] precedent: resizing after a result voids it) ──────
+smoke_steps = 3125                # 3,125 x 64 = 200,000 examples seen, ~1.2 epochs of the
+                                  # three-way train intersection; ~24 min pilot / ~68 min main
+smoke_targets = 200               # the pinned stageA set (stageA-names.jsonl), file-split held out
+draws = 256                       # unbiased pass@k needs n > k (Codex/S14): 256 carries pass@128
+                                  # and pairs with the pilot's committed p256 curve
+verify_workers = 8                # the S15 figure — 16 OOMs node1, 8 is 2x faster
+loss_window_steps = 200           # the first/last windows the loss ratio is read over
+# ── the pointer bands: x[0.2, 5] of each SHARD's own predicted gold rate ─────────────────────────
+# Predicted from the arrays before any run: pointer ids / (n_examples x Ly). corpus_v2: 461,222 /
+# (192,836 x 384) = 0.00623 (the pilot pair then logged 0.005900/0.005897 over their full runs —
+# the prediction is 5.6% high, well inside a x[0.2, 5] band). corpus_v2_ms32k: 428,119 /
+# (193,249 x 384) = 0.005769. s18-main150m read 0.0 — outside any positive band at step 1.
+ptr_gold_lo_pilot = 0.001246
+ptr_gold_hi_pilot = 0.031151
+ptr_gold_lo_main = 0.001154
+ptr_gold_hi_main = 0.028845
+# R9's fallback when a run has no gold rate at all (which is itself the defect):
+r9_init_ptr_argmax_lo = 2e-4      # [S9]'s init band, [S16]'s fallback semantics
+r9_init_ptr_argmax_hi = 0.30
+# ── the two remaining gates ──────────────────────────────────────────────────────────────────────
+gold_control_min = 0.90           # harness ceiling 0.915 (S16); s18's mis-paired decode read 0.30
+loss_end_over_start_max = 0.90    # [S16]'s loss-decreasing clause at smoke scale
+# ── the shards, pinned by id so the pair cannot drift ────────────────────────────────────────────
+pilot_shard_corpus_id = "9831f3a0501bc66a"   # corpus_v2 — the healthy control pairing (ms16k)
+main_shard_corpus_id = "37a4dffa1fb8eb4e"    # corpus_v2_ms32k — the per-tier re-encode, built
+                                             # 2026-08-16, S6-suite green, 193,249 examples
+# pass@{1,32,128} on both sides are REQUIRED (the rung's baseline record) and REPORT-ONLY in
+# verdict: no honest prior exists for a 1.2-epoch checkpoint's pass@k, and [S24]'s no-success-bar
+# design is the precedent — the deliverable is the measured number, whichever value it lands.
+passk_report_only = true

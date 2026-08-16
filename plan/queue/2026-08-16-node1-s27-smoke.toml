@@ -1,0 +1,133 @@
+# [S27] — the GAP-RUNS-016 correction ladder's first rung: the real-shard smoke pair.
+#
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-s27-smoke.toml
+# Arm:       python -m scmd.pm.supervisor check --queue plan/queue/2026-08-16-node1-s27-smoke.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-16-node1-s27-smoke.toml \
+#              --log /data/scmd/pm/queue-log-s27-smoke.jsonl
+#
+# WHAT THIS IS. Two 3,125-step training smokes (200,000 examples each — the maintainer's rung
+# size), then the full [S27] evaluation protocol per side: gold-control first (the instrument that
+# caught GAP-RUNS-016, ~15 min), then a 256-draw screen on the 200 pinned stage-A targets, pooled
+# 8-worker verification, and the `s27-gate` emit. Every threshold this queue is judged by is in
+# `[S27.thresholds]`, committed BEFORE this queue first ran — pre-registration row 23.
+#
+# THE PAIR: `pilot40m.toml` on corpus_v2 (ms16k — the pairing that was always healthy, run as the
+# CONTROL) and `main150m.toml` on corpus_v2_ms32k (the per-tier re-encode — the first time the
+# MAIN tier trains reading its pointer labels). Both start from scratch at fresh run ids; both
+# pass `check_shard_vocab_contract` by construction, which is itself part of what the rung proves.
+#
+# SEQUENCING: everything GPU is serial (one card); verification is CPU/REPL and could overlap the
+# next GPU job but is chained simply — the whole queue is ~16 h and clarity beats an hour.
+# GO/NO-GO: rungs C3/C4 (the 100-epoch spends) DO NOT START unless `s27-gate` exits green —
+# `[S27].do_not_proceed_if` is the authority, and each next rung gets its own pre-registered
+# block before its spend.
+
+schema = 1
+name = "2026-08-16-node1-s27-smoke"
+created_at = "2026-08-16T19:10:00.000Z"
+until = "2026-08-17T18:00:00.000Z"
+note = "S27 smoke pair: 2 x 3,125 steps + gold-controls + 256-draw screens + verify + emit. ~16 h."
+
+[[job]]
+id = "pilot-smoke"
+title = "C1: pilot-40M control smoke — 3,125 steps on corpus_v2 (ms16k), ~24 min"
+needs_gpu = true
+timeout_s = 7200
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m.toml",
+        "--steps", "3125", "--run-id", "s27-pilot40m-smoke", "--resume"]
+
+[[job]]
+id = "main-smoke"
+title = "C2: main-150M fix smoke — 3,125 steps on corpus_v2_ms32k (ms32k), ~68 min. THE RUNG THAT PROVES THE FIX"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/main150m.toml",
+        "--steps", "3125", "--run-id", "s27-main150m-smoke", "--resume"]
+after = ["pilot-smoke"]
+
+[[job]]
+id = "gold-control-pilot"
+title = "gold-control under the pilot smoke's own config — expected ~0.915, the harness ceiling"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s27-pilot40m-smoke",
+        "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s27_v1/gold-control-pilot.json"]
+after = ["main-smoke"]
+
+[[job]]
+id = "gold-control-main"
+title = "gold-control under the main smoke's config — the row that read 0.30 when the pairing was wrong"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s27-main150m-smoke",
+        "--config", "configs/main150m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s27_v1/gold-control-main.json"]
+after = ["gold-control-pilot"]
+
+[[job]]
+id = "screen-pilot"
+title = "pilot smoke: 256 draws x 200 targets x {baseline, C1}, per-draw-seeded (~3.5 h)"
+needs_gpu = true
+timeout_s = 28800
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s27-pilot40m-smoke",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "16", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-16T19:00:00Z",
+        "--out-dir", "/data/scmd/data/s27_v1/screen-pilot"]
+after = ["gold-control-main"]
+
+[[job]]
+id = "screen-main"
+title = "main smoke: 256 draws x 200 targets x {baseline, C1} (~10 h — the queue's long pole)"
+needs_gpu = true
+timeout_s = 57600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s27-main150m-smoke",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-16T19:00:00Z",
+        "--out-dir", "/data/scmd/data/s27_v1/screen-main"]
+after = ["screen-pilot"]
+
+[[job]]
+id = "verify-pilot"
+title = "verify the pilot screen's 102,400 candidates — pooled, 8 workers, NEVER 16 (S15)"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s27_v1/screen-pilot/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s27_v1/screen-pilot/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s27_v1/verdicts-pilot.jsonl"]
+after = ["screen-pilot"]
+
+[[job]]
+id = "verify-main"
+title = "verify the main screen's 102,400 candidates — 8 workers"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s27_v1/screen-main/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s27_v1/screen-main/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s27_v1/verdicts-main.jsonl"]
+after = ["screen-main"]
+
+[[job]]
+id = "s27-emit"
+title = "[S27] rows from the store + the campaign files — the rung's go/no-go record"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "-m", "scmd.report.cli", "s27-gate",
+        "--pilot-run", "s27-pilot40m-smoke", "--main-run", "s27-main150m-smoke",
+        "--gold-control-pilot", "/data/scmd/data/s27_v1/gold-control-pilot.json",
+        "--gold-control-main", "/data/scmd/data/s27_v1/gold-control-main.json",
+        "--verdicts-pilot", "/data/scmd/data/s27_v1/verdicts-pilot.jsonl",
+        "--verdicts-main", "/data/scmd/data/s27_v1/verdicts-main.jsonl"]
+after = ["verify-pilot", "verify-main"]
