@@ -153,11 +153,28 @@ def arm_variants(arm: str) -> tuple[str, ...]:
 
 
 def sampler_for(name: str, arm: str, *, steps: int, temperature: float,
-                ly: int | None = None) -> ConfidenceSampler | ArSampler:
-    """The built sampler, so a driver never assembles one from a config it half-understands."""
+                ly: int | None = None, policy: Any = None) -> ConfidenceSampler | ArSampler:
+    """The built sampler, so a driver never assembles one from a config it half-understands.
+
+    `policy` is P12's seam, passed THROUGH rather than resolved: a denoising policy is not a
+    variant knob — it changes no `SamplerConfig` field and nothing in `VARIANTS` describes it — so
+    it stays the caller's object and this function only wires it. That keeps the table's meaning
+    intact: a row here is a sampler configuration, and `(variant, policy)` is a pair a figure names
+    (`plan/P12-rl/caveats.md` §6).
+
+    An AR arm with a policy is REFUSED. `ArSampler` has no demasking order to re-rank — a
+    left-to-right pass resolves positions in one fixed sequence — so accepting the argument and
+    ignoring it would report a policy-conditioned AR number that no policy touched.
+    """
     if arm == "ar":
+        if policy is not None:
+            raise VariantError(
+                "the AR arm takes no denoising policy: `ArSampler` resolves positions "
+                "left-to-right, so there is no order for a policy to re-rank. Accepting this "
+                "silently would label an untouched arm as policy-conditioned.")
         return ArSampler(**resolve_ar(name, temperature=temperature))
-    return ConfidenceSampler(resolve(name, steps=steps, temperature=temperature, ly=ly))
+    cfg = resolve(name, steps=steps, temperature=temperature, ly=ly)
+    return ConfidenceSampler(cfg, policy=policy)
 
 
 def needs_batch_uncond(name: str) -> bool:

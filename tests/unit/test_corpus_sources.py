@@ -692,16 +692,127 @@ def test_a_lone_guillemet_cannot_hang_the_lexer():
         signal.signal(signal.SIGALRM, old)
 
 
-@pytest.mark.xfail(strict=True, reason="GAP-M1-007: no char-literal handling, so a quote inside "
-                   "one desyncs the string skipper and atoms silently vanish until re-sync; not "
-                   "fixed at S21c because deps_v3b's 8,344 files share the current lexer and a "
-                   "mid-artifact semantics change would make it internally inconsistent")
 def test_a_quote_char_literal_desyncs_the_lexer():
-    """After `'\"'` the skipper treats real code as string: `foo` and `bar` both vanish."""
+    """INVERTED at the fix — GAP-M1-007 is closed and this is now its regression pin.
+
+    The name is the DEFECT's name and is kept on purpose: `reports/gaps/S21.json` and the S23
+    report's xfail row both point at this nodeid, and renaming it would break the only trail from
+    the ledger to the property. It used to be `xfail(strict=True)`, asserting the desync.
+
+    The mechanism: `'\"'` was three ordinary characters to the old lexer, so its `\"` OPENED the
+    string branch and everything to the next real `\"` — here, the end of input — was eaten. Both
+    `foo` and `bar` vanished, and in a real file the desync persisted until the quote count
+    re-synced, so the atoms it lost were nowhere near the literal.
+    """
     from scmd.lean.deps import lean_atoms
 
     got = [a.text for a in lean_atoms("""'"' foo « bar""")]
     assert "foo" in got and "bar" in got
+
+    # The consequence that made this a correctness question rather than a tidiness one: a `sorry`
+    # after a char literal was INVISIBLE to every consumer of this lexer, and `[S21]`'s
+    # `emitted_sorry_count_max = 0` is a correctness gate. corpus_v3's new sources are the
+    # parser/tactic-heavy libraries where char literals live.
+    proof = """by\n  have h : c = '"' := rfl\n  sorry"""
+    assert "sorry" in [a.text for a in lean_atoms(proof)]
+
+
+def test_the_char_literal_scanner_takes_every_escape_form_and_leaks_no_phantom_atom():
+    """`charLitFnAux` + `quotedCharCoreFn` (`Lean/Parser/Basic.lean:657-716`), transcribed.
+
+    The old lexer stepped over the opening `'` and then read the literal's CONTENT as the start of
+    an identifier, which the closing `'` extended: `'a'` emitted the atom `a'` and `'\\n'` emitted
+    `n'`. That is the second half of GAP-M1-007 and the one that reaches mathlib — 15 of the 16
+    affected mathlib files are phantom atoms of exactly this shape (`n'`, `_'`, `u0009'`), with no
+    quote in sight.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    for lit in ("'a'", "' '", "'-'", r"'\n'", r"'\t'", r"'\\'", r"'\''", r"'\"'",
+                r"'\x41'", r"'A'"):
+        assert [a.text for a in lean_atoms(f"foo {lit} bar")] == ["foo", "bar"], lit
+
+    # NOT a literal, so the scanner must fall through rather than swallow: two content characters,
+    # and an escape `isQuotableCharDefault` rejects. Falling through is what the lexer did before
+    # the fix, which is why these keep their (wrong, pre-existing) phantom atoms rather than
+    # gaining new behaviour — the fix is scoped to literals Lean would actually accept. Asserted
+    # as EXACT lists: `"bar" in got` passes even when the scanner eats `'ab` and calls it a
+    # literal, which is the mutation that closing-quote requirement exists to stop.
+    assert [a.text for a in lean_atoms("foo 'ab' bar")] == ["foo", "ab'", "bar"]
+    assert [a.text for a in lean_atoms(r"foo '\q' bar")] == ["foo", "q'", "bar"]
+
+
+def test_a_prime_belongs_to_the_name_and_the_image_notation_survives():
+    """The ambiguity the fix had to get right, and the one that would have been worse than the bug.
+
+    An apostrophe in Lean is far more often a name's tail (`foo'`, `Set.union_subset''`) than a
+    literal's head, and Lean settles it by POSITION: `tokenFnAux` only reaches its char-literal
+    branch at a token start, and inside an identifier `takeWhileFn isIdRest` has already eaten the
+    prime. Two notations ride on the same character and are pinned beside the names: `f '' s` is
+    `Set.image` and `f ⁻¹' s` is `Set.preimage`, both written constantly in mathlib.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    assert [a.text for a in lean_atoms("foo' bar'' baz'.mp")] == ["foo'", "bar''", "baz'.mp"]
+    assert [a.text for a in lean_atoms("Set.union_subset'' h")] == ["Set.union_subset''", "h"]
+    assert [a.text for a in lean_atoms("f '' s")] == ["f", "s"]          # Set.image
+    assert [a.text for a in lean_atoms("f ⁻¹' s")] == ["f", "s"]         # Set.preimage
+    assert [a.text for a in lean_atoms("Quotient.mk' '' L")] == ["Quotient.mk'", "L"]
+
+    # The `is_id_rest` guard is asserted on the scanner directly, because the only input that
+    # distinguishes it is one the outer loop reaches by stepping over a digit — a prime after a
+    # digit run, the one place this lexer knowingly diverges from `tokenFnAux` (which WOULD open a
+    # literal at `2'a'`). Measured 2026-08-12 by deleting the guard and diffing both lexers over
+    # all 19,787 mathlib + batteries + acquired-source files: 0 files change either way, so the
+    # guard is defence for the property, not a behaviour anything depends on.
+    from scmd.lean.deps import _char_literal_end
+
+    assert _char_literal_end("h.2'a'", 3) == -1
+    assert _char_literal_end("c = 'a'", 4) == 7
+
+    # `''` is pinned on `'''`, the one input where it CHANGES the answer: requiring a closing quote
+    # already rejects `f '' s` on its own (the character after the pair is a space, not a quote),
+    # so the exception is carried for fidelity to `tokenFnAux`'s written condition rather than
+    # because the common shape needs it. Lean reads `'''` as the `''` token followed by a prime.
+    assert _char_literal_end("'''", 0) == -1
+
+
+def test_field_notation_on_a_char_literal_is_dot_on_term_like_on_a_string():
+    """The dot rule's char-literal half — the false-premise class the literal skip alone opened.
+
+    `dot_on_term` is positional: `prev = src[start-1]`, `before = src[start-2]`. After a STRING
+    literal `before` is `\"`, which is not `is_id_rest`, so `\"abc\".length` reads as field notation
+    for free. After a CHAR literal `before` is its closing `'`, which IS `is_id_rest` — so once the
+    skip landed, `'a'.toNat` read as name-joining and emitted `toNat` as a WRITTEN premise
+    reference, which resolves to the real root name `Char.toNat`'s bare form and lands in the
+    citation set. Measured before this half landed: 18 regressed sites in 3 acquired sources
+    (VCVio 8, Regex 7, verso-manual 3), 8 of them `toNat`. The repair: the literal skip records
+    its end, and a dot sitting exactly there is field notation on the literal — routed to
+    `dot_on_local`, never resolved, identical to the string case.
+    """
+    from scmd.lean.deps import lean_atoms
+
+    # The named repro: the field atom must carry dot_on_term=True, never a citation.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("'a'.toNat")] == [("toNat", True)]
+
+    # A dot-CHAIN rides the same flag: the name-joining loop consumes `toNat.succ` as one atom
+    # whose dot_on_term is decided once, at the literal boundary.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("'a'.toNat.succ")] == [
+        ("toNat.succ", True)]
+
+    # An ESCAPED literal ends on the same closing quote — same routing.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms(r"'\n'.toNat")] == [("toNat", True)]
+
+    # The asymmetry is gone: string and char literals now route their field atoms identically.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms('"abc".length')] == [("length", True)]
+
+    # And the guard is POSITIONAL, not "any dot after any quote": a primed NAME's field access
+    # keeps its established reading (the name-joining loop consumes it whole, no dot_on_term),
+    # and the numeric-projection rule underneath is untouched.
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("foo'.mp x")] == [
+        ("foo'.mp", False), ("x", False)]
+    assert [(a.text, a.dot_on_term) for a in lean_atoms("hx.2.trans")] == [
+        ("hx", False), ("trans", True)]
 
 
 # ══ the temporal parser: one repo is one timezone policy, and the parser knew only one ═══════════
@@ -878,3 +989,67 @@ def test_a_mismatched_candidates_audit_pair_is_refused(tmp_path: Path):
         web_candidates=c, audit=a, out=tmp_path / "o.json")
     assert sad.web_main(args) == 2
     assert not (tmp_path / "o.json").exists()
+
+
+# ══ S21d: acquisition, and per-source extraction ═════════════════════════════════════════════════
+def _source_at(tmp: Path, name: str, subdir: str) -> CorpusSource:
+    return CorpusSource(name=name, library_root=tmp, package_root=tmp, subdir=subdir,
+                        rev="0" * 40, toolchain="leanprover/lean4:v4.31.0")
+
+
+def test_the_root_module_is_added_to_the_leaves_and_never_substituted_for_them(tmp_path):
+    """`_lib_modules` decides what `env-names --source` imports, and every module must be nameable.
+
+    THIS TEST ASSERTED THE DEFECT UNTIL 2026-08-14 — `== ["Foo"]` once `Foo.lean` existed, on lake's
+    convention that the root file imports the whole library. Most root files do not, so the dumped
+    name table held one file's transitive closure: 12,985 of 55,431 declarations (23.4%) over the 46
+    tables the corpus_v3 sweep had written belonged to modules absent from their own source's table,
+    and a name absent from the table resolves to `None`, i.e. is a LOST dependency rather than an
+    ambient one. The root stays in the list — it may import packages the tree does not contain — but
+    beside the leaves, never instead of them. An intermediate DIRECTORY is still not importable
+    without its own `Foo/Bar.lean`, which is why the walk enumerates `.lean` files.
+    """
+    from scmd.lean.cli import _lib_modules
+
+    (tmp_path / "Foo").mkdir()
+    (tmp_path / "Foo" / "Bar").mkdir()
+    (tmp_path / "Foo" / "A.lean").write_text("", encoding="utf-8")
+    (tmp_path / "Foo" / "Bar" / "B.lean").write_text("", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo.A", "Foo.Bar.B"]
+
+    (tmp_path / "Foo.lean").write_text("import Foo.A\n", encoding="utf-8")
+    assert _lib_modules(_source_at(tmp_path, "foo", "Foo")) == ["Foo", "Foo.A", "Foo.Bar.B"]
+
+    assert _lib_modules(_source_at(tmp_path, "gone", "Gone")) == []
+
+
+def test_selecting_a_source_narrows_the_workspace_and_an_unknown_name_is_refused(tmp_path):
+    """`--source` is how `[S21]`'s one-workspace-at-a-time clause is obeyed: the pass gets THAT
+    source's workspace, its pin, and its files — never two olean sets in one process."""
+    import argparse
+
+    from scmd.common.paths import GpuConfig, HostConfig
+    from scmd.lean.cli import _select_source
+    from scmd.lean.repl import LeanPaths
+
+    a = _source_at(tmp_path / "a", "alpha", "Alpha")
+    b = CorpusSource(name="beta", library_root=tmp_path / "b", package_root=tmp_path / "b",
+                     subdir="Beta", rev="1" * 40, toolchain="leanprover/lean4:v4.31.0")
+    cfg = HostConfig(name="h", role="dev", source=tmp_path / "h.toml", data_root=tmp_path,
+                     lean=LeanConfig(enabled=True, toolchain_bin=None, library_root=tmp_path / "a",
+                                     mathlib_root=tmp_path / "a", mathlib_rev="0" * 40,
+                                     toolchain="leanprover/lean4:v4.31.0",
+                                     repl_dir=tmp_path / "repl", repl_commit="0cc6026",
+                                     sources=(a, b)),
+                     gpu=GpuConfig())
+    host_paths = LeanPaths.from_host(cfg)
+
+    paths, sources = _select_source(argparse.Namespace(source=""), cfg, host_paths)
+    assert paths is host_paths and [s.name for s in sources] == ["alpha", "beta"]
+
+    paths, sources = _select_source(argparse.Namespace(source="beta"), cfg, host_paths)
+    assert [s.name for s in sources] == ["beta"]
+    assert paths.library == tmp_path / "b" and paths.expect_rev == "1" * 40
+
+    with pytest.raises(SystemExit, match="not configured"):
+        _select_source(argparse.Namespace(source="gamma"), cfg, host_paths)

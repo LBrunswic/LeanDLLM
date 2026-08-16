@@ -66,4 +66,4 @@ Pointers only; each authority is named. Relative paths are from this directory.
 
 - The approved plan: `~/.claude/plans/1-the-30-pass-128-piped-steele.md` (outside the repo, the
   superseded-plan convention); its spans design appendix sits beside it.
-- Pre-registration: `../../config/gates.toml` rows 18/19 and the `[S25]`/`[S26]` stanzas.
+- Pre-registration: `../../config/gates.toml` rows 20/21 (written as 18/19; renumbered 2026-08-16) and the `[S25]`/`[S26]` stanzas.

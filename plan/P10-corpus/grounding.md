@@ -44,6 +44,16 @@ python tools/scoreboard.py verify          # [S20]'s v2_reverify_exit row
 
 ## Gap ledger
 
-No P10 gap is open yet. Two known limits of the S19 instrument are recorded in `caveats.md` §4 and
-§6 rather than as gaps, because both are properties of a deliberately lexical pre-filter and are
-resolved by S21's REPL pass, which is exact.
+`reports/gaps/S21.json` carries four entries — the authority is that file, not this sentence:
+
+| id | severity | state | what |
+|---|---|---|---|
+| GAP-M1-007 | minor | `closed-at-S21e` | `lean_atoms` had no char-literal handling, so a quote desynchronised the string skipper |
+| GAP-M2-016 | medium | `open-measured-at-S21d` | `[S19]`'s admission bar is a lexical declaration count and cannot tell thousands of proofs from a handful of templates |
+| GAP-M1-008 | major | `fix-landed-at-S21e` | a source's name table was its root file's closure, so 23.4% of declarations were absent from their own source's table |
+| GAP-M1-009 | major | `fix-landed-at-S21e` | an unresolvable import reports success, and the probe added to catch it was defeated by the next fix putting the sentinel in the harness's own import |
+
+Two known limits of the S19 instrument are recorded in `caveats.md` §4 and §6 rather than as gaps,
+because both are properties of a deliberately lexical pre-filter — but note GAP-M2-016 is the one
+place that pre-filter's blindness DID become a gap, and caveat 21 is a second face of it: admission
+is per-repo while sources are per-lib, so a lib inherits its repo's declaration count.

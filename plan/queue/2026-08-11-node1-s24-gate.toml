@@ -1,0 +1,142 @@
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-11-node1-s24-gate.toml --live
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-11-node1-s24-gate.toml
+#
+# WHAT THIS IS. S24's measurement half. `tools/measure/rl_finetune.py` already ran (24 rounds, GRPO,
+# 0.5253 h, `/data/scmd/data/s24_v1/finetune-grpo-summary.json`) and trained the 2,529-parameter
+# policy against Lean's verified verdict on 768 file-split TRAIN targets. That produced a policy and
+# no measurement. This queue produces the measurement: verified pass@32 on the 200 pinned held-out
+# targets, BEFORE (shipped sampler) and AFTER (same sampler, policy in the seam), then `s24-gate`.
+#
+# THE DELTA HAS NO SUCCESS BAR AND THAT IS PRE-REGISTERED. `[S24.thresholds]`: the deliverable is
+# `rl.policy_pass32_delta_pp` with its CI, whichever sign it lands. A negative delta on an honest
+# protocol is the result "the naive sampler is not the bottleneck". What would make the row
+# meaningless is changing the protocol after seeing it — so nothing below moves once this runs.
+#
+# WHY THE TWO ARMS DIFFER IN EXACTLY ONE OBJECT. `--policy` enters at the seam (`sample.py:582`) and
+# re-orders within the shipped ranking's own support; the sampler is the same object either way.
+# Both arms therefore share `--variants baseline`, `--steps 32`, `--temperature 0.7` — the sampler
+# campaign's anchor and the same values `rl_finetune.py` rolled out under. A before/after pair that
+# also moved the temperature would be measuring two changes.
+#
+# FRESH DIRECTORIES, AND HERE IT IS LOAD-BEARING RATHER THAN HYGIENIC. `verify_pool._key` is
+# (variant, decl, draw) with no run, no seed and NO POLICY in it. Both arms are variant `baseline`
+# over the same 200 decls at the same draw indices, so a shared verdict file would score the AFTER
+# arm's candidates as though they were the BEFORE arm's — a perfect 0.0 pp delta, produced by the
+# memo rather than by the policy, with nothing anywhere saying so. Two out-dirs, two verdict files.
+#
+# n = 64 AGAINST k = 32. The estimator refuses n <= k (Codex says n >= k and SCMD refuses equality
+# on a variance argument), so 64 is the smallest power-of-two draw count that leaves the pass@32
+# estimator any variance to work with.
+#
+# DO NOT START THIS WHILE ANOTHER needs_gpu QUEUE IS DRAINING. The flock at /data/scmd/locks/gpu0.lock
+# refuses immediately rather than waiting, and the loser FAILs. The S21d acquisition sweep is CPU/REPL
+# and does NOT take that lock — the two are designed to coexist (S12's core split).
+
+schema = 1
+name = "2026-08-11-node1-s24-gate"
+created_at = "2026-08-11T22:40:34.000Z"
+until = "2026-08-12T16:40:34.000Z"
+note = "S24 verified pass@32 before/after the GRPO denoising policy, 200 pinned targets x 64 draws. ~2 h."
+
+# ── BEFORE: the shipped sampler, no policy ─────────────────────────────────────────────────────
+[[job]]
+id = "s24-before-draw"
+title = "before arm: baseline sampler, 200 pinned targets x 64 draws"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "32", "--temperature", "0.7",
+        "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-11T22:40:34Z",
+        "--out-dir", "/data/scmd/data/s24_v1/gate/before"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "s24-before-catchup"
+title = "before arm catch-up: a no-op if the draw finished, the recovery if it was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "32", "--temperature", "0.7",
+        "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-11T22:40:34Z",
+        "--out-dir", "/data/scmd/data/s24_v1/gate/before"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+note = "Deliberately not `after`-chained: an upstream FAIL is exactly when this must still run."
+
+# ── AFTER: the same sampler with the trained policy in the seam ────────────────────────────────
+[[job]]
+id = "s24-after-draw"
+title = "after arm: baseline sampler + GRPO policy, same targets, same draw indices"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "32", "--temperature", "0.7",
+        "--per-draw-seed", "--resume",
+        "--policy", "/data/scmd/data/s24_v1/policy-grpo-last.pt",
+        "--device", "cuda", "--measured-at", "2026-08-11T22:40:34Z",
+        "--out-dir", "/data/scmd/data/s24_v1/gate/after"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+[[job]]
+id = "s24-after-catchup"
+title = "after arm catch-up: a no-op if the draw finished, the recovery if it was killed"
+argv = ["python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "32", "--temperature", "0.7",
+        "--per-draw-seed", "--resume",
+        "--policy", "/data/scmd/data/s24_v1/policy-grpo-last.pt",
+        "--device", "cuda", "--measured-at", "2026-08-11T22:40:34Z",
+        "--out-dir", "/data/scmd/data/s24_v1/gate/after"]
+needs_gpu = true
+timeout_s = 5400
+on_fail = "continue"
+
+# ── Lean: two pools, two verdict files, 8 workers and never 16 ─────────────────────────────────
+[[job]]
+id = "s24-verify-before"
+title = "verify the before arm's 12,800 candidates, 8 workers"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s24_v1/gate/before/screen-scmd-baseline.jsonl",
+        "--out", "/data/scmd/data/s24_v1/gate/before/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 10800
+on_fail = "continue"
+note = "Resumable by construction: reads --out and skips keys already there. 8, never 16 — the S15 cliff."
+
+[[job]]
+id = "s24-verify-after"
+title = "verify the after arm's 12,800 candidates, 8 workers, into its OWN verdict file"
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s24_v1/gate/after/screen-scmd-baseline.jsonl",
+        "--out", "/data/scmd/data/s24_v1/gate/after/verdicts-node1.jsonl",
+        "--workers", "8"]
+timeout_s = 10800
+on_fail = "continue"
+note = "Separate --out is the whole point — see the _key note in this file's header."
+
+# ── the row ────────────────────────────────────────────────────────────────────────────────────
+[[job]]
+id = "s24-gate"
+title = "rl.policy_pass32_delta_pp + run.rl_wall_hours, with GAP-M7-007's strata"
+argv = ["python", "-m", "scmd.eval.cli", "s24-gate",
+        "--before", "/data/scmd/data/s24_v1/gate/before/verdicts-node1.jsonl",
+        "--after", "/data/scmd/data/s24_v1/gate/after/verdicts-node1.jsonl",
+        "--summary", "/data/scmd/data/s24_v1/finetune-grpo-summary.json",
+        "--ambient", "/data/scmd/data/s17_v1/ambient-baseline.jsonl",
+        "--k", "32"]
+after = ["s24-verify-before", "s24-verify-after"]
+timeout_s = 900
+on_fail = "continue"
+note = "The one real `after` in the file: the two verdict files ARE this job's input."

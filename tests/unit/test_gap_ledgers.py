@@ -74,10 +74,26 @@ SHARED_IDS: dict[str, set[str]] = {
 #: Ledgers with no committed report. S17 is the R4 kill gate: its ledger carries the pre-registration
 #: and its report cannot be emitted until both arms have run (and since the 2026-08-11 retirement,
 #: never will be — the ledger stays as the record). S21 is mid-flight P10: GAP-M1-007 was filed at
-#: S21c and the S21 report lands with the S21e freeze. S25 is mid-flight P13: GAP-M2-016 was
-#: filed the day the v2-input rebuild measured, and the S25 report lands with the p_tac smoke
-#: (same session, hours). Allowed, and named so all three stay visible.
-ORPHAN_LEDGERS = {"S17", "S21", "S25"}
+#: S21c and the S21 report lands with the S21e freeze. Allowed, and named so both stay visible.
+#:
+#: THREE JOINED ON 2026-08-12, and all three are the same shape: a stage whose MEASUREMENT exists
+#: and whose REPORT is blocked on something other than the measurement, which is exactly the window
+#: in which a failing row would otherwise be recorded nowhere.
+#:   · S18 — main-150M is RUNNING (started 17:00:02Z, ~3.96 days). GAP-RUNS-015 files the fired
+#:     `peak_vram_gb_max` limb NOW rather than at emit, because the derivation defect behind it is
+#:     clearest while the run is in front of us and because the emit is four days away.
+#:   · S24 — the measurement is complete; the report needs `required_tiers = ["all"]`, and `gpu`
+#:     and `gpu24` cannot execute while S18 holds `/data/scmd/locks/gpu0.lock`. GAP-RUNS-014.
+#:   · S25 — mid-flight P13. Two lineages filed the SAME failing identity row on 2026-08-11/12
+#:     without seeing each other: p13/masking's GAP-M2-017 (written as GAP-M2-016; renumbered at the
+#:     2026-08-16 reconciliation because node1's unfetched lineage had taken that id for the lexical
+#:     admission-bar gap) carries the control-comparison reading — input evolution, not the
+#:     refactor — and node1's GAP-M2-015 the earlier attribution to the span pass, which node1's own
+#:     WR-88 then refuted. Both stay, cross-referenced, and the S25 report lands with the p_tac
+#:     smoke. Note that at the time node1's entry was written its checkout had NO `[S25]` block —
+#:     the block was on the p13 branch — which is why that entry says the missing gate block is the
+#:     thing to settle.
+ORPHAN_LEDGERS = {"S17", "S18", "S21", "S24", "S25"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

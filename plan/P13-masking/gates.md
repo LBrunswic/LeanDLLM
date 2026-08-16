@@ -1,7 +1,7 @@
 # P13 — masking: gates digest
 
 `config/gates.toml` is authoritative for every threshold; this file says what a firing **means**.
-Both stanzas were committed before any of their code existed (pre-registration table rows 18/19).
+Both stanzas were committed before any of their code existed (pre-registration table rows 20/21 — written as 18/19, renumbered at the 2026-08-16 reconciliation).
 
 ## [S25] — tactic spans through the shard boundary (module M2)
 

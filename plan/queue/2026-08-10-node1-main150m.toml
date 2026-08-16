@@ -12,6 +12,24 @@
 # starts only after the corpus_v3 pilot (priority 1) completes on the card. The evidence tables
 # below are kept unedited; note the "UNEVALUABLE" framing and "no producer" claim were true when
 # written and were discharged 2026-08-10 (`scmd/eval/verdict.py`, `de5ec9e`/`068f46b`).
+#
+# THE SEQUENCING SENTENCE ABOVE IS REVERSED, 2026-08-12 (maintainer) — LAUNCHED.
+# `config/gates.toml` now carries the amendment in `[S18].do_not_proceed_if` and as
+# pre-registration table ROW 18, and this header is edited to match rather than left to
+# contradict it: a queue that says DO NOT LAUNCH beside a gate that permits the launch is the
+# disagreement `plan/plan.md`'s authority table exists to prevent, and the gate wins. The reason
+# is scheduling, not evidence: the card was idle, P10's corpus_v3 freeze is CPU/REPL work that
+# does not contend for it (S12's core split), and the freeze's length was unknown. What it COSTS
+# is the priority-1 v3 pilot waiting behind ~4 days of priority-3 work, and that is the whole of
+# the trade — no `[S18]` measurement is read differently for having gone first.
+#
+# THE TWO PRE-SPEND LIMBS WERE CHECKED BEFORE THE LAUNCH, NOT AFTER IT [m] node1 2026-08-12:
+# `scmd.model.cli throughput --tier main --device cuda --compile-model --flex-cross-attention
+# --batches 8` (the config's own micro-batch) returned step_ms 162.612, peak_vram 12.610537984 GB
+# and 22.0426 epochs/day over 192,836 rows = 25.18 over GAP-RUNS-004's 168,807-row hold-out, which
+# is the basis `[S18].epochs_per_day = 25.28` is stated on. Band [22.752, 27.808]: PASS. VRAM
+# against 13.870: PASS. The third limb — loss not decreasing by epoch 5 — can only be read from
+# the run, and is the one that can still stop it.
 # ══════════════════════════════════════════════════════════════════════════════════════════════
 #
 # THIS QUEUE PROCEEDS AGAINST A PRE-REGISTERED REFUSAL. READ THIS BLOCK BEFORE THE JOBS.
@@ -119,7 +137,19 @@ argv = ["python", "-m", "scmd.train.run",
         "--config", "configs/main150m.toml",
         "--gate",
         "--run-id", "s18-main150m"]
-needs_gpu = true
+# `false`, and NOT because this job does not want the card. THE LEASE IS TAKEN BY THE CHILD.
+# `supervisor.py:117` acquires `GpuLease.for_host(run_id=job.id, tier="pm-queue")` for any
+# `needs_gpu` job, and `scmd.train.run --gate` acquires the SAME `/data/scmd/locks/gpu0.lock`
+# itself — so with both set the supervisor refuses its own child, `GpuBusy ... held by main150m
+# (arm=?, tier=pm-queue) ... pid <the supervisor's>`. That is what happened on the first launch
+# attempt, 2026-08-12T16:57:30Z. This queue was authored 2026-08-10 and superseded before it ever
+# ran, so the collision was latent rather than a regression; the R4 arms never met it because they
+# were launched directly and ran `is_gate = 0` (WR-71).
+# THE CHILD'S LEASE IS THE ONE WORTH KEEPING: it records the real `run_id`, `arm` and tier where
+# the supervisor's records `tier=pm-queue, arm=?`, and it is the lease `--gate`'s own refusals are
+# written against. Mutual exclusion is unchanged — same lock file, same `LOCK_EX | LOCK_NB`, still
+# a refusal and never a wait — it is simply held one process further down.
+needs_gpu = false
 timeout_s = 432000
 on_fail = "stop"
 note = """3.96 days at [S18].epochs_per_day = 25.28, micro-batch 8 x grad-accum 8, 12.609 GB peak.
@@ -135,7 +165,10 @@ argv = ["python", "-m", "scmd.train.run",
         "--config", "configs/main150m.toml",
         "--gate", "--resume",
         "--run-id", "s18-main150m"]
-needs_gpu = true
+# `false` for the reason the job above states: `--gate` takes the lease itself, and with
+# `needs_gpu` set the supervisor would refuse its own child. Here it matters MORE than above,
+# because this is the recovery job — a resume that cannot start is a resume that is not there.
+needs_gpu = false
 timeout_s = 432000
 on_fail = "continue"
 note = """DELIBERATELY NOT `after`-CHAINED, for the reason p256-e states: an upstream FAIL is

@@ -86,7 +86,7 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
                steps: int, temperature: float, draws: int, chunk: int, seed: int, device: str,
                vocab_size: int, tokenizer: Any, universe: Any = None,
                per_draw_seed: bool = False, skip: frozenset[tuple[str, int]] = frozenset(),
-               sink: Any = None) -> dict[str, Any]:
+               sink: Any = None, policy: Any = None) -> dict[str, Any]:
     """One variant, every target, `draws` trajectories each. Returns per-candidate rows.
 
     `per_draw_seed` RESEEDS THE GENERATOR AT EVERY DRAW instead of once per variant, and it is off by
@@ -121,7 +121,7 @@ def screen_one(model: Any, src: Any, ds: Any, rows: list[int], *, variant: str, 
         return [int(t) for t in (x.tolist() if hasattr(x, "tolist") else x)]
 
     sampler = sampler_for(variant, arm, steps=steps, temperature=temperature,
-                          ly=len(_as_ids(ds[rows[0]].proof)))
+                          ly=len(_as_ids(ds[rows[0]].proof)), policy=policy)
     gen = torch.Generator(device=torch.device(device))
     gen.manual_seed(int(seed))
 
@@ -391,6 +391,15 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true",
                     help="skip (decl, draw) pairs already in the per-variant JSONL and APPEND. "
                          "Refused without --per-draw-seed.")
+    ap.add_argument("--policy", default="",
+                    help="a trained M9 denoising policy (`rl_finetune.py`'s policy-<trainer>-"
+                         "last.pt). The sampler is the SAME object either way — the policy enters "
+                         "through the seam at sample.py:582 and re-orders within the shipped "
+                         "ranking's support — so a before/after pair differs in exactly one "
+                         "declared way. Evaluation draws are GREEDY in the policy (no Gumbel "
+                         "noise): the token draws stay stochastic at --temperature, which is where "
+                         "pass@k's diversity comes from, while the ORDER is the policy's decision "
+                         "rather than a sample of it")
     ap.add_argument("--summarise-only", action="store_true",
                     help="re-read the per-variant JSONLs already in --out-dir and re-emit the "
                          "summary. No model, no GPU, no draws. Exists because a refusal on the last "
@@ -465,6 +474,23 @@ def main() -> int:
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
                                        step=(int(args.at_step) or None), device=args.device)
+
+    policy = None
+    if args.policy:
+        import torch
+
+        from scmd.rl.policy import CnnPolicy
+
+        sd = torch.load(args.policy, map_location=args.device, weights_only=False)
+        policy = CnnPolicy().to(args.device)
+        # The trainer's state dict nests the policy under "policy"; a bare policy state dict is
+        # also accepted, because `--policy` should take whatever a run wrote without the caller
+        # having to know which of the two it is.
+        policy.load_state_dict(sd["policy"] if "policy" in sd else sd)
+        policy.eval()
+        print(f"policy: {args.policy} ({policy.param_count} parameters, greedy at evaluation)",
+              file=sys.stderr)
+
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -478,6 +504,9 @@ def main() -> int:
         "dead_buckets": sorted(dead_buckets),
         "taxonomy_fixture_measured_at": tax_fix.get("measured_at"),
         "subset_run": subset,
+        # NAMED ON THE ARTIFACT, always — a figure whose sampler differs from the anchor names the
+        # difference (`plan/P12-rl/caveats.md` §6). `null` is the shipped fixed planner.
+        "policy": args.policy or None,
         "variants": {},
     }
     with ema.average_parameters(model):
@@ -525,7 +554,8 @@ def main() -> int:
                                  steps=args.steps, temperature=args.temperature, draws=args.draws,
                                  chunk=args.chunk, seed=seed, device=args.device,
                                  vocab_size=tok.vocab_size, tokenizer=tok,
-                                 per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink)
+                                 per_draw_seed=args.per_draw_seed, skip=skip, sink=_sink,
+                                 policy=policy)
                 got["rows"] = prior + got["rows"]
             except SystemExit as exc:
                 # A VARIANT THAT REFUSES MUST NOT COST THE OTHER TWELVE THEIR SUMMARY. `D2` refuses

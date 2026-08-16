@@ -275,29 +275,127 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     | AGAINST  | is the ranking key. Zero  |
 # |   |       |                        |                     | SCMD)    | numeric thresholds moved; |
 # |   |       |                        |                     |          | full record above `[S17]` |
-# | 18| S25   | [S25] +                | (absent) -> full    | not yet  | GAP-M5-007's fix: tactic  |
+# | 17| S24   | do_not_proceed_if      | + a limb refusing   | never    | THE TRAINING           |
+# |   |       |   (+ rollout_targets_  | a policy trained on | run (no  | DISTRIBUTION WAS       |
+# |   |       |    split, _disjoint)   | the targets the     | driver   | UNPINNED. The block    |
+# |   |       |                        | delta is read on    | existed  | pinned where the delta |
+# |   |       |                        |                     | yet)     | is MEASURED and said   |
+# |   |       |                        |                     |          | nothing about where the|
+# |   |       |                        |                     |          | policy LEARNS. Added   |
+# |   |       |                        |                     |          | 2026-08-11 before the  |
+# |   |       |                        |                     |          | first rollout. It      |
+# |   |       |                        |                     |          | makes the stage HARDER |
+# |   |       |                        |                     |          | to reach, which is the |
+# |   |       |                        |                     |          | direction that needs   |
+# |   |       |                        |                     |          | no defence — row 16 is |
+# |   |       |                        |                     |          | the other one          |
+# | 18| S18   | do_not_proceed_if      | "starts only after  | 25.18    | SEQUENCING ONLY,       |
+# |   |       |   (the SEQUENCING limb | the corpus_v3 pilot |  e/day,  | REVERSED (maintainer,  |
+# |   |       |    only)               | (priority 1)        |  12.611  | 2026-08-12): the card  |
+# |   |       |                        | completes on the    |  GB —    | was idle, the corpus_v3|
+# |   |       |                        | card" -> may start  |  both in | freeze is CPU/REPL work|
+# |   |       |                        | while P10's freeze  |  band    | of unknown length, and |
+# |   |       |                        | runs on CPU         |  before  | the two do not contend:|
+# |   |       |                        |                     |  the run | S12's core split. The  |
+# |   |       |                        |                     |          | THREE MEASUREMENT limbs|
+# |   |       |                        |                     |          | are UNTOUCHED and two  |
+# |   |       |                        |                     |          | were checked BEFORE the|
+# |   |       |                        |                     |          | spend. This makes the  |
+# |   |       |                        |                     |          | stage EASIER to reach, |
+# |   |       |                        |                     |          | so it needs the defence|
+# |   |       |                        |                     |          | row 17 did not — see   |
+# |   |       |                        |                     |          | the note below         |
+#
+# ROW 18 MOVES A GATE IN THE UNSAFE DIRECTION AND THEREFORE OWES THE TEST WR-20 SETS: would this
+# change have been made if the rows had FAILED? The honest answer is that it is not that kind of
+# clause. The sequencing limb encodes a PRIORITY — which of two authorised runs gets a
+# single-GPU card first — and not a property of the run being authorised. Nothing about
+# main-150M's evidence improves because it went first, and no `[S18]` measurement is read
+# differently for it. What the change costs is real and is stated rather than minimised: the
+# priority-1 corpus_v3 pilot now waits ~4 days behind a priority-3 run. That is a calendar
+# decision the maintainer is entitled to make and it is recorded here because it is exactly the
+# kind of change that otherwise survives only in a chat log.
+#
+# | 19| S21   | temporal_anchor        | ADDED = "mathlib".  | 0 of     | A GLOBAL RANK IS NOT A |
+# |   |       |   (the temporal split's| The cut was the     | 9,719    | GLOBAL DATE. At 79     |
+# |   |       |    cut rule)           | newest 1/20 of the  | mathlib  | sources the histories  |
+# |   |       |                        | POOLED file list;   | files    | do not overlap: 2,109  |
+# |   |       |                        | it is now the newest| held out | non-mathlib files are  |
+# |   |       |                        | 1/20 of the ANCHOR's| under the| newer than mathlib's   |
+# |   |       |                        | files, as a DATE    | old rule | newest, against a      |
+# |   |       |                        | applied to every    |          | holdout of 1,672 — so  |
+# |   |       |                        | source              |          | the split held mathlib |
+# |   |       |                        |                     |          | out of itself entirely |
+# |   |       |                        |                     |          | and `linglib` took 41% |
+# |   |       |                        |                     |          | of it. With eval pinned|
+# |   |       |                        |                     |          | to mathlib `fabf563a`  |
+# |   |       |                        |                     |          | that holdout has NO    |
+# |   |       |                        |                     |          | scorable target at all |
+#
+# ROW 19 IS AN ADDITION LIKE ROW 17, AND IT PASSES WR-20 ON THE ONLY TEST THAT MATTERS: it was
+# decided BEFORE the shard it governs exists. corpus_v3 has not been built, so there is no delta to
+# fit the rule to; the measurement that motivated it is a property of the SOURCES (file dates in
+# `git log`), which is knowable without a corpus and was knowable before the freeze. Had this been
+# found after a v3 pass@32 existed, the honest options would have been to ship the split as-is or to
+# rebuild and say so — and the second is what `doc/corpus-review-2026-08-15.md` §10 recommends in
+# as many words ("a build under an unresolved temporal rule would have to be discarded").
+#
+# IT MOVES NOTHING PUBLISHED. The rule is byte-identical for a single-source corpus — the anchor
+# list IS the pooled list, and the selection is still the same positional slice, ties included — so
+# corpus_v1 and corpus_v2 do not move. That is pinned twice: by
+# `test_a_single_source_corpus_is_unchanged_by_the_anchor_rule`, whose all-ties fixture is exactly
+# the case a stamp-based rule would betray, and by `legacy_corpus_v2_id` re-deriving.
+#
+# AND THE DURABLE HALF IS THAT NOTHING COULD HAVE CAUGHT IT. `assert_no_leakage` passed, the holdout
+# was still ~5% of files, `shard.temporal_test_frac` is report-only by pre-registration, `basis` is
+# free text nothing parses, and `temporal_split_multi` HAD NO TEST. Six now exist, and the anchor
+# the code uses is asserted equal to the anchor this file pins — a threshold nothing reads being
+# WR-79's shape, and this one decides a split rather than a report line.
+#
+# WHAT WAS *NOT* TOUCHED, and this is the half that keeps the row honest. The clause's three
+# measurement limbs — `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, loss
+# not decreasing by epoch 5 — stand exactly as written. The first two are checkable before the
+# spend and were checked before this edit was made, not after: 25.18 epochs/day against a band of
+# [22.752, 27.808] and 12.611 GB against 13.870, both from `scmd.model.cli throughput --tier main
+# --batches 8` with the adopted stack on, which is the config's own micro-batch. The third can
+# only be read from the run and is the one that can still stop it.
+#
+# ROW 17 IS AN ADDITION, NOT A MOVE, and it is in this table anyway. Nothing was re-pinned and no
+# number changed, so `_gate_deviations()` will not count it and the membership test would not have
+# asked for it; it is here because the table's own header calls a change in REACHABILITY the kind
+# that matters most, and a new refusal changes reachability exactly as a removed one does — in the
+# safe direction. Recorded so that the next reader can see the clause was tightened before the
+# stage ran rather than after a delta was seen, which is the only fact that makes it worth anything.
+#
+# | 20| S25   | [S25] +                | (absent) -> full    | not yet  | GAP-M5-007's fix: tactic  |
 # |   |       | [S25.thresholds]       | stanza — six gated  | (stanza  | spans reach the objective |
 # |   |       | ADDED (tactic spans    | rows, four          | predates | through the shard, and    |
 # |   |       | through the shard      | report-only         | its own  | the p_tac value is        |
 # |   |       | boundary)              |                     | code)    | MEASURED, not assumed     |
 # |   |       |                        |                     |          | (maintainer, 2026-08-11)  |
-# | 19| S26   | [S26] +                | (absent) -> full    | not yet  | every base tactic one     |
+# | 21| S26   | [S26] +                | (absent) -> full    | not yet  | every base tactic one     |
 # |   |       | [S26.thresholds]       | stanza              | (stanza  | token, as NEW artifact    |
 # |   |       | ADDED (tactic-complete |                     | predates | keys — ms16k/ms32k stay   |
 # |   |       | tokenizer artifacts)   |                     | its own  | byte-frozen (maintainer,  |
 # |   |       |                        |                     | code)    | 2026-08-11)               |
 #
-# ROWS 18-19 ARE NUMBERED AROUND A ROW 17 THAT IS NOT IN THIS FILE YET. The in-flight S21 session
-# holds an uncommitted row 17 ([S21] yield rules) in the shared working tree, and the numbering was
-# coordinated by session message on 2026-08-11 so that neither session renumbers the other. If row
-# 17 never lands, the hole in the numbering is this paragraph's record of why. Both rows follow row
-# 15's shape — a stanza written before its stage emitted anything, so its thresholds are bars the
-# stage can MISS — and they are ADDITIVE: no existing threshold, tier or clause moved, which `git
-# diff` on this file confirms mechanically. Two figures the stanzas' comments cite are SESSION
-# measurements, not evidence (row 17's own disclaimer shape, adopted here on an auditor session's
-# advice): 73 of the 83 frozen base tactics are already single tokens in ms16k, and the merge-splice
-# prototype completes the other 10 with 13 vocab entries. Each carries its re-derivation command in
-# the stanza comment; the S26 report is what turns either into evidence.
+# ROWS 20-21 WERE WRITTEN AS "ROWS 18-19", NUMBERED AROUND A ROW 17 THAT WAS NOT IN THE FILE YET,
+# AND WERE RENUMBERED AT THE 2026-08-16 RECONCILIATION. The p13/masking session held these two
+# stanzas and coordinated "18/19" by session message on 2026-08-11 with the laptop's in-flight S21
+# session, which held an uncommitted row 17 ([S21] yield rules) — while node1's checkout, which had
+# not fetched since the branch was created, wrote its OWN rows 17 (S24), 18 (S18) and 19 (S21
+# `temporal_anchor`) into 31 commits that were only merged on 2026-08-16. Node1's numbering is kept
+# because it is the one cited in `[S18].do_not_proceed_if`, the S18 queue header, `WORK_REVIEW.md`
+# and `plan/`; these two rows move to 20-21 (`plan/P13-masking/{caveats,gates,grounding}.md` follow
+# in the same commit), and the laptop's yield-rule row lands as ROW 22 when it is committed. Both
+# rows follow row 15's shape — a stanza written before its stage emitted anything, so its
+# thresholds are bars the stage can MISS — and they are ADDITIVE: no existing threshold, tier or
+# clause moved, which `git diff` on this file confirms mechanically. Two figures the stanzas'
+# comments cite are SESSION measurements, not evidence (the yield row's own disclaimer shape,
+# adopted here on an auditor session's advice): 73 of the 83 frozen base tactics are already single
+# tokens in ms16k, and the merge-splice prototype completes the other 10 with 13 vocab entries.
+# Each carries its re-derivation command in the stanza comment; the S26 report is what turns
+# either into evidence.
 #
 # ROW 16 IS THE FIRST ROW THAT RETIRES A GATE RATHER THAN RE-PINNING ONE, AND THE FIRST WHOSE CAUSE
 # IS A DECISION RATHER THAN A MEASUREMENT. The full record — what is claimed, what is NOT claimed
@@ -2547,7 +2645,14 @@ by the decision; the four conditions stay pinned by that same test but no longer
 What still stops it: `epochs_per_day` outside its ±10% band, `peak_vram_gb_max` exceeded, or loss
 not decreasing by epoch 5 (`[S16]`'s clause shape). Sequencing, per the decision's priority order:
 this run is PRIORITY 3 and starts only after the corpus_v3 pilot (priority 1) completes on the
-card. This is the 3.96-day spend (calendar history kept: "2.4 days" was the `Lp = 32` figure for
+card. SEQUENCING LIMB REVERSED (maintainer, 2026-08-12) — pre-registration table row 18. This run
+may start while P10's corpus_v3 freeze is still being built, because the freeze is CPU/REPL work
+and does not contend for the card (S12's core split), and the card was otherwise idle. The
+original sentence is kept above unedited because it is the thing that was changed. The PRIORITY
+ORDER ITSELF IS NOT REVOKED and the cost is stated rather than absorbed: the priority-1 corpus_v3
+pilot now waits behind this run's ~4 days. The three MEASUREMENT limbs above are untouched, and
+the two that can be read before the spend were read before it: 25.18 epochs/day against
+[22.752, 27.808] and 12.611 GB against 13.870 [m] node1 2026-08-12. This is the 3.96-day spend (calendar history kept: "2.4 days" was the `Lp = 32` figure for
 main-150M and is now the PILOT's; 6.19 days was the unoptimised `Lp = 80` figure; 4.52 days the
 adopted stack at 22.13 epochs/day; 3.96 days at 25.28 over the 168,807-row hold-out).
 """
@@ -2895,7 +3000,8 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
                          "shard.near_dup_frac", "shard.cross_library_dup_count",
                          "shard.emitted_sorry_count", "shard.source_count",
-                         "shard.examples_per_source", "premise.under_lp_frac"]
+                         "shard.examples_per_source", "premise.under_lp_frac",
+                         "sources.excluded_count"]
 do_not_proceed_if = """
 Any sufficiency violation, even one (`sufficiency_frac`); or any split overlap (`leakage_count`).
 Both are inherited verbatim from `[S6]` and `[S8b]` and neither is relaxed because the corpus grew —
@@ -2960,6 +3066,67 @@ ambient_version = 2
 # keep the environment they were measured in; multi-environment verification is a scheduling
 # problem and becomes one when a stage asks for it, not as a side effect of the corpus growing.
 eval_source_pin = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+
+# ── every configured source is accounted for, and neither branch is a target ─────────────────────
+# APPROVED 2026-08-15 (maintainer), `plan/P10-corpus/AMENDMENT-2026-08-15.md` item 1, BEFORE the v3
+# shard exists. THE RULE: every source in the committed `[[lean.sources]]` array either contributes
+# >= 1 emitted example, or appears in `config/sources/v3-exclusions.json` with a reason from that
+# file's fixed vocabulary -- and `shard.source_count + |exclusions|` equals the configured count.
+#
+# WHAT IT CLOSES. `shard.source_count` and `shard.examples_per_source` were both in
+# `required_measurements` with NO bound in this block; `tools/scoreboard.py:178-179` checks key
+# PRESENCE, and both status computers go RED only on `verdict == "fail"`, which the producer never
+# emitted because it passed no `ok`. So an emitted count of 48 was exactly as green as 79 --
+# WR-103, whose own suggested close this is. `cmd_selfcheck`'s per-source check is one
+# `Path(s.module_root).is_dir()` (scmd/lean/cli.py:80-83), which every source that later failed to
+# produce a usable name table passes, because its directory exists.
+#
+# WHY THIS IS NOT `shard.n_examples` WEARING A DIFFERENT NAME, which the emitter itself argued
+# against at scmd/data/cli.py:2016-2018 ("a target count here would be the move `[S8b]` refused --
+# choosing the corpus to fit the number"). It bounds no SIZE and cannot be met by choosing which
+# sources to keep: BOTH BRANCHES ARE GREEN. A corpus may legitimately shrink -- excluding a source
+# with a reason satisfies the identity exactly as emitting from it does. What it forbids is a
+# source vanishing SILENTLY, which is a different quantity from how big the corpus is.
+#
+# THE IN-PHASE PRECEDENT IS `[S19.thresholds].audited_ge_admitted`: a relational gate between two
+# counts of one population, with its own `do_not_proceed_if` limb and a producer that computes the
+# comparison explicitly. This is the same species one stage later, not a new gate shape.
+source_accounting = true
+# `sources.excluded_count` joins `required_measurements` as REPORT-ONLY with target "—", following
+# `[S19]`'s `sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE rather than a
+# number that quietly shrank. The vocabulary lives in `scmd.common.paths.EXCLUSION_REASONS` rather
+# than in the JSON it validates, because a file that can widen its own vocabulary satisfies any
+# check written against it.
+
+# ── the temporal split is cut at ONE library's calendar, and that library is named ───────────────
+# A GLOBAL RANK IS NOT A GLOBAL DATE, and at 79 sources the difference decides whether the split
+# measures anything. `temporal_split_multi` held out the newest 1/20 of the POOLED file list, which
+# equals an anchor date only while the sources' histories overlap. They do not: mathlib's pin has
+# newest file 2026-06-13T14:25:04Z and 2,109 non-mathlib files are newer, against a holdout of
+# 1,672 -- so mathlib held out ZERO of its 9,719 dated files and `linglib` alone took 684 of the
+# 1,672 (41%). The split would have stopped measuring "can it prove things written later" and
+# started measuring "can it prove things written elsewhere, in another library's notation" -- and
+# because `eval_source_pin` below scores on mathlib `fabf563a`, a temporal holdout containing no
+# mathlib file has NO SCORABLE TARGET AT ALL.
+#
+# Nothing could have caught it and that is the durable half: `assert_no_leakage` passes, the holdout
+# is still ~5% of files, `shard.temporal_test_frac` is report-only by pre-registration, the `basis`
+# string is free text nothing parses, and `temporal_split_multi` had NO TEST. Measured
+# 2026-08-15 (`doc/corpus-review-2026-08-15.md` §7.1), re-derived independently the same day, and
+# decided by the maintainer the same day -- BEFORE the v3 shard exists, which is the only window in
+# which this could be chosen rather than fitted.
+#
+# THE RULE: the anchor's own newest `1/divisor` fixes a DATE, and every file of every source at or
+# after that date is held out. The anchor keeps exactly its ~5%; other libraries contribute in
+# proportion to how much of their work postdates it, which is the quantity the split is about. A
+# missing or undated anchor RAISES -- falling back to the pooled rank is the defect itself.
+# Byte-identical for a single-source corpus, so corpus_v1 and corpus_v2 do not move; pinned by
+# test_a_single_source_corpus_is_unchanged_by_the_anchor_rule and by `legacy_corpus_v2_id`.
+temporal_anchor = "mathlib"
+# WHY mathlib AND NOT "the largest source": because the anchor must be the library the EVAL pin
+# scores in. `eval_source_pin` is mathlib `fabf563a`, so mathlib's calendar is the only one whose
+# "later" is measurable end to end. If a future stage moves evaluation off mathlib, this row moves
+# with it and not before.
 
 # ── what is NOT pinned here, deliberately ───────────────────────────────────────────────────────
 # `shard.n_examples` and `epochs_per_day` have no bound in this block. corpus_v3's size is the
@@ -3056,6 +3223,14 @@ pinned stageA set) and `verify_workers` are pinned below, and resizing either af
 delta voids the row; or the frozen-model constraint is violated (this stage finetunes the POLICY
 ONLY, on the s17-pilot40m-scmd terminal checkpoint at step 263,800 — whole-model finetuning is a
 later stage's decision, taken against this stage's measured delta, not before it).
+
+Or the policy was trained on the targets the delta is read on — `rollout_targets_disjoint` false,
+or `rollout_targets_split` naming a split whose train side is not disjoint from the 200 pinned
+evaluation targets. Added 2026-08-11, before the first rollout and before any driver existed: the
+block above pinned where the delta is MEASURED and said nothing about where the policy LEARNS, and
+a policy trained on the 200 targets it is then scored on would produce a delta that measures
+memorisation of a 200-row set. `test_rl_rollout_targets_are_disjoint_from_the_eval_set` is the
+instrument.
 """
 [S24.thresholds]
 # PROTOCOL, pre-registered before any policy has trained: the 200 pinned file-split targets
@@ -3069,6 +3244,26 @@ later stage's decision, taken against this stage's measured delta, not before it
 # the pre-registration here, in the block that exists before the module does.
 smoke_targets = 200               # the pinned stageA set; a larger set is a later decision
 verify_workers = 8                # the S15 figure — memory cliff at 16, and 8 is faster
+
+# ── WHERE THE POLICY LEARNS, added 2026-08-11 before the first rollout ───────────────────────────
+# The block above is a measurement protocol and was silent on the training distribution, which is
+# the one degree of freedom that can manufacture a positive delta out of nothing: 200 targets is a
+# small enough set for a 2,529-parameter policy to overfit the ORDER that solves them. So the
+# rollouts draw from the `file` split's TRAIN side and the evaluation stays on the 200 pinned
+# held-out targets, disjoint by construction and asserted by test rather than by intent.
+#
+# `file` and not `temporal`/`novel_premises`: the 200 pinned targets are the file split's held-out
+# side (every pass@k figure in this project used them), so the file split is the one whose train
+# side is disjoint from them BY DEFINITION. Choosing a different split here would make disjointness
+# an empirical property to check per draw instead of a structural one.
+rollout_targets_split = "file"
+rollout_targets_disjoint = true
+# Report-only, no bar: how many distinct targets the finetune actually consumed and how many draws
+# per group. They describe the run rather than gate it — but a delta read without them is a delta
+# whose sample size is unknown, and GRPO's group is the unit that teaches (only DISCORDANT groups
+# contribute gradient, which is McNemar's observation wearing a training loop).
+rollout_targets_used_report_only = true
+rollout_group_size_report_only = true
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S25]

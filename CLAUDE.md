@@ -109,8 +109,32 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Fourteenth edition, 2026-08-11
-12:30 UTC**, at `3616c91` — the 34 commits since the thirteenth edition: the six `gate.*` producers,
+**`WORK_REVIEW.md` audits the built work against that plan.** **Fourteenth edition, 2026-08-14**, at
+`9bcd8b6` — the first to audit the S18 launch, the S24 gate campaign, the 2026-08-13 Track B
+closures and the five S21e round-3 integrations. Standing: **100 findings · 70 closed · 30 open ·
+0 in flight**, and **NOTHING IS FILED BLOCKER**: WR-79 is re-scoped **BLOCKER → MAJOR**, because the
+six `gate.*` rows now have producers (`scmd/eval/verdict.py:52-54` plus the `s17-*`/`r4-decide` CLI)
+and the obligation to measure them is void under the 2026-08-11 retirement, whose own block says
+nothing is owed. Three of the six findings the session assessed closeable did close (WR-83 on the
+maintainer's recorded risk-acceptance, WR-84, WR-70); WR-85 narrowed, WR-86 and WR-87 reproduce
+verbatim. **Thirteen new findings, most of them against the week this file describes** — read
+`WORK_REVIEW.md` for all of them, but four bind on work in flight: **WR-88** (corpus_v2 does not
+rebuild to 192,836 — the control at the span refactor's *parent* already emits 192,846, which
+refutes GAP-M2-015's attribution by the row it cites), **WR-91** (`[S22]`, priority 1, declares
+`eval.pass1_file`/`eval.pass32_file` with **zero** producers — WR-79's durable half, recurred),
+**WR-92** (corpus_v3's content screens were fitted over the 57 acquired checkouts, delete rows from
+a gated count, and appear 0 times in `gates.toml` — filed three commits after the same round refused
+a gate row on WR-20 grounds), and **WR-98** (`git log --all -S'v2_array_identity'` returns exactly
+one commit, the ledger's: no committed code emits the ten S25 rows, including the failing one that
+buys the `measure` tier its green). One figure did not re-derive: GAP-M2-016's 3,551 reads **3,511**
+under two independent lexers, while its `table_N_rowN_kN_margin = 1,425` is exact and
+lexer-invariant. `scoreboard.py verify` EXIT=0; zero numeric thresholds moved in 630 lines of
+`gates.toml` diff. **Edition 13b's paragraph follows — the laptop's independent 2026-08-11 audit of the same range,
+which this edition did not see; its six findings are additive and now numbered WR-108…WR-113.** **Edition 13b — the 2026-08-11 12:30 UTC audit, published as "fourteenth" at `df22847` from the
+laptop and RENUMBERED 13b at the 2026-08-16 reconciliation**, because node1's lineage — which had not
+fetched it — published its own fourteenth edition on 2026-08-14 and that lineage's WR numbering is
+canonical (its six findings, filed as WR-88…WR-93, are now **WR-108…WR-113**; the three gap ids it
+names were renumbered the same way). At `3616c91` — the 34 commits since the thirteenth edition: the six `gate.*` producers,
 **R4's retirement**, P10's S19/S20/S21c, the P11/P12 blocks, and **S23 green**. Standing:
 **93 findings · 70 closed · 23 open · 0 in flight**, and **THE BLOCKER IS CLOSED** — WR-79 is
 discharged on both halves (producers at `de5ec9e`/`068f46b`, each of the six keys now 5–9 hits under
@@ -122,29 +146,30 @@ ff4008b..HEAD -- config/gates.toml` removes or changes ZERO threshold lines in 3
 diff is purely additive, and the retirement is recorded to the file's own standard (what is NOT
 claimed, plus the falsifiability answer, in pre-registration row 16). **Six new findings, five of
 them one shape: a decision that moved the project and did not move the documents that carry it.**
-**WR-88** (MAJOR): the retirement did not reach `doc/techreport/` — the LaTeX and the shipped
+**WR-108** (filed as WR-88) (MAJOR): the retirement did not reach `doc/techreport/` — the LaTeX and the shipped
 2026-08-10 PDF (Dropbox copy included) still present R4 as the live kill gate, and **F-20, the
 report's own rank-1 recommendation, still says the six `gate.*` rows are computed nowhere, against
 a paragraph eleven lines earlier in the same document** that says they gained a producer; nothing
-records the report as owed. **WR-89** (MAJOR): `plan/P9-main/`'s objective, caveats and gates still
+records the report as owed. **WR-109** (filed as WR-89) (MAJOR): `plan/P9-main/`'s objective, caveats and gates still
 gate the 3.96-day main run on the REPLACED "P8 passed — no exceptions" limb while `plan/plan.md`'s
 P9 row was updated in the same commit — and `gates.md`'s "verbatim" quote was already stale by one
-re-pin (6.2-day vs a committed 4.52-day). **WR-90** (MINOR): `plan/P12-rl/objective.md` reads
+re-pin (6.2-day vs a committed 4.52-day). **WR-110** (filed as WR-90) (MINOR): `plan/P12-rl/objective.md` reads
 "State: not started" against a green S23 and WR-77's guard is blind to it, because the stage id and
-`**State:**` fall on different lines after a wrap. **WR-91** (MINOR): `[S21]`'s whole yield rule —
-`yield_ladder`, `yield_refuse_below`, `shard.yield_vs_v2` and pre-registration row 17 — is in **no
-commit on any branch**, so a rule described as pre-registered is anchored to an mtime; narrowed
-three ways, and row 17 is unusually candid about its own evidence. **WR-92** (MINOR): M9's contract
+`**State:**` fall on different lines after a wrap. **WR-111** (filed as WR-91) (MINOR): `[S21]`'s whole yield rule —
+`yield_ladder`, `yield_refuse_below`, `shard.yield_vs_v2` and pre-registration row 17 (row 22 once
+committed — node1's lineage took 17–19) — is in **no commit on any branch**, so a rule described as
+pre-registered is anchored to an mtime; narrowed three ways, and the row is unusually candid about
+its own evidence. **WR-112** (filed as WR-92) (MINOR): M9's contract
 says "nothing imports M9" and M7 imports it at two sites, one of which produces S23's own gated row.
-**WR-93** (MINOR): `6a19946`'s trailer claims "unit green through this branch's commits" against two
+**WR-113** (filed as WR-93) (MINOR): `6a19946`'s trailer claims "unit green through this branch's commits" against two
 live `test_gap_ledgers` failures; the six commits after it each disclosed the red and it did not.
 **What came through clean**: S23's session record matches its trailer to the digit (in the second
 checkout `~/LeanDLLM-s23`), M9 never imports `scmd.lean` under an AST check that reads function
 bodies, the DDPD fixed-planner quote reproduces from the archived PDF, and the working thread filed
-**three gap entries against itself** — GAP-M1-008, GAP-M2-015 and **GAP-M2-016, the corpus not being
-reproducible across Python versions**, the most consequential thing in these 34 commits and found by
-the project rather than by the audit. **The thirteenth edition's paragraph follows, kept because its
-reasoning still reads.** **Thirteenth edition, 2026-08-09
+**three gap entries against itself** — GAP-M1-011, GAP-M2-018 and **GAP-M2-019, the corpus not being
+reproducible across Python versions** (filed as GAP-M1-008/M2-015/M2-016 in the laptop's uncommitted `S21.json` and renumbered at the reconciliation, node1's lineage having taken those ids), the most consequential thing in these 34 commits and found by
+the project rather than by the audit. **The thirteenth edition's paragraph follows, kept because its reasoning still
+reads.** **Thirteenth edition, 2026-08-09
 21:45 UTC**, at `ff4008b` — a trust pass over the twelfth edition (found complete but **unpublished**
 in the working tree and committed byte-identical at `0daa5c9` before anything else) plus the five
 commits after its audit point. Standing: **87 findings · 67 closed · 20 open · 0 in flight**, and

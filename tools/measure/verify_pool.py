@@ -24,7 +24,12 @@ host. That is 64x, and `scmd.eval.gate.verify_throughput`'s own docstring names 
      on 2026-08-03 at `anon-rss 8.3 GB` per worker. Re-measured after the fix: **30.789 checks/s at
      8 workers, peak 10 GB**, against 15.5-23.7/s at 16 with peak ~80 GB. Past the memory cliff more
      workers is SLOWER, and each job retires its session because the pool's RSS guard is only
-     consulted BETWEEN jobs.
+     consulted BETWEEN jobs. GAP-RUNS-014 added the two bounds that stand INSIDE that window:
+     `--worker-rss-gb` (in-job, sampled between candidates; past it the session is retired and the
+     in-flight candidate recorded UNVERIFIED — a verdict, not a hole) and `--pool-rss-gb` (total;
+     past it the pool refuses to admit new jobs). One malformed candidate drove a worker
+     4.5 → 40 GB in 45 s and 8 workers to 89.2 GB on a 93 GB box — twice OOM-killing node1 —
+     against a healthy 8-worker peak of 6 GB.
   3. **A SECOND HOST.** Sampling must stay on one machine — GAP-M7-008 measured the same checkpoint
      flipping 11 of 200 targets' solved status across hosts, and that is a GPU-sampling effect.
      Verification is Lean, and both hosts pin the identical `mathlib_rev fabf563a…` and
@@ -55,6 +60,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scmd.common.paths import load_host_config          # noqa: E402
+from scmd.lean.pool import (DEFAULT_POOL_TOTAL_RSS_GB,  # noqa: E402
+                            DEFAULT_WORKER_RSS_GB, guarded_candidates, map_rounds)
 
 
 def _load_candidates(paths: list[Path]) -> list[dict[str, Any]]:
@@ -92,7 +99,76 @@ def _lean_bits_no_repl(cfg: Any) -> tuple[Any, Any, Any]:
     return LeanPaths.from_host(cfg), Path(cfg.lean.mathlib_root), NameUniverse.load(table)
 
 
-def main() -> int:
+def verify_group(session: Any, decl: str, group: list[dict[str, Any]], ctx: Any, *,
+                 universe: Any = None, timeout_s: int = 300,
+                 worker_rss_gb: float | None = DEFAULT_WORKER_RSS_GB,
+                 verifier: Any = None) -> dict[str, Any]:
+    """One pool job's body: one target's candidates on one session, under GAP-RUNS-014's bound.
+
+    The RSS sample runs BETWEEN candidates (`guarded_candidates` states the sampling point and its
+    honest limit). A candidate that drives the worker past `worker_rss_gb` is recorded as a
+    VERDICT — `verified: False`, `status: "memory-bound"` — never as a crash and never as a hole,
+    because the estimator wants a verdict row; the session is retired on the spot, and the
+    un-attempted remainder comes back as `resume` for `map_rounds` to run on a fresh session.
+
+    `verifier` is injected for the fast tier; the default builds M1's real one. Module-level so
+    the bound is testable without argparse, a host config, or Lean.
+    """
+    from scmd.eval.harness import TargetSpec
+
+    if verifier is None:
+        from scmd.eval.harness import lean_verifier
+        from scmd.lean.env_cache import EnvCache
+        cache = EnvCache(session, max_envs=2)
+        verifier = lean_verifier(session=session, cache=cache, universe=universe,
+                                 timeout_s=timeout_s)
+    memo: dict[str, Any] = {}
+
+    def check(r: dict[str, Any]) -> dict[str, Any]:
+        spec = TargetSpec(decl=decl, base_names=tuple(r.get("base_names", ())), context=ctx)
+        src = str(r.get("source") or "")
+        if src not in memo:
+            if not src.strip():
+                # An empty render is a failure without a Lean question in it. Sending it
+                # would spend a round trip to be told so.
+                memo[src] = None
+            else:
+                memo[src] = verifier(src, spec)
+        v = memo[src]
+        return {
+            "variant": r.get("variant", "?"), "decl": decl, "draw": r["draw"],
+            "verified": bool(getattr(v, "verified", False)),
+            "admissible": bool(getattr(v, "admissible", False)),
+            "correct": bool(getattr(v, "correct", False)),
+            "status": str(getattr(v, "status", "") or ("empty-render" if v is None else "")),
+            "decided_at": str(getattr(v, "decided_at", "")),
+            "errors": [str(e)[:400] for e in (getattr(v, "errors", ()) or ())][:3],
+            "outside_base": list(getattr(v, "outside_base", ()) or ())[:8],
+        }
+
+    def mark_unverified(r: dict[str, Any], gb: float) -> dict[str, Any]:
+        return {
+            "variant": r.get("variant", "?"), "decl": decl, "draw": r["draw"],
+            "verified": False, "admissible": False, "correct": False,
+            "status": "memory-bound", "decided_at": "rss-guard",
+            "errors": [f"worker RSS {gb:.2f} GB exceeded worker_rss_gb={worker_rss_gb} during "
+                       "this candidate; session retired, candidate UNVERIFIED (GAP-RUNS-014)"],
+            "outside_base": [],
+        }
+
+    recs, remaining, tripped_gb = guarded_candidates(session, group, check, mark_unverified,
+                                                     limit_gb=worker_rss_gb)
+    if tripped_gb is None:
+        # Retire rather than hand back: this session now holds this target's header environment,
+        # which is anonymous, and the pool's `recycle_after_rss_gb` guard only runs BETWEEN jobs.
+        # (`guarded_candidates` already retired it on the tripped path.)
+        session.retire()
+    return {"recs": recs, "n_lean": sum(1 for v in memo.values() if v is not None),
+            "tripped_gb": tripped_gb,
+            "resume": (decl, remaining) if remaining else None}
+
+
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--candidates", required=True, nargs="+",
                     help="candidate JSONL(s) — `sampler_screen.py` output or `--dump-candidates`")
@@ -104,13 +180,24 @@ def main() -> int:
     ap.add_argument("--of", type=int, default=1, help="shard TARGETS, never candidates")
     ap.add_argument("--job-timeout-s", type=int, default=3600)
     ap.add_argument("--timeout-s", type=int, default=300)
+    ap.add_argument("--worker-rss-gb", type=float, default=DEFAULT_WORKER_RSS_GB,
+                    help="GAP-RUNS-014's in-job PER-WORKER bound, sampled between candidates: past "
+                         "it the session is retired and the in-flight candidate recorded "
+                         "UNVERIFIED (a verdict, not a hole). One runaway hit 40 GB in 45 s, so "
+                         "--timeout-s is no substitute")
+    ap.add_argument("--pool-rss-gb", type=float, default=DEFAULT_POOL_TOTAL_RSS_GB,
+                    help="GAP-RUNS-014's POOL total bound: past it the pool refuses to admit new "
+                         "jobs. 0 disables. The healthy 8-worker peak is 6 GB; the runaway "
+                         "reached 89.2 GB and OOM-killed node1 twice")
     ap.add_argument("--limit-targets", type=int, default=0, help="0 = all. A calibration knob.")
     ap.add_argument("--records", default="", help="override S2's records.jsonl")
-    args = ap.parse_args()
+    return ap
 
-    from scmd.eval.harness import TargetSpec, lean_verifier
+
+def main() -> int:
+    args = _parser().parse_args()
+
     from scmd.eval.smoke import contexts_for
-    from scmd.lean.env_cache import EnvCache
     from scmd.lean.pool import Job, PoolConfig, ReplPool
     from scmd.lean.repl import ReplOutcome, ReplResult
 
@@ -163,70 +250,56 @@ def main() -> int:
     if missing:
         raise SystemExit(f"{len(missing)} target(s) have no Lean context, e.g. {missing[:3]}")
 
-    def make_job(gi: int, decl: str, group: list[dict[str, Any]]) -> Job:
+    def make_job(round_no: int, gi: int, item: tuple[str, list[dict[str, Any]]]) -> Job:
+        decl, group = item
+
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             del timeout_s
-            cache = EnvCache(session, max_envs=2)
-            vf = lean_verifier(session=session, cache=cache, universe=universe,
-                               timeout_s=args.timeout_s)
-            memo: dict[str, Any] = {}
-            recs = []
-            for r in group:
-                spec = TargetSpec(decl=decl, base_names=tuple(r.get("base_names", ())),
-                                  context=ctxs[decl])
-                src = str(r.get("source") or "")
-                if src not in memo:
-                    if not src.strip():
-                        # An empty render is a failure without a Lean question in it. Sending it
-                        # would spend a round trip to be told so.
-                        memo[src] = None
-                    else:
-                        memo[src] = vf(src, spec)
-                v = memo[src]
-                recs.append({
-                    "variant": r.get("variant", "?"), "decl": decl, "draw": r["draw"],
-                    "verified": bool(getattr(v, "verified", False)),
-                    "admissible": bool(getattr(v, "admissible", False)),
-                    "correct": bool(getattr(v, "correct", False)),
-                    "status": str(getattr(v, "status", "") or ("empty-render" if v is None else "")),
-                    "decided_at": str(getattr(v, "decided_at", "")),
-                    "errors": [str(e)[:400] for e in (getattr(v, "errors", ()) or ())][:3],
-                    "outside_base": list(getattr(v, "outside_base", ()) or ())[:8],
-                })
-            # Retire rather than hand back: this session now holds this target's header
-            # environment, which is anonymous, and the pool's RSS guard only runs BETWEEN jobs.
-            session.retire()
-            return (ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}),
-                    {"recs": recs, "n_lean": sum(1 for v in memo.values() if v is not None)})
+            value = verify_group(session, decl, group, ctxs[decl], universe=universe,
+                                 timeout_s=args.timeout_s, worker_rss_gb=args.worker_rss_gb or None)
+            return (ReplResult(ok=True, outcome=ReplOutcome.CLEAN, raw={"messages": []}), value)
 
-        return Job(key=f"vt-{gi:05d}", work=work, timeout_s=args.job_timeout_s)
+        return Job(key=f"vt-r{round_no}-{gi:05d}", work=work, timeout_s=args.job_timeout_s)
 
-    jobs = [make_job(i, d, g) for i, (d, g) in enumerate(by_target.items())]
+    items = list(by_target.items())
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    n_rec = n_lean = n_failed = 0
+    n_rec = n_lean = n_failed = n_jobs = n_bound = 0
     t0 = time.perf_counter()
-    with ReplPool(PoolConfig(n_workers=workers, warm="none"), paths) as pool, \
-            out_path.open("a", encoding="utf-8") as fh:
+    # GAP-RUNS-014: BOTH bounds are explicit here — the per-worker in-job bound rides inside
+    # `verify_group`, and the pool total bound stops admitting jobs. The old code took
+    # `PoolConfig`'s default `recycle_after_rss_gb` silently, and that guard is unreachable
+    # during a job anyway.
+    cfg_pool = PoolConfig(n_workers=workers, warm="none",
+                          recycle_after_rss_gb=args.worker_rss_gb or 8.0,
+                          max_total_rss_gb=args.pool_rss_gb or None)
+    with ReplPool(cfg_pool, paths) as pool, out_path.open("a", encoding="utf-8") as fh:
         pool.warmup()                       # spawn is outside the window, as `[S15]` measures it
         t0 = time.perf_counter()
-        for i, res in enumerate(pool.map(jobs), 1):
+        # `map_rounds`, not `map`: a job that trips the in-job RSS bound comes back with its
+        # un-attempted remainder, which re-runs on a fresh session next round.
+        for res in map_rounds(pool, items, make_job):
+            n_jobs += 1
             if res.ok and res.value:
                 for rec in res.value["recs"]:
                     fh.write(json.dumps(rec, sort_keys=True) + "\n")
                 fh.flush()                  # a long pass must survive being killed at any point
                 n_rec += len(res.value["recs"])
                 n_lean += res.value["n_lean"]
+                n_bound += sum(1 for rec in res.value["recs"]
+                               if rec.get("status") == "memory-bound")
             else:
                 n_failed += 1
-            if i % 10 == 0 or i == len(jobs):
+            if n_jobs % 10 == 0:
                 el = time.perf_counter() - t0
-                print(f"  {i}/{len(jobs)} targets · {n_rec} verdicts · {n_lean} Lean checks · "
-                      f"{n_rec / max(el, 1e-9):.2f} verdicts/s ({n_lean / max(el, 1e-9):.2f} "
-                      f"checks/s) · {el / 60:.1f} min", file=sys.stderr)
+                print(f"  {n_jobs} jobs ({len(items)} targets) · {n_rec} verdicts · {n_lean} Lean "
+                      f"checks · {n_rec / max(el, 1e-9):.2f} verdicts/s "
+                      f"({n_lean / max(el, 1e-9):.2f} checks/s) · {el / 60:.1f} min",
+                      file=sys.stderr)
     wall = time.perf_counter() - t0
     print(f"DONE host {cfg.name} shard {args.shard}/{args.of}: {n_rec} verdicts "
-          f"({n_lean} Lean checks, {n_rec - n_lean} served from the duplicate memo) in {wall:.0f}s "
-          f"= {n_rec / max(wall, 1e-9):.2f} verdicts/s · {n_failed} failed job(s) -> {out_path}",
+          f"({n_lean} Lean checks, {n_bound} memory-bound) in {wall:.0f}s "
+          f"= {n_rec / max(wall, 1e-9):.2f} verdicts/s · {n_failed} failed job(s) · "
+          f"{pool.stats.refusals} admission refusal(s) -> {out_path}",
           file=sys.stderr)
     return 0
 

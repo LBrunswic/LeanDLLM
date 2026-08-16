@@ -86,7 +86,7 @@ Numbers here are snapshots with their source named; the authority order in `plan
     lesson (85% of the cost was one line).
 
 13. **The concurrent S21 session owns S21d/e and the shared checkout.** This phase's work happens
-    in a separate worktree; pre-registration rows 18/19 were coordinated by session message
+    in a separate worktree; pre-registration rows 20/21 (written as 18/19; renumbered at the 2026-08-16 reconciliation because node1's unfetched lineage had taken 17–19 — see the table's own note) were coordinated by session message
     (2026-08-11) around their uncommitted row 17. Do not add rows to `[S21]`, do not edit P10
     documents, and merge the S25 M2 commits before the freeze build — or corpus_v3 needs a
     re-freeze to gain spans.

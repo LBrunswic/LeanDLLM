@@ -19,6 +19,7 @@ import json
 import random
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,30 @@ def _paths(args: argparse.Namespace) -> tuple[LeanPaths, object]:
     cfg = load_host_config(args.host or None)
     validate(cfg, require_lean=True, require_data=False)
     return LeanPaths.from_host(cfg), cfg
+
+
+def _select_source(args: argparse.Namespace, cfg: Any, paths: LeanPaths) -> tuple[LeanPaths, tuple]:
+    """`(paths, sources)` for `--source NAME`, or the host-wide pair when it is absent.
+
+    ONE WORKSPACE AT A TIME IS NOT A PREFERENCE, IT IS `[S21]`'s STOP CLAUSE. Two mathlib revisions
+    are ~5.8 GB of oleans EACH and share no page, so a pass that spanned two workspaces would hold
+    both — the S15 OOM one module along. `LeanPaths.from_source` gives the named source's own
+    workspace, its own `lake env printenv LEAN_PATH`, and its own pin for `verify_pins` to assert;
+    the files are filtered to that source, and the merge happens on the extracted data.
+
+    Selecting nothing keeps the historic behaviour exactly: `from_host` and every configured
+    source, which for a one-source host is what every corpus pass has always done.
+    """
+    name = getattr(args, "source", "") or ""
+    if not name:
+        return paths, tuple(cfg.lean.sources)
+    match = [s for s in cfg.lean.sources if s.name == name]
+    if not match:
+        raise SystemExit(
+            f"--source {name!r} is not configured on host {cfg.name!r}. Configured: "
+            f"{[s.name for s in cfg.lean.sources]}. A source is extracted from the [[lean.sources]] "
+            "entry that pins it; there is no path from a name alone to a workspace.")
+    return LeanPaths.from_source(cfg, match[0]), (match[0],)
 
 
 def cmd_selfcheck(args: argparse.Namespace) -> int:
@@ -418,30 +443,87 @@ def _corpus_dir(args: argparse.Namespace, cfg: Any) -> Path:
     return Path(cfg.corpus_root) / EXTRACT_DIR
 
 
+def _print_enumeration_screen(enum: Any) -> None:
+    """Say what the enumeration refused, before the pool spends an hour on what is left.
+
+    Printed unconditionally, including the zero case: a filter whose output is only visible when it
+    fired is a filter nobody checks was configured. The counts also reach `SUMMARY.json` through
+    `RunStats.filters`; this is the operator's copy, at the moment it could still be corrected.
+    """
+    d = enum.as_dict()
+    print(f"screen: cap {d['file_bytes_max']} B ({d['file_bytes_max_from']})  "
+          f"linguist_generated {'on' if d['exclude_linguist_generated'] else 'OFF'}  "
+          f"admitted {d['n_files_admitted']}  skipped {d['n_files_skipped']}", flush=True)
+    for name, row in d["skipped_by_source"].items():
+        print(f"        {name:<14} oversize {row.get('oversize', 0):>4}  "
+              f"excluded_path {row.get('excluded_path', 0):>5}  "
+              f"linguist_generated {row.get('linguist_generated', 0):>5} "
+              f"({row.get('linguist_generated_bytes', 0)} B)  {row.get('bytes', 0):>12} B",
+              flush=True)
+
+
+def _redo_module_filter(args: argparse.Namespace, pairs: Sequence[tuple[Any, Path]],
+                        paths: LeanPaths) -> list[tuple[Any, Path]] | None:
+    """`--redo-modules`: narrow the enumeration to a named module set, or `None` if not requested.
+
+    A NAMED MODULE THAT MATCHES NOTHING IS A HARD ERROR. The whole point of this flag is to repair
+    records that were silently short, so a typo'd or screened-out name resolving to "extract fewer
+    files, report success" would reproduce the failure it exists to undo — the same reasoning that
+    makes a deselected tier a session error rather than a skip.
+    """
+    from scmd.lean.extract import module_name_of
+
+    if not args.redo_modules:
+        return None
+    src = Path(args.redo_modules)
+    want = {ln.strip() for ln in src.read_text(encoding="utf-8").splitlines()
+            if ln.strip() and not ln.startswith("#")}
+    if not want:
+        raise SystemExit(f"--redo-modules {src} names no module.")
+    named = {p: module_name_of(p, paths.mathlib_root, sources=(s,)) for s, p in pairs}
+    sel = [(s, p) for s, p in pairs if named[p] in want]
+    missing = sorted(want - {named[p] for _, p in sel})
+    if missing:
+        raise SystemExit(
+            f"--redo-modules: {len(missing)} of {len(want)} module(s) matched no enumerated file: "
+            + ", ".join(missing[:10]) + ("" if len(missing) <= 10 else f", +{len(missing) - 10}")
+            + ". A module is enumerated only if its source is selected and it survives the size and "
+              "subtree screens, so check --source and --file-bytes-max before assuming it is gone.")
+    print(f"redo:   {len(sel)} file(s) for {len(want)} named module(s), resume DISABLED for them; "
+          f"every other record in the artifact is left untouched", flush=True)
+    return sel
+
+
 def cmd_extract_corpus(args: argparse.Namespace) -> int:
     """The S2 gate measurement: every `Mathlib/**/*.lean` file through the REPL, once.
 
     Resumable by design — `records.jsonl` IS the checkpoint — so an interrupted run costs only the
     files that were in flight. Re-running with no arguments after a kill continues where it stopped.
     """
-    from scmd.lean.corpus import corpus_files_by_source, extract_corpus, measurements, summarise
+    from scmd.lean.corpus import enumerate_sources, extract_corpus, measurements, summarise
 
     paths, cfg = _paths(args)
+    paths, sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
     out_dir = _corpus_dir(args, cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "records.jsonl"
 
-    # Enumerated PER SOURCE. With the single synthesized mathlib source this yields exactly what
-    # `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths — which is what lets
-    # the change land without re-extracting anything.
-    sources = cfg.lean.sources
-    pairs = corpus_files_by_source(sources)
+    # Enumerated PER SOURCE and SCREENED. With the single synthesized mathlib source this yields
+    # exactly what `corpus_files(paths.mathlib_root)` yielded — same order, same 8,169 paths, since
+    # mathlib's largest file is 75,441 B against the 262,144 B pin and it excludes nothing — which
+    # is what lets the change land without re-extracting anything.
+    enum = enumerate_sources(sources, file_bytes_max=args.file_bytes_max)
+    pairs = enum.pairs
+    redo = _redo_module_filter(args, pairs, paths)
+    if redo is not None:
+        pairs = redo
     files = [p for _, p in pairs]
     for s in sources:
         n = sum(1 for src, _ in pairs if src.name == s.name)
         print(f"source: {s.name:<14} {n:>6} files under {s.module_root}  "
               f"pin {s.rev[:9] or '—'}  prefixes {list(s.prefixes)}", flush=True)
+    _print_enumeration_screen(enum)
     print(f"corpus: {len(files)} files from {len(sources)} source(s)\n"
           f"out:    {records}\n"
           f"pool:   {args.workers} workers, warm=none, recycle every {args.recycle} files",
@@ -449,10 +531,12 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
 
     stats = extract_corpus(paths, out_dir, files=files, sources=sources,
                            workers=args.workers, limit=args.limit,
-                           resume=not args.no_resume, keep_decls=not args.counts_only,
+                           resume=not (args.no_resume or args.redo_modules),
+                           keep_decls=not args.counts_only,
                            recycle_after_files=args.recycle,
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                            progress_every=args.progress_every,
+                           file_bytes_max=args.file_bytes_max,
                            on_progress=lambda m: print(m, flush=True))
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
@@ -524,20 +608,199 @@ def _env_names_path(args: argparse.Namespace, cfg: Any, source: str | None = Non
     return Path(cfg.data_root) / "lean" / f"{stem}.tsv"
 
 
+def _lib_modules(source: Any) -> list[str]:
+    """EVERY module of a source — the root module when `<Sub>.lean` exists, PLUS every `.lean` file
+    under `<Sub>/` (`Foo/Bar/Baz.lean` → `Foo.Bar.Baz`). Sorted, so the command is reproducible.
+
+    A CANDIDATE LIST, NOT AN IMPORT LIST: `cmd_env_names` filters it through `unbuilt_modules`.
+
+    WHY THE WHOLE TREE, AND WHY IT IS A CORRECTNESS ARGUMENT RATHER THAN A WIDENING
+    ───────────────────────────────────────────────────────────────────────────────
+    This used to return `[sub]` alone whenever `<Sub>.lean` existed, on lake's convention that the
+    root file imports the whole library. Most root files do not: the dumped table then held only
+    THAT ONE FILE's transitive closure. `scmd.lean.deps.resolve` answers `None` for a token absent
+    from the `NameUniverse`, so a name missing from the table is a LOST dependency and not an
+    ambient one — it disappears from `deps.jsonl` with nothing raised. Measured over the 46 tables
+    the 2026-08-13/14 sweep had written: **12,985 of 55,431 declarations (23.4%) belong to modules
+    absent from their own source's table**. `leanbridge`'s root file is literally
+    `import LeanBridge.Example`, and its table carries 379,233 `Mathlib.*` rows and ZERO
+    `LeanBridge.*` rows; `BET.lean` imports 3 modules and comments out 12.
+
+    A source file can only cite names in its OWN import closure, or it would not compile. So the
+    union of every module's closure is a provable SUPERSET of every name any file of this source can
+    cite. That is also why dropping `import Mathlib` (see `cmd_env_names`) loses nothing: the
+    mathlib names this source actually uses arrive through the source's own imports, carrying their
+    real `Mathlib.*` module attribution, so `is_premise`/`is_ambient` classify them exactly as
+    before.
+
+    THE ROOT MODULE IS KEPT BESIDE THE TREE, NEVER INSTEAD OF IT. It is one module and it may import
+    packages the tree does not contain. It is also not evidence that it was BUILT, independently of
+    any partial build: hawkrobe/linglib's lakefile reads ``lean_lib Linglib where globs :=
+    #[.submodules `Linglib]``, and `.submodules` builds the tree and never the root module — so
+    after a clean `lake build Linglib` (6,648 jobs, exit 0, measured 2026-08-14) `Linglib.lean`
+    exists at the package root and `.lake/build/lib/lean/Linglib.olean` does not, by design. That is
+    the third reason the old root-only branch could not work for linglib: it returned `["Linglib"]`,
+    the one module guaranteed absent.
+    """
+    root = Path(source.package_root)
+    sub = source.subdir
+    mods: set[str] = set()
+    if (root / f"{sub}.lean").is_file():
+        mods.add(sub)
+    tree = root / sub
+    if tree.is_dir():
+        # `Foo/Bar/Baz.lean` is `Foo.Bar.Baz`. An intermediate DIRECTORY is not importable without
+        # its own `Foo/Bar.lean` — and where that file exists `rglob` already yields it, so the set
+        # of `.lean` files is exactly the set of nameable modules.
+        mods.update(".".join(p.relative_to(root).with_suffix("").parts) for p in tree.rglob("*.lean"))
+    return sorted(mods)
+
+
+def unbuilt_modules(source: Any, mods: Sequence[str]) -> list[str]:
+    """Which of `mods` have no compiled `.olean` in this source's workspace.
+
+    A LIBRARY ITS OWN LAKEFILE LEAVES OUT OF `defaultTargets` IS NEVER BUILT BY `lake build`, and
+    importing it is indistinguishable from success — see `ReplSession.import_mathlib`, which
+    carries the mechanism. This is the cheap half of that guard and the one that names the repair:
+    the probe there proves the environment is empty, this says WHICH module is missing and why.
+    Measured 2026-08-14: 14 of the 79 configured sources were in this state, every one of them a
+    test driver, tutorial, alpha split or deliberately-isolated target.
+
+    Filesystem only — no Lean, no session — so it can run before a 10-minute import is paid for.
+    """
+    lib = Path(source.package_root) / ".lake" / "build" / "lib" / "lean"
+    return [m for m in mods if not (lib / (m.replace(".", "/") + ".olean")).is_file()]
+
+
+def own_modules_in_table(source: Any, universe: Any) -> set[str]:
+    """Which modules of `source`'s own tree actually appear in the table it just wrote.
+
+    THE PROBE THAT WAS SUPPOSED TO CATCH AN EMPTY ENVIRONMENT CANNOT SEE THIS ONE, which is why the
+    check lives here and reads the artifact rather than the session. `ReplSession.import_mathlib`
+    asks `#check Nat` — a sentinel chosen when the header was `import Mathlib` plus the source, so
+    an unresolved import took `Nat` down with it. `import Lean` is now prepended UNCONDITIONALLY
+    (the dump snippet's own `CoreM` dependency), and `Nat` is in `import Lean`'s closure, so the
+    probe now answers "core is here" for an environment in which none of the source resolved.
+
+    Measured 2026-08-15 on node1, both re-run AFTER the `import Lean` fix: `leanbridge` returned
+    `rc 0` in 18.49 s with a table of exactly 153,759 rows — `Lean` 67,188 + `Init` 47,433 + `Std`
+    39,138, which is `import Lean`'s closure and nothing else — carrying ZERO `LeanBridge.*` rows
+    and ZERO `Mathlib.*` rows, against 2,205 `.lean` files in its tree. `flttest` returned 539,943
+    rows including `Mathlib` and `FLT` and ZERO `FLTTest.*`. The sweep recorded both as `done`.
+
+    Private declarations count: a source whose only own rows are private still LOADED, and the
+    question here is whether the environment contains the source at all, not whether it is useful.
+
+    Filesystem-free and session-free — one pass over a dict the caller has already built.
+    """
+    sub = source.subdir
+    prefix = sub + "."
+    seen: set[str] = set()
+    for mapping in (universe.modules, universe.private_modules):
+        for module in mapping.values():
+            if module == sub or module.startswith(prefix):
+                seen.add(module)
+    return seen
+
+
 def cmd_env_names(args: argparse.Namespace) -> int:
     """Dump every constant `import Mathlib` reaches, with its defining module. S3's name table.
 
     One `import Mathlib` and one `#eval`, not a corpus pass: measured 536,783 rows in 6.7 s. This is
     what turns "resolved against the environment" (§7 step 3) into something a pure function can do.
     """
+    from scmd.common.paths import read_lake_manifest
     from scmd.lean.ambient import NameUniverse, dump_env_names
 
     paths, cfg = _paths(args)
-    out = _env_names_path(args, cfg)
+    paths, sources = _select_source(args, cfg, paths)
+    src = sources[0] if getattr(args, "source", "") else None
+    out = _env_names_path(args, cfg, src.name if src else None)
+
+    extra = ""
+    if src is not None:
+        # THE TABLE IS THE SOURCE'S OWN `A`, so it is dumped from the source's own environment. A
+        # constant's classification is a function of the module that DEFINES it, and a source's
+        # modules exist in no other workspace — extracting its files against mathlib's table would
+        # make every one of its own declarations invisible to resolution, which is unfalsifiable
+        # later because sufficiency is checked against the ambient it was given (`[S21]`'s clause).
+        mods = _lib_modules(src)
+        if not mods:
+            print(f"--source {src.name}: no importable module found under {src.module_root}",
+                  file=sys.stderr)
+            return 2
+        # A PARTIAL BUILD IS IMPORTED, NOT REFUSED — but it is never silent. `unbuilt_modules`
+        # refuses if ANY named module lacks an olean, which was right when `mods` was one root file
+        # and is wrong for a full leaf list: `game` has 226 of 415 unbuilt, `leancert` 100 of 270,
+        # and refusing those loses the 189 and the 170 that ARE built. The filter happens here, at
+        # the call site, so the guard keeps its own tested contract.
+        lib_dir = Path(src.package_root) / ".lake" / "build" / "lib" / "lean"
+        unbuilt = set(unbuilt_modules(src, mods))
+        usable = [m for m in mods if m not in unbuilt]
+        if not usable:
+            print(f"--source {src.name}: NONE of the {len(mods)} module(s) have an .olean under "
+                  f"{lib_dir}. Importing them would SUCCEED against an empty environment rather "
+                  f"than fail, so this refuses instead. Build the library in its workspace "
+                  f"(`lake build {src.subdir}`) — a lakefile that leaves a lib out of "
+                  f"defaultTargets never builds it.", file=sys.stderr)
+            return 2
+        if unbuilt:
+            # Two different facts, reported as two, because only one of them is damage. A missing
+            # ROOT olean is the normal state of a ``globs := #[.submodules `Foo]`` library (linglib,
+            # measured 2026-08-14: 6,648 jobs, exit 0, no `Linglib.olean` and none intended), so
+            # wording it as a partial build would make a fully-built source read as broken in the
+            # sweep record. Missing TREE modules are a real partial build and say so.
+            bits = []
+            if src.subdir in unbuilt:
+                bits.append(f"the root module {src.subdir} is not built — NORMAL for a lakefile "
+                            f"whose lib is a `globs := #[.submodules `{src.subdir}]` glob, which "
+                            f"builds the tree and never the root")
+            tree_unbuilt = sorted(unbuilt - {src.subdir})
+            if tree_unbuilt:
+                bits.append(f"{len(tree_unbuilt)} tree module(s) unbuilt — a PARTIAL BUILD "
+                            f"(first: {', '.join(tree_unbuilt[:5])})")
+            print(f"--source {src.name}: skipping {len(unbuilt)} of {len(mods)} module(s) with no "
+                  f".olean under {lib_dir}: " + "; ".join(bits) + ".", file=sys.stderr)
+        # `import Lean` IS THE DUMP SNIPPET'S OWN DEPENDENCY, not the source's, and it is required
+        # because `import Mathlib` is gone: `DumpEnvNames.lean` is `#eval show CoreM Unit from do`,
+        # and `CoreM` lives in the toolchain's `Lean` library. Mathlib imported it transitively, so
+        # dropping Mathlib took `CoreM` with it — 9 of 79 sources (coinductive, existentialrules,
+        # ffi, foam, heaplang, itree, leanbridge, possiblyinfinitetrees, ssg) died at
+        # `DumpEnvNames.lean:59:11` with `Unknown identifier 'CoreM'`, every one of them a library
+        # that does not itself import `Lean`. It is a TOOLCHAIN module, present in every workspace
+        # by construction and at the same version as the REPL, so it cannot collide the way
+        # `Mathlib` did: the collisions measured there were sources re-declaring mathlib lemmas,
+        # and a source that re-declared a `Lean.*` core constant could not have compiled.
+        # Verified on `foam`: `import Lean` + `import Foam` elaborates the snippet, 203,955
+        # constants. Its own names land in the table under module `Lean.*`, outside every
+        # configured `premise_prefixes`, so they are ambient — the classification `A` already gave
+        # them via Mathlib.
+        extra = "\n".join(["import Lean"] + [f"import {m}" for m in usable])
+        print(f"source {src.name}: importing {len(usable)} of {len(mods)} module(s) + `Lean`, "
+              f"WITHOUT `import Mathlib` (first: {usable[0]})", file=sys.stderr)
+
     with ReplSession(paths) as s:
-        r = s.import_mathlib()
+        # `import Mathlib` IS DROPPED WHENEVER A SOURCE IS SELECTED, and is kept for the plain
+        # mathlib table (no `--source`, `extra == ""`). It is not a free widening of the
+        # environment, it is wrong twice over, measured 2026-08-14 over the 79 configured sources:
+        #   * 11 sources have no mathlib in their workspace AT ALL (they do not depend on it) —
+        #     `error: unknown module prefix 'Mathlib'` (regex, lean4lean, manual, itree,
+        #     existentialrules, foam, lentil, coinductive, heaplang, possiblyinfinitetrees,
+        #     tutorial);
+        #   * 6 that DO have mathlib COLLIDE with it — `import PFR` after `import Mathlib` gives
+        #     `import PFR.Mathlib.Probability.IdentDistrib failed, environment already contains
+        #     'ProbabilityTheory.IdentDistrib.prodMk' from Mathlib.Probability.IdentDistribIndep`,
+        #     a backported declaration (also brownianmotion, primenumbertheoremand,
+        #     certifyingdatalog, palamedes, infinitycosmos). The source's own `lake build` never
+        #     hits this because it imports mathlib MODULES, not `Mathlib`.
+        # Both then land in Lean's empty-environment fallback, which `import_mathlib`'s probe
+        # catches. Nothing is lost by dropping it: a source file can only cite names in its own
+        # import closure, so importing every one of its modules yields a SUPERSET of what any of
+        # its files can name — and the mathlib names it really uses arrive through those imports
+        # with their true `Mathlib.*` module tag, so the premise/ambient split is unchanged.
+        r = s.import_mathlib(extra=extra, with_mathlib=src is None)
         if not r.ok or r.env is None:
-            print(f"import Mathlib failed: {r.error or r.errors[:1]}", file=sys.stderr)
+            print(f"import failed: {r.error or r.errors[:1]}", file=sys.stderr)
             return 2
         t0 = time.perf_counter()
         path, n = dump_env_names(s, r.env, out)
@@ -546,6 +809,47 @@ def cmd_env_names(args: argparse.Namespace) -> int:
     u = NameUniverse.load(path)
     for k, v in u.as_dict().items():
         print(f"  {k:16s} {v}")
+    if src is not None:
+        # A TABLE THAT CONTAINS NONE OF ITS OWN SOURCE IS THE ONE FAILURE NOTHING DOWNSTREAM CAN
+        # SEE, so it is refused here, at the only phase where the cause is unambiguous. Downstream
+        # it is invisible by construction: `resolve()` answers `None` for a token the table does not
+        # carry (`scmd/lean/deps.py:753`), so the dependency becomes `unresolved` rather than an
+        # error; `scmd/data/build.py:334` emits the row anyway with `deps = ()`; and
+        # `sufficiency_violations` compares the shard against that SAME truncated `deps.jsonl`, so
+        # `shard.sufficiency_frac` reads 1.0 over rows whose gold premises have no slot. The shard
+        # gate is a lagging indicator that cannot tell this apart from "every block over `K_MAX`".
+        #
+        # The bar is ZERO, not a coverage fraction, and that is deliberate. A module declaring
+        # nothing (an `import`-only re-export) contributes no rows, so "the table covers every built
+        # module" is false for 69 of the 77 swept sources and would be a bar no healthy source can
+        # meet. Coverage is REPORTED below and gated nowhere: choosing a fraction after seeing the
+        # distribution is the move WR-20 refuses, and the distribution is already measured (median
+        # 0.972 over 77, [m] node1 2026-08-15).
+        own = own_modules_in_table(src, u)
+        coverage = len(own) / len(mods) if mods else 0.0
+        print(f"  {'own_modules':16s} {len(own)} of {len(mods)} in tree, {len(usable)} built "
+              f"({coverage:.3f} of tree present in table) — report-only")
+        if not own:
+            print(f"--source {src.name}: the table has {n} rows and NONE of them come from this "
+                  f"source ({len(mods)} module(s) in its tree, {len(usable)} with an .olean, "
+                  f"imported without error). The import reported success against an environment "
+                  f"that does not contain the source: `import Lean` resolved, so the `#check Nat` "
+                  f"probe passed, and the source's own modules did not. This table would resolve "
+                  f"NONE of this source's own citations — every one becomes a dropped dependency "
+                  f"rather than an error, and `sufficiency_frac` would still read 1.0. Build the "
+                  f"library in its workspace (`lake build {src.subdir}`) and re-run, or exclude "
+                  f"the source on the record.", file=sys.stderr)
+            # THE REFUSED TABLE IS MOVED ASIDE, NOT LEFT WHERE THE NEXT PHASE READS IT.
+            # `cmd_resolve_deps` loads `env_names_v1.<source>.tsv` by path and has no way to know
+            # this one was refused — a non-zero exit here would stop the sweep step and leave the
+            # artifact behind for any later run to consume, which is GAP-M1-008's "v3c tables are
+            # DISCARDED rather than reused" one phase earlier. Kept rather than deleted, under a
+            # suffix nothing globs, because it is the evidence for the refusal.
+            rejected = path.with_suffix(path.suffix + ".rejected")
+            path.replace(rejected)
+            print(f"--source {src.name}: table moved to {rejected} so no later phase reads it.",
+                  file=sys.stderr)
+            return 2
     return 0
 
 
@@ -821,14 +1125,20 @@ def cmd_corpus_path(args: argparse.Namespace) -> int:
 def cmd_resolve_deps(args: argparse.Namespace) -> int:
     """S3's gate measurement: source-level dependencies for every proof in the corpus."""
     from scmd.lean.ambient import NameUniverse
-    from scmd.lean.corpus import (DEPS_DIR, corpus_files_by_source, deps_measurements, resolve_deps_corpus,
+    from scmd.lean.corpus import (DEPS_DIR, deps_measurements, enumerate_sources, resolve_deps_corpus,
                                   summarise_deps)
 
     paths, cfg = _paths(args)
+    paths, sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
-    names = _env_names_path(args, cfg)
+    # The name table is the SELECTED source's, for the reason `_env_names_path` gives: `A` is
+    # per-source and cannot be merged. A source resolved against another's table would have its own
+    # declarations invisible to resolution while `sufficiency_frac` still read 1.0.
+    names = _env_names_path(args, cfg, sources[0].name if getattr(args, "source", "") else None)
     if not names.is_file():
-        print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
+        print(f"no name table at {names}. Run `env-names"
+              f"{' --source ' + args.source if getattr(args, 'source', '') else ''}` first.",
+              file=sys.stderr)
         return 2
     out_dir = Path(args.out) if args.out else Path(cfg.corpus_root) / DEPS_DIR
     # A WIDENED POPULATION MAY NOT LAND ON THE DEFAULT ARTIFACT, and this is a refusal rather than a
@@ -843,13 +1153,18 @@ def cmd_resolve_deps(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     records = out_dir / "deps.jsonl"
 
-    # The premise boundary is the UNION over sources. A library whose prefix is not declared here
-    # has its declarations silently become part of the ambient theory `A` — free, never occupying a
-    # BASE slot, no error and no log line — which is corpus_v3's whole hazard and the reason this is
-    # threaded rather than defaulted.
-    sources = cfg.lean.sources
+    # The premise boundary is the UNION over sources — `cfg.lean.premise_prefixes`, NOT the
+    # selected source's alone, and that asymmetry is the point. `--source` narrows which FILES are
+    # resolved (one workspace at a time, `[S21]`'s clause); it must not narrow the BOUNDARY, or a
+    # source's citation of another admitted library would resolve as ambient and never occupy a
+    # slot — the silent failure this phase exists to remove.
     universe = NameUniverse.load(names, premise_prefixes=cfg.lean.premise_prefixes)
-    files = [p for _, p in corpus_files_by_source(sources)]
+    # THE SAME SCREEN AS THE EXTRACTION, and it has to be: a file the extraction never elaborated
+    # has no declarations to resolve deps for, so resolving it here would spend REPL-hours producing
+    # rows that join to nothing. `enumerate_sources` is the one definition of the population.
+    enum = enumerate_sources(sources)
+    _print_enumeration_screen(enum)
+    files = [p for _, p in enum.pairs]
     if args.sample:
         # A SEEDED DRAW, because `--limit` is not one. `--limit N` slices `corpus_files()` in its
         # own order, which is alphabetical — so it is a `Mathlib/Algebra/…` prefix, and any figure
@@ -998,7 +1313,24 @@ def main(argv: list[str] | None = None) -> int:
                          "16 measured 71 GB in use and pushed every one past its timeout")
     ec.add_argument("--heavy-bytes", type=int, default=40_000,
                     help="the heavy threshold; above the corpus p90 of 27.9 KB, so ~3%% of files")
+    ec.add_argument("--file-bytes-max", type=int, default=None,
+                    help="per-file cap; a larger file is EXCLUDED and reported, never silently "
+                         "dropped. Default [S19].source_file_bytes_max (262,144 B, 3.5x mathlib's "
+                         "largest file). 0 disables the screen, and SUMMARY.json records which of "
+                         "the two a zero is. One acquired repo ships a 56,421,608 B LMFDB table, "
+                         "for which file_timeout_for would compute a 7.6-DAY budget")
+    ec.add_argument("--redo-modules", default="",
+                    help="path to a file of module names, one per line: re-extract EXACTLY those "
+                         "and nothing else, appending (`summarise` keeps the last record per "
+                         "module). Implies --no-resume for the selected modules and leaves every "
+                         "other record untouched. This is the repair instrument for a defect that "
+                         "was per-MODULE rather than per-source — GAP-M1-010 cost 235 records "
+                         "across 18 libraries, one of them a single mathlib module, and "
+                         "re-extracting mathlib's other 8,167 files to reach it would be hours "
+                         "spent to change nothing")
     ec.add_argument("--progress-every", type=int, default=50)
+    ec.add_argument("--source", default="",
+                    help="extract only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")
     ec.set_defaults(func=cmd_extract_corpus)
 
     cs = sub.add_parser("corpus-summary", help="re-derive the S2 figures from records.jsonl")
@@ -1036,6 +1368,11 @@ def main(argv: list[str] | None = None) -> int:
 
     en = sub.add_parser("env-names", help="dump the import-Mathlib name table (S3's resolution universe)")
     en.add_argument("--names", default="", help="output TSV ($data_root/lean/env_names_v1.tsv)")
+    en.add_argument("--source", default="",
+                    help="dump this source's OWN table (env_names_v1.<name>.tsv), from its own "
+                         "workspace with its own modules imported. `A` is per-source and cannot "
+                         "be merged — [S21]'s stop clause calls this the row that cannot be "
+                         "caught later")
     en.set_defaults(func=cmd_env_names)
 
     cp = sub.add_parser("corpus-path", help="resolve a corpus artifact dir (the Makefile uses this)")
@@ -1065,6 +1402,8 @@ def main(argv: list[str] | None = None) -> int:
                          "corpus build already iterates, which is GAP-RUNS-009's repair. Widening "
                          "MUST write to a fresh --out: deps_v3's bytes are what S3's committed "
                          "report re-derives from")
+    rd.add_argument("--source", default="",
+                    help="resolve only this [[lean.sources]] entry, in ITS OWN workspace. One workspace at a time: two mathlib revisions are ~5.8 GB of oleans each and share no page ([S21])")
     rd.set_defaults(func=cmd_resolve_deps)
 
     ds = sub.add_parser("deps-summary", help="re-derive S3's figures from deps.jsonl")

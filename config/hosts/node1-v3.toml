@@ -67,6 +67,810 @@ toolchain = "leanprover/lean4:v4.31.0"
 subdir = "Batteries"
 premise_prefixes = ["Batteries."]
 
+# ══ THE FROZEN corpus_v3 SOURCE LIST — 2026-08-13 ═══════════════════════════════════════════════
+# 77 acquired [[lean.sources]] blocks follow, and their ORDER IS PINNED: alphabetical by `name`
+# after the two workspace sources above. The order is hashed into corpus_id (scmd/common/ids.py —
+# `sources` is an ordered list), and `acquire.py --emit-sources` iterates the acquisition record,
+# whose order is not stable across re-runs — so THIS COMMITTED ARRAY is the authority and a
+# re-emit is a starting point to diff against it, never a replacement.
+#
+# Disposals applied (maintainer decisions, 2026-08-12/13):
+#   - the 8 v4.31.0-rc2 sources were never built (deferred_toolchain at acquisition), so the
+#     emitter never produces them;
+#   - 5 rootless test-tree libs dropped from the emitted 82: palamedestest, polyfuntest,
+#     lentiltest, inprogress, hashsigtest;
+#   - the 3 machine-generated sources stay, SUBTREE-FILTERED per config/sources/
+#     generated-subtrees.json (LeanBridge minus the LMFDB tree, PrimeNumberTheoremAnd minus
+#     IEANTN/BKLNW + LogTables.lean, PrimeCert minus SmallPrimes.lean);
+#     CORRECTED 2026-08-15: this line named "lean4-mlir minus the certificate tree via its screens
+#     entry" as the third. There is no lean4-mlir entry in `screens` and there never was — the
+#     third is b-mehta/PrimeCert. `leanmlir`'s partial build (34 of its 213 `.lean` modules carry
+#     an olean) is therefore explained by NO screen, and is an open question rather than a
+#     recorded decision.
+#
+# EVERY DISPOSAL ABOVE IS ALSO IN config/sources/v3-exclusions.json, which is the machine-readable
+# copy: `test_the_emitted_libs_minus_the_recorded_disposals_are_exactly_the_frozen_sources` checks
+# that the emitted 82 minus the 5 dropped libs is exactly the 77 acquired blocks below. Prose
+# cannot fail, and this block was wrong for two days.
+#   - every acquired source carries drop_degenerate_proofs with the narrowed default closer set
+#     (decide family + term-rfl); wide closers are per-source opt-in, none taken.
+# premise_prefixes is omitted on purpose: LeanConfig defaults it to `<subdir>.`, so each block
+# contributes exactly its own module tree to the union boundary.
+
+# leanprover-community/AddCombi @ 068c06bc9 — 176 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "addcombi"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__AddCombi"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__AddCombi"
+subdir = "AddCombi"
+rev = "068c06bc90b223b40ef2ed08d7f4de935c3eee13"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Shreyas4991/Algolean @ cb6b436fc — 341 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "algolean"
+library_root = "/data/scmd/lean/sources-v4.31/Shreyas4991__Algolean"
+package_root = "/data/scmd/lean/sources-v4.31/Shreyas4991__Algolean"
+subdir = "Algolean"
+rev = "cb6b436fc40d115bdbce4ab61ab4d9fb0bb67dc7"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Shreyas4991/Algolean @ cb6b436fc — 341 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "algoleantests"
+library_root = "/data/scmd/lean/sources-v4.31/Shreyas4991__Algolean"
+package_root = "/data/scmd/lean/sources-v4.31/Shreyas4991__Algolean"
+subdir = "AlgoleanTests"
+rev = "cb6b436fc40d115bdbce4ab61ab4d9fb0bb67dc7"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# YaelDillies/APAP @ de42126c7 — 639 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "apap"
+library_root = "/data/scmd/lean/sources-v4.31/YaelDillies__APAP"
+package_root = "/data/scmd/lean/sources-v4.31/YaelDillies__APAP"
+subdir = "APAP"
+rev = "de42126c793c405647d05717e8d83dd6f778d094"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/Arklib @ b223d1d10 — 2494 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "arklib"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__Arklib"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__Arklib"
+subdir = "ArkLib"
+rev = "b223d1d100af53a4651ab7592548ca046898d8c8"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# mseri/BET @ 0f8136670 — 361 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "bet"
+library_root = "/data/scmd/lean/sources-v4.31/mseri__BET"
+package_root = "/data/scmd/lean/sources-v4.31/mseri__BET"
+subdir = "BET"
+rev = "0f81366708692ffc7cd7072fd3ace7cc81bb3fb1"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Whysoserioushah/BrauerGroup @ 7d97ca8f8 — 464 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "brauergroup"
+library_root = "/data/scmd/lean/sources-v4.31/Whysoserioushah__BrauerGroup"
+package_root = "/data/scmd/lean/sources-v4.31/Whysoserioushah__BrauerGroup"
+subdir = "BrauerGroup"
+rev = "7d97ca8f89527ca33f9b50a4eabf903d44087876"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# RemyDegenne/BrownianMotion @ aa944a76c — 1024 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "brownianmotion"
+library_root = "/data/scmd/lean/sources-v4.31/RemyDegenne__BrownianMotion"
+package_root = "/data/scmd/lean/sources-v4.31/RemyDegenne__BrownianMotion"
+subdir = "BrownianMotion"
+rev = "aa944a76c94e58cb626b458b040ee270e5c187c7"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# fpvandoorn/carleson @ 8e93bee11 — 2576 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "carleson"
+library_root = "/data/scmd/lean/sources-v4.31/fpvandoorn__carleson"
+package_root = "/data/scmd/lean/sources-v4.31/fpvandoorn__carleson"
+subdir = "Carleson"
+rev = "8e93bee110628f230e2b6e11611d231ede5981ab"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# knowsys/certifyingDatalog @ e3d78dc0d — 236 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "certifyingdatalog"
+library_root = "/data/scmd/lean/sources-v4.31/knowsys__certifyingDatalog"
+package_root = "/data/scmd/lean/sources-v4.31/knowsys__certifyingDatalog"
+subdir = "CertifyingDatalog"
+rev = "e3d78dc0dbcdcd9f8302e0daab42e7d585b24ccf"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# ISTA-PLV/Coinductive @ d1aeffe87 — 102 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "coinductive"
+library_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+package_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+subdir = "Coinductive"
+rev = "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# dwrensha/compfiles @ 2beb53ba0 — 2462 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "compfiles"
+library_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+package_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+subdir = "Compfiles"
+rev = "2beb53ba04c1681de593178be415f38cbaa3ecbd"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/CompPoly @ 0ec1f6e2d — 3371 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "comppoly"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__CompPoly"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__CompPoly"
+subdir = "CompPoly"
+rev = "0ec1f6e2d9dece6315787d8b2ae0e884779829f6"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover/cslib @ 1dbda5335 — 1635 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "cslib"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover__cslib"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover__cslib"
+subdir = "Cslib"
+rev = "1dbda5335e3fc06c414b84ca885a35d4c6d4ab7c"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover/cslib @ 1dbda5335 — 1635 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "cslibtests"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover__cslib"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover__cslib"
+subdir = "CslibTests"
+rev = "1dbda5335e3fc06c414b84ca885a35d4c6d4ab7c"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Beneficial-AI-Foundation/Curve25519Dalek @ f6c7fabd1 — 1018 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "curve25519dalek"
+library_root = "/data/scmd/lean/sources-v4.31/Beneficial-AI-Foundation__Curve25519Dalek"
+package_root = "/data/scmd/lean/sources-v4.31/Beneficial-AI-Foundation__Curve25519Dalek"
+subdir = "Curve25519Dalek"
+rev = "f6c7fabd1e9ca3942ac5f91e841386799678274d"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# dwrensha/compfiles @ 2beb53ba0 — 2462 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "dashboard"
+library_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+package_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+subdir = "Dashboard"
+rev = "2beb53ba04c1681de593178be415f38cbaa3ecbd"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# monsterkrampe/ExistentialRules @ 9a41aa9c7 — 554 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "existentialrules"
+library_root = "/data/scmd/lean/sources-v4.31/monsterkrampe__ExistentialRules"
+package_root = "/data/scmd/lean/sources-v4.31/monsterkrampe__ExistentialRules"
+subdir = "ExistentialRules"
+rev = "9a41aa9c77b8718ca5e93561e43f4a6a5a10e629"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "ffi"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "FFI"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# ImperialCollegeLondon/FLT @ da43bbecb — 1052 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "flt"
+library_root = "/data/scmd/lean/sources-v4.31/ImperialCollegeLondon__FLT"
+package_root = "/data/scmd/lean/sources-v4.31/ImperialCollegeLondon__FLT"
+subdir = "FLT"
+rev = "da43bbecb5dafc86686181188c69b16ef47895b5"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover-community/flt-regular @ 40befa0e6 — 247 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "fltregular"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__flt-regular"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__flt-regular"
+subdir = "FltRegular"
+rev = "40befa0e660c6f132fade4836db9e6fd60a7b948"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# ImperialCollegeLondon/FLT @ da43bbecb — 1052 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "flttest"
+library_root = "/data/scmd/lean/sources-v4.31/ImperialCollegeLondon__FLT"
+package_root = "/data/scmd/lean/sources-v4.31/ImperialCollegeLondon__FLT"
+subdir = "FLTTest"
+rev = "da43bbecb5dafc86686181188c69b16ef47895b5"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# lightward/foam @ 8eff0f142 — 484 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "foam"
+library_root = "/data/scmd/lean/sources-v4.31/lightward__foam"
+package_root = "/data/scmd/lean/sources-v4.31/lightward__foam"
+subdir = "Foam"
+rev = "8eff0f142df51512fe99af129f606fcb9850c576"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# FormalizedFormalLogic/Foundation @ b47cf4472 — 7446 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "foundation"
+library_root = "/data/scmd/lean/sources-v4.31/FormalizedFormalLogic__Foundation"
+package_root = "/data/scmd/lean/sources-v4.31/FormalizedFormalLogic__Foundation"
+subdir = "Foundation"
+rev = "b47cf447255addf88a5d72781d0d29641948eb6e"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# hhu-adam/Game @ 70d0800aa — 127 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "game"
+library_root = "/data/scmd/lean/sources-v4.31/hhu-adam__Game"
+package_root = "/data/scmd/lean/sources-v4.31/hhu-adam__Game"
+subdir = "Game"
+rev = "70d0800aa829e96d31fdfe13183cdd7d480bda87"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# YijunYuan/HarderNarasimhan @ 20220e90b — 202 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "hardernarasimhan"
+library_root = "/data/scmd/lean/sources-v4.31/YijunYuan__HarderNarasimhan"
+package_root = "/data/scmd/lean/sources-v4.31/YijunYuan__HarderNarasimhan"
+subdir = "HarderNarasimhan"
+rev = "20220e90b72c81d0c9008a96bf6735526cb2eaff"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "hashsig"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "HashSig"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# ISTA-PLV/Coinductive @ d1aeffe87 — 102 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "heaplang"
+library_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+package_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+subdir = "HeapLang"
+rev = "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# AnirudhG07/huffman @ 82acb4cfb — 185 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "huffman"
+library_root = "/data/scmd/lean/sources-v4.31/AnirudhG07__huffman"
+package_root = "/data/scmd/lean/sources-v4.31/AnirudhG07__huffman"
+subdir = "Huffman"
+rev = "82acb4cfbe7deffbba3c110b188286a527429b63"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# emilyriehl/InfinityCosmos @ 7e43f1d9d — 103 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "infinitycosmos"
+library_root = "/data/scmd/lean/sources-v4.31/emilyriehl__InfinityCosmos"
+package_root = "/data/scmd/lean/sources-v4.31/emilyriehl__InfinityCosmos"
+subdir = "InfinityCosmos"
+rev = "7e43f1d9dad3c648c8e02ef46955426822ac706a"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# bjoernkjoshanssen/interest @ 84ebdc5b9 — 257 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "interest"
+library_root = "/data/scmd/lean/sources-v4.31/bjoernkjoshanssen__interest"
+package_root = "/data/scmd/lean/sources-v4.31/bjoernkjoshanssen__interest"
+subdir = "Interest"
+rev = "84ebdc5b9e42acfce73da6e405824c2f2844e8a0"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "interop"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "Interop"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# ISTA-PLV/Coinductive @ d1aeffe87 — 102 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "itree"
+library_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+package_root = "/data/scmd/lean/sources-v4.31/ISTA-PLV__Coinductive"
+subdir = "ITree"
+rev = "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+
+# AlexeyMilovanov/kolmogorov_complexity @ 005ac4c81 — 1267 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "kolmogorovmathlib"
+library_root = "/data/scmd/lean/sources-v4.31/AlexeyMilovanov__kolmogorov_complexity"
+package_root = "/data/scmd/lean/sources-v4.31/AlexeyMilovanov__kolmogorov_complexity"
+subdir = "KolmogorovMathlib"
+rev = "005ac4c81eefe09642ef561057199d489cd79485"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "latticecrypto"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "LatticeCrypto"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "latticecryptotest"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "LatticeCryptoTest"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# digama0/lean4lean @ ef849dfbd — 1572 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "lean4lean"
+library_root = "/data/scmd/lean/sources-v4.31/digama0__lean4lean"
+package_root = "/data/scmd/lean/sources-v4.31/digama0__lean4lean"
+subdir = "Lean4Lean"
+rev = "ef849dfbd94ab5a6f3ad2793a57b8a1cbe19d923"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# CBirkbeck/LeanBridge @ 4dffaca40 — 3642 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "leanbridge"
+library_root = "/data/scmd/lean/sources-v4.31/CBirkbeck__LeanBridge"
+package_root = "/data/scmd/lean/sources-v4.31/CBirkbeck__LeanBridge"
+subdir = "LeanBridge"
+rev = "4dffaca404780f5ec439bda834fbc90a891174c2"
+toolchain = "leanprover/lean4:v4.31.0"
+exclude_paths = ["LeanBridge/ForMathlib/QExpansion/LMFDB/"]
+drop_degenerate_proofs = true
+
+# alerad/LeanCert @ f98ba9563 — 2326 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "leancert"
+library_root = "/data/scmd/lean/sources-v4.31/alerad__LeanCert"
+package_root = "/data/scmd/lean/sources-v4.31/alerad__LeanCert"
+subdir = "LeanCert"
+rev = "f98ba95631f7033f7e7b44852b8f02e060e42a8c"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# LeanMachineLearning/LeanMachineLearning @ 3709462a2 — 568 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "leanmachinelearning"
+library_root = "/data/scmd/lean/sources-v4.31/LeanMachineLearning__LeanMachineLearning"
+package_root = "/data/scmd/lean/sources-v4.31/LeanMachineLearning__LeanMachineLearning"
+subdir = "LeanMachineLearning"
+rev = "3709462a297cccf9b732deba1381ccc08c6d5049"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# brettkoonce/lean4-mlir @ f02d38217 — 3983 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "leanmlir"
+library_root = "/data/scmd/lean/sources-v4.31/brettkoonce__lean4-mlir"
+package_root = "/data/scmd/lean/sources-v4.31/brettkoonce__lean4-mlir"
+subdir = "LeanMlir"
+rev = "f02d3821786dd91d0ae7d37c0a936f18d05ca07f"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# MichaelStollBayreuth/legendre_QF @ f09d4e462 — 149 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "legendreqf"
+library_root = "/data/scmd/lean/sources-v4.31/MichaelStollBayreuth__legendre_QF"
+package_root = "/data/scmd/lean/sources-v4.31/MichaelStollBayreuth__legendre_QF"
+subdir = "LegendreQF"
+rev = "f09d4e46276548caf9803f35f3c29f96538795ae"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# verse-lab/lentil @ bc3bc5679 — 204 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "lentil"
+library_root = "/data/scmd/lean/sources-v4.31/verse-lab__lentil"
+package_root = "/data/scmd/lean/sources-v4.31/verse-lab__lentil"
+subdir = "Lentil"
+rev = "bc3bc567928c4a4d0158496b7c18412f10b3304f"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# hawkrobe/linglib @ 20b1b0bdf — 32472 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "linglib"
+library_root = "/data/scmd/lean/sources-v4.31/hawkrobe__linglib"
+package_root = "/data/scmd/lean/sources-v4.31/hawkrobe__linglib"
+subdir = "Linglib"
+rev = "20b1b0bdfd27268834d56d3cddcd1b5e3c7123a6"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# LeanMachineLearning/LeanMachineLearning @ 3709462a2 — 568 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "lmltutorial"
+library_root = "/data/scmd/lean/sources-v4.31/LeanMachineLearning__LeanMachineLearning"
+package_root = "/data/scmd/lean/sources-v4.31/LeanMachineLearning__LeanMachineLearning"
+subdir = "LMLTutorial"
+rev = "3709462a297cccf9b732deba1381ccc08c6d5049"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover/verso-manual @ 60ca5644f — 254 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "manual"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover__verso-manual"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover__verso-manual"
+subdir = "Manual"
+rev = "60ca5644fab86671d94a16814c101d1dce463766"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# raphaelrrcoelho/MathFin @ 0445ae8d6 — 1638 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "mathfin"
+library_root = "/data/scmd/lean/sources-v4.31/raphaelrrcoelho__MathFin"
+package_root = "/data/scmd/lean/sources-v4.31/raphaelrrcoelho__MathFin"
+subdir = "MathFin"
+rev = "0445ae8d6fa1d2dbb05c7274ae5f4a9fb2cfb12d"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# YaelDillies/MeanFourier @ fa2462d82 — 299 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "meanfourier"
+library_root = "/data/scmd/lean/sources-v4.31/YaelDillies__MeanFourier"
+package_root = "/data/scmd/lean/sources-v4.31/YaelDillies__MeanFourier"
+subdir = "MeanFourier"
+rev = "fa2462d8224fa9ce2f06454fe110dbcf42a6a8c2"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# YaelDillies/MiscYD @ bb291f0cf — 147 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "miscyd"
+library_root = "/data/scmd/lean/sources-v4.31/YaelDillies__MiscYD"
+package_root = "/data/scmd/lean/sources-v4.31/YaelDillies__MiscYD"
+subdir = "MiscYD"
+rev = "bb291f0cf0b2ebeb6dae6d36ea05b7ea37eb4f42"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# jcreedcmu/Noperthedron @ a79fcde17 — 651 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "noperthedron"
+library_root = "/data/scmd/lean/sources-v4.31/jcreedcmu__Noperthedron"
+package_root = "/data/scmd/lean/sources-v4.31/jcreedcmu__Noperthedron"
+subdir = "Noperthedron"
+rev = "a79fcde17945ca804890b2ce41765a953661cf2d"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# hgoldstein95/palamedes @ c2012b84f — 167 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "palamedes"
+library_root = "/data/scmd/lean/sources-v4.31/hgoldstein95__palamedes"
+package_root = "/data/scmd/lean/sources-v4.31/hgoldstein95__palamedes"
+subdir = "Palamedes"
+rev = "c2012b84fc4ad8ee03e3528838175b959fcc9cf8"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# teorth/PFR @ 01c9b6669 — 911 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "pfr"
+library_root = "/data/scmd/lean/sources-v4.31/teorth__PFR"
+package_root = "/data/scmd/lean/sources-v4.31/teorth__PFR"
+subdir = "PFR"
+rev = "01c9b666945eaf73b3f7d8b20ffe003f8640e630"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover-community/Physlib @ 1706ae68b — 8921 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "physlib"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+subdir = "Physlib"
+rev = "1706ae68b63996f1d97717e672e50c9e3933d933"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover-community/Physlib @ 1706ae68b — 8921 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "physlibalpha"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+subdir = "PhyslibAlpha"
+rev = "1706ae68b63996f1d97717e672e50c9e3933d933"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# rami3l/plfl @ 42b07f45b — 151 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "plfl"
+library_root = "/data/scmd/lean/sources-v4.31/rami3l__plfl"
+package_root = "/data/scmd/lean/sources-v4.31/rami3l__plfl"
+subdir = "Plfl"
+rev = "42b07f45b5c1d67d847c51b08597c9e33668196a"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/PolyFun @ f1a4c4c2e — 1410 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "polyfun"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__PolyFun"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__PolyFun"
+subdir = "PolyFun"
+rev = "f1a4c4c2e8bbd3308cecc869a20f6ddefaff4e38"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# monsterkrampe/PossiblyInfiniteTrees @ 048bd29d6 — 269 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "possiblyinfinitetrees"
+library_root = "/data/scmd/lean/sources-v4.31/monsterkrampe__PossiblyInfiniteTrees"
+package_root = "/data/scmd/lean/sources-v4.31/monsterkrampe__PossiblyInfiniteTrees"
+subdir = "PossiblyInfiniteTrees"
+rev = "048bd29d6bbd2638ae9d7ec4bc1755ee5d731412"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# b-mehta/PrimeCert @ 60ed608e5 — 140 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "primecert"
+library_root = "/data/scmd/lean/sources-v4.31/b-mehta__PrimeCert"
+package_root = "/data/scmd/lean/sources-v4.31/b-mehta__PrimeCert"
+subdir = "PrimeCert"
+rev = "60ed608e5c712450412e12f6a3edccd3626c3dcf"
+toolchain = "leanprover/lean4:v4.31.0"
+exclude_paths = ["PrimeCert/SmallPrimes.lean"]
+drop_degenerate_proofs = true
+
+# b-mehta/PrimeCert @ 60ed608e5 — 140 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "primecerttest"
+library_root = "/data/scmd/lean/sources-v4.31/b-mehta__PrimeCert"
+package_root = "/data/scmd/lean/sources-v4.31/b-mehta__PrimeCert"
+subdir = "PrimeCertTest"
+rev = "60ed608e5c712450412e12f6a3edccd3626c3dcf"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# AlexKontorovich/PrimeNumberTheoremAnd @ 673979385 — 6891 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "primenumbertheoremand"
+library_root = "/data/scmd/lean/sources-v4.31/AlexKontorovich__PrimeNumberTheoremAnd"
+package_root = "/data/scmd/lean/sources-v4.31/AlexKontorovich__PrimeNumberTheoremAnd"
+subdir = "PrimeNumberTheoremAnd"
+rev = "6739793850d3eaa031e3543ed72d7f026f8080f5"
+toolchain = "leanprover/lean4:v4.31.0"
+exclude_paths = ["PrimeNumberTheoremAnd/IEANTN/BKLNW/", "PrimeNumberTheoremAnd/IEANTN/LogTables.lean"]
+drop_degenerate_proofs = true
+
+# lean-dojo/problems @ fd5207106 — 689 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "problems"
+library_root = "/data/scmd/lean/sources-v4.31/lean-dojo__problems"
+package_root = "/data/scmd/lean/sources-v4.31/lean-dojo__problems"
+subdir = "Problems"
+rev = "fd5207106c8c13c40cd4eeb0acb169c2c4e58aeb"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# QudeLeap/QuantumAlg @ 7e8084603 — 4573 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "quantumalg"
+library_root = "/data/scmd/lean/sources-v4.31/QudeLeap__QuantumAlg"
+package_root = "/data/scmd/lean/sources-v4.31/QudeLeap__QuantumAlg"
+subdir = "QuantumAlg"
+rev = "7e80846034b9e76fdeded711775a513a7d5ba917"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover-community/Physlib @ 1706ae68b — 8921 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "quantuminfo"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__Physlib"
+subdir = "QuantumInfo"
+rev = "1706ae68b63996f1d97717e672e50c9e3933d933"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Parcly-Taxel/Redhill @ 92fb0dd04 — 231 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "redhill"
+library_root = "/data/scmd/lean/sources-v4.31/Parcly-Taxel__Redhill"
+package_root = "/data/scmd/lean/sources-v4.31/Parcly-Taxel__Redhill"
+subdir = "Redhill"
+rev = "92fb0dd04f14188b48ba11f643e257cd85ad1a61"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# bergmannjg/Regex @ 8bdbc8e58 — 355 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "regex"
+library_root = "/data/scmd/lean/sources-v4.31/bergmannjg__Regex"
+package_root = "/data/scmd/lean/sources-v4.31/bergmannjg__Regex"
+subdir = "Regex"
+rev = "8bdbc8e588330e65c5c0998b90035983270ba887"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover-community/SphereEversion @ b6615d7e4 — 910 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "sphereeversion"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover-community__SphereEversion"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover-community__SphereEversion"
+subdir = "SphereEversion"
+rev = "b6615d7e4902a61dad8aa68b423f861b24e4f00d"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# thefundamentaltheor3m/SpherePacking @ 154909fd8 — 1070 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "spherepacking"
+library_root = "/data/scmd/lean/sources-v4.31/thefundamentaltheor3m__SpherePacking"
+package_root = "/data/scmd/lean/sources-v4.31/thefundamentaltheor3m__SpherePacking"
+subdir = "SpherePacking"
+rev = "154909fd8954556e5fd9478b0ac6719629c50790"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# dwrensha/compfiles @ 2beb53ba0 — 2462 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "ssg"
+library_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+package_root = "/data/scmd/lean/sources-v4.31/dwrensha__compfiles"
+subdir = "SSG"
+rev = "2beb53ba04c1681de593178be415f38cbaa3ecbd"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "tomathlib"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "ToMathlib"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# YaelDillies/Toric @ 4ceb61bf0 — 152 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "toric"
+library_root = "/data/scmd/lean/sources-v4.31/YaelDillies__Toric"
+package_root = "/data/scmd/lean/sources-v4.31/YaelDillies__Toric"
+subdir = "Toric"
+rev = "4ceb61bf094ce0346479cc10d27f8bc96f7000ae"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# leanprover/verso-manual @ 60ca5644f — 254 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "tutorial"
+library_root = "/data/scmd/lean/sources-v4.31/leanprover__verso-manual"
+package_root = "/data/scmd/lean/sources-v4.31/leanprover__verso-manual"
+subdir = "Tutorial"
+rev = "60ca5644fab86671d94a16814c101d1dce463766"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Beneficial-AI-Foundation/Curve25519Dalek @ f6c7fabd1 — 1018 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "utils"
+library_root = "/data/scmd/lean/sources-v4.31/Beneficial-AI-Foundation__Curve25519Dalek"
+package_root = "/data/scmd/lean/sources-v4.31/Beneficial-AI-Foundation__Curve25519Dalek"
+subdir = "Utils"
+rev = "f6c7fabd1e9ca3942ac5f91e841386799678274d"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# AmosNico/validator @ e6fa13139 — 182 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "validator"
+library_root = "/data/scmd/lean/sources-v4.31/AmosNico__validator"
+package_root = "/data/scmd/lean/sources-v4.31/AmosNico__validator"
+subdir = "Validator"
+rev = "e6fa13139aa9e521e9039f56fe617d2ba8d84fb6"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "vcviotest"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "VCVioTest"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# Verified-zkEVM/VCVio @ 4bba755c0 — 4421 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "vcviowidgets"
+library_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+package_root = "/data/scmd/lean/sources-v4.31/Verified-zkEVM__VCVio"
+subdir = "VCVioWidgets"
+rev = "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# kebekus/VD @ 37899d048 — 115 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "vd"
+library_root = "/data/scmd/lean/sources-v4.31/kebekus__VD"
+package_root = "/data/scmd/lean/sources-v4.31/kebekus__VD"
+subdir = "VD"
+rev = "37899d0489fa57b66b62ae0af9d260972e02ccce"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
+# VTrelat/ZFLean @ 72fffa84e — 681 usable proof decls [audited at the acquired rev]
+[[lean.sources]]
+name = "zflean"
+library_root = "/data/scmd/lean/sources-v4.31/VTrelat__ZFLean"
+package_root = "/data/scmd/lean/sources-v4.31/VTrelat__ZFLean"
+subdir = "ZFLean"
+rev = "72fffa84ebb48aa876fcd0b3338491a313fc7387"
+toolchain = "leanprover/lean4:v4.31.0"
+drop_degenerate_proofs = true
+
 [gpu]
 index = 0
 name = "NVIDIA GeForce RTX 4090"

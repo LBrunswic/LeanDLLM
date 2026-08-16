@@ -73,8 +73,24 @@ open Lean in
       if s.any (fun c => c == '\t' || c == '\n') then
         skipped := skipped + 1
       else
-        let i? := env.getModuleIdxFor? nm
-        let m := if i?.isNone then "?" else toString mods[i?.get!.toNat]!
+        -- NO BRACKET SUGAR HERE, AND THAT IS THE POINT. This read `mods[i?.get!.toNat]!`, and `]!`
+        -- is a TOKEN: Lean's token table is global, so a library that declares its own `[…]!`
+        -- notation makes those two characters lex as its token everywhere in the file, whatever
+        -- this snippet meant by them. That is unreachable after `import Mathlib` and reachable now
+        -- that the snippet runs after a SOURCE's own imports (see `cmd_env_names`) — measured
+        -- 2026-08-14: `foundation` alone died at `77:71` with
+        -- `unexpected token ']!'; expected ':' or ']'`, killing that source and nothing else.
+        -- `Array.getD` is an ordinary identifier reached by dot-notation on the head type, which no
+        -- library can shadow. Note v4.31.0 has no plain `Array.get!` (only `Array.get!Internal`;
+        -- Prelude's docstring points at `a[i]!`), so `getD` with an explicit fallback is the form
+        -- that both exists and avoids the token. `getModuleIdxFor?` returning `some i` means `i` is
+        -- an index into `env.header.moduleNames`, so the fallback is unreachable and the value
+        -- emitted is the one `mods[i]!` emitted — byte-identical output, demonstrated by running
+        -- both forms against ONE environment and diffing the TSVs rather than asserted.
+        -- `#[]` on line 62 is the only other bracket notation in this file and carries no `!`.
+        let m := match env.getModuleIdxFor? nm with
+                 | none => "?"
+                 | some i => toString (mods.getD i.toNat Name.anonymous)
         -- `t` = the constant is a theorem (a proof of a Prop), as opposed to a definition,
         -- structure, class or instance. §7 needs the split at S6: `Set` and `MonCat` are Mathlib
         -- declarations a proof can legitimately name, but they are type vocabulary rather than
