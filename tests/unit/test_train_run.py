@@ -1416,3 +1416,74 @@ def test_the_shard_the_runner_reads_is_the_train_side_of_a_split():
     plain = IndexStream(len(universe), run_seed=spec.seed, epoch=0)
     assert plain.index_sha256 == IndexStream(len(universe), run_seed=spec.seed,
                                              epoch=0, universe=range(len(universe))).index_sha256
+
+
+# ── GAP-RUNS-016: a run and its shard must agree about the vocabulary ────────────────────────────
+def _shard_dir(tmp_path, *, tokenizer_key: str, vocab_size: int):
+    """A manifest-only shard directory: enough for the contract check, which reads nothing else."""
+    from scmd.common.ids import tokenizer_id
+    from scmd.data.shard import MANIFEST, SHARD_SCHEMA, ShardGeometry
+    from scmd.tok.artifacts import artifact_path
+
+    d = tmp_path / "corpus_x"
+    d.mkdir()
+    (d / MANIFEST).write_text(json.dumps({
+        "schema": SHARD_SCHEMA, "corpus_id": "0" * 64, "n_examples": 3, "split": "all", "seed": 0,
+        "tokenizer_id": tokenizer_id(artifact_path(tokenizer_key)),
+        "geometry": ShardGeometry(vocab_size=vocab_size).as_dict(),
+        "array_sha": {}, "extra": {}}), encoding="utf-8")
+    return d
+
+
+def _host(tmp_path):
+    import types
+    return types.SimpleNamespace(shard_root=tmp_path)
+
+
+def _spec_on(config_name: str, shard: str = "corpus_x") -> R.RunSpec:
+    cfg = config_mod.resolve(CONFIGS / config_name)
+    cfg["data"]["shard"] = shard
+    return R.RunSpec.from_resolved(cfg)
+
+
+def test_a_run_whose_tokenizer_and_vocab_are_the_shards_starts(tmp_path):
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("pilot40m.toml")
+    got = R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"])
+    assert got["checked"] and got["shard_vocab_size"] == got["model_vocab_size"] == 16384
+
+
+def test_main150m_as_shipped_is_refused_against_the_shard_it_trained_on(tmp_path):
+    """THE ONE THAT WOULD HAVE STOPPED THE 3.96-DAY SPEND. `configs/main150m.toml` asks for ms32k
+    and the MAIN tier's 32,768-vocab model; corpus_v2 is ms16k / 16,384. Both facts must be named."""
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m.toml")
+    with pytest.raises(R.RunError, match="GAP-RUNS-016") as ei:
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["main"])
+    msg = str(ei.value)
+    assert "ms32k" in msg and "16384" in msg and "32768" in msg and "pointer" in msg
+
+
+def test_the_eval_only_config_may_decode_but_never_train(tmp_path):
+    """`main150m-eval-shardvocab.toml` matches the shard's tokenizer and is REFUSED anyway on the
+    model half — its tier is still 32,768-vocab MAIN, so a training run under it would repeat the
+    defect with a correct-looking tokenizer field."""
+    from scmd.model.scmd import TIERS
+
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")
+    with pytest.raises(R.RunError, match="vocab_size 32768"):
+        R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["main"])
+
+
+def test_a_synthetic_source_has_no_shard_and_is_not_checked(tmp_path):
+    from scmd.model.scmd import TIERS
+
+    spec = _spec_on("smoke.toml")
+    assert spec.source == "synthetic"
+    assert R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"]) == \
+        {"checked": False, "reason": "synthetic source"}

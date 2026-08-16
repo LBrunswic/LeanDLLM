@@ -71,7 +71,8 @@ def _detail(tmp_path: Path, **over):
         "scmd": {"run_id": "s18-main150m", "n_steps": 263_800, "peak_vram_gb": 14.206,
                  "rate": {"epochs_per_day": 25.6, "n_epochs": 98, "elapsed_s": 330_000.0,
                           "first_epoch": 1, "last_epoch": 98, "steps_per_epoch": 2638,
-                          "dropped_short": [99]}},
+                          "dropped_short": [99]},
+                 "r9": {"pred": 1.99e-05, "gold": 0.0, "pred_mean": 1.99e-05, "n_rows": 263_800}},
         "passk": {"file": passk, "novel_premises": passk},
         "passk_conflicts": conflicts,
         "strata": {"reachable": names[:3], "source": "synthetic"},
@@ -174,3 +175,17 @@ def test_the_companions_are_report_only_and_the_calibration_line_carries_both_qu
     assert "0.225130" in ho["source"] and "131900" in ho["source"]
     gc = _by(rows, "eval.gold_control_pass1_report_only")
     assert gc["measured"] == 1.0
+
+
+def test_the_pointer_rows_say_the_run_was_pointer_blind(gates, tmp_path):
+    """GAP-RUNS-016's own number, reported beside the eval rows rather than left in the store."""
+    rows = s18_measurements(_detail(tmp_path), _gate(gates))
+    g = _by(rows, "run.ptr_frac_gold_report_only")
+    p = _by(rows, "run.ptr_frac_pred_report_only")
+    assert g["measured"] == 0.0 and "GAP-RUNS-016" in g["source"] and g["tol"] == "report-only"
+    assert p["measured"] == pytest.approx(1.99e-05) and "BELOW that band" in p["source"]
+    d = _detail(tmp_path)
+    d["scmd"]["r9"] = {"pred": 0.0047, "gold": 0.0059}
+    rows = s18_measurements(d, _gate(gates))
+    assert "GAP-RUNS-016" not in _by(rows, "run.ptr_frac_gold_report_only")["source"]
+    assert "BELOW" not in _by(rows, "run.ptr_frac_pred_report_only")["source"]

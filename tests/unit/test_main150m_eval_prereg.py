@@ -136,8 +136,9 @@ def test_queue_b_keeps_every_protocol_field_but_the_decode_config():
 
 def test_the_eval_config_differs_from_the_run_config_in_the_tokenizer_only():
     """The amendment's whole claim: one field, and the model untouched."""
-    from scmd.train.run import RunSpec
     import dataclasses
+
+    from scmd.train.run import RunSpec
     a = dataclasses.asdict(RunSpec.load(REPO / FIX["run"]["config"]))
     b = dataclasses.asdict(RunSpec.load(REPO / EVAL_CONFIG))
     diff = {k for k in a if a[k] != b[k] and k != "resolved"}

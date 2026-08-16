@@ -932,6 +932,64 @@ def tokenizer_identity(spec: RunSpec) -> str:
     return f"{spec.tokenizer}:{tokenizer_id_of(art)[:16]}"
 
 
+def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -> dict[str, Any]:
+    """Refuse a run whose tokenizer or model vocabulary is not the shard's. GAP-RUNS-016.
+
+    `scmd.common.ids.tokenizer_id`'s docstring promised this from the start — *"loading a shard
+    whose `tokenizer_id` differs from the live tokenizer is a hard error"* — and nothing enforced it:
+    `ShardGeometry.assert_current` compares every geometry field EXCEPT `vocab_size` (it builds the
+    expected geometry from the shard's own), and `ShardSource.from_host` never read
+    `manifest.tokenizer_id`. So `configs/main150m.toml` (`tokenizer = "ms32k"`, MAIN vocab 32,768)
+    trained for 263,800 steps on ms16k-encoded corpus_v2 (vocab 16,384), whose pointer labels are
+    `16384 + slot`, and read every one of them as an ordinary token — `ptr_frac_gold = 0.0` for the
+    whole run. Two facts, both checked here, before the lease and before the store row exists:
+
+      · the shard's `tokenizer_id` is the run tokenizer's (name AND bytes — a re-trained artifact
+        under the same key would slip a name check);
+      · the shard's `geometry.vocab_size` is the MODEL's `vocab_size`, which is where the pointer
+        offset `V + slot` is read from at input (`split_ptr_in_ids`) and output (the joint head).
+
+    Synthetic sources build their own ids from `model_cfg` and have no manifest; they are skipped.
+    Returns what it checked so provenance can carry it.
+    """
+    if spec.source == "synthetic":
+        return {"checked": False, "reason": "synthetic source"}
+    from scmd.data.shard import MANIFEST, Manifest, ShardError
+    from scmd.tok.artifacts import artifact_path
+
+    mp = Path(cfg.shard_root) / spec.shard / MANIFEST
+    if not mp.is_file():
+        raise RunError(f"data.shard {spec.shard!r}: no {MANIFEST} under {mp.parent}")
+    try:
+        man = Manifest.from_dict(json.loads(mp.read_text(encoding="utf-8")))
+    except (ShardError, KeyError, ValueError) as exc:
+        raise RunError(f"data.shard {spec.shard!r}: unreadable manifest: {exc}") from exc
+    art = artifact_path(spec.tokenizer)
+    run_tok = tokenizer_id_of(art)
+    problems: list[str] = []
+    if man.tokenizer_id != run_tok:
+        problems.append(
+            f"data.tokenizer = {spec.tokenizer!r} ({run_tok[:16]}) is not the tokenizer the shard "
+            f"was encoded with ({man.tokenizer_id[:16]}). Every id in the shard, pointer labels "
+            f"included, means what THAT tokenizer says; a run reads them as this one says")
+    if int(man.geometry.vocab_size) != int(model_cfg.vocab_size):
+        problems.append(
+            f"model tier {spec.model_tier!r} has vocab_size {int(model_cfg.vocab_size)} and the "
+            f"shard's geometry says {int(man.geometry.vocab_size)}: pointer labels are "
+            f"`{int(man.geometry.vocab_size)} + slot` in the arrays and the model would read them "
+            f"as tokens (or, the other way, read tokens as pointers)")
+    if problems:
+        raise RunError(
+            "REFUSED — the run and its shard disagree about the vocabulary (GAP-RUNS-016, "
+            "reports/gaps/S18.json): " + " · ".join(problems) + ". Either re-encode the shard with "
+            "the run's tokenizer (`make shards`, a new corpus_id) or point the run at a tier and "
+            "tokenizer that match the shard. `s18-main150m` trained 3.96 days this way and never saw "
+            "a pointer label; this check exists so no run does it again.")
+    return {"checked": True, "shard_tokenizer_id": man.tokenizer_id[:16],
+            "shard_vocab_size": int(man.geometry.vocab_size), "run_tokenizer_id": run_tok[:16],
+            "model_vocab_size": int(model_cfg.vocab_size)}
+
+
 def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
                      n_params: int = 0, gpu_name: str = "", gate: bool = False,
                      stamp: str | None = None) -> metrics_mod.RunProvenance:
@@ -1141,6 +1199,9 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         raise RunError(f"run.model_tier {spec.model_tier!r} is not one of {sorted(TIERS)}")
     model_cfg = TIERS[spec.model_tier]
     flops = flops_per_example(model_cfg.matched_ar() if spec.arm == "ar" else model_cfg)
+    # GAP-RUNS-016, before the lease and before any store row: a run whose tokenizer or model vocab
+    # is not the shard's does not start.
+    check_shard_vocab_contract(spec, cfg, model_cfg)
 
     lease = None
     if take_lease and device == "cuda":

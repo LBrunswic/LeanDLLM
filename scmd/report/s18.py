@@ -147,6 +147,31 @@ def s18_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
             f"RED — the derivation is owed to the NEXT pin, not this one",
             peak <= want))
 
+    # ── run.ptr_frac_{pred,gold} (REPORT-ONLY — the rows that would have caught GAP-RUNS-016) ────
+    # `[S18]` pre-registers neither, and `[S16]` gated `run.ptr_frac_pred` against the arm's own gold
+    # rate. They are reported here because on `s18-main150m` the gold rate is 0.0: the run read
+    # every `16384 + slot` pointer label as a vocabulary token (ms32k tier over an ms16k shard,
+    # GAP-RUNS-016), and the number that says so was in the store from step 1. Report-only, no bound.
+    r9 = arm.get("r9") or {}
+    if r9.get("gold") is not None or r9.get("pred") is not None:
+        gold, pred = r9.get("gold"), r9.get("pred")
+        blind = gold is not None and float(gold) == 0.0
+        rows.append(_row(
+            "run.ptr_frac_gold_report_only", None if gold is None else float(gold), "—", REPORT_ONLY,
+            f"[m] {host} run {run_id}: fraction of scored positions whose GOLD label is a pointer, "
+            f"as the training loop counted them against the MODEL's vocab_size (`_pointer_counts`). "
+            + ("ZERO: the run never recognised a pointer label — GAP-RUNS-016 (reports/gaps/"
+               "S18.json): the MAIN tier's vocab_size 32,768 read corpus_v2's `16384 + slot` "
+               "labels as ordinary tokens for the whole run. The pilot arm's rate is 0.0059."
+               if blind else "The pilot arm's rate is 0.0059 (S16/S17).")))
+        rows.append(_row(
+            "run.ptr_frac_pred_report_only", None if pred is None else float(pred), "—", REPORT_ONLY,
+            f"[m] {host} run {run_id}: fraction of scored positions whose argmax is a pointer "
+            f"(R9). `[S16]` gated this row against x[0.2, 5] of the arm's gold rate and, with no gold "
+            f"rate, against `[S9]`'s init band [2e-4, 0.30]"
+            + (f" — {float(pred):.2e} sits BELOW that band, which is the reading a gated row would "
+               f"have given at step 1." if pred is not None and float(pred) < 2e-4 else ".")))
+
     # ── eval.pass1_file / eval.pass1_novel_premises (REQUIRED keys, no pre-registered bound) ─────
     passk = detail.get("passk") or {}
     strata = detail.get("strata") or {}
