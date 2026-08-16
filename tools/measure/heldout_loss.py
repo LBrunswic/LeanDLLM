@@ -95,6 +95,11 @@ def main() -> int:                                          # noqa: PLR0912, PLR
     ap.add_argument("--pilot", action="store_true",
                     help="2,000 rows, 4 draws, 4 checkpoints — sizes the full pass, ~minutes")
     ap.add_argument("--limit", type=int, default=0, help="subsample the held-out rows (0 = all)")
+    ap.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                    help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch. "
+                         "The s18 held-out forensic reads a pointer-blind run under its own broken "
+                         "config on purpose — that invocation now says `run-config` in its argv "
+                         "instead of passing silently. Everything else refuses.")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
 
@@ -161,7 +166,8 @@ def main() -> int:                                          # noqa: PLR0912, PLR
             print(f"resuming: {len(done)} checkpoints already scored under this design",
                   file=sys.stderr)
 
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=args.decode_contract)
     src.set_epoch(design.epoch)
     obj = MdlmObjective(p_tac=spec.p_tac, seed=spec.seed) if arm == "scmd" else ArObjective()
 

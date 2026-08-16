@@ -509,7 +509,8 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
     t0 = time.time()
 
     spec = RunSpec.load(Path(args.config))
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=getattr(args, "decode_contract", ""))
     reader = src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
 
@@ -760,7 +761,8 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
     t0 = time.time()
 
     spec = RunSpec.load(Path(args.config))
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=getattr(args, "decode_contract", ""))
     reader = src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
 
@@ -1052,7 +1054,8 @@ def cmd_s17_shuffle(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
     th = _gate_thresholds("S17")
     spec = RunSpec.load(Path(args.config))
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=getattr(args, "decode_contract", ""))
     reader = src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
     raw = Path(args.names_from).read_text(encoding="utf-8")
@@ -1260,7 +1263,8 @@ def cmd_denoise_trace(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
     t0 = time.time()
     spec = RunSpec.load(Path(args.config))
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=getattr(args, "decode_contract", ""))
     assignment = load_assignment(cfg.shard_root / spec.shard)
     rows = probe_targets(src.base.reader.decls, assignment, split=args.split, n=args.n,
                          seed=args.seed)
@@ -1539,6 +1543,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "`failures` in the payload keeps 64 rows, drops the source and skips every "
                          "VERIFIED candidate, so a pass@1's successes are otherwise never looked "
                          "at. Diagnostic: the gated payload is unchanged whether or not this is set")
+    p1.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                  help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     p1.set_defaults(func=cmd_s16_pass1)
 
     p17 = sub.add_parser("s17-pass1",
@@ -1577,6 +1583,8 @@ def build_parser() -> argparse.ArgumentParser:
     p17.add_argument("--host", default="")
     p17.add_argument("--out", required=True)
     p17.add_argument("--dump-candidates", default="")
+    p17.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                   help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     p17.set_defaults(func=cmd_s17_pass1)
 
     sc17 = sub.add_parser("s17-score",
@@ -1611,6 +1619,8 @@ def build_parser() -> argparse.ArgumentParser:
     psh.add_argument("--device", default="cuda")
     psh.add_argument("--host", default="")
     psh.add_argument("--out", required=True)
+    psh.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                   help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     psh.set_defaults(func=cmd_s17_shuffle)
 
     g17 = sub.add_parser("s17-gate",
@@ -1652,6 +1662,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="skip verification. The three trajectory views are unaffected; only the "
                          "Lean panel needs a REPL")
     dt.add_argument("--out", default="", help="where to write the trace JSON")
+    dt.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                  help="GAP-RUNS-016: acknowledge a deliberate model/shard vocabulary mismatch; see `ShardSource.check_contract`. Refused otherwise.")
     dt.set_defaults(func=cmd_denoise_trace)
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")

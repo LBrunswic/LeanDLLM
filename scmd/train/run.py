@@ -121,6 +121,12 @@ _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 SOURCES: Final[tuple[str, ...]] = ("synthetic", "shards")
 AUTOCASTS: Final[tuple[str, ...]] = ("bf16", "fp32")
 
+#: GAP-RUNS-016's in-loop guard: how many logged real-shard steps must ALL read
+#: `ptr_frac_gold == 0` before `Runner._ptr_guard` refuses. 50 steps is 3,200 examples at either
+#: tier's effective batch of 64 — the pilot logged zero such steps in 265,297, so a false stop is
+#: not a realistic event, and a true stop costs ~1 minute of GPU instead of 3.96 days.
+PTR_GUARD_STEPS: Final[int] = 50
+
 #: The fields that must be EQUAL between §9's two arms. `run.arm` and `run.tier` are the permitted
 #: difference; everything else being equal is what "matched" means, and `xue2025anyorder` is the
 #: warning that the AR/MDM comparisons in the literature are architecturally confounded.
@@ -692,13 +698,77 @@ class ShardSource:
         return out
 
     @classmethod
-    def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda") -> ShardSource:
+    def check_contract(cls, cfg: HostConfig, spec: RunSpec, *,
+                       decode_contract: str = "") -> dict[str, Any]:
+        """GAP-RUNS-016 at the choke point every consumer passes through, eval tools included.
+
+        `check_shard_vocab_contract` refuses a TRAINING run before the lease; this covers everyone
+        else — `sampler_screen`, `heldout_loss`, `scmd.eval.cli`, the probe tools — because they
+        all reach the shard through `from_host` and none of them read `manifest.tokenizer_id`
+        (which is how the s18 gold-control decoded gold proofs to 0.30 before anyone noticed).
+
+        `decode_contract` is the EXPLICIT forensic acknowledgement, threaded from a CLI flag so it
+        lands in the invoking queue's argv rather than defaulting anywhere:
+
+          ""            — full enforcement. Both mismatches refuse.
+          "shard-vocab" — the model's vocab may differ from the shard's (decode a mis-trained
+                          checkpoint under the shard's own convention: the
+                          `main150m-eval-shardvocab.toml` campaign). Tokenizer must still match —
+                          there is no honest decode of shard ids with a different tokenizer.
+          "run-config"  — both halves relaxed to a loud note: reproduce a broken run's own view of
+                          the data (the s18 held-out-loss forensic). Never valid for training;
+                          `check_shard_vocab_contract` does not read this and refuses regardless.
+        """
+        if spec.source == "synthetic":
+            return {"checked": False, "reason": "synthetic source"}
+        if decode_contract not in ("", "shard-vocab", "run-config"):
+            raise RunError(f"unknown decode_contract {decode_contract!r} "
+                           "(one of '', 'shard-vocab', 'run-config')")
+        from scmd.data.shard import ShardError, vocab_contract
+        from scmd.model.scmd import TIERS
+
+        if spec.model_tier not in TIERS:
+            raise RunError(f"unknown model tier {spec.model_tier!r}; known: {sorted(TIERS)}")
+        try:
+            info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
+                                            tokenizer_key=spec.tokenizer,
+                                            model_vocab_size=int(TIERS[spec.model_tier].vocab_size),
+                                            tier_label=spec.model_tier)
+        except ShardError as exc:
+            raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
+        acknowledged: list[str] = []
+        if problems and decode_contract:
+            keep: list[str] = []
+            for p in problems:
+                tokenizer_half = p.startswith("data.tokenizer")
+                if decode_contract == "run-config" or not tokenizer_half:
+                    acknowledged.append(p)
+                else:
+                    keep.append(p)
+            problems = keep
+        if problems:
+            raise RunError(
+                "REFUSED — the shard and this invocation disagree about the vocabulary "
+                "(GAP-RUNS-016, reports/gaps/S18.json): " + " · ".join(problems) +
+                ". If this is a deliberate forensic decode of a mis-paired checkpoint, say so with "
+                "--decode-contract shard-vocab (model half) or run-config (both halves); training "
+                "has no such override.")
+        for p in acknowledged:
+            print(f"DECODE CONTRACT {decode_contract!r} acknowledges: {p}", file=sys.stderr)
+        info["checked"] = True
+        info["decode_contract"] = decode_contract
+        return info
+
+    @classmethod
+    def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
+                  decode_contract: str = "") -> ShardSource:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
         `_name_pool` are the pass that S8b's figures were measured through, and a second copy of any
         of them is a second thing that can disagree with the corpus.
         """
+        cls.check_contract(cfg, spec, decode_contract=decode_contract)
         from scmd.data.cli import (_corpus_inputs, _modules_of, _name_pool,  # noqa: PLC2701
                                    premise_universe)
         from scmd.data.dataset import EpochSpec, ScmdDataset, build_slot_tokens
@@ -954,30 +1024,15 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
     """
     if spec.source == "synthetic":
         return {"checked": False, "reason": "synthetic source"}
-    from scmd.data.shard import MANIFEST, Manifest, ShardError
-    from scmd.tok.artifacts import artifact_path
+    from scmd.data.shard import ShardError, vocab_contract
 
-    mp = Path(cfg.shard_root) / spec.shard / MANIFEST
-    if not mp.is_file():
-        raise RunError(f"data.shard {spec.shard!r}: no {MANIFEST} under {mp.parent}")
     try:
-        man = Manifest.from_dict(json.loads(mp.read_text(encoding="utf-8")))
-    except (ShardError, KeyError, ValueError) as exc:
-        raise RunError(f"data.shard {spec.shard!r}: unreadable manifest: {exc}") from exc
-    art = artifact_path(spec.tokenizer)
-    run_tok = tokenizer_id_of(art)
-    problems: list[str] = []
-    if man.tokenizer_id != run_tok:
-        problems.append(
-            f"data.tokenizer = {spec.tokenizer!r} ({run_tok[:16]}) is not the tokenizer the shard "
-            f"was encoded with ({man.tokenizer_id[:16]}). Every id in the shard, pointer labels "
-            f"included, means what THAT tokenizer says; a run reads them as this one says")
-    if int(man.geometry.vocab_size) != int(model_cfg.vocab_size):
-        problems.append(
-            f"model tier {spec.model_tier!r} has vocab_size {int(model_cfg.vocab_size)} and the "
-            f"shard's geometry says {int(man.geometry.vocab_size)}: pointer labels are "
-            f"`{int(man.geometry.vocab_size)} + slot` in the arrays and the model would read them "
-            f"as tokens (or, the other way, read tokens as pointers)")
+        info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
+                                        tokenizer_key=spec.tokenizer,
+                                        model_vocab_size=int(model_cfg.vocab_size),
+                                        tier_label=spec.model_tier)
+    except ShardError as exc:
+        raise RunError(f"data.shard {spec.shard!r}: {exc}") from exc
     if problems:
         raise RunError(
             "REFUSED — the run and its shard disagree about the vocabulary (GAP-RUNS-016, "
@@ -985,9 +1040,7 @@ def check_shard_vocab_contract(spec: RunSpec, cfg: HostConfig, model_cfg: Any) -
             "the run's tokenizer (`make shards`, a new corpus_id) or point the run at a tier and "
             "tokenizer that match the shard. `s18-main150m` trained 3.96 days this way and never saw "
             "a pointer label; this check exists so no run does it again.")
-    return {"checked": True, "shard_tokenizer_id": man.tokenizer_id[:16],
-            "shard_vocab_size": int(man.geometry.vocab_size), "run_tokenizer_id": run_tok[:16],
-            "model_vocab_size": int(model_cfg.vocab_size)}
+    return {"checked": True, **info}
 
 
 def build_provenance(spec: RunSpec, cfg: HostConfig, *, run_id: str = "",
@@ -1044,6 +1097,15 @@ class Runner:
     t0: float = field(default_factory=time.time)
     n_logged: int = 0
     n_skipped: int = 0
+    #: GAP-RUNS-016's in-loop half. The pre-lease contract catches a vocabulary MISMATCH; this
+    #: catches the same blindness arriving any other way — a shard whose labels are broken, an
+    #: objective that stops counting, a future geometry drift — by refusing when the first
+    #: `PTR_GUARD_STEPS` logged steps of a real-shard run carry ZERO gold pointer labels. The
+    #: pilot's measured rate is 0.0059 with all 265,297 steps nonzero, so 50 consecutive zeros is
+    #: not a tail event; `s18-main150m` read 0.0 at step 1 and nothing was watching.
+    ptr_gold_seen: int = 0
+    ptr_gold_max: float = 0.0
+    ptr_guard_done: bool = False
 
     @property
     def run_id(self) -> str:
@@ -1110,9 +1172,36 @@ class Runner:
                 continue
             self.handle.log_step(self.step_row(out))
             self.n_logged += 1
+            self._ptr_guard(out)
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
         return self.trainer.step
+
+    def _ptr_guard(self, out: Any) -> None:
+        """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
+        if self.ptr_guard_done or self.spec.source != "shards":
+            return
+        g = getattr(out, "ptr_frac_gold", None)
+        if g is None:
+            return
+        self.ptr_gold_seen += 1
+        self.ptr_gold_max = max(self.ptr_gold_max, float(g))
+        if self.ptr_gold_seen < PTR_GUARD_STEPS:
+            return
+        self.ptr_guard_done = True
+        if self.ptr_gold_max == 0.0:
+            self.handle.event("ptr_guard_refused", {"step": self.trainer.step,
+                                                    "steps_observed": self.ptr_gold_seen})
+            raise RunError(
+                f"REFUSED at step {self.trainer.step} — {self.ptr_gold_seen} consecutive real-shard "
+                "steps carried ZERO gold pointer labels (GAP-RUNS-016, reports/gaps/S18.json). The "
+                "corpus-side rate is ~0.6% of scored positions and the pilot never logged a single "
+                "zero step, so this run is not being supervised on premise selection: check the "
+                "shard's labels, the objective's `_pointer_counts`, and the vocabulary pairing. "
+                "`s18-main150m` trained 263,800 steps like this; this guard is why no run will "
+                "again. (A deliberately deps-removed ablation corpus would trip it — no training "
+                "config does that today, and when one does, the acknowledgement belongs here, in "
+                "code, not in a silent pass.)")
 
     def checkpoint(self) -> Path:
         from scmd.train import ckpt as ckpt_mod

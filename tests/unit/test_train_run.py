@@ -1487,3 +1487,111 @@ def test_a_synthetic_source_has_no_shard_and_is_not_checked(tmp_path):
     assert spec.source == "synthetic"
     assert R.check_shard_vocab_contract(spec, _host(tmp_path), TIERS["pilot"]) == \
         {"checked": False, "reason": "synthetic source"}
+
+
+# ── GAP-RUNS-016, the eval half: every consumer reaches the shard through `from_host` ────────────
+def test_the_eval_choke_point_refuses_a_mispaired_invocation_by_default(tmp_path):
+    """`ShardSource.check_contract` is called by `from_host`, which is how `sampler_screen`,
+    `heldout_loss` and every `scmd.eval.cli` path open a shard — the surface `046a38b` left
+    explicitly uncovered, and the one the s18 gold-control read 0.30 through."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")     # tokenizer matches; model tier does not
+    with pytest.raises(R.RunError, match="GAP-RUNS-016"):
+        R.ShardSource.check_contract(_host(tmp_path), spec)
+
+
+def test_shard_vocab_mode_acknowledges_the_model_half_and_only_that(tmp_path):
+    """`--decode-contract shard-vocab` is the forensic decode of a mis-trained checkpoint under
+    the shard's own convention. It relaxes the MODEL half only: shard ids decoded with a different
+    tokenizer are never an honest reading, so that half has no override short of `run-config`."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m-eval-shardvocab.toml")
+    got = R.ShardSource.check_contract(_host(tmp_path), spec, decode_contract="shard-vocab")
+    assert got["checked"] and got["decode_contract"] == "shard-vocab"
+    assert got["shard_vocab_size"] == 16384 and got["model_vocab_size"] == 32768
+
+    # tokenizer half: shard says ms32k, config says ms16k — still refused under shard-vocab
+    (tmp_path / "t2").mkdir()
+    _shard_dir(tmp_path / "t2", tokenizer_key="ms32k", vocab_size=16384)
+    spec2 = _spec_on("pilot40m.toml", shard="t2/corpus_x")
+    with pytest.raises(R.RunError, match="data.tokenizer"):
+        R.ShardSource.check_contract(_host(tmp_path), spec2, decode_contract="shard-vocab")
+
+
+def test_run_config_mode_relaxes_both_halves_loudly(tmp_path, capsys):
+    """The s18 held-out forensic reads a pointer-blind run under its own broken config on purpose;
+    `run-config` is that acknowledgement, and it prints what it waved through."""
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    spec = _spec_on("main150m.toml")                     # both halves mismatched
+    got = R.ShardSource.check_contract(_host(tmp_path), spec, decode_contract="run-config")
+    assert got["checked"] and got["decode_contract"] == "run-config"
+    err = capsys.readouterr().err
+    assert "DECODE CONTRACT" in err and "data.tokenizer" in err
+
+
+def test_an_unknown_decode_contract_is_refused_and_synthetic_is_skipped(tmp_path):
+    spec = _spec_on("smoke.toml")
+    assert R.ShardSource.check_contract(_host(tmp_path), spec) == \
+        {"checked": False, "reason": "synthetic source"}
+    _shard_dir(tmp_path, tokenizer_key="ms16k", vocab_size=16384)
+    with pytest.raises(R.RunError, match="decode_contract"):
+        R.ShardSource.check_contract(_host(tmp_path), _spec_on("pilot40m.toml"),
+                                     decode_contract="yes-please")
+
+
+def test_training_never_reads_the_decode_contract(tmp_path):
+    """`check_shard_vocab_contract` — the pre-lease training refusal — has no relaxation parameter
+    at all: a forensic decode mode must not be spellable into a training launch."""
+    import inspect
+
+    assert "decode_contract" not in inspect.signature(R.check_shard_vocab_contract).parameters
+
+
+def _guard_runner(events, source="shards", step=0):
+    import types
+    return types.SimpleNamespace(
+        ptr_guard_done=False, ptr_gold_seen=0, ptr_gold_max=0.0,
+        spec=types.SimpleNamespace(source=source),
+        trainer=types.SimpleNamespace(step=step),
+        handle=types.SimpleNamespace(event=lambda kind, payload: events.append((kind, payload))))
+
+
+def test_fifty_zero_pointer_steps_on_a_real_shard_refuse_the_run():
+    """The in-loop half of GAP-RUNS-016: `s18-main150m` logged `ptr_frac_gold = 0.0` from step 1
+    and trained 263,800 more. Fifty consecutive zeros now cost a `RunError` instead of 3.96 days."""
+    import types
+
+    events: list = []
+    r = _guard_runner(events)
+    out = types.SimpleNamespace(ptr_frac_gold=0.0)
+    with pytest.raises(R.RunError, match="GAP-RUNS-016"):
+        for _ in range(R.PTR_GUARD_STEPS):
+            R.Runner._ptr_guard(r, out)
+    assert events and events[0][0] == "ptr_guard_refused"
+    assert r.ptr_gold_seen == R.PTR_GUARD_STEPS and r.ptr_guard_done
+
+
+def test_one_nonzero_step_in_the_window_clears_the_guard_for_the_run():
+    import types
+
+    r = _guard_runner([])
+    for i in range(R.PTR_GUARD_STEPS):
+        g = 0.0059 if i == 3 else 0.0     # the pilot's measured rate, once
+        R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=g))
+    assert r.ptr_guard_done and r.ptr_gold_max == pytest.approx(0.0059)
+    # and it never looks again
+    R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=0.0))
+    assert r.ptr_gold_seen == R.PTR_GUARD_STEPS
+
+
+def test_the_pointer_guard_ignores_synthetic_runs_and_uncounted_steps():
+    import types
+
+    r = _guard_runner([], source="synthetic")
+    for _ in range(R.PTR_GUARD_STEPS + 1):
+        R.Runner._ptr_guard(r, types.SimpleNamespace(ptr_frac_gold=0.0))
+    assert r.ptr_gold_seen == 0 and not r.ptr_guard_done
+    # a micro-batch whose objective did not count pointer labels is not evidence either way
+    r2 = _guard_runner([])
+    R.Runner._ptr_guard(r2, types.SimpleNamespace(ptr_frac_gold=None))
+    assert r2.ptr_gold_seen == 0

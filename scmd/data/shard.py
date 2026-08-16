@@ -135,6 +135,50 @@ class Manifest:
                    array_sha=dict(d.get("array_sha") or {}), extra=dict(d.get("extra") or {}))
 
 
+def vocab_contract(shard_dir: str | Path, *, tokenizer_key: str,
+                   model_vocab_size: int | None = None,
+                   tier_label: str = "") -> tuple[dict[str, Any], list[str]]:
+    """GAP-RUNS-016's two comparisons, shared by every entrypoint that opens a shard.
+
+    `scmd.train.run.check_shard_vocab_contract` refuses a TRAINING run on any problem this returns;
+    `ShardSource.from_host` enforces it for every consumer (the eval tools included), with the
+    forensic relaxations documented there. The strings are the user-facing refusal text, so they
+    live here once rather than diverging per caller.
+
+    Returns `(info, problems)`. `problems` empty means the contract holds. Raises `ShardError` for
+    a missing or unreadable manifest — the caller decides what that refusal is called.
+    """
+    from scmd.common.ids import tokenizer_id as _tokenizer_id
+    from scmd.tok.artifacts import artifact_path
+
+    mp = Path(shard_dir) / MANIFEST
+    if not mp.is_file():
+        raise ShardError(f"no {MANIFEST} under {Path(shard_dir)}")
+    try:
+        man = Manifest.from_dict(json.loads(mp.read_text(encoding="utf-8")))
+    except (KeyError, ValueError) as exc:
+        raise ShardError(f"unreadable manifest: {exc}") from exc
+    run_tok = _tokenizer_id(artifact_path(tokenizer_key))
+    problems: list[str] = []
+    if man.tokenizer_id != run_tok:
+        problems.append(
+            f"data.tokenizer = {tokenizer_key!r} ({run_tok[:16]}) is not the tokenizer the shard "
+            f"was encoded with ({man.tokenizer_id[:16]}). Every id in the shard, pointer labels "
+            f"included, means what THAT tokenizer says; a run reads them as this one says")
+    if model_vocab_size is not None and int(man.geometry.vocab_size) != int(model_vocab_size):
+        problems.append(
+            f"model tier {tier_label!r} has vocab_size {int(model_vocab_size)} and the "
+            f"shard's geometry says {int(man.geometry.vocab_size)}: pointer labels are "
+            f"`{int(man.geometry.vocab_size)} + slot` in the arrays and the model would read them "
+            f"as tokens (or, the other way, read tokens as pointers)")
+    info: dict[str, Any] = {"shard_tokenizer_id": man.tokenizer_id[:16],
+                            "shard_vocab_size": int(man.geometry.vocab_size),
+                            "run_tokenizer_id": run_tok[:16]}
+    if model_vocab_size is not None:
+        info["model_vocab_size"] = int(model_vocab_size)
+    return info, problems
+
+
 @dataclass
 class Example:
     """One training instance, before it becomes rows in five arrays.

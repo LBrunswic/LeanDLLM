@@ -400,6 +400,14 @@ def main() -> int:
                          "noise): the token draws stay stochastic at --temperature, which is where "
                          "pass@k's diversity comes from, while the ORDER is the policy's decision "
                          "rather than a sample of it")
+    ap.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
+                    help="GAP-RUNS-016: acknowledge a deliberate vocabulary mismatch between the "
+                         "config's model tier and the shard ('shard-vocab': decode a mis-trained "
+                         "checkpoint under the shard's own convention; 'run-config': reproduce the "
+                         "run's own broken view). Without it, `ShardSource.check_contract` refuses "
+                         "a mis-paired invocation — the s18 gold-control read 0.30 through exactly "
+                         "this hole. The value lands in the invoking queue's argv, which is the "
+                         "point: the acknowledgement is on the record, never a default.")
     ap.add_argument("--summarise-only", action="store_true",
                     help="re-read the per-variant JSONLs already in --out-dir and re-emit the "
                          "summary. No model, no GPU, no draws. Exists because a refusal on the last "
@@ -443,7 +451,8 @@ def main() -> int:
 
     spec = RunSpec.load(Path(args.config))
     seed = spec.seed if args.seed < 0 else args.seed
-    src = ShardSource.from_host(cfg, spec, device=args.device)
+    src = ShardSource.from_host(cfg, spec, device=args.device,
+                                decode_contract=args.decode_contract)
     ds, reader = src.base.epoch(0), src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
     tok = LeanTokenizer.from_artifact(spec.tokenizer)
