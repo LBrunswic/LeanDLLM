@@ -598,7 +598,9 @@ def cmd_s27_gate(args: argparse.Namespace) -> int:
 
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
-    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR}.get(args.stage, S13_DIR)
+    from scmd.report.s27 import S27_DIR
+    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR,
+                                          "S27": S27_DIR}.get(args.stage, S13_DIR)
     print(out / args.file if args.file else out)
     return 0
 
@@ -732,7 +734,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
-    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18"])
+    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18", "S27"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

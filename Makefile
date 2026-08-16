@@ -526,3 +526,7 @@ report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
 	$(MAKE) report STAGE=S7b MODULE=M2 TIERS=unit,cpu,lean,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path hyp --file measurements.json) \
 	  GAPS=reports/gaps/S7b.json
+
+report-S27: ## S27's evidence chain: the suite and the report. The queue's s27-emit job runs first
+	$(MAKE) report STAGE=S27 MODULE=runs TIERS=unit,cpu,lean,gpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S27 --file measurements.json)
