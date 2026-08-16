@@ -33,7 +33,25 @@ evidence (AR 0.18125 vs SCMD 0.10750 at 200×4, p = 0.0347) reads against SCMD o
 metric. Read it and `plan/plan.md`'s 2026-08-11 decision section before touching anything
 R4-adjacent. (Kept history: R4 needed ~4.8 days of continuous uptime on node1, and the
 2026-08-03 crash was the maintainer's own tinkering, not an unexplained fault — stated
-2026-08-03.) **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
+2026-08-03.) **2026-08-16: main-150M (priority 3) RAN — 2026-08-12 17:00 → 2026-08-16 12:59:47 UTC,
+100 epochs, `s18-main150m` — AND IT IS POINTER-BLIND (GAP-RUNS-016, `reports/gaps/S18.json`).**
+`configs/main150m.toml` says `tokenizer = "ms32k"` (§8.1's pairing; the MAIN tier's model is vocab
+32,768) but corpus_v2, the only shard it could read, is ms16k-encoded (`geometry.vocab_size 16384`) and
+its pointer labels are `16384 + slot`; nothing compared the two, so the run read every pointer label as
+an ordinary token for 263,800 steps — the store said `ptr_frac_gold = 0.0` from step 1 and nothing
+read it. Found by the pre-registered evaluation campaign's own gold-control (0.30 through the eval
+path under `main150m.toml`; ~0.91, the harness's known S16 ceiling, once decoded under the shard's
+convention — `configs/main150m-eval-shardvocab.toml`, `tokenizer` the only changed field, ms32k ⊃
+ms16k id-for-id). The slot order is reshuffled every epoch, so a vocabulary row for "slot k" is
+unlearnable: the 3.96-day spend trained a model that cannot select premises, and its held-out NELBO
+is WORSE than the pilot's (0.2572 vs 0.2251 at the terminal checkpoint). **The guard now exists**
+(`check_shard_vocab_contract`, before the lease; `main150m.toml` as shipped is refused against
+corpus_v2), the S18 emitter exists (`make s18-measure` / `report-S18`; the VRAM row ships RED by
+GAP-RUNS-015 and the ptr rows say 0.0), and the reduced, corrected evaluation is queue B
+(`plan/queue/2026-08-16-node1-main150m-eval-b.toml`, pre-registered and amended in
+`tests/fixtures/main150m_eval_prereg.json`). **The retrain decision is the maintainer's**: MAIN tier at
+the shard's vocab (16,384) or an ms32k re-encoding of corpus_v2 — either is another ~4 days on the
+card. Do not quote any main-150M pass@k as a scale result. **Two operational facts from the S15 close that cost real time and must not be rediscovered.**
 **(1) A verification REPL worker is not a corpus REPL worker, and 16 of them OOM node1.**
 `recommend_workers` measures the CORPUS pool at 13.98 GB total for 16, because mathlib's ~5.8 GB of
 oleans are mmapped and SHARED (marginal Pss 0.87 GB). A verification worker instead RETAINS every
