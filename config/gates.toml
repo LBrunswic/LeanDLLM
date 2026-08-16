@@ -412,6 +412,30 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | train pointer-blind       |
 # |   |       |                        |                     |          | (maintainer, 2026-08-16)  |
 #
+# | 24| S28   | [S28] +                | (absent) -> full    | not yet  | ladder rung 2: pilot-v2   |
+# |   |       | [S28.thresholds]       | stanza — the        | (stanza  | 100-epoch REPRODUCTION    |
+# |   |       | ADDED (the             | reproduction bands  | predates | control; every pin reused |
+# |   |       | reproduction control)  | are the new gates   | its run) | from a measured one, the  |
+# |   |       |                        |                     |          | bands are the new thing   |
+# |   |       |                        |                     |          | (overnight mandate,       |
+# |   |       |                        |                     |          | 2026-08-16)               |
+# | 25| S29   | [S29] +                | (absent) -> full    | not yet  | ladder rung 3: main on    |
+# |   |       | [S29.thresholds]       | stanza; VRAM pin    | (stanza  | the ms32k sibling —       |
+# |   |       | ADDED (the corrected   | 14.50 is the        | predates | replaces s18 as the       |
+# |   |       | main spend)            | GAP-RUNS-015        | its run) | main-tier evidence;       |
+# |   |       |                        | successor           |          | pass@k unbarred ([S24]'s  |
+# |   |       |                        | derivation          |          | design)                   |
+#
+# ROWS 24-25 WERE WRITTEN OVERNIGHT 2026-08-16/17 UNDER THE MAINTAINER'S "in charge until 9am"
+# MANDATE, before [S27]'s own emit existed — which is the right order (the rule precedes even the
+# smoke's full result) and also the reason both stanzas are conservatively derivative: every [S28]
+# pin is an existing measured pin reused (the run IS s17's recipe), and [S29] invents exactly one
+# number, the 14.50 VRAM pin, whose two-measurement basis is stated in place. The reproduction
+# bands (±0.08 absolute around the committed POC pass@128 figures) are the one genuinely new gate;
+# their basis — binomial se ~0.029 at n = 200 plus GAP-M7-008's measured 11/200 host-nondeterminism
+# flip rate — is stated in the block so the morning review can check the arithmetic before any
+# launch. Neither stage may start before its predecessor emits green; both clauses say so.
+#
 # ROW 23 FOLLOWS ROW 15's SHAPE — a stanza written before its stage ran anything, so its bands are
 # pre-registration in the full sense. The two gold-pointer bands cite SHARD measurements, not run
 # measurements: pointer ids over `n_examples x Ly` from the arrays (corpus_v2 0.00623 predicted vs
@@ -3606,3 +3630,96 @@ main_shard_corpus_id = "37a4dffa1fb8eb4e"    # corpus_v2_ms32k — the per-tier 
 # verdict: no honest prior exists for a 1.2-epoch checkpoint's pass@k, and [S24]'s no-success-bar
 # design is the precedent — the deliverable is the measured number, whichever value it lands.
 passk_report_only = true
+
+[S28]
+module = "runs"
+title = "GAP-RUNS-016 correction ladder, rung 2 — pilot-40M on corpus_v2, 100 epochs: the reproduction control"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.corpus_is_pinned",
+                         "run.ptr_frac_gold", "run.ptr_frac_pred", "eval.gold_control",
+                         "eval.pass32_file", "eval.pass32_file_c1",
+                         "eval.pass128_file", "eval.pass128_file_c1"]
+do_not_proceed_if = """
+[S27] has not emitted green — the smoke pair is this rung's entry ticket, per the maintainer's
+2026-08-16 go/no-go ladder decision, and `test_every_required_s27_measurement_has_the_emitter`
+plus [S27]'s own thresholds are the instruments there. Or loss is not decreasing by epoch 5
+([S16]'s clause shape — `epochs_per_day` is the pinned rate the check reads against). Or the run
+is not the pre-registered one: `shard_corpus_id` must be corpus_v2's (this rung REPRODUCES
+s17-pilot40m-scmd under the guarded code — same shard, same seed, same config; a different shard
+is a different experiment wearing the control's name). WHAT A RED REPRODUCTION BAND MEANS: the
+guarded code changed the model, and [S29]'s 3.96-day spend DOES NOT START until that is explained
+— `pass128_baseline_lo`/`pass128_baseline_hi` are the pre-registered band and the ladder stops on
+them.
+"""
+[S28.thresholds]
+# The run IS s17-pilot40m-scmd's recipe: pilot40m.toml unchanged, seed 0, corpus_v2's 168,807-row
+# three-way intersection, 263,800 steps. Every pin below therefore REUSES an existing measured pin
+# rather than inventing one; the only new numbers are the reproduction bands.
+epochs_per_day = 72.62            # [S16]'s pin over the same hold-out; the s17 arm realised it
+epochs_per_day_tol_frac = 0.15    # [S16]'s tolerance, unchanged
+peak_vram_gb_max = 11.533         # [S16]'s pin; s17 measured 10.843, the S27 smoke 10.831
+ptr_gold_lo = 0.001246            # [S27]'s corpus_v2 band, x[0.2, 5] of the shard's predicted rate
+ptr_gold_hi = 0.031151
+r9_init_ptr_argmax_lo = 2e-4
+r9_init_ptr_argmax_hi = 0.30
+gold_control_min = 0.90
+shard_corpus_id = "9831f3a0501bc66a"
+targets = 200                     # the pinned stageA set
+draws = 256
+verify_workers = 8
+# ── the reproduction bands — the one thing this rung GATES that no stage has before ─────────────
+# Basis, pre-registered before the run: the committed s17 POC curve (doc/pass256-audit.md,
+# tests/fixtures/scmd_passk256.json) reads pass@128 = 0.215044 (baseline) / 0.291383 (C1) on the
+# same 200 targets at the same draws. Binomial se at n = 200 is ~0.029, so a 95% band is ~±0.057;
+# GAP-M7-008 measured host nondeterminism flipping 11/200 targets (~0.055) on an identical
+# checkpoint. ±0.08 absolute covers both without excusing a real regression. A value OUTSIDE the
+# band — either side — stops the ladder: too low says the guarded code hurt the model, too high
+# says the control is not a control.
+pass128_baseline_lo = 0.135
+pass128_baseline_hi = 0.295
+pass128_c1_lo = 0.211
+pass128_c1_hi = 0.371
+# pass@1/pass@32 on both variants are REQUIRED report-only companions (the ranking key reads
+# pass@32); only pass@128 carries the reproduction gate, because it is the POC's own headline.
+passk_report_only_below_128 = true
+
+[S29]
+module = "runs"
+title = "GAP-RUNS-016 correction ladder, rung 3 — main-150M on corpus_v2_ms32k, 100 epochs: the corrected spend"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.corpus_is_pinned",
+                         "run.ptr_frac_gold", "run.ptr_frac_pred", "eval.gold_control",
+                         "eval.pass1_file", "eval.pass32_file", "eval.pass32_file_c1",
+                         "eval.pass128_file", "eval.pass128_file_c1"]
+do_not_proceed_if = """
+[S28] has not emitted green — the reproduction control precedes the 3.96-day spend, per the
+ladder's order; `pass128_baseline_lo` there is the instrument. Or loss is not decreasing by
+epoch 5 (`epochs_per_day` is the rate the check reads against). Or the run is not the
+pre-registered one: `shard_corpus_id` must be corpus_v2_ms32k's — a main run whose corpus_id is
+9831f3a0... is s18-main150m again, and `check_shard_vocab_contract` refuses it before this clause
+can. This stage REPLACES s18-main150m as the main-tier evidence; its pass@k carries NO success
+bar ([S24]'s design: the first main-tier model that ever read its pointer labels has no honest
+prior, and the deliverable is the measured number beside the pilot's, whichever value it lands).
+"""
+[S29.thresholds]
+# 169,166 trainable rows -> 2,644 steps/epoch, 264,400 steps, ~3.9 days at s18's realised rate.
+epochs_per_day = 26.02            # [d] s18's realised 26.08 x 2638/2644 (same steps/day, the new
+                                  # shard's epoch is 6 steps longer); the throughput bench agrees
+epochs_per_day_tol_frac = 0.10
+# THE VRAM PIN, DERIVED AS GAP-RUNS-015 SAID THE NEXT ONE MUST BE. [S18]'s 13.87 was a bench
+# figure (forward+backward only) x 1.10, and the run exceeded it at step 2 because a training step
+# also holds Adam's two moments and the EMA shadow. The training-loop peak has now been measured
+# TWICE at this exact geometry: 14.206 (s18-main150m, 263,800 steps, flat to three decimals) and
+# 14.135 (the S27 main smoke, same micro-batch on the ms32k shard). 14.206 x 1.02 = 14.49 -> 14.50.
+# [S18]'s own bar is NOT moved — its row stays red in its own stage, which is the record.
+peak_vram_gb_max = 14.50
+ptr_gold_lo = 0.001154            # [S27]'s corpus_v2_ms32k band
+ptr_gold_hi = 0.028845
+r9_init_ptr_argmax_lo = 2e-4
+r9_init_ptr_argmax_hi = 0.30
+gold_control_min = 0.90
+shard_corpus_id = "37a4dffa1fb8eb4e"
+targets = 200
+draws = 256
+verify_workers = 8
+passk_report_only = true          # every pass@k row: required, measured, unbarred

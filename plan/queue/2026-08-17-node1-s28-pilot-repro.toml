@@ -1,0 +1,76 @@
+# [S28] — ladder rung 2: pilot-40M on corpus_v2, 100 epochs. THE REPRODUCTION CONTROL.
+#
+# DO NOT ARM BEFORE [S27] EMITS GREEN — `[S28].do_not_proceed_if`'s first limb. The maintainer's
+# morning review of the S27 emit is the go/no-go; this file exists so that review is one
+# `supervisor run` from the launch.
+#
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-17-node1-s28-pilot-repro.toml
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-17-node1-s28-pilot-repro.toml \
+#              --log /data/scmd/pm/queue-log-s28.jsonl
+#
+# ~1.4 days train + ~4.5 h eval. The run IS s17-pilot40m-scmd's recipe (pilot40m.toml unchanged,
+# seed 0, corpus_v2) under the guarded code; the reproduction bands in [S28.thresholds] are what
+# it is judged by, and a band miss on either side STOPS the ladder before [S29]'s 3.96-day spend.
+
+schema = 1
+name = "2026-08-17-node1-s28-pilot-repro"
+created_at = "2026-08-17T00:00:00.000Z"
+until = "2026-08-19T12:00:00.000Z"
+note = "S28: pilot-v2 100-epoch reproduction control + gold-control + 256-draw screen + verify + ladder-gate. ~1.6 d."
+
+[[job]]
+id = "s28-train"
+title = "pilot-40M, 100 epochs on corpus_v2 — s17's recipe under the guarded code (~33.7 h)"
+# needs_gpu=false: scmd.train.run takes the gpu0.lock lease itself (the S27 queue's measured lesson)
+needs_gpu = false
+timeout_s = 172800
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m.toml",
+        "--run-id", "s28-pilot40m-repro", "--resume"]
+
+[[job]]
+id = "s28-gold-control"
+title = "gold-control under the run's own config — expected ~0.915"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s28-pilot40m-repro",
+        "--config", "configs/pilot40m.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s28_v1/gold-control.json"]
+after = ["s28-train"]
+
+[[job]]
+id = "s28-screen"
+title = "256 draws x 200 targets x {baseline, C1} on the terminal checkpoint (~3.5 h)"
+needs_gpu = true
+timeout_s = 28800
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s28-pilot40m-repro",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "16", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-17T00:00:00Z",
+        "--out-dir", "/data/scmd/data/s28_v1/screen"]
+after = ["s28-gold-control"]
+
+[[job]]
+id = "s28-verify"
+title = "verify 102,400 candidates — 8 workers, never 16"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s28_v1/screen/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s28_v1/screen/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s28_v1/verdicts.jsonl"]
+after = ["s28-screen"]
+
+[[job]]
+id = "s28-emit"
+title = "[S28] rows — the reproduction verdict"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "-m", "scmd.report.cli", "ladder-gate", "--stage", "S28",
+        "--run", "s28-pilot40m-repro",
+        "--gold-control-from", "/data/scmd/data/s28_v1/gold-control.json",
+        "--verdicts", "/data/scmd/data/s28_v1/verdicts.jsonl"]
+after = ["s28-verify"]

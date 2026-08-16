@@ -94,3 +94,69 @@ def test_an_absent_side_drops_its_rows_rather_than_inventing_them():
 
 def test_the_sides_are_exactly_the_ladder_rungs():
     assert SIDES == ("pilot", "main")
+
+
+# ── the 100-epoch rungs share one emitter; their producers are pinned the same way ───────────────
+def _ladder_gate(stage):
+    return tomllib.load(open(REPO / "config" / "gates.toml", "rb"))[stage]
+
+
+def _ladder_detail(cid="9831f3a0501bc66a", gold=0.0059):
+    per_target = {f"d{i}": [i % 4 == 0] * 256 for i in range(200)}
+    return {"host": "node1",
+            "run": {"run_id": "rung", "n_steps": 263800, "corpus_id": cid, "tokenizer_id": "x",
+                    "ptr_gold_mean": gold, "loss_start": 0.5, "loss_end": 0.2,
+                    "rate": {"epochs_per_day": 72.6, "n_epochs": 99, "elapsed_s": 1.0,
+                             "first_epoch": 1, "last_epoch": 99, "steps_per_epoch": 2638,
+                             "dropped_short": []},
+                    "peak_vram_gb": 10.84,
+                    "r9": {"pred": gold, "pred_mean": gold, "gold": gold, "n_rows": 263800}},
+            "gold_control": {"pass_at_1": 0.915, "n_verified": 366, "n_candidates": 400},
+            "passk": {"baseline": per_target, "C1_quota_over_eligible": per_target},
+            "passk_conflicts": 0}
+
+
+def test_every_required_s28_and_s29_measurement_has_the_emitter():
+    """WR-91's line, held for both 100-epoch rungs by the shared `ladder_measurements`."""
+    from scmd.report.ladder import ladder_measurements
+
+    for stage, cid in (("S28", "9831f3a0501bc66a"), ("S29", "37a4dffa1fb8eb4e")):
+        block = _ladder_gate(stage)
+        rows = ladder_measurements(_ladder_detail(cid=cid), block["thresholds"], stage)
+        keys = {r["key"] for r in rows}
+        missing = [k for k in block["required_measurements"] if k not in keys]
+        assert not missing, f"{stage}: required keys with no producer: {missing}"
+
+
+def test_s28_gates_the_reproduction_band_and_s29_does_not():
+    """The deliberate asymmetry: a control that does not reproduce is a red row; the first
+    corrected main run has no honest prior and its pass@k is recorded, not barred."""
+    from scmd.report.ladder import ladder_measurements
+
+    d = _ladder_detail()          # per-target 1-in-4 solve -> pass@128 ~= 0.25, inside S28's band
+    rows28 = {r["key"]: r for r in ladder_measurements(d, _ladder_gate("S28")["thresholds"], "S28")}
+    assert rows28["eval.pass128_file"]["verdict"] == "pass"
+    assert rows28["eval.pass128_file"]["tol"] == "in"
+    # a collapse to zero fails the S28 band...
+    d0 = _ladder_detail()
+    d0["passk"] = {"baseline": {f"d{i}": [False] * 256 for i in range(200)}}
+    rows0 = {r["key"]: r for r in ladder_measurements(d0, _ladder_gate("S28")["thresholds"], "S28")}
+    assert rows0["eval.pass128_file"]["verdict"] == "fail"
+    # ...and the same collapse under S29 is a recorded number, not a red row
+    d9 = _ladder_detail(cid="37a4dffa1fb8eb4e")
+    d9["passk"] = {"baseline": {f"d{i}": [False] * 256 for i in range(200)}}
+    rows9 = {r["key"]: r for r in ladder_measurements(d9, _ladder_gate("S29")["thresholds"], "S29")}
+    assert rows9["eval.pass128_file"]["verdict"] == "pass"
+
+
+def test_the_rungs_refuse_the_wrong_shard_and_a_pointer_blind_run():
+    from scmd.report.ladder import ladder_measurements
+
+    d = _ladder_detail(cid="9831f3a0501bc66a")     # corpus_v2 under S29 = the s18 re-run
+    rows = {r["key"]: r for r in ladder_measurements(d, _ladder_gate("S29")["thresholds"], "S29")}
+    assert rows["run.corpus_is_pinned"]["verdict"] == "fail"
+    b = _ladder_detail(cid="37a4dffa1fb8eb4e", gold=0.0)
+    b["run"]["r9"] = {"pred": 2e-5, "pred_mean": 2e-5, "gold": 0.0, "n_rows": 263800}
+    rows_b = {r["key"]: r for r in ladder_measurements(b, _ladder_gate("S29")["thresholds"], "S29")}
+    assert rows_b["run.ptr_frac_gold"]["verdict"] == "fail"
+    assert rows_b["run.ptr_frac_pred"]["verdict"] == "fail"

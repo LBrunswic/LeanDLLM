@@ -99,9 +99,20 @@ def test_the_gold_control_runs_first_and_is_stamped_as_a_control():
 
 
 def test_the_campaign_adds_no_gate_key():
-    """`config/gates.toml` takes no diff from this track — asserted, not promised."""
+    """None of this campaign's OUTPUT names is a gate key or required measurement — asserted
+    against the PARSED gates, not the raw text: [S28] (the correction ladder's reproduction
+    control, a different track, pre-registered in the open) legitimately cites the committed
+    `scmd_passk256.json` fixture in a comment, and a substring check over prose would confuse a
+    citation with a gate. What this test defends is unchanged: the campaign's artifacts satisfy
+    no `required_measurement` and set no threshold."""
+    gates = tomllib.loads(GATES)
+    declared: set[str] = set()
+    for block in gates.values():
+        if isinstance(block, dict):
+            declared |= set(block.get("thresholds", {}))
+            declared |= set(block.get("required_measurements", []))
     for key in ("passk64", "passk256", "main150m_eval", "eval.pass32_complement", "s18_v1/p256"):
-        assert key not in GATES, key
+        assert not any(key in d for d in declared), (key, sorted(d for d in declared if key in d))
     assert "not_a_gate" in FIX
 
 

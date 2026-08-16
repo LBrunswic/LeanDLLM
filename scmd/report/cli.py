@@ -517,6 +517,28 @@ def cmd_s18_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def _ladder_run_detail(view: Any, rid: str, win: int) -> dict[str, Any]:
+    """`s16.arm_detail` plus the ladder's extras: run-row provenance, the whole-run mean gold rate
+    (the `series_pack` lesson — never a step row for a rare-class rate — applied with SQL because
+    a direct AVG over one run is exact), and the loss over the first/last `win` steps."""
+    from scmd.report.s16 import arm_detail
+
+    arm = arm_detail(view, rid)
+    row = view.conn.execute(
+        "SELECT corpus_id, tokenizer_id FROM run WHERE run_id=?", (rid,)).fetchone()
+    if row:
+        arm["corpus_id"], arm["tokenizer_id"] = row[0], row[1]
+    g = view.conn.execute(
+        "SELECT AVG(ptr_frac_gold) FROM step_metric WHERE run_id=?", (rid,)).fetchone()[0]
+    arm["ptr_gold_mean"] = None if g is None else float(g)
+    for name, order in (("loss_start", "ASC"), ("loss_end", "DESC")):
+        v = view.conn.execute(
+            f"SELECT AVG(loss) FROM (SELECT loss FROM step_metric WHERE run_id=? "
+            f"ORDER BY step {order} LIMIT ?)", (rid, win)).fetchone()[0]
+        arm[name] = None if v is None else float(v)
+    return arm
+
+
 def cmd_s27_gate(args: argparse.Namespace) -> int:
     """`[S27]`'s rows — the correction ladder's smoke pair, from the store and the campaign files.
 
@@ -524,7 +546,6 @@ def cmd_s27_gate(args: argparse.Namespace) -> int:
     and verdict shards. Anything not given DROPS its rows and the report renders INCOMPLETE naming
     the key — `s16-gate --pass1-from`'s designed behaviour, a third time.
     """
-    from scmd.report.s16 import arm_detail
     from scmd.report.s18 import verdict_counts
     from scmd.report.s27 import S27_DIR, SIDES, s27_measurements
 
@@ -541,23 +562,7 @@ def cmd_s27_gate(args: argparse.Namespace) -> int:
             rid = getattr(args, f"{side}_run", "")
             if not rid:
                 continue
-            arm = arm_detail(view, rid)
-            row = view.conn.execute(
-                "SELECT corpus_id, tokenizer_id FROM run WHERE run_id=?", (rid,)).fetchone()
-            if row:
-                arm["corpus_id"], arm["tokenizer_id"] = row[0], row[1]
-            # Mean gold rate over the WHOLE smoke and the loss over its first/last windows — the
-            # `series_pack` lesson (never a step row for a rare-class rate), applied with SQL
-            # because a 3,125-step smoke fits a direct AVG.
-            g = view.conn.execute(
-                "SELECT AVG(ptr_frac_gold) FROM step_metric WHERE run_id=?", (rid,)).fetchone()[0]
-            arm["ptr_gold_mean"] = None if g is None else float(g)
-            for name, order in (("loss_start", "ASC"), ("loss_end", "DESC")):
-                v = view.conn.execute(
-                    f"SELECT AVG(loss) FROM (SELECT loss FROM step_metric WHERE run_id=? "
-                    f"ORDER BY step {order} LIMIT ?)", (rid, win)).fetchone()[0]
-                arm[name] = None if v is None else float(v)
-            detail[side] = arm
+            detail[side] = _ladder_run_detail(view, rid, win)
     finally:
         view.close()
 
@@ -591,6 +596,58 @@ def cmd_s27_gate(args: argparse.Namespace) -> int:
                                                encoding="utf-8")
     (out_dir / "SUMMARY.json").write_text(
         json.dumps({"measurements": rows, "detail": slim, "stage": "S27"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_ladder_gate(args: argparse.Namespace) -> int:
+    """`[S28]`/`[S29]` — one 100-epoch rung's rows, from the store and its campaign files.
+
+    The single-run sibling of `s27-gate`: same detail construction (`_ladder_run_detail`), same
+    absent-quantity-drops-the-row contract, stage-specific bounds read from the stage's own
+    pre-registered block. `--stage` picks which."""
+    from scmd.report.ladder import LADDER_DIRS, ladder_measurements
+    from scmd.report.s18 import verdict_counts
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), args.stage)
+    t0 = time.time()
+    view = StoreView.for_host(cfg) if not args.db else StoreView(
+        args.db, runs_root=args.runs_root or Path(args.db).parent / "runs")
+    try:
+        detail: dict[str, Any] = {"host": cfg.name,
+                                  "run": _ladder_run_detail(view, args.run, 200)}
+    finally:
+        view.close()
+    if args.gold_control_from:
+        detail["gold_control"] = json.loads(
+            Path(args.gold_control_from).read_text(encoding="utf-8"))
+    if args.verdicts:
+        counts, conf = verdict_counts(args.verdicts)
+        detail["passk"] = counts
+        detail["passk_conflicts"] = sum(conf.values())
+        detail["passk_files"] = list(args.verdicts)
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = ladder_measurements(detail, gate, args.stage)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()[args.stage]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / LADDER_DIRS[args.stage]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    slim = {k: v for k, v in detail.items() if k != "passk"}
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim, "stage": args.stage}, indent=2,
                    sort_keys=True, default=str) + "\n", encoding="utf-8")
     print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
@@ -724,6 +781,18 @@ def build_parser() -> argparse.ArgumentParser:
     s27.add_argument("--verdicts-main", nargs="*", default=[])
     s27.add_argument("--out", default="")
     s27.set_defaults(func=cmd_s27_gate)
+
+    lg = sub.add_parser("ladder-gate",
+                        help="[S28]/[S29]: one 100-epoch rung's rows — the single-run sibling of "
+                             "s27-gate, stage bounds from the stage's own block")
+    lg.add_argument("--stage", required=True, choices=("S28", "S29"))
+    lg.add_argument("--run", required=True)
+    lg.add_argument("--gold-control-from", default="",
+                    help="`s16-pass1 --gold-control` payload under the run's own config")
+    lg.add_argument("--verdicts", nargs="*", default=[],
+                    help="verify_pool verdict JSONL(s) for the run's 256-draw screen")
+    lg.add_argument("--out", default="")
+    lg.set_defaults(func=cmd_ladder_gate)
 
     dn = sub.add_parser("denoise",
                         help="render a denoise-trace JSON as a standalone HTML page")
