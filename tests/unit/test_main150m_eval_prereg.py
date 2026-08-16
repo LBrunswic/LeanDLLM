@@ -135,15 +135,25 @@ def test_queue_b_keeps_every_protocol_field_but_the_decode_config():
 
 
 def test_the_eval_config_differs_from_the_run_config_in_the_tokenizer_only():
-    """The amendment's whole claim: one field, and the model untouched."""
+    """The amendment's whole claim: one field, and the model untouched.
+
+    Compared against `configs/main150m-s18-as-run.toml` — the run's config FROZEN from 48922ec —
+    not against the living `configs/main150m.toml`, which the GAP-RUNS-016 correction ladder
+    repointed at `corpus_v2_ms32k` on 2026-08-16 (fixture `amendment_2026_08_16T19_00Z`). The
+    original comparison read the living file, which held only while nothing moved it: the exact
+    live-pointer-where-a-frozen-value-was-meant shape this campaign is about.
+    """
     import dataclasses
 
     from scmd.train.run import RunSpec
-    a = dataclasses.asdict(RunSpec.load(REPO / FIX["run"]["config"]))
+    frozen = FIX["amendment_2026_08_16T19_00Z"]["config_as_run"]
+    a = dataclasses.asdict(RunSpec.load(REPO / frozen))
     b = dataclasses.asdict(RunSpec.load(REPO / EVAL_CONFIG))
     diff = {k for k in a if a[k] != b[k] and k != "resolved"}
     assert diff == {"tokenizer"}, diff
     assert (a["tokenizer"], b["tokenizer"]) == ("ms32k", "ms16k")
+    # and the frozen copy really is the run's: same shard, split and count the store recorded
+    assert (a["shard"], a["n_examples"]) == ("corpus_v2", 168807)
 
 
 def test_ms32k_is_a_strict_superset_of_ms16k_id_for_id():

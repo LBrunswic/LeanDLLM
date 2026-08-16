@@ -38,6 +38,9 @@ S25_DIR = "s25_v1"
 #: The v2-input rebuild with the sixth array ([S25]) — a SIBLING of corpus_v2, which is never
 #: written to (its manifest sha is attested in S8b's report and pinned by checkpoints).
 V2S_DIR = "corpus_v2s"
+#: GAP-RUNS-016's per-tier re-encode: the MAIN tier's ms32k sibling of corpus_v2, also never
+#: written in place. First built 2026-08-16: 193,249 examples, corpus_id 37a4dffa1fb8eb4e.
+V2_MS32K_DIR = "corpus_v2_ms32k"
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
                 "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR,
                 "s25": S25_DIR}
@@ -50,11 +53,14 @@ def measure_dir(key: str, data_root: str | Path) -> Path:
     if key == "shards_v2s":
         from scmd.data.build import SHARD_SUBDIR
         return Path(data_root) / SHARD_SUBDIR / V2S_DIR
+    if key == "shards_v2_ms32k":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS32K_DIR
     try:
         return Path(data_root) / DATA_SUBDIR / MEASURE_DIRS[key]
     except KeyError:
         raise KeyError(f"unknown pass {key!r}; known: "
-                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s']}") from None
+                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s', 'shards_v2_ms32k']}") from None
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
@@ -2621,7 +2627,8 @@ def build_parser() -> argparse.ArgumentParser:
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
-    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards", "shards_v2s"])
+    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards", "shards_v2s",
+                                                             "shards_v2_ms32k"])
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 

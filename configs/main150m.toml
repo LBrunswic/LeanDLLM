@@ -51,22 +51,24 @@ epochs = 100
 
 [data]
 source = "shards"
-shard = "corpus_v2"
+shard = "corpus_v2_ms32k"
 # §8.1 pairs the main run with ms32k. `V + K_MAX = 32,832` still fits uint16, which
 # `ShardGeometry.check` asserts — the shard's own arrays depend on it.
 #
-# AND THAT PAIRING WAS NEVER REALISED — GAP-RUNS-016 (reports/gaps/S18.json, 2026-08-16). corpus_v2
-# is ms16k-encoded (`manifest.tokenizer_id 20a1bae6…`, `geometry.vocab_size 16384`) and no ms32k
-# shard exists, so `s18-main150m` trained 263,800 steps reading every `16384 + slot` pointer label
-# as an ordinary token (`ptr_frac_gold = 0.0`). Since `046a38b` a run whose tokenizer or model vocab
-# is not its shard's is REFUSED before the lease (`check_shard_vocab_contract`), so THIS FILE AS
-# WRITTEN DOES NOT START AGAINST corpus_v2 — deliberately. What resolves it is the maintainer's:
-# either `tokenizer = "ms16k"` with the MAIN tier's vocab moved to 16,384 (`scmd/model/scmd.py`, the
-# §8.1 pairing dropped and said so), or an ms32k re-encoding of corpus_v2 (`make shards`, a new
-# corpus_id). `configs/main150m-eval-shardvocab.toml` is the EVALUATION-only reading of the run that
-# exists; it trains nothing and the guard refuses it too on the model half.
+# AND THAT PAIRING WAS NEVER REALISED UNTIL 2026-08-16 — GAP-RUNS-016 (reports/gaps/S18.json).
+# corpus_v2 is ms16k-encoded (`manifest.tokenizer_id 20a1bae6…`, `geometry.vocab_size 16384`) and
+# no ms32k shard existed, so `s18-main150m` trained 263,800 steps reading every `16384 + slot`
+# pointer label as an ordinary token (`ptr_frac_gold = 0.0`). Since `046a38b` a run whose tokenizer
+# or model vocab is not its shard's is REFUSED before the lease (`check_shard_vocab_contract`), so
+# this file no longer starts against corpus_v2. THE MAINTAINER'S RESOLUTION (2026-08-16, the
+# correction-ladder decision): the per-tier re-encode — `corpus_v2_ms32k`, built by
+# `make shards-v2-ms32k` (193,249 examples, corpus_id 37a4dffa1fb8eb4e, S6-suite green; +413 rows
+# vs the same-code ms16k rebuild because ms32k's compression shrinks the over-length drops). §8.1's
+# pairing holds again and the guard passes by construction. NO RUN under this file before `[S27]`
+# (the smoke rung) is green — its do_not_proceed_if is the ladder's go/no-go.
+# `configs/main150m-eval-shardvocab.toml` remains the EVALUATION-only reading of the s18 run.
 tokenizer = "ms32k"
-n_examples = 168807
+n_examples = 169166
 # As pilot40m: the three-way train-side intersection. The main run must be held out from the same
 # rows the pilot pair was, or R4's result would not be about the model the main run trains.
 split = "file,temporal,novel_premises"

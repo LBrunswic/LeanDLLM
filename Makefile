@@ -185,6 +185,16 @@ f2-gate: ## S6: premise.under_lp_frac — GAP-F2-001's gate over the real premis
 shards: ## S6's once-only build: records + deps -> shards, splits, and every S6 gate
 	$(PY) -m scmd.data.cli --pure build $(if $(OUT),--out $(OUT))
 
+# ── GAP-RUNS-016: the per-tier re-encode ───────────────────────────────────────
+# The MAIN tier pairs with ms32k (§8.1) and no ms32k shard ever existed — `--which` defaults to
+# the pilot's ms16k and `make shards` without OUT= writes corpus_v2 IN PLACE. This target is the
+# maintainer's 2026-08-16 decision executed: an explicit sibling, corpus_v2 never written to
+# (its manifest sha is pinned by S8b's report and every v2 checkpoint). First built 2026-08-16:
+# 193,249 examples, corpus_id 37a4dffa1fb8eb4e, S6-suite green.
+shards-v2-ms32k: ## GAP-RUNS-016: the main tier's ms32k sibling of corpus_v2. node1, ~10 min
+	$(PY) -m scmd.data.cli --pure build --which ms32k \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms32k)
+
 # ── S25 ────────────────────────────────────────────────────────────────────────
 # corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical
 # ([S25].v2_array_identity is the gate), the sixth carrying tactic spans. node1, ~25 min.
