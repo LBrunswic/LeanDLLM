@@ -2,13 +2,18 @@
 
 ---
 
-### 1. There is no branch where this runs without S17 passing
+### 1. ~~There is no branch where this runs without S17 passing~~ — **SUPERSEDED 2026-08-11**
 
-`[S18]`'s `do_not_proceed_if` is one sentence: *"S17 did not pass — the four R4 conditions pinned by
-`test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the 2.4-day spend."*
+As written: `[S18]`'s `do_not_proceed_if` was one sentence — *"S17 did not pass — the four R4
+conditions pinned by `test_the_r4_gate_encodes_all_four_conditions`. **No exceptions** — this is the
+2.4-day spend."* Not "S17 mostly passed". Not "S17 passed on the file split".
 
-Not "S17 mostly passed". Not "S17 passed on the file split". The four conditions, in order, with R1
-first.
+What happened instead: R4 was **retired as mis-specified by executive decision on 2026-08-11**
+(`config/gates.toml`, the retirement block above `[S17]`, pre-registration row 16), the limb was
+replaced by that decision, and the run was launched on 2026-08-12 (row 18) and finished on
+2026-08-16. The four R4 conditions stay pinned by the same test and gate nothing. Read the block, not
+this caveat, for what binds; this entry is kept because it records what the plan believed for the
+ten days before the decision (WR-109).
 
 ---
 
