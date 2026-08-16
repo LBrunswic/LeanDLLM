@@ -76,6 +76,7 @@ from __future__ import annotations
 
 from bisect import bisect_right as _bisect_right
 from dataclasses import dataclass
+from time import monotonic
 from typing import Any, Final, Iterable, Iterator, Sequence
 
 from scmd.lean.ambient import NON_IDENTIFIER_TOKENS, NameUniverse
@@ -203,8 +204,57 @@ class Atom:
         return self.char_start + len(self.text)
 
 
-def lean_atoms(src: str) -> list[Atom]:
+class ScannerStalled(RuntimeError):
+    """`lean_atoms` failed to advance, or outran its budget. A defect here, not in the input.
+
+    Raised rather than returned because there is no partial answer worth having: a dep set built
+    from a truncated atom list is silently short, and silently short is what the corpus cannot
+    tolerate. The message carries the offset and a window, which is what turns a 13-CPU-hour hang
+    into a two-character reproduction.
+    """
+
+
+#: Outer-loop iterations between wall-clock checks.
+#:
+#: A stride is only safe if a runaway necessarily racks up iterations, and here it does: this loop
+#: advances at least one character per iteration, so an input of length L yields at most L
+#: iterations, while the most expensive branch (`src.find("»", i)` over the remainder) is itself
+#: O(L). Total work is therefore bounded by L², and any L large enough for the quadratic term to
+#: hurt is an L large enough to cross this stride many times. There is no "few iterations, each
+#: enormous" shape to miss.
+#:
+#: 4096 rather than 65536 so the argument above does not have to hold for every branch a future
+#: edit adds. Measured cost of `monotonic()` is 56 ns, so this is ~14 ps per character — against a
+#: `deps_v3b` pass that takes 99 minutes.
+_BUDGET_STRIDE = 1 << 12
+
+#: Seconds one call to `lean_atoms` may take. The whole 8,344-file `deps_v3b` pass lexes in minutes,
+#: and the largest single file in mathlib is 75 KB — so a scan that has spent this long on ONE
+#: declaration is not slow, it is wrong. Generous by three orders of magnitude on purpose: this is a
+#: backstop for the class, not a performance bound anyone should tune against.
+LEAN_ATOMS_BUDGET_S = 30.0
+
+
+def lean_atoms(src: str, *, budget_s: float = LEAN_ATOMS_BUDGET_S) -> list[Atom]:
     """Every identifier token in `src`, in order. String and CHAR literals and COMMENTS are skipped.
+
+    TWO WATCHDOGS, AND THE CHEAP ONE IS THE IMPORTANT ONE
+    ────────────────────────────────────────────────────
+    `ce20015` cost 13 CPU-hours on a single 29.6 KB file because one branch of this scanner could
+    take a decision without advancing `i`, and the outer loop re-read the same character forever.
+    That bug is fixed at its site. What is added here is the invariant the bug violated, checked
+    rather than argued: **every outer iteration must strictly advance `i`.** It is one integer
+    comparison, it catches the entire class rather than the one instance, and unlike a timer it is
+    deterministic — the same input fails the same way on every host.
+
+    The budget is the second line, for inputs that advance but do so quadratically: `«` scans ahead
+    to the next `»`, so a run of unmatched openers before one distant closer is O(n²) while
+    advancing one character at a time. The progress invariant cannot see that; a clock can. It is
+    checked every `_BUDGET_STRIDE` iterations so the clock costs nothing.
+
+    Neither fires on any input in the corpus. They exist because the 77-source sweep will lex Lean
+    that mathlib's 8,169 files never contained, and the failure mode this replaces is a job that
+    never finishes and never says why.
 
     Comments are skipped in place rather than by pre-stripping, so the returned offsets still refer
     to the string the caller passed.
@@ -245,7 +295,19 @@ def lean_atoms(src: str) -> list[Atom]:
     out: list[Atom] = []
     i, n = 0, len(src)
     lit_end = -1  # index just past the LAST skipped char literal — read by the dot rule below
+    last, spin, t0 = -1, 0, monotonic()
     while i < n:
+        if i <= last:
+            raise ScannerStalled(
+                f"lean_atoms made no progress at offset {i} (char {src[i]!r}) — every branch of a "
+                f"scanner must advance. Window: {src[max(0, i - 40):i + 40]!r}")
+        last = i
+        spin += 1
+        if not spin % _BUDGET_STRIDE and monotonic() - t0 > budget_s:
+            raise ScannerStalled(
+                f"lean_atoms exceeded {budget_s}s at offset {i} of {n} after {spin} iterations — "
+                f"advancing, but not in any useful time. Window: "
+                f"{src[max(0, i - 40):i + 40]!r}")
         c = src[i]
         if c == '"':
             i += 1

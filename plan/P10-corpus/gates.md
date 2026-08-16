@@ -69,6 +69,21 @@ number. The throughput coupling is real and belongs to whoever re-pins `[S16]`/`
 that freezes v3 — a bigger corpus LOWERS `epochs_per_day` against a ±10–15% band, the same coupling
 GAP-RUNS-004 made visible in the other direction.
 
+**What IS pinned is the RESPONSE to the size — `yield_ladder = [1.25, 1.50]` and
+`yield_refuse_below = 1.25`** (pre-registration row 22: written 2026-08-11 as row 17 in the laptop's
+working tree, committed 2026-08-16 at the reconciliation, still before any v3 shard exists — WR-111). The sentence above still holds exactly as
+written: no bound on `shard.n_examples` was added, and none is intended. The ladder is `[S8b]`'s
+`lp_ladder` shape — a rule committed while the outcome is unknown, so the measurement selects a rung
+rather than a rung being chosen to fit the measurement. Below 1.25 × corpus_v2's 192,836 the freeze
+is REFUSED and the escalation runs in the order `objective.md`'s sub-stage table names; between the
+rungs it freezes with the shortfall stated; above 1.50 it freezes clean.
+
+It exists because the two-source pilot landed **564 examples smaller than corpus_v2** (GAP-M2-018) and no gate in
+this file would have noticed v3 landing flat — while the phase's entire premise, and P11's, is that
+the corpus gets materially bigger. **A row count is a property of the artifact, not a model score,
+so measuring it against v2 is not the cross-`ambient_version` comparison `[S21].ambient_version`
+forbids** — that rule is about pass@1 and loss, and the two do not touch.
+
 **And nothing pins `shard.source_count` either — which is NOT the same decision, and is PROPOSED to
 change.** Both it and `shard.examples_per_source` are in `[S21].required_measurements`;
 `[S21.thresholds]` bounds neither; `tools/scoreboard.py` checks key PRESENCE, and the RED path needs

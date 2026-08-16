@@ -210,8 +210,16 @@ def test_the_planted_collision_is_RESOLVED_and_the_sorry_is_the_only_gated_failu
     assert "B.sorry_thm" in seam["detail"]["emitted_sorry"]["decls"]
 
     failing = {k for k, r in seam["rows"].items() if r["verdict"] == "fail"}
-    assert failing == {"shard.emitted_sorry_count"}, \
-        "the sorry is now the only planted defect that is not resolvable by a pre-registered rule"
+    # `shard.yield_vs_v2` (2026-08-16, pre-registration row 22) fails here too, and MUST: the seam
+    # runs the exact door `make shards` uses, and a two-source build of a handful of examples is
+    # not 1.25 x corpus_v2's 192,836. It is the rule's company, not a planted defect — asserted
+    # gated (`>=` against the pinned bar) so a future edit cannot quietly turn it report-only on
+    # the multi-source path.
+    y = seam["rows"]["shard.yield_vs_v2"]
+    assert y["tol"] == ">=" and y["target"] == 1.25 and y["verdict"] == "fail", y
+    assert failing == {"shard.emitted_sorry_count", "shard.yield_vs_v2"}, \
+        "the sorry is the only PLANTED defect that is not resolvable by a pre-registered rule; " \
+        "the yield row fails because a toy corpus is not materially bigger than corpus_v2"
     assert seam["rc"] == 1, "a failing gated row must fail the build"
 
 

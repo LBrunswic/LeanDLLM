@@ -762,7 +762,8 @@ def cmd_nearmiss(args: argparse.Namespace) -> int:
     print(f"targets: {n} premise(s) over {len(targets)} module(s); "
           f"membership coverage {coverage['membership_coverage']}", file=sys.stderr, flush=True)
     stats_run = build_bank(LeanPaths.from_host(cfg), out_dir, universe, targets=targets,
-                           mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                           mathlib_root=cfg.lean.mathlib_root, sources=cfg.lean.sources,
+                           workers=args.workers,
                            limit=args.limit, resume=not args.no_resume,
                            max_per_op=args.max_per_op, chunk=args.chunk or BANK_CHUNK,
                            on_progress=lambda m: print(m, file=sys.stderr, flush=True))
@@ -981,7 +982,8 @@ def cmd_goldhyp(args: argparse.Namespace) -> int:
         print(f"targets: {n} over {len(targets)} module(s); coverage {coverage}\n"
               f"out: {out_dir}", flush=True)
         stats_run = build_goldhyp(paths, out_dir, bank, targets=targets,
-                                  mathlib_root=cfg.lean.mathlib_root, workers=args.workers,
+                                  mathlib_root=cfg.lean.mathlib_root, sources=cfg.lean.sources,
+                                  workers=args.workers,
                                   limit=args.limit, resume=not args.no_resume, control=control,
                                   chunk=args.chunk or GOLDHYP_CHUNK,
                                   record_code=bool(args.sample),
@@ -2215,7 +2217,18 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
 
     n_viol = int(detail["n_sufficiency_violations"])
     suff = 1.0 if detail["n_examples"] and not n_viol else 0.0
-    leak = sum(1 for s in detail["splits"].values() if False)     # assert_no_leakage already raised
+    # WAS `sum(1 for s in detail["splits"].values() if False)` — the literal 0 wearing a
+    # comprehension. `assert_no_leakage` does raise during the build, so the value was never wrong;
+    # it was unreachable, which is a different property and not the one a `do_not_proceed_if` row
+    # should have. Now read from `Split.as_dict`'s `n_overlap`, i.e. from the partition itself.
+    #
+    # BE PRECISE ABOUT WHAT THAT BUYS, because the first draft of this comment overstated it.
+    # `assert_no_leakage` still runs one line before `write_splits`, so on THIS code path the value
+    # is still always 0 — the row cannot yet fire. What changed is that it is now DERIVED from the
+    # split objects rather than asserted by a literal: a reordering, an early return, or a second
+    # caller that writes splits without the assert now produces a truthful row instead of a
+    # confident zero. That is a smaller claim than "the row can be non-zero", and it is the true one.
+    leak = sum(int(s.get("n_overlap", 0)) for s in detail["splits"].values())
     nd = detail["near_dup"]
     want_nd = float(gate["near_dup_frac_max"])
     rows = [
@@ -2349,6 +2362,32 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
         else:
             out.append(row("shard.cross_library_dup_count", x["count"], int(want), "<=",
                            f"{halves}. {partition}", x["count"] <= int(want)))
+        # `shard.yield_vs_v2` — `[S21]`'s yield rule, pre-registration table row 22 (written as row
+        # 17 on 2026-08-11, before any sweep; renumbered at the 2026-08-16 reconciliation). The
+        # baseline and the bar are both pinned in `[S21.thresholds]`; nothing here chooses either.
+        # GATED only when the judging block declares `yield_refuse_below` AND the build draws rows
+        # from more than one library: a single-source build is corpus_v2 or a re-derivation of it,
+        # and judging corpus_v2 against corpus_v2 would fail every legacy rebuild at 1.000000. A row
+        # count is a property of the artifact, not a model score, so measuring it against v2 is not
+        # the cross-`ambient_version` comparison `[S21]` forbids.
+        v2_base = int(gate.get("yield_baseline_examples", 192836))
+        yield_ratio = round(detail["n_examples"] / v2_base, 6) if v2_base else 0.0
+        yield_bar = gate.get("yield_refuse_below")
+        yield_applies = yield_bar is not None and int(x["n_sources"]) > 1
+        out.append(row(
+            "shard.yield_vs_v2", yield_ratio,
+            float(yield_bar) if yield_applies else "—", ">=" if yield_applies else "report-only",
+            f"{detail['n_examples']} emitted against corpus_v2's {v2_base} "
+            f"(`[S21.thresholds].yield_baseline_examples`){on}. "
+            + (f"GATED: `yield_refuse_below` = {float(yield_bar)} refuses the freeze below it, and "
+               f"the ladder's bands are {gate.get('yield_ladder')}. The rule was pre-registered "
+               f"before the sweep (table row 22), so this number selects a rung rather than a rung "
+               f"being chosen to fit it."
+               if yield_applies else
+               f"REPORT-ONLY: {'the judging block pins no `yield_refuse_below`' if yield_bar is None else 'this build draws rows from one library'}, so it is corpus_v2 or a "
+               f"re-derivation of it and the rule does not apply — judging corpus_v2 against itself "
+               f"would fail every legacy rebuild at 1.000000."),
+            (not yield_applies) or yield_ratio >= float(yield_bar)))
         configured = list(detail.get("sources", ()))
         # Only exclusions for sources THIS build configured. A two-source pilot does not owe an
         # accounting for the 77 it never enumerated.

@@ -27,6 +27,19 @@ not a property of the pilot shard. If S21d/S21e land a shard that is not meaning
 than v2, the expectation this phase tests is weakened and the report must say so rather than
 quietly proceed. (Source: `plan/P10-corpus/caveats.md` §17; `reports/S19-M2-dataset.md`.)
 
+**"Meaningfully larger" now has a number and a consequence, and this phase no longer has to enforce
+it (2026-08-11).** `[S21.thresholds].yield_refuse_below = 1.25` REFUSES the freeze below 1.25 ×
+corpus_v2's 192,836, so a shard that is not materially bigger never reaches `ambient_version = 2`
+and `[S22].do_not_proceed_if` stops this phase at its first clause. The disclosure obligation in the
+sentence above is unchanged and still binds in the middle band (1.25–1.50), where the freeze
+proceeds and the report states the shortfall.
+
+**And the pilot's shrink is the WORST case, not a per-source rate** — the correction that arrived
+with the ladder. mathlib rows were lost because a mathlib block can cite a Batteries name, which it
+can do only because batteries is one of mathlib's own dependencies; **just 2 of the 77 admitted
+sources are** (batteries, aesop), and every other is downstream and cannot take mathlib rows away.
+Do not read −564 as something that happens 77 times. (Source: `plan/P10-corpus/caveats.md` §17.)
+
 **4 · pass@32 needs draws, and draws need the sampling budget priced before launch.**
 The pass@256 study cost 3.4 h sampling + 19 min verification for 200 targets × 256 draws × 2
 variants on node1. At n = 32 the eval is cheap; what is not cheap is re-drawing because the

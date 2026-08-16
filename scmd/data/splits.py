@@ -84,7 +84,14 @@ class Split:
         return self.train & self.test
 
     def as_dict(self) -> dict[str, Any]:
+        # `n_overlap` is 0 for any split that survives `assert_no_leakage`, and it is written down
+        # anyway. `shard.leakage_count` used to be a literal 0 wearing a comprehension
+        # (`sum(1 for s in ... if False)`) on the argument that the assertion had already raised —
+        # true, but it made a `do_not_proceed_if` row unreachable rather than merely satisfied, and
+        # an unreachable row cannot distinguish "checked and clean" from "not checked". This is the
+        # quantity that row now reads.
         return {"name": self.name, "n_train": len(self.train), "n_test": len(self.test),
+                "n_overlap": len(self.overlap()),
                 "test_frac": self.test_frac, "basis": self.basis}
 
 

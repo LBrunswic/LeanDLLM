@@ -678,6 +678,7 @@ def stratified_sample(targets: Mapping[str, list[dict[str, Any]]],
 
 def build_goldhyp(paths: Any, out_dir: Any, bank: Mapping[str, Any], *,
                   targets: Mapping[str, list[dict[str, Any]]], mathlib_root: Any,
+                  sources: Sequence[Any] = (),
                   workers: int = 8, limit: int = 0, resume: bool = True,
                   recycle_after_jobs: int = 6, chunk: int = GOLDHYP_CHUNK,
                   control: bool = False, timeout_s: int = 600, record_code: bool = False,
@@ -720,7 +721,9 @@ def build_goldhyp(paths: Any, out_dir: Any, bank: Mapping[str, Any], *,
     writer = _RecordWriter(records_path)
 
     def make_job(key: str, module: str, rows: list[dict[str, Any]]) -> Job:
-        p = module_path(module, mathlib_root)
+        # See `build_bank`'s call site: without `sources=` a non-mathlib module is joined onto
+        # `mathlib_root` and resolves to a path under the wrong package.
+        p = module_path(module, mathlib_root, sources=sources)
 
         def work(session: Any, job_timeout_s: int) -> tuple[Any, Any]:
             del job_timeout_s

@@ -194,11 +194,26 @@ environment the extracted file happens to have.
 the remaining 74 fail on `Unknown identifier CoreM`: files whose import closure carries no Lean
 metaprogramming API at all cannot elaborate ANY dump snippet — `ppExpr` needs `MetaM`, ranges need
 `CoreM`, and imports cannot be added mid-environment (declaration ranges do not survive oleans,
-which is why extraction elaborates source in the first place). Bounded and batteries-specific: 179
-of 1,933 theorem headers (11.6%), and every other admitted source is mathlib-DOWNSTREAM, so its
-closure carries Lean meta by construction. Accepted for the pilot and recorded here rather than
+which is why extraction elaborates source in the first place). Bounded for batteries at 179
+of 1,933 theorem headers (11.6%). Accepted for the pilot and recorded here rather than
 patched around; if a later source hits it at scale, the fix is a dump-less fallback (source-parse
 only), not a cleverer snippet.
+
+**THE "EVERY OTHER ADMITTED SOURCE IS MATHLIB-DOWNSTREAM" CLAIM IS WITHDRAWN AS UNVERIFIED
+(2026-08-11).** This paragraph used to argue the floor away with it — *"so its closure carries Lean
+meta by construction"* — and nobody had checked. Reading the audited declaration mixes, several
+admitted sources look mathlib-INDEPENDENT and therefore at the same risk: `digama0/lean4lean`
+(1,572 usable, kernel work over core), `leanprover-community/auto` (1,099), `Verilean/sparkle`
+(2,094), `bergmannjg/Regex` (355), `AfonsoBitoque/LeanServer` (912), `leanprover/verso-manual` (254),
+`datokrat/Iterator` (157) — **~6,700 usable declarations at CoreM-floor risk**, against the 179
+headers this caveat was written about. The claim was load-bearing (it is why the fallback was not
+built) and it was an assertion.
+
+**Rule:** before the sweep, grep each admitted repo's `lake-manifest.json` for a mathlib require and
+record which sources are downstream, which are dependencies, and which are neither. It is one grep
+per repo and it decides whether step 6 of `objective.md`'s entry criteria is worth +122 examples or
+much more. GAP-M1-008 already names the observable — the per-source `ok` count at S21d — but a
+number read during the sweep is a number read too late to plan around.
 
 ## 16. `deps_v4` is a reserved name, and the boundary widening must not squat it
 
@@ -235,6 +250,23 @@ one `import Mathlib` REPL pass rendering the missing names' types defeq-verified
 `render_premise`), joined where S2 records are absent. The affected universe is small (hundreds of
 names, not 9,328). **Rule:** when a boundary widens, the premise-rendering coverage must widen with
 it, or the cost lands as silently smaller yield from OTHER sources' rows.
+
+**AND THE COST DOES NOT RECUR PER SOURCE — this is the correction that reframes the phase
+(2026-08-11).** The −1,760 happened because a MATHLIB block can cite a Batteries name, and it can do
+that only because batteries is one of mathlib's own dependencies. Of the 77 admitted non-mathlib
+sources, **exactly two are mathlib dependencies**: `leanprover-community/batteries` and
+`leanprover-community/aesop` (303 usable theorems). Every other admitted source is *downstream* of
+mathlib and is **never cited by a mathlib block**, so it cannot take mathlib rows away. The
+cross-contamination term recurs **once more, smaller** — for aesop — and then stops.
+
+What DOES scale with source count is the *within-source* version: a source's own blocks citing its
+own unrecorded names. In the pilot that term is ~243 blocks (2,003 unrenderable drops minus the
+1,760 mathlib rows — arithmetic, not a committed measurement; only the aggregate 2,142 is in the
+ledger). **So the pilot is the WORST CASE, not a rate**, and reading it as a per-source tax
+under-predicts corpus_v3 as badly as reading +68.9% literally over-predicts it. The bank join
+(step 1 of `objective.md`'s entry criteria) is still mandatory and still must run inside the sweep
+pass — it is ~4,042 in-scope Batteries names at 0.027 s each, about two minutes at 20 workers, for
+the best examples-per-unit-of-work ratio in the whole ledger by two orders of magnitude.
 
 Verified beside it, from the same build: cross-source duplicate `full_name`s among emitted = **0**;
 `n_uncodable` unchanged (ms16k covers batteries text outright); mean `|deps|` 2.5955 → 2.623 and
@@ -396,3 +428,116 @@ right *number*. Every quantity that would have flagged this was a count, and eve
 **And a second, cheaper rule:** `basis` was designed to carry exactly the fact that was missing. It
 now reports how much of the anchor was actually held, because a free-text field nobody parses is
 still read by people — but only if the number is in it.
+
+## 25. A quarter of the entire gain is one linguistics library nobody has looked inside
+
+*(Written 2026-08-11 as caveat 18 in the laptop's working tree; renumbered at the 2026-08-16 reconciliation because node1's lineage had written 18–24 meanwhile. `linglib`'s later history — the empty-environment `env-names` failure, `temporal_anchor` — is in caveats 19–24.)*
+
+`hawkrobe/linglib` is **32,472 usable proof declarations — 25.4% of the whole 127,798-declaration
+non-mathlib pool**, and it is the second-largest admitted source after mathlib itself. Both size
+projections in `objective.md` live or die on it, and until this entry no document in the tree
+mentioned it.
+
+Its shape is unlike every other admitted source [m], `config/sources/v4.31-audit.json`: **31,782
+theorems and only 728 lemmas across 2,951 files, alongside 27,028 `def`s**, and its largest file is
+`Linglib/Data/WALS/Languages.lean` at **289,190 bytes** — a WALS language-typology data table, over
+the 262,144-byte bound and therefore already excluded from the count. That is caveat 4's data-dump
+shape wearing a theorem-shaped mask, and the hypothesis it raises is specific: if those 31,782
+theorems are per-language boilerplate generated over a typology table, they are near-duplicates of
+each other and admitting them inflates the corpus with rows that teach one fact.
+
+**THE GATE THAT LOOKS LIKE IT WOULD CATCH THIS DOES NOT.** `near_dup_frac_max = 0.005` measures
+normalised-statement Jaccard **across the train/test split** — it is a contamination check, not a
+redundancy check. Per-language boilerplate is uniformly distributed across any split, so it passes
+the gate at any duplication rate whatsoever. Nothing currently in the pipeline measures
+*within-source* redundancy.
+
+**The pre-flight, and its rule, fixed here before it runs.** Extract linglib ALONE and first, ahead
+of the 77-source sweep (step 2 of `objective.md`'s entry criteria), and measure two things: its
+realised examples per usable declaration, against batteries' 0.6236 and mathlib's 0.9651; and its
+**within-source** near-duplicate rate, computed with `near_duplicate_pairs`
+(`scmd/data/splits.py`) over a partition of its own statements rather than over a train/test split.
+
+**Rule, pre-registered:** if within-source near-dup exceeds `near_dup_frac_max` by more than an
+order of magnitude (> 0.05), linglib is admitted **report-only** and excluded from the frozen shard,
+and the report states the re-baselined projection — 95,326 non-mathlib declarations, so +59k at the
+batteries rate to +92k at the mathlib ceiling, i.e. the yield ladder's first rung is still clearable
+without it but the second is not. Written down now, while the answer is unknown, for the same reason
+`yield_ladder` is: a rule chosen after seeing the number is not a rule, and this is a source large
+enough that the temptation would be real.
+
+**Not a suspicion of the maintainers and not a defect in the rubric.** `[S19]`'s admission rule is
+`usable = proof_decls − sorry_proof_decls` and linglib passes it honestly. The rubric was
+pre-registered to be blind to content, deliberately; this entry is the content check the rubric was
+never meant to do, applied once, to the one source big enough for it to matter.
+
+## 26. Reservoir is a registry, not a census — the web sweep behind S21d's widened backlog
+
+*(Written 2026-08-11 as caveat 19; renumbered at the 2026-08-16 reconciliation.)*
+
+**Found 2026-08-11, executing the maintainer's instruction to dispatch agents and find new Lean
+libraries online.** Every discovery figure this project had ever recorded came from one channel:
+Reservoir index membership. GitHub's own language index sees **28,078** repos reporting Lean as
+primary language, **6,215** of them at `size >= 64 KB` — the recall-safe floor for the
+100-usable-decl rubric — against Reservoir's 796 packages. The sweep that closed the gap is
+`tools/corpus/github_discovery.py` plus four parallel web agents (community indexes, academic
+artifacts, non-GitHub forges, teaching/named projects), and its artifact set is
+`config/sources/web-2026-08-11-{candidates,audit,admitted}.json`. Five things it found that the
+next discovery pass must not rediscover:
+
+- **The famous projects are almost all REGISTERED — just not v4.31-buildable.** Every recall
+  anchor checked (PNT+, Carleson, FLT, PFR, physlib, cslib, compfiles, SciLean, con-nf,
+  equational_theories, DeGiorgi, the Millennium-Prize repo…) is a Reservoir member; what keeps
+  them out of corpus_v3 is the PIN, not discovery. The web sweep's real value is the long tail —
+  **5,985 candidates outside Reservoir** (300 already at v4.31, 3,681 at other Lean-4 pins) —
+  plus the class Reservoir and `language:Lean` both structurally miss: Lean inside a repo whose
+  primary language is something else. `cedar-policy/cedar-spec` (Lean spec in a Rust monorepo)
+  and `hrmacbeth/math2001` (GitHub labels it HTML) are the pinned test anchors for that class.
+- **The biggest "new sources" by declaration count are mathlib COPIES.** Fresh re-uploads of
+  mathlib4 under other owners (`Axiomatic-AI/mathlib4`, `banr1/forked-mathlib4-26-0`, …) carry
+  ~188k "usable" declarations each and are invisible to GitHub's fork filter because they were
+  pushed, not forked. `audit_tree` now counts files under a top-level `Mathlib/`, `Batteries/` or
+  `Std/` directory (`vendored_lib_files`), and the admit pass CLASSIFIES rows with a >0.5 shadow
+  fraction rather than headline-ing them — the pre-registered admission rule itself did not move.
+- **The code-search channel is honestly truncated and says so.** `filename:lean-toolchain`
+  reports 14,016 hits and the API serves 1,000; the artifact records `truncated: true` with both
+  numbers. The `size >= 64 KB` floor on the language channel is the other named cap.
+- **Off-GitHub Lean 4 is real but small: ~50 non-mirror originals across all forges.** Codeberg
+  is the only forge with reliable language-tagged search; GitLab.com's search API lost both its
+  authenticated-scope and language filters (name-substring matching only, drowning in
+  "lean manufacturing"); Bitbucket and Gitee have essentially nothing original; institutional
+  GitLabs contribute one CNRS teaching cluster (plmlab.math.cnrs.fr). Sizeable finds are
+  single-author and under ~1 MB. The 55 forge rows are `pin_class = "unclassified_host"`.
+- **A paper lead is a pointer, not a candidate.** 33 academic rows name a formalization whose
+  repo URL exists only inside a PDF or Zenodo/DROPS archive; they are recorded as
+  `pin_class = "paper_pointer"` with their evidence URLs and never fed to a git fetch. Mining
+  them — and the two repo-enumeration datasets the academic agent surfaced (LEAN-GitHub,
+  SorryDB) — is future discovery work, named here so it is not lost.
+
+**Naming: this is S21d's pre-step, not a stage.** `[S22]`–`[S24]` were claimed by the 2026-08-11
+executive decision (v3 pilot, M9, policy finetuning) while this sweep was being planned under the
+working name S22; the collision was caught before anything landed. The discovery owes no gate rows
+— its figures are report-only until S21d's report cites them — so it takes no stage number at all.
+
+**What the backlog consumer must know.** The S21d acquisition order remains
+`v4.31-admitted.json`'s (the Reservoir cohort, 78 sources); the web sweep APPENDS its
+`pin_class = "pin_v431"` admitted rows (mathlib-shadow rows excluded) in the same
+usable-descending order. The `other_pin` admitted pool is the first real SIZING of cohort B — but
+it is web-only: Reservoir members at non-v4.31 pins (PNT+, Carleson, FLT, …) have no audit rows
+yet, so the cohort-B total is a floor until a Reservoir-members-at-other-pins audit runs. That
+audit is enumerable from the committed index clone and costs one `source_audit.py --cohort` run
+per pin window.
+
+**The audit's final figures (2026-08-11, hyperlolipop, 4,036 repos at 12 workers, 1 failure — a
+website lead misrouted by a `.git`-substring test that also matched `.github.io`, since fixed).**
+**2,131 admitted / 1,905 rejected** by the unchanged `[S19]` rubric; 34 mathlib-shadow rows
+carrying 4,540,286 declarations excluded from every headline counter. Clean admitted:
+**187 sources at v4.31 (494,499 usable proof decls)**, **1,902 at other pins (4,268,925)**, 8 on
+other forges (9,018). **Quote the median, never the sum**: median 382 usable decls, p90 ≈ 3,025 —
+the sum is dominated by a head the top-level-dir instrument cannot see (restructured mathlib
+copies like `zpconn/cuboctahedron` at 188,735; aggregations like `leanprover/downstream-lean4`;
+mathlib exploded by a splitting tool, 312,464; generated certificate dumps at 100,000 decls in
+203 files). Deciding which head rows are real is CONTENT-level work — the same within-source
+near-dup pre-flight the linglib rule (§25) pre-registered, applied per-repo at S21d extraction
+time — not another discovery-time heuristic. The backlog is ordered so the question only ever
+needs answering for the row currently at the top.

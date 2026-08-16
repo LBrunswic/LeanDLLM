@@ -841,6 +841,219 @@ def test_the_date_parser_accepts_every_iso_offset_and_normalises_to_utc():
     assert a < b, "the string cut must order by INSTANT, not by local wall clock"
 
 
+# ══ GAP-M1-008: an injected snippet runs in the extracted file's environment, not in mathlib's ═══
+def test_injected_lean_snippets_assume_only_core():
+    """`ci.isThm` is a MATHLIB helper (`Mathlib/Lean/Expr/Basic.lean`) and it sat in two snippets
+    this harness injects into whatever environment the file being extracted happens to have.
+
+    All 175 batteries files failed their decl dump at once, and the run's aggregate rows all read
+    PASS — 8,344 files extracted, headers above bar, spans 0. One source contributing zero usable
+    blocks, inside a corpus-shaped total. `DumpEnvNames.lean` carried the same helper latently,
+    because it runs after `import Mathlib` where the helper happens to be reachable.
+
+    This is the FIXABLE half of caveat 15. The other half — 74 batteries files whose import closure
+    carries no Lean metaprogramming API at all, so no snippet can elaborate — is GAP-M1-008's
+    bound and no test can lift it.
+
+    Checked lexically rather than by elaboration on purpose: an elaboration check needs a
+    core-only Lean workspace, which is precisely the environment we do not have on hand, and the
+    defect this guards is a NAME reaching into mathlib. Extend `MATHLIB_ONLY` when the next one is
+    found; the point is that finding it costs a grep and not an extraction run.
+
+    COMMENTS ARE STRIPPED FIRST, and the first draft of this test did not strip them — it failed on
+    both snippets, whose comments *name* `ci.isThm` precisely to explain why it is gone. A guard
+    that cannot tell a fixed defect from its own changelog is a guard nobody can leave switched on.
+    """
+    from scmd.common.paths import repo_root
+
+    #: Helpers that exist in mathlib and NOT in core Lean. `isThm` is the one that bit; the rest
+    #: are the same shape and are listed so a copy-paste of a mathlib idiom is caught at the grep.
+    MATHLIB_ONLY = ("isThm", "isDefn", "getUsedConstants'", "isBlackListed", "getEqnsFor?")
+
+    src_dir = repo_root() / "scmd" / "lean" / "lean_src"
+    snippets = sorted(src_dir.glob("*.lean"))
+    assert snippets, f"no injected snippets under {src_dir} — this guard would pass vacuously"
+    for p in snippets:
+        text = sa.strip_comments(p.read_text(encoding="utf-8"))
+        for helper in MATHLIB_ONLY:
+            assert f".{helper}" not in text and f" {helper}" not in text, (
+                f"{p.name} reaches for `{helper}`, which core Lean does not define. An injected "
+                f"snippet elaborates in the EXTRACTED FILE's environment, so a mathlib-only helper "
+                f"makes every non-mathlib file fail its dump at once — and the aggregate summary "
+                f"stays green while it happens. Inline the definition, as `ci.isThm` was "
+                f"(`match ci with | .thmInfo _ => true`).")
+
+
+# ══ GAP-M2-016: `measure` is not host-independent, so a green from the wrong host is not one ═════
+def test_no_measure_tier_stage_is_green_from_an_unverified_host():
+    """The holding guard for GAP-M2-016, until the 3.12/3.13 distractor divergence is diagnosed.
+
+    `test_the_committed_golden_batch_rebuilds_from_the_shard` passes on node1 (3.13.14) and fails
+    on hyperlolipop (3.12) against the identical shard — same `corpus_id`, same `array_sha`, one
+    differing distractor slot. So "the `measure` tier has run green on both hosts" is a claim with
+    a known exception rather than a property, and a `measure`-requiring stage emitted from a host
+    where the tier is not known-good would be a green that means something weaker than green.
+
+    `status` is computed and refuses a stage whose required tier FAILED. It has no opinion about a
+    stage whose required tier passed on a host where it is known to diverge — which is the hole
+    this closes, from the scoreboard side, cheaply, while the mechanism is unknown.
+
+    THE FOUR LEGACY ROWS ARE NAMED RATHER THAN CONDEMNED, and writing this test is what found the
+    distinction. S4, S6 and S7b were emitted against an EARLIER `batch_golden.npz` — the current
+    fixture landed at `cadb1d6` (2026-08-02) and all three predate it, so their measure greens are
+    against a fixture that no longer exists and there is nothing to re-check. **S5 is different and
+    is the one genuine exception**: `reports/S5-M4-tokenizer.json`'s provenance carries two runs,
+    `hyperlolipop` and `node1`, BOTH with `measure` in `tiers_selected`, generated 2026-08-03 —
+    after the current fixture. That hyperlolipop run fails today (verified: golden 1468, rebuilt
+    7048, this laptop, Python 3.12.13). Either the laptop ran 3.13 then and has since moved, or the
+    green was never reproducible; the ledger records the tension rather than resolving it, because
+    resolving it needs a history of the laptop's interpreter that nothing wrote down.
+    """
+    import re
+    import tomllib
+
+    from scmd.common.paths import repo_root
+
+    #: Hosts on which the `measure` tier is known to reproduce the committed fixtures. node1 only,
+    #: and that is the finding, not an oversight. Remove this list when GAP-M2-016 closes.
+    VERIFIED = {"node1", "node1-v3"}
+    #: Greens that predate the current golden fixture (`cadb1d6`, 2026-08-02) or whose exception is
+    #: recorded in GAP-M2-016. Dated, reasoned, and finite — a new stage may not join it.
+    LEGACY = {
+        "S4": "emitted 2026-08-01, before the current batch_golden.npz (cadb1d6, 2026-08-02)",
+        "S6": "emitted 2026-08-01, before the current batch_golden.npz",
+        "S7b": "emitted 2026-08-02, before the current batch_golden.npz",
+        "S5": "emitted 2026-08-03 with measure on BOTH hosts; the hyperlolipop half fails today. "
+              "The one genuine exception, recorded in GAP-M2-016 rather than quietly excused.",
+    }
+
+    root = repo_root()
+    with (root / "config" / "gates.toml").open("rb") as fh:
+        gates = tomllib.load(fh)
+    board = (root / "reports" / "SCOREBOARD.md").read_text(encoding="utf-8")
+
+    offenders = []
+    for line in board.splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 9 or not re.fullmatch(r"S\d+[a-z]?", cells[1]):
+            continue
+        stage, status, host = cells[1], cells[3], cells[7]
+        if status != "green":
+            continue
+        if "measure" not in (gates.get(stage) or {}).get("required_tiers", []):
+            continue
+        if stage in LEGACY:
+            continue
+        if not set(host.split(",")) & VERIFIED:
+            offenders.append(f"{stage} green from {host}")
+    assert not offenders, (
+        f"GAP-M2-016: {offenders} — a stage requiring the `measure` tier is recorded green from a "
+        f"host where that tier is not known to reproduce (verified: {sorted(VERIFIED)}). Emit it "
+        f"from node1, or close the gap. The LEGACY set is dated and closed: a new stage does not "
+        f"join it.")
+    assert set(LEGACY) <= {c.strip() for line in board.splitlines()
+                           for c in [line.split("|")[1] if line.count("|") > 8 else ""]}, (
+        "a stage named in LEGACY has left SCOREBOARD.md — drop it from the list rather than "
+        "carrying an exemption for a row that no longer exists")
+
+
+def test_the_s21_block_restates_s6_rows_without_drift():
+    """`[S21.thresholds]` restates S6's three rows rather than referencing them, on the stated rule
+    that *a gate resolving through another stage's block depends on edits made for another stage's
+    reasons*. Good rule, one failure mode: the copies drift.
+
+    `_build_gate("S21")` (the build's real gate resolver) takes `[S21]`'s own copy whenever the
+    block declares a key, so a drift would silently judge a v3 build against a bound moved for
+    S21's reasons while `make shards` on corpus_v2 keeps S6's. Checked here rather than trusted.
+    """
+    from scmd.data.cli import _build_gate, _gate_thresholds
+
+    s6, s21 = _gate_thresholds("S6"), _gate_thresholds("S21")
+    shared = set(s6) & set(s21)
+    assert shared >= {"sufficiency_frac", "leakage_count_max", "near_dup_frac_max"}
+    assert all(s6[k] == s21[k] for k in shared), \
+        f"S6/S21 restatement drift: {{k: (s6[k], s21[k]) for k in shared if s6[k] != s21[k]}}"
+
+    merged = _build_gate("S21")
+    assert merged["cross_library_dup_count_max"] == 0
+    assert merged["emitted_sorry_count_max"] == 0
+    for k in shared:
+        assert merged[k] == s6[k]
+    # And the yield rule rides the same block, so a v3 build sees it and a v2 rebuild does not.
+    assert "yield_refuse_below" in merged and "yield_refuse_below" not in _build_gate("S6")
+
+
+# ══ the yield rule: a RULE, and it must stay one ═════════════════════════════════════════════════
+def test_the_yield_rule_is_a_rule_and_not_a_size_target():
+    """`[S21.thresholds]`'s yield ladder, and the property that distinguishes it from the thing the
+    block right below it refuses.
+
+    `[S8b]` established the shape: commit the RULE while the outcome is unknown, then let the
+    measurement select a rung. `Lp` went to 80 that way — "the smallest rung clearing 0.90" was
+    committed before the number existed, so taking the next rung was not a judgement call. The
+    ladder here is the same move for corpus_v3's size, added after the two-source pilot landed 564
+    examples SMALLER than corpus_v2 with no gate in the file that would have noticed.
+
+    What this test defends is the boundary between the two. A rule bounds the RESPONSE to a
+    measurement; a target bounds the measurement. If a future edit adds `shard_n_examples_min` — or
+    anything else that bounds the count directly — the ladder has become the thing
+    `[S21.thresholds]`'s closing block refuses, and the closing block will still be sitting there
+    claiming otherwise. That is the failure this catches, because prose cannot.
+    """
+    import tomllib
+
+    from scmd.common.paths import repo_root
+
+    with (repo_root() / "config" / "gates.toml").open("rb") as fh:
+        t = tomllib.load(fh)["S21"]["thresholds"]
+
+    ladder = t["yield_ladder"]
+    assert ladder == sorted(ladder) and len(set(ladder)) == len(ladder), \
+        f"the ladder must be strictly ascending to name bands: {ladder}"
+    assert all(r > 1.0 for r in ladder), \
+        f"a rung at or below 1.0 would let a corpus that did not grow clear it: {ladder}"
+    assert t["yield_refuse_below"] == ladder[0], (
+        "the refusal must sit on the ladder's first rung. A refusal below the bottom rung leaves a "
+        "band with no declared consequence, which is where a shortfall gets waved through.")
+
+    # THE RULE MUST NOT HAVE BECOME A TARGET. No key may bound the example count itself.
+    forbidden = sorted(k for k in t if "n_examples" in k or "examples_min" in k
+                       or "examples_max" in k)
+    assert not forbidden, (
+        f"{forbidden} bounds `shard.n_examples` directly. `[S21.thresholds]`'s closing block "
+        "refuses exactly that — 'a target row would invite choosing the corpus to fit the number' "
+        "— and it is still in the file saying so. Either the bound goes, or the block does and the "
+        "reversal gets its own pre-registration row.")
+
+
+def test_the_yield_rule_has_a_pre_registration_row():
+    """Every gate that moves gets a row in the PRE-REGISTRATION CHANGES table (WR-12, WR-19), and
+    ADDING a refusal is squarely the class that table's own header calls the one that matters:
+    a change that moves no number and is invisible to a reader of SCOREBOARD.md.
+
+    The sibling guard `test_every_stage_with_a_deviation_block_appears_in_the_pre_registration_table`
+    keys on DEVIATION blocks, and row 17 accompanies none — nothing was re-pinned — so it would not
+    have required this row. Hence a direct check.
+    """
+    import re
+
+    from scmd.common.paths import repo_root
+
+    text = (repo_root() / "config" / "gates.toml").read_text(encoding="utf-8")
+    # Sliced exactly as `test_every_stage_with_a_deviation_block_appears_in_the_pre_registration_table`
+    # does it: split on the heading FIRST, then on `[S0]`. Indexing from the start of the file finds
+    # an `[S0]` that precedes the table and yields an empty slice — which reads as "no stage has a
+    # row", i.e. a guard that passes nothing and fails everything.
+    table = text.split("PRE-REGISTRATION CHANGES", 1)[1].split("[S0]", 1)[0]
+    stages = set(re.findall(r"^# \|[^|]*\| *(S\w+) *\|", table, re.M))
+    assert "S21" in stages, (
+        "`[S21.thresholds]` gained `yield_ladder`/`yield_refuse_below` and the PRE-REGISTRATION "
+        "CHANGES table has no S21 row. A refusal that makes a stage harder to reach is exactly "
+        "what the table exists to surface.")
+    assert "yield_ladder" in table and "yield_refuse_below" in table, \
+        "the S21 row must name the keys it added, so the table is greppable by key"
+
+
 # ═══════════════════════ S21d discovery — beyond Reservoir (the web sweep) ═══════════════════════
 #
 # The committed artifacts are `config/sources/web-<date>-{candidates,audit,admitted}.json`, found

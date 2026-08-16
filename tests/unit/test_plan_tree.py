@@ -426,3 +426,58 @@ def test_a_gate_threshold_the_plan_restates_matches_config_gates_toml():
     assert checked >= 4, (
         f"only {checked} restated thresholds matched a pin — the floor is 4. If the tree "
         "deliberately stopped restating them, drop this floor in the same commit.")
+
+
+# ══ the green claim keyed by a PHASE, which STATE_ROW anchors past ═══════════════════════════════
+#: A bold span: `**S19 GREEN**`, `**S21c DONE (2026-08-11)**`. The tree writes its stage verdicts in
+#: bold by convention, which is what makes the claim locatable without parsing prose.
+BOLD_CLAIM = re.compile(r"\*\*([^*\n]{2,200}?)\*\*")
+#: Words that assert a stage finished well. `BUILT` is deliberately absent — S8b is BUILT and RED,
+#: and the tree is right to say so.
+DONE_WORD = re.compile(r"\b(GREEN|green|DONE)\b")
+
+
+def test_no_phase_keyed_row_calls_a_stage_done_that_the_scoreboard_does_not_carry():
+    """WR-50/WR-77's remaining gap, and the one the corpus_v3 review walked into.
+
+    `STATE_ROW` anchors on a STAGE id in column 1. `plan/plan.md`'s corpus row is keyed `**P10**`,
+    so its cell — which read *"**S21c DONE (2026-08-11)** … corpus_v3_pilot builds GREEN from two
+    sources"*, against a stage with NO `reports/S21-*.json` and no SCOREBOARD row at all — was
+    invisible to every guard in this file. `test_no_phase_reads_not_started_…` only checks the
+    opposite direction, and `test_no_plan_document_calls_a_stage_green_…` never matched the line.
+
+    THE CLAIM IS LOCATED BY THE TREE'S OWN CONVENTION: stage verdicts are written in bold, so a
+    bold span carrying both a stage id and a done-word is a verdict, wherever the row is keyed.
+    Prose outside bold is not policed — the cell may say "S21d next" and "S21e then" freely.
+
+    A stage the board does not carry at all fails the same way a RED one does, deliberately: the
+    project's authority table makes `SCOREBOARD.md` the authority for stage state, and `green` is
+    computed precisely so it cannot be asserted by writing it down. An absent row is the absence of
+    that computation, which is exactly what "no report was emitted" means.
+    """
+    board = _scoreboard()
+    checked, wrong = 0, []
+    for path in sorted(PLAN.glob("**/*.md")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            # Only rows the stage-keyed guard cannot already see.
+            if STATE_ROW.match(line):
+                continue
+            for span in BOLD_CLAIM.findall(line):
+                if not DONE_WORD.search(span):
+                    continue
+                for sid in set(STAGE.findall(span)):
+                    # `S21c` is a plan-level sub-step of gate `[S21]`; fall back to the base id
+                    # before concluding the board is silent about it.
+                    status = board.get(sid) or board.get(sid.rstrip("bc"))
+                    checked += 1
+                    if status == "green":
+                        continue
+                    wrong.append(
+                        f"{path.relative_to(REPO)}:{n}: '{span.strip()}' asserts {sid} is done, "
+                        f"and SCOREBOARD computes "
+                        f"{status or 'NO ROW AT ALL — no report has been emitted for it'}")
+    assert checked >= 3, (
+        f"only {checked} bold stage verdicts found outside stage-keyed rows — the floor is 3. If "
+        "the tree stopped writing verdicts in bold, this guard is blind and must be re-anchored.")
+    assert not wrong, ("a phase-keyed row claims a stage is done that the scoreboard does not "
+                       "carry:\n  " + "\n  ".join(wrong))

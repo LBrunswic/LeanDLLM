@@ -396,6 +396,34 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # tokens in ms16k, and the merge-splice prototype completes the other 10 with 13 vocab entries.
 # Each carries its re-derivation command in the stanza comment; the S26 report is what turns
 # either into evidence.
+# | 22| S21   | yield_ladder,          | (absent) ->         | 192,272  | the two-source pilot came |
+# |   |       | yield_refuse_below     | [1.25, 1.50], 1.25  | vs       | in 564 examples SMALLER   |
+# |   |       | ADDED to               |                     | 192,836  | than corpus_v2 and no gate|
+# |   |       | [S21.thresholds]       |                     | [m]      | would have noticed v3     |
+# |   |       |                        |                     | node1,   | landing flat. A RULE, not |
+# |   |       |                        |                     | uncommit-| a target: n_examples stays|
+# |   |       |                        |                     | ted      | unpinned and the RESPONSE |
+# |   |       |                        |                     | (S21c)   | is what is bound          |
+#
+# ROW 22 WAS WRITTEN AS "ROW 17" ON 2026-08-11 13:09 UTC IN THE LAPTOP'S WORKING TREE AND COMMITTED ON
+# 2026-08-16 AT THE RECONCILIATION — node1's unfetched lineage had meanwhile taken 17-19 and p13/masking's
+# 18/19 moved to 20/21. Nothing in it changed but the number; the v3 shard it governs still does not
+# exist (the v3d extract sweep ended 2026-08-16 05:44 UTC with 27 of 158 steps failed and no freeze), so
+# it still predates its measurement. IT IS THE THIRD ROW WRITTEN BEFORE ITS STAGE EMITTED A REPORT
+# (rows 15 and 20/21 are the others), AND THE FIRST WHOSE MEASURED COLUMN CITES A FIGURE THAT IS NOT
+# EVIDENCE. 192,272 is S21c's build log: no
+# `reports/S21-*.json` exists, no SCOREBOARD row, and `scoreboard verify` re-derives none of it —
+# `plan/plan.md`'s P10 cell says so in those words. The row is recorded that way deliberately rather
+# than waiting for the report, because the whole value of the rule is that it predates the sweep it
+# governs; a yield rule written after the sweep is not a rule. What the row must NOT be read as is a
+# claim that 192,272 has been verified.
+#
+# It adds keys rather than moving one, which this table's own header calls the class that matters:
+# "REMOVING a threshold and REMOVING a required tier both make `green` easier to reach and neither
+# shows up as a number changing." The mirror image is true too — ADDING a refusal makes a stage
+# HARDER to reach, and it belongs here for the same reason: the diff to `[S21.thresholds]` is
+# otherwise invisible to a reader of `SCOREBOARD.md`. No existing threshold moved; `git diff` on
+# this file shows additions only.
 #
 # ROW 16 IS THE FIRST ROW THAT RETIRES A GATE RATHER THAN RE-PINNING ONE, AND THE FIRST WHOSE CAUSE
 # IS A DECISION RATHER THAN A MEASUREMENT. The full record — what is claimed, what is NOT claimed
@@ -3000,8 +3028,8 @@ required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
                          "shard.near_dup_frac", "shard.cross_library_dup_count",
                          "shard.emitted_sorry_count", "shard.source_count",
-                         "shard.examples_per_source", "premise.under_lp_frac",
-                         "sources.excluded_count"]
+                         "shard.examples_per_source", "shard.yield_vs_v2",
+                         "premise.under_lp_frac", "sources.excluded_count"]
 do_not_proceed_if = """
 Any sufficiency violation, even one (`sufficiency_frac`); or any split overlap (`leakage_count`).
 Both are inherited verbatim from `[S6]` and `[S8b]` and neither is relaxed because the corpus grew —
@@ -3023,6 +3051,14 @@ Or extraction runs concurrently across pins. The S15 lesson, one module along: a
 RETAINS every header environment it elaborates — anonymous memory, shared with nothing — and 16 of
 them killed a worker at anon-rss 8.3 GB. Two mathlib revisions are ~5.8 GB of oleans EACH and do not
 share a page.
+
+Or the frozen shard is smaller than `yield_refuse_below` times `yield_baseline_examples`
+(`shard.yield_vs_v2`). This phase exists to make the corpus materially bigger; the two-source pilot
+came in 564 examples SMALLER than corpus_v2, and freezing a shard that did not grow would spend
+P11's multi-day GPU run measuring a corpus nobody intended to build. It is a REFUSAL rather than a
+disclosure because the escalation is known and ordered — `plan/P10-corpus/objective.md`'s sub-stage
+table names seven steps, of which the first two are not optional — so a shortfall means work was
+skipped, not that the ecosystem was smaller than hoped.
 """
 
 [S21.thresholds]
@@ -3128,8 +3164,64 @@ temporal_anchor = "mathlib"
 # "later" is measurable end to end. If a future stage moves evaluation off mathlib, this row moves
 # with it and not before.
 
+# ── the yield rule: pre-registered BEFORE the sweep, so the measurement selects a rung ──────────
+# ADDED 2026-08-11 (pre-registration row 22 — written as row 17, see the table), after the two-source pilot came in at 192,272 examples
+# against corpus_v2's 192,836 — 564 FEWER (GAP-M2-015). The phase's whole premise is that admitting
+# 77 more libraries makes the corpus materially bigger, and nothing in this file would have noticed
+# it landing flat.
+#
+# THIS IS A RULE, NOT A TARGET, AND THE DISTINCTION IS `[S8b]`'s `lp_ladder`. `shard.n_examples`
+# still has NO bound — see the block below, which is unchanged and still governs. What is bound is
+# the RESPONSE to it: the bands and the escalation ORDER are fixed here, now, while the sweep's
+# outcome is unknown. That is the only moment at which fixing them is honest, and it is exactly how
+# `Lp` went to 80 — the rule ("the smallest rung clearing 0.90") was committed before the
+# measurement and the measurement merely selected a rung. Nothing here lets anyone choose the corpus
+# to fit the number, because no number is being aimed at; a shortfall selects a documented response
+# instead of licensing a re-fit.
+#
+# THE BANDS. Multiples of corpus_v2's 192,836 emitted examples, set against the two projections in
+# `plan/P10-corpus/objective.md`: 0.6236 examples per usable declaration (batteries realised, every
+# defect still present) puts the 77-source sweep at x1.41, and the repaired estimate at x1.54. So
+# 1.25 sits BELOW the pessimistic projection — clearing it is not automatic but failing it means
+# something went wrong — and 1.50 straddles the realistic one. A ladder both of whose rungs the
+# expected outcome clears would be decoration.
+yield_ladder = [1.25, 1.50]
+# The denominator, pinned here rather than imported, so the rule is self-contained and a later
+# reader does not have to establish which corpus "x1.25" is 1.25 OF. corpus_v2's committed
+# `shard.n_examples` (`reports/S8b-M2-dataset.json`, corpus_id 9831f3a0501bc66a).
+yield_baseline_examples = 192836
+# Below the first rung the FREEZE IS REFUSED. Not "the report notes it": a corpus that is not
+# bigger does not answer the question P11 exists to ask, and freezing it would spend a multi-day
+# GPU run measuring a corpus nobody intended to build. The escalation is ordered by examples per
+# unit of work and is named in `plan/P10-corpus/objective.md`'s sub-stage table, not here, because
+# it is a work plan rather than a threshold.
+yield_refuse_below = 1.25
+# WHY THIS IS NOT THE COMPARISON `ambient_version` FORBIDS, stated so a later reader does not have
+# to reconstruct it. That rule forbids comparing a v2 SCORE to a v3 score — pass@1, loss, anything a
+# model produced under a different `A` — because the two are different tasks. A ROW COUNT is a
+# property of the artifact, not a measurement of a model, and sizing the new corpus against the old
+# one is precisely what the question "is this a bigger corpus" means. The two rules do not touch.
+#
+# WHAT THE NUMERATOR MUST BE. `shard.n_examples` of the FROZEN shard, after cross-source dedup and
+# after any source held out by the linglib rule. Not the pre-dedup count, and not a projection: no
+# projection in any document subtracts dedup, and with LeanBridge's 140.4 MB `ForMathlib/` tree and
+# carleson self-reporting 9.6k of 35.6k lines destined for upstreaming that subtraction is not
+# small. Whoever freezes v3 reads this row off the build, never off the plan.
+#
+# THE RATIO CONFLATES TWO CAUSES, ON PURPOSE, AND THAT IS WORTH KNOWING BEFORE IT FIRES. A shard can
+# come in small because few libraries were admitted OR because the GEOMETRY changed under it: `Lt`
+# and `Ly` are drop thresholds, not truncation thresholds (`scmd/data/build.py:250` and `:280` both
+# `continue`), so cutting `Ly` 384 -> 256 to reclaim decoder compute costs ~1,428 examples on its
+# own. The rule does not separate them because the question it serves does not: P11 asks whether
+# there is materially more unique mathematics to train on, and a corpus shrunk by a sequence-budget
+# decision is just as short as one shrunk by a thin cohort. What that means in practice is that a
+# geometry change made in the freeze commit must be priced AGAINST this row rather than alongside
+# it — the freeze cannot buy compute with examples it does not have.
+
 # ── what is NOT pinned here, deliberately ───────────────────────────────────────────────────────
-# `shard.n_examples` and `epochs_per_day` have no bound in this block. corpus_v3's size is the
+# `shard.n_examples` and `epochs_per_day` have no bound in this block, and the yield rule above does
+# not give either one — it bounds the response to the first, and says nothing about the second.
+# corpus_v3's size is the
 # OUTCOME of the admission rubric, not an input to it, and a target row would invite exactly the
 # move `[S8b]` refused when `k_freq_maxdev` failed: choosing the corpus to fit the number. The
 # throughput consequence is real and belongs to whoever re-pins `[S16]`/`[S18]` in the commit that
