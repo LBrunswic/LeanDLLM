@@ -109,7 +109,31 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Fourteenth edition, 2026-08-14**, at
+**`WORK_REVIEW.md` audits the built work against that plan.** **Fifteenth edition, 2026-08-14 08:20
+UTC**, at `bc1f02a` — a trust pass over the fourteenth edition plus the first audit of `9bcd8b6`,
+which landed three minutes before that edition and outside its range. Standing: **107 findings · 71
+closed · 36 open · 0 in flight** as authored — **113 · 71 · 42 after the 2026-08-16 reconciliation** merged
+the laptop's independent 2026-08-11 audit as edition 13b (WR-108…WR-113, all open; see below) — and
+**nothing is filed BLOCKER**. **WR-100 CLOSES on both limbs** —
+`bc1f02a` corrected GAP-M2-016's 3,551 to **3,511** in place with the correction disclosed in the
+entry, and restated all four surviving `37.2%` loci against the measured 0.295–0.364 range (the
+derived *"20,477 of 32,599"* removed rather than reworded). All thirty open findings re-verified; 29
+reproduce. **Seven new, and five come from two records this project had never audited — the corpus_v3
+sweep's `sweep.json` and node1's systemd journal.** Three bind on the priority-1 corpus: **WR-101**
+(`9bcd8b6`'s *"cohort 14 of 79, filesystem-verifiable without Lean"* is a snapshot of mutable
+filesystem state — 10 at 08:07, **8** at 08:20 — and the class it names is **27 of 75** swept sources,
+of which the filesystem half sees 10; the `lake build` its error prescribes was tried on 7 and left
+**5** roots still missing), **WR-102** (for **11** of the 17 empty-environment sources the workspace
+has **no mathlib at all**, so what failed to resolve is `Mathlib`, refuting `scmd/lean/cli.py:652`'s
+*"every acquired source builds against mathlib at our pin"*), **WR-103** (the 79-source freeze was
+verified by `Path(module_root).is_dir()`, and `[S21]` pins no relation between that 79 and
+`shard.source_count`, so a v3 corpus built from the 48 sources that currently work goes green). And
+**WR-105**: the two `gpu24` commands WR-64/WR-65 call *"one command from discharged"* **were run on
+2026-08-12 06:08/06:10 UTC and both failed**, on `~/miniconda/bin/python`, whose torch resolves from
+the orphaned `~/.local/lib/python3.13` user-site tree this file warns about — recorded nowhere in the
+repo. `scoreboard.py verify` EXIT=0, warnings unchanged; `gates.toml` diff empty over the commit.
+**The fourteenth edition's paragraph follows, kept because its reasoning still reads.** **Fourteenth
+edition, 2026-08-14**, at
 `9bcd8b6` — the first to audit the S18 launch, the S24 gate campaign, the 2026-08-13 Track B
 closures and the five S21e round-3 integrations. Standing: **100 findings · 70 closed · 30 open ·
 0 in flight**, and **NOTHING IS FILED BLOCKER**: WR-79 is re-scoped **BLOCKER → MAJOR**, because the
@@ -814,9 +838,24 @@ published tables and no `[m]` figure is ever edited — `schemas.MEASURED` now c
 
 ### Where you are, and where node1 is
 
-**You are almost certainly NOT on node1.** Development happens on the laptop `hyperlolipop`
-(RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no `/data`); node1 is remote and reachable as
-`ssh node1`. Consequences worth internalising before running anything:
+**CHECK `hostname`. DO NOT ASSUME.** As of **2026-08-15 this reversed**: sessions now run **mostly
+ON node1**, because the workload is continuous and a session that owns the run should sit beside it.
+The laptop `hyperlolipop` (RTX 4090 *Laptop*, 16 GB VRAM, 45 GB RAM, no `/data`) is now the **remote
+and local-testing** host, not the development default. The paragraph this replaces said *"you are
+almost certainly NOT on node1"*, which was true when it was written and is now the wrong prior.
+
+Two consequences of getting it backwards, both of which have cost time: **`ssh node1` from node1
+fails on publickey and reads exactly like a network fault**, and `$data_root` (`/data/scmd`) is
+*present* rather than absent — so a pass you expected to refuse for want of artifacts will instead
+run. Resolve the host, never guess it:
+
+```bash
+hostname
+PYTHONNOUSERSITE=1 python -c "from scmd.common.paths import load_host_config as l; c=l(); print(c.name, c.data_root)"
+```
+
+The rest of this section is unchanged and still binds — which host may carry which claim is a
+property of the tier, not of where you happen to be sitting:
 
 - The laptop **can** run the Lean tier — the pinned REPL is built at `0cc6026` and mathlib v4.31.0
   has all 8,176 oleans. It **cannot** carry a throughput, MFU or peak-VRAM claim: different GPU

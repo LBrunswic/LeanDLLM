@@ -1,5 +1,96 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Review of:** `bc1f02a` — the **one commit since the fourteenth edition's audit point**, which is
+that edition's own publication plus the two figure corrections it forced; and `9bcd8b6`, which landed
+**three minutes before that publication and is outside the fourteenth edition's stated range**, so
+this is the first pass over it · **fifteenth edition, audited 2026-08-14 08:20 UTC**
+
+**Standing: 107 findings · 71 closed · 36 open · 0 in flight** *(as authored on node1 on 2026-08-14 —
+the 2026-08-16 reconciliation then merged the laptop's independent 2026-08-11 audit as edition 13b,
+adding six OPEN findings renumbered WR-108…WR-113: merged standing **113 findings · 71 closed · 42
+open**; the note under the fourteenth edition's header explains)*. **Nothing is filed BLOCKER** and
+nothing in this edition changes that. [WR-100](#wr-100) **CLOSES on both its limbs**, and it closes
+the way the project's own discipline prescribes: `bc1f02a` corrected the transcribed total in place
+(3,551 → **3,511**, re-derived here at 3,511 with `table_N_rowN_kN_margin` = **1,425** exact, as in
+the edition), and restated all four surviving `37.2%` loci — `scmd/common/paths.py`,
+`scmd/lean/corpus.py`, `config/sources/generated-subtrees.json` and `tests/unit/test_corpus_screens.py`
+— against the 0.295–0.364 range with both chunkers named and the words *"do not restate it"*. The
+derived `20,477 of 32,599` that inherited the withdrawn denominator is gone rather than reworded.
+
+> **THE BOX IS BUSY AND THE TREE IS MOVING WHILE THIS PUBLISHES, and two of this edition's figures
+> moved inside it.** `s18-main150m` (pid 2048351) is **1 d 15 h 19 m** into its 3.96-day gate run
+> holding 23,650 MiB; the corpus_v3 sweep was **stopped at 08:06:29Z** mid-`validator` and replaced
+> by `scmd-build-roots.service`, which finished `DONE` at 08:14:49Z; and `git status --short` went from
+> **clean at 08:04 to 10 entries at 08:19 and 13 at publish** — modified `doc/techreport/sections/*.tex`
+> plus an untracked `21-after-gate.tex`, i.e. a `techreport-sync` pass started under this audit
+> (`reports/_raw/` grew from 155 to 164 sessions in the same window). **No test
+> was run by this audit and nothing touched CUDA.** `tools/scoreboard.py verify` at publish:
+> **EXIT=0, every row `ok`**, the same three long-standing stale-gate warnings (S7b, S8b, S16's
+> `epochs_per_day 63.57 -> 72.62`), no new one. `git diff 7ee30de..bc1f02a -- config/gates.toml` is
+> **empty** — zero threshold movement continues, now over 54 commits.
+
+**All thirty open findings were re-verified, Verify blocks executed verbatim. One closes, none
+narrows, twenty-nine stand** — WR-48, WR-51, WR-60, WR-62, WR-64, WR-65, WR-66, WR-71, WR-75, WR-76,
+WR-79, WR-80, WR-81, WR-82, WR-85, WR-86, WR-87, WR-88, WR-89, WR-90, WR-91, WR-92, WR-93, WR-94,
+WR-95, WR-96, WR-97, WR-98, WR-99, each with its published command re-run in this checkout. Three
+sharpenings worth carrying: **WR-90 recurs a sixth time** — `bc1f02a`'s own trailer says 2,729 passed
+where both sessions at its tree state record 2,726, exactly the +3 the finding predicts, with the
+5-xfail/skip bookkeeping accounting for the rest; **WR-89**'s run is now 112,543 steps deep with the
+same 14.2006 GB maximum against a 13.870 bound; and **WR-71**'s mechanism holds while its observation
+does not — six `scmd-*` systemd units now exist on node1 where the finding counted zero, and every one
+of them is a transient `systemd-run` unit whose `ExecStopPost` is **empty**, so `finished_at` is still
+written by nothing.
+
+**Seven new findings, and five of them come from two records this project has never audited: the
+corpus_v3 sweep's own `sweep.json` and node1's systemd journal.** [WR-101](#wr-101): `9bcd8b6`'s
+cohort — *"14 OF 79, filesystem-verifiable without Lean"*, and the shipped docstring says
+*"Measured 2026-08-14: 14 of the 79 configured sources"* — is a snapshot of a **mutable filesystem**
+that read 10 at 08:07 and **8 at 08:20**, and the class it names is **27 of the 75 swept sources**, of
+which the filesystem half sees only the smaller part; worse, the repair its own error message
+prescribes (`lake build <Lib>`) was tried on 7 of them by the working thread during this audit and
+**left 5 still missing their root olean**. [WR-102](#wr-102): for **11** of the 17 sources that fail
+with the new probe's diagnostic the workspace contains **no mathlib at all**, so what did not resolve
+is `Mathlib`, not the source's module the message blames — and `scmd/lean/cli.py:652`'s comment
+asserting *"every acquired source builds against mathlib at our pin"* is refuted per-workspace,
+without Lean. [WR-103](#wr-103): `7ee30de` verified the frozen 79-source list with `selfcheck`, whose
+per-source check is `Path(s.module_root).is_dir()` — 79 directories exist — while `[S21]` pins no
+bound relating that 79 to `shard.source_count`, so a corpus_v3 built today from 48 usable sources
+would go green with nothing red. [WR-105](#wr-105): the two `gpu24` commands WR-64 and WR-65 call
+*"one command from discharged"* **were run on 2026-08-12 at 06:08 and 06:10 UTC and both failed**, on
+an interpreter (`~/miniconda/bin/python`) whose torch resolves from the orphaned
+`~/.local/lib/python3.13` user-site tree `CLAUDE.md` warns about — and the attempt is recorded nowhere
+in the repo. The other three are [WR-104](#wr-104) (GAP-M2-016's corrected entry still carries a total
+40 below re-derivation under its own stated regex), [WR-106](#wr-106) (four of the fourteenth
+edition's Verify blocks do not print what they say, one of them because it was run in an agent
+worktree where `reports/_raw/` does not exist) and [WR-107](#wr-107) (the priority-1 corpus pass is
+driven by shell scripts in a session-scoped `/tmp` scratchpad under transient units).
+
+**What came through clean.** `bc1f02a` is a model correction commit: it fixed **only** what the audit
+refuted as a figure, said so in its own message, left every finding it disagreed with unfixed and
+recorded rather than argued, moved no threshold, and propagated the BLOCKER re-scope into `CLAUDE.md`
+and `plan/plan.md` per the skill's wiring rule while keeping every earlier edition's paragraph as
+labelled history. GAP-M2-016's correction is disclosed in the entry rather than silently applied
+(*"corrected in place rather than annotated because it was a transcription of a total no lexer
+reproduces"*) and names both re-derivers. `9bcd8b6`'s two guards are real and mutation-proven, and its
+mechanism story — `processHeader` answers an unresolvable import with a near-empty environment plus a
+diagnostic the pinned REPL drops — **reproduces from the sweep record on 17 sources**, which is
+stronger evidence than the commit claims for itself. The sweep driver's resume semantics survive
+adversarial reading: an orphaned `running` step (there is one, `validator`) re-runs **without**
+`--retry-failed`, because `UNFINISHED_STATUSES` holds `running` and the comment that used to say
+otherwise was corrected. And S18 is the first run in the store with `is_gate = 1` **and**
+`git_dirty = 0`, which is the discipline WR-71 and WR-75 were written about, exercised.
+
+**Reviewed against:** `config/gates.toml`, `plan/plan.md`, `reports/SCOREBOARD.md`, the committed
+reports and their `reports/_raw/` sessions (164 at publish), `reports/gaps/*.json`, `tests/`, the source,
+`$data_root` artifacts on node1 (read-only), **node1's user and kernel journals**, the live process
+table, `nvidia-smi`, and `/data/scmd/corpus/v3c/sweep.json` — snapshotted at
+`sha256 3f601bb93a0ff2965f0e6491434deea8a99288c9295598a40222e750ed8e1edb` because the in-flight sweep
+rewrites it. **Reviewer:** a separate audit thread via the `stage-audit` skill, run on node1 so that
+`reports/_raw/` and `$data_root` were both present — see [WR-106](#wr-106) for why that matters.
+
+> **The fourteenth edition's header follows, kept as history. `reports/SCOREBOARD.md` settles
+> status.**
+
 **Review of:** `7ee30de` — the **53 commits since the thirteenth edition**: the S17 aftermath and
 R4's retirement, S19/S20's multi-library plumbing, S21c/S21d/S21e's acquisition and the corpus_v3
 freeze in flight, S23 green, S24's RL gate campaign with its OOM incident, the S18 main-150M launch,
@@ -778,7 +869,14 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-97](#wr-97) | MINOR | S23 | `[S23]`'s gated row is produced by a live REPL pass while the stage requires no `lean` tier and the artifact it reads carries no host, sha or commit | **OPEN** |
 | [WR-98](#wr-98) | MAJOR | S25 | no committed code on any ref can emit the ten rows in `s25_v1/measurements.json` — the failing row that buys the `measure` tier its green comes from a builder that exists on no branch | **OPEN** |
 | [WR-99](#wr-99) | MAJOR | S24 | the runaway bound added for GAP-RUNS-014 samples only between candidates and at admission; its own docstring names the pool-level ceiling and the 8-worker envelope as what stands in the residual window, and the kernel dump shows one worker at 95.6 GB against seven at 2.6 MB — so that mitigation had ~90 GB of slack while the box died | **OPEN** |
-| [WR-100](#wr-100) | MINOR | S21 | GAP-M2-016's "3,551 templated declarations" returns 3,511 under two independent lexers and no lexer choice explains it (its total is 40 lower while its ≥20× class is 40 higher); and the 37.2% headline it withdraws survives as a live measured claim in four files, one of them the module implementing the screen | **OPEN** |
+| [WR-100](#wr-100) | MINOR | S21 | GAP-M2-016's "3,551 templated declarations" returns 3,511 under two independent lexers and no lexer choice explains it (its total is 40 lower while its ≥20× class is 40 higher); and the 37.2% headline it withdraws survives as a live measured claim in four files, one of them the module implementing the screen | **CLOSED** (`bc1f02a` — both limbs: the total corrected in place to 3,511 with the correction disclosed in the entry, and all four `37.2%` loci restated against the 0.295–0.364 range. The residual total is [WR-104](#wr-104)) |
+| [WR-101](#wr-101) | MAJOR | S21 | `9bcd8b6`'s "cohort 14 of 79, filesystem-verifiable without Lean" is a snapshot of mutable filesystem state (10 at 08:07, 8 at 08:20) and sees only part of the class it names — 27 of the 75 swept sources fail on it, and the `lake build` its error prescribes left 5 of 7 roots still missing | **OPEN** |
+| [WR-102](#wr-102) | MAJOR | S21 | 11 of the 17 empty-environment sources have no mathlib in their workspace, so the unresolvable import is `Mathlib` and not the module the diagnostic blames — refuting `scmd/lean/cli.py:652`'s "every acquired source builds against mathlib at our pin" without running Lean | **OPEN** |
+| [WR-103](#wr-103) | MAJOR | S21 | the source-list freeze was verified by `selfcheck`, whose per-source check is `Path(module_root).is_dir()`, and `[S21]` pins no relation between the frozen 79 and `shard.source_count` — so a corpus_v3 built from the 48 sources that currently work would go green | **OPEN** |
+| [WR-104](#wr-104) | MINOR | S21 | GAP-M2-016's corrected entry still carries 7,688 total / 5,805 IEANTN against 7,728 / 5,839 re-derived under the entry's own stated regex — the same 40 the correction moved off the ≥20× class — while its new note quantifies the denominator's sensitivity as 2 | **OPEN** |
+| [WR-105](#wr-105) | MAJOR | process | the two `gpu24` commands WR-64/WR-65 call "one command from discharged" were run on 2026-08-12 and both failed in seconds, on an interpreter whose torch comes from the orphaned `~/.local` user-site tree; the attempt exists only in a transient systemd journal | **OPEN** |
+| [WR-106](#wr-106) | MINOR | process | four of the fourteenth edition's Verify blocks do not print what they say — one because it was run in an agent worktree where the untracked `reports/_raw/` does not exist, one because it names a ref that exists nowhere | **OPEN** |
+| [WR-107](#wr-107) | MINOR | S21 | the priority-1 corpus_v3 sweep, its resume logic and the root-build repair all ran from `/tmp/claude-1000/<session-uuid>/scratchpad/*.sh` under transient units, so what produced v3's name tables is recorded in neither the repo nor `$data_root` | **OPEN** |
 | [WR-108](#wr-108) | MAJOR | docs | the 2026-08-11 R4 retirement did not reach `doc/techreport/`: the LaTeX and the shipped/Dropbox PDF present the kill gate as live and decisive, F-20 still claims the six `gate.*` rows are computed nowhere against a paragraph eleven lines earlier in the same document, and WR-83 is quoted as open | **OPEN** (edition 13b, filed as WR-88) |
 | [WR-109](#wr-109) | MAJOR | S18 | `plan/P9-main/`'s objective, caveats and gates all still gate S18 on the REPLACED `do_not_proceed_if` limb — "P8 **passed** — no exceptions", "There is no branch where this runs without S17 passing" — while `plan/plan.md`'s P9 row was updated in the same commit; and `gates.md`'s verbatim quote was already stale by one re-pin | **OPEN** (edition 13b, filed as WR-89) |
 | [WR-110](#wr-110) | MINOR | S23 | `plan/P12-rl/objective.md:12` reads **State: not started** against a green S23, and WR-77's guard cannot see it: the stage id and `**State:**` fall on different lines after a wrap, and the guard reads only `line[:m.start()]` | **OPEN** (edition 13b, filed as WR-90) |
@@ -5935,6 +6033,16 @@ for r in c.execute(\"SELECT run_id,is_gate,status,finished_at FROM run ORDER BY 
 The grep returns `1360` and `1403`; the unit count is `0`; seven of eight rows read
 `'running', None`.
 
+*(Drift note, fifteenth edition — the mechanism holds and the third command's output does not.* The
+unit count is now **5 or 6**, not 0: `scmd-s18`, `scmd-s9`, `scmd-s11`, `scmd-s24-gate`, `scmd-s24-one`
+and, until it was collected at 08:06, `scmd-sweep-v3c-resume`. **Every one is a transient `systemd-run`
+unit and `systemctl --user show <u> -p ExecStopPost --value` is empty for all five**, so nothing writes
+`finished_at` and the finding stands unchanged: the store now holds **15** runs, of which **12** read
+`status='running', finished_at=NULL`, including both completed R4 arms at step 263,800 and the live
+`s18-main150m`. The one thing that did move in the finding's favour: `s18-main150m` is the first run
+with `is_gate = 1`, so `--gate`'s three refusals applied to it. Four of those units are also
+[WR-105](#wr-105).*)
+
 **Close by:** the R4 arms running under the unit that calls `ExecStopPost=finalize` (or `run.py`
 finalising on a clean exit), so `finished_at` exists and both checks bind; and the arms launched with
 `--gate` so the R4-grade refusals actually execute. **Cheap now and not later** — the AR arm is a few
@@ -6361,6 +6469,12 @@ print([e['id'] for e in json.load(open('reports/gaps/S17.json'))])"
 sed -n '722,728p' tests/unit/test_harness_report.py
 sed -n '66,74p' tests/unit/test_report_s16.py
 ```
+*(Drift note, fifteenth edition: the first loop now prints **7, 5, 7, 6, 9 and 5** hits — the build
+half the box above records as closed at `de5ec9e`/`068f46b`. The output below is the block as
+published when the finding was BLOCKER and is left for the record; the durable half is unchanged, and
+`test_every_gate_with_required_measurements_is_satisfiable` still asserts only that the keys contain a
+dot. Filed as [WR-106](#wr-106)(3).)*
+
 The first loop prints `0 hits` six times; `grep -rn mcnemar scmd/` returns the single
 `scmd/train/cli.py:597` line; the `Makefile` grep is silent; `decide_comparison` resolves only to its
 definition, a docstring and three test call sites; the repo-wide grep for `gate.mcnemar_p` returns
@@ -6738,6 +6852,13 @@ ls references/train 2>&1; echo "exit=$?"
 git log --oneline kb/nn-pretraining..kb/training-review | wc -l
 ```
 Returns lines 117 and 241, then the `ls` error with `exit=2`, then `8`.
+
+*(Drift note, fifteenth edition: the third command now **errors** — `kb/nn-pretraining` exists on no
+ref, `git branch -a --list '*kb*'` returns only `remotes/origin/kb/training-review` — and prints `0`
+with a `fatal:` on stderr. The figure is right under the range that exists:
+`git log --oneline origin/main..origin/kb/training-review | wc -l` returns **8**, and its first commit
+adds `references/train/INDEX.md`. The first two limbs reproduce verbatim. Filed as
+[WR-106](#wr-106)(2).)*
 
 **Close by:** merging `kb/training-review` (its 8 commits carry code changes — decoder dropout,
 `schedule_total_steps` — that need their own review, so this is not the audit's call to force), or
@@ -7224,6 +7345,12 @@ grep -rn 'beta2\|β2\|ma2021warmup' configs/
 ```
 Returns the four non-loss rows, `0`, and no output.
 
+*(Drift note, fifteenth edition: the second command returns **3** in node1's primary checkout, not `0`
+— three `reports/_raw/*.json` sessions carrying `"duration_s": 0.2158`, two of them older than this
+finding. The claim it supports is unaffected (no **committed report** carries the figure: the same grep
+over `reports/*.md reports/*.json` is silent) but the published output was produced in an agent
+worktree, where the untracked `reports/_raw/` does not exist. Filed as [WR-106](#wr-106)(1).)*
+
 **Close by:** the config comment citing where the loss pair actually lives (node1's store, or a
 report row emitted for it), and either the β2/warmup record landing in `configs/base.toml` or the
 commit's claim withdrawn in the next `configs/` commit — at which point WR-60 closes with it.
@@ -7345,6 +7472,11 @@ grep -rn 'tactic_spans\|spans.u16\|"spans"' scmd/data/*.py
 ```
 Returns the single commit `3c2a7ad`, no output, and only `scmd/data/build.py:260`.
 
+*(Drift note, fifteenth edition: the first command now returns **two** commits — `3c2a7ad` and
+`bc1f02a`, the latter being this file's own text about the finding, which is [WR-96](#wr-96)'s pattern
+recurring inside the review that named it. The substance is unchanged: the second command is still
+silent, so no committed code on any ref emits the row. Filed as [WR-106](#wr-106)(3).)*
+
 **Close by:** the span-build pass and its measurement driver committed — at which point `[S25]`
 gets a gates block, the artifact becomes re-derivable and WR-88 becomes bisectable — or the artifact
 and both shards retired with `S25` removed from `ORPHAN_LEDGERS`. The durable half is keying
@@ -7422,7 +7554,18 @@ and that the 89.2 GB was one worker.
 ---
 
 ### WR-100
-**GAP-M2-016's corrected template count does not re-derive under two independent lexers, and the headline it withdraws survives as a live claim in four files.** · MINOR · S21 · **OPEN**
+**GAP-M2-016's corrected template count does not re-derive under two independent lexers, and the headline it withdraws survives as a live claim in four files.** · MINOR · S21 · **CLOSED** (`bc1f02a`)
+
+> **CLOSED at the fifteenth edition, on both limbs, against this finding's own `Close by`.** The
+> entry now reads *"the measured 3,511 at >=20x and 1,425 for the top template are the figures this
+> entry stands on"* with a dated RE-DERIVATION NOTE crediting both re-derivers, and it took the
+> **second** branch this finding offered (correct to the agreed value) rather than the first. All four
+> `37.2%` loci are restated — `paths.py:156`, `corpus.py:329`, `generated-subtrees.json:11` and
+> `test_corpus_screens.py:374`, each carrying the 0.295–0.364 range with both chunkers, and
+> `paths.py` adding *"do not restate it"*; the derived *"Filtering retains 20,477 of 32,599"* was
+> **removed** rather than reworded, which is the stronger of the two available fixes. Re-derived at
+> publish: `3511` and `1425`. What did **not** close is this finding's parenthetical about the entry's
+> own total, which survives at the same 40 and is now [WR-104](#wr-104).
 
 `c53f1cd` is otherwise the best commit in this range — 22 lines, one file, refusing a post-hoc gate
 row on WR-20 grounds and withdrawing two figures that failed re-derivation. Two things in it do not
@@ -7496,6 +7639,550 @@ independent lexers agree on. GAP-M2-016 also has no `test:` field — the ledger
 is vacuous for it, and nothing will turn red when the fix lands.
 
 ---
+
+### WR-101
+**`9bcd8b6`'s cohort figure is a snapshot of mutable filesystem state, and the class it names is 27 of 75 rather than 14 of 79 — the filesystem half sees the smaller part, and the repair its own message prescribes fails on 5 of the 7 sources it was tried on.** · MAJOR · S21 · **OPEN**
+
+`9bcd8b6` is a good commit and this is a finding about one sentence in it. Its message says
+**"THE COHORT NUMBER IS 14 OF 79, filesystem-verifiable without Lean: every one is a test driver,
+tutorial, alpha split or deliberately-isolated target that its package excludes from the default
+build"**, and the shipped docstring at `scmd/lean/cli.py:603` repeats it as a measurement:
+*"Measured 2026-08-14: 14 of the 79 configured sources were in this state, every one of them a test
+driver, tutorial, alpha split or deliberately-isolated target."*
+
+Three things are observed, all from the same night's own artifacts.
+
+**(1) The number is not re-derivable, because the quantity is mutable.** `unbuilt_modules` is a
+`Path.is_file()` test over `.lake/build/lib/lean/<Mod>.olean`, so a `lake build` changes it. The
+guard's own predicate, run over the same 79 configured sources, returned **10** at 08:07:33Z and
+**8** at 08:20:31Z on the day the docstring was written — because `scmd-build-missing.service` (a
+transient unit, started 00:21:47Z, **four minutes before this commit**) built FLTTest, PrimeCertTest,
+FFI, HashSig, LatticeCrypto, LatticeCryptoTest, VCVioTest, VCVioWidgets and CslibTests, and
+`scmd-build-roots.service` built two more during this audit. All three values were true at their
+instant; none is checkable later, and the docstring says "Measured 2026-08-14" as though it were.
+
+**(2) "Filesystem-verifiable without Lean" understates the class by 2.7×.** The sweep record
+`/data/scmd/corpus/v3c/sweep.json` (75 `env-names` steps, 46 `done`, 28 `failed`, 1 orphaned
+`running`) partitions its own failures: **10** refused by `unbuilt_modules` before paying for an
+import, **17** that passed the filesystem check — their configured root `.olean` exists, e.g.
+`Manual.olean` at 2,296,576 B — and then hit the commit's *other* guard, the `#check Nat` probe, with
+*"the import reported success but its environment cannot resolve `Nat`"*; plus **1** unhandled
+`Traceback` in `dump_env_names` (`foundation`). That is **27 of 75** sources in the empty-environment
+class, and the cheap half sees 10 of them. The commit's own mechanism paragraph is right and its count
+is scoped to the half that is free.
+
+**(3) The prescribed repair does not work for most of the cohort.** `cli.py:643-645` tells the reader
+to *"Build the library in its workspace (`lake build <Lib>`) — a lakefile that leaves a lib out of
+defaultTargets never builds it."* The working thread tried exactly that on 7 of the 10 during this
+audit (`scmd-build-roots.service`, started 08:06:45Z, `DONE` at 08:14:49Z): **2 `ROOT OK`** (Dashboard, SSG) and
+**5 `ROOT STILL MISSING`** (Linglib, Utils, AlgoleanTests, LegendreQF, PrimeCertTest) — each after
+`lake build` reported *"Build completed successfully"*, Linglib's over 6,648 jobs. So for 5 of 7 the
+diagnosis "excluded from defaultTargets" is not what is wrong, and the error message sends the next
+reader down a path that succeeds and changes nothing.
+
+Why it matters: this is the priority-1 corpus's admission surface. A future caller who trusts the
+docstring's 14 under-counts the sources that cannot contribute by 2.7×, and one who trusts the error
+message spends a build per source to learn nothing. The commit is also the only place the cohort is
+recorded at all — no `[S21]` row, no report, and **no gap-ledger entry although its own `Report:`
+trailer names one**: `9bcd8b6` says `Report: reports/gaps/S21.json` and touches three files
+(`scmd/lean/cli.py`, `scmd/lean/repl.py`, `tests/unit/test_lean_phantom_import.py`), none of them that
+ledger, whose two entries are GAP-M1-007 (char literals) and GAP-M2-016 (templates). Under this
+project's own rule — an `xfail(strict)` with a gap id is the only way to record a known gap — a
+27-source hole in the priority-1 corpus is currently held by a commit message.
+
+**Verify:**
+```bash
+grep -rn "14 of 79\|14 of the 79" scmd/ tests/ reports/ plan/ CLAUDE.md config/ 2>/dev/null
+PYTHONNOUSERSITE=1 SCMD_HOST=node1-v3 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+from scmd.common.paths import load_host_config
+from scmd.lean.cli import unbuilt_modules, _lib_modules
+cfg=load_host_config('node1-v3')
+bad=[]
+for s in cfg.lean.sources:
+    mods=_lib_modules(s)
+    if mods and unbuilt_modules(s,mods): bad.append(s.name)
+print('n sources',len(cfg.lean.sources),'unbuilt cohort',len(bad))
+print(sorted(bad))
+"
+PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import json,collections
+d=json.load(open('/data/scmd/corpus/v3c/sweep.json'))
+f=[s for s in d['steps'] if s['status']=='failed']
+cls=collections.Counter(); names=collections.defaultdict(list)
+for s in f:
+    e=str(s.get('error') or '')
+    if 'have no .olean' in e: k='A: unbuilt refusal (rc2)'
+    elif 'the import reported success' in e: k='B: probe fired (empty env)'
+    elif 'Traceback' in e: k='C: traceback'
+    else: k='D: other'
+    cls[k]+=1; names[k].append(s['source'])
+for k in sorted(cls):
+    print(cls[k],k); print('   ',sorted(names[k]))
+print('counts',d['counts'])
+"
+journalctl --user -u scmd-build-roots.service --no-pager 2>&1 | grep -E "ROOT OK|ROOT STILL MISSING|DONE" | sed 's/.*build_roots.sh\[[0-9]*\]: //' | sort | uniq -c
+journalctl --user -u scmd-build-missing.service --no-pager 2>&1 | grep -i "Started\|completed successfully" | head -3
+git log -1 --format='%B' 9bcd8b6 | grep -n "^Report:"; git show --stat 9bcd8b6 --name-only --format='' | cat
+PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "import json;print([e['id'] for e in json.load(open('reports/gaps/S21.json'))])"
+```
+The first returns the docstring locus `scmd/lean/cli.py:603` **plus this edition's own two pointer
+paragraphs** (`CLAUDE.md:121`, `plan/plan.md:395`) — [WR-96](#wr-96)'s pattern, disclosed rather than
+grepped around. The second returns `n sources 79 unbuilt cohort 8` and
+the eight names (it returned **10** at 08:07:33Z, before the root builds). The third returns
+`10 A: unbuilt refusal (rc2)`, `17 B: probe fired (empty env)`, `1 C: traceback` and
+`counts {'done': 46, 'failed': 28, 'running': 1}`. The fourth returns `1 ROOT OK Dashboard`,
+`1 ROOT OK SSG` and five `ROOT STILL MISSING`. The fifth dates `scmd-build-missing` to
+`Aug 14 00:21:47`, before this commit's `00:25:39`. The sixth prints
+`45:Report:     reports/gaps/S21.json` and the three touched files, none of them that ledger; the
+seventh prints `['GAP-M1-007', 'GAP-M2-016']`.
+
+**Close by:** the docstring stating the count as *"at the time of writing, and this quantity moves
+with `lake build`"* or dropping the number for the predicate; the 27-source class recorded where a
+gate can see it (a `reports/gaps/S21.json` entry naming both halves, since the filesystem half is not
+the class); and the error message's repair advice reconciled with the 5 sources for which
+`lake build <Lib>` succeeds and produces no root — which is a different defect and wants its own
+diagnosis before it is quoted as a fix.
+
+---
+
+### WR-102
+**For 11 of the 17 empty-environment sources the workspace contains no mathlib at all, so the import that did not resolve is `Mathlib` — not the module the new diagnostic blames — and the code comment asserting otherwise is refutable without Lean.** · MAJOR · S21 · **OPEN**
+
+`scmd/lean/cli.py:651-654`, in `cmd_env_names`, immediately above the import it performs:
+
+> *"`import Mathlib` stays the base in every workspace here: **every acquired source builds against
+> mathlib at our pin**, and a table missing it would classify a mathlib lemma cited by this source as
+> an unknown rather than as a premise."*
+
+And `scmd/lean/repl.py:148-157`: *"what is per-source is `library` — the lake workspace whose
+`lake env printenv LEAN_PATH` names the … two workspaces get two LEAN_PATHs and never each other's"*,
+with `mathlib_root=source.package_root`. So a `--source X` session's `LEAN_PATH` is **X's own
+workspace's**, and `import Mathlib` resolves only if X's workspace has mathlib.
+
+Observed, cross-tabulating the sweep's 75 steps against a filesystem test for mathlib in each
+workspace (`lake-manifest.json` naming it, or `Mathlib.olean` present):
+
+| class | mathlib in workspace | n |
+|---|---|---|
+| `done` | yes | 44 |
+| `done` | no | 2 (`mathlib`, `batteries` — the two workspace sources) |
+| `A: unbuilt refusal` | yes | 10 |
+| `B: empty environment` | **no** | **11** |
+| `B: empty environment` | yes | 6 |
+| `C: traceback` | yes | 1 |
+
+Every one of the 44 successful acquired sources has mathlib in its workspace; **11 of the 17
+empty-environment failures have none** — `coinductive`, `existentialrules`, `foam`, `heaplang`,
+`itree`, `lean4lean`, `lentil`, `manual`, `possiblyinfinitetrees`, `regex`, `tutorial`. Spot-checked
+directly: `leanprover__verso-manual/.lake/packages/` holds `MD4Lean illuminate plausible subverso
+verso versowebcomponents` and no mathlib; `bergmannjg__Regex` holds `Parser UnicodeBasic batteries`;
+`digama0__lean4lean` holds `batteries`. Their own root `.olean`s exist, which is why the filesystem
+guard passes them to the probe.
+
+Two consequences, and the second is the one that costs later.
+
+**The diagnostic misattributes.** `repl.py`'s message reads *"a module in ['import Manual'] did not
+resolve and Lean fell back to an empty environment … If this is a library target, its .olean is
+probably missing — build it"*. For these 11 the `.olean` is present and `Mathlib` is the absent
+module, so the message names the wrong module and prescribes a build that cannot help — the same
+shape as [WR-101](#wr-101)'s third limb, one layer up.
+
+**The design assumption is false for a named subset of the frozen list.** `[S21].do_not_proceed_if`
+makes per-source `A` load-bearing — *"a row scored against an ambient theory that is not its own
+source's … CANNOT BE CAUGHT LATER"* — and `cmd_env_names` is the pass that builds `A`. For a source
+with no mathlib dependency there is no `import Mathlib` to build it from in that workspace, so this
+pass cannot produce their table at all, and the comment that says otherwise is the only place the
+question is addressed. Whether such a source belongs in corpus_v3 is a design decision (a Lean library
+that does not use mathlib cites no mathlib premises, so `A` may legitimately be different rather than
+missing) — but it is a decision, and it is currently made by an assertion that measurement refutes.
+
+**Verify:**
+```bash
+sed -n '651,654p' scmd/lean/cli.py
+grep -n "is per-source is\|mathlib_root=source.package_root" scmd/lean/repl.py
+PYTHONNOUSERSITE=1 SCMD_HOST=node1-v3 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import json,collections
+from pathlib import Path
+from scmd.common.paths import load_host_config, read_lake_manifest
+cfg=load_host_config('node1-v3')
+S={s.name:s for s in cfg.lean.sources}
+sw=json.load(open('/data/scmd/corpus/v3c/sweep.json'))['steps']
+def has_mathlib(s):
+    root=Path(s.package_root)
+    mf=read_lake_manifest(root/'.lake') or read_lake_manifest(root)
+    named='mathlib' in {k.lower() for k in mf}
+    ol=(root/'.lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean').is_file()
+    own=(root/'.lake/build/lib/lean/Mathlib.olean').is_file()
+    return named, ol or own
+tab=collections.Counter(); detail=collections.defaultdict(list)
+for st in sw:
+    n=st['source']; s=S.get(n)
+    if s is None: continue
+    e=str(st.get('error') or '')
+    cls = 'done' if st['status']=='done' else ('A-unbuilt' if 'have no .olean' in e else ('B-emptyenv' if 'reported success but' in e else ('C-traceback' if 'Traceback' in e else st['status'])))
+    named,built=has_mathlib(s)
+    tab[(cls,named,built)]+=1; detail[(cls,named,built)].append(n)
+for k in sorted(tab): print(k, tab[k], sorted(detail[k]))
+"
+ls /data/scmd/lean/sources-v4.31/leanprover__verso-manual/.lake/packages/
+```
+The table above is that command's output; the `ls` returns the six non-mathlib packages.
+
+**Close by:** the comment restated against the measurement (which sources it is true of, and what the
+pass does for the rest); the probe's message naming which import failed rather than assuming it was the
+source's; and a decision, recorded where `[S21]` can see it, on whether a mathlib-free library is
+admissible to corpus_v3 and against which `A` its rows would be scored.
+
+---
+
+### WR-103
+**The frozen 79-source list was verified by a directory-existence test, and no pre-registered row relates that 79 to the corpus's own `shard.source_count` — so a corpus_v3 built from the 48 sources that currently work would go green with nothing red.** · MAJOR · S21 · **OPEN**
+
+`7ee30de`'s message: *"Verified: `load_host_config('node1-v3')` parses all 79, `validate()` passes,
+**selfcheck PASSES all 79 module roots with 0 failures (exit 0)**, `make doctor` clean."* That is the
+commit's whole evidence for the freeze, and the trailer repeats *"selfcheck: 79/79 sources PASS."*
+
+`cmd_selfcheck`'s per-source check, `scmd/lean/cli.py:80-83`, is:
+
+```python
+    for s in cfg.lean.sources:
+        chk(Path(s.module_root).is_dir(), f"source {s.name!r}: module root ... exists ...")
+```
+
+— one `is_dir()`. The comment above it names the hazard it is aimed at (*"A second library whose
+module root is missing enumerates to zero files, which reads as 'that library contributed nothing'
+rather than as a broken path — the corpus_v3 hazard's shape"*) and then tests the weakest member of
+that class. Measured the same night by the sweep, **27 of the 75 swept sources cannot produce their
+name table** ([WR-101](#wr-101)), and every one of the 27 passes `selfcheck` because its directory
+exists.
+
+The gate does not catch it either. `[S21].required_measurements` names `shard.source_count` and
+`shard.examples_per_source`, and `[S21.thresholds]` pins **no bound on either** — the block's
+"what is NOT pinned here, deliberately" paragraph justifies leaving `shard.n_examples` free (*"corpus_v3's
+size is the OUTCOME of the admission rubric, not an input to it"*) and does not mention
+`source_count`. So the frozen list's 79 lives in `config/hosts/node1-v3.toml` and the built corpus's
+count lives in a report, and nothing compares them. A v3 shard built today would carry ~48 sources,
+`sufficiency_frac = 1.0`, `leakage_count = 0` and a green `[S21]`, with the 27 absent sources visible
+only as a number no threshold reads.
+
+Why it matters: this is the same failure mode `[S20]`'s `legacy_corpus_v2_id` row exists to prevent
+one corpus back, and the same one [WR-88](#wr-88) reports for corpus_v2 — a count that changed for a
+reason nobody declared. And it sits directly beside the clause `[S21]` does write, *"Or a row is
+scored against an ambient theory that is not its own source's. THIS IS THE ONE THAT CANNOT BE CAUGHT
+LATER"* (`config/gates.toml:2946`): a source silently absent from the union is the same kind of thing
+— afterwards, indistinguishable from a source that was never admitted.
+
+**Verify:**
+```bash
+git log -1 --format='%B' 7ee30de | grep -n "selfcheck"
+sed -n '78,84p' scmd/lean/cli.py
+PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import tomllib
+g=tomllib.load(open('config/gates.toml','rb'))['S21']
+print('required:',g['required_measurements'])
+th=g['thresholds']
+print('threshold keys naming a source count:',[k for k in th if 'source' in k])
+"
+PYTHONNOUSERSITE=1 SCMD_HOST=node1-v3 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import json
+from scmd.common.paths import load_host_config
+cfg=load_host_config('node1-v3')
+names=[s.name for s in cfg.lean.sources]
+sw=[s['source'] for s in json.load(open('/data/scmd/corpus/v3c/sweep.json'))['steps'] if s['phase']=='env-names']
+print('configured',len(names),'swept',len(sw))
+print('configured but never swept:',sorted(set(names)-set(sw)))
+"
+```
+The gate command prints the nine required keys and
+`threshold keys naming a source count: ['eval_source_pin']` — the only `source`-shaped key in
+`[S21.thresholds]` is a mathlib **revision**, not a count, so there is no bound on either declared
+count. The last prints `configured 79 swept 75` and
+`['vcviotest', 'vcviowidgets', 'vd', 'zflean']` — four sources the sweep never reached before it was
+stopped, which is the same hole from the other side.
+
+**Close by:** a pre-registered `[S21]` row relating the built corpus to the frozen list — the natural
+one is *"every source in `[[lean.sources]]` contributes ≥ 1 example, or is named in an
+explicitly-committed exclusion list"*, which is checkable, cheap and fails loudly — committed
+**before** the v3 build runs, since choosing it afterwards is the move WR-20 refuses. Alternatively
+`shard.source_count` gated against a pinned integer in the same commit that freezes the list.
+
+---
+
+### WR-104
+**GAP-M2-016's corrected entry still carries a total 40 below re-derivation under its own stated regex, and its new note quantifies the denominator's sensitivity as 2.** · MINOR · S21 · **OPEN**
+
+The durable half of [WR-100](#wr-100), which that finding stated in one parenthesis and whose
+`Close by` did not require. `bc1f02a` corrected the ≥20× class (3,551 → 3,511) and added:
+
+> *"The denominator is method-sensitive at the margin — **7,686 declarations carry a parseable name
+> against the 7,688 lexical heads counted above**, the difference being heads whose name the
+> name-regex cannot read — and `table_N_rowN_kN_margin` = 1,425 is EXACT and lexer-invariant across
+> every reconstruction tried."*
+
+Re-derived with the regex the `evidence` field itself names
+(`^\s*(private|protected|noncomputable)*\s*(theorem|lemma)\b`), over
+`/data/scmd/lean/sources-v4.31/AlexKontorovich__PrimeNumberTheoremAnd` with `.lake` and `.git` pruned:
+**7,728 lexical heads**, of which **5,839 under `PrimeNumberTheoremAnd/IEANTN/`**, ratio **0.7556**.
+The entry says **7,688** and **5,805** and **75.5%**. The ratio matches to its stated precision; both
+absolute counts are low by **40** and **34**. The parseable-name gap reproduces exactly — 7,726
+against 7,728, the entry's 2 — so the note's "sensitivity at the margin" is measuring a real and much
+smaller effect than the discrepancy it sits beside.
+
+Two obvious method choices do not explain it. Comment-stripping (`/- -/` blocks and `--` tails, the
+entry's documented preparation for the linglib figure) removes **4** heads, giving 7,724 / 5,837.
+Excluding the four files over `source_file_bytes_max = 262144` — which the rubric does exclude, and
+which the entry counts separately — removes **662**, giving 7,066. Neither lands on 7,688. The
+checkout is clean and pinned (`67397938`, 2026-07-10) with no `.lean` file modified since
+2026-08-13 12:00, so the population has not moved under either measurement.
+
+**And the correction's own instrument says so.** The session lead's re-derivation script survives at
+`…/733f3413-…/scratchpad/pnt_rederive.py` (`sha256 034f59a9…`, written 2026-08-13T23:59:09Z, 26
+minutes before the commit — and see [WR-107](#wr-107) for where it lives). It prints the same walk
+**eight ways** — {ledger regex, the audit's `DECL_RE`} × {comments stripped, raw} × {oversize dropped,
+kept} — and **no row of that grid gives 7,688 or 5,805**. The four oversize-kept rows give
+7,724/5,837, 7,754/5,840, 7,728/5,839 and 7,758/5,842; the four oversize-dropped rows give 7,062,
+7,091, 7,066, 7,095. So the entry took **3,511** from this grid (every oversize-kept row) and kept a
+total that appears in none of its rows. The grid also shows the class figure is **not**
+oversize-invariant — 3,511 kept, **3,415** dropped — while `1,425` is invariant across all eight,
+which is the entry's own claim and holds. That matters because the rubric *does* exclude files over
+`source_file_bytes_max`, and the entry reports the four exclusions separately: the published class
+figure is the one computed with them counted in.
+
+Why it matters, and why it is MINOR: the argument does not turn on it (45.4% against 46.2% of the
+source templated either way, as WR-100 already noted), and the figure the screens file cites — 1,425 —
+is exact under every variant tried. But the entry now states two numbers from the same walk with
+different provenance, and the 40 that was corrected off one side is still present on the other, which
+is the shape that makes a reader trust the wrong one next time.
+
+**Verify:**
+```bash
+PYTHONNOUSERSITE=1 nice -n 15 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import os,re
+ROOT='/data/scmd/lean/sources-v4.31/AlexKontorovich__PrimeNumberTheoremAnd'
+HEAD=re.compile(r'^\s*(private\s+|protected\s+|noncomputable\s+)*\s*(theorem|lemma)\b')
+tot=0; ie=0; over=0
+for dp,dns,fns in os.walk(ROOT):
+    dns[:]=[d for d in dns if d not in ('.lake','.git')]
+    for fn in fns:
+        if not fn.endswith('.lean'): continue
+        p=os.path.join(dp,fn); rel=os.path.relpath(p,ROOT)
+        big=os.path.getsize(p)>262144
+        n=sum(1 for line in open(p,encoding='utf-8',errors='replace') if HEAD.match(line))
+        tot+=n
+        if 'IEANTN/' in rel: ie+=n
+        if big: over+=n
+print('total heads',tot,'IEANTN heads',ie,'frac %.4f'%(ie/tot))
+print('heads inside the 4 oversize files',over,'-> total minus oversize',tot-over)
+"
+PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "
+import json
+e=[x for x in json.load(open('reports/gaps/S21.json')) if x['id']=='GAP-M2-016'][0]
+for n in ('7,688','5,805','7,686','3,511','1,425'):
+    print(n, 'in summary:', n in e['summary'], '| in evidence:', n in e['evidence'])
+"
+cd /data/scmd/lean/sources-v4.31/AlexKontorovich__PrimeNumberTheoremAnd && git log -1 --format='%h %ci' && git status --short | head -3
+cd /home/maxbrain/LeanDLLM && sha256sum /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-5ba1-4e71-ba65-4681463c661f/scratchpad/pnt_rederive.py
+PYTHONNOUSERSITE=1 nice -n 15 /home/maxbrain/miniconda3/envs/scmd/bin/python /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-5ba1-4e71-ba65-4681463c661f/scratchpad/pnt_rederive.py | grep -E '^\[|total  *:|in IEANTN|>= 20x'
+```
+The first returns `total heads 7728 IEANTN heads 5839 frac 0.7556` and
+`heads inside the 4 oversize files 662 -> total minus oversize 7066`. The second prints
+`7,688 in summary: True | in evidence: True`, `5,805 in summary: True | in evidence: False`,
+`7,686 … in evidence: True`, and `3,511` / `1,425` in both. The third returns
+`67397938 2026-07-10 15:48:02 -0700` and no modified files. The fifth prints the eight-row grid whose
+totals are 7,062 · 7,091 · 7,724 · 7,754 · 7,066 · 7,095 · 7,728 · 7,758, with `>= 20x` reading 3,415
+on the four oversize-dropped rows and 3,511 on the four oversize-kept ones.
+
+**Close by:** either the two counts re-derived and corrected in place as `bc1f02a` did for the class
+figure, or the walk's exact population rule added to the `evidence` field so that 7,688 becomes
+reproducible — the entry is one sentence away from being fully checkable, and it is the entry a future
+acquisition's pre-registration is supposed to be built from.
+
+---
+
+### WR-105
+**The two `gpu24` measurements WR-64 and WR-65 call "one command from discharged" were run on 2026-08-12 and both failed in seconds, on an interpreter whose torch comes from the orphaned `~/.local` user-site tree — and the attempt is recorded nowhere in the repo.** · MAJOR · process · **OPEN**
+
+`[S9.thresholds]` carries `impl_must_pass_s9_invariance` and `impl_must_pass_s11_resume`, two of the
+six conditions of the adopted-stack rule. [WR-64](#wr-64) and [WR-65](#wr-65) have said since the
+tenth edition that they are undischarged and that the instruments now exist, the summary table calling
+WR-64 *"one `gpu24` command from discharged"*.
+
+Observed in node1's user journal:
+
+```
+Aug 12 06:08:15 node1 systemd[558986]: Started scmd-s9.service - [systemd-run]
+  /home/maxbrain/miniconda/bin/python -m scmd.model.cli s9-gate --compile-model --flex-cross-attention
+Aug 12 06:08:37 node1 systemd[558986]: scmd-s9.service: Main process exited, code=exited, status=1/FAILURE
+Aug 12 06:10:27 node1 systemd[558986]: Started scmd-s11.service - [systemd-run]
+  /home/maxbrain/miniconda/bin/python -m scmd.train.cli s11-gate --device cuda --compile-model --flex-cross-attention
+Aug 12 06:10:35 node1 systemd[558986]: scmd-s11.service: Main process exited, code=exited, status=1/FAILURE
+```
+
+Both commands are exactly the ones the two findings name, both ran with the card free (the S18 run
+started ~11 h later, at 17:00:02Z), and both failed — `s9-gate` after 22.193 s and 3 min 5 s of CPU,
+`s11-gate` after 7.918 s. `scmd-s9.service` had already failed once at 06:06:50. Neither is retried
+anywhere in the range and no artifact carries a result.
+
+**The interpreter is the second half, and it is the failure mode `CLAUDE.md` documents.**
+`/home/maxbrain/miniconda/bin/python` is not the project's environment — `sys.prefix` is
+`/home/maxbrain/miniconda`, and its `torch.__file__` is
+**`/home/maxbrain/.local/lib/python3.13/site-packages/torch/__init__.py`**, the orphaned user-site
+tree `CLAUDE.md:820-821` exists to warn about — *"a conda interpreter puts the user site **ahead** of
+its own site-packages, and the orphaned 3.13 tree is still there — so the `Makefile` exports it and
+`conda activate scmd` sets it"*, and `Makefile:19` is `export PYTHONNOUSERSITE = 1`. The project's own
+interpreter resolves torch from
+`/home/maxbrain/miniconda3/envs/scmd/lib/python3.13/site-packages`. Four of the five `scmd-*` units on
+the box used the wrong one (`scmd-s9`, `scmd-s11`, `scmd-s24-gate`, `scmd-s24-one`); `scmd-s18` — the
+one holding the card — correctly uses `~/miniconda3/envs/scmd/bin/python`.
+
+Why it matters, and why MAJOR rather than MINOR: had either command **succeeded**, it would have
+written `[m]` rows for `[S9]`/`[S11]` measured against a torch the project does not pin, which is the
+comparability guarantee §2.2/§5.4's figures rest on — the failure is the lucky outcome. And two open
+findings currently tell the next reader that one command discharges them, when that command has been
+run twice and failed both times for reasons nobody has diagnosed. The remedy is a record, not a fix:
+under this project's own rule an unrecorded failed measurement is one nobody is holding.
+
+**Verify:**
+```bash
+systemctl --user list-units --all 2>/dev/null | grep -i scmd
+journalctl --user -u scmd-s9.service --no-pager 2>&1 | tail -8
+journalctl --user -u scmd-s11.service --no-pager 2>&1 | tail -5
+/home/maxbrain/miniconda/bin/python -c "import torch,sys;print('torch at',torch.__file__);print('prefix',sys.prefix)"
+PYTHONNOUSERSITE=1 /home/maxbrain/miniconda3/envs/scmd/bin/python -c "import torch,sys;print('torch at',torch.__file__);print('prefix',sys.prefix)"
+grep -rn "systemd-run\|scmd-s9\|scmd-s11" scmd/ tests/ tools/ config/ plan/ doc/ reports/*.md CLAUDE.md HANDOFF.md 2>/dev/null | head
+git log --all --grep="s9-gate" -i --oneline
+```
+The unit list returns five `scmd-*` units (six before the sweep unit was collected), four of them
+`failed`; the two journals return the lines above; the interpreters return the two different
+`torch.__file__` paths; the repo grep returns only `scmd/train/cli.py:263`'s
+`tempfile.TemporaryDirectory(prefix="scmd-s11-")`, i.e. **nothing about the attempt**; and the log grep
+returns only `631452d`, from 2026-08-04. Also searched, per the skill's absence rule:
+`git log --all --grep="invariance" -i --oneline | wc -l` → **8**, none of them about a 2026-08-12 run;
+`grep -rn -i "deviat\|the plan\|instead of\|revised" config/gates.toml | grep -ci "s9\|s11\|invariance\|resume"`
+→ **2**, both the 2026-08-04 adopted-stack DEVIATION blocks; and
+`grep -rn -i "miniconda/bin\|user site\|PYTHONNOUSERSITE" references/gpu/OPEN.md
+references/gpu/notes/*.md plan/TO-PLAN.md | wc -l` → **0**.
+
+**Close by:** a record of the 2026-08-12 attempts and their failure — the natural home is
+`reports/gaps/S9.json` beside the two `impl_*` conditions, or `references/gpu/OPEN.md` — carrying the
+exit status, the interpreter and whatever the stderr said; and, if the commands are re-attempted, a
+`Makefile`/queue path that cannot select an interpreter other than the pinned environment, since
+`make s9-measure` already exports `PYTHONNOUSERSITE=1` and the transient unit bypassed it.
+
+---
+
+### WR-106
+**Four of the fourteenth edition's Verify blocks do not print what the finding says they print, and one of them cannot have — it was run in a checkout where the untracked directory it greps does not exist.** · MINOR · process · **OPEN**
+
+The trust pass turned on the review itself, which is the skill's own rule 2 ("publish the exact bytes
+you ran") and trust-pass step 3 ("a command that errors, returns nothing when the text implies output,
+or returns output when the text says 'silent', is a defect **in the review**").
+
+**(1) [WR-95](#wr-95) — the worktree.** Published: `grep -rl '0.2158' reports/ | wc -l`, with
+*"`0.2158` appears in no report"* and the stated output `0`. In node1's primary checkout it returns
+**3**: `reports/_raw/2026-08-05T214940Z-node1.json`, `…T211706Z-node1.json` and
+`2026-08-13T225016Z-node1.json`, each on a line reading `"duration_s": 0.2158` — a test duration, not
+the loss. Two of the three predate the edition, so the published `0` was not produced in this
+checkout. It is reproducible in an agent worktree: `reports/_raw/` is untracked, so
+`.claude/worktrees/agent-a3bf589d22858c8d8/reports/_raw` does not exist and the same command returns
+**0** there. The finding's substance is unaffected — no *committed* report carries the figure — but the
+command as published does not establish it, and the checkout it was run in is not stated.
+
+**(2) [WR-86](#wr-86) — a ref that exists nowhere.** Published:
+`git log --oneline kb/nn-pretraining..kb/training-review | wc -l`, stated output `8`. It now exits
+non-zero with *"fatal: ambiguous argument … unknown revision"* and prints `0`, because
+`kb/nn-pretraining` exists on no ref — `git branch -a --list '*kb*'` returns only
+`remotes/origin/kb/training-review`. The figure is right: `git log --oneline
+origin/main..origin/kb/training-review | wc -l` returns **8**, and the branch does add
+`references/train/INDEX.md`.
+
+**(3) [WR-79](#wr-79) and [WR-98](#wr-98) — outputs stale against their own re-scope.** WR-79's block
+still says *"The first loop prints `0 hits` six times"*; it now prints 7, 5, 7, 6, 9 and 5, which is
+the build half the finding's own header box records as closed. WR-98's says *"Returns the single commit
+`3c2a7ad`"*; it returns two, the second being `bc1f02a` — the edition's own text, which is
+[WR-96](#wr-96)'s pattern (a grep for prose satisfied by the prose about it) recurring inside the file
+that named it. Both headers explain the change; neither block was updated to match, so a sceptic
+running the file top to bottom hits two mismatches that are not defects in the work.
+
+Why it matters: the review's whole value is that a sceptic can re-run it, and its own skill records
+three prior occasions when a published command diverged from the one that was run. Two of these four
+are that class; two are staleness under re-scoping, which is cheaper but reads identically to a reader
+who does not know which.
+
+**Verify:**
+```bash
+grep -rl '0.2158' reports/ | cat
+grep -rn '0.2158' reports/ | head -3 | cut -c1-120
+ls .claude/worktrees/agent-a3bf589d22858c8d8/reports/_raw 2>&1 | head -2
+cd .claude/worktrees/agent-a3bf589d22858c8d8 && grep -rl '0.2158' reports/ | wc -l
+cd /home/maxbrain/LeanDLLM && git log --oneline kb/nn-pretraining..kb/training-review | wc -l
+git branch -a --list '*kb*' | cat
+git log --oneline origin/main..origin/kb/training-review | wc -l
+for k in deps_removed_ratio mcnemar_p pass1_gap_pp novel_premises_gap_pp shuffle_identical_frac opaque_rel_drop; do n=$(grep -rn "gate\.$k" scmd/ 2>/dev/null | wc -l); echo "gate.$k -> $n hits in scmd/"; done
+git log --all --oneline -S'v2_array_identity' | cat
+```
+Outputs as described: three files, three `duration_s` lines, the missing-directory error, `0` in the
+worktree, the `fatal` and `0`, the single remote branch, `8`, six non-zero hit counts, and two commits.
+
+**Close by:** the four blocks re-taken in the primary checkout on node1 and their stated outputs
+updated in place (WR-95 additionally scoped to `reports/*.md reports/*.json` so it means what it says);
+and, durably, a one-line convention in the audit skill that every Verify block records the checkout and
+host it was run in, since `reports/_raw/` being untracked makes that difference invisible.
+
+---
+
+### WR-107
+**The priority-1 corpus_v3 pass, its resume logic and its repair all ran from shell scripts in a session-scoped `/tmp` scratchpad under transient systemd units, so what produced v3's inputs is recorded in neither the repo nor `$data_root`.** · MINOR · S21 · **OPEN**
+
+Observed in the unit list on node1:
+
+```
+scmd-sweep-v3c-resume.service   [systemd-run] /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-…/scratchpad/sweep_after_build.sh
+scmd-build-missing.service      [systemd-run] /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-…/scratchpad/build_missing.sh
+scmd-build-roots.service        [systemd-run] /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-…/scratchpad/build_roots.sh
+```
+
+The three scripts between them decide **which** libraries get built before the sweep resumes
+(`build_missing.sh`), **when** the sweep resumes (`sweep_after_build.sh` polls
+`systemctl --user is-active scmd-build-missing`), the sweep's own arguments
+(`--host node1-v3 --out /data/scmd/corpus/v3c --phase all -w 16 --retry-failed`), and which seven roots
+are re-built and by what criterion (`build_roots.sh`: *"The 7 libs whose every SUBMODULE olean is built
+and only the root is missing … interop, tomathlib, leanmlir are genuine partial builds and are NOT in
+this list"*). That last line is a **classification decision over the cohort of
+[WR-101](#wr-101)** — three sources excluded from the repair on a stated criterion — and it exists only
+in a `/tmp` file. `systemd-run` units are transient (`/run/user/1000/systemd/transient/`), so the units
+and their journals do not survive a reboot either.
+
+This project's evidence rules are unusually explicit that a measurement must name the program that
+produced it: `[m]` rows carry their source string, `make` targets are the sanctioned entry points, and
+`scmd/train/metrics.py` refuses a dirty tree for a gate run precisely because *"every §9 comparison is
+an argument about which code produced which number"*. The v3 name tables are inputs to exactly such a
+number.
+
+It is MINOR because nothing committed is wrong and the sweep driver itself — `tools/corpus/sweep_sources.py`,
+in the repo, with a resumable record at `/data/scmd/corpus/v3c/sweep.json` — is the part that had to be
+durable and is. What is not durable is the orchestration around it, and the one substantive decision
+inside that orchestration.
+
+**Verify:**
+```bash
+systemctl --user list-units --all 2>/dev/null | grep -i scmd
+cat /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-5ba1-4e71-ba65-4681463c661f/scratchpad/sweep_after_build.sh
+cat /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-5ba1-4e71-ba65-4681463c661f/scratchpad/build_roots.sh
+ls -la --time-style=+%Y-%m-%dT%H:%M:%SZ /tmp/claude-1000/-home-maxbrain-LeanDLLM/733f3413-5ba1-4e71-ba65-4681463c661f/scratchpad/ | grep -E 'sweep_after_build|build_missing|build_roots|pnt_rederive'
+grep -rn "build_roots\|build_missing\|sweep_after_build" scmd/ tools/ plan/ Makefile 2>/dev/null; echo "grep-exit=$?"
+git log --all --grep="build_roots" -i --oneline | cat; grep -rn "build_roots" doc/ reports/*.md 2>/dev/null; echo "exit=$?"
+```
+The `ls` returns the four files with their mtimes (`build_missing.sh` 00:21:47Z, `sweep_after_build.sh`
+00:30:15Z, `build_roots.sh` 08:06:45Z, and `pnt_rederive.py` 23:59:09Z the night before — the script
+[WR-104](#wr-104) rests on, in the same directory). The last two commands are **silent**, `grep-exit=1`
+and `exit=1`: none of the scripts is referenced anywhere in the repo, in any commit message, or in
+`doc/`.
+
+**Close by:** the two decisions that are not reproducible from the repo moved into it — the resume
+sequence as a `plan/queue/*.toml` job (`scmd.pm.supervisor` already runs those, and `scmd-s18` proves
+it works) or a `tools/corpus/` script, and the three-source exclusion criterion recorded in
+`reports/gaps/S21.json` beside GAP-M1-007's cohort — before the v3 freeze quotes a source count.
 
 ### WR-108
 *(Edition 13b — the laptop's 2026-08-11 audit; filed as WR-88, renumbered at the 2026-08-16 reconciliation.)*
@@ -7695,6 +8382,7 @@ caught this and is what should land with it.
 *(Edition 13b — the laptop's 2026-08-11 audit; filed as WR-91, renumbered at the 2026-08-16 reconciliation.)*
 *(The "row 17" quoted below is the row as written in the laptop's uncommitted `gates.toml`; it lands as ROW 22, node1's lineage having taken 17–19 and p13/masking's 18/19 having moved to 20/21.)*
 
+
 **`[S21]`'s entire yield rule — the refusal that stops P11 starting on a corpus that did not grow — exists in no commit on any branch.** · MINOR · S21 · **OPEN**
 
 `config/gates.toml`, `[S21.thresholds]` in the working tree:
@@ -7860,8 +8548,50 @@ narrative green cannot pass a hook built to read numbers.
 
 ## Checked and found sound — do not re-litigate
 
-Recorded so the next reviewer does not spend the time twice. **The first block is the fourteenth
-edition's, over the 53 commits after `ff4008b`.**
+Recorded so the next reviewer does not spend the time twice. **The first block is the fifteenth
+edition's, over `bc1f02a` and `9bcd8b6`.**
+
+- **`bc1f02a` fixed only what the audit refuted as a figure, and said so.** Its message states the
+  rule it followed (*"WHAT IS FIXED HERE is only what the audit refuted as a FIGURE, because a wrong
+  number keeps being read as right"*), and the diff bears it out: 8 files, 955 insertions of which 913
+  are `WORK_REVIEW.md` itself, `config/gates.toml` untouched (`git diff 7ee30de..bc1f02a --
+  config/gates.toml` is empty), and the four findings it disagreed with left recorded rather than
+  argued. The wiring rule was followed — `CLAUDE.md:115` and `plan/plan.md:401` now read
+  *"NOTHING IS FILED BLOCKER"* / *"was BLOCKER, re-scoped"*, with every earlier edition's paragraph
+  kept and labelled as history.
+- **The correction is disclosed inside the artifact it corrects.** GAP-M2-016 carries a dated
+  RE-DERIVATION NOTE naming both independent re-derivers and stating why the fix was made in place
+  rather than annotated. `[S21]`'s numeric thresholds did not move to accommodate it.
+- **The sweep driver's resume semantics survive an adversarial read.** The obvious hazard — a
+  supervisor-killed step stuck at `running` and therefore never retried — does not exist:
+  `UNFINISHED_STATUSES = frozenset({"", "pending", "running"})` re-runs automatically, `TERMINAL_STATUSES`
+  is `{"done", "skipped"}`, and the module's own comment records that the two axes *were* conflated
+  once and were fixed (*"the comment here used to read 'everything else … is retried' while
+  `plan_steps` guarded on `status not in ('pending','running')'"*). There is one such orphaned step
+  right now (`env-names · validator`) and it will re-run without `--retry-failed`.
+- **`9bcd8b6`'s mechanism reproduces more strongly than it claims.** Its story — a library excluded
+  from `defaultTargets` is never built, `processHeader` answers the unresolvable import with a
+  near-empty environment, and the pinned REPL drops the header's own diagnostic, so the caller sees
+  `ok=True, errors=[]` — is corroborated on **17** sources by the sweep record, not just the one it was
+  found on, and its `#check Nat` probe is what makes them visible at all. The finding against it
+  ([WR-101](#wr-101)) is about the cohort count and the repair advice, not the mechanism.
+- **S18's run is the first in the store with `is_gate = 1` and `git_dirty = 0`.** The gate discipline
+  [WR-71](#wr-71) and [WR-75](#wr-75) were written about is exercised: `s18-main150m` reads
+  `(1, 0, '48922eca…')` in `run`, against all fourteen earlier runs at `is_gate = 0`, one of which
+  (`s16-ar-lr3e4`) is the `git_dirty = 1` row WR-75 quotes.
+- **`bc1f02a`'s `Tests:` trailer matches its sessions, once WR-90 is accounted for.** The trailer's
+  *"2729 passed · 1 failed · 2 skipped · 5 xfailed"* against
+  `reports/_raw/2026-08-14T002802Z-node1.json`'s `{'passed': 2726, 'skipped': 7, 'failed': 1}`:
+  skipped 7 = 2 + the 5 xfails, and passed differs by exactly the +3 [WR-90](#wr-90) predicts. The one
+  failure is `test_the_resume_probe_can_be_taken_under_the_adopted_stack` in all three sessions at that
+  tree state, which is the environmental flake the trailer names.
+- **The 37.2% withdrawal is complete, including the derived figure.** All four loci restated, and
+  `paths.py`'s *"Filtering retains 20,477 of 32,599"* — the derived number WR-100 flagged as
+  inheriting the withdrawn denominator — is **gone**, not reworded. `test_corpus_screens.py:374`, the
+  locus WR-100 called the one that matters, now reads *"a range, 0.295-0.364 by chunker, never the
+  withdrawn 37.2%"*.
+
+**The second block is the fourteenth edition's, over the 53 commits after `ff4008b`.**
 
 - **Zero numeric thresholds moved in 53 commits.** `git diff ff4008b..HEAD -- config/gates.toml` is
   +630/−4 and the four removed lines are all inside `[S18].do_not_proceed_if`; `_gate_deviations()`

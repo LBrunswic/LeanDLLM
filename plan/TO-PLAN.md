@@ -504,6 +504,34 @@ That second one is **R6/R8** arriving as a measurement rather than a risk-regist
 
 ---
 
+## 9. The techreport is owed a sync, and two drafts of it exist — added 2026-08-16 by the reconciliation
+
+**What is owed.** `doc/techreport/` (LaTeX, built PDF, Dropbox copy) still presents R4 as the live
+kill gate and F-20 as computed-nowhere — WORK_REVIEW **WR-108** (edition 13b, filed as WR-88; the
+techreport half of the same shape node1's WR-88/WR-93 file for other documents). The `techreport-sync`
+skill is the procedure: reconcile against `gates.toml`/SCOREBOARD/ledgers/WORK_REVIEW, re-stamp to
+the commit carrying the corrections, rebuild, refresh Dropbox.
+
+**What exists, and must not be duplicated a third time.** Two `techreport-sync` passes ran on
+2026-08-14 without seeing each other, on the two lineages of `corpus/v3-multilibrary` that only met
+at the 2026-08-16 merge (`76bc9af`):
+
+- **Draft A** — node1, 08:20 UTC, stamped `bc1f02a`: nine modified `sections/*.tex` plus a NEW
+  `sections/21-after-gate.tex` (`\input` after the sampler campaign, before the appendices; the retirement, the three
+  priorities, corpus_v3, S18, the RL module), `\wrfind{}` in node1's numbering. **UNCOMMITTED, in the
+  working tree of both hosts** as of the reconciliation.
+- **Draft B** — laptop, 14:35 UTC, stamped `db3d915`: eleven files, the retirement told inside
+  `07-evaluation.tex` (`sec:eval-retired`), the freeze-window rule restated in `10-roadmap-arch`
+  and `12-g1`, `\wrfind{WR-88}`/`WR-91` meaning edition 13b's WR-108/WR-111. Kept as
+  `doc/techreport/DRAFT-B-laptop-2026-08-14.patch` (untracked, both hosts; header explains how to
+  apply it) — not hand-spliced into draft A, because two competing designs of the same sections
+  cannot be merged honestly without building the PDF and reading it.
+
+Neither draft was built. Whichever merge ships, its stamp moves to the commit that carries it (the
+two-commit design `8481707`/`829832d` established), and WR-108 closes in that commit.
+
+---
+
 ## Ordering, if it helps tomorrow
 
 **Item 5's diagnosis half is now ahead of all of these and ahead of R4 itself.** It is the only one
