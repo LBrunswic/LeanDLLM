@@ -426,6 +426,21 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        | successor           |          | pass@k unbarred ([S24]'s  |
 # |   |       |                        | derivation          |          | design)                   |
 #
+# | 26| S29   | [S29].do_not_proceed_if| "[S28] green first"  | S27:     | maintainer 2026-08-17:    |
+# |   |       | first limb DEFERRED    | -> deferred to the  | 26/26    | "redoing the pilot on v2  |
+# |   |       | (maintainer decision,  | corpus_v3 pilot     | green    | is not priority ... the   |
+# |   |       | quoted in the clause)  |                     |          | priority is main on       |
+# |   |       |                        |                     |          | corpus v2." Recorded, not |
+# |   |       |                        |                     |          | edited away — row 16/18's |
+# |   |       |                        |                     |          | shape                     |
+#
+# ROW 26 MAKES [S29] EASIER TO REACH AND THEREFORE OWES WR-20's QUESTION: would it have been made
+# had a measurement read badly? It is not that kind of clause — no [S29] measurement exists yet and
+# none is read differently; the deferral trades a CONTROL for calendar, the trade is priced in the
+# amended clause itself, and the decision predates every number it could have been contingent on
+# except [S27]'s all-green emit, which argues FOR the control being unnecessary rather than against
+# it. The original limb text is kept inside the clause, per this table's convention.
+#
 # ROWS 24-25 WERE WRITTEN OVERNIGHT 2026-08-16/17 UNDER THE MAINTAINER'S "in charge until 9am"
 # MANDATE, before [S27]'s own emit existed — which is the right order (the rule precedes even the
 # smoke's full result) and also the reason both stanzas are conservatively derivative: every [S28]
@@ -3695,7 +3710,16 @@ required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.corpus_i
                          "eval.pass128_file", "eval.pass128_file_c1"]
 do_not_proceed_if = """
 [S28] has not emitted green — the reproduction control precedes the 3.96-day spend, per the
-ladder's order; `pass128_baseline_lo` there is the instrument. Or loss is not decreasing by
+ladder's order; `pass128_baseline_lo` there is the instrument. THAT LIMB IS DEFERRED BY THE
+MAINTAINER, 2026-08-17 (pre-registration table row 26), in their words: "redoing the pilot on v2
+is not priority and can be done on v3. the priority is main on corpus v2." [S28] is deferred, not
+retired: its queue and bands stand committed and un-run, and the reproduction-control function
+moves to the corpus_v3 pilot, where a fresh 100-epoch pilot run is owed anyway. What this spend
+loses without the control is stated rather than absorbed: if this stage's terminal pass@k
+surprises, no same-code pilot run exists to separate "the guarded code changed the model" from
+"the main tier is different" — the nearest controls are s17 (pre-guard code) and the S27 smoke
+pair, and [S27] emitted GREEN on all 26 rows before this launch. The remaining limbs stand
+unchanged: loss not decreasing by
 epoch 5 (`epochs_per_day` is the rate the check reads against). Or the run is not the
 pre-registered one: `shard_corpus_id` must be corpus_v2_ms32k's — a main run whose corpus_id is
 9831f3a0... is s18-main150m again, and `check_shard_vocab_contract` refuses it before this clause

@@ -1,8 +1,10 @@
 # [S28] — ladder rung 2: pilot-40M on corpus_v2, 100 epochs. THE REPRODUCTION CONTROL.
 #
-# DO NOT ARM BEFORE [S27] EMITS GREEN — `[S28].do_not_proceed_if`'s first limb. The maintainer's
-# morning review of the S27 emit is the go/no-go; this file exists so that review is one
-# `supervisor run` from the launch.
+# DEFERRED BY THE MAINTAINER, 2026-08-17 — pre-registration table row 26: "redoing the pilot on
+# v2 is not priority and can be done on v3. the priority is main on corpus v2." [S27] emitted
+# GREEN (26/26) the same day, so this queue is ARMABLE but UNARMED: the reproduction-control
+# function moves to the corpus_v3 pilot, and this file stays committed with its bands un-run so a
+# later decision can still take it as written.
 #
 # Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-17-node1-s28-pilot-repro.toml
 # Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-17-node1-s28-pilot-repro.toml \
