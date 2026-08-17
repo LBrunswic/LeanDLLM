@@ -527,8 +527,24 @@ at the 2026-08-16 merge (`76bc9af`):
   apply it) — not hand-spliced into draft A, because two competing designs of the same sections
   cannot be merged honestly without building the PDF and reading it.
 
-Neither draft was built. Whichever merge ships, its stamp moves to the commit that carries it (the
-two-commit design `8481707`/`829832d` established), and WR-108 closes in that commit.
+~~Neither draft was built.~~ **Corrected 2026-08-17: draft B WAS built and shipped** — the 128-page
+`scmd-techreport-2026-08-14.pdf` in the maintainer's Dropbox is draft B's build (stamped `db3d915`,
+byte-identical to the laptop's `build/`); draft A was never built. Whichever merge ships, its stamp
+moves to the commit that carries it (the two-commit design `8481707`/`829832d` established), and
+WR-108 closes in that commit.
+
+**DONE 2026-08-17 — `0d2238e` (the merge + the catch-up to `bf555dd`: main-150M finished and is
+pointer-blind, GAP-RUNS-016; the S27–S29 correction ladder; P13/S25/S26; the reconciliation's WR/gap
+renumbering) and `14d7ab2` (the re-stamp), built on the laptop, 140 pp, published as
+`scmd-techreport-2026-08-17.pdf`.** The two drafts were merged mechanically (3-way per file against
+HEAD, 17 conflict hunks in five files, resolved by hand); draft A's appended `sec:after` is the
+narrative home and draft B's four pure-gain hunks (§10.2 rule-2 expiry, G1's freeze card, the
+glossary registers, F-17/`require_cuda` landed) plus its `tab:p256` came across verbatim, with its
+edition-13b numbers renumbered (WR-88→WR-108, WR-91→WR-111, GAP-M2-015/016→018/019). Both drafts
+remain recoverable: draft A in node1 `stash@{0}` (and as the working-tree copies node1's checkout
+still carries — discard them with `git checkout -- doc/techreport && rm
+doc/techreport/DRAFT-B-*.patch doc/techreport/sections/21-after-gate.tex` before pulling), draft B in
+laptop `stash@{0}` and the shipped 08-14 PDF.
 
 ---
 
