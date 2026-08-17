@@ -3582,6 +3582,7 @@ required_measurements = ["run.smoke_steps_pilot", "run.smoke_steps_main",
                          "run.ptr_frac_pred_pilot", "run.ptr_frac_pred_main",
                          "run.smoke_loss_ratio_pilot", "run.smoke_loss_ratio_main",
                          "eval.gold_control_pilot", "eval.gold_control_main",
+                         "eval.screen_protocol_pilot", "eval.screen_protocol_main",
                          "eval.pass32_file_pilot", "eval.pass32_file_main"]
 do_not_proceed_if = """
 Any gated row above is red — this rung exists to be failable cheaply, and a red row here is the
@@ -3689,6 +3690,7 @@ title = "GAP-RUNS-016 correction ladder, rung 3 — main-150M on corpus_v2_ms32k
 required_tiers = ["all"]
 required_measurements = ["run.epochs_per_day", "run.peak_vram_gb", "run.corpus_is_pinned",
                          "run.ptr_frac_gold", "run.ptr_frac_pred", "eval.gold_control",
+                         "shard.sibling_text_identity",
                          "eval.pass1_file", "eval.pass32_file", "eval.pass32_file_c1",
                          "eval.pass128_file", "eval.pass128_file_c1"]
 do_not_proceed_if = """
@@ -3719,6 +3721,15 @@ r9_init_ptr_argmax_lo = 2e-4
 r9_init_ptr_argmax_hi = 0.30
 gold_control_min = 0.90
 shard_corpus_id = "37a4dffa1fb8eb4e"
+# THE CORPUS LEG'S OWN ROW (gate review, 2026-08-17): the sibling must BE corpus_v2 in another
+# vocabulary, decoded and compared rather than asserted from build provenance. Already measured
+# once: 815,404 fields over 192,829 common decls against the same-code control (corpus_v2ref) —
+# 802,336 byte-equal, 13,068 truncation-prefix, 0 mismatched [m] node1 2026-08-17. The control is
+# corpus_v2REF and not corpus_v2 deliberately: corpus_v2-as-committed carries Aug-02 resolver
+# labels (WR-88's known evolution — a 2,000-decl probe reads 179 label-position diffs on that
+# axis), so [S28] (trains on corpus_v2) and this stage (trains on the sibling) differ by that
+# evolution too; their cross-comparison is report-only "beside" and this sentence is its caveat.
+sibling_text_mismatch_max = 0
 targets = 200
 draws = 256
 verify_workers = 8

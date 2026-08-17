@@ -112,6 +112,10 @@ def _ladder_detail(cid="9831f3a0501bc66a", gold=0.0059):
                     "peak_vram_gb": 10.84,
                     "r9": {"pred": gold, "pred_mean": gold, "gold": gold, "n_rows": 263800}},
             "gold_control": {"pass_at_1": 0.915, "n_verified": 366, "n_candidates": 400},
+            "sibling_identity": {"fields_mismatch": 0, "fields_equal": 802336,
+                                 "fields_prefix": 13068, "n_common_decls": 192829,
+                                 "shard_a": "corpus_v2ref", "shard_b": "corpus_v2_ms32k",
+                                 "host": "node1"},
             "passk": {"baseline": per_target, "C1_quota_over_eligible": per_target},
             "passk_conflicts": 0}
 
@@ -160,3 +164,35 @@ def test_the_rungs_refuse_the_wrong_shard_and_a_pointer_blind_run():
     rows_b = {r["key"]: r for r in ladder_measurements(b, _ladder_gate("S29")["thresholds"], "S29")}
     assert rows_b["run.ptr_frac_gold"]["verdict"] == "fail"
     assert rows_b["run.ptr_frac_pred"]["verdict"] == "fail"
+
+
+def test_a_shrunken_screen_fails_the_protocol_row_instead_of_passing_quietly():
+    """Review addition 2026-08-17: draws and target count are pinned in the thresholds, and until
+    this row nothing consumed them — a 64-draw screen would have emitted clean report-only pass@k.
+    Added before either side's verdict shards existed (the queue's argv already fixes 256 x 200)."""
+    d = _healthy_detail()
+    ok = {r["key"]: r["verdict"] for r in s27_measurements(d, _gate())}
+    assert ok["eval.screen_protocol_pilot"] == "pass"
+    d["passk"]["main"] = {"baseline": {f"d{i}": [True] * 64 for i in range(200)}}   # 64 draws
+    v = {r["key"]: r["verdict"] for r in s27_measurements(d, _gate())}
+    assert v["eval.screen_protocol_main"] == "fail"
+    d["passk"]["main"] = {"baseline": {f"d{i}": [True] * 256 for i in range(120)}}  # 120 targets
+    v2 = {r["key"]: r["verdict"] for r in s27_measurements(d, _gate())}
+    assert v2["eval.screen_protocol_main"] == "fail"
+
+
+def test_s29_gates_the_sibling_identity_and_a_mismatch_is_red():
+    """Review addition 2026-08-17: the corpus leg's own row. Measured once already — 815,404
+    fields, 0 mismatched against the same-code control — and gated so a rebuilt sibling cannot
+    drift silently before the 3.9-day spend."""
+    from scmd.report.ladder import ladder_measurements
+
+    d = _ladder_detail(cid="37a4dffa1fb8eb4e")
+    rows = {r["key"]: r for r in ladder_measurements(d, _ladder_gate("S29")["thresholds"], "S29")}
+    assert rows["shard.sibling_text_identity"]["verdict"] == "pass"
+    d["sibling_identity"]["fields_mismatch"] = 3
+    bad = {r["key"]: r for r in ladder_measurements(d, _ladder_gate("S29")["thresholds"], "S29")}
+    assert bad["shard.sibling_text_identity"]["verdict"] == "fail"
+    # and S28 never emits it — the pilot rung trains on corpus_v2 itself
+    r28 = {r["key"] for r in ladder_measurements(_ladder_detail(), _ladder_gate("S28")["thresholds"], "S28")}
+    assert "shard.sibling_text_identity" not in r28

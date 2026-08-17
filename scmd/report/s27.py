@@ -48,6 +48,22 @@ def _passk_rows(rows: list[dict[str, Any]], side: str, detail: Mapping[str, Any]
     whichever value it lands, and what would void it is a protocol change after seeing it."""
     variants = (detail.get("passk") or {}).get(side) or {}
     conflicts = (detail.get("passk_conflicts") or {}).get(side, 0)
+    # ── the protocol attestation the pass@k rows were missing (review, 2026-08-17): draws and
+    # target count are PINNED in [S27.thresholds] and until this row nothing consumed them — a
+    # screen accidentally run at 64 draws would have emitted clean-looking report-only rows. Added
+    # before either side's verdicts existed; the running queue's argv already fixes both values,
+    # so the row attests rather than steers.
+    base = variants.get(GATED_VARIANT)
+    if base:
+        want_t, want_d = int(gate["smoke_targets"]), int(gate["draws"])
+        got_t = len(base)
+        got_d = min(len(v) for v in base.values())
+        rows.append(_row(
+            f"eval.screen_protocol_{side}", f"{got_t}x{got_d}", f"{want_t}x{want_d}", "==",
+            f"[m] {host} run {run_id}: targets x min-draws in the gated variant's verdict shards, "
+            f"against the pre-registered protocol. A smaller screen is an incomplete rung, not a "
+            f"smaller measurement.",
+            got_t == want_t and got_d >= want_d))
     for variant, per_target in sorted(variants.items()):
         tag = "" if variant == GATED_VARIANT else "_" + (
             "c1" if variant == KEY_VARIANT else variant)

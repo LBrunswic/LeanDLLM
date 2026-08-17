@@ -623,6 +623,9 @@ def cmd_ladder_gate(args: argparse.Namespace) -> int:
     if args.gold_control_from:
         detail["gold_control"] = json.loads(
             Path(args.gold_control_from).read_text(encoding="utf-8"))
+    if getattr(args, "sibling_identity_from", ""):
+        detail["sibling_identity"] = json.loads(
+            Path(args.sibling_identity_from).read_text(encoding="utf-8"))
     if args.verdicts:
         counts, conf = verdict_counts(args.verdicts)
         detail["passk"] = counts
@@ -791,6 +794,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="`s16-pass1 --gold-control` payload under the run's own config")
     lg.add_argument("--verdicts", nargs="*", default=[],
                     help="verify_pool verdict JSONL(s) for the run's 256-draw screen")
+    lg.add_argument("--sibling-identity-from", default="",
+                    help="[S29]: tools/measure/sibling_text_identity.py output — the corpus leg's "
+                         "own row, gating mismatch == 0 before the 3.9-day spend")
     lg.add_argument("--out", default="")
     lg.set_defaults(func=cmd_ladder_gate)
 

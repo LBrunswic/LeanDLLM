@@ -113,6 +113,21 @@ def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
             f"({gc.get('n_verified', '?')}/{gc.get('n_candidates', '?')}); harness ceiling 0.915.",
             got >= want))
 
+    # ── shard.sibling_text_identity — [S29] only: the corpus leg's own row (review, 2026-08-17) ─
+    sib = detail.get("sibling_identity") or {}
+    if stage == "S29" and sib.get("fields_mismatch") is not None:
+        want = int(gate.get("sibling_text_mismatch_max", 0))
+        got = int(sib["fields_mismatch"])
+        rows.append(_row(
+            "shard.sibling_text_identity", got, want, "<=",
+            f"[m] {sib.get('host', host)}: {sib.get('shard_a')} vs {sib.get('shard_b')} decoded "
+            f"field-by-field over {sib.get('n_common_decls')} common decls — "
+            f"{sib.get('fields_equal')} byte-equal, {sib.get('fields_prefix')} truncation-prefix "
+            f"(ms16k's token budget cuts first, the one legitimate divergence), {got} mismatched. "
+            f"Until this row, 'the sibling is the same corpus in another vocabulary' was held only "
+            f"by build provenance; `tools/measure/sibling_text_identity.py` is the producer.",
+            got <= want))
+
     # ── pass@k — [S28] gates the reproduction, [S29] records the baseline ───────────────────────
     variants = detail.get("passk") or {}
     conflicts = detail.get("passk_conflicts", 0)

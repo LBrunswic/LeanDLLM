@@ -18,12 +18,22 @@ until = "2026-08-22T12:00:00.000Z"
 note = "S29: main-150M on the ms32k sibling, 100 epochs + gold-control + 256-draw screen + verify + ladder-gate. ~4.5 d."
 
 [[job]]
+id = "s29-sibling-check"
+title = "shard.sibling_text_identity: decode-compare corpus_v2ref vs corpus_v2_ms32k (CPU, ~20 s)"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "tools/measure/sibling_text_identity.py",
+        "--shard-a", "corpus_v2ref", "--shard-b", "corpus_v2_ms32k",
+        "--out", "/data/scmd/data/s29_v1/sibling-identity.json"]
+
+[[job]]
 id = "s29-train"
 title = "main-150M, 100 epochs on corpus_v2_ms32k — the corrected pairing (~3.9 d)"
 needs_gpu = false
 timeout_s = 432000
 argv = ["python", "-m", "scmd.train.run", "--config", "configs/main150m.toml",
         "--run-id", "s29-main150m", "--gate", "--resume"]
+after = ["s29-sibling-check"]
 
 [[job]]
 id = "s29-gold-control"
@@ -70,5 +80,6 @@ timeout_s = 1800
 argv = ["python", "-m", "scmd.report.cli", "ladder-gate", "--stage", "S29",
         "--run", "s29-main150m",
         "--gold-control-from", "/data/scmd/data/s29_v1/gold-control.json",
+        "--sibling-identity-from", "/data/scmd/data/s29_v1/sibling-identity.json",
         "--verdicts", "/data/scmd/data/s29_v1/verdicts.jsonl"]
 after = ["s29-verify"]
