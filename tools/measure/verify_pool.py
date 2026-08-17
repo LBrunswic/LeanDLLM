@@ -99,6 +99,13 @@ def _lean_bits_no_repl(cfg: Any) -> tuple[Any, Any, Any]:
     return LeanPaths.from_host(cfg), Path(cfg.lean.mathlib_root), NameUniverse.load(table)
 
 
+class _VerifyRaised:
+    """A verifier exception held as a value, so `memo` can serve it per draw like any verdict."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
 def verify_group(session: Any, decl: str, group: list[dict[str, Any]], ctx: Any, *,
                  universe: Any = None, timeout_s: int = 300,
                  worker_rss_gb: float | None = DEFAULT_WORKER_RSS_GB,
@@ -133,8 +140,27 @@ def verify_group(session: Any, decl: str, group: list[dict[str, Any]], ctx: Any,
                 # would spend a round trip to be told so.
                 memo[src] = None
             else:
-                memo[src] = verifier(src, spec)
+                try:
+                    memo[src] = verifier(src, spec)
+                except Exception as exc:  # noqa: BLE001 — the whole point is the verdict below
+                    # GAP-RUNS-017 (2026-08-17): the class GAP-RUNS-014's guard does not cover. A
+                    # candidate whose elaboration TIMES OUT (or crashes the REPL) raised through
+                    # here and killed the entire job — on the S27 pilot screen, TWO wedging
+                    # candidates (RestrictedProduct.isUnit_of_eventually_isUnit, C1 draws 21/30,
+                    # each hanging Lean solo) cost all 512 of their target's verdicts, and the
+                    # DONE line said only "1 failed job(s)". Same doctrine as the RSS bound: a
+                    # verdict, never a hole. The session may be dead after this; later candidates
+                    # on it fail fast into this same branch, and a fresh-session rerun of the
+                    # `verify-error` rows is cheap because they are named.
+                    memo[src] = _VerifyRaised(f"{type(exc).__name__}: {exc}")
         v = memo[src]
+        if isinstance(v, _VerifyRaised):
+            return {
+                "variant": r.get("variant", "?"), "decl": decl, "draw": r["draw"],
+                "verified": False, "admissible": False, "correct": False,
+                "status": "verify-error", "decided_at": "exception-guard",
+                "errors": [v.text[:400]], "outside_base": [],
+            }
         return {
             "variant": r.get("variant", "?"), "decl": decl, "draw": r["draw"],
             "verified": bool(getattr(v, "verified", False)),
@@ -289,6 +315,8 @@ def main() -> int:
                                if rec.get("status") == "memory-bound")
             else:
                 n_failed += 1
+                err = getattr(res, "error", None) or getattr(res, "exception", None) or res
+                print(f"  FAILED JOB: {str(err)[:300]}", file=sys.stderr)
             if n_jobs % 10 == 0:
                 el = time.perf_counter() - t0
                 print(f"  {n_jobs} jobs ({len(items)} targets) · {n_rec} verdicts · {n_lean} Lean "

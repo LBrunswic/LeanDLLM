@@ -19,7 +19,9 @@ PYTEST  ?= $(PY) -m pytest
 export PYTHONNOUSERSITE = 1
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-fast test-lean test-gpu test-all lint fmt doctor s26-measure report-S26 \
+.PHONY: signature-keys signature-tokens signature-ranking signature-modelview \
+        signature-match slot-buckets \
+        help test test-fast test-lean test-gpu test-all lint fmt doctor s26-measure report-S26 \
         report report-S0b report-S2 report-S3 corpus deps canon index verify hooks clean \
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
@@ -496,6 +498,35 @@ report-S8: ## S8's evidence chain: the assembler pass, the suite, the report
 hypo-bank: ## S7b: every cited premise as a VERIFIED binder type. WORKERS=20, resumable, ~50 min
 	$(PY) -m scmd.lean.cli hypo-bank -w $(or $(WORKERS),20)
 
+# ── the signature-tokenization investigation (report-only; moves no gate) ──────────────────────
+# Lean already tokenises a type — `DiscrTree` — and `doc/signature-tokenization.md` is the reading.
+# `signature-keys` needs Lean and is the only slow-ish rung at 85.7 s for all 110,181 premises,
+# because `#discr_tree_key`'s `getType` is a `getConstInfo` lookup and never elaborates. The other
+# three are CPU-only and read committed artifacts. Fixtures land in `tests/fixtures/` by hand and
+# are pinned by `tests/unit/test_measure_signature_{keys,ranking}.py`.
+signature-keys: ## DiscrTree key path per cited premise. Lean, one session, ~90 s
+	$(PY) tools/measure/signature_keys.py
+
+signature-tokens: ## what each encoding costs against the pad already in a slot. CPU, ~80 s
+	$(PY) tools/measure/signature_tokens.py
+
+signature-ranking: ## typed vs lexical vs hybrid premise ranking. CPU, ~12 min. THREE STEPS:
+	$(PY) tools/measure/signature_ranking.py --emit-query-names /tmp/scmd_qnames.txt
+	$(PY) tools/measure/signature_keys.py --names-file /tmp/scmd_qnames.txt --query-targets
+	$(PY) tools/measure/signature_ranking.py
+
+signature-modelview: ## the same arms in the information state the MODEL is in. CPU, ~13 min
+	$(PY) tools/measure/signature_ranking.py --modelview
+
+signature-match: ## a real DiscrTree + getMatch, the exact? query. Lean, ~30 s
+	$(PY) tools/measure/signature_match.py
+
+# WITHDRAWN 2026-08-17 (maintainer): heterogeneous slot widths buy a constant factor and need a
+# capacity rule they do not have. Kept runnable because its leakage measurement is evidence anyone
+# revisiting packing will want, but nothing is built on it.
+slot-buckets: ## [withdrawn] were heterogeneous slot widths worth building? CPU, ~15 s
+	$(PY) tools/measure/slot_buckets.py
+
 hypo-joint: ## S7b: do K premises from K different files elaborate in ONE scope? Lean, ~2 min
 	$(PY) -m scmd.lean.cli hypo-joint -k $(or $(K),64) --groups $(or $(GROUPS),50) \
 	  --write $$($(PY) -m scmd.data.cli data-path hyp --file joint.json)
@@ -529,4 +560,5 @@ report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
 
 report-S27: ## S27's evidence chain: the suite and the report. The queue's s27-emit job runs first
 	$(MAKE) report STAGE=S27 MODULE=runs TIERS=unit,cpu,lean,gpu,measure \
-	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S27 --file measurements.json)
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S27 --file measurements.json) \
+	  GAPS=reports/gaps/S27.json
