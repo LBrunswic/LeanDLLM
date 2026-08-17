@@ -31,7 +31,10 @@ note = "S27 smoke pair: 2 x 3,125 steps + gold-controls + 256-draw screens + ver
 [[job]]
 id = "pilot-smoke"
 title = "C1: pilot-40M control smoke — 3,125 steps on corpus_v2 (ms16k), ~24 min"
-needs_gpu = true
+# needs_gpu=false DELIBERATELY: scmd.train.run takes the gpu0.lock lease itself, and a supervisor
+# lease on top of it is a self-deadlock (measured: exit 2 at 19:16:58Z, first invocation of this
+# queue). The eval jobs below keep needs_gpu=true — the tools take no lease of their own.
+needs_gpu = false
 timeout_s = 7200
 argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m.toml",
         "--steps", "3125", "--run-id", "s27-pilot40m-smoke", "--resume"]
@@ -39,7 +42,7 @@ argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m.toml",
 [[job]]
 id = "main-smoke"
 title = "C2: main-150M fix smoke — 3,125 steps on corpus_v2_ms32k (ms32k), ~68 min. THE RUNG THAT PROVES THE FIX"
-needs_gpu = true
+needs_gpu = false
 timeout_s = 14400
 argv = ["python", "-m", "scmd.train.run", "--config", "configs/main150m.toml",
         "--steps", "3125", "--run-id", "s27-main150m-smoke", "--resume"]
