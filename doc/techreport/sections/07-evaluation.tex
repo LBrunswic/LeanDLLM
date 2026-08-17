@@ -1,5 +1,18 @@
 \section{Evaluation and the R4 gate}\label{sec:eval}
 
+\begin{wrbox}{This section describes a gate that was retired on 2026-08-11, and it is kept}
+Everything below was pre-registered, built and staffed with a matched arm before the maintainer
+\textbf{retired R4 as mis-specified} (\cref{sec:after-retirement}). It is kept unedited because it
+is the record of what was committed --- every threshold in \cref{tab:r4} is still in
+\code{config/gates.toml}, unmoved, and the six producers of \cref{sec:eval-verdict} are still in
+the tree, so the protocol remains runnable by a later decision. What changed is that
+\emph{nothing is owed}: S17 emits no report, so every \pendat{S17} below is permanent rather than
+pending a campaign. The successor evaluation standard is verified \textbf{pass@32+}, and the two
+places it is now declared --- \gategate{S22} and \gategate{S24} --- are \cref{sec:after}. Read
+\cref{sec:eval-armpair} either way: it is the only paired arm evidence the project has, it is not
+the R4 protocol, and it reads against SCMD.
+\end{wrbox}
+
 \subsection{Verified pass@k}
 
 The primary metric is \emph{verified} pass@k against Lean 4.31.0 --- never string match, and
@@ -147,8 +160,16 @@ condition~1 must not report ``3 of 4 met''):
 \end{table}
 
 S18 --- the \derived{3.96}-day main run at \gategate{S18}'s \code{epochs\_per\_day} $= 25.28$
-(superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carries a
-one-line refusal: S17 did not pass, no exceptions.
+(superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carried a
+one-line refusal: \superseded{S17 did not pass, no exceptions}{replaced 2026-08-11}. \textbf{That
+limb was replaced by the executive decision that retired R4}, and the \emph{sequencing} limb that
+succeeded it was itself reversed on 2026-08-12; the run started that day. What still stopped S18
+was unchanged and was measurement, not gate arithmetic: \code{epochs\_per\_day} outside its band,
+\code{peak\_vram\_gb\_max} exceeded, or loss not decreasing by epoch 5. \textbf{The second of those
+fired at step 2 and the run completed under it on 2026-08-16} --- and then proved to have trained
+without reading a single pointer label, which no limb of any clause watched (\cref{sec:after-s18}).
+Read \cref{tab:r4} as a specification, not as a live gate: every threshold in it is unmoved, and
+nothing will read them.
 
 \subsection{The gate had thresholds, a protocol and no implementation --- and now has a
 producer}\label{sec:eval-verdict}
@@ -252,6 +273,8 @@ still read \code{finished\_at = NULL} and \code{is\_gate = 0}, and what the new 
 \emph{report} \code{decide\_comparison}'s refusal rather than swallow it, which makes the failure
 loud without making the guard able to fire. F-20 asked for WR-71 to be settled \emph{first}; it was
 not, and the verdict path's refusal branch is therefore still untested against a live guard.
+\textbf{Neither limb was ever closed, because the campaign they were for was cancelled the next
+day.}
 
 \subsection{The first internally-matched pass@1 pair --- and it reads against SCMD}\label{sec:eval-armpair}
 

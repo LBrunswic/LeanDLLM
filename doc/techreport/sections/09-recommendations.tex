@@ -6,26 +6,49 @@
 \Cref{tab:recs} collects every proposal from \cref{sec:gaps}, ranked. No row re-argues its case
 --- the evidence lives in its finding. \emph{Framing} states which of the two WR-20-admissible
 kinds each proposal is (\cref{sec:intro-read}); every row is a proposal for the maintainer's
-decision, and none is applied by this report. \textbf{Seven rows have since been acted on \emph{by
+decision, and none is applied by this report. \textbf{Eight rows have since been acted on \emph{by
 the repository}} --- F-10's BlockMask half and F-3's \code{mde\_pp} half on 2026-08-04, F-13's argmax
 half on 2026-08-05, F-16 and F-18 in full on 2026-08-07, F-19's search tier on 2026-08-08 (in a
-different shape from the one proposed, \cref{sec:gaps-arch}), and \textbf{F-20 --- the row ranked
-first --- on 2026-08-10} --- and each is marked \textbf{done}
-where it landed and shown with its remainder where it did not.
+different shape from the one proposed, \cref{sec:gaps-arch}), \textbf{F-20 --- the row ranked
+first --- on 2026-08-10}, and \textbf{F-17 on 2026-08-11} --- and each is marked \textbf{done}
+where it landed and shown with its remainder where it did not. \textbf{The two rows that had been
+ranked 1 and 2 are now both done}, and the top of this table is consequently a record rather than a
+queue: the highest-ranked row still asking for anything is row 5.
+
+\textbf{The ranking's premise expired on 2026-08-11, and the frame moved under it.} Every row below
+was ranked against \textbf{R4}; rows 1--7 in particular were ordered against a campaign that would
+read \gategate{S17}. The gate was \textbf{retired as mis-specified} and that campaign was cancelled
+(\cref{sec:after-retirement}). \textbf{No row is re-sorted and none is deleted}, for the reason the
+table's own convention gives: a ranking is a record of what was proposed when, and re-cutting it
+after the fact would destroy the only evidence of what this report recommended while the gate was
+live. Read it with two amendments in mind. The R4-conditioned rows --- 1, 2, 5, 6, 7 and 16 ---
+address a pre-registration that will not be executed, so their live form is whether the successor
+standard --- verified pass@32 at \gategate{S22} and \gategate{S24}, and now the ladder's
+\gategate{S28}/\gategate{S29} --- inherits the same defects: it has so far been pre-registered
+against none of their arguments, and \textbf{row 1's durable half already recurred there}
+(\wrfind{WR-91}, \cref{sec:after-v3}). Row 21's ``after \gategate{S17}'' condition is discharged by
+the retirement rather than met. Rows 8--15 and 17--20 never depended on the gate and are unaffected.
+And \cref{sec:after} adds no rows: its three fronts were chosen by the maintainer's decision, not by
+this ranking, which is itself worth recording.
 
 \emph{Reading the order.} \textbf{Row 1 was new in the 2026-08-08 revision and was placed first
 because it blocked the gate itself}: \gategate{S17}'s six required measurements had no
 implementation, so the pair completing produced no verdict, and every row below it was ranked against
 a campaign that could not run. \textbf{That row landed on 2026-08-10} and is kept in place rather
-than re-sorted, because where a blocking row sat is part of the record of what unblocked. What it
+than re-sorted, because where a blocking row sat is part of the record of what unblocked --- and it
+is now the sharpest case the table has of a proposal that was implemented, was correct, and was
+overtaken: the campaign it unblocked ran for less than a day before the gate was stood down. What it
 did \emph{not} carry with it is the \wrfind{WR-71} precondition it names, so the ranking's
 dependency is discharged in code and not in the store. Rows 2--4 were new in the 2026-08-07 revision and were placed
 first \emph{there} because each had an \textbf{expiry rather than a rank}. Two of those expiries were
 met inside the window: rows 3 and 4 landed in \code{config/gates.toml} while the AR arm ran and
 before either arm's pass@1 is read, which is the only time either could have been taken.
-\textbf{Row 2 is the one still open}, and its own window closed unmet --- the matched-AR arm started
-2026-08-07T12:37Z without it, and \code{require\_cuda} still does not occur in \code{scmd/}
-(re-checked 2026-08-08), so it now covers that arm's resumes and the pair after it. Row 21 is
+\textbf{Row 2's window closed unmet and it landed anyway, four days late and for a different run} ---
+the matched-AR arm started 2026-08-07T12:37Z without \code{require\_cuda}, so R4's baseline ran the
+whole way with the exposure this report described; the key landed 2026-08-11, named by the executive
+decision as the one item that should precede any of the three new priorities' multi-day runs. The
+expiry was real and was missed; what it protects now is \gategate{S22} and the main-tier runs
+\gategate{S18} ran and \gategate{S29} is running under. Row 21 is
 deliberately last: it is explicitly a post-\gategate{S17} programme, and its first component landed
 early rather than changing that. Rows 5--20 are the 2026-08-03 ranking, unchanged in
 relative order rather than re-sorted around the new entries, so that what was proposed and what was
@@ -49,8 +72,8 @@ repository has since acted on it.}\label{tab:recs}\\
 \endhead
 \bottomrule
 \endfoot
-1 & \hyperref[find:f20]{F-20} & \textbf{LANDED 2026-08-10} (\code{de5ec9e}, \code{068f46b}): all six rows in \code{scmd/eval/}\allowbreak\code{verdict.py}, \code{s17-gate --write-}\allowbreak\code{measurements}, and \code{decide\_}\allowbreak\code{comparison}'s first caller --- \emph{plus} an MDE row (\meas{8.19}\,pp at 200 targets, \meas{1.64} at 1{,}000) and a pinned target draw, neither asked for; the verifier moved \derived{196}$\times$ rather than the geometry. \emph{Remaining}: no \code{s17-*} \emph{make} target, and \wrfind{WR-71} was not settled first & spent & \code{scmd/eval/}, \code{scmd/}\allowbreak\code{train/cli.py}; a make target & \cref{sec:eval-verdict}; \code{doc/review-}\allowbreak\code{2026-08-08.md} \S0; \wrfind{WR-71}; \gapid{GAP-RUNS-010} & \textbf{done} --- built before the pair was read \\
-2 & \hyperref[find:f17]{F-17} & a \code{require\_cuda} spec key evaluated \emph{before} \code{resolve\_device}'s silent CPU fallback, so R4's baseline cannot train on the wrong device behind a perf flag & one key, one guard & \code{scmd/train/run.py:495}; run configs & \cref{sec:conv-fault}; \code{references/gpu/OPEN.md} G-11 & repair --- covers every resume of the running arm \\
+1 & \hyperref[find:f20]{F-20} & \textbf{LANDED 2026-08-10} (\code{de5ec9e}, \code{068f46b}): all six rows in \code{scmd/eval/}\allowbreak\code{verdict.py}, \code{s17-gate --write-}\allowbreak\code{measurements}, and \code{decide\_}\allowbreak\code{comparison}'s first caller --- \emph{plus} an MDE row (\meas{8.19}\,pp at 200 targets, \meas{1.64} at 1{,}000) and a pinned target draw, neither asked for; the verifier moved \derived{196}$\times$ rather than the geometry. \textbf{Then the gate was RETIRED 2026-08-11} and the campaign cancelled: the six rows have never read a real pair, and the two open limbs (no \code{s17-*} \emph{make} target; \wrfind{WR-71} not settled first) are now permanently open against a stage that will not emit & spent & \code{scmd/eval/}, \code{scmd/}\allowbreak\code{train/cli.py}; a make target & \cref{sec:eval-verdict}, \cref{sec:after-retirement}; \code{doc/review-}\allowbreak\code{2026-08-08.md} \S0; \wrfind{WR-71}; \gapid{GAP-RUNS-010} & \textbf{done} --- and overtaken \\
+2 & \hyperref[find:f17]{F-17} & \textbf{LANDED 2026-08-11} (\code{1794876}) in the shape proposed: \code{run.require\_cuda} refuses \emph{any} non-CUDA resolution inside \code{resolve\_device}, before allocation and independent of the perf flag; \code{true} in \code{pilot40m}/\code{main150m}, \code{false} in \code{base}. \emph{Plus} \code{MATCHED\_}\allowbreak\code{FIELDS} membership, not asked for, which turns ``both arms happen to agree'' into ``both arms are checked to agree'' & spent & \code{scmd/train/run.py:521}; run configs & \cref{sec:conv-fault}; \code{references/gpu/OPEN.md} G-11 & \textbf{done} --- before the next multi-day run \\
 3 & \hyperref[find:f16]{F-16} & \textbf{LANDED 2026-08-07} as \code{pass1\_stratify\_by\_}\allowbreak\code{no\_deps\_record}, with the corpus anchor 0.0722 and its own visibility caveat. \emph{The earlier ``align the premise filter'' proposal is WITHDRAWN --- it breaks R1's floor 0.9076 $\to$ 0.8551} & spent & \gategate{S17.thresholds} & \gapid{GAP-RUNS-009}; \gapid{GAP-RUNS-008} & \textbf{done} --- pinned before the headline is read \\
 4 & \hyperref[find:f18]{F-18} & \textbf{LANDED 2026-08-07} as \code{pass1\_payload\_per\_target\_counts}, \emph{plus} \code{\_records\_seed} and \code{\_append\_once}, which this finding did not ask for and which are what make the number reproducible & spent & eval payload schema & \cite{chen2021codex}; S14's exactness result; \gapid{GAP-M7-005} & \textbf{done} --- before the campaign \\
 5 & \hyperref[find:f1]{F-1} & per-arm regularisation for R4: smoke-grid the AR arm's \{wd, MLP dropout\}, diffusion arm as specified; instrument the NaN cell & a few 20-epoch smoke runs & \gategate{S16}/\gategate{S17} pre-registration; run configs & \cite{xu2026dataconstrained,gao2025whatmakes,kim2026infinitecompute}; \wrfind{WR-51} (narrowed 2026-08-04, open on the wd half) & un-run stage \\

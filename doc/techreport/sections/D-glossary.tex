@@ -133,6 +133,14 @@ single example --- the mathlib revision, the REPL commit, the ambient version, t
 so two corpora with the same id are the same corpus and figures keyed to different ids are not
 comparable. \\
 
+\gterm{ddpd}{DDPD fixed-planner identity} & literature &
+The observation that a masked-diffusion sampler factorises into a \emph{planner} (which position to
+act on next) and a \emph{denoiser} (what to put there), and that a hand-written schedule is the
+special case where the planner is fixed. It is what makes M9's environment checkable rather than
+merely plausible: if the env's fixed policy cannot reproduce the shipped \code{ConfidenceSampler}
+trajectory id-for-id, the env is a different process and every later figure is about the wrong
+sampler (\cref{sec:after-rl}). \\
+
 \gterm{deadfrac}{\code{dead\_frac}} & evaluation &
 The share of a sampler variant's drawn candidates that land in a failure bucket known to yield
 nothing. The bucket set is \emph{derived, not typed}: buckets P0, P1 and P2 by definition, plus any
@@ -147,6 +155,14 @@ with a $\times$ it is a \emph{ratio to that run's own baseline}
 Definitionally equal --- equal after Lean unfolds definitions, a stronger and more useful check than
 equality of printed text. A rendering verified \emph{defeq} is one Lean confirmed means the intended
 thing, not merely one that parses (\cref{sec:corpus-lp}). \\
+
+\gterm{denoisingpolicy}{denoising policy} & model &
+The rule that decides, at each denoising step, \emph{which} masked positions to finalise. In the
+shipped sampler it is a fixed confidence heuristic with no parameters. M9 makes it a trainable
+object with its own observation (per-position logits plus mask state), its own action space
+(demask/remask), and Lean's binary verdict as a reward --- trained by
+\gref{grpo}{GRPO} or \gref{gfn}{GFN} trajectory balance, over a frozen model
+(\cref{sec:after-rl}). \\
 
 \gterm{deps}{deps, dependency} & lean &
 The premises a gold proof actually cites, resolved through the real Lean environment rather than by
@@ -218,6 +234,22 @@ A gated feed-forward variant: the GELU-gated member of the GLU family, standard 
 transformer blocks. Named in Part~IV's architecture lane as a sublayer substitution candidate
 (\cref{sec:gen-g3}). \\
 
+\gterm{gfn}{GFN, trajectory balance} & literature &
+\emph{Generative Flow Network} --- a family that learns to sample objects with probability
+proportional to a reward rather than to maximise it, so that a high-reward object reachable by many
+distinct routes is not collapsed onto one. \emph{Trajectory balance} is its training objective,
+constraining forward and backward path probabilities to agree along whole trajectories. It is one
+of M9's two trainers (\cref{sec:after-rl}) and is the one chosen for \emph{diversity}: SCMD's
+successor evaluation standard is \gref{passk}{pass@$k$} at $k \ge 32$, where sampling many
+distinct valid proofs is worth more than sharpening one. \\
+
+\gterm{grpo}{GRPO} & literature &
+\emph{Group-relative policy gradient} --- a policy-gradient method that replaces a learned value
+baseline with the mean reward of a \emph{group} of samples drawn for the same prompt. It suits a
+binary verifiable reward, because within a group only the \emph{discordant} draws carry gradient
+--- which is McNemar's observation (\gref{mcnemar}{McNemar}) wearing a training loop. M9's other
+trainer (\cref{sec:after-rl}). \\
+
 \gterm{gqa}{GQA} & literature &
 Grouped-query attention --- several query heads sharing one key/value head, cutting the KV cache at
 inference. Named in Part~IV as a candidate delta (\cref{sec:gen-lit-attn}). \\
@@ -285,18 +317,23 @@ than an arithmetic; nothing marked [p] may satisfy a gate, and it is used only i
 number for an unrun stage. A bare \textbf{[m]} with no figure in front of it stamps a whole block ---
 a table, a fixture, a host --- rather than a single number (\cref{sec:intro-read}). \\
 
-\gterm{m0}{M0 \dots M8} & identifier &
-The nine Python modules the plan is organised around, and the owner named in every stage heading.
+\gterm{m0}{M0 \dots M9} & identifier &
+The ten Python modules the plan is organised around, and the owner named in every stage heading.
 M0 \code{scmd.common} (paths, frozen schemas, ids); M1 \code{scmd.lean} --- \textbf{the only module
 that may talk to Lean}; M2 \code{scmd.data}; M3 \code{scmd.model}, which never imports
 \code{scmd.lean}; M4 \code{scmd.tok}; M5 \code{scmd.train}; M6 \code{scmd.report}; M7
-\code{scmd.eval}; M8 \code{scmd.pm}, which writes nothing any gate reads. The boundaries are
-enforced, not conventional (\code{plan/plan.md}). \\
+\code{scmd.eval}; M8 \code{scmd.pm}, which writes nothing any gate reads; and \textbf{M9
+\code{scmd.rl}} (added 2026-08-11, \gategate{S23}), the denoising-policy environment, policy and
+trainers, which reaches Lean only through an \emph{injected} verifier and spawns nothing itself.
+The boundaries are enforced, not conventional (\code{plan/plan.md}). \\
 
 \gterm{main150m}{\code{pilot-40M}, \code{main-150M}, \code{stretch-372M}, \code{MICRO}} & model &
-The model tiers. \code{pilot-40M} is what R4 trains and is the only tier with a completed run;
-\code{main-150M} is the tier the main run would use if the gate passes; \code{stretch-372M} has
-never been built and every row for it reads \pend{}; \code{MICRO} is a search tier added for
+The model tiers. \code{pilot-40M} is what R4 trained and the only tier with a completed run whose
+evidence stands; \code{main-150M} is the tier the main run uses --- \gategate{S18} trained it once
+on \code{corpus\_v2} and the run is void as a scale result because it never read a pointer label
+(\gapid{GAP-RUNS-016}), and \gategate{S29} is training it again on \code{corpus\_v2\_ms32k}, the
+same corpus re-encoded in the tier's own vocabulary (\cref{sec:after-ladder}); \code{stretch-372M}
+has never been built and every row for it reads \pend{}; \code{MICRO} is a search tier added for
 generation-2 sweeps. The numeral in each name is a rounded pinned target, not the measured parameter
 count --- \cref{tab:tiers} carries both (\cref{sec:arch-geom}). \\
 
@@ -366,9 +403,9 @@ them through the identical scoring path, and require that they verify. A score b
 pipeline is rejecting correct proofs, so every model number taken through it is an underestimate of
 unknown size. It is the precondition on scoring any checkpoint (\cref{sec:eval-gate}). \\
 
-\gterm{p0}{P0 \dots P10 \quad P0 \dots P8} & identifier &
-\textbf{Two registers share the letter, and they overlap numerically.} \textbf{P0\dots P10} are the
-eleven \emph{phases} of the plan, groups of stages along the module dependency graph, and appear in
+\gterm{p0}{P0 \dots P13 \quad P0 \dots P8} & identifier &
+\textbf{Two registers share the letter, and they overlap numerically.} \textbf{P0\dots P13} are the
+fourteen \emph{phases} of the plan, groups of stages along the module dependency graph, and appear in
 the front matter and in \code{plan/plan.md}. \textbf{P0\dots P8} in \cref{tab:sampler-taxonomy} are
 the nine pre-registered sampler \emph{failure buckets}, ordered and mutually exclusive, and occur
 only there and in \cref{sec:sampler-campaign}. They disagree: bucket \code{P1} is the splice, phase
@@ -383,8 +420,15 @@ is the one the model was shown (\cref{sec:corpus-distractors}). \\
 \gterm{passk}{pass@$k$, pass@1} & evaluation &
 The probability that at least one of $k$ sampled proofs verifies, estimated unbiasedly from $n > k$
 draws by Codex's estimator \parencite{chen2021codex}. \textbf{Verified} is the operative word: a
-proof counts only if Lean accepts it \emph{and} it is \gref{admissible}{admissible}. pass@1 is the
-headline the R4 gate reads (\cref{sec:eval}). \\
+proof counts only if Lean accepts it \emph{and} it is \gref{admissible}{admissible}. pass@1 was the
+headline the R4 gate read (\cref{sec:eval}); since that gate was retired on 2026-08-11 the
+project's ranking key is verified \textbf{pass@32}, on the reading that a single-success indicator
+mismeasures a method whose value is diversity (\cref{sec:after-retirement}). \textbf{Neither
+\gategate{S22} nor \gategate{S24} attaches a \emph{bar} to it}, and the correction ladder's
+\gategate{S27} and \gategate{S29} declare it \code{report\_only}; the one exception is
+\gategate{S28}, whose pass@128 carries a \emph{reproduction} band on either side of the committed
+pilot curve --- a control on the code, not a success bar on the method (\cref{sec:after-ladder}). So
+it is a headline everywhere except where it is a control, and nowhere yet a gate on the method. \\
 
 \gterm{periln}{Peri-LN} & literature &
 A normalisation placement --- layer norm around the sublayer rather than strictly before or after
@@ -432,7 +476,7 @@ be watched before anyone knows enough to bound it, without a threshold being inv
 collecting it. Turning a report-only row into a gated one is a pre-registration change and is
 recorded as such (\cref{sec:conv-smoke}). \\
 
-\gterm{s0}{\gategate{S0} \dots \gategate{S21} \quad stage~1, stage~2 \quad Stage~0, 1, 2} & identifier &
+\gterm{s0}{\gategate{S0} \dots \gategate{S29} \quad stage~1, stage~2 \quad Stage~0, 1, 2} & identifier &
 \textbf{Three registers, and the typography separates them.} \textbf{\gategate{S\emph{n}}}, always
 bracketed and typewriter, is a plan \emph{stage} and its pre-registered gate block in
 \code{config/gates.toml}. \textbf{stage~1} and \textbf{stage~2}, lower case, are the verifier's two

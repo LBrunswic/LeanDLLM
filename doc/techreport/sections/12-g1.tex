@@ -61,10 +61,11 @@ FlexAttention \code{BlockMask} on the decoder cross-attention, both on in the tw
 
 \subsection{What it commits us to, and for how long}
 
-G1 is not merely ``the current design''. It is the design \textbf{R4 is measuring}, which gives it a
-status none of its successors have and a freeze window with a definite end.
+G1 is not merely ``the current design''. It is the design \textbf{both R4 arms were trained at},
+which gives it a status none of its successors have --- and a freeze window that has since ended,
+though not in the way this section anticipated.
 
-\begin{gencard}{G1}{as built --- the baseline the kill gate reads}
+\begin{gencard}{G1}{as built --- the baseline the kill gate was to read}
 \cardrow{Changes} nothing; this card exists to state the baseline the other six are deltas from.
 
 \cardrow{Parameters} \meas{47.216\,M} pilot, \meas{145.353\,M} main, \meas{371.8\,M} stretch.
@@ -83,13 +84,18 @@ main-150M & \meas{162.0}\,ms/step, \meas{12.609}\,GB (micro-8) & the largest mic
 stretch-372M & \pend & never built; the row exists so the tier is not silently dropped from the series \\
 \end{scaletable}
 
-\cardrow{Freeze window} G1 is frozen on both R4 arms until \gategate{S17} reads. This is rule 2 of
-\cref{sec:gen-rules} and it is not negotiable while R4 is the gate.
+\cardrow{Freeze window} \superseded{frozen on both R4 arms until \gategate{S17} reads}{ENDED
+2026-08-11}. Both arms completed at G1 and the gate was retired without reading
+(\cref{sec:after-retirement}), so rule~2 of \cref{sec:gen-rules} no longer binds anything.
 
-\cardrow{What would end the freeze} \gategate{S17} returning a verdict --- \emph{any} verdict.
-A pass releases G2 onward against the main run; a fail makes the roadmap the project's remaining
-question rather than an improvement programme, and \cref{sec:gen-g6} becomes the first thing to try
-rather than the sixth.
+\cardrow{What ended the freeze} Not the verdict this card expected. \gategate{S17} returned
+\emph{no} verdict --- neither a pass releasing G2 onward, nor a fail making this roadmap the
+project's remaining question --- and the freeze lapsed with the gate rather than being discharged by
+it. \textbf{The card's own conditional is therefore unresolved, and that is the honest reading}: the
+evidence that would have told a maintainer whether \cref{sec:gen-g6} is the first thing to try or
+the sixth was never produced. What re-imposes a freeze is \gategate{S22}: its pilot is a matched
+pair too, so G1 stays frozen across \emph{that} pair for rule~2's original reason, which was never
+about R4 specifically.
 \end{gencard}
 
 \subsection{The known defects G1 carries into the gate}

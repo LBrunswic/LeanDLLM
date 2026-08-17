@@ -14,7 +14,7 @@ deliberately gates nothing.
 \centering\footnotesize
 \begin{threeparttable}
 \caption{Training runs on \code{node1} as of \reportdate.}\label{tab:runs}
-\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{5.4cm}@{}}
+\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{5.0cm}@{}}
 \toprule
 run & arm & epochs & state & what it is for \\
 \midrule
@@ -23,6 +23,10 @@ run & arm & epochs & state & what it is for \\
 \code{s16-scmd-lr6e4} & diffusion & 20 & complete & the peak-LR arm (\wrfind{WR-60}) \\
 \code{s17-pilot40m-scmd} & diffusion & 100 & complete\tnote{b} & R4's diffusion arm \\
 \code{s17-pilot40m-ar} & matched AR & 100 & complete\tnote{c} & R4's baseline \\
+\code{s18-main150m} & diffusion & 100 & complete\tnote{d} & main-150M, \gategate{S18} --- \textbf{pointer-blind}, void as a scale result \\
+\code{s27-pilot40m-smoke} & diffusion & 1.2 & complete\tnote{e} & \gategate{S27} rung 1, the control half (\code{corpus\_v2}) \\
+\code{s27-main150m-smoke} & diffusion & 1.2 & complete\tnote{e} & \gategate{S27} rung 1, main on \code{corpus\_v2\_ms32k} \\
+\code{s29-main150m} & diffusion & 100 & \textbf{running}\tnote{e} & \gategate{S29} --- the corrected main-tier spend \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
@@ -45,6 +49,25 @@ run & arm & epochs & state & what it is for \\
   is this report's reading and not the store's: \emph{both} rows still read
   \code{status = 'running'}, \code{finished\_at = NULL} there, \emph{including both complete ones},
   for the reason \cref{sec:training-guarantees} gives (\wrfind{WR-71}).
+\item[d] Started 2026-08-12T17:00Z under the amended \gategate{S18} refusal (\cref{sec:after-s18}),
+  at micro-batch 8, \meas{\num{145353217}} parameters, \code{corpus\_id} \code{9831f3a0...}, MFU
+  \meas{0.6466}; reached step \num{263800} at 2026-08-16T12:59:47Z --- \meas{26.09} epochs/day
+  against a pin of 25.28 (in band), peak \code{vram\_peak\_gb} \meas{14.206} against a pinned
+  \meas{13.870}, threshold not moved (\gapid{GAP-RUNS-015}). \textbf{And it never read a pointer
+  label}: \code{ptr\_frac\_gold} \meas{0.0} at every one of its \num{263800} steps, because its
+  config paired the 32k-vocabulary model with the 16k-encoded shard (\gapid{GAP-RUNS-016},
+  \cref{sec:after-s18}). Its held-out NELBO at the terminal checkpoint is \meas{0.2572} against the
+  pilot's \meas{0.2251} --- worse, at three times the parameters --- which is what a model that cannot
+  select premises looks like on the loss. The store is closed; these numbers are read from it, not
+  from an emitted report, and no \code{reports/S18-*} exists at \code{\reportcommit}.
+\item[e] The correction ladder (\cref{sec:after-ladder}). The two \gategate{S27} smokes are 3{,}125
+  steps each --- 200{,}000 examples, $\sim$1.2 epochs of the training intersection --- on 2026-08-16,
+  and their gated rows are the instruments \gategate{S18} lacked: per-shard gold-pointer bands, the
+  gold-control, loss-fell; both arms landed inside them (pilot peak \meas{10.831}\,GB, main
+  \meas{14.135}\,GB). \code{s29-main150m} started 2026-08-17 on \code{corpus\_v2\_ms32k}
+  (\meas{\num{264400}} steps at \meas{2644} per epoch over a \num{169166}-row intersection) and had
+  reached step 587 when this revision was built, at a step time indistinguishable from
+  \code{s18-main150m}'s; its state is this report's reading of the job board, not the store's.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -236,11 +259,26 @@ card gone, a relaunch of the matched-AR arm resolved to \code{cpu}, and the only
 it from training \textbf{R4's baseline on CPU and reporting it as the baseline} was the unrelated
 \code{perf.flex\_cross\_attention} guard at \code{run.py:1134}, which refuses a non-CUDA device for a
 \emph{performance} reason. With that flag off the arm runs --- slowly, and produces a garbage
-comparison nothing downstream would flag. R4 is the gate that kills the project, so a baseline that
-quietly trained on the wrong device is the worst available failure mode. A real device precondition
+comparison nothing downstream would flag. R4 was at the time the gate that would kill the project,
+so a baseline that quietly trained on the wrong device was the worst available failure mode.
+\textbf{This one landed} (2026-08-11, \code{1794876}), and it landed for the successor runs rather
+than for R4: the decision record named it the item that should land before any of the three
+priorities launches a multi-day run. A real device precondition
 belongs \emph{before} the fallback, not downstream of a perf flag; \code{check\_host\_allows} sits
 one function below and already exempts CPU runs deliberately, so the shape is a
 \code{require\_cuda}-style spec key rather than a new mechanism (\hyperref[find:f17]{F-17}).
+
+\emph{What landed (2026-08-11, \code{1794876}), in the shape proposed.} \code{run.require\_cuda} is
+a spec key checked \emph{where the fallback lives} --- \code{resolve\_device} now refuses any
+non-CUDA resolution before anything is allocated, including an explicit \code{device = "cpu"}, not
+merely the silent \code{"auto"} path. It is \code{true} in \code{pilot40m.toml} (which
+\code{ar40m.toml} includes, so both arms inherit the refusal) and in \code{main150m.toml}, and
+\code{false} in \code{base.toml} so the smoke and tiny configs stay run-anywhere. \textbf{One
+addition the finding did not ask for is the one that makes it a guarantee rather than a habit}: the
+key joins \code{MATCHED\_FIELDS}, which costs nothing because both arms already inherit it and
+converts \emph{``the two arms happen to agree on the device rule''} into \emph{``the two arms are
+checked to agree''}. That is the same move \cref{sec:eval-verdict} records for \code{--arm} --- a
+declaration checked against reality rather than a switch trusted to be set right.
 
 \paragraph{And a second operational defect, whose damage is already done.}
 \code{ckpt.retain} $= 16$ with \code{pin\_first} $= 16$ means the diffusion arm holds checkpoints for

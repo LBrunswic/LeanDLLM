@@ -1,7 +1,7 @@
 \documentclass[11pt,a4paper]{article}
 % Report identity (update on regeneration).
-\newcommand{\reportcommit}{829832d}
-\newcommand{\reportdate}{2026-08-10}
+\newcommand{\reportcommit}{bf555dd}
+\newcommand{\reportdate}{2026-08-17}
 \input{preamble}
 \input{macros}
 
@@ -16,8 +16,9 @@ This report transcribes, it does not measure.}}
 
 \begin{document}
 \maketitle
-% The roadmap block shares page one with the abstract; reclaim the title block's default slack.
-% Deepened 2026-08-07 when the abstract gained a revision paragraph and the strip spilled to page 2.
+% The roadmap block shared page one with the abstract until 2026-08-17, when a third revision
+% paragraph (the main run's outcome) pushed its heading to the foot of page 1 with the diagram on
+% page 2; it now starts page 2 whole. The reclaimed title-block slack is kept.
 \vspace{-2.4em}
 
 \begin{abstract}
@@ -27,24 +28,40 @@ sufficiency-guaranteed premise set \textsc{base}, it generates Lean proof source
 demasking over a joint vocabulary-plus-pointer output space. This report documents the system as
 built at commit \texttt{\reportcommit} --- the mathlib-derived corpus and its distractor
 construction, the permutation-invariant set encoder and pointer head, the MDLM-style objective with
-tactic-granular masking, the full training recipe, and the pre-registered R4 kill gate that decides
-whether the project proceeds --- and then reviews every load-bearing design choice against the
-206-entry literature pass assembled in \code{references/} (Tier~G, of a 256-entry library). The review confirms several
+tactic-granular masking, the full training recipe, and the pre-registered R4 kill gate that
+was built to decide whether the project proceeded --- and then reviews every load-bearing design choice against the
+206-entry literature pass assembled in \code{references/} (Tier~G, of a 260-entry library). The review confirms several
 choices, identifies internal inconsistencies in the optimizer configuration, and argues that the
 largest risks are not in the model but in the R4 comparison itself: baseline regularisation,
 epoch-count matching, and statistical power. Each finding ends in a concrete, pre-registerable
 proposal; all decisions remain the maintainer's.
 
 \smallskip\noindent
-\textbf{This revision (2026-08-07) is the first written against runs rather than projections.}
-Three 20-epoch smoke arms and the pilot's 100-epoch diffusion arm have executed on \code{node1}:
-\cref{sec:conv} reports what they converged to and how accurately the decoder samples --- including
-a padding pathology that belongs to the corpus rather than to the weights, and a hardware fault at
-32.58\,h whose only precursor was that there was none. Part~IV restates the
-architecture as \emph{generation~1} of a series, with the generation-2 candidates the library
-measures at this scale and the constraint that none may land between R4's two arms.
+\textbf{The 2026-08-07 revision was the first written against runs rather than projections}, and
+that reading is unchanged: three 20-epoch smoke arms and both of the pilot's 100-epoch arms have
+executed on \code{node1}, \cref{sec:conv} reports what they converged to and how accurately the
+decoder samples --- including a padding pathology that belongs to the corpus rather than to the
+weights, and a hardware fault at 32.58\,h with no precursor --- and Part~IV restates the
+architecture as \emph{generation~1} of a series, under a freeze window that \emph{expired with the
+gate} (\cref{sec:gen-rules}). \textbf{R4 was RETIRED AS MIS-SPECIFIED by executive decision on
+2026-08-11} --- a single-success pass@1 headline mismeasures a diversity method --- so nothing here
+should be read as though the gate still decides anything; what is \emph{not} claimed (R4 did not
+pass; the protocol never ran; the only paired evidence on record reads \emph{against} SCMD on the
+gate's own metric) and the three fronts that replaced it are stated in the roadmap below and in
+full in \cref{sec:after}, and every earlier section stands as the record of a gate whose critique
+the retirement does not answer.
+
+\smallskip\noindent
+\textbf{And this revision (2026-08-17) is the first written after the main run finished.}
+main-150M ran its 100 epochs on \code{node1} (2026-08-12 to 2026-08-16) and \textbf{trained
+pointer-blind}: its config paired a 32k-vocabulary model with a 16k-encoded shard, so it could not
+learn to select premises (\gapid{GAP-RUNS-016}). A pre-registered gold-control caught it twelve
+minutes into the evaluation, no threshold moved, and a three-rung correction ladder is running its
+corrected main run as this is written (\cref{sec:after-s18,sec:after-ladder}). No main-150M
+pass@$k$ in this report is a scale result.
 \end{abstract}
 
+\clearpage
 \input{sections/00-roadmap}
 
 \clearpage
@@ -83,6 +100,12 @@ measures at this scale and the constraint that none may land between R4's two ar
 \part{The sampler}
 \input{sections/19-sampler}
 \input{sections/20-sampler-campaign}
+
+% Appended for the same reason as Part V, and last because it is the newest surface: the R4
+% retirement and the three build fronts it authorised. Every section before it was written while
+% R4 still decided whether the project continued, and they are left standing as that record.
+\part{After the gate}
+\input{sections/21-after-gate}
 
 \appendix
 \input{sections/A-provenance}

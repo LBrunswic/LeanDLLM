@@ -1,8 +1,9 @@
-% Page-one front matter: the ten-phase plan and the project's position on it.
+% Page-one front matter: the fourteen-phase plan and the project's position on it.
 % States are transcribed from `plan/plan.md`'s phase table and `reports/SCOREBOARD.md`; the
 % latter is authoritative for any stage's colour. Update this block whenever a phase moves.
 \phantomsection\addcontentsline{toc}{section}{Roadmap, and where the project stands}
-% Tighter than \section*'s default skips: this block has to share page one with the abstract.
+% Tighter than \section*'s default skips: this block was sized to share page one with the abstract
+% and now opens page two; the tight skips keep the graph, the table and the prose on one page.
 \vspace{0.05em}
 {\noindent\large\bfseries Roadmap, and where the project stands\par}\label{sec:roadmap}
 
@@ -13,27 +14,45 @@
                 font=\footnotesize\bfseries, inner sep=1pt},
   done/.style ={ph, fill=rmdone!14,  draw=rmdone!75!black,  text=rmdone!60!black},
   part/.style ={ph, fill=rmpart!16,  draw=rmpart!80!black,  text=rmpart!55!black},
+  gone/.style ={ph, fill=black!5,    draw=black!35, dashed, text=black!45},
   gate/.style ={ph, fill=rmgate!12,  draw=rmgate, line width=1.1pt, text=rmgate},
+  rtrd/.style ={ph, fill=black!7,    draw=rmgate!55, dash pattern=on 1.6pt off 1.2pt,
+                text=rmgate!65!black},
   todo/.style ={ph, fill=black!5,    draw=black!32,         text=black!48},
   lbl/.style  ={font=\tiny\ttfamily, text=black!55, inner sep=1pt},
   hop/.style  ={draw=black!35, line width=0.5pt}
 ]
 \foreach \i/\nm/\sty in {0/P0/done, 1/P1/done, 2/P2/done, 3/P3/part, 4/P4/part,
-                         5/P5/done, 6/P6/done, 7/P7/done, 8/P8/gate, 9/P9/todo} {
+                         5/P5/done, 6/P6/done, 7/P7/done, 8/P8/rtrd, 9/P9/gate} {
   \node[\sty] (n\i) at (\i*1.545, 0) {\nm};
 }
 \foreach \i [evaluate=\i as \j using int(\i+1)] in {0,1,2,3,4,5,6} {
   \draw[hop] (n\i.east) -- (n\j.west);
 }
 \draw[hop, double, double distance=1pt] (n7.east) -- (n8.west);
-\draw[hop] (n8.east) -- (n9.west);
+\draw[hop, dash pattern=on 1.6pt off 1.2pt] (n8.east) -- (n9.west);
 \foreach \i/\tx in {0/harness, 1/lean, 2/tok, 3/data, 4/model,
-                    5/train, 6/report, 7/eval, 8/{\textbf{R4 gate}}, 9/main} {
+                    5/train, 6/report, 7/eval, 8/{R4 \sout{gate}}, 9/main} {
   \node[lbl, below=1.2pt of n\i] {\tx};
 }
-\node[font=\scriptsize\bfseries, text=rmgate, above=2.2pt of n8] {you are here};
+% The second row is the 2026-08-11 re-cut: P10 was always concurrent; P11 and P12 are new phases
+% carrying priorities 1 and 2 of the decision; P13 (tactic-granular masking, S25/S26) is concurrent
+% CPU work that must merge before P10's freeze. P9 is priority 3 and is the one on the card — its
+% first run (S18) finished pointer-blind, and the corrected run (S29) is what the card holds now.
+\node[part] (m10) at (5.0*1.545, -1.30) {P10};
+\node[todo] (m11) at (6.4*1.545, -1.30) {P11};
+\node[part] (m12) at (7.8*1.545, -1.30) {P12};
+\node[part] (m13) at (9.2*1.545, -1.30) {P13};
+\foreach \i/\tx in {10/corpus\_v3, 11/v3 pilot, 12/rl$\cdot$gfn, 13/masking} {
+  \node[lbl, below=1.2pt of m\i] {\tx};
+}
+\draw[hop] (m10.east) -- (m11.west);
+\draw[hop, dash pattern=on 1.6pt off 1.2pt] (m11.east) -- (m12.west);
+\draw[hop, dash pattern=on 1.6pt off 1.2pt] (m13.west) -- (m12.east);
+\draw[hop, dash pattern=on 1.6pt off 1.2pt] (m13.north) -- (n9.south);
+\node[font=\scriptsize\bfseries, text=rmgate, above=2.2pt of n9] {you are here};
 \draw[-{Latex[length=1.4mm]}, rmgate, line width=0.7pt]
-  ($(n8.north)+(0,0.28)$) -- (n8.north);
+  ($(n9.north)+(0,0.28)$) -- (n9.north);
 \end{tikzpicture}
 \end{center}
 \vspace{-0.95em}
@@ -41,10 +60,12 @@
 {\scriptsize\noindent
 \textcolor{rmdone}{$\blacksquare$}\,green \enspace
 \textcolor{rmpart}{$\blacksquare$}\,built, red rows routed forward \enspace
-\textcolor{rmgate}{$\blacksquare$}\,the kill gate \enspace
+\textcolor{rmgate}{$\blacksquare$}\,running on the card \enspace
+\textcolor{rmgate!65!black}{$\square$}\,retired \enspace
 \textcolor{black!45}{$\blacksquare$}\,not started \enspace
-(\code{SCOREBOARD.md} settles a stage's colour; the chain is Track~A's critical path, and P10 runs
-beside it). \textbf{Notation used on this page is glossed at the foot of the next one.}\par}
+(\code{SCOREBOARD.md} settles a stage's colour; the top chain is Track~A's original critical path,
+and the second row is the 2026-08-11 re-cut). \textbf{Notation used on this page is glossed at the
+foot of the next one.}\par}
 
 \vspace{0.1em}
 
@@ -66,34 +87,56 @@ P5 & train     & a 100-epoch run is resumable and honest --- bitwise across a pr
 P6 & report    & dashboard and committed report are one renderer, byte-stable & \textcolor{rmdone}{done} \\
 P7 & eval      & pass@k measures the model, not the harness & \textcolor{rmdone}{done} \\
 \midrule
-\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate}{\textbf{in flight}} --- S16 RED on one row, routed; \textbf{both S17 arms complete}; the verdict has a producer since 2026-08-10 \\
+\textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate!65!black}{\textbf{RETIRED 2026-08-11}} --- as \emph{mis-specified}, by executive decision; both arms ran, no report emitted (\cref{sec:after-retirement}) \\
 \midrule
-P9 & main      & main-150M trained and evaluated against the 43.0\% LeanHammer line & \textcolor{black!50}{blocked on P8 --- \textbf{3.96 d}}, and on \wrfind{WR-83} \\
-P10 & corpus    & \code{corpus\_v3}: the corpus knows \emph{which library and which pin} each example came from --- a source list where there was a scalar, ambient theory $A$ per source, no cross-source duplicate & \textcolor{rmpart}{in flight} (Track~B, concurrent) --- S19, S20 \textcolor{rmdone}{green}; S21 next \\
+\textbf{P9} & \textbf{main} & main-150M trained and evaluated against the 43.0\% LeanHammer line & \gategate{S18} \textbf{ran} 08-12$\to$16, \textbf{POINTER-BLIND} (\gapid{GAP-RUNS-016}; RED on \gapid{GAP-RUNS-015} too); ladder: \gategate{S27} green, \gategate{S29} \textcolor{rmgate}{\textbf{on the card}} since 08-17 (\cref{sec:after-ladder}) \\
+P10 & corpus    & \code{corpus\_v3}: the corpus knows \emph{which library and which pin} each example came from --- a source list where there was a scalar, ambient theory $A$ per source, no cross-source duplicate & \textcolor{rmpart}{in flight} (Track~B) --- S19, S20 \textcolor{rmdone}{green}; \textbf{79 sources frozen}; the S21e sweep stopped mid-way, freeze owed \\
+P11 & v3 pilot  & pilot-40M on the \emph{frozen} \code{corpus\_v3}, scored at \textbf{verified pass@32} --- the first run under the post-R4 evaluation standard & \textcolor{black!50}{not started} --- \textbf{priority 1}, blocked on S21e \\
+P12 & rl$\cdot$gfn & the denoising strategy made trainable against Lean's verifiable reward: env, policy, GRPO and GFN trainers, then a policy-only smoke finetune & \textcolor{rmpart}{built} --- S23 \textcolor{rmdone}{green}; S24 measured, \textcolor{red}{RED} on coverage (\gapid{GAP-RUNS-014}) \\
+P13 & masking   & tactic-granular masking is switchable and priced: the shard carries S5's tactic spans, and every base tactic is one token in \emph{new} tokenizer keys & \textcolor{rmpart}{in flight} --- S26 \textcolor{rmdone}{green} (twins \code{ms16kt}/\code{ms32kt}, frozen keys unmoved); S25 built, one red row registered (\gapid{GAP-M2-017}) \\
 \bottomrule
 \end{tabular}\par}
 
 \vspace{0.35em}
 
-{\scriptsize\noindent\textbf{What remains, in order.} \gategate{S16}'s 20-epoch smoke has \emph{run}
-on three arms and is committed \textcolor{red}{RED} on one row, whose stop clause does not fire
-(\cref{sec:conv-smoke}); \gategate{S17}'s \textbf{diffusion arm has run to 100 epochs}, across a
-hardware fault at 32.58\,h that cost 11.4 minutes of work and 3\,h\,48\,m of wall time
-(\cref{sec:conv-fault}) --- 33.76\,h of training wall clock, \derived{1.41} days. The
-\textbf{matched AR arm started 21 minutes later and has also completed} --- the same \num{263800}
-steps at \meas{34.60}\,h, finished 2026-08-08T23:13Z; the two cannot co-reside
-($2 \times 20.289$\,GB does not fit one 25.281\,GB card), so the measured sequential pair is
-\meas{68.36}\,h $=$ \derived{2.848} days. \textbf{The first paired reading is against SCMD} --- AR
-\meas{0.18125} to SCMD \meas{0.10750} on 200 targets at $n = 4$, McNemar \meas{0.0347}, widening to
-\meas{0.0002} at AR's held-out best --- and it is \emph{not} the R4 protocol
-(\cref{sec:eval-armpair}). Then \gategate{S17} reads R4, which \textbf{kills the project} if the
-pilot does not beat that arm on \emph{verified} pass@1; the six measurements that reading needs
-gained a producer on 2026-08-10 (\cref{sec:eval-verdict}) after having had none.
-\textbf{The hardware diagnosis the plan placed ahead of the
-AR arm was not taken} --- the box has failed memory detection twice in five days on non-ECC DIMMs,
-where a marginal period corrupts silently (\cref{sec:conv-fault}), and \wrfind{WR-83} now records
-that no decision to skip it exists either. Track~B has moved from the substrate fork to
-\textbf{P10} --- \code{corpus\_v3}, the multi-library corpus --- and runs concurrently on CPU/REPL.\par}
+{\scriptsize\noindent\textbf{The gate this page was built around no longer decides anything.}
+\gategate{S16}'s 20-epoch smoke ran on three arms and is committed \textcolor{red}{RED} on one row
+whose stop clause does not fire (\cref{sec:conv-smoke}); \gategate{S17}'s two 100-epoch arms
+\textbf{both completed} --- diffusion across a hardware fault at 32.58\,h (\cref{sec:conv-fault}),
+\meas{33.76}\,h of training wall clock, then matched AR at \meas{34.60}\,h, a measured sequential
+pair of \meas{68.36}\,h $=$ \derived{2.848} days because $2 \times 20.289$\,GB does not fit one
+25.281\,GB card. \textbf{The first paired reading is against SCMD} --- AR \meas{0.18125} to SCMD
+\meas{0.10750} on 200 targets at $n = 4$, McNemar \meas{0.0347}, widening to \meas{0.0002} at AR's
+held-out best --- and it is \emph{not} the R4 protocol (\cref{sec:eval-armpair}). \textbf{On
+2026-08-11 the maintainer retired R4 as mis-specified}, on the reading that a single-success pass@1
+headline mismeasures a diversity method; verified \textbf{pass@32+} is the successor standard, the
+$\sim$46.5\,h verdict campaign was cancelled mid-flight, and the record --- including that
+\emph{R4 did not pass} and that the adverse evidence above is the only paired evidence there is ---
+is the retirement block above \gategate{S17} in \code{config/gates.toml} (\cref{sec:after}).
+
+\smallskip\noindent\textbf{What happened instead, in the order it happened.} \emph{On the card
+first:} \gategate{S18}, main-150M on \code{corpus\_v2}, ran 2026-08-12 to 2026-08-16 (\meas{263800}
+steps, \meas{26.09} epochs/day, peak \meas{14.206}\,GB against a 13.870 bar --- RED on
+\gapid{GAP-RUNS-015}) \textbf{and trained pointer-blind}: its config paired the 32k-vocabulary
+main-tier model with the 16k-encoded shard, so every premise-pointer label was read as an ordinary
+token and the store recorded a gold pointer rate of \meas{0.0} at every step
+(\gapid{GAP-RUNS-016}). The evaluation campaign's own pre-registered gold-control fired at
+\meas{0.30} against a 0.915 ceiling twelve minutes in; a shard/vocabulary guard now refuses such a
+run before its GPU lease, and a three-rung correction ladder was pre-registered: \gategate{S27}, a
+real-shard smoke pair, \textcolor{rmdone}{green} on all 26 rows on 2026-08-17; \gategate{S28}, a
+pilot reproduction control, \textbf{deferred} by the maintainer; and \gategate{S29}, main-150M on
+a per-tier re-encoded shard, \emph{on the card now} (\cref{sec:after-s18,sec:after-ladder}).
+\emph{On CPU, concurrently:} P10's \code{corpus\_v3}, whose \meas{79}-source list is frozen in a
+pinned order and whose extraction sweep stopped with 53 of 79 sources extracted, the S21e freeze still owed
+before P11's pilot; P12, where \gategate{S23} is \textcolor{rmdone}{green} (env parity and
+reward--oracle agreement both \meas{1.000000}) and \gategate{S24}'s smoke finetune is RED on a
+coverage row, because one target's malformed \code{rw} chain drove Lean to \meas{89.2}\,GB and took
+the box (\cref{sec:after-rl}); and P13, where \gategate{S26}'s tactic-complete tokenizer twins are
+\textcolor{rmdone}{green} with the frozen artifacts unmoved. \textbf{The hardware diagnosis the plan
+placed ahead of all of this was never run} --- the box failed memory detection twice in five days on
+non-ECC DIMMs, where a marginal period corrupts silently (\cref{sec:conv-fault}) --- and
+\wrfind{WR-83} is closed not by a diagnosis but by the maintainer's \emph{dated risk-acceptance},
+recorded beside \gategate{S18}'s thresholds before the launch.\par}
 
 \vspace{0.4em}
 
@@ -108,12 +151,12 @@ edited once published \enspace·\enspace \derived{}\,derived, with the derivatio
 \enspace·\enspace \pend{}\,awaiting a named stage; no number is quoted for an unrun stage.\par
 \vspace{0.15em}
 \noindent\textbf{Identifiers.} \gategate{S$n$}\,a plan \emph{stage} and its pre-registered gate
-block in \code{config/gates.toml} \enspace·\enspace P0--P10\,the \emph{phases} those stages group
-into, the row labels above \enspace·\enspace M0--M8\,the Python modules a stage owns
+block in \code{config/gates.toml} \enspace·\enspace P0--P13\,the \emph{phases} those stages group
+into, the row labels above \enspace·\enspace M0--M9\,the Python modules a stage owns
 \enspace·\enspace \gapid{GAP-\emph{module}-\emph{nnn}}\,a known defect recorded with its measurement
 and its blocking state \enspace·\enspace \wrfind{WR-$n$}\,a standing finding of the audit
-\code{WORK\_REVIEW.md} \enspace·\enspace R$n$\,a pre-registered \emph{risk}, of which \textbf{R4} is
-the kill gate.\par
+\code{WORK\_REVIEW.md} \enspace·\enspace R$n$\,a pre-registered \emph{risk}, of which \textbf{R4} was
+the kill gate until it was retired on 2026-08-11 (\cref{sec:after-retirement}).\par
 \vspace{0.15em}
 \noindent\textbf{Status words are computed, not asserted.} \textcolor{rmdone}{green} means every
 test tier the stage declares actually ran, with zero failures and every capability attestation

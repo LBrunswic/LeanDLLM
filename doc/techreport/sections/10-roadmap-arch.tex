@@ -139,11 +139,21 @@ place so that six sections do not re-argue the same five papers.
 \parencite{vicentino2026controlled}. This is \hyperref[find:f4]{F-4} applied to architecture
 selection, and it removes the cheapest possible ranking signal.
 
-\textbf{2 --- No generation-2 change may land \emph{between} R4's two arms.} The gate's validity is
-that the arms differ in one configuration field (\code{ScmdConfig.matched\_ar()}), checked on the
-runs that happened rather than the config files. A shape change adopted mid-pair converts a kill
-gate into an uninterpretable three-way difference. Generation~2 begins \emph{after} \gategate{S17}
-reads, or on smoke-tier arms that feed neither R4 arm. There is no third option that keeps the gate.
+\textbf{2 --- No generation-2 change may land \emph{between} R4's two arms.
+\textnormal{(\textsc{expired 2026-08-11 --- both arms ran, and the gate was retired})}} The rule as
+written: the gate's validity is that the arms differ in one configuration field
+(\code{ScmdConfig.matched\_ar()}), checked on the runs that happened rather than the config files. A
+shape change adopted mid-pair converts a kill gate into an uninterpretable three-way difference.
+Generation~2 begins \emph{after} \gategate{S17} reads, or on smoke-tier arms that feed neither R4
+arm. There is no third option that keeps the gate.
+
+\emph{The window closed both ways.} Both arms completed on 2026-08-08 and \gategate{S17} was retired
+on 2026-08-11 without reading (\cref{sec:after-retirement}), so no change can now land \emph{between}
+them and this rule constrains nothing. \textbf{It is kept, restated against \gategate{S22}}: the
+\code{corpus\_v3} pilot is a run that a later comparison will read, its matched arm is the same one
+flag away, and a generation-2 shape adopted mid-sequence would un-match that pair exactly as it
+would have un-matched this one. The rule's force was never specific to R4 --- it is a property of
+any two-arm design --- and the successor comparison has not yet pre-registered it.
 
 \textbf{3 --- A benchmark is not a gate.} \code{status} is computed; a structure sweep produces
 report-only rows and can never satisfy a \code{required\_measurement}. Choosing an architecture
@@ -179,7 +189,7 @@ speedups and applying unchanged here. \textbf{Three of the four axes are not per
 \midrule
 \textbf{N} & numerics & does it change the values the model computes? \gategate{S16}'s stop clause (loss decreasing by epoch 5) and \gategate{S10}'s closed-form loss check \\
 \textbf{D} & determinism & does it break P5's bitwise resume, or the epoch's data composition? S11's resume test; \code{assemble.batch\_golden\_sha} \\
-\textbf{A} & arm symmetry & can it be applied to the diffusion arm but not to the matched AR arm? R4 / \gategate{S17} --- \emph{the axis that kills most proposals in this part} \\
+\textbf{A} & arm symmetry & can it be applied to the diffusion arm but not to the matched AR arm? R4 / \gategate{S17} while it stood, \gategate{S22}'s pass@32 pair after it --- \emph{the axis that kills most proposals in this part}, and it does not depend on which metric the pair is read at \\
 \textbf{S} & stability & can it diverge over 100 epochs of repeated data? \gategate{S16}'s R8 detector at sustained grad norm $>5\times$ baseline \\
 \bottomrule
 \end{tabular}

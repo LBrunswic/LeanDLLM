@@ -52,7 +52,18 @@ re-deriving them at P4 would be wasted work:
 The findings here outrank everything else in this report: they concern whether the kill
 gate measures the architecture or an artifact. \textbf{This subsection was written when S16 and S17
 had not run, and that has changed} --- S16 is committed RED and \textbf{both S17 arms are complete}
-(\cref{sec:conv-what}), the AR arm having finished 2026-08-08T23:13Z. F-1, F-2 and F-4 are amendments to a
+(\cref{sec:conv-what}), the AR arm having finished 2026-08-08T23:13Z.
+
+\textbf{And the gate itself was retired on 2026-08-11} (\cref{sec:after-retirement}), which changes
+what these findings \emph{are} without changing whether they are right. A finding that says
+``this comparison cannot be trusted in either direction'' does not become moot when the comparison
+is withdrawn --- it becomes the strongest available reading of why the one paired number the
+project has (\cref{sec:eval-armpair}) should not be over-read in \emph{either} direction, including
+by anyone who wants to read it as a refutation of SCMD. What the retirement does remove is the
+window: the amendments below were addressed to a pre-registration that will not now be executed,
+and the live question they transfer to is whether the successor standard --- verified pass@32 at
+\gategate{S22} and \gategate{S24} --- inherits the same defects. It currently inherits at least
+one: neither declaration carries a bar (\cref{sec:after}). F-1, F-2 and F-4 are amendments to a
 pre-registration that
 is now spent for this pair: what they propose can still be pre-registered for the \emph{next} pair or for
 P9, and cannot be applied retroactively to the arms that ran without destroying the comparison. F-3's cheapest
@@ -64,14 +75,22 @@ kind of thing from all of them: not whether the comparison is valid, but whether
 it.
 
 \phantomsection\label{find:f20}
-\paragraph{F-20 --- The kill gate has thresholds, a protocol, a pre-registration record and no
-implementation.}
-\emph{New in this revision, and it outranks every other proposal here.} \gategate{S17} declares six
-\code{required\_measurements} --- \code{gate.deps\_}\allowbreak\code{removed\_ratio},
-\code{gate.mcnemar\_p}, \code{gate.pass1\_}\allowbreak\code{gap\_pp},
-\code{gate.novel\_}\allowbreak\code{premises\_gap\_pp},
-\code{gate.shuffle\_}\allowbreak\code{identical\_frac} and
-\code{gate.opaque\_}\allowbreak\code{rel\_drop} --- and \textbf{none of them is
+\paragraph{F-20 --- The kill gate had thresholds, a protocol, a pre-registration record and no
+implementation. \textnormal{(\textsc{discharged 2026-08-10; the gate it served was retired
+2026-08-11})}}
+\textbf{Read this finding as history.} Its diagnosis was correct, it was acted on, and the gate it
+was ranked first to unblock no longer exists --- so it is no longer a recommendation and
+\cref{tab:recs} row~1 carries it as \textbf{done}. The finding is kept unedited below, with its
+landing block after it, because a proposal that was implemented is part of the record of what
+unblocked the project and deleting it would erase that. \textbf{Nothing here asks the maintainer to
+build anything.}
+
+\emph{As written, when it outranked every other proposal here.} \gategate{S17} declares six
+\code{required\_}\allowbreak\code{measurements} --- \code{gate.}\allowbreak\code{deps\_}\allowbreak\code{removed\_ratio},
+\code{gate.}\allowbreak\code{mcnemar\_p}, \code{gate.}\allowbreak\code{pass1\_}\allowbreak\code{gap\_pp},
+\code{gate.}\allowbreak\code{novel\_}\allowbreak\code{premises\_gap\_pp},
+\code{gate.}\allowbreak\code{shuffle\_}\allowbreak\code{identical\_frac} and
+\code{gate.}\allowbreak\code{opaque\_}\allowbreak\code{rel\_drop} --- and \textbf{none of them is
 computed anywhere in the repository} (\cref{sec:eval-verdict}). \code{mcnemar} occurs once in all of
 \code{scmd/}, writing the rule rather than computing the statistic; there is no \code{s17-*} make
 target; \code{MetricStore.decide\_comparison} is implemented, tested and never called. The whole of
@@ -123,6 +142,21 @@ replaced the verifier rather than the geometry --- \derived{196}$\times$, taking
 subcommand alone --- and \wrfind{WR-71} was \emph{not} settled first as this finding required: both
 arms still read \code{finished\_at = NULL} and \code{is\_gate = 0}, so the refusal path is
 implemented and reported but has never been exercised against a guard that can fire.
+
+\emph{And what closed them: nothing did.} On \textbf{2026-08-11 the gate was retired as
+mis-specified} and the \derived{46.5}\,h campaign this machinery was built for was cancelled
+mid-flight (\cref{sec:after-retirement}). The six rows compute; nothing has ever read them on a real
+pair; the two limbs above are permanently open against a stage that will not emit. \textbf{The
+sequence is the finding's own argument arriving in the least convenient form.} F-20 insisted the
+verdict be built \emph{before} the numbers were in hand, so that no degree of freedom could enter
+after seeing the arms --- and the code was indeed pre-registered to a queue file written before it
+existed. What the finding did not anticipate is that a \emph{gate} has the same exposure as a
+verdict: the decision to stand it down was taken with the adverse paired reading of
+\cref{sec:eval-armpair} already on record, which is why \code{config/gates.toml} files the
+retirement as an executive decision with its counter-evidence attached and answers the
+falsifiability question in writing rather than leaving it to this report. \wrfind{WR-71} remains
+live for \gategate{S22} and the ladder's \gategate{S28}/\gategate{S29}: the guard it names governs any future paired comparison, and the
+successor standard has not yet pre-registered one.
 
 \phantomsection\label{find:f1}
 \paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide
@@ -673,6 +707,23 @@ half is deliberately \emph{not} proposed yet:
 the box has failed memory detection twice in five days on non-ECC DIMMs, and a supervisor that
 relaunches into a marginal machine converts a loud failure into a silent one
 (\code{references/gpu/OPEN.md} G-11).
+
+\emph{What landed (2026-08-11, \code{1794876}).} \code{run.require\_cuda} evaluated inside
+\code{resolve\_device}, before allocation, refusing \emph{any} non-CUDA resolution --- including an
+explicit \code{device = "cpu"}, which is broader than this finding asked for: the proposal addressed
+the silent fallback and the key also closes the loud misconfiguration. \code{true} in
+\code{pilot40m.toml} (inherited by \code{ar40m.toml}) and \code{main150m.toml}, \code{false} in
+\code{base.toml}. \textbf{Plus \code{MATCHED\_FIELDS} membership}, which the finding did not ask for
+and which is what makes it a guarantee: the two arms are now \emph{checked} to share the device rule
+rather than inheriting it by construction (\cref{sec:conv-fault}).
+\textbf{The expiry was missed, and the record should say so plainly}: the matched-AR arm ran its
+full 34.6\,h without this key, so R4's baseline carried the exposure this finding described for the
+entire run. What the key protects is the runs after it --- \gategate{S22}'s v3 pilot and the main-tier runs
+(\gategate{S18} ran under it; \gategate{S29} runs under it) --- and it landed because the 2026-08-11 decision record named it the one item that
+should precede any of them, not because this finding was re-read. \textbf{The unattended-restart
+half remains un-proposed, and its premise has hardened}: \wrfind{WR-83} closed on a dated
+\emph{skip}-decision (risk accepted in writing, \gategate{S18.thresholds}), so the marginal machine
+is now a documented standing condition rather than an open action.
 
 \phantomsection\label{find:f18}
 \paragraph{F-18 --- The pass@1 payload discards the counts that make pass@$k$ computable, and the
