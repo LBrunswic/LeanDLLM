@@ -430,7 +430,9 @@ unmerged, until a pass could build and read the result. This is that pass; the r
 sections named above.
 
 \emph{And what the 2026-08-17 revision re-derived.} \textbf{The reconciliation was performed
-against \code{bf555dd}}, 43 commits past \code{bc1f02a}, and it has two subjects beyond the merge:
+against \code{bf555dd}}, 43 commits past \code{bc1f02a}; the stamp names \code{0d2238e}, the
+commit that carries this revision's own corrections, which sits directly on top of it (the two-commit
+design of \code{829832d}/\code{8481707}). It has two subjects beyond the merge:
 \textbf{the main run finished and is pointer-blind}, and \textbf{a correction ladder is running}.
 The 43 commits were read as messages first, then as diffs on the authorities they touched:
 \code{config/gates.toml} (626 added lines --- the \gategate{S25}/\gategate{S26} stanzas as
