@@ -33,6 +33,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 
 def _segments(ids, vocab_size: int, decode) -> list:
     """Alternating [text, slot_index, text, ...]: pointer ids become structural slot indices."""
