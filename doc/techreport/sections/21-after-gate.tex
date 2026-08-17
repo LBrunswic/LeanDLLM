@@ -103,8 +103,14 @@ power (\hyperref[find:f3]{F-3}), selection on verified pass@1 rather than NELBO
 specified. Every one of them survives the metric change intact, and \hyperref[find:f3]{F-3}'s power
 argument survives it \emph{sharpened}: a pass@32 headline over 200 targets has a wider
 minimum-detectable effect than a pass@1 headline over 1{,}000, not a narrower one, and
-\gategate{S22} pins 200, as do the ladder's \gategate{S28} and \gategate{S29}. The successor standard
-inherits the whole of \cref{sec:gaps-r4} and has so far been pre-registered against none of it.
+\gategate{S22} scores on the same pinned held-out mathlib targets every prior figure used (the 200
+of \code{stageA-names.jsonl}, by inheritance rather than by a pinned key) while \gategate{S24},
+\gategate{S28} and \gategate{S29} pin 200 explicitly. What the successor standard inherits from
+\cref{sec:gaps-r4} is narrower than the whole: it trains and scores \emph{one} arm against the
+pilot's own curve, so the per-arm and paired findings are dormant until a matched or any-order arm
+returns; what does transfer --- no bar on the method, F-4's rule in no gate, \wrfind{WR-71}'s guard
+undeclared --- it has so far been pre-registered against none of, while \gategate{S28} did take
+F-3's argument in reproduction-control form (a band pre-registered against a stated noise model).
 
 
 \textbf{And it re-scopes an audit finding rather than closing it.} \wrfind{WR-79} --- the report's
@@ -133,12 +139,12 @@ statement about evidence.
 2 & P12 · \gategate{S23}, \gategate{S24} & the denoising strategy made \emph{trainable} against
   Lean's verifiable reward: an env, a policy, two trainers, a reward adapter, then a policy-only
   smoke finetune measured as a pass@32 delta & \gategate{S23} \textcolor{rmdone}{green};
-  \gategate{S24} measured and \textcolor{red}{RED} (\cref{sec:after-rl}) \\
+  \gategate{S24} measured, its gated row reading \code{fail} --- no report (\cref{sec:after-rl}) \\
 3 & P9 · \gategate{S18} $\to$ \gategate{S29} & main-150M on \code{corpus\_v2}, as
   specified --- authorised by this decision in place of the retired gate & \gategate{S18}
   \textbf{ran} 2026-08-12$\to$16 and is \textbf{pointer-blind} (\cref{sec:after-s18}); a
-  three-rung correction ladder followed --- \gategate{S27} \textcolor{rmdone}{green},
-  \gategate{S28} deferred, \gategate{S29} \textbf{running} (\cref{sec:after-ladder}) \\
+  three-rung correction ladder followed --- \gategate{S27} 26/26 by its own emit (no
+  report), \gategate{S28} deferred, \gategate{S29} \textbf{running} (\cref{sec:after-ladder}) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -190,16 +196,22 @@ floor of 74 files, \code{open-bounded-at-S21c} --- are the record), the temporal
 re-cut as a \emph{date} anchored on mathlib rather than a pooled rank (pre-registration row 19,
 decided before any v3 shard exists), the yield rule that refuses a shard below
 $1.25\times$\,\code{corpus\_v2} landed as row 22 (\cref{sec:corpus-v3}), and the third sweep ended
-on 2026-08-16 with \meas{53} of the 79 sources extracted, \meas{24} extract failures, \meas{2}
-name-table failures, one zero-yield source and one stale \code{running} row behind a dead
-process (read from \code{v3d/sweep.json} on \code{node1}) --- and the audit's
+on 2026-08-16 with 53 of the 79 sources extracted, 24 extract failures, 2 name-table failures,
+one zero-yield source and one stale \code{running} row behind a dead process (read from
+\code{v3d/sweep.json} on \code{node1} on 2026-08-17 --- a live artifact; the last \emph{committed}
+snapshot, \code{plan/plan.md}'s P10 cell at 2026-08-15 13:08Z, read 34 done, and no report row
+carries the count) --- and the audit's
 \wrfind{WR-101}/\wrfind{WR-102} say of the failures that the filesystem half is a snapshot of
 mutable state and, for eleven, that what failed to resolve was \code{Mathlib} itself. \textbf{No \code{corpus\_v3}
 shard exists}; only the two-source pilot does. \wrfind{WR-103} is the binding finding for the build
 that follows: \gategate{S21} bounds neither \code{shard.source\_count} nor examples per source, so a
-corpus built from the sources that currently work goes green with nothing red, and the
-pre-registered rule that closes it (\code{plan/P10-corpus/AMENDMENT-2026-08-15.md}, item 1) is
-the one thing still awaiting the maintainer.
+corpus built from the sources that currently work goes green with nothing red. The rule that closes
+it landed the same day it was proposed: \code{plan/P10-corpus/AMENDMENT-2026-08-15.md} item~1 is
+\gategate{S21.thresholds}' \code{source\_accounting = true}, approved by the maintainer on
+2026-08-15 (\code{ee6226d}), with \code{sources.excluded\_count} added to the block's
+\code{required\_measurements} and \code{config/sources/v3-exclusions.json} as its ledger ---
+\wrfind{WR-103}'s own close-by, which the audit's table still lists open (housekeeping, not
+substance).
 
 \begin{wrbox}{Two findings about this front that a reader should carry with the figures}
 \textbf{A lexical declaration count cannot tell proofs from templates} (\gapid{GAP-M2-016},
@@ -228,13 +240,21 @@ in one direction and not the other, which is exactly the asymmetry an audit exis
 \noindent
 \textbf{\gategate{S22} repeats \wrfind{WR-79}'s durable half, and it is priority 1.} The block
 declares \code{eval.pass1\_file} and \code{eval.pass32\_file} as
-\code{required\_measurements} with \textbf{zero producers} --- the pass@$k$ machinery exists
-(\code{scmd/eval/passk.py}, \code{tools/measure/passk\_saturation.py}) but no gated emitter does
---- and the only all-stage guard for that property asserts the keys contain a dot
-(\wrfind{WR-91}). The block says so of itself and calls it the row-15 pattern: a declared row with
-no producer, which the stage's own build is expected to turn into evidence, held \code{INCOMPLETE}
-until it does. \textbf{That is the same shape that took a year to surface at S17}, and this report
-notes the recurrence rather than the intent.
+\code{required\_measurements} and, at the fourteenth and fifteenth audits, had \textbf{zero
+producers} --- the pass@$k$ machinery existed (\code{scmd/eval/passk.py},
+\code{tools/measure/passk\_saturation.py}) but no gated emitter did (\wrfind{WR-91}). Since
+2026-08-16/17 the same key strings \emph{are} produced by gated emitters ---
+\code{scmd.\allowbreak report.\allowbreak ladder} for \gategate{S28}/\gategate{S29}, \code{s27.py}
+per side for \gategate{S27}, \code{s18.py} for
+\code{eval.pass1\_file} --- each behind its own per-stage producer test, which is \wrfind{WR-91}'s
+close-by applied stage by stage. What has not moved is the durable half: \gategate{S22} itself
+names no emitter, the string \code{S22} occurs nowhere under \code{tests/}, \code{scmd/} or
+\code{tools/}, and the only all-stage guard for the property still asserts that the keys contain a
+dot. The block says so of itself and calls it the row-15 pattern: a declared row with no producer,
+which the stage's own build is expected to turn into evidence, held \code{INCOMPLETE} until it does.
+\textbf{That is the same shape that sat unnoticed in \gategate{S17} from its pre-registration until
+the twelfth audit, eleven days and one full campaign later}, and this report notes the recurrence
+rather than the intent.
 
 \subsection{main-150M ran, and it never read a pointer label}\label{sec:after-s18}
 
@@ -412,8 +432,9 @@ whether the verifier's 300\,s timeout leaves a session recoverable, are open und
 \textbf{Rung 2 was to gate what no stage had gated} --- a pass@$k$ band --- and it was deferred, in
 writing. The reproduction bands are the one new gate on the ladder: pass@128 within $\pm 0.08$ of the
 committed s17 curve (\meas{0.215044} baseline, \meas{0.291383} C1 on the same 200 targets at the same
-draws), a width chosen before the run as the binomial 95\% band at $n = 200$ ($\sim\!\pm 0.057$)
-plus \gapid{GAP-M7-008}'s measured host nondeterminism ($\sim\!0.055$), and a miss on \emph{either}
+draws), a width chosen before the run to \emph{cover} both the binomial 95\% band at $n = 200$
+($\sim\!\pm 0.057$) and \gapid{GAP-M7-008}'s measured host nondeterminism ($\sim\!0.055$) --- at
+$\pm 0.08$ absolute rather than their sum, as the block itself says --- and a miss on \emph{either}
 side stops the ladder --- too low says the guarded code hurt the model, too high says the control is
 not a control. On 2026-08-17, with rung 1 green, the maintainer deferred it: \emph{``redoing the pilot
 on v2 is not priority and can be done on v3. the priority is main on corpus v2''} (row 26, quoted in
@@ -552,8 +573,9 @@ by a decision rather than by that ranking. \textbf{Unresolved:} whether verified
 \emph{gate} or a headline. \gategate{S22} declares it, \gategate{S24} measures a delta in it, and
 the ladder's \gategate{S27}/\gategate{S29} declare every pass@$k$ row \code{report\_only}; the one
 bar anywhere is \gategate{S28}'s reproduction band, which is a control on the code and not a
-judgement of the method, and that stage is deferred. No producer exists for \gategate{S22}'s row
-(\wrfind{WR-91}), and the project has not yet stated what a pass@32 number would have to be for the
+judgement of the method, and that stage is deferred. No \gategate{S22}-wired producer exists for
+its row (\wrfind{WR-91}; the key itself is now emitted by the ladder's stages), and the project has
+not yet stated what a pass@32 number would have to be for the
 method to be judged working --- which is precisely the property R4 had and was retired for having in
 the wrong metric. \textbf{And one thing this Part now confirms in the other direction:} the
 instruments the retirement did not touch --- a pre-registered gold-control, per-shard pointer bands

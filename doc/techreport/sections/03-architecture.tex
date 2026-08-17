@@ -20,14 +20,14 @@ $L_t + K \cdot L_p = \num{5248}$ positions that the decoder cross-attends. Both 
 bidirectional; there is no causal mask anywhere in the diffusion model, and the matched AR
 baseline of \cref{sec:eval} is obtained by flipping exactly one configuration field
 (\code{ScmdConfig.matched\_ar()} $=$ \code{replace(self, causal=True)},
-\code{scmd/model/scmd.py:157}), which is what makes the two arms architecturally comparable.
+\code{scmd/model/scmd.py:194}), which is what makes the two arms architecturally comparable.
 
 \subsection{Permutation invariance by construction}\label{sec:arch-invariance}
 
 No premise is encoded in the context of another: there is no cross-premise attention and no
 premise-index positional embedding. In the implementation the property falls out of a reshape
 rather than a symmetrisation: premises are folded into the batch axis, $(B, K, L_p) \to
-(B \cdot K, L_p)$, and run through the shared stack (\code{scmd/model/encoder.py:152}) --- order
+(B \cdot K, L_p)$, and run through the shared stack (\code{scmd/model/encoder.py:169}) --- order
 cannot enter because no premise's computation ever sees another premise's index. Cross-attention
 over the concatenated states is then permutation-equivariant over keys, so the decoder's output
 is \emph{exactly} invariant to reordering \textsc{base}. The lineage is Deep Sets
@@ -38,13 +38,23 @@ positional treatments of multi-item contexts carry strong position biases
 \parencite{liu2024lostinmiddle,wu2025positionbias}.
 
 The claim is gated, not asserted: \gategate{S9} requires relative error under permutation below
-$10^{-12}$ in fp64 (measured \meas{$2.5 \times 10^{-16}$}) and $10^{-5}$ in fp32 (measured
-$\sim\!5 \times 10^{-7}$ on \code{node1}; the laptop measurement sits at $1.081 \times 10^{-5}$,
-a host sensitivity recorded as \gapid{GAP-M3-002}). In bf16 the elementwise form cannot carry the
-claim ($\sim\!5 \times 10^{-3}$); the operational form --- joint argmax agreement under
-permutation --- is gated at exactly $1.0$ and is the one \emph{red} row of S9: the main tier
-measured \meas{0.9955} on both hosts (\gapid{GAP-M3-003}, argued to be an untrained-init tie
-artifact; the resolution belongs to P4, not to this report).
+$10^{-12}$ in fp64 (measured \superseded{$2.5 \times 10^{-16}$}{\meas{$2.48 \times 10^{-14}$}}
+pilot / \meas{$2.29 \times 10^{-14}$} main, \code{node1}, 2026-08-03) and $10^{-5}$ in fp32
+(measured \superseded{$\sim\!5 \times 10^{-7}$}{\meas{$8.55 \times 10^{-6}$}} pilot /
+\meas{$9.51 \times 10^{-6}$} main on \code{node1} --- \emph{inside} the bar, with 15\% and 5\% of
+headroom rather than the $\sim$20$\times$ margin the row was pre-registered with; the laptop
+measurement sits at $1.081 \times 10^{-5}$, a host sensitivity recorded as \gapid{GAP-M3-002},
+\code{open-measured-at-S9}). The struck figures are what earlier editions of this report carried:
+they are the \emph{skeleton's}, from \gategate{S9.thresholds}' own comment, taken before fix~6
+rescaled the pointer logits, and no S9 emission ever read them --- the committed rows are the ones
+beside them. In bf16 the elementwise form cannot carry the claim
+(\superseded{$\sim\!5 \times 10^{-3}$}{\meas{$5.5 \times 10^{-2}$}} pilot / $4.3 \times 10^{-2}$
+main); the operational form --- joint argmax agreement under permutation ---
+is gated at exactly $1.0$ and is the one \emph{red} row of S9: the main tier measured
+\meas{0.9955} on \code{node1} and 0.9944 on the laptop (\gapid{GAP-M3-003},
+\code{open-red-at-S9}, argued to be an untrained-init tie artifact; the ledger's resolution is a
+re-measure on a \emph{trained} checkpoint, which P4 closed without taking, and which no stage since
+has taken either).
 
 The cost is stated with the design: two premises useful only \emph{composed} cannot be
 represented jointly at encode time --- all composition must happen in decoder cross-attention.
@@ -100,13 +110,18 @@ tier & $d$ & heads & $n_{\mathrm{enc}}$ & $n_{\mathrm{dec}}$ & vocab & params \\
 \midrule
 pilot & 512 & 8 & 4 & 6 & \num{16384} & \meas{47.0\,M}\tnote{a} \\
 main & 768 & 12 & 6 & 8 & \num{32768} & \meas{144.8\,M} \\
-stretch & 1024 & 16 & 8 & 14 & \num{32768} & \meas{371.8\,M} \\
+stretch & 1024 & 16 & 8 & 14 & \num{32768} & \derived{371.8\,M}\tnote{b} \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
 \item[a] The S9 emission measures 47.2156\,M / 145.3532\,M against pinned 47.0/144.8 with
   tolerance 1.5\,M --- the delta is the pointer head's $d^2$ input projection, explained in the
   gate's own comment.
+\item[b] The stretch tier has never been built; 371.8\,M is the whitepaper's skeleton formula, and
+  the shipped \code{expected\_params} (which adds the same $d^2 + 2d + 1$ the S9 emission measured
+  at the other two tiers) gives \derived{372.9\,M}. A fourth, sub-pilot \code{MICRO} tier
+  (\num{16384} vocab, $d = 256$, $3 + 4$ layers, \derived{11.09\,M}, 39\% of it embedding) exists
+  for smoke and probe work and is not a scale point.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -114,7 +129,11 @@ stretch & 1024 & 16 & 8 & 14 & \num{32768} & \meas{371.8\,M} \\
 Common to all tiers: head dimension 64; MLP $4\times d$ with GELU; pre-norm LayerNorm; learned
 absolute positional embeddings in \emph{separate} encoder/decoder tables, with no cross-premise
 positions; the output vocab head tied to the token embedding (the pointer head is separate --- the
-origin of R9's scale question); dropout 0.0 encoder / 0.1 decoder. The 32{,}768 vocabulary is a
+origin of R9's scale question); dropout \textbf{0.0 everywhere as built} --- \S8.1 specifies
+0.0 encoder / 0.1 decoder, but \code{scmd/model/} carries no dropout module on this branch, so both
+R4 arms and the main-150M run trained without it (a \code{dropout\_dec} knob, default 0.0, exists
+only on the unmerged \code{kb/training-review} branch, \code{f404836}, 2026-08-09; no gap id
+records the spec/implementation difference). The 32{,}768 vocabulary is a
 measured wash against 65k ($+5.4\%$ compression for $+25$\,M embedding parameters and double the
 output-head FLOPs), revisit at $\geq$400\,M.
 
@@ -128,7 +147,8 @@ numbers on \code{node1} at $L_p{=}80$; then, on 2026-08-04, the \textbf{adopted 
 cross-attention), both \textsc{on} in \code{configs/pilot40m.toml} and \code{configs/main150m.toml}
 --- moved all four again. Both moves are disclosed DEVIATION blocks with old and new values visible
 (\code{config/gates.toml} \gategate{S9}); no published measurement was edited, and
-\code{schemas.MEASURED} carries all three sets.
+\code{schemas.MEASURED} carries all three sets --- plus a fourth, \code{\_split}, for the two
+hold-out re-derivations of consequence~(1) below.
 
 \begin{table}[htbp]
 \centering\small
@@ -142,17 +162,23 @@ key & \textcolor{gray}{$L_p{=}32$} & \textcolor{gray}{$L_p{=}80$} & adopted & me
 \midrule
 pilot ms/step (micro 32) & 135.7 & 341.916 & \textbf{225.533} & \meas{226.05} & 1.516$\times$ \\
 main ms/step (micro 8) & 181.1 & 221.936 & \textbf{161.995} & \meas{161.80} & 1.370$\times$ \\
-pilot peak VRAM & 11.7 & 21.946 & \meas{\textbf{20.289}} & --- & $-1.66$ \\
-main peak VRAM & 13.8 & 13.509 & \meas{\textbf{12.609}} & --- & $-0.90$ \\
+pilot peak VRAM & 11.7 & 21.946 & \meas{\textbf{20.289}} & \meas{20.289} & $-1.66$ \\
+main peak VRAM & 13.8 & 13.512 & \meas{\textbf{12.609}} & \meas{12.620} & $-0.90$ \\
 \bottomrule
 \end{tabular}
 \smallskip
 
-\parbox{\linewidth}{\footnotesize ms/step in milliseconds, VRAM in GB. main-150M no longer fits at
-micro-batch 16 at this geometry --- the $L_p{=}80$ measurement takes the largest of
-$(32, 16, 8, \dots)$ that fits, which is now 8, and \code{configs/main150m.toml} was corrected to
-$8 \times 8$ to match (\wrfind{WR-61}). Its lower peak VRAM is the same card holding half the work
-per step, not headroom. A third row exists for the pilot at the micro-16 split its own config
+\parbox{\linewidth}{\footnotesize ms/step in milliseconds, VRAM in GB. The ``adopted'' VRAM cells
+are the 2026-08-04 adoption pass (\code{schemas.MEASURED[\dots\_adopted]}); the ``measured'' column is
+the S9 emission's own re-read at \code{631452d} (20.289 / 12.620) --- two measurements of one
+configuration, 0.011\,GB apart at the main tier. The $L_p{=}80$ main cell is the committed row
+(13.512); \gategate{S9}'s pin was taken from a pre-emit read of 13.509, and \gategate{S18}
+derives from the row. main-150M no longer fits at micro-batch 16 at this geometry
+\emph{unoptimised} --- the $L_p{=}80$ measurement takes the largest of $(32, 16, 8, \dots)$ that
+fits, which was 8, and \code{configs/main150m.toml} was corrected to $8 \times 8$ to match
+(\wrfind{WR-61}); under the adopted stack micro-16 does fit (23.104\,GB, 91.4\% of the card) and
+the pin deliberately stays at 8, the split the config runs. Its lower peak VRAM is the same card
+holding half the work per step, not headroom. A third row exists for the pilot at the micro-16 split its own config
 launches: \meas{115.806}\,ms and \meas{10.485\,GB}, i.e.\ 61.90 epochs/day --- halving the
 micro-batch costs 2.6\% per example (\gapid{GAP-M5-006}).}
 \end{table}
@@ -168,18 +194,32 @@ ms/step. (2)~\emph{VRAM is still binding, and the bound moved
 down}: the pilot peaks at 20.289 of 25.281\,GB at micro-32 and at 10.485 at the micro-16 split it
 actually launches, so \gategate{S16}'s \code{peak\_vram\_gb\_max} was tightened
 \superseded{22.318}{\textbf{11.533}} --- the discharge of an instruction pre-registered before the
-number existed, not a bar moved after seeing one (\gapid{GAP-M5-006}, \wrfind{WR-66}).
+number existed, not a bar moved after seeing one (\gapid{GAP-M5-006}, \wrfind{WR-66}). What the
+runs then said about the same bound: the bench holds no EMA shadow, so a training step peaks
+higher than the pass that pins it --- the pilot arm at \meas{10.843}\,GB against its 10.485 bench,
+inside 11.533; \code{s18-main150m} at \meas{14.206}\,GB against \gategate{S18}'s 13.870, derived
+from this table's 12.609, so that row shipped RED at step~2 with the threshold deliberately unmoved
+(\gapid{GAP-RUNS-015}, \cref{sec:after-s18}), and \gategate{S29} is the first pin derived from a
+training-loop peak (14.50). \cref{sec:training-ops} carries the arithmetic.
 (3)~\emph{the two R4 arms still cannot share the card}: $2 \times 20.289 = 40.6$\,GB against
 25.281, so the paired comparison remains sequential --- \superseded{$\sim$4.8 days}{\superseded{3.15
-days}{\textbf{2.75 days}}} for both. The speedup bought calendar, not co-residence; the hold-out
-bought the rest.
+days}{\superseded{2.75 days}{\meas{68.36}\,h $= \derived{2.85}$ days measured}}} for both. The
+arithmetic is micro-32's; at the micro-16 split the pilot actually launches (10.843\,GB against the
+AR arm's 11.6) memory alone would have allowed co-residence and throughput would not. The speedup
+bought calendar, not co-residence; the hold-out bought the rest.
 (4)~\emph{the adoption was function-preserving by test rather than by assertion}, but only in
 part: flex against the dense-mask path measures \meas{1.276e-06} relative in fp32 against a bar of
 1e-5 that is \gategate{S9}'s own \code{perm\_rel\_err\_fp32\_max}, and the code landed \emph{inert}
 one commit before the flip so that its own step time was readable (341.906 against a pin of
 341.916, with both flags off). Two of the rule's six conditions --- the invariance suite and
-bitwise resume under the new path --- are \textbf{not yet taken}, because the passes that produce
-those rows do not read \code{[perf]}; \cref{sec:gaps-arch} takes this up as the residue of F-10.
+bitwise resume under the new path --- are \textbf{still not taken}. The instruments landed
+2026-08-04 (\code{--compile-model}/\code{--flex-cross-attention} on both passes,
+\code{make s9-measure} defaulting to them; \wrfind{WR-63} closed) and their CPU halves are in ---
+the perm-tier figure moves with the switches, \meas{6.668e-07} bare against \meas{4.584e-07}
+compiled, and resume is bitwise under compile, 0 of 287 tensors --- but the two \code{gpu24}
+commands were attempted on \code{node1} on 2026-08-12 on an interpreter outside the project's
+environment and failed in seconds, recorded only in the systemd journal (\wrfind{WR-64},
+\wrfind{WR-65}, \wrfind{WR-105}, all open); \cref{sec:gaps-arch} takes this up as the residue of F-10.
 
 The decoder cross-attention now has two paths in one call
 site (\code{layers.py:363--368}): dense SDPA over the full 5{,}248-key memory with a boolean
@@ -205,7 +245,9 @@ admissibility rules (\cref{sec:gen-roadmap}), the literature review the candidat
 stating the expected effect at each of SCMD's three geometries
 (\crefrange{sec:gen-g1}{sec:gen-g7}). Two of its conclusions belong here rather than there, because
 they constrain \emph{this} section's design and not a future one: nothing on that surface may be
-selected on validation NELBO, and no generation-2 change may land between R4's two arms.
+selected on validation NELBO, and no generation-2 change may land between the two arms of a paired
+comparison --- the rule R4's arms were run under, and the one any successor pair inherits
+(\cref{sec:gen-rules}).
 
 \begin{litverdict}{architecture (\cref{sec:gaps-arch}, \cnum{C-1}, \cnum{C-13}, \cnum{C-15})}
 \textbf{Confirms:} the $(B \cdot K, L_p)$ fold is exactly the shape the attention-kernel
@@ -217,8 +259,9 @@ copy head has the CopyNet precedent \parencite{gu2016copying}. \textbf{Challenge
 independent fits say a 149\,M model at $d{=}768$ wants $\sim$20+ layers, not 14
 (\cnum{C-1}; \cite{warner2024modernbert,liu2024mobilellm,tay2022scale}), against one flat
 matched-objective ablation \parencite{narang2021modifications}; the decoder-side cross-attention
-is 29\% of forward FLOPs and 95\% of sampling cost at this shape, with layer-sparse
-cross-attention a measured 64\% lever \parencite{dejong2023fido}; a standard-init bilinear
+is 29\% of forward FLOPs and \derived{76\%} of sampling cost at this shape (the decoder as a whole
+is 95\%), with layer-sparse cross-attention a \derived{64\%} lever on sampling FLOPs
+(\cref{tab:flopsplit}; the quality cost is \citeauthor{dejong2023fido}'s measurement); a standard-init bilinear
 pointer scorer produces logits $\sim$50$\times$ the vocab head's at step~0 at every width
 \parencite{stollenwerk2026oec}; and learned absolute positions are the worst-performing option
 measured on permutation-invariant tasks (\cnum{C-13}; \cite{ruoss2023randomized,haviv2022nopos,ke2021tupe}).

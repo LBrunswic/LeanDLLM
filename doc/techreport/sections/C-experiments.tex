@@ -81,6 +81,36 @@ Chao1 over the $n{=}64$ histogram &
 \code{scmd\_\allowbreak passk\_\allowbreak saturation\_\allowbreak prereg} &
 Predicts ever-solved at $n = 256$: baseline \derived{[38, 40]} (already saturated --- the instrument \emph{control}), C1 \derived{[52, 59]}, point \derived{55}. Both directions of a miss have a reading written in advance. \\
 
+2026-08-10 \code{node1} &
+200 targets $\times$ 256 draws $\times$ 2 variants $=$ \meas{102{,}400} verified candidates &
+\code{sampler\_\allowbreak screen} $+$ \code{passk\_\allowbreak saturation} &
+\code{scmd\_\allowbreak passk256} &
+\textbf{Both variants land above their pre-registered intervals} (baseline \meas{45} against $[38, 40]$, C1 \meas{64} against $[52, 59]$); the control clause fires and the C1 saturation reading is withdrawn. pass@128: baseline \meas{0.215044}, C1 \meas{0.291383} (\cref{sec:sampler-saturation}). \\
+
+2026-08-10 \code{hyperlolipop} &
+the p64 and p256 draws at identical \code{(variant, decl, draw)} keys, \meas{12{,}800} per variant &
+\code{passk\_\allowbreak saturation} draw-identity &
+\code{sampler\_\allowbreak draw\_\allowbreak identity} &
+\code{--per-draw-seed} does not make draw $d$ the same draw across runs: identical token digests for \meas{0.1229} (baseline) and \meas{0.2257} (C1) of keys --- which explains the Chao1 miss without un-firing the clause (\gapid{GAP-RUNS-013}). \\
+
+2026-08-10 \code{node1} &
+the p256 verdict shards split by \gapid{GAP-M7-007}'s partition (53 reachable / 147 hard) &
+\code{proof\_\allowbreak anatomy} &
+\code{scmd\_\allowbreak proof\_\allowbreak anatomy} &
+On the hard targets C1 solves \meas{24} against baseline's \meas{10}; three-quarters to nineteen-twentieths of accepted hard proofs cite a presented \textsc{base} premise, and the pointer $2\times2$ is exactly diagonal (\cref{sec:sampler-anatomy}). \\
+
+2026-08-10 \code{hyperlolipop} &
+nothing --- a prediction: 200 targets $\times$ 16 AR draws, sampled and never verified &
+\code{ar\_\allowbreak passk} pre-registration &
+\code{ar\_\allowbreak passk\_\allowbreak prereg} &
+Predicts the matched-AR arm's ever-solved at $n = 16$ in \derived{[44, 50]} and a slope test (pass@8/pass@1 $> 1.4597$); its \code{ar\_passk16.json} was never produced, so no committed AR figure exists at any $k > 4$ (\cref{sec:sampler-owed}). \\
+
+2026-08-16 \code{node1} &
+nothing --- the main-150M evaluation pre-registration, declared 13:50Z and amended twice the same day &
+\code{s18} eval queue B &
+\code{main150m\_\allowbreak eval\_\allowbreak prereg} &
+Makes C1 pass@32 on the 147-target ambient complement the primary key; its own gold-control read \meas{0.30} through the run's eval path and \meas{0.915} under the shard's vocabulary, which is how \gapid{GAP-RUNS-016} was found (\cref{sec:after-s18}). \\
+
 \end{longtable}
 \endgroup
 

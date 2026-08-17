@@ -23,7 +23,7 @@ re-deriving them at P4 would be wasted work:
   zhang2019rmsnorm,narang2021modifications}.
 \item \textbf{The $(B \cdot K, L_p)$ encoder fold} is exactly the itemized-mask-free shape the
   kernel literature prescribes \parencite{dong2024flexattention,krell2022packing} --- already
-  implemented (\code{encoder.py:152}).
+  implemented (\code{encoder.py:169}).
 \item \textbf{Grad clip 1.0, bf16 autocast + fp32 masters, no decay on norms/bias/embeddings}:
   standard and repeatedly validated \parencite{wortsman2023proxies,micikevicius2018mixed,
   zamirai2021bfloat16,kumar2024precision}; the fp64 EMA shadow is stricter than anything the
@@ -61,9 +61,13 @@ is withdrawn --- it becomes the strongest available reading of why the one paire
 project has (\cref{sec:eval-armpair}) should not be over-read in \emph{either} direction, including
 by anyone who wants to read it as a refutation of SCMD. What the retirement does remove is the
 window: the amendments below were addressed to a pre-registration that will not now be executed,
-and the live question they transfer to is whether the successor standard --- verified pass@32 at
-\gategate{S22} and \gategate{S24} --- inherits the same defects. It currently inherits at least
-one: neither declaration carries a bar (\cref{sec:after}). F-1, F-2 and F-4 are amendments to a
+and the live question they transfer to is narrower than ``inherits'': the successor stages ---
+verified pass@32 at \gategate{S22} and \gategate{S24}, and the ladder's \gategate{S27}--\gategate{S29}
+--- train and score \emph{one} arm against the pilot's own curve and pre-register no matched pair,
+so the per-arm and paired findings below are dormant until an AR or any-order arm returns, which
+the retirement block leaves open. What does transfer: no rung carries a bar on the method
+(\cref{sec:after}); nothing writes F-4's rule into a gate; and \wrfind{WR-71}'s guard is undeclared
+for every rung. F-1, F-2 and F-4 are amendments to a
 pre-registration that
 is now spent for this pair: what they propose can still be pre-registered for the \emph{next} pair or for
 P9, and cannot be applied retroactively to the arms that ran without destroying the comparison. F-3's cheapest
@@ -130,10 +134,12 @@ pre-registers the full command line at
 \code{fe4d955}, \textbf{before any of the code existed}, and the implementation then bent to it ---
 \code{--paired-draws} dispatches to the shuffle measurement rather than the pre-registration being
 edited to match a tidier decomposition. Two additions this finding did not ask for are what make
-its own argument checkable: the \textbf{MDE row} (\meas{8.19}\,pp at the pilot's 200 targets against
-a \meas{2.0}\,pp bar, \meas{1.64}\,pp at the pre-registered 1{,}000), which converts
-\cref{tab:r4}'s power disclosure from a caveat into an emitted number and confirms
-\code{n\_theorems\_min} by instrument; and \code{tools/measure/r4\_targets.py}, which pins the three
+its own argument checkable: the \textbf{MDE row} (\derived{8.19}\,pp at the pilot's 200 targets
+against a 2.0\,pp bar; \derived{3.66}\,pp at the pre-registered 1{,}000 at the pair's realised
+discordance rate, not the 1.64 an earlier edition quoted, which held the discordant count fixed ---
+\cref{sec:eval-verdict}), which converts \cref{tab:r4}'s power disclosure from a caveat into an
+emitted number and \emph{confirms that disclosure} rather than the pre-registered $n$: 1{,}000
+targets remain underpowered for a 2\,pp effect; and \code{tools/measure/r4\_targets.py}, which pins the three
 target draws to a file so that nine jobs over a day cannot silently re-draw them. A separate commit
 replaced the verifier rather than the geometry --- \derived{196}$\times$, taking a job from
 \derived{39}\,h to inside its pre-registered 3.5\,h budget with \code{n\_theorems\_min} and
@@ -155,8 +161,9 @@ verdict: the decision to stand it down was taken with the adverse paired reading
 \cref{sec:eval-armpair} already on record, which is why \code{config/gates.toml} files the
 retirement as an executive decision with its counter-evidence attached and answers the
 falsifiability question in writing rather than leaving it to this report. \wrfind{WR-71} remains
-live for \gategate{S22} and the ladder's \gategate{S28}/\gategate{S29}: the guard it names governs any future paired comparison, and the
-successor standard has not yet pre-registered one.
+live for \gategate{S22} and the ladder's \gategate{S28} (deferred, pre-registration row 26) and
+\gategate{S29}: the guard it names governs any future paired comparison, and the successor standard
+has not yet pre-registered one.
 
 \phantomsection\label{find:f1}
 \paragraph{F-1 --- The shared weight decay is the single hyperparameter most likely to decide
@@ -182,6 +189,10 @@ smoke-tier grid over the AR arm's $\{$wd, MLP dropout$\}$ with the diffusion arm
 specified; record the grid and selection rule in \gategate{S16} \emph{before} any 100-epoch run;
 add \textcite{wortsman2023proxies}'s two instability precursors (max attention logit, $\log Z$)
 to the store so the NaN cell is detected, not discovered. Cost: a handful of 20-epoch smoke runs.
+\emph{Instrument, not result:} \code{tools/sweep.py} carries a \code{wd} batch $\{0, 0.1, 0.3\}$
+--- single-arm by construction, because \code{weight\_decay} is a \code{MATCHED\_FIELDS} entry
+(\code{run.py}) and R4's rule could never vary it per arm --- and it has not run; and no dropout
+knob exists to grid on this branch at all (\cref{sec:arch}).
 
 \phantomsection\label{find:f2}
 \paragraph{F-2 --- The two arms' optimal epoch counts differ by an order of magnitude, and the
@@ -204,6 +215,22 @@ prose; pre-register the read-out rule (diffusion at 100 vs AR at its best epoch)
 diffusion advantage should appear as \emph{still improving at 100}, not \emph{lower loss at 16}
 \parencite{chen2026augmentation}. Cost: eval passes on checkpoints already being written.
 
+\emph{Landed in substance (2026-08-09, \gapid{GAP-RUNS-011}, \code{open-measured-at-S17};
+\cref{sec:conv-heldout,sec:eval-armpair}), not as a gate clause.} The ladder was measured on
+\emph{held-out loss} over all 32 surviving checkpoints of both arms
+(\code{tools/measure/heldout\_loss.py}, 2026-08-08, \code{node1}): the AR arm's minimum is directly
+observed at epoch~8 (\meas{0.202621}) and it reaches \meas{0.422439} at epoch~100,
+\derived{2.08$\times$} its best; the diffusion arm sits \meas{0.71\%} above its own. The best-epoch
+obligation \code{plan/P8-gate/objective.md} pre-registered fired and was executed as a report-only
+probe (\code{s16-pass1 --at-step 21104}, payload stamped so it can satisfy no gated row): AR at
+epoch~8 scores \meas{0.15375} against \meas{0.18125} at 100 on the headline rate while solving
+\emph{more} targets (47 against 41), and paired against SCMD it widens the discordance to $b{=}2$,
+$c{=}19$, $p = 0.0002$. So this finding's prediction was checked --- the AR arm degrades by a
+factor of two on held-out loss and the diffusion arm is flat --- and its remedy was taken as a
+\emph{reading} rather than a \emph{clause}: \gategate{S17}'s gated row stayed epoch-100 against
+epoch-100 (\wrfind{WR-20}) and was then retired. What never landed is a pre-registered pass@1
+ladder and the read-out rule in the \code{comparison} hash.
+
 \phantomsection\label{find:f3}
 \paragraph{F-3 --- The gate is statistically underpowered in three independent ways, each with a
 cheap fix.}
@@ -225,9 +252,10 @@ not two procedures.
 \textbf{Proposal} (amendment to un-run S17): add \code{mde\_pp\_max} --- computed from the
 measured agreement rate, asserted $\le$ \code{pass1\_gap\_pp\_min} --- so an underpowered
 configuration fails loudly; add \code{n\_seeds\_min} $= 2$ per arm (cost is real: one extra
-sequential pilot pair \superseded{$\approx$ 4.8 days}{\superseded{3.15 days}{$\approx$
-\textbf{2.75 days}}} --- 4.8 was the unoptimised figure, 3.15 the adopted stack's, and 2.75 is the
-same stack over the smaller post-hold-out epoch; schedule it, or pre-register single-seed as a
+sequential pilot pair \superseded{$\approx$ 4.8 days}{\superseded{3.15 days}{\superseded{$\approx$
+2.75 days}{\meas{68.36}\,h $= \derived{2.85}$ days measured}}} --- 4.8 was the unoptimised
+figure, 3.15 the adopted stack's, 2.75 the same stack over the smaller post-hold-out epoch, and the
+pair then \emph{ran} (\cref{sec:conv-what}); schedule it, or pre-register single-seed as a
 disclosed limitation); cluster
 standard errors by mathlib file (same-file theorems are not independent draws); resample $K$ draws
 per target at eval (nearly free, same REPL environment). The store's \code{inconclusive} verdict
@@ -238,12 +266,17 @@ pre-registered report-only rows: \code{gate\_mde\_pp\_report\_only} with
 \code{gate\_mde\_pp\_alpha} $= 0.01$ (the same $\alpha$ as \code{mcnemar\_p\_max}, so the two
 describe one test) and \code{gate\_mde\_pp\_power} $= 0.80$, computed from the \emph{realised}
 discordant rate rather than an assumed one, and required to be reported next to
-\code{mcnemar\_p}. The block records the arithmetic this finding asked for: the MDE at 80\% power
-is \derived{3.42\,pp} at $\psi = 0.10$ and \derived{4.83\,pp} at $\psi = 0.20$, i.e.\ 28\% and 12\%
-achieved power against the gate's own 2\,pp floor. What is \emph{not} pinned, deliberately, is
-\code{n\_seeds\_min} --- making \code{mde\_pp} a hard bound would require choosing it, and
-\gategate{S17} declines rather than choosing one after seeing the arithmetic. The clustered-SE and
-per-target-$K$ halves are also still open.
+\code{mcnemar\_p}, together with two companions in the same block ---
+\code{gate\_discordant\_frac\_report\_only} and \code{gate\_pass1\_ci\_report\_only}, a paired
+interval on the gap so the sign is visible when $p > \alpha$. The block records the arithmetic
+this finding asked for: the MDE at 80\% power is \derived{3.42\,pp} at $\psi = 0.10$ and
+\derived{4.83\,pp} at $\psi = 0.20$, i.e.\ 28\% and 12\% achieved power against the gate's own
+2\,pp floor; the MDE was subsequently emitted from the realised discordance
+(\hyperref[find:f20]{F-20}). What is \emph{not} pinned, deliberately, is \code{n\_seeds\_min} ---
+making \code{mde\_pp} a hard bound would require choosing it, and \gategate{S17} declines rather
+than choosing one after seeing the arithmetic. The clustered-SE half is still open; the
+per-target-$K$ half was taken as practice rather than as a clause --- every successor rung pins 256
+draws per target (\gategate{S27}--\gategate{S29}).
 
 \phantomsection\label{find:f4}
 \paragraph{F-4 --- Validation NELBO must not select checkpoints, arms, or architectures.}
@@ -317,7 +350,12 @@ blind pre-registration --- the coarse strata are partially visible (\cref{sec:co
 that 0.2778, which nobody has computed. And it explicitly does \textbf{not} exclude those rows from
 the R4 read, and says that excluding them would change what the gated headline means and would need
 its own commit before the numbers are seen --- which is the difference between a disaggregation and
-a narrowed eval set.
+a narrowed eval set. \emph{And then it was never read}: no emitter computes the sub-stratum
+(\code{no\_deps\_record} occurs under \code{scmd/} only in the frequency tool that motivated it),
+the campaign that would have read it was cancelled with the retirement, and the successor emitters
+stratify by the ambient reachable/hard partition of \gapid{GAP-M7-007} instead
+(\code{scmd/report/s18.py}; \cref{sec:eval-ambient}). The pin stands as what it was --- a
+pre-registration, taken in time --- and as nothing more.
 
 \subsection{Optimizer internal consistency}\label{sec:gaps-optim}
 
@@ -339,9 +377,12 @@ The one dissent: \textcite{wortsman2023proxies} use exactly 0.95/1e-8/clip-1.0 a
 2.4M--300M (\cnum{C-11}).
 \textbf{Proposal} (amendment at P5 entry, before any run): raise $\beta_2$ to $\approx 0.998$
 and keep warmup at 2{,}000 --- the option two independent rules converge on. One line in
-\code{loop.py:238} and the configs; pin in the same commit that re-pins \gategate{S9} per the
+\code{loop.py:274} and the configs; pin in the same commit that re-pins \gategate{S9} per the
 plan's standing instruction. The alternative (keep 0.95, cut warmup to $\sim$40--200) is coherent
-but single-rule.
+but single-rule. \emph{Instrumented and run, result uncommitted (2026-08-08/09).}
+\code{tools/sweep.py}'s \code{warmup} batch $\{40, 400, 2000\}$ ran at the \code{MICRO} tier on the
+laptop (\code{HANDOFF.md} \S3), ranked on held-out loss; the ranking lives only in the laptop's
+metric store, $\beta_2$ is still 0.95 and warmup 2{,}000.
 
 \phantomsection\label{find:f6}
 \paragraph{F-6 --- The EMA cannot average across the period of SCMD's own data augmentation.}
@@ -377,12 +418,15 @@ the closest run to SCMD's, chose WSD for a reason that is operational on \code{n
 with a known flaky-DIMM history): \emph{the schedule does not commit to a step count} --- which
 also dissolves the \gapid{GAP-M5-001} steps-per-epoch re-pin instead of re-deriving it. Two
 further loose ends the sources flag: the final-LR knob has a loss$\leftrightarrow$downstream
-disagreement at the zero end, and SCMD's two tiers currently use different decay ratios (1/20 vs
-1/10) with no recorded reason.
+disagreement at the zero end, and SCMD's two tiers were \emph{specified} at different decay
+ratios (1/20 vs 1/10; \S8.2's $6\mathrm{e}{-4}$ was never what \code{pilot40m.toml} ran) --- the
+reason is recorded since 2026-08-13: \wrfind{WR-60}'s S16 arm at $6\mathrm{e}{-4}$ lost on loss
+and on stability, and both tiers now run $3\mathrm{e}{-4} \to 3\mathrm{e}{-5}$ by decision
+(\cref{sec:conv-smoke}, \cref{tab:recipe}).
 \textbf{Proposal} (amendment at P5 entry): adopt constant$+$cooldown (WSD) with a
 (1$-$\!$\sqrt{\cdot}$) cooldown of $\sim$10--20\% of steps for the pilot phase, peak LR re-tuned
 on smoke runs ($\approx$half the cosine values as the starting grid); pre-register the final-LR
-value separately from the shape. If cosine is kept, record why the two tiers' floors differ. The
+value separately from the shape. The
 schedule is a step-indexed closed form in \code{loop.py:165} either way --- the swap is cheap;
 the peak-LR re-tune is the real cost (smoke tier).
 
@@ -448,8 +492,9 @@ Half the memory is padding by construction (mean premise 34.5 tokens against $L_
 the single-GPU setting removes the standard objection to variable-length attention
 \parencite{krell2022packing}. On the sampling side, \textcite{dejong2023fido} redoes the FLOP
 accounting at exactly this shape: cross-attention is 29\% of the forward pass and \emph{95\% of
-sampling cost is the decoder}; layer-sparse cross-attention (cross-attend every 2nd--3rd decoder
-layer) cuts 24\% of forward and 64\% of sampling FLOPs, while multi-query attention buys nothing
+sampling cost is the decoder} (cross-attention itself \derived{76\%}); layer-sparse
+cross-attention at one layer in six cuts \derived{24\%} of forward and \derived{64\%} of sampling
+FLOPs (\cref{tab:flopsplit}; one in two would cut 15\% and 38\%), while multi-query attention buys nothing
 here because the decoder is compute-bound. Sampling cost is 32--64 full decoder passes per
 candidate at $n = 64$ candidates per theorem --- it prices the R4 eval as much as training.
 
@@ -467,22 +512,33 @@ $1.294\times$, of which flex recovers $1.252\times$. Second, the $5.49$--$8.00\t
 measured on alibi/sliding-window/prefix-LM rather than on a document mask, so it was never the
 right number for this shape --- the realised figure is the one above.
 
-\emph{What did not land, and is the live residue.} The \textbf{LSA-2} arm --- layer-sparse
+\emph{What did not land, and is the live residue.} The \textbf{LSA} arm --- layer-sparse
 cross-attention, the 64\% sampling lever --- was not attempted, and varlen packing (a separate
 $1.866\times$ on the register) remains unclaimed. More sharply: of the six \code{impl\_*}
 conditions the adoption rule pre-registered \emph{before} the code existed, four are discharged and
 \textbf{two are not taken} --- \code{impl\_must\_pass\_s9\_invariance} and
-\code{impl\_must\_pass\_s11\_resume} --- because neither instrument reads \code{[perf]}. This is not
-a formality: \code{main\_perm\_rel\_err\_fp32} sits at \meas{9.507e-06} against a 1e-5 bar, i.e.\
-$4.93\mathrm{e}{-7}$ of headroom against the $1.276\mathrm{e}{-6}$ flex-vs-dense perturbation, on a
-row named in \gategate{S9}'s own \code{do\_not\_proceed\_if}.
-\textbf{Proposal} (P5 entry, one commit on \code{node1}): thread the two perf flags through
+\code{impl\_must\_pass\_s11\_resume}. \emph{As first written} that was because neither instrument
+read \code{[perf]}; the instruments were built the same day (\wrfind{WR-63}, \textsc{closed}: both
+passes take \code{--compile-model}/\code{--flex-cross-attention}, \code{make s9-measure} passes
+them by default, and every throughput row names its perf configuration), their CPU halves are in
+(the perm-tier figure moves with the switches, \meas{6.668e-07} bare against \meas{4.584e-07}
+compiled; resume bitwise under compile, 0 of 287 tensors), and the two \code{gpu24} measurements
+are what remain --- attempted on \code{node1} on 2026-08-12 on an interpreter outside the project's
+environment, failed in seconds, and recorded nowhere in the repository until \wrfind{WR-105}. This
+is not a formality: \code{main\_perm\_rel\_err\_fp32} sits at \meas{9.507e-06} against a 1e-5 bar,
+i.e.\ $4.93\mathrm{e}{-7}$ of headroom against the $1.276\mathrm{e}{-6}$ flex-vs-dense
+perturbation, on a row named in \gategate{S9}'s own \code{do\_not\_proceed\_if}.
+\textbf{Proposal} (P5 entry, as first written): thread the two perf flags through
 \code{invariance\_over\_seeds} and \code{s11-gate}'s loop script, have \code{make s9-measure} pass
 them (better: read them from the run configs), name the perf configuration in the four measured
 source strings, and add \code{model.main\_perm\_rel\_err\_fp32\_adopted} and
-\code{train.resume\_bitwise\_adopted} \emph{beside} the existing rows rather than replacing them. If
-either moves, that is a finding P5 needs before a \derived{3.96}-day run, not after
-(\wrfind{WR-63}/\wrfind{WR-64}/\wrfind{WR-65}). The LSA-2 arm stays available and unclaimed.
+\code{train.resume\_bitwise\_adopted} \emph{beside} the existing rows rather than replacing them.
+\emph{What remains of it now}: the two \code{gpu24} commands, run from the project's own
+interpreter, and the two \code{\_adopted} companion rows (\code{schemas.MEASURED} carries
+\code{\_adopted} rows for step time, VRAM and epochs/day and none for these two);
+\code{make s11-measure} still passes no perf flag. If either moves, that is a finding the next
+multi-day run needs before, not after (\wrfind{WR-64}/\wrfind{WR-65}, open; \wrfind{WR-105}). The
+LSA arm stays available and unclaimed.
 
 \phantomsection\label{find:f11}
 \paragraph{F-11 --- The pointer head's init has a width-independent $50\times$ scale defect; the
@@ -571,8 +627,12 @@ still NELBO, and \textcite{tay2022scale}'s inversion --- a model with the \emph{
 loss winning downstream --- is the reason this report banned NELBO as a selection signal in the first
 place. The two are reconcilable only by scope, and the scope has to be said out loud: held-out NELBO
 may \emph{shortlist} generation-2 candidates cheaply; it may not \emph{choose} one, and nothing at
-\code{MICRO} may be promoted to a pilot arm without verified pass@1 behind it. That distinction is
-not yet written into any gate.
+\code{MICRO} may be promoted to a pilot arm without verified pass@$k$ behind it. That distinction is
+written into a plan decision and into no gate: the 2026-08-09 executive decision
+(\code{plan/laptop-architecture-track.md} \S3) makes verified pass@32 the sweep's ranking key with
+held-out loss reported beside it so the inversion is \emph{visible} when it happens, while
+\code{tools/sweep.py} still ranks on held-out loss; two of its batches (\code{lr}, \code{warmup})
+ran on the laptop and their rankings are committed nowhere (\code{HANDOFF.md} \S3).
 
 \textbf{And the tier discloses a confound it cannot remove}, which is the part worth keeping.
 $V = \num{16384}$ is fixed by the data contract --- a smaller vocabulary changes
@@ -639,6 +699,18 @@ this finding's second half describes moves verified pass@1 by \derived{-0.2}\,pp
 campaign removes the cheap decode-time substitute from the table, which is worth knowing before P4
 prices the expensive one.
 
+\emph{And the window closed (2026-08-11 to 2026-08-16).} The span-bearing rebuild this finding
+named as its vehicle landed as \gategate{S25}'s \code{corpus\_v2s} (\gapid{GAP-M5-007},
+\code{fix-implemented-at-S25}), designed so that \code{corpus\_id} does \emph{not} move
+(\code{v2\_array\_identity}); \gategate{S26} then shipped a tactic-complete tokenizer pair
+(\code{ms16kt}/\code{ms32kt}, green 2026-08-11) as \emph{new} artifact keys at exactly $V$; and
+\code{corpus\_v2\_ms32k} (2026-08-16) and the corpus\_v3 pilot were built after both. None carries
+cyclic padding, and no gate, ledger or plan row pre-registers it: the remedy is not waiting on a
+rebuild, it is unclaimed, and the route it would now take is \gategate{S26}'s --- a new artifact
+key beside \code{ms16kt}. The generated-length instrument F-8's fourth item asked for exists at
+eval time (\code{ContentMetrics.pred\_len}, the screen's \code{len\_ratio}, 2026-08-09) and nowhere
+in the training store.
+
 \phantomsection\label{find:f14}
 \paragraph{F-14 --- Clean conditioning forfeits two capabilities that cost one training-time
 flag.}
@@ -654,13 +726,20 @@ for pass@$k$ at $k > 1$ --- and nobody has measured what conditioning dropout co
 primary objective. \textbf{Proposal} (P5 entry, pre-registered): a $\sim$10\% condition-dropout
 flag (drop to all-mask per example), with CFG itself left as an eval-time option reported
 separately from the headline; pre-register the dropout rate before the pilot so the choice is
-never post-hoc.
+never post-hoc. \emph{Half-built (2026-08-09).} A \code{guidance\_scale} knob exists on the sampler,
+with a base-dropped batch standing in for the unconditional branch (variant D2 of the sampler
+campaign, \code{scmd/eval/variants.py}); it was declared for the campaign and never measured, and
+no condition-dropout flag exists on the training side --- so the training-time half of this
+finding is untouched and the eval-time half is unmeasured.
 
 \phantomsection\label{find:f15}
 \paragraph{F-15 --- Three zero-to-low-cost sampler/objective items.}
-(i)~\emph{Float64 Gumbel}: standard float32 Gumbel sampling truncates the noise tail and lowers
+(i)~\emph{Draw precision}: standard float32 Gumbel sampling truncates the noise tail and lowers
 the effective temperature; any pass@$k$ at $k > 1$ is then measured at an unintended temperature.
-The fix is casting the sampling path to float64 \parencite{zheng2024timeagnostic}; zero cost.
+SCMD's sampler does not draw by Gumbel-max --- it draws with \code{torch.multinomial} over an fp32
+softmax (\code{scmd/model/sample.py}, \code{\_categorical}) --- so the truncation does not apply as
+stated; what remains is the fp32 softmax's own tail underflow, a weaker version of the same concern,
+and casting the draw path to float64 is still zero cost \parencite{zheng2024timeagnostic}.
 (ii)~\emph{Timestep conditioning}: the spec never says how $t$ enters the network; the position
 this report takes is \emph{specify none, explicitly} --- masked-diffusion time-conditioning is
 provably redundant given the mask pattern \parencite{ou2024radd,zheng2024timeagnostic}, and the
@@ -681,12 +760,12 @@ repository executing on this machine.
 \phantomsection\label{find:f17}
 \paragraph{F-17 --- A device precondition sits downstream of a performance flag, and R4's baseline
 is what that endangers.}
-\emph{New in this revision.} \code{resolve\_device} (\code{scmd/train/run.py:495}) ends
+\emph{New in this revision.} \code{resolve\_device} (\code{scmd/train/run.py:509}) ends
 \code{return "cuda" if torch.cuda.is\_available() else "cpu"} --- a \emph{silent} fallback --- and
 the fault of \cref{sec:conv-fault} exercised it: with the card gone, a relaunch of the matched-AR
 arm resolved to \code{cpu}. The only thing that stopped it from training R4's baseline on CPU and
 reporting it as the baseline was the unrelated \code{perf.flex\_cross\_attention} guard at
-\code{run.py:1134}, which refuses a non-CUDA device for a \emph{performance} reason; with that flag
+\code{run.py:1319}, which refuses a non-CUDA device for a \emph{performance} reason; with that flag
 off the arm runs, slowly, and produces a comparison nothing downstream would flag. Note what class
 of error this is. The project's entire discipline --- computed \code{status}, attested tiers,
 host-checked commit trailers --- is built to make \emph{unearned} evidence impossible, and this path
@@ -756,7 +835,10 @@ is unseeded, and a re-run after the report emit \emph{overwrote its own artifact
 86/800 no longer re-derives from disk (\meas{83/800} on disk; \cref{sec:conv-ceiling},
 \gapid{GAP-M7-005}). ``Record enough to compute the curve'' and ``record enough to reproduce the
 number'' are the same commit and this finding saw only the first --- a recording question has two
-halves, and the reproducibility half is the one a report leans on.
+halves, and the reproducibility half is the one a report leans on. And the curve was then drawn:
+pass@64 (2026-08-09) and pass@256 (2026-08-10, \cref{sec:sampler-saturation}) on the pilot
+checkpoint, which is the evidence the 2026-08-11 retirement rests on, and every successor rung pins
+256 draws per target (\gategate{S27}--\gategate{S29}). A recording question became the ranking key.
 
 \subsection{Data and compute bookkeeping}\label{sec:gaps-data}
 
@@ -765,7 +847,10 @@ Three accounting items do not change the design but change what its numbers mean
 \textbf{The corpus token count is stale against the shipped tokenizers.} The
 \meas{31.6\,M}-token figure (94.7M chars $\div \approx 3.0$ chars/token) predates S4; at ms16k's
 measured \meas{3.8206} chars/token the same characters are $\approx$24.8M tokens
-\derived{(shown here; not a repo figure)}. Every anchor derived from $U = 3.16 \times 10^7$ ---
+\derived{(shown here; not a repo figure)}; the shard itself measures \meas{\num{21240825}} tokens
+over \code{corpus\_v2}'s three arrays (premise, proof, target --- \wrfind{WR-55}'s measured half),
+a different population from the whitepaper's 94.7\,M characters, and it is the figure
+\gategate{S19} now quotes as C2's constraint. Every anchor derived from $U = 3.16 \times 10^7$ ---
 the $C_{\mathrm{crit}} \approx 3.9 \times 10^{18}$ crossover, the ``$\sim$3.4$\times$ past
 crossover'' multiple, the Chinchilla-matched $N \approx 158$M --- moves with it. The whitepaper
 does not re-derive it and does not mark it superseded; it should be re-derived in the P4

@@ -14,7 +14,7 @@ fallback that is never costed is not a fallback.
 \node[blk, minimum width=3.1cm] (e1) at (1.6,1.20) {shared encoder, $(B{\cdot}K, L_p)$};
 \foreach \i in {0,...,4} {\draw[fl] (0.35+\i*0.62,1.78) -- (0.35+\i*0.62,1.42);}
 \node[ann, align=center, text width=3.4cm] at (1.6,0.42) {no premise ever sees another --- invariance falls out of a reshape};
-\node[ann, align=center, text width=3.4cm] at (1.6,-0.36) {\meas{2.5e-16} fp64 relative error, gated at $10^{-12}$};
+\node[ann, align=center, text width=3.4cm] at (1.6,-0.36) {\meas{2.5e-14} fp64 relative error, gated at $10^{-12}$};
 \draw[flc] (3.45,1.20) -- (4.55,1.20);
 % G7: ISAB
 \node[annc] at (7.75,2.55) {\textbf{G7} --- ISAB inducing points};
@@ -42,14 +42,17 @@ limitation in the system: \textbf{two premises useful only when \emph{composed} 
 represented jointly at encode time}, because no premise's computation ever sees another's. All
 composition has to happen in decoder cross-attention. For a prover this is not a small restriction
 --- a great many Lean proofs are exactly a composition of two lemmas --- and the design names the
-fallback in advance (\cnum{C-15}): an ISAB-style encoder with a few inducing points
+fallback in advance (\cref{sec:arch-invariance}; the adjacent contradiction row is \cnum{C-15}): an
+ISAB-style encoder with a few inducing points
 \parencite{lee2019settransformer}, at the price of exact invariance becoming approximate.
 
 \subsection{Why it is last, and what ``exact'' is buying}
 
 \gategate{S9} gates permutation invariance at $10^{-12}$ relative error in fp64 and measures
-\meas{$2.5 \times 10^{-16}$} --- four orders of margin --- because in G1 the property is not
-approximated at all; it is a consequence of a reshape. That exactness is doing three jobs at once.
+\meas{$2.5 \times 10^{-14}$} --- under two orders of margin (an earlier edition wrote
+$2.5 \times 10^{-16}$ and ``four orders''; that was the skeleton's figure, \cref{sec:arch}) ---
+because in G1 the property is not approximated at all; it is a consequence of a reshape. That
+exactness is doing three jobs at once.
 It makes the \code{shuffled} ablation of \cref{tab:ablations} a \emph{tautology} rather than a
 measurement, so \gategate{S17}'s \code{shuffle\_identical\_frac} $\ge 0.995$ is free. It makes R5
 --- position bias over the premise set --- structurally absent rather than empirically small, which
@@ -67,8 +70,8 @@ content.
 approximately neutral.
 
 \begin{scaletable}
-pilot-40M & (b) \proj{2.89$\times$} training-compute saving, \derived{3.05$\times$} on SCMD's own accounting; (a) \pend & \cite{izacard2021fid} measures 2.89$\times$ directly. Training at $K{=}16$ cuts $n_s$ \num{5248}$\to$\num{1408}, and the term that shrinks is the \derived{91.8\%} of the forward pass that scales with $n_s$ --- not the \derived{63.8\%} encoder row alone, which is why the two numbers differ \\
-main-150M & (b) \proj{2.89$\times$}, \derived{3.07$\times$}; (a) \pend & the $n_s$-dependent share is \emph{highest} at this tier, \derived{92.2\%}, so the curriculum is worth most exactly where the run is longest \\
+pilot-40M & (b) \proj{2.89$\times$} training-compute saving, \derived{3.05$\times$} on SCMD's own accounting; (a) \pend & \cite{izacard2021fid} measures 2.89$\times$ directly. Training at $K{=}16$ cuts $n_s$ \num{5248}$\to$\num{1408}, and the term that shrinks is the \derived{91.8\%} of the forward pass that scales with $n_s$ --- not the \derived{63.9\%} encoder row alone, which is why the two numbers differ \\
+main-150M & (b) \proj{2.89$\times$}, \derived{3.07$\times$}; (a) \pend & the $n_s$-dependent share is \emph{highest} at this tier, \derived{92.1\%}, so the curriculum is worth most exactly where the run is longest \\
 stretch-372M & (b) \proj{2.89$\times$}, \derived{2.95$\times$}; (a) \pend & $n_s$-dependent share \derived{90.4\%}; the curriculum's saving tracks that share at every tier \\
 \end{scaletable}
 
@@ -118,5 +121,7 @@ than by evidence --- G5 because the optimal shape differs between the arms, G6 b
 is unavailable to one of them. The last (G7) trades a guarantee for an expressiveness the project
 has not yet shown it needs. \textbf{So the roadmap's real content is not a ranking of improvements; it is the
 observation that the gate SCMD chose constrains its own architecture more tightly than the
-literature does} --- and that the interesting generations start the moment \gategate{S17} returns a
-verdict, whichever verdict it is.
+literature does} --- and that the interesting generations were to start the moment \gategate{S17}
+returned a verdict, whichever verdict it was. It returned none, so they start with the first
+pre-registered successor pair (\cref{sec:after}); until one exists, the ladder's rule~2 binds nothing
+and its rule~1 binds everything.

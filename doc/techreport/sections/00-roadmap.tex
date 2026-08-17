@@ -59,7 +59,7 @@
 
 {\scriptsize\noindent
 \textcolor{rmdone}{$\blacksquare$}\,green \enspace
-\textcolor{rmpart}{$\blacksquare$}\,built, red rows routed forward \enspace
+\textcolor{rmpart}{$\blacksquare$}\,built, red rows routed forward --- or in flight \enspace
 \textcolor{rmgate}{$\blacksquare$}\,running on the card \enspace
 \textcolor{rmgate!65!black}{$\square$}\,retired \enspace
 \textcolor{black!45}{$\blacksquare$}\,not started \enspace
@@ -89,10 +89,10 @@ P7 & eval      & pass@k measures the model, not the harness & \textcolor{rmdone}
 \midrule
 \textbf{P8} & \textbf{gate} & \textbf{the R4 kill gate.} R1 first (deps-removed collapse), then a paired McNemar comparison against a matched AR arm, then not-worse on \code{novel\_premises} & \textcolor{rmgate!65!black}{\textbf{RETIRED 2026-08-11}} --- as \emph{mis-specified}, by executive decision; both arms ran, no report emitted (\cref{sec:after-retirement}) \\
 \midrule
-\textbf{P9} & \textbf{main} & main-150M trained and evaluated against the 43.0\% LeanHammer line & \gategate{S18} \textbf{ran} 08-12$\to$16, \textbf{POINTER-BLIND} (\gapid{GAP-RUNS-016}; RED on \gapid{GAP-RUNS-015} too); ladder: \gategate{S27} green, \gategate{S29} \textcolor{rmgate}{\textbf{on the card}} since 08-17 (\cref{sec:after-ladder}) \\
+\textbf{P9} & \textbf{main} & main-150M trained and evaluated against the 43.0\% LeanHammer line & \gategate{S18} \textbf{ran} 08-12$\to$16, \textbf{POINTER-BLIND} (\gapid{GAP-RUNS-016}; its VRAM row ships red by decision, \gapid{GAP-RUNS-015}; no report yet); ladder: \gategate{S27} 26/26 rows pass by its own emit (no report, no scoreboard row), \gategate{S28} deferred, \gategate{S29} \textcolor{rmgate}{\textbf{on the card}} since 08-17 (\cref{sec:after-ladder}) \\
 P10 & corpus    & \code{corpus\_v3}: the corpus knows \emph{which library and which pin} each example came from --- a source list where there was a scalar, ambient theory $A$ per source, no cross-source duplicate & \textcolor{rmpart}{in flight} (Track~B) --- S19, S20 \textcolor{rmdone}{green}; \textbf{79 sources frozen}; the S21e sweep stopped mid-way, freeze owed \\
 P11 & v3 pilot  & pilot-40M on the \emph{frozen} \code{corpus\_v3}, scored at \textbf{verified pass@32} --- the first run under the post-R4 evaluation standard & \textcolor{black!50}{not started} --- \textbf{priority 1}, blocked on S21e \\
-P12 & rl$\cdot$gfn & the denoising strategy made trainable against Lean's verifiable reward: env, policy, GRPO and GFN trainers, then a policy-only smoke finetune & \textcolor{rmpart}{built} --- S23 \textcolor{rmdone}{green}; S24 measured, \textcolor{red}{RED} on coverage (\gapid{GAP-RUNS-014}) \\
+P12 & rl$\cdot$gfn & the denoising strategy made trainable against Lean's verifiable reward: env, policy, GRPO and GFN trainers, then a policy-only smoke finetune & \textcolor{rmpart}{built} --- S23 \textcolor{rmdone}{green}; S24 measured, its gated row reads \code{fail} on coverage (\gapid{GAP-RUNS-014}; no report) \\
 P13 & masking   & tactic-granular masking is switchable and priced: the shard carries S5's tactic spans, and every base tactic is one token in \emph{new} tokenizer keys & \textcolor{rmpart}{in flight} --- S26 \textcolor{rmdone}{green} (twins \code{ms16kt}/\code{ms32kt}, frozen keys unmoved); S25 built, one red row registered (\gapid{GAP-M2-017}) \\
 \bottomrule
 \end{tabular}\par}
@@ -123,7 +123,7 @@ token and the store recorded a gold pointer rate of \meas{0.0} at every step
 (\gapid{GAP-RUNS-016}). The evaluation campaign's own pre-registered gold-control fired at
 \meas{0.30} against a 0.915 ceiling twelve minutes in; a shard/vocabulary guard now refuses such a
 run before its GPU lease, and a three-rung correction ladder was pre-registered: \gategate{S27}, a
-real-shard smoke pair, \textcolor{rmdone}{green} on all 26 rows on 2026-08-17; \gategate{S28}, a
+real-shard smoke pair, 26 of 26 rows passing by its own emit on 2026-08-17 (no committed report); \gategate{S28}, a
 pilot reproduction control, \textbf{deferred} by the maintainer; and \gategate{S29}, main-150M on
 a per-tier re-encoded shard, \emph{on the card now} (\cref{sec:after-s18,sec:after-ladder}).
 \emph{On CPU, concurrently:} P10's \code{corpus\_v3}, whose \meas{79}-source list is frozen in a
@@ -160,7 +160,11 @@ the kill gate until it was retired on 2026-08-11 (\cref{sec:after-retirement}).\
 \vspace{0.15em}
 \noindent\textbf{Status words are computed, not asserted.} \textcolor{rmdone}{green} means every
 test tier the stage declares actually ran, with zero failures and every capability attestation
-validating; \textcolor{rmgate}{RED} means it ran and failed a pre-registered row, which three stages
-in this project do \emph{on purpose}; \code{xfail(strict)} is a test asserted to fail, tied to a
-\gapid{GAP} id, so that fixing the defect turns the suite red and forces the record to be
-updated.\par}
+validating; \textcolor{rmgate}{RED} means it ran and failed a pre-registered row, which four stages
+in this project do \emph{on purpose} (\cref{tab:status}: S7, S8b, S9 with their red rows routed
+forward, and S16, whose failed row was kept as pinned rather than re-instrumented); \code{xfail(strict)}
+is a test asserted to fail, tied to a \gapid{GAP} id, so that fixing the defect turns the suite red
+and forces the record to be updated. \emph{Both words are \code{SCOREBOARD.md}'s}: where this
+document uses a colour for a stage that has emitted no committed report --- \gategate{S18},
+\gategate{S24}, \gategate{S27} --- it is the emit's or the ledger's own reading, and
+\cref{tab:status} shows such rows as \code{---}.\par}

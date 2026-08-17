@@ -75,7 +75,9 @@ nothing absorbs after it because \code{done} is fed only by \code{eos\_id}, whic
 everywhere. The repository's own \code{xfail(strict)} had said so all along. The AR arm's
 \meas{0} of 800 is an empirical count, not a mechanism --- \code{doc/r4-pilot-comparison.md}~\S2 and
 \code{plan/TO-PLAN.md}~\S8 both claimed the mechanism, and both now carry the correction in place
-rather than having been edited to agree. The consequence is not cosmetic: family~A's AR half is a
+rather than having been edited to agree (the \gapid{GAP-M3-005} ledger entry itself still carries
+the mechanism claim, and is handed to the audit rather than corrected from here). The consequence is
+not cosmetic: family~A's AR half is a
 real change rather than the no-op the screen's own pre-registration assumed.
 
 \paragraph{F2 --- the schedule may never bind, and this was a hypothesis.}
@@ -100,8 +102,10 @@ holds no experiment table at all: it is on R4's critical path.
 
 \textbf{Family A} (pad-draw policy) and \textbf{F} (render at first \code{<pad>}) attack F1;
 \textbf{B} (truncation) attacks it by construction, since a nucleus that excludes \code{<pad>} makes
-the splice unreachable; \textbf{C} (schedule) attacks F2; \textbf{D} (pad bias) and \textbf{E}
-(guidance) attack F3. \code{B\_anchor\_topk1} is a \emph{labelled anchor and not a candidate}: greedy
+the splice unreachable; \textbf{C} (schedule) attacks F2; \textbf{D} (guidance: the \code{<pad>}
+logit bias and classifier-free guidance against a \textsc{base}-dropped pass) attacks F3;
+\textbf{E} (rejection-and-redraw at fixed budget) was pre-registered and never built.
+\code{B\_anchor\_topk1} is a \emph{labelled anchor and not a candidate}: greedy
 decoding scores perfectly on the splice and is worthless, which is precisely what a diversity floor
 exists to catch.
 
@@ -128,8 +132,9 @@ proves by timestamp that the protocol precedes every result it governs --- the s
 
 Three stages, each cheaper than the one it filters for: \textbf{Stage~0} classifies the 1{,}600
 candidates already on disk (pure Python, seconds); \textbf{Stage~1} draws new candidates and scores
-them \emph{without Lean} ($\sim$25\,min per variant against $\sim$29 for a scored run, of which Lean
-is $\sim$83\%); \textbf{Stage~2} verifies a shortlist.
+them \emph{without Lean} (5--15$\times$ cheaper per variant, since Lean is $\sim$83\% of a scored
+run's $\sim$29\,min on the committed 800; sampling measures \meas{0.1181}\,s per candidate);
+\textbf{Stage~2} verifies a shortlist.
 
 \begin{wrbox}{What this campaign may not do (\gategate{S17}, and WR-20)}
 \code{config/gates.toml} takes \textbf{no diff} from this campaign --- not a threshold, not a

@@ -34,24 +34,47 @@ implemented loss against a hand-written closed form at relative error \meas{0.00
 
 \subsection{Tactic-granular masking}\label{sec:objective-ptac}
 
-With probability $p_{\mathrm{tac}} = 0.5$ an example is masked at \emph{tactic} granularity:
-whole Lean tactics are masked as units, spans taken from the REPL's syntax tree, never regex.
-The justification is Pythagoras-Prover's stability finding, quoted in the whitepaper: ``a whole
-tactic is therefore either masked in full or kept intact; partial masking inside a tactic does
-not occur'' \parencite{leang2026pythagoras} --- a strict generalisation of token masking. The
-gate is absolute: \code{tactic\_atomic\_frac} $= 1.0$, measured \meas{1.0} at S10. Two honest
-caveats travel with this. First, the S5 tokenizer work is what makes the gate reachable at all
---- without isolating pre-token-final closers, span alignment was 0.9609 against the required
-0.995; the shipped 0.9967 costs 3.40\% of the token budget. Second, the shipped
-\code{corpus\_v2} shards do not yet carry tactic spans, so span masking is implemented and gated
-but cannot be switched on against the shipped corpus until a span-bearing rebuild lands
-(\gapid{GAP-M5-007}) --- pilot runs before that rebuild train with token masking only,
-$p_{\mathrm{tac}}$ effectively 0.
+With probability $p_{\mathrm{tac}}$ an example is masked at \emph{tactic} granularity: whole Lean
+tactics are masked as units, spans taken from the REPL's syntax tree, never regex. The unit is
+Pythagoras-Prover's --- ``a whole tactic is therefore either masked in full or kept intact;
+partial masking inside a tactic does not occur'' \parencite{leang2026pythagoras}, a strict
+generalisation of token masking --- but the \emph{reason} is not that paper's stability finding,
+and an earlier edition of this report said it was. The whitepaper corrected itself on 2026-08-03
+against the archived PDF: the stability phrase belongs to Pythagoras' \S2.2 data-filtering scheme,
+and its Appendix~C.3 derives that tactic-level masking \emph{inherits} the length- and
+$t$-dependence of the gradient variance ``and amplifies it by roughly $\bar{s}$, so the
+instability is, if anything, more pronounced'' --- read it as an R8 risk. Tactic granularity is
+adopted because a tactic is the unit a verifier accepts or rejects. Two more facts about the
+mixture: $p_{\mathrm{tac}} = 0.5$ is SCMD's own choice and no source supports it (Pythagoras has
+no token/tactic mixture; its regime is $p_{\mathrm{tac}} = 1.0$), and \textbf{every run to date
+trained at $p_{\mathrm{tac}} = 0.0$} --- \code{configs/base.toml} sets it and no tier overrides
+it (\gapid{GAP-RUNS-003}, \code{open-inherited-at-S16}). The gate is absolute:
+\code{tactic\_atomic\_frac} $= 1.0$, measured \meas{1.0} at S10. Two honest caveats travel with
+this. First, the S5 tokenizer work is what makes the gate reachable at all --- without isolating
+pre-token-final closers, span alignment was 0.9609 against the required 0.995; the shipped 0.9967
+costs 3.40\% of the token budget. Second, the shipped \code{corpus\_v2} shard carries no tactic
+spans, so span masking was implemented and gated but could not be switched on against it
+(\gapid{GAP-M5-007}) --- which is why the runs above trained token-wise.
+
+\emph{What landed (2026-08-11, P13/\gategate{S25}; \gapid{GAP-M5-007} now
+\code{fix-implemented-at-S25}).} The span-bearing rebuild exists as \code{corpus\_v2s}: a sixth
+ragged array on the shard, a \code{spans} capability key in \code{collate}, and
+\code{batch\_spans} on the objective. Measured on \code{node1}: \code{spans\_exact\_frac}
+\meas{0.996833} over \num{303422} spans (floor 0.99; S5's plain-surface figure was 0.9967), and
+\code{tactic\_atomic\_frac} re-measured at \meas{1.0} over \emph{real} corpus spans through the
+real \code{ScmdDataset $\to$ collate $\to$ batch\_spans} path rather than the S10 fixture. Beyond
+the ask, \gategate{S25} pre-registers a three-arm smoke over $p_{\mathrm{tac}} \in \{0, 0.5, 1\}$
+so the value is decided by a run rather than inherited; the S25 report itself is still owed
+(\cref{sec:after-ladder}). The \emph{value} stays 0.0 everywhere until that arm reads.
 
 \subsection{Length handling}
 
-$L_y = 384$ is fixed, with a learned \code{<eos>} and a \code{<pad>} tail; the excluded proof
-tail is \meas{0.69\%} at ms16k, so the risk of the fixed budget stands down at the pilot (R6).
+$L_y = 384$ is fixed. The whitepaper specifies a learned \code{<eos>} and a \code{<pad>} tail;
+the shipped corpus carries \emph{no} \code{<eos>} (\code{EOS\_ID} occurs \meas{0} times in
+\code{corpus\_v2}, and \code{eos\_id} is \code{None} at every call site --- \cref{sec:conv-pad}),
+so the block's boundary is \code{<pad>} alone and what the model learns is where to place
+\code{<pad>}, which is the geometry R10 binds on. The excluded proof tail is \meas{0.69\%} at
+ms16k, so the risk of the fixed budget stands down at the pilot (R6).
 The scale-up path for long proofs is block diffusion --- blocks of 64, autoregressive across
 blocks \parencite{arriola2025blockdiffusion} --- and the whitepaper prices it honestly: BD3-LM's
 central finding is high gradient variance requiring data-driven noise schedules, and blockwise AR
@@ -71,7 +94,12 @@ learned tail is exactly the configuration where confidence schedules truncate ea
 that SCMD's currently specified mitigation overshoots, is deferred to
 \cref{sec:gaps-objective}. The sampler is exonerated on a different axis: under uniform random
 masking at training time, confidence decoding does \emph{not} learn to violate dependency order
-at SCMD's scale \parencite{kim2026confidenceshortcut}.
+at SCMD's scale \parencite{kim2026confidenceshortcut}. What is described here is the sampler as
+specified; the sampler as \emph{built} has since grown a design space --- eight default-inert
+knobs (\code{conf\_threshold}, Fast-dLLM's rule; \code{pad\_draw\_policy}; \code{guidance\_scale};
+\dots), a thirteen-variant campaign that measured them, and a policy seam the RL module attaches
+to --- and that is \cref{sec:sampler,sec:sampler-campaign} and \cref{sec:after-rl}; the \code{<pad>}
+mitigation itself was measured and repaired at S16 (\gapid{GAP-M3-004}, \code{fix-landed-at-S16}).
 
 \subsection{Verifier-guided repair (C3, operationally)}\label{sec:objective-repair}
 
@@ -88,11 +116,16 @@ than assumed away: \emph{preservation bias} --- a masked diffusion model handed 
 output tends to reproduce its own incorrect tokens \parencite{yu2026revise} --- would appear as
 a flat repair-yield curve across rounds, and the probe for it ships in
 \code{scmd/model/sample.py} (S10's surface) so it is measured before S15 interprets repair
-yield. \textbf{That curve has no producer.} The CLI eval path constructs its harness with no repair
-loop and no localiser, and the harness \emph{silently skips} rather than refusing; the repair loop's
-own sampler is pinned at $T = 0$ where the protocol draws at 0.7 (\gapid{GAP-M7-004},
-\cref{sec:conv-owed}). \gategate{S17}'s headline is pre-registered repair-free, so nothing gated is
-affected --- what is affected is the only instrument C3 has.
+yield. \textbf{That curve still has no producer}, and two of its three disablers are repaired.
+Found 2026-08-07: the CLI eval path constructs its harness with no repair loop and no localiser,
+the harness \emph{silently skipped} rather than refusing, and the repair loop's own sampler was
+pinned at $T = 0$ where the protocol draws at 0.7. Repaired 2026-08-09: \code{run} now raises when
+\code{repair\_rounds > 0} and no loop is attached, and the protocol's temperature reaches the
+repair loop's sampler too. Still open, with its price stated: the CLI passes no
+\code{repair=}/\code{localiser=} and the Lean verifier runs \code{localise=False} --- one extra
+elaboration per \emph{failing} candidate (\gapid{GAP-M7-004}, \code{fix-implemented-at-S17};
+\cref{sec:conv-owed}). \gategate{S17}'s headline was pre-registered repair-free, so nothing gated
+was affected --- what is affected is the only instrument C3 has.
 
 \subsection{What the specification does not say}
 
@@ -113,8 +146,10 @@ NELBO under it \parencite{sahoo2024mdlm}; confidence decoding is safe on depende
 provided training masking stays uniform \parencite{kim2026confidenceshortcut}.
 \textbf{Challenges:} i.i.d.\ $t \sim U(0.001,0.999)$ is the Pareto-worst unbiased time sampler
 --- MDLM itself uses a low-discrepancy stratification SCMD dropped \parencite{jia2025stablemdm,
-kingma2021vdm}; no published diffusion-LM result supports coarser-than-token masking, so
-$p_{\mathrm{tac}}$ rests on one paper's stability report \parencite{chao2025mdmprime,
+kingma2021vdm}; no published diffusion-LM result supports coarser-than-token masking, and the
+one paper SCMD's granularity is taken from derives that it \emph{amplifies} the variance rather
+than damping it, so $p_{\mathrm{tac}} = 0.5$ rests on no source and the only granularity
+measurement in the library runs the other way, sub-token \parencite{chao2025mdmprime,
 leang2026pythagoras}; the $1/t$ weight is contested as a training weight
 \parencite{shi2025reweighted} and implicated in MDLM locality bias \parencite{piskorz2026masks};
 clean conditioning forfeits capabilities that cost one training-time flag

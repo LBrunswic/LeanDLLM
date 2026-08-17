@@ -56,7 +56,10 @@ Two tiers instantiate one pattern and \code{ScmdConfig} varies nothing but $d$, 
 two layer counts (\cref{tab:tiers}). Common to both: head dimension 64; MLP $4{\times}d$ with GELU;
 pre-norm LayerNorm; learned absolute positional embeddings in \emph{separate} encoder and decoder
 tables with no cross-premise positions; the vocab head tied to the token embedding and the pointer
-head separate; dropout 0.0 encoder / 0.1 decoder; and, since 2026-08-04, \code{torch.compile} plus a
+head separate; dropout 0.0 encoder / \superseded{0.1 decoder}{0.0 --- \S8.1 specifies 0.1, but
+\code{scmd/model} carries no dropout module at all, so every run to date trained at 0.0/0.0; the
+knob exists only on the unmerged \code{kb/training-review} branch, \code{f404836}, where the
+omission was first disclosed}; and, since 2026-08-04, \code{torch.compile} plus a
 FlexAttention \code{BlockMask} on the decoder cross-attention, both on in the two run configs.
 
 \subsection{What it commits us to, and for how long}
@@ -68,19 +71,21 @@ though not in the way this section anticipated.
 \begin{gencard}{G1}{as built --- the baseline the kill gate was to read}
 \cardrow{Changes} nothing; this card exists to state the baseline the other six are deltas from.
 
-\cardrow{Parameters} \meas{47.216\,M} pilot, \meas{145.353\,M} main, \meas{371.8\,M} stretch.
+\cardrow{Parameters} \meas{47.216\,M} pilot, \meas{145.353\,M} main, \derived{371.8\,M} stretch
+(never built; the shipped \code{expected\_params} gives \derived{372.9\,M}, \cref{tab:tiers}).
 
 \cardrow{Properties gated \emph{exactly}, and therefore expensive to disturb}
 permutation invariance under \textsc{base} reordering (\gategate{S9}: fp64 relative error
-\meas{2.5e-16} against a $10^{-12}$ bar, fp32 \meas{9.507e-06} against $10^{-5}$ --- note the fp32
-headroom is $4.93\mathrm{e}{-7}$, \emph{smaller} than the measured flex-vs-dense difference);
+\meas{2.29e-14} against a $10^{-12}$ bar, fp32 \meas{9.507e-06} against $10^{-5}$, both the main
+tier's committed rows --- note the fp32 headroom is $4.93\mathrm{e}{-7}$, \emph{smaller} than the
+measured flex-vs-dense difference);
 bitwise resume across a process boundary (\gategate{S11}, \meas{exact}); the two SUBS invariants
 (no probability on \code{<mask>}; carry-over unmasking never revises); and
 \code{ar\_arm\_params\_match} $=$ \meas{True}.
 
 \begin{scaletable}
 pilot-40M & \meas{225.5}\,ms/step, \meas{20.289}\,GB (micro-32); \meas{115.8}\,ms, \meas{10.485}\,GB (micro-16, as launched) & measured on \code{node1} under the adopted stack, \cref{tab:repin} \\
-main-150M & \meas{162.0}\,ms/step, \meas{12.609}\,GB (micro-8) & the largest micro-batch that fits at $L_p{=}80$; \wrfind{WR-61} \\
+main-150M & \meas{162.0}\,ms/step, \meas{12.609}\,GB (micro-8) & micro-8 --- kept below the micro-16 that fits under the adopted stack (\meas{23.104}\,GB, 91.4\% of the card) because the $+10\%$ VRAM pin rule cannot be applied past the card; \wrfind{WR-61} was the unoptimised $16 \times 4$ that OOMed \\
 stretch-372M & \pend & never built; the row exists so the tier is not silently dropped from the series \\
 \end{scaletable}
 
@@ -93,9 +98,10 @@ stretch-372M & \pend & never built; the row exists so the tier is not silently d
 project's remaining question --- and the freeze lapsed with the gate rather than being discharged by
 it. \textbf{The card's own conditional is therefore unresolved, and that is the honest reading}: the
 evidence that would have told a maintainer whether \cref{sec:gen-g6} is the first thing to try or
-the sixth was never produced. What re-imposes a freeze is \gategate{S22}: its pilot is a matched
-pair too, so G1 stays frozen across \emph{that} pair for rule~2's original reason, which was never
-about R4 specifically.
+the sixth was never produced. What would re-impose a freeze is a successor two-arm comparison;
+\gategate{S22} as pre-registered is \emph{one} arm (pilot-40M on \code{corpus\_v3}, verified pass@32)
+with no matched arm named, so today no pair binds G1 --- the day one is pre-registered, rule~2 binds
+it for the reason that was never about R4 specifically.
 \end{gencard}
 
 \subsection{The known defects G1 carries into the gate}
@@ -104,11 +110,14 @@ Three are measured and none is repaired inside G1, which is worth stating plainl
 generation will otherwise be credited with fixing them. The pointer head's init has a
 width-independent $50\times$ logit-scale defect, currently corrected empirically at run time rather
 than analytically at init (\hyperref[find:f11]{F-11}). \meas{56.9\%} of every \textsc{base} slot
-position is \code{<pad>} --- \derived{55.5\%} of the whole memory once \textsc{target} is counted
---- against an encoder that is \derived{63.8\%} of the forward pass, so roughly \derived{35\%} of
-every training FLOP is spent on padding (\cref{sec:gen-g2}; the GPU register reaches the same
-$\sim$35\% from \code{enc\_proj} at 60.3\% of \code{run.flops\_per\_example}, a narrower term than
-this table's encoder row). And the decoder's output geometry is a
+position is \code{<pad>} --- \derived{55.5\%} of the whole memory before the \textsc{target}'s
+own padding is counted, \derived{57.3\%} with it --- against an encoder that is \derived{63.9\%}
+of the forward pass, so roughly \derived{35\%} of every training FLOP is spent on padding
+(\cref{sec:gen-g2}; the GPU register reaches the same $\sim$35\% from \code{enc\_proj} at 60.3\% of
+\code{run.flops\_per\_example} --- the \emph{same} $12\,n_s d^2 L_{\mathrm{enc}}$ term over a
+wider denominator, since that count also prices the encoder's per-slot attention scores, the
+decoder's self-attention scores and the tied output head, which \cref{tab:flopsplit}'s FiDO
+approximation omits). And the decoder's output geometry is a
 384-position block in which \meas{98.77\%} of scored positions are \code{<pad>} with no
 \code{<eos>} anywhere in the corpus --- a corpus property rather than an architecture one
 (\cref{sec:conv-pad}), but one that any change to the decoder has to be read against.
