@@ -127,7 +127,36 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Fifteenth edition, 2026-08-14 08:20
+**`WORK_REVIEW.md` audits the built work against that plan.** **Sixteenth edition, 2026-08-18 10:48
+UTC**, at `bf555dd` — the 43 commits since the fifteenth edition's audit point (the reconciliation
+merge, S21's corpus_v3 repairs, S18's pointer-blind finding, the S27 rung, S28's deferral, S29's live
+main run) plus the uncommitted tree. Standing: **117 findings · 74 closed · 42 open · 1 in flight**,
+and **nothing is filed BLOCKER**. **WR-102 CLOSES** by `27e5efb` — three days *before* it was
+published, on a lineage the fifteenth edition's checkout did not carry. **Four new findings, and two
+bind on the live spend.** **WR-114** (MAJOR): `ae8a29c` wrote the bold span *"[S27] EMITTED GREEN"*
+into `plan/plan.md`, turning `test_plan_tree.py::test_no_phase_keyed_row_calls_a_stage_done_that_the_scoreboard_does_not_carry`
+— committed one commit earlier — RED, because `SCOREBOARD.md` has no S27 row; its `Tests:` trailer
+cites a real 97-passed session that ran **70 seconds before the span existed**, `bf555dd` shipped on
+top undisclosed, HEAD is still red on three guards (the other two are `test_gap_ledgers`), the repairs
+are uncommitted, and **`s29-main150m` records that HEAD with `git_dirty = 0`**. **WR-115** (MAJOR):
+`[S29].do_not_proceed_if` — the stanza authorising the ~3.9-day spend after DEFERRING its
+reproduction control — rests on *"[S27] emitted GREEN on all 26 rows"*, and that green exists in no
+committed report and no `SCOREBOARD.md` row, so `tools/scoreboard.py`'s own INCOMPLETE refusal never
+ran against it; the 26 rows do all read `pass` in `$data_root`, so the number is right and only the
+word is unearned. **WR-116** (MINOR): every library count `CLAUDE.md` states is stale (260/254,
+`43 of 45` since `737ce03`, 256, "six in 248") against 340/329/11 — while every count a *test* reads
+was updated correctly by the same pass, which makes the missing guard the defect. **WR-117** (MINOR,
+IN FLIGHT): `source_accounting` is committed and `config/sources/v3-exclusions.json`, which sets its
+strictness, is not — 3 exclusions at HEAD against 12 in the tree, moving the must-emit count from 76
+to 67. **What came through clean is the larger part**: **zero numeric threshold moved in 43 commits**
+(established by parsing the TOML at both ends — 97 keys added, 0 removed, 2 changed and both
+additive, the one stop-clause edit a *new refusal*); the WR-79/WR-91/WR-98 "declared row with no
+producer" shape **does not reproduce** on `[S27]`/`[S28]`/`[S29]` (the keys are f-string families, and
+a literal grep is wrong about all of them); and **the GAP-RUNS-016 correction works** — `s29-main150m`
+reads `ptr_frac_gold` mean **0.005481** over 62,215 steps against s18's **0.0 over all 263,800**, with
+all three live gated rows inside bands pre-registered before the run began and both derived pins
+re-deriving exactly. **The fifteenth edition's paragraph follows, kept because its reasoning still
+reads.** **Fifteenth edition, 2026-08-14 08:20
 UTC**, at `bc1f02a` — a trust pass over the fourteenth edition plus the first audit of `9bcd8b6`,
 which landed three minutes before that edition and outside its range. Standing: **107 findings · 71
 closed · 36 open · 0 in flight** as authored — **113 · 71 · 42 after the 2026-08-16 reconciliation** merged
@@ -1232,7 +1261,7 @@ Keyed as in `scmd.bib`. "Substantiates" points at the whitepaper section that ne
 
 
 **Everything below Tier B is a POINTER, not a table.** `references/INDEX.md` is the complete index —
-all 256 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
+all 340 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
 The tables used to be duplicated here so a bib key could be resolved without opening a file; that
 convenience cost ~17k tokens of every session's context, which is a bad trade against a grep. What
 stays here is the spine above (the entries that substantiate C1/C2/C3 and the §9 machinery) and the
@@ -1250,9 +1279,43 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **G.5** | 16 | 2026-08-03 | scaling and the matched AR-vs-diffusion comparison — R4's methodology |
 | **G.6** | 8 | 2026-08-07 | **architecture evolution — the macro-design axis**: residual-stream topology (HC → mHC → shipped at 32T tokens) and the small-model recipe two years on |
 | **H** | 4 | 2026-08-11 | **the P12 RL/GFN sampler-policy surface** — the maintainer's four citations from the executive decision: the MDP/GRPO unmasking-policy precedent, the NP-hardness + attention-rule control arm, sampler-aware training at 7B, and a cs.CV CNN-probe mechanism precedent |
+| **I** | 46 | 2026-08-17 | **graph tokenization and lossy graph embedding — the depth-`k` signature surface.** Five lanes: I.1 ATP/ITP term features and term indexing (10), I.2 neural formula-graph representations in ITP (9), I.3 graph tokenization for language models (10), I.4 lossy graph embedding and what depth-`k` cannot see (10), I.5 structure into a transformer and α-equivalence (7). Read `doc/signature-tokenization-literature.md`, not this row. **Nothing is adopted** and no number from it appears in `whitepaper.md` or `config/gates.toml` |
+
+| **J** | 34 | 2026-08-17 | **the solution hunt — what could be BUILT, where Tier I asked what the literature IS.** Three lanes: J.1 Lean interaction and verification throughput (7) — Pantograph, proof-state snapshotting, miniCTX/NTP-TOOLKIT, LeanExplore, lean-smt, DSLean; J.2 constrained decoding for **masked diffusion** (11) — the 2025–26 CFG/automaton line plus its two adversarial entries; J.3 representation and the combinatorics (16) — structure-not-nominal dependent types, mathlib as a graph, e-graphs with binders, grammar-as-action-space, type-directed synthesis. Read `doc/integration-candidates.md`, not this row. **Nothing adopted**; ranked on technical merit, integration facts recorded but non-vetoing |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
-stays where it is. **Read `references/INDEX.md` before searching for a paper, and
+stays where it is.
+
+**Tier I's four findings that bind on work already in the tree** — the full reading is
+`doc/signature-tokenization-literature.md`, and these are the ones that change what a later session
+should do rather than merely what it should cite.
+
+- **The depth-k encoding SCMD ships is not the one the literature means.** `signature_keys.py`
+  linearises Lean's `DiscrTree` conclusion key path and truncates it at depth *k*. The ATP line's
+  depth-k object is a **multiset of length-3 term walks** (`jakubuv2017enigma`), the graph-learning
+  line's is a **height-k subtree pattern per node** (`shervashidze2011wl`) — and
+  `narayanan2017graph2vec` is explicit that a *d*-hop neighbourhood is not a *d*-prefix of a
+  linearisation. A path prefix follows one branch; the others are a fan-out. Everything measured so
+  far is about the prefix.
+- **`star` is 65.305% of the key path and it is a *choice*, not a necessity.** Lean collapses every
+  variable and ignored subterm to one symbol; `kaliszyk2012flyspeck` ran the four-arm experiment over
+  a typed library and states what the coarsest arm loses — "the information that the variables in a
+  particular subterm were (not) equal". `ivanov2018anonymouswalk` shows the cheap repair: record the
+  *pattern of first occurrences* instead of deleting identity, and a bounded-radius subgraph is
+  reconstructible exactly. Renumbering stars by first occurrence is a rendering change.
+- **Anonymisation has a measured price and it is not small, but SCMD has already paid it.**
+  `paliwal2019graphrepr` is the tier's one controlled ablation: variable blinding costs **12.6
+  points** of proofs closed (49.95% → 37.36% at 12 hops), and it concludes human-chosen names should
+  not be discarded. Four other entries recommend name-invariance. They are not in conflict — see
+  `references/DISCREPANCIES.md` **I-1** — and the consequence for SCMD is that, slot names being
+  randomised since 2026-08-01, *anything* recovering name-like signal is worth more here than in a
+  named setting. The telescope is the untapped source: `signature_keys.json` counts 766,826 binders
+  (263,696 of them `instImplicit`) and encodes none of them.
+- **A channel the model routes around is a channel that costs tokens and buys nothing.**
+  `zhang2026graphtokeneval` measures six graph-token LLMs whose graph tokens are present, attended
+  to across layers, and *not used*. That is GAP-RUNS-016 in a different literature — 263,800 steps
+  with `ptr_frac_gold = 0.0` in the store and nobody reading it. Any signature channel needs its own
+  gold-control from step 1, pre-registered before the spend. **Read `references/INDEX.md` before searching for a paper, and
 `references/SOLUTIONS.md` before searching for a library** — four of this project's open problems
 have no external solution because the work is already in-repo, and that file names the `file:line`.
 

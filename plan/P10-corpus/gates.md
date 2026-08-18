@@ -89,13 +89,24 @@ change.** Both it and `shard.examples_per_source` are in `[S21].required_measure
 `[S21.thresholds]` bounds neither; `tools/scoreboard.py` checks key PRESENCE, and the RED path needs
 `verdict == "fail"`, which the producer never emits for this row. So a corpus built from 48 of the 79
 frozen sources is exactly as green as one built from all 79 (WORK_REVIEW WR-103).
-`plan/P10-corpus/AMENDMENT-2026-08-15.md` item 1 proposes the rows below. **They are NOT in
-`config/gates.toml`, and this table does not pretend they are:**
+`plan/P10-corpus/AMENDMENT-2026-08-15.md` item 1 proposed the rows below. **They LANDED on
+2026-08-15, approved by the maintainer before the v3 shard existed; the paragraph above describes
+what they closed, in the past tense.** This table said "NOT in `config/gates.toml`" for two days
+after they were committed:
 
 | row | value | provenance |
 |---|---|---|
-| *(proposed)* source accounting | `shard.source_count + |exclusions| == <configured count>` | AMENDMENT-2026-08-15 item 1 — awaiting the maintainer |
-| *(proposed)* `sources.excluded_count` | report-only, target `—` | `[S19]`'s `sources.excluded_generated_bytes` doctrine |
+| `source_accounting = true` | `shard.source_count + |exclusions| == <configured count>` | `config/gates.toml:3190`; producer `scmd/data/cli.py:2404-2425`; approved 2026-08-15, AMENDMENT item 1 |
+| `sources.excluded_count` | report-only, target `—` | `[S19]`'s `sources.excluded_generated_bytes` doctrine; emitted at `scmd/data/cli.py:2438-2443` |
+
+**What the identity demands today (2026-08-17): 67 of the 79 configured sources must each emit at
+least one example.** `config/sources/v3-exclusions.json` carries 12 entries — `manual` and `tutorial`
+(`not_a_proof_corpus`, 2026-08-15), and nine added 2026-08-17: `flttest`, `vcviowidgets`, `utils`,
+`dashboard`, `ssg`, `latticecryptotest`, `vcviotest`, `ffi`, `lmltutorial` (`no_declarations`, each
+measured to hold zero theorem/lemma heads by two independent instruments) plus `leanbridge`
+(`unbuildable_library`, 2,216 `.lean` against 2 oleans). **The identity cannot be closed before the
+build**: it counts sources that emit a row, and a source with few parsed pairs may still emit zero
+after `build.py`'s nine drop counters, so expect the first build to name a few more.
 
 The distinction from `shard.n_examples` is the whole argument: that row would bound the corpus's
 SIZE, and this one bounds nothing. Every source is either in the corpus or named in
