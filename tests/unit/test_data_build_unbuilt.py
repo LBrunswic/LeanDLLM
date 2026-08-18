@@ -82,3 +82,50 @@ def test_the_two_olean_rules_agree(tmp_path):
     ours = _unbuilt_modules({m: str(root / Path(*m.split(".")[1:]).with_suffix(".lean"))
                              for m in mods}, [src])
     assert ours == theirs == {"Foo.NotBuilt", "Foo.Deep.Nested"}
+
+
+# ══ every per-source row the build emits, and the key that never existed ══════════════════════════
+def test_a_block_carries_no_library_key_so_the_source_must_come_from_its_file():
+    """The defect this pins is a DEFAULT that was also the answer, for as long as there was one
+    source.
+
+    `iter_blocks` yields the per-declaration dicts inside `record["decls"]`; `library` is a
+    RECORD-level key and is not copied down. So `decl.get("library") or "mathlib"` — what
+    `spans_by_source` used from the day it was written — answered `"mathlib"` for every block of
+    every corpus, and on corpus_v2 that was correct by accident. `[S25]` wrote that row precisely so
+    that *a corpus_v3 source whose extraction lacked spans ships zero-span rows, counted, never
+    silent*, and it was silent.
+
+    Found 2026-08-18 by a diagnostic that attributed all 254,894 emitted declarations of a
+    67-source probe build to mathlib. Asserted against the artifact rather than argued, because the
+    claim is about what a real record contains.
+    """
+    from scmd.tok.corpus import iter_blocks
+
+    rec = {"library": "batteries", "module": "Batteries.X", "decls": [
+        {"full_name": "B.thm", "is_thm": True, "proof_source": "rfl",
+         "file": "/w/.lake/packages/batteries/Batteries/X.lean"}]}
+    import io
+    import json as _j
+    from unittest.mock import patch
+    with patch("pathlib.Path.open", return_value=io.StringIO(_j.dumps(rec) + "\n")):
+        blocks = list(iter_blocks("ignored"))
+    assert len(blocks) == 1
+    assert "library" not in blocks[0], "if this key ever appears, the resolver below is redundant"
+    assert blocks[0]["file"].endswith("Batteries/X.lean"), "the file is the only source signal"
+
+
+def test_the_source_resolver_attributes_a_block_to_its_own_library(tmp_path):
+    """`_source_resolver` is what replaces that default, and it must be right for a NON-bulk source
+    — the case the old code could never get wrong-looking, because it always said mathlib."""
+    from scmd.data.cli import _source_resolver
+
+    m, b = tmp_path / "mathlib", tmp_path / "batteries"
+    for r, sub in ((m, "Mathlib"), (b, "Batteries")):
+        (r / sub).mkdir(parents=True)
+    srcs = [_source("mathlib", m, "Mathlib"), _source("batteries", b, "Batteries")]
+    of = _source_resolver(srcs)
+    assert of(str(m / "Mathlib" / "A.lean")) == "mathlib"
+    assert of(str(b / "Batteries" / "A.lean")) == "batteries"
+    assert of(str(b / "Batteries" / "A.lean")) == "batteries", "memoised, same answer"
+    assert of("/nowhere/X.lean") == "?", "an unattributable file is named, not defaulted"

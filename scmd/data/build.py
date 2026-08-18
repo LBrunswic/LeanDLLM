@@ -211,6 +211,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    keep_files: Mapping[str, frozenset[str]] | None = None,
                    unbuilt: frozenset[str] | None = None,
                    own_names: Mapping[str, frozenset[str]] | None = None,
+                   source_of: Callable[[str], str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -415,7 +416,15 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         stats.n_spans_exact += lspans.n_exact
         stats.n_span_boundary_in_occurrence += lspans.n_boundary_in_occurrence
         stats.n_span_map_error += lspans.n_map_error
-        lib = str(decl.get("library") or "mathlib")
+        # `library` IS NOT A FIELD OF A BLOCK. `iter_blocks` yields the per-declaration dicts out of
+        # `record["decls"]`, and `library` is a RECORD-level key, so `decl.get("library")` is None
+        # for every block ever built and this line read `"mathlib"` for all of them -- silently, and
+        # in exactly the row written to make a source's absence loud (`[S25]`: *a corpus_v3 source
+        # whose extraction lacked spans ships zero-span rows, counted, never silent*). It was
+        # invisible on corpus_v2, where the default was also the answer. Found 2026-08-18 by a
+        # diagnostic that attributed all 254,894 emitted declarations of a 67-source probe to
+        # mathlib. The block's only source signal is its FILE, and `owning_source` is what maps one.
+        lib = source_of(str(decl.get("file") or "")) if source_of else "mathlib"
         per = stats.spans_by_source.setdefault(lib, [0, 0])
         per[0] += bool(lspans.pairs)
         per[1] += 1

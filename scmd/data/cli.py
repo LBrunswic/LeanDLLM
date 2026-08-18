@@ -19,7 +19,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import Any, Final, Mapping, Sequence
+from typing import Any, Callable, Final, Mapping, Sequence
 
 from scmd.common.paths import load_host_config, repo_root, source_exclusions
 from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
@@ -1942,6 +1942,30 @@ def _unbuilt_modules(mod_file: Mapping[str, str], sources: Sequence[Any]) -> fro
     return frozenset(out)
 
 
+def _source_resolver(sources: Sequence[Any]) -> "Callable[[str], str]":
+    """`file path -> owning source name`, memoised by path.
+
+    Every per-source row the BUILD emits needs this and none of them had it: a block carries no
+    `library` key (that is a record-level field, and `iter_blocks` yields the declarations inside a
+    record), so `decl.get("library") or "mathlib"` answered `"mathlib"` for every block of every
+    corpus. `owning_source` is the one definition of which source a file belongs to, and the
+    memo makes it one dict lookup per block -- 13,588 distinct files behind 278,622 blocks.
+    """
+    from scmd.data.splits import owning_source
+    memo: dict[str, str] = {}
+
+    def of(file: str) -> str:
+        hit = memo.get(file)
+        if hit is None:
+            try:
+                hit = owning_source(file, sources).name
+            except Exception:            # noqa: BLE001 — an unattributable file is not a source
+                hit = "?"
+            memo[file] = hit
+        return hit
+    return of
+
+
 def _own_name_tables(names_dir: str, sources: Sequence[Any]) -> dict[str, frozenset[str]]:
     """`source -> the names its own `env-names` dump carries` — GAP-M2-023's disclosure row.
 
@@ -2129,6 +2153,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
         hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
         keep_files=keep_files or None, unbuilt=unbuilt or None, own_names=own_names,
+        source_of=_source_resolver(cfg.lean.sources),
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
