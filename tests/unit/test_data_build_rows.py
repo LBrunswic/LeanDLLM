@@ -149,13 +149,20 @@ V3 = {
     **DETAIL, "n_examples": 192272,
     "sources": ["mathlib", "batteries"],
     "examples_per_source": {"mathlib": 191076, "batteries": 1196},
-    "cross_source": {"count": 0, "n_rows": 192272, "n_names": 192263, "n_sources": 2,
+    "cross_source": {"count": 0, "frac": 0.0, "n_dup_decls": 0,
+                     "n_rows": 192272, "n_names": 192263, "n_sources": 2,
                      "n_name_collision_pairs": 0, "n_statement_pairs": 0,
                      "n_cross_source_extra_rows": 0, "n_intra_source_extra_rows": 9,
                      "n_statements_read": 192263, "statement_half_ran": True,
                      "n_dense_indexed": 0, "dup_resolution": "mathlib_wins",
                      "collisions": [], "near_dups": [], "wall_s": 12.3},
     "emitted_sorry": {"count": 0, "atom_count": 0, "decls": {}},
+    # GAP-M2-023's disclosure row rides `detail["build"]`, which `DETAIL` already supplies; this
+    # adds only the counter the row reads. `batteries` is deliberately the imperfect one — the
+    # minimum is what the row reports, so a fixture where every source is 1.0 would not exercise it.
+    "build": {**DETAIL.get("build", {}), "own_name_by_source": {"mathlib": [191076, 191076],
+                                                                "batteries": [1180, 1196]},
+              "n_unbuilt_module": 0},
 }
 
 
@@ -175,7 +182,7 @@ def test_the_s21_gate_supplies_the_geometry_rows_s21_deliberately_does_not_resta
     required = {k for k in gates["S21"]["required_measurements"] if k.startswith("shard.")}
     assert required <= set(rows), sorted(required - set(rows))
     # And [S21]'s OWN rows must have survived the merge rather than being shadowed by a donor.
-    assert gate["cross_library_dup_count_max"] == 0
+    assert gate["cross_library_dup_frac_max"] == 0.005
     assert gate["dup_resolution"] == "mathlib_wins"
     assert gate["emitted_sorry_count_max"] == 0
 
@@ -211,16 +218,27 @@ def test_the_cross_source_and_sorry_rows_are_judged_and_can_actually_fail(gates)
 
     gate = _build_gate("S21")
     clean = {r["key"]: r for r in build_measurements(V3, gate)}
-    assert clean["shard.cross_library_dup_count"]["tol"] == "<="
-    assert clean["shard.cross_library_dup_count"]["verdict"] == "pass"
+    assert clean["shard.cross_library_dup_frac"]["tol"] == "<="
+    assert clean["shard.cross_library_dup_frac"]["verdict"] == "pass"
+    # The count did not leave; it stopped being the GATE. Report-only, and still required, so the
+    # fraction cannot hide a large absolute number behind a large corpus.
+    assert clean["shard.cross_library_dup_count"]["tol"] == "report-only"
     assert clean["shard.emitted_sorry_count"]["verdict"] == "pass"
 
+    # 0.005 of 192,263 declarations is 961, so the fraction is not a gate that cannot fire: 1,000
+    # duplicated declarations trip it and 900 do not, which is the property a COUNT of 0 never had,
+    # because its name half is zero by construction.
     dirty = {**V3,
-             "cross_source": {**V3["cross_source"], "count": 1, "n_name_collision_pairs": 1},
+             "cross_source": {**V3["cross_source"], "count": 1200, "frac": 0.005202,
+                              "n_dup_decls": 1000, "n_name_collision_pairs": 1},
              "emitted_sorry": {"count": 2, "atom_count": 1, "decls": {}}}
     bad = {r["key"]: r for r in build_measurements(dirty, gate)}
-    assert bad["shard.cross_library_dup_count"]["verdict"] == "fail"
+    assert bad["shard.cross_library_dup_frac"]["verdict"] == "fail"
     assert bad["shard.emitted_sorry_count"]["verdict"] == "fail"
+    under = {**V3, "cross_source": {**V3["cross_source"], "count": 1000, "frac": 0.004681,
+                                    "n_dup_decls": 900}}
+    ok = {r["key"]: r for r in build_measurements(under, gate)}
+    assert ok["shard.cross_library_dup_frac"]["verdict"] == "pass"
 
     # WR-27's general form, over the rows this change adds: report-only implies a `—` target, and a
     # numeric target implies a computed verdict. There is no third shape.

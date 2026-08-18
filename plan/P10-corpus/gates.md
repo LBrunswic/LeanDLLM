@@ -54,14 +54,36 @@ Tiers `unit, cpu, lean, measure`.
 | `leakage_count_max` | 0 | ditto |
 | `near_dup_frac_max` | 0.005 | ditto |
 | `emitted_sorry_count_max` | 0 | **correctness**, unlike S19's cost bar |
-| `cross_library_dup_count_max` | 0 | CROSS-source pairs only |
+| `cross_library_dup_frac_max` | 0.005 | **MOVED 2026-08-18** from `cross_library_dup_count_max = 0` |
 | `dup_resolution` | `mathlib_wins` | mathlib is the gated pin |
 | `ambient_version` | 2 | the task changed |
 | `eval_source_pin` | `fabf563a…` | eval does not move |
+| `source_accounting` | `true` | landed 2026-08-15 (`ee6226d`) |
 
-**`cross_library_dup_count_max = 0` is deliberately not "no two examples share a name."** mathlib's
-own `decls.txt` carries **9 duplicate names** over corpus_v2's 192,836 rows — each split's `n_train`
-is exactly 9 below its row count — so gating that would fail on mathlib alone.
+**The cross-library bound moved from a COUNT of 0 to a FRACTION of 0.005 on 2026-08-18**, decided by
+the maintainer before any corpus_v3 example count existed — the only window in which it is a
+decision rather than a fit. `[S21.thresholds]` carries the four-point argument in full; in short:
+the NAME half reads 0 *by construction* because `mathlib_wins` deletes the loser's block before it
+can be emitted (measured on the v3 records: 87 names over more than one source, 89 blocks dropped),
+so the zero only ever bound the STATEMENT half — for which **no drop path exists in any module**,
+making it a gate the build could not satisfy even in principle. The train/test leakage the row was
+written for is separately and directly gated by `near_dup_frac_max = 0.005` **across splits**; what
+remains here is within-corpus redundancy, which at 79 independently maintained libraries is
+substantially a property of the ecosystem. 0.005 is `near_dup_frac_max`, taken rather than chosen,
+and the unit changed with the form: `n_dup_decls / n_names`, declarations over declarations, because
+pairs over rows is not a fraction of anything. `shard.cross_library_dup_count` stays in
+`required_measurements`, report-only, so a fraction cannot hide a large absolute number.
+
+**Neither form is "no two examples share a name."** mathlib's own `decls.txt` carries **9 duplicate
+names** over corpus_v2's 192,836 rows — each split's `n_train` is exactly 9 below its row count — so
+gating that would fail on mathlib alone.
+
+**GAP-M2-023 was decided the same day, also blind: options (a) AND (c).** Extraction is restricted to
+modules that have an `.olean` (`n_unbuilt_module`, measured cost 1,189 blocks of 277,708 = 0.43%),
+and the residue that repair cannot reach ships as `shard.own_name_coverage_min`, report-only. A
+consequence the identity will name rather than hide: **`game` emits zero under (a)** — 189 oleans,
+but none of the 18 modules carrying its 53 proof blocks is among them — so it must be excluded with
+a reason from the fixed vocabulary or built, never accommodated by widening the vocabulary.
 
 **Nothing pins `shard.n_examples` or `epochs_per_day`, deliberately.** corpus_v3's size is the
 OUTCOME of the rubric, not an input to it; a target row would invite choosing the corpus to fit the

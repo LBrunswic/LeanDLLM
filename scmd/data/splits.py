@@ -641,6 +641,13 @@ class CrossSourceDupResult:
     n_cross_source_extra_rows: int = 0
     n_intra_source_extra_rows: int = 0
     n_statements_read: int = 0
+    #: DISTINCT EMITTED DECLARATIONS involved in at least one cross-source duplicate, by either
+    #: half. This is the numerator of `frac`, and it is a ROW count rather than a PAIR count on
+    #: purpose: `near_dup_frac` is `n_near_dup / n_test`, declarations over declarations, and a
+    #: fraction meant to mirror it has to be the same quantity. Pairs over rows is not a fraction
+    #: of anything -- one declaration duplicated in six libraries is 15 pairs and 6 rows, and only
+    #: the second number is bounded by the corpus.
+    n_dup_decls: int = 0
     #: Whether the statement half RAN. A single-source corpus has no cross-source pair to find, so
     #: the pass returns early — and a report that cannot tell "0 found" from "not looked for" is how
     #: a correctness gate reads green on a check that never executed.
@@ -654,11 +661,32 @@ class CrossSourceDupResult:
 
     @property
     def count(self) -> int:
-        """The gated figure: every cross-source duplicate pair, by name or by statement."""
+        """Every cross-source duplicate PAIR, by name or by statement. Report-only since S21e."""
         return self.n_name_collision_pairs + self.n_statement_pairs
 
+    @property
+    def frac(self) -> float:
+        """The gated figure since S21e: duplicated declarations over emitted declarations.
+
+        `[S21.thresholds]` bounded `count` at ZERO until 2026-08-18. That bound was written for the
+        `ForMathlib/` vector -- a lemma staged downstream and already upstreamed -- and the NAME
+        half of it is satisfied by construction, because `mathlib_wins` drops the loser's block
+        before it can be emitted (`scmd/data/build.py`, `keep_files`). What the zero actually bound
+        was the STATEMENT half, for which there is no drop path in this file or any other, so it
+        was a gate the build could not satisfy even in principle.
+
+        It is a fraction now, and 0.005, for the reasons `[S21.thresholds]` records: the
+        train/test LEAKAGE this was feared for is separately and directly gated by
+        `near_dup_frac_max` ACROSS SPLITS, so what is left here is within-corpus redundancy, which
+        at 79 independently maintained libraries is substantially a property of the ecosystem
+        rather than a defect in the merge. A COUNT would also have to be re-cut every time a source
+        joined; a fraction does not, which is why `near_dup` is one.
+        """
+        return round(self.n_dup_decls / self.n_names, 6) if self.n_names else 0.0
+
     def as_dict(self) -> dict[str, Any]:
-        return {"count": self.count, "n_rows": self.n_rows, "n_names": self.n_names,
+        return {"count": self.count, "frac": self.frac, "n_dup_decls": self.n_dup_decls,
+                "n_rows": self.n_rows, "n_names": self.n_names,
                 "n_sources": self.n_sources,
                 "n_name_collision_pairs": self.n_name_collision_pairs,
                 "n_statement_pairs": self.n_statement_pairs,
@@ -703,6 +731,10 @@ def cross_source_duplicates(decls: Sequence[str],
     """
     t0 = time.time()
     res = CrossSourceDupResult(n_rows=len(decls))
+    #: `frac`'s numerator, accumulated by BOTH halves so the one gated row cannot be satisfied by a
+    #: half that did not run. The name half adds the duplicated name itself; the statement half adds
+    #: both members of every pair it records.
+    dup_decls: set[str] = set()
     rows_per_name: dict[str, int] = {}
     for d in decls:
         rows_per_name[d] = rows_per_name.get(d, 0) + 1
@@ -714,6 +746,7 @@ def cross_source_duplicates(decls: Sequence[str],
         k = len(srcs)
         res.n_name_collision_pairs += k * (k - 1) // 2
         res.n_cross_source_extra_rows += rows_per_name[decl] - 1
+        dup_decls.add(decl)
         if len(res.collisions) < max_offenders:
             res.collisions.append({"decl": decl, "sources": list(srcs),
                                    "credited_to": owner.get(decl, ""),
@@ -731,6 +764,7 @@ def cross_source_duplicates(decls: Sequence[str],
                              "cross-source duplication is undefined without one.") from None
     res.n_sources = len(by_owner)
     if res.n_sources < 2:
+        res.n_dup_decls = len(dup_decls)
         res.wall_s = time.time() - t0
         return res
 
@@ -765,6 +799,7 @@ def cross_source_duplicates(decls: Sequence[str],
             return
         seen.add(key)
         res.n_statement_pairs += 1
+        dup_decls.update(key)
         if len(res.near_dups) < max_offenders:
             res.near_dups.append({"a": key[0], "a_source": owner[key[0]],
                                   "b": key[1], "b_source": owner[key[1]],
@@ -788,6 +823,7 @@ def cross_source_duplicates(decls: Sequence[str],
             if j >= threshold:
                 record(d, c, j)
     res.statement_half_ran = True
+    res.n_dup_decls = len(dup_decls)
     res.wall_s = time.time() - t0
     return res
 

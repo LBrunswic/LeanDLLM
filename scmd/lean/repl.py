@@ -565,8 +565,20 @@ class ReplSession:
         self.jobs_served += 1
         if not text:
             self._poison("REPL closed its output stream")
-            return ReplResult(False, error="REPL returned nothing (stream closed)",
-                              outcome=ReplOutcome.CRASH, elapsed_s=elapsed)
+            # THE CHILD'S LAST WORDS ARE THE ONLY EVIDENCE OF WHY IT DIED, and until 2026-08-18 they
+            # were dropped here. A SIGABRT writes its reason to stderr and nothing to stdout, so the
+            # caller saw "stream closed" for every fatal cause alike -- an OOM, a kill, and
+            # GAP-M1-013's `[init]` abort, whose repair keys on that exception TEXT and therefore
+            # never fired on the one file it was written for (`Mathlib.Data.Prod.Basic`: the pass
+            # landed, the ledger said LANDED, and the module stayed missing from records.jsonl).
+            # The tail is APPENDED, never substituted: "stream closed" remains the outcome and this
+            # is the reason for it. `stderr_tail` stays diagnostics-only in the sense that matters --
+            # nothing branches on its structure -- but a substring test on a fatal error is not
+            # parsing, and refusing to look at it cost a module.
+            tail = self.stderr_tail.strip()
+            return ReplResult(False, outcome=ReplOutcome.CRASH, elapsed_s=elapsed,
+                              error="REPL returned nothing (stream closed)"
+                                    + (f"; stderr: {tail[-600:]}" if tail else ""))
         try:
             raw = json.loads(text)
         except ValueError as exc:

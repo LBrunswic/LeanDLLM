@@ -168,9 +168,14 @@ def test_no_stage_on_a_multi_source_build_derives_s21_and_gates_the_two_correctn
     assertions fail. (2) `_build_gate` alone cannot save it: the report-only branch is a property
     of the GATE dict lacking the bound, so nothing short of selecting `[S21]` gates the rows.
     """
-    x = seam["rows"]["shard.cross_library_dup_count"]
-    assert x["tol"] == "<=" and x["target"] == 0, \
+    # The GATED cross-source row is the FRACTION since 2026-08-18; the count stayed, report-only,
+    # as its absolute size. Both are asserted, because "the count is present" and "the gate is live"
+    # became two different facts on that date and a test that checked only one would now pass while
+    # the other rotted.
+    x = seam["rows"]["shard.cross_library_dup_frac"]
+    assert x["tol"] == "<=" and x["target"] == 0.005, \
         "a multi-source build with no --stage must be judged by [S21], not rendered report-only"
+    assert seam["rows"]["shard.cross_library_dup_count"]["tol"] == "report-only"
     s = seam["rows"]["shard.emitted_sorry_count"]
     assert s["tol"] == "<=" and s["target"] == 0
     assert seam["rows"]["shard.source_count"]["measured"] == 2

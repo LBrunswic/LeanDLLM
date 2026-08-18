@@ -975,7 +975,15 @@ def test_the_s21_block_restates_s6_rows_without_drift():
         f"S6/S21 restatement drift: {{k: (s6[k], s21[k]) for k in shared if s6[k] != s21[k]}}"
 
     merged = _build_gate("S21")
-    assert merged["cross_library_dup_count_max"] == 0
+    # `cross_library_dup_count_max` was 0 here until 2026-08-18, when it became
+    # `cross_library_dup_frac_max = 0.005` — a ROW fraction mirroring `near_dup_frac_max`, moved
+    # BEFORE any corpus_v3 example count existed and argued in `[S21.thresholds]`'s own block.
+    # Pinned to `near_dup_frac_max` rather than to a literal, because "the same bound as its
+    # neighbour" is the whole justification: if one of the two ever moves alone, this fails.
+    assert merged["cross_library_dup_frac_max"] == merged["near_dup_frac_max"] == 0.005
+    assert "cross_library_dup_count_max" not in merged, \
+        "the superseded count bound is gone from the block; a dead threshold left in place is one " \
+        "a later reader can mistake for a live one"
     assert merged["emitted_sorry_count_max"] == 0
     for k in shared:
         assert merged[k] == s6[k]

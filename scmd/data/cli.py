@@ -19,7 +19,7 @@ import math
 import sys
 import time
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Mapping, Sequence
 
 from scmd.common.paths import load_host_config, repo_root, source_exclusions
 from scmd.common.schemas import CURRICULUM_END, K_MAX, LP
@@ -1904,6 +1904,85 @@ def cmd_spans_audit(args: argparse.Namespace) -> int:
                  else Path(cfg.data_root) / "data" / "s25_v1")
 
 
+def _unbuilt_modules(mod_file: Mapping[str, str], sources: Sequence[Any]) -> frozenset[str]:
+    """Modules with no compiled `.olean` in their own source's workspace — GAP-M2-023 option (a).
+
+    THE SAME ONE-LINE RULE `scmd.lean.cli.unbuilt_modules` APPLIES, restated here rather than
+    imported: that module is a CLI whose import pulls argparse and the whole Lean surface into a
+    build that may be running `--pure`, and the rule is a path join. Duplicated deliberately, and
+    pinned against the original by `test_the_two_olean_rules_agree`.
+
+    Filesystem only, one stat per module — 13,588 of them on corpus_v3, which is nothing beside the
+    three streaming passes over a 1.4 GB `records.jsonl` that surround it.
+    """
+    from pathlib import Path as _P
+
+    from scmd.data.splits import owning_source
+    lib_of = {s.name: _P(s.package_root) / ".lake" / "build" / "lib" / "lean" for s in sources}
+    # A SOURCE WITH NO BUILD TREE AT ALL IS NOT JUDGED, and the distinction is the whole soundness
+    # of the screen. This asks "which modules of a built workspace were left out of the build" —
+    # a question about a partial build. A workspace with no `.lake/build/lib/lean` is not evidence
+    # that its modules are unbuilt; it is evidence that this instrument cannot see, and answering
+    # "all of them" would delete the source silently, which is the failure mode the whole phase is
+    # organised against. A source that genuinely has no build IS a real condition and it is already
+    # named, by `config/sources/v3-exclusions.json`'s `unbuildable_library` — with a reason, in a
+    # committed file, where a reader meets it.
+    judged = {n: lib for n, lib in lib_of.items() if lib.is_dir() and any(lib.rglob("*.olean"))}
+    out: set[str] = set()
+    for module, file in mod_file.items():
+        if not module:
+            continue
+        try:
+            src = owning_source(file, sources).name
+        except Exception:                       # noqa: BLE001 — an unattributable file is not ours
+            continue
+        lib = judged.get(src)
+        if lib is not None and not (lib / (module.replace(".", "/") + ".olean")).is_file():
+            out.add(module)
+    return frozenset(out)
+
+
+def _own_name_tables(names_dir: str, sources: Sequence[Any]) -> dict[str, frozenset[str]]:
+    """`source -> the names its own `env-names` dump carries` — GAP-M2-023's disclosure row.
+
+    ABSENT RATHER THAN DEFAULTED when no directory is given, and the build does NOT refuse. The
+    row this feeds is in `[S21].required_measurements`, so a freeze that omits it cannot go green —
+    `test_a_declared_measurement_that_was_never_taken_blocks_green` holds the STAGE incomplete, and
+    that is where this project already puts the enforcement. Putting a second copy of it in the
+    build would only mean a multi-source corpus could not be built at all without the tables, which
+    every seam test and every throwaway probe would then have to manufacture. What is refused is a
+    directory NAMED and missing, on the `--hypo-bank` rule: an explicit path that does not exist is
+    a typo, not a choice.
+
+    Sources with no table are SKIPPED rather than counted at zero: an excluded source has no table
+    by design, and treating its absence as total loss would put the minimum at 0.0 for a source
+    that emits nothing anyway.
+    """
+    from pathlib import Path as _P
+    if not names_dir:
+        print("no --names-dir: building WITHOUT shard.own_name_coverage_min, which "
+              "[S21].required_measurements declares — this build cannot emit a green [S21]",
+              file=sys.stderr, flush=True)
+        return {}
+    root = _P(names_dir)
+    if not root.is_dir():
+        raise SystemExit(f"missing input: {root} (--names-dir named it)")
+    tables: dict[str, frozenset[str]] = {}
+    for s in sources:
+        f = root / f"env_names_v1.{s.name}.tsv"
+        if not f.is_file():
+            continue
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            tables[s.name] = frozenset(
+                n for n in (line.split("\t", 1)[0].strip() for line in fh) if n)
+    if not tables:
+        raise SystemExit(f"{root} holds no env_names_v1.<source>.tsv for any configured source")
+
+    print(f"own-name tables: {len(tables)} source(s), "
+          f"{sum(len(v) for v in tables.values())} names", file=sys.stderr, flush=True)
+    return tables
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """The once-only corpus build. Shards, splits, and every S6 gate that reads them."""
     from scmd.data.ablate import ABLATIONS
@@ -2018,10 +2097,21 @@ def cmd_build(args: argparse.Namespace) -> int:
     # map it produces holds only the names MORE THAN ONE SOURCE declares (39 over the 34 sources
     # extracted by 2026-08-15), not all 295k, so the build's hot path looks nothing up.
     keep_files: dict[str, frozenset[str]] = {}
+    unbuilt: frozenset[str] = frozenset()
+    own_names: dict[str, frozenset[str]] | None = None
     if len(cfg.lean.sources) > 1:
         files_all: dict[str, set[str]] = {}
+        # GAP-M2-023 option (a)'s input, gathered in the pass that was already streaming records:
+        # one FILE per module is enough to attribute it, and the olean test is a stat.
+        mod_file: dict[str, str] = {}
         for d in iter_blocks(records):
             files_all.setdefault(d["full_name"], set()).add(d["file"])
+            mod_file.setdefault(str(d.get("module") or ""), d["file"])
+        unbuilt = _unbuilt_modules(mod_file, cfg.lean.sources)
+        print(f"unbuilt modules: {len(unbuilt)} of {len(mod_file)} carry no .olean in their own "
+              f"source's workspace; their blocks are dropped (GAP-M2-023 option (a))",
+              file=sys.stderr, flush=True)
+        own_names = _own_name_tables(args.names_dir, cfg.lean.sources) or None
         owner_all, multi_all = attribute_sources(files_all, cfg.lean.sources)
         for n in multi_all:
             keep_files[n] = frozenset(f for f in files_all[n]
@@ -2038,7 +2128,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
         hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
-        keep_files=keep_files or None,
+        keep_files=keep_files or None, unbuilt=unbuilt or None, own_names=own_names,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -2346,7 +2436,7 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
     out: list[dict[str, Any]] = []
     if "cross_source" in detail:
         x = detail["cross_source"]
-        want = gate.get("cross_library_dup_count_max")
+        want = gate.get("cross_library_dup_frac_max")
         partition = ("The two extra-row counts PARTITION the "
                      f"{x['n_rows'] - x['n_names']} rows that repeat a name: "
                      f"{x['n_cross_source_extra_rows']} of a name several libraries declare, "
@@ -2361,13 +2451,32 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
                   f"{x['wall_s']}s ({x['n_dense_indexed']} indexed declarations too lexically "
                   f"common to block on, compared exhaustively). Resolution "
                   f"{x['dup_resolution']!r}{on}")
-        if want is None:
-            out.append(row("shard.cross_library_dup_count", x["count"], "—", "report-only",
-                           f"{halves}. REPORT-ONLY here: only `[S21]` pre-registers a bound for "
-                           f"this quantity. {partition}"))
+        # The COUNT is report-only in every block since 2026-08-18, and the FRACTION is what `[S21]`
+        # gates. Both ship: a fraction alone can hide a large absolute number behind a large corpus,
+        # which is the failure `near_dup_frac` avoids only because `n_test` is small.
+        out.append(row("shard.cross_library_dup_count", x["count"], "—", "report-only",
+                       f"{halves}. REPORT-ONLY since S21e — the gated row is "
+                       f"`shard.cross_library_dup_frac`, and this is its absolute size. "
+                       f"{partition}"))
+        # ABSENT RATHER THAN DEFAULTED, and scoped to this ROW rather than to the block: a `detail`
+        # written before `n_dup_decls` existed must not produce a green 0.0 here, and must equally
+        # not cost the six rows below it, which it did measure.
+        frac_why = (f"{x.get('n_dup_decls')} of {x['n_names']} emitted declarations are in at least one "
+                    f"cross-source duplicate, by either half. A ROW fraction, mirroring "
+                    f"`near_dup_frac` = `n_near_dup / n_test`: pairs over rows would not be a "
+                    f"fraction of anything, since one name in six libraries is 15 pairs and 6 rows "
+                    f"and only the second is bounded by the corpus. The NAME half reads 0 by "
+                    f"construction here — `mathlib_wins` drops the loser's block in "
+                    f"`build_examples` before it can be emitted — so what this bounds in practice "
+                    f"is the STATEMENT half, for which there is no drop path in any module{on}")
+        if "n_dup_decls" not in x:
+            pass
+        elif want is None:
+            out.append(row("shard.cross_library_dup_frac", x["frac"], "—", "report-only",
+                           f"{frac_why}. REPORT-ONLY here: only `[S21]` pre-registers a bound."))
         else:
-            out.append(row("shard.cross_library_dup_count", x["count"], int(want), "<=",
-                           f"{halves}. {partition}", x["count"] <= int(want)))
+            out.append(row("shard.cross_library_dup_frac", x["frac"], float(want), "<=",
+                           frac_why, x["frac"] <= float(want)))
         # `shard.yield_vs_v2` — `[S21]`'s yield rule, pre-registration table row 22 (written as row
         # 17 on 2026-08-11, before any sweep; renumbered at the 2026-08-16 reconciliation). The
         # baseline and the bar are both pinned in `[S21.thresholds]`; nothing here chooses either.
@@ -2441,6 +2550,27 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
                        f"Report-only and listed in `required_measurements`, following `[S19]`'s "
                        f"`sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE "
                        f"rather than a number that quietly shrank{on}"))
+    cov = (detail.get("build") or {}).get("own_name_by_source") or {}
+    if cov:
+        # GAP-M2-023's option (c). REPORT-ONLY and it is meant to be: option (a) removed the cause
+        # this measures the residue of, and no bound for the residue was pre-registered, so putting
+        # one here would be this emitter deciding a threshold `gates.toml` is the authority on.
+        rates = {s: (v[0] / v[1] if v[1] else 1.0) for s, v in cov.items()}
+        worst = min(rates, key=lambda s: rates[s])
+        drops = (detail.get("build") or {}).get("n_unbuilt_module", 0)
+        out.append(row(
+            "shard.own_name_coverage_min", round(rates[worst], 6), "—", "report-only",
+            f"the lowest per-source fraction of EMITTED declaration names that appear in that "
+            f"source's OWN `env-names` table, over {len(rates)} source(s): {worst} at "
+            f"{rates[worst]:.4f} ({cov[worst][0]} of {cov[worst][1]}). GAP-M2-023, DISCLOSED "
+            f"rather than gated. The dominant cause — a module with no `.olean`, whose names "
+            f"cannot be in the table at all — was removed from this build by option (a), which "
+            f"dropped {drops} block(s); what is left is the part that repair is blind to, and the "
+            f"entry names a source it cannot explain (`flt`: 0 unbuilt modules, 243 missing "
+            f"names). Where this is below 1.0 the shard carries rows whose gold premises were "
+            f"resolved against a table that did not hold them, and `sufficiency_frac` cannot see "
+            f"it, because it is checked against the same truncated `deps.jsonl`. Sources with no "
+            f"table are skipped, never counted at zero{on}"))
     if "examples_per_source" in detail:
         per = detail["examples_per_source"]
         total = sum(per.values())
@@ -2532,6 +2662,10 @@ def build_parser() -> argparse.ArgumentParser:
     # cross-library duplicates or a `sorry`-bearing proof would render GREEN with
     # `cross_library_dup_count_max = 0` never evaluated — the silent-green hazard the derivation
     # exists to remove.
+    bd.add_argument("--names-dir", default="",
+                    help="dir holding env_names_v1.<source>.tsv — GAP-M2-023's disclosure row. "
+                         "REQUIRED for a multi-source build; there is no default because the "
+                         "tables are not under corpus_root and every v3 pass passes them by path")
     bd.add_argument("--stage", default=None, choices=("S6", "S8b", "S21"))
     bd.set_defaults(func=cmd_build)
 

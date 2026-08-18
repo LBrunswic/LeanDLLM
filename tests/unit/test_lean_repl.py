@@ -263,3 +263,68 @@ def test_stream_drain_accepts_no_stream_at_all():
     drain = StreamDrain(None)
     drain.join(timeout=5)
     assert drain.n_bytes == 0 and drain.text() == ""
+
+
+# ══ GAP-M1-013: a fatal child carries its last words ═════════════════════════════════════════════
+def _dead_session(stderr_text: str):
+    """A `ReplSession` whose process is alive, whose reply stream returns nothing, and whose stderr
+    holds `stderr_text`. Built by hand rather than started, because the condition under test is a
+    SIGABRT and there is no way to ask a healthy REPL for one."""
+    import queue as _q
+
+    from scmd.lean.repl import ReplSession
+
+    import threading as _t
+
+    s = object.__new__(ReplSession)
+    s._lock = _t.Lock()
+    s._poisoned = None
+    s._replies = _q.Queue()
+    s._replies.put("")                      # the empty reply a dead child leaves behind
+    s.jobs_served = 0
+    s._stderr = type("_D", (), {"text": staticmethod(lambda: stderr_text), "n_bytes": 0})()
+    s._proc = type("_P", (), {"poll": staticmethod(lambda: None),
+                              "stdin": type("_I", (), {
+                                  "write": staticmethod(lambda _b: None),
+                                  "flush": staticmethod(lambda: None)})()})()
+    return s
+
+
+def test_a_crash_carries_the_childs_stderr_so_the_reason_survives():
+    """The regression that made GAP-M1-013's repair INERT for three days.
+
+    A SIGABRT writes its reason to stderr and NOTHING to stdout, so this branch saw an empty reply
+    and reported `REPL returned nothing (stream closed)` for every fatal cause alike. GAP-M1-013's
+    recovery keys on the exception TEXT — deliberately, so that an OOM or a supervisor kill cannot
+    take a path that costs a mathlib import — and that text was being dropped one layer below it.
+    The pass landed, the ledger read LANDED, and `Mathlib.Data.Prod.Basic` stayed missing from
+    `records.jsonl`, because the trigger could never match.
+
+    Mutated back to `error="REPL returned nothing (stream closed)"` alone: red here, and
+    `test_the_init_abort_trigger_matches_the_toolchains_real_message` still passes — which is the
+    point. Two tests, because the failure needed BOTH the message to be produced and the message to
+    be carried, and either one alone reads green while the module goes missing.
+    """
+    from scmd.lean.repl import ReplOutcome
+
+    abort = ("libc++abi: terminating due to uncaught exception of type lean::exception: "
+             "cannot evaluate `[init]` declaration 'Prod.instDecidableEq' in the same module")
+    r = _dead_session(abort).send({"path": "x.lean", "infotree": "full"})
+    assert not r.ok and r.outcome is ReplOutcome.CRASH
+    assert "stream closed" in r.error, "the outcome is unchanged; only the reason is added"
+    assert abort[-60:] in r.error, "the child's last words must reach the caller"
+
+
+def test_the_init_abort_trigger_matches_the_toolchains_real_message():
+    """`INIT_ABORT` is a substring of what v4.31.0 actually prints, BACKTICKS INCLUDED.
+
+    The constant reads ``cannot evaluate `[init]` declaration`` and GAP-M1-013's own prose quotes
+    the message without them. One of the two had to be wrong; the toolchain settled it — captured
+    verbatim from a `Mathlib.Data.Prod.Basic` abort on node1, 2026-08-18, and pinned here so a
+    future toolchain that drops the backticks fails this rather than silently losing a module.
+    """
+    from scmd.lean.corpus import INIT_ABORT
+
+    measured = ("libc++abi: terminating due to uncaught exception of type lean::exception: "
+                "cannot evaluate `[init]` declaration 'Prod.instDecidableEq' in the same module")
+    assert INIT_ABORT in measured

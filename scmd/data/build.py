@@ -72,6 +72,16 @@ class BuildStats:
     n_emitted: int = 0
     n_over_kmax: int = 0
     n_unrenderable_premise: int = 0
+    #: GAP-M2-023's option (a), EXECUTED: blocks whose module has no compiled `.olean` in its own
+    #: source's workspace. Extraction walks `.lean` FILES and the REPL elaborates from source, so an
+    #: unbuilt module extracts happily; `cmd_env_names` cannot import it, so its declarations are
+    #: absent from the source's own name table, so `resolve()` answers None for them and the
+    #: dependency is dropped from `deps.jsonl` SILENTLY -- and `sufficiency_violations` then compares
+    #: the shard against that same truncated artifact, so `shard.sufficiency_frac` reads 1.0 over
+    #: rows whose gold premises were removed. Aligning the two populations is the only option under
+    #: which that row means what it says. Decided by the maintainer 2026-08-18, BEFORE any v3
+    #: example count existed, which is the only window in which it is a decision rather than a fit.
+    n_unbuilt_module: int = 0
     #: Blocks dropped because another source owns the name under `[S21].dup_resolution`.
     #: Counted rather than silent: a screen that deletes rows from a gated count and reports
     #: nothing is the WR-92 shape, and this one deletes them from `shard.n_examples`.
@@ -121,13 +131,22 @@ class BuildStats:
     n_span_boundary_in_occurrence: int = 0
     n_span_map_error: int = 0
     spans_by_source: dict[str, list[int]] = field(default_factory=dict)
+    #: GAP-M2-023's option (c), the half that option (a) cannot reach. `[in_own_table, emitted]` per
+    #: source, over EMITTED declarations. Aligning on `.olean` removes the DOMINANT cause of a name
+    #: being absent from its source's table (87.2% of missing names, per the entry's own measurement)
+    #: and it is deliberately blind to the rest -- `flt` has 0 unbuilt modules and 243 missing names,
+    #: so at least one further cause exists and is undiagnosed. This row is what makes that residue
+    #: VISIBLE instead of silent, which is the doctrine `sources.excluded_count` already follows: the
+    #: shard does not become sound by being measured, but a reader can now see how sound it is.
+    own_name_by_source: dict[str, list[int]] = field(default_factory=dict)
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def n_dropped(self) -> int:
         return (self.n_over_kmax + self.n_unrenderable_premise + self.n_over_ly + self.n_over_lt
                 + self.n_uncodable + self.n_label_error
-                + self.n_self_cite + self.n_below_target + self.n_cross_source_loser)
+                + self.n_self_cite + self.n_below_target + self.n_cross_source_loser
+                + self.n_unbuilt_module)
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
@@ -190,6 +209,8 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    pos_of: Mapping[str, tuple[str, int]] | None = None,
                    uncertain_by_name: Mapping[str, Sequence[str]] | None = None,
                    keep_files: Mapping[str, frozenset[str]] | None = None,
+                   unbuilt: frozenset[str] | None = None,
+                   own_names: Mapping[str, frozenset[str]] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -245,6 +266,17 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 stats.n_cross_source_loser += 1
                 _note(stats, name, "declared by another source too; `mathlib_wins` keeps that block")
                 continue
+
+        # GAP-M2-023 option (a). FIRST of the drop screens after the ownership one, because it is a
+        # restriction of the POPULATION rather than a judgement about a block: a block from an
+        # unbuilt module is one this corpus cannot state a sufficiency guarantee for, so it should
+        # not reach any counter that describes blocks we could have kept. The set is precomputed
+        # once from the filesystem (`cmd_build`), so the hot path is one frozenset membership.
+        if unbuilt and str(decl.get("module") or "") in unbuilt:
+            stats.n_unbuilt_module += 1
+            _note(stats, name, f"module {decl.get('module')!r} has no .olean; its names cannot be "
+                               "in its own source's table, so its deps resolve silently short")
+            continue
 
         deps = list(deps_by_name.get(name, ()))
         stats.n_deps_total += len(deps)
@@ -387,6 +419,12 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         per = stats.spans_by_source.setdefault(lib, [0, 0])
         per[0] += bool(lspans.pairs)
         per[1] += 1
+        if own_names is not None:
+            table = own_names.get(lib)
+            if table is not None:
+                cov = stats.own_name_by_source.setdefault(lib, [0, 0])
+                cov[0] += name in table
+                cov[1] += 1
         yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps,
                       spans=lspans.pairs)
 
