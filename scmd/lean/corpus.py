@@ -1178,12 +1178,102 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
             # A leaked `repl` holds ~1.5 GB of Pss. Reported rather than tolerated: 8,169 files is
             # exactly the scale at which a per-file leak exhausts the host.
             stats.failures.append({"module": "-", "error": f"orphan repl pids after close: {orphans}"})
+        _recover_init_crashes(stats, {j.key: p for j, p in zip(jobs, todo)}, owner,
+                              paths, mathlib_root, writer, emit, keep_decls=keep_decls)
     finally:
         writer.close()
     stats.wall_s = time.perf_counter() - t0
     stats.n_records = writer.n_written
     stats.heavy_gate = gate.as_dict()
     return stats
+
+
+#: The Lean abort a module declaring an `[init]` produces when its compiled code is not already
+#: loaded in the process. Matched on the exception text rather than on the exit code, because a
+#: worker dying is not by itself this defect and must not take the recovery path.
+INIT_ABORT: Final[str] = "cannot evaluate `[init]` declaration"
+
+#: Stamped on a record this pass rescued, the way `DUMP_RECOVERED` marks GAP-M1-010's fallback. The
+#: record is otherwise ordinary, so without the note nothing distinguishes a file that needed the
+#: repair from one that never did — and the whole point of the entry is that the difference is
+#: invisible in every aggregate.
+RECOVERED_INIT: Final[str] = "record recovered after an `[init]` abort"
+
+
+def _recover_init_crashes(stats: RunStats, paths_by_key: Mapping[str, Path],
+                          owner: Mapping[Path, Any], paths: LeanPaths, mathlib_root: Path,
+                          writer: _RecordWriter, emit: Callable[[str], None], *,
+                          keep_decls: bool = True) -> None:
+    """Re-run crashed files in a session that has ALREADY IMPORTED THE MODULE ITSELF.
+
+    THE DEFECT THIS EXISTS FOR IS NOT A PROPERTY OF THE FILE, AND THAT IS WHAT MAKES IT DANGEROUS.
+    `{"path": …, "infotree": "full"}` on a module declaring an `[init]` — a `register_option`, say —
+    ABORTS the REPL process outright (SIGABRT, `libc++abi: terminating due to uncaught exception of
+    type lean::exception: cannot evaluate [init] declaration '…' in the same module`) whenever that
+    module's COMPILED code is not already loaded in the process. `allTactics` alone does not do it
+    and a bare `path` does not do it; `infotree: "full"` does, and `infotree: "full"` is mandatory —
+    `"original"` returns zero declarations, which is why S2 has no cheaper rung.
+
+    So whether a file extracts depends on WHAT ITS WORKER LOADED BEFORE IT. corpus_v2's 8,169-file
+    run recorded `Mathlib.Data.Prod.Basic` cleanly (`crashes: 0`) because by the time it came up its
+    worker had loaded the module transitively through another file's imports; every corpus_v3 RESUME
+    since, where it is the only pending file and lands on a fresh worker, aborts on it. Same bytes
+    (sha256 85d2f879…), same mathlib rev, same repl commit, `rss_peak_gb 0.0` at `-w 1` — not
+    memory, not concurrency, not the file. Without this pass the artifact is not a function of its
+    inputs, and a re-run can lose a module a previous run kept.
+
+    The repair is one import of the module's OWN olean, which puts the compiled `[init]` in the
+    process: measured 2.8 s and byte-identical output to `import Mathlib`'s 153 s (4,107,014 B, 49
+    tactics, matching corpus_v2's `n_tactics` for that module exactly).
+
+    THE TRIGGER IS THE EXCEPTION TEXT, NOT THE CRASH, which is GAP-M1-010's discipline one module
+    along: a worker killed by the supervisor, an OOM, or a timeout must not be retried through a
+    path that costs an import and would mask a real resource problem as a recovered file.
+    """
+    from scmd.lean.repl import ReplSession
+
+    hits = [f for f in stats.failures
+            if f.get("outcome") == "crash" and INIT_ABORT in str(f.get("error") or "")]
+    if not hits:
+        return
+    emit(f"{len(hits)} file(s) aborted the REPL on an `[init]` declaration; retrying each in a "
+         "session that imports its own module first")
+    session: Any = None
+    try:
+        for f in list(hits):
+            p = paths_by_key.get(str(f.get("module")))
+            if p is None:
+                continue
+            module = str(f["module"])
+            try:
+                if session is None:
+                    session = ReplSession(paths)
+                # A poisoned or spent session cannot serve the next module; take a fresh one rather
+                # than reporting its refusal as the file's own failure.
+                if getattr(session, "_poisoned", None):
+                    session.close()
+                    session = ReplSession(paths)
+                pre = session.header_env(f"import {module}")
+                if not pre.ok:
+                    emit(f"  {module}: `import {module}` did not elaborate; leaving it failed")
+                    continue
+                _, record = extract_one(session, p, mathlib_root, keep_decls=keep_decls,
+                                        src=owner.get(p))
+            except Exception as exc:                     # noqa: BLE001 — reported, never raised
+                emit(f"  {module}: recovery failed ({type(exc).__name__}: {str(exc)[:120]})")
+                continue
+            if record is None:
+                emit(f"  {module}: still no record after the pre-import")
+                continue
+            record["problems"] = [*(record.get("problems") or []),
+                                  f"{RECOVERED_INIT}: re-run after `import {module}`"]
+            writer.write(record)
+            stats.failures.remove(f)
+            stats.n_failed -= 1
+            emit(f"  {module}: RECOVERED ({record.get('n_decls', 0)} decls)")
+    finally:
+        if session is not None:
+            session.close()
 
 
 def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,

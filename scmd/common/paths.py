@@ -661,3 +661,50 @@ def source_exclusions(root: Path | None = None) -> dict[str, str]:
                 "in scmd.common.paths.EXCLUSION_REASONS, which is a diff someone reads.")
         out[name] = reason
     return out
+
+
+MODULE_DROPS_PATH: Final[str] = "config/sources/v3-module-drops.json"
+
+
+def source_module_drops(root: Path | None = None) -> dict[str, tuple[str, ...]]:
+    """`{source name: modules}` removed from that source's `env-names` IMPORT HEADER only.
+
+    ONE MODULE LEAN REFUSES TAKES THE WHOLE HEADER DOWN. `cmd_env_names` imports `import Lean` plus
+    every built module of a source in one header; if any of them errors, Lean falls back to an empty
+    environment, the dump succeeds against nothing, and `own_modules_in_table` then refuses the
+    table — so a source loses 100% of its names to one bad module. linglib was in exactly that state
+    from 2026-08-14: 20,431 parsed pairs, 26% of corpus_v3's new material, and no table at all.
+
+    THIS DOES NOT NARROW THE CORPUS. `enumerate_sources` does not read this file, so a dropped
+    module's declarations are still extracted and can still be TARGETs; what is lost is any NAME the
+    kept modules do not also declare, which then resolves to `None` and becomes a dropped dependency.
+    That cost is real, is the very failure the table check exists to prevent, and is why each entry
+    states it as a measurement (linglib: 244 names, 0.431%) rather than as a judgement.
+
+    IT IS CONFIG RATHER THAN A RUNTIME BISECT ON PURPOSE, and the reason is memory, not taste. The
+    REPL retains every environment an import creates, so bisecting a header inside one session holds
+    one mathlib-sized environment per attempt — measured 2026-08-17 at 76 GB RSS over ~20 attempts,
+    with a 3.96-day training run on the same box. The drop set is computed offline from
+    `records.jsonl`, verified by a single import, and committed where it is a diff someone reads.
+
+    An entry naming a module the source does not have RAISES at the call site rather than here, where
+    the source's module list is known — the same shape as an unclaimed `exclude_paths` entry.
+    """
+    p = (root or repo_root()) / MODULE_DROPS_PATH
+    if not p.is_file():
+        return {}
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    out: dict[str, tuple[str, ...]] = {}
+    for name, entry in (doc.get("drops") or {}).items():
+        if name.startswith("_"):
+            continue
+        mods = tuple((entry or {}).get("modules") or ())
+        if not mods:
+            raise ValueError(f"{p}: source {name!r} has an empty `modules` list. An entry that drops "
+                             "nothing is a claim with no content; remove it instead.")
+        if not str((entry or {}).get("_why", "")).strip():
+            raise ValueError(f"{p}: source {name!r} drops {len(mods)} module(s) with no `_why`. A "
+                             "module removed from the header without its measurement is exactly the "
+                             "silent narrowing this file exists to make visible.")
+        out[name] = mods
+    return out

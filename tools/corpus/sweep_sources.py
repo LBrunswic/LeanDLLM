@@ -32,7 +32,11 @@ of the shard build downstream.
 THE THREE PHASES, AND WHY THE ORDER IS NOT A PREFERENCE
 ───────────────────────────────────────────────────────
   1. **`env-names`** — one `import Mathlib` and one `#eval` per source, ~7 s and 536,783 rows for
-     mathlib. The name table is PER SOURCE and cannot be merged (`[S21]`'s stop clause: at a
+     mathlib. **That ~7 s is the `#eval`, not the step** — `cmd_env_names` starts its timer after
+     the import returns, and the import is the whole cost: measured over this driver's own 79
+     steps, median **208.5 s**, max **744.9 s**, mathlib **630.5 s**, 298.2 minutes for the fleet
+     [m] node1 2026-08-14/16. It is the cheapest of the three phases by a wide margin and it is not
+     free. The name table is PER SOURCE and cannot be merged (`[S21]`'s stop clause: at a
      different toolchain `A` is a different set, with names moving between `Init.*` and `Mathlib.*`,
      so a row scored against a foreign `A` can be unprovable from its own `BASE` while
      `sufficiency_frac` still reads 1.0). Cheap, and everything downstream reads it.
@@ -146,7 +150,10 @@ PHASES = ("env-names", "extract", "deps")
 PHASE_COMMAND = {"env-names": "env-names", "extract": "extract-corpus", "deps": "resolve-deps"}
 
 #: Per-phase wall-clock ceilings. `env-names` is one import and one `#eval` (6.7 s measured for
-#: mathlib's 536,783 rows); the two corpus passes are hours — `deps_v3/SUMMARY.json` records
+#: mathlib's 536,783 rows — the `#eval` alone; the STEP measured median 208.5 s and max 744.9 s over
+#: this driver's 79 steps, so the 1,800 s ceiling below has ~2.4x headroom over the worst observed
+#: rather than the ~270x the 6.7 s reading suggests); the two corpus passes are hours —
+#: `deps_v3/SUMMARY.json` records
 #: `wall_s = 5954.7` for 8,169 files at 16 workers, and a slower source under fewer workers is the
 #: case this has to leave room for. Generous rather than tight: a timeout here kills a pass whose
 #: partial work is kept, but it also means the sweep gives up on a source that was merely slow.

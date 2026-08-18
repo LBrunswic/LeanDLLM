@@ -23,6 +23,7 @@ screen a caller can forget to apply is not a screen.
 from __future__ import annotations
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -852,8 +853,14 @@ def test_every_exclusion_names_a_configured_source_and_a_reason_from_the_vocabul
     working."""
     ledger = _v3_ledger()
     names = {s["name"] for s in _v3_sources()}
-    vocab = {"deferred_toolchain", "rootless_test_lib", "subtree_screened", "no_declarations",
-             "not_a_proof_corpus"}
+    # READ THE VOCABULARY, NEVER RESTATE IT. This set was a 5-term literal here while
+    # `EXCLUSION_REASONS` carried 6, so the term the loader accepted (`unbuildable_library`) was one
+    # this test rejected — a guard that disagreed with the thing it guards. The JSON's own
+    # `_reason_vocabulary` prose had drifted the same way and is corrected in the same commit.
+    # `scmd.common.paths` is the single definition; a new term is a diff in one place.
+    from scmd.common.paths import EXCLUSION_REASONS
+
+    vocab = set(EXCLUSION_REASONS)
 
     exclusions = {k: v for k, v in ledger["exclusions"].items() if not k.startswith("_")}
     assert exclusions, "an empty ledger would make the accounting identity vacuous"
@@ -864,12 +871,79 @@ def test_every_exclusion_names_a_configured_source_and_a_reason_from_the_vocabul
 
 
 def test_the_sources_that_currently_yield_nothing_are_not_quietly_pre_excluded():
-    """`leanbridge`, `linglib` and `utils` produce nothing today, and listing them here would use
-    the ledger to hide the defect it exists to expose. `env-names` refuses them by measurement
-    instead (`own_modules_in_table`), so each must be repaired or excluded ON THE RECORD.
+    """`leanbridge`, `linglib` and `utils` produced nothing when this test was written, and listing
+    them would have used the ledger to hide the defect it exists to expose. `env-names` refuses them
+    by measurement (`own_modules_in_table`), so each had to be repaired or excluded ON THE RECORD.
 
-    This is the test that would go red if a future session made a red sweep green by editing config.
+    RESOLVED 2026-08-17, in the two opposite directions the original wording left open, which is why
+    the assertion is now three clauses instead of one. `linglib` was REPAIRED and is admitted, so it
+    must still be absent — the guard's original bite, kept whole for the one source that mattered
+    (20,431 parsed pairs, 26% of the new material). `leanbridge` and `utils` were EXCLUDED on the
+    record, which is the branch the rule was written to make available, so their presence is
+    expected and is checked to carry the measured evidence rather than free text.
+
+    The durable half is the last clause, and it is stronger than what this test asserted before:
+    EVERY exclusion's `_why` must cite a number. A source cannot be dropped on "it does not work" —
+    the ledger's whole purpose is that a disappearance is evidenced, and prose alone cannot fail.
+    That is what would go red if a future session made a red sweep green by editing config.
     """
-    exclusions = {k for k in _v3_ledger()["exclusions"] if not k.startswith("_")}
+    ledger = _v3_ledger()
+    exclusions = {k: v for k, v in ledger["exclusions"].items() if not k.startswith("_")}
 
-    assert exclusions.isdisjoint({"leanbridge", "linglib", "utils"})
+    assert "linglib" not in exclusions, (
+        "linglib was repaired, not excluded: its workspace is fully built (2,949 of 2,949 oleans; "
+        "only the submodules-glob root is absent, by design) and it passed caveat 25's "
+        "pre-registered near-dup pre-flight at 0.040243 against the >0.05 bar. Excluding it here "
+        "would drop 26% of corpus_v3's new material and take the yield rule below its own refusal.")
+
+    for name, reason in (("leanbridge", "unbuildable_library"), ("utils", "no_declarations")):
+        assert name in exclusions, f"{name} was excluded on the record 2026-08-17; see the ledger"
+        assert exclusions[name]["reason"] == reason
+
+    for name, entry in exclusions.items():
+        assert re.search(r"\d", entry["_why"]), (
+            f"{name}: an exclusion whose `_why` cites no measurement is a silent drop wearing "
+            f"prose. State what was counted.")
+
+
+# ══ (h) the env-names header drop list ═══════════════════════════════════════════════════════════
+def test_every_dropped_module_names_a_configured_source_and_carries_its_measurement():
+    """A drop list that has drifted off its source is a list that reads as though it still applies.
+
+    `source_module_drops` removes modules from a source's `env-names` IMPORT HEADER, which is the
+    one place a single bad module costs a whole source its name table. That makes it exactly the
+    kind of file that could quietly narrow the corpus, so every entry must name a configured source
+    and state what it measured — an empty list or a missing `_why` raises in the loader.
+    """
+    from scmd.common.paths import source_module_drops
+
+    drops = source_module_drops()
+    names = {s["name"] for s in _v3_sources()}
+
+    assert drops, "an empty drop file would make this test vacuous; linglib needs one"
+    for source_name, mods in drops.items():
+        assert source_name in names, f"{source_name} has a drop list but is not a configured source"
+        assert mods, f"{source_name}: an entry that drops nothing is a claim with no content"
+        assert len(set(mods)) == len(mods), f"{source_name}: the drop list repeats a module"
+        for m in mods:
+            assert m.startswith(source_name[:1].upper()) or "." in m, (
+                f"{source_name}: {m!r} does not look like a module name")
+
+
+def test_the_linglib_drop_list_is_the_measured_collision_set_and_not_a_convenience():
+    """linglib carries 26% of corpus_v3's new material, so its drop list is the one that could be
+    abused to make a red sweep green. Two properties pin it to the measurement.
+
+    It is SMALL — a collision set, not a subtree someone found inconvenient. And it CONTAINS the
+    module the bisect actually caught: `InsertionLieDuality`, which imports cleanly alone and fails
+    in company because it re-declares `Coalgebra.Repr.mul`, a name mathlib also declares. If a later
+    session widens this list to fix a different problem, both clauses go red.
+    """
+    from scmd.common.paths import source_module_drops
+
+    mods = source_module_drops()["linglib"]
+
+    assert "Linglib.Core.Algebra.RootedTree.InsertionLieDuality" in mods
+    assert len(mods) <= 20, (
+        f"{len(mods)} modules dropped from linglib's header. The measured collision set is 10 of "
+        "2,948; a list this size is no longer a collision set and needs its own measurement.")

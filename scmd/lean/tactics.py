@@ -240,6 +240,20 @@ def tactic_kind(tactic_src: str) -> str:
     s = tactic_src.lstrip()
     if not s:
         return ""
+    # THE FOCUSING DOT HAS TWO SPELLINGS AND THEY ARE ONE TOKEN. The pinned toolchain declares it
+    # as an ASCII/unicode pair — `syntax cdotTk := unicode("· ", ". ")` at
+    # Init/NotationExtra.lean:320, consumed by `syntax (name := cdot) cdotTk tacticSeqIndentGt :
+    # tactic` at :322 — and the pretty-printer emits the unicode form whichever the source wrote.
+    # So a file written with `. skip` re-prints as `· skip`, and reading the two spellings as
+    # different leading tokens makes `compare_to_repl` report an offset error for a span whose
+    # offsets are exactly right. Mathlib writes `·` throughout, which is why 8,169 files never
+    # exercised it; `PrimeNumberTheoremAnd` writes `.`, and that is legal Lean.
+    #
+    # The trailing whitespace is REQUIRED and is what keeps this from over-matching: `cdotTk`'s
+    # atom is `". "`, and `.foo` is dot-notation on a term, a different token entirely. Canonicalise
+    # to `"·"` so the two spellings compare equal in both directions.
+    if s[0] == "." and len(s) > 1 and s[1].isspace():
+        return "·"
     # Structural leaders that carry no name of their own.
     for lead in ("<;>", "·", "|", "case", "next", "all_goals", "any_goals", "focus"):
         if s.startswith(lead):
