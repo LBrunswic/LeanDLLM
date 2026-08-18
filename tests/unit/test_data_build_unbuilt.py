@@ -129,3 +129,59 @@ def test_the_source_resolver_attributes_a_block_to_its_own_library(tmp_path):
     assert of(str(b / "Batteries" / "A.lean")) == "batteries"
     assert of(str(b / "Batteries" / "A.lean")) == "batteries", "memoised, same answer"
     assert of("/nowhere/X.lean") == "?", "an unattributable file is named, not defaulted"
+
+
+# ══ a repository holds several libraries, and the identity counts libraries ═══════════════════════
+def test_siblings_sharing_a_package_root_are_told_apart_by_subdir(tmp_path):
+    """The defect that would have refused a corpus that was fine.
+
+    A `[[lean.sources]]` entry is a LIBRARY and a repository holds several: corpus_v3's 79 sources
+    come out of 59 package roots, and 31 share one with at least one sibling —
+    `Verified-zkEVM__VCVio` alone holds eight. Matching on `package_root` alone gave every one of
+    those libraries' files to whichever sibling the loop reached first, so `examples_per_source`
+    read ZERO for twelve sources that had emitted thousands of rows between them, and `[S21]`'s
+    accounting identity would have named all twelve UNACCOUNTED.
+
+    Measured on the 2026-08-18 probe: 57 attributed sources where 67 had emitted; after the repair,
+    66 of 67, and the one genuine absence (`game`) survived — which is the point. A fix that made
+    the identity green everywhere would have been a fix that stopped measuring.
+    """
+    from scmd.data.splits import owning_source
+
+    root = tmp_path / "repo"
+    for sub in ("Physlib", "PhyslibAlpha", "QuantumInfo"):
+        (root / sub).mkdir(parents=True)
+    srcs = [_source(n, root, s) for n, s in
+            (("physlib", "Physlib"), ("physlibalpha", "PhyslibAlpha"),
+             ("quantuminfo", "QuantumInfo"))]
+    for name, sub in (("physlib", "Physlib"), ("physlibalpha", "PhyslibAlpha"),
+                      ("quantuminfo", "QuantumInfo")):
+        assert owning_source(str(root / sub / "F.lean"), srcs).name == name
+
+    # A file ABOVE every subdir still resolves — the root-only match is kept as a fallback, since
+    # for a package's own root module it is the only answer there is.
+    assert owning_source(str(root / "Root.lean"), srcs).name in {"physlib", "physlibalpha",
+                                                                 "quantuminfo"}
+
+
+def test_the_identity_is_both_clauses_because_the_sum_alone_can_cancel():
+    """`n_sources` counts every library owning an emitted row INCLUDING an excluded one, so a
+    required source that vanished and an excluded source that emitted cancel exactly.
+
+    Not hypothetical: the 2026-08-18 probe had `game` emitting nothing and `manual` — excluded
+    `not_a_proof_corpus` — emitting one row. 67 + 12 = 79 balanced, and the row would have read
+    PASS while printing `UNACCOUNTED: game` in its own reason. Mutated the verdict back to the sum
+    alone: red here.
+    """
+    from scmd.data.cli import _build_gate, build_measurements
+    from tests.unit.test_data_build_rows import V3
+
+    gate = _build_gate("S21")
+    d = {**V3, "sources": ["mathlib", "batteries", "game", "manual"],
+         "source_exclusions": {"manual": "not_a_proof_corpus"},
+         "examples_per_source": {"mathlib": 191076, "batteries": 1196, "manual": 1},
+         "cross_source": {**V3["cross_source"], "n_sources": 3}}
+    r = {m["key"]: m for m in build_measurements(d, gate)}["shard.source_count"]
+    assert r["verdict"] == "fail", "game emitted nothing; the sum balancing must not hide it"
+    assert "UNACCOUNTED: game" in r["source"]
+    assert "EXCLUDED YET EMITTING: manual" in r["source"]

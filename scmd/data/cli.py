@@ -2541,8 +2541,14 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
                            "identity, and inventing one here would be this emitter deciding a rule "
                            "`gates.toml` is the authority on"))
         else:
-            missing = sorted(set(configured) - set(excl) - set(detail.get(
-                "examples_per_source", {})))
+            per_src = set(detail.get("examples_per_source", {}))
+            missing = sorted(set(configured) - set(excl) - per_src)
+            #: The libraries the rule actually requires to emit — every configured source that is
+            #: NOT excluded and DID emit. `x["n_sources"]` cannot serve here: it counts owners of
+            #: emitted rows, so an excluded source that emitted inflates it by exactly as much as a
+            #: required source that vanished deflates it.
+            required_emitters = (per_src & set(configured)) - set(excl)
+            emitting_excluded = sorted(per_src & set(excl))
             out.append(row(
                 "shard.source_count", x["n_sources"], f"{len(configured)} - {len(excl)} excluded",
                 "==",
@@ -2552,11 +2558,19 @@ def _cross_source_rows(detail: dict[str, Any], gate: dict[str, Any],
                 f"`shard.source_count + |exclusions|` equals the configured count. "
                 f"{x['n_sources']} + {len(excl)} vs {len(configured)}"
                 + (f". UNACCOUNTED: {', '.join(missing)}" if missing else "")
+                + (f". EXCLUDED YET EMITTING: {', '.join(emitting_excluded)}"
+                   if emitting_excluded else "")
                 + ". This bounds no SIZE and cannot be met by choosing which sources to keep — "
                 "both branches are green and a corpus may legitimately shrink. What it forbids is "
                 "a source vanishing silently, which `cmd_selfcheck`'s one `Path(...).is_dir()` "
-                "cannot see (WR-103)",
-                x["n_sources"] + len(excl) == len(configured)))
+                "cannot see (WR-103). THE VERDICT IS BOTH CLAUSES, not the sum alone: `n_sources` "
+                "counts every library owning an emitted row INCLUDING an excluded one, so a source "
+                "that vanished and a source excluded-but-emitting CANCEL in the arithmetic. "
+                "Measured on the 2026-08-18 probe, exactly that: `game` emitted nothing and "
+                "`manual` — excluded `not_a_proof_corpus` — emitted one row, 67 + 12 = 79 balanced, "
+                "and the row would have read PASS while printing UNACCOUNTED: game in its own "
+                "reason. The identity now compares the REQUIRED emitters",
+                not missing and len(required_emitters) + len(excl) == len(configured)))
         out.append(row("shard.cross_source_dropped_rows",
                        int((detail.get("build") or {}).get("n_cross_source_loser", 0)),
                        "—", "report-only",

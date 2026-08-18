@@ -5,28 +5,43 @@
  "_reason_vocabulary": "Every entry's `reason` is one of: `deferred_toolchain` (never built at our pin, so the emitter never produced it), `rootless_test_lib` (a test-tree lib with no module root), `subtree_screened` (kept, but with a subtree removed -- see config/sources/generated-subtrees.json), `no_declarations` (the lib contains no theorem or lemma at all), `not_a_proof_corpus` (a maintainer scope decision about content), `unbuildable_library` (the workspace exists but its library does not build at our pin). A fixed vocabulary rather than free text, so this file cannot become a dumping ground: a new kind of exclusion needs a new term, which is a diff someone reads. CORRECTED 2026-08-17: this sentence listed five terms while scmd.common.paths.EXCLUSION_REASONS has carried six since it was written -- `unbuildable_library` was in the code and missing from the prose that documents it, so the vocabulary a reader checked against was not the one the loader enforced.",
  "_measured": "2026-08-15 on node1, against /data/scmd/lean/sources-v4.31 at the pinned revisions and the sweep record at /data/scmd/corpus/v3d/sweep.json (read 00:55Z). Declaration counts are lexical theorem/lemma heads over each source's own `subdir` tree, excluding `.lake`. EXTENDED 2026-08-17 for the nine entries added that day: every one carries TWO independent instruments -- the extractor's own `n_theorem_headers` summed over $data_root/corpus/v3d/extract/records.jsonl (deduped last-wins by module, since the 2026-08-15 redo pass appended fresh rows for 385 modules), and a lexical theorem|lemma scan of the raw source tree. Where this file says `0 theorem/lemma`, both instruments say 0. `pairs` is `n_parsed_pairs` -- theorem|lemma with BOTH statement and proof recovered -- which is the population the shard builder draws from, so a source with 0 pairs cannot emit an example whatever else is repaired.",
  "schema": 1,
-
  "disposals": {
   "_what": "Libs the acquisition produced that never reached the committed array. Reproduces the `Disposals applied` block of config/hosts/node1-v3.toml so a test can check the two agree. 82 libs are emitted from the 57 built repos; 5 are dropped here; 77 remain, plus mathlib and batteries = the 79 configured.",
   "deferred_toolchain": {
    "reason": "deferred_toolchain",
-   "repos": ["DhyeyMavani2003/chip-firing-with-lean", "MichaelStollBayreuth/Heights",
-             "kbuzzard/ClassFieldTheory", "kkytola/VirasoroProject", "npflueger/demazure",
-             "riccardobrasca/KummerCriterion", "uda-lab/lerayHopf", "vihdzp/CombinatorialGames"],
+   "repos": [
+    "DhyeyMavani2003/chip-firing-with-lean",
+    "MichaelStollBayreuth/Heights",
+    "kbuzzard/ClassFieldTheory",
+    "kkytola/VirasoroProject",
+    "npflueger/demazure",
+    "riccardobrasca/KummerCriterion",
+    "uda-lab/lerayHopf",
+    "vihdzp/CombinatorialGames"
+   ],
    "_why": "All 8 pin leanprover/lean4:v4.31.0-rc2, not v4.31.0, so acquisition deferred them and never built them; each carries `libs: []` in config/sources/v4.31-acquired.json, so `acquire.py --emit-sources` produces no block for them. Listed for completeness: they are not in the emitted 82 either, and nothing downstream could have counted them."
   },
   "rootless_test_libs": {
    "reason": "rootless_test_lib",
-   "libs": ["HashSigTest", "InProgress", "LentilTest", "PalamedesTest", "PolyFunTest"],
+   "libs": [
+    "HashSigTest",
+    "InProgress",
+    "LentilTest",
+    "PalamedesTest",
+    "PolyFunTest"
+   ],
    "_why": "Dropped from the emitted 82 by maintainer decision 2026-08-12/13 on a STRUCTURAL criterion: no module root. The criterion is quoted in the freeze commit -- 'algoleantests stays, it has a module root and so does not meet the rootless criterion'. Verified 2026-08-15: these 5 are exactly the libs present in v4.31-acquired.json's `libs` arrays and absent from the 79 configured sources. NOTE the criterion's blind spot, which is why `flttest` is in `exclusions` below: having a module root says nothing about having declarations."
   },
   "subtree_screened": {
    "reason": "subtree_screened",
-   "repos": ["CBirkbeck/LeanBridge", "AlexKontorovich/PrimeNumberTheoremAnd", "b-mehta/PrimeCert"],
+   "repos": [
+    "CBirkbeck/LeanBridge",
+    "AlexKontorovich/PrimeNumberTheoremAnd",
+    "b-mehta/PrimeCert"
+   ],
    "_why": "NOT excluded -- kept with a subtree removed, per config/sources/generated-subtrees.json, which is authoritative for the paths. Recorded here only so this ledger accounts for every disposal the freeze header mentions. CORRECTION 2026-08-15: that header names 'lean4-mlir minus the certificate tree via its screens entry' as the third screened source. There is no lean4-mlir entry in `screens`; the third is b-mehta/PrimeCert (PrimeCert/SmallPrimes.lean). `leanmlir`'s partial build -- 34 of its 213 `.lean` modules carry an olean -- is therefore explained by no screen, and is an open question rather than a recorded decision."
   }
  },
-
  "exclusions": {
   "_what": "Sources IN the frozen array that are not expected to contribute an emitted example. Each is counted by the accounting identity, so removing an entry without the source starting to yield turns the row red.",
   "manual": {
@@ -41,9 +56,7 @@
    "reason": "no_declarations",
    "_why": "MEASURED, not decided: FLTTest contains ZERO declarations. Its entire content is 8 lines over two files -- `FLTTest/FLTTest.lean` is `import FLTTest.MathlibCompatibility`, and that file is a comment ('Check that no FLT declarations conflict with Mathlib') plus `import Mathlib` and `import FLT`. It is a CI compatibility target. It reached the frozen array because admission is per-REPO and sources are per-LIB: ImperialCollegeLondon/FLT reads `audited_usable: 1052` in v4.31-acquired.json and BOTH its libs, `FLT` and `FLTTest`, inherit that count -- and the freeze's rootless criterion could not see the emptiness, because `FLTTest.lean` exists. It is the extract phase's `zero_yield` in /data/scmd/corpus/v3d/sweep.json, and its name table holds 539,943 rows of which zero are `FLTTest.*`."
   },
-
   "_the_flttest_class_is_eight_more": "ADDED 2026-08-17. `flttest` was not a one-off; it was the first instance found of a class, and measuring the extract artifact per library found eight more. Every one is a SECONDARY lib of a repo whose PRIMARY lib carries the audited count, which is N4's per-repo-admission defect (AMENDMENT-2026-08-15) in full view: 11 of the 59 built repos expand to more than one `[[lean.sources]]`, and every lib inherits its repo's single `audited_usable` figure. Verified-zkEVM/VCVio reads 4,421 usable proof decls and expands to EIGHT libs, of which four -- `ffi`, `latticecryptotest`, `vcviotest`, `vcviowidgets` -- contain zero theorems and inherit 4,421 each. The primary libs are unaffected and still yield: compfiles 2,431 pairs, curve25519dalek 933, leanmachinelearning 550, flt 889. The `files` figures below are the source tree's own `.lean` count; the extract saw one or two fewer per source because `enumerate_sources` applies the oversize / linguist-generated / excluded-path screens first.",
-
   "vcviowidgets": {
    "reason": "no_declarations",
    "_why": "Verified-zkEVM/VCVio lib 'VCVioWidgets'. 14 `.lean` files, 94,040 bytes, 0 theorem/lemma heads by lexical scan; the extract read 13 files, ALL ok, 192 declarations and 0 parsed pairs. Widget/display code -- `def`s and instances, no proofs. Inherits the repo's `audited_usable: 4421` alongside seven sibling libs."
@@ -79,8 +92,11 @@
   "leanbridge": {
    "reason": "unbuildable_library",
    "_why": "CBirkbeck/LeanBridge. MEASURED 2026-08-17: 2,216 `.lean` files in the tree and TWO oleans in the whole workspace -- the library was never built at our pin, and no screen explains it (its `generated-subtrees.json` entry removes a subtree, it does not prevent a build). Consequences, all measured: its name table is exactly `import Lean`'s closure -- 153,759 rows, `Lean` 67,188 + `Init` 47,433 + `Std` 39,138, with ZERO `LeanBridge.*` rows; the extract read 51 files of which only 5 were ok, for 148 declarations and 89 parsed pairs. THE 89 PAIRS ARE FORGONE DELIBERATELY, and that is the whole argument for excluding rather than repairing: a source resolved against a table containing none of itself does not emit nothing, it emits DEGRADED rows -- `resolve()` answers None for an off-table token (scmd/lean/deps.py:753), `scmd/data/build.py:334` emits the row anyway with `deps = ()`, and `sufficiency_violations` compares the shard against that same truncated deps.jsonl, so `shard.sufficiency_frac` reads 1.0 over rows whose gold premises have no slot (the amendment's stress test ST-2). 89 pairs is 0.11% of the 78,711 new parsed pairs; a full `lake build LeanBridge` is hours with an uncertain outcome. Excluded on the record instead, which is the branch the rule was written to make available."
+  },
+  "game": {
+   "reason": "not_a_proof_corpus",
+   "_why": "MAINTAINER DECISION 2026-08-18, taken with GAP-M2-023 option (a) and recorded before the v3 build that reads it. hhu-adam/Game is a Lean 4 TEACHING GAME -- interactive levels (`Babylon`, `Cantor`, `Robo`) rather than a library of results. The ground is content-type, the same one `manual` and `tutorial` are excluded on, and the artifact agrees with it twice over: all 53 of its theorem blocks live in `*.overview` modules that its OWN lakefile leaves out of the build (its `Levels` tree builds 174 oleans and none of them is an overview), and 30 of those 53 are under `Levels_inactive` -- obsolete by the repository's own naming. [m] node1 2026-08-18: 414 modules extracted, 189 oleans, 18 modules carrying proof blocks, 0 of those 18 built.\n\nWHY IT IS NAMED HERE RATHER THAN LEFT TO FALL OUT: under option (a) a block whose module has no olean is dropped, because its declarations cannot reach its source's name table and its dependencies would resolve silently short -- so `game` emits zero and `[S21]`'s accounting identity names it UNACCOUNTED. That is the identity working. Answering it with an exclusion is the branch the rule offers; answering it by widening this file's vocabulary was considered and refused, because `not_a_proof_corpus` already means exactly this decision and a seventh term would have been a new word for an old judgement."
   }
  },
-
  "_deliberately_absent": "`linglib` is NOT listed here, and its two siblings in the 2026-08-15 wording have since been resolved in opposite directions. LINGLIB IS ADMITTED. Its env-names failure was never a build failure: measured 2026-08-17, its workspace holds 2,949 `.lean` files and 2,949 oleans, and the ONLY absent olean is the root `Linglib.olean`, which a ``globs := #[.submodules `Linglib]`` lakefile never builds and never intended to -- so `lake build Linglib`, which the refusal message prescribes, was already run cleanly (6,648 jobs, exit 0, 2026-08-14) and is not the repair. All 410 distinct `Mathlib.*` modules it imports have oleans in its own checkout, and none of its modules imports any of the six unbuilt packages in that workspace (doc-gen4's chain: BibtexQuery, Cli, doc-gen4, leansqlite, MD4Lean, UnicodeBasic). It also PASSED caveat 25's pre-registered within-source near-duplicate pre-flight on 2026-08-17 -- 0.040243 against the >0.05 bar that would have made it report-only, so it is admitted by the rule rather than by preference; the measurement, its 8.05x-the-split-gate reading and the per-language boilerplate offenders it confirms are in reports/gaps/S21.json. `utils` and `leanbridge` have MOVED INTO `exclusions` above, each on measured grounds stated there, and the 2026-08-15 tests asserting all three absent from this file move with them in the same commit."
 }
