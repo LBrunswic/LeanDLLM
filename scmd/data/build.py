@@ -622,7 +622,137 @@ LEGACY_CORPORA: Final[dict[str, dict[str, Any]]] = {
             "k_max": 64, "labels": "dep_indexed_v1", "lp": 80, "lt": 128, "ly": 384,
             "premise_style": "source"},
     },
+    "4495a6dfe922184d": {          # corpus_v3 — reports/S21-M2-dataset.json
+        # THE FIRST ENTRY WITH A `sources` LIST, AND THE FIRST AT AMBIENT VERSION 2. Both are
+        # load-bearing: `scmd.common.ids.corpus_id` drops the `sources` key entirely for the
+        # single-library form, which is what keeps the two ids above from moving, so a 79-source
+        # corpus cannot be expressed without it. And `ambient_version` is what this table now
+        # ANSWERS rather than merely records: the shard manifest does not carry it -- `build_manifest`
+        # sets `extra = dict(build_config)` AFTER computing the id, so adding it there would move
+        # every published id the next time a rebuild round-tripped `extra` back in. The registry is
+        # the only place the fact can live without that risk, and `[S22].ambient_version_required`
+        # reads it here (GAP-RUNS-018).
+        #
+        # The 79 `(name, revision)` pairs are transcribed from the frozen manifest rather than read
+        # from `config/hosts/`, for the reason corpus_v2's `hyp_bank_sha` is transcribed: the host
+        # file that held them (`node1-v3.toml`) retires in this same commit, and an id is not
+        # re-derivable from a config that has since moved.
+        "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+        "repl_commit": "0cc6026",
+        "ambient_version": 2,
+        "tokenizer_key": "ms16k",
+        "build_config": {
+            "deps_sha":
+                "aaf410267bbc4359b187fbf28d7f3793a3678c0d0448b67328f80f14ab61a6b4",
+            "hyp_bank_sha":
+                "e60abba913eead162523ca070d8f29d504a24911319720abbd89b4b83097a514",
+            "records_sha":
+                "d3cacad4e51ada7ff945a98291add62f484d0ad2a9146124ef244c47c8f0194e",
+            "k_max": 64, "labels": "dep_indexed_v1", "lp": 80, "lt": 128, "ly": 384,
+            "premise_style": "source"},
+        "sources": [
+            ("mathlib", "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"),
+            ("batteries", "fa08db58b30eb033edcdab331bba000827f9f785"),
+            ("addcombi", "068c06bc90b223b40ef2ed08d7f4de935c3eee13"),
+            ("algolean", "cb6b436fc40d115bdbce4ab61ab4d9fb0bb67dc7"),
+            ("algoleantests", "cb6b436fc40d115bdbce4ab61ab4d9fb0bb67dc7"),
+            ("apap", "de42126c793c405647d05717e8d83dd6f778d094"),
+            ("arklib", "b223d1d100af53a4651ab7592548ca046898d8c8"),
+            ("bet", "0f81366708692ffc7cd7072fd3ace7cc81bb3fb1"),
+            ("brauergroup", "7d97ca8f89527ca33f9b50a4eabf903d44087876"),
+            ("brownianmotion", "aa944a76c94e58cb626b458b040ee270e5c187c7"),
+            ("carleson", "8e93bee110628f230e2b6e11611d231ede5981ab"),
+            ("certifyingdatalog", "e3d78dc0dbcdcd9f8302e0daab42e7d585b24ccf"),
+            ("coinductive", "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"),
+            ("compfiles", "2beb53ba04c1681de593178be415f38cbaa3ecbd"),
+            ("comppoly", "0ec1f6e2d9dece6315787d8b2ae0e884779829f6"),
+            ("cslib", "1dbda5335e3fc06c414b84ca885a35d4c6d4ab7c"),
+            ("cslibtests", "1dbda5335e3fc06c414b84ca885a35d4c6d4ab7c"),
+            ("curve25519dalek", "f6c7fabd1e9ca3942ac5f91e841386799678274d"),
+            ("dashboard", "2beb53ba04c1681de593178be415f38cbaa3ecbd"),
+            ("existentialrules", "9a41aa9c77b8718ca5e93561e43f4a6a5a10e629"),
+            ("ffi", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("flt", "da43bbecb5dafc86686181188c69b16ef47895b5"),
+            ("fltregular", "40befa0e660c6f132fade4836db9e6fd60a7b948"),
+            ("flttest", "da43bbecb5dafc86686181188c69b16ef47895b5"),
+            ("foam", "8eff0f142df51512fe99af129f606fcb9850c576"),
+            ("foundation", "b47cf447255addf88a5d72781d0d29641948eb6e"),
+            ("game", "70d0800aa829e96d31fdfe13183cdd7d480bda87"),
+            ("hardernarasimhan", "20220e90b72c81d0c9008a96bf6735526cb2eaff"),
+            ("hashsig", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("heaplang", "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"),
+            ("huffman", "82acb4cfbe7deffbba3c110b188286a527429b63"),
+            ("infinitycosmos", "7e43f1d9dad3c648c8e02ef46955426822ac706a"),
+            ("interest", "84ebdc5b9e42acfce73da6e405824c2f2844e8a0"),
+            ("interop", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("itree", "d1aeffe87ec7bd4bd13ed92fdc00ef6c5d58f800"),
+            ("kolmogorovmathlib", "005ac4c81eefe09642ef561057199d489cd79485"),
+            ("latticecrypto", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("latticecryptotest", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("lean4lean", "ef849dfbd94ab5a6f3ad2793a57b8a1cbe19d923"),
+            ("leanbridge", "4dffaca404780f5ec439bda834fbc90a891174c2"),
+            ("leancert", "f98ba95631f7033f7e7b44852b8f02e060e42a8c"),
+            ("leanmachinelearning", "3709462a297cccf9b732deba1381ccc08c6d5049"),
+            ("leanmlir", "f02d3821786dd91d0ae7d37c0a936f18d05ca07f"),
+            ("legendreqf", "f09d4e46276548caf9803f35f3c29f96538795ae"),
+            ("lentil", "bc3bc567928c4a4d0158496b7c18412f10b3304f"),
+            ("linglib", "20b1b0bdfd27268834d56d3cddcd1b5e3c7123a6"),
+            ("lmltutorial", "3709462a297cccf9b732deba1381ccc08c6d5049"),
+            ("manual", "60ca5644fab86671d94a16814c101d1dce463766"),
+            ("mathfin", "0445ae8d6fa1d2dbb05c7274ae5f4a9fb2cfb12d"),
+            ("meanfourier", "fa2462d8224fa9ce2f06454fe110dbcf42a6a8c2"),
+            ("miscyd", "bb291f0cf0b2ebeb6dae6d36ea05b7ea37eb4f42"),
+            ("noperthedron", "a79fcde17945ca804890b2ce41765a953661cf2d"),
+            ("palamedes", "c2012b84fc4ad8ee03e3528838175b959fcc9cf8"),
+            ("pfr", "01c9b666945eaf73b3f7d8b20ffe003f8640e630"),
+            ("physlib", "1706ae68b63996f1d97717e672e50c9e3933d933"),
+            ("physlibalpha", "1706ae68b63996f1d97717e672e50c9e3933d933"),
+            ("plfl", "42b07f45b5c1d67d847c51b08597c9e33668196a"),
+            ("polyfun", "f1a4c4c2e8bbd3308cecc869a20f6ddefaff4e38"),
+            ("possiblyinfinitetrees", "048bd29d6bbd2638ae9d7ec4bc1755ee5d731412"),
+            ("primecert", "60ed608e5c712450412e12f6a3edccd3626c3dcf"),
+            ("primecerttest", "60ed608e5c712450412e12f6a3edccd3626c3dcf"),
+            ("primenumbertheoremand", "6739793850d3eaa031e3543ed72d7f026f8080f5"),
+            ("problems", "fd5207106c8c13c40cd4eeb0acb169c2c4e58aeb"),
+            ("quantumalg", "7e80846034b9e76fdeded711775a513a7d5ba917"),
+            ("quantuminfo", "1706ae68b63996f1d97717e672e50c9e3933d933"),
+            ("redhill", "92fb0dd04f14188b48ba11f643e257cd85ad1a61"),
+            ("regex", "8bdbc8e588330e65c5c0998b90035983270ba887"),
+            ("sphereeversion", "b6615d7e4902a61dad8aa68b423f861b24e4f00d"),
+            ("spherepacking", "154909fd8954556e5fd9478b0ac6719629c50790"),
+            ("ssg", "2beb53ba04c1681de593178be415f38cbaa3ecbd"),
+            ("tomathlib", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("toric", "4ceb61bf094ce0346479cc10d27f8bc96f7000ae"),
+            ("tutorial", "60ca5644fab86671d94a16814c101d1dce463766"),
+            ("utils", "f6c7fabd1e9ca3942ac5f91e841386799678274d"),
+            ("validator", "e6fa13139aa9e521e9039f56fe617d2ba8d84fb6"),
+            ("vcviotest", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("vcviowidgets", "4bba755c0db64867c61e9a59f70dbe8fb8096ff9"),
+            ("vd", "37899d0489fa57b66b62ae0af9d260972e02ccce"),
+            ("zflean", "72fffa84ebb48aa876fcd0b3338491a313fc7387"),
+        ],
+    },
 }
+
+
+def ambient_version_of_corpus(published_id: str) -> int | None:
+    """The ambient theory a PUBLISHED corpus was built against, or `None` if the id is unknown.
+
+    THE SHARD MANIFEST CANNOT ANSWER THIS AND MUST NOT BE TAUGHT TO. `ambient_version` is an
+    argument to `scmd.common.ids.corpus_id`, not a member of `build_config`, and `build_manifest`
+    sets `extra = dict(build_config)` AFTER computing the id -- so a key added to `extra` would be
+    read back as part of `build_config` by any rebuild that round-tripped it, moving all three
+    published ids and invalidating every report keyed to them. `LEGACY_CORPORA` is therefore the
+    only place the fact can live, and it is a good one: the id already COMMITS to the ambient
+    version (a corpus built at a different `A` has a different id, by construction), so the table
+    is reading out something the digest already guarantees rather than asserting it separately.
+
+    `None` rather than a default: an unregistered shard is a scratch build, and the caller decides
+    whether that is allowed. `[S22]`'s preflight refuses it; a dev run does not care.
+    """
+    entry = LEGACY_CORPORA.get(published_id[:16])
+    return int(entry["ambient_version"]) if entry else None
+
 
 
 def write_splits(out_dir: str | Path, splits: Sequence[Any]) -> dict[str, Any]:

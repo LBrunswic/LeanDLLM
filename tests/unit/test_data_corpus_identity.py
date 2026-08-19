@@ -42,7 +42,7 @@ def _id_of(published: str) -> str:
     art = REPO / "scmd" / "tok" / "artifacts" / v["tokenizer_key"] / "tokenizer.json"
     return corpus_id(mathlib_rev=v["mathlib_rev"], repl_commit=v["repl_commit"],
                      ambient_version=v["ambient_version"], tokenizer_id_=tokenizer_id(art),
-                     build_config=v["build_config"])
+                     build_config=v["build_config"], sources=v.get("sources"))
 
 
 # ── the past ─────────────────────────────────────────────────────────────────────────────────────
@@ -56,6 +56,7 @@ def test_a_published_corpus_id_re_derives_from_its_frozen_input_vector(published
 @pytest.mark.parametrize("published, report", [
     ("6776fcb5c8fd4521", "S6-M2-dataset.json"),
     ("9831f3a0501bc66a", "S8b-M2-dataset.json"),
+    ("4495a6dfe922184d", "S21-M2-dataset.json"),
 ])
 def test_the_committed_report_still_names_the_id_this_table_re_derives(published, report):
     """Read out of the report rather than trusted to the literal, exactly as
@@ -64,6 +65,34 @@ def test_the_committed_report_still_names_the_id_this_table_re_derives(published
     obj = json.loads((REPO / "reports" / report).read_text(encoding="utf-8"))
     figures = {m["key"]: m["measured"] for m in obj["measurements"]}
     assert figures["shard.corpus_id"] == published
+
+
+def test_the_committed_host_config_still_names_corpus_v3s_sources_in_order():
+    """WR-94, closed by the freeze rather than by a new invariant.
+
+    `corpus_id` hashes `sources` as an ORDERED list (`scmd/common/ids.py`), so a reordering of
+    `config/hosts/node1.toml` silently produces a different corpus from the same libraries at the
+    same revisions. The finding stood open because the only available assertion was prose about a
+    "two-then-alphabetical" convention, which restates the file rather than checking it.
+
+    The freeze supplies a better one: `LEGACY_CORPORA` now holds the exact ordered pairs the shard
+    was built from, so the config can be checked against a FROZEN artifact instead of against a
+    naming rule. This also guards the retirement of `node1-v3.toml` — the array moved files at the
+    freeze, and moving 79 blocks by hand is precisely when an order changes unnoticed.
+
+    A deliberate revision bump turns this red, which is correct: it means node1 would no longer
+    rebuild `4495a6dfe922184d`, and that is a fact worth being told rather than discovering from a
+    corpus_id that moved.
+    """
+    import tomllib
+
+    doc = tomllib.loads((REPO / "config" / "hosts" / "node1.toml").read_text(encoding="utf-8"))
+    live = [(s["name"], s["rev"]) for s in doc["lean"]["sources"]]
+    frozen = [tuple(pair) for pair in LEGACY_CORPORA["4495a6dfe922184d"]["sources"]]
+    assert live == frozen, \
+        "node1.toml no longer names corpus_v3's sources in the order its id was hashed from"
+    assert len(live) == 79 and live[0][0] == "mathlib" and live[1][0] == "batteries", \
+        "the two workspace sources lead; the other 77 are alphabetical after them"
 
 
 def test_the_frozen_vectors_are_not_what_this_checkout_builds():

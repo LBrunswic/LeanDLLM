@@ -139,8 +139,10 @@ def _corpora(cfg: Any, acquired: Path) -> list[tuple[str, str, list[Path]]]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--host", default="",
-                    help="host config naming the sources; `node1-v3` is mathlib + batteries, "
-                         "which is exactly deps_v3b's 8,344 modules")
+                    help="host config naming the sources. NOTE: `node1` now carries the full "
+                         "79-source corpus_v3 array (node1-v3.toml retired at the freeze), so the "
+                         "mathlib+batteries reading this flag once selected — deps_v3b's 8,344 "
+                         "modules — is no longer available from a committed host file")
     ap.add_argument("--baseline-rev", default="HEAD",
                     help="the lexer to diff against — the rev deps_v3b was built with")
     ap.add_argument("--acquired", default="config/sources/v4.31-acquired.json")

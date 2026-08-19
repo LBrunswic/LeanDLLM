@@ -46,6 +46,37 @@ from scmd.report.s16 import REPORT_ONLY, _row
 #: with (`PROBE`: `ConfidenceSampler(SamplerConfig(steps=32))`, T = 0.7). `[S18]` names no
 #: variant, so the gated key reads THIS one, and the file's docstring says why.
 GATED_VARIANT: str = "baseline"
+
+#: THE STAGE-SPECIFIC HALF OF THE TWO GATED ROWS' PROVENANCE. `s18_measurements` is otherwise
+#: stage-agnostic — it takes a `gate` mapping and judges against whatever bars it holds — but the
+#: `source` sentence of a `[m]` row must name the derivation its bar actually came from, and those
+#: differ between the two stages that share this emitter. `[S18]` pins main-150M on corpus_v2;
+#: `[S22]` pins pilot-40M on corpus_v3, whose epoch is 15.6% bigger. Quoting S18's derivation on an
+#: S22 row would be a provenance claim about a run that did not happen.
+#:
+#: TWO ENTRIES, EACH QUOTING ITS OWN `config/gates.toml` BLOCK. The NUMBERS are never here — they
+#: are read from `gate` — so this table cannot drift into a second source of truth for a threshold;
+#: only the sentence that says where a threshold came from lives here.
+_PIN_PROVENANCE: dict[str, dict[str, str]] = {
+    "S18": {
+        "epoch": "The pin is [d] from S9's 161.995 ms over the 168,807-row hold-out",
+        "vram": "The bar is the bench figure (12.609, forward+backward only) x 1.10; a training "
+                "step also holds Adam's two moments and the EMA shadow (~1.74 GB at 145.35M "
+                "params), which the bench never allocates. GAP-RUNS-015 (reports/gaps/S18.json): "
+                "the threshold is NOT moved after the run and this row ships RED — the derivation "
+                "is owed to the NEXT pin, not this one",
+    },
+    "S22": {
+        "epoch": "The pin is [d] from S9's 225.533 ms over corpus_v3's 195,151-row three-way "
+                 "train-side intersection (was 72.62 over corpus_v2's 168,807) — the model is not "
+                 "slower, the epoch is 15.6% bigger",
+        "vram": "The bar is [S16]'s micro-16 measurement (10.485) x 1.10, UNCHANGED from the "
+                "corpus_v2 pin and that is the claim rather than an omission: peak VRAM is a "
+                "function of the geometry and the micro-batch split, and corpus_v3 is 33.5% more "
+                "EXAMPLES at identical Lt/Ly/Lp/k_max. If this run measures above the bar, the "
+                "assumption is what failed and this row is where it shows",
+    },
+}
 #: The 2026-08-09 decision's ranking variant, reported beside the gated one.
 KEY_VARIANT: str = "C1_quota_over_eligible"
 
@@ -99,8 +130,25 @@ def stratum_pass_at_k(per_target: Mapping[str, Sequence[bool]], decls: Iterable[
 
 
 # ══ the rows ═════════════════════════════════════════════════════════════════════════════════════
-def s18_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """`(detail, [S18.thresholds]) -> rows`. Pure, so a test can feed it a synthetic campaign.
+def _pin(stage: str, which: str) -> str:
+    """The provenance sentence, or a refusal to invent one. An unknown stage is a caller bug and a
+    silently generic sentence would put an unsourced `[m]` claim in a committed report."""
+    try:
+        return _PIN_PROVENANCE[stage][which]
+    except KeyError:
+        raise ValueError(f"no {which} pin provenance for stage {stage!r}; "
+                         f"known: {sorted(_PIN_PROVENANCE)}") from None
+
+
+def s18_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any], *,
+                     stage: str = "S18") -> list[dict[str, Any]]:
+    """`(detail, [<stage>.thresholds]) -> rows`. Pure, so a test can feed it a synthetic campaign.
+
+    `stage` selects ONLY the provenance sentence of the two gated rows (`_PIN_PROVENANCE`); every
+    number is read from `gate`. `[S22]` reuses this emitter wholesale because it asks the same four
+    questions of a different run — `[S22].required_measurements` is a subset of what this produces,
+    and building a second emitter for the same keys is how two stages come to disagree about what
+    `eval.pass32_file` means.
 
     A quantity the campaign did not produce yields NO ROW: `tools/scoreboard.py` then reports the
     stage INCOMPLETE naming the absent key. `detail` carries:
@@ -130,7 +178,7 @@ def s18_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
             f"({rate['first_epoch']}-{rate['last_epoch']}, {rate['steps_per_epoch']} steps each) in "
             f"{rate['elapsed_s']:.1f} s. Epoch 0 dropped (compile warm-up) and short epochs "
             f"{rate['dropped_short'] or 'none'} dropped — `s16.epoch_rate`, the same window rule "
-            f"[S16] used. The pin is [d] from S9's 161.995 ms over the 168,807-row hold-out",
+            f"[S16] used. {_pin(stage, 'epoch')}",
             abs(got - want) <= want * tol))
 
     # ── run.peak_vram_gb (gated, and it FAILS by decision — GAP-RUNS-015) ────────────────────────
@@ -140,11 +188,8 @@ def s18_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any]) -> list
         rows.append(_row(
             "run.peak_vram_gb", peak, want, "<=",
             f"[m] {host} run {run_id}: `torch.cuda.max_memory_allocated` high-water mark over "
-            f"{arm.get('n_steps', 0)} logged steps. The bar is the bench figure (12.609, forward+"
-            f"backward only) x 1.10; a training step also holds Adam's two moments and the EMA "
-            f"shadow (~1.74 GB at 145.35M params), which the bench never allocates. GAP-RUNS-015 "
-            f"(reports/gaps/S18.json): the threshold is NOT moved after the run and this row ships "
-            f"RED — the derivation is owed to the NEXT pin, not this one",
+            f"{arm.get('n_steps', 0)} logged steps. "
+            f"{_pin(stage, 'vram')}",
             peak <= want))
 
     # ── run.ptr_frac_{pred,gold} (REPORT-ONLY — the rows that would have caught GAP-RUNS-016) ────

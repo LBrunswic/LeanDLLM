@@ -808,7 +808,10 @@ def _v3_ledger() -> dict:
 
 def _v3_sources() -> list[dict]:
     import tomllib
-    doc = tomllib.loads((repo_root() / "config" / "hosts" / "node1-v3.toml")
+    # node1.toml, not node1-v3.toml: the array moved here when corpus_v3 froze and the
+    # per-command opt-in retired. The arithmetic below is unchanged — it is a property of the
+    # array, not of which file holds it.
+    doc = tomllib.loads((repo_root() / "config" / "hosts" / "node1.toml")
                         .read_text(encoding="utf-8"))
     return doc["lean"]["sources"]
 
@@ -818,7 +821,7 @@ def test_the_emitted_libs_minus_the_recorded_disposals_are_exactly_the_frozen_so
     every `built` repo — 82 of them — and the committed array is that minus the maintainer's
     disposals, plus the two workspace sources. Until this test the identity was a comment.
 
-    Mutated by deleting one `[[lean.sources]]` block from node1-v3.toml: red, naming the lib.
+    Mutated by deleting one `[[lean.sources]]` block from node1.toml: red, naming the lib.
     """
     acquired = json.loads((repo_root() / "config" / "sources" / "v4.31-acquired.json")
                           .read_text(encoding="utf-8"))

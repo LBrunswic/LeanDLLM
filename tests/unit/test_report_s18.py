@@ -189,3 +189,42 @@ def test_the_pointer_rows_say_the_run_was_pointer_blind(gates, tmp_path):
     rows = s18_measurements(d, _gate(gates))
     assert "GAP-RUNS-016" not in _by(rows, "run.ptr_frac_gold_report_only")["source"]
     assert "BELOW" not in _by(rows, "run.ptr_frac_pred_report_only")["source"]
+
+
+# ══ [S22] reuses this emitter, judged by its own block ═══════════════════════════════════════════
+def test_s22_reuses_the_emitter_and_is_judged_by_its_own_thresholds(gates, tmp_path):
+    """`[S22].required_measurements` is a subset of what this emitter already produces, so the stage
+    gets the same four rows rather than a near-copy that could come to disagree about what
+    `eval.pass32_file` means. What must NOT be shared is the bar: an S22 run judged against [S18]'s
+    block would be checked against main-150M's epoch rate and a 13.870 GB ceiling.
+    """
+    t22 = gates["S22"]["thresholds"]
+    d = _detail(tmp_path)
+    d["scmd"]["rate"]["epochs_per_day"] = t22["epochs_per_day"]
+    rows = s18_measurements(d, t22, stage="S22")
+
+    assert set(gates["S22"]["required_measurements"]) <= _keys(rows)
+    epd = _by(rows, "run.epochs_per_day")
+    assert epd["target"] == pytest.approx(62.82) and epd["verdict"] == "pass"
+    assert _by(rows, "run.peak_vram_gb")["target"] == pytest.approx(11.533)
+
+
+def test_the_two_gated_rows_name_the_derivation_their_own_bar_came_from(gates, tmp_path):
+    """A `[m]` row's `source` is a provenance claim. S18's bar is [d] from 161.995 ms over 168,807
+    rows; S22's is [d] from 225.533 ms over 195,151. Printing one on the other's row would source a
+    number to a run that did not produce it."""
+    d = _detail(tmp_path)
+    s18 = _by(s18_measurements(d, _gate(gates)), "run.epochs_per_day")["source"]
+    s22 = _by(s18_measurements(d, gates["S22"]["thresholds"], stage="S22"),
+              "run.epochs_per_day")["source"]
+    assert "161.995" in s18 and "168,807" in s18 and "225.533" not in s18
+    assert "225.533" in s22 and "195,151" in s22 and "161.995" not in s22
+    assert "GAP-RUNS-015" in _by(s18_measurements(d, _gate(gates)), "run.peak_vram_gb")["source"]
+    assert "GAP-RUNS-015" not in _by(s18_measurements(d, gates["S22"]["thresholds"], stage="S22"),
+                                     "run.peak_vram_gb")["source"]
+
+
+def test_an_unknown_stage_refuses_rather_than_printing_a_generic_sentence(gates, tmp_path):
+    """A silently generic provenance sentence is an unsourced `[m]` claim in a committed report."""
+    with pytest.raises(ValueError, match="no epoch pin provenance for stage"):
+        s18_measurements(_detail(tmp_path), _gate(gates), stage="S99")

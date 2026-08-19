@@ -26,7 +26,7 @@ export PYTHONNOUSERSITE = 1
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
-        s23-measure s23-lean report-S23 s21-measure report-S21 \
+        s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -207,7 +207,7 @@ shards-v2-ms32k: ## GAP-RUNS-016: the main tier's ms32k sibling of corpus_v2. no
 # committed figure is recoverable, not that no path is ever written down.
 V3_CORPUS ?= /data/scmd/corpus/v3d
 V3_SHARD  ?= /data/scmd/shards/corpus_v3
-V3_HOST   ?= node1-v3
+V3_HOST   ?= node1
 
 # `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
 # `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no
@@ -233,6 +233,15 @@ report-S21: ## S21's evidence chain: the suite and the report. Run `make s21-mea
 	  $(V3_SHARD)/measurements.json --out /tmp/s21_all.json
 	$(MAKE) report STAGE=S21 MODULE=M2 TIERS=unit,cpu,lean,measure \
 	  MEASUREMENTS=/tmp/s21_all.json GAPS=reports/gaps/S21.json
+
+# ── S22 ────────────────────────────────────────────────────────────────────────
+# THE PREFLIGHT IS NOT OPTIONAL AND COSTS A SECOND. `[S22].ambient_version_required = 2` was
+# pre-registered and read by no code until S21f (GAP-RUNS-018) — the row whose whole job is to stop
+# a multi-day GPU run from training on the wrong corpus. It refuses corpus_v2 (ambient version 1)
+# and refuses an UNREGISTERED shard, which is not hypothetical: `corpus_v3_probe_v2bank` sits beside
+# the frozen shard, same builder and same boundary, superseded.
+s22-preflight: ## [S22]: refuse the pilot unless shards/corpus_v3 is the frozen, ambient-2 corpus
+	$(PY) -m scmd.train.cli --host $(V3_HOST) corpus-preflight --stage S22 --shard corpus_v3
 
 # ── S25 ────────────────────────────────────────────────────────────────────────
 # corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical

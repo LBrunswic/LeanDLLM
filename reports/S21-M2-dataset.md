@@ -1,6 +1,6 @@
 # S21 · M2 (dataset) — corpus_v3: acquisition, per-source extraction, the cross-source merge and the freeze
 
-**Status: green** · evidence_id `907172ed04cb7581` · git `4ebcde115686` (parent of the commit carrying this report)
+**Status: green** · evidence_id `2c65cd5d3ee58611` · git `fe2ef82b473b` (parent of the commit carrying this report)
 
 > Tree was dirty at generation time. Expected for a stage report: the code this report describes is staged, not yet committed. A *training* run refuses a dirty tree instead, since its numbers would be attributable to no commit.
 
@@ -10,11 +10,11 @@ Plan item: corpus_v3: acquisition, per-source extraction, the cross-source merge
 
 | tier | passed | failed | xfailed | xpassed | seconds |
 |---|---|---|---|---|---|
-| unit | 3005 | 0 | 5 | 0 | 89.4 |
-| cpu | 236 | 0 | 0 | 0 | 47.3 |
-| lean | 129 | 0 | 1 | 0 | 912.2 |
-| measure | 25 | 0 | 0 | 0 | 12.2 |
-| **total** | **3395** | **0** | 6 | 0 | |
+| unit | 3021 | 0 | 5 | 0 | 100.2 |
+| cpu | 236 | 0 | 0 | 0 | 42.3 |
+| lean | 129 | 0 | 1 | 0 | 905.5 |
+| measure | 25 | 0 | 0 | 0 | 12.0 |
+| **total** | **3411** | **0** | 6 | 0 | |
 
 Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
@@ -22,8 +22,8 @@ Required tiers (gates.toml): `['unit', 'cpu', 'lean', 'measure']`
 
 - tiers executed: `['unit', 'cpu', 'lean', 'measure']` (declared `['unit', 'cpu', 'lean', 'measure']`)
 - python 3.13.14 · Linux-7.0.0-29-generic-x86_64-with-glibc2.43
-- pytest -q · 1134.4s
-- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.71s · canary goal `x : ℝ
+- pytest -q · 1133.5s
+- lean: repl `0cc6026` · mathlib `fabf563a7c95` · `import Mathlib` 2.78s · canary goal `x : ℝ
 ⊢ 0 ≤ |x|`
 - cpu: 14 fixture(s) hashed
 - measure: 5 $data_root artifact(s) hashed on node1
@@ -118,6 +118,8 @@ A SECOND DEFECT IN THE SAME ROW, found because the first exposed it: the identit
 - **GAP-M2-026** (major) blocks ['S21', 'S22'] — `[S21].emitted_sorry_count_max = 0` WAS A CORRECTNESS BOUND NO CODE PATH ENFORCED, AND THE corpus_v3 PROBE EMITTED 450 `sorry`-BEARING DECLARATIONS THROUGH IT. The bound is pre-registered and its rationale is a TRAINING claim rather than a hygiene one -- `do_not_proceed_if` reads "a `sorry`-bearing declaration is emitted as an example. Its proof is the absence of a proof; training on it teaches the token" -- and [S19]'s relaxation of the SOURCE-level rate to report-only rests on it explicitly: "the row-level guarantee is untouched and is what makes this safe." So the admission argument for a 79-library corpus, in which unfinished downstream libraries are the normal case rather than the exception, stands on this row alone.
 
 WHAT EXISTED WAS A REPORT, NOT A SCREEN. `scmd.data.splits.sorry_bearing_proof` was written, documented as "`classify_sorry(...).bearing` -- the union, which is what the gate counts", and had no caller outside its own test. `cmd_build` re-derived the count from `records.jsonl` AFTER `write_shard` had already written the arrays, so the row told the truth about a shard it could not change. On the 2026-08-18 probe it read 450 (448 of them by the atom lexer, i.e. real `sorry` tokens rather than commented ones) and went red, from `arklib` 123, `primenumbertheoremand` 183, `spherepacking` 52 and 30 further sources. mathlib and batteries contribute ZERO, which is why corpus_v1 and corpus_v2 never exposed it and why the row could sit in `required_measurements` for two stages reading 0 without anything being enforced.
+- **GAP-M2-027** (minor) blocks [] — THE FREEZE'S NEAR-DUPLICATE ROW PASSES AT 0.00392 AND ITS PRETTY-PRINTED-TYPE SIBLING READS 0.009762 -- 1.95x THE SAME BOUND -- AND NOTHING RECORDS WHY THE JUDGED NORMALISATION IS THE RIGHT INSTRUMENT. `[S21.thresholds].near_dup_frac_max = 0.005` binds `shard.near_dup_frac`, which measures normalised-statement Jaccard >= 0.9 across splits over the source text. `shard.near_dup_frac_pptype` measures the same relation over the elaborated pretty-printed TYPE and ships report-only. Both are honest readings of "the same statement appears on both sides of a split"; they disagree by a factor of two, and the corpus is judged by the one that passes. That is not evidence of a defect -- a pretty-printed type erases notation and binder names, so it legitimately collapses statements the source view keeps apart, and over-collapsing is exactly what a near-duplicate detector run at the type level would do. But the choice is currently made by which row carries the bound, not by an argument.
+- **GAP-M2-028** (minor) blocks [] — GAP-M2-013's EXPOSURE ON corpus_v3 IS EXACTLY 80 EXAMPLES, AND THIS IS THE FIRST TIME IT HAS BEEN A NUMBER. This is a MEASUREMENT of GAP-M2-013 (`reports/gaps/S17.json`), not a second defect: assignments are name-keyed and `cmd_build` maps a duplicated name to its FIRST record's file, so a twin living in a held-out file trains -- invisibly to `assert_no_leakage`, which compares name SETS. What was missing was the population it applies to on the frozen corpus. `splits.json` is declaration-keyed with 257,269 entries while `decls.txt` lists 257,349 examples, so 80 examples share a name with another example and inherit a single split assignment between them.
 
 ## Gaps closed at this stage
 
@@ -163,7 +165,8 @@ PROVENANCE OF THIS TEXT, stated because the entry cannot vouch for itself: the O
 
 ## Tier budget violations
 
-- lean: 912.2s > 720s budget
+- unit: 100.3s > 90s budget
+- lean: 905.5s > 720s budget
 
 ---
 

@@ -1,5 +1,5 @@
 {
-  "evidence_id": "907172ed04cb7581",
+  "evidence_id": "2c65cd5d3ee58611",
   "gaps": [
     {
       "blocks": [],
@@ -172,12 +172,12 @@
         "S22"
       ],
       "evidence": "`ambient_version_required` occurs at config/gates.toml:3321 and in four plan documents; grep finds no read of it under `scmd/` or `tools/`. `[S22.thresholds]` has exactly three keys and no producer emits any of them. `scmd/lean/ambient.py`'s `ambient_version_of` is `return 1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2`, and its sole production reader folds it into `corpus_id`. `[S22]`'s own block comment already concedes the neighbouring case -- that `eval.pass32_file` has no producer and building it is part of the stage, the row-15 pattern -- but says nothing about this row, which is a STOP condition rather than a measurement.",
-      "fix": "Not built, and it is P11's to build rather than P10's. The honest minimum is what `[S21]` did for `source_count`: a producer that emits the comparison explicitly, so the stop clause names a live instrument rather than a constant. It also wants a definition of `frozen` that is not `ambient_version == 2`, since that value is a function of the prefix tuple alone -- the freeze's real evidence is the committed S21 report and the shard's `corpus_id`, and the clause could read those. Filed here rather than in an S22 ledger because it was found while planning the freeze that is supposed to satisfy it.",
+      "fix": "LANDED at S21f, and it took the shape this entry asked for rather than the one the row's name suggests. `scmd.train.cli.check_ambient_version` reads `[<stage>.thresholds].ambient_version_required` from `config/gates.toml` (never typed in the module -- the route `[S17]`'s rule takes), resolves the shard's manifest, and refuses unless it matches. Exposed as `python -m scmd.train.cli corpus-preflight --stage S22 --shard corpus_v3`, and named in `configs/pilot40m-v3.toml`'s header so the command that launches the run carries the command that gates it.\n\nTHE ANSWER COMES FROM `LEGACY_CORPORA`, NOT FROM `ambient_version_of`, which is what makes this a real check rather than a restatement. This entry's own objection stands and was honoured: `ambient_version_of` returns 2 for any prefix tuple that is not exactly `('Mathlib.',)`, so it cannot tell a frozen corpus from a merely multi-source one. The preflight instead looks the shard's `corpus_id` up in the registry of PUBLISHED corpora and refuses an unregistered id outright -- so the question it answers is \"is this a corpus somebody froze, and was it built at the required ambient theory\", which is the entry's own suggested reading (\"the freeze's real evidence is the committed S21 report and the shard's corpus_id, and the clause could read those\").\n\nThat refusal is not hypothetical: `/data/scmd/shards/corpus_v3_probe_v2bank` sits beside the frozen shard at `corpus_id ca4de482f8021bc3` -- same builder, same host, same widened boundary, superseded -- and `ambient_version_of` would have called it 2. The preflight refuses it by name.\n\nNOT WIRED INTO `shard_identity`, deliberately. That runs for every run including S29's live main-150M resume and has no notion of which stage it serves; giving it one means a key in `scmd.train.run._SCHEMA`, which `_require_exact` would then demand of `configs/base.toml`, moving `config_hash` for every config that includes it and refusing an in-flight resume. Verified: pilot40m, main150m, ar40m, micro and main150m-eval-shardvocab all hash unchanged against HEAD.\n\nVERIFIED 2026-08-19 against the three shards on disk: corpus_v3 PASSES (4495a6dfe922184d, ambient 2), corpus_v2 REFUSED (9831f3a0501bc66a, ambient 1), the probe REFUSED (unregistered). Pinned by `tests/unit/test_train_corpus_preflight.py` (11), which also pins that the manifest must NOT learn to carry `ambient_version` -- `build_manifest` sets `extra = dict(build_config)` after computing the id, so a key added there is read back as build_config by any rebuild that round-trips it and all three published ids move.",
       "found_at": "S21e",
       "found_by": "tracing `[S22].ambient_version_required` for a producer while planning the freeze",
       "id": "GAP-RUNS-018",
       "severity": "medium",
-      "state": "open-at-S21e",
+      "state": "fix-landed-and-verified-at-S21f",
       "summary": "`[S22].ambient_version_required = 2` IS CHECKED BY NO CODE, WHICH IS WR-103's SHAPE ONE STAGE LATER. It is the row that is supposed to stop the corpus_v3 pilot from starting against an unfrozen corpus -- `[S22].do_not_proceed_if` names it first -- and it appears only in `config/gates.toml` and in prose (`plan/plan.md`, `plan/P11-v3pilot/{objective,gates}.md`). `tools/scoreboard.py` checks `required_measurements` for key PRESENCE and renders `do_not_proceed_if` as quoted text; no producer emits a row against it, and no code compares a shard's ambient version to it. Separately, `ambient_version_of` returns 2 AUTOMATICALLY for any build whose `premise_prefixes` is not exactly `('Mathlib.',)` -- so a 79-source build stamps 2 whether or not the freeze's other obligations (bank render, cross-source dedup, the throughput re-pin, the S21 report) were met. The number cannot distinguish a frozen corpus from a merely multi-source one."
     },
     {
@@ -226,6 +226,28 @@
       "severity": "major",
       "state": "fix-landed-and-verified-at-S21e",
       "summary": "`[S21].emitted_sorry_count_max = 0` WAS A CORRECTNESS BOUND NO CODE PATH ENFORCED, AND THE corpus_v3 PROBE EMITTED 450 `sorry`-BEARING DECLARATIONS THROUGH IT. The bound is pre-registered and its rationale is a TRAINING claim rather than a hygiene one -- `do_not_proceed_if` reads \"a `sorry`-bearing declaration is emitted as an example. Its proof is the absence of a proof; training on it teaches the token\" -- and [S19]'s relaxation of the SOURCE-level rate to report-only rests on it explicitly: \"the row-level guarantee is untouched and is what makes this safe.\" So the admission argument for a 79-library corpus, in which unfinished downstream libraries are the normal case rather than the exception, stands on this row alone.\n\nWHAT EXISTED WAS A REPORT, NOT A SCREEN. `scmd.data.splits.sorry_bearing_proof` was written, documented as \"`classify_sorry(...).bearing` -- the union, which is what the gate counts\", and had no caller outside its own test. `cmd_build` re-derived the count from `records.jsonl` AFTER `write_shard` had already written the arrays, so the row told the truth about a shard it could not change. On the 2026-08-18 probe it read 450 (448 of them by the atom lexer, i.e. real `sorry` tokens rather than commented ones) and went red, from `arklib` 123, `primenumbertheoremand` 183, `spherepacking` 52 and 30 further sources. mathlib and batteries contribute ZERO, which is why corpus_v1 and corpus_v2 never exposed it and why the row could sit in `required_measurements` for two stages reading 0 without anything being enforced."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-19, `reports/S21-M2-dataset.json`: `shard.near_dup_frac` 0.00392 PASS against `near_dup_frac_max` 0.005 (78% of the bound, the tightest judged margin in the freeze); `shard.near_dup_frac_pptype` 0.009762, report-only, no target. The freeze is green either way because only the first is judged.",
+      "fix": "Not a threshold move and explicitly not a candidate for one -- `[S21]`'s bounds are pre-registered and the [S24] precedent voids a threshold moved after its measurement. The owed work is a sentence in `[S21.thresholds]` stating WHY the source-text normalisation is the instrument the bound is written against, and what the pptype row is for. If the answer turns out to be \"the pptype view over-collapses by construction\", that is worth writing down once rather than re-deriving whenever someone reads the two rows side by side. Filed as minor because no decision currently rests on it: `leakage_count` is 0 and `novel_premise_violations` is 0 independently.",
+      "found_at": "S21f",
+      "found_by": "auditing the frozen [S21] report row by row rather than reading its status, and separating the 12 judged rows from the 26 report-only ones",
+      "id": "GAP-M2-027",
+      "severity": "minor",
+      "state": "open-measured-at-S21f",
+      "summary": "THE FREEZE'S NEAR-DUPLICATE ROW PASSES AT 0.00392 AND ITS PRETTY-PRINTED-TYPE SIBLING READS 0.009762 -- 1.95x THE SAME BOUND -- AND NOTHING RECORDS WHY THE JUDGED NORMALISATION IS THE RIGHT INSTRUMENT. `[S21.thresholds].near_dup_frac_max = 0.005` binds `shard.near_dup_frac`, which measures normalised-statement Jaccard >= 0.9 across splits over the source text. `shard.near_dup_frac_pptype` measures the same relation over the elaborated pretty-printed TYPE and ships report-only. Both are honest readings of \"the same statement appears on both sides of a split\"; they disagree by a factor of two, and the corpus is judged by the one that passes. That is not evidence of a defect -- a pretty-printed type erases notation and binder names, so it legitimately collapses statements the source view keeps apart, and over-collapsing is exactly what a near-duplicate detector run at the type level would do. But the choice is currently made by which row carries the bound, not by an argument."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-19 over `/data/scmd/shards/corpus_v3/`: `decls.txt` 257,349 lines, 257,269 distinct declarations, `splits.json` `assignment` 257,269 entries, zero examples with no assignment. Difference 80 = 0.031% of the corpus. The three-way train-side intersection is 195,151 examples over 195,126 distinct declarations -- the same 25-row gap seen through the training population, which is why the intersection MUST be counted over examples and not declarations (counting declarations gives 195,126 and `epochs_per_day` 62.83 instead of the pinned 62.82). `shard.leakage_count` reads 0 and is computed over name sets, which is precisely the instrument GAP-M2-013 says cannot see this.",
+      "fix": "Not fixed here, and the bound is the point: 0.031% is a measured ceiling on how much of corpus_v3 GAP-M2-013 can affect, where before there was only the mechanism. It matters more on v3 than on v2 because 79 independently maintained libraries collide on names far more readily than one -- `shard.cross_library_dup_count` is 27 and `mathlib_wins` already dropped 89 blocks, so the residue here is intra-source duplication rather than cross-library. The real repair is GAP-M2-013's: key assignments by (name, file) rather than by name. Recorded against S21 rather than appended to the S17 entry because that ledger has moved on the origin lineage since this checkout branched, and a cross-lineage edit to it would be a merge conflict over a note.",
+      "found_at": "S21f",
+      "found_by": "re-deriving the three-way train-side intersection from the frozen shard to check `[S22].epochs_per_day` independently, and finding decls.txt and splits.json disagree by 80",
+      "id": "GAP-M2-028",
+      "severity": "minor",
+      "state": "open-measured-at-S21f",
+      "summary": "GAP-M2-013's EXPOSURE ON corpus_v3 IS EXACTLY 80 EXAMPLES, AND THIS IS THE FIRST TIME IT HAS BEEN A NUMBER. This is a MEASUREMENT of GAP-M2-013 (`reports/gaps/S17.json`), not a second defect: assignments are name-keyed and `cmd_build` maps a duplicated name to its FIRST record's file, so a twin living in a held-out file trains -- invisibly to `assert_no_leakage`, which compares name SETS. What was missing was the population it applies to on the frozen corpus. `splits.json` is declaration-keyed with 257,269 entries while `decls.txt` lists 257,349 examples, so 80 examples share a name with another example and inherit a single split assignment between them."
     }
   ],
   "gate": {
@@ -580,9 +602,9 @@
   "module_name": "dataset",
   "plan_item": "corpus_v3: acquisition, per-source extraction, the cross-source merge and the freeze",
   "provenance": {
-    "generated_at": "2026-08-19T10:08:18Z",
+    "generated_at": "2026-08-19T17:32:47Z",
     "git_dirty": true,
-    "git_head": "4ebcde1156866fa01c167d56210ee1e74694f3ca",
+    "git_head": "fe2ef82b473b5d9b36b71da1b24583db4ff23c68",
     "runs": [
       {
         "attestation": {
@@ -617,7 +639,7 @@
           },
           "lean": {
             "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
-            "import_wall_s": 2.71,
+            "import_wall_s": 2.78,
             "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
             "repl_commit_expected": "0cc6026",
             "repl_rev": "0cc6026"
@@ -633,14 +655,14 @@
             "host": "node1"
           }
         },
-        "duration_s": 1134.4,
+        "duration_s": 1133.5,
         "host": "node1",
         "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
         "pytest_argv": [
           "-q"
         ],
         "python": "3.13.14",
-        "started_at": "2026-08-19T09:49:22Z",
+        "started_at": "2026-08-19T17:13:52Z",
         "tiers_declared": [
           "unit",
           "cpu",
@@ -662,34 +684,35 @@
   "status_reasons": [],
   "tests": {
     "budget_violations": [
-      "lean: 912.2s > 720s budget"
+      "unit: 100.3s > 90s budget",
+      "lean: 905.5s > 720s budget"
     ],
     "by_tier": {
       "cpu": {
-        "duration_s": 47.273,
+        "duration_s": 42.276,
         "failed": 0,
         "passed": 236,
         "xfailed": 0,
         "xpassed": 0
       },
       "lean": {
-        "duration_s": 912.193,
+        "duration_s": 905.47,
         "failed": 0,
         "passed": 129,
         "xfailed": 1,
         "xpassed": 0
       },
       "measure": {
-        "duration_s": 12.153,
+        "duration_s": 12.04,
         "failed": 0,
         "passed": 25,
         "xfailed": 0,
         "xpassed": 0
       },
       "unit": {
-        "duration_s": 89.388,
+        "duration_s": 100.154,
         "failed": 0,
-        "passed": 3005,
+        "passed": 3021,
         "xfailed": 5,
         "xpassed": 0
       }
@@ -803,7 +826,7 @@
       "errors": 0,
       "failed": 0,
       "not_run": 17,
-      "passed": 3395,
+      "passed": 3411,
       "xfailed": 6,
       "xpassed": 0
     },

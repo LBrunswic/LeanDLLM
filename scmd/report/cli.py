@@ -48,6 +48,7 @@ from scmd.report.render import REFRESH_SECONDS, external_urls, render
 S13_DIR = "s13_v1"
 S16_DIR = "s16_v1"
 S18_DIR = "s18_v1"
+S22_DIR = "s22_v1"
 
 #: The row count `[S13].render_ms_3m_rows_max` is written against. One run rather than ten, which
 #: is the harsher reading: a single run page must aggregate every one of these rows, where ten runs
@@ -494,24 +495,26 @@ def cmd_s18_gate(args: argparse.Namespace) -> int:
         detail["gold_control"] = json.loads(Path(args.gold_control_from).read_text(encoding="utf-8"))
     detail["wall_s"] = round(time.time() - t0, 1)
 
-    rows = s18_measurements(detail, thresholds(load_gates(), "S18"))
+    stage = getattr(args, "stage", "S18")
+    rows = s18_measurements(detail, thresholds(load_gates(), stage), stage=stage)
     for m in rows:
         val = m["measured"]
         shown = f"{val:.6g}" if isinstance(val, float) else str(val)
         print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:24]:>24s} "
               f"{m['tol']} {m['target']}")
-    absent = [k for k in load_gates()["S18"]["required_measurements"]
+    absent = [k for k in load_gates()[stage]["required_measurements"]
               if k not in {m["key"] for m in rows}]
     if absent:
         print(f"NOT MEASURED: {absent}", file=sys.stderr)
 
-    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S18_DIR
+    out_dir = Path(args.out) if args.out else (
+        Path(cfg.data_root) / "data" / (S22_DIR if stage == "S22" else S18_DIR))
     out_dir.mkdir(parents=True, exist_ok=True)
     slim = {k: v for k, v in detail.items() if k != "passk"}   # the per-target lists are the shards
     (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
                                                encoding="utf-8")
     (out_dir / "SUMMARY.json").write_text(
-        json.dumps({"measurements": rows, "detail": slim, "stage": "S18"}, indent=2,
+        json.dumps({"measurements": rows, "detail": slim, "stage": stage}, indent=2,
                    sort_keys=True, default=str) + "\n", encoding="utf-8")
     print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
@@ -659,7 +662,7 @@ def cmd_ladder_gate(args: argparse.Namespace) -> int:
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
     from scmd.report.s27 import S27_DIR
-    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR,
+    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
                                           "S27": S27_DIR}.get(args.stage, S13_DIR)
     print(out / args.file if args.file else out)
     return 0
@@ -746,9 +749,15 @@ def build_parser() -> argparse.ArgumentParser:
     sg.set_defaults(func=cmd_s16_gate)
 
     s18 = sub.add_parser("s18-gate",
-                         help="[S18]: main-150M's two run-shape rows from the store and its two eval "
+                         help="[S18]/[S22]: the two run-shape rows from the store and the two eval "
                               "rows from the campaign's verdict shards, plus report-only companions")
-    s18.add_argument("--run", required=True, help="the main-150M run id (s18-main150m)")
+    s18.add_argument("--run", required=True, help="the run id (s18-main150m, or S22's pilot-40M)")
+    # `[S22]` asks the same four questions of a different run, so it reuses this command rather than
+    # getting a near-copy. The flag selects the THRESHOLD BLOCK and the pass directory: an S22 run
+    # judged against `[S18]`'s bars would be checked against main-150M's epoch rate (25.28/day) and
+    # a 13.870 GB VRAM ceiling instead of `[S22]`'s 62.82 and 11.533.
+    s18.add_argument("--stage", default="S18", choices=["S18", "S22"],
+                     help="which gate block judges the two run-shape rows")
     s18.add_argument("--verdicts-file", nargs="*", default=[],
                      help="verify_pool verdict JSONL(s) over the 200 file-split targets; without "
                           "them `eval.pass1_file` and its companions are DROPPED")
@@ -809,7 +818,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
-    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18", "S27"])
+    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18", "S22", "S27"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

@@ -6,7 +6,7 @@
  "_measured": "2026-08-15 on node1, against /data/scmd/lean/sources-v4.31 at the pinned revisions and the sweep record at /data/scmd/corpus/v3d/sweep.json (read 00:55Z). Declaration counts are lexical theorem/lemma heads over each source's own `subdir` tree, excluding `.lake`. EXTENDED 2026-08-17 for the nine entries added that day: every one carries TWO independent instruments -- the extractor's own `n_theorem_headers` summed over $data_root/corpus/v3d/extract/records.jsonl (deduped last-wins by module, since the 2026-08-15 redo pass appended fresh rows for 385 modules), and a lexical theorem|lemma scan of the raw source tree. Where this file says `0 theorem/lemma`, both instruments say 0. `pairs` is `n_parsed_pairs` -- theorem|lemma with BOTH statement and proof recovered -- which is the population the shard builder draws from, so a source with 0 pairs cannot emit an example whatever else is repaired.",
  "schema": 1,
  "disposals": {
-  "_what": "Libs the acquisition produced that never reached the committed array. Reproduces the `Disposals applied` block of config/hosts/node1-v3.toml so a test can check the two agree. 82 libs are emitted from the 57 built repos; 5 are dropped here; 77 remain, plus mathlib and batteries = the 79 configured.",
+  "_what": "Libs the acquisition produced that never reached the committed array. Reproduces the `Disposals applied` block that shipped in config/hosts/node1-v3.toml and moved into config/hosts/node1.toml when that file retired at the freeze, so a test can check the two agree. 82 libs are emitted from the 57 built repos; 5 are dropped here; 77 remain, plus mathlib and batteries = the 79 configured.",
   "deferred_toolchain": {
    "reason": "deferred_toolchain",
    "repos": [

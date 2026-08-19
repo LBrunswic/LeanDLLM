@@ -916,7 +916,7 @@ def test_no_measure_tier_stage_is_green_from_an_unverified_host():
 
     #: Hosts on which the `measure` tier is known to reproduce the committed fixtures. node1 only,
     #: and that is the finding, not an oversight. Remove this list when GAP-M2-016 closes.
-    VERIFIED = {"node1", "node1-v3"}
+    VERIFIED = {"node1"}
     #: Greens that predate the current golden fixture (`cadb1d6`, 2026-08-02) or whose exception is
     #: recorded in GAP-M2-016. Dated, reasoned, and finite — a new stage may not join it.
     LEGACY = {
