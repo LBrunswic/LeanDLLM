@@ -38,6 +38,7 @@ import math
 import subprocess
 import sys
 import time
+import pathlib
 from pathlib import Path
 from typing import Any
 
@@ -158,9 +159,55 @@ def _plan(batch: str, steps: int, config: str, *, tag: str = "") -> list[dict[st
             for arm, sets in BATCHES[batch]]
 
 
+def _steps_done(run_id: str) -> int:
+    """The step a `--resume` of `run_id` would START from, or 0 if the run is new.
+
+    READ FROM THE CHECKPOINT, NOT FROM THE STORE, and the difference is not academic. The store's
+    max step runs AHEAD of the newest checkpoint by up to `ckpt.every_steps` — steps are logged every
+    step and checkpointed every 500 — so `sweep-arch-l7s1` has store rows to 4,266 and a newest
+    checkpoint at 4,000. `--resume` restores the CHECKPOINT and the store rolls back to meet it, so
+    budgeting off the store's 4,266 would hand the arm 1,010 remaining steps where it needs 1,276 and
+    quietly finish it 266 steps short of every arm it is compared against.
+    """
+    from scmd.common.paths import load_host_config
+    from scmd.train import ckpt as ckpt_mod
+    from scmd.train.run import RunPaths
+    try:
+        stem = ckpt_mod.latest_valid(RunPaths(load_host_config().run_dir(run_id)).ckpt)
+    except (FileNotFoundError, OSError):
+        return 0
+    if stem is None:
+        return 0
+    return int(pathlib.Path(stem).stem.split("_")[-1])
+
+
 def _train(job: dict[str, Any], *, extra: list[str]) -> int:
+    """One arm, trained to EXACTLY `job["steps"]` optimizer steps whether or not it starts at zero.
+
+    GAP-RUNS-022. `--resume` on this driver resumes at ARM granularity — it skips arms already in the
+    artifact — and until 2026-08-19 an arm that was itself interrupted could never be finished: this
+    function passed neither `--resume` nor an adjusted budget, so the trainer restarted at step 1 and
+    `MetricStore` refused it (`AppendOnly: step 1 was already logged (last = 4266)`). The arm's run id
+    was then poisoned for good, and `l7s1` — one of three seed-floor arms — died that way 554 s in.
+
+    AND `--resume` ALONE WOULD HAVE BEEN WORSE THAN THE BUG. `scmd/train/run.py:1601` reads `--steps`
+    as "this many MORE steps" (`want = args.steps`, then `fit` does `target = trainer.step + want`),
+    so a resumed arm would have trained 4,000 + 5,276 and quietly received 1.76x the compute of every
+    arm it is compared against. Equal compute is the only reason a sweep can rank at all, so the
+    remaining budget is computed here and the two flags are passed together or not at all.
+    """
+    done = _steps_done(job["run_id"])
+    want = int(job["steps"]) - done
+    if done and want <= 0:
+        print(f"  {job['run_id']}: already at {done}/{job['steps']} steps — training skipped",
+              file=sys.stderr)
+        return 0
+    if done:
+        print(f"  {job['run_id']}: resuming at {done}/{job['steps']} — {want} steps remain",
+              file=sys.stderr)
+        extra = [*extra, "--resume"]
     cmd = [sys.executable, "-m", "scmd.train.run", "--config", job["config"],
-           "--run-id", job["run_id"], "--steps", str(job["steps"]), *extra]
+           "--run-id", job["run_id"], "--steps", str(want), *extra]
     for k, v in job["sets"].items():
         cmd += ["--set", f"{k}={v}"]
     print(f"  $ {' '.join(cmd)}", file=sys.stderr)
