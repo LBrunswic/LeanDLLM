@@ -398,16 +398,16 @@ Related, and not superseded by anything here:
 
 - `reports/SCOREBOARD.md` — computed state, authoritative.
 - `WORK_REVIEW.md` — the audit of built work against the plan. **Sixteenth edition, 2026-08-18 10:48
-  UTC at `bf555dd`: 117 findings, 42 open + 1 in flight, none BLOCKER.** The 43 commits since the
-  fifteenth edition. **If you are running or reading S27/S28/S29, read WR-114 and WR-115 first**:
-  HEAD is RED on three committed guards (`test_plan_tree`'s scoreboard check and two
-  `test_gap_ledgers` rows), red since `ae8a29c` wrote the bold span *"[S27] EMITTED GREEN"* into this
-  file against a stage `SCOREBOARD.md` carries no row for; the repairs are in the working tree,
-  uncommitted; and `s29-main150m` — the live ~3.9-day spend — records that HEAD with `git_dirty = 0`.
-  `[S29].do_not_proceed_if` rests on that same un-emitted green, so **`make report-S27` is owed before
-  its result is quoted**. The 26 rows themselves all pass in `$data_root`, and the correction they
+  UTC at `bf555dd`, reconciled at `973d93c` 2026-08-19: 117 findings, **39 open**, none BLOCKER.** The 43 commits since the
+  fifteenth edition. **If you are running or reading S27/S28/S29, read WR-115 first**:
+  `[S29].do_not_proceed_if` cites a green that no report computes. Its sibling **WR-114 is CLOSED**
+  (`79b356d` + `e4c8b90`) — HEAD was RED on three committed guards from `ae8a29c`, which wrote the
+  bold span *"[S27] EMITTED GREEN"* into this file against a stage `SCOREBOARD.md` carries no row
+  for, until the repairs were committed four hours later; `s29-main150m` still records the red HEAD
+  with `git_dirty = 0`.
+  **`make report-S27` is owed before its result is quoted.** The 26 rows themselves all pass in `$data_root`, and the correction they
   gate is working: `ptr_frac_gold` reads **0.005481** where s18 read **0.0**. **If you are executing
-  P10/S21**, WR-101 and WR-103's successor WR-117 still bind; **WR-102 is CLOSED** by `27e5efb`, which
+  P10/S21**, WR-101 still binds; **WR-102 and WR-117 are CLOSED** — WR-102 by `27e5efb`, which
   drops `import Mathlib` per-source and names all 11 mathlib-less workspaces in place.
   **The fifteenth edition's note follows.** **Fifteenth edition, 2026-08-14 08:20
   UTC at `bc1f02a`: 107 findings, 36 open, none BLOCKER.** A trust pass over the fourteenth edition

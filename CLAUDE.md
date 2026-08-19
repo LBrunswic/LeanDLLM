@@ -130,25 +130,28 @@ silently resolved.
 **`WORK_REVIEW.md` audits the built work against that plan.** **Sixteenth edition, 2026-08-18 10:48
 UTC**, at `bf555dd` — the 43 commits since the fifteenth edition's audit point (the reconciliation
 merge, S21's corpus_v3 repairs, S18's pointer-blind finding, the S27 rung, S28's deferral, S29's live
-main run) plus the uncommitted tree. Standing: **117 findings · 74 closed · 42 open · 1 in flight**,
-and **nothing is filed BLOCKER**. **WR-102 CLOSES** by `27e5efb` — three days *before* it was
+main run) plus the uncommitted tree. Standing: **117 findings · 78 closed · 39 open · 0 in flight**
+as reconciled at `973d93c` on 2026-08-19 (the edition as authored at `bf555dd` read 74 · 42 · 1), and
+**nothing is filed BLOCKER**. **WR-102 CLOSES** by `27e5efb` — three days *before* it was
 published, on a lineage the fifteenth edition's checkout did not carry. **Four new findings, and two
-bind on the live spend.** **WR-114** (MAJOR): `ae8a29c` wrote the bold span *"[S27] EMITTED GREEN"*
+bind on the live spend.** **WR-114 is CLOSED within four hours** (`79b356d` + `e4c8b90`) and is recorded because
+its mechanism recurs: `ae8a29c` had written the bold span *"[S27] EMITTED GREEN"*
 into `plan/plan.md`, turning `test_plan_tree.py::test_no_phase_keyed_row_calls_a_stage_done_that_the_scoreboard_does_not_carry`
 — committed one commit earlier — RED, because `SCOREBOARD.md` has no S27 row; its `Tests:` trailer
 cites a real 97-passed session that ran **70 seconds before the span existed**, `bf555dd` shipped on
-top undisclosed, HEAD is still red on three guards (the other two are `test_gap_ledgers`), the repairs
-are uncommitted, and **`s29-main150m` records that HEAD with `git_dirty = 0`**. **WR-115** (MAJOR):
+top undisclosed, HEAD was red on three guards (the other two are `test_gap_ledgers`) for that whole
+window, and **`s29-main150m` — still running — records that HEAD with `git_dirty = 0`**. The durable half is
+unaddressed: nothing checks that a `Tests:` trailer's cited session postdates the diff it ships. **WR-115** (MAJOR):
 `[S29].do_not_proceed_if` — the stanza authorising the ~3.9-day spend after DEFERRING its
 reproduction control — rests on *"[S27] emitted GREEN on all 26 rows"*, and that green exists in no
 committed report and no `SCOREBOARD.md` row, so `tools/scoreboard.py`'s own INCOMPLETE refusal never
 ran against it; the 26 rows do all read `pass` in `$data_root`, so the number is right and only the
 word is unearned. **WR-116** (MINOR): every library count `CLAUDE.md` states is stale (260/254,
 `43 of 45` since `737ce03`, 256, "six in 248") against 340/329/11 — while every count a *test* reads
-was updated correctly by the same pass, which makes the missing guard the defect. **WR-117** (MINOR,
-IN FLIGHT): `source_accounting` is committed and `config/sources/v3-exclusions.json`, which sets its
-strictness, is not — 3 exclusions at HEAD against 12 in the tree, moving the must-emit count from 76
-to 67. **What came through clean is the larger part**: **zero numeric threshold moved in 43 commits**
+was updated correctly by the same pass, which makes the missing guard the defect. **WR-117** (MINOR): `source_accounting` was committed while
+`config/sources/v3-exclusions.json`, which sets its strictness, was not — **CLOSED** by `cdca732`, which
+committed all 12 entries; the only existing v3 shard is the two-source pre-freeze pilot, which the
+identity cannot judge. **What came through clean is the larger part**: **zero numeric threshold moved in 43 commits**
 (established by parsing the TOML at both ends — 97 keys added, 0 removed, 2 changed and both
 additive, the one stop-clause edit a *new refusal*); the WR-79/WR-91/WR-98 "declared row with no
 producer" shape **does not reproduce** on `[S27]`/`[S28]`/`[S29]` (the keys are f-string families, and

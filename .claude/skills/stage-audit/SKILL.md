@@ -289,6 +289,15 @@ The review's value is entirely in its reproducibility, so verify it the way you 
 3. Compare each output against what the finding claims. A command that errors, returns nothing when
    the text implies output, or returns output when the text says "silent", is a defect **in the
    review**.
+   **A `Verify` whose evidence is PROSE cannot detect its own closure, and this has now cost four
+   findings.** A bare `grep` for a defective sentence is satisfied by the paragraph that *repairs*
+   that sentence, so the finding keeps reproducing after it is fixed — WR-96's mechanism, and how
+   WR-70 survived two editions, WR-109 three days, and WR-103 three days. Any `Verify` that greps
+   prose must be written so a fix changes its output: either pin an expected count
+   (`grep -c '<defect>' <file>   # expect 0`), or match the defective sentence **without** its
+   correction marker (`grep -n '<defect>' <file> | grep -v 'REPLACED\|SUPERSEDED\|CORRECTED'`), or
+   assert the *repaired* string is absent. Prefer a command that reads the artifact the claim is
+   about — a JSON field, a `git log -S`, a line count — over one that reads a sentence about it.
 4. Confirm every quoted plan sentence exists in the plan, every quoted paper sentence reproduces
    from its note or archived PDF (`pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`),
    and every `file:line` still resolves — including the ones inside `references/SOLUTIONS.md` rows
