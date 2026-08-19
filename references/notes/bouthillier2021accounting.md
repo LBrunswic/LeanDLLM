@@ -4,7 +4,7 @@ Xavier Bouthillier and Pierre Delaunay and Mirko Bronzi and Assya Trofimov and B
 MLSys 2021 · arXiv:2103.03098 · fetched 2026-08-09 · `pdf/2103.03098.pdf`
 
 ## Substantiates
-- **How many seeds, and which variance sources.** `plan/P10-tuning/objective.md` clause 2 pins the
+- **How many seeds, and which variance sources.** `plan/P14-tuning/objective.md` clause 2 pins the
   ranking floor to a measured seed-to-seed sd; this paper is why that floor must come from varying
   MORE than the seed. Its counter-intuitive result — that adding sources of variation gets you
   *closer* to the ideal estimator at a 51x compute reduction — is the argument for a cheap

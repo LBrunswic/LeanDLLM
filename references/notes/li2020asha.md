@@ -5,7 +5,7 @@ MLSys 2020 · arXiv:1810.05934 · fetched 2026-08-09 · `pdf/1810.05934.pdf`
 
 ## Substantiates
 - **What SCMD's single-GPU sequential case LOSES.** ASHA's advantage is asynchrony under massive
-  parallelism; `plan/P10-tuning/` runs one laptop GPU, arms strictly in sequence. The note is here so
+  parallelism; `plan/P14-tuning/` runs one laptop GPU, arms strictly in sequence. The note is here so
   that nobody reaches for ASHA expecting its headline: the paper's own gains are a parallelism
   result, and SCMD has none to exploit.
 

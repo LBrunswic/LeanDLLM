@@ -7,7 +7,7 @@ EMNLP-IJCNLP 2019 · arXiv:1909.03004 · fetched 2026-08-09 · `pdf/1909.03004.p
 - **DIRECTLY BINDS R4.** SCMD runs ONE seed per arm and reports a single pass@1 per arm. This paper's
   proposal — report expected validation performance as a FUNCTION OF BUDGET — is the honest way to
   present exactly that, and it composes with `[S17.thresholds]`'s own MDE disclosure.
-- **`plan/P10-tuning/objective.md` clause 2.** "A delta below the noise floor is not a ranking" is
+- **`plan/P14-tuning/objective.md` clause 2.** "A delta below the noise floor is not a ranking" is
   this paper's argument applied to a sweep instead of to a leaderboard.
 
 ## Verified quotes

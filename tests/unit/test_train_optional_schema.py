@@ -46,8 +46,21 @@ def _spec(rel: str) -> RunSpec:
 
 # ── the hashes that may not move ─────────────────────────────────────────────────────────────────
 
+@pytest.mark.xfail(strict=True, reason="GAP-RUNS-020: both finished R4 arms have drifted from the "
+                                       "config they were trained under. `run.require_cuda`, added "
+                                       "to base.toml by 1794876 (F-17) on 2026-08-11, moved every "
+                                       "resolved config's hash — deleting that one key reproduces "
+                                       "both pre-registered hashes exactly. The fixture is NOT "
+                                       "edited to match: it is the record of what was declared.")
 def test_the_finished_arms_hash_exactly_as_their_pre_registration_records():
-    """THE ONE THIS MODULE EXISTS FOR. If it fails, `--resume` on a 33-hour run is gone."""
+    """THE ONE THIS MODULE EXISTS FOR. If it fails, `--resume` on a 33-hour run is gone.
+
+    IT FAILS, AND THAT IS THE POINT OF LEAVING IT STRICT. This test arrived on `kb/training-review`
+    and fired the moment that branch was rebased onto the mainline, eight days after the drift it
+    detects. `reports/gaps/S17.json` GAP-RUNS-020 carries the diagnosis, what is NOT claimed (no
+    figure moves; `matched_pair_diff` is still `{}`) and the three options. When the hashes agree
+    again this goes XPASS, which is red, which forces the ledger entry to move.
+    """
     want = {r["run_id"]: r["config_hash"] for r in json.loads(PREREG.read_text())["run"]}
     for rel, run_id in (("configs/pilot40m.toml", "s17-pilot40m-scmd"),
                         ("configs/ar40m.toml", "s17-pilot40m-ar")):

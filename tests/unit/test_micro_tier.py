@@ -143,7 +143,11 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
         mod._plan("nope", 10, "configs/micro.toml")
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
-    assert set(mod.BATCHES) == {"lr", "warmup", "wd"}
+    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch"}
+    # `arch` joined on 2026-08-19: the depth ladder, whose arms are `run.model_tier` names
+    # rather than `[optim]` values. It reaches the architecture axes this driver's own
+    # docstring said were out of reach, and it needed no mechanism here — `run.model_tier` was
+    # always a config key, so a NAMED tier beside `MICRO` is reachable by `--set`.
 
 
 def test_the_sweep_ranks_on_held_out_loss_and_says_so_in_its_own_artifact():

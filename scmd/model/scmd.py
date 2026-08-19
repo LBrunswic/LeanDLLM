@@ -272,8 +272,43 @@ PERM: Final[ScmdConfig] = replace(SMALL, lt=12, ly=36, lp=14, k_max=16)
 #: for someone to rediscover from `expected_params`.
 MICRO: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=256, h=8, n_enc=3, n_dec=4)
 
+#: THE DEPTH LADDER — `MICRO` at three other depths, matched on BODY parameters rather than total.
+#:
+#: WHY BODY AND NOT TOTAL, WHICH IS THE WHOLE POINT OF THE LADDER. The paragraph above measures the
+#: distortion: `V = 16,384` is fixed by the data contract, so the embedding is a flat tax that
+#: shrinks only linearly in `d` while the body shrinks quadratically. Matching arms on TOTAL
+#: parameters would therefore hand the deep, narrow arm a systematically larger body — it would pay
+#: less embedding tax and spend the difference on layers — and the ladder would measure that
+#: bookkeeping rather than depth. Matching on `total - emb` is what makes "same capacity, different
+#: shape" true. The four bodies span 6.740M-6.940M, a 3.0% spread, against a 4x span in depth.
+#:
+#: THE ENCODER:DECODER RATIO IS HELD, because it is a second axis and not the one being swept.
+#: `MICRO` is 3:4 = 0.75; every rung sits in [0.67, 0.75] and `MICRO_L14` is exactly 6:8.
+#:
+#: WHAT IS NOT CONTROLLED, STATED HERE SO NO RANKING IS READ WITHOUT IT. The embedding share moves
+#: 27.6% -> 42.5% across the ladder and CANNOT be held while the body is: that is the same
+#: `zhao2026mobilellmr1` confound above, now quantified per rung instead of named once. It is the
+#: reason `plan/laptop-architecture-track.md` §1 says to distrust a depth ranking from this tier
+#: specifically. Read the ladder as "depth at equal body capacity, with embedding share varying as
+#: the stated function of width", never as "depth".
+#:
+#:     name         d    enc dec  depth  total     emb     body      d(body)
+#:     MICRO_L5   304     2   3     5    12.077M  42.5%   6.940M     +2.66%
+#:     MICRO      256     3   4     7    11.086M  39.0%   6.760M      0.00%   <- the control
+#:     MICRO_L14  184     6   8    14     9.996M  31.1%   6.887M     +1.87%
+#:     MICRO_L20  152     8  12    20     9.308M  27.6%   6.740M     -0.31%
+#:
+#: `h = 8` throughout, and `lt`/`ly`/`lp`/`k_max`/`vocab_size` stay `PILOT`'s on every rung, so a
+#: sweep over these names varies depth-and-width and nothing else about what the model sees.
+#: `d` is a multiple of `h` on every rung, so the head dimension stays integral (38, 32, 23, 19).
+MICRO_L5: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=304, h=8, n_enc=2, n_dec=3)
+MICRO_L14: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=184, h=8, n_enc=6, n_dec=8)
+MICRO_L20: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=152, h=8, n_enc=8, n_dec=12)
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
-                                          "small": SMALL, "perm": PERM}
+                                          "small": SMALL, "perm": PERM,
+                                          "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
+                                          "micro_l20": MICRO_L20}
 
 
 class Scmd(nn.Module):

@@ -7,11 +7,7 @@
 # One glob per line, matched against the repo-relative path.
 
 # ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
-<<<<<<< HEAD
-# 254 PDFs, ~690 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
-=======
-# 262 PDFs, ~651 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
->>>>>>> 8d94924 (S17(runs): Tier G.7 — the library had ZERO notes on how to spend a tuning budget, and now has 13)
+# 266 PDFs, ~674 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
 # external claim, and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over
 # re-searching" — a web-retrieved summary once misreported prabhudesai2025diffusion's
 # critical-compute fit by 13 orders of magnitude. The archive is what makes the bibliography
@@ -21,17 +17,13 @@
 # audit trail and a stale audit trail is worse than none. It went 28 -> 38 when Tier C landed,
 # 38 -> 43 when Tier E did, 46 -> 126 when Tier G landed 81 references for P4/P5 (2026-08-03),
 # 126 -> 190 later the same day when Tier G was deepened by 64 across its architecture, context,
-<<<<<<< HEAD
 # diffusion-hyperparameter and pretraining lanes, 190 -> 242 on the third pass through the same
-# four lanes (54 entries, 52 of them archivable), and 250 -> 254 when Tier H landed the four
-# RL/GFN sampler-policy citations from the 2026-08-11 executive decision; six entries have no
-# preprint to archive, and they are `NO_PDF` in tests/unit/test_refs_library.py.
-=======
-# diffusion-hyperparameter and pretraining lanes, and 190 -> 242 on the third pass through the same
-# four lanes (54 entries, 52 of them archivable), and 242 -> 262 on the Tier G.7 pass (13 entries,
-# 12 of them archivable). Seven entries have no preprint to archive and are `NO_PDF` in
-# tests/unit/test_refs_library.py.
->>>>>>> 8d94924 (S17(runs): Tier G.7 — the library had ZERO notes on how to spend a tuning budget, and now has 13)
+# four lanes (54 entries, 52 of them archivable), 250 -> 254 when Tier H landed the four
+# RL/GFN sampler-policy citations from the 2026-08-11 executive decision, and 242 -> 262 on the
+# Tier G.7 pass (13 entries, 12 of them archivable) — those last two ran on lineages that could
+# not see each other and were rejoined by the 2026-08-19 rebase, which is why the arithmetic
+# reads as two branches rather than one chain; seven entries have no preprint to archive and
+# are `NO_PDF` in tests/unit/test_refs_library.py.
 references/pdf/*.pdf
 
 # ── the GPU knowledge base's primary sources (3 files, ~5.6 MB) ─────────────────────────────────

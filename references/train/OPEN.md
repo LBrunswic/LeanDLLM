@@ -43,7 +43,7 @@ The register's column 5 is empty almost everywhere. **What is the smallest searc
 shipped value?** `smith2017lrrange`'s range test is the cheapest candidate — minutes, one arm — and
 it bears on the 2–10× peak-LR discrepancy `references/INDEX.md`'s coverage matrix records.
 
-**Consumer:** `tools/sweep.py`, `plan/P10-tuning/`. **Blocked until 2026-08-09** by GAP-RUNS-013 and
+**Consumer:** `tools/sweep.py`, `plan/P14-tuning/`. **Blocked until 2026-08-09** by GAP-RUNS-013 and
 by four axes being unreachable from any config; both are now repaired, so this is runnable.
 
 ## T-5. The AR arm's best-epoch checkpoint covers MORE theorems and scores LOWER

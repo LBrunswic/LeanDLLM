@@ -1,7 +1,7 @@
 # THE REGISTER — every shipped hyperparameter, and what this corpus has ever measured about it
 
 **Consumer:** `tools/sweep.py`'s `BATCHES` · `configs/*.toml` · `[S9.thresholds]` · R4's
-`MATCHED_FIELDS` · `plan/P10-tuning/objective.md`'s axis grouping.
+`MATCHED_FIELDS` · `plan/P14-tuning/objective.md`'s axis grouping.
 
 The sibling of `references/gpu/notes/optimizations.md`. That file scores every proposed SPEEDUP on
 four axes of which three are not speed; this one scores every shipped HYPERPARAMETER on five axes of

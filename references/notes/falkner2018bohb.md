@@ -7,7 +7,7 @@ ICML 2018 · arXiv:1807.01774 · fetched 2026-08-09 · `pdf/1807.01774.pdf`
 - **The budget threshold at which model-based search starts to pay.** BOHB's own framing of the
   practitioner budget — "not much larger than that of fully training a handful of models" — is SCMD's
   situation exactly, and it is the argument for multi-fidelity over plain Bayesian optimisation.
-- **A caution `plan/P10-tuning/` needs:** its observation that Hyperband stops beating random search
+- **A caution `plan/P14-tuning/` needs:** its observation that Hyperband stops beating random search
   at *large* budgets is the mirror of the same paper's own advice, and it bounds how much a sweep
   driver should grow before the method matters more than the budget.
 

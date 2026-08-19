@@ -2,7 +2,7 @@
 
 **Consumer:** **C2**, the project's central data-constrained claim · R4's reading (a loss result and
 a pass@1 result point opposite ways) · `ckpt.retain` on the run configs · the epoch budget in
-`plan/P10-tuning/`.
+`plan/P14-tuning/`.
 
 **Probes:** `TL-scmd-arm-is-past-its-optimum`, `TL-ar-arm-turns-at-epoch-8`,
 `TL-c2-degradation-ratio`. **Reading:** `doc/heldout-curves.md`.

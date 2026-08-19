@@ -39,7 +39,7 @@ A grade is about the **strength of the pin**, never about whether the news is go
 `tests/fixtures/` are read by a test that recomputes their claims and written by nothing —
 `grep -rn` over `tools/ scmd/ Makefile` finds no producer for `heldout_curves.json`,
 `r4_pilot_arm_comparison.json`, `pass1_host_reproducibility.json`, `corpus_shape.json`,
-`ambient_baseline.json` or `holdout_contamination.json`. They were copied in by hand. That is most of
+`ambient_baseline.json` or `holdout_contamination.json`. They were copied in by hand. That is most of **Corrected 2026-08-19 at the `kb/training-review` rebase: `ambient_baseline.json` is no longer one of them — `tools/measure/ambient_baseline.py` emits it on the corpus lineage, which this KB's own branch could not see. Five, not six, and `test_the_producerless_fixtures_really_have_no_producer` is what caught it.**
 what this project knows about its own training runs, and it is one `rm` from being unreproducible.
 
 ---
@@ -73,8 +73,8 @@ Counts in this table are **derived by `tests/unit/test_kb_status.py`**, not reme
 
 | KB | pins | notes | probes | fixture | unit test | live test | Make target | `OPEN.md` |
 |---|---|---|---|---|---|---|---|---|
-| `references/` | the literature | 269 | — | — | `test_refs_library.py`, `test_refs_quotes.py` | — | — | yes |
-| `references/lean/` | the toolchain | 16 | 49 | `lean_probes/replies.json` | `test_lean_kb.py` | yes | `make lean-probes` | yes |
+| `references/` | the literature | 273 | — | — | `test_refs_library.py`, `test_refs_quotes.py` | — | — | yes |
+| `references/lean/` | the toolchain | 16 | 52 | `lean_probes/replies.json` | `test_lean_kb.py` | yes | `make lean-probes` | yes |
 | `references/gpu/` | the card | 12 | 13 | `gpu_probes/replies.json` | `test_gpu_kb.py` | **no** | **no** | yes |
 | `references/train/` | the run | 8 | 6 | `train_probes/replies.json` | `test_train_kb.py` | `measure` tier | `make train-probes` | yes |
 

@@ -62,7 +62,7 @@ they belong in `references/train/notes/learning-curves.md`.
 > `bouthillier2021accounting` (both of which bind R4's one-seed-per-arm reporting directly),
 > `smith2017lrrange` (the one search runnable in minutes) and `akiba2019optuna`. Every arXiv id was
 > fetch-verified against its real title before its bib entry was written, and all 12 archivable
-> notes pass `test_refs_quotes.py`. `plan/P10-tuning/grounding.md` now cites the lane.
+> notes pass `test_refs_quotes.py`. `plan/P14-tuning/grounding.md` now cites the lane.
 >
 > **The tier holds a contradiction on purpose and does not resolve it** — Bergstra says random beats
 > grid, `turner2021bbo`'s title says model-based beats random. Both are archived; P10 declares no

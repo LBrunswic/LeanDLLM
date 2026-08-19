@@ -20,7 +20,7 @@ that `tests/unit/test_lean_kb.py` requires.
 Pinned at **Lean v4.31.0 · mathlib `fabf563a` · REPL `0cc6026`**, recorded in the fixture header and
 asserted against `scmd/common/schemas.py`.
 
-**Registry: 49 probes.** That figure is the size of `scmd.lean.probes.PROBES` *now*, and
+**Registry: 52 probes.** That figure is the size of `scmd.lean.probes.PROBES` *now*, and
 `tests/unit/test_kb_status.py` derives it from the module rather than reading it here — so this line
 cannot go stale in the way the green-run record below did. The live suite is therefore **50 tests**:
 one per probe plus `test_the_recorded_replies_were_produced_by_this_registry`. Do not read a

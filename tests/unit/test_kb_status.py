@@ -287,9 +287,13 @@ def test_the_producerless_fixtures_really_have_no_producer():
     """STATUS.md's central argument for `references/train/` is that six fixtures carrying the
     project's training evidence are written by nothing. If someone wires a producer, that argument
     weakens and the grade should move from A — so this fails rather than going quietly stale."""
+    # `ambient_baseline.json` LEFT this list on 2026-08-19: `tools/measure/ambient_baseline.py`
+    # exists on the corpus lineage, which the branch this test arrived on could not see. That is the
+    # test working — it refused to go quietly stale across a merge — and the STATUS.md row moved with
+    # it. Five remain.
     orphans = [
         "heldout_curves.json", "r4_pilot_arm_comparison.json", "pass1_host_reproducibility.json",
-        "corpus_shape.json", "ambient_baseline.json", "holdout_contamination.json",
+        "corpus_shape.json", "holdout_contamination.json",
     ]
     # `tools/measure/train_probes.py` is EXCLUDED, and the exclusion is the distinction this test is
     # about. It READS all six as digested Layer-1 inputs; reading is not producing. That is exactly

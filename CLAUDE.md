@@ -1166,7 +1166,7 @@ learned Lean the hard way — S2's `infotree` flag, S3's dotted-namespace rule, 
 `unknown tactic` — and all of it was one REPL command away. Read `references/lean/INDEX.md` first.
 
 A claim there is pinned, not asserted: behavioural claims are **probes** (`scmd/lean/probes.py`,
-49 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
+52 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
 in the `lean` tier, one test per claim; structural claims quote the pinned toolchain source at
 `file:line`; anything measurable over mathlib gets a script under `tools/measure/`. Re-derive with
 `make lean-probes` (~8 s, one session). **A failing probe is a fact about Lean having changed, not a
@@ -1195,11 +1195,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-<<<<<<< HEAD
-`references/` is the archived evidence for every external claim in the whitepaper — **260 entries, 254
-=======
-`references/` is the archived evidence for every external claim in the whitepaper — **269 entries, 262
->>>>>>> 8d94924 (S17(runs): Tier G.7 — the library had ZERO notes on how to spend a tuning budget, and now has 13)
+`references/` is the archived evidence for every external claim in the whitepaper — **273 entries, 266
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1285,14 +1281,11 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **G.4** | 45 | 2026-08-03 | pretraining design: LR schedule, EMA, weight decay, optimiser, seeds |
 | **G.5** | 16 | 2026-08-03 | scaling and the matched AR-vs-diffusion comparison — R4's methodology |
 | **G.6** | 8 | 2026-08-07 | **architecture evolution — the macro-design axis**: residual-stream topology (HC → mHC → shipped at 32T tokens) and the small-model recipe two years on |
-<<<<<<< HEAD
 | **H** | 4 | 2026-08-11 | **the P12 RL/GFN sampler-policy surface** — the maintainer's four citations from the executive decision: the MDP/GRPO unmasking-policy precedent, the NP-hardness + attention-rule control arm, sampler-aware training at 7B, and a cs.CV CNN-probe mechanism precedent |
 | **I** | 46 | 2026-08-17 | **graph tokenization and lossy graph embedding — the depth-`k` signature surface.** Five lanes: I.1 ATP/ITP term features and term indexing (10), I.2 neural formula-graph representations in ITP (9), I.3 graph tokenization for language models (10), I.4 lossy graph embedding and what depth-`k` cannot see (10), I.5 structure into a transformer and α-equivalence (7). Read `doc/signature-tokenization-literature.md`, not this row. **Nothing is adopted** and no number from it appears in `whitepaper.md` or `config/gates.toml` |
 
 | **J** | 34 | 2026-08-17 | **the solution hunt — what could be BUILT, where Tier I asked what the literature IS.** Three lanes: J.1 Lean interaction and verification throughput (7) — Pantograph, proof-state snapshotting, miniCTX/NTP-TOOLKIT, LeanExplore, lean-smt, DSLean; J.2 constrained decoding for **masked diffusion** (11) — the 2025–26 CFG/automaton line plus its two adversarial entries; J.3 representation and the combinatorics (16) — structure-not-nominal dependent types, mathlib as a graph, e-graphs with binders, grammar-as-action-space, type-directed synthesis. Read `doc/integration-candidates.md`, not this row. **Nothing adopted**; ranked on technical merit, integration facts recorded but non-vetoing |
-=======
-| **G.7** | 13 | 2026-08-09 | **hyperparameter search METHODOLOGY** — how to spend a fixed budget deciding among arms. The library had **zero** notes on random/Bayesian/multi-fidelity search, Hyperband/ASHA, PBT or budget allocation; this is what `plan/P10-tuning/` is grounded in |
->>>>>>> 8d94924 (S17(runs): Tier G.7 — the library had ZERO notes on how to spend a tuning budget, and now has 13)
+| **G.7** | 13 | 2026-08-09 | **hyperparameter search METHODOLOGY** — how to spend a fixed budget deciding among arms. The library had **zero** notes on random/Bayesian/multi-fidelity search, Hyperband/ASHA, PBT or budget allocation; this is what `plan/P14-tuning/` is grounded in |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
 stays where it is.

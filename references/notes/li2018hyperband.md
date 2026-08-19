@@ -8,7 +8,7 @@ JMLR 18 (2018) · ICLR 2017 · arXiv:1603.06560 · fetched 2026-08-09 · `pdf/16
   2026-08-08: `scmd/eval/heldout.py` gives a cheap early signal on a partially-trained checkpoint,
   which is exactly what an early-stopping bandit needs. Before that no multi-fidelity method was
   implementable here at all.
-- **`plan/P10-tuning/`'s cost model.** The pilot is 33.67 h and MICRO is 21.3% of its FLOPs, so the
+- **`plan/P14-tuning/`'s cost model.** The pilot is 33.67 h and MICRO is 21.3% of its FLOPs, so the
   binding constraint is arms x steps. This is the standard answer to allocating that product.
 
 ## Verified quotes
@@ -28,5 +28,5 @@ JMLR 18 (2018) · ICLR 2017 · arXiv:1603.06560 · fetched 2026-08-09 · `pdf/16
 **Scale caveat.** Hyperband's own experiments are kernel methods and small CNNs, and its speedups
 are measured against *random search with the same budget* — not against a tuned baseline. It also
 assumes an early signal that *ranks* like the final one, which `tay2022scale`'s perplexity inversion
-and `plan/P10-tuning/objective.md` clause 1 both warn is not safe here: held-out NELBO may shortlist
+and `plan/P14-tuning/objective.md` clause 1 both warn is not safe here: held-out NELBO may shortlist
 and may never choose.

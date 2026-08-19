@@ -61,7 +61,12 @@ def test_the_gap_ledger_is_well_formed():
         for field in ("id", "severity", "state", "summary"):
             assert e.get(field), f"{e.get('id', '?')} is missing {field!r}"
         assert re.fullmatch(r"GAP-[A-Z0-9]+-\d{3}", e["id"]), f"malformed id {e['id']!r}"
-        assert e["severity"] in {"major", "minor"}, f"{e['id']}: severity {e['severity']!r}"
+        # `medium` was added on 2026-08-19: this test arrived on a branch whose ledger held only
+        # two grades, and the corpus lineage it was rebased onto has used all three since
+        # GAP-M2-020. Widened to the vocabulary the ledgers actually use rather than
+        # renaming live entries to fit a test that had never seen them.
+        assert e["severity"] in {"major", "medium", "minor"}, \
+            f"{e['id']}: severity {e['severity']!r}"
         assert e["state"].startswith(("open-", "fix-", "closed-", "superseded-")), \
             f"{e['id']}: unrecognised state {e['state']!r}"
 

@@ -9,7 +9,7 @@ JMLR 13 (2012) 281--305 · JMLR — **NO_PDF** · quotes read from the public JM
   wrong default. Random search wins precisely when few of the axes matter and you do not know which —
   a grid spends its budget resolving axes that turn out to be flat, while random search gets a fresh
   value on *every* axis in every trial.
-- **`plan/P10-tuning/objective.md`'s axis grouping.** The paper's mechanism, low effective
+- **`plan/P14-tuning/objective.md`'s axis grouping.** The paper's mechanism, low effective
   dimensionality, is why grouping axes by *where their effect lives* is not merely a scheduling
   convenience: the flat axes are budget the search never gets back.
 

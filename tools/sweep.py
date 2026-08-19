@@ -48,11 +48,13 @@ REPO = Path(__file__).resolve().parents[1]
 #: `name -> [(arm_name, {config key: value}), ...]`. The keys are `--set` paths into the resolved
 #: config, so a typo is refused by `apply_overrides` rather than silently ignored.
 #:
-#: The architecture axes (`d`, `n_enc`, `n_dec`, `h`) are NOT here, because they live in
-#: `scmd.model.scmd.TIERS` and not in the config — varying them needs either new `TIERS` entries or
-#: the `Variant` mechanism `tools/measure/arch_bench.py` already has. That is deliberate for a first
-#: batch: the two axes below are the ones `references/` says are inconsistent in this repo TODAY,
-#: and they are settleable without touching the model registry.
+#: The architecture axes (`d`, `n_enc`, `n_dec`, `h`) are not `--set` paths of their own, because they
+#: live in `scmd.model.scmd.TIERS` and not in the config. The `arch` batch below reaches them the
+#: cheap way the note that used to sit here did not spot: `run.model_tier` IS a config key
+#: (`configs/base.toml`), validated against `TIERS` at `scmd/train/run.py:730`, so a NAMED tier is
+#: reachable by `--set` the moment it exists. No `Variant` mechanism and no change to this driver —
+#: adding a rung is adding a `ScmdConfig` beside `MICRO`, which is also what makes the rung
+#: reviewable as a diff instead of as a command line.
 BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
     # `configs/pilot40m.toml` ships `warmup_steps = 2000` with Adam's default beta2, and
     # `ma2021warmup`'s own rule `2/(1 - beta2)` returns 40 at 0.95 and 2,000 at 0.999 — so the two
@@ -79,6 +81,56 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),
         ("wd0.3", {"optim.weight_decay": "0.3"}),
+    ],
+    # DEPTH AT EQUAL BODY CAPACITY — the ladder in `scmd/model/scmd.py` beside `MICRO`. Four
+    # architecture rungs at depth 5/7/14/20 whose bodies (`total - embedding`) span 3.0%, with the
+    # encoder:decoder ratio held in [0.67, 0.75] so shape is not a second axis. Read that module's
+    # comment before this table: the embedding share moves 27.6% -> 42.5% across the rungs and
+    # CANNOT be held while the body is, which is the confound `configs/micro.toml`'s header names.
+    #
+    # THREE OF THE SIX ARMS ARE THE SAME ARCHITECTURE, AND THAT IS THE POINT. `plan/P14-tuning/`'s
+    # selection rule 2 refuses to read a delta smaller than the seed-noise floor, and this project
+    # has never measured that floor. `l7s0/l7s1/l7s2` are the control at seeds 0/1/2: they buy the
+    # floor and the control in the same batch, so the ranking is readable the night it is run
+    # instead of waiting on a separate one. Rank the four architectures only against a delta that
+    # clears the spread of these three.
+    #
+    # `run.model_tier` is in `IMMUTABLE_PROVENANCE`, so each arm needs its own `run_id` — which
+    # `_plan` already gives it.
+    # THE MICRO-BATCH IS PER ARM AND THE EFFECTIVE BATCH IS NOT. Every arm is 64 = micro x accum,
+    # which is what `configs/micro.toml` argues must be held; the split is forced by a 16 GB card,
+    # measured 2026-08-19 with `scmd.model.cli throughput --advisory` (a laptop figure, advisory by
+    # construction, used to SIZE the run and never quoted as a result):
+    #
+    #     rung  depth   d   micro accum  peak VRAM  ms/micro-step  ms/optimizer-step
+    #     l5      5    304   16     4     10.43 GB      278.8            1,115
+    #     l7      7    256   32     2      9.79 GB      293.4              587   <- the control
+    #     l14    14    184    8     8      9.54 GB      320.3            2,562
+    #     l20    20    152    8     8     12.24 GB      453.3            3,627
+    #
+    # `l14` at micro 16 and `l20` at micro 16 both refuse to allocate. Leaving the config's 32 in
+    # place would have OOMed two of six arms several hours into a night, which is what the
+    # pre-flight probe existed to catch.
+    #
+    # AND THE WALL-CLOCK COLUMN IS ITSELF A RESULT, read it before costing a deeper batch. The rungs
+    # are near-iso-FLOP by construction (depth x d^2 is 462k for l20 against 459k for the control)
+    # and l20 still costs 6.2x the control's wall clock. That is not arithmetic, it is occupancy:
+    # at d = 152 the head dimension is 19 and the per-layer matmuls stop filling the card, so depth
+    # is bought at a price this tier's FLOP accounting does not show. On node1's part the ratio
+    # would differ; it is a fact about a 4090 Laptop, not about the architecture.
+    "arch": [
+        ("l5", {"run.model_tier": "micro_l5",
+                "optim.micro_batch": "16", "optim.accum_steps": "4"}),
+        ("l7s0", {"run.model_tier": "micro", "seed": "0",
+                  "optim.micro_batch": "32", "optim.accum_steps": "2"}),
+        ("l7s1", {"run.model_tier": "micro", "seed": "1",
+                  "optim.micro_batch": "32", "optim.accum_steps": "2"}),
+        ("l7s2", {"run.model_tier": "micro", "seed": "2",
+                  "optim.micro_batch": "32", "optim.accum_steps": "2"}),
+        ("l14", {"run.model_tier": "micro_l14",
+                 "optim.micro_batch": "8", "optim.accum_steps": "8"}),
+        ("l20", {"run.model_tier": "micro_l20",
+                 "optim.micro_batch": "8", "optim.accum_steps": "8"}),
     ],
 }
 
@@ -243,7 +295,7 @@ def main() -> int:
                   and abs(a["paired_vs_best"]["z"]) < 2.0]
     if unresolved:
         print(f"  UNRESOLVED AT THIS BUDGET (|z| < 2 against the best arm): {unresolved}. "
-              f"`plan/P10-tuning/objective.md` clause 2: a delta below the noise floor is not a "
+              f"`plan/P14-tuning/objective.md` clause 2: a delta below the noise floor is not a "
               f"ranking. Grow seeds or abandon the batch — do not read the order.", file=sys.stderr)
     if len({a["design_sha"] for a in ranked if a.get("design_sha")}) > 1:
         print("  WARNING: arms were scored under DIFFERENT held-out designs; the ranking is not "
@@ -287,8 +339,32 @@ def _pair_against_best(ranked: list[dict[str, Any]]) -> None:
         }
 
 
+#: The selection rule, as FILES rather than as a paragraph someone remembers. `plan/P14-tuning/`'s
+#: objective says "`tools/sweep.py` sha256s this file and stamps `selection_rule_sha` into every
+#: artifact, so pre-registration is a property of the record rather than of the order someone
+#: remembers doing things" — and until 2026-08-19 nothing did it. That is WR-79's shape (a document
+#: asserting a mechanism with no producer) in this phase, caught by reading `_write`.
+SELECTION_RULE = ("plan/P14-tuning/objective.md", "plan/P14-tuning/gates.md",
+                  "plan/P14-tuning/caveats.md", "plan/P14-tuning/grounding.md")
+
+
+def _selection_rule_sha() -> dict[str, str]:
+    """sha256 per protocol document, so a rule edited after a batch ran is VISIBLE in the artifact.
+
+    Missing rather than fatal: a batch may legitimately run in a tree where the phase has not
+    landed, and a recorded `"absent"` is a better record than a crash or a silent omission.
+    """
+    from hashlib import sha256
+    out: dict[str, str] = {}
+    for rel in SELECTION_RULE:
+        f = REPO / rel
+        out[rel] = sha256(f.read_bytes()).hexdigest() if f.is_file() else "absent"
+    return out
+
+
 def _write(dest: Path, args: Any, cfg: Any, arms: list[dict[str, Any]], t0: float) -> None:
     dest.write_text(json.dumps({
+        "selection_rule_sha": _selection_rule_sha(),
         "batch": args.batch,
         "config": args.config,
         "steps": args.steps,
