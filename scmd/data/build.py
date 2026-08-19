@@ -139,6 +139,15 @@ class BuildStats:
     #: VISIBLE instead of silent, which is the doctrine `sources.excluded_count` already follows: the
     #: shard does not become sound by being measured, but a reader can now see how sound it is.
     own_name_by_source: dict[str, list[int]] = field(default_factory=dict)
+    #: `[S21].emitted_sorry_count_max = 0`, ENFORCED rather than merely reported. The bound has been
+    #: pre-registered since [S19] -- its `do_not_proceed_if` reads "a `sorry`-bearing declaration is
+    #: emitted as an example ... its proof is the absence of a proof; training on it teaches the
+    #: token" -- and until S21e NO drop path in this builder applied it. `cmd_build` re-derived the
+    #: count afterwards from `records.jsonl` and the corpus_v3 probe read 450, which is the shape of
+    #: a gate that reports a rule nobody executes. Counted here so the two numbers are separate: this
+    #: is what the BUILD removed, `shard.emitted_sorry_count` is what an independent pass over the
+    #: records can still find in the shard, and the second is the one that is gated.
+    n_sorry_bearing: int = 0
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -146,7 +155,7 @@ class BuildStats:
         return (self.n_over_kmax + self.n_unrenderable_premise + self.n_over_ly + self.n_over_lt
                 + self.n_uncodable + self.n_label_error
                 + self.n_self_cite + self.n_below_target + self.n_cross_source_loser
-                + self.n_unbuilt_module)
+                + self.n_unbuilt_module + self.n_sorry_bearing)
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
@@ -210,6 +219,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    uncertain_by_name: Mapping[str, Sequence[str]] | None = None,
                    keep_files: Mapping[str, frozenset[str]] | None = None,
                    unbuilt: frozenset[str] | None = None,
+                   sorry_names: frozenset[str] | None = None,
                    own_names: Mapping[str, frozenset[str]] | None = None,
                    source_of: Callable[[str], str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
@@ -277,6 +287,24 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
             stats.n_unbuilt_module += 1
             _note(stats, name, f"module {decl.get('module')!r} has no .olean; its names cannot be "
                                "in its own source's table, so its deps resolve silently short")
+            continue
+
+        # `[S21].emitted_sorry_count_max = 0`. Beside the unbuilt screen and for the same reason: a
+        # declaration whose proof is `sorry` is an UNPROVED declaration, so it is not a block this
+        # corpus could have kept and judged, and it must not reach a renderability counter and read
+        # as a block we lost to the premise boundary.
+        #
+        # THE SET IS KEYED BY NAME, NOT BY BLOCK, AND THAT IS NOT AN OPTIMISATION. `cmd_build`'s
+        # own re-derivation of `emitted_sorry` OR-s over EVERY block of an emitted name -- its
+        # comment says the direction of safety on a zero-tolerance row is to over-report -- so a
+        # declaration carrying one `sorry` block and one clean block would still turn the gate red
+        # if only the `sorry` block were dropped. Measured on corpus_v3: 654 `sorry`-bearing names,
+        # 277,937 clean names, intersection EMPTY, so the two screens coincide today and the test
+        # is the guard rather than the observation.
+        if sorry_names and name in sorry_names:
+            stats.n_sorry_bearing += 1
+            _note(stats, name, "`sorry`-bearing proof; a declaration whose proof is the absence of "
+                               "a proof is not an example ([S21].emitted_sorry_count_max = 0)")
             continue
 
         deps = list(deps_by_name.get(name, ()))

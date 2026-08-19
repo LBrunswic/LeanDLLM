@@ -2015,7 +2015,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                                  sufficiency_violations, target_text, write_splits)
     from scmd.data.shard import ShardGeometry, ShardReader, write_shard
     from scmd.data.splits import (assert_no_leakage, attribute_sources, classify_sorry,
-                                 owning_source,
+                                 owning_source, sorry_bearing_proof,
                                   cross_source_duplicates, examples_per_source, file_split_multi,
                                   near_duplicate_pairs, novel_premise_violations,
                                   novel_premises_split, temporal_split_multi)
@@ -2116,6 +2116,22 @@ def cmd_build(args: argparse.Namespace) -> int:
     pos_of = declaration_positions(records)
     print(f"positions: {len(pos_of)} declarations", file=sys.stderr, flush=True)
 
+    # `[S21].emitted_sorry_count_max = 0`, applied by the BUILDER for the first time at S21e. The
+    # bound is pre-registered and its rationale is a training claim, not a hygiene one — a `sorry`
+    # proof teaches the token — but no drop path ever enforced it, and the corpus_v3 probe emitted
+    # 450 `sorry`-bearing declarations while the row that judges them sat in `required_measurements`.
+    #
+    # OUTSIDE the multi-source branch below, deliberately: this is a correctness rule about a proof
+    # and has nothing to do with how many libraries the corpus draws from. Measured no-op on
+    # corpus_v2 (mathlib and batteries contribute zero `sorry`-bearing blocks), and `corpus_id`
+    # cannot move on a drop screen in any case — it hashes the INPUT digests, not the arrays.
+    #
+    # By NAME, because `emitted_sorry` below OR-s over every block of an emitted name.
+    sorry_names = frozenset(d["full_name"] for d in iter_blocks(records)
+                            if sorry_bearing_proof(d.get("proof_source") or ""))
+    print(f"sorry screen: {len(sorry_names)} declaration(s) whose proof is `sorry`; their blocks "
+          f"are dropped ([S21].emitted_sorry_count_max = 0)", file=sys.stderr, flush=True)
+
     # `[S21].dup_resolution = "mathlib_wins"`, resolved BEFORE the build because the losing block
     # must never be emitted. One more streaming pass, in `declaration_positions`' shape — and the
     # map it produces holds only the names MORE THAN ONE SOURCE declares (39 over the 34 sources
@@ -2152,7 +2168,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     man = write_shard(out_dir, build_examples(
         blocks, deps_by_name=deps_by_name, types=types, tokenizer=tok, geom=geom, stats=st,
         hyp_types=bank or None, pos_of=pos_of, uncertain_by_name=uncertain_by_name or None,
-        keep_files=keep_files or None, unbuilt=unbuilt or None, own_names=own_names,
+        keep_files=keep_files or None, unbuilt=unbuilt or None,
+        sorry_names=sorry_names or None, own_names=own_names,
         source_of=_source_resolver(cfg.lean.sources),
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "

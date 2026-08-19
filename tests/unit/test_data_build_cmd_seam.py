@@ -198,8 +198,16 @@ def test_the_planted_collision_is_RESOLVED_and_the_sorry_is_the_only_gated_failu
     `files_all.setdefault(name, set()).add(d["file"])` with a first-wins collapse makes
     `Shared.dup`'s batteries file invisible, so nothing is resolved: `cross_source_dropped_rows`
     falls to 0 AND `cross_library_dup_count` rises to 1 and goes red. Two rows move instead of one,
-    and in opposite directions, so a green suite cannot ship the mis-attribution defect. Dropping
-    the `classify_sorry` accumulation still hides the sorry row.
+    and in opposite directions, so a green suite cannot ship the mis-attribution defect.
+
+    AMENDED 2026-08-19: `B.sorry_thm` is now RESOLVED TOO, by the same kind of rule. Until S21e
+    `[S21].emitted_sorry_count_max = 0` was a bound nothing enforced — `sorry_bearing_proof` had no
+    caller outside its own test — so this test's planted `sorry` was a defect the build could only
+    report, and the corpus_v3 probe reported 450 of them. `cmd_build` now screens `sorry`-bearing
+    declarations by NAME before the builder sees them, so the row reads 0 and PASSES. The planted
+    block stays where it is: deleting the screen turns it straight back into 1 and red, which is a
+    stronger guard than the assertion it replaces, because it is now the SHARD that is asserted to
+    be clean rather than the report to be honest about being dirty.
     """
     x = seam["rows"]["shard.cross_library_dup_count"]
     assert x["measured"] == 0 and x["verdict"] == "pass", \
@@ -211,19 +219,25 @@ def test_the_planted_collision_is_RESOLVED_and_the_sorry_is_the_only_gated_failu
         "and says nothing is the WR-92 shape"
 
     s = seam["rows"]["shard.emitted_sorry_count"]
-    assert s["measured"] == 1 and s["verdict"] == "fail"
-    assert "B.sorry_thm" in seam["detail"]["emitted_sorry"]["decls"]
+    assert s["measured"] == 0 and s["verdict"] == "pass", \
+        "the `sorry` is screened out of the corpus, not tolerated inside it and counted"
+    assert seam["detail"]["emitted_sorry"]["decls"] == {}, \
+        "and the re-derivation over records must agree: no emitted name carries a `sorry` block"
+    assert seam["detail"]["build"]["n_sorry_bearing"] == 1, \
+        "the drop is REPORTED — a screen that removes a block and says nothing is the WR-92 shape"
+    assert "batteries" in seam["detail"]["examples_per_source"], \
+        "batteries still emits its two clean theorems, so the screen removed a block and not a " \
+        "source — a source silently reduced to zero is what the accounting identity exists for"
 
     failing = {k for k, r in seam["rows"].items() if r["verdict"] == "fail"}
-    # `shard.yield_vs_v2` (2026-08-16, pre-registration row 22) fails here too, and MUST: the seam
+    # `shard.yield_vs_v2` (2026-08-16, pre-registration row 22) fails here, and MUST: the seam
     # runs the exact door `make shards` uses, and a two-source build of a handful of examples is
-    # not 1.25 x corpus_v2's 192,836. It is the rule's company, not a planted defect — asserted
-    # gated (`>=` against the pinned bar) so a future edit cannot quietly turn it report-only on
-    # the multi-source path.
+    # not 1.25 x corpus_v2's 192,836. It is not a planted defect — asserted gated (`>=` against the
+    # pinned bar) so a future edit cannot quietly turn it report-only on the multi-source path.
     y = seam["rows"]["shard.yield_vs_v2"]
     assert y["tol"] == ">=" and y["target"] == 1.25 and y["verdict"] == "fail", y
-    assert failing == {"shard.emitted_sorry_count", "shard.yield_vs_v2"}, \
-        "the sorry is the only PLANTED defect that is not resolvable by a pre-registered rule; " \
+    assert failing == {"shard.yield_vs_v2"}, \
+        "every planted defect is now resolved by a pre-registered rule the BUILDER executes; " \
         "the yield row fails because a toy corpus is not materially bigger than corpus_v2"
     assert seam["rc"] == 1, "a failing gated row must fail the build"
 
