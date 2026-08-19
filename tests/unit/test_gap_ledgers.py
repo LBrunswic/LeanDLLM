@@ -101,7 +101,14 @@ SHARED_IDS: dict[str, set[str]] = {
 #:     claiming green against live `test_gap_ledgers` failures. The stage is a genuine orphan —
 #:     `[S27]` emitted green on all 26 rows but no `reports/S27-*.json` is committed yet — so the
 #:     membership is correct and only its lateness is the defect.
-ORPHAN_LEDGERS = {"S17", "S18", "S21", "S24", "S25", "S27"}
+#:   * S21 LEFT 2026-08-19, which is what leaving looks like: `reports/S21-M2-dataset.json` is the
+#:     corpus_v3 freeze report, so the stage that had been filing gaps since 2026-08-15 now has
+#:     somewhere to read them. This constant HAS to move in the same commit as the report, and the
+#:     ordering is unavoidable rather than awkward: `make report` runs the suite, and the suite sees
+#:     the report the same run just wrote. So the first emit of any stage's first report goes RED on
+#:     exactly this assertion, this line moves, and the emit is re-run. Recording the sequence
+#:     because the alternative reading — "the freeze broke the ledger test" — is wrong and expensive.
+ORPHAN_LEDGERS = {"S17", "S18", "S24", "S25", "S27"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

@@ -702,6 +702,25 @@ table, re-measured 2026-08-04 with the adopted stack** (`torch.compile` + a cros
 `corpus_id 9831f3a0501bc66a` — and `corpus_v1` is kept, because S6's and S8's committed reports
 were measured against it.
 
+**`corpus_v3` FROZE 2026-08-19 and every figure above is a `corpus_v2` figure.** The 79-source
+multi-library corpus — mathlib, batteries and 77 downstream Lean 4 libraries — emitted **257,349
+examples**, `corpus_id 4495a6dfe922184d`, ambient version **2**, against `[S21]`'s pre-registered
+`yield_refuse_below = 1.25`: **×1.334549 [m]**, node1, `reports/S21-M2-dataset.md`. 67 libraries
+contribute at least one row and 13 are excluded with a recorded reason, so the accounting identity
+`emitters + excluded = 79` closes. All 13 required rows PASS, including the three that can refuse a
+freeze: `sufficiency_frac` **1.0**, `leakage_count` **0**, `emitted_sorry_count` **0**.
+
+Two consequences the run configs inherit, both **[d]** from the freeze rather than re-measured.
+First, the *epoch* is not the shard: `[S17]` scores one checkpoint on `file`, `temporal` and
+`novel_premises`, so a row trains only if it is train-side in all three, and over `corpus_v3` that
+intersection is **195,151 of 257,349** — **24.17% held out**, against `corpus_v2`'s 12.46%. The jump
+is entirely `temporal`, which alone takes **16.06%**: mathlib holds 5.06% at its cut and the
+downstream libraries are young. Second, `epochs_per_day` therefore re-derives at the same 225.533 ms
+to **62.82** for the pilot — `[S22.thresholds]`, 100 epochs in **1.59 days** rather than 1.40. The
+model is not slower; the epoch is 15.6% bigger. And the premise-length arbiter re-measured on the
+v3 universe holds `Lp = 80` without moving it: **0.9171** of 173,466 cited premises against the
+0.90 bar **[m]**, against `corpus_v2`'s 0.9439 over 110,181.
+
 **Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
 **0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
 tokenizer. R6's "<1%" holds at both vocabulary sizes and at the 3.40% longer tokenisation the S5
