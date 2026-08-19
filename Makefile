@@ -222,8 +222,8 @@ s21-measure: ## S21's two measurement passes: the corpus_v3 freeze build, then f
 	$(PY) -m scmd.data.cli --host $(V3_HOST) f2-gate \
 	  --records $(V3_CORPUS)/extract/records.jsonl \
 	  --deps    $(V3_CORPUS)/deps/deps.jsonl \
-	  --bank    $(V3_CORPUS)/hypo/hypo.jsonl \
-	  --out     $(V3_CORPUS)/f2/measurements.json
+	  --bank    $(V3_CORPUS)/hypo \
+	  --out     $(V3_CORPUS)/f2
 
 # 12 of `[S21]`'s 13 required rows come from the build and the 13th — `premise.under_lp_frac` —
 # from f2, and `--measurements` takes ONE file, which is why the merge is not optional.
