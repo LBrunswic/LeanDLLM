@@ -47,7 +47,7 @@ name = "2026-08-19-laptop-arch-ladder"
 created_at = "2026-08-19T12:45:00.000Z"
 
 # No NEW job starts after 07:00Z. A job already running is not killed by this.
-until = "2026-08-20T07:00:00.000Z"
+until = "2026-08-20T23:00:00.000Z"
 
 note = """
 One measurement, one guard, one snapshot.
@@ -86,7 +86,7 @@ argv = ["python", "tools/sweep.py",
         "--config", "configs/micro.toml",
         "--draws", "2", "--limit", "4096", "--resume"]
 after = ["thermal-check"]
-guard = "after_utc:2026-08-19T21:00:00.000Z"
+guard = "always"   # was after_utc 21:00Z — maintainer said go now (2026-08-19 12:25Z)
 needs_gpu = false
 timeout_s = 36000
 on_fail = "continue"
