@@ -3396,10 +3396,44 @@ ambient_version_required = 2      # the S21e freeze; [S21].ambient_version is th
 # EVERY v3 figure is incomparable to every v2-keyed figure — [S21]'s ambient block states it as a
 # gate; quoting a v2 pass@k beside a v3 one contradicts that gate.
 #
-# ── what is NOT pinned here, deliberately (mirrors [S21]'s closing block) ───────────────────────
-# `epochs_per_day` and `peak_vram_gb_max` are owed by the S21e freeze commit, which knows the
-# frozen shard's size — pinning them now would pin a corpus that does not exist yet. The freeze
-# commit adds them HERE with the derivation shown, [S18]-style, before this stage's run starts.
+# ── the throughput re-pin, DISCHARGED by the S21e freeze commit, 2026-08-19 ─────────────────────
+# The instruction this block used to carry — "`epochs_per_day` and `peak_vram_gb_max` are owed by
+# the S21e freeze commit, which knows the frozen shard's size; pinning them now would pin a corpus
+# that does not exist yet" — is discharged here. corpus_v3 froze at 257,349 examples, `corpus_id`
+# 4495a6dfe922184d.
+#
+# THE EPOCH IS THE THREE-WAY TRAIN-SIDE INTERSECTION, NOT THE SHARD. GAP-RUNS-004: `[S17]` scores
+# one checkpoint on `file`, `temporal` and `novel_premises`, so a row trains only if it is
+# train-side in ALL three. Over corpus_v3 that is 195,151 of 257,349 rows — 24.17% held out, against
+# corpus_v2's 12.46% (168,807 of 192,836). The jump is `temporal`: mathlib holds 5.06% at its cut
+# and the 65 downstream libraries are young, so the temporal split alone takes 16.08% (41,377 rows).
+# `file` 13,012 (5.06%) and `novel_premises` 12,863 (5.00%) are where corpus_v2 left them.
+#
+# [d], NO NEW MEASUREMENT — the same arithmetic [S16] used at 63.57 -> 72.62 and [S18] at
+# 22.13 -> 25.28, with `[S9]`'s pilot step of 225.533 ms [m] node1 2026-08-04:
+#
+#     epochs_per_day = 86,400 x 32 / (0.225533 x 195,151) = 62.82
+#     cross-check    = 72.62 x 168,807 / 195,151          = 62.82      (same to 2 d.p.)
+#
+# So 100 epochs is 1.59 days rather than [S16]'s 1.40. The model is not slower; the epoch is 15.6%
+# bigger. `epochs_per_day_tol_frac` is [S16]'s 0.15, because this is the same run on a bigger
+# corpus and the band is a property of the measurement, not of the corpus.
+#
+# `[S16]`/`[S18]` ARE DELIBERATELY NOT TOUCHED. They pin runs on corpus_v2 — S29's main-150M is
+# reading one of them right now — and re-pointing a completed or in-flight run's gate at a corpus it
+# is not training on would be a worse error than the one it fixes. This block is where the re-pin
+# was always specified to land: "the [S16]/[S18]-style throughput re-pin landing HERE in the same
+# commit", above.
+epochs_per_day = 62.82            # [d] from S9's 225.533 ms [m] node1 2026-08-04 over corpus_v3's
+                                  # 195,151-row three-way train-side intersection. Was 72.62 over
+                                  # corpus_v2's 168,807.
+epochs_per_day_tol_frac = 0.15    # [S16]'s band: same run, same measurement, bigger corpus.
+# UNCHANGED FROM [S16], and that is the claim rather than an omission: peak VRAM is a function of
+# the geometry and the micro-batch split, and `configs/pilot40m.toml` changes neither between v2 and
+# v3. corpus_v3 is 33.5% more EXAMPLES at identical Lt/Ly/Lp/k_max, which lengthens the epoch and
+# not the resident footprint. If the v3 run measures above this, the assumption is what failed and
+# the row is where it shows.
+peak_vram_gb_max = 11.533         # micro-16 measured 10.485 + 10%, as [S16]. See above.
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S23]
