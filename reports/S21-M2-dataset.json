@@ -1,0 +1,838 @@
+{
+  "evidence_id": "907172ed04cb7581",
+  "gaps": [
+    {
+      "blocks": [],
+      "evidence": "lean_atoms('\u00abx') hung pre-fix (2 chars); Style.lean has 3 \u00ab against 2 \u00bb and one '\"' char literal; post-fix the file lexes to 1,168 atoms in <1 s.\n\nAFFECTED-SET MEASUREMENT, [m] node1 2026-08-12, `tools/measure/char_literal_audit.py --host node1-v3`, baseline lexer `b147973` (the rev deps_v3b was built with), both lexers run over the same bytes:\n\n\u00b7 THE EXISTING CORPUS (deps_v3b's own population: 8,169 mathlib + 175 batteries files). mathlib \u2014 4 files carry 6 quote-bearing literals; 16 files change their atom set; 19 lexical declaration blocks change. batteries \u2014 0 quote-bearing; 2 files change; 2 blocks. ALL 18 changed files are tactic/linter/meta modules (Mathlib/Tactic/**, Mathlib/Lean/**, Mathlib/Util/**, Batteries/Lean/**), exactly as this entry predicted. Joined against deps_v3b itself: those 18 modules ARE all present among its 8,344, and 17 of them contribute ZERO declarations; the 18th, Mathlib.Tactic.Sat.FromLRAT, contributes 14, and its one changed block is `def parseLRAT`, which is not among them. So the change moves 0 of deps_v3b's 184,187 declarations and the artifact stays internally consistent \u2014 no re-resolve is owed. mathlib is NOT literally free of the shape, as the pre-fix prose implied; it is free of it anywhere the corpus reads.\n\n\u00b7 THE NEW SOURCES (11,443 files over the 57 built acquired sources, batteries counted above): 7 files carry 17 quote-bearing literals; 47 files change; 155 declaration blocks change. Concentrated where the entry expected \u2014 verso-manual 21 files/81 blocks, Regex 8/28, Curve25519Dalek 1/17, linglib 2/9, VCVio 6/6, compfiles 1/4, cslib 2/3, lean4-mlir 2/2, Arklib 1/2, and 1 block each in Foundation, huffman, validator. Declaration counts are the LEXICAL floor DECL_RE gives (S19's instrument), not parsed boundaries.\n\n\u00b7 THE DELIBERATE DIVERGENCE, measured because it is the one way this fix could have been worse than the bug: `_char_literal_end` refuses to open a literal when the preceding character is `isIdRest`, where Lean's `tokenFnAux` would open one (`2'a'`). Deleting that guard and diffing both lexers over all 19,787 files changes 0 files, so the guard is defence for the primed-identifier property rather than a behaviour anything depends on.",
+      "fix": "char-literal handling in lean_atoms (a quote-aware skipper), landed as its OWN pass at S21e-or-later, per this entry's summary: measure the affected-file set first (grep for quote-bearing char literals, re-resolve those files, diff dep sets) \u2014 deps_v3b's 8,344 files went through the identical lexer, so changing char-literal semantics mid-artifact would make it internally inconsistent. The xfail(strict) at tests/unit/test_corpus_sources.py::test_a_quote_char_literal_desyncs_the_lexer turns the suite red when the fix lands, which forces this entry's update.\n\nLANDED 2026-08-12 exactly that way. `scmd/lean/deps.py` gains `_char_literal_end`, a transcription of `charLitFnAux` and `quotedCharCoreFn` (`Lean/Parser/Basic.lean:657-716`, v4.31.0): one character or a backslash escape (`\\\\ \\\" \\' r n t`, `\\xHH`, `\\uHHHH`), then a REQUIRED closing quote, plus Lean's own `''` exception from `tokenFnAux:1032` \u2014 which is load-bearing because `f '' s` is `Set.image`. The prime/literal ambiguity is settled the way Lean settles it, by POSITION: the identifier branch already eats a trailing prime, so every `'` reaching the outer loop is at a token start. The affected-set measurement is the `evidence` field above and the instrument is `tools/measure/char_literal_audit.py`, which diffs the shipped lexer against any git rev's so the same question is answerable at the next artifact.\n\nThe xfail(strict) did its job \u2014 removing the marker in the same change is what this entry demanded, and the test is INVERTED rather than deleted, keeping its (defect-shaped) name so the trail from this ledger and from the S23 report's xfail row still lands on the property. Two tests join it: `test_the_char_literal_scanner_takes_every_escape_form_and_leaks_no_phantom_atom` and `test_a_prime_belongs_to_the_name_and_the_image_notation_survives`. All three were mutation-tested \u2014 disabling the branch, deleting the `''` exception, deleting the `isIdRest` guard, dropping one escape from the table, and dropping the closing-quote requirement each turn one of them red. The dot-rule half landed with the same change: the skip records the literal's end so `'a'.toNat`'s field atom reads `dot_on_term=True` \u2014 routed to `dot_on_local` and never resolved as a citation, exactly like `\"abc\".length` \u2014 pinned by `test_field_notation_on_a_char_literal_is_dot_on_term_like_on_a_string` and mutation-tested by disabling the recorded-end guard.",
+      "found_at": "S21c",
+      "found_by": "the deps_v3b pass hanging on Mathlib.Tactic.Linter.Style; py-spy stack at lean_atoms, then a 3-probe minimal repro",
+      "id": "GAP-M1-007",
+      "severity": "minor",
+      "state": "closed-at-S21e",
+      "summary": "`lean_atoms` (scmd/lean/deps.py) has no char-literal handling, so a quote character inside one desynchronises the string skipper: after `'\"'` the lexer treats the next real string as code and code as string until the count re-syncs. Measured minimal case: `lean_atoms(''' '\"' foo \u00ab bar ''')` returns ZERO atoms \u2014 `foo` and `bar` silently vanish \u2014 where a synced lexer returns both. Found at S21c because the desync is also what exposed the unbalanced-guillemet hang in Mathlib.Tactic.Linter.Style (13 CPU-hours on one 29.6 KB file; the hang itself is FIXED and pinned \u2014 a scanner branch that could break without advancing). The desync is PRE-EXISTING and shipped: this lexer serves verify.py's cheap stage 1 and ident_atoms' prefilter, so its blast radius is every file containing a quote char literal \u2014 concentrated in tactic/linter/meta files, which are essentially never TARGETs, which is why nothing upstream ever caught it. NOT fixed at S21c on purpose: deps_v3b's 8,344 files all went through the identical lexer, and changing char-literal semantics mid-artifact would make it internally inconsistent \u2014 the fix needs its own pass with the affected-file set measured first (grep for quote-bearing char literals, re-resolve those files, diff dep sets), which is S21e-or-later work. The xfail(strict) is tests/unit/test_corpus_sources.py::test_a_quote_char_literal_desyncs_the_lexer.\n\nCLOSED 2026-08-12, at the moment this entry named: corpus_v3 is producing a FRESH deps artifact, so the mid-artifact-inconsistency objection has expired, and the affected-file set was measured BEFORE the fix was trusted. Two things the closing pass changed about how the gap reads. (1) It is a CORRECTNESS gap, not the cosmetic one 'minor' suggests: the desync makes any sorry-check over these atoms a SILENT FALSE NEGATIVE \u2014 a proof carrying a real `sorry` after a char literal reports none \u2014 and `[S21].emitted_sorry_count_max = 0` is a hard gate, over sources (LeanCert, Regex, lean4lean, sparkle, Curve25519Dalek) chosen for being parser- and tactic-heavy. The severity field is left at `minor` as filed rather than rewritten. (2) The quote-bearing desync is only half of it. EVERY char literal leaked a phantom atom, because the old lexer stepped over the opening quote and then read the content as an identifier that the closing quote extended: `'\\n'` emitted `n'`, `'\\u0009'` emitted `u0009'`. That half is what touches mathlib \u2014 15 of its 16 changed files have no quote in them at all."
+    },
+    {
+      "affects": [
+        "sources.admitted_count",
+        "sources.admitted_usable_proof_decls",
+        "sources.oversize_file_count"
+      ],
+      "blocks": [],
+      "evidence": "All figures [m] node1 2026-08-13, `os.walk` over `/data/scmd/lean/sources-v4.31/<src>` with `.lake` and `.git` pruned, per-file `stat` on `*.lean`; declaration figures are a LEXICAL FLOOR from `^\\s*(private|protected|noncomputable)*\\s*(theorem|lemma)\\b` per file, not an elaborator count. Median .lean bytes: LeanBridge 84,081 / lean4-mlir 9,408.5 / PrimeNumberTheoremAnd 14,555.5 / linglib 9,410, against admitted mathematics controls carleson 10,355.5 / PFR 6,977.5 / FLT 4,071 / APAP 2,565. Files over 262,144 B: LeanBridge 420 (largest 56,421,608 B; source total 1,566.65 MB in 2,215 files), lean4-mlir 12, PrimeNumberTheoremAnd exactly 4 (271,553 / 303,242 / 327,959 / 375,790 B, all under `IEANTN/`), linglib 1, all four controls 0. Subtree splits and template counts as in the summary; linglib one-token-proof classifier: proof body `:= [by] (rfl|decide|native_decide|trivial|True.intro|simp)` at end of declaration chunk -- a figure that is CHUNKER-SENSITIVE, so two reconstructions are recorded: (i) comment-stripped (`/- -/` and `--`) files, chunks head-to-next-head on the audit's lexical head regex, one-token body END-ANCHORED on the rstripped chunk -> 8,955/30,361 = 0.2950 (decide 3,852 / rfl 3,829 / native_decide 1,180 / trivial 82 / rest 12); (ii) keyword-bounded chunks over the same comment-stripped population -> 11,050/30,344 = 0.3642. An earlier draft's single figure 10,146/27,810 = 0.3648 re-derived under NEITHER method (its denominator sits below every population the documented lexer produces) and is withdrawn. A prior session's screen figures mostly corroborate (lean4-mlir 99.09%/129 re-derives exactly; LeanBridge 97.4%/299 against its ~97.8%/~257) but its PrimeNumberTheoremAnd counts (~3,847 templated, one template ~1,123x) did NOT re-derive under this lexer -- the measured 3,511 at >=20x and 1,425 for the top template are the figures this entry stands on. RE-DERIVATION NOTE (2026-08-14, the fourteenth WORK_REVIEW edition and the session lead independently): the >=20x class is 3,511, and the count this entry first carried was corrected in place rather than annotated because it was a transcription of a total no lexer reproduces, not a method disagreement. The denominator is method-sensitive at the margin -- 7,686 declarations carry a parseable name against the 7,688 lexical heads counted above, the difference being heads whose name the name-regex cannot read -- and `table_N_rowN_kN_margin` = 1,425 is EXACT and lexer-invariant across every reconstruction tried, which is why it is the figure the screens file cites.",
+      "fix": "TWO DETECTOR ROWS ARE PROPOSED FOR `[S19]` AND DELIBERATELY NOT ADDED TO gates.toml NOW: adding a bar after seeing which sources it excludes is the move WR-20 refuses, and this entry exists precisely so the NEXT acquisition pre-registers them BEFORE fetching. (a) Per-source median `.lean` file size: the four admitted-mathematics controls measure 2,565-10,356 B median while LeanBridge measures 84,081 -- but measured honestly, at whole-source granularity this catches ONLY LeanBridge (lean4-mlir 9,408.5 and PrimeNumberTheoremAnd 14,555.5 sit inside the clean band), so the pre-registration should either set it per-subtree or lean on (b). (b) A cap on the COUNT of files over `source_file_bytes_max` per source, turning the existing per-file exclusion into a source-level signal: measured, LeanBridge 420 and lean4-mlir 12 against 0 for every control, so any cap from 1 to 11 separates both from every control; PrimeNumberTheoremAnd sits at EXACTLY 4, so a cap of > 4 admits it and >= 4 rejects it -- the bar's exact placement decides a named source, which is exactly why it must be chosen before the next fetch rather than fitted to this cohort. Neither detector sees the linglib pathology (clean file-size statistics, distinct statements); that needs a third, a degenerate-proof-rate row (one-token proof fraction over lexical declarations), recorded here with its measured 0.295-0.364 range so it is pre-registered alongside the other two -- and the pre-registration must PIN THE CHUNKER, because the range is exactly the method-sensitivity a bare rate would hide. What closes this entry: the next acquisition's `[S19]` amendment carrying the three rows with pre-registered bounds, in a commit that lands before its cohort is fetched.",
+      "found_at": "S21d",
+      "found_by": "the 2026-08-12/13 content screen of the 57 acquired corpus_v3 checkouts, re-measured for this entry on 2026-08-13 over /data/scmd/lean/sources-v4.31",
+      "id": "GAP-M2-016",
+      "severity": "medium",
+      "state": "open-measured-at-S21d",
+      "summary": "`[S19]`'s admission bar is a LEXICAL DECLARATION COUNT (`source_usable_proof_decls_min = 100`), and a lexical count cannot tell thousands of proofs from a handful of templates instantiated thousands of times. Three sources passed admission while being largely machine-generated, each measured over the pinned checkouts (2026-08-13, node1, `.lake`/`.git` excluded): CBirkbeck/LeanBridge -- the LMFDB subtree is 1,566.00 of 1,566.65 MB (99.96% of bytes) and 11,307 of 11,606 lexical theorem/lemma (97.4%), leaving 299 outside it; brettkoonce/lean4-mlir -- the `LeanMlir/Proofs/` certificate tree (MNIST-pixel `decide` scorecards and kernel seals) holds 14,041 of 14,170 named theorem/lemma (99.09%), leaving 129 real; AlexKontorovich/PrimeNumberTheoremAnd -- the `IEANTN/` explicit-constant tree holds 5,805 of 7,688 (75.5%), with the single digit-normalized name template `table_N_rowN_kN_margin` repeated 1,425 times and 3,511 declarations whose normalized name repeats >= 20x, hidden behind an unremarkable whole-source ratio. A fourth pathology is different in kind: hawkrobe/linglib has roughly a THIRD of its lexical theorem/lemma declarations proved by a single token -- 0.2950 (8,955/30,361: decide 3,852, rfl 3,829, native_decide 1,180, trivial 82, rest 12) under the end-anchored chunker this entry's evidence documents, 0.3642 (11,050/30,344) under a keyword-bounded one; the rate is chunker-sensitive and both methods are stated because neither is privileged across thousands of DISTINCT statements, so near-dup removal cannot catch them. The rubric's own oversize row makes the hole legible: `source_file_bytes_max = 262144` EXCLUDES a file and reports its bytes but never rejects a SOURCE, so a tree with 420 files over the bound is admitted minus its dumps -- the admission decision never sees the number its own audit computed."
+    },
+    {
+      "affects": [],
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-14. Unreachability over the 46 written tables: 12,985 / 55,431 = 23.4%; worst offenders leanbridge 11,606/11,606 (100%), game 141/143 (98.6%), bet 321/367 (87.5%), huffman 131/180 (72.8%), interest 139/262 (53.1%), leancert 512/2,179 (23.5%). Verbatim Lean, obtained by going around the REPL (`lake env lean` on a two-line file, which prints the header diagnostic the REPL drops): pfr -> `error: import PFR.Mathlib.Probability.IdentDistrib failed, environment already contains 'ProbabilityTheory.IdentDistrib.prodMk' from Mathlib.Probability.IdentDistribIndep`; regex -> `error: unknown module prefix 'Mathlib'`. Predicate over the 79 configured sources: 10 have no root olean, 11 more have no `Mathlib.olean` in their workspace, 58 have both. Post-fix smoke: `env-names --source regex` imports 51 of 51 modules WITHOUT Mathlib and dumps 121,981 rows in 1.6 s, where it previously could not import at all.\n\nEXTENSION EVIDENCE, [m] node1 2026-08-15, over /data/scmd/corpus/v3d/names (77 tables) and /data/scmd/corpus/v3d/sweep.json (read 13:08Z, record mtime 01:19Z). Own-module rows are the table rows whose MODULE column is the source's `subdir` or under it -- the same `startswith` NameUniverse.is_premise applies to the same column. Sources with ZERO own-module rows: flttest (539,943 rows, of which Mathlib 379,233, Lean 56,495, Init 47,433, Std 39,138, FLT 3,160 and FLTTest 0) and leanbridge (153,759 rows = Lean 67,188 + Init 47,433 + Std 39,138 exactly, i.e. `import Lean`'s closure and nothing else, against 2,205 `.lean` files and 2 built oleans). All other 75 written tables carry own-module rows; smallest are ffi 4, lmltutorial 10, primecerttest 10, vcviotest 41. Build-vs-tree ratios for class B come from counting `.olean` under <package_root>/.lake/build/lib/lean/<subdir> against `.lean` under <library_root>/<subdir> excluding `.lake`.",
+      "fix": "LANDED AT `27e5efb`, and one change closes both halves because the same argument covers them. `_lib_modules` now returns every LEAF module under the source's tree plus the root as a candidate, and a selected source is imported WITHOUT `import Mathlib`. Soundness: a file can only cite names in its own import closure or it would not compile, so the union of the leaves' closures is a provable SUPERSET of everything any of that source's files can cite -- including the mathlib names it actually uses, which arrive with their real `Mathlib.*` module tag, so `is_premise`/`is_ambient` classify exactly as before and the union boundary is unchanged. Partial builds became a REPORTED fact rather than a refusal, and the report distinguishes 'root not built -- NORMAL for a `globs := #[.submodules X]` glob' from 'N tree modules unbuilt -- a PARTIAL BUILD': linglib is the case that forced the distinction, since its lakefile builds the tree and never the root, so `Linglib.olean` legitimately does not exist after a clean 6,648-job build. WHAT IS OWED, AND IT IS NOT OPTIONAL: every table written before the fix is DISCARDED rather than reused -- the re-run writes to `$data_root/corpus/v3d`, and `$data_root/corpus/v3c` is kept unmodified as the evidence this entry cites. No corpus_v3 artifact may be built from a v3c table.\n\nEXTENDED AT S21e (2026-08-15): the fix above is sound and INCOMPLETE, because it created the mechanism now filed as GAP-M1-009 -- prepending `import Lean` to every source header put the empty-environment probe's own sentinel (`Nat`) inside the harness's import, so the probe can no longer see a source that failed to load. `own_modules_in_table` (scmd/lean/cli.py) is the check that does see it, and it reads the written table rather than the session. The v3d tables for flttest and leanbridge are therefore in the same position v3c's were: they must not be built on. Note this entry's summary references GAP-M1-009 as though it already existed; it did not until 2026-08-15, and it does now.",
+      "found_at": "S21e",
+      "found_by": "the corpus_v3 sweep's env-names phase failing on 24 of 79 sources once the phantom-import guards landed (9bcd8b6); the 23.4% figure came from the follow-up diagnosis, which counted modules present in each written TSV against the `.lean` files in that source's tree -- the 46 SUCCEEDING tables are where the worse defect lived, not the failures",
+      "id": "GAP-M1-008",
+      "severity": "major",
+      "state": "fix-landed-at-S21e",
+      "summary": "EVERY `env_names_v1.<source>.tsv` WRITTEN BEFORE 27e5efb IS UNSOUND, AND THE DEFECT WAS UNFALSIFIABLE FROM THE ARTIFACT: `_lib_modules` returned `[subdir]` whenever `<Sub>.lean` existed, so a source's name table held only THAT ROOT FILE'S transitive closure rather than the source. Over the 46 tables the first corpus_v3 sweep wrote, **12,985 of 55,431 declarations (23.4%) belong to modules absent from their own source's table**; `leanbridge`'s root is literally `import LeanBridge.Example`, so its table carried 379,233 Mathlib rows and ZERO `LeanBridge.*` rows, and `BET.lean` imports 3 modules while commenting out 12. The consequence is silent: `resolve()` (`scmd/lean/deps.py:487`) answers None for a token absent from the universe, so each of those declarations would have been a LOST dependency rather than an ambient one -- a table is never WRONG about what it contains, which is why nothing downstream could have caught this. A SECOND defect travelled with it: `cmd_env_names` prefixed every source with `import Mathlib`, which broke 17 of 79 sources in two ways -- 11 workspaces have no mathlib at all (`unknown module prefix 'Mathlib'`) and 6 COLLIDE with it (`import PFR` after `import Mathlib` fails with `environment already contains 'ProbabilityTheory.IdentDistrib.prodMk'`, a backported declaration; the source's own `lake build` never hits this because it imports mathlib MODULES, not `Mathlib`). Both took Lean's empty-environment fallback, which GAP-M1-009's probe reports rather than swallowing.\n\nEXTENDED 2026-08-15, with the class as MEASURED rather than snapshotted and with a second mechanism this entry's own fix introduced. (1) THE COHORT NUMBER WAS NEVER A PROPERTY OF THE COHORT: `9bcd8b6`'s message states \"14 of 79, filesystem-verifiable without Lean\", and the predicate it names returned 10 at 08:07:33Z and 8 at 08:20:31Z the same morning (WR-101) because `lake build` was moving the filesystem underneath it. The empty-environment class measured from the sweep record is 27 of 75, of which the filesystem half sees 10. (2) THE PRESCRIBED REPAIR IS NOT SUFFICIENT: `lake build <Lib>` was tried on 7 of those 10 and left 5 with no root olean (Linglib, Utils, AlgoleanTests, LegendreQF, PrimeCertTest), each after Build completed successfully -- a different defect wearing this entry's error message. (3) TWO DEFECTS WERE CONFLATED IN THE 23.4%. Separating `tbl/built` (did env-names load the source) from `built/.lean` (did lake build finish) over v3d's 77 written tables splits them: class A, never loaded -- leanbridge 0/2 and flttest 0/3, plus linglib and utils with no table; class B, barely BUILT but with a table covering every module that HAS an olean -- leanmlir 0.16, interop 0.22, bet 0.25, game 0.46, tomathlib 0.57. Class B tables are CORRECT tables of partial libraries and must not be refused; median own-module coverage over the 77 is 0.972. That split is why the refusal landed at S21e is a ZERO bar and not a coverage fraction -- a fraction fails 69 of 77 healthy sources, since a declaration-free module contributes no rows, and choosing one after seeing this distribution is the move WR-20 refuses."
+    },
+    {
+      "affects": [],
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-15. leanbridge: env-names step 00:42:07Z -> 00:42:25Z (18.49 s), status `done`, rc 0, table 153,759 rows = Lean 67,188 + Init 47,433 + Std 39,138 exactly -- `import Lean`'s closure and nothing else -- with ZERO `LeanBridge.*` and ZERO `Mathlib.*` rows, against 2,205 `.lean` files and 2 built oleans (LeanBridge.olean, LeanBridge/Example.olean). flttest: status `done`, 539,943 rows including Mathlib 379,233 and FLT 3,160, ZERO `FLTTest.*`. b6626e8 committed 00:41:29Z, so both post-date the fix. Predicate over all 79 configured sources: exactly these 2 have a written table with no own-module row; 75 pass; linglib and utils have no table at all and were already `failed`.",
+      "fix": "LANDED AT S21e (2026-08-15), as a check on the ARTIFACT rather than a better probe, because no source-owned name is in scope at the probe's call site -- `CorpusSource` carries no declaration name, and the only thing that could produce one is the dump that has not run yet. `own_modules_in_table` (scmd/lean/cli.py) intersects the loaded `NameUniverse`'s modules -- public AND private, since a source whose own rows are all private still loaded -- against the source's own module prefix, after the dump. Zero own-module rows REFUSES the source, and the table is moved to `<name>.tsv.rejected` rather than deleted or left in place, because `cmd_resolve_deps` loads the table by path and cannot know it was refused. The bar is ZERO, not a coverage fraction: a declaration-free module (an `import`-only re-export) contributes no rows, so 'the table covers every built module' holds for only 8 of 77 healthy sources. Coverage is PRINTED and gated nowhere, since the distribution was measured before any bar was written (WR-20). `tools/corpus/sweep_sources.py` re-derives the same count from the table so the RESUME case is covered -- a table written before this check existed keeps whatever status it was given, which is how v3d recorded both sources as successes. WHAT IS OWED: the v3d tables for flttest and leanbridge are in the position GAP-M1-008 put v3c's in, and no corpus_v3 artifact may be built from them. The message limb is NOT fixed and is deliberately left open.",
+      "found_at": "S21e",
+      "found_by": "the 2026-08-15 review of the S21e amendment draft, which re-read v3d's written tables rather than the sweep's exit codes. Both offending steps had been re-run AFTER b6626e8 and both were recorded `done` with rc 0",
+      "id": "GAP-M1-009",
+      "severity": "major",
+      "state": "fix-landed-at-S21e",
+      "summary": "AN IMPORT THAT DID NOT RESOLVE REPORTS SUCCESS, AND THE PROBE ADDED TO CATCH IT WAS DEFEATED BY THE NEXT FIX. Lean's `processHeader` answers an unresolvable import with a near-empty fallback environment plus a diagnostic in the header's own `messages`; the pinned REPL (0cc6026) threads that value into `Command.mkState` and never copies it into the reply, and when the whole command is import lines there are no later messages -- so the caller sees ok=True, errors=[] and a real environment id for an environment that does not contain `Nat`. `9bcd8b6` added `ReplSession.import_mathlib`'s `#check Nat` probe for exactly this. `b6626e8` then had to prepend `import Lean` to every source's header, because dropping `import Mathlib` took the dump snippet's own `CoreM` with it -- and `Nat` is in `import Lean`'s closure. The sentinel now lives in the HARNESS's import rather than the source's, so the probe answers 'core is here' for an environment in which none of the source resolved. A sentinel must live in the thing under test. SECOND, SMALLER LIMB (WR-102's surviving half): the probe's failure message dumps the whole `extra` list and prescribes `lake build <Lib>`, presuming the failing import was the source's own module; `#check Nat` is a pass/fail oracle carrying no identity, so naming the culprit needs a per-import bisect or the recovered header diagnostic, not a wording change."
+    },
+    {
+      "affects": [
+        "shard.n_examples",
+        "shard.source_count",
+        "shard.examples_per_source"
+      ],
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-15 over $data_root/corpus/v3d/extract/records.jsonl (11,478 records, 295,273 declarations). 235 records carry `decl dump error: Unknown identifier `CoreM`` and contribute zero declarations: batteries 59/175, existentialrules 51/51, foam 38/38, game 29/414, itree 16/16, latticecrypto 13/66, dashboard 7/15, heaplang 4/4, comppoly 3/237, flt 3/170, foundation 3/456, arklib 2/323, certifyingdatalog 2/23, mathlib 1/8168 (Mathlib.Data.List.SplitOn), coinductive 1/1, ffi 1/1, huffman 1/12, latticecryptotest 1/8. Five sibling records fail the same way on `MetaM.run'`. THE FAILURE IS THE ENVIRONMENT, NOT A NAME: probed live in the environment of `Batteries.Control.AlternativeMonad`, `CoreM`, `Lean.CoreM` AND `Lean.Environment.const2ModIdx` all answer `Unknown identifier`, so no qualification and no `open` could have repaired it. The affected set is per-MODULE, not per-source: mathlib and batteries both contain members, so this predates the multi-library boundary work and is not caused by `27e5efb` -- extract never had `import Mathlib` prepended, because it runs the file in its own true prefix environment.",
+      "fix": "LANDED AT S21e (2026-08-15) as a SECOND SNIPPET rather than a patch to the first, because the primary path's environment cannot run any metaprogram at all. `scmd/lean/lean_src/DumpImportedModuleDecls.lean` builds a fresh `import Lean` + `import <module>` environment and selects the module's constants by module index -- `Environment.getModuleIdx?` / `getModuleIdxFor?`, both verified present at v4.31.0 by `#check`, unlike `Environment.getModuleFor?`, whose absence is why the primary snippet iterates `constants.map2` in the first place. THE TRIGGER IS `produced nothing AND complained`, never `produced nothing`: an import-only re-export legitimately adds no declaration and must not pay for a second environment, the same distinction `zero_yield` draws one phase up. Measured live: `Batteries.Control.AlternativeMonad` 0 -> 48 elaborator declarations (22 joined), `Batteries.Data.MLList.Basic` 0 -> 117 (76 joined); `Mathlib.Logic.Basic` unchanged at 228 with the fallback NOT taken, so the common path is inert. Mutation-proven: disabling the trigger reddens 3 of the 7 tests in tests/unit/test_lean_extract_dump_fallback.py. WHAT THE FALLBACK DOES NOT PRESERVE, recorded rather than discovered later: `ppExpr` renders against the ambient scope, and here that is `import Lean` + the module rather than the file's own scope with its `open` directives active -- a MORE qualified scope, which is the direction S7b measured as the good one, but a difference. It is reached only by modules that produced nothing, so no type that ever existed is changed. CONSEQUENCE FOR THE ARTIFACT, in caveat 18's shape: every extract record written before this commit is silently short for any module that does not reach `Lean`, so the 235 affected records must be re-extracted before corpus_v3 is built.",
+      "found_at": "S21e",
+      "found_by": "the 2026-08-15 P10 completion pass, which read the per-library declaration counts in v3d's extract records rather than the sweep's per-source statuses. Six sources showed records but zero declarations while the sweep recorded them `done`; `extract/SUMMARY.json`'s `worst_problems` already carried the verbatim cause",
+      "id": "GAP-M1-010",
+      "severity": "major",
+      "state": "fix-landed-at-S21e",
+      "summary": "THE `CoreM` REPAIR WAS APPLIED TO ONE OF THE TWO DUMP SNIPPETS, AND THE OTHER LOST 235 FILES' DECLARATIONS SILENTLY. `27e5efb` dropped `import Mathlib` for a selected source and took `CoreM` with it; `b6626e8` gave `DumpEnvNames.lean` its own `import Lean` and closed the `env-names` half. `DumpModuleDecls.lean` -- sent by `scmd.lean.extract.dump_module_decls` as a `#eval` into the environment `run_file` produced -- is `#eval show CoreM Unit from do` for the same reason and was NOT repaired, because that pass RECEIVES an environment and cannot add an import to one. A module that does not transitively reach `Lean` therefore contributed ZERO declarations while looking like an ordinary file: `ok` was true, the parser roots were found, and only the elaborator join was empty. This is the THIRD instance of the silent-zero shape `DumpModuleDecls.lean`'s own header already records twice -- the syntax-`match` collision that cost 1,381 headers, and the `ci.isThm` mathlib helper that failed all 175 batteries files inside a green summary -- and it is the same defect family as GAP-M1-008/009 one phase along: the artifact is never WRONG about what it contains, it is silently short."
+    },
+    {
+      "blocks": [],
+      "evidence": "101 of 175 batteries files extract post-fix; 74 fail `Unknown identifier CoreM`; 179 of 1,933 theorem headers (11.6%) lost. Both injected snippets (DumpModuleDecls.lean, DumpEnvNames.lean) carried `ci.isThm`; DumpEnvNames' copy was latent because it runs after `import Mathlib`.",
+      "fix": "If a later source hits the floor at scale, the repair is a DUMP-LESS FALLBACK (source-parse only for those files), not a cleverer snippet \u2014 the floor is a property of the file's import closure and no snippet can climb below it. Not built at S21c because 11.6% of one source is bounded and batteries is structurally the worst case in cohort A. The number to watch is the per-source `ok` count at S21d's 77-source sweep: a second source under the floor turns this from a bound into a rate, and the fallback becomes S21e work.",
+      "found_at": "S21c",
+      "found_by": "the first real batteries extraction: the aggregate rows all read PASS (8,344 files, headers >= bar, spans 0) while one source contributed zero usable blocks \u2014 caught by reading the PER-SOURCE ok count, which is now caveat 15's rule",
+      "id": "GAP-M1-011",
+      "severity": "minor",
+      "state": "open-bounded-at-S21c",
+      "summary": "[Filed as GAP-M1-011 in the laptop's uncommitted S21.json on 2026-08-11; renumbered GAP-M1-011 at the 2026-08-16 reconciliation because node1's unfetched lineage took M1-008..010. Its mechanism \u2014 a dump snippet naming `CoreM` in a file whose closure carries no Lean meta API \u2014 is the one node1's `b6626e8`/`67d0978` (GAP-M1-010) repaired by making both dump snippets `import Lean` themselves; the batteries re-extraction that would confirm the 74 files now dump has not been run, so the state is left as filed.] The decl dump has an ENVIRONMENT FLOOR it cannot go below, and 74 of batteries' 175 files sit under it. A dump snippet runs in whatever environment the extracted file happens to have, and a file whose import closure carries no Lean metaprogramming API at all cannot elaborate ANY snippet \u2014 `ppExpr` needs `MetaM`, declaration ranges need `CoreM`, and imports cannot be added mid-environment (ranges do not survive oleans, which is why extraction elaborates source rather than reading a dump). After the `ci.isThm` fix (26855b9/41d2739) 101 of 175 batteries files extract and the remaining 74 fail on `Unknown identifier CoreM`: 179 of 1,933 theorem headers lost, 11.6%. BOUNDED AND SOURCE-SPECIFIC rather than general: every other admitted source is mathlib-DOWNSTREAM, so its closure carries Lean meta by construction, and batteries is the one cohort-A source that is mathlib's DEPENDENCY. Accepted for the pilot rather than patched around. The FIXABLE half of this class \u2014 a snippet reaching for a helper that is not in core \u2014 is a different defect and is now guarded: `ci.isThm` was a mathlib helper (`Mathlib/Lean/Expr/Basic.lean`) sitting in two injected snippets, and all 175 batteries files failed at once inside a green aggregate summary. That is what tests/unit/test_corpus_sources.py::test_injected_lean_snippets_assume_only_core prevents recurring."
+    },
+    {
+      "blocks": [],
+      "evidence": "192,272 vs 192,836 (-564); +1,196 batteries, -1,760 mathlib; n_unrenderable_premise 139 -> 2,142; the resolver-drift dep `congr_arg` visible in drop_examples as `no type record for 'congr_arg'`; mean |deps| 2.5955 -> 2.623, n_deps_total +8,396. The itemisation ships in `shard.n_examples`' own source string, so the cost is re-derivable from any build's measurements.json.",
+      "fix": "GAP-M2-001's bank join, already invented and not a new mechanism: one `import Mathlib` REPL pass rendering the missing names' types defeq-verified (S7b's render_premise), joined where S2 records are absent. The affected universe is hundreds of names, not 9,328. S21e work, and it must run in the same pass as the 77-source sweep rather than after it \u2014 every source admitted costs mathlib rows until it does. Two call sites had to be repaired first and now are: build_bank and build_goldhyp passed no `sources=` to `module_path`, so a Batteries module resolved to a path under mathlib_root that does not exist.",
+      "found_at": "S21c",
+      "found_by": "comparing the pilot's shard.n_examples against corpus_v2's and itemising the build's own drop counters",
+      "id": "GAP-M2-018",
+      "severity": "major",
+      "state": "open-measured-at-S21c",
+      "summary": "[Filed as GAP-M2-018 in the laptop's uncommitted S21.json on 2026-08-11; renumbered GAP-M2-018 at the 2026-08-16 reconciliation because node1's lineage took M2-015 for the S25 identity row (S25.json). This is the finding the `[S21]` yield rule (pre-registration row 22, written as 17) responds to.] ADMITTING A LIBRARY AS PREMISES MAKES ITS MISSING TYPES MATHLIB'S PROBLEM, AND THE FIRST TWO-SOURCE CORPUS IS SMALLER THAN THE ONE-SOURCE CORPUS. corpus_v3_pilot emits 192,272 examples against corpus_v2's 192,836 \u2014 564 FEWER \u2014 while adding 1,196 batteries rows: -1,760 mathlib rows, whose dominant term is `n_unrenderable_premise` 139 -> 2,142. Mechanism: the widened boundary turned ~4,286 Batteries-declared names into premises, and a mathlib block citing one must render that premise's TYPE into a BASE slot; for names declared in the 74 CoreM-floor files (GAP-M1-011) there is no S2 record and no bank entry, so the block is dropped WHOLE. That is why `sufficiency_frac` still reads 1.0 \u2014 an example whose deps cannot all be presented is never emitted, which is honest and is also what makes the cost invisible in every gate row except the example count. THE GENERAL RULE, which is the part that outlives this instance: when a boundary widens, premise-rendering coverage must widen WITH it, or the cost lands as silently smaller yield from OTHER sources' rows. Sizing the S21d sweep from the +68.9% declaration floor without pricing this term will overpredict corpus_v3."
+    },
+    {
+      "blocks": [],
+      "evidence": "identical corpus_id 9831f3a0501bc66a and identical array_sha, one differing distractor slot (1468 vs 7048 at premise[0][1][2]); reproduces at 14be7ed, bcd8ae9^ and cadb1d6; stable across PYTHONHASHSEED 0/1/12345. Holding guard: tests/unit/test_corpus_sources.py::test_no_measure_tier_stage_is_green_from_an_unverified_host keeps a `measure`-requiring stage from being emitted green off node1 while this is open.",
+      "fix": "DIAGNOSE BEFORE THE S21e FREEZE, and the candidates are named: which of `random.sample`, the eligible-pool construction, or a version-dependent ordering moves between 3.12 and 3.13. Bisect the draw rather than the test \u2014 build the same example's distractor set under both interpreters with the pool dumped, and diff the pool before diffing the draw. Until it is diagnosed, treat 'the measure tier has run green on both hosts' as a claim with a known exception rather than a property, and emit any report whose required_tiers include `measure` from node1. If the mechanism turns out to be interpreter-version-dependent by nature, the repair is to fold the interpreter version into corpus_id so two hosts cannot silently share an identity.",
+      "found_at": "S21c",
+      "found_by": "attempting to emit the S20 report from the laptop: [S20] requires the `measure` tier, status is computed, and one failing test in a required tier is RED",
+      "id": "GAP-M2-019",
+      "severity": "major",
+      "state": "open-undiagnosed-at-S21c",
+      "summary": "[Filed as GAP-M2-019 in the laptop's uncommitted S21.json on 2026-08-11; renumbered GAP-M2-019 at the 2026-08-16 reconciliation because node1's lineage took M2-016 for the lexical admission bar. Cited by edition 13b of WORK_REVIEW.md as GAP-M2-019.] THE CORPUS IS NOT REPRODUCIBLE ACROSS PYTHON VERSIONS, AND `corpus_id` CANNOT SEE IT. tests/unit/test_data_assemble_measure.py::test_the_committed_golden_batch_rebuilds_from_the_shard passes on node1 (Python 3.13.14) and FAILS on hyperlolipop (Python 3.12) against the identical shard \u2014 same corpus_id 9831f3a0501bc66a, same array_sha for every array, both hosts' manifests compared. The difference is one distractor slot: golden 1468, rebuilt 7048 at premise[0][1][2]. NOT a regression and NOT hash-seed noise: it reproduces at 14be7ed (before any P10 work), at bcd8ae9^ (before the S16 pre-flight's _EligibleView rewrite, which is therefore exonerated of having moved the draw) and at cadb1d6 \u2014 the commit that GENERATED the fixture \u2014 and is stable across PYTHONHASHSEED 0, 1 and 12345, so nothing is iterating a set. WHY IT MATTERS BEYOND ONE TEST: two hosts train on different data under one corpus identity, which is exactly what `require_same_config`, `ProvenanceDrift` and section 9's 'both arms saw the same data' all reduce to. corpus_id folds mathlib_rev, repl_commit, ambient_version, tokenizer_id and the build config \u2014 it does not fold the interpreter, so it cannot express this. Recorded at S21c as caveat 10, whose own text says it 'is worth a gap of its own'; this is that gap."
+    },
+    {
+      "blocks": [],
+      "evidence": "The toolchain declaration is quoted at `Init/NotationExtra.lean:320-322` (v4.31.0), the pinned source, and is transcribed in the fix's own comment at `scmd/lean/tactics.py:243-252`. The population split is the mechanism confirming itself: mathlib writes the unicode form throughout, so corpus_v1 and corpus_v2 -- 8,169 files each -- could not exercise the ASCII spelling, and it appears once the acquired sources join. `tests/unit/test_lean_tactics.py::test_the_two_spellings_of_the_focusing_dot_are_one_token` is the pin.",
+      "fix": "LANDED at S21e in `scmd/lean/tactics.py`: `tactic_kind` canonicalises a leading `\". \"` to `\"\u00b7\"` before the structural-leader scan, so the two spellings compare equal in both directions. THE TRAILING WHITESPACE IS REQUIRED AND IS WHAT KEEPS THE FIX FROM OVER-MATCHING: `cdotTk`'s atom is `\". \"`, while `.foo` is dot-notation on a term and a different token entirely -- the guard is `s[0] == \".\" and len(s) > 1 and s[1].isspace()`. Pinned by `test_the_two_spellings_of_the_focusing_dot_are_one_token`.",
+      "found_at": "S21e",
+      "found_by": "span-oracle offset errors on PrimeNumberTheoremAnd files whose spans re-derived correctly by hand",
+      "id": "GAP-M1-012",
+      "severity": "medium",
+      "state": "closed-at-S21e",
+      "summary": "THE FOCUSING DOT HAS TWO SPELLINGS AND THE SPAN ORACLE READ THEM AS TWO TOKENS. The pinned toolchain declares the focusing dot as an ASCII/unicode PAIR -- `syntax cdotTk := unicode(\"\u00b7 \", \". \")` at `Init/NotationExtra.lean:320`, consumed by `syntax (name := cdot) cdotTk tacticSeqIndentGt : tactic` at `:322` -- and Lean's pretty-printer emits the unicode form whichever spelling the source wrote. So a file written with `. skip` re-prints as `\u00b7 skip`, and `tactic_kind` reading the two spellings as different leading tokens made `compare_to_repl` report an OFFSET ERROR for a span whose offsets were exactly right. It is a false positive in the instrument, not a defect in the corpus. Mathlib writes `\u00b7` throughout, which is why 8,169 files never exercised it in corpus_v1/v2; `PrimeNumberTheoremAnd` writes `.`, and that is legal Lean, so the multi-library corpus is the first population that could see it.\n\nPROVENANCE OF THIS TEXT, stated because the entry cannot vouch for itself: the ORIGINAL of this entry was written earlier in the S21e work and was DESTROYED on 2026-08-17, uncommitted, when a session rebuilt this ledger from HEAD to undo an unrelated reformatting and did not notice that HEAD carried 8 entries while the working tree carried 10. It is not recoverable -- not in the index, not in either stash, not in any dangling blob, not in the sibling worktree. What is written above is RECONSTRUCTED from the intact primary evidence, which is the code and tests the original described and which were never at risk: every file:line, figure and mechanism here is quoted from those, and nothing is inferred. The severity, state and the first words of the original summary are quoted from a listing taken before the loss. Any judgement the original recorded and the code does not carry is GONE, and this note is here so a later reader treats the entry as a reconstruction rather than as the original record."
+    },
+    {
+      "blocks": [],
+      "evidence": "corpus_v2's 8,169-file run recorded `Mathlib.Data.Prod.Basic` cleanly with `crashes: 0`, because by the time it came up its worker had loaded the module transitively through another file's imports. Every corpus_v3 RESUME since -- where it is the only pending file and lands on a fresh worker -- aborts on it. Same bytes (sha256 85d2f879...), same mathlib rev, same repl commit, and `rss_peak_gb 0.0` at `-w 1`: not memory, not concurrency, not the file. The repair measured 2.8 s against `import Mathlib`'s 153 s and produced BYTE-IDENTICAL output (4,107,014 B, 49 tactics, matching corpus_v2's `n_tactics` for that module exactly).",
+      "fix": "LANDED at S21e as `_recover_init_crashes` (`scmd/lean/corpus.py`), called at the end of `extract_corpus`: any failure whose outcome is `crash` AND whose error carries `INIT_ABORT` (`cannot evaluate `[init]` declaration`) is re-run in a session that has already imported the module's OWN olean, which puts the compiled `[init]` in the process. A rescued record is stamped `RECOVERED_INIT` in its `problems`, the way GAP-M1-010's fallback stamps `DUMP_RECOVERED` -- without the note nothing would distinguish a file that needed the repair from one that never did, and the whole point of the entry is that the difference is invisible in every aggregate.\n\nTHE TRIGGER IS THE EXCEPTION TEXT, NOT THE CRASH, which is GAP-M1-010's discipline one module along: a worker killed by the supervisor, an OOM or a timeout must not take a recovery path that costs an import and would mask a real resource problem as a recovered file. Both halves are pinned: `test_a_file_that_aborted_the_repl_on_an_init_declaration_is_retried_after_importing_it` and `test_a_crash_that_is_not_an_init_abort_does_not_take_the_recovery_path`.\n\nTHE REPAIR WAS INERT FOR THREE DAYS AND THIS ENTRY SAID IT WAS LANDED, which is the second half of the same lesson. `_recover_init_crashes` triggers on the exception TEXT, deliberately -- so an OOM or a supervisor kill cannot take a path that costs a mathlib import -- and that text was being DROPPED one layer below it. A SIGABRT writes its reason to stderr and nothing to stdout, and `ReplSession.send`'s empty-reply branch returned the bare string `REPL returned nothing (stream closed)` for every fatal cause alike, discarding `stderr_tail`, whose own docstring read *diagnostics only, never parsed*. So the trigger could not match, no matter how correct it was: the pass ran, found zero hits, and returned. `Mathlib.Data.Prod.Basic` stayed absent from corpus_v3's `records.jsonl` while this entry read LANDED, and it was found by counting the module sets of `records.jsonl` against `deps.jsonl` -- 57 modules in deps and not in records -- rather than by anything that watches the pass.\n\nFIXED 2026-08-18 in `scmd/lean/repl.py`: the child's stderr tail is APPENDED to the crash error, never substituted for it, so the outcome is unchanged and the reason is added. Measured immediately after: `FAILED Mathlib.Data.Prod.Basic: crash -- REPL returned nothing (stream closed); stderr: libc++abi: terminating due to uncaught exception of type lean::exception: cannot evaluate `[init]` declaration 'P...`, then `1 file(s) aborted the REPL on an `[init]` declaration` and `Mathlib.Data.Prod.Basic: RECOVERED (60 decls)`. The constant was right all along, BACKTICKS INCLUDED -- this entry's own prose quotes the message without them and the toolchain prints them; pinned now by `test_the_init_abort_trigger_matches_the_toolchains_real_message` against a captured abort, and the plumbing by `test_a_crash_carries_the_childs_stderr_so_the_reason_survives`. Two tests rather than one, because the failure needed BOTH the message to be produced and the message to be carried, and either alone reads green while a module goes missing.\n\nWHAT GENERALISES: a repair that keys on a string is only as good as the plumbing that carries the string, and 'diagnostics only, never parsed' is a rule that quietly forbids the one thing a fatal error is for. It is now a substring test on a crash reason, which is not parsing.",
+      "found_at": "S21e",
+      "found_by": "a corpus_v3 resume aborting on Mathlib.Data.Prod.Basic, a file corpus_v2's own run had recorded cleanly",
+      "id": "GAP-M1-013",
+      "severity": "major",
+      "state": "fix-landed-and-verified-at-S21e",
+      "summary": "WHETHER A MODULE EXTRACTS IS A PROPERTY OF WHAT ITS WORKER LOADED FIRST, WHICH MEANS THE ARTIFACT IS NOT A FUNCTION OF ITS INPUTS. `{\"path\": ..., \"infotree\": \"full\"}` on a module that declares an `[init]` -- a `register_option`, say -- ABORTS the REPL process outright (SIGABRT, `libc++abi: terminating due to uncaught exception of type lean::exception: cannot evaluate [init] declaration '...' in the same module`) whenever that module's COMPILED code is not already loaded in the process. `allTactics` alone does not do it and a bare `path` does not do it; `infotree: \"full\"` does -- and `infotree: \"full\"` is mandatory, because `\"original\"` returns zero declarations, which is S2's finding and why there is no cheaper rung. So the same file, same bytes, same mathlib rev and same repl commit either extracts or kills its worker depending on whether some EARLIER file on that worker happened to import it. A re-run can therefore lose a module a previous run kept, silently.\n\nPROVENANCE OF THIS TEXT, stated because the entry cannot vouch for itself: the ORIGINAL of this entry was written earlier in the S21e work and was DESTROYED on 2026-08-17, uncommitted, when a session rebuilt this ledger from HEAD to undo an unrelated reformatting and did not notice that HEAD carried 8 entries while the working tree carried 10. It is not recoverable -- not in the index, not in either stash, not in any dangling blob, not in the sibling worktree. What is written above is RECONSTRUCTED from the intact primary evidence, which is the code and tests the original described and which were never at risk: every file:line, figure and mechanism here is quoted from those, and nothing is inferred. The severity, state and the first words of the original summary are quoted from a listing taken before the loss. Any judgement the original recorded and the code does not carry is GONE, and this note is here so a later reader treats the entry as a reconstruction rather than as the original record."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-17.\n\nlinglib. Workspace: 2,949 `.lean` files, 2,949 oleans, only the root `Linglib.olean` absent -- normal for ``globs := #[.submodules `Linglib]``, and `lake build Linglib` had already run clean (6,648 jobs, exit 0, 2026-08-14), so the refusal message's prescription was not the repair. All 410 distinct `Mathlib.*` modules it imports have oleans in its own checkout, and no linglib module imports any of the six packages with zero oleans in that workspace (doc-gen4's chain). Prefix bisect over the 2,949-module header: prefix of 33 imports cleanly in 3.7 s, prefix of 34 fails; the 34th is `Linglib.Core.Algebra.RootedTree.InsertionLieDuality`, which imports CLEANLY ON ITS OWN -- the signature of a collision, not a broken module. Confirmed statically against the frozen mathlib table: it declares `Coalgebra.Repr.mul`, which mathlib also declares, and it is the ONLY one of the 2,948 modules that collides with mathlib. Nine more are intra-linglib: 11 names are each declared by 2+ linglib modules (`Subregular.Logic.Sym.casesOn` by four), and the later declarer errors the header the same way.\n\nutils. 10 modules, 1 unbuilt (the glob root), 9 usable. `import Lean` + `Utils.Config` alone succeeds (262 s cold); all 9 fail in 6.8 s. Bisect: a prefix of 8 imports cleanly in 3.3 s and the 9th, `Utils.SyncStatus`, is the culprit. Its own olean exists (533,496 B, built 2026-08-14). It opens `import Cli`, and `Cli` is on that workspace's LEAN_PATH with ZERO oleans -- the package was never built. So `unbuilt_modules` sees nothing wrong: every module it checks is the source's own and every one has an olean.\n\nThe blast radius before the fix: linglib is 2,948 modules, 56,589 declarations and 20,431 parsed theorem/proof pairs -- 26.0% of ALL new non-mathlib material in corpus_v3, and the difference between the yield rule's required pairs-to-examples conversion being 0.613 (with it) and 0.827 (without). At the batteries-realised rate of 0.795 that is the difference between clearing `[S21].yield_refuse_below` and being refused by it.",
+      "fix": "LANDED 2026-08-17 for the collision cause. `config/sources/v3-module-drops.json` names, per source, the modules removed from the IMPORT HEADER and nothing else; `scmd.common.paths.source_module_drops` loads it (raising on an empty `modules` list or a missing `_why`); `cmd_env_names` applies it after the unbuilt filter, prints what it dropped, and RETURNS 2 if an entry names a module the source does not have (the unclaimed-`exclude_paths` rule). It is config rather than a runtime bisect for the memory reason GAP-M1-015 records.\n\nWHAT IT COSTS, measured against the repaired table rather than predicted: 10 of linglib's 2,948 modules leave the header (0.34%) and 63 of its 56,576 declared names are absent from the result -- 0.111% -- of which 41 are attributable to a dropped module. The prediction beforehand was 244 names (0.431%) and was 4x too pessimistic, because 7 of the 10 dropped modules are imported TRANSITIVELY by kept modules and their declarations enter anyway; only the 3 no kept module reaches actually lose names. `env-names --source linglib` now exits 0 with 583,729 rows and own-module coverage 0.998 (2,943 of 2,950), where the full header had failed since 2026-08-14.\n\nNOT FIXED, and deliberately: the unbuilt-dependency-package cause. `utils` is the only source measured in that state and it has 0 theorem/lemma heads and 0 parsed pairs, so it is excluded as `no_declarations` and repairing it would buy zero examples. A future source in that state with real content needs either its packages built or a `unbuilt_modules` that follows imports out of the source, which is a different and larger check.",
+      "found_at": "S21e",
+      "found_by": "linglib having no name table since the 2026-08-14 sweep while its workspace measured fully built; then a header bisect that found the culprit at import index 34",
+      "id": "GAP-M1-014",
+      "severity": "major",
+      "state": "fix-landed-at-S21e",
+      "summary": "THE `env-names` IMPORT HEADER IS ALL-OR-NOTHING, SO ONE BAD MODULE COSTS A SOURCE ONE HUNDRED PERCENT OF ITS NAMES. `cmd_env_names` builds a single header of `import Lean` plus every built module of a source and dumps the resulting environment. If Lean refuses ANY of those modules the header errors into the empty-environment fallback, the dump then succeeds against nothing, and `own_modules_in_table` (GAP-M1-009's repair) correctly refuses the table -- so the source contributes nothing at all. There is no partial mode: the code already tolerates a PARTIAL BUILD (it filters `unbuilt_modules` and imports what is left, with `game` at 226 of 415 unbuilt) but has no answer for a module that IS built and that Lean nevertheless will not accept alongside its siblings. TWO DISTINCT CAUSES WERE MEASURED, and only one is repairable this way. (1) DECLARATION COLLISION -- linglib. (2) AN UNBUILT DEPENDENCY PACKAGE -- utils. The second is invisible to `unbuilt_modules` BY CONSTRUCTION, because that function checks only the SOURCE's own modules against the source's own build directory; a module of the source whose own olean exists but whose transitive import is a package with zero oleans passes it and still takes the header down."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-17. A bisect over linglib's 2,949-module header, ~20 `import_mathlib` calls in a single `ReplSession`, reached a single `repl` process at 76,182,636 KB RSS = 76 GB, with `free -g` showing 86 of 93 GB used, 7 GB available and all 7 GB of swap consumed. The S29 main-150M run (3.96 days, started 2026-08-17T13:15Z, on the card at the time) was on the same box; it survived, and after the kill the box returned to 11 GB used / 82 GB available. Per-attempt cost implied: ~3.8 GB. The run's step time was 1,246 ms during the episode.\n\nThis is not hypothetical for the sweep either: `resolve_deps_corpus` and `extract_corpus` both pass `recycle_after_files` (default 20) for this reason, so the production paths are already defended and only the diagnostics were not.",
+      "fix": "BOUNDED, NOT CLOSED. The immediate response was to stop bisecting in-session: linglib's drop set was instead computed OFFLINE from `records.jsonl`, which already records every declaration every module makes, and verified by exactly ONE import in a fresh session (114.4 s, one environment). `config/sources/v3-module-drops.json`'s `_why_this_is_config_and_not_a_runtime_bisect` records the reason so the next session does not rediscover it, and the one-import verifier notes it in its own docstring.\n\nWhat is NOT done: nothing in `scmd/lean/repl.py` bounds the number of environments a session may retain, and nothing warns. A `ReplSession` that recycled after N imports, or an `import_mathlib` that could be asked to drop its predecessor, would make the safe thing the default. Until then the rule is procedural -- one import per session for any header experiment -- which is exactly the kind of rule this project prefers to replace with a mechanism.",
+      "found_at": "S21e",
+      "found_by": "a header-bisect diagnostic reaching 76 GB RSS in one process while the S29 main-150M run was on the card",
+      "id": "GAP-M1-015",
+      "severity": "medium",
+      "state": "open-bounded-at-S21e",
+      "summary": "A DIAGNOSTIC THAT TRIES SEVERAL HEADERS IN ONE REPL SESSION HOLDS ONE MATHLIB-SIZED ENVIRONMENT PER ATTEMPT, AND THE OBVIOUS IMPLEMENTATION OF GAP-M1-014's BISECT IS EXACTLY THAT SHAPE. The REPL retains every environment it creates whatever the caller does with its reference -- this is S3's lesson, the one `env_cache.declaration_context` was built around (elaborating a full prefix per target took node1 from 90 GB available to 2 and had to be killed). The lesson was recorded for the CORPUS passes, which is why they recycle workers, and it was not carried into ad-hoc diagnostics, which is where it recurred."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1, v3d/sweep.json. Six sources recorded `status: done`, `rc: 0`, `ok: 0`, `decls: 0` with non-zero records and non-zero lexical theorem headers: `existentialrules` (51 records, 550 headers), `foam` (38, 373), `itree` (16, 64), `heaplang` (4, 3), `coinductive` (1, 24), `ffi` (1, 0). Every one was the CoreM floor (GAP-M1-010) -- the dump snippet failing in every module's environment.\n\nThe recovery came from OUTSIDE the driver and is the proof of the defect: a hand-run `--redo-modules` pass on 2026-08-15 (21 sources, 377 modules, `v3d/redo/redo.log`, every source rc=0) re-extracted them, and `records.jsonl` now carries `existentialrules` 883 declarations / 550 parsed pairs, `foam` 450/356, `itree` 190/64, `coinductive` 43/24, `heaplang` 86/3. The driver would never have scheduled that work. As a second-order consequence `sweep.json` has been stale ever since -- it still shows those six at 0 -- which is why any figure about this corpus must be read from `records.jsonl` and not from the sweep record.",
+      "fix": "Not built. `execute`'s status branch needs a rung between `no_records` and `done`: a step that produced records but no `ok` row is a hole, and `is_hole`'s own definition already says so -- the two just are not wired to each other. The narrow change is to let `is_hole` decide the `zero_yield` branch for a step with `records > 0 and ok == 0`, which puts it in the retry set without widening `TERMINAL_STATUSES`. Not done here because the six sources it would have caught are already repaired and re-running them is wasted REPL time; it should land before the next sweep of a new cohort, where it is the difference between a silent hole and a named one.",
+      "found_at": "S21e",
+      "found_by": "reading v3d/sweep.json against v3d/extract/records.jsonl and finding six sources recorded `done` with zero declarations",
+      "id": "GAP-M2-021",
+      "severity": "medium",
+      "state": "open-measured-at-S21e",
+      "summary": "A SOURCE WHOSE EVERY FILE FAILED IS RECORDED `done`, AND `done` IS TERMINAL, SO `--retry-failed` WILL NEVER RE-PLAN IT. `execute` (tools/corpus/sweep_sources.py) decides a step's status on the child's exit code and then on whether the source produced any RECORDS -- `records == 0` becomes `no_records`, and `SourceYield.is_hole` requires `ok > 0` -- but a step that exits 0 having written N records of which ZERO are `ok` matches neither branch and falls through to `done`. `done` is in `TERMINAL_STATUSES`, so `rerun_reason` settles it and `--retry-failed`, which re-plans `failed`/`zero_yield`/`no_records`, does not reach it. The docstring beside `is_hole` asserts the opposite -- that `ok == 0` is a louder failure the status already carries."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1, v3d/sweep.json. From `primenumbertheoremand` (2026-08-16T01:54Z) onward, 18 consecutive extract steps are `failed` with the identical stored tail `FAIL corpus.span_mismatches 2 <= 0`, while their own per-source counts show no file failures: `quantumalg` 226 records / 226 ok / 0 failed / 6,449 decls, `problems` 22/22/0, `ssg` 5/5/0, `redhill` 19/19/0, `toric` 21/21/0. The 2 span mismatches belonged to some other library's rows in the cumulative file. `v3d/extract/measurements.json` now reads `span_mismatches 0` with all nine rows PASS, so all 18 were transient and none of them was ever about the source it was recorded against.\n\nA second, quieter consequence of the same design: the floors are mathlib-sized (`theorem_headers_seen >= 183,482`, `parsed_blocks_v2 >= 182,250`), so extracting any small source into a FRESH `--out` returns 1 on those rows until mathlib's rows are in the same file. The screen cannot be run on a subset at all.\n\nCOST PAID: `--retry-failed` over the extract phase would re-run all 24 as though they had failed -- roughly 10 hours of REPL time to re-derive records that are already correct. Avoided here by re-running only the three sources whose failures are real (`mathlib`, one file with no record; `curve25519dalek`, four REPL timeouts of 353-719 s; `latticecryptotest`, a `running` row left by the killed 2026-08-16 sweep).",
+      "fix": "Not built. The screen belongs at the END of a phase, over the population it describes, not at the end of each step; or each step's verdict should be computed over that step's own rows and the cumulative screen emitted once. Either is a change to `cmd_extract_corpus`'s return contract, which `[S2]`'s own gate reads, so it wants its own commit rather than riding this phase.",
+      "found_at": "S21e",
+      "found_by": "24 extract steps recorded `failed` in v3d/sweep.json while their own per-source counts showed zero file failures",
+      "id": "GAP-M2-022",
+      "severity": "medium",
+      "state": "open-measured-at-S21e",
+      "summary": "THE EXTRACTION SCREEN IS CUMULATIVE BUT IS EVALUATED PER SOURCE, SO ONE SOURCE'S DEFECT REDDENS EVERY SOURCE EXTRACTED AFTER IT. `cmd_extract_corpus` computes the nine `corpus.*` measurement rows over the WHOLE shared `records.jsonl` -- the file every source in a sweep appends to -- and returns 1 if any row's verdict is `fail`. The sweep turns any non-zero exit into `status: failed` plus the tail. So a screen row that goes bad in source 40 is still bad when source 41 is measured, and 41 through 79 are all recorded as failures having done nothing wrong. This is S7's poisoned tactic battery one module along: one absent member spoiled a whole battery, and the fix there was to stop letting a global verdict stand in for a local one. There is no flag to defer or suppress the screen, and the sweep could not pass one if there were."
+    },
+    {
+      "blocks": [
+        "S22"
+      ],
+      "evidence": "`ambient_version_required` occurs at config/gates.toml:3321 and in four plan documents; grep finds no read of it under `scmd/` or `tools/`. `[S22.thresholds]` has exactly three keys and no producer emits any of them. `scmd/lean/ambient.py`'s `ambient_version_of` is `return 1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2`, and its sole production reader folds it into `corpus_id`. `[S22]`'s own block comment already concedes the neighbouring case -- that `eval.pass32_file` has no producer and building it is part of the stage, the row-15 pattern -- but says nothing about this row, which is a STOP condition rather than a measurement.",
+      "fix": "Not built, and it is P11's to build rather than P10's. The honest minimum is what `[S21]` did for `source_count`: a producer that emits the comparison explicitly, so the stop clause names a live instrument rather than a constant. It also wants a definition of `frozen` that is not `ambient_version == 2`, since that value is a function of the prefix tuple alone -- the freeze's real evidence is the committed S21 report and the shard's `corpus_id`, and the clause could read those. Filed here rather than in an S22 ledger because it was found while planning the freeze that is supposed to satisfy it.",
+      "found_at": "S21e",
+      "found_by": "tracing `[S22].ambient_version_required` for a producer while planning the freeze",
+      "id": "GAP-RUNS-018",
+      "severity": "medium",
+      "state": "open-at-S21e",
+      "summary": "`[S22].ambient_version_required = 2` IS CHECKED BY NO CODE, WHICH IS WR-103's SHAPE ONE STAGE LATER. It is the row that is supposed to stop the corpus_v3 pilot from starting against an unfrozen corpus -- `[S22].do_not_proceed_if` names it first -- and it appears only in `config/gates.toml` and in prose (`plan/plan.md`, `plan/P11-v3pilot/{objective,gates}.md`). `tools/scoreboard.py` checks `required_measurements` for key PRESENCE and renders `do_not_proceed_if` as quoted text; no producer emits a row against it, and no code compares a shard's ambient version to it. Separately, `ambient_version_of` returns 2 AUTOMATICALLY for any build whose `premise_prefixes` is not exactly `('Mathlib.',)` -- so a 79-source build stamps 2 whether or not the freeze's other obligations (bank render, cross-source dedup, the throughput re-pin, the S21 report) were met. The number cannot distinguish a frozen corpus from a merely multi-source one."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-17, joining `$data_root/corpus/v3d/extract/records.jsonl` (deduped last-wins by module) against `$data_root/corpus/v3d/names/env_names_v1.<source>.tsv`, over the 67 admitted sources.\n\n**21 of 67 sources have own-name coverage below 0.99, and they hold 16,451 parsed theorem/proof pairs -- 20.9% of corpus_v3's 78,711 new non-mathlib pairs.** Worst first, as (coverage, names missing from the source's own table): game 0.1098 / 73, leanmlir 0.7069 / 469, interest 0.7655 / 53, tomathlib 0.7859 / 152, leancert 0.7867 / 895, lean4lean 0.8397 / 327, flt 0.8810 / 240, sphereeversion 0.9362 / 72, toric 0.9408 / 17, zflean 0.9508 / 42.\n\nTHE CAUSE IS CONFIRMED AND IT IS THE POPULATION MISMATCH, not a table defect. Over the eight worst sources, **2,018 of 2,315 missing names (87.2%) are declared by a module that has NO OLEAN** in its own workspace: game 226 of 414 extracted modules unbuilt (73 of 73 missing names from them), leanmlir 168 of 201 (469 of 469), leancert 100 of 269 (907 of 908), interest 6 of 13 (71 of 71), tomathlib 17 of 40 (146 of 152), lean4lean 15 of 85 (289 of 327), sphereeversion 4 of 64 (63 of 72). These are the amendment's class B -- 'barely built' sources whose tables it correctly called CORRECT tables of partial libraries; the point of this entry is that the CORPUS does not stop at the same boundary the table does.\n\n`flt` is the one source that does NOT fit: 0 of its 170 extracted modules are unbuilt and 243 names are still missing, so at least one further cause exists and is undiagnosed here.\n\nWHAT IS NOT YET MEASURED, because it needs the deps artifact the sweep is building: how many CITATIONS actually point at a missing name. The name-coverage figure bounds the exposure; it does not establish the loss. `deps.jsonl` carries `n_unresolved` already (300,661 in deps_v3b), but unresolved is normal and dominated by ambient names and local hypotheses -- the diagnostic class is UNRESOLVED AND DECLARED BY THIS SOURCE'S OWN UNBUILT MODULES, which nothing computes today.",
+      "fix": "NOT FIXED, AND IT IS A DECISION RATHER THAN A REPAIR -- which is why it is filed before the freeze rather than after it. Three options, none free.\n\n(a) ALIGN THE POPULATIONS: restrict extraction to modules that have an olean, so the corpus stops where the name table stops. Sound by construction and it is the only option that makes `sufficiency_frac` mean what it says; it costs the examples in unbuilt modules, which for game and leanmlir is most of the source.\n\n(b) BUILD THE PARTIAL LIBRARIES. Best outcome, unbounded cost, and `lake build` has already been tried on 7 sources leaving 5 roots missing (GAP-M1-008), so it is not reliably available.\n\n(c) MEASURE AND DISCLOSE: emit per-source own-name coverage as an `[S21]` report-only row so the shard's soundness is visible, and gate the CITATION-LEVEL class once `deps.jsonl` exists. This keeps the examples and makes the exposure auditable instead of silent, which is the doctrine `sources.excluded_count` already follows.\n\nWHAT MUST NOT HAPPEN is choosing among these AFTER seeing the shard's example count, which is the move WR-20 refuses and `[S8b]` refused by name. The measurement above exists; the decision is the maintainer's, and it belongs in the freeze commit.",
+      "found_at": "S21e",
+      "found_by": "measuring, for every admitted source, the fraction of its EXTRACTED declaration names that appear in its OWN name table -- a join nothing in the pipeline performs",
+      "id": "GAP-M2-023",
+      "severity": "major",
+      "state": "open-measured-at-S21e",
+      "summary": "THE EXTRACTION POPULATION IS SOURCE FILES AND THE NAME-TABLE POPULATION IS BUILT MODULES, AND WHERE THEY DIFFER A DEPENDENCY IS LOST SILENTLY. `enumerate_sources` walks `.lean` files, and the REPL elaborates a file FROM SOURCE, so a module with no olean still extracts and still contributes declarations to `records.jsonl`. `cmd_env_names` cannot import that module -- `unbuilt_modules` filters it out precisely because importing an unbuilt module is not possible -- so its declarations are absent from the source's own name table. The consequence is the one this phase keeps meeting: `resolve()` answers None for a token the table does not carry, `scmd/data/build.py` emits the row anyway with the dependency DROPPED, and `sufficiency_violations` compares the shard against that same truncated `deps.jsonl`, so `shard.sufficiency_frac` reads 1.0 over rows whose gold premises were silently removed. This is GAP-M1-008's mechanism surviving its own repair: the zero-row refusal landed at S21e catches a source that loses ALL of its names and is deliberately blind to one that loses SOME, because the amendment's ST-1 showed a coverage FRACTION is a bar no healthy source can meet (a declaration-free re-export module contributes no rows). The blindness was argued and accepted; what was never measured is what it costs, and it is not small."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-18. A block yielded by `iter_blocks` over `$data_root/corpus/v3d/extract/records.jsonl` carries exactly these keys: char_end, char_start, decl_end, decl_start, file, full_name, has_tactic_proof, is_private, is_thm, keyword, module, n_spans, name_pos, opens, pp_type, prefix_source, proof_source, source_name, spans, stmt_source, stx_kind, value_sep. There is no `library`, and `source_name` is the declaration's SHORT NAME (`Heap.noSibling_merge`), not a library -- a second trap in the same dict, since the name reads like the field being looked for. Sampled over 3,000 blocks: `library` is None for 3,000 of 3,000. The probe build's own `spans_by_source` therefore held one key over 254,971 examples drawn from 67 sources.",
+      "fix": "LANDED at S21e. `_source_resolver` (scmd/data/cli.py) memoises `owning_source(file, sources).name` -- the one definition of which source a file belongs to -- and `build_examples` takes it as `source_of`. One dict lookup per block behind 13,588 distinct files, so the hot path does not notice. An unattributable file resolves to `\"?\"` rather than to mathlib: a name that is visibly not a source is a question a reader asks, and a plausible wrong answer is not.\n\nThe same resolver feeds GAP-M2-023's `own_name_by_source`, which is why this was found before that row shipped rather than after -- the disclosure would otherwise have compared every source's declarations against MATHLIB's name table and reported near-perfect coverage for exactly the sources it exists to expose.\n\nPinned by `test_a_block_carries_no_library_key_so_the_source_must_come_from_its_file`, which asserts the ABSENCE of the key against a real record shape rather than restating the fix, and by `test_the_source_resolver_attributes_a_block_to_its_own_library`, which checks a NON-bulk source -- the case the old code could never look wrong on.",
+      "found_at": "S21e",
+      "found_by": "a diagnostic written to price the cross-source statement half, which attributed all 254,894 emitted declarations of a 67-source probe build to mathlib and could not be reconciled with `examples_per_source`",
+      "id": "GAP-M2-024",
+      "severity": "medium",
+      "state": "fix-landed-at-S21e",
+      "summary": "EVERY PER-SOURCE ROW THE BUILD EMITS ATTRIBUTED EVERY EXAMPLE TO MATHLIB, BECAUSE A BLOCK HAS NO `library` KEY AND THE DEFAULT WAS ALSO THE ANSWER. `iter_blocks` (scmd/tok/corpus.py) yields the per-declaration dicts inside `record[\"decls\"]`; `library` is a RECORD-level field and is not copied down into them. `build_examples` read `str(decl.get(\"library\") or \"mathlib\")`, so `stats.spans_by_source` -- the row `[S25]` added precisely so that *a corpus_v3 source whose extraction lacked spans ships zero-span rows, counted, never silent* -- put 100% of every corpus under one key. On corpus_v2 that was invisible, because mathlib was the only source and the fallback was correct; the row could only be wrong on the corpus it was written for.\n\nThe blast radius is bounded and it is a REPORTING radius, not a corpus one: no example was dropped, mislabelled or misplaced in a split, `corpus_id` does not move, and `examples_per_source` is computed elsewhere (through `owning_source`) and was always right. What was wrong is `shard.spans_present_by_source`, and what would have been wrong is every per-source row added after it."
+    },
+    {
+      "blocks": [],
+      "evidence": "[m] node1 2026-08-18. `owning_source(f'{s.package_root}/{s.subdir}/Foo.lean', sources)` returned `physlib` for `quantuminfo` and `physlibalpha`, `ffi` for `latticecrypto`, `tomathlib`, `hashsig` and `interop`, and `coinductive` for `itree` and `heaplang`. 79 sources over 59 roots; 11 roots hold more than one; 31 sources share a root. Over the probe's 254,894 emitted declarations the attributed-source count was 57 before the repair and 66 after, against 67 required -- and the one remaining absence, `game`, is REAL (189 oleans, none of them the 18 modules carrying its 53 proof blocks, so GAP-M2-023 option (a) removes all of them). A repair that had made the identity green everywhere would have been a repair that stopped measuring.",
+      "fix": "LANDED at S21e. `owning_source` now matches the longest `package_root/subdir` -- which is what a library IS -- and keeps the root-only match as a FALLBACK for a file sitting above every subdir, where it is the only answer available. The fallback matters: a package's own root module (`Physlib.lean` beside `Physlib/`) belongs to a source and must not raise.\n\nThe identity's verdict is now BOTH clauses: `not missing and len(required_emitters) + len(exclusions) == len(configured)`, where `required_emitters` is the configured, non-excluded sources that actually emitted -- a set, so it cannot be inflated by an excluded source the way `n_sources` can. The reason string gained an `EXCLUDED YET EMITTING:` limb, because a source excluded as contributing nothing and then contributing is worth a reader's attention even when it does not change the verdict.\n\nNOT CHANGED, deliberately: an excluded source's blocks are still EMITTED. `v3-exclusions.json` records which sources are expected to contribute nothing; it is not a filter, and turning it into one would let the exclusion list shrink the corpus, which is the move `source_accounting`'s own block argues against.\n\nPinned by `test_siblings_sharing_a_package_root_are_told_apart_by_subdir` (three libraries in one root, plus the above-every-subdir fallback) and `test_the_identity_is_both_clauses_because_the_sum_alone_can_cancel`, which reproduces the exact probe configuration -- `game` absent, `manual` excluded-and-emitting -- and asserts the row FAILS.",
+      "found_at": "S21e",
+      "found_by": "a diagnostic that re-derived `examples_per_source` over the 2026-08-18 probe build and found 57 attributed sources where 67 had emitted; the twelve zero-emitters included `quantuminfo` at 1,925 blocks, which no combination of drop counters could explain",
+      "id": "GAP-M2-025",
+      "severity": "major",
+      "state": "fix-landed-at-S21e",
+      "summary": "A REPOSITORY HOLDS SEVERAL LIBRARIES AND `owning_source` MATCHED ONLY THE REPOSITORY, SO TWELVE SOURCES THAT EMITTED THOUSANDS OF ROWS READ ZERO. A `[[lean.sources]]` entry is a LIBRARY -- `acquire.py` emits 82 libs from 57 built repos -- and corpus_v3's 79 sources come out of 59 package roots, with 31 of them sharing one. `owning_source` resolved a file by LONGEST MATCHING `package_root`, which cannot separate siblings: `Verified-zkEVM__VCVio` holds eight (`ffi`, `hashsig`, `interop`, `latticecrypto`, `latticecryptotest`, `tomathlib`, `vcviotest`, `vcviowidgets`), `leanprover-community__Physlib` holds `physlib`, `physlibalpha` and `quantuminfo`, `ISTA-PLV__Coinductive` holds `coinductive`, `heaplang` and `itree`. Every one of those libraries' files went to whichever sibling the loop reached first.\n\nTHE CONSEQUENCE IS THE FREEZE'S OWN GATE. `examples_per_source` read 0 for twelve sources, and `[S21]`'s accounting identity -- the rule approved on 2026-08-15 to stop a source vanishing silently -- would have named all twelve UNACCOUNTED and refused a corpus in which eleven of them were fine. `quantuminfo` alone carries 1,925 blocks. The single-source corpora could not see it: one library per root is exactly the case the root-only match gets right.\n\nA SECOND DEFECT IN THE SAME ROW, found because the first exposed it: the identity's VERDICT was the sum `n_sources + |exclusions| == |configured|` and nothing else, while the rule `[S21.thresholds]` states has TWO clauses. `n_sources` counts every library owning an emitted row INCLUDING an excluded one, so a required source that vanished and an excluded source that emitted CANCEL. On the 2026-08-18 probe that is not hypothetical: `game` emitted nothing and `manual` -- excluded `not_a_proof_corpus` -- emitted one row, 67 + 12 = 79 balanced, and the row would have read PASS while printing `UNACCOUNTED: game` in its own reason string."
+    },
+    {
+      "blocks": [
+        "S21",
+        "S22"
+      ],
+      "evidence": "[m] node1 2026-08-19. Over `/data/scmd/corpus/v3d/extract/records.jsonl`: 654 `sorry`-bearing declaration names against 277,937 clean ones, and the INTERSECTION IS EMPTY -- no declaration carries both a `sorry` block and a clean one. 657 blocks are removed by the screen. A faithful dry run of the freeze build with and without it: 257,801 -> 257,349 examples, `emit_frac` 0.924555 -> 0.925114, `yield_vs_v2` x1.3369 -> x1.3345 against `yield_refuse_below = 1.25`. The cost of obeying the rule is 0.18% of the corpus and it does not come close to the refusal line.",
+      "fix": "LANDED at S21e. `cmd_build` collects `sorry_names` in one streaming pass over `records` and `build_examples` drops those blocks beside the GAP-M2-023 unbuilt screen -- the same class, a restriction of the population rather than a judgement about a block, and placed before the deps work so a `sorry` proof can never be counted as a block lost to the premise boundary. `BuildStats.n_sorry_bearing` reports the removal.\n\nTHE SET IS KEYED BY NAME, NOT BY BLOCK. `cmd_build`'s re-derivation OR-s `classify_sorry` over every block of an emitted name, deliberately, because the direction of safety on a zero-tolerance row is to over-report; a block-level screen would therefore still turn the row red for a declaration with one `sorry` block and one clean one, having cost a block and bought nothing. The measured intersection is empty today, so the two coincide on this artifact and the name-level choice is pinned by test rather than by observation.\n\nThe pass runs OUTSIDE the multi-source branch: this is a rule about a proof and has nothing to do with how many libraries the corpus draws from. corpus_v2 cannot move -- mathlib and batteries contribute zero `sorry`-bearing blocks, and independently `corpus_id` hashes input digests rather than arrays, so no drop screen can move a published id.\n\nNo new gate row: the producer is already guarded, because deleting the screen turns `shard.emitted_sorry_count` red on the next build. That is the guard the seam test now carries -- `tests/unit/test_data_build_cmd_seam.py::test_the_planted_collision_is_RESOLVED_and_the_sorry_is_the_only_gated_failure` planted a `sorry` in 2026-08-08 and asserted the row read 1 and FAILED; it now asserts the row reads 0 and the shard is clean, which is the stronger statement. Plus `tests/unit/test_data_build_sorry.py` (7), covering the name-level property, the union detector, and the off-by-default contract.\n\nVERIFIED 2026-08-19 on the corpus_v3 FREEZE build (`corpus_id` 4495a6dfe922184d, 257,349 examples): `shard.emitted_sorry_count` 0 <= 0 PASS and `shard.emitted_sorry_atom_count` 0, the union and the lexer agreeing. The screen removed 654 declarations' blocks and the freeze cleared at `yield_vs_v2` 1.334549 >= 1.25.",
+      "found_at": "S21e",
+      "found_by": "reading the corpus_v3 probe's `measurements.json` on 2026-08-19 while checking which rows the freeze would fail on. `shard.source_count` was the expected red (the probe predates GAP-M2-024/025); `shard.emitted_sorry_count` was not expected at all, because `required_measurements` had carried it since [S19] and it had never been anything but 0 on a mathlib-only corpus",
+      "id": "GAP-M2-026",
+      "severity": "major",
+      "state": "fix-landed-and-verified-at-S21e",
+      "summary": "`[S21].emitted_sorry_count_max = 0` WAS A CORRECTNESS BOUND NO CODE PATH ENFORCED, AND THE corpus_v3 PROBE EMITTED 450 `sorry`-BEARING DECLARATIONS THROUGH IT. The bound is pre-registered and its rationale is a TRAINING claim rather than a hygiene one -- `do_not_proceed_if` reads \"a `sorry`-bearing declaration is emitted as an example. Its proof is the absence of a proof; training on it teaches the token\" -- and [S19]'s relaxation of the SOURCE-level rate to report-only rests on it explicitly: \"the row-level guarantee is untouched and is what makes this safe.\" So the admission argument for a 79-library corpus, in which unfinished downstream libraries are the normal case rather than the exception, stands on this row alone.\n\nWHAT EXISTED WAS A REPORT, NOT A SCREEN. `scmd.data.splits.sorry_bearing_proof` was written, documented as \"`classify_sorry(...).bearing` -- the union, which is what the gate counts\", and had no caller outside its own test. `cmd_build` re-derived the count from `records.jsonl` AFTER `write_shard` had already written the arrays, so the row told the truth about a shard it could not change. On the 2026-08-18 probe it read 450 (448 of them by the atom lexer, i.e. real `sorry` tokens rather than commented ones) and went red, from `arklib` 123, `primenumbertheoremand` 183, `spherepacking` 52 and 30 further sources. mathlib and batteries contribute ZERO, which is why corpus_v1 and corpus_v2 never exposed it and why the row could sit in `required_measurements` for two stages reading 0 without anything being enforced."
+    }
+  ],
+  "gate": {
+    "do_not_proceed_if": "Any sufficiency violation, even one (`sufficiency_frac`); or any split overlap (`leakage_count`).\nBoth are inherited verbatim from `[S6]` and `[S8b]` and neither is relaxed because the corpus grew \u2014\na guarantee that holds per-library and not across the union is not the guarantee \u00a73 states.\n\nOr a `sorry`-bearing declaration is emitted as an example (`emitted_sorry_count`). Its proof is the\nabsence of a proof; training on it teaches the token.\n\nOr a row is scored against an ambient theory that is not its own source's. THIS IS THE ONE THAT\nCANNOT BE CAUGHT LATER: `A` is defined operationally by asking the elaborator for every constant\nafter `import Mathlib` and tagging it by module \u2014 536,783 rows at our pin \u2014 and at a different\ntoolchain it is a DIFFERENT SET, with names moving between `Init.*` (ambient, free) and `Mathlib.*`\n(premise, must occupy a slot). A row extracted at one pin and scored against another's `A` can be\nunprovable from its own `BASE` while `sufficiency_frac` still reads 1.0, because sufficiency is\nchecked against the ambient it was given. Per-source `A` is not an optimisation; it is what makes\nthe other two rows mean anything.\n\nOr extraction runs concurrently across pins. The S15 lesson, one module along: a verification worker\nRETAINS every header environment it elaborates \u2014 anonymous memory, shared with nothing \u2014 and 16 of\nthem killed a worker at anon-rss 8.3 GB. Two mathlib revisions are ~5.8 GB of oleans EACH and do not\nshare a page.\n\nOr the frozen shard is smaller than `yield_refuse_below` times `yield_baseline_examples`\n(`shard.yield_vs_v2`). This phase exists to make the corpus materially bigger; the two-source pilot\ncame in 564 examples SMALLER than corpus_v2, and freezing a shard that did not grow would spend\nP11's multi-day GPU run measuring a corpus nobody intended to build. It is a REFUSAL rather than a\ndisclosure because the escalation is known and ordered \u2014 `plan/P10-corpus/objective.md`'s sub-stage\ntable names seven steps, of which the first two are not optional \u2014 so a shortfall means work was\nskipped, not that the ecosystem was smaller than hoped.",
+    "required_measurements": [
+      "shard.n_examples",
+      "shard.sufficiency_frac",
+      "shard.leakage_count",
+      "shard.near_dup_frac",
+      "shard.cross_library_dup_count",
+      "shard.cross_library_dup_frac",
+      "shard.own_name_coverage_min",
+      "shard.emitted_sorry_count",
+      "shard.source_count",
+      "shard.examples_per_source",
+      "shard.yield_vs_v2",
+      "premise.under_lp_frac",
+      "sources.excluded_count"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "lean",
+      "measure"
+    ],
+    "thresholds": {
+      "ambient_version": 2,
+      "cross_library_dup_frac_max": 0.005,
+      "dup_resolution": "mathlib_wins",
+      "emitted_sorry_count_max": 0,
+      "eval_source_pin": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+      "leakage_count_max": 0,
+      "near_dup_frac_max": 0.005,
+      "source_accounting": true,
+      "sufficiency_frac": 1.0,
+      "temporal_anchor": "mathlib",
+      "yield_baseline_examples": 192836,
+      "yield_ladder": [
+        1.25,
+        1.5
+      ],
+      "yield_refuse_below": 1.25
+    }
+  },
+  "measurements": [
+    {
+      "key": "premise.lp_curve_ms16k",
+      "measured": "{\"24\": 0.334013, \"32\": 0.523837, \"40\": 0.666808, \"48\": 0.761467, \"56\": 0.824798, \"64\": 0.868455, \"80\": 0.919603, \"96\": 0.945821, \"128\": 0.971268, \"160\": 0.981551, \"192\": 0.986698, \"256\": 0.991694}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_ms32k",
+      "measured": "{\"24\": 0.378264, \"32\": 0.568157, \"40\": 0.703536, \"48\": 0.789081, \"56\": 0.847012, \"64\": 0.885224, \"80\": 0.929854, \"96\": 0.952636, \"128\": 0.974666, \"160\": 0.983458, \"192\": 0.988069, \"256\": 0.992553}",
+      "source": "distinct premises fitting, by Lp. Encoder cost is K x Lp, so every step of 8 is +25% of Lp=32 on the dominant term of the sequence budget (\u00a75.2)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms16k",
+      "measured": "{\"24\": 0.552924, \"32\": 0.724749, \"40\": 0.825912, \"48\": 0.882009, \"56\": 0.91666, \"64\": 0.939319, \"80\": 0.963636, \"96\": 0.975467, \"128\": 0.987358, \"160\": 0.992456, \"192\": 0.994421, \"256\": 0.996609}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.lp_curve_weighted_ms32k",
+      "measured": "{\"24\": 0.591168, \"32\": 0.752284, \"40\": 0.84699, \"48\": 0.89742, \"56\": 0.928006, \"64\": 0.947395, \"80\": 0.968188, \"96\": 0.978595, \"128\": 0.989279, \"160\": 0.993165, \"192\": 0.994961, \"256\": 0.99704}",
+      "source": "the same curve weighted by citation count \u2014 how often a TRAINING example would carry a truncated slot, rather than how much of the library can be presented at all",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac",
+      "measured": 0.917096,
+      "source": "168471 of 173466 cited premises [node1-v3] on the MIXED population (158326 SOURCE + 10145 bank, 4995 with no usable rendering), tokenised at ms16k against Lp=80 with NAME_LP=8 reserved for the randomised slot name. mean 45.645. Ladder: 32:0.4801 \u00b7 40:0.6423 \u00b7 48:0.7479 \u00b7 56:0.8166 \u00b7 64:0.8633 \u00b7 80:0.9171 \u00b7 96:0.9439 \u00b7 112:0.9602 \u00b7 128:0.9703 \u00b7 160:0.9809 \u00b7 192:0.9862 \u00b7 256:0.9914",
+      "target": 0.9,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k",
+      "measured": 0.730373,
+      "source": "the same figure at ms16k: mean 67.48, p90 122",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_raw",
+      "measured": 0.716162,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms16k_source",
+      "measured": 0.919603,
+      "source": "mathlib's own signature at ms16k: mean 43.343, p50 31, p90 73, p99 227. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k",
+      "measured": 0.775665,
+      "source": "the same figure at ms32k: mean 61.698, p90 112",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_raw",
+      "measured": 0.760488,
+      "source": "with the pretty-printer's line breaks KEPT. Each one costs a `\u21b5<n>` token and carries no information a premise slot needs; the gap to the flattened figure is the cost of a rendering choice, not a fact about mathlib",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_ms32k_source",
+      "measured": 0.929854,
+      "source": "mathlib's own signature at ms32k: mean 40.637, p50 29, p90 69, p99 214. This is the rendering \u00a73.2's 28.9 measured and \u00a75.2 sized Lp against",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_frac_source_only",
+      "measured": 0.919603,
+      "source": "the SOURCE-only population at Lp=80 for comparison \u2014 158326 distinct premises, mean 43.343, p90 73. NOT the gated figure: it excludes the 9,263 premises the bank join recovers, which are the longer ones.",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_mixed",
+      "measured": 0.957952,
+      "source": "the same weighted by citation count \u2014 how often a TRAINING example carries a truncated slot, as opposed to how much of the library can be presented at all. 32:0.6357 \u00b7 40:0.7739 \u00b7 48:0.8512 \u00b7 56:0.8940 \u00b7 64:0.9269 \u00b7 80:0.9580 \u00b7 96:0.9731 \u00b7 112:0.9813 \u00b7 128:0.9871 \u00b7 160:0.9922 \u00b7 192:0.9943 \u00b7 256:0.9966",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms16k",
+      "measured": 0.963636,
+      "source": "weighted by citation count over 685407 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.under_lp_weighted_ms32k",
+      "measured": 0.968188,
+      "source": "weighted by citation count over 685407 dep-set memberships \u2014 how often a TRAINING example carries a truncated slot, against the unweighted figure's 'how many premises can be presented'",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "premise.universe_typed",
+      "measured": 158326,
+      "source": "premises with a pretty-printed type, of 173466 cited by any dep set. 15140 have none \u2014 a premise M1 resolved that S2's extraction never produced a declaration record for, e.g. ['AB.a', 'AB.b', 'ACCSystemCharges.chargesAddCommMonoid_add']",
+      "target": 173466,
+      "tol": "of",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.corpus_id",
+      "measured": "4495a6dfe922184d",
+      "source": "content-addressed identity: mathlib rev, REPL commit, ambient version, tokenizer_id and the build config. What makes '\u00a79's two arms saw the same data' checkable",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.cross_library_dup_count",
+      "measured": 27,
+      "source": "0 source-pairs over names two libraries both declare + 27 cross-source statement near-duplicates (Jaccard >= 0.9) under DIFFERENT names, which is what upstreaming renames produce and no name check sees. Statement half ran: True over 257269 statements in 2522.3s (0 indexed declarations too lexically common to block on, compared exhaustively). Resolution 'mathlib_wins' [node1-v3]. REPORT-ONLY since S21e \u2014 the gated row is `shard.cross_library_dup_frac`, and this is its absolute size. The two extra-row counts PARTITION the 80 rows that repeat a name: 0 of a name several libraries declare, 80 of a name only one does \u2014 mathlib's own `decls.txt` carries 9 of the latter and gating them at 0 would fail on mathlib alone, which is why the unit is CROSS-source pairs",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.cross_library_dup_frac",
+      "measured": 0.000206,
+      "source": "53 of 257269 emitted declarations are in at least one cross-source duplicate, by either half. A ROW fraction, mirroring `near_dup_frac` = `n_near_dup / n_test`: pairs over rows would not be a fraction of anything, since one name in six libraries is 15 pairs and 6 rows and only the second is bounded by the corpus. The NAME half reads 0 by construction here \u2014 `mathlib_wins` drops the loser's block in `build_examples` before it can be emitted \u2014 so what this bounds in practice is the STATEMENT half, for which there is no drop path in any module [node1-v3]",
+      "target": 0.005,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.cross_source_dropped_rows",
+      "measured": 89,
+      "source": "blocks NOT emitted because another library owns the name under `dup_resolution = 'mathlib_wins'`. This is the resolution EXECUTED, and it is reported because a screen that deletes rows from a gated count and reports nothing is the WR-92 shape \u2014 these rows come out of `shard.n_examples`. It is also why `shard.cross_library_dup_count`'s NAME half now reads 0 by construction: the resolution removes the pair rather than the gate tolerating it. The statement half (different names, Jaccard >= 0.9) has no name to resolve by and can still fail [node1-v3]",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.emitted_sorry_atom_count",
+      "measured": 0,
+      "source": "the precise half of the row above \u2014 `sorry` as an identifier the atom lexer saw, strings and comments already excluded. Below the gated count by the number of proofs mentioning the word in prose only; any further divergence is the raw scan catching a lexer defect (GAP-M1-007's class), which is what keeps this row worth reporting beside the union",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.emitted_sorry_count",
+      "measured": 0,
+      "source": "emitted declarations whose proof source contains `sorry`. The count is the UNION of two detectors and 0 of them are seen by the atom lexer. The raw whole-word scan runs unconditionally beside the lexer as defence-in-depth: a lexer defect under-reports on a zero-tolerance correctness gate (GAP-M1-007's char-literal desync was exactly that class, on exactly the tactic and parser files corpus_v3 adds), while the raw scan cannot under-report whatever the lexer's state machine does. A gap between the two rows is comment and string-literal text \u2014 or the next lexer defect, made visible [node1-v3]",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.examples_per_source",
+      "measured": "addcombi=145;algolean=206;algoleantests=36;apap=498;arklib=1739;batteries=1511;bet=34;brauergroup=416;brownianmotion=827;carleson=2008;certifyingdatalog=185;coinductive=17;compfiles=2072;comppoly=2813;cslib=1148;cslibtests=6;curve25519dalek=394;existentialrules=363;flt=1015;fltregular=220;foam=208;foundation=7044;hardernarasimhan=135;hashsig=37;heaplang=5;huffman=140;infinitycosmos=95;interest=89;interop=1;itree=44;kolmogorovmathlib=933;latticecrypto=223;lean4lean=824;leancert=1209;leanmachinelearning=475;leanmlir=305;legendreqf=78;lentil=175;linglib=17547;manual=1;mathfin=1156;mathlib=192853;meanfourier=221;miscyd=124;noperthedron=516;palamedes=87;pfr=687;physlib=4946;physlibalpha=246;plfl=94;polyfun=624;possiblyinfinitetrees=249;primecert=54;primecerttest=7;primenumbertheoremand=2133;problems=639;quantumalg=2718;quantuminfo=1494;redhill=216;regex=234;sphereeversion=676;spherepacking=852;tomathlib=312;toric=153;validator=221;vd=81;zflean=535",
+      "source": "emitted ROWS per library, counted positionally over `decls.txt` because 9 names repeat in mathlib alone and `{name: index}` is always wrong here. Sums to 257349 of 257349 \u2014 a COMPLETENESS check (every row attributed), not evidence any row went to the right library: the shard records no per-row provenance, so attribution is per NAME and is exact exactly when `shard.cross_library_dup_count` is 0 [node1-v3]",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.holdout_file_count",
+      "measured": 13009,
+      "source": "declarations in the file split's holdout, from 408 files \u2014 the tokenizer's own seed-0 partition, called rather than reimplemented",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.leakage_count",
+      "measured": 0,
+      "source": "declarations on both sides of any of the three splits. `assert_no_leakage` raises during the build, so a non-zero value here cannot be reached \u2014 the number exists so the report states it rather than implying it",
+      "target": 0,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.n_examples",
+      "measured": 257349,
+      "source": "emitted of 278838 parsed blocks [node1-v3]. Dropped 21489: 107 over K_MAX, 7427 with a premise that has no type record, 3217 over Ly, 6919 over Lt, 0 uncodable, 0 label errors, 1782 position-impossible (1625 self-citing + 157 citing an own-module premise at or below them)",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac",
+      "measured": 0.00392,
+      "source": "51 of 13009 file-split test declarations have a training near-twin (normalised-statement Jaccard >= 0.9). Offenders listed in SUMMARY.json",
+      "target": 0.005,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.near_dup_frac_pptype",
+      "measured": 0.009762,
+      "source": "the same check on the ELABORATOR's `pp_type` instead of the source signature: 127 of 13009. `pp_type` opens every statement in a namespace with the same instance-binder preamble, which for a long signature is most of the tokens \u2014 so unrelated theorems in one namespace score alike. The basis was changed after `pp_type` missed the gate, so both are reported; the source rendering is also the text the shard actually carries",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premise_violations",
+      "measured": 0,
+      "source": "test theorems in the novel_premises split whose premises are ALL seen in training \u2014 the split's own property, checked against the final partition",
+      "target": 0,
+      "tol": "== 0",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.novel_premises_test_frac",
+      "measured": 0.049998,
+      "source": "12863 of 56770 eligible theorems, each citing >=1 premise cited exactly once corpus-wide, from 149837 distinct premises. This split IS constructed on declarations, so the plan's ~5% is judged here, against a bound `[S6.thresholds]` pre-registers rather than a literal in the emitter",
+      "target": 0.05,
+      "tol": "+/- 0.005",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.own_name_coverage_min",
+      "measured": 0.847291,
+      "source": "the lowest per-source fraction of EMITTED declaration names that appear in that source's OWN `env-names` table, over 67 source(s): flt at 0.8473 (860 of 1015). GAP-M2-023, DISCLOSED rather than gated. The dominant cause \u2014 a module with no `.olean`, whose names cannot be in the table at all \u2014 was removed from this build by option (a), which dropped 1351 block(s); what is left is the part that repair is blind to, and the entry names a source it cannot explain (`flt`: 0 unbuilt modules, 243 missing names). Where this is below 1.0 the shard carries rows whose gold premises were resolved against a table that did not hold them, and `sufficiency_frac` cannot see it, because it is checked against the same truncated `deps.jsonl`. Sources with no table are skipped, never counted at zero [node1-v3]",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.position_impossible_dep_count",
+      "measured": 0,
+      "source": "deps that cannot precede their target and SHIP as slots. Zero by construction: the filter drops the block whole, so the count in the corpus is the target. What was filtered: 1625 self-citing blocks + 157 citing an own-module premise declared at or below them, 1799 deps in all. Both are S3 resolver defects \u2014 the resolver reads a module's names as ONE scope \u2014 found by S7c's slot_closure.py while it was measuring something else",
+      "target": 0,
+      "tol": "<= ",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.premise_truncated",
+      "measured": 22221,
+      "source": "premise slot WRITES cut at Lp=80, over 791877 dep-set memberships (2.81%). Per CITATION, not per premise: a premise over Lp is counted again at every example that names it. The distinct-premise figure is `premise.under_lp_frac` (0.928 fitting at Lp=64, so 7.2% not fitting) and the citation-weighted one is `premise.under_lp_weighted_ms16k` (0.965, so 3.5%) \u2014 three populations, three numbers, and only this one is a count",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.source_count",
+      "measured": 67,
+      "source": "libraries contributing at least one emitted row, of 79 configured (mathlib, batteries, addcombi, algolean, algoleantests, apap, arklib, bet, brauergroup, brownianmotion, carleson, certifyingdatalog, coinductive, compfiles, comppoly, cslib, cslibtests, curve25519dalek, dashboard, existentialrules, ffi, flt, fltregular, flttest, foam, foundation, game, hardernarasimhan, hashsig, heaplang, huffman, infinitycosmos, interest, interop, itree, kolmogorovmathlib, latticecrypto, latticecryptotest, lean4lean, leanbridge, leancert, leanmachinelearning, leanmlir, legendreqf, lentil, linglib, lmltutorial, manual, mathfin, meanfourier, miscyd, noperthedron, palamedes, pfr, physlib, physlibalpha, plfl, polyfun, possiblyinfinitetrees, primecert, primecerttest, primenumbertheoremand, problems, quantumalg, quantuminfo, redhill, regex, sphereeversion, spherepacking, ssg, tomathlib, toric, tutorial, utils, validator, vcviotest, vcviowidgets, vd, zflean) [node1-v3]. THE ACCOUNTING IDENTITY, `[S21]`: every configured source either contributes >= 1 emitted example or is named in `config/sources/v3-exclusions.json` with a reason, and `shard.source_count + |exclusions|` equals the configured count. 67 + 13 vs 79. EXCLUDED YET EMITTING: manual. This bounds no SIZE and cannot be met by choosing which sources to keep \u2014 both branches are green and a corpus may legitimately shrink. What it forbids is a source vanishing silently, which `cmd_selfcheck`'s one `Path(...).is_dir()` cannot see (WR-103). THE VERDICT IS BOTH CLAUSES, not the sum alone: `n_sources` counts every library owning an emitted row INCLUDING an excluded one, so a source that vanished and a source excluded-but-emitting CANCEL in the arithmetic. Measured on the 2026-08-18 probe, exactly that: `game` emitted nothing and `manual` \u2014 excluded `not_a_proof_corpus` \u2014 emitted one row, 67 + 12 = 79 balanced, and the row would have read PASS while printing UNACCOUNTED: game in its own reason. The identity now compares the REQUIRED emitters",
+      "target": "79 - 13 excluded",
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.sufficiency_frac",
+      "measured": 1.0,
+      "source": "every gold dependency present as a slot, re-read from the SHARD rather than from the builder's memory. 0 violation(s); an example whose deps cannot all be presented is not emitted at all, which is the only honest route to 1.0",
+      "target": 1.0,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.temporal_test_frac",
+      "measured": 0.16063,
+      "source": "newest 3889 of 13028 files by per-source `git log --diff-filter=A` creation date, cut at the 'mathlib' calendar's 2026-03-24T15:19:16Z (370 of 7410 mathlib files held); files per source: mathlib=7410, batteries=58, addcombi=12, algolean=26, algoleantests=4, apap=46, arklib=206, bet=3, brauergroup=49, brownianmotion=61, carleson=115, certifyingdatalog=19, coinductive=1, compfiles=205, comppoly=167, cslib=116, cslibtests=3, curve25519dalek=58, dashboard=0, existentialrules=33, ffi=0, flt=139, fltregular=30, flttest=0, foam=35, foundation=403, game=0, hardernarasimhan=27, hashsig=10, heaplang=1, huffman=8, infinitycosmos=12, interest=8, interop=1, itree=9, kolmogorovmathlib=72, latticecrypto=26, latticecryptotest=0, lean4lean=35, leanbridge=0, leancert=106, leanmachinelearning=39, leanmlir=24, legendreqf=3, lentil=24, linglib=1835, lmltutorial=0, manual=1, mathfin=219, meanfourier=41, miscyd=11, noperthedron=60, palamedes=14, pfr=62, physlib=419, physlibalpha=34, plfl=17, polyfun=85, possiblyinfinitetrees=6, primecert=6, primecerttest=2, primenumbertheoremand=126, problems=16, quantumalg=162, quantuminfo=68, redhill=19, regex=26, sphereeversion=53, spherepacking=70, ssg=0, tomathlib=22, toric=14, tutorial=0, utils=0, validator=14, vcviotest=0, vcviowidgets=0, vd=14, zflean=8; 7 undated and treated as oldest. REPORT-ONLY, and the denominator is why: the split holds out 5% of FILES and this is the fraction of DECLARATIONS that lands in them, which is lower because newer files are smaller. The plan's ~5% is met on the file basis stated above; judging it here would compare a criterion against a population it was never about",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "shard.yield_vs_v2",
+      "measured": 1.334549,
+      "source": "257349 emitted against corpus_v2's 192836 (`[S21.thresholds].yield_baseline_examples`) [node1-v3]. GATED: `yield_refuse_below` = 1.25 refuses the freeze below it, and the ladder's bands are [1.25, 1.5]. The rule was pre-registered before the sweep (table row 22), so this number selects a rung rather than a rung being chosen to fit it.",
+      "target": 1.25,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "sources.excluded_count",
+      "measured": 13,
+      "source": "configured sources expected to contribute nothing, with reasons: dashboard=no_declarations; ffi=no_declarations; flttest=no_declarations; game=not_a_proof_corpus; latticecryptotest=no_declarations; leanbridge=unbuildable_library; lmltutorial=no_declarations; manual=not_a_proof_corpus; ssg=no_declarations; tutorial=not_a_proof_corpus; utils=no_declarations; vcviotest=no_declarations; vcviowidgets=no_declarations. Report-only and listed in `required_measurements`, following `[S19]`'s `sources.excluded_generated_bytes` doctrine: the exclusion is AUDITABLE rather than a number that quietly shrank [node1-v3]",
+      "target": "\u2014",
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "M2",
+  "module_name": "dataset",
+  "plan_item": "corpus_v3: acquisition, per-source extraction, the cross-source merge and the freeze",
+  "provenance": {
+    "generated_at": "2026-08-19T10:08:18Z",
+    "git_dirty": true,
+    "git_head": "4ebcde1156866fa01c167d56210ee1e74694f3ca",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "ff91e815a2cffd01b93dc3c5d47a3a6fa97d2e8613486c56c63ad6f11bdf317b"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "lean",
+              "measure"
+            ]
+          },
+          "lean": {
+            "canary_goal": "x : \u211d\n\u22a2 0 \u2264 |x|",
+            "import_wall_s": 2.71,
+            "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+            "repl_commit_expected": "0cc6026",
+            "repl_rev": "0cc6026"
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
+          }
+        },
+        "duration_s": 1134.4,
+        "host": "node1",
+        "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-08-19T09:49:22Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "lean",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "lean",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S21",
+  "status": "green",
+  "status_reasons": [],
+  "tests": {
+    "budget_violations": [
+      "lean: 912.2s > 720s budget"
+    ],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 47.273,
+        "failed": 0,
+        "passed": 236,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "lean": {
+        "duration_s": 912.193,
+        "failed": 0,
+        "passed": 129,
+        "xfailed": 1,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 12.153,
+        "failed": 0,
+        "passed": 25,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 89.388,
+        "failed": 0,
+        "passed": 3005,
+        "xfailed": 5,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_noise_is_bitwise_identical_on_cuda_because_the_generator_stays_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_loss_agrees_between_cpu_and_cuda_to_float32_tolerance",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_sampler_decodes_the_same_proof_on_cuda_as_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_r10_rule_holds_on_cuda_too",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_the_r9_init_bands_hold_at_the_shipped_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_accumulation_in_bf16_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 17,
+      "passed": 3395,
+      "xfailed": 6,
+      "xpassed": 0
+    },
+    "xfails": [
+      {
+        "gap_id": "GAP-M7-003",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate"
+      },
+      {
+        "gap_id": "GAP-M2-013",
+        "nodeid": "tests/unit/test_data_splits.py::test_a_duplicate_names_twin_in_a_held_out_file_must_not_train"
+      },
+      {
+        "gap_id": "GAP-M1-005",
+        "nodeid": "tests/unit/test_lean_corpus.py::test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused"
+      },
+      {
+        "gap_id": "GAP-M1-006",
+        "nodeid": "tests/unit/test_lean_verify.py::test_a_where_clause_field_head_is_not_a_term_reference"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content"
+      }
+    ]
+  },
+  "title": "corpus_v3: acquisition, per-source extraction, the cross-source merge and the freeze"
+}

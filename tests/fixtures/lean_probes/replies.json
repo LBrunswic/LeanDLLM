@@ -1,5 +1,5 @@
 {
- "n_probes": 49,
+ "n_probes": 52,
  "observations": {
   "E-constantinfo-census": {
    "messages": [
@@ -15,6 +15,36 @@
    "messages": [
     {
      "data": "inductive Lean.ConstantInfo : Type\nnumber of parameters: 0\nconstructors:\nLean.ConstantInfo.axiomInfo : Lean.AxiomVal → Lean.ConstantInfo\nLean.ConstantInfo.defnInfo : Lean.DefinitionVal → Lean.ConstantInfo\nLean.ConstantInfo.thmInfo : Lean.TheoremVal → Lean.ConstantInfo\nLean.ConstantInfo.opaqueInfo : Lean.OpaqueVal → Lean.ConstantInfo\nLean.ConstantInfo.quotInfo : Lean.QuotVal → Lean.ConstantInfo\nLean.ConstantInfo.inductInfo : Lean.InductiveVal → Lean.ConstantInfo\nLean.ConstantInfo.ctorInfo : Lean.ConstructorVal → Lean.ConstantInfo\nLean.ConstantInfo.recInfo : Lean.RecursorVal → Lean.ConstantInfo",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-discr-tree-key-drops-universes-but-the-rendering-shows-them": {
+   "messages": [
+    {
+     "data": "n_keys=25\n  const Eq arity=3\n  const Nat arity=0\n  const List.length arity=2\n  star\n  const HAppend.hAppend arity=6\n  const List arity=1\n  star\n  const List arity=1\n  star\n  const List arity=1\n  star\n  star\n  star\n  star\n  const HAdd.hAdd arity=6\n  const Nat arity=0\n  const Nat arity=0\n  const Nat arity=0\n  star\n  const List.length arity=2\n  star\n  star\n  const List.length arity=2\n  star\n  star\npattern=Eq.{u_1}\n  Nat\n  (List.length.{u_1} _ (HAppend.hAppend.{u, v, w} (List.{u} _) (List.{u} _) (List.{u} _) _ _ _))\n  (HAdd.hAdd.{u, v, w} Nat Nat Nat _ (List.length.{u_1} _ _) (List.length.{u_1} _ _))",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-discr-tree-key-is-conclusion-only": {
+   "messages": [
+    {
+     "data": "@LE.le _ _ (@HMul.hMul _ _ _ _ _ _) (@HMul.hMul _ _ _ _ _ _)",
+     "severity": "info"
+    }
+   ],
+   "n_sorries": 0,
+   "outcome": "clean"
+  },
+  "E-discr-tree-key-is-mostly-wildcard": {
+   "messages": [
+    {
+     "data": "Nat.add_comm binders=2 keys=16 star=6 const=10\nmul_le_mul binders=14 keys=17 star=14 const=3\nList.length_append binders=3 keys=25 star=12 const=13",
      "severity": "info"
     }
    ],
@@ -687,6 +717,6 @@
   "repl_commit": "0cc6026",
   "toolchain": "leanprover/lean4:v4.31.0"
  },
- "registry_digest": "43b3019c5704deb4d969c0b73aa4f4eaa5d1c0dd0fa1457cb038b19b6a412945",
+ "registry_digest": "916065ea7777245930916a00b884ae6906521d52470c8ebd5a04977a02203df4",
  "schema": "lean_probes/1"
 }

@@ -3085,6 +3085,7 @@ title = "corpus_v3: acquisition, per-source extraction, the cross-source merge a
 required_tiers = ["unit", "cpu", "lean", "measure"]
 required_measurements = ["shard.n_examples", "shard.sufficiency_frac", "shard.leakage_count",
                          "shard.near_dup_frac", "shard.cross_library_dup_count",
+                         "shard.cross_library_dup_frac", "shard.own_name_coverage_min",
                          "shard.emitted_sorry_count", "shard.source_count",
                          "shard.examples_per_source", "shard.yield_vs_v2",
                          "premise.under_lp_frac", "sources.excluded_count"]
@@ -3142,10 +3143,81 @@ emitted_sorry_count_max = 0
 # 192,836 rows, `write_splits` partitions `set(decls)`, and each split's `n_train` is exactly 9
 # below its row count — so a within-source name collision is a known, positionally-handled property
 # of the corpus we already ship, and gating it at 0 would fail on mathlib alone.
-cross_library_dup_count_max = 0
+# MOVED 2026-08-18, from `cross_library_dup_count_max = 0`, BEFORE any corpus_v3 example count
+# existed. The old row is GONE rather than commented out — `git log -p` on this file is the record,
+# and a dead threshold left in place is one a later reader can mistake for a live one. What is kept
+# is `shard.cross_library_dup_count` itself: still emitted, still in `required_measurements`, now
+# report-only, so a fraction cannot hide a large absolute number behind a large corpus.
+#
+# WHY IT MOVED, four reasons, none of them the number — which is the point, since the number is not
+# yet known and this is the only window in which that is true:
+#
+#  1. THE NAME HALF IS ZERO BY CONSTRUCTION, so the old bound never bound what it was written for.
+#     The paragraph above describes the `ForMathlib/` vector — a lemma staged downstream and already
+#     upstreamed, two blocks with one name — and `dup_resolution = "mathlib_wins"` DELETES the
+#     loser's block in `build_examples` before it can be emitted (`keep_files`). Measured on the v3
+#     records: 87 names are declared by more than one source and 89 blocks are dropped, after which
+#     every emitted name has exactly one owner. A gate satisfied by a mechanism elsewhere in the
+#     same commit is not a gate.
+#
+#  2. SO WHAT THE ZERO ACTUALLY BOUND WAS THE STATEMENT HALF, AND NOTHING CAN SATISFY IT. There is
+#     no drop path for a statement-level cross-source near-duplicate — not in `build.py`, not in
+#     `splits.py`, and `scmd/data/cli.py` says so in its own comment. A threshold no code path can
+#     reach is not conservative; it is a refusal scheduled for later.
+#
+#  3. THE LEAKAGE THIS WAS FEARED FOR IS ALREADY GATED, DIRECTLY AND SEPARATELY. The stated harm is
+#     that `novel_premises` holds out a theorem citing a premise no training theorem cites, and a
+#     duplicated premise defeats exactly that — a TRAIN/TEST property, which is what
+#     `near_dup_frac_max = 0.005` measures ACROSS SPLITS and this row does not. What is left here
+#     once that is subtracted is WITHIN-corpus redundancy, and at 79 independently maintained
+#     libraries formalising overlapping mathematics that is substantially a property of the
+#     ecosystem rather than a defect in the merge.
+#
+#  4. A COUNT IS SCALE-DEPENDENT AND A FRACTION IS NOT. A bound of "N pairs" has to be re-cut every
+#     time a source joins, and re-cutting a threshold is the move this project spends the most
+#     effort refusing. `near_dup` is a fraction for the same reason.
+#
+# THE UNIT CHANGED WITH THE FORM, and it had to: `count` is PAIRS and the new row is ROWS —
+# `n_dup_decls / n_names`, distinct emitted declarations in at least one cross-source duplicate over
+# distinct emitted declarations. Pairs over rows is not a fraction of anything (one name in six
+# libraries is 15 pairs and 6 rows, and only the second is bounded by the corpus), and the mirror to
+# `near_dup_frac = n_near_dup / n_test` only holds if both are declarations over declarations.
+#
+# 0.005 IS `near_dup_frac_max`, TAKEN RATHER THAN CHOSEN. Picking a fresh constant here would be
+# fitting one; reusing the one this project already argued for, for the neighbouring quantity, is
+# the smallest defensible move. If the build reads above it, that is a finding about the corpus and
+# not an invitation to re-cut this line.
+cross_library_dup_frac_max = 0.005
 # Collisions resolve mathlib-wins, because mathlib is the pin every other source is measured
 # against and the one whose extraction is already gated at S2/S3/S6/S8b.
 dup_resolution = "mathlib_wins"
+# ── GAP-M2-023: the populations are aligned, and the residue is disclosed ────────────────────────
+# DECIDED 2026-08-18 by the maintainer, BEFORE any v3 example count existed, which the entry
+# demands in its own text. Options (a) AND (c) together.
+#
+# (a) EXECUTED, in `scmd/data/build.py` as `n_unbuilt_module`: extraction walks `.lean` FILES and
+# the REPL elaborates from source, so a module with no `.olean` extracts happily and contributes
+# declarations — while `cmd_env_names` cannot import it, so those declarations are absent from the
+# source's own name table, `resolve()` answers None for them, and the dependency is dropped from
+# `deps.jsonl` SILENTLY. `sufficiency_violations` then compares the shard against that same
+# truncated artifact, so `shard.sufficiency_frac` reads 1.0 over rows whose gold premises were
+# removed. Aligning the two populations is the only option under which that row means what it says.
+# Measured cost before the choice was made: 1,189 blocks of 277,708, 0.43%.
+#
+# (c) EXECUTED as `shard.own_name_coverage_min`, report-only: (a) removes the DOMINANT cause (87.2%
+# of missing names are declared by a module with no olean) and is blind to the rest — `flt` has 0
+# unbuilt modules and 243 missing names — so the residue is disclosed rather than left silent.
+# REPORT-ONLY deliberately: no bound for it was pre-registered, and inventing one now, in the same
+# commit that measures it for the first time, is the shape this file exists to refuse.
+#
+# NOT (b), build the partial libraries: best outcome, unbounded cost, and `lake build` has already
+# been tried on 7 sources leaving 5 roots missing (GAP-M1-008), so it is not reliably available.
+#
+# A CONSEQUENCE THAT MUST NOT BE QUIET: `game` has 189 oleans but NONE of the 18 modules carrying
+# its 53 proof blocks is among them, so under (a) it emits ZERO examples and the accounting
+# identity above names it UNACCOUNTED. That is the identity working, not failing. It is resolved by
+# excluding `game` with a reason from the fixed vocabulary or by building it — never by widening
+# the vocabulary to accommodate it.
 
 # ── the ambient theory changed, and that is a fact about the task, not a setting ─────────────────
 # `AMBIENT_VERSION` 1 -> 2. `scmd/common/ids.py` folds it into `corpus_id` precisely so that this is
@@ -3324,10 +3396,44 @@ ambient_version_required = 2      # the S21e freeze; [S21].ambient_version is th
 # EVERY v3 figure is incomparable to every v2-keyed figure — [S21]'s ambient block states it as a
 # gate; quoting a v2 pass@k beside a v3 one contradicts that gate.
 #
-# ── what is NOT pinned here, deliberately (mirrors [S21]'s closing block) ───────────────────────
-# `epochs_per_day` and `peak_vram_gb_max` are owed by the S21e freeze commit, which knows the
-# frozen shard's size — pinning them now would pin a corpus that does not exist yet. The freeze
-# commit adds them HERE with the derivation shown, [S18]-style, before this stage's run starts.
+# ── the throughput re-pin, DISCHARGED by the S21e freeze commit, 2026-08-19 ─────────────────────
+# The instruction this block used to carry — "`epochs_per_day` and `peak_vram_gb_max` are owed by
+# the S21e freeze commit, which knows the frozen shard's size; pinning them now would pin a corpus
+# that does not exist yet" — is discharged here. corpus_v3 froze at 257,349 examples, `corpus_id`
+# 4495a6dfe922184d.
+#
+# THE EPOCH IS THE THREE-WAY TRAIN-SIDE INTERSECTION, NOT THE SHARD. GAP-RUNS-004: `[S17]` scores
+# one checkpoint on `file`, `temporal` and `novel_premises`, so a row trains only if it is
+# train-side in ALL three. Over corpus_v3 that is 195,151 of 257,349 rows — 24.17% held out, against
+# corpus_v2's 12.46% (168,807 of 192,836). The jump is `temporal`: mathlib holds 5.06% at its cut
+# and the 65 downstream libraries are young, so the temporal split alone takes 16.08% (41,377 rows).
+# `file` 13,012 (5.06%) and `novel_premises` 12,863 (5.00%) are where corpus_v2 left them.
+#
+# [d], NO NEW MEASUREMENT — the same arithmetic [S16] used at 63.57 -> 72.62 and [S18] at
+# 22.13 -> 25.28, with `[S9]`'s pilot step of 225.533 ms [m] node1 2026-08-04:
+#
+#     epochs_per_day = 86,400 x 32 / (0.225533 x 195,151) = 62.82
+#     cross-check    = 72.62 x 168,807 / 195,151          = 62.82      (same to 2 d.p.)
+#
+# So 100 epochs is 1.59 days rather than [S16]'s 1.40. The model is not slower; the epoch is 15.6%
+# bigger. `epochs_per_day_tol_frac` is [S16]'s 0.15, because this is the same run on a bigger
+# corpus and the band is a property of the measurement, not of the corpus.
+#
+# `[S16]`/`[S18]` ARE DELIBERATELY NOT TOUCHED. They pin runs on corpus_v2 — S29's main-150M is
+# reading one of them right now — and re-pointing a completed or in-flight run's gate at a corpus it
+# is not training on would be a worse error than the one it fixes. This block is where the re-pin
+# was always specified to land: "the [S16]/[S18]-style throughput re-pin landing HERE in the same
+# commit", above.
+epochs_per_day = 62.82            # [d] from S9's 225.533 ms [m] node1 2026-08-04 over corpus_v3's
+                                  # 195,151-row three-way train-side intersection. Was 72.62 over
+                                  # corpus_v2's 168,807.
+epochs_per_day_tol_frac = 0.15    # [S16]'s band: same run, same measurement, bigger corpus.
+# UNCHANGED FROM [S16], and that is the claim rather than an omission: peak VRAM is a function of
+# the geometry and the micro-batch split, and `configs/pilot40m.toml` changes neither between v2 and
+# v3. corpus_v3 is 33.5% more EXAMPLES at identical Lt/Ly/Lp/k_max, which lengthens the epoch and
+# not the resident footprint. If the v3 run measures above this, the assumption is what failed and
+# the row is where it shows.
+peak_vram_gb_max = 11.533         # micro-16 measured 10.485 + 10%, as [S16]. See above.
 
 # ═════════════════════════════════════════════════════════════════════════════════════════════════
 [S23]

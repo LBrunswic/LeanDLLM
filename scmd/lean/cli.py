@@ -708,8 +708,16 @@ def cmd_env_names(args: argparse.Namespace) -> int:
 
     One `import Mathlib` and one `#eval`, not a corpus pass: measured 536,783 rows in 6.7 s. This is
     what turns "resolved against the environment" (§7 step 3) into something a pure function can do.
+
+    THAT 6.7 s IS THE DUMP, NOT THE STEP, and reading it as the step's cost underprices this command
+    by ~30x. `t0` is set AFTER `import_mathlib` returns (below), so the figure excludes the header —
+    which for `--source` is `import Lean` plus one line per built module of the source, and is where
+    essentially all the time goes. Measured over the 79 `env-names` steps of the 2026-08-14/16 v3d
+    sweep [m] node1: **median 208.5 s, max 744.9 s (`compfiles`), mathlib 630.5 s**, 298.2 minutes
+    for the fleet. Budget a source-sweep accordingly; the per-phase ceiling in
+    `tools/corpus/sweep_sources.py` is 1,800 s, which is ~2.4x the worst observed.
     """
-    from scmd.common.paths import read_lake_manifest
+    from scmd.common.paths import MODULE_DROPS_PATH, read_lake_manifest, source_module_drops
     from scmd.lean.ambient import NameUniverse, dump_env_names
 
     paths, cfg = _paths(args)
@@ -761,6 +769,35 @@ def cmd_env_names(args: argparse.Namespace) -> int:
                             f"(first: {', '.join(tree_unbuilt[:5])})")
             print(f"--source {src.name}: skipping {len(unbuilt)} of {len(mods)} module(s) with no "
                   f".olean under {lib_dir}: " + "; ".join(bits) + ".", file=sys.stderr)
+        # A MODULE LEAN REFUSES TAKES THE WHOLE HEADER DOWN, so the committed drop list is applied
+        # here — after the unbuilt filter, because a module can be both and the two facts are
+        # different. Without this, one colliding module costs a source ALL of its names: linglib had
+        # 20,431 parsed pairs and no table at all from 2026-08-14 because ONE of its 2,948 modules
+        # re-declares `Coalgebra.Repr.mul`, which mathlib also declares. The list is config rather
+        # than a runtime bisect for a memory reason `scmd.common.paths.source_module_drops` states
+        # in full: the REPL retains every environment an import creates, so bisecting in-session
+        # holds one mathlib-sized environment per attempt.
+        drops = source_module_drops().get(src.name, ())
+        if drops:
+            # AN UNCLAIMED ENTRY IS AN ERROR, not a no-op — the `exclude_paths` rule. A drop naming
+            # a module this source does not have is a list that has drifted off its source, and
+            # silently ignoring it would let the file keep dropping something that moved or was
+            # renamed while reading as though it still applied.
+            unknown = sorted(set(drops) - set(mods))
+            if unknown:
+                print(f"--source {src.name}: {MODULE_DROPS_PATH} drops {len(unknown)} module(s) "
+                      f"this source does not have: {unknown[:5]}. Re-derive the drop set against "
+                      f"the current tree.", file=sys.stderr)
+                return 2
+            before = len(usable)
+            usable = [m for m in usable if m not in set(drops)]
+            print(f"--source {src.name}: dropping {before - len(usable)} module(s) from the import "
+                  f"header per {MODULE_DROPS_PATH} (declaration collisions; their declarations are "
+                  f"still extracted, only names no kept module declares leave the table): "
+                  f"{sorted(set(drops))[:3]}{' …' if len(drops) > 3 else ''}", file=sys.stderr)
+            if not usable:
+                print(f"--source {src.name}: the drop list removed every module.", file=sys.stderr)
+                return 2
         # `import Lean` IS THE DUMP SNIPPET'S OWN DEPENDENCY, not the source's, and it is required
         # because `import Mathlib` is gone: `DumpEnvNames.lean` is `#eval show CoreM Unit from do`,
         # and `CoreM` lives in the toolchain's `Lean` library. Mathlib imported it transitively, so

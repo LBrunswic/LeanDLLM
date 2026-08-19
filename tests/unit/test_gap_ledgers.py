@@ -93,7 +93,22 @@ SHARED_IDS: dict[str, set[str]] = {
 #:     smoke. Note that at the time node1's entry was written its checkout had NO `[S25]` block —
 #:     the block was on the p13 branch — which is why that entry says the missing gate block is the
 #:     thing to settle.
-ORPHAN_LEDGERS = {"S17", "S18", "S21", "S24", "S25"}
+#:   * S27 JOINED 2026-08-17, and it joined RED: `ac08c4d` filed GAP-RUNS-017 and this constant did
+#:     not move, so `test_a_ledger_whose_stage_has_no_report_is_allowed_but_named` had been failing
+#:     at HEAD ever since — alongside the five-keys test, because that same entry described its
+#:     repair inside `summary` and carried no `fix` FIELD. Both were repaired by a later session
+#:     rather than by the one that filed the entry, which is the shape WR-113 filed: a commit
+#:     claiming green against live `test_gap_ledgers` failures. The stage is a genuine orphan —
+#:     `[S27]` emitted green on all 26 rows but no `reports/S27-*.json` is committed yet — so the
+#:     membership is correct and only its lateness is the defect.
+#:   * S21 LEFT 2026-08-19, which is what leaving looks like: `reports/S21-M2-dataset.json` is the
+#:     corpus_v3 freeze report, so the stage that had been filing gaps since 2026-08-15 now has
+#:     somewhere to read them. This constant HAS to move in the same commit as the report, and the
+#:     ordering is unavoidable rather than awkward: `make report` runs the suite, and the suite sees
+#:     the report the same run just wrote. So the first emit of any stage's first report goes RED on
+#:     exactly this assertion, this line moves, and the emit is re-run. Recording the sequence
+#:     because the alternative reading — "the freeze broke the ledger test" — is wrong and expensive.
+ORPHAN_LEDGERS = {"S17", "S18", "S24", "S25", "S27"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

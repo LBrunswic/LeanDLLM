@@ -135,6 +135,19 @@ def owning_source(path: str | Path, sources: Sequence[CorpusSource]) -> CorpusSo
     another's workspace — `<ws>/.lake/packages/mathlib` is under `<ws>`, which is exactly the layout
     a first-party library plus its dependencies produces.
 
+    `package_root + subdir` FIRST, AND A ROOT ALONE CANNOT SEPARATE SIBLINGS. A `[[lean.sources]]`
+    entry is a LIBRARY and a repository holds several: corpus_v3's 79 sources come out of 59 package
+    roots, and 31 of them share one with at least one sibling — `Verified-zkEVM__VCVio` alone holds
+    eight (`ffi`, `hashsig`, `interop`, `latticecrypto`, `latticecryptotest`, `tomathlib`,
+    `vcviotest`, `vcviowidgets`), `leanprover-community__Physlib` holds `physlib`, `physlibalpha`
+    and `quantuminfo`. Matching on the root alone gave every one of those libraries' files to
+    whichever sibling this loop reached first, so `examples_per_source` read ZERO for twelve sources
+    that had emitted thousands of rows between them, and `[S21]`'s accounting identity would have
+    named all twelve UNACCOUNTED and refused a corpus that was fine. Measured on the 2026-08-18
+    probe: 57 attributed sources where 67 emitted. The discriminating prefix is `<root>/<subdir>`,
+    which is what a lib IS; the root-only match stays as a FALLBACK for a file that sits above every
+    subdir (a package's own root module), where it is the only answer available.
+
     RAISES on no match, and that is the whole point of the function. The single-library code did the
     equivalent by string prefix and fell through silently: `temporal_split` computed
     `rel = f.relative_to(root) if f.startswith(root) else f`, so a file outside the one root kept its
@@ -142,12 +155,21 @@ def owning_source(path: str | Path, sources: Sequence[CorpusSource]) -> CorpusSo
     TRAIN. No error, no log line — a held-out-by-date file quietly training.
     """
     best: CorpusSource | None = None
+    best_len = -1
+    fallback: CorpusSource | None = None
+    fb_len = -1
     p = str(Path(path).resolve())
     for s in sources:
         root = str(Path(s.package_root).resolve())
-        if p == root or p.startswith(root + os.sep):
-            if best is None or len(str(best.package_root)) < len(root):
-                best = s
+        if not (p == root or p.startswith(root + os.sep)):
+            continue
+        if len(root) > fb_len:
+            fallback, fb_len = s, len(root)
+        lib = str(Path(s.package_root, s.subdir).resolve()) if s.subdir else root
+        if (p == lib or p.startswith(lib + os.sep)) and len(lib) > best_len:
+            best, best_len = s, len(lib)
+    if best is None:
+        best = fallback
     if best is None:
         raise SplitError(
             f"{path} belongs to no configured corpus source "
@@ -641,6 +663,13 @@ class CrossSourceDupResult:
     n_cross_source_extra_rows: int = 0
     n_intra_source_extra_rows: int = 0
     n_statements_read: int = 0
+    #: DISTINCT EMITTED DECLARATIONS involved in at least one cross-source duplicate, by either
+    #: half. This is the numerator of `frac`, and it is a ROW count rather than a PAIR count on
+    #: purpose: `near_dup_frac` is `n_near_dup / n_test`, declarations over declarations, and a
+    #: fraction meant to mirror it has to be the same quantity. Pairs over rows is not a fraction
+    #: of anything -- one declaration duplicated in six libraries is 15 pairs and 6 rows, and only
+    #: the second number is bounded by the corpus.
+    n_dup_decls: int = 0
     #: Whether the statement half RAN. A single-source corpus has no cross-source pair to find, so
     #: the pass returns early — and a report that cannot tell "0 found" from "not looked for" is how
     #: a correctness gate reads green on a check that never executed.
@@ -654,11 +683,32 @@ class CrossSourceDupResult:
 
     @property
     def count(self) -> int:
-        """The gated figure: every cross-source duplicate pair, by name or by statement."""
+        """Every cross-source duplicate PAIR, by name or by statement. Report-only since S21e."""
         return self.n_name_collision_pairs + self.n_statement_pairs
 
+    @property
+    def frac(self) -> float:
+        """The gated figure since S21e: duplicated declarations over emitted declarations.
+
+        `[S21.thresholds]` bounded `count` at ZERO until 2026-08-18. That bound was written for the
+        `ForMathlib/` vector -- a lemma staged downstream and already upstreamed -- and the NAME
+        half of it is satisfied by construction, because `mathlib_wins` drops the loser's block
+        before it can be emitted (`scmd/data/build.py`, `keep_files`). What the zero actually bound
+        was the STATEMENT half, for which there is no drop path in this file or any other, so it
+        was a gate the build could not satisfy even in principle.
+
+        It is a fraction now, and 0.005, for the reasons `[S21.thresholds]` records: the
+        train/test LEAKAGE this was feared for is separately and directly gated by
+        `near_dup_frac_max` ACROSS SPLITS, so what is left here is within-corpus redundancy, which
+        at 79 independently maintained libraries is substantially a property of the ecosystem
+        rather than a defect in the merge. A COUNT would also have to be re-cut every time a source
+        joined; a fraction does not, which is why `near_dup` is one.
+        """
+        return round(self.n_dup_decls / self.n_names, 6) if self.n_names else 0.0
+
     def as_dict(self) -> dict[str, Any]:
-        return {"count": self.count, "n_rows": self.n_rows, "n_names": self.n_names,
+        return {"count": self.count, "frac": self.frac, "n_dup_decls": self.n_dup_decls,
+                "n_rows": self.n_rows, "n_names": self.n_names,
                 "n_sources": self.n_sources,
                 "n_name_collision_pairs": self.n_name_collision_pairs,
                 "n_statement_pairs": self.n_statement_pairs,
@@ -703,6 +753,10 @@ def cross_source_duplicates(decls: Sequence[str],
     """
     t0 = time.time()
     res = CrossSourceDupResult(n_rows=len(decls))
+    #: `frac`'s numerator, accumulated by BOTH halves so the one gated row cannot be satisfied by a
+    #: half that did not run. The name half adds the duplicated name itself; the statement half adds
+    #: both members of every pair it records.
+    dup_decls: set[str] = set()
     rows_per_name: dict[str, int] = {}
     for d in decls:
         rows_per_name[d] = rows_per_name.get(d, 0) + 1
@@ -714,6 +768,7 @@ def cross_source_duplicates(decls: Sequence[str],
         k = len(srcs)
         res.n_name_collision_pairs += k * (k - 1) // 2
         res.n_cross_source_extra_rows += rows_per_name[decl] - 1
+        dup_decls.add(decl)
         if len(res.collisions) < max_offenders:
             res.collisions.append({"decl": decl, "sources": list(srcs),
                                    "credited_to": owner.get(decl, ""),
@@ -731,6 +786,7 @@ def cross_source_duplicates(decls: Sequence[str],
                              "cross-source duplication is undefined without one.") from None
     res.n_sources = len(by_owner)
     if res.n_sources < 2:
+        res.n_dup_decls = len(dup_decls)
         res.wall_s = time.time() - t0
         return res
 
@@ -765,6 +821,7 @@ def cross_source_duplicates(decls: Sequence[str],
             return
         seen.add(key)
         res.n_statement_pairs += 1
+        dup_decls.update(key)
         if len(res.near_dups) < max_offenders:
             res.near_dups.append({"a": key[0], "a_source": owner[key[0]],
                                   "b": key[1], "b_source": owner[key[1]],
@@ -788,6 +845,7 @@ def cross_source_duplicates(decls: Sequence[str],
             if j >= threshold:
                 record(d, c, j)
     res.statement_half_ran = True
+    res.n_dup_decls = len(dup_decls)
     res.wall_s = time.time() - t0
     return res
 

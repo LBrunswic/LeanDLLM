@@ -303,6 +303,67 @@ PROBES: Final[tuple[Probe, ...]] = (
         observe="messages_no_pos",
     ),
 
+    # ── the signature-as-token-sequence question: Lean's own answer is DiscrTree ────────────────
+    # `Lean/Meta/DiscrTree/Types.lean:16-24` flattens any type into a flat sequence over seven
+    # symbols, for exactly one query: which stored declaration's conclusion could match this hole.
+    # `simp`, `exact?` and `aesop` all run on it. These three probes pin what that sequence does and
+    # does not carry, because every property below changes what a signature channel could encode.
+    Probe(
+        id="E-discr-tree-key-is-conclusion-only",
+        note="signature-keys",
+        asks="Does the built-in `#discr_tree_key` index a theorem's HYPOTHESES, or only its "
+             "conclusion? (the A_1..A_p side of the signature)",
+        source="#discr_tree_key mul_le_mul",
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-discr-tree-key-is-mostly-wildcard",
+        note="signature-keys",
+        asks="What is a key path actually made of — how much of it is a real head symbol and how "
+             "much is `star`?",
+        source=(
+            "open Lean Meta DiscrTree in\n"
+            "#eval show MetaM Unit from do\n"
+            "  for n in [`Nat.add_comm, `mul_le_mul, `List.length_append] do\n"
+            "    let (mvars, _, concl) ← withReducible <| "
+            "forallMetaTelescopeReducing (← getConstInfo n).type\n"
+            "    let ks ← mkPath concl\n"
+            "    let mut star := 0\n"
+            "    let mut cst := 0\n"
+            "    for k in ks do\n"
+            "      match k with\n"
+            "      | .star => star := star + 1\n"
+            "      | .const _ _ => cst := cst + 1\n"
+            "      | _ => pure ()\n"
+            "    IO.println s!\"{n} binders={mvars.size} keys={ks.size} "
+            "star={star} const={cst}\""
+        ),
+        observe="messages_no_pos",
+    ),
+    Probe(
+        id="E-discr-tree-key-drops-universes-but-the-rendering-shows-them",
+        note="signature-keys",
+        asks="`DiscrTree` ignores universe levels — but does `keysAsPattern` print them anyway, "
+             "i.e. is the rendered pattern a faithful serialisation of the key sequence?",
+        source=(
+            "open Lean Meta DiscrTree in\n"
+            "#eval show MetaM Unit from do\n"
+            "  let (_, _, concl) ← withReducible <| "
+            "forallMetaTelescopeReducing (← getConstInfo `List.length_append).type\n"
+            "  let ks ← mkPath concl\n"
+            "  IO.println s!\"n_keys={ks.size}\"\n"
+            "  for k in ks do\n"
+            "    match k with\n"
+            "    | .const c a => IO.println s!\"  const {c} arity={a}\"\n"
+            "    | .star => IO.println \"  star\"\n"
+            "    | .arrow => IO.println \"  arrow\"\n"
+            "    | .other => IO.println \"  other\"\n"
+            "    | _ => IO.println \"  lit/fvar/proj\"\n"
+            "  IO.println s!\"pattern={(← (← keysAsPattern ks).format).pretty}\""
+        ),
+        observe="messages_no_pos",
+    ),
+
     Probe(
         id="E-protected-open",
         note="names-and-visibility",

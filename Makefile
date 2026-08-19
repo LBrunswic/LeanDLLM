@@ -26,7 +26,7 @@ export PYTHONNOUSERSITE = 1
         fixtures-review s8b-measure report-S8b s9-measure report-S9 s10-measure report-S10 \
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
-        s23-measure s23-lean report-S23 \
+        s23-measure s23-lean report-S23 s21-measure report-S21 \
         sync-node1 bootstrap-node1
 
 help:  ## show this help
@@ -196,6 +196,43 @@ shards: ## S6's once-only build: records + deps -> shards, splits, and every S6 
 shards-v2-ms32k: ## GAP-RUNS-016: the main tier's ms32k sibling of corpus_v2. node1, ~10 min
 	$(PY) -m scmd.data.cli --pure build --which ms32k \
 	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms32k)
+
+# ── S21 / P10: the corpus_v3 freeze ────────────────────────────────────────────
+# WHY THESE PATHS ARE VARIABLES AND NOT `data-path` LOOKUPS. corpus_v3's inputs live in a tree the
+# path registry does not know: `corpus-path extract` still answers `extract_v2` and `data-path
+# shards` still answers `corpus_v2`, because those keys name the corpus that is FROZEN and moving
+# them would re-point every committed S6/S8b figure at a different artifact. The v3 sweep was run
+# with explicit `--out`s for that reason. So the paths are named once, here, overridable, which is
+# the same bargain the rest of this file makes: the point is that the command that produced a
+# committed figure is recoverable, not that no path is ever written down.
+V3_CORPUS ?= /data/scmd/corpus/v3d
+V3_SHARD  ?= /data/scmd/shards/corpus_v3
+V3_HOST   ?= node1-v3
+
+# `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
+# `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no
+# overwrite guard.
+s21-measure: ## S21's two measurement passes: the corpus_v3 freeze build, then f2. node1, ~2.5 h
+	$(PY) -m scmd.data.cli --host $(V3_HOST) build \
+	  --records   $(V3_CORPUS)/extract/records.jsonl \
+	  --deps      $(V3_CORPUS)/deps/deps.jsonl \
+	  --hypo-bank $(V3_CORPUS)/hypo/hypo.jsonl \
+	  --names-dir $(V3_CORPUS)/names \
+	  --out       $(V3_SHARD)
+	$(PY) -m scmd.data.cli --host $(V3_HOST) f2-gate \
+	  --records $(V3_CORPUS)/extract/records.jsonl \
+	  --deps    $(V3_CORPUS)/deps/deps.jsonl \
+	  --bank    $(V3_CORPUS)/hypo \
+	  --out     $(V3_CORPUS)/f2
+
+# 12 of `[S21]`'s 13 required rows come from the build and the 13th — `premise.under_lp_frac` —
+# from f2, and `--measurements` takes ONE file, which is why the merge is not optional.
+report-S21: ## S21's evidence chain: the suite and the report. Run `make s21-measure` first (node1)
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $(V3_CORPUS)/f2/measurements.json \
+	  $(V3_SHARD)/measurements.json --out /tmp/s21_all.json
+	$(MAKE) report STAGE=S21 MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/tmp/s21_all.json GAPS=reports/gaps/S21.json
 
 # ── S25 ────────────────────────────────────────────────────────────────────────
 # corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical

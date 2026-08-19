@@ -1,8 +1,18 @@
 # P10 amendment — S21e's freeze needs a bar it does not have
 
-**Status: items 1 and 5 are the maintainer's; items 1b, 1c, 2, 3, 4 and 6 are EXECUTED.**
-Item 1 is a `config/gates.toml` pre-registration and is the only thing still awaiting approval.
-Item 5 was **decided on 2026-08-15** and is recorded here rather than posed.
+**Status: every item is settled. Items 1b, 1c, 2, 3, 4 and 6 are EXECUTED; items 1 and 5 were the
+maintainer's and both were decided on 2026-08-15.**
+Item 1 was **APPROVED and LANDED on 2026-08-15** as `[S21.thresholds].source_accounting = true`
+(`config/gates.toml`, commit `ee6226d`) — before any v3 shard existed, which is the only window in
+which it is a pre-registration rather than a fit. Item 5 was decided the same day and is recorded
+here rather than posed.
+
+> **This header read "the only thing still awaiting approval" until 2026-08-18, three days after the
+> rule landed.** `plan/plan.md` and `plan/P10-corpus/gates.md` were corrected on 2026-08-15 and this
+> file was not, so a reader following the phase's own documents was told the v3 build was blocked on
+> a maintainer decision that had already been taken. Corrected here rather than silently, because
+> the stale claim is the same species of defect as WR-103 itself — a record that does not track what
+> the code does. `WORK_REVIEW.md`'s WR-103 row is corrected in the same pass.
 
 **Drafted 2026-08-15 at `b6626e8`; rewritten the same day after a verification pass over its own
 grounding.** That pass confirmed the core claim, refuted three supporting claims, and — decisively —
@@ -39,6 +49,19 @@ own mtime is 01:19Z):**
 **The sweep is not running.** No `sweep_sources` process exists, `latticecryptotest` is recorded
 `running`, and `/data/scmd/corpus/v3d/sweep.lock` still names pid 2218687 from 00:41:36Z. That is a
 stale lock in front of a dead run, and the next invocation is refused until it is cleared.
+
+> **CORRECTION 2026-08-17 — the last clause is FALSE, and it cost a reader a step that does not
+> exist.** `SweepLock` (`tools/corpus/sweep_sources.py:732-776`) acquires `fcntl.flock(LOCK_EX |
+> LOCK_NB)`, and an `flock` is held by the open file description: **the kernel releases it when the
+> holder dies.** The `pid … since …` line the lock file carries is advisory text written after the
+> lock is taken (`:767-768`), and nothing anywhere compares it to a live process. Verified against
+> the live file: `/data/scmd/corpus/v3d/sweep.lock` names pid 1134491, that pid does not exist, and
+> a `LOCK_EX | LOCK_NB` probe on that exact path succeeds. So no invocation was ever refused,
+> deleting the file is harmless and unnecessary, and there is no `--force` or `--clear-lock` flag
+> because none is needed. The same wrong claim is in `plan/plan.md`'s P10 cell and in this
+> document's own "what this does not do" list below; both are corrected in the same commit. The
+> `running` row is a separate and real thing, and it is handled: `rerun_reason` case 3 (`:523-526`)
+> re-runs `pending`/`running` unconditionally, because a supervisor kill is not a verdict.
 
 **Every figure in that table is mutable state, and quoting it is exactly the defect WR-101 filed**
 against `9bcd8b6`'s commit message. It is quoted with its read timestamp for that reason, and no
@@ -159,7 +182,14 @@ naming no configured source.
 
 ---
 
-## Item 1 — pre-register the source-accounting rule *(the only item still awaiting approval)*
+## Item 1 — pre-register the source-accounting rule *(APPROVED and LANDED 2026-08-15, `ee6226d`)*
+
+**Outcome.** Approved by the maintainer on 2026-08-15 and landed the same day as
+`[S21.thresholds].source_accounting = true`, before any v3 shard existed. The grounding below is
+the case as it was put; it is left as written rather than rewritten in the past tense, because the
+argument is what was approved. The identity it installs is live today: `shard.source_count + 12
+== 79`, i.e. **67 sources must each emit at least one example**, with the producer at
+`scmd/data/cli.py` naming any UNACCOUNTED source in the row's own `source` string.
 
 **Grounding.** `[S21].required_measurements` names `shard.source_count` and
 `shard.examples_per_source`; `[S21.thresholds]` bounds **neither** — `source_count` occurs exactly
@@ -339,7 +369,7 @@ it is `b-mehta/PrimeCert` (N6). Prose corrected there and in the new ledger. **T
 | 1b | the loaded-source refusal | me | **EXECUTED** |
 | 1c | source ledger + frozen-list guard | me | **EXECUTED** |
 | 2, 3, 4, 6 | records, ledger, caveats, prose | me | **EXECUTED** |
-| 1 | `[S21]` source-accounting rule | maintainer approves, I write | **OPEN — before the v3 build** |
+| 1 | `[S21]` source-accounting rule | maintainer approves, I write | **APPROVED + LANDED 2026-08-15** (`ee6226d`, `source_accounting = true`) — before the v3 build, as required |
 
 ---
 
@@ -350,7 +380,9 @@ it is `b-mehta/PrimeCert` (N6). Prose corrected there and in the new ledger. **T
 - It does not touch any committed stage report, `SCOREBOARD.md`, or any `[m]` figure. It **does**
   touch `reports/gaps/S21.json` — that is item 3, and the gap ledger is the one place a measured
   defect is supposed to land.
-- It does not build corpus_v3, clear the stale sweep lock, or restart the sweep.
+- It does not build corpus_v3 or restart the sweep. *(It also lists "clear the stale sweep lock",
+  which is not work anyone owes — see the 2026-08-17 correction above: `flock` self-releases on
+  process death and no invocation was ever refused.)*
 - It does not decide what happens to `leanbridge`, `linglib` or `utils`. Item 1b makes each a named
   failure; repairing or excluding them is a decision to take on the record.
 - It does not resolve **WR-105** (the two `gpu24` measurements that failed on the orphaned user-site

@@ -702,6 +702,25 @@ table, re-measured 2026-08-04 with the adopted stack** (`torch.compile` + a cros
 `corpus_id 9831f3a0501bc66a` — and `corpus_v1` is kept, because S6's and S8's committed reports
 were measured against it.
 
+**`corpus_v3` FROZE 2026-08-19 and every figure above is a `corpus_v2` figure.** The 79-source
+multi-library corpus — mathlib, batteries and 77 downstream Lean 4 libraries — emitted **257,349
+examples**, `corpus_id 4495a6dfe922184d`, ambient version **2**, against `[S21]`'s pre-registered
+`yield_refuse_below = 1.25`: **×1.334549 [m]**, node1, `reports/S21-M2-dataset.md`. 67 libraries
+contribute at least one row and 13 are excluded with a recorded reason, so the accounting identity
+`emitters + excluded = 79` closes. All 13 required rows PASS, including the three that can refuse a
+freeze: `sufficiency_frac` **1.0**, `leakage_count` **0**, `emitted_sorry_count` **0**.
+
+Two consequences the run configs inherit, both **[d]** from the freeze rather than re-measured.
+First, the *epoch* is not the shard: `[S17]` scores one checkpoint on `file`, `temporal` and
+`novel_premises`, so a row trains only if it is train-side in all three, and over `corpus_v3` that
+intersection is **195,151 of 257,349** — **24.17% held out**, against `corpus_v2`'s 12.46%. The jump
+is entirely `temporal`, which alone takes **16.06%**: mathlib holds 5.06% at its cut and the
+downstream libraries are young. Second, `epochs_per_day` therefore re-derives at the same 225.533 ms
+to **62.82** for the pilot — `[S22.thresholds]`, 100 epochs in **1.59 days** rather than 1.40. The
+model is not slower; the epoch is 15.6% bigger. And the premise-length arbiter re-measured on the
+v3 universe holds `Lp = 80` without moving it: **0.9171** of 173,466 cited premises against the
+0.90 bar **[m]**, against `corpus_v2`'s 0.9439 over 110,181.
+
 **Measured at S5 on the shipped artifacts**, over all 196,929 parsed blocks: the excluded tail is
 **0.5814%** at ms32k and **0.6901%** at ms16k **[m]**, against §3.2's 0.740% under the legacy
 tokenizer. R6's "<1%" holds at both vocabulary sizes and at the 3.40% longer tokenisation the S5
@@ -2143,6 +2162,103 @@ sampler question §6 fixed by heuristic becomes a policy.
 | *Dream 7B: Diffusion Large Language Models* (2508.15487) | `ye2025dream` | §6/§8.1 — sampler-aware training at 7B (context-adaptive token-level noise rescheduling); AR-init caveat adjacent to R11 |
 | *Diffusion Probe: Generated Image Result Prediction Using CNN Probes* (2602.23783) | `cui2026diffusionprobe` | cross-domain (cs.CV) — a lightweight CNN probe on early diffusion state predicts final quality and steers sampling; mechanism precedent for the policy shape, never a number |
 
+**The graph-tokenization and lossy-graph-embedding surface (added 2026-08-17)** — the depth-`k`
+signature question: a typed lambda-term is a labelled graph, so what is a depth-`k` encoding of one
+that is less naive than tokenizing its source text? Five lanes, 46 entries, none adopted and none
+supplying a figure to this document. The reading is `doc/signature-tokenization-literature.md`;
+the measurements it prices against are `doc/signature-tokenization.md`'s, all report-only.
+
+| work | key | relation |
+|---|---|---|
+| *ENIGMA: Efficient Learning-based Inference Guiding Machine* (1701.06532) | `jakubuv2017enigma` | §7.1 — term walks of length 3 as a feature multiset; the origin of depth-k term features, and not what a linearised key path is |
+| *ENIGMA-NG: Efficient Neural and Gradient-Boosted Inference Guidance for E* (1903.03182) | `chvalovsky2019enigmang` | §7.1 — vertical (depth) vs horizontal (breadth) term-tree features; the engineered/learned cost boundary inside a prover loop |
+| *ENIGMA Anonymous: Symbol-Independent Inference Guiding Machine* (2002.05406) | `jakubuv2020enigmaanon` | §7.1, R1 — arity-based symbol anonymisation; renaming invariance by construction, and the feature merging it costs |
+| *Hammering Mizar by Learning Clause Guidance* (1904.01677) | `jakubuv2019mizar` | §7.1 — feature hashing at large-ITP-library scale; a short representation is not obviously a worse one |
+| *Fast and Slow Enigmas and Parental Guidance* (2107.06750) | `goertzel2021parental` | §7.1 — the cheap-code/expensive-code cascade; a fast engineered code pre-filtering for a slow learned one |
+| *PaMpeR: Proof Method Recommendation System for Isabelle/HOL* (1806.07239) | `nagashima2018pamper` | §7.1 — 108 hand-written assertions as a whole representation, deliberately independent of user-defined constants |
+| *Learning-Assisted Automated Reasoning with Flyspeck* (1211.7012) | `kaliszyk2012flyspeck` | §7.1, §5.2 — four variable-normalisation arms over a typed library; what collapsing all variables to one symbol removes |
+| *Learning Guided Automated Reasoning: A Brief Survey* (2403.04017) | `blaauwbroek2024lgarsurvey` | §7.1 — the premise-feature lineage from symbol overlap to term graphs, and TF-IDF weighting as what made it work |
+| *Fingerprint Indexing for Paramodulation and Rewriting* (IJCAR 2012) | `schulz2012fingerprint` | §5.2, §7.1 — a fixed-width vector of sampled term positions; the term-indexing family Lean's DiscrTree belongs to |
+| *Simple and Efficient Clause Subsumption with Feature Vector Indexing* (LNAI 7788) | `schulz2013fvindexing` | §5.2 — cheap order-free numeric summaries, with the feature list itself as the tuning surface |
+| *Premise Selection for Theorem Proving by Deep Graph Embedding* (1709.09994) | `wang2017deepgraph` | §5.1, §7.1 — renaming invariance by rewiring rather than deletion; treelets as learned horizontal features |
+| *Graph Representations for Higher-Order Logic and Theorem Proving* (1905.10006) | `paliwal2019graphrepr` | §7.1, R1 — the controlled representation ablation: subexpression sharing helps, variable blinding costs 12.6 points |
+| *Property Invariant Embedding for Automated Reasoning* (1911.12073) | `olsak2019property` | §5.1, R1 — invariance under variable, symbol and clause reordering by construction; 65% of symbol names recovered from structure |
+| *Graph2Tac: Online Representation Learning of Formal Math Concepts* (2401.02949) | `blaauwbroek2024graph2tac` | §7.3 — hierarchical definition embeddings in dependent type theory, worth 1.5x on theorems solved for unseen definitions |
+| *The Tactician's Web of Large-Scale Formal Knowledge* (2401.02950) | `blaauwbroek2024tacticianweb` | §4, §5.2 — names as binder edges; two terms are equal iff their graph encodings are bisimilar |
+| *Improving GNN Representations of Logical Formulae with Subgraph Pooling* (1911.06904) | `crouse2019subgraphpooling` | §5.1 — the failure mode of purely local depth-k summaries, and the DAG rather than the tree as the object |
+| *A Study of Continuous Vector Representations for Theorem Proving* (2101.09142) | `purgal2021study` | §5.2 — recoverability as the criterion: decoders trained off the embedding to recover the top symbol and subtrees |
+| *An Ensemble Approach for ATP Based on Name Invariant Graph Neural Representations* (2305.08676) | `fokoue2023ensemble` | §5.1 — name-invariance and computation cost stated as a trade rather than a free consequence |
+| *A Survey on Deep Learning for Theorem Proving* (2404.09939) | `li2024dltpsurvey` | §1.1, §7.1 — the outside map of the structural line, and the premise-selection definition C1 inverts |
+| *Discrete Tokenization for Multimodal LLMs: A Comprehensive Survey* (2507.22920) | `li2025discretetokensurvey` | §4 — the VQ taxonomy, and the three failure modes that decide whether a learned premise code is viable |
+| *Let Your Graph Do the Talking: Encoding Structured Data for LLMs* (2402.05862) | `perozzi2024graphtoken` | §5.1, §4 — a learned structural prefix against a written-out one; soft tokens usable in the encoder, not the decoder |
+| *Talk like a Graph: Encoding Graphs for Large Language Models* (2310.04560) | `fatemi2023talklikeagraph` | §4 — encoding choice, task and the object's own structure all change the outcome; the case against one depth for all premises |
+| *Graph2text or Graph2token: A Perspective of LLMs for Graph Learning* (2501.01124) | `yu2025graph2token` | §4 — the two-paradigm split the candidate menu is built on: render as text, or emit tokens directly |
+| *Revisiting Graph-Tokenizing LLMs: A Systematic Evaluation of Graph Token Understanding* (2605.03514) | `zhang2026graphtokeneval` | §9 — graph tokens present and attended to but not used; the reason a signature channel needs a gold-control from step 1 |
+| *Recommender Systems with Generative Retrieval* (2305.05065) | `rajput2023tiger` | §4, §7.3 — a tuple of residual-quantized codewords as an identifier, and its cold-start generalisation |
+| *Generative Recommendation with Semantic IDs: A Practitioner's Handbook* (2507.22224) | `ju2025semanticidhandbook` | §4 — the ablation companion, and the warning that this is a research project rather than an adopted recipe |
+| *VQGraph: Rethinking Graph Representation Space for Bridging GNNs and MLPs* (2308.02117) | `yang2023vqgraph` | §4 — a VQ tokenizer whose codes are local substructures; a learned Weisfeiler-Lehman relabelling |
+| *Learning Graph Quantized Tokenizers* (2410.13798) | `wang2024gqt` | §4 — tokenizer training decoupled from model training, and hierarchical residual codes that degrade gracefully under truncation |
+| *Node Identifiers: Compact, Discrete Representations for Efficient Graph Learning* (2405.16435) | `luo2024nodeids` | §5.4 — how small a structural code can be, and one code per neighbourhood radius instead of one truncation depth |
+| *Weisfeiler-Lehman Graph Kernels* (JMLR 12, 2011) | `shervashidze2011wl` | §5.2 — the formal parent of depth-k tokenization: a compressed label is a canonical name for a height-i subtree pattern |
+| *How Powerful are Graph Neural Networks?* (1810.00826) | `xu2018gin` | §5.1 — neighbourhood aggregation is bounded by 1-WL, and reaching that bound requires an injective multiset aggregation |
+| *Weisfeiler and Leman Go Neural: Higher-order Graph Neural Networks* (1810.02244) | `morris2018wlneural` | §5.1 — the same bound independently, plus refinement dimension as a second knob beside depth |
+| *Weisfeiler and Leman go Machine Learning: The Story so far* (2112.09992) | `morris2021wlsurvey` | §7.1 — subgraph-enumeration representations compare by exact match, so near-misses get no credit |
+| *graph2vec: Learning Distributed Representations of Graphs* (1707.05005) | `narayanan2017graph2vec` | §4 — rooted subgraphs as words; a d-hop neighbourhood is not a d-prefix of a linearisation |
+| *subgraph2vec: Learning Distributed Representations of Rooted Sub-graphs* (1606.08928) | `narayanan2016subgraph2vec` | §4 — diagonal dominance: the substructure vocabulary grows faster than sharing, which bounds a hashed depth-k alphabet |
+| *Anonymous Walk Embeddings* (1805.11921) | `ivanov2018anonymouswalk` | §5.2 — first-occurrence patterns reconstruct a bounded-radius subgraph exactly, so anonymisation need not delete co-reference |
+| *Faster Kernels for Graphs with Continuous Attributes via Hashing* (1610.00064) | `morris2016hashkernels` | §4 — hashing a structural label into a bounded alphabet, and explicit feature maps as the tokenizability criterion |
+| *On the Bottleneck of Graph Neural Networks and its Practical Implications* (2006.05205) | `alon2020bottleneck` | §5.4 — over-squashing: exponentially growing k-hop information compressed into a fixed-size vector; deeper is not simply better |
+| *Survey and Taxonomy of Lossless Graph Compression* (1806.01799) | `besta2018compression` | §4 — the lossless/lossy vocabulary, and the absence of a comparable taxonomy for the lossy half |
+| *Hashing Modulo Alpha-Equivalence* (2105.02856) | `maziarz2021hashingalpha` | §5.2 — de Bruijn indexing does not give subterm alpha-invariance, and its false positives survive unique naming |
+| *Hashing Modulo Context-Sensitive Alpha-Equivalence* (2401.02948) | `blaauwbroek2024hashingcontext` | §5.2 — context-sensitive alpha-equivalence coincides with bisimulation on term graphs, with an O(n log n) canonical hash |
+| *Novel positional encodings to enable tree-based transformers* (NeurIPS 2019) | `shiv2019treepe` | §5.1, §5.3 — tree position in the positional encoding rather than in the tokens; incompatible as stated with subexpression sharing |
+| *Position Information in Transformers: An Overview* (2102.11090) | `dufter2021positioninfo` | §5.1 — the three injection points for positional signal, and the multiset a sequence becomes without one |
+| *AST-T5: Structure-Aware Pretraining for Code Generation and Understanding* (2401.03003) | `gong2024astt5` | §6 — structure entering a denoising objective with no architecture change: spans aligned to AST subtrees |
+| *Structure-Aware Fill-in-the-Middle Pretraining for Code* (2506.00204) | `gong2025astfim` | §6, C3 — masking complete subtrees beats random-character masking by up to 5 pts; mask distribution matched to real edits |
+| *TokDrift: When LLM Speaks in Subwords but Code Speaks in Grammar* (2510.14972) | `li2025tokdrift` | §4 — subword tokenization of code is grammar-blind, and the damage originates in the early embeddings |
+
+**The solution hunt (added 2026-08-17)** — round 2 to the tier above: what could be *built* rather
+than what the literature *is*. Three lanes — Lean interaction and verification throughput,
+constrained decoding for masked diffusion, and representation for the combinatorics of tactic and
+premise selection. 34 entries, none adopted, none supplying a figure to this document. The reading
+is `doc/integration-candidates.md`.
+
+| work | key | relation |
+|---|---|---|
+| *Pantograph: A Machine-to-Machine Interaction Interface ... in Lean 4* (2410.16429) | `aniva2024pantograph` | §11 — a machine-facing Lean 4 API and REPL; before/after goal states per tactic, the payload a verifier needs for verifier-guided repair |
+| *Keep the Proof State Live: Snapshotting for Efficient Tactic Search in Lean 4* (2605.25556) | `shen2026snapshotting` | §9, §11 — import loading and theorem-body elaboration are >99% of per-branch cost; snapshot once at the sorry boundary, 9.7x, growing with branch count |
+| *miniCTX: Neural Theorem Proving with (Long-)Contexts* (2408.03350) | `hu2024minictx` | §7.3, §9 — proving under context unseen in training, and the finding that miniF2F cannot see the difference |
+| *LeanExplore: A search engine for Lean 4 declarations* (2506.11085) | `asher2025leanexplore` | §7.1 — a hybrid Lean retriever: semantic embedding, BM25+, and a PageRank score over the library reference graph |
+| *lean-smt: An SMT tactic for discharging proof goals in Lean* (2505.15796) | `mohamed2025leansmt` | §3.1, R7 — proof-reconstructing automation, and the ambient-reach floor every added tactic raises |
+| *DSLean: A Framework for Type-Correct Interoperability Between Lean 4 and External DSLs* (2602.18657) | `rowney2026dslean` | §4 — specification-driven bidirectional translation between Lean expressions and an external syntax |
+| *A Comprehensive Survey of the Lean 4 Theorem Prover* (2501.18639) | `tang2025leansurvey` | §3 — the outside map of Lean 4's architecture, metaprogramming and elaboration |
+| *Constrained Decoding of Diffusion LLMs with Context-Free Grammars* (2508.10111) | `muendler2025constraineddiffusion` | §6 — the first CFG-constrained decoding for diffusion models, by reduction to additive infilling |
+| *Constrained Decoding for Diffusion Language Models via Efficient Inference over Finite Automata* (2607.07026) | `dang2026automatadiffusion` | §6 — per-position masking is unsound under a factorized mean field; exact constrained posterior for finite automata |
+| *EPIC: Efficient and Parallel Inference under CFG Constraints for Diffusion Language Models* (2606.00722) | `jin2026epic` | §6, §5.4 — CFG constraining costs up to 4x and erodes parallel decoding; three named recoveries |
+| *Lookahead-then-Verify: Reliable Constrained Decoding for Diffusion LLMs* (2602.00612) | `zhang2026lookahead` | §6 — why prefix-based grammar parsers do not port to a denoiser; extendability as the right invariant |
+| *Beyond Autoregression: An Empirical Study of Diffusion LLMs for Code Generation* (2509.11252) | `li2025diffusioncode` | §2.3, R6 — diffusion competitive with autoregressive on code at scale, with stronger length extrapolation |
+| *The Alignment Problem in Constrained Code Generation* (2606.21619) | `biagiola2026alignment` | §6, §9 — an incomplete constrainer is worse than none; only ~6% of compilation errors are purely syntactic |
+| *Grammar-Aligned Decoding* (2405.21047) | `park2024grammaraligned` | §6, §9 — constrained decoding distorts the sampled distribution, which is the property pass@k ranks on |
+| *SynCode: LLM Generation with Grammar Augmentation* (2403.01632) | `ugare2024syncode` | §6 — soundness and completeness with respect to a CFG, via an offline DFA mask store |
+| *XGrammar: Flexible and Efficient Structured Generation Engine* (2411.15100) | `dong2024xgrammar` | §5.4 — context-independent versus context-dependent tokens, and near-zero overhead when co-designed |
+| *Guiding LLMs The Right Way: Fast, Non-Invasive Constrained Generation* (2403.06988) | `beurerkellner2024domino` | §4 — subword vocabularies do not align with syntactic constraints, and misalignment impairs accuracy |
+| *A Minimalist Proof Language for Neural Theorem Proving over Isabelle/HOL* (2507.18885) | `xu2025minimalistproof` | §6, §11 — shrink the emittable proof language instead of constraining it; 10 operations, ~85% translation |
+| *Learning Structure-Aware Representations of Dependent Types* (2402.02104) | `kogkalidis2024quill` | §5.1, §7.1 — structural rather than nominal representation of dependent types; de Bruijn indices resolved to binder pointers; dependency levels encoded into a dynamic table |
+| *MLFMF: Data Sets for Machine Learning for Mathematical Formalization* (2310.16005) | `bauer2023mlfmf` | §3.2, §7.1 — Lean and Agda libraries published as a reference network plus per-entry syntax trees |
+| *egg: Fast and Extensible Equality Saturation* (2004.03082) | `willsey2020egg` | §5.2, C1 — the data structure for the combinatorics of rewriting a term with a set of lemmas |
+| *Slotted E-Graphs: First-Class Support for (Bound) Variables in E-Graphs* (PLDI 2025) | `schneider2025slottedegraphs` | §5.2 — bound variables as a first-class feature; terms differing only by variable names represented uniquely |
+| *Categorical E-Graphs for Lambda Calculi* (2505.00807) | `tiurin2025categoricalegraphs` | §5.2 — the second 2025 approach to binders in e-graphs, via hierarchical hypergraphs and DPO rewriting |
+| *Lifting E-Graphs: A Function Isn't a Constant* (2606.22734) | `zucker2026liftingegraphs` | §5.2 — a third approach, via thinning bitvectors; unrefereed, held for the mechanism only |
+| *Learning to Prove Theorems via Interacting with Proof Assistants* (1905.09381) | `yang2019astactic` | §6 — tactics generated as abstract syntax trees under a fixed context-free grammar |
+| *HOList: An Environment for Machine Learning of Higher-Order Theorem Proving* (1904.03241) | `bansal2019holist` | §5.3, R9 — the (tactic, arguments) action space, and the environment behind the graph-representation ablation |
+| *Generating Correctness Proofs with Neural Networks* (1907.07794) | `sanchezstern2019proverbot` | §5.3 — separate tactic and argument heads at small scale, as the structured-decoder control arm |
+| *TacticZero: Learning to Prove Theorems from Scratch with Deep RL* (2102.09756) | `wu2021tacticzero` | §11 — proof search and tactic-argument prediction learned end-to-end, with a set of derivation paths as state |
+| *Learning to Prove Theorems by Learning to Generate Theorems* (2002.07019) | `wang2020generatetheorems` | §11 — the derivation DAG walked forward as a generator, so the walk is the proof |
+| *Abstract Syntax Networks for Code Generation and Semantic Parsing* (1704.07535) | `rabinovich2017asn` | §6 — the well-formedness, well-typedness, executability ladder, and structured-but-not-synchronous outputs |
+| *A Syntactic Neural Model for General-Purpose Code Generation* (1704.01696) | `yin2017syntacticneural` | §6 — the grammar as prior knowledge, and ASTs as supervision a parser supplies for free |
+| *TranX: A Transition-based Neural Abstract Syntax Parser* (1810.02720) | `yin2018tranx` | §6 — grammar as action space: the target syntax constrains the output space, supplied as external knowledge |
+| *Program Synthesis by Type-Guided Abstraction Refinement* (1911.04091) | `guo2019hoogleplus` | §5.2, C1 — type-directed component synthesis; polymorphic components explode the search graph, and abstraction refinement is the answer |
+| *Learning Rules Explaining Interactive Theorem Proving Tactic Prediction* (2411.01188) | `zhang2024tacticrules` | §7.1 — AST-path features and their pre-computation cost, used to filter an existing selector rather than replace it |
 ---
 
 

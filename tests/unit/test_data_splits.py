@@ -431,6 +431,45 @@ def test_the_statement_half_catches_the_upstreaming_rename_a_name_check_cannot()
     assert res.n_statements_read == len(decls)
 
 
+def test_the_gated_fraction_counts_ROWS_and_both_halves_feed_it():
+    """`shard.cross_library_dup_frac`, the row `[S21]` gates since 2026-08-18.
+
+    TWO PROPERTIES, and the first is why the unit changed with the form. `count` is PAIRS and this
+    is ROWS: one statement shared by THREE libraries is 3 pairs and 3 declarations, and only the
+    second is bounded by the corpus, so only the second can be a fraction of it. `near_dup_frac` is
+    `n_near_dup / n_test` — declarations over declarations — and a row meant to mirror it has to be
+    the same quantity or the mirror is decorative.
+
+    The second is that BOTH halves feed the numerator. The name half reads 0 by construction on a
+    real build (`mathlib_wins` drops the loser before it is emitted), so a numerator fed only by the
+    statement half would look identical on this corpus — and would silently stop counting the day
+    the resolution changed. Mutated to `dup_decls.update` in `record` only: red on the name-half
+    assertion below.
+    """
+    from scmd.data.splits import cross_source_duplicates
+
+    # three libraries, ONE shared statement under three different names: 3 pairs, 3 rows.
+    shared = ["m.up", "c.staged", "p.mine"]
+    decls = shared + [f"m.f{i}" for i in range(30)]
+    owner = {"m.up": "mathlib", "c.staged": "carleson", "p.mine": "pfr",
+             **{f"m.f{i}": "mathlib" for i in range(30)}}
+    statements = {**{d: _xstmt(0) for d in shared},
+                  **{f"m.f{i}": _xstmt(i + 1) for i in range(30)}}
+    res = cross_source_duplicates(decls, owner, {}, statements)
+    assert res.n_statement_pairs == 3, "three unordered pairs over three declarations"
+    assert res.n_dup_decls == 3, "and three ROWS — the two are not the same number"
+    assert res.frac == round(3 / res.n_names, 6)
+
+    # the NAME half alone also moves the numerator, on a corpus where nothing was resolved away.
+    named = cross_source_duplicates(
+        ["shared.thm", "m.other"], {"shared.thm": "mathlib", "m.other": "mathlib"},
+        {"shared.thm": ["mathlib", "carleson"]},
+        {"shared.thm": _xstmt(1), "m.other": _xstmt(2)})
+    assert named.n_name_collision_pairs == 1 and named.n_statement_pairs == 0
+    assert named.n_dup_decls == 1, "the name half must reach `frac` too"
+    assert named.frac == round(1 / 2, 6)
+
+
 def test_a_multi_source_corpus_with_no_statements_raises_instead_of_reporting_zero():
     """The first attempt raised `IndexError` here — a pivot indexing an empty list — on the path a
     report reads as 'no duplicates'. It must be the documented `SplitError`, and it must say why."""

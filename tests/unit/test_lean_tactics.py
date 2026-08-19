@@ -132,11 +132,35 @@ def test_a_genuinely_different_tactic_is_not_tolerated():
     ("· exact h", "·"), ("simp <;> omega", "simp"), ("<;> omega", "<;>"),
     ("all_goals simp", "all_goals"), ("calc a = b := h", "calc"), ("exact?", "exact?"),
     ("  \n  intro x", "intro"), ("", ""),
+    # `cdotTk := unicode("· ", ". ")` — one token, two spellings, canonicalised to the unicode one.
+    (". skip", "·"), (". exact h", "·"), (".\n  simp", "·"), ("  . rfl", "·"),
+    # ...and the trailing whitespace is what stops it eating dot-notation on a term.
+    (".intro", ".intro"), (".", "."),
 ])
 def test_tactic_kind_extracts_the_leading_token(src, kind):
     """Used to exclude tactic NAMES from dependency extraction — `simp` is ambient theory (§3), never
     a premise, and collecting it would be one more source of the Appendix-A over-count."""
     assert tactic_kind(src) == kind
+
+
+def test_the_two_spellings_of_the_focusing_dot_are_one_token():
+    """`syntax cdotTk := unicode("· ", ". ")` (Init/NotationExtra.lean:320 at the pinned v4.31.0),
+    consumed by `syntax (name := cdot) cdotTk tacticSeqIndentGt : tactic` at :322. The
+    pretty-printer emits the unicode form whichever the source wrote, so a file written with `.`
+    round-trips through the REPL as `·` — and reading those as different leading tokens made
+    `compare_to_repl` report an offset error for a span whose offsets were exactly right.
+
+    Measured: it is the whole of `corpus.span_mismatches = 2` over v3d's 1,315,537 checked spans,
+    both in `PrimeNumberTheoremAnd/IEANTN/RosserSchoenfeld/RosserSchoenfeldPrime.lean`. Mathlib
+    writes `·` throughout, which is why 8,169 files never exercised it.
+    """
+    assert compare_to_repl(". skip", "· skip") == ""
+    assert compare_to_repl("· skip", ". skip") == ""
+    # The real pair, verbatim from the extractor's own diagnostic: the printer also re-indents.
+    assert compare_to_repl(". tactic =>\n            rw [Measure.restrict_apply]",
+                           "·\n  tactic =>\n    rw [Measure.restrict_apply]") == ""
+    # And a genuine offset error still fails, so the tolerance is not a hole.
+    assert "leading token differs" in compare_to_repl(". skip", "omega")
 
 
 # ══ the antichain ════════════════════════════════════════════════════════════════════════════════
