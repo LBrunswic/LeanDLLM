@@ -94,3 +94,16 @@ line, `vram_peak_gb`, `grad_norm` past warm-up, `loss_by_t[0]`, and `ptr_frac_pr
 
 > A run whose MFU sits below the `[m]` reference line is an **environment** problem, and finding that
 > in hour 1 rather than hour 21 is the entire point of drawing the line.
+
+---
+
+## S30/S31 addendum (2026-08-21): what the campaign must leave behind
+
+Whichever way the measurements land, the campaign's deliverable is four paired measurements on one
+host against one same-code control: control vs telescope-channel arm vs library-graph arm vs the
+combination, each with held-out pointer MRR (the mechanism key, powered) and verified pass@k (the
+adoption key, its MDE stated in `[S31]`'s clause rather than implied). A refuted transfer — every
+channel arm's MRR delta ≤ 0 at the screen — is a valid terminal state: [S31] does not start and
+the negative is the report. What this phase must NOT do: move any frozen artifact, draw a
+target-row dependency edge, or compare an arm drawn off-node1 against one drawn on it
+(GAP-M7-008).

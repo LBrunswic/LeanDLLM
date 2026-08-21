@@ -41,6 +41,10 @@ V2S_DIR = "corpus_v2s"
 #: GAP-RUNS-016's per-tier re-encode: the MAIN tier's ms32k sibling of corpus_v2, also never
 #: written in place. First built 2026-08-16: 193,249 examples, corpus_id 37a4dffa1fb8eb4e.
 V2_MS32K_DIR = "corpus_v2_ms32k"
+#: S30's signature-channel siblings of corpus_v2 — same examples, ms16ks vocabulary, the sig
+#: suffix rendered into every gold slot (`--sig tele` / `--sig d8`). Never written in place.
+V2_MS16KS_TELE_DIR = "corpus_v2_ms16ks_tele"
+V2_MS16KS_D8_DIR = "corpus_v2_ms16ks_d8"
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
                 "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR,
                 "s25": S25_DIR}
@@ -56,11 +60,24 @@ def measure_dir(key: str, data_root: str | Path) -> Path:
     if key == "shards_v2_ms32k":
         from scmd.data.build import SHARD_SUBDIR
         return Path(data_root) / SHARD_SUBDIR / V2_MS32K_DIR
+    if key == "shards_v2_ms16ks_tele":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_TELE_DIR
+    if key == "shards_v2_ms16ks_d8":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_D8_DIR
     try:
         return Path(data_root) / DATA_SUBDIR / MEASURE_DIRS[key]
     except KeyError:
         raise KeyError(f"unknown pass {key!r}; known: "
-                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s', 'shards_v2_ms32k']}") from None
+                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s', 'shards_v2_ms32k', 'shards_v2_ms16ks_tele', 'shards_v2_ms16ks_d8']}") from None
+
+
+def sigkeys_path_for(corpus_root: Any) -> Path:
+    """The sigkeys artifact's one path, resolved through the registry (WR-21). M5 calls this
+    rather than spelling the directory, because `scmd.train` must not import `scmd.lean`."""
+    from scmd.lean.corpus import ARTIFACT_DIRS
+    return Path(corpus_root) / ARTIFACT_DIRS["sigkeys"] / "sigkeys.jsonl"
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
@@ -2093,8 +2110,23 @@ def cmd_build(args: argparse.Namespace) -> int:
     print(f"corpus inputs: records {shas['records_sha'][:16]} deps {shas['deps_sha'][:16]}"
           + (f" bank {shas['hyp_bank_sha'][:16]}" if "hyp_bank_sha" in shas else " (no bank)"),
           file=sys.stderr, flush=True)
+    sig_suffix_of = None
+    sig_channel = None
+    if args.sig:
+        import hashlib as _hashlib
+        from scmd.data.premise import load_sig_suffixes
+        sig_path = Path(args.sigkeys) if args.sigkeys else \
+            corpus / ARTIFACT_DIRS["sigkeys"] / "sigkeys.jsonl"
+        if not sig_path.is_file():
+            raise SystemExit(f"--sig {args.sig} needs {sig_path}; run `make sigkeys-export` first")
+        sig_suffix_of = load_sig_suffixes(sig_path, family=args.sig)
+        sig_channel = {"format": "sig_suffix_v1", "family": args.sig,
+                       "sigkeys_sha": _hashlib.sha256(sig_path.read_bytes()).hexdigest()}
+        print(f"sig channel: family {args.sig}, {len(sig_suffix_of)} suffixes from {sig_path} "
+              f"(sha256 {sig_channel['sigkeys_sha'][:16]})", file=sys.stderr, flush=True)
     cfgd = build_config_of(geom, hyp_bank_sha=shas.get("hyp_bank_sha", ""),
-                           deps_sha=shas["deps_sha"], records_sha=shas["records_sha"])
+                           deps_sha=shas["deps_sha"], records_sha=shas["records_sha"],
+                           sig_channel=sig_channel)
     # The ordered `(name, revision)` list this corpus is drawn from. With one mathlib source this
     # encodes exactly as the single-library form did, so `9831f3a0501bc66a` does not move — asserted
     # by `[S20].legacy_corpus_v2_id` rather than argued. The ambient version is COMPUTED from the
@@ -2171,12 +2203,19 @@ def cmd_build(args: argparse.Namespace) -> int:
         keep_files=keep_files or None, unbuilt=unbuilt or None,
         sorry_names=sorry_names or None, own_names=own_names,
         source_of=_source_resolver(cfg.lean.sources),
+        sig_suffix_of=sig_suffix_of,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
     print(f"uncertain resolutions: {st.n_uncertain_left_as_written} occurrences left as written "
           f"over {st.n_uncertain_decls} declarations "
           f"(artifact carries the field: {st.deps_carry_uncertain})", file=sys.stderr, flush=True)
+    if args.sig and st.n_sig_slots:
+        cov = 1.0 - st.n_sig_missing / st.n_sig_slots
+        kept = (st.n_sig_tokens_kept / st.n_sig_tokens_total) if st.n_sig_tokens_total else 0.0
+        print(f"sig channel: coverage {cov:.4f} over {st.n_sig_slots} rendered slots, "
+              f"kept {st.n_sig_tokens_kept}/{st.n_sig_tokens_total} sig tokens "
+              f"({kept:.4f}) after pad-fill truncation", file=sys.stderr, flush=True)
     print(f"\nshard: {man.n_examples} examples, corpus_id {man.corpus_id[:16]}", flush=True)
 
     # S25: the build's own span accounting rides the manifest's additive `extra`, beside the two
@@ -2723,6 +2762,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "REQUIRED for a multi-source build; there is no default because the "
                          "tables are not under corpus_root and every v3 pass passes them by path")
     bd.add_argument("--stage", default=None, choices=("S6", "S8b", "S21"))
+    bd.add_argument("--sig", default="", choices=("", "d8", "tele"),
+                    help="S30: append the signature-key channel to every premise slot's REST "
+                         "(family per scmd.data.premise.SIG_FAMILIES). Changes corpus_id.")
+    bd.add_argument("--sigkeys", default="",
+                    help="sigkeys.jsonl path (default: the sigkeys corpus artifact). Its sha "
+                         "folds into corpus_id when --sig is set.")
     bd.set_defaults(func=cmd_build)
 
     sa = sub.add_parser("spans-audit", help="[S25]: the sixth array audited — bytes, identity, "
@@ -2818,7 +2863,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
     dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards", "shards_v2s",
-                                                             "shards_v2_ms32k"])
+                                                             "shards_v2_ms32k",
+                                                             "shards_v2_ms16ks_tele",
+                                                             "shards_v2_ms16ks_d8"])
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 

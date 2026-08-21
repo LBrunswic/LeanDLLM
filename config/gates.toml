@@ -434,6 +434,36 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | edited away — row 16/18's |
 # |   |       |                        |                     |          | shape                     |
 #
+# | 27| S28   | [S28] RESURRECTED as   | deferred -> armed   | not yet  | maintainer 2026-08-21:    |
+# |   |       | the WL-channel         | (block untouched:   |          | S29 landed ~flat vs the   |
+# |   |       | campaign's control     | every pin and band  |          | 47M pilot; the campaign   |
+# |   |       | (decision only; no     | exactly as          |          | needs a same-code control |
+# |   |       | gate moved)            | committed)          |          | and chose corpus_v2 over  |
+# |   |       |                        |                     |          | v3 for it                 |
+#
+# | 28| S30   | [S30] +                | (absent) -> full    | not yet  | WL-channel campaign rung  |
+# |   |       | [S30.thresholds]       | stanza              | (stanza  | 1: sig-key artifact,      |
+# |   |       | ADDED (sig channel,    |                     | predates | ms16ks, premise-graph     |
+# |   |       | premise-graph seam,    |                     | its run) | model seam, the 7-arm     |
+# |   |       | the micro screen)      |                     |          | micro screen              |
+#
+# | 29| S31   | [S31] +                | (absent) -> full    | not yet  | WL-channel campaign rung  |
+# |   |       | [S31.thresholds]       | stanza; gnn/sig-arm | (stanza  | 2: three 100-epoch pilot  |
+# |   |       | ADDED (three pilot     | pins deliberately   | predates | arms beside [S28]'s       |
+# |   |       | arms beside [S28])     | "by amendment", see | its run) | control; pass@k unbarred  |
+# |   |       |                        | the block           |          | ([S24]'s design)          |
+#
+# ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
+# the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
+# decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
+# Row 27 answers WR-20's question the same way row 26 did: the resurrection makes nothing easier —
+# it re-arms a control whose bands can only STOP the new spend, and the numbers it will be judged
+# by (the ±0.08 reproduction bands) were committed 2026-08-16, before any of this. Rows 28-29
+# follow rows 24-25's shape: stanzas before runs, every borrowed pin named, and the pins that
+# cannot exist yet (variant-arm throughput/VRAM, the sig shard's own pointer band and corpus_id)
+# left EXPLICITLY "by amendment" with the amendment's deadline stated in [S31]'s clause — a pin
+# invented now would be a number with no basis, which this file's own rule refuses.
+#
 # ROW 26 MAKES [S29] EASIER TO REACH AND THEREFORE OWES WR-20's QUESTION: would it have been made
 # had a measurement read badly? It is not that kind of clause — no [S29] measurement exists yet and
 # none is read differently; the deferral trades a CONTROL for calendar, the trade is priced in the
@@ -3875,6 +3905,158 @@ shard_corpus_id = "37a4dffa1fb8eb4e"
 # evolution too; their cross-comparison is report-only "beside" and this sentence is its caveat.
 sibling_text_mismatch_max = 0
 targets = 200
+draws = 256
+verify_workers = 8
+passk_report_only = true          # every pass@k row: required, measured, unbarred
+
+[S30]
+module = "runs"
+title = "WL-channel campaign, rung 1 — signature-key channel, premise-graph seam, and the 7-arm micro screen"
+required_tiers = ["all"]
+required_measurements = ["tok.sig_roundtrip", "tok.sig_align", "tok.sig_separability",
+                         "tok.frozen_artifacts_unchanged", "tok.sig_tokens_kept_frac",
+                         "shard.sig_coverage", "shard.sibling_text_identity_modulo_sig",
+                         "model.perm_equivariance_gnn", "model.pad_slot_inert_gnn",
+                         "model.expected_params_variants", "model.gnn_no_target_dep_edge",
+                         "screen.arms_complete", "screen.ranking_emitted"]
+do_not_proceed_if = """
+Any gated instrument row above is red — this rung exists so that a defective channel is caught at
+CPU/laptop cost, never at pilot cost. Specifically: `sig_align_min` violated means the ms16ks
+splice broke the span alignment the pointer labels depend on ([S26]'s warning, re-measured never
+inherited); `frozen_artifacts_unchanged` violated means a shipped artifact mutated, which orphans
+every corpus_id and checkpoint downstream of it; `model.gnn_no_target_dep_edge` violated means
+the premise graph carries an edge drawn from the target's own dependency row — those edges ARE
+the gold labels (`gold_deps`), so such an arm is measuring leakage, not architecture, and every
+graph-arm number is void. Or the screen is not the pre-registered one: 7 arms at equal
+`screen_steps`, ranked on `screen_ranking_key` (held-out gold-premise pointer MRR — the mechanism
+key; pass@32 at 11M params and 25k steps is floor noise and is REPORTED BESIDE, never ranked on),
+with the top-3 non-control arms confirmed at a second seed. The promotion rule is fixed here,
+before any arm draws: the telescope-channel form (token-suffix vs pooled bag) is decided by the
+screen's ranking; the two remaining [S31] slots go to the top-2 non-control arms whose ranking
+sign agrees across both seeds; `s30-ptraux` (the aux pointer-BCE probe) is REPORT-ONLY and never
+promotable this campaign — it changes the objective, not the representation, and would confound
+the comparison. If the screen control's MRR sits at or below the analytic random floor, the
+instrument has failed and nothing here ranks anything. If EVERY channel arm's MRR delta is <= 0
+across both seeds, the proxy result did not transfer — that is this campaign's honest negative
+exit, [S31] does not start, and the finding is the report. The [S28] control launch on node1 DOES
+NOT START until the HANDOFF.md hardware prescription (Memtest86+ overnight pass, DRAM one notch
+down) is on record — node1 died twice in five days (Xid 79 -> Xid 154 -> Q-Code 52) and a
+multi-day spend on unverified DRAM is the exact failure mode the prescription prices.
+"""
+[S30.thresholds]
+# ── the tokenizer instrument rows: [S5]'s bars re-measured under ms16ks, [S26]'s discipline ──────
+sig_align_min = 0.995             # [S5]'s span-alignment bar; [S26] re-measured 0.99723 after its
+                                  # splice and the lesson is that a splice CAN move it — re-taken
+sig_roundtrip_frac = 1.0          # byte-exact on the TEXT half; the sig suffix is generated from
+                                  # sigkeys_v1, not from source, and the roundtrip contract is
+                                  # stated on what the corpus owns (target/proof/rest)
+frozen_artifacts_unchanged = true # [S26]'s negative test: ms16k, ms16kt, ms32k, ms32kt, legacy
+                                  # byte-identical before and after
+# ── protocol pins, fixed before any build or draw (the [S24]/[S27] precedent) ────────────────────
+sig_coverage_min = 0.95           # fraction of premise slots whose name resolves in sigkeys_v1;
+                                  # below it the token-suffix arms are REPORT-ONLY (a channel that
+                                  # is silently absent on >5% of slots is an unbalanced channel).
+                                  # Measured at the builds: 1.0000 both families; kept-frac
+                                  # tele 0.7865 / d8 0.9310 [m] node1 2026-08-21
+# THE IDENTITY CONTROL IS corpus_v2REF, NOT corpus_v2 — [S29]'s rule, same cause: corpus_v2 as
+# committed carries Aug-02 resolver labels (WR-88's known evolution; measured here as 461,222
+# gold pointers vs the same-code rebuild's 424,431, an 8% label delta that is the RESOLVER's,
+# not the tokenizer's — the sig siblings land within 137 of the ref). The tele-tok arm therefore
+# differs from the [S28] control by that evolution TOO, exactly as [S29] differed from [S28];
+# the caveat travels into [S31]'s beside-reading, and it is one measured argument FOR the bag
+# form, which trains on the control's own shard and carries no label evolution at all.
+sibling_identity_control = "corpus_v2ref"
+screen_arms = 7                   # ctl, tele-tok, d8-tok, tele-bag, gnnlib, tele-bag+gnn, ptraux
+screen_steps = 25000              # equal-compute screen at the micro tier (11.1M)
+screen_seed_confirm = 2           # top-3 non-control arms re-drawn at a second seed
+screen_ranking_key = "pointer_mrr_heldout"
+memtest_on_record = true          # the HANDOFF.md prescription, recorded before the [S28] launch
+# ── the model structural rows: [S9]'s gates extended to the variant tiers ────────────────────────
+perm_rel_err_max = 1e-11          # [S9]'s 1e-12 was for an encoder with NO cross-slot mixing;
+                                  # conjugating the adjacency reorders the bmm's fp64 reductions,
+                                  # measured at 1.33e-12 on the combo tier — 1e-11 is that noise
+                                  # with 7x headroom, five orders below fp32. The property is
+                                  # relabeling EQUIVARIANCE (slots AND slot_adj permuted together)
+perm_draws = 200                  # [S9]
+pad_slot_inert = true             # flipping any pad row/col of slot_adj changes no logit
+expected_params_match = true      # the closed formula extended to every variant tier, asserted
+                                  # against the built module ([S9]'s row, new tiers)
+gnn_no_target_dep_edge = true     # THE LEAKAGE RULE: slot_adj carries premise<->premise edges
+                                  # only; no edge is ever drawn from the target's own deps.jsonl
+                                  # row, because that row IS gold_deps — asserted by unit test
+                                  # over real assembled batches
+# tok.sig_tokens_kept_frac (per key family, the pad-fill truncation yield) and
+# tok.sig_separability (gold vs distractor separability BY the sig channel alone) are REQUIRED,
+# measured, REPORT-ONLY: no honest prior exists for either number and no external bar is citable —
+# their job is to be beside the screen ranking when the promotion rule runs.
+
+[S31]
+module = "runs"
+title = "WL-channel campaign, rung 2 — three 100-epoch pilot arms beside the [S28] control"
+required_tiers = ["all"]
+required_measurements = ["run.epochs_per_day_tele", "run.epochs_per_day_gnn", "run.epochs_per_day_combo",
+                         "run.peak_vram_gb_tele", "run.peak_vram_gb_gnn", "run.peak_vram_gb_combo",
+                         "run.corpus_is_pinned_tele", "run.corpus_is_pinned_gnn", "run.corpus_is_pinned_combo",
+                         "run.ptr_frac_gold_tele", "run.ptr_frac_gold_gnn", "run.ptr_frac_gold_combo",
+                         "eval.gold_control_tele", "eval.gold_control_gnn", "eval.gold_control_combo",
+                         "eval.pass1_file_tele", "eval.pass1_file_gnn", "eval.pass1_file_combo",
+                         "eval.pass32_file_tele", "eval.pass32_file_gnn", "eval.pass32_file_combo",
+                         "eval.pass32_ambient_complement_tele", "eval.pass32_ambient_complement_gnn",
+                         "eval.pass32_ambient_complement_combo",
+                         "eval.pass128_file_tele", "eval.pass128_file_gnn", "eval.pass128_file_combo",
+                         "eval.pointer_mrr_delta_tele", "eval.pointer_mrr_delta_gnn",
+                         "eval.pointer_mrr_delta_combo"]
+do_not_proceed_if = """
+[S30] has not emitted green — the screen and the instrument rows are this rung's entry ticket.
+Or [S28] has not emitted green — the resurrected control precedes every variant spend (maintainer
+decision 2026-08-21, pre-registration row 27), and a control whose pass@128 lands OUTSIDE its own
+±0.08 reproduction bands stops this campaign exactly as it would have stopped [S29]: the guarded
+code changed the model, and no variant delta is attributable until that is explained. Or the
+"by amendment" pins below are still absent at launch: the variant arms' throughput and VRAM pins
+(the shape of `epochs_per_day_tele` and `peak_vram_gb_max_tele`, measured for the gnn/combo arms
+at [S30]'s gpu24 smoke), the sig shard's own corpus_id (the shape of `control_shard_corpus_id`)
+and its own x[0.2, 5] pointer band (the shape of `ptr_gold_lo_gnn`/`ptr_gold_hi_gnn`, predicted
+from the built arrays, [S27]'s recipe) MUST land as a dated
+pre-registration commit BEFORE any S31 training step — an unfilled pin at launch is itself a
+firing of this clause, not a detail. Or the arms are not drawn on one host: GAP-M7-008 measured
+host nondeterminism flipping 11/200 targets on an identical checkpoint, so every S31 arm and the
+control it is read against draw on node1 or the comparison is void. Or any arm's gold
+control falls under `gold_control_min` — the eval's decode is not reading that
+checkpoint's ids and every number downstream of it is void, [S27]'s semantics. THE DECISION RULE, fixed
+before any arm trains: transfer of the proxy result is decided on `eval.pointer_mrr_delta_*`
+(the mechanism key — paired bootstrap CI over held-out gold-premise rows, zero-gold rows excluded
+and their fraction reported); ADOPTION of an arm into the main-tier lineage additionally requires
+pass@32 non-inferiority (the Wilson CI of the aggregate pass@32 difference vs control excludes
+worse than -2 pp). The ambient-complement pass@32 row is the adoption headline and its power is
+stated rather than implied: at n = 147 with the control near 0.017, exact McNemar's MDE is ~+4 pp
+— a tripling — so an S29-sized ~1-pt delta is INVISIBLE on it, the campaign says so in advance,
+and every pass@k row here carries NO success bar ([S24]'s design: no honest prior exists for
+these arms; the deliverable is the measured number beside the control's, whichever value it
+lands). Cut order under hardware trouble, fixed now: `s31-combo` is cut first, then `s31-gnnlib`
+falls back to its two-seed micro verdict, leaving control + `s31-tele` as the minimum publishable
+pair.
+"""
+[S31.thresholds]
+# ── the tele arm reuses [S16]'s measured pilot pins (same architecture; only the data channel
+#    differs). The gnn/combo arms' throughput and VRAM pins DO NOT EXIST YET and are left "by
+#    amendment" (see the clause): they are measured at [S30]'s gpu24 smoke and committed dated,
+#    before launch, rather than invented here. ──────────────────────────────────────────────────
+epochs_per_day_tele = 72.62       # [S16]'s pin; s17 realised it; [S28] reuses it
+epochs_per_day_tol_frac = 0.15    # [S16]
+peak_vram_gb_max_tele = 11.533    # [S16]'s pin; s17 measured 10.843, the S27 smoke 10.831
+# ── pointer bands: x[0.2, 5] of each shard's own predicted gold rate ([S27]'s recipe) ────────────
+ptr_gold_lo_gnn = 0.001246        # corpus_v2's committed band — the gnn/combo arms train on the
+ptr_gold_hi_gnn = 0.031151        # control's own shard (9831f3a0...), nothing re-derived
+ptr_gold_lo_combo = 0.001246
+ptr_gold_hi_combo = 0.031151
+# tele arm's band: by amendment from the built sig shard's arrays (its pointer positions are the
+# same proof stream, but the prediction must be READ from the arrays, not assumed equal)
+r9_init_ptr_argmax_lo = 2e-4      # [S9]'s init band, [S16]'s fallback semantics
+r9_init_ptr_argmax_hi = 0.30
+gold_control_min = 0.90           # harness ceiling 0.915 (S16)
+control_shard_corpus_id = "9831f3a0501bc66a"   # corpus_v2 — [S28]'s shard; gnn/combo train on it
+# sig shard corpus_id: by amendment at its build (a hash cannot precede the bytes it names)
+targets = 200                     # the pinned stageA set
 draws = 256
 verify_workers = 8
 passk_report_only = true          # every pass@k row: required, measured, unbarred

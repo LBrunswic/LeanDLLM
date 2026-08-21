@@ -162,7 +162,8 @@ def build_slot_tokens(premise_rests: Mapping[str, str], tokenizer: Any, *,
 
 
 def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: int = LP,
-            lt: int = LT, ly: int = LY) -> dict[str, Any]:
+            lt: int = LT, ly: int = LY, dep_index: Mapping[str, Any] | None = None,
+            sig_index: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Pad a batch to the fixed geometry and mark what is real.
 
     Five arrays and two masks. `premise_mask` is the one GAP-M3-001 is about: slots past this
@@ -207,6 +208,21 @@ def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: 
     # in `torch_collate`).
     if all(a.spans is not None for a in batch):
         out["spans"] = [[(int(s), int(e)) for s, e in a.spans] for a in batch]
+    # S30: the two run-time channels, shipped on CAPABILITY exactly like `spans` — no index, no
+    # key, so every pre-S30 golden stays byte-stable and a `set`-encoder run never carries a
+    # channel it would be an error to receive (`Scmd.encode` refuses both ways). Computed here and
+    # not in the shard because the slate is re-drawn per epoch; keyed by the REAL names, which the
+    # model never sees — `slot_adj` is library structure, `slot_sig` is the statements' own
+    # signatures. Node 0 is the target: edgeless in `slot_adj` (the leakage rule — see
+    # `scmd.data.depgraph`), its own atoms in `slot_sig`.
+    if dep_index is not None:
+        from scmd.data.depgraph import slot_adjacency
+        out["slot_adj"] = np.stack([
+            slot_adjacency(a.decl, a.names, dep_index, k_max=k_max) for a in batch])
+    if sig_index is not None:
+        from scmd.data.depgraph import slot_sig_ids
+        out["slot_sig"] = np.stack([
+            slot_sig_ids(a.decl, a.names, sig_index, k_max=k_max) for a in batch])
     return out
 
 

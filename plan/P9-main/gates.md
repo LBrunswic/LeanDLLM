@@ -64,3 +64,18 @@ python tools/scoreboard.py verify reports/      # every committed report, EXIT=0
 The run's own report, the frozen dashboard for the run, and every earlier report still re-deriving.
 `SCOREBOARD.md` is regenerated on every emit precisely so an earlier regression is visible while you
 work on a later stage.
+
+---
+
+## S30/S31 — the WL-channel campaign (added 2026-08-21)
+
+`config/gates.toml` `[S30]`/`[S31]` are authoritative for every threshold; this digest only says
+what the stages are for. **S30** builds and instruments the campaign's two channels — signature
+DiscrTree keys beside the premise text (the `doc/graph-tokenizer-wl.md` recommendation, realised
+as the `ms16ks` artifact + `corpus_v2_ms16ks` sibling) and the premise-slot dependency graph
+(`slot_adj`, premise↔premise edges only: the target's own dep row IS `gold_deps`, so drawing it
+would be leakage, and a unit test is the gate row) — then ranks 7 equal-step micro arms on
+held-out gold-premise pointer MRR. **S31** runs the three promoted 100-epoch pilot arms beside
+the resurrected [S28] control (pre-registration row 27). Transfer is decided on the MRR mechanism
+key; adoption additionally needs pass@32 non-inferiority; every pass@k row is required and
+unbarred ([S24]'s design). A firing of either stage's clause stops the campaign, not the record.

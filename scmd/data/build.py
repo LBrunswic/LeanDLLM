@@ -108,6 +108,16 @@ class BuildStats:
     n_self_cite: int = 0
     n_below_target: int = 0
     n_position_impossible_deps: int = 0
+    #: S30's signature channel, counted where it is rendered. `n_sig_slots` is gold slots a build
+    #: with a sig map attempted; `n_sig_missing` had no row (the `shard.sig_coverage` denominator
+    #: pair); `n_sig_tokens_total`/`n_sig_tokens_kept` price the pad-fill truncation — kept/total
+    #: is `tok.sig_tokens_kept_frac`. Valid because the suffix starts at a Metaspace boundary, so
+    #: the rest's tokenisation is a PREFIX of the suffixed tokenisation and the difference is
+    #: exactly the channel.
+    n_sig_slots: int = 0
+    n_sig_missing: int = 0
+    n_sig_tokens_total: int = 0
+    n_sig_tokens_kept: int = 0
     #: The don't-rewrite-an-uncertain-resolution rule, counted — because until [S15] it was wired
     #: into the ORACLE and not into this builder, and the absence was invisible.
     #: `deps_carry_uncertain` is a property of the ARTIFACT (did the extraction emit the name
@@ -222,6 +232,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    sorry_names: frozenset[str] | None = None,
                    own_names: Mapping[str, frozenset[str]] | None = None,
                    source_of: Callable[[str], str] | None = None,
+                   sig_suffix_of: Mapping[str, str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -419,7 +430,25 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 # (S8b) and prepended at assembly, so what is cacheable per premise is everything
                 # after the name — and `encode_continuation` drops the codec's fragment LEAD space,
                 # which belongs to the name rather than to the type.
-                toks = encode_continuation(tokenizer, text)
+                if sig_suffix_of is not None:
+                    # The channel, appended INSIDE the cacheable rendering: the suffix depends on
+                    # the premise alone (§5.3's rule that a slot serves every occurrence), and it
+                    # begins at a Metaspace boundary so the rest's tokens are unchanged before it.
+                    sfx = sig_suffix_of.get(d, "")
+                    stats.n_sig_slots += 1
+                    if sfx:
+                        n_rest = len(encode_continuation(tokenizer, text))
+                        toks = encode_continuation(tokenizer, text + sfx)
+                        budget = geom.lp - geom.name_lp
+                        n_sig = len(toks) - n_rest
+                        stats.n_sig_tokens_total += n_sig
+                        stats.n_sig_tokens_kept += max(0, min(len(toks), budget)
+                                                       - min(n_rest, budget))
+                    else:
+                        stats.n_sig_missing += 1
+                        toks = encode_continuation(tokenizer, text)
+                else:
+                    toks = encode_continuation(tokenizer, text)
                 premise_cache[d] = toks
             if len(toks) > geom.lp - geom.name_lp:
                 # TRUNCATED, not dropped: §5.2's Lp is a budget and 7.2% of premises exceed it even
@@ -547,7 +576,8 @@ def corpus_input_shas(*, records: str | Path, deps: str | Path,
 
 def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
                     hyp_bank_sha: str = "", deps_sha: str = "",
-                    records_sha: str = "") -> dict[str, Any]:
+                    records_sha: str = "",
+                    sig_channel: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Everything that can change a single example, folded into `corpus_id`.
 
     `premise_style` is in here because S6 chose between three renderings and the choice changes
@@ -581,6 +611,11 @@ def build_config_of(geom: ShardGeometry, *, premise_style: str = SOURCE,
         cfg["deps_sha"] = deps_sha
     if records_sha:
         cfg["records_sha"] = records_sha
+    if sig_channel:
+        # S30: the signature channel changes every gold slot's text, so it is corpus identity —
+        # family, artifact sha and caps all fold. Absent -> byte-identical config, so every
+        # published corpus_id stays re-derivable (the hyp_bank_sha rule, third use).
+        cfg["sig_channel"] = dict(sig_channel)
     return cfg
 
 

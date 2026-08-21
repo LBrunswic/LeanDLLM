@@ -123,6 +123,7 @@ from scmd.model.heads import (
     split_ptr_in_ids,
 )
 from scmd.model.layers import DecoderLayer, cross_attention_block_mask, flex_attention_ops
+from scmd.model.premise_graph import R9_CAL_EDGE_DENSITY, SigBag, resolve as resolve_encoder
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,22 @@ class ScmdConfig:
     #: from 0.0 to 0.31. 4 examples costs 1.5 s (pilot) / 4.2 s (main) of CPU per construction and
     #: brings the realised pooled rate to 0.00545 / 0.02498, both inside `[2e-4, 0.30]`.
     r9_cal_examples: int = 4
+    #: S30's architecture seam. `"set"` is the shipped model, bit-for-bit — every pre-S30 config
+    #: hashes and resumes unchanged, which is why these four fields are defaulted rather than
+    #: required. `"gnn_mp"` adds `scmd.model.premise_graph.SlotGraphRefiner` between the encoder
+    #: and the pointer head; the legal kinds are `premise_graph.ENCODERS`, pinned by fixture.
+    encoder_kind: str = "set"
+    #: Message-passing rounds (`gnn_mp` only; a non-zero value under `"set"` is refused — a knob
+    #: that silently does nothing is how a mislabeled arm gets into a comparison).
+    mp_rounds: int = 0
+    #: One weight set reused per round (True) vs per-round weights. Shared is the default: 2 rounds
+    #: at pilot width cost +0.79M parameters, +1.67% — "matched to <2%" is the stated contract.
+    mp_shared: bool = True
+    #: The bag-of-key-symbols channel (`premise_graph.SigBag`) added to the pointer keys.
+    sig_bag: bool = False
+    #: Rows in the sig-atom embedding, row 0 the pad. Must match the `load_sig_index` vocab the
+    #: run resolves, and `check_shard_vocab_contract`'s sibling check at run start enforces it.
+    sig_vocab: int = 4096
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
@@ -180,6 +197,19 @@ class ScmdConfig:
             raise ValueError(f"r9_cal_examples must be >= 1, got {self.r9_cal_examples}")
         if self.vocab_size <= N_SPECIAL:
             raise ValueError(f"vocab_size {self.vocab_size} must exceed the {N_SPECIAL} specials")
+        from scmd.model.premise_graph import resolve
+        resolve(self.encoder_kind)          # loud on an unknown kind, naming the legal ones
+        if self.encoder_kind == "set" and self.mp_rounds:
+            raise ValueError(f"mp_rounds={self.mp_rounds} under encoder_kind='set' would be a knob "
+                             "that does nothing; a mislabeled arm is worse than a refused one")
+        if self.encoder_kind == "gnn_mp" and self.mp_rounds < 1:
+            raise ValueError("encoder_kind='gnn_mp' needs mp_rounds >= 1")
+        if self.sig_bag and self.sig_vocab < 2:
+            raise ValueError(f"sig_bag with sig_vocab={self.sig_vocab} has no room for real atoms")
+        if self.sig_bag and self.sig_vocab == self.k_max:
+            raise ValueError(
+                f"sig_vocab == k_max ({self.k_max}) would give the bag embedding a K-sized axis "
+                "and `k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
 
     @property
     def out_dim(self) -> int:
@@ -207,8 +237,15 @@ class ScmdConfig:
         enc = self.n_enc * (4 * d + 12 * dd)
         dec = self.n_dec * (6 * d + 16 * dd)
         norms = (2 * d if self.enc_final_norm else 0) + 2 * d
+        from scmd.model.premise_graph import SigBag, SlotGraphRefiner
+        extra = 0
+        if self.encoder_kind == "gnn_mp":
+            extra += SlotGraphRefiner.expected_params(d, rounds=self.mp_rounds,
+                                                      shared=self.mp_shared)
+        if self.sig_bag:
+            extra += SigBag.expected_params(d, sig_vocab=self.sig_vocab)
         #: `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
-        return emb + enc + dec + norms + 3 * dd + 1
+        return emb + enc + dec + norms + 3 * dd + 1 + extra
 
 
 #: §5.4's two tiers. `V` differs because §8.2 pairs the pilot with ms16k and §8.1 the main run with
@@ -259,8 +296,38 @@ PERM: Final[ScmdConfig] = replace(SMALL, lt=12, ly=36, lp=14, k_max=16)
 #: for someone to rediscover from `expected_params`.
 MICRO: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=256, h=8, n_enc=3, n_dec=4)
 
+#: S30's variant tiers — `replace()` off the frozen bases, so width/depth/vocab can never drift
+#: from the arm they are compared against. `*_gnn` is the library-graph refiner (2 shared rounds:
+#: the dependency graph's useful radius at K=64 slots is short, and 2 is the smallest count that
+#: composes information across an intermediate premise); `*_sig` is the bag-of-key-symbols pointer
+#: channel; `*_gnnsig` is the [S31] combo arm. `SMALL_GNN`/`PERM_GNN` exist for the structural
+#: gates exactly as `SMALL`/`PERM` do — same widths, same reasons.
+PILOT_GNN: Final[ScmdConfig] = replace(PILOT, encoder_kind="gnn_mp", mp_rounds=2)
+MICRO_GNN: Final[ScmdConfig] = replace(MICRO, encoder_kind="gnn_mp", mp_rounds=2)
+#: Sig vocabularies are PER TIER, sized so a variant stays a miniature of its base rather than a
+#: new embedding wearing its name: pilot 1024 atoms (+524,288 params, +1.11%), micro 512
+#: (+131,072, +1.18%). The atom frequency census (`sigkeys_v1/summary.json`) is heavily
+#: top-concentrated — Eq/3 alone heads 90,427 of 216,608 conclusions — so the truncation drops
+#: tail mass, not signal; `load_sig_index` DROPS out-of-vocab atoms rather than aliasing them.
+#: The measured ratios per variant tier: gnn +1.67%/+1.78% (pilot/micro), sig +1.11%/+1.18%,
+#: combo +2.78%/+2.96% — the combo arm exceeds the single-channel ~2% and that is disclosed here
+#: and in the [S31] report rather than squeezed.
+PILOT_SIG: Final[ScmdConfig] = replace(PILOT, sig_bag=True, sig_vocab=1024)
+MICRO_SIG: Final[ScmdConfig] = replace(MICRO, sig_bag=True, sig_vocab=512)
+PILOT_GNNSIG: Final[ScmdConfig] = replace(PILOT, encoder_kind="gnn_mp", mp_rounds=2,
+                                          sig_bag=True, sig_vocab=1024)
+MICRO_GNNSIG: Final[ScmdConfig] = replace(MICRO, encoder_kind="gnn_mp", mp_rounds=2,
+                                          sig_bag=True, sig_vocab=512)
+SMALL_GNN: Final[ScmdConfig] = replace(SMALL, encoder_kind="gnn_mp", mp_rounds=2)
+PERM_GNN: Final[ScmdConfig] = replace(PERM, encoder_kind="gnn_mp", mp_rounds=2)
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
-                                          "small": SMALL, "perm": PERM}
+                                          "small": SMALL, "perm": PERM,
+                                          "pilot_gnn": PILOT_GNN, "micro_gnn": MICRO_GNN,
+                                          "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
+                                          "pilot_gnnsig": PILOT_GNNSIG,
+                                          "micro_gnnsig": MICRO_GNNSIG,
+                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN}
 
 
 class Scmd(nn.Module):
@@ -282,6 +349,11 @@ class Scmd(nn.Module):
                                   for _ in range(cfg.n_dec)])
         self.nf = nn.LayerNorm(cfg.d)
         self.ptr = PointerHead(cfg.d)
+        #: S30's two refinement channels, or None — `"set"` builds neither and is bit-for-bit the
+        #: pre-S30 model. Both refine `Encoded.pooled` only; `mem` is never touched.
+        builder = resolve_encoder(cfg.encoder_kind)
+        self.refiner = builder(cfg) if builder is not None else None
+        self.sigbag = SigBag(cfg.d, sig_vocab=cfg.sig_vocab) if cfg.sig_bag else None
         #: What the R9 calibration did. Populated by `_init_parameters`; read by the report.
         self.r9_calibration: dict[str, float] = {}
         #: O-14, off by default. A plain attribute rather than a `ScmdConfig` field — see the module
@@ -304,6 +376,12 @@ class Scmd(nn.Module):
             if p.dim() >= 2:
                 with torch.no_grad():
                     p.normal_(0.0, self.cfg.init_std, generator=gen)
+        if self.sigbag is not None:
+            # The global init just wrote noise over the pad row; `padding_idx` keeps its GRADIENT
+            # zero but not its value. A non-zero pad row would make every padded atom position a
+            # constant bias on every bag — re-zeroed here, once, before calibration reads it.
+            with torch.no_grad():
+                self.sigbag.emb.weight[0].zero_()
         self.r9_calibration = self._calibrate_pointer(gen)
 
     def _calibration_batch(self, gen: torch.Generator) -> dict[str, Tensor]:
@@ -334,7 +412,7 @@ class Scmd(nn.Module):
             return torch.randint(lo, hi, shape, generator=gen, dtype=torch.long)
 
         lens = torch.randint(max(1, cfg.lp // 2), cfg.lp + 1, (b, k), generator=gen)
-        return {
+        out = {
             "target": ids(b, cfg.lt),
             "target_mask": torch.ones(b, cfg.lt, dtype=torch.bool),
             "premise": ids(b, k, cfg.lp),
@@ -342,6 +420,22 @@ class Scmd(nn.Module):
             "premise_mask": torch.ones(b, k, dtype=torch.bool),
             "y_noisy": torch.full((b, ly), MASK_ID, dtype=torch.long),
         }
+        if cfg.encoder_kind == "gnn_mp":
+            # Seeded Erdős–Rényi at `R9_CAL_EDGE_DENSITY` — R9 must calibrate against a refiner
+            # state real batches visit, and an empty graph calibrates a model that never runs. The
+            # leakage rule holds even synthetically: node 0 edgeless, no self-edges.
+            adj = torch.rand(b, k + 1, k + 1, generator=gen) < R9_CAL_EDGE_DENSITY
+            adj[:, 0, :] = False
+            adj[:, :, 0] = False
+            diag = torch.arange(k + 1)
+            adj[:, diag, diag] = False
+            out["slot_adj"] = adj
+        if cfg.sig_bag:
+            # 24 atoms/slot = the export caps (conclusion 8 + 4 binders x 4, see
+            # `scmd.data.depgraph.SIG_ATOMS_MAX` — a literal here because M3 does not import M2).
+            out["slot_sig"] = torch.randint(1, cfg.sig_vocab, (b, k + 1, 24), generator=gen,
+                                            dtype=torch.long)
+        return out
 
     def _calibrate_pointer(self, gen: torch.Generator) -> dict[str, float]:
         """Fix 6: solve `(ptr_q` scale, `balance)` against BOTH pre-registered R9 bands at once.
@@ -361,7 +455,9 @@ class Scmd(nn.Module):
             enc = self.encode(batch["target"], batch["premise"],
                               target_mask=batch["target_mask"],
                               premise_len=batch["premise_len"],
-                              premise_mask=batch["premise_mask"])
+                              premise_mask=batch["premise_mask"],
+                              slot_adj=batch.get("slot_adj"),
+                              slot_sig=batch.get("slot_sig"))
             x = self._decoder_hidden(enc, batch["y_noisy"])
             vocab_logits = F.linear(x, self.encoder.emb.weight)
             ptr_logits = self.ptr.logits(x, enc.pooled, enc.slot_mask)
@@ -381,7 +477,9 @@ class Scmd(nn.Module):
             joint = apply_output_constraints(vocab_logits, ptr_logits)
             after = float(pointer_mass(joint, cfg.vocab_size).mean())
             argmax = float(pointer_argmax_rate(joint, cfg.vocab_size))
+        rec_density = R9_CAL_EDGE_DENSITY if cfg.encoder_kind == "gnn_mp" else 0.0
         return {"scale": scale, "balance": balance, "bracketed": float(bracketed),
+                "cal_edge_density": rec_density,
                 "mass_before": before, "mass_after": after, "argmax_rate": argmax,
                 "target_mass": cfg.r9_target_ratio * exch,
                 "target_argmax": cfg.r9_target_argmax_ratio * exch,
@@ -411,15 +509,50 @@ class Scmd(nn.Module):
 
     # ── the forward path ─────────────────────────────────────────────────────────────────────────
     def encode(self, target: Tensor, premise: Tensor, *, target_mask: Tensor,
-               premise_len: Tensor, premise_mask: Tensor) -> Encoded:
+               premise_len: Tensor, premise_mask: Tensor, slot_adj: Tensor | None = None,
+               slot_sig: Tensor | None = None) -> Encoded:
         """The half that does not change between denoising steps. Call it once per repair loop.
 
         The `BlockMask` is built HERE, once, and reaches every one of the `n_dec` decoder layers as
         the same object. That is what `tools/measure/arch_bench.py` measured — it builds one per
         step and shares it — and building one per layer instead would price `n_dec` constructions
         against a measurement that priced one.
+
+        S30: `slot_adj`/`slot_sig` are the run-time channels `scmd.data.depgraph` computes, and the
+        refusals run BOTH WAYS — a graph model without its graph is GAP-M3-001's shape again, and a
+        set model handed a graph is a mislabeled arm in a comparison. The GAP-M3-001 rule ("no
+        defaults to take") is met by construction: `collate` only ships a key when the run wired
+        the index, and `build_runner` wires the index exactly when the tier declares the channel.
         """
+        if self.refiner is None and slot_adj is not None:
+            raise ValueError("this model is encoder_kind='set' and received slot_adj — the batch "
+                             "was collated for a graph arm; a set model that silently ignores the "
+                             "channel is a mislabeled arm in a comparison")
+        if self.refiner is not None and slot_adj is None:
+            raise ValueError("encoder_kind='gnn_mp' requires slot_adj; a graph model without its "
+                             "graph trains and is not the pre-registered arm (GAP-M3-001's rule: "
+                             "nothing here takes a default)")
+        if self.sigbag is None and slot_sig is not None:
+            raise ValueError("this model has sig_bag=False and received slot_sig — the batch was "
+                             "collated for a signature arm")
+        if self.sigbag is not None and slot_sig is None:
+            raise ValueError("sig_bag=True requires slot_sig; the bag channel has no default")
         enc = self.encoder(target, target_mask, premise, premise_len, premise_mask)
+        if self.refiner is not None or self.sigbag is not None:
+            pooled = enc.pooled
+            # The target summary: masked mean over the target's own encoder states — arithmetic on
+            # `mem`, zero new parameters. Node 0's seat in the graph, and the bag's row 0 consumer.
+            tmask = target_mask.unsqueeze(-1).to(pooled.dtype)
+            tsum = (enc.mem[:, : self.cfg.lt] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
+            if self.sigbag is not None:
+                bag = self.sigbag(slot_sig)
+                # Pad slots stay EXACTLY zero: their `slot_sig` rows are all-pad by collate, so
+                # their bags are exactly zero; the mask multiply is belt on braces.
+                pooled = pooled + bag[:, 1:, :] * enc.slot_mask.unsqueeze(-1).to(pooled.dtype)
+                tsum = tsum + bag[:, 0, :]
+            if self.refiner is not None:
+                pooled, tsum = self.refiner(pooled, enc.slot_mask, tsum, slot_adj)
+            enc = replace(enc, pooled=pooled)
         if self.flex_cross_attention:
             enc = replace(enc, mem_block_mask=cross_attention_block_mask(
                 enc.mem_mask, q_len=self.cfg.ly))
@@ -481,10 +614,12 @@ class Scmd(nn.Module):
 
     def forward(self, target: Tensor, premise: Tensor, y_noisy: Tensor, *,
                 target_mask: Tensor, premise_len: Tensor, premise_mask: Tensor,
-                y_perturb: Tensor | None = None) -> Tensor:
+                y_perturb: Tensor | None = None, slot_adj: Tensor | None = None,
+                slot_sig: Tensor | None = None) -> Tensor:
         """`encode` then `decode`. The three masks have no defaults — that IS GAP-M3-001's fix."""
         enc = self.encode(target, premise, target_mask=target_mask,
-                          premise_len=premise_len, premise_mask=premise_mask)
+                          premise_len=premise_len, premise_mask=premise_mask,
+                          slot_adj=slot_adj, slot_sig=slot_sig)
         return self.decode(enc, y_noisy, y_perturb=y_perturb)
 
     # ── the properties the stage gates ───────────────────────────────────────────────────────────

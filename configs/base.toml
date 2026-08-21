@@ -95,6 +95,11 @@ ema_decay = 0.999
 # non-zero value raises rather than silently masking token-wise. S5 paid 3.40% of the token budget
 # to make tactic boundaries exact for exactly this feature. GAP-M5-007.
 p_tac = 0.0
+# S30's screen probe (`s30-ptraux`): slot-level BCE through the pointer head, weighted here.
+# 0.0 — the value every run config inherits — is byte-for-byte the shipped objective; the probe
+# arm sets it by `--set` in the pre-registered sweep batch and is report-only, never promotable
+# this campaign ([S30]'s clause).
+ptr_aux_weight = 0.0
 
 [precision]
 # 'bf16' | 'fp32'. bf16 autocast with no GradScaler: bf16 has fp32's exponent range, so the scaler

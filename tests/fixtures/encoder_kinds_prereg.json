@@ -1,0 +1,4 @@
+{
+  "kinds": ["gnn_mp", "set"],
+  "note": "Pre-registered encoder kinds for the S30/S31 WL-channel campaign. An arm not named here is not an arm; adding one is a dated commit against [S30]/[S31], the eval/variants.py discipline."
+}

@@ -1,0 +1,14 @@
+# pilot40m-sig-d8 — the conclusion-only (depth-8) token-suffix arm, `pilot40m-sig-tele.toml`'s
+# twin on the d8 sibling (kept-frac 0.9310, coverage 1.0000, corpus_id 6f051bb6e722f760). Its
+# screen job is the H1 dose ordering (tele > d8 > none); it fills an [S31] slot only under the
+# pre-registered upset clause.
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-sig-d8"
+
+[data]
+shard = "corpus_v2_ms16ks_d8"
+tokenizer = "ms16ks"
+n_examples = 168806

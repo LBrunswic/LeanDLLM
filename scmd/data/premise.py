@@ -219,3 +219,59 @@ def measure_lp(premises: Iterable[tuple[str, tuple[str, str]]], tokenizer: Any, 
     for k, v in _percentiles(lengths).items():
         setattr(st, k, v)
     return st
+
+
+# ══ the S30 signature channel — `doc/graph-tokenizer-wl.md` §5's recommendation, as rendering ════
+#: The two pre-registered key families. `d8` renders the conclusion path alone (C0's confirmed
+#: channel); `tele` renders the conclusion THEN every binder's path in order (C4, the largest
+#: measured effect). The caps are the export's own (`--keep 8 --tele-keep 4`), restated here only
+#: as a ceiling — the artifact rows are already capped.
+SIG_FAMILIES: Final[tuple[str, ...]] = ("d8", "tele")
+
+
+def premise_sig_suffix(sig_row: Mapping[str, Any] | None, *, family: str) -> str:
+    """`" <sig> atom atom …"` — what the build appends to a slot's REST before truncation.
+
+    Space-joined atoms after the one `<sig>` separator, so under Metaspace every atom is its own
+    pre-token and a spliced head atom is ONE token. Appended AFTER the rest and truncated from the
+    END by the existing `lp - name_lp` budget, so a long premise loses key DEPTH, never text —
+    pad-fill semantics, `[S30].thresholds.sig_tokens_kept_frac` measures the yield. An absent row
+    renders the empty string; the caller counts it against `shard.sig_coverage`.
+    """
+    from scmd.tok.sigatoms import SIG_TOKEN
+
+    if family not in SIG_FAMILIES:
+        raise ValueError(f"unknown sig family {family!r}; pre-registered: {SIG_FAMILIES}")
+    if not sig_row:
+        return ""
+    atoms = [a for a in (sig_row.get("conclusion_keys") or ()) if a]
+    if family == "tele":
+        for b in sig_row.get("binder_keys") or ():
+            atoms.extend(a for a in b if a)
+    if not atoms:
+        return ""
+    return " " + SIG_TOKEN + " " + " ".join(atoms)
+
+
+def load_sig_suffixes(sigkeys_path: Any, *, family: str) -> dict[str, str]:
+    """`name -> rendered suffix` over the whole sigkeys_v1 artifact. One load per build or run.
+
+    Both the SHARD BUILD (gold slots) and the RUN (distractor slots, `run.py`'s rests) resolve
+    through this, from the same artifact bytes — a sig-bearing shard whose distractors were
+    rendered without the suffix would hand the model a gold/distractor separator worth more than
+    the channel, which is exactly the leak `[S30].thresholds.sig_separability` watches for.
+    """
+    import json as _json
+    from pathlib import Path as _Path
+
+    out: dict[str, str] = {}
+    with _Path(sigkeys_path).open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = _json.loads(line)
+            sfx = premise_sig_suffix(row, family=family)
+            if sfx:
+                out[row["name"]] = sfx
+    return out

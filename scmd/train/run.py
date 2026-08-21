@@ -108,7 +108,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
     "data": ("source", "shard", "tokenizer", "n_examples", "split"),
     "optim": ("micro_batch", "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm",
               "weight_decay", "ema_decay"),
-    "objective": ("p_tac",),
+    "objective": ("p_tac", "ptr_aux_weight"),
     "precision": ("autocast",),
     "perf": ("compile_model", "flex_cross_attention"),
     "hardware": ("gpu_name", "peak_tflops"),
@@ -147,6 +147,9 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
     "autocast", "compile_model", "flex_cross_attention", "require_cuda",
+    # S30: an objective knob is exactly the thing a matched pair must not differ in silently —
+    # the ptraux probe is a different OBJECTIVE wearing the same architecture.
+    "ptr_aux_weight",
 )
 
 
@@ -284,6 +287,7 @@ class RunSpec:
     weight_decay: float
     ema_decay: float
     p_tac: float
+    ptr_aux_weight: float
     autocast: str
     compile_model: bool
     flex_cross_attention: bool
@@ -329,7 +333,9 @@ class RunSpec:
             peak_lr=float(opt["peak_lr"]), floor_lr=float(opt["floor_lr"]),
             warmup_steps=int(opt["warmup_steps"]), clip_norm=float(opt["clip_norm"]),
             weight_decay=float(opt["weight_decay"]), ema_decay=float(opt["ema_decay"]),
-            p_tac=float(cfg["objective"]["p_tac"]), autocast=str(cfg["precision"]["autocast"]),
+            p_tac=float(cfg["objective"]["p_tac"]),
+            ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
+            autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
             gpu_name=str(cfg["hardware"]["gpu_name"]),
@@ -376,6 +382,8 @@ class RunSpec:
                 "nothing while reporting a valid-looking config. Refused at parse time instead.")
         if not 0.0 <= self.p_tac <= 1.0:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
+        if self.ptr_aux_weight < 0.0:
+            raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
                 "perf.flex_cross_attention = true needs perf.compile_model = true. FlexAttention "
@@ -663,11 +671,18 @@ class ShardSource:
     """
 
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
-                 universe: Sequence[int] | None = None) -> None:
+                 universe: Sequence[int] | None = None,
+                 dep_index: Any = None, sig_index: Any = None) -> None:
         self.base = dataset
         self.ds = dataset
         self.pad_id = int(pad_id)
         self.device = device
+        #: S30's run-time channels, or None. Loaded by `from_host` exactly when the MODEL tier
+        #: declares the channel (`TIERS[spec.model_tier]`), so a batch can never carry a channel
+        #: its model refuses, and a channel model can never silently train without one —
+        #: `Scmd.encode`'s two-way refusal is the backstop, this derivation is the policy.
+        self.dep_index = dep_index
+        self.sig_index = sig_index
         #: The shard rows this run may draw from — `data.split`'s three-way intersection — or
         #: `None` for the whole shard. `__call__` still takes SHARD ROWS and indexes `self.ds`
         #: directly: the subset is applied once, where the permutation is built, so `example_id`
@@ -683,10 +698,14 @@ class ShardSource:
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         from scmd.data.dataset import torch_collate
 
-        batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id)
+        batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
+                              dep_index=self.dep_index, sig_index=self.sig_index)
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
+        for ch in ("slot_adj", "slot_sig"):
+            if ch in batch:
+                out[ch] = batch[ch].to(self.device)
         # S25: the spans key rides when the collate shipped it — plain pair-lists with no device
         # move (`batch_spans` rebuilds `Span`s at the objective; `corrupt` slices tensors with
         # Python ints). This explicit `keep` list was the THIRD place the spans path was silently
@@ -788,6 +807,29 @@ class ShardSource:
         types, _cited = premise_universe(records, deps_path)
         rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
                  for n, (pp, src) in types.items()}
+        # S30: a sig-bearing shard's DISTRACTOR slots must carry the same suffix its gold slots
+        # were baked with, from the same bytes — rendered gold-with-sig against distractors-without
+        # would hand the model a gold/distractor separator worth more than the channel. The
+        # manifest names the artifact by sha; a mismatch on disk is refused, not warned.
+        sig_channel = (reader.manifest.extra or {}).get("sig_channel")
+        if sig_channel:
+            import hashlib
+
+            from scmd.data.cli import sigkeys_path_for
+            from scmd.data.premise import load_sig_suffixes
+            sig_path = sigkeys_path_for(_cfg.corpus_root)
+            if not sig_path.is_file():
+                raise RunError(f"shard {spec.shard} carries a sig channel but {sig_path} is "
+                               "missing — the suffix source must be the artifact the build used")
+            got_sha = hashlib.sha256(sig_path.read_bytes()).hexdigest()
+            if got_sha != sig_channel["sigkeys_sha"]:
+                raise RunError(
+                    f"sigkeys artifact drift: shard {spec.shard} was built from sigkeys sha "
+                    f"{sig_channel['sigkeys_sha'][:16]} but {sig_path} hashes {got_sha[:16]} — "
+                    "distractor suffixes from different bytes than the gold slots is the "
+                    "separability leak [S30] watches for")
+            suffixes = load_sig_suffixes(sig_path, family=sig_channel["family"])
+            rests = {n: r + suffixes.get(n, "") for n, r in rests.items()}
         pools = PremisePools.build(_modules_of(records, set(rests) | set(reader.decls)),
                                    drawable=set(rests))
         from scmd.tok.hf import LeanTokenizer
@@ -796,7 +838,24 @@ class ShardSource:
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
                          spec=EpochSpec(spec.seed, 0, spec.epochs))
-        return cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader))
+        # The model tier decides the channels (see __init__). Derived, never a second config key.
+        from scmd.model.scmd import TIERS
+        mcfg = TIERS[spec.model_tier]
+        dep_index = None
+        sig_index = None
+        if getattr(mcfg, "encoder_kind", "set") == "gnn_mp":
+            from scmd.data.depgraph import load_dep_index
+            dep_index = load_dep_index(deps_path)
+        if getattr(mcfg, "sig_bag", False):
+            from scmd.data.cli import sigkeys_path_for
+            from scmd.data.depgraph import load_sig_index
+            sig_path = sigkeys_path_for(_cfg.corpus_root)
+            if not sig_path.is_file():
+                raise RunError(f"model_tier {spec.model_tier} declares the sig-bag channel but "
+                               f"{sig_path} is missing — run `make sigkeys-export` first")
+            _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
+        return cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
+                   dep_index=dep_index, sig_index=sig_index)
 
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
@@ -1388,7 +1447,8 @@ def _objective_for(spec: RunSpec) -> Any:
 
     if spec.arm == "ar":
         return ArObjective()
-    return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed)
+    return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
+                         ptr_aux_weight=spec.ptr_aux_weight)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════

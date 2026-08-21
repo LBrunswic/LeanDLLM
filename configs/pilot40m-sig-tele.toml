@@ -1,0 +1,17 @@
+# pilot40m-sig-tele — the token-suffix form of S31's telescope-channel arm: every premise slot's
+# REST carries " <sig> <conclusion d8 keys> <binder d4 keys>" under the ms16ks artifact, keys
+# truncated before text (pad-fill; measured kept-frac 0.7865, coverage 1.0000, sibling build
+# 2026-08-21, corpus_id 5a113e2af500fbda). A PURE DATA change — the architecture is the control's
+# bit-for-bit. Three data keys + the tier name move; `test_s30_arm_diffs` pins the set. 168,806
+# trainable rows (one fewer than the control's 168,807 — the ms16ks re-encode drops 3 over-length
+# rows, the ms32k +413 shape in miniature; disclosed, and `run.py` re-derives and refuses drift).
+
+include = "pilot40m.toml"
+
+[run]
+tier = "pilot40m-sig-tele"
+
+[data]
+shard = "corpus_v2_ms16ks_tele"
+tokenizer = "ms16ks"
+n_examples = 168806

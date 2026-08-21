@@ -623,7 +623,7 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
             for lo in range(0, len(rows), CHUNK):
                 idx = rows[lo:lo + CHUNK]
                 assembled = [ds[i] for i in idx]
-                batch = _collate(assembled, src.pad_id, args.device)
+                batch = _collate(assembled, src.pad_id, args.device, src=src)
                 specs = specs_from_assembled(assembled, contexts)
                 res = harness.run(model, batch, specs, verify, protocol=protocol,
                                   generator=generator)
@@ -862,7 +862,7 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
                 if ablation is not None:
                     assembled = [ablation.apply(ex, tokenizer=tok, vocab_size=tok.vocab_size)
                                  for ex in assembled]
-                batch = _collate(assembled, src.pad_id, args.device)
+                batch = _collate(assembled, src.pad_id, args.device, src=src)
                 specs = specs_from_assembled(assembled, contexts)
                 res = harness.run(model, batch, specs, verify, protocol=protocol,
                                   generator=generator)
@@ -1087,7 +1087,7 @@ def cmd_s17_shuffle(args: argparse.Namespace) -> int:
             perm = [shuffle.apply(ex, tokenizer=tok, vocab_size=tok.vocab_size) for ex in base]
             texts = []
             for assembled in (base, perm):
-                batch = _collate(assembled, src.pad_id, args.device)
+                batch = _collate(assembled, src.pad_id, args.device, src=src)
                 specs = specs_from_assembled(assembled, contexts)
                 # `verify` is a no-op: this row is about the rendered TEXT, and spawning a REPL for
                 # 2,000 draws whose verdict nothing reads would be most of the job's wall clock.
@@ -1303,7 +1303,7 @@ def cmd_denoise_trace(args: argparse.Namespace) -> int:
 
     ds = src.base.epoch(0)
     assembled = [ds[i] for i in rows]
-    batch = _collate(assembled, src.pad_id, args.device)
+    batch = _collate(assembled, src.pad_id, args.device, src=src)
     specs = specs_from_assembled(assembled, contexts)
 
     def draw_all(verify: Any) -> list[Any]:
@@ -1356,18 +1356,30 @@ def cmd_denoise_trace(args: argparse.Namespace) -> int:
     return 0
 
 
-def _collate(assembled: Sequence[Any], pad_id: int, device: str) -> dict[str, Any]:
+def _collate(assembled: Sequence[Any], pad_id: int, device: str,
+             src: Any = None) -> dict[str, Any]:
     """`Assembled` -> the six keys `encode_batch` needs, on `device`.
 
     `torch_collate` and never `collate`: it promotes the shard's `int32` ids to `int64`, without
     which the forward pass runs and the loss dies — GAP-M5-009's actual manifestation.
+
+    `src` is the `ShardSource` when the caller has one: its `dep_index`/`sig_index` (S30's
+    channels, loaded exactly when the model tier declares them) ride into the batch here, so an
+    eval of a channel model draws the same channels training did — `Scmd.encode` refuses the
+    mismatch either way, and this is what makes the refusal never fire on a healthy run.
     """
     from scmd.data.dataset import torch_collate
 
-    b = torch_collate(list(assembled), pad_id=pad_id)
+    b = torch_collate(list(assembled), pad_id=pad_id,
+                      dep_index=getattr(src, "dep_index", None),
+                      sig_index=getattr(src, "sig_index", None))
     keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
             "premise_mask")
-    return {k: b[k].to(device) for k in keep}
+    out = {k: b[k].to(device) for k in keep}
+    for ch in ("slot_adj", "slot_sig"):
+        if ch in b:
+            out[ch] = b[ch].to(device)
+    return out
 
 
 def _dump_candidates(path: str, res: Any, specs: Sequence[Any], assembled: Sequence[Any],

@@ -197,6 +197,12 @@ shards-v2-ms32k: ## GAP-RUNS-016: the main tier's ms32k sibling of corpus_v2. no
 	$(PY) -m scmd.data.cli --pure build --which ms32k \
 	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms32k)
 
+shards-v2-ms16ks: ## S30: the two signature-channel siblings of corpus_v2 (tele + d8). node1, ~20 min
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig tele \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_tele)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig d8 \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_d8)
+
 # ── S21 / P10: the corpus_v3 freeze ────────────────────────────────────────────
 # WHY THESE PATHS ARE VARIABLES AND NOT `data-path` LOOKUPS. corpus_v3's inputs live in a tree the
 # path registry does not know: `corpus-path extract` still answers `extract_v2` and `data-path
@@ -553,6 +559,10 @@ hypo-bank: ## S7b: every cited premise as a VERIFIED binder type. WORKERS=20, re
 signature-keys: ## DiscrTree key path per cited premise. Lean, one session, ~90 s
 	$(PY) tools/measure/signature_keys.py
 
+sigkeys-export: ## S30's signature-key bank (cli corpus-path sigkeys): conclusion d8 + telescope d4 paths, cited universe UNION the corpus_v2 targets. Lean, one session
+	$(PY) tools/measure/signature_keys.py --export --keep 8 --tele-keep 4 \
+	  --names-file $$($(PY) -c "from scmd.common.paths import load_host_config; print(load_host_config().data_root + '/shards/corpus_v2/decls.txt')")
+
 signature-tokens: ## what each encoding costs against the pad already in a slot. CPU, ~80 s
 	$(PY) tools/measure/signature_tokens.py
 
@@ -619,3 +629,19 @@ report-S27: ## S27's evidence chain: the suite and the report. The queue's s27-e
 report-S29: ## S29's evidence chain: the suite and the report. The queue's s29-emit job runs first
 	$(MAKE) report STAGE=S29 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S29 --file measurements.json)
+
+# S30/S31 — the WL-channel campaign. Same rule as S29: no `GAPS=` until a ledger exists, and the
+# recipe may only merge measurements and emit (WR-45); every producer runs in the stage's queue.
+s30-tok-measure: ## [S30]: the sig artifact's roundtrip/alignment/balance rows. CPU, ~10 min
+	$(PY) -m scmd.tok.cli s30-measure --pure
+
+s30-measure: ## [S30]: aggregate all five producers into the stage's rows (runs the model instruments inline)
+	$(PY) -m scmd.report.cli s30-gate
+
+report-S30: ## S30's evidence chain: the suite and the report. The queue's s30-emit job runs first
+	$(MAKE) report STAGE=S30 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S30 --file measurements.json)
+
+report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
+	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)

@@ -74,6 +74,24 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
     # `xu2026dataconstrained` contradicts §8.1's wd = 0.1 for both arms and names insufficient AR
     # regularisation as the reason a diffusion advantage shrinks. R4 cannot vary it per arm without
     # breaking `MATCHED_FIELDS`, so what it can do is know what the axis is worth.
+    # S30's pre-registered screen — the WL-channel campaign's 7 arms at equal steps, micro tier
+    # ([S30].thresholds: screen_arms = 7, screen_steps = 25000, ranked on held-out gold-premise
+    # pointer MRR with pass@k floor-noise REPORTED BESIDE, never ranked on). The two token-suffix
+    # arms name their sibling shards; `data.n_examples` for each is the sibling's own trainable
+    # count (filled from the built manifests, refused by `shard_identity` on any drift). The
+    # promotion rule lives in the [S30] block, not here: top-2 non-control arms by MRR,
+    # sign-consistent across both seeds; `ptraux` is report-only and never promotable.
+    "s30_screen": [
+        ("s30-ctl", {}),
+        ("s30-tele-tok", {"data.shard": "corpus_v2_ms16ks_tele", "data.tokenizer": "ms16ks",
+                          "data.n_examples": "168806"}),
+        ("s30-d8-tok", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                        "data.n_examples": "168806"}),
+        ("s30-tele-bag", {"run.model_tier": "micro_sig"}),
+        ("s30-gnnlib", {"run.model_tier": "micro_gnn"}),
+        ("s30-bag-gnn", {"run.model_tier": "micro_gnnsig"}),
+        ("s30-ptraux", {"objective.ptr_aux_weight": "0.5"}),
+    ],
     "wd": [
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),
@@ -119,6 +137,21 @@ def _score(job: dict[str, Any], *, draws: int, limit: int, out_dir: Path) -> dic
         return None
     last = max(int(p.stem.split("_")[-1]) for p in stems)
     cmd += ["--steps", str(last)]
+    print(f"  $ {' '.join(cmd)}", file=sys.stderr)
+    if subprocess.run(cmd, cwd=REPO, check=False).returncode != 0:
+        return None
+    return json.loads(dest.read_text(encoding="utf-8"))
+
+
+def _score_mrr(job: dict[str, Any], *, limit: int, out_dir: Path) -> dict[str, Any] | None:
+    """Held-out gold-premise pointer MRR — the S30 screen's RANKING key (2026-08-09's held-out
+    discipline plus `doc/graph-tokenizer-wl.md`'s currency; held-out NELBO stays reported beside,
+    because `tay2022scale`'s inversion is why loss alone stopped being the key)."""
+    dest = out_dir / f"{job['run_id']}-mrr.json"
+    cmd = [sys.executable, "tools/measure/pointer_mrr.py", "--run", job["run_id"],
+           "--config", job["config"], "--out", str(dest)]
+    if limit:
+        cmd += ["--limit", str(limit)]
     print(f"  $ {' '.join(cmd)}", file=sys.stderr)
     if subprocess.run(cmd, cwd=REPO, check=False).returncode != 0:
         return None
@@ -182,6 +215,11 @@ def main() -> int:
                 row["heldout"] = {k: v["loss"] for k, v in c["populations"].items()}
                 row["design_sha"] = scored["design"]["design_sha"]
                 row["autocast"] = scored["provenance"].get("autocast", "")
+            mrr = _score_mrr(job, limit=args.limit, out_dir=out_dir)
+            if mrr:
+                row["mrr"] = mrr["mrr"]
+                row["mrr_pairs"] = mrr["n_pairs"]
+                row["zero_gold_frac"] = mrr["zero_gold_frac"]
         arms.append(row)
         _write(dest, args, cfg, arms, t0)
         h = row.get("heldout", {}).get("union")
@@ -189,11 +227,22 @@ def main() -> int:
               f"({row['train_s']:.0f}s train)", file=sys.stderr)
 
     _write(dest, args, cfg, arms, t0)
-    ranked = sorted((a for a in arms if a.get("heldout")),
-                    key=lambda a: a["heldout"]["union"])
-    print("\nRANKING (held-out union, lower is better):", file=sys.stderr)
-    for r, a in enumerate(ranked, start=1):
-        print(f"  {r}. {a['arm']:12s} {a['heldout']['union']:.6f}  {a['sets']}", file=sys.stderr)
+    with_mrr = [a for a in arms if a.get("mrr") is not None]
+    if with_mrr:
+        ranked = sorted(with_mrr, key=lambda a: -a["mrr"])
+        print("\nRANKING (held-out pointer MRR, higher is better — the S30 key; "
+              "held-out loss beside):", file=sys.stderr)
+        for r, a in enumerate(ranked, start=1):
+            h = a.get("heldout", {}).get("union")
+            print(f"  {r}. {a['arm']:14s} mrr {a['mrr']:.6f}  "
+                  f"heldout {h if h is None else round(h, 6)}  {a['sets']}", file=sys.stderr)
+    else:
+        ranked = sorted((a for a in arms if a.get("heldout")),
+                        key=lambda a: a["heldout"]["union"])
+        print("\nRANKING (held-out union, lower is better):", file=sys.stderr)
+        for r, a in enumerate(ranked, start=1):
+            print(f"  {r}. {a['arm']:12s} {a['heldout']['union']:.6f}  {a['sets']}",
+                  file=sys.stderr)
     if len({a["design_sha"] for a in ranked if a.get("design_sha")}) > 1:
         print("  WARNING: arms were scored under DIFFERENT held-out designs; the ranking is not "
               "a comparison.", file=sys.stderr)

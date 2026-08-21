@@ -27,7 +27,8 @@ from scmd.report.s16 import REPORT_ONLY, _row
 from scmd.report.s18 import GATED_VARIANT, KEY_VARIANT, stratum_pass_at_k
 
 #: stage -> the data directory its artifacts land in (`report.cli data-path` resolves these).
-LADDER_DIRS: dict[str, str] = {"S28": "s28_v1", "S29": "s29_v1"}
+LADDER_DIRS: dict[str, str] = {"S28": "s28_v1", "S29": "s29_v1",
+                               "S30": "s30_v1", "S31": "s31_v1"}
 
 
 def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
@@ -45,7 +46,7 @@ def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
 
     # ── run.epochs_per_day (gated, [S16]'s window rule) ─────────────────────────────────────────
     rate = arm.get("rate")
-    if rate:
+    if rate and "epochs_per_day" in gate:
         want = float(gate["epochs_per_day"])
         tol = float(gate.get("epochs_per_day_tol_frac", 0.10))
         got = float(rate["epochs_per_day"])
@@ -58,7 +59,7 @@ def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
 
     # ── run.peak_vram_gb (gated) ────────────────────────────────────────────────────────────────
     peak = arm.get("peak_vram_gb")
-    if peak is not None:
+    if peak is not None and "peak_vram_gb_max" in gate:
         want = float(gate["peak_vram_gb_max"])
         rows.append(_row(
             "run.peak_vram_gb", float(peak), want, "<=",
@@ -69,7 +70,7 @@ def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
 
     # ── the pointer rows, [S27]'s semantics at full length ──────────────────────────────────────
     gold = arm.get("ptr_gold_mean")
-    if gold is not None:
+    if gold is not None and "ptr_gold_lo" in gate:
         lo, hi = float(gate["ptr_gold_lo"]), float(gate["ptr_gold_hi"])
         rows.append(_row(
             "run.ptr_frac_gold", float(gold), f"[{lo:g}, {hi:g}]", "in",
@@ -94,7 +95,7 @@ def ladder_measurements(detail: Mapping[str, Any], gate: Mapping[str, Any],
 
     # ── the shard pin ───────────────────────────────────────────────────────────────────────────
     cid = str(arm.get("corpus_id") or "")
-    if cid:
+    if cid and gate.get("shard_corpus_id"):
         want_cid = str(gate["shard_corpus_id"])
         rows.append(_row(
             "run.corpus_is_pinned", cid[:16], want_cid, "==",

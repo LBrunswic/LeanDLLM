@@ -1,0 +1,230 @@
+# [S31] — the WL-channel campaign's three pilot arms, sequential beside the [S28] control.
+#
+# DO NOT ARM BEFORE, in order ([S31].do_not_proceed_if): (1) [S30] emits green — screen + every
+# instrument row; (2) [S28] emits green — the resurrected control (queue
+# 2026-08-17-node1-s28-pilot-repro.toml, maintainer decision 2026-08-21, pre-registration row 27),
+# its pass@128 inside its own ±0.08 bands; (3) THE AMENDMENT COMMIT LANDS — the gnn/combo arms'
+# epochs_per_day/peak_vram pins from [S30]'s gpu24 smoke, the sig shard's corpus_id
+# (5a113e2af500fbda tele / 6f051bb6e722f760 d8) and its own x[0.2,5] pointer band, dated, before
+# any training step. An unfilled pin at launch IS a firing of the clause.
+#
+# THE TELE ARM'S CONFIG IS THE SCREEN'S CHOICE: pilot40m-sig-tele.toml (token-suffix form, the
+# default this queue ships) or pilot40m-sigbag.toml (bag form). If the screen promotes the bag,
+# the amendment commit swaps the s31-tele-* argv config paths in THIS file in the same commit —
+# the queue is the record of which form ran. Cut order under hardware trouble, pre-registered:
+# combo first, then gnn falls back to its two-seed micro verdict.
+#
+# Validate:  python -m scmd.pm.supervisor check --queue plan/queue/2026-08-21-node1-s31-wl-pilots.toml
+# Run:       python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-21-node1-s31-wl-pilots.toml \
+#              --log /data/scmd/pm/queue-log-s31.jsonl
+#
+# ~2.0-2.1 d per arm (263,800 steps + ~10 h screen + ~4 h verify), three arms ~6.3 d.
+
+schema = 1
+name = "2026-08-21-node1-s31-wl-pilots"
+created_at = "2026-08-21T23:59:00.000Z"
+until = "2026-09-05T00:00:00.000Z"
+note = "S31: tele + gnnlib + combo pilots, each train + gold-control + 256-draw screen + verify + per-arm ladder-gate + pointer-MRR."
+
+# ══ arm 1: the telescope channel ═════════════════════════════════════════════════════════════════
+[[job]]
+id = "s31-tele-train"
+title = "pilot-40M + sig channel, 100 epochs (~34 h)"
+needs_gpu = false
+timeout_s = 190000
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-tele.toml",
+        "--run-id", "s31-tele", "--gate", "--resume"]
+
+[[job]]
+id = "s31-tele-gold"
+title = "gold-control under the arm's own config"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s31-tele",
+        "--config", "configs/pilot40m-sig-tele.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s31_v1/tele/gold-control.json"]
+after = ["s31-tele-train"]
+
+[[job]]
+id = "s31-tele-mrr"
+title = "held-out pointer MRR, full complement — the mechanism key"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s31-tele",
+        "--config", "configs/pilot40m-sig-tele.toml", "--limit", "0",
+        "--out", "/data/scmd/data/s31_v1/tele/pointer-mrr.json"]
+after = ["s31-tele-train"]
+
+[[job]]
+id = "s31-tele-screen"
+title = "256 draws x 200 targets x {baseline, C1} (~10 h)"
+needs_gpu = true
+timeout_s = 57600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s31-tele",
+        "--config", "configs/pilot40m-sig-tele.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-21T23:59:00Z",
+        "--out-dir", "/data/scmd/data/s31_v1/tele/screen"]
+after = ["s31-tele-gold", "s31-tele-mrr"]
+
+[[job]]
+id = "s31-tele-verify"
+title = "verify the tele candidates — 8 workers, never 16"
+needs_gpu = false
+timeout_s = 28800
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s31_v1/tele/screen/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s31_v1/tele/screen/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s31_v1/tele/verdicts.jsonl"]
+after = ["s31-tele-screen"]
+
+[[job]]
+id = "s31-tele-emit"
+title = "[S31] tele rows (merged into s31_v1/measurements.json)"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "-m", "scmd.report.cli", "ladder-gate", "--stage", "S31", "--arm", "tele",
+        "--run", "s31-tele",
+        "--gold-control-from", "/data/scmd/data/s31_v1/tele/gold-control.json",
+        "--verdicts", "/data/scmd/data/s31_v1/tele/verdicts.jsonl"]
+after = ["s31-tele-verify"]
+
+# ══ arm 2: the library graph ═════════════════════════════════════════════════════════════════════
+[[job]]
+id = "s31-gnn-train"
+title = "pilot-40M + 2-round premise-graph refiner, 100 epochs (~35 h)"
+needs_gpu = false
+timeout_s = 190000
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-gnn.toml",
+        "--run-id", "s31-gnn", "--gate", "--resume"]
+after = ["s31-tele-emit"]
+
+[[job]]
+id = "s31-gnn-gold"
+title = "gold-control under the arm's own config"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s31-gnn",
+        "--config", "configs/pilot40m-gnn.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s31_v1/gnn/gold-control.json"]
+after = ["s31-gnn-train"]
+
+[[job]]
+id = "s31-gnn-mrr"
+title = "held-out pointer MRR, full complement"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s31-gnn",
+        "--config", "configs/pilot40m-gnn.toml", "--limit", "0",
+        "--out", "/data/scmd/data/s31_v1/gnn/pointer-mrr.json"]
+after = ["s31-gnn-train"]
+
+[[job]]
+id = "s31-gnn-screen"
+title = "256 draws x 200 targets x {baseline, C1} (~10 h)"
+needs_gpu = true
+timeout_s = 57600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s31-gnn",
+        "--config", "configs/pilot40m-gnn.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-21T23:59:00Z",
+        "--out-dir", "/data/scmd/data/s31_v1/gnn/screen"]
+after = ["s31-gnn-gold", "s31-gnn-mrr"]
+
+[[job]]
+id = "s31-gnn-verify"
+title = "verify the gnn candidates"
+needs_gpu = false
+timeout_s = 28800
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s31_v1/gnn/screen/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s31_v1/gnn/screen/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s31_v1/gnn/verdicts.jsonl"]
+after = ["s31-gnn-screen"]
+
+[[job]]
+id = "s31-gnn-emit"
+title = "[S31] gnn rows (merged)"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "-m", "scmd.report.cli", "ladder-gate", "--stage", "S31", "--arm", "gnn",
+        "--run", "s31-gnn",
+        "--gold-control-from", "/data/scmd/data/s31_v1/gnn/gold-control.json",
+        "--verdicts", "/data/scmd/data/s31_v1/gnn/verdicts.jsonl"]
+after = ["s31-gnn-verify"]
+
+# ══ arm 3: the combination — FIRST TO CUT under hardware trouble ═════════════════════════════════
+[[job]]
+id = "s31-combo-train"
+title = "pilot-40M + graph + sig-bag, 100 epochs (~35 h)"
+needs_gpu = false
+timeout_s = 190000
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-combo.toml",
+        "--run-id", "s31-combo", "--gate", "--resume"]
+after = ["s31-gnn-emit"]
+
+[[job]]
+id = "s31-combo-gold"
+title = "gold-control under the arm's own config"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s31-combo",
+        "--config", "configs/pilot40m-combo.toml",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/data/scmd/data/s31_v1/combo/gold-control.json"]
+after = ["s31-combo-train"]
+
+[[job]]
+id = "s31-combo-mrr"
+title = "held-out pointer MRR, full complement"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s31-combo",
+        "--config", "configs/pilot40m-combo.toml", "--limit", "0",
+        "--out", "/data/scmd/data/s31_v1/combo/pointer-mrr.json"]
+after = ["s31-combo-train"]
+
+[[job]]
+id = "s31-combo-screen"
+title = "256 draws x 200 targets x {baseline, C1} (~10 h)"
+needs_gpu = true
+timeout_s = 57600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s31-combo",
+        "--config", "configs/pilot40m-combo.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-21T23:59:00Z",
+        "--out-dir", "/data/scmd/data/s31_v1/combo/screen"]
+after = ["s31-combo-gold", "s31-combo-mrr"]
+
+[[job]]
+id = "s31-combo-verify"
+title = "verify the combo candidates"
+needs_gpu = false
+timeout_s = 28800
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/s31_v1/combo/screen/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/s31_v1/combo/screen/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/s31_v1/combo/verdicts.jsonl"]
+after = ["s31-combo-screen"]
+
+[[job]]
+id = "s31-combo-emit"
+title = "[S31] combo rows (merged)"
+needs_gpu = false
+timeout_s = 1800
+argv = ["python", "-m", "scmd.report.cli", "ladder-gate", "--stage", "S31", "--arm", "combo",
+        "--run", "s31-combo",
+        "--gold-control-from", "/data/scmd/data/s31_v1/combo/gold-control.json",
+        "--verdicts", "/data/scmd/data/s31_v1/combo/verdicts.jsonl"]
+after = ["s31-combo-verify"]

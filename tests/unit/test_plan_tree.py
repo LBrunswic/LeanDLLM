@@ -50,7 +50,7 @@ LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
 #: Longest branch FIRST — alternation is leftmost-first, so `[0-9]` leading makes `S10`
 #: match as `S1` and every two-digit stage read as unclaimed. The pre-P10 pattern had
 #: `1[0-8]` first for exactly this reason.
-_S: str = r"S(?:2[0-9]|1[0-9]|[0-9])[bc]?"
+_S: str = r"S(?:3[0-9]|2[0-9]|1[0-9]|[0-9])[bc]?"
 STAGE = re.compile(_S)
 
 

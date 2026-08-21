@@ -67,6 +67,10 @@ class ArtifactSpec:
     #: `True` for the S26 twins: `train_bpe.train_one` trains the base `B` short and merge-splices
     #: `scmd.tok.complete.COMPLETION_TACTICS` to exactly `vocab_size` (the fixed-point loop).
     completed: bool = False
+    #: The completion list, when it is not the default. `None` means `COMPLETION_TACTICS`; `ms16ks`
+    #: extends it with `scmd.tok.sigatoms.SIG_COMPLETIONS` — resolved lazily by KEY, not stored
+    #: here, so the frozen spec stays a value and the list stays one definition.
+    completion_set: str = "tactics"
 
     @property
     def path(self) -> Path:
@@ -95,6 +99,12 @@ ARTIFACTS: Final[dict[str, ArtifactSpec]] = {
         "ms16kt", "ms16kt", TOKENIZER_FILE, 16384, True,
         "ms16k's tactic-complete twin ([S26]) — every frozen base tactic is one token; "
         "corpus_v3's candidate artifact, maintainer ratification pending.", completed=True),
+    "ms16ks": ArtifactSpec(
+        "ms16ks", "ms16ks", TOKENIZER_FILE, 16384, True,
+        "the S30 signature-channel artifact: ms16kt's recipe PLUS the sig splice list "
+        "(`scmd.tok.sigatoms`) — `<sig>`, the six structural key atoms, the frozen top-256 head "
+        "atoms. Serves both token-suffix arms; WHICH keys a shard renders is the build's choice, "
+        "not the vocabulary's.", completed=True, completion_set="tactics+sig"),
 }
 
 #: The two artifacts `[S4]`/`[S5]`'s measurement machinery is keyed to (`ms32k_chars_per_token`
@@ -106,6 +116,21 @@ TRAINABLE: Final[tuple[str, ...]] = ("ms32k", "ms16k")
 #: The S26 twins. A model may train against these too — `run.tokenizer_identity` and the shard
 #: builder resolve any `ARTIFACTS` key — but every `[S26]` row is theirs alone.
 COMPLETED: Final[tuple[str, ...]] = ("ms32kt", "ms16kt")
+
+#: The S30 signature-channel artifact. Its rows live under `[S30]`, measured by its own pass —
+#: absent from `TRAINABLE` and `COMPLETED` so neither the S4/S5 loops nor the S26 pins double
+#: their cost or their claims over it.
+SIG: Final[tuple[str, ...]] = ("ms16ks",)
+
+#: `completion_set` -> the splice list. One definition; `train_bpe.train_one` resolves through it.
+def completion_list(spec: "ArtifactSpec") -> tuple[str, ...]:
+    from scmd.tok.complete import COMPLETION_TACTICS
+    if spec.completion_set == "tactics":
+        return tuple(COMPLETION_TACTICS)
+    if spec.completion_set == "tactics+sig":
+        from scmd.tok.sigatoms import SIG_COMPLETIONS
+        return tuple(COMPLETION_TACTICS) + tuple(SIG_COMPLETIONS)
+    raise ValueError(f"unknown completion_set {spec.completion_set!r} on {spec.key!r}")
 
 #: The delimiters split off a pre-token's TAIL, isolated after Metaspace.
 #:
@@ -132,8 +157,10 @@ ROUNDTRIP_DIR: Final[str] = "roundtrip_v1"
 ALIGN_DIR: Final[str] = "align_v1"
 REPL_DIR: Final[str] = "repl_v1"
 S26_DIR: Final[str] = "s26_v1"
+S30_DIR: Final[str] = "s30_v1"
 MEASURE_DIRS: Final[dict[str, str]] = {"holdout": HOLDOUT_DIR, "roundtrip": ROUNDTRIP_DIR,
-                                       "align": ALIGN_DIR, "repl": REPL_DIR, "s26": S26_DIR}
+                                       "align": ALIGN_DIR, "repl": REPL_DIR, "s26": S26_DIR,
+                                       "s30": S30_DIR}
 
 
 def measure_dir(key: str, data_root: str | Path) -> Path:

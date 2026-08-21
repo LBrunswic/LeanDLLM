@@ -172,14 +172,16 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
     t0 = time.time()
     extra: dict[str, Any] = {}
     if spec.completed:
+        from scmd.tok.artifacts import completion_list
         from scmd.tok.complete import complete_doc, completion_budget
 
+        tactics = completion_list(spec)
         budget = 0
         for _ in range(COMPLETION_MAX_ROUNDS):
             tok = _train_base(spec.vocab_size - budget, alphabet=alphabet,
                               encoded_files=encoded_files, codec=codec)
             doc = json.loads(tok.to_str())
-            need = completion_budget(doc)
+            need = completion_budget(doc, tactics)
             if on_progress:
                 on_progress(f"{spec.key}: base at {spec.vocab_size - budget} needs {need} "
                             "spliced entries")
@@ -191,7 +193,7 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
                 f"{spec.key}: completion budget did not reach a fixed point in "
                 f"{COMPLETION_MAX_ROUNDS} rounds — the dropped tail participates in a tactic's "
                 "decomposition, which the splice design assumes it does not")
-        completed, plans = complete_doc(doc)
+        completed, plans = complete_doc(doc, tactics)
         # Round-trip through HF's own serializer: proves the completed document is HF-loadable
         # and gives the saved artifact the same formatting a trained one gets.
         tok = Tokenizer.from_str(json.dumps(completed))

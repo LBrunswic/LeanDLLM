@@ -64,7 +64,7 @@ the two from drifting.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 import torch
@@ -185,8 +185,11 @@ def encode_batch(model: Any, batch: Mapping[str, Any]) -> Any:
         raise ObjectiveError(
             f"batch is missing {missing}. `scmd.data.dataset.collate` produces all of them; the "
             "three masks have no defaults anywhere in M3, which IS GAP-M3-001's fix.")
+    # S30: the two capability-keyed channels ride along when the collate shipped them; `.get`
+    # rather than a default because `Scmd.encode` itself refuses a channel/model mismatch loudly.
     return model.encode(batch["target"], batch["premise"], target_mask=batch["target_mask"],
-                        premise_len=batch["premise_len"], premise_mask=batch["premise_mask"])
+                        premise_len=batch["premise_len"], premise_mask=batch["premise_mask"],
+                        slot_adj=batch.get("slot_adj"), slot_sig=batch.get("slot_sig"))
 
 
 def require_arm(model: Any, *, causal: bool, who: str) -> None:
@@ -269,12 +272,20 @@ class MdlmObjective:
     """
 
     def __init__(self, *, schedule: Schedule = LINEAR, p_tac: float = P_TAC, seed: int = 0,
-                 mask_id: int = MASK_ID) -> None:
+                 mask_id: int = MASK_ID, ptr_aux_weight: float = 0.0) -> None:
         if not 0.0 <= p_tac <= 1.0:
             raise ObjectiveError(f"p_tac must be in [0, 1], got {p_tac}")
+        if ptr_aux_weight < 0.0:
+            raise ObjectiveError(f"ptr_aux_weight must be >= 0, got {ptr_aux_weight}")
         self.schedule = schedule
         self.p_tac = float(p_tac)
         self.mask_id = int(mask_id)
+        #: S30's `s30-ptraux` SCREEN PROBE — the proxy task in the loop: a slot-level BCE asking
+        #: "is this slot gold", queried by the target summary through the pointer head. 0.0 (the
+        #: default and every non-probe config) is EXACTLY the shipped objective. Report-only and
+        #: never promotable this campaign ([S30]'s clause): it changes the OBJECTIVE, and an arm
+        #: that also changed its representation would be measuring two things under one name.
+        self.ptr_aux_weight = float(ptr_aux_weight)
         self.generator = torch.Generator(device="cpu").manual_seed(int(seed))
 
     # ── the forward process ──────────────────────────────────────────────────────────────────────
@@ -318,8 +329,40 @@ class MdlmObjective:
         t_pos = c.t.to(logits.device).unsqueeze(1).expand_as(c.masked).reshape(-1)[
             c.masked.reshape(-1)]
         weights = self.schedule.weight(t_pos).to(losses.dtype)
-        return _terms_from_positions(losses, weights, t_pos, ptr_counts=ptr,
-                                     n_examples=int(batch["proof"].shape[0]))
+        out = _terms_from_positions(losses, weights, t_pos, ptr_counts=ptr,
+                                    n_examples=int(batch["proof"].shape[0]))
+        if self.ptr_aux_weight > 0.0:
+            aux = self._ptr_aux(model, batch, enc)
+            # Folded as `+ w · aux_mean · denom`, so each micro-batch's ratio reads
+            # `main_mean + w · aux_mean`. Across micro-batches with unequal masked counts this is
+            # approximate where the main term is exact — acceptable for a REPORT-ONLY probe and
+            # stated here rather than discovered; an adopted objective would need the
+            # `Accumulator`-exact fold.
+            out = replace(out, loss_sum=out.loss_sum + self.ptr_aux_weight * aux * out.denom)
+        return out
+
+    def _ptr_aux(self, model: Any, batch: Mapping[str, Any], enc: Any) -> Tensor:
+        """Mean BCE over REAL slots: pointer-head score of (target summary, slot) vs is-gold.
+
+        The gold mask is DERIVED FROM THE PROOF LABELS (`V + slot` ids), never from a new collate
+        key — the labels the main loss already trains on, aggregated to slot level, so no channel
+        the model could read at inference enters the batch.
+        """
+        v = int(model.cfg.vocab_size)
+        proof = batch["proof"]
+        slot_mask = enc.slot_mask
+        k = int(slot_mask.shape[1])
+        is_ptr = (proof >= v) & (proof < v + k)
+        gold = torch.zeros_like(slot_mask, dtype=torch.bool)
+        b_idx = torch.arange(proof.shape[0], device=proof.device).unsqueeze(1).expand_as(proof)
+        gold[b_idx[is_ptr], (proof - v)[is_ptr]] = True
+        tmask = batch["target_mask"].unsqueeze(-1).to(enc.mem.dtype)
+        lt = int(batch["target"].shape[1])
+        tsum = (enc.mem[:, :lt] * tmask).sum(1) / tmask.sum(1).clamp(min=1.0)
+        scores = model.ptr.logits(tsum.unsqueeze(1), enc.pooled, slot_mask).squeeze(1)
+        real = slot_mask.reshape(-1)
+        return F.binary_cross_entropy_with_logits(
+            scores.reshape(-1)[real], gold.reshape(-1)[real].to(scores.dtype))
 
     __call__ = terms
 

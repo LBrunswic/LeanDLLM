@@ -90,6 +90,10 @@ DEPS_DIR = "deps_v3"
 CANON_DIR = "canon_v1"
 #: S7b's hypothesis bank — `scmd.lean.hypo`'s per-premise binder type, verified by elaboration.
 HYPO_DIR = "hypo_v1"
+#: S30's signature-key bank — `tools/measure/signature_keys.py --export`: per-declaration DiscrTree
+#: key paths (conclusion, depth-capped) and per-binder telescope key paths, the WL-channel
+#: campaign's rendering source. Versioned like `hypo_v1`; the shard build pins its sha.
+SIGKEYS_DIR = "sigkeys_v1"
 
 #: The superseded dependency pass. Named so that `--out $(corpus-path deps-superseded)` is how you
 #: ask for it, rather than a bare string that reads like the current one.
@@ -102,6 +106,7 @@ ARTIFACT_DIRS = {
     "deps-superseded": SUPERSEDED_DEPS_DIR,
     "canon": CANON_DIR,
     "hypo": HYPO_DIR,
+    "sigkeys": SIGKEYS_DIR,
 }
 
 #: The §3.2 BASELINE, reproduced in SHAPE. A `theorem`/`lemma` keyword at the start of a line, after

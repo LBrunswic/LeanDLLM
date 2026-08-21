@@ -48,7 +48,10 @@ repl_pool_solo = 8
 index = 0
 name = "NVIDIA GeForce RTX 4090"
 vram_gb = 24
-tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretch372m"]
+tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretch372m",
+                 # S31, the WL-channel pilot arms (pre-registration rows 28-29)
+                 "pilot40m-gnn", "pilot40m-sigbag", "pilot40m-combo",
+                 "pilot40m-sig-tele", "pilot40m-sig-d8"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls
