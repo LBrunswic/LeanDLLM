@@ -49,9 +49,22 @@ REFS = REPO / "references"
 #: HTTP 403 — its note names the Wayback Machine command that recovers the same PDF. Both were
 #: quote-checked against those copies; neither is reachable at `pdf/<eprint>.pdf`, and neither is
 #: covered by `test_refs_quotes.py`, which is the standing cost of a NO_PDF row.
+#: Tier I additions (2026-08-17) — four pre-arXiv or proceedings-only classics a depth-k review
+#: cannot omit: `shervashidze2011wl` (JMLR 12, open access), `shiv2019treepe` (NeurIPS 2019
+#: proceedings), and Schulz's two term-indexing papers `schulz2012fingerprint` (IJCAR 2012, LNCS
+#: 7364) and `schulz2013fvindexing` (LNAI 7788), both from the author's own index at eprover.org.
+#: Each note carries the `curl` line that recovers the exact bytes, and each was quote-checked by
+#: hand against that copy on 2026-08-17. This tier doubled the NO_PDF count on purpose: the
+#: alternative was a review of depth-k graph encodings that does not cite the Weisfeiler-Lehman
+#: subtree kernel.
+#: Tier J addition (2026-08-17): `schneider2025slottedegraphs` is PLDI 2025 / PACMPL 9 with no
+#: arXiv preprint; its note carries the authors' public copy and the `curl` line. One row, against
+#: a 34-entry tier, because the rest of that lane is on arXiv.
 NO_PDF = frozenset({
     "robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt",
     "huang2020tfixup", "wang2021posbert",
+    "shervashidze2011wl", "shiv2019treepe", "schulz2012fingerprint", "schulz2013fvindexing",
+    "schneider2025slottedegraphs",
 })
 
 #: Anti-vacuity floor. Every assertion below is a set comparison, and a regex that silently stops
@@ -62,8 +75,11 @@ NO_PDF = frozenset({
 #: and two lanes independently wrote up arXiv:2410.18514, so the merged tier is 80.
 #: 130 -> 194 when Tier G's second pass deepened the same four lanes by 64, and 194 -> 248 when its
 #: third pass added 54 more (16 architecture, 13 context, 13 diffusion, 12 pretraining).
+#: 248 -> 300 when Tier H's 4 (2026-08-11) and Tier I's 46 (2026-08-17, the graph-tokenization and
+#: lossy-graph-embedding surface, five lanes) took the library to 306, and 300 -> 330 when Tier J's
+#: 34 (2026-08-17, the solution hunt) took it to 340.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 248
+MIN_KEYS = 330
 
 #: Anti-vacuity floor for the coverage matrix specifically. It used to be `MIN_KEYS - 5`, which
 #: assumed the matrix names very nearly every reference — true at 50 entries and false from Tier G

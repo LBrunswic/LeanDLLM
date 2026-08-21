@@ -650,3 +650,183 @@ Both notes carry the flag in their first paragraph and both state that no number
 technical report with no matched ablation — and its note says it licenses "this survives a production
 run", never an effect size, and that it is the **same team** as `xie2025mhc`, so it is adoption
 rather than independent replication.
+
+---
+
+## I-1 — the term-representation literature says "anonymise the symbols" four times and measures the opposite once, and the two are about different node classes (2026-08-17, Tier I)
+
+**Not a defect in any of the papers, and none is corrected here.** All five statements are true.
+They are about different things, and a reader who carries only one side will size SCMD's randomised
+slot names wrong in whichever direction they read first.
+
+**Side one — four entries recommend name-invariance, and two obtain it by construction.**
+
+`jakubuv2020enigmaanon`, §3, on abstracting *function and predicate symbols* by arity:
+
+> "We develop a feature anonymization method based on symbol arities."
+
+`olsak2019property`, abstract, on giving the network no labels at all:
+
+> "by nodes in the graph, without giving the network any knowledge of the original labels. We provide additional links between such nodes that allow the network to recover the meaning and therefore correctly embed such nodes irrespective of the given labels."
+
+— and it reports recovering **65% of the symbol names** from structure alone. `wang2017deepgraph`
+and `fokoue2023ensemble` make the same move for *variables*: replace the name with an edge to the
+binder, or anonymise it outright, and lose nothing the graph does not already encode.
+
+**Side two — the lane's one controlled ablation measures a large cost for exactly that.**
+
+`paliwal2019graphrepr`, §5.2, holding architecture fixed and varying only the graph:
+
+> "Variable blinding, which initializes every token representing a variable name to the same (trained) embedding, allows us to evaluate the importance of human-assigned variable names. Even though constant values are not altered and"
+
+> "the expressions remain semantically equivalent after variable blinding, removing variable names causes a significant drop in performance. This suggests that human-chosen variable names are important and should not be discarded, even when the resulting formula is semantically equivalent."
+
+Table 2, proofs closed on the validation set at 12 hops: subexpression sharing **49.95%**,
+subexpression sharing + variable blinding **37.36%**. A 12.6-point drop.
+
+**The reconciliation.** Three distinctions, and each one matters on its own:
+
+1. **Different node classes.** `jakubuv2020enigmaanon` anonymises *function and predicate symbols*
+   — the constants. `paliwal2019graphrepr` blinds *variables*, leaving constants untouched, and says
+   so in the quoted sentence. They are not the same operation and neither paper claims otherwise.
+2. **Different mechanisms for the same word.** `paliwal2019graphrepr`'s blinding *deletes* the name
+   while keeping distinct nodes; `wang2017deepgraph`'s rewiring *preserves co-reference* by making
+   identity an edge. `ivanov2018anonymouswalk` makes the difference formal: recording a walk's
+   pattern of first occurrences reconstructs a bounded-radius subgraph **exactly**, so
+   name-invariance and information loss are separable and are routinely conflated.
+3. **Different information sources.** HOL Light's variable names are human-chosen and carry
+   convention (`n` for a natural, `s` for a set). SCMD's slot names are **randomised by design**
+   since 2026-08-01, so the signal `paliwal2019graphrepr` measures being destroyed does not exist in
+   SCMD's inputs at all.
+
+**What it means for SCMD, stated so it is not misread in either direction.** SCMD has already paid
+this cost — it is a consequence of the randomisation decision, not a new risk the review discovered
+— and the consequence is that anything recovering name-like signal is worth *more* here than in a
+named setting. Lean's `DiscrTree` compounds it: `star` is 0.65305 of the emitted key path
+(`tests/fixtures/signature_keys.json`) and it is the *deleting* kind of anonymisation, not the
+rewiring kind. `kaliszyk2012flyspeck` §5 states precisely what that costs — "total normalization to
+just one generic variable name removes also the information that the variables in a particular
+subterm were (not) equal" — over a typed library, which is the closest setting on record.
+
+**Why this is worth a row rather than a footnote.** Because the vote count is misleading. Four
+entries recommend anonymisation and one measures its price, and counting them the obvious way gets
+the wrong answer: the four are assertions or constructions, the one is a controlled ablation with an
+effect size, and they are not in contradiction. A future session reading only Tier I's I.1 and I.2
+row summaries would conclude that anonymisation is free. It is not, and the 12.6 points is the only
+number anyone has put on it.
+
+**Disposition: ✅ APPLIED at the point of entry.** All five notes carry the tension.
+`notes/paliwal2019graphrepr.md` states the pre-paid reading; `notes/jakubuv2020enigmaanon.md` and
+`notes/olsak2019property.md` both point here; `notes/fokoue2023ensemble.md` says explicitly that
+four assertions do not outvote one measurement. `INDEX.md` Tier I flags it in the
+`paliwal2019graphrepr` row. **Nothing in `whitepaper.md` or `config/gates.toml` quotes any of these
+numbers, and nothing should** — the SCMD-side question is unmeasured, and
+`doc/signature-tokenization-literature.md` §4 names the instrument that would measure it.
+
+---
+
+## J-1 — the constrained-decoding literature reports gains, and its own critics measure that an incomplete constrainer is worse than none (2026-08-17, Tier J)
+
+**Not a defect in any paper, and none is corrected here.** Both sides are true and they are about
+different conditions. A reader who carries only the first will adopt a constrainer for SCMD on the
+strength of four papers that never tested the condition SCMD would be in.
+
+**Side one — four independent 2025–26 papers constrain diffusion decoding and report improvement.**
+
+`muendler2025constraineddiffusion`, abstract:
+
+> "Empirical results on various applications, such as C++ code infilling and structured data extraction in JSON, demonstrate that our method achieves near-perfect syntactic correctness while consistently preserving or improving functional correctness."
+
+`ugare2024syncode` reports the autoregressive version of the same claim, abstract:
+
+> "that SynCode eliminates all syntax errors and significantly outperforms state-of-the-art baselines."
+
+`jin2026epic` and `zhang2026lookahead` each report improvement over those baselines in turn.
+
+**Side two — two papers measure the conditions under which constraining *hurts*.**
+
+`biagiola2026alignment`, abstract — the condition:
+
+> "target languages, two constrainers, enforcing types and syntax during decoding, and we study how language models react to varying levels of incompleteness. On three benchmarks, when the constrainer is incomplete, unconstrained decoding significantly outperforms constrained decoding in terms of functional correctness."
+
+> "Incompleteness pushes the model into low-probability regions of the program space, causing the generation to frequently time out,"
+
+and the size of the addressable problem, §1:
+
+> "Indeed, only about 6% of compilation errors in generated TypeScript code are purely syntactic,"
+
+`park2024grammaraligned`, abstract — the cost even when the constrainer is *correct*:
+
+> "GCD techniques (and in general constrained decoding techniques) can distort the"
+
+> "distribution, leading to outputs that are grammatical but appear with likelihoods that are not proportional to the ones given by the LLM, and so ultimately are low-quality."
+
+**The reconciliation.** Three distinctions.
+
+1. **Completeness is a property of the grammar you supply, and the papers on side one supply
+   complete ones.** JSON and C++ have static, published grammars. Lean 4 does not: its parser is
+   recursive-descent plus Pratt over a **mutable token table**, and `notation`, `macro` and `open`
+   can turn a valid identifier into a keyword inside a file. Any Lean grammar SCMD could write is a
+   *sublanguage approximation* and therefore incomplete by construction — which is
+   `biagiola2026alignment`'s condition, not the side-one papers'.
+2. **The two sides measure different quantities.** Side one measures syntactic correctness and
+   reports functional correctness preserved or improved; `park2024grammaraligned` measures the
+   *likelihood* of the sampled outputs under the model. Both can hold at once, and for a project
+   whose ranking key is verified **pass@32+** the second is the one that binds — the 2026-08-11
+   retirement of R4 rested on reading SCMD as a diversity method.
+3. **Neither critic has audited the diffusion papers.** `biagiola2026alignment` and
+   `park2024grammaraligned` both evaluate *autoregressive* constrainers. None of the four diffusion
+   entries reports an incompleteness study, and ASAp — the published repair for distributional
+   distortion — is prefix-based and therefore unavailable to a denoiser. So the intersection of the
+   two literatures is empty, and that emptiness is the finding.
+
+**Why this is worth a row rather than a footnote.** Because the vote count is misleading in the same
+way `I-1`'s was. Four papers report gains and two report the failure conditions, and counting them
+gets the wrong answer: the four tested a condition SCMD cannot be in, and the two tested the
+condition SCMD would be in but on a different model class. A future session reading only Tier J's
+J.2 row summaries would conclude that constrained decoding is a safe win for the 3.15–3.86×
+parse-failure ratio. It is not established to be.
+
+**Disposition: ✅ APPLIED at the point of entry.** All six notes carry the tension;
+`notes/muendler2025constraineddiffusion.md` states the Lean-grammar limit in its caveats,
+`notes/biagiola2026alignment.md` and `notes/park2024grammaraligned.md` each point at the other, and
+`INDEX.md`'s Tier J.2 rows flag both critics. **Nothing in `whitepaper.md` or `config/gates.toml`
+quotes any of these numbers, and nothing should** — `doc/integration-candidates.md` names the
+measurement that would settle it: pass@1 **and** pass@32 under one checkpoint, with and without the
+constraint, both required to improve.
+
+---
+
+## J-2 — three independent approaches to bound variables in e-graphs in two years, none benchmarked against the others (2026-08-17, Tier J)
+
+**A smaller provenance note, recorded so it is not mistaken for a settled choice.** Putting a lambda
+term into an e-graph was an open problem until 2025, and it now has three answers.
+
+`schneider2025slottedegraphs` (PLDI 2025), abstract — the problem, and slots as the answer:
+
+> "heart is the e-graph data structure, that space-efficiently represents equal sub-terms uniquely. An important open problem in this context is extending this efficient representation to languages featuring (bound) variables."
+
+`tiurin2025categoricalegraphs`, abstract — the second answer, and its own comparison:
+
+> "data structures called equality graphs (e-graphs). Despite their numerous advantages, until recently e-graphs lacked native support for variable binding, limiting their applicability to programming languages."
+
+> "Our approach, specifically designed for lambda calculi, is compared and contrasted with slotted e-graphs"
+
+`zucker2026liftingegraphs`, abstract — the third, via thinning bitvectors:
+
+> "canonical variables in an e-graph. The lifting e-graph has a baked-in notion of functional lifting combinator. It is implemented by fattening the usual integer identifiers with thinning bitvectors, lift-pulling smart constructors, and a special thinning-aware union find"
+
+**The reconciliation.** There is nothing to reconcile — no two of them report a comparison on a
+shared benchmark, and the third is an unrefereed single-author preprint held for its mechanism only,
+under the same rule Tier G.6's two parameterisation preprints are held under. What the three
+together establish is a *fact about maturity*: the capability is two years old, no design has won,
+and there is no Lean-side implementation of any of them.
+
+**Why this is worth a row.** Because it is the difference between an adoption and a build. The
+dossier prices candidate C4 as a build for this reason and for one more: all three are lambda
+calculus, and Lean's binders carry dependent types, universe parameters and instance-implicit
+information — 263,696 of the 766,826 binders SCMD censused are `instImplicit`. Whether a slot
+discipline extends to `Π`-types is addressed by none of them.
+
+**Disposition: ✅ APPLIED at the point of entry**, in all three notes and in `INDEX.md`'s Tier J.3
+rows. No number from any of them reaches `whitepaper.md` or `config/gates.toml`.

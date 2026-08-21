@@ -87,6 +87,7 @@ replies from a second host.
 | [naming-convention](notes/naming-convention.md) | **GAP-M2-003** — 82.9% suffixed against 7.35% | `tools/measure/naming_rates.py` |
 | [library-structure](notes/library-structure.md) | **GAP-M2-012** — the `sibling` tier's supply; §7.3's splits; the import closure the verifier runs in | `tools/measure/{sibling_supply,slot_closure}.py` |
 | [to-additive](notes/to-additive.md) | GAP-M2-001; the name generator | `E-to-additive-pair` |
+| [signature-keys](notes/signature-keys.md) | **GAP-M2-002** — Lean's own tokenisation of a type (`DiscrTree`), and what it does and does not carry; the premise-slot token budget | `E-discr-tree-key-is-conclusion-only`, `E-discr-tree-key-is-mostly-wildcard`, `E-discr-tree-key-drops-universes-but-the-rendering-shows-them` |
 
 ## The fifteen findings these passes produced
 
