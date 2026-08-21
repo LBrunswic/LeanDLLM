@@ -661,9 +661,22 @@ def cmd_ladder_gate(args: argparse.Namespace) -> int:
 
 def cmd_data_path(args: argparse.Namespace) -> int:
     cfg = load_host_config(args.host or None)
+    from scmd.report.ladder import LADDER_DIRS
     from scmd.report.s27 import S27_DIR
-    out = Path(cfg.data_root) / "data" / {"S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
-                                          "S27": S27_DIR}.get(args.stage, S13_DIR)
+
+    # EVERY STAGE IS MAPPED AND THE FALLBACK IS GONE. This read `.get(args.stage, S13_DIR)`, so a
+    # stage the table did not know resolved SILENTLY to S13's directory rather than failing — the
+    # `MEASUREMENTS=$(... data-path --stage S29 ...)` idiom would then hand the emitter S13's
+    # measurements under S29's name. Same reasoning as `config/hosts/<hostname>.toml`: an unknown
+    # key is a hard error, deliberately, because a fallback points confidently at the wrong file.
+    # `argparse`'s `choices` is the first guard and this is the second; they must be kept in step,
+    # which is why the table now carries S13 explicitly instead of hiding it in a default.
+    dirs = {"S13": S13_DIR, "S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
+            "S27": S27_DIR, **LADDER_DIRS}
+    if args.stage not in dirs:
+        raise SystemExit(f"data-path: no pass directory declared for stage {args.stage!r}. "
+                         f"Known: {sorted(dirs)}")
+    out = Path(cfg.data_root) / "data" / dirs[args.stage]
     print(out / args.file if args.file else out)
     return 0
 
@@ -818,7 +831,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     dp = sub.add_parser("data-path", help="resolve the pass directory (the Makefile uses this)")
     dp.add_argument("--file", default="")
-    dp.add_argument("--stage", default="S13", choices=["S13", "S16", "S18", "S22", "S27"])
+    # S28/S29 are the ladder's 100-epoch rungs. `scmd.report.ladder` has served both since
+    # the blocks were pre-registered; only this allow-list was short, which made the
+    # `MEASUREMENTS=$(... data-path --stage S29 ...)` idiom every other report target uses
+    # fail for the one stage that needed it.
+    dp.add_argument("--stage", default="S13",
+                    choices=["S13", "S16", "S18", "S22", "S27", "S28", "S29"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

@@ -604,7 +604,18 @@ report-S7b: ## S7b's evidence chain: the hypothesis gate, the suite, the report
 	  MEASUREMENTS=$$($(PY) -m scmd.data.cli data-path hyp --file measurements.json) \
 	  GAPS=reports/gaps/S7b.json
 
+# `gpu24` IS IN THIS LIST BECAUSE `[S27].required_tiers = ["all"]`, which `tools/scoreboard.py`
+# expands to {unit, cpu, lean, gpu, gpu24, measure}. It shipped without it, so this target emitted
+# INCOMPLETE BY CONSTRUCTION -- the stage could never gain a row however well its 26 measurements
+# read. Same shape as WR-115 one layer down: the machinery that turns a pass into a row could not.
 report-S27: ## S27's evidence chain: the suite and the report. The queue's s27-emit job runs first
-	$(MAKE) report STAGE=S27 MODULE=runs TIERS=unit,cpu,lean,gpu,measure \
+	$(MAKE) report STAGE=S27 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S27 --file measurements.json) \
 	  GAPS=reports/gaps/S27.json
+
+# No `GAPS=`: `reports/gaps/S29.json` does not exist, and `cmd_emit`'s ledger refusal fires only
+# when one does. If S29 ever gains a ledger, this target gains the flag in the same commit --
+# passing nothing against an existing ledger is what that refusal is there to catch.
+report-S29: ## S29's evidence chain: the suite and the report. The queue's s29-emit job runs first
+	$(MAKE) report STAGE=S29 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S29 --file measurements.json)
