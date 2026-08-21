@@ -1,0 +1,374 @@
+{
+ "_what": "Per-row quality flags for corpus_v2 and corpus_v3, aggregated. Produced by tools/measure/example_quality.py. NOT A GATED MEASUREMENT (WR-45).",
+ "_calibration": "Eight corpus_v2 figures here reproduce committed values from independent instruments and gap ledgers exactly; test_measure_example_quality.py asserts each against the fixture that already carried it.",
+ "_c2prime": "The gold-control ceiling (doc/gold-control-ceiling.md) reports 12 of 200 pinned targets whose gold proof cites constants absent from BASE. 9 of those 12 have no deps record and 9 carry the `instance` keyword; the flags below show why that is not a coincidence -- `is_instance` and `no_deps_record` are the same population. The residue is 3 targets (1.5% of the pinned set) that are BASE-incomplete for some other reason, and those 3 are the genuinely new part.",
+ "c2prime_ground_truth": {
+  "source": "doc/gold-control-ceiling.md; /data/scmd/data/s16_v1/pass1-gold-control.json",
+  "universe": 200,
+  "gold_control_failures": 17,
+  "base_incomplete": 12,
+  "base_incomplete_no_deps_record": 9,
+  "base_incomplete_instance": 9,
+  "base_incomplete_residue": 3,
+  "residue_decls": [
+   "CategoryTheory.CartesianMonoidalCategory.associator_hom_fst",
+   "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality",
+   "FirstOrder.Language.age.fg_substructure"
+  ],
+  "static_proxy_verdict": "REFUTED. A static `used_constants minus ambient minus BASE` flag scores precision 0.031 at any threshold (best 0.040 at >=10) because the verifier resolves atoms WRITTEN IN THE PROOF and uses usedConstants only to disambiguate. C2' is not statically approximable; what IS available is the population identity below.",
+  "no_deps_record_decls": [
+   "Algebra.IsStandardOpenImmersion.inst",
+   "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape",
+   "CategoryTheory.instIsIsoFunctorToRightDerivedZero",
+   "FirstOrder.Language.simpleGraph_model",
+   "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation",
+   "Module.FinitePresentation.prod",
+   "ProbabilityTheory.Kernel.instIsMarkovKernelSectLOfProd",
+   "ProbabilityTheory.Kernel.instIsZeroOrMarkovKernelSectROfProd",
+   "Set.PiSetCoe.canLift'"
+  ],
+  "keyword_of_the_12": {
+   "Algebra.IsStandardOpenImmersion.inst": "instance",
+   "AlgebraicGeometry.PresheafedSpace.instHasColimitsOfShape": "instance",
+   "CategoryTheory.CartesianMonoidalCategory.associator_hom_fst": "lemma",
+   "CategoryTheory.InjectiveResolution.isoRightDerivedObj_inv_naturality": "lemma",
+   "CategoryTheory.instIsIsoFunctorToRightDerivedZero": "instance",
+   "FirstOrder.Language.age.fg_substructure": "theorem",
+   "FirstOrder.Language.simpleGraph_model": "instance",
+   "IsNonarchimedeanLocalField.instFiniteResidueFieldSubtypeMemSubringIntegerValueGroupWithZeroValuation": "instance",
+   "Module.FinitePresentation.prod": "instance",
+   "ProbabilityTheory.Kernel.instIsMarkovKernelSectLOfProd": "instance",
+   "ProbabilityTheory.Kernel.instIsZeroOrMarkovKernelSectROfProd": "instance",
+   "Set.PiSetCoe.canLift'": "instance"
+  },
+  "_partition": "The 12 partition exactly: 9 with no deps record (ALL `instance`, repaired by the deps_v4 population widening) + 3 residue (2 `lemma`, 1 `theorem`, NOT repaired by it). Itemised because doc/corpus-quality-criteria.md asserted the 9 and neither it nor doc/gold-control-ceiling.md listed which, so the claim was unverifiable."
+ },
+ "corpora": {
+  "corpus_v2": {
+   "shard": "corpus_v2",
+   "corpus_id": "9831f3a0501bc66a",
+   "corpus_id_full": "9831f3a0501bc66a7d2887f8bb2fd9f2de46ed1c8395bd29d9aa3d64be3bae4a",
+   "n_examples": 192836,
+   "geometry": {
+    "lt": 128,
+    "ly": 384,
+    "lp": 80,
+    "name_lp": 8,
+    "k_max": 64,
+    "vocab_size": 16384
+   },
+   "inputs": {
+    "records": "corpus/extract_v2/records.jsonl",
+    "records_provenance": "UNVERIFIED: shard manifest records no sha for records.jsonl; /data/scmd/corpus/extract_v2/records.jsonl is the only candidate on this host",
+    "deps": "corpus/deps_v3/deps.jsonl",
+    "deps_provenance": "UNVERIFIED: shard manifest records no sha for deps.jsonl; /data/scmd/corpus/deps_v3/deps.jsonl is the only candidate on this host"
+   },
+   "flags": {
+    "zero_gold": 60746,
+    "zero_gold_frac": 0.3150137941048352,
+    "no_deps_record": 13926,
+    "is_instance": 13925,
+    "instance_frac": 0.07221162023688522,
+    "instance_and_no_deps_record": 13925,
+    "instance_with_a_deps_record": 0,
+    "no_deps_record_not_instance": 1,
+    "zero_gold_and_no_record": 13926,
+    "zero_gold_genuine": 46820,
+    "single_atom_proof": 23164,
+    "single_atom_frac": 0.12012279864755543,
+    "atom_and_zero_gold": 23083,
+    "rows_with_slots_but_no_pointer": 4620,
+    "gold_slots": 429538,
+    "unpointed_gold_slots": 19748,
+    "unpointed_gold_frac": 0.04597497776680992,
+    "slots_at_cap": 13801,
+    "rows_with_a_capped_slot": 11308,
+    "unk_rows": 0,
+    "unk_in_proof": 0,
+    "unk_in_target": 0,
+    "unk_in_premise": 0,
+    "template_family_ge_min": 16054,
+    "template_family_min": 20
+   },
+   "gold_len_quintile": {
+    "1": 59293,
+    "2": 55061,
+    "3": 30423,
+    "4": 24354,
+    "5": 23705
+   },
+   "gold_len_cuts_chars": [
+    15.0,
+    41.0,
+    75.0,
+    156.6
+   ],
+   "n_gold_hist": {
+    "0": 60746,
+    "1": 49327,
+    "2": 31218,
+    "3": 16588,
+    "4": 9440,
+    "5": 6151,
+    "6": 4158,
+    "7": 3157,
+    "8": 2322,
+    "9": 1771,
+    "10": 1371,
+    "11": 1188,
+    "12": 937,
+    "13": 801,
+    "14": 632,
+    "15": 504,
+    "16": 413,
+    "17": 340,
+    "18": 280,
+    "19": 228
+   },
+   "by_source": {
+    "?": {
+     "rows": 192836,
+     "zero_gold_frac": 0.315014,
+     "single_atom_frac": 0.120123,
+     "no_deps_record_frac": 0.072217,
+     "instance_frac": 0.072212,
+     "unpointed_gold_frac": 0.045975,
+     "unk_rows": 0,
+     "median_proof_chars": 30.0
+    }
+   },
+   "proxy_calibration": {
+    "ground_truth": "tests/fixtures/ambient_baseline.json",
+    "universe_from": "tests/fixtures/r4_pilot_arm_comparison.json",
+    "universe": 200,
+    "reachable": 53,
+    "proxy_positive_in_universe": 63,
+    "true_positive": 38,
+    "false_positive": 25,
+    "false_negative": 15,
+    "precision": 0.6032,
+    "recall": 0.717,
+    "note": "proxy = single-atom gold proof OR zero gold deps. Reported, never assumed; the real criterion is 15 tactics x every row and costs ~480 CPU-days."
+   },
+   "by_source_n_sources": 1
+  },
+  "corpus_v3": {
+   "shard": "corpus_v3",
+   "corpus_id": "4495a6dfe922184d",
+   "corpus_id_full": "4495a6dfe922184daf9d70ed2c17df8ab49ce441a10a0920e73a89698c643ef3",
+   "n_examples": 257349,
+   "geometry": {
+    "lt": 128,
+    "ly": 384,
+    "lp": 80,
+    "name_lp": 8,
+    "k_max": 64,
+    "vocab_size": 16384
+   },
+   "inputs": {
+    "records": "corpus/v3d/extract/records.jsonl",
+    "records_provenance": "sha-matched d3cacad4e51ada7f at /data/scmd/corpus/v3d/extract/records.jsonl",
+    "deps": "corpus/v3d/deps/deps.jsonl",
+    "deps_provenance": "sha-matched aaf410267bbc4359 at /data/scmd/corpus/v3d/deps/deps.jsonl"
+   },
+   "flags": {
+    "zero_gold": 76870,
+    "zero_gold_frac": 0.298699431511294,
+    "no_deps_record": 16842,
+    "is_instance": 16838,
+    "instance_frac": 0.06542865913603706,
+    "instance_and_no_deps_record": 16837,
+    "instance_with_a_deps_record": 1,
+    "no_deps_record_not_instance": 5,
+    "zero_gold_and_no_record": 16842,
+    "zero_gold_genuine": 60028,
+    "single_atom_proof": 24875,
+    "single_atom_frac": 0.096658623114914,
+    "atom_and_zero_gold": 24778,
+    "rows_with_slots_but_no_pointer": 13757,
+    "gold_slots": 616881,
+    "unpointed_gold_slots": 87926,
+    "unpointed_gold_frac": 0.1425331627980113,
+    "slots_at_cap": 22825,
+    "rows_with_a_capped_slot": 18493,
+    "unk_rows": 1779,
+    "unk_in_proof": 818,
+    "unk_in_target": 2831,
+    "unk_in_premise": 2727,
+    "template_family_ge_min": 18850,
+    "template_family_min": 20
+   },
+   "gold_len_quintile": {
+    "1": 67075,
+    "2": 72478,
+    "3": 42151,
+    "4": 35641,
+    "5": 40004
+   },
+   "gold_len_cuts_chars": [
+    15.0,
+    41.0,
+    75.0,
+    156.6
+   ],
+   "n_gold_hist": {
+    "0": 76870,
+    "1": 63904,
+    "2": 41666,
+    "3": 22797,
+    "4": 13641,
+    "5": 9137,
+    "6": 6303,
+    "7": 4696,
+    "8": 3543,
+    "9": 2692,
+    "10": 2162,
+    "11": 1826,
+    "12": 1473,
+    "13": 1184,
+    "14": 945,
+    "15": 784,
+    "16": 605,
+    "17": 508,
+    "18": 430,
+    "19": 353
+   },
+   "by_source": {
+    "mathlib": {
+     "rows": 192853,
+     "zero_gold_frac": 0.311875,
+     "single_atom_frac": 0.120107,
+     "no_deps_record_frac": 0.072242,
+     "instance_frac": 0.072236,
+     "unpointed_gold_frac": 0.13479,
+     "unk_rows": 0,
+     "median_proof_chars": 32.0
+    },
+    "linglib": {
+     "rows": 17547,
+     "zero_gold_frac": 0.373568,
+     "single_atom_frac": 0.035049,
+     "no_deps_record_frac": 0.01419,
+     "instance_frac": 0.01419,
+     "unpointed_gold_frac": 0.163481,
+     "unk_rows": 27,
+     "median_proof_chars": 39.0
+    },
+    "foundation": {
+     "rows": 7044,
+     "zero_gold_frac": 0.401193,
+     "single_atom_frac": 0.039182,
+     "no_deps_record_frac": 0.220471,
+     "instance_frac": 0.220471,
+     "unpointed_gold_frac": 0.217261,
+     "unk_rows": 1630,
+     "median_proof_chars": 31.0
+    },
+    "physlib": {
+     "rows": 4946,
+     "zero_gold_frac": 0.141529,
+     "single_atom_frac": 0.023049,
+     "no_deps_record_frac": 0.014557,
+     "instance_frac": 0.014557,
+     "unpointed_gold_frac": 0.102972,
+     "unk_rows": 0,
+     "median_proof_chars": 47.0
+    },
+    "comppoly": {
+     "rows": 2813,
+     "zero_gold_frac": 0.122289,
+     "single_atom_frac": 0.008532,
+     "no_deps_record_frac": 0.013864,
+     "instance_frac": 0.013864,
+     "unpointed_gold_frac": 0.196338,
+     "unk_rows": 1,
+     "median_proof_chars": 111.0
+    },
+    "quantumalg": {
+     "rows": 2718,
+     "zero_gold_frac": 0.118469,
+     "single_atom_frac": 0.001104,
+     "no_deps_record_frac": 0.001104,
+     "instance_frac": 0.001104,
+     "unpointed_gold_frac": 0.166863,
+     "unk_rows": 0,
+     "median_proof_chars": 58.5
+    },
+    "primenumbertheoremand": {
+     "rows": 2133,
+     "zero_gold_frac": 0.054852,
+     "single_atom_frac": 0.005626,
+     "no_deps_record_frac": 0.001406,
+     "instance_frac": 0.000469,
+     "unpointed_gold_frac": 0.180845,
+     "unk_rows": 0,
+     "median_proof_chars": 140.0
+    },
+    "compfiles": {
+     "rows": 2072,
+     "zero_gold_frac": 0.157819,
+     "single_atom_frac": 0.011583,
+     "no_deps_record_frac": 0.002896,
+     "instance_frac": 0.002413,
+     "unpointed_gold_frac": 0.146008,
+     "unk_rows": 0,
+     "median_proof_chars": 111.0
+    },
+    "carleson": {
+     "rows": 2008,
+     "zero_gold_frac": 0.100598,
+     "single_atom_frac": 0.013446,
+     "no_deps_record_frac": 0.013944,
+     "instance_frac": 0.013944,
+     "unpointed_gold_frac": 0.155806,
+     "unk_rows": 0,
+     "median_proof_chars": 67.0
+    },
+    "arklib": {
+     "rows": 1739,
+     "zero_gold_frac": 0.19609,
+     "single_atom_frac": 0.020702,
+     "no_deps_record_frac": 0.031052,
+     "instance_frac": 0.031052,
+     "unpointed_gold_frac": 0.162471,
+     "unk_rows": 6,
+     "median_proof_chars": 70.0
+    },
+    "batteries": {
+     "rows": 1511,
+     "zero_gold_frac": 0.511582,
+     "single_atom_frac": 0.153541,
+     "no_deps_record_frac": 0.041032,
+     "instance_frac": 0.041032,
+     "unpointed_gold_frac": 0.155203,
+     "unk_rows": 0,
+     "median_proof_chars": 30.0
+    },
+    "quantuminfo": {
+     "rows": 1494,
+     "zero_gold_frac": 0.212182,
+     "single_atom_frac": 0.001339,
+     "no_deps_record_frac": 0.044846,
+     "instance_frac": 0.044846,
+     "unpointed_gold_frac": 0.142005,
+     "unk_rows": 36,
+     "median_proof_chars": 49.0
+    }
+   },
+   "proxy_calibration": {
+    "ground_truth": "tests/fixtures/ambient_baseline.json",
+    "universe_from": "tests/fixtures/r4_pilot_arm_comparison.json",
+    "universe": 200,
+    "reachable": 53,
+    "proxy_positive_in_universe": 62,
+    "true_positive": 38,
+    "false_positive": 24,
+    "false_negative": 15,
+    "precision": 0.6129,
+    "recall": 0.717,
+    "note": "proxy = single-atom gold proof OR zero gold deps. Reported, never assumed; the real criterion is 15 tactics x every row and costs ~480 CPU-days."
+   },
+   "by_source_n_sources": 68
+  }
+ }
+}
