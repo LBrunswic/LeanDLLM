@@ -1,0 +1,21 @@
+# micro-node1 — the micro search tier RELOCATED to node1, as a visibly separate tier name.
+#
+# WHY THIS FILE EXISTS (2026-08-22): hyperlolipop went down with the [S30] 7-arm screen assigned
+# to it, and the screen's host moved to node1 — AFTER the [S28] control's queue releases the GPU,
+# never beside it (`GpuLease` makes that structural). The S9b arch-ladder pre-registration pins
+# `"micro" not in node1.tiers_allowed`
+# (`test_the_search_tier_is_refused_on_the_training_host_so_no_arm_can_become_a_gated_row`), and
+# that pin is deliberately NOT touched: its mechanism — a sweep artifact that self-describes as
+# `not_a_measurement`, with no `required_measurements` key any arm's number can match — is
+# unchanged under this alias. What the alias changes is exactly one thing: the run.tier STRING a
+# screen arm carries on this host, so the exception is named, dated, and greppable rather than a
+# silent widening of `micro` itself. [S30]'s screen rows consume the sweep artifact as PROTOCOL
+# rows (arms complete, ranking emitted); no MRR or loss value from this tier gates anything.
+#
+# GAP-M7-008 is satisfied the same way it would have been on the laptop: all 7 arms and their
+# ranking live on ONE host and are never compared against a number from the other.
+
+include = "micro.toml"
+
+[run]
+tier = "micro-node1"

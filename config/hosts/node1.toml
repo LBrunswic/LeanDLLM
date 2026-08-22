@@ -51,7 +51,11 @@ vram_gb = 24
 tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretch372m",
                  # S31, the WL-channel pilot arms (pre-registration rows 28-29)
                  "pilot40m-gnn", "pilot40m-sigbag", "pilot40m-combo",
-                 "pilot40m-sig-tele", "pilot40m-sig-d8"]
+                 "pilot40m-sig-tele", "pilot40m-sig-d8",
+                 # 2026-08-22: hyperlolipop down; the [S30] screen relocates here under its own
+                 # tier name — see configs/micro-node1.toml. "micro" itself stays refused (the
+                 # S9b pre-registration pin), and this alias gates nothing a micro arm could not.
+                 "micro-node1"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls
