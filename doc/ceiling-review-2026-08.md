@@ -7,6 +7,19 @@ each re-derivable by the command in its `_doc`). The maintainer's directive (202
 **the ceiling diagnosis has priority over everything else**, the `[S31]` WL campaign is deferred
 behind it, and the default spend for the freed GPU-days is a corrected-config pilot arm.
 
+**DIRECTIVE UPDATE, 2026-08-22 (maintainer, on reading this review): ALL TRAINING IS ON HOLD**
+until (1) the sampler is ablated over the SCHEDULE on pilot and main — the maintainer's reading:
+the shipped schedule makes short complex proofs effectively one-step while the rest is pad, so
+proof variations are mangled at birth, and a sequential-prefix schedule (single unmasking over the
+first 10–20% of the proof, multi-unmasking after) is the proposed repair and the likely explanation
+for the achieved proof range — and (2) s29's overfitting is measured. Consequences taken the same
+day: `SamplerConfig.seq_prefix_frac` implemented (inert at 0.0), variants `E1_seq_prefix_10` /
+`E2_seq_prefix_20` pre-registered in `scmd/eval/variants.py` + `tests/fixtures/sampler_screen_prereg.json`,
+the Phase-1 queue amended before arming (E arms on both terminals ahead of the temperature/
+checkpoint sweeps, controls = first 64 draws of the existing per-draw-seeded C1 campaigns), and
+`s28-pilot40m-repro` paused resumably at its last checkpoint — the hold is what frees the card.
+The corrected-config pilot arm and every other training spend wait behind the two answers.
+
 ---
 
 ## 0 · The result, stated precisely

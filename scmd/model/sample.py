@@ -198,6 +198,17 @@ class SamplerConfig:
     #: than the row's best one, and never at `step == steps` where the budget is spent. `None`
     #: disables.
     conf_threshold: float | None = None
+    #: F2b — the maintainer's 2026-08-22 proposal, from the ceiling review: under the shipped
+    #: schedule a short proof is finalised in effectively one step (the quota never binds) and the
+    #: rest of the canvas is pad, so proof VARIATIONS are mangled at birth. This knob makes the
+    #: opening of the proof sequential: while an example's committed CONTENT count is below
+    #: `ceil(frac · (content_done + eligible_now))` — i.e. while the first ~frac of the proof's
+    #: estimated extent is being written — its quota is 1, one token per step in confidence order.
+    #: After the prefix the schedule reverts to the configured domain. Applies to RANKABLE rows
+    #: only (an all-pad tail gains nothing from being serialized), and the `step == steps`
+    #: take-everything override still terminates the loop, so a proof longer than the step budget
+    #: degrades to a parallel final commit rather than an infinite loop. 0.0 is off, bitwise.
+    seq_prefix_frac: float = 0.0
 
     # ── classifier-free-style guidance ───────────────────────────────────────────────────────────
     #: 1.0 is off, and off means the second encode and the second decode do not happen — not
@@ -225,6 +236,8 @@ class SamplerConfig:
             raise SampleError(f"max_take_per_step must be >= 0, got {self.max_take_per_step}")
         if self.conf_threshold is not None and not 0.0 <= self.conf_threshold <= 1.0:
             raise SampleError(f"conf_threshold must be in [0, 1], got {self.conf_threshold}")
+        if not 0.0 <= self.seq_prefix_frac < 1.0:
+            raise SampleError(f"seq_prefix_frac must be in [0, 1), got {self.seq_prefix_frac}")
         if self.guidance_scale <= 0.0:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
 
@@ -239,7 +252,7 @@ class SamplerConfig:
         return (self.pad_draw_policy == "commit" and self.top_p is None and self.top_k == 0
                 and self.pad_logit_bias == 0.0 and self.schedule_domain == "block"
                 and self.max_take_per_step == 0 and self.conf_threshold is None
-                and self.guidance_scale == 1.0)
+                and self.seq_prefix_frac == 0.0 and self.guidance_scale == 1.0)
 
 
 @dataclass(frozen=True)
@@ -574,6 +587,18 @@ class ConfidenceSampler:
                 eligible = torch.isfinite(rank) & masked
                 n_elig = eligible.sum(dim=1)
                 quota = self._quota(remaining, n0, step, eligible=n_elig)
+                if cfg.seq_prefix_frac > 0.0:
+                    # F2b. `content_done` counts every committed non-pad token (the canvas starts
+                    # all-mask, so an unmasked position is a commit of this trajectory);
+                    # `content_done + n_elig` is the current estimate of the proof's content
+                    # extent — under R10's exclusion the eligible set is exactly the positions the
+                    # model currently wants content at. Rankable rows only: an unrankable row's
+                    # remainder IS the pad tail.
+                    content_done = ((y != cfg.mask_id) & (y != cfg.pad_id)).sum(dim=1)
+                    prefix_target = torch.ceil(
+                        cfg.seq_prefix_frac * (content_done + n_elig).double()).long()
+                    in_prefix = (content_done < prefix_target) & rankable
+                    quota = torch.where(in_prefix, torch.ones_like(quota), quota)
                 if cfg.max_take_per_step:
                     quota = quota.clamp(max=cfg.max_take_per_step)
                 bound = quota < n_elig          # did the ordering have to choose? F2, per row.

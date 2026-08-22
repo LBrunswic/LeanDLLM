@@ -85,6 +85,16 @@ VARIANTS: Final[Mapping[str, dict[str, Any]]] = {
     #: `ConfidenceSampler.sample` refuses.
     "D2_cfg_base_dropped": {"scmd": {"guidance_scale": 2.0}, "ar": None,
                             "needs_batch_uncond": True},
+
+    # ── E · the sequential-prefix schedule — the maintainer's 2026-08-22 proposal from the ceiling
+    # ── review. Both build on C1's eligible domain: while the first ~frac of the proof's estimated
+    # ── content is being finalised, one token per step in confidence order; multi-token after.
+    # ── No AR analogue exists for the same reason C has none: a left-to-right pass has no
+    # ── unmasking schedule to reshape. Pre-registered 2026-08-22, before any E draw exists.
+    "E1_seq_prefix_10": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.10},
+                         "ar": None},
+    "E2_seq_prefix_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20},
+                         "ar": None},
 }
 
 #: `C2`'s cap is `⌈n0/steps⌉` and `n0` is not known until a batch exists, so it is derived at

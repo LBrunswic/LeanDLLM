@@ -155,6 +155,7 @@ the same function.
 | `C3a_conf_thresh_50`, `C3b_conf_thresh_90` | C | finalise only positions clearing the threshold, never fewer than one per step |
 | `D1a_pad_bias_1`, `D1b_pad_bias_2` | D | `pad_logit_bias` of −1 / −2 nats at masked positions |
 | `D2_cfg_base_dropped` | D | classifier-free guidance against a BASE-dropped unconditional pass |
+| `E1_seq_prefix_10`, `E2_seq_prefix_20` | E | **added 2026-08-22 by maintainer directive, before any E draw existed** — sequential-prefix schedule on the eligible domain: one token per step in confidence order while the first 10% / 20% of the proof's estimated content is being finalised, the C1 quota after. The maintainer's reading from the ceiling review (`doc/ceiling-review-2026-08.md`): the shipped schedule finalises a short proof in effectively one step while the rest is pad, mangling proof variations at birth; this is the proposed repair. No AR analogue, as for family C. |
 
 AR-side screen: `baseline`, `A1_greedy_on_pad_draw`, `B1_topk50`, `B2_topp95`, `B3_topp90`,
 `B_anchor_topk1`, `D1a_pad_bias_1`.

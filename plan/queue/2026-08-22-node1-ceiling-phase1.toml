@@ -43,6 +43,21 @@
 #     pointer labels, zero-gold caps) and config-side (micro-tier LR/warmup/dropout/schedule sweeps,
 #     then the maintainer's corrected-config pilot arm), not parameter scale.
 
+# AMENDED 2026-08-22 (before arming — the s28 processes were live and the watcher had not fired,
+# so no job of this queue had run; the amendment is part of the same pre-registration window).
+# The maintainer's directive on reading the review: (1) ablate the SCHEDULE on pilot AND main —
+# the shipped schedule finalises a short proof in effectively one step while the rest is pad, so
+# proof variations are mangled at birth; a sequential-prefix schedule (one unmasking at a time over
+# the first 10-20% of the proof, multi-unmasking after) is the proposed repair — and (2) measure
+# s29 overfitting; (3) ALL TRAINING IS ON HOLD until both are answered. Consequences in this file:
+# the family-E jobs below (E1_seq_prefix_10 / E2_seq_prefix_20, pre-registered in
+# tests/fixtures/sampler_screen_prereg.json and scmd/eval/variants.py in the same commit as this
+# amendment) run on BOTH terminal checkpoints immediately after the held-out ladder and AFP rows,
+# ahead of the temperature/checkpoint sweeps; their controls are the FIRST 64 DRAWS of the two
+# existing per-draw-seeded C1 campaigns (s17 p256, s29 screen), so no control is re-drawn. The
+# training hold also pauses s28-pilot40m-repro (resumable at its last checkpoint; the [S28] band
+# verdict is deferred with it) — which is what frees the card for this queue.
+
 schema = 1
 name = "2026-08-22-node1-ceiling-phase1"
 created_at = "2026-08-22T16:30:00.000Z"
@@ -95,6 +110,117 @@ argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
         "--out", "/data/scmd/data/ceiling_v1/afp-s29-steps64.json"]
 after = ["ceil-afp-32"]
 
+# ── family E: the sequential-prefix schedule, both models, 64 draws, own out-dirs ────────────────
+# ── Controls: first 64 draws of the existing C1 campaigns (per-draw-seeded, exact subsets).
+
+[[job]]
+id = "ceil-e-main-e1"
+title = "s29 terminal, E1_seq_prefix_10, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "E1_seq_prefix_10",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T18:00:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e1-main"]
+after = ["ceil-afp-64"]
+
+[[job]]
+id = "ceil-e-main-e2"
+title = "s29 terminal, E2_seq_prefix_20, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "E2_seq_prefix_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T18:00:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e2-main"]
+after = ["ceil-e-main-e1"]
+
+[[job]]
+id = "ceil-e-pilot-e1"
+title = "s17 pilot terminal, E1_seq_prefix_10, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "E1_seq_prefix_10",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T18:00:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e1-pilot"]
+after = ["ceil-e-main-e2"]
+
+[[job]]
+id = "ceil-e-pilot-e2"
+title = "s17 pilot terminal, E2_seq_prefix_20, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "E2_seq_prefix_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T18:00:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e2-pilot"]
+after = ["ceil-e-pilot-e1"]
+
+[[job]]
+id = "ceil-afp-e"
+title = "AFP/effective-steps for the E arms beside C1, s29 terminal (telemetry for the mangling claim)"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "C1_quota_over_eligible,E1_seq_prefix_10,E2_seq_prefix_20",
+        "--draws", "8", "--steps", "32",
+        "--out", "/data/scmd/data/ceiling_v1/afp-s29-e.json"]
+after = ["ceil-e-pilot-e2"]
+
+[[job]]
+id = "ceil-verify-e-main-e1"
+title = "verify e1-main — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e1-main/screen-scmd-E1_seq_prefix_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e1-main/verdicts.jsonl"]
+after = ["ceil-e-main-e1"]
+
+[[job]]
+id = "ceil-verify-e-main-e2"
+title = "verify e2-main"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e2-main/screen-scmd-E2_seq_prefix_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e2-main/verdicts.jsonl"]
+after = ["ceil-e-main-e2"]
+
+[[job]]
+id = "ceil-verify-e-pilot-e1"
+title = "verify e1-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e1-pilot/screen-scmd-E1_seq_prefix_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e1-pilot/verdicts.jsonl"]
+after = ["ceil-e-pilot-e1"]
+
+[[job]]
+id = "ceil-verify-e-pilot-e2"
+title = "verify e2-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e2-pilot/screen-scmd-E2_seq_prefix_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e2-pilot/verdicts.jsonl"]
+after = ["ceil-e-pilot-e2"]
+
 # ── temperature arms (C1 ONLY — design rule 1), 64 draws, own out-dirs (rule 2) ──────────────────
 
 [[job]]
@@ -109,7 +235,7 @@ argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
         "--draws", "64", "--temperature", "0.9", "--chunk", "4", "--per-draw-seed", "--resume",
         "--device", "cuda", "--measured-at", "2026-08-22T16:30:00Z",
         "--out-dir", "/data/scmd/data/ceiling_v1/temp09"]
-after = ["ceil-afp-64"]
+after = ["ceil-afp-e"]
 
 [[job]]
 id = "ceil-temp-11"
