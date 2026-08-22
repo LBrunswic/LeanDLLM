@@ -1,6 +1,6 @@
 # S29 · runs (runs) — GAP-RUNS-016 correction ladder, rung 3 — main-150M on corpus_v2_ms32k, 100 epochs: the corrected spend
 
-**Status: green** · evidence_id `60cf8d31e82dc1a6` · git `19a204f70c96` (parent of the commit carrying this report)
+**Status: green** · evidence_id `b1e3c0965a0d49c2` · git `19a204f70c96` (parent of the commit carrying this report)
 
 Plan item: GAP-RUNS-016 correction ladder, rung 3 — main-150M on corpus_v2_ms32k, 100 epochs: the corrected spend
 
@@ -56,6 +56,11 @@ Required tiers (gates.toml): `['all']`
 | `eval.pass1_file` | 0.102246 | — | report-only | [m] node1 run s29-main150m: unbiased pass@1 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 49. Verdict conflicts: 0. | pass |
 | `eval.pass32_file` | 0.196915 | — | report-only | [m] node1 run s29-main150m: unbiased pass@32 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 49. Verdict conflicts: 0. | pass |
 | `eval.pass128_file` | 0.228102 | — | report-only | [m] node1 run s29-main150m: unbiased pass@128 over 200 pinned file-split targets, variant `baseline`, 256+ per-draw-seeded draws; ever-solved 49. Verdict conflicts: 0. | pass |
+
+## Open gaps
+
+- **GAP-RUNS-023** (major) blocks [] — THE PRE-REGISTERED PRIMARY KEY WAS EMITTED FOR s18 AND SILENTLY OMITTED FOR s29. `tests/fixtures/main150m_eval_prereg.json` names 'C1 verified pass@32 on the AMBIENT-COMPLEMENT stratum' as `ranking_key.primary`, and `reports/S18-runs-runs.md` carries it (`eval.pass32_file_complement_c1`, called THE PRE-REGISTERED PRIMARY KEY in its own row prose) — but `[S29].required_measurements` declares no complement/reachable key, no strata job existed in the s29 queue, and the committed S29 report scores the main-tier model on the aggregate alone. The aggregate is the one number the ambient floor inflates: recomputed from the committed verdicts (2026-08-22, `tools/measure/passk_strata.py`, the s29 aggregate reproducing the committed `eval.pass32_file_c1 = 0.256415` exactly first), the primary key reads pilot 0.102709 vs main 0.103966 — +0.19 targets of 147 for 3.08x the parameters — while the +1.1 pp aggregate delta sits inside the reachable-53, the stratum a zero-parameter tactic closes at 1.000. The prereg's own P2 branch ('the gain is inside the reachable-53 — a larger model learning the default simp set's reach faster is not learning to prove; report it as such') fired and no committed row said so.
+- **GAP-RUNS-024** (major) blocks [] — NO HELD-OUT LOSS EXISTS FOR s29 AT ANY STEP, so 'was the terminal checkpoint past its optimum' — the one question that decides whether the 3.82-day spend was scored at the wrong epoch — is unanswerable from the committed record. The run retains 80 checkpoints (epochs 1-16 and 37-100; 17-36 are a permanent `retain=64`/`pin_first=16` hole) and `tools/measure/heldout_loss.py` prices the full ladder at ~8-10 h, yet neither the s29 queue nor `[S29].required_measurements` carries any held-out row. The precedent says the risk is real: s18's 20-checkpoint subset bottoms at epoch 75 and rises monotonically for 25 epochs (slope +5.60e-4/ep, t=+20.9, R^2 0.995 — 4.5x the pilot's late slope), and every pass@k this project has ever drawn came from a TERMINAL EMA checkpoint. Two cautions bind any reading of the ladder once it exists (2026-08-22 code review, both CONFIRMED): the epoch-1/2 EMA is 7.1%/0.5% random init (no bias correction), and the NELBO level is not unit-comparable to the pilot's (ms32k vs ms16k entropy ceiling and live/pad mix) — the ladder locates s29's optimum, it cannot rank the tiers.
 
 ## Do not proceed if
 
