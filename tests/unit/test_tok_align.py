@@ -13,6 +13,7 @@ import json
 import pytest
 
 from scmd.tok.align import (AlignError, align_spans, canonical_text, dep_occurrences, gold_labels)
+from scmd.lean.deps import local_binders
 from scmd.tok.codec import CODEC, METASPACE
 from scmd.tok.hf import LeanTokenizer
 from scmd.tok.pure import PureTokenizer
@@ -245,6 +246,70 @@ def test_an_atom_naming_a_statement_binder_is_never_rewritten():
     # stands, which is why every call site now passes `stmt_source`.
     da2 = dep_occurrences(proof, deps)
     assert {o.written for o in da2.occurrences} == {"Hom.ext", "h"}
+
+
+def test_a_dotted_occurrence_is_not_a_local_binder_and_keeps_its_pointer():
+    """GAP-M4-002's largest single cause, and the argument is a proof rather than a rate.
+
+    A Lean local binder is ONE identifier; it can never be a dotted path. So when a dotted name
+    ends up in the locally-bound set — which happens only because `local_binders` deliberately
+    OVER-collects — demoting its occurrence provably costs a pointer label and protects against
+    nothing. `doc/corpus-review-2026-08-19.md` §5 measured 1,221 such slots on corpus_v3 and called
+    them provably wrong; `BINDER_RULE = "dotted"` is the rule that stops making them.
+
+    THE TWO REPAIRS OVERLAP AND THIS PINS THE DIFFERENCE, which is why the rule is exercised here
+    with the colon fix OFF. `stop_at_colon` stops the dotted name reaching `binders` at all; the
+    `"dotted"` rule catches it if it gets there by some other route. Priced separately over the
+    real corpora by `tools/measure/binder_rule_price.py` — corpus_v3 unpointed gold citations
+    87,991 live, 79,605 under `"dotted"` alone, 69,284 under the colon fix alone, 65,000 under
+    both, so they are NOT additive and both are worth having."""
+    stmt = "theorem t (n : Nat) : 0 < Nat.succ n"
+    proof = "by have key : Nat.succ_pos n := Nat.succ_pos n; exact key"
+    # The over-scan puts a DOTTED name in the binder set. That is the defect both repairs address.
+    assert "Nat.succ_pos" in local_binders(stmt, proof)
+    shipped = dep_occurrences(proof, ["Nat.succ_pos"], stmt_source=stmt,
+                              binder_rule="all", binder_stop_at_colon=False)
+    assert shipped.occurrences == []
+    assert [o.written for o in shipped.non_term] == ["Nat.succ_pos", "Nat.succ_pos"]
+    # The rule alone recovers it, with the mis-scan still in place.
+    dotted = dep_occurrences(proof, ["Nat.succ_pos"], stmt_source=stmt,
+                             binder_rule="dotted", binder_stop_at_colon=False)
+    assert [o.written for o in dotted.occurrences] == ["Nat.succ_pos", "Nat.succ_pos"]
+    assert dotted.non_term == []
+
+
+def test_the_binder_scan_stops_at_a_bare_colon_so_a_have_type_is_not_collected():
+    """`local_binders`' step-2 scan broke on `=>`, `↦`, `:=`, `;` and `\n` but NOT on `:`, so
+    `have key : Nat.succ_pos n := Nat.succ_pos n` swallowed the TYPE and collected `Nat.succ_pos`
+    as a binder — demoting the genuine term reference on the right of `:=`.
+
+    `_BINDER_STOP` at `scmd/lean/deps.py` already contained `:` and had exactly one occurrence in
+    the tree, its own definition: this is the rule that constant described and nothing read.
+
+    It is opt-in rather than a global fix, and THAT is the load-bearing part —
+    `scmd/lean/verify.py`'s stage 1 may *fail to reject, never wrongly reject*, and narrowing the
+    binder set moves in the forbidden direction there. `verify.py` keeps the wide scan."""
+    stmt = "theorem t (n : Nat) : 0 < Nat.succ n"
+    proof = "by have key : Nat.succ_pos n := Nat.succ_pos n; exact key"
+    assert sorted(local_binders(stmt, proof)) == ["Nat.succ_pos", "key", "n"]
+    assert sorted(local_binders(stmt, proof, stop_at_colon=True)) == ["key", "n"]
+    da = dep_occurrences(proof, ["Nat.succ_pos"], stmt_source=stmt)
+    assert len(da.occurrences) == 2 and da.non_term == []
+
+
+def test_verify_still_gets_the_wide_binder_scan_because_its_asymmetry_needs_it():
+    """The one-line reason the colon fix is a keyword and not a repair to `local_binders` itself.
+
+    `verify.py`'s module docstring: *"stage 1 may fail to reject, never wrongly reject"*, and
+    over-collection is one of the three things that buy it that. A narrowed set turns a local it no
+    longer recognises into a challenged atom, i.e. a wrong rejection stage 2 never revisits. So the
+    default must stay wide, and this asserts the default rather than trusting the comment."""
+    import inspect
+
+    from scmd.lean import verify as V
+    assert inspect.signature(local_binders).parameters["stop_at_colon"].default is False
+    src = inspect.getsource(V)
+    assert "stop_at_colon" not in src, "verify.py must not opt into the narrow scan"
 
 
 def test_an_ambiguous_unconfirmed_resolution_is_left_as_written():

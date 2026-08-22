@@ -639,7 +639,8 @@ _BINDING_HEADS: Final[frozenset[str]] = frozenset({
 _BINDER_STOP: Final[frozenset[str]] = frozenset({",", "=", ":", "⟩", ")", "}", "]", "|"})
 
 
-def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
+def local_binders(stmt_source: str, proof_source: str | None, *,
+                  stop_at_colon: bool = False) -> frozenset[str]:
     """Names bound locally, by a deliberately over-collecting scan. NEVER load-bearing.
 
     The corpus pass takes binders from the infotree's `isBinder`, which is the elaborator's answer.
@@ -650,6 +651,22 @@ def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
     Sized by measurement rather than by ambition: the environment declares **no single-letter
     root-level Mathlib name at all**, and of the common local names only `sq` and `abs` resolve to a
     premise. So the cases this must catch are few, and the ones it misses are visible.
+
+    `stop_at_colon` NARROWS the step-2 scan, and the default is False for a reason that is
+    a property of `verify.py` rather than a preference. Stage 1 there *may fail to reject,
+    never wrongly reject* (`scmd/lean/verify.py:34`), and over-collection is one of the
+    three things that buy it that asymmetry: a library name mistaken for a local is simply
+    not challenged. Narrowing the set moves in the FORBIDDEN direction there — a local no
+    longer recognised becomes a challenged atom and a wrong rejection stage 2 never
+    revisits. So the narrow scan is opt-in and only `scmd.tok.align` opts in, where the
+    trade runs the other way: align has no stage 2, and an over-collected name costs a
+    pointer label permanently, in a frozen array (GAP-M4-002).
+
+    What it changes: step 2 stops at a bare `:` as well as at `:=`. `have key :
+    Nat.succ_pos n := Nat.succ_pos n` otherwise swallows the TYPE and collects
+    `Nat.succ_pos` as a binder. `:=` behaves identically under both settings — it stops at
+    the same index either way — so the only occurrences affected are bare-colon ones.
+    `_BINDER_STOP` already contained `:` and had no reader; this is the rule it described.
     """
     names: set[str] = set()
 
@@ -673,6 +690,7 @@ def local_binders(stmt_source: str, proof_source: str | None) -> frozenset[str]:
             for k in range(a.char_end, len(text)):
                 if (text.startswith("=>", k) or text.startswith("↦", k)
                         or text.startswith(":=", k) or text[k] in ";\n"
+                        or (stop_at_colon and text[k] == ":")
                         or (stops_at_comma and text[k] == ",")):
                     stop = k
                     break
