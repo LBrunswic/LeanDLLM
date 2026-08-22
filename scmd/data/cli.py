@@ -159,7 +159,20 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
     """`premise.under_lp_frac` — GAP-F2-001's gate, over the real premise universe."""
     from scmd.data.premise import FLAT, RAW, SOURCE, measure_lp, render_premise
     from scmd.lean.corpus import ARTIFACT_DIRS
-    from scmd.tok.artifacts import TRAINABLE
+    from scmd.tok.artifacts import ARTIFACTS, TRAINABLE
+
+    # WHICH TOKENIZER `Lp` IS MEASURED AGAINST, AND IT IS NOT A DETAIL. `premise.under_lp_frac` is
+    # a count of TOKENS, so it is a statement about one artifact — and this pass iterated
+    # `TRAINABLE` = (ms32k, ms16k) with no way to say otherwise. corpus_v4 is built with `ms16kv4`,
+    # whose alphabet is 647 codepoints against ms16k's 458, so measuring its `Lp` coverage under
+    # ms16k would report a budget for a tokenizer the corpus is not built with. `TRAINABLE` itself
+    # must NOT grow: eight sites read it, including `[S4]`'s and `[S5]`'s measurement loops and
+    # `tok-train`'s default, and every one of them would silently gain an artifact.
+    keys = [k.strip() for k in (getattr(args, "which", "") or "").split(",") if k.strip()]
+    for k in keys:
+        if k not in ARTIFACTS:
+            raise SystemExit(f"unknown tokenizer {k!r}; known: {sorted(ARTIFACTS)}")
+    keys = keys or list(TRAINABLE)
 
     cfg = load_host_config(args.host or None)
     corpus = Path(cfg.corpus_root)
@@ -185,9 +198,9 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
 
     pairs = sorted(types.items())
     detail: dict[str, Any] = {"host": cfg.name, "n_cited": len(cited), "n_typed": len(types),
-                              "n_untyped": len(missing), "lp": args.lp,
+                              "n_untyped": len(missing), "lp": args.lp, "tokenizers": keys,
                               "untyped_examples": sorted(missing)[:10]}
-    for key in TRAINABLE:
+    for key in keys:
         tok = open_tok(key)
         for style in (SOURCE, FLAT, RAW):
             st = measure_lp(pairs, tok, lp=args.lp, style=style)
@@ -239,7 +252,20 @@ def cmd_f2_gate(args: argparse.Namespace) -> int:
         from scmd.tok.align import encode_continuation
 
         bank = {n: r.hyp_type for n, r in load_bank(Path(args.bank) / "hypo.jsonl").items()}
-        tok = open_tok("ms16k")
+        # THIS IS THE GATED ROW'S TOKENIZER AND IT WAS HARDCODED. Everything above curves `Lp`
+        # against several artifacts for comparison; THIS block produces `premise.under_lp_frac`,
+        # the row `[S8b]`'s `lp_ladder` arbitrated `Lp = 80` on and the one `[S21]` gates. It is
+        # the shard's own arithmetic — `name_lp` plus the continuation-encoded rest, exactly what
+        # `build.py` does per premise — so it must use the artifact THE SHARD IS BUILT WITH.
+        #
+        # corpus_v4 is built with `ms16kv4`, whose alphabet is 647 codepoints against ms16k's 458.
+        # Measuring its gated `Lp` coverage under ms16k would report a budget for a tokenizer the
+        # corpus does not use, and the ladder would arbitrate on it. The rule is deliberately
+        # narrow: ONE key in `--which` selects it, anything else keeps ms16k, so every existing
+        # invocation — which passes no `--which` at all — is byte-identical.
+        mixed_key = keys[0] if len(keys) == 1 else "ms16k"
+        detail["mixed_tokenizer"] = mixed_key
+        tok = open_tok(mixed_key)
         name_lp = int(args.name_lp)
         lens: dict[str, int] = {}
         n_source = n_bank = n_absent = 0
@@ -2805,6 +2831,12 @@ def build_parser() -> argparse.ArgumentParser:
     f2.add_argument("--records", default="")
     f2.add_argument("--deps", default="")
     f2.add_argument("--lp", type=int, default=LP)
+    f2.add_argument("--which", default="",
+                    help="comma-separated tokenizer artifacts to curve Lp against; default is "
+                         "TRAINABLE (ms32k,ms16k). `premise.under_lp_frac` counts TOKENS, so it is "
+                         "a statement about ONE artifact — a corpus built with ms16kv4 must be "
+                         "measured with ms16kv4 or the row describes a budget the corpus does not "
+                         "have")
     f2.add_argument("--bank", default="",
                     help="S7b hypo bank dir — turns on [S8b]'s MIXED-population ladder")
     f2.add_argument("--name-lp", type=int, default=8,
