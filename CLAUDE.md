@@ -1318,7 +1318,39 @@ should do rather than merely what it should cite.
   `zhang2026graphtokeneval` measures six graph-token LLMs whose graph tokens are present, attended
   to across layers, and *not used*. That is GAP-RUNS-016 in a different literature — 263,800 steps
   with `ptr_frac_gold = 0.0` in the store and nobody reading it. Any signature channel needs its own
-  gold-control from step 1, pre-registered before the spend. **Read `references/INDEX.md` before searching for a paper, and
+  gold-control from step 1, pre-registered before the spend.
+
+**Four of Tier I's candidates now have a MEASURED number, from outside this repo — read
+`doc/graph-tokenizer-wl.md`, not this paragraph.** The `GraphTokennizer` spin-off
+(`node1:/data/git/GraphTokennizer.git`, cloned at `~/GraphTokennizer`; its own 36-page report is
+`doc/techreport/build/gtok-techreport.pdf` in that tree) ran the controlled ablation this tier could
+not afford: 17 tokenizations of mathlib statements at the corpus_v2 pin, on **premise pointing at
+K=16 with names stripped** — SCMD's pointer head in miniature — at 1.39M parameters, V=4096 rows for
+every arm, equal steps, 3 seeds, paired evaluation on frozen slates, everything pre-registered
+before the runs. **Nothing is adopted, no gate moves, and no number below is an `[m]` for SCMD**: the
+task, the objective, the scale and the metric are all different from this project's. What it decides
+is which candidate deserves GPU-days here.
+- **C4, the telescope, is the largest positive effect measured** (+0.0414 MRR against conclusion-only
+  keys on the in-distribution fold, z = +13.8, same sign 3/3; +0.0454 out of distribution). The
+  tier's own reading — *"the cheapest unexploited signal SCMD has measured"* — is confirmed, and
+  `signature_match.py`'s probe understated it.
+- **C0 is a CHANNEL, not a representation.** Text plus the depth-8 key prefix beats text alone
+  (+0.0105, z = +3.7, Holm-significant over three pre-registered contrasts); the keys *instead of*
+  the text lose −0.0413. Keep the signature beside the slot, never in place of it.
+- **C1, arity anonymisation, is refuted at that scale and should not be built here**: −0.0374
+  in-distribution and −0.1093 on unseen premises (z = −31). This is `DISCREPANCIES.md` **I-1**
+  resolved in `paliwal2019graphrepr`'s favour — with I-1's own distinction intact, since the arm
+  abstracts CONSTANTS, not the randomised binder names S7b ships.
+- **Every structural factor is a null at that scale** — token order, variable discipline (nominal vs
+  de Bruijn vs first-occurrence), subterm sharing — while the NAME SCHEME is worth ≈+0.02 MRR on
+  unseen premises across four independent structure-matched pairs. The signal is which constants a
+  statement is about, not how the term is arranged.
+- **The 1-WL question this file lists as nobody's published result is answered**: 1-WL colour
+  multisets separate 99.10% of mathlib statements at height 0 — a bag of labels with no structure at
+  all — rising only to 99.84% by height 3. The blind spots are cyclic and term DAGs are not. The
+  same pass measures the pretty-printer as **non-injective**: 147 rendered strings carry more than
+  one α-class (329 statements), all coercion cases.
+ **Read `references/INDEX.md` before searching for a paper, and
 `references/SOLUTIONS.md` before searching for a library** — four of this project's open problems
 have no external solution because the work is already in-repo, and that file names the `file:line`.
 
