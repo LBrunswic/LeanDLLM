@@ -149,6 +149,11 @@ PHASES = ("env-names", "extract", "deps")
 #: The `scmd.lean.cli` subcommand each phase drives.
 PHASE_COMMAND = {"env-names": "env-names", "extract": "extract-corpus", "deps": "resolve-deps"}
 
+#: Imported from M1 rather than restated, so "which population is the default" has one definition.
+#: `--population` is compared against it to decide whether a pass is a WIDENING and therefore owes a
+#: fresh `--out`; a second literal here is the WR-21 shape.
+from scmd.lean.extract import DEFAULT_TARGET_POPULATION, TARGET_POPULATIONS  # noqa: E402
+
 #: Per-phase wall-clock ceilings. `env-names` is one import and one `#eval` (6.7 s measured for
 #: mathlib's 536,783 rows — the `#eval` alone; the STEP measured median 208.5 s and max 744.9 s over
 #: this driver's 79 steps, so the 1,800 s ceiling below has ~2.4x headroom over the worst observed
@@ -547,13 +552,26 @@ def _rank(step: Step) -> tuple[int, str]:
 
 
 def phase_argv(phase: str, source: str, paths: SweepPaths, *, host: str = "",
-               workers: int = 16, python: str = sys.executable) -> list[str]:
+               workers: int = 16, python: str = sys.executable,
+               population: str = "") -> list[str]:
     """The child command for one step. Every corpus pass gets an EXPLICIT `--out` and `--names`.
 
     Not a convenience: an `extract-corpus` with no `--out` appends into `$data_root/corpus/extract_v2`
     and a `resolve-deps` with no `--out` into `deps_v3`, which are S2's and S3's committed artifacts.
     The flags are constructed here, in one place, so there is no path through this driver that omits
     them — and they are recorded on the step so the operator can re-run one by copy-paste.
+
+    `population` REACHES `resolve-deps` AND NOTHING ELSE. `--population elaborator` is
+    GAP-RUNS-009's repair — it widens TARGETs from the source-keyword screen to the population the
+    corpus build already iterates, so the 14,025 blocks that reached the builder with no deps record
+    and shipped as `BASE = ∅` get one. Until S32 this driver had no such flag, so the pass could not
+    be driven at all and `doc/deps-v4-escalation.md` §8 recorded it as hand-invoked.
+
+    THE FRESH-`--out` REFUSAL IS RESTATED HERE RATHER THAN INHERITED, and that is the point of
+    putting it in this function. `cmd_resolve_deps` already refuses a widened pass into an existing
+    artifact; but these passes are APPEND-ONLY and their resume skips every already-done module, so
+    a driver that writes the flag on the operator's behalf is the one place the operator cannot see
+    it. `plan_steps`' caller checks the destination before any child runs.
     """
     if phase not in PHASE_COMMAND:
         raise ValueError(f"unknown phase {phase!r}; expected one of {list(PHASES)}")
@@ -568,6 +586,8 @@ def phase_argv(phase: str, source: str, paths: SweepPaths, *, host: str = "",
         argv += ["--out", str(paths.extract_dir), "-w", str(workers)]
     else:
         argv += ["--out", str(paths.deps_dir), "--names", names, "-w", str(workers)]
+        if population:
+            argv += ["--population", population]
     return argv
 
 
@@ -575,7 +595,7 @@ def plan_steps(sources: Sequence[Any], phases: Sequence[str], paths: SweepPaths,
                boundary: Sequence[str], previous: dict[str, Step] | None = None,
                only: Sequence[str] = (), skip: Sequence[str] = (), limit: int = 0,
                retry_failed: bool = False, host: str = "", workers: int = 16,
-               python: str = sys.executable) -> tuple[list[Step], list[Step]]:
+               python: str = sys.executable, population: str = "") -> tuple[list[Step], list[Step]]:
     """`(to_run, already_done)`, PHASE-MAJOR: every source through phase 1, then phase 2, then 3.
 
     The ordering is the whole point and there is no flag that reverses it. Source-major would resolve
@@ -598,7 +618,8 @@ def plan_steps(sources: Sequence[Any], phases: Sequence[str], paths: SweepPaths,
             if only and name not in only:
                 continue
             step = Step(phase=phase, source=name, boundary=list(boundary))
-            step.argv = phase_argv(phase, name, paths, host=host, workers=workers, python=python)
+            step.argv = phase_argv(phase, name, paths, host=host, workers=workers,
+                                   python=python, population=population)
             if name in skip:
                 # Recorded, not omitted: a source the operator excluded must be visible in the
                 # artifact, or "68 sources, 66 rows" is a question nobody can answer later.
@@ -884,6 +905,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                          "MANDATORY: without an explicit --out the CLI appends into "
                          "$data_root/corpus/{extract_v2,deps_v3}, which are S2's and S3's committed "
                          "gated artifacts")
+    ap.add_argument("--population", default="", choices=("", *sorted(TARGET_POPULATIONS)),
+                    help="TARGET population for the `deps` phase; passed to `resolve-deps` and "
+                         "ignored by the other two. `elaborator` is GAP-RUNS-009's repair — it "
+                         "widens from the source-keyword screen to the population the corpus build "
+                         "already iterates, so blocks that reached the builder with no deps record "
+                         "and shipped as `BASE = the empty set` get one. A WIDENED PASS MUST WRITE "
+                         "A FRESH --out and this driver refuses otherwise, before any child runs")
     ap.add_argument("--phase", nargs="+", required=True, choices=(*PHASES, "all"),
                     help="which passes to run. Runs PHASE-MAJOR whatever the order given: every "
                          "source through env-names, then extract, then deps. Required rather than "
@@ -942,10 +970,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     # on every step so a deps row taken under a narrower boundary is re-run rather than resumed.
     boundary = list(cfg.lean.premise_prefixes)
     previous = load_previous(record_path)
+    # A WIDENED POPULATION MUST WRITE A FRESH ARTIFACT, AND THE DRIVER CHECKS IT BEFORE ANY CHILD
+    # RUNS. `cmd_resolve_deps` refuses this too, but per-child and after the first one has already
+    # appended: these passes are append-only and their resume skips every already-done module, so a
+    # widened pass into a populated `deps/` would silently produce a HALF-widened artifact whose
+    # `deps.jsonl` nobody could interpret. The one place the operator cannot see the flag is the
+    # driver that writes it for them, which is why the refusal is restated rather than inherited.
+    if args.population and args.population != DEFAULT_TARGET_POPULATION:
+        existing = paths.deps_dir / "deps.jsonl"
+        if existing.exists() and existing.stat().st_size:
+            print(f"REFUSED: --population {args.population} widens the TARGET population, and "
+                  f"{existing} already holds {existing.stat().st_size:,} bytes resolved under a "
+                  f"different one.\n  These passes append and their resume skips done modules, so "
+                  f"this would produce a half-widened artifact. Point --out at a fresh directory "
+                  f"(deps_v4), which is also what keeps deps_v3/v3d re-derivable as committed "
+                  f"evidence.", file=sys.stderr)
+            return 2
+
     to_run, done = plan_steps(sources, phases, paths, boundary=boundary, previous=previous,
                               only=args.only, skip=args.skip, limit=args.limit,
                               retry_failed=args.retry_failed, host=args.host,
-                              workers=args.workers)
+                              workers=args.workers, population=args.population)
 
     print(f"host {cfg.name}  ·  sources {len(sources)}  ·  phases {phases}\n"
           f"boundary (union, {len(boundary)} prefixes): {boundary}\n"
