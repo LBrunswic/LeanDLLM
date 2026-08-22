@@ -47,6 +47,7 @@ def _mathlib_root(args: argparse.Namespace) -> tuple[Path, Any]:
 
 # ══ train ════════════════════════════════════════════════════════════════════════════════════════
 def cmd_train(args: argparse.Namespace) -> int:
+    from scmd.tok.split import seed0_split_multi
     from scmd.tok.train_bpe import train_all
 
     root, cfg = _mathlib_root(args)
@@ -56,8 +57,31 @@ def cmd_train(args: argparse.Namespace) -> int:
     for k in keys:
         if not artifact(k).retrainable:
             raise SystemExit(f"{k} is not retrainable: {artifact(k).why}")
+    # `--sources` TRAINS ON THE UNION of every configured source's OWN seed-0 train half, which is
+    # what corpus_v4's `ms16kv4` needs: the alphabet is a threshold on occurrences IN THE TRAIN
+    # HALF, so mathlib-only training is why corpus_v3 shipped 6,376 `<unk>`. Off by default, so
+    # `make tok-train` is byte-identical and ms16k/ms32k stay reproducible.
+    split = None
+    if args.sources:
+        from scmd.common.paths import source_exclusions
+
+        # THE LEDGER IS PART OF THE EXCLUSION SET, NOT JUST THE FLAG. A source the corpus refuses
+        # to emit from must not train the tokenizer either — an alphabet fitted to text the corpus
+        # then does not contain spends vocabulary on nothing, which is this artifact's whole
+        # complaint about ms16k in reverse. It is also what keeps `leanbridge` out: it is
+        # `unbuildable_library` in the ledger and ships a DIRECTORY named `Units.lean`.
+        ledger = set(source_exclusions(corpus=args.exclusions))
+        flag = {x.strip() for x in (args.exclude_source or "").split(",") if x.strip()}
+        excl = ledger | flag
+        split = seed0_split_multi(cfg.lean.sources, exclude=excl)
+        kept = [s.name for s in cfg.lean.sources if s.name not in excl]
+        print(f"union split over {len(kept)} of {len(cfg.lean.sources)} sources "
+              f"({len(ledger)} excluded by the {args.exclusions} ledger, {len(flag - ledger)} by "
+              f"--exclude-source): {len(split.train):,} train / {len(split.holdout):,} holdout",
+              file=sys.stderr)
     reports = train_all(root, scratch, keys=keys, mathlib_rev=cfg.lean.mathlib_rev,
-                        host=cfg.name, on_progress=lambda m: print(m, file=sys.stderr, flush=True))
+                        host=cfg.name, split=split,
+                        on_progress=lambda m: print(m, file=sys.stderr, flush=True))
     for r in reports:
         print(json.dumps(r.as_dict(), indent=2, sort_keys=True))
         print(f"wrote {artifact_path(r.key)} and {artifact(r.key).card_path}")
@@ -704,6 +728,21 @@ def main(argv: list[str] | None = None) -> int:
 
     tr = sub.add_parser("train", help="retrain the layout-codec artifacts")
     tr.add_argument("--which", default=",".join(TRAINABLE))
+    tr.add_argument("--sources", action="store_true",
+                    help="train on the UNION of every configured source's own seed-0 train half "
+                         "instead of mathlib's alone. corpus_v4's ms16kv4 needs this: the initial "
+                         "alphabet is a count over the TRAIN HALF, so mathlib-only training is why "
+                         "corpus_v3 shipped 6,376 <unk>. Per-source splits are unioned, never one "
+                         "shuffle over the concatenation, so mathlib's 408 holdout files stay the "
+                         "408 [S4] and [S20] are measured on")
+    tr.add_argument("--exclusions", default="v4", choices=("v3", "v4"),
+                    help="which source-exclusion ledger to honour under --sources. A source the "
+                         "corpus refuses to emit from must not train the tokenizer either")
+    tr.add_argument("--exclude-source", default="",
+                    help="comma-separated source names to leave out of --sources. corpus_v4 passes "
+                         "`linglib` (maintainer decision 2026-08-22): it is 564 of the 667 "
+                         "codepoints ms16k cannot represent, so including it spends the alphabet "
+                         "on characters the corpus then does not contain")
     tr.add_argument("--scratch", default="", help="where the codec-encoded train text goes")
     tr.set_defaults(func=cmd_train)
 

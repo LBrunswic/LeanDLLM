@@ -527,3 +527,67 @@ class C7's own detector cannot separate from mathlib's legitimate naming.
 mathlib's 0.312 and 0.120 — *fewer* degenerate proofs than mathlib. This is a scope decision about
 what SCMD's corpus should contain, taken with its costs on the record, and the ledger entry says so
 in as many words so that a later reader does not reconstruct a quality argument that was not made.
+
+
+---
+
+## 13 · AMENDMENT — `ms16kv4` is trained, and the `<unk>` gap closes 64×
+
+*Third amendment, same day. A6 of the corpus_v4 plan, executed.*
+
+`ms16kv4` = ms16kt's recipe trained on the **union of every admitted source's own seed-0 train half,
+minus linglib and minus the 14 sources the v4 ledger excludes** — 65 of 79 sources, 13,133 train
+files against mathlib's 7,761. ms16k and ms32k stay **byte-frozen**; a new key is the only way to
+change an alphabet without orphaning corpus_v1/v2/v3, the s17 checkpoints and every committed
+`[S4]`/`[S5]` figure. Asserted, not promised: their cards still read 3.8206 and 4.0888.
+
+### 13.1 · The headline
+
+| measured on the **same** union holdout (658 files) | `<unk>` | tokens | rate |
+|---|---:|---:|---:|
+| ms16k | **322** | 2,591,697 | 0.012424% |
+| **ms16kv4** | **5** | 2,424,437 | **0.000206%** |
+
+**64×.** The initial alphabet goes 458 → **647** codepoints. `chars_per_token` is 3.5319 on the
+union holdout — a **new row**, not a moved one: `[S4]`'s 3.8206 is ms16k on *mathlib's* 408 files
+and nothing about it changes.
+
+**Mathlib's split is preserved exactly inside the union** — 408 of 408 holdout files, sha
+`76acfc79bb438b1a` unmoved — because the split is per-source and unioned, never one shuffle over the
+concatenation. That is `[S20]`'s reasoning for `holdout_file_count`, applied to the tokenizer.
+
+### 13.2 · Four things the enumeration found, none of them visible from mathlib
+
+1. **A directory can be named `*.lean`.** `CBirkbeck/LeanBridge` ships `LeanBridge/Mathlib/Units.lean/`
+   as a directory, and `glob` matched it — `read_text` then raised `IsADirectoryError`.
+   `corpus_files_glob_order` now filters to files; mathlib's 8,169, its order and its split sha are
+   unmoved by the filter.
+2. **13 of 13,133 train files are uncodable** — no-break space (U+00A0) and tab, which
+   `LayoutCodec.check` refuses by design because Metaspace would round-trip either to a space with
+   nothing raised. They are **skipped and counted**, which is what `scmd.data.build` already does
+   with `n_uncodable`; raising would make the tokenizer refuse to exist over a defect the corpus
+   tolerates by dropping a row.
+3. **The codec's two markers still occur 0 times** across the union train half. That property was
+   established on mathlib and is the codec's whole basis; it survives 65 sources.
+4. **A card must not let a SKIP read as a FAILURE.** `roundtrip_files` 654 of 658 decomposes as 1
+   skipped + **3 genuine failures**, and each of the 3 is a file carrying one of the residual
+   unrepresentable characters (U+200C, U+1D5F9, U+2AB0 — 5 `<unk>` tokens in total, matching the
+   card). `n_holdout_skipped` is now a card field so the two cannot be confused.
+
+### 13.3 · One guard, and one gap, both found by getting a number wrong first
+
+**The guard.** The first draft of the skip logic reported `measured 0, ok 0, skipped 658` as a clean
+result. Cause: `measure_holdout` takes the RAW `tokenizers.Tokenizer`, and passing a
+`LeanTokenizer`/`PureTokenizer` double-encodes (they codec-encode inside `.encode()`), tripping the
+`↵` guard on every file with a newline — i.e. all of them. That is `EvalHarness._draw` exactly: a
+guard that skips is indistinguishable from one that passed. `measure_holdout` now **refuses** above
+a 10% skip rate and names the cause.
+
+**GAP-M4-003, filed.** Chasing a 3-vs-4 discrepancy between the two paths found that
+**`PureTokenizer.decode` drops a leading space that the HF decoder preserves, with byte-identical
+ids** — on **ms16k, ms32k and ms16kv4 alike**, so it predates corpus_v4 entirely. It was never seen
+because no mathlib file begins with a space and `pure.py`'s parity fixtures are mathlib fragments;
+`CLAUDE.md`'s parity claim is about *ids*, which is the half that agrees. No shard row is affected —
+the build encodes statements and proofs, which never begin with a space — so it is **pinned in both
+directions rather than repaired**, because `[S5]`'s figures come through the HF path and changing
+pure silently would move which is authoritative.

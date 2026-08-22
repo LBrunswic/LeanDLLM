@@ -105,6 +105,20 @@ ARTIFACTS: Final[dict[str, ArtifactSpec]] = {
         "(`scmd.tok.sigatoms`) — `<sig>`, the six structural key atoms, the frozen top-256 head "
         "atoms. Serves both token-suffix arms; WHICH keys a shard renders is the build's choice, "
         "not the vocabulary's.", completed=True, completion_set="tactics+sig"),
+    "ms16kv4": ArtifactSpec(
+        "ms16kv4", "ms16kv4", TOKENIZER_FILE, 16384, True,
+        "corpus_v4's artifact ([S32]): ms16kt's recipe trained on the UNION of every admitted "
+        "source's own seed-0 train half MINUS linglib, instead of on mathlib alone. ms16k and "
+        "ms32k stay byte-frozen so corpus_v1/v2/v3, the s17 checkpoints and every committed "
+        "[S4]/[S5] figure keep re-deriving -- a NEW KEY is the only way to change an alphabet "
+        "without orphaning them, which is the ms16kt precedent. WHY IT EXISTS: ms16k's alphabet "
+        "was fitted to mathlib, so corpus_v3 shipped 6,376 <unk>, 818 of them inside PROOFS, and a "
+        "gold proof carrying a character the tokenizer cannot represent is not recoverable from "
+        "its own encoding and can never verify. Measured over v3d's 401,997 declaration texts: "
+        "667 codepoints ms16k cannot represent, of which linglib is 564 -- so trained on the union "
+        "MINUS linglib at the shipped ALPHABET_MIN_COUNT = 20 the gap falls to 103 codepoints and "
+        "coverage rises 83.6% -> 96.1%, with the residue changing from CJK/Hiragana/Cyrillic to a "
+        "handful of rare mathematical operators.", completed=True),
 }
 
 #: The two artifacts `[S4]`/`[S5]`'s measurement machinery is keyed to (`ms32k_chars_per_token`

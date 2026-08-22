@@ -1,0 +1,64 @@
+{
+  "chars_per_token": 3.5318715231618723,
+  "codec": {
+    "metaspace": "\u2581",
+    "newline_mark": "\u21b5",
+    "trailing_delims": ";)\u27e9"
+  },
+  "extra": {
+    "base_vocab_size": 16376,
+    "completed_tactics": [
+      "any_goals",
+      "constructorm",
+      "focus",
+      "nth_rewrite",
+      "polyrith",
+      "rfl'"
+    ],
+    "n_spliced": 8,
+    "splices": {
+      "any_goals": [
+        "\u2581any",
+        "_goals"
+      ],
+      "constructorm": [
+        "\u2581construct",
+        "orm"
+      ],
+      "focus": [
+        "\u2581f",
+        "oc",
+        "us"
+      ],
+      "nth_rewrite": [
+        "\u2581nth",
+        "_rewrite"
+      ],
+      "polyrith": [
+        "\u2581poly",
+        "r",
+        "ith"
+      ],
+      "rfl'": [
+        "\u2581rfl",
+        "'"
+      ]
+    }
+  },
+  "holdout_chars": 8562800,
+  "holdout_tokens": 2424437,
+  "host": "node1",
+  "initial_alphabet": 647,
+  "key": "ms16kv4",
+  "mathlib_rev": "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f",
+  "n_holdout_files": 658,
+  "n_holdout_skipped": 1,
+  "n_merges": 14688,
+  "n_train_files": 13133,
+  "roundtrip_files": 654,
+  "split_sha256": "1ddd155a4ad840d89f8f8086ba36f150449ab3c201649fdf576f46e172760eca",
+  "tokenizer_id": "87d956cc248a22ab55c0b5d96fd7a7989096a9429bb54a19e0cd57ee2a150c1f",
+  "train_wall_s": 77.2,
+  "unk_tokens": 5,
+  "vocab_size": 16384
+}

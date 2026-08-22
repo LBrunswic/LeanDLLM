@@ -71,6 +71,12 @@ class TrainReport:
     mathlib_rev: str
     host: str
     tokenizer_id: str = ""
+    #: Holdout files the CODEC refused, so `roundtrip_files / n_holdout_files` is not read as
+    #: containing them. A skip and a round-trip FAILURE are opposite kinds of event: the first says
+    #: the file carries a character `LayoutCodec.check` rejects (a tab, a no-break space) and was
+    #: never measured; the second says the tokenizer lost information. Zero for every mathlib-only
+    #: artifact, so ms16k's and ms32k's committed cards are unchanged in value.
+    n_holdout_skipped: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
@@ -101,34 +107,84 @@ def initial_alphabet(train_files: Sequence[Path], *, codec: LayoutCodec = CODEC,
 def _encode_train_text(train_files: Sequence[Path], out_dir: Path, *,
                        codec: LayoutCodec = CODEC,
                        on_progress: Callable[[str], None] | None = None) -> list[str]:
+    """The train half as codec strings, one file each. A file the codec REFUSES is skipped.
+
+    SKIPPED AND COUNTED, WHICH IS WHAT THE BUILD ALREADY DOES. `LayoutCodec.check` accepts only
+    `' '` and `'\n'` as whitespace, deliberately — Metaspace maps every other whitespace character
+    to a space on decode, so a tab would round-trip to a space with nothing raised, which is
+    GAP-TOK-001 one layer down. mathlib contains no such character, so training never met one until
+    corpus_v4 enumerated 65 source roots and hit a NO-BREAK SPACE (U+00A0).
+
+    `scmd.data.build` handles exactly this by dropping the block and incrementing `n_uncodable`;
+    raising here would make the tokenizer refuse to exist over a defect the corpus tolerates by
+    dropping a row. The count is returned through `on_progress` rather than swallowed, because a
+    silent skip is the failure mode this whole module exists to avoid.
+    """
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
     paths = []
+    n_uncodable = 0
     for i, p in enumerate(train_files):
+        try:
+            enc = codec.encode(p.read_text(encoding="utf-8", errors="replace"))
+        except Exception as exc:                      # CodecError, and anything a bad file raises
+            n_uncodable += 1
+            if on_progress and n_uncodable <= 5:
+                on_progress(f"  skipped (uncodable) {p}: {exc}")
+            continue
         q = out_dir / f"{i:06d}.txt"
-        q.write_text(codec.encode(p.read_text(encoding="utf-8", errors="replace")),
-                     encoding="utf-8")
+        q.write_text(enc, encoding="utf-8")
         paths.append(str(q))
         if on_progress and (i + 1) % 1000 == 0:
             on_progress(f"encoded {i + 1}/{len(train_files)} train files")
+    if on_progress:
+        on_progress(f"encoded {len(paths):,} of {len(train_files):,} train files "
+                    f"({n_uncodable} uncodable, skipped)")
     return paths
 
 
 def measure_holdout(tok: Any, holdout: Sequence[Path], *,
-                    codec: LayoutCodec = CODEC) -> tuple[int, int, int, int]:
-    """`(chars, tokens, files_round_tripped, unk_tokens)` over the raw holdout text."""
+                    codec: LayoutCodec = CODEC) -> tuple[int, int, int, int, int]:
+    """`(chars, tokens, files_round_tripped, unk_tokens, files_skipped)` over the raw holdout text.
+
+    A file the CODEC refuses is skipped, for the reason `_encode_train_text` skips it: `check`
+    accepts only `' '` and `'\n'` as whitespace, mathlib contains no other, and the corpus build
+    already handles the rest by dropping the block (`n_uncodable`). What must not happen is the
+    denominator moving silently — `files_round_tripped` counts against the files actually MEASURED,
+    so `[S4]`'s "408 / 408" stays a statement about 408 files. Every mathlib holdout file is
+    codable, so this branch is unreachable for ms16k/ms32k and their committed figures are unmoved.
+    """
     from scmd.common.schemas import UNK_ID
 
-    chars = tokens = ok = unk = 0
+    chars = tokens = ok = unk = skipped = 0
+    #: Above this fraction the skips are not a corpus property and the caller is wrong. The one way
+    #: to get here is passing a `LeanTokenizer`/`PureTokenizer` instead of the raw
+    #: `tokenizers.Tokenizer` `train_one` builds: those wrappers codec-encode INSIDE `.encode`, so
+    #: `tok.encode(codec.encode(text))` encodes twice and the second pass trips the `↵` ambiguity
+    #: guard on every file that contains a newline — i.e. all of them. Caught because the first
+    #: draft of the skip logic reported `measured 0, ok 0, skipped 658` as a clean result, which is
+    #: the `EvalHarness._draw` shape: a guard that skips is indistinguishable from one that passed.
+    max_skip_frac = 0.10
     for p in holdout:
         text = p.read_text(encoding="utf-8", errors="replace")
-        enc = tok.encode(codec.encode(text))
+        try:
+            enc = tok.encode(codec.encode(text))
+        except Exception:
+            skipped += 1
+            continue
         chars += len(text)
         tokens += len(enc.ids)
         unk += sum(1 for i in enc.ids if i == UNK_ID)
         ok += codec.decode(tok.decode(enc.ids)) == text
-    return chars, tokens, ok, unk
+    if holdout and skipped > max_skip_frac * len(holdout):
+        raise ValueError(
+            f"measure_holdout skipped {skipped} of {len(holdout)} holdout files — that is not a "
+            f"corpus property. The usual cause is passing a LeanTokenizer or PureTokenizer where "
+            f"the RAW tokenizers.Tokenizer is expected: those codec-encode inside `.encode()`, so "
+            f"the text is encoded twice and the second pass trips the newline-marker guard on "
+            f"every file. Pass the raw tokenizer, or call `encode_codec` yourself.")
+    return chars, tokens, ok, unk, skipped
 
 
 def _train_base(vocab_size: int, *, alphabet: Sequence[str], encoded_files: Sequence[str],
@@ -213,7 +269,7 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
     check_vocab_layout(json.loads(spec.path.read_text(encoding="utf-8")),
                        vocab_size=spec.vocab_size)
 
-    chars, tokens, ok, unk = measure_holdout(tok, split.holdout, codec=codec)
+    chars, tokens, ok, unk, n_skipped = measure_holdout(tok, split.holdout, codec=codec)
     from scmd.common.ids import tokenizer_id as _tid
     rep = TrainReport(
         key=spec.key, vocab_size=spec.vocab_size, initial_alphabet=len(alphabet),
@@ -221,6 +277,7 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
         split_sha256=split.sha256, holdout_chars=chars, holdout_tokens=tokens,
         chars_per_token=chars / tokens, roundtrip_files=ok, unk_tokens=unk,
         n_merges=len(json.loads(spec.path.read_text(encoding="utf-8"))["model"]["merges"]),
+        n_holdout_skipped=n_skipped,
         train_wall_s=round(wall, 1), mathlib_rev=mathlib_rev, host=host,
         tokenizer_id=_tid(spec.path), extra=extra)
     spec.card_path.write_text(json.dumps(rep.as_dict(), indent=2, sort_keys=True) + "\n",
@@ -229,10 +286,20 @@ def train_one(spec: ArtifactSpec, *, split: Split, alphabet: Sequence[str],
 
 
 def train_all(mathlib_root: str | Path, scratch: Path, *, keys: Sequence[str] = ("ms32k", "ms16k"),
-              mathlib_rev: str = "", host: str = "",
+              mathlib_rev: str = "", host: str = "", split: Split | None = None,
               on_progress: Callable[[str], None] | None = None) -> list[TrainReport]:
-    """Both artifacts from one encoded copy of the train half — the encode costs ~90 s, so share it."""
-    split = seed0_split(mathlib_root)
+    """Both artifacts from one encoded copy of the train half — the encode costs ~90 s, so share it.
+
+    `split` OVERRIDES the mathlib-only default and is how corpus_v4's `ms16kv4` is trained: pass
+    `scmd.tok.split.seed0_split_multi(cfg.lean.sources, exclude={"linglib"})` and every other step
+    is unchanged, including `initial_alphabet`, which then sees the union's characters rather than
+    mathlib's. Defaulting to `None` keeps `make tok-train` byte-identical, so this lands inert.
+
+    The alphabet is the whole point of the parameter. `ALPHABET_MIN_COUNT = 20` is a threshold on
+    OCCURRENCES IN THE TRAIN HALF, so which files are in that half decides which characters exist
+    at all — and ms16k's half is mathlib's, which is why corpus_v3 shipped 6,376 `<unk>`.
+    """
+    split = split if split is not None else seed0_split(mathlib_root)
     if on_progress:
         on_progress(f"split: {len(split.train)} train / {len(split.holdout)} holdout "
                     f"(sha {split.sha256[:16]})")
