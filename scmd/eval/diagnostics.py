@@ -108,10 +108,12 @@ __all__ = [
     "content_metrics",
     "effective_steps",
     "finalization_steps_from_schedule",
+    "glob_sizes",
     "kendall_tau",
     "kendall_tau_b",
     "lcs_len",
     "live_len",
+    "max_glob",
     "micro_average",
     "premise_prf",
 ]
@@ -196,6 +198,37 @@ def afp(steps: Sequence[int]) -> float:
     """
     _validate_steps(steps, min_len=1)
     return len(steps) / len(set(steps))
+
+
+def glob_sizes(steps: Sequence[int]) -> list[int]:
+    """Sorted-descending sizes of the finalization GLOBS: `[|{i : c_i = t}|` for each distinct t]`.
+
+    A glob is the set of tokens finalized together at one step — the unit the superposition theory's
+    `m^(1−k)` estimator is a statement about (`doc/theory-superposition-demasking.md`; the ceiling
+    review §1.6): the `k` in that exponent is a glob's SIZE, because tokens committed in the same
+    step are drawn from independent per-position marginals of the same mode mixture, and the chance
+    they land in one mode decays geometrically in how many of them there are. Neither existing
+    metric can express it: AFP is `n / T_eff`, which fixes only the MEAN glob size, and τ-a reads
+    0 for a fully parallel decoder — one glob of size n and n globs of size 1 with a shuffled order
+    are different mechanisms that (6) and (7) between them cannot separate.
+
+    Invariants a caller can lean on: the sizes sum to `n`, their count is `effective_steps(steps)`,
+    and `afp(steps)` is their mean. Sorted descending so `[0]` is `max_glob` and a truncated report
+    (`glob_sizes[:5]`) keeps the tail that matters. T is not a parameter for the same reason it is
+    not one to `afp`: a step that finalized nothing produced no glob.
+    """
+    _validate_steps(steps, min_len=1)
+    return sorted(Counter(steps).values(), reverse=True)
+
+
+def max_glob(steps: Sequence[int]) -> int:
+    """The largest glob — the worst single `k` a trajectory paid `m^(1−k)` on. `glob_sizes[0]`.
+
+    AR decoding gives 1 (every glob is a singleton); one-step parallel gives n. This is the number
+    to read beside AFP: AFP near 1 with `max_glob` large means the mean hides one catastrophic
+    parallel commit.
+    """
+    return glob_sizes(steps)[0]
 
 
 @dataclass(frozen=True, slots=True)

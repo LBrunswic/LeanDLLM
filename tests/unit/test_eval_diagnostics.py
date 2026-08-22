@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 from scmd.eval.diagnostics import (AFP_FULL_NAME, DiagnosticsError, PremisePRF, afp, concordance,
-                                   effective_steps, finalization_steps_from_schedule, kendall_tau,
-                                   kendall_tau_b, micro_average, premise_prf)
+                                   effective_steps, finalization_steps_from_schedule, glob_sizes,
+                                   kendall_tau, kendall_tau_b, max_glob, micro_average, premise_prf)
 
 #: The hand-worked order every tie test below refers to. Four tokens; token 0 was finalized at step
 #: 2, token 1 at step 1, tokens 2 and 3 together at step 3.
@@ -176,6 +176,56 @@ def test_the_metric_is_named_average_finalization_parallelism():
     forward progress"; that phrase names nothing in the source, and §9's own warning is the reason
     the full name is a constant rather than a comment."""
     assert AFP_FULL_NAME == "Average Finalization Parallelism"
+
+
+# ── glob sizes — the `k` in `m^(1−k)` ────────────────────────────────────────────────────────────
+
+def test_glob_sizes_is_n_singletons_for_autoregressive_decoding():
+    """c = (1,2,3,4): every step finalizes one token, so four globs of size 1 and max_glob = 1 —
+    the regime where `m^(1−k)` is `m^0` at every commit and superposition costs nothing."""
+    assert glob_sizes((1, 2, 3, 4)) == [1, 1, 1, 1]
+    assert max_glob((1, 2, 3, 4)) == 1
+
+
+def test_glob_sizes_is_one_glob_of_n_for_a_fully_parallel_decoder():
+    """c = (1,1,1,1): one glob of size 4 — the case τ-a reports as 0 and AFP as n, neither of
+    which says "size-4 glob". This is the vector the function exists for."""
+    assert glob_sizes((1, 1, 1, 1)) == [4]
+    assert max_glob((1, 1, 1, 1)) == 4
+
+
+def test_glob_sizes_on_a_mixed_order_are_sorted_descending():
+    """c = (1,1,5,5,5): steps {1, 5} finalize 2 and 3 tokens. Sorted descending: [3, 2].
+
+    Same vector as the AFP effective-steps test: AFP = 5/2 = 2.5 is the MEAN of these sizes, and
+    the mean cannot tell [3, 2] from a hypothetical [4, 1] — which is why the list is the output
+    rather than a summary of it.
+    """
+    assert glob_sizes((1, 1, 5, 5, 5)) == [3, 2]
+    assert max_glob((1, 1, 5, 5, 5)) == 3
+
+
+def test_glob_sizes_on_the_hand_worked_order():
+    """TIED_ORDER = (2,1,3,3): step 1 → {token 1}, step 2 → {token 0}, step 3 → {tokens 2,3}.
+    Sizes [2, 1, 1]; their sum is n = 4, their count is T_eff = 3, their mean is AFP = 4/3."""
+    sizes = glob_sizes(TIED_ORDER)
+    assert sizes == [2, 1, 1]
+    assert sum(sizes) == len(TIED_ORDER)
+    assert len(sizes) == effective_steps(TIED_ORDER)
+    assert sum(sizes) / len(sizes) == pytest.approx(afp(TIED_ORDER))
+
+
+def test_glob_sizes_shares_the_validation_of_the_other_step_metrics():
+    """min_len = 1 like `afp` (a single token is one glob of size 1), and the same int-only rule —
+    a float tie is a rounding accident, and a glob IS a set of ties."""
+    assert glob_sizes((7,)) == [1]
+    assert max_glob((7,)) == 1
+    with pytest.raises(DiagnosticsError):
+        glob_sizes([])
+    with pytest.raises(DiagnosticsError, match="EQUALITY"):
+        glob_sizes([1.0, 1.0, 2.0])
+    with pytest.raises(DiagnosticsError):
+        max_glob("123")
 
 
 # ── the schedule -> c_i conversion ───────────────────────────────────────────────────────────────

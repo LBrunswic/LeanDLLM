@@ -155,6 +155,10 @@ finding:
 
 ### 1.6 The maintainer's mechanism (2026-08-22): mode superposition, and what already corroborates it
 
+*The formal treatment — lemmas, the union-bound/mixture duality, the total-correlation
+decomposition of schedule error, the entropy-ordering theorem, estimators and the dated
+predictions register — is `doc/theory-superposition-demasking.md`.*
+
 The per-position output of a well-trained MDLM at a masked canvas is the training mixture's
 marginal, `P(t_p = x | cond) = E_{y~μ_train} 1(x = y_p)`. Tokens committed in the SAME step are
 drawn independently from these marginals, so each may come from a different acceptable proof `y` —
