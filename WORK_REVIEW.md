@@ -6,7 +6,10 @@ guard it forced, the S27 correction-ladder rung, S28's pre-registration and same
 **S29's live ~3.9-day main run** — plus the uncommitted working tree, 216 paths, of which 156 are the
 Tier I/J reference expansion · **sixteenth edition, audited 2026-08-18 10:48 UTC**
 
-**Standing: 117 findings · 78 closed · 39 open · 0 in flight** *(as reconciled at `973d93c`,
+**Standing: 120 findings · 79 closed · 41 open · 0 in flight** *(WR-118/119/120 filed by the
+working session on 2026-08-22, not by an audit edition — the same shape as the S21e thread
+filing three gap entries against itself; **WR-115 CLOSES** at `61beb5f`. Previously 117 · 78 ·
+39 as reconciled at `973d93c`,
 2026-08-19 — see the reconciliation note below; the edition as authored at `bf555dd` read
 **74 closed · 42 open · 1 in flight**)*. **Nothing is filed BLOCKER.**
 [WR-102](#wr-102) **CLOSES**, and it closes in the way this file exists to catch: by `27e5efb`
@@ -1013,6 +1016,9 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-115](#wr-115) | MAJOR | S29 | `[S29].do_not_proceed_if`, the stanza authorising a ~3.9-day spend after deferring its reproduction control, rests on "[S27] emitted GREEN on all 26 rows" — a status with no committed report, no `SCOREBOARD.md` row, and therefore no pass through `tools/scoreboard.py`'s own INCOMPLETE refusal; the 26 rows do all read `pass` in `$data_root` | **OPEN** |
 | [WR-116](#wr-116) | MINOR | docs | all four library counts `CLAUDE.md` states are stale (260/254, "43 of 45" since `737ce03`, 256, "six in 248") against 340/329/11 — while every count a test reads was updated correctly by the same pass (`.githooks/large-allowlist` 329, `NO_PDF` 11), so the defect is the missing guard, not the numbers | **OPEN** |
 | [WR-117](#wr-117) | MINOR | S21 | `source_accounting` — the committed refusal that closes WR-103 — takes its strictness entirely from `config/sources/v3-exclusions.json`, which is uncommitted and has gone from 3 to 12 exclusions since the gate landed, moving the must-emit count from 76 to 67 | **CLOSED 2026-08-18** (`cdca732`) — the file landed committed with all 12 entries, and the close condition is met on the reading that matters: the only existing v3 shard is the TWO-source pre-freeze pilot, which the identity cannot judge |
+| [WR-118](#wr-118) | MAJOR | S27/S29 | `scoreboard.py emit` publishes a report attributing a test session it did NOT run: `newest_raw()` takes the newest `reports/_raw/*.json` by MTIME with no check that the session is this emission's. Observed 2026-08-22 — pytest failed to start and the report adopted a CONCURRENT session's 3,264-test run | **OPEN** — the status guard held (tiers ['unit','cpu'] vs six required → INCOMPLETE) and the artifacts were discarded, but had the borrowed session covered all six tiers the emission would have computed GREEN on another process's evidence. Impossible when one session owned the box; not impossible now |
+| [WR-119](#wr-119) | MAJOR | S4 | `test_the_legacy_artifact_is_read_only_on_disk` asserts a property GIT CANNOT CARRY — git tracks the executable bit and nothing else, so `scmd/tok/artifacts/legacy/lean_ws32k.json` checks out `-rw-rw-r--` in any fresh clone while node1's tree has `-r--r--r--` | **OPEN** — GAP-TOK-001's protection is ABSENT on every new checkout: the exhibit that must never be trained on is writable the moment someone clones. The repair is a conftest or Makefile step that SETS the bit, not a test that assumes it survived |
+| [WR-120](#wr-120) | MAJOR | all | **A committed record naming an UNCOMMITTED artifact — one shape, three instances in one day**, none visible on the machine holding both halves because the tests glob the working tree: whitepaper.md's Appendix B cited 340 bib keys against a 260-key committed `scmd.bib`; six committed Makefile targets invoked tools absent from HEAD; `reports/gaps/S17.json` cited a test absent from HEAD | **OPEN on the durable half.** All three instances fixed (`9789ae2`, `19a204f`), but NOTHING checks that a test's inputs are committed. `commit-msg` checks that a report NAMED by a commit is staged — the same class one artifact along — and would have caught none of the three |
 
 ---
 
@@ -8953,6 +8959,80 @@ entry, PDF and `NO_PDF` totals against the measured ones. Then the next tier add
 them behind.
 
 ---
+
+### WR-118
+**`emit` publishes a report attributing a test session it did not run — `newest_raw()` picks by mtime, and on a shared box that is another process's suite.** · MAJOR · S27/S29 · OPEN
+
+> **Observed, not reasoned about.** 2026-08-22 00:22Z, `make report-S27`: `$(PY)` resolved to
+> `/home/maxbrain/miniconda/bin/python3` — the orphaned install, WR-105's mechanism — which has no
+> pytest, so the suite printed `No module named pytest` and **never started**. `cmd_emit` wrote a
+> report anyway. Its provenance reads `session started 2026-08-21T22:09:36Z`, `tiers ['unit','cpu']`,
+> **3,264 tests** — a run belonging to a DIFFERENT SESSION, concurrent on the same box.
+>
+> `tools/scoreboard.py:111` — `newest_raw()` is `sorted(RAW.glob("*.json"), key=mtime)[-1]`. Nothing
+> ties the log to the pytest this emission launched. The design tolerates a non-zero pytest exit
+> deliberately and for a good reason, stated at `:770` — *"a RED report is exactly the artifact a
+> failing stage should produce"* — but that reasoning covers a suite that RAN AND FAILED, not one
+> that never started.
+>
+> **What saved it and what would not have.** `compute_status` saw two tiers against six required and
+> returned INCOMPLETE, so nothing false was published about coverage and the artifacts were
+> discarded. But the `Tests:` totals in the trailer were another process's, and **had the borrowed
+> session happened to cover all six required tiers the emission would have computed GREEN on evidence
+> it did not produce.** That was impossible when one session owned the machine. Three sessions now
+> write this tree concurrently.
+>
+> **A worktree fixes it as a side effect, which is the practical mitigation available today.**
+> Emitting from `/home/maxbrain/LeanDLLM-emit` — an isolated checkout — the same code path failed
+> CLOSED: `no raw session log in .../reports/_raw`. There is no foreign log to borrow. The durable
+> repair is still owed: `emit` should record the session id it expects and refuse a raw log it did
+> not produce.
+
+### WR-119
+**A test asserts a property git cannot carry, so GAP-TOK-001's protection is absent on every fresh clone.** · MAJOR · S4 · OPEN
+
+> `tests/unit/test_tok_artifacts.py::test_the_legacy_artifact_is_read_only_on_disk` requires
+> `scmd/tok/artifacts/legacy/lean_ws32k.json` to be read-only. On node1's long-lived tree it is
+> `-r--r--r--`. In a worktree created 2026-08-21 from the same commit it is **`-rw-rw-r--`**, and the
+> test fails.
+>
+> **Git tracks the executable bit and nothing else.** The read-only bit is a property of THIS
+> filesystem, not of the repository, so no checkout anywhere reproduces it and the test fails in any
+> fresh clone. That is the smaller half.
+>
+> **The larger half is what the bit was for.** `CLAUDE.md`: the legacy artifact *"stays vendored
+> read-only"* and is *"pinned by a NEGATIVE test in both directions"* precisely so GAP-TOK-001's
+> defect stays measurable and the artifact is never trained on. On every new checkout that exhibit is
+> **writable**, and the only thing standing between it and a training run is a test that has already
+> failed for an unrelated-looking reason — the state in which a reader disables it.
+>
+> The repair is a conftest fixture or a Makefile step that SETS the bit, plus a test that asserts the
+> setter ran. Not a test that assumes the bit survived transport it cannot survive. Recorded here
+> rather than fixed because the choice between the two belongs with whoever owns M4's contract.
+
+### WR-120
+**A committed record naming an uncommitted artifact — one shape, three instances in one day, and nothing checks for it.** · MAJOR · all · OPEN on the durable half
+
+> | # | committed record | pointed at | fixed |
+> |---|---|---|---|
+> | 1 | `whitepaper.md` Appendix B, 340 bib keys | a **260**-key committed `scmd.bib` | `9789ae2` |
+> | 2 | six Makefile targets at `:559-583` | tools absent from HEAD | `19a204f` |
+> | 3 | `reports/gaps/S17.json` (GAP-M2-020) | `tests/unit/test_measure_signature_modelview.py`, absent from HEAD | `19a204f` |
+>
+> **All three were invisible from the machine that holds both halves**, because the tests glob the
+> WORKING TREE rather than the index. Instances 1 and 3 are live red tests at HEAD that every local
+> run reported green. Instance 3 surfaced only because an emit ran from an isolated worktree.
+>
+> **The durable half is unaddressed and this entry does not address it.** Nothing checks that a
+> test's INPUTS are committed. `.githooks/commit-msg` checks that a report NAMED by a commit is
+> tracked or staged — *"the evidence has to travel with the code"* — which is the same class of check
+> one artifact along, and it would have caught none of the three.
+>
+> **The cost is not hypothetical.** Instance 1 meant `reports/S27-runs-runs.json` at `61beb5f` attests
+> a green suite that is NOT reproducible from the commit carrying it: check out `61beb5f` clean and
+> two tests fail for reasons unrelated to S27. That report is latently red as history and cannot be
+> repaired; every checkout from `9789ae2` forward is clean.
+
 
 ### WR-117
 **The refusal that closes WR-103 is committed; the file that sets its strictness is not, and it has gone from 3 exclusions to 12 since the gate landed.** · MINOR · S21 · **CLOSED 2026-08-18**

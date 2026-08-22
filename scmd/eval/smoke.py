@@ -204,8 +204,18 @@ def contexts_for(decls: Sequence[str], *, records: Path, mathlib_root: Path,
 
 
 def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl_rev: str,
-                  names: Sequence[str], held_out: bool, run_id: str) -> dict[str, Any]:
-    """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance."""
+                  names: Sequence[str], held_out: bool, run_id: str,
+                  mathlib_rev: str = "") -> dict[str, Any]:
+    """The JSON `scmd.report.s16` reads through `--pass1-from`. Seven keys, plus provenance.
+
+    `mathlib_rev` ADDED 2026-08-22. The payload recorded `repl_rev` and nothing about the
+    LIBRARY, while `tests/fixtures/ambient_baseline.json` records `mathlib_rev` and no
+    `repl_rev` — so two measurements over the SAME 200 pinned targets could not be asked
+    whether a name resolves to the same declaration in both. Set identity by NAME held and
+    was all either side needed; identity by REFERENT was unanswerable from the artifacts.
+    Defaulted rather than required so every existing caller keeps working and an unset value
+    is visibly empty rather than silently wrong.
+    """
     cands = [c for t in result.targets for c in t.candidates]
     n_ver = sum(1 for c in cands if c.verified)
     # WHY A ZERO IS OTHERWISE UN-ACTIONABLE. `pass1_min = 1e-7` asks one bit, and at 20 epochs the
@@ -226,6 +236,7 @@ def pass1_payload(result: Any, *, n_targets: int, split: str, n_draws: int, repl
         "split": split,
         "n_draws": int(n_draws),
         "repl_rev": repl_rev,
+        "mathlib_rev": mathlib_rev,
         "run_id": run_id,
         # The caveat rides WITH the number, not beside it. GAP-RUNS-004.
         "held_out": bool(held_out),

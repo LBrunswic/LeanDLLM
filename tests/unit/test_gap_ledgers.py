@@ -111,6 +111,13 @@ SHARED_IDS: dict[str, set[str]] = {
 #:     could have carried. So S21's rule is right and needs one clause added: the constant must move
 #:     in the same commit as the report, and for a stage whose emit passes, that means moving it
 #:     BEFORE the emit rather than after seeing it fail.
+#:   * S18 LEFT 2026-08-22, in the SAME session that wrote the clause above and one commit after it.
+#:     `fcb871b` committed `reports/S18-runs-runs.json` — RED and INCOMPLETE, which still counts:
+#:     the test asks whether a report EXISTS, not whether it is green. The clause was written, and
+#:     then not applied to the next stage in the same batch, because at the time it was written S18
+#:     genuinely had no report. That is the failure mode worth recording: the rule is not "move the
+#:     constant once", it is "before EVERY emit, ask which stage is about to stop being an orphan".
+#:     Two lines above cost two 25-minute six-tier runs between them.
 #:   * S21 LEFT 2026-08-19, which is what leaving looks like: `reports/S21-M2-dataset.json` is the
 #:     corpus_v3 freeze report, so the stage that had been filing gaps since 2026-08-15 now has
 #:     somewhere to read them. This constant HAS to move in the same commit as the report, and the
@@ -118,7 +125,7 @@ SHARED_IDS: dict[str, set[str]] = {
 #:     the report the same run just wrote. So the first emit of any stage's first report goes RED on
 #:     exactly this assertion, this line moves, and the emit is re-run. Recording the sequence
 #:     because the alternative reading — "the freeze broke the ledger test" — is wrong and expensive.
-ORPHAN_LEDGERS = {"S17", "S18", "S24", "S25"}
+ORPHAN_LEDGERS = {"S17", "S24", "S25"}
 
 #: The one entry that records no way out. `S4`'s GAP-F2-001 is `open-not-yet-under-test` with a
 #: `blocks: ["S6"]` and nothing saying what would close it — filed before the `fix:` field was a

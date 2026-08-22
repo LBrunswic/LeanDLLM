@@ -642,9 +642,19 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
                 print(f"  {done}/{len(rows)} targets · pass@1 so far "
                       f"{merged.pass_at_k(1):.4f}", file=sys.stderr)
 
+    # `held_out` WAS THE LITERAL `False` AND MISREPORTED. It was written when GAP-RUNS-004 was
+    # open — the loop then trained on the WHOLE shard, test sides included, so no probe target
+    # was held out and the literal was true. That gap closed: `ShardSource` now calls
+    # `split_indices` for the three-way train-side intersection, and s29-main150m trained on
+    # 169,166 rows with 0 of these 200 among them (checked, 2026-08-21). The field is derived
+    # from the same expression that chose the targets — `side` above is "train" only under
+    # `--train-control`, and a `file`-test-side row cannot be in an intersection that requires
+    # train-side on all three splits. `pass1_payload`'s own comment says the caveat rides WITH
+    # the number, which is exactly why a stale one is worse than none.
     payload = pass1_payload(merged, n_targets=len(rows), split=split, n_draws=n_draws,
                             repl_rev=repl_revision(paths), names=names,
-                            held_out=False, run_id=args.run)
+                            mathlib_rev=cfg.lean.mathlib_rev,
+                            held_out=not args.train_control, run_id=args.run)
     if args.plumbing:
         payload["plumbing_check"] = True
     if args.at_step:
@@ -887,6 +897,7 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
 
     payload = pass1_payload(merged, n_targets=len(rows), split=args.split, n_draws=n_draws,
                             repl_rev=repl_revision(paths), names=names,
+                            mathlib_rev=cfg.lean.mathlib_rev,
                             held_out=True, run_id=args.run)
     payload["arm"] = arm
     payload["stage"] = "S17"
