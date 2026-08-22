@@ -2484,6 +2484,27 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
               f"are 79.08% of corpus_v3's held-out rows, and a `temporal` twin is the likelier "
               f"kind: a lemma restated after the cut is what that split exists to catch")
           for k, v in sorted(detail.get("near_dup_by_split", {}).items())],
+        # ── the two emission classes that shipped unmeasured, now build OUTPUTS (A4/A6) ──────────
+        # REPORT-ONLY here, deliberately. A bound on either is a proposal in
+        # `doc/corpus-quality-criteria.md` (P4 and P2) and pre-registration is a maintainer act;
+        # emitting the number is not. What this closes is that corpus_v3 shipped 14.2533% unpointed
+        # and 6,376 `<unk>` under a green build, because nothing counted either.
+        row("shard.unpointed_gold_frac", b.get("unpointed_gold_frac", 0.0), "—", "report-only",
+            f"{b.get('n_unpointed_gold_slots', 0)} of {b.get('n_gold_slots', 0)} gold slots are "
+            f"pointed at by no `vocab_size + slot` label{on}, so the example PRESENTS the premise "
+            "and supervises nothing on it while still counting as `has_gold` in every eval "
+            "stratum. corpus_v2 shipped 0.045975 and corpus_v3 0.142533 — a 3.1x regression no "
+            "gate, counter or test saw (GAP-M4-002). Its largest single cause, `align.py`'s binder "
+            "demotion, was repaired at S32; this row is what makes the next one visible without an "
+            "audit"),
+        row("shard.unk_row_count", b.get("n_unk_rows", 0), "—", "report-only",
+            f"emitted rows carrying at least one `<unk>`{on}: {b.get('n_unk_in_proof', 0)} in a "
+            f"PROOF, {b.get('n_unk_in_target', 0)} in a target, {b.get('n_unk_in_premise', 0)} in "
+            "a premise slot. The proof count is the one that matters — a gold proof containing a "
+            "character the tokenizer cannot represent is not recoverable from its own encoding and "
+            "can never verify. corpus_v2 shipped 0 in 21,240,825 tokens; corpus_v3 shipped 6,376, "
+            "818 of them inside proofs, because `[S4].unk_rate_max = 0.0` is scoped to a mathlib "
+            "population by `scmd/tok/cli.py` and no gate read it for a 79-source corpus"),
         row("shard.novel_premise_violations", len(detail["novel_premise_violations"]), 0, "== 0",
             "test theorems in the novel_premises split whose premises are ALL seen in training — "
             "the split's own property, checked against the final partition",

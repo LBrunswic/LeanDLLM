@@ -171,6 +171,19 @@ class BuildStats:
     #: the counter does not. What this closes is the invisibility, which is the half that let
     #: source #80 ship unnoticed. Split by surface because the three are not equally bad: one in a
     #: PROOF makes the row unwinnable, one in a TARGET or a PREMISE degrades the conditioning.
+    #: POINTER SUPERVISION, per gold slot. A gold citation with no `vocab_size + slot` label in the
+    #: proof array is a premise the example presents and supervises NOTHING on, so the pointer head
+    #: gets no signal for it while the row still counts as `has_gold` in every eval stratum.
+    #: corpus_v2 shipped 19,748 of 429,538 (4.5975%); corpus_v3 shipped 87,926 of 616,881
+    #: (14.2533%), a 3.1x regression that no gate, counter or test saw -- GAP-M4-002, whose own
+    #: claim that "the fixture pin keeps the numbers from regressing silently meanwhile" was false
+    #: because that fixture asserts literals and never opens a shard.
+    #:
+    #: Counted HERE rather than by an audit scan for the reason A4's counters are: a rate that only
+    #: an instrument can see is a rate nobody reads. `tools/measure/example_quality.py` remains the
+    #: independent check, and the two must agree.
+    n_gold_slots: int = 0
+    n_unpointed_gold_slots: int = 0
     n_unk_rows: int = 0
     n_unk_in_proof: int = 0
     n_unk_in_target: int = 0
@@ -192,6 +205,9 @@ class BuildStats:
                                    if self.n_emitted else 0.0)
         d["spans_exact_frac"] = (round(self.n_spans_exact / self.n_spans_total, 6)
                                  if self.n_spans_total else 1.0)
+        d["unpointed_gold_frac"] = (round(self.n_unpointed_gold_slots / self.n_gold_slots, 6)
+                                    if self.n_gold_slots else 0.0)
+        d["unk_row_frac"] = round(self.n_unk_rows / self.n_emitted, 6) if self.n_emitted else 0.0
         d["drop_examples"] = self.drop_examples[:20]
         return d
 
@@ -512,6 +528,14 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # past, so the denominator is the corpus a run actually reads. A label id >= vocab_size is
         # a POINTER, never a token, so `proof` is filtered before it is scanned -- without that a
         # pointer into slot `UNK_ID` would be miscounted as an `<unk>`.
+        # Pointer coverage over THIS row's gold slots. A label >= vocab_size is a pointer and
+        # decodes to `dep index = t - vocab_size` (`manifest.extra.labels = "dep_indexed_v1"`);
+        # anything else is an ordinary token. Same definition `example_quality.py` reads off the
+        # emitted arrays, so the build's number and the audit's number are comparable by
+        # construction rather than by care.
+        pointed = {t - geom.vocab_size for t in ids if t >= geom.vocab_size}
+        stats.n_gold_slots += len(deps)
+        stats.n_unpointed_gold_slots += sum(1 for i in range(len(deps)) if i not in pointed)
         n_p = sum(1 for t in ids if t < geom.vocab_size and t == UNK_ID)
         n_t = sum(1 for t in target if t == UNK_ID)
         n_m = sum(1 for toks in premises for t in toks if t == UNK_ID)

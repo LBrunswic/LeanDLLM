@@ -369,3 +369,83 @@ rather than dropped because the next reader will suspect the same thing.
 until 2026-08-26 — so C2′'s rate is still unmeasured on corpus_v3, exactly as
 `doc/corpus-quality-criteria.md` says. It did not price the `deps_v4` pass beyond that document's own
 2.75–3.0 h band. And it takes no decision: D1 through D5 are the maintainer's.
+
+---
+
+## 11 · AMENDMENT, same day — what Phase 1 landed, and the two findings it produced
+
+*Appended rather than rewritten. §1–§10 are the audit as measured at `3ac2bd3` and are left
+unedited; this section is what happened next, at `cb5227a…385b7a2`. §3's table said "not one of the
+fifteen has landed", which was true when written and is now false for six of them.*
+
+| # | action | state |
+|---|---|---|
+| A1 | shard-aware corpus-input route | **LANDED** `f27ed39` — `scmd/data/inputs.py`; corpus_v3 resolves to `v3d/` and reads `corpus_inputs: verified` for the first time |
+| A2 | preflight re-hashes the three inputs | **LANDED** `f27ed39` — `make s22-preflight` passes with all three sha-matched |
+| A4 | `<unk>` counter in `BuildStats` | **LANDED** `385b7a2` — per surface; reported, not enforced |
+| A5 | the binder demotion | **LANDED** `9a0032c` — 22,991 corpus_v3 gold citations recovered for a future build |
+| A10 | near-dup over all three splits | **LANDED** `385b7a2` — as two **report-only** rows; the gated row's population is unchanged |
+| A11 | five instruments refuse on sha mismatch | **LANDED** `f27ed39` |
+| A14 | the duplicate-name figure | **PARTLY** `385b7a2` — both `splits.py` docstrings corrected; `CLAUDE.md:88` deliberately not touched (another session holds that file modified in the shared worktree), **still owed** |
+| A15 | GAP-M4-002's headline | **LANDED** `385b7a2` — `fix-implemented-at-S32`, with the false fixture-pin guarantee withdrawn |
+| A3, A6, A7, A8, A9 | — | decisions and pre-registration; unchanged, and D1–D5 below are where they sit |
+| A12, A13 | env-names reader-side; three literal report strings | **still open** |
+
+### 11.1 · A5's proposed repair was not safe, and the refutation is the durable part
+
+`doc/corpus-review-2026-08-19.md` A5 offered three options as equals: the carve-out
+`a.text != hits[0]`, adding `:` to `local_binders`' step-2 stop set, or accepting the rate. Two of
+the three do not survive contact with the code.
+
+**Adding `:` to `local_binders` globally is unsafe**, because `local_binders` is `verify.py`'s.
+That module's stage 1 *"may fail to reject, never wrongly reject"* (`scmd/lean/verify.py:34`), and
+over-collection is one of the three named things that buy it that asymmetry. Narrowing the set
+turns a local it no longer recognises into a challenged atom — a wrong rejection stage 2 never
+revisits. So the colon fix is opt-in (`stop_at_colon`, default `False`) and only `scmd.tok.align`
+opts in.
+
+**`a.text != hits[0]` is not provably safe either.** For a dep whose full name has no dot, that test
+is satisfied by a bare identifier, and a bare identifier is what a local binder looks like —
+`local_binders`' own docstring names `sq` and `abs` as common local names that *do* resolve to a
+premise. Measured: it recovers 27,202 corpus_v3 slots against the adopted rule's 22,991, but only
+7,070 of what it adds are dotted, so **~74% of the extra rests on an assumption**. It is
+implemented, documented with that arithmetic, and left unselected.
+
+What was adopted is provable on both halves: a Lean local binder is one identifier and can never be
+a dotted path; and step 2's scan breaking on `:=` but not on a bare `:` is a **mis-scan**, not a
+policy — `_BINDER_STOP` already contained `:` and had one occurrence in the tree, its own
+definition.
+
+### 11.2 · The guard §6 predicted would fail now measures the failure, and it is 12 keys
+
+`tools/measure/gate_key_producers.py` judges each of the **237** declared `required_measurements`
+keys satisfiable three generous ways. **Twelve survive all three** — no producer under a full
+literal, a suffix literal, or any of the 81 f-string templates in the tree:
+
+| stage | keys | what they are |
+|---|---|---|
+| `[S31]` | `eval.pointer_mrr_delta_{tele,gnn,combo}` | **the stanza's own stated rule for whether the WL channel transfers** |
+| `[S31]` | `run.epochs_per_day_*`, `run.peak_vram_gb_*` | the per-arm throughput rows |
+| `[S25]` | `train.p_tac_{loss_final,step_ms_frac}` | emitter lands with the S25 report |
+| `[S7c]` | `slot_closure.gold_witness_frac` | predates the current emitter |
+
+This confirms **WR-121 mechanically** rather than by grep, and refines it: WR-121 named six keys,
+of which `eval.pass32_ambient_complement_*` does clear on a template, while
+`run.epochs_per_day_*`/`run.peak_vram_gb_*` do not — so the count is nine for `[S31]`, not six, and
+the decision-rule family is the sharp one either way. `[S31]` authorises three 100-epoch arms.
+
+The test asserts that **set**, so a new unsatisfiable key goes red and so does closing one. It is a
+prerequisite of §12: a `[S32]` written under the old guard could declare its own decision rule
+against nothing and never notice.
+
+### 11.3 · What did NOT change, stated because it is the constraint the phase ran under
+
+`git diff config/gates.toml` is **empty across all four commits**. No shard was rebuilt, so every
+figure in §2 and §7 still describes the artifacts on disk: A5's repair changes what a **future**
+build emits and nothing that ships today, and GAP-M4-002 says so in its own entry. `scoreboard.py
+verify` is EXIT=0 with the same three pre-existing stale-gate warnings and no new one. The suite
+went 3,474 → 3,488 passing, 0 failed throughout.
+
+**The readiness register's §8 rows move accordingly**: V1–V6 are done, V9 is partly done, and the
+blocking set is now **V7, V8, V10, V11 plus D1–D5** — of which only V10/V11 can be worked without a
+maintainer decision, and both are pre-registration.
