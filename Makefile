@@ -260,6 +260,66 @@ report-S21: ## S21's evidence chain: the suite and the report. Run `make s21-mea
 s22-preflight: ## [S22]: refuse the pilot unless shards/corpus_v3 is the frozen, ambient-2 corpus
 	$(PY) -m scmd.train.cli --host $(V3_HOST) corpus-preflight --stage S22 --shard corpus_v3
 
+# ── S32 · corpus_v4 ────────────────────────────────────────────────────────────
+# THE SAME BARGAIN THE V3_* BLOCK MAKES: the paths are named once, here, overridable, because the
+# point is that the command which produced a committed figure is recoverable — not that no path is
+# ever written down. corpus_v4 re-runs the `deps` phase ONLY; `v3d/extract` and `v3d/names` are its
+# inputs unchanged, which is why `V4_EXTRACT` points into the v3 tree and is not a typo.
+V4_DEPS    ?= /data/scmd/corpus/deps_v4
+V4_EXTRACT ?= /data/scmd/corpus/v3d/extract
+V4_SHARD   ?= /data/scmd/shards/corpus_v4
+V4_TOK     ?= ms16kv4
+V4_HOST    ?= node1
+#: The 14 sources `config/sources/v4-exclusions.json` names. Spelled here because `--skip` takes
+#: names, and derived from the ledger by `make v4-skip` so the two cannot drift silently.
+V4_SKIP    ?= $(shell $(PY) -c "from scmd.common.paths import source_exclusions; print(' '.join(sorted(source_exclusions(corpus='v4'))))")
+
+v4-skip: ## print the sources the v4 ledger excludes, as `--skip` takes them
+	@echo $(V4_SKIP)
+
+# ~13-17 h at 8 workers. EIGHT, not 16: a REPL worker that RETAINS every environment it elaborates
+# is not the corpus pool `recommend_workers` measures, and 16 of them killed a worker at 8.3 GB.
+v4-deps: ## S32 step 1: deps_v4 — resolve-deps over the elaborator population. node1, ~13-17 h
+	$(PY) tools/corpus/sweep_sources.py --out $(V4_DEPS) --host $(V4_HOST) \
+	  --phase deps --population elaborator -w 8 --skip $(V4_SKIP)
+
+# The control decides whether the pass above is interpretable at all, so it runs BEFORE the screen
+# and before the build — not as a post-hoc reassurance.
+v4-control: ## S32 step 2: the narrow pass ⊆ the widened one, identity on the intersection
+	$(PY) tools/corpus/deps_population_control.py \
+	  --old /data/scmd/corpus/v3d/deps/deps.jsonl --new $(V4_DEPS)/deps/deps.jsonl \
+	  --records $(V4_EXTRACT)/records.jsonl --out $(V4_DEPS)/control.json
+
+v4-screen: ## S32 step 3: the gold oracle over the REPAIRED rows; emits the drop list. ~1.5 h at 8
+	$(PY) tools/corpus/gold_screen.py --old /data/scmd/corpus/v3d/deps/deps.jsonl \
+	  --new $(V4_DEPS)/deps/deps.jsonl --records $(V4_EXTRACT)/records.jsonl \
+	  --shards 8 --host $(V4_HOST) --out $(V4_DEPS)/screen
+
+# `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
+# `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no
+# overwrite guard. The same warning the V3 block carries, for the same reason.
+#
+# `--which $(V4_TOK)` and `--which` on f2 are not optional either: `premise.under_lp_frac` counts
+# TOKENS, so measuring it under ms16k while the shard is built with ms16kv4 arbitrates `[S8b]`'s
+# ladder on a budget the corpus does not have.
+v4-build: ## S32 step 6: build shards/corpus_v4 under the screens, then f2. node1, ~1 h
+	$(PY) -m scmd.data.cli --host $(V4_HOST) build \
+	  --records   $(V4_EXTRACT)/records.jsonl \
+	  --deps      $(V4_DEPS)/deps/deps.jsonl \
+	  --names-dir /data/scmd/corpus/v3d/names \
+	  --which     $(V4_TOK) --refuse-unk \
+	  --drop-list $(V4_DEPS)/screen/drop_list.json \
+	  --out       $(V4_SHARD)
+	$(PY) -m scmd.data.cli --host $(V4_HOST) f2-gate \
+	  --records $(V4_EXTRACT)/records.jsonl --deps $(V4_DEPS)/deps/deps.jsonl \
+	  --which $(V4_TOK) --out $(V4_DEPS)/f2
+
+report-S32: ## S32's evidence chain: merge the two measurement files, run the suite, render
+	$(PY) -m scmd.lean.cli merge-measurements \
+	  $(V4_DEPS)/f2/measurements.json $(V4_SHARD)/measurements.json --out /tmp/s32_all.json
+	$(MAKE) report STAGE=S32 MODULE=M2 TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=/tmp/s32_all.json GAPS=reports/gaps/S32.json
+
 # ── S25 ────────────────────────────────────────────────────────────────────────
 # corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical
 # ([S25].v2_array_identity is the gate), the sixth carrying tactic spans. node1, ~25 min.
