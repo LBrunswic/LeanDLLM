@@ -8,8 +8,9 @@ gold-control finding, re-derived here before adoption. It converts C2 from a cei
 per-row admission criterion, adds the C1 x C2' disjointness result (the two screens compose; the
 usable evaluation universe is 130/200), records that option 2 of C2′'s fork is not expressible in
 the current data model plus the `corpus_id`-vs-digest hole that exposed, separates C1-as-ground-truth
-from C1-as-proxy, and adds P6 and P7. `doc/gold-control-ceiling.md` is the source; nothing else in
-this document moved.
+from C1-as-proxy, and adds P6 and P7. **Amended again 2026-08-22** with S29's measured partition
+(`60cf8d31e82dc1a6`) and the 109x pass@1 price of pointer-blindness.
+`doc/gold-control-ceiling.md` is the source for C2'; nothing else in this document moved.
 
 Specification and analysis, not evidence. `tools/measure/` cannot satisfy a `required_measurement`
 (WR-45), so nothing here is evidence and nothing here moves a threshold. Every proposed cap in §5 is
@@ -318,6 +319,50 @@ A pass@k quoted over all 200 is diluted from both ends at once — by a floor of
 tactic closes and by a ceiling of rows no rule-abiding model can close. If v4 admits on both
 criteria it removes **35% of the pinned set**, which is a large enough change to the evaluation
 population that it must be **pre-registered before the v4 shard exists**, not discovered afterwards.
+
+#### The partition, measured on a real campaign — S29, 2026-08-22
+
+*Added after `reports/S29-runs-runs.json` landed green (`evidence_id 60cf8d31e82dc1a6`,
+`99451ca`). The decomposition below is `leandllm-37`'s, computed over this section's partition;
+the aggregate rows are quoted from the report and the stratified ones are **not in it**.*
+
+Committed rows, all over the 200 pinned `file`-split targets at 256 draws × 2 variants:
+
+| row | value | source |
+|---|---:|---|
+| `eval.pass128_file` (baseline) | **0.228102** | S29 report, `60cf8d31e82dc1a6` |
+| `eval.pass128_file_c1` | **0.276159** | same |
+| `eval.gold_control` | **0.92** | same — **C2′'s ceiling, now a committed row** |
+| `run.ptr_frac_gold` | 0.005480 | same (against s18's 0.0) |
+
+The stratified decomposition — **computed by `leandllm-37`, not a row in any report**:
+
+| stratum | n | baseline p@128 | C1 p@128 | ever-solved (C1) |
+|---|---:|---:|---:|---:|
+| ambient-reachable (C1) | 53 | 0.6779 | 0.7123 | 39/53 |
+| **informative** | **130** | **0.0745** | **0.1345** | **19/130** |
+| unwinnable (C2′) | 17 | 0.0000 | 0.0000 | 0/17 |
+| all 200 | 200 | 0.2281 | 0.2762 | 58/200 |
+
+**Three readings, and the third is the one that matters for v4.**
+
+1. **The ambient floor is 0.2650 at *every* k**, because a deterministic zero-parameter policy has
+   pass@k = pass@1. So the headline 0.2762 sits 1.1 points above a floor that no amount of sampling
+   moves — and on the 53 the model scores **0.7123 against the one-word tactic's 1.000**, i.e. it is
+   *worse* than a policy it could trivially imitate.
+2. **A hybrid beats either alone**: ambient policy where it fires, model elsewhere, reaches
+   53 + 19 = **72/200 = 0.36**.
+3. **The headline survives none of this.** 0.2762-vs-0.2650 averages a stratum with a 20.2× ratio, a
+   stratum that is unwinnable by construction, and the 130 rows that are actually the experiment —
+   where the C1 arm nearly doubles the baseline (0.0745 → 0.1345). That is the number a v4 should be
+   read on, and it is why P7 proposes pre-registering the scored population.
+
+**And the pointer-blindness is now priced in verified proofs rather than telemetry.**
+`eval.pass1_file` reads **0.000937** for `s18-main150m` (`reports/S18-runs-runs.json`, RED,
+`004e28971dfefb36`) against **0.102246** for `s29-main150m` — **109.1×**. GAP-RUNS-016 was visible
+for 263,800 steps as `ptr_frac_gold = 0.0` in a store nobody read; this is what it cost. Note the two
+runs differ in training corpus (`run.corpus_is_pinned` is `37a4dffa1fb8eb4e`, the ms32k re-encoding,
+for s29) while sharing the eval population, so the ratio prices the correction and not the corpus.
 
 **The 65% does NOT depend on C1's proxy accuracy, and conflating the two is easy — this document did
 it once.** Two different objects wear the name C1:
