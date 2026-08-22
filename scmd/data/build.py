@@ -66,6 +66,50 @@ SHARD_SUBDIR = "shards"
 BUILD_DIR = "corpus_v2"
 
 
+#: EVERY DROP REASON, ONCE: the field, and the phrase the report itemises it with. `n_dropped` sums
+#: over this list and `build_measurements` renders its breakdown from the same list, so the total and
+#: the itemisation CANNOT DIVERGE. That is not tidiness — it is WR-48 and WR-122, which are the same
+#: defect twice:
+#:
+#:   * WR-48 (S8b): the hand-written breakdown summed to 2,998 of a stated 4,093, and the 1,095
+#:     missing were S8b's OWN new filter — the largest new drop reason, invisible in the breakdown
+#:     that exists to explain drops.
+#:   * WR-122 (corpus_v3): the same string summed to 19,452 of a stated 21,489, and the missing
+#:     2,037 were `n_sorry_bearing` 597 + `n_unbuilt_module` 1,351 + `n_cross_source_loser` 89 —
+#:     three screens added after the string was written, whose counters reached `n_dropped` and not
+#:     the prose. 597 `sorry`-bearing blocks were screened out of the frozen corpus with the number
+#:     appearing ZERO times in its committed report, beside a zero-tolerance `emitted_sorry_count`
+#:     the screen is what satisfies.
+#:
+#: Both were caught by an auditor reading the arithmetic. Adding a counter without adding it here
+#: now changes `n_dropped` and the breakdown together, and `test_the_drop_itemisation_sums_to_
+#: n_dropped` fails if a future author reintroduces a hand-written clause.
+#: THE PHRASE RULE, because a violation of it is SILENT. The breakdown is `", ".join(f"{n} {phrase}")`
+#: and `test_the_drop_breakdown_sums_to_the_total_it_states` parses it back, so a phrase must start
+#: with a LETTER and contain no `(` and no `,` — otherwise the parser stops early or over-splits and
+#: reads a short sum, which is indistinguishable from the defect it exists to catch. Both mistakes
+#: were made while writing this list: a bracket in "position-impossible (self-citing)" truncated the
+#: parse at 7 clauses of 13, and a leading backtick in "`sorry`-bearing" dropped it to 12.
+#: `test_every_drop_phrase_is_parseable_by_the_guard_that_reads_them` asserts the rule.
+DROP_COUNTERS: Final[tuple[tuple[str, str], ...]] = (
+    ("n_over_kmax", "over K_MAX"),
+    ("n_unrenderable_premise", "with a premise that has no type record"),
+    ("n_over_ly", "over Ly"),
+    ("n_over_lt", "over Lt"),
+    ("n_uncodable", "uncodable"),
+    ("n_label_error", "label errors"),
+    ("n_self_cite", "position-impossible and self-citing"),
+    ("n_below_target", "position-impossible and citing an own-module premise at or below them"),
+    ("n_cross_source_loser", "declared by another source that owns the name"),
+    ("n_unbuilt_module", "in a module with no compiled .olean"),
+    ("n_sorry_bearing", "with a `sorry` proof"),
+    # corpus_v4's two, INERT until their flags are passed. Registered here from the start so that
+    # turning a screen on cannot be the commit that breaks the accounting identity.
+    ("n_unk_refused", "carrying an <unk> the tokenizer cannot represent"),
+    ("n_screen_unverifiable", "whose own gold proof the verifier could not justify"),
+)
+
+
 @dataclass
 class BuildStats:
     n_blocks: int = 0
@@ -192,6 +236,15 @@ class BuildStats:
     n_solvable: int = 0
     n_gold_slots: int = 0
     n_unpointed_gold_slots: int = 0
+    #: P2, and the ONLY criterion `doc/corpus-quality-criteria.md` makes a refusal rather than a cap:
+    #: a row whose proof carries a character the tokenizer cannot represent is not recoverable from
+    #: its own encoding and can never verify, so it has no training value at any sampling rate.
+    #: corpus_v3 shipped 1,779 such rows, 818 of them with the `<unk>` inside the PROOF.
+    n_unk_refused: int = 0
+    #: GAP-RUNS-009's option (e): the gold-oracle screen's drop list. A repaired row whose own gold
+    #: proof the verifier cannot justify against its own `BASE` is unsolvable in the same way the
+    #: rows the repair fixes were — keeping it would trade one unsolvable class for a smaller one.
+    n_screen_unverifiable: int = 0
     n_unk_rows: int = 0
     n_unk_in_proof: int = 0
     n_unk_in_target: int = 0
@@ -200,10 +253,8 @@ class BuildStats:
 
     @property
     def n_dropped(self) -> int:
-        return (self.n_over_kmax + self.n_unrenderable_premise + self.n_over_ly + self.n_over_lt
-                + self.n_uncodable + self.n_label_error
-                + self.n_self_cite + self.n_below_target + self.n_cross_source_loser
-                + self.n_unbuilt_module + self.n_sorry_bearing)
+        """Blocks the build refused, summed over `DROP_COUNTERS` — the ONE list, never a second."""
+        return sum(getattr(self, f) for f, _ in DROP_COUNTERS)
 
     def as_dict(self) -> dict[str, Any]:
         d = dict(self.__dict__)
@@ -276,6 +327,8 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                    own_names: Mapping[str, frozenset[str]] | None = None,
                    source_of: Callable[[str], str] | None = None,
                    sig_suffix_of: Mapping[str, str] | None = None,
+                   refuse_unk: bool = False,
+                   drop_names: frozenset[str] | None = None,
                    on_progress: Callable[[str], None] | None = None) -> Iterator[Example]:
     """One example per parsed block that can be presented in full. Streams; holds no corpus.
 
@@ -355,6 +408,17 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # if only the `sorry` block were dropped. Measured on corpus_v3: 654 `sorry`-bearing names,
         # 277,937 clean names, intersection EMPTY, so the two screens coincide today and the test
         # is the guard rather than the observation.
+        # GAP-RUNS-009 option (e), the gold-oracle screen. Beside the `sorry` screen and for the
+        # same reason: both drop a block on a property of the block itself, decided before any
+        # rendering work is spent on it. The list is produced by a REPL pass over the repaired
+        # population (`tools/corpus/gold_screen.py`) and is an INPUT here — this builder never
+        # verifies anything, which keeps M2 free of M1.
+        if drop_names and name in drop_names:
+            stats.n_screen_unverifiable += 1
+            _note(stats, name, "the gold-oracle screen could not justify this row's own gold proof "
+                               "against its own BASE (GAP-RUNS-009 option (e))")
+            continue
+
         if sorry_names and name in sorry_names:
             stats.n_sorry_bearing += 1
             _note(stats, name, "`sorry`-bearing proof; a declaration whose proof is the absence of "
@@ -504,6 +568,21 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         if bad_bank_type:
             continue
 
+        # P2, AND IT MUST BE DECIDED BEFORE `n_emitted`. A refusal after the increment would make
+        # `n_blocks == n_emitted + n_dropped` false, which is the identity WR-122's accounting rests
+        # on — so the `<unk>` scan is hoisted here rather than left beside the counters it feeds.
+        # A label id >= vocab_size is a POINTER, never a token, so `proof` is filtered before it is
+        # scanned; without that a pointer into slot `UNK_ID` reads as an `<unk>`.
+        n_p = sum(1 for t in ids if t < geom.vocab_size and t == UNK_ID)
+        n_t = sum(1 for t in target if t == UNK_ID)
+        n_m = sum(1 for toks in premises for t in toks if t == UNK_ID)
+        if refuse_unk and (n_p or n_t or n_m):
+            stats.n_unk_refused += 1
+            _note(stats, name, f"<unk> in the emitted arrays (proof {n_p}, target {n_t}, "
+                               f"premise {n_m}); a proof carrying a character the tokenizer cannot "
+                               "represent is not recoverable from its own encoding")
+            continue
+
         if not deps:
             stats.n_no_deps += 1
         if uses_bank:
@@ -534,10 +613,6 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 cov = stats.own_name_by_source.setdefault(lib, [0, 0])
                 cov[0] += name in table
                 cov[1] += 1
-        # A4: counted over the ARRAYS, at the one point every drop path has already continued
-        # past, so the denominator is the corpus a run actually reads. A label id >= vocab_size is
-        # a POINTER, never a token, so `proof` is filtered before it is scanned -- without that a
-        # pointer into slot `UNK_ID` would be miscounted as an `<unk>`.
         # Pointer coverage over THIS row's gold slots. A label >= vocab_size is a pointer and
         # decodes to `dep index = t - vocab_size` (`manifest.extra.labels = "dep_indexed_v1"`);
         # anything else is an ordinary token. Same definition `example_quality.py` reads off the
@@ -547,9 +622,6 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         stats.n_solvable += bool(deps)
         stats.n_gold_slots += len(deps)
         stats.n_unpointed_gold_slots += sum(1 for i in range(len(deps)) if i not in pointed)
-        n_p = sum(1 for t in ids if t < geom.vocab_size and t == UNK_ID)
-        n_t = sum(1 for t in target if t == UNK_ID)
-        n_m = sum(1 for toks in premises for t in toks if t == UNK_ID)
         stats.n_unk_in_proof += n_p
         stats.n_unk_in_target += n_t
         stats.n_unk_in_premise += n_m

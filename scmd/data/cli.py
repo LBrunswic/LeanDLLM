@@ -2207,6 +2207,19 @@ def cmd_build(args: argparse.Namespace) -> int:
               f"mathlib_wins keeps {sum(len(v) for v in keep_files.values())} block(s)",
               file=sys.stderr, flush=True)
 
+    # The gold-oracle screen's drop list (GAP-RUNS-009 option (e)). An INPUT, produced by a REPL
+    # pass; this builder verifies nothing, which is what keeps M2 free of M1. Absence is fine and
+    # means the screen was not run — `[S32]` is where NOT running it becomes a refusal.
+    drop_names: frozenset[str] = frozenset()
+    if getattr(args, "drop_list", ""):
+        dp = Path(args.drop_list)
+        if not dp.is_file():
+            raise SystemExit(f"missing --drop-list {dp}")
+        doc = json.loads(dp.read_text(encoding="utf-8"))
+        drop_names = frozenset(doc["drop"] if isinstance(doc, dict) else doc)
+        print(f"gold-oracle screen: {len(drop_names)} names on the drop list ({dp})",
+              file=sys.stderr, flush=True)
+
     blocks = iter_blocks(records)
     if args.limit:
         import itertools
@@ -2219,6 +2232,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         sorry_names=sorry_names or None, own_names=own_names,
         source_of=_source_resolver(cfg.lean.sources),
         sig_suffix_of=sig_suffix_of,
+        # corpus_v4's two screens, INERT unless asked for. `[S32]` is what turns them on; every
+        # build before it is byte-identical, which is why they are flags and not behaviour.
+        refuse_unk=args.refuse_unk, drop_names=drop_names or None,
         on_progress=lambda m: print(m, file=sys.stderr, flush=True)), manifest=man, geom=geom)
     print(f"position-impossible: {st.n_self_cite} self-citing + {st.n_below_target} below-target "
           f"blocks dropped, {st.n_position_impossible_deps} deps", file=sys.stderr, flush=True)
@@ -2406,6 +2422,7 @@ def _frac(n: int, d: int) -> str:
 
 def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[str, Any]]:
     from scmd.common.schemas import CURRICULUM_END, K_MAX, LP as geom_lp
+    from scmd.data.build import DROP_COUNTERS
 
     b = detail["build"]
     on = f" [{detail['host']}]" if detail.get("host") else ""
@@ -2433,18 +2450,17 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
     nd = detail["near_dup"]
     want_nd = float(gate["near_dup_frac_max"])
     rows = [
+        # THE BREAKDOWN IS GENERATED FROM `DROP_COUNTERS`, NOT HAND-WRITTEN, and that is WR-48 and
+        # WR-122 closed structurally rather than for a third time. Both were the same defect: a
+        # screen was added, its counter reached `n_dropped`, and nobody updated this string — so the
+        # itemisation summed to 2,998 of a stated 4,093 (WR-48) and then to 19,452 of a stated
+        # 21,489 (WR-122, corpus_v3, where the 597 `sorry`-bearing blocks a zero-tolerance gate is
+        # satisfied BY appeared zero times in the committed report). `n_dropped` sums over the same
+        # list, so the total and the breakdown cannot diverge, and a new screen that forgets to
+        # register here changes neither rather than only one.
         row("shard.n_examples", detail["n_examples"], "—", "report-only",
             f"emitted of {b['n_blocks']} parsed blocks{on}. Dropped {b['n_dropped']}: "
-            f"{b['n_over_kmax']} over K_MAX, {b['n_unrenderable_premise']} with a premise that has "
-            f"no type record, {b['n_over_ly']} over Ly, {b['n_over_lt']} over Lt, "
-            f"{b['n_uncodable']} uncodable, {b['n_label_error']} label errors, "
-            # WR-48: this clause was missing and the itemisation summed to 2,998 of a stated 4,093
-            # — the 1,095 absent from it being S8b's OWN new filter, i.e. the largest single new
-            # drop reason invisible in the breakdown that exists to explain drops. The counters
-            # were already in scope, eight lines down.
-            f"{b.get('n_self_cite', 0) + b.get('n_below_target', 0)} position-impossible "
-            f"({b.get('n_self_cite', 0)} self-citing + {b.get('n_below_target', 0)} citing an "
-            f"own-module premise at or below them)"),
+            + ", ".join(f"{b.get(field, 0)} {phrase}" for field, phrase in DROP_COUNTERS)),
         row("shard.position_impossible_dep_count", 0,
             int(gate.get("position_impossible_dep_count", 0)), "<= ",
             f"deps that cannot precede their target and SHIP as slots. Zero by construction: the "
@@ -2808,6 +2824,17 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--records", default="")
     bd.add_argument("--deps", default="")
     bd.add_argument("--which", default="ms16k", help="tokenizer artifact (the pilot's, §8.2)")
+    bd.add_argument("--refuse-unk", action="store_true",
+                    help="REFUSE any row whose emitted arrays carry an <unk> (proposal P2). Off by "
+                         "default: corpus_v1/v2/v3 were built without it and must stay rebuildable. "
+                         "A proof carrying a character the tokenizer cannot represent is not "
+                         "recoverable from its own encoding and can never verify, which is why this "
+                         "is the one criterion `doc/corpus-quality-criteria.md` makes a refusal "
+                         "rather than a cap")
+    bd.add_argument("--drop-list", default="",
+                    help="JSON drop list from the gold-oracle screen (GAP-RUNS-009 option (e)): "
+                         "declarations whose own gold proof the verifier could not justify against "
+                         "their own BASE. An INPUT — the build verifies nothing itself")
     bd.add_argument("--seed", type=int, default=0)
     bd.add_argument("--limit", type=int, default=0, help="stop after N parsed blocks")
     bd.add_argument("--near-dup-threshold", type=float, default=0.9)

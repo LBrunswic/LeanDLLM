@@ -135,6 +135,17 @@ def test_the_drop_breakdown_sums_to_the_total_it_states():
                 for x in re.findall(r"(?<![(\w])(\d[\d,]*)\s+(?=[a-zA-Z])",
                                     src.split(":", 1)[1].split("(")[0])]
     assert stated == 37370
+    # EVERY REASON IS NAMED, not just enough of them to sum. WR-122 is what this line is for: the
+    # test above passed through corpus_v3 while three screens (`n_sorry_bearing` 597,
+    # `n_unbuilt_module` 1,351, `n_cross_source_loser` 89) were absent from the sentence — because
+    # this fixture happened to leave them at 0, so a missing clause and a zero clause were
+    # indistinguishable. Counting clauses separates them.
+    from scmd.data.build import DROP_COUNTERS
+
+    assert len(itemised) == len(DROP_COUNTERS), (
+        f"the breakdown lists {len(itemised)} clauses for {len(DROP_COUNTERS)} declared drop "
+        f"reasons. A reason at zero must still be NAMED, or 'absent' and 'none' read alike — which "
+        f"is how WR-122's three screens stayed invisible through a whole corpus freeze.")
     assert sum(itemised) == stated, (
         f"the breakdown itemises {sum(itemised)} of a stated {stated}: {itemised}. A drop reason "
         "missing from the sentence that exists to list drop reasons is invisible exactly where a "
