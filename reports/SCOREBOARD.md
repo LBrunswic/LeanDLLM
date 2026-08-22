@@ -34,3 +34,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S23 | M9 rl | green | — | 2726p 6x 169nr | `unit,cpu` | node1 | `7b73a47504148a72` | [S23-M9-rl.md](S23-M9-rl.md) |
 | S26 | M4 tokenizer | green | — | 2818p 6x 144nr | `unit,cpu,measure` | node1 | `cc5e56161cbd0517` | [S26-M4-tokenizer.md](S26-M4-tokenizer.md) |
 | S27 | runs runs | green | — | 3444p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `3a9ebcfddf56d412` | [S27-runs-runs.md](S27-runs-runs.md) |
+| S29 | runs runs | green | — | 3498p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `60cf8d31e82dc1a6` | [S29-runs-runs.md](S29-runs-runs.md) |
