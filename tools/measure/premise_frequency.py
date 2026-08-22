@@ -77,8 +77,11 @@ def main() -> int:
 
     t0 = time.time()
     cfg = load_host_config()
+    # A11: the SHARD names its own inputs. Passing it is what stops this pass reading
+    # corpus_v2's artifacts under another shard, exit 0, with the error invisible in the
+    # headline figures (`doc/corpus-review-2026-08-19.md` §8, five instruments).
     _c, _records, deps_path = _corpus_inputs(
-        argparse.Namespace(host=cfg.name, records="", deps=""))
+        argparse.Namespace(host=cfg.name, records="", deps="", shard=args.shard))
     deps = load_deps(deps_path)
     reader = ShardReader(cfg.shard_root / args.shard)
 

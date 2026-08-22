@@ -887,8 +887,14 @@ class ShardSource:
         # copy WR-21 was about — and **`scmd.train` must not import `scmd.lean`**, because M5 -> M1
         # inverts the module DAG. `scmd.data.cli._corpus_inputs` already reads both from the one
         # definition and raises naming whichever file is missing.
+        # A1: the SHARD names its own inputs. Without it `_corpus_inputs` answers with the one
+        # versioned `extract`/`deps` pair `ARTIFACT_DIRS` carries — corpus_v2's — and every
+        # corpus_v3 run would build its premise universe and distractor pool from corpus_v2's
+        # artifacts (`doc/corpus-review-2026-08-19.md` §6, measured live). `_corpus_input_check`
+        # below catches the resulting sha drift and refuses, which is the guard working; passing
+        # the shard is what stops it firing on a corpus that is in fact present and correct.
         _cfg, records, deps_path = _corpus_inputs(
-            argparse.Namespace(host=cfg.name, records="", deps=""))
+            argparse.Namespace(host=cfg.name, records="", deps="", shard=spec.shard))
         types, _cited = premise_universe(records, deps_path)
         rests = {n: premise_rest(n, pp, style=SOURCE, stmt_source=src)
                  for n, (pp, src) in types.items()}
@@ -1080,6 +1086,25 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
     return ident
 
 
+def _bank_for(cfg: HostConfig, manifest: Path) -> Path | None:
+    """The hypothesis bank THIS shard was built from, by sha, falling back to the versioned one.
+
+    `hypo_bank_path` spells one versioned directory, and corpus_v3's bank is not in it — the sweep
+    writes `v3d/hypo/hypo.jsonl` and `corpus/hypo_v1/hypo.jsonl` is corpus_v2's, dated 2026-08-01.
+    So the drift check would compare corpus_v3's recorded `hyp_bank_sha` against corpus_v2's bytes
+    and refuse. Same defect as the other two inputs, third artifact.
+    """
+    from scmd.data.cli import hypo_bank_path  # noqa: PLC2701
+    from scmd.data.inputs import InputResolutionError, resolve_corpus_inputs
+
+    try:
+        got = resolve_corpus_inputs(Path(cfg.corpus_root), shard_dir=manifest.parent,
+                                    want_hyp_bank=True, missing_sha="versioned")
+    except InputResolutionError:
+        return hypo_bank_path(cfg)
+    return got.hyp_bank
+
+
 def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path, *,
                         gate: bool) -> dict[str, Any]:
     """Re-hash the artifacts this host now holds and compare against what the shard recorded.
@@ -1108,15 +1133,19 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     import argparse as _argparse
 
     from scmd.data.build import corpus_input_shas
-    from scmd.data.cli import _corpus_inputs, hypo_bank_path  # noqa: PLC2701
+    from scmd.data.cli import _corpus_inputs  # noqa: PLC2701
 
+    # A1: resolved AGAINST THIS SHARD, whose directory is the manifest's parent. Before that the
+    # comparison was structurally unable to pass for any corpus but the one `ARTIFACT_DIRS` names:
+    # it hashed corpus_v2's artifacts and compared them to corpus_v3's recorded digests, so the
+    # refusal below fired on a correct host. The check is unchanged; only what it hashes moved.
     try:
         _c, records, deps_path = _corpus_inputs(
-            _argparse.Namespace(host=cfg.name, records="", deps=""))
+            _argparse.Namespace(host=cfg.name, records="", deps="", shard=manifest.parent.name))
     except SystemExit as exc:
         raise RunError(f"cannot resolve the corpus inputs this shard names: {exc}") from exc
 
-    bank = hypo_bank_path(cfg) if "hyp_bank_sha" in want else None
+    bank = _bank_for(cfg, manifest) if "hyp_bank_sha" in want else None
     live = corpus_input_shas(records=records, deps=deps_path, hyp_bank=bank)
 
     drift = {k: (want[k], live.get(k, "<absent>")) for k in want if want[k] != live.get(k)}

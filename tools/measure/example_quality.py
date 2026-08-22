@@ -97,72 +97,18 @@ def _norm_family(name: str) -> str:
     return _PRIMES.sub("", _DIGITS.sub("#", tail))
 
 
-def _sha256(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _resolve_by_sha(want: str | None, candidates: list[Path], what: str) -> tuple[Path | None, str]:
-    """Pick the candidate whose sha256 is `want`. Refuse rather than guess.
-
-    Returns `(path, provenance)`. `provenance` is the string the output carries so a reader can see
-    HOW the input was chosen — "sha-matched", "sole candidate, shard records no sha", or the refusal.
-    """
-    present = [c for c in candidates if c.is_file()]
-    if not present:
-        raise SystemExit(f"no {what} candidate exists; looked at: "
-                         + ", ".join(str(c) for c in candidates))
-    if want:
-        for c in present:
-            if _sha256(c) == want:
-                return c, f"sha-matched {want[:16]} at {c}"
-        raise SystemExit(
-            f"REFUSED: no {what} candidate matches the shard's recorded sha {want[:16]}.\n"
-            f"  Candidates hashed: " + ", ".join(f"{c} -> {_sha256(c)[:16]}" for c in present)
-            + "\n  This is the defect doc/corpus-review-2026-08-15.md section 8 records in five "
-              "shipped instruments: reading corpus_v2's artifacts under a corpus_v3 --shard, exit 0, "
-              "error invisible in the headline. Pass --records/--deps explicitly if you mean it.")
-    # corpus_v1/corpus_v2 predate the manifest field, so there is nothing to match against. Picking
-    # the first present candidate is EXACTLY the defect this function exists to prevent — on this
-    # host the first candidate is corpus_v3's extraction, so a silent default would read v3's
-    # artifacts under `--shard corpus_v2`. Refuse and make the caller state what it means.
-    if len(present) == 1:
-        return present[0], (f"UNVERIFIED: shard manifest records no sha for {what}; "
-                            f"{present[0]} is the only candidate on this host")
-    raise SystemExit(
-        f"REFUSED: this shard's manifest records no sha for {what}, and {len(present)} candidates "
-        f"exist — so there is nothing to resolve by content and a default would be a guess.\n"
-        f"  Candidates: " + ", ".join(str(c) for c in present)
-        + f"\n  Pass the one this shard was built from explicitly. corpus_v1 and corpus_v2 predate "
-          f"the manifest field; corpus_v2's inputs are extract_v2/records.jsonl and "
-          f"deps_v3/deps.jsonl.")
-
-
-#: The corpus_v3 sweep writes under one directory rather than a versioned pair, so its two inputs
-#: are `<sweep>/extract` and `<sweep>/deps`. That name is NOT a versioned artifact dir and does not
-#: belong in `ARTIFACT_DIRS`; the versioned ones are imported from `scmd.lean.corpus`, which owns
-#: them (WR-21 — a second literal is a copy waiting to go stale, and
-#: `test_no_versioned_artifact_dir_is_written_twice_in_the_source` fails on one).
-V3_SWEEP_DIR: str = "v3d"
-
-
-def _candidates(root: Path, kind: str) -> list[Path]:
-    """Every extraction/deps artifact on this host that could plausibly be the shard's input.
-
-    Order is irrelevant to correctness — the caller selects by sha256 and refuses to fall back to a
-    position — but the sweep's is listed first because it is the only one a current build uses.
-    """
-    from scmd.lean.corpus import ARTIFACT_DIRS
-
-    if kind == "records":
-        return [root / "corpus" / V3_SWEEP_DIR / "extract" / "records.jsonl",
-                root / "corpus" / ARTIFACT_DIRS["extract"] / "records.jsonl"]
-    return [root / "corpus" / V3_SWEEP_DIR / "deps" / "deps.jsonl",
-            root / "corpus" / ARTIFACT_DIRS["deps"] / "deps.jsonl",
-            root / "corpus" / ARTIFACT_DIRS["deps-superseded"] / "deps.jsonl"]
+#: WHERE THIS RESOLUTION NOW LIVES. This pass wrote the sha-matching resolver first and was the
+#: only instrument that reported `sha-matched d3cacad4e51ada7f` rather than a guess. It was lifted
+#: into `scmd.data.inputs` at A1 so the TRAINING path and the other four instruments could use the
+#: same one — a sixth copy of `V3_SWEEP_DIR` is the duplication WR-21 is about, and
+#: `test_no_versioned_artifact_dir_is_written_twice_in_the_source` is the enforcement. The rule is
+#: unchanged and this pass's output is byte-identical across the move.
+#:
+#: `missing_sha="refuse"` is the default and is the right one HERE: an instrument asked to measure
+#: a named shard must not fall back to a position. The run path takes `"versioned"` instead, for
+#: the reason `scmd.data.inputs` states.
+from scmd.data.inputs import (InputResolutionError, resolve_corpus_inputs,  # noqa: E402
+                              sha256_file as _sha256, shard_input_shas)
 
 
 def measure(shard_dir: Path, *, records: Path | None, deps: Path | None,
@@ -181,12 +127,10 @@ def measure(shard_dir: Path, *, records: Path | None, deps: Path | None,
     extra = dict(r.manifest.extra or {})
     cfg = load_host_config()
 
-    rec_path, rec_prov = _resolve_by_sha(
-        extra.get("records_sha"), [records] if records else _candidates(cfg.data_root, "records"),
-        "records.jsonl")
-    dep_path, dep_prov = _resolve_by_sha(
-        extra.get("deps_sha"), [deps] if deps else _candidates(cfg.data_root, "deps"),
-        "deps.jsonl")
+    got = resolve_corpus_inputs(cfg.corpus_root, shard_dir=shard_dir,
+                                records=records or "", deps=deps or "")
+    rec_path, rec_prov = got.records, got.provenance["records"]
+    dep_path, dep_prov = got.deps, got.provenance["deps"]
 
     # ---- pass 1: the shard's own arrays. Seconds. ------------------------------------------------
     off_pl = np.fromfile(shard_dir / "premise_len.off", dtype=np.int64)

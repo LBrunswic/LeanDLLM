@@ -61,7 +61,11 @@ def main() -> int:
     shard_dir = cfg.shard_root / args.shard
     reader = ShardReader(shard_dir)
     assignment = load_assignment(shard_dir)
-    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    # A11: the SHARD names its own inputs. Passing it is what stops this pass reading
+    # corpus_v2's extraction under another shard, exit 0, with the error invisible in the
+    # headline figures (`doc/corpus-review-2026-08-19.md` §8, five instruments).
+    _c, records, _d = _corpus_inputs(
+        argparse.Namespace(host=cfg.name, records="", deps="", shard=args.shard))
 
     # THE TRAINING UNIVERSE, not a split's train side: `split_indices(side="train")` over ALL THREE
     # splits is what `ShardSource.universe_for` hands the loop, and it is the only set the arms saw.

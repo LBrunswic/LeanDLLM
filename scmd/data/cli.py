@@ -580,18 +580,33 @@ def f2_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dict[s
 
 # ══ S7 — the two distractor tiers ════════════════════════════════════════════════════════════════
 def _corpus_inputs(args: argparse.Namespace) -> tuple[Any, Path, Path]:
-    """`(host config, records.jsonl, deps.jsonl)`, or a `SystemExit` naming what is missing."""
-    from scmd.lean.corpus import ARTIFACT_DIRS
+    """`(host config, records.jsonl, deps.jsonl)`, or a `SystemExit` naming what is missing.
+
+    SHARD-AWARE SINCE A1, AND INERT WITHOUT A SHARD. If `args` carries a `shard` (any caller that
+    knows which corpus it means), the inputs are resolved by sha256 against that shard's manifest —
+    `scmd.data.inputs`, which is where the reasoning lives. Otherwise the versioned-directory
+    default applies exactly as before, so the ten existing empty-string callers are unchanged.
+
+    The defect this closes is not hypothetical: `_corpus_inputs(Namespace(host='node1',
+    records='', deps=''))` returns corpus_v2's two artifacts, and `scmd/train/run.py` feeds them to
+    `premise_universe` -> `premise_rest` -> `PremisePools.build`, so a corpus_v3 run would have
+    built its entire premise universe and distractor pool from corpus_v2 with exit 0
+    (`doc/corpus-review-2026-08-19.md` §6, measured live).
+    """
+    from scmd.data.inputs import resolve_corpus_inputs
 
     cfg = load_host_config(args.host or None)
-    corpus = Path(cfg.corpus_root)
-    records = Path(args.records) if args.records else \
-        corpus / ARTIFACT_DIRS["extract"] / "records.jsonl"
-    deps = Path(args.deps) if args.deps else corpus / ARTIFACT_DIRS["deps"] / "deps.jsonl"
-    for p in (records, deps):
-        if not p.is_file():
-            raise SystemExit(f"missing input: {p}")
-    return cfg, records, deps
+    shard = getattr(args, "shard", "") or ""
+    shard_dir = Path(cfg.shard_root) / shard if shard else None
+    if shard_dir is not None and not shard_dir.is_dir():
+        raise SystemExit(f"no such shard: {shard_dir}")
+    # `missing_sha="versioned"` because this is the RUN/CLI path: corpus_v2 records no
+    # records/deps digest, and refusing there would turn a corpus that trains today into a crash.
+    # An INSTRUMENT wanting the strict answer calls `resolve_corpus_inputs` directly.
+    got = resolve_corpus_inputs(Path(cfg.corpus_root), shard_dir=shard_dir,
+                                records=args.records or "", deps=args.deps or "",
+                                missing_sha="versioned")
+    return cfg, got.records, got.deps
 
 
 def hypo_bank_path(cfg: Any) -> Path:

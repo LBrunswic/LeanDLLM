@@ -627,15 +627,40 @@ def check_ambient_version(cfg: Any, shard: str, *, stage: str) -> dict[str, Any]
 
 def cmd_corpus_preflight(args: argparse.Namespace) -> int:
     """Refuse a stage whose corpus is not the one it pre-registered. The Makefile runs this before
-    the training command, so the refusal costs a second rather than a day."""
+    the training command, so the refusal costs a second rather than a day.
+
+    TWO CHECKS, AND THE SECOND IS ACTION A2. `ambient_version` says the shard is the right TASK;
+    it says nothing about whether the artifacts this host holds are the ones the shard was built
+    from. Those are read live at every epoch (`premise_universe`, `load_deps`), so a mismatch
+    changes the slots and gold sets while `corpus_id`, `shard_manifest_sha` and `config_hash` all
+    describe the corpus the shard was built from. `_corpus_input_check` refuses at run start; the
+    point of doing it here is that the preflight then checks the refusal that will actually fire,
+    rather than a different one — `doc/corpus-review-2026-08-19.md`'s A2.
+    """
+    from scmd.data.inputs import InputResolutionError, check_shard_inputs
+
     cfg = load_host_config(args.host or None)
     try:
         row = check_ambient_version(cfg, args.shard, stage=args.stage)
     except PreflightError as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
+    try:
+        got = check_shard_inputs(cfg.corpus_root, cfg.shard_root / args.shard)
+    except InputResolutionError as exc:
+        print(f"REFUSED: {args.stage} preflight cannot resolve {args.shard}'s corpus inputs on "
+              f"this host.\n{exc}", file=sys.stderr)
+        return 1
     print(f"{row['stage']} preflight PASS: shard {row['shard']} corpus_id {row['corpus_id']} "
           f"ambient version {row['ambient_version']} == required {row['ambient_version_required']}")
+    for kind, why in sorted(got["provenance"].items()):
+        print(f"  {kind:<9} {why}")
+    if not got["verified"]:
+        # NOT a refusal. corpus_v1/v2 predate the manifest fields and train fine; saying so is what
+        # keeps "this shard cannot state its inputs" distinguishable from "it stated them and they
+        # match", which is the distinction the run's own `corpus_inputs` row reports.
+        print("  NOTE: at least one input was taken by versioned default because this shard "
+              "records no sha for it. Pre-contract shards (corpus_v1, corpus_v2) read this way.")
     return 0
 
 

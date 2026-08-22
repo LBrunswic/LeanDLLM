@@ -183,10 +183,13 @@ def test_the_resolver_refuses_a_mismatch_rather_than_reading_the_wrong_corpus(tm
     property under test is the resolver's arithmetic, which needs no corpus.
     """
     import hashlib
-    import sys
 
-    sys.path.insert(0, str(REPO))
-    from tools.measure.example_quality import _resolve_by_sha
+    # MOVED AT A1, and this test moved with it rather than being deleted. The resolver was written
+    # here and is now `scmd.data.inputs.resolve_by_sha`, because the TRAINING path and four other
+    # instruments needed the same one and a sixth copy of `V3_SWEEP_DIR` is what WR-21 is about.
+    # The property is unchanged, which is the point of re-pointing the import instead of rewriting
+    # the assertions: `example_quality`'s output is byte-identical across the move.
+    from scmd.data.inputs import resolve_by_sha as _resolve_by_sha
 
     a = tmp_path / "a.jsonl"
     a.write_bytes(b'{"decls": []}\n')

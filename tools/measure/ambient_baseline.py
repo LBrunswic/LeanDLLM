@@ -172,7 +172,11 @@ def main() -> int:                                          # noqa: PLR0915 — 
         if d in want and d not in base_of:
             base_of[d] = tuple(ds[i].names)
 
-    _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
+    # A11: the SHARD names its own inputs. Passing it is what stops this pass reading
+    # corpus_v2's artifacts under another shard, exit 0, with the error invisible in the
+    # headline figures (`doc/corpus-review-2026-08-19.md` §8, five instruments).
+    _c, records, _d = _corpus_inputs(
+        argparse.Namespace(host=cfg.name, records="", deps="", shard=spec.shard))
     contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
 
     t0 = time.time()
