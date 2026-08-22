@@ -314,11 +314,19 @@ v4-build: ## S32 step 6: build shards/corpus_v4 under the screens, then f2. node
 	  --records $(V4_EXTRACT)/records.jsonl --deps $(V4_DEPS)/deps/deps.jsonl \
 	  --which $(V4_TOK) --out $(V4_DEPS)/f2
 
+# NO `GAPS=` YET, AND THAT IS DELIBERATE RATHER THAN AN OMISSION. `cmd_emit` defaults `gaps` to
+# `[]` and only refuses when a COMMITTED ledger differs from what was passed — so with no
+# `reports/gaps/S32.json` this target works, and passing the flag would make it crash on a missing
+# file. Creating an empty ledger instead would make S32 a fourth ORPHAN_LEDGER and turn a pinned
+# test red for a stage that has filed no gaps: "a new one means a stage started filing gaps", and
+# S32 has not. When it files its first, the ledger and this flag land in the SAME commit, which is
+# the ledger-first discipline `test_the_committed_report_carries_the_gap_ledger_it_was_emitted_from`
+# enforces anyway.
 report-S32: ## S32's evidence chain: merge the two measurement files, run the suite, render
 	$(PY) -m scmd.lean.cli merge-measurements \
 	  $(V4_DEPS)/f2/measurements.json $(V4_SHARD)/measurements.json --out /tmp/s32_all.json
 	$(MAKE) report STAGE=S32 MODULE=M2 TIERS=unit,cpu,lean,measure \
-	  MEASUREMENTS=/tmp/s32_all.json GAPS=reports/gaps/S32.json
+	  MEASUREMENTS=/tmp/s32_all.json
 
 # ── S25 ────────────────────────────────────────────────────────────────────────
 # corpus_v2s: the v2 inputs through the S25 builder — five legacy arrays byte-identical
