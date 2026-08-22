@@ -1,0 +1,341 @@
+# The 150M-ceiling diagnosis, Phase 1 — discriminating measurements on checkpoints ALREADY ON DISK.
+#
+# Pre-registered by this file's commit, per `doc/ceiling-review-2026-08.md` §4, under the
+# maintainer's 2026-08-22 directive: the ceiling diagnosis has priority over everything else and
+# the [S31] campaign is deferred behind it. Nothing here trains; every job reads a stored
+# checkpoint or a stored artifact. NOT GATED — every output goes through tools/measure/ and cannot
+# satisfy a required_measurement.
+#
+# DO NOT ARM WHILE THE s28 QUEUE IS LIVE. The GPU jobs take the gpu0 lease and would interleave
+# with s28's own gold-control/screen tail. Arm when `plan/queue/2026-08-17-node1-s28-pilot-repro.toml`
+# is terminal in /data/scmd/pm/queue-log-s28.jsonl (expected ~2026-08-24 00:05Z):
+#
+#   python -m scmd.pm.supervisor check --queue plan/queue/2026-08-22-node1-ceiling-phase1.toml
+#   python -m scmd.pm.supervisor run   --queue plan/queue/2026-08-22-node1-ceiling-phase1.toml \
+#       --log /data/scmd/pm/queue-log-ceiling1.jsonl
+#
+# FOUR DESIGN RULES, each from a CONFIRMED finding of the 2026-08-22 adversarial code review
+# (doc/ceiling-review-2026-08.md §3):
+#   1. Every sweep runs the C1 variant, never baseline alone: the baseline block-domain quota
+#      never binds, so its dead/splice floor scales with a checkpoint's live-token overshoot and a
+#      baseline sweep ranks overshoot, not proof quality. Baseline rides only where a decomposition
+#      is wanted.
+#   2. Every sweep point gets its OWN out-dir: the candidate/verdict chain carries no
+#      at_step/temperature identity — (variant, decl, draw) is the whole key — so a shared dir
+#      silently resumes draws from a different configuration and emits a summary stamped with the
+#      new flags over the old candidates.
+#   3. The held-out ladder is WITHIN-RUN evidence only (locating s29's optimum epoch). Its level is
+#      not comparable to the pilot's (ms32k vs ms16k entropy ceiling and live/pad mix). Epochs 1-2
+#      are EMA-init-contaminated (7.1%/0.5%); epochs 17-36 are a permanent checkpoint hole — the
+#      minimum may be boundary-censored and the analysis must say which.
+#   4. Analyses report the verdict `status` breakdown beside pass@k (627 of s29's 102,400 rows are
+#      harness faults counted as model failures) and the live-draw count beside every variant pair.
+#
+# Decision rules (fixed here, applied at the ~Aug 26 gate — doc/ceiling-review-2026-08.md §4):
+#   - s29 held-out best well below terminal AND the best-checkpoint re-eval (manual follow-up at
+#     64 draws, C1, own out-dir) moves complement pass@32 -> the scale question is confounded by
+#     over-training; next round gets early stopping + in-loop log_eval, and checkpoint re-evals
+#     replace retrains.
+#   - temperature or 64-step arms move C1 pass@32/complement materially -> the sampler was capping
+#     high-k; add temperature/steps families to scmd/eval/variants.py, re-screen, only then compare
+#     models.
+#   - neither -> the data/objective ceiling stands; next round is corpus-side (C2' admission,
+#     pointer labels, zero-gold caps) and config-side (micro-tier LR/warmup/dropout/schedule sweeps,
+#     then the maintainer's corrected-config pilot arm), not parameter scale.
+
+schema = 1
+name = "2026-08-22-node1-ceiling-phase1"
+created_at = "2026-08-22T16:30:00.000Z"
+until = "2026-08-27T00:00:00.000Z"
+note = "150M-ceiling Phase 1: heldout ladder, ckpt invariance, C1 checkpoint/temperature/steps sweeps, AFP, pointer MRR. ~1.3 GPU-days."
+
+# ── the two cheapest decisive rows first ─────────────────────────────────────────────────────────
+
+[[job]]
+id = "ceil-invariance-s29"
+title = "GAP-M3-003's follow-up: perm invariance on the TRAINED s29 terminal (bf16+fp32, ~15 min)"
+needs_gpu = true
+timeout_s = 3600
+argv = ["python", "tools/measure/ckpt_invariance.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--dtypes", "bf16,fp32",
+        "--out", "/data/scmd/data/ceiling_v1/invariance-s29.json"]
+
+[[job]]
+id = "ceil-heldout-s29"
+title = "held-out NELBO ladder over s29's 80 retained checkpoints (~8-10 h; WITHIN-RUN only)"
+needs_gpu = true
+timeout_s = 43200
+argv = ["python", "tools/measure/heldout_loss.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--steps", "all",
+        "--draws", "2", "--micro-batch", "16", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/heldout-s29.json"]
+after = ["ceil-invariance-s29"]
+
+# ── AFP / effective-steps: does the schedule bind at all, and what does 64 buy (H11) ─────────────
+
+[[job]]
+id = "ceil-afp-32"
+title = "AFP/effective-steps, s29 terminal, 32 steps, both variants, 8 draws (~40 min)"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible", "--draws", "8", "--steps", "32",
+        "--out", "/data/scmd/data/ceiling_v1/afp-s29-steps32.json"]
+after = ["ceil-heldout-s29"]
+
+[[job]]
+id = "ceil-afp-64"
+title = "same at 64 steps — a DIFFERENT policy (quota halves), read live-region metrics only"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible", "--draws", "8", "--steps", "64",
+        "--out", "/data/scmd/data/ceiling_v1/afp-s29-steps64.json"]
+after = ["ceil-afp-32"]
+
+# ── temperature arms (C1 ONLY — design rule 1), 64 draws, own out-dirs (rule 2) ──────────────────
+
+[[job]]
+id = "ceil-temp-09"
+title = "s29 terminal, T=0.9, C1, 64 draws (~2.5 h sample)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--temperature", "0.9", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/temp09"]
+after = ["ceil-afp-64"]
+
+[[job]]
+id = "ceil-temp-11"
+title = "s29 terminal, T=1.1, C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--temperature", "1.1", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/temp11"]
+after = ["ceil-temp-09"]
+
+[[job]]
+id = "ceil-steps64-screen"
+title = "s29 terminal, T=0.7, C1 at 64 DENOISE STEPS, 64 draws — the never-drawn §8.1 'final' setting"
+needs_gpu = true
+timeout_s = 28800
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/steps64"]
+after = ["ceil-temp-11"]
+
+# ── checkpoint sweep (C1, 64 draws, own out-dirs). s29 steps/epoch = 2,644. Epochs 17-36 are a
+# ── hole; ep 1 is 7.1% init-contaminated and read with that flag. Terminal is NOT re-drawn — its
+# ── 64-draw point is the first 64 draws of the existing 256-draw campaign (per-draw seeded).
+
+[[job]]
+id = "ceil-sweep-ep1"
+title = "pass@32 sweep point: epoch 1 (step 2,644), C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "2644",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep001"]
+after = ["ceil-steps64-screen"]
+
+[[job]]
+id = "ceil-sweep-ep4"
+title = "sweep point: epoch 4 (step 10,576)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "10576",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep004"]
+after = ["ceil-sweep-ep1"]
+
+[[job]]
+id = "ceil-sweep-ep16"
+title = "sweep point: epoch 16 (step 42,304) — last before the hole"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "42304",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep016"]
+after = ["ceil-sweep-ep4"]
+
+[[job]]
+id = "ceil-sweep-ep40"
+title = "sweep point: epoch 40 (step 105,760) — first usable after the hole"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "105760",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep040"]
+after = ["ceil-sweep-ep16"]
+
+[[job]]
+id = "ceil-sweep-ep70"
+title = "sweep point: epoch 70 (step 185,080) — near s18's held-out minimum (ep 75)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "185080",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-22T16:30:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep070"]
+after = ["ceil-sweep-ep40"]
+
+# ── pointer MRR — the mechanism metric pass@k cannot see; instrument repaired 2026-08-22
+# ── (per_decl was always empty; ShardSource drops collate's `decls` key). s18 rides as the
+# ── pointer-blind CONTROL: its MRR should read ~chance, and a non-chance value refutes the tool.
+
+[[job]]
+id = "ceil-mrr-s29"
+title = "pointer MRR, s29 terminal, full held-out complement"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--limit", "0",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s29.json"]
+after = ["ceil-sweep-ep70"]
+
+[[job]]
+id = "ceil-mrr-s17"
+title = "pointer MRR, s17 pilot terminal"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--limit", "0",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s17.json"]
+after = ["ceil-mrr-s29"]
+
+[[job]]
+id = "ceil-mrr-s18"
+title = "pointer MRR, s18 (pointer-blind) — the chance-level control"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s18-main150m",
+        "--config", "configs/main150m.toml", "--limit", "0",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s18.json"]
+after = ["ceil-mrr-s17"]
+
+# ── CPU verification — ONE VERDICTS FILE PER SWEEP POINT (design rule 2 applies to verdicts too:
+# ── rows carry only (variant, decl, draw), so merging two sweep points into one file collides
+# ── their keys and verdict_counts would silently dedup across configurations). Each verify runs
+# ── right after its screen and overlaps the next GPU job.
+
+[[job]]
+id = "ceil-verify-temp09"
+title = "verify temp09 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/temp09/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/temp09/verdicts.jsonl"]
+after = ["ceil-temp-09"]
+
+[[job]]
+id = "ceil-verify-temp11"
+title = "verify temp11 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/temp11/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/temp11/verdicts.jsonl"]
+after = ["ceil-temp-11"]
+
+[[job]]
+id = "ceil-verify-steps64"
+title = "verify steps64 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/steps64/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/steps64/verdicts.jsonl"]
+after = ["ceil-steps64-screen"]
+
+[[job]]
+id = "ceil-verify-sweep-ep001"
+title = "verify sweep-ep001 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/sweep-ep001/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/sweep-ep001/verdicts.jsonl"]
+after = ["ceil-sweep-ep1"]
+
+[[job]]
+id = "ceil-verify-sweep-ep004"
+title = "verify sweep-ep004 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/sweep-ep004/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/sweep-ep004/verdicts.jsonl"]
+after = ["ceil-sweep-ep4"]
+
+[[job]]
+id = "ceil-verify-sweep-ep016"
+title = "verify sweep-ep016 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/sweep-ep016/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/sweep-ep016/verdicts.jsonl"]
+after = ["ceil-sweep-ep16"]
+
+[[job]]
+id = "ceil-verify-sweep-ep040"
+title = "verify sweep-ep040 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/sweep-ep040/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/sweep-ep040/verdicts.jsonl"]
+after = ["ceil-sweep-ep40"]
+
+[[job]]
+id = "ceil-verify-sweep-ep070"
+title = "verify sweep-ep070 candidates — 8 workers, own verdicts file"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/sweep-ep070/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/sweep-ep070/verdicts.jsonl"]
+after = ["ceil-sweep-ep70"]

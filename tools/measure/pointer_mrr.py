@@ -78,10 +78,16 @@ def main() -> int:
     v = int(model.cfg.vocab_size)
     t0 = time.time()
     rr_sum, n_pairs, n_zero_gold, n_rows = 0.0, 0, 0, 0
+    rr_mid_sum = [0.0]
     per_decl: dict[str, float] = {}
     with torch.no_grad(), ema.average_parameters(model):
         for ci, ch in enumerate(design.chunks):
             batch = src(list(ch.rows))
+            # `ShardSource.__call__`'s keep-filter drops collate's `decls` key (run.py:788), so the
+            # per-declaration dict below was silently empty for every run until 2026-08-22 — found
+            # by the ceiling review's code pass. The item itself carries the truth, and per-epoch
+            # assembly is deterministic per (epoch, row), so a second `ds[i]` is the same example.
+            decl_list = [getattr(src.ds[int(i)], "decl", None) for i in ch.rows]
             enc = encode_batch(model, batch)
             lt = int(batch["target"].shape[1])
             tmask = batch["target_mask"].unsqueeze(-1).to(enc.mem.dtype)
@@ -93,8 +99,7 @@ def main() -> int:
             # rank = 1 + number of real slots scoring strictly higher than the gold slot
             for b in range(proof.shape[0]):
                 slots = sorted(set((proof[b][is_ptr[b]] - v).tolist()))
-                decl = batch.get("decls", [None] * proof.shape[0])[b] if isinstance(
-                    batch.get("decls"), list) else None
+                decl = decl_list[b]
                 n_rows += 1
                 if not slots:
                     n_zero_gold += 1
@@ -103,8 +108,15 @@ def main() -> int:
                 rrs = []
                 for g in slots:
                     rank = 1 + int((row > row[g]).sum())
+                    # Optimistic under exact ties (a slot tying gold does not count against it);
+                    # kept as the headline for continuity with the [S30] screen. The mid-tie rank
+                    # is reported beside it because byte-identical sibling premises produce exactly
+                    # equal logits, and there the two conventions genuinely differ.
+                    ties = int((row == row[g]).sum()) - 1
+                    rank_mid = rank + ties / 2.0
                     rrs.append(1.0 / rank)
                     rr_sum += 1.0 / rank
+                    rr_mid_sum[0] += 1.0 / rank_mid
                     n_pairs += 1
                 if decl is not None:
                     per_decl[decl] = sum(rrs) / len(rrs)
@@ -114,7 +126,8 @@ def main() -> int:
 
     mrr = rr_sum / n_pairs if n_pairs else 0.0
     out = {"run": args.run, "step": step, "config": args.config,
-           "mrr": round(mrr, 6), "n_pairs": n_pairs, "n_rows": n_rows,
+           "mrr": round(mrr, 6), "mrr_midtie": round(rr_mid_sum[0] / n_pairs, 6) if n_pairs else 0.0,
+           "n_pairs": n_pairs, "n_rows": n_rows,
            "n_zero_gold": n_zero_gold, "zero_gold_frac": round(n_zero_gold / max(1, n_rows), 6),
            "design_sha": design.design_sha, "ema": True,
            "model_tier": spec.model_tier, "wall_s": round(time.time() - t0, 1),

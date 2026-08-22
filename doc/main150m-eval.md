@@ -92,8 +92,66 @@ run's own config), the gold-control above. The 256-draw extension and the novel_
 splits are not drawn — spending ~20 h of the card on a run known to be pointer-blind is the
 maintainer's decision, not this campaign's.
 
-_(Sections 3–5 are filled from queue B's artifacts as they land: `p64-shardvocab/passk64.json`,
-`p64-shardvocab/strata64.json`, `heldout/s18-main150m-subset.json`.)_
+## 3 · Queue B's answer for THIS run (filled 2026-08-22)
+
+The reduced campaign landed on 2026-08-16 and the committed rows are in `reports/S18-runs-runs.json`
+(RED, `004e28971dfefb36`). Under the shard's own decode the pointer-blind checkpoint scores
+`eval.pass1_file` **0.000937**, pass@32 **0.015013** (baseline; C1 0.006563 / 0.017440), ambient
+complement pass@32 **0.003401** — the model, not the decode: the same harness passes the gold
+control at 0.915. The held-out subset (`heldout/s18-main150m-subset.json`, 20 of 80 checkpoints)
+puts the run's own best at **0.245520, epoch 75**, rising monotonically for the last 25 epochs to
+the terminal 0.257151 (+4.74%) — slope +5.60e-4/epoch (t = +20.9, R² 0.995), 4.5× the pilot's
+late-window slope. The 150M overfits, on this data, where the 47M plateaus — with the caveat that
+this run's loss is dominated by a pointer term that is noise by construction.
+
+## 4 · The corrected run (s29) beside the pilot — the comparison this document existed to make
+
+`s29-main150m` (guarded code, `corpus_v2_ms32k`, `ptr_frac_gold` 0.005480) drew the full protocol:
+same 200 pinned targets, 256 draws × 2 variants, T 0.7, 32 steps, terminal EMA checkpoint.
+Strata re-derived 2026-08-22 with `tools/measure/passk_strata.py` — the s29 aggregate reproduces
+the committed `eval.pass32_file_c1 = 0.256415` exactly before the stratified rows are read
+(`/data/scmd/data/ceiling_v1/{s29,pilot}-file-strata.json`):
+
+| C1 variant | pass@1 | pass@32 | pass@64 | pass@128 | ever-solved |
+|---|---:|---:|---:|---:|---:|
+| pilot aggregate | 0.140254 | 0.245224 | 0.267231 | 0.291383 | 64/200 |
+| **main aggregate** | 0.154102 | 0.256415 | 0.266551 | 0.276159 | 58/200 |
+| pilot **complement-147** | 0.036485 | **0.102709** | 0.119655 | 0.140118 | 24 |
+| **main complement-147** | 0.048390 | **0.103966** | 0.111737 | 0.118918 | 19 |
+| pilot reachable-53 | 0.428066 | 0.640502 | 0.676545 | 0.710928 | 40 |
+| main reachable-53 | 0.447302 | 0.679245 | 0.712278† | — | 39 |
+
+† pass@128; the reachable rows saturate. Baseline variant: same shape (main +1.3 pp aggregate at
+128, complement 0.0659 vs 0.0621).
+
+**On the pre-registered primary key — C1 pass@32 on the ambient complement — the two models are
+indistinguishable: 0.102709 vs 0.103966, +0.19 targets of 147.** The aggregate +1.1 pp at pass@32
+sits inside the reachable-53, and at pass@128 the main model is *worse* on both the aggregate and
+the complement, with 19 complement targets ever-solved against the pilot's 24.
+
+Two qualitative facts the aggregate hides (`/data/scmd/data/ceiling_v1/solveset-diff.json`,
+`accepted-anatomy.json`):
+
+- **The models are substantially complementary.** Under C1 the overlap of ever-solved sets is 45;
+  union 77/200. The main model solves 13 targets the pilot never does (8 of them in the
+  complement); the pilot solves 19 the main never does. A hybrid — ambient policy ∪ either model —
+  reaches **85/200 = 0.425**. (256 draws each; low-probability targets make the exclusive sets
+  noisy — read the direction, not the digits.)
+- **The main model's accepted proofs are longer and more diverse** — 177 distinct accepted strings
+  vs 150 (C1), median 8 chars vs 5, complement-stratum median 39 vs 28, `rfl` share 46% vs 50% —
+  and it resolves the complement targets it does solve on more draws (1,821 accepted complement
+  draws over 19 targets vs 1,373 over 24). More capacity became longer, more consistent proofs on
+  a narrower set — not broader coverage.
+
+## 5 · Which prediction fired
+
+`tests/fixtures/main150m_eval_prereg.json` `predictions.P2_complement` pre-registered exactly this
+outcome's reading: *"the gain is inside the reachable-53 — a larger model learning the default
+simp set's reach faster is not learning to prove; report it as such."* That is the branch the
+measurement selects. P1 ("scale helps") is **not supported** on the corrected run either: the
+primary key is flat, the pass@128/coverage rows read against scale, and no held-out curve exists
+for s29 (80 checkpoints retained; the ladder is queued as the first Phase-1 measurement of the
+2026-08-22 ceiling review — `doc/ceiling-review-2026-08.md`).
 
 ---
 
