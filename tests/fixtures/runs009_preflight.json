@@ -1,0 +1,158 @@
+{
+ "_what": "GAP-RUNS-009 Phase 1 pre-flight, run as option (d) on node1 2026-08-21. NOT A GATED MEASUREMENT: it scores against [S3].gold_oracle_min but tools/ and this fixture are not the producer of any required_measurement. The rule's verdict is the maintainer's.",
+ "_regime": {
+  "premise_prefixes": [
+   "Mathlib."
+  ],
+  "ambient_digest": "0d7206a64be4000c",
+  "why": "verified before scoring \u2014 the gold-oracle path defaults to mathlib-only, so this is corpus_v2's ambient regime and the numbers are comparable to the 2026-08-07 probe's."
+ },
+ "host": "node1",
+ "repl": "0cc6026",
+ "path_a_replication": {
+  "n_scored": 67,
+  "n_failed": 2,
+  "rate": 0.970149,
+  "wall_s": 145.4,
+  "n_recycles": 16,
+  "by_status": {
+   "inadmissible": 2,
+   "ok": 65
+  },
+  "deps": {
+   "n": 67,
+   "mean": 1.7164,
+   "p90": 4,
+   "max": 13,
+   "zero": 14,
+   "over_k_max_64": 0
+  },
+  "failures": [
+   {
+    "decl": "CompletelyPositiveMap.instCompletelyPositiveMapClass",
+    "status": "inadmissible",
+    "outside_base": [
+     "CompletelyPositiveMap.map_cstarMatrix_nonneg'"
+    ],
+    "proof_head": "map_cstarMatrix_nonneg' f := f.map_cstarMatrix_nonneg'",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   },
+   {
+    "decl": "CategoryTheory.Functor.IsCoverDense.full_sheafPushforwardContinuous",
+    "status": "inadmissible",
+    "outside_base": [
+     "CategoryTheory.Functor.map_surjective"
+    ],
+    "proof_head": "map_surjective \u03b1 := \u27e8\u27e8sheafHom \u03b1.hom\u27e9, Sheaf.hom_ext <| sheafHom_restr",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   }
+  ]
+ },
+ "path_b_preregistered": {
+  "n_scored": 193,
+  "n_failed": 7,
+  "rate": 0.963731,
+  "wall_s": 516.7,
+  "n_recycles": 47,
+  "by_status": {
+   "inadmissible": 7,
+   "ok": 186
+  },
+  "deps": {
+   "n": 193,
+   "mean": 2.1917,
+   "p90": 5,
+   "max": 24,
+   "zero": 43,
+   "over_k_max_64": 0
+  },
+  "failures": [
+   {
+    "decl": "HomotopyCategory.instIsTriangulatedIntUp",
+    "status": "inadmissible",
+    "outside_base": [
+     "HomotopyCategory.mappingCone_triangleh_distinguished"
+    ],
+    "proof_head": "IsTriangulated.mk' (by\n    rintro \u27e8X\u2081 : CochainComplex C \u2124\u27e9 \u27e8X\u2082 : Coch",
+    "field_head_shape": false,
+    "where_in_stmt": false,
+    "leading_dot": false
+   },
+   {
+    "decl": "LieSubalgebra.instIsOrderedAddMonoid",
+    "status": "inadmissible",
+    "outside_base": [
+     "add_le_add_left"
+    ],
+    "proof_head": "add_le_add_left _ _ := sup_le_sup_right",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   },
+   {
+    "decl": "SMulCommClass.nnrat",
+    "status": "inadmissible",
+    "outside_base": [
+     "SMulCommClass.smul_comm"
+    ],
+    "proof_head": "smul_comm r x y := (map_nnrat_smul (DistribSMul.toAddMonoidHom M x) r ",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   },
+   {
+    "decl": "SSet.Subcomplex.Pairing.RankFunction.instIsWellOrderContinuousFunctor",
+    "status": "inadmissible",
+    "outside_base": [
+     "SSet.Subcomplex.Pairing.RankFunction.m"
+    ],
+    "proof_head": "nonempty_isColimit m hm := \u27e8Preorder.isColimitOfIsLUB _ _ (by\n    dsim",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   },
+   {
+    "decl": "Submodule.symmetric_isOrtho",
+    "status": "inadmissible",
+    "outside_base": [
+     "symm"
+    ],
+    "proof_head": "symm _ _ := IsOrtho.symm",
+    "field_head_shape": true,
+    "where_in_stmt": true,
+    "leading_dot": false
+   },
+   {
+    "decl": "instContMDiffSMulOfSomeENatTopOfLEInfty",
+    "status": "inadmissible",
+    "outside_base": [
+     "ContDiff.of_le"
+    ],
+    "proof_head": ".of_le ENat.LEInfty.out",
+    "field_head_shape": false,
+    "where_in_stmt": false,
+    "leading_dot": true
+   },
+   {
+    "decl": "instFiniteTypeAway",
+    "status": "inadmissible",
+    "outside_base": [
+     "trans"
+    ],
+    "proof_head": ".trans \u2039_\u203a inferInstance",
+    "field_head_shape": false,
+    "where_in_stmt": false,
+    "leading_dot": true
+   }
+  ]
+ },
+ "path_a_draw": "tests/fixtures/runs009_preflight_names.jsonl (67, committed 2026-08-07)",
+ "path_b_draw": "tests/fixtures/runs009_preflight200_names.jsonl (200 at seed 0, committed before scoring)",
+ "path_b_population": 14025,
+ "path_b_extracted": 193,
+ "path_b_requested": 200
+}
