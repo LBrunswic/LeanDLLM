@@ -239,3 +239,60 @@ def check_shard_inputs(corpus_root: Path | str, shard_dir: Path) -> dict[str, An
             "verified": inputs.verified(),
             "records": str(inputs.records), "deps": str(inputs.deps),
             "hyp_bank": str(inputs.hyp_bank) if inputs.hyp_bank else None}
+
+
+# ══ the BM25 hard-negative cache ═════════════════════════════════════════════════════════════════
+# Its own section because the defect it closes is not the one above. The extraction/deps/bank three
+# were resolved to the WRONG artifact; this one was resolved to NO artifact, by a caller that simply
+# did not ask for it, and nothing anywhere said so.
+
+#: `assemble`'s cache of each target's top-`K_MAX` BM25 non-dependencies (S7 / `scmd.data.bm25`).
+HARD_NEGATIVES_FILE: Final[str] = "hard_negatives.json"
+
+
+def hard_negatives_path(data_root: Path | str) -> Path:
+    """Where `cmd_assemble` writes the cache. One definition, for the reason `ARTIFACT_DIRS` is one."""
+    from scmd.data.cli import measure_dir  # local: M2 CLI owns the measurement directory names
+
+    return measure_dir("assemble", data_root) / HARD_NEGATIVES_FILE
+
+
+def load_hard_negatives(data_root: Path | str) -> tuple[dict[str, list[str]], str]:
+    """`(lists, provenance)` — the BM25 hard-negative lists, or `({}, why)` if there are none.
+
+    WHY THIS FUNCTION EXISTS, AND IT IS NOT A REFACTOR. `scmd.train.run.ShardSource.from_host`
+    constructed `ScmdDataset` WITHOUT `hard_by_decl`, so `self.hard_by_decl` defaulted to `{}` and
+    every training run drew `hard=()` for every example. `draw` then finds the `retrieval_hard`
+    tier unable to supply and redistributes its share hardest-first over the tiers that can —
+    working exactly as designed, and silently. Measured on node1 over 3,000 corpus_v2 targets at
+    the curriculum endpoint, where §7.1 pre-registers `[random 0.10, sibling 0.25,
+    retrieval_hard 0.65]`:
+
+        cmd_assemble  (hard passed)   random 0.1003  sibling 0.2431  retrieval_hard 0.6566
+        training loop (hard EMPTY)    random 0.2100  sibling 0.7900  retrieval_hard 0.0000
+
+    `[S8b]`'s `tier_mix_end` / `tier_mix_maxdev` rows PASS because `cmd_assemble` computes them and
+    `cmd_assemble` passes the cache. The gate measured a path the run did not take — the
+    `SyntheticSource` lesson at a different seam, and the reason `CLAUDE.md` says one test must
+    cross the seam with the real source.
+
+    ABSENCE IS TOLERATED AND RECORDED, NEVER SILENT. Exactly one cache exists on node1
+    (`assemble_v1/`, 395 MB, 192,827 lists of 64, built against corpus_v2), so a corpus_v3 or v4 run
+    has none and refusing here would block a build this repair is meant to enable. The provenance
+    string travels into the run's identity instead, so "trained without hard negatives" is a fact
+    the record carries rather than one an audit has to rediscover. Turning it into a REFUSAL is a
+    pre-registration act and belongs in a stage block, not here.
+
+    Costs 1.2 s and 1.47 GB RSS measured on node1 — affordable in a training process, which is why
+    the omission was never noticed as a performance win either.
+    """
+    import json
+
+    p = hard_negatives_path(data_root)
+    if not p.is_file():
+        return {}, (f"ABSENT: no {p}. The retrieval_hard tier will draw nothing and its "
+                    "pre-registered share is redistributed over sibling and random.")
+    lists = json.loads(p.read_text(encoding="utf-8")).get("lists", {}) or {}
+    if not lists:
+        return {}, f"EMPTY: {p} carries no `lists` key"
+    return lists, f"{len(lists)} lists from {p} (sha {sha256_file(p)[:16]})"

@@ -926,8 +926,23 @@ class ShardSource:
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(spec.tokenizer)
         names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
+        # THE BM25 HARD NEGATIVES, AND THEIR ABSENCE FROM THIS CALL WAS A DEFECT. Until S32 this
+        # constructor omitted `hard_by_decl`, so `ScmdDataset` defaulted it to `{}`, every example
+        # drew `hard=()`, and `draw` redistributed the `retrieval_hard` tier's pre-registered 65%
+        # share over `sibling` and `random` — working as designed and saying nothing. Measured over
+        # 3,000 corpus_v2 targets at the curriculum endpoint: the assembler realises
+        # `retrieval_hard` 0.6566 and the training loop realised 0.0000, with `sibling` 0.2431 ->
+        # 0.7900. `[S8b]`'s tier-mix rows passed throughout because `cmd_assemble` computes them
+        # and `cmd_assemble` passes the cache: the gate measured a path the run did not take.
+        #
+        # Absence stays TOLERATED — only corpus_v2's cache exists, so refusing here would block the
+        # corpus_v3/v4 runs this repair exists to serve — but it is no longer silent: the
+        # provenance travels into the run identity through `_corpus_input_check`.
+        from scmd.data.inputs import load_hard_negatives
+        hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root)
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
+                         hard_by_decl=hard_by_decl,
                          spec=EpochSpec(spec.seed, 0, spec.epochs))
         # The model tier decides the channels (see __init__). Derived, never a second config key.
         from scmd.model.scmd import TIERS
@@ -1158,7 +1173,14 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
             f"run's slots and gold sets would come from the files on disk while `corpus_id`, "
             f"`shard_manifest_sha` and `config_hash` all describe the corpus the shard was built "
             f"from. Rebuild the shard (`make shards`), or restore the artifacts the manifest names.")
-    return {"corpus_inputs": "verified", **want}
+    # S32: what the run will actually draw distractors FROM, recorded beside what it reads them
+    # from. Not a refusal — see `load_hard_negatives` — but a fact the record now carries, because
+    # a run trained with `retrieval_hard` at 0.0000 and one trained at 0.6566 are different
+    # experiments and nothing distinguished them.
+    from scmd.data.inputs import load_hard_negatives
+
+    _hard, hard_why = load_hard_negatives(cfg.data_root)
+    return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 
 def tokenizer_identity(spec: RunSpec) -> str:
