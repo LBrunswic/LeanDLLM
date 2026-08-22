@@ -2308,6 +2308,15 @@ def cmd_build(args: argparse.Namespace) -> int:
     # that preamble is most of the tokens. The source rendering is also the text the shard actually
     # carries, so it is what a model could memorise.
     nd_pp = near_duplicate_pairs(splits[0], pp_statements, threshold=args.near_dup_threshold)
+    # A10: THE OTHER TWO SPLITS, report-only. `near_dup_frac` reads `splits[0]` — the FILE split —
+    # and `[S21]` gates that one, so what it measures is deliberately not changed here: moving a
+    # gated row's population is a threshold decision, not a repair. What was missing is that the
+    # other two holdouts were never checked at all, and on corpus_v3 they are 79.08% of the
+    # held-out population (`doc/corpus-review-2026-08-19.md` §4.5). A `temporal` twin is the
+    # likelier one, too: a lemma restated after the cut is exactly what that split is for.
+    nd_by_split = {name: near_duplicate_pairs(sp, statements,
+                                              threshold=args.near_dup_threshold).as_dict()
+                   for name, sp in (("temporal", splits[1]), ("novel_premises", splits[2]))}
     nv = novel_premise_violations(splits[2], deps_by_name)
 
     # `[S21]`'s four cross-source rows. Attribution first, because both counts read it: the owner
@@ -2361,7 +2370,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         "n_examples": man.n_examples, "build": st.as_dict(),
         "splits": doc["splits"], "sufficiency_violations": suff[:20],
         "n_sufficiency_violations": len(suff), "near_dup": nd.as_dict(),
-        "near_dup_pptype": nd_pp.as_dict(),
+        "near_dup_pptype": nd_pp.as_dict(), "near_dup_by_split": nd_by_split,
         "novel_premise_violations": nv[:20], "ablations": list(ABLATIONS),
         "sources": [s.name for s in srcs],
         # The right-hand side of `[S21]`'s accounting identity, carried in `detail` so the
@@ -2467,6 +2476,14 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
             "which for a long signature is most of the tokens — so unrelated theorems in one "
             "namespace score alike. The basis was changed after `pp_type` missed the gate, so both "
             "are reported; the source rendering is also the text the shard actually carries"),
+        *[row(f"shard.near_dup_frac_{k}", v["frac"], "—", "report-only",
+              f"the SAME check on the `{k}` holdout, which nothing checked before A10: "
+              f"{v['n_near_dup']} of {v['n_test']} test declarations have a training near-twin. "
+              f"`shard.near_dup_frac` above reads the FILE split only, and `[S21]` gates that one, "
+              f"so its population is unchanged here — but the two holdouts reported on this line "
+              f"are 79.08% of corpus_v3's held-out rows, and a `temporal` twin is the likelier "
+              f"kind: a lemma restated after the cut is what that split exists to catch")
+          for k, v in sorted(detail.get("near_dup_by_split", {}).items())],
         row("shard.novel_premise_violations", len(detail["novel_premise_violations"]), 0, "== 0",
             "test theorems in the novel_premises split whose premises are ALL seen in training — "
             "the split's own property, checked against the final partition",

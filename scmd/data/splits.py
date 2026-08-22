@@ -627,9 +627,11 @@ def attribute_sources(files_of_decl: Mapping[str, Iterable[str]],
 def examples_per_source(decls: Sequence[str], owner: Mapping[str, str]) -> dict[str, int]:
     """Emitted ROWS per source, counted positionally over `decls`.
 
-    Positionally, because `decls.txt` has 9 duplicate names over corpus_v2's 192,836 rows and
-    `{name: index}` is therefore always wrong here — the same reason `split_indices` scans rather
-    than dict-lookups. `sum(...) == len(decls)` holds whenever every row is attributed, which makes
+    Positionally, because a name can own more than one ROW and `{name: index}` is therefore always
+    wrong here — the same reason `split_indices` scans rather than dict-lookups. Re-derived
+    2026-08-22 (A14): corpus_v2 has **8 duplicated NAMES over 17 rows**, i.e. 9 EXCESS rows, and
+    corpus_v3 has **68 names over 148 rows**, i.e. 80 excess. The oft-quoted "9" is the excess-row
+    count, not a number of names, and on corpus_v3 — which this code now runs on — it is 80. `sum(...) == len(decls)` holds whenever every row is attributed, which makes
     it a COMPLETENESS check and not evidence that any row went to the right library; the check for
     that is `cross_library_dup_count == 0`.
     """
@@ -936,11 +938,17 @@ def split_indices(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     """Shard ROW indices whose declaration is on `side` of EVERY split in `splits`.
 
     **Positional over `decls`, never through a `{name: index}` dict, and that is not a style
-    preference.** `decls.txt` carries 9 duplicate declaration names over corpus_v2's 192,836 rows —
+    preference.** `decls.txt` carries **8 duplicated NAMES over 17 rows** on corpus_v2's 192,836 —
     `aux` three times, `SimpleGraph.aux`, `inv_eq_of_mul`, `Fin.instNeZeroHAddNatOfNat`, two
     `CategoryTheory.Abelian.instIsStableUnder*`, `instCommutativeMax`, `instAssociativeMax` — and
     `write_splits` partitions `set(reader.decls)`, so the map from name to row is one-to-many. A
-    dict keyed by name silently drops nine rows and attributes them to the wrong side.
+    dict keyed by name silently drops **9 EXCESS rows** and attributes them to the wrong side.
+
+    The two numbers are different quantities and this docstring conflated them until A14: the
+    itemisation above lists EIGHT names, and 9 is `17 - 8`. It matters now because the figure moved
+    with the corpus — **corpus_v3 has 68 duplicated names over 148 rows, 80 excess**, re-derived
+    2026-08-22 over both `decls.txt` files — so a reader carrying "9" forward to the corpus this
+    code actually runs on is wrong by an order of magnitude.
 
     **`side="train"` means train on ALL of them, and that is what R4 needs.** `[S17]` scores one
     checkpoint on `file`, `temporal` and `novel_premises`, so a row is trainable only if it is

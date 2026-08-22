@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any, Callable, Final, Iterator, Mapping, Sequence
 
 from scmd.common.ids import corpus_id as _corpus_id
-from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY
+from scmd.common.schemas import AMBIENT_VERSION, K_MAX, LP, LT, LY, UNK_ID
 from scmd.data.premise import HYP, SOURCE, premise_rest, render_premise
 from scmd.data.shard import Example, Manifest, ShardGeometry
 from scmd.tok.align import dep_occurrences, encode_continuation, gold_labels_with_spans
@@ -158,6 +158,23 @@ class BuildStats:
     #: is what the BUILD removed, `shard.emitted_sorry_count` is what an independent pass over the
     #: records can still find in the shard, and the second is the one that is gated.
     n_sorry_bearing: int = 0
+    #: `<unk>` IN THE EMITTED ARRAYS, per surface. Action A4, and the reason it is a counter rather
+    #: than a post-hoc scan: corpus_v2 shipped 0 `<unk>` in 21,240,825 tokens and corpus_v3 shipped
+    #: 6,376 on the same tokenizer artifact -- 818 of them INSIDE PROOFS, so those gold proofs are
+    #: not recoverable from their own encoding and can never verify -- under a build that was green,
+    #: because nothing in this class counted anything. `[S4].unk_rate_max = 0.0` exists and states
+    #: the reason (*"an `<unk>` in a proof is a character the model can never emit"*) but is scoped
+    #: to a mathlib population by `scmd/tok/cli.py`, so no gate read it for corpus_v3.
+    #:
+    #: REPORTED, NOT ENFORCED, and deliberately so. Refusing `<unk>`-bearing rows is proposal P2 of
+    #: `doc/corpus-quality-criteria.md` and needs pre-registration BEFORE a v4 shard exists; adding
+    #: the counter does not. What this closes is the invisibility, which is the half that let
+    #: source #80 ship unnoticed. Split by surface because the three are not equally bad: one in a
+    #: PROOF makes the row unwinnable, one in a TARGET or a PREMISE degrades the conditioning.
+    n_unk_rows: int = 0
+    n_unk_in_proof: int = 0
+    n_unk_in_target: int = 0
+    n_unk_in_premise: int = 0
     drop_examples: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -491,6 +508,17 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
                 cov = stats.own_name_by_source.setdefault(lib, [0, 0])
                 cov[0] += name in table
                 cov[1] += 1
+        # A4: counted over the ARRAYS, at the one point every drop path has already continued
+        # past, so the denominator is the corpus a run actually reads. A label id >= vocab_size is
+        # a POINTER, never a token, so `proof` is filtered before it is scanned -- without that a
+        # pointer into slot `UNK_ID` would be miscounted as an `<unk>`.
+        n_p = sum(1 for t in ids if t < geom.vocab_size and t == UNK_ID)
+        n_t = sum(1 for t in target if t == UNK_ID)
+        n_m = sum(1 for toks in premises for t in toks if t == UNK_ID)
+        stats.n_unk_in_proof += n_p
+        stats.n_unk_in_target += n_t
+        stats.n_unk_in_premise += n_m
+        stats.n_unk_rows += bool(n_p or n_t or n_m)
         yield Example(decl=name, target=target, proof=ids, premises=premises, deps=deps,
                       spans=lspans.pairs)
 
