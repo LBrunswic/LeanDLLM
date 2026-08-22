@@ -17,7 +17,9 @@
 schema = 1
 name = "2026-08-17-node1-s28-pilot-repro"
 created_at = "2026-08-17T00:00:00.000Z"
-until = "2026-08-19T12:00:00.000Z"
+until = "2026-08-26T12:00:00.000Z"   # moved 2026-08-22 at the resurrection launch (rows 27/30):
+                                    # written for the Aug-17 window, deferred same day; every band
+                                    # and argv below stays exactly as committed
 note = "S28: pilot-v2 100-epoch reproduction control + gold-control + 256-draw screen + verify + ladder-gate. ~1.6 d."
 
 [[job]]

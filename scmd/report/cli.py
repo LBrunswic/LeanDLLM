@@ -845,10 +845,15 @@ def cmd_s30_gate(args: argparse.Namespace) -> int:
     mem = out_dir / "memtest.json"
     if mem.is_file():
         md = json.loads(mem.read_text(encoding="utf-8"))
-        ok = bool(md.get("passed"))
+        # A dated maintainer WAIVER satisfies the row ("on record" was always the claim —
+        # the prescription run, or the decision not to run it, never silence). Pre-registration
+        # row 30 records the 2026-08-22 waiver; the source string carries which case this was.
+        ok = bool(md.get("passed")) or bool(md.get("waived"))
+        what = ("Memtest86+ record" if md.get("passed") else
+                f"WAIVED by {md.get('waived_by', '?')}" if md.get("waived") else "FAILED record")
         rows.append(_row("run.memtest_on_record", ok, True, "==",
-                         f"[m] {md.get('host', '?')} {md.get('date', '?')}: "
-                         f"{md.get('note', 'Memtest86+ record')}.", ok))
+                         f"[m] {md.get('host', '?')} {md.get('date', '?')} ({what}): "
+                         f"{md.get('note', '')}.", ok))
     else:
         print(f"NOT MEASURED: run.memtest_on_record needs {mem} — the HANDOFF.md prescription, "
               "recorded before the [S28] launch")

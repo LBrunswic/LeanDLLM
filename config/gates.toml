@@ -453,6 +453,12 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       | arms beside [S28])     | "by amendment", see | its run) | control; pass@k unbarred  |
 # |   |       |                        | the block           |          | ([S24]'s design)          |
 #
+# | 30| S30   | memtest limb WAIVED    | prescription ->     | not yet  | maintainer 2026-08-22:    |
+# |   |       | (maintainer decision,  | dated waiver        | (waiver  | "skip the mem test" —     |
+# |   |       | quoted in the clause;  | accepted by the     | predates | risk accepted; crashes    |
+# |   |       | `run.memtest_on_record`| clause and the      | the S28  | undiagnosed; supervisor   |
+# |   |       | passes on the record)  | emitter             | launch)  | resume is the mitigation  |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -3940,8 +3946,11 @@ instrument has failed and nothing here ranks anything. If EVERY channel arm's MR
 across both seeds, the proxy result did not transfer — that is this campaign's honest negative
 exit, [S31] does not start, and the finding is the report. The [S28] control launch on node1 DOES
 NOT START until the HANDOFF.md hardware prescription (Memtest86+ overnight pass, DRAM one notch
-down) is on record — node1 died twice in five days (Xid 79 -> Xid 154 -> Q-Code 52) and a
-multi-day spend on unverified DRAM is the exact failure mode the prescription prices.
+down) — or its DATED WAIVER — is on record: node1 died twice in five days (Xid 79 -> Xid 154 ->
+Q-Code 52) and a multi-day spend on unverified DRAM is the exact failure mode the prescription
+prices. The waiver limb was added 2026-08-22 with the waiver itself (pre-registration row 30,
+maintainer: "skip the mem test"): what the clause protects is that the decision is RECORDED,
+and a recorded acceptance of the risk satisfies it while a silent skip never does.
 """
 [S30.thresholds]
 # ── the tokenizer instrument rows: [S5]'s bars re-measured under ms16ks, [S26]'s discipline ──────
@@ -3971,6 +3980,9 @@ screen_steps = 25000              # equal-compute screen at the micro tier (11.1
 screen_seed_confirm = 2           # top-3 non-control arms re-drawn at a second seed
 screen_ranking_key = "pointer_mrr_heldout"
 memtest_on_record = true          # the HANDOFF.md prescription, recorded before the [S28] launch
+                                  # — OR its dated waiver: WAIVED by the maintainer 2026-08-22
+                                  # ("skip the mem test", pre-registration row 30); the record at
+                                  # $data_root/data/s30_v1/memtest.json carries the decision
 # ── the model structural rows: [S9]'s gates extended to the variant tiers ────────────────────────
 perm_rel_err_max = 1e-11          # [S9]'s 1e-12 was for an encoder with NO cross-slot mixing;
                                   # conjugating the adjacency reorders the bmm's fp64 reductions,
