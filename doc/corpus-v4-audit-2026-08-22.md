@@ -1,0 +1,371 @@
+# corpus_v4 — a readiness audit
+
+**2026-08-22 · HEAD `3ac2bd3` · host node1 · corpus_v2 `9831f3a0501bc66a` · corpus_v3
+`4495a6dfe922184d` · instruments `tools/measure/example_quality.py`, `tools/scoreboard.py verify`**
+
+**This document audits and does not decide.** It moves no threshold, no ledger entry and no constant.
+Every figure is either re-derived live on node1 with the command shown, or quoted from a named
+artifact with its path. Where a figure disagrees with a committed document, both are given and the
+disagreement is the finding.
+
+**What it audits.** The maintainer asked for a full audit of corpus_v4 and a path to its freeze. The
+first thing the audit has to report is that **corpus_v4 does not exist as an artifact**, so what is
+audited is the *readiness of the thread that would build it*: whether its criteria are warranted,
+whether its instruments hold, whether its prerequisite decisions are executable, and what stands
+between it and a shard that can legitimately be frozen.
+
+**Baseline established first:** `python tools/scoreboard.py verify` → **EXIT=0**, three expected
+stale-gate warnings (S16 `epochs_per_day`, S7b, S8b), 28 reports re-derived. Nothing in this audit
+changed that; it is re-run at the end of every repair.
+
+---
+
+## 1 · corpus_v4 does not exist, and that is the first finding
+
+Stated once with its commands so the next session does not re-derive it.
+
+| checked | result |
+|---|---|
+| `ls /data/scmd/shards/` | `corpus_v1 corpus_v2 corpus_v2_ms16ks_d8 corpus_v2_ms16ks_tele corpus_v2_ms32k corpus_v2ref corpus_v2s corpus_v3 corpus_v3_pilot corpus_v3_probe_v2bank` — **no `corpus_v4`** |
+| `ls /data/scmd/corpus/` | `canon_v1 deps_v2 deps_v3 deps_v3b deps_v3n_ctrl extract_v2 extract_v3 hypo_v1 sigkeys_v1 v3c v3d` — **no `deps_v4`** |
+| `grep -n '^\[S[0-9]' config/gates.toml` | stages run S0…**S31**; no v4 block |
+| pre-registration table | rows 1…**30**; no v4 row |
+| `ls plan/` | P0…P14; **no `P*-v4*` phase** |
+| `grep -rn corpus_v4 . --exclude-dir=.git --exclude-dir=references` | **3 hits, all `doc/` prose** |
+
+What exists is a design thread across four documents — `doc/corpus-quality-criteria.md` (C1–C7, C2′,
+proposals P1–P7), `doc/deps-v4-escalation.md` (GAP-RUNS-009's four options and the 2026-08-21 run),
+`doc/gold-control-ceiling.md` (C2′'s source) and `doc/corpus-review-2026-08-19.md` (A1–A15 and eleven
+fragility entries). The thread is substantial and, as §2 finds, largely sound. What it is not is a
+plan: it names a phase that does not exist and an experiment that does not exist (§6).
+
+---
+
+## 2 · The criteria are warranted — every calibration figure reproduces
+
+Re-run live, both shards, ~15 s total:
+
+```bash
+python tools/measure/example_quality.py --shard corpus_v3
+python tools/measure/example_quality.py --shard corpus_v2 \
+    --records /data/scmd/corpus/extract_v2/records.jsonl \
+    --deps    /data/scmd/corpus/deps_v3/deps.jsonl
+```
+
+**All eight corpus_v2 calibration figures reproduce exactly** — the set
+`doc/corpus-quality-criteria.md` §2 claims are independently reproduced by prior instruments:
+
+| figure | claimed | re-derived |
+|---|---:|---:|
+| `gold_slots` | 429,538 | **429,538** |
+| `zero_gold` | 60,746 | **60,746** |
+| `no_deps_record` | 13,926 | **13,926** |
+| `zero_gold_genuine` | 46,820 | **46,820** |
+| `rows_with_slots_but_no_pointer` | 4,620 | **4,620** |
+| `unpointed_gold_slots` | 19,748 | **19,748** |
+| `slots_at_cap` | 13,801 | **13,801** |
+| `rows_with_a_capped_slot` | 11,308 | **11,308** |
+
+Every corpus_v3 figure in that document's §4 table reproduces too — 257,349 rows, zero-gold 76,870,
+`no_deps_record` 16,842, `is_instance` 16,838, single-atom 24,875, unpointed 87,926/616,881 =
+0.142533, `unk_rows` 1,779, `unk_in_proof` 818. The C2′ population identity holds
+(`instance_with_a_deps_record` 1, `no_deps_record_not_instance` 5 on v3; 0 and 1 on v2).
+
+**The instrument's provenance discipline is real, and it is the model the other five should copy.**
+On corpus_v3 it reports `records_provenance: sha-matched d3cacad4e51ada7f`; on corpus_v2 it reports
+`UNVERIFIED: shard manifest records no sha` and names the only candidate rather than guessing. That
+is the direct fix for the defect §8 of the 2026-08-19 review found in five shipped instruments — and
+those five still do not have it (§3, A11).
+
+### 2.1 · One figure is shard-dependent and the document does not say which shard it quotes
+
+`doc/corpus-quality-criteria.md` §3 gives the C1 proxy's calibration as precision **0.6032**, recall
+0.7170, TP/FP 38/25, FN 15, and carries it through P5 and §"The 65% does NOT depend on C1's proxy
+accuracy". Re-derived:
+
+| shard measured | proxy positives in the 200-target universe | TP | FP | precision |
+|---|---:|---:|---:|---:|
+| corpus_v2 | 63 | 38 | 25 | **0.6032** |
+| corpus_v3 | 62 | 38 | 24 | **0.6129** |
+
+The 0.6032 is corpus_v2's. The proxy is `single_atom_proof OR zero_gold` evaluated over *the shard
+being measured*, so it necessarily moves with the shard, and a v4 will produce a third value. **Not
+an error — a missing qualifier**, and it matters because P5's whole justification is "precision 0.60
+is too noisy to cap on". Whatever v4 quotes must name its shard.
+
+### 2.2 · C7 is honest about being unusable, and that reproduces too
+
+`template_family_ge_min` fires on 16,054 corpus_v2 rows (8.3%) and **18,850** on corpus_v3 — and
+corpus_v2 is mathlib alone, which is the document's own argument that the flag measures "belongs to a
+large name family" rather than "is a template instance". Re-derived and unchanged. C7 correctly
+proposes no cap.
+
+---
+
+## 3 · Not one of the fifteen proposed actions has landed
+
+`doc/corpus-review-2026-08-19.md` §10 proposed A1–A15 three days ago. Checked individually at HEAD:
+
+| # | action | landed? | evidence at HEAD |
+|---|---|---|---|
+| A1 | shard-aware corpus-input route | **no** | `scmd/data/cli.py:582` still resolves through `ARTIFACT_DIRS` only; ten callers |
+| A2 | preflight re-hashes the three inputs | **no** | `cmd_corpus_preflight` (`scmd/train/cli.py:627`) checks `ambient_version` only — one `sha` reference in the whole file |
+| A3 | the `<unk>` decision | *decision* | open — D2 below |
+| A4 | `<unk>` counter in `BuildStats` | **no** | `BuildStats` (`scmd/data/build.py:70`) has eleven drop counters, `unk` occurs 0 times |
+| A5 | the binder demotion | **no** | `scmd/tok/align.py:429` still has no carve-out; `_BINDER_STOP` (`scmd/lean/deps.py:639`) still dead, one hit in the tree, its own definition |
+| A6 | a pointer-coverage row in `[S21]`/`[S22]` | **no** | `unpointed` occurs 0 times in `config/gates.toml` |
+| A7 | yield rule on trainable rows | *decision* | open — D3 |
+| A8 | score the `temporal` split or record why not | *decision* | open |
+| A9 | `--no-renames` re-decision | *decision* | open — D4 |
+| A10 | near-dup over all three splits | **no** | `scmd/data/cli.py:2288,2295` both still `near_duplicate_pairs(splits[0], …)` |
+| A11 | the five instruments refuse on sha mismatch | **no** | `ambient_baseline.py`, `gold_render_check.py`, `holdout_contamination.py`, `premise_frequency.py`, `missing_gold.py` — each calls `_corpus_inputs` twice and contains **0** sha references; `example_quality.py` contains 9 |
+| A12 | `env-names` refusal reader-side | **no** | no reader-side guard found |
+| A13 | three literal report strings | **no** | `scmd/data/cli.py:2472-2476` still prints `0.928`/`7.2%`/`0.965`/`3.5%` and the interpolated holdout count; `:2664` still prints "243 missing" |
+| A14 | the "9 duplicate declaration names" figure | **no** | `CLAUDE.md:88` unchanged |
+| A15 | GAP-M4-002's headline | **no** | `reports/gaps/S17.json` still `open-measured-at-S17` with the corpus_v2 4.60% headline and the claim *"The fixture pin keeps the numbers from regressing silently meanwhile"*, which the 2026-08-19 review disproved |
+
+**Eleven code/record items, zero landed.** That is not a criticism of the intervening three days —
+they went to the S27/S29/S18 emissions, the WL campaign pre-registration and the merge, all of which
+`WORK_REVIEW.md`'s seventeenth edition documents. It is a statement about what a v4 build would
+inherit if it started today: **A5 in particular means a v4 corpus would freeze the same 3.1× pointer
+regression into new arrays**, and it is the cheapest item on the list.
+
+---
+
+## 4 · The `deps_v4` decision is not executable at HEAD, and both blockers verify
+
+`doc/deps-v4-escalation.md` §7 names two. Both reproduce.
+
+### 4.1 · §7.1 — the boundary trap, confirmed and now quantified
+
+`cmd_resolve_deps` takes the premise boundary as the **union over sources**, deliberately and with
+the reasoning written out (`scmd/lean/cli.py:1193-1198`):
+
+> The premise boundary is the UNION over sources — `cfg.lean.premise_prefixes`, NOT the selected
+> source's alone … `--source` narrows which FILES are resolved; **it must not narrow the BOUNDARY**.
+
+Live on node1 at HEAD:
+
+```
+premise_prefixes: ('Mathlib.', 'Batteries.', 'AddCombi.', 'Algolean.', …)   n = 79
+```
+
+`deps_v3` was resolved against `('Mathlib.',)`. `1113108` deleted `config/hosts/node1-v3.toml` and
+folded all 79 `[[lean.sources]]` into `config/hosts/node1.toml`, and **`config/hosts/` now contains
+exactly two files**, neither of which expresses a narrow boundary. There is **no `--boundary` flag** —
+`premise_prefixes` occurs three times in `scmd/lean/cli.py` and never as an argument. So a
+`deps_v4` pass run today widens the population *and* the boundary in one artifact, which is exactly
+the collision `plan/P10-corpus/caveats.md` §16 exists to prevent.
+
+**The escalation document's own amendment is right that this does not block the pre-flight** —
+`cmd_gold_fixtures` (`:243`) and `cmd_s3_measure` (`:368`) call `NameUniverse.load(names)` with the
+`DEFAULT_PREMISE_PREFIXES = ("Mathlib.",)` default, and only `cmd_resolve_deps` reads config. That
+distinction is confirmed and it is why option (d) was executable. It does not extend to the pass.
+
+**What is new here: the same trap has a second exit, and it lands on comparability.** `corpus_id`
+folds `ambient_version_of(cfg.lean.premise_prefixes)` (`scmd/data/cli.py:2141`), and
+`ambient_version_of` is `1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2`
+(`scmd/lean/ambient.py:112`). With node1's config now carrying 79 prefixes, **every corpus built on
+node1 at HEAD is `ambient_version = 2`.** `doc/corpus-quality-criteria.md` §1 offers as a live design
+choice that *"any v4 that keeps `ambient_version = 1` can be compared to corpus_v2's accumulated
+evidence"*. **That option is not reachable from any committed host config.** It is not lost — it needs
+a config or a flag — but it is currently an option the document offers and the tree cannot supply.
+
+*Checked and NOT a finding:* `[S20]`'s `corpus.legacy_ids_stable` and `corpus.v2_reverify_exit` are
+unaffected. `tools/measure/corpus_plumbing.py:107-125` re-derives both legacy ids "with no `sources`
+argument and with the explicit one-source list", constructing that list programmatically rather than
+reading the host config, and `v2_reverify_exit` is `scoreboard.py verify` over the committed reports.
+The retirement of `node1-v3.toml` does not strand either row. This was investigated as a suspected
+finding and is recorded as cleared, because the next reader will suspect it too.
+
+### 4.2 · §7.2 — the control tool cannot express the control, confirmed line by line
+
+`tools/corpus/deps_boundary_control.py` (4,339 bytes, unchanged since 2026-08-11):
+
+- `:62` `both = set(old) & set(new)` · `:63` `only_new = set(new) - set(old)` — and
+  **`set(old) - set(new)` appears nowhere in the file.** A pass that silently dropped declarations
+  prints `CONTROL: PASS`.
+- it never asserts *what* the additions are;
+- `--out`/JSON: none — the tool prints and returns;
+- **`grep -rln deps_boundary_control tests/` returns nothing. There is no unit test.**
+
+The pre-registered control is *"every declaration present in `deps_v3` must have an IDENTICAL dep set
+in `deps_v4`, and a single mismatch stops the pass"*. The tool can express neither half of that.
+
+**Consequence for the plan: the control must be written before the pass, not after**, and it is a
+prerequisite of every branch of D1 that runs a pass — which is (a) and (c).
+
+---
+
+## 5 · The `corpus_id` identity hole reproduces, including both published digests
+
+Re-derived live rather than quoted:
+
+| declared set widened | digest | `ambient_version` |
+|---|---|---:|
+| *(unmodified)* | **`0d7206a64be4000c`** | 1 |
+| `automation` += `polyrith` | **`7104aa3021d3be6d`** | **1** |
+| `premise_module_prefixes` += `Batteries.` | **`69fa93c8c75274c5`** | **2** |
+
+Both non-trivial digests reproduce byte-identically to the values
+`doc/corpus-quality-criteria.md` publishes. `AmbientTheory` has seven fields, five of them declared
+sets; `corpus_id` folds the **integer**, which is a function of one of the five. So four of five sets
+can change while every id produced still claims version 1.
+
+This is not an active bug — the digest is test-pinned in three places and goes red on an edit, which
+is the guard working. It is a **sequencing hazard for v4**: whoever re-pins the digest in order to
+proceed has nothing left stopping the published id from claiming version 1. If v4 touches
+`automation`, `structural`, `keywords` or `axioms`, the re-pin commit is the decision point.
+
+---
+
+## 6 · Two things the thread rests on do not exist
+
+**`W4` — the controlled pair.** `doc/corpus-quality-criteria.md:510` conditions *every* proposed cap
+on it:
+
+> Each needs pre-registration in `config/gates.toml` **before** a v4 shard exists, and each needs the
+> W4 controlled pair to say whether it helps at all.
+
+`grep -rn 'W[1-5]\b' --include=*.md --include=*.toml` over the tree excluding `references/` returns
+**exactly one hit: that sentence.** There is no W-series, no W4, no queue file, no gate. The
+document's own §6 states the gap plainly — *"Nothing in this project has ever shown that corpus
+composition changes a downstream number"* — and then names the instrument that would fix it by a
+label that appears nowhere else. **A criteria document whose validation instrument is a dangling
+reference is a finding, not a footnote**, and it is the single biggest gap between the thread and a
+defensible freeze.
+
+**"the v4 plan."** Cited twice (`:502`, `:537`) as though it were a document. No `plan/P*-v4*`
+directory exists; `plan/plan.md`'s phase table ends at P14.
+
+**And the guard that would have caught the first one is vacuous.** `[S32]` will declare
+`required_measurements`, and the test that is supposed to make that safe —
+`test_every_gate_with_required_measurements_is_satisfiable`
+(`tests/unit/test_harness_report.py:722`) — asserts only:
+
+```python
+assert all(isinstance(k, str) and "." in k for k in keys), \
+    f"{s}: measurement keys should be dotted, got {keys}"
+```
+
+It checks that a key contains a dot. It cannot detect a key with no producer, which is WR-79's
+durable half and WR-121's finding against `[S31]`. **Any `[S32]` written under this guard can declare
+its own decision rule and never notice that nothing computes it.** Strengthening it is a
+prerequisite of Phase 2, not a nice-to-have.
+
+---
+
+## 7 · The yield arithmetic — what the proposed screens actually cost
+
+**This is new. No document in the thread computes it, and it changes one of D1's options.**
+
+Computed from `example_quality.py --rows`, per row, over both shards:
+
+```
+v3 emitted            257,349   x1.3345 vs corpus_v2's 192,836
+[S21] yield_refuse_below = 1.25  ->  needs 241,045
+```
+
+| screen applied as a filter | rows kept | × vs corpus_v2 | against `yield_refuse_below = 1.25` |
+|---|---:|---:|---|
+| P2 alone — refuse `<unk>` | 255,570 | **1.3253** | **PASSES** |
+| P2 + P3-as-exclusion — drop the no-deps-record class | 239,285 | **1.2409** | **REFUSED** |
+| P2 + P1-as-filter — drop {zero-gold ∪ single-atom} | 179,381 | **0.9302** | **REFUSED**, and *smaller than corpus_v2* |
+
+Three readings, and the second is the one that changes a decision.
+
+1. **P2 as a hard refusal is affordable.** Refusing every `<unk>`-bearing row costs 1,779 rows =
+   0.69% and still clears the bar at ×1.3253. So **the cheap branch of D2 does not break the yield
+   rule** — a tokenizer retrain can be chosen for its own merits, not forced by arithmetic.
+2. **`doc/deps-v4-escalation.md` §9 prices option (b) — "drop the rows" — as cost `free`. It is not
+   free: it lands at ×1.2409, which REFUSES the freeze**, 1,760 rows short of the bar. That converts
+   (b) from the safe fallback into the option that cannot be taken without also moving a
+   pre-registered threshold — the move WR-20 refuses. *(Conditional, and the condition is stated:
+   `yield_refuse_below` is `[S21]`'s with `yield_baseline_examples = 192836` pinned explicitly, so it
+   binds v4 only if v4 carries it forward against the same baseline. If v4's baseline is corpus_v3
+   instead, ×1.25 needs 321,687 and no screen-based v4 reaches it from v3's material at all — the
+   growth would have to come from new sources or from the P3 repair.)*
+3. **P1 as a filter is catastrophic and the criteria document is right to forbid it** — ×0.9302, a
+   corpus *smaller than corpus_v2*. The rule *"a criterion is a stratification axis and a cap, never
+   a filter"* was argued from GAP-RUNS-006's ledger clause; this is the arithmetic that independently
+   compels it.
+
+**And P3 is confirmed to be a repair rather than a screen, by construction.** Of corpus_v3's 16,842
+no-deps-record rows, **16,842 — all of them — are inside the P1 union**, because a row with no deps
+record is zero-gold by definition. So P3 as an exclusion removes nothing P1 does not already cover,
+while P3 as a *repair* moves those rows out of the union: 76,967 → **60,125 (23.36%)**, reproducing
+the escalation document's 29.87% → 23.33% to within the atom-not-zero-gold residue. The two framings
+are the same action seen from opposite sides, exactly as `doc/corpus-quality-criteria.md` §C2′ says.
+
+---
+
+## 8 · The v4 readiness register
+
+One row per obligation. **Blocking** means a v4 shard frozen without it carries a defect this project
+already knows about.
+
+| # | obligation | kind | blocking? | cost | state |
+|---|---|---|---|---|---|
+| V1 | repair the binder demotion (A5) | code | **yes** — freezes the 3.1× regression into new arrays | ~3 h + rebuild | Phase 1 R1 |
+| V2 | shard-aware corpus-input route (A1/A2) | code | for the v4 *pilot*, not the build | ~5 h | Phase 1 R2 |
+| V3 | `<unk>` counter + emitted-array scan (A4) | code | no — observability | ~1 h | Phase 1 R3 |
+| V4 | near-dup over all three splits (A10) | code | **yes** — 79.08% of the held-out population unchecked | ~2 h | Phase 1 R4 |
+| V5 | five instruments refuse on sha mismatch (A11) | code | **yes** — no v4 measurement is trustworthy without it | ~2 h | Phase 1 R5 |
+| V6 | make the `required_measurements` guard real (§6) | code | **yes** — `[S32]` is unsafe under a vacuous guard | ~2 h | Phase 1 R7 |
+| V7 | the `deps_v4` boundary route (§4.1) | code | only if D1 runs a pass | ~3 h | after D1 |
+| V8 | the `deps_v4` control, with a unit test (§4.2) | code | only if D1 runs a pass | ~4 h | after D1 |
+| V9 | record corrections A13/A14/A15 | record | no | ~2 h | Phase 1 R6 |
+| V10 | `[S32]` pre-registration | pre-reg | **yes** — the window closes when the shard exists | ~4 h + approval | Phase 2 |
+| V11 | define W4, or record that the caps ship unvalidated (§6) | pre-reg | **yes** | design | Phase 2 |
+| V12 | `ambient_version` reachability for v4 (§4.1) | decision | **yes** if comparability with v2 is wanted | config | D5 *(new)* |
+| D1 | the `deps_v4` / GAP-RUNS-009 branch | decision | **yes** | — | maintainer |
+| D2 | `<unk>` — retrain vs refuse | decision | **yes** | — | maintainer, now priced (§7) |
+| D3 | yield rule on trainable rows (A7) | decision | no | — | maintainer |
+| D4 | `--no-renames` (A9) | decision | no | — | maintainer |
+
+**D5 is new and is this audit's**: whether v4 must be reachable at `ambient_version = 1`. §4.1 shows
+no committed host config can produce it, and `doc/corpus-quality-criteria.md` §1 treats it as an
+available choice. Either a narrow-boundary route is built, or that paragraph is corrected.
+
+### What the maintainer's two deferred decisions now have that they did not
+
+- **D1.** (d) is spent at **0.9637**; (c) alone reaches **0.9845, not 1.000** and needs a
+  dot-notation repair that does not exist; the `K_MAX` exposure is **measured at zero**, refuting §6's
+  7.2% estimate and removing one reason to prefer (b); and **(b) is not free — it refuses the yield
+  gate at ×1.2409** (§7). Both §7.1 and §7.2 must be built before (a) or (c) can run.
+- **D2.** Refusing `<unk>` rows costs 0.69% and clears the yield bar at ×1.3253 (§7), so the retrain
+  is a quality decision rather than a forced one.
+
+---
+
+## 9 · Fragility register — delta since 2026-08-19
+
+FR-1…FR-11 were established three days ago by mutation testing. None of the code they name has
+changed (§3: zero of eleven code items landed), so **all eleven stand verbatim**. Two move:
+
+- **FR-2 · `align.py`'s binder demotion — *the live one*.** Retired by Phase 1 R1 if the repair
+  lands; the guard R1 adds (a test that opens a real shard) is what makes it stay retired, since
+  `tests/unit/test_missing_gold.py:169-186` asserts literals from a committed dictionary and never
+  opens a shard, which is why it was green through the entire 3.1× regression.
+- **FR-12 · the `required_measurements` guard, NEW.** `test_every_gate_with_required_measurements_is_satisfiable`
+  cannot fail for the reason it exists. *Guarded by:* nothing — the test named for this is the one
+  that is vacuous. *Blast radius:* every future stage block, `[S32]` included.
+
+---
+
+## 10 · Method, and what would falsify this
+
+Every measurement in §2, §4, §5 and §7 was re-executed on node1 at `3ac2bd3` with the command shown;
+none is quoted from a prior document without re-derivation. §3's table was established by reading the
+code at each cited `file:line`, not by reading commit messages. §7 is computed from
+`example_quality.py --rows`' per-row vectors, and it is the only section producing figures that
+appear in no prior document — falsify it by re-running the two `--rows` passes and recomputing the
+three masks.
+
+**One suspected finding was investigated and cleared** (§4.1, on `[S20]`'s rows), and it is recorded
+rather than dropped because the next reader will suspect the same thing.
+
+**What this audit did not do.** It ran no Lean, no REPL and no GPU — the card is `s28-pilot40m-repro`'s
+until 2026-08-26 — so C2′'s rate is still unmeasured on corpus_v3, exactly as
+`doc/corpus-quality-criteria.md` says. It did not price the `deps_v4` pass beyond that document's own
+2.75–3.0 h band. And it takes no decision: D1 through D5 are the maintainer's.
