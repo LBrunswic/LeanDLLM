@@ -57,6 +57,42 @@ clip_norm = 1.0
 weight_decay = 0.1
 ema_decay = 0.999
 
+# ── `_OPTIONAL` KEYS, DECLARED HERE AND IN NO OTHER CONFIG. ───────────────────────────────────────
+# `config_hash` is sha256 of the RESOLVED config, so a key absent from a config leaves that config's
+# hash bit-identical. Declaring them here reaches four axes without touching `pilot40m`/`ar40m`,
+# whose hashes are the finished R4 arms' provenance (`tests/fixtures/r4_prereg.json`,
+# `IMMUTABLE_PROVENANCE`) and whose `--resume` would break if they moved. Verified: both arms still
+# hash to 2662ee94… and 68aa1658…, and `matched_pair_diff` is still {}.
+#
+# `beta1`/`beta2`/`eps` were literals in `scmd/train/loop.py:274-275` and absent from `_SCHEMA`, so
+# they were unreachable from TOML *and* from `--set`. That is why beta2 = 0.95 — the row
+# `A-provenance.tex` grades INCONSISTENT with `warmup_steps` by 50x, since `ma2021warmup`'s own
+# `2/(1-beta2)` returns 40 at 0.95 and 2,000 at 0.999 — was not merely unswept but UNSWEEPABLE.
+# The values below are the shipped ones; a sweep varies them with `--set`.
+beta1 = 0.9
+beta2 = 0.95
+eps = 1e-8
+
+# GAP-RUNS-019. 0 = anneal over `epochs x steps_per_epoch`, which is what every run so far did.
+# `tools/sweep.py` sets this to its `--steps`, so a capped arm ALSO anneals over that many steps and
+# is scored at its own floor. Left at 0 here because a config is not a sweep: the committed value
+# must describe a 100-epoch run, and the sweep opts in per-arm.
+#
+# WHY THIS EXISTS: `--steps` caps how many steps RUN and never touched the schedule, so all four
+# arms of the committed `lr` batch and all three of `warmup` finished at >= 99.98% of their peak LR
+# — they ranked an early transient, not a completed schedule. `make s16-smoke` has the same defect.
+# `doc/training-retrospective.md` section 5.
+schedule_total_steps = 0
+
+# Residual dropout in each DECODER layer. §8.1 specifies 0.0 encoder / 0.1 decoder and the decoder
+# half WAS NEVER IMPLEMENTED — `grep -rn "nn.Dropout" scmd/` returned nothing until 2026-08-09,
+# while `A-provenance.tex:40` recorded 0.1 as the shipped value. It ships 0.0 here so the tier's
+# baseline is today's model; a sweep varies it. This is the axis `xue2023repeat` measures at -0.9
+# with plentiful data and +1.2 UNDER REPETITION (optimum 0.2-0.3), i.e. SCMD's own regime — and
+# `plan/P14-tuning/objective.md` puts it in the late/repetition group, so a 4,000-step screen
+# CANNOT rank it. It needs the C2 miniature.
+dropout_dec = 0.0
+
 [precision]
 autocast = "bf16"
 

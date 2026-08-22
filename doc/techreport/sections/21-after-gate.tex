@@ -1,0 +1,583 @@
+% Appended, not inserted, for the reason stated in the root file: an insertion renumbers §8--§20
+% and every \cref into them. This section is the post-R4 surface — the 2026-08-11 executive
+% decision, the three priorities it cut, the three build fronts they became, and (2026-08-17) what
+% the main run measured and the correction ladder that followed it.
+\section{After the gate: the 2026-08-11 decision and what it authorised}\label{sec:after}
+
+Every preceding section of this report was written while \textbf{R4} was the thing that decided
+whether the project continued. On 2026-08-11 the maintainer \textbf{retired R4 as mis-specified},
+and the sections above are left standing rather than rewritten: they are the record of a gate that
+was pre-registered, built, staffed with a matched arm, and then withdrawn on a reading of what it
+measures. This section is what replaced it. Nothing here re-argues the decision --- it is the
+maintainer's and it is recorded in the one place this report treats as authority for
+pre-registration, the retirement block above \gategate{S17} in \code{config/gates.toml}, entered
+as \textbf{row 16} of that file's pre-registration-changes table.
+
+\subsection{The retirement, and what it does not claim}\label{sec:after-retirement}
+
+\begin{wrbox}{The three sentences the retirement block insists on being quoted with}
+\textbf{R4 did not pass.} The pre-registered protocol of \cref{tab:r4} --- $\ge\!\num{1000}$
+theorems at $n = 64$ with all five ablations --- was never run. \textbf{The only paired evidence on
+record reads against SCMD on the gate's own metric}: AR \meas{0.18125} against SCMD \meas{0.10750}
+at 200 targets $\times$ $n = 4$, McNemar exact \meas{0.0347}, widening to \meas{0.0002} at AR's
+held-out best (\cref{sec:eval-armpair}, \gapid{GAP-RUNS-011}). \textbf{And retiring a gate after
+watching its metric read the other way is the move \wrfind{WR-20} refuses.} The block states this
+of itself, and answers the falsifiability question in one line: \emph{had the paired pass@1 read
+for SCMD, this retirement would not have been written}. It is therefore recorded as an
+\textbf{executive decision with the adverse evidence beside it}, and never as a measurement
+outcome. This report transcribes that framing exactly, because any softer paraphrase of it would
+be a claim the authority itself declines to make.
+\end{wrbox}
+
+\noindent
+\textbf{The reading behind it} is that a paired single-success pass@1 headline mismeasures a
+diversity method. Whatever the draw budget feeding it, pass@1 is an indicator per theorem, and the
+project's own evaluation standard had already moved off it: an executive decision of 2026-08-09
+made \emph{verified pass@32+} the ranking key. The evidence in hand when the retirement was taken
+is the 256-draw saturation run this report already carries (\cref{sec:sampler-saturation},
+repeated as \cref{tab:p256}) --- pass@128 \meas{0.215044} for the shipped sampler against \meas{0.291383} under the screened
+\code{C1\_quota\_over\_eligible} scheduling variant, and \textbf{\meas{24} of the \meas{147}
+targets that no zero-parameter constant tactic reaches} solved by that variant
+(\cref{sec:sampler-anatomy}). Obtaining that at 40M parameters was, in the maintainer's words,
+unexpected. On that basis the pre-registered verdict campaign
+(\code{plan/queue/2026-08-10-node1-r4-verdict-pooled.toml}) was judged not worth its GPU time for a
+result already in hand and was \textbf{cancelled mid-flight}: the running AR sampling job was
+stopped and all \meas{15} jobs are terminal \code{cancelled} in \code{node1}'s queue log. Its
+$\sim$46.5\,h is a queue \emph{budget} and is quoted as one --- it never ran to completion, so no
+figure in this report is measured on it.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\begin{threeparttable}
+\caption{The pass@256 saturation study --- \textbf{analysis, not evidence}
+(\code{doc/pass256-audit.md}; \meas{} \code{node1}, 200 pinned \code{file}-split targets $\times$ 256
+draws $\times$ two variants $=$ \num{102400} Lean-verified candidates, \code{s17-pilot40m-scmd} at
+epoch 99, $T = 0.7$).}\label{tab:p256}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+variant & pass@1 & pass@8 & pass@64 & pass@128 & ever-solved \\
+\midrule
+baseline (shipped sampler)     & \meas{0.101387} & \meas{0.147988} & \meas{0.198327} & \meas{0.215044} & \meas{45}/200 \\
+\code{C1\_quota\_over\_eligible} & \meas{0.140254} & \meas{0.202363} & \meas{0.267231} & \meas{0.291383} & \meas{64}/200 \\
+\bottomrule
+\end{tabular}
+\begin{tablenotes}\footnotesize
+\item Its own header says it can satisfy no \code{required\_measurement}: no key here appears in
+  \code{config/gates.toml}, and nothing in this table is a gate row. It is cited as the basis of a
+  decision, which is a different standing from evidence for a claim.
+\item \textbf{Its own pre-registered saturation reading was WITHDRAWN, not caveated.} A Chao1
+  estimate committed at \code{10194eb} before the queue was armed predicted baseline in $[38, 40]$;
+  baseline landed at \meas{45}, outside the interval, and the falsification clause said in advance
+  that a miss withdraws the C1 reading rather than qualifying it. It was withdrawn. What survives is
+  the curve, not the extrapolation.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+\textbf{Three qualifications this report owes the reader, none of which the decision disputes.}
+The pass@128 figures are the campaign's own, and the campaign records that neither variant hit its
+pre-registered ever-solved interval --- baseline \meas{45}/200 against $[38, 40]$, C1
+\meas{64}/200 against $[52, 59]$ --- so \textbf{the C1 \emph{saturation} reading is withdrawn}
+(\cref{sec:sampler-saturation}). What survives that withdrawal is the ever-solved counts and the
+proof anatomy, which is what the decision leans on; the withdrawn part is the claim about where
+the curve stops. Second, \code{C1\_quota\_over\_eligible} \textbf{is not adopted}:
+\code{SamplerConfig}'s defaults are unchanged, so \meas{0.291383} describes a variant the shipped
+sampler does not run (\cref{sec:sampler-owed}). Third, \gapid{GAP-RUNS-013} stands --- draw $d$ is
+not the same draw across two runs, so any pass@$k$ comparison must be paired \emph{inside} one
+run, which is a constraint on how the successor standard is measured rather than an objection to
+it.
+
+\textbf{What did not move, and this is the half that keeps the record honest.} Every threshold in
+\gategate{S17} is unmoved; no key was added or removed; no \meas{} figure was edited; and no
+\code{DEVIATION} block accompanies the retirement, because nothing was re-pinned. The six
+\code{gate.*} producers built on 2026-08-10 (\cref{sec:eval-verdict}) stay in the tree, so the
+protocol remains runnable by a later decision --- for a writeup, or for an any-order arm. S17 emits
+no report, takes no \code{SCOREBOARD.md} row, and its three \code{r4\_pass1\_*} comparisons stay
+\code{undecided}. The one clause that \emph{did} move is \gategate{S18}'s refusal, and it is
+treated in \cref{sec:after-s18}.
+
+\paragraph{And the critique is not retired with the gate.} \Cref{sec:gaps-r4}'s findings --- shared
+regularisation (\hyperref[find:f1]{F-1}), epoch-count matching (\hyperref[find:f2]{F-2}), seeds and
+power (\hyperref[find:f3]{F-3}), selection on verified pass@1 rather than NELBO
+(\hyperref[find:f4]{F-4}) --- are objections to how a \emph{matched two-arm comparison} is
+specified. Every one of them survives the metric change intact, and \hyperref[find:f3]{F-3}'s power
+argument survives it \emph{sharpened}: a pass@32 headline over 200 targets has a wider
+minimum-detectable effect than a pass@1 headline over 1{,}000, not a narrower one, and
+\gategate{S22} scores on the same pinned held-out mathlib targets every prior figure used (the 200
+of \code{stageA-names.jsonl}, by inheritance rather than by a pinned key) while \gategate{S24},
+\gategate{S28} and \gategate{S29} pin 200 explicitly. What the successor standard inherits from
+\cref{sec:gaps-r4} is narrower than the whole: it trains and scores \emph{one} arm against the
+pilot's own curve, so the per-arm and paired findings are dormant until a matched or any-order arm
+returns; what does transfer --- no bar on the method, F-4's rule in no gate, \wrfind{WR-71}'s guard
+undeclared --- it has so far been pre-registered against none of, while \gategate{S28} did take
+F-3's argument in reproduction-control form (a band pre-registered against a stated noise model).
+
+
+\textbf{And it re-scopes an audit finding rather than closing it.} \wrfind{WR-79} --- the report's
+own rank-1 subject, \cref{sec:eval-verdict} --- was re-scoped \textbf{BLOCKER $\to$ MAJOR} at
+\code{WORK\_REVIEW.md}'s fourteenth edition (2026-08-14): its build half is closed by the
+producers, and its measured half is \emph{void by decision, not by evidence}. Its durable half ---
+that no guard anywhere checks a \code{required\_measurement} against an emitter --- recurred
+immediately, as \wrfind{WR-91} (\cref{sec:after-v3}).
+
+\subsection{The three priorities}\label{sec:after-priorities}
+
+The decision re-cut the plan into three ordered priorities, and \code{plan/plan.md} grew phases
+P11 and P12 to carry two of them. The ordering is a \emph{calendar} statement about one GPU, not a
+statement about evidence.
+
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cl>{\raggedright\arraybackslash}p{7.7cm}>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+& phase / stage & what it is & state \\
+\midrule
+1 & P11 · \gategate{S22} & pilot-40M trained on the \emph{frozen} \code{corpus\_v3}, scored at
+  \textbf{verified pass@32} on the mathlib-\code{fabf563a} eval pin --- the first run under the
+  post-R4 standard, and the measurement behind the decision's expectation that a larger corpus
+  helps & not started; blocked on P10's S21e freeze \\
+2 & P12 · \gategate{S23}, \gategate{S24} & the denoising strategy made \emph{trainable} against
+  Lean's verifiable reward: an env, a policy, two trainers, a reward adapter, then a policy-only
+  smoke finetune measured as a pass@32 delta & \gategate{S23} \textcolor{rmdone}{green};
+  \gategate{S24} measured, its gated row reading \code{fail} --- no report (\cref{sec:after-rl}) \\
+3 & P9 · \gategate{S18} $\to$ \gategate{S29} & main-150M on \code{corpus\_v2}, as
+  specified --- authorised by this decision in place of the retired gate & \gategate{S18}
+  \textbf{ran} 2026-08-12$\to$16 and is \textbf{pointer-blind} (\cref{sec:after-s18}); a
+  three-rung correction ladder followed --- \gategate{S27} 26/26 by its own emit (no
+  report), \gategate{S28} deferred, \gategate{S29} \textbf{running} (\cref{sec:after-ladder}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{The order as executed is 3, 2, 1, and priority 3 is now being executed twice.} Priority~3
+started first because the card was idle and P10's freeze is CPU/REPL work that does not contend for
+it; priority~2's \gategate{S23} was CPU work and ran concurrently. What that costs is stated rather
+than absorbed: the priority-1 v3 pilot now waits behind $\sim$\derived{4} days of priority-3 work
+--- and, since the first main run proved pointer-blind, behind a second $\sim$\derived{3.9} days
+for the corrected one, which the maintainer chose over a pilot reproduction control in the open
+(pre-registration row 26, \cref{sec:after-ladder}). \Cref{sec:after-s18} carries the
+pre-registration entry that records the first swap and \cref{sec:after-ladder} the second.
+
+\subsection{\texorpdfstring{\code{corpus\_v3}: from a plan to a frozen source
+list}{corpus_v3: from a plan to a frozen source list}}\label{sec:after-v3}
+
+\Cref{sec:corpus-v3} states why \code{corpus\_v3} is a \emph{different task} and not a bigger
+corpus --- admitting a second library changes the ambient theory $A$, so \code{ambient\_version}
+moves $1 \to 2$ and folds into \code{corpus\_id}. That argument is unchanged. What has changed is
+that the corpus now exists as an artifact rather than as an acquisition list.
+
+\textbf{S21c --- the two-source pilot shard, built green (2026-08-11).} mathlib $+$ batteries end
+to end: \meas{\num{192272}} examples of which \meas{\num{1196}} are batteries', sufficiency
+\meas{1.0} with \meas{0} violations, leakage \meas{0}, near-duplicate \meas{0.002657},
+\code{novel\_premises} \meas{0.049999}, cross-source duplicate names \meas{0}, a \emph{global}
+temporal cut at 2026-03-24 with \meas{0} undated rows, and mathlib's 408-file holdout
+byte-identical beside batteries' own 8/175. \code{corpus\_id} \meas{cf260241367513e2}. The
+premise-boundary widening --- whether a Batteries lemma is a premise or ambient --- was settled by
+\emph{experiment} rather than by argument: a same-code narrow-versus-wide build over the
+\meas{\num{1630}} affected modules shows \meas{0} superset violations and \meas{0} drift, with
+\meas{\num{2091}} declarations gaining \meas{\num{2191}} Batteries dependencies.
+
+\textbf{S21d/S21e --- 79 sources, and the order is pinned.} \code{config/hosts/node1-v3.toml} now
+carries \meas{77} acquired \code{[[lean.sources]]} blocks after mathlib and batteries. The
+\emph{order} is alphabetical and committed, because \code{corpus\_id} hashes \code{sources} as an
+ordered list while the acquisition record's order is not stable across re-runs --- so a re-emit is
+something to diff against the committed array, never the authority. \code{node1.toml} is
+deliberately untouched and the sweep opts in per command, because \code{node1} is a shared box with
+a main-tier run live. The freeze itself --- the bank render for missing Batteries types,
+cross-source Jaccard dedup, \code{AMBIENT\_VERSION} $= 2$, and the \gategate{S16}/\gategate{S18}-style
+throughput re-pin (measured at the adopted \code{p\_tac}, per \gategate{S25}) --- is \pendat{S21}, and
+\gategate{S22} refuses to start without it. Since the 2026-08-14 pass the extraction sweep behind it
+has \emph{run and stopped}: three code fixes were needed inside two running sweeps (each
+invalidating the tables written before it; P10's caveats 18--22 are what they cost, and four
+\gategate{S21} ledger entries --- \gapid{GAP-M1-007} closed, \gapid{GAP-M1-008},
+\gapid{GAP-M1-009}, \gapid{GAP-M1-010} fix-landed, and \gapid{GAP-M1-011}, the \code{CoreM}
+floor of 74 files, \code{open-bounded-at-S21c} --- are the record), the temporal split was
+re-cut as a \emph{date} anchored on mathlib rather than a pooled rank (pre-registration row 19,
+decided before any v3 shard exists), the yield rule that refuses a shard below
+$1.25\times$\,\code{corpus\_v2} landed as row 22 (\cref{sec:corpus-v3}), and the third sweep ended
+on 2026-08-16 with 53 of the 79 sources extracted, 24 extract failures, 2 name-table failures,
+one zero-yield source and one stale \code{running} row behind a dead process (read from
+\code{v3d/sweep.json} on \code{node1} on 2026-08-17 --- a live artifact; the last \emph{committed}
+snapshot, \code{plan/plan.md}'s P10 cell at 2026-08-15 13:08Z, read 34 done, and no report row
+carries the count) --- and the audit's
+\wrfind{WR-101}/\wrfind{WR-102} say of the failures that the filesystem half is a snapshot of
+mutable state and, for eleven, that what failed to resolve was \code{Mathlib} itself. \textbf{No \code{corpus\_v3}
+shard exists}; only the two-source pilot does. \wrfind{WR-103} is the binding finding for the build
+that follows: \gategate{S21} bounds neither \code{shard.source\_count} nor examples per source, so a
+corpus built from the sources that currently work goes green with nothing red. The rule that closes
+it landed the same day it was proposed: \code{plan/P10-corpus/AMENDMENT-2026-08-15.md} item~1 is
+\gategate{S21.thresholds}' \code{source\_accounting = true}, approved by the maintainer on
+2026-08-15 (\code{ee6226d}), with \code{sources.excluded\_count} added to the block's
+\code{required\_measurements} and \code{config/sources/v3-exclusions.json} as its ledger ---
+\wrfind{WR-103}'s own close-by, which the audit's table still lists open (housekeeping, not
+substance).
+
+\begin{wrbox}{Two findings about this front that a reader should carry with the figures}
+\textbf{A lexical declaration count cannot tell proofs from templates} (\gapid{GAP-M2-016},
+\code{open-measured-at-S21d}). \gategate{S19}'s admission bar is
+\code{source\_usable\_proof\_decls\_min} $= 100$ counted \emph{lexically}, and three admitted
+sources are largely machine-generated: \code{LeanBridge}'s LMFDB subtree is \meas{99.96\%} of its
+bytes and \meas{11{,}307}/\meas{11{,}606} of its theorem heads; \code{lean4-mlir}'s certificate
+tree \meas{14{,}041}/\meas{14{,}170}; and \code{PrimeNumberTheoremAnd} repeats the single
+digit-normalised name template \code{table\_N\_rowN\_kN\_margin} \textbf{\meas{1{,}425}} times,
+with \meas{3{,}511} declarations whose normalised name repeats $\ge 20\times$, hidden behind an
+unremarkable whole-source ratio. A fourth is different in kind: \code{linglib} proves \meas{0.2950}
+of its declarations with a single token. \textbf{The two detector rows the ledger proposes are
+deliberately \emph{not} in \code{gates.toml}} --- one candidate cap sits at exactly \meas{4} files
+for \code{PrimeNumberTheoremAnd}, so the bar's placement decides a named source, and choosing it
+now is \wrfind{WR-20}'s move. It must be pre-registered \emph{before the next fetch}.
+
+\textbf{And the screens that \emph{are} applied were fitted after the fetch} (\wrfind{WR-92},
+MAJOR, open). The content screens now in \code{node1-v3.toml} --- subtree filtering for the three
+machine-generated sources, \code{drop\_degenerate\_proofs} --- were chosen over the acquired
+checkouts, delete rows from a gated count, and appear \meas{0} times in \code{config/gates.toml}.
+The audit filed it three commits after the same round refused a gate row on \wrfind{WR-20}
+grounds. This report neither defends nor resolves that; it records that the same rule was applied
+in one direction and not the other, which is exactly the asymmetry an audit exists to surface.
+\end{wrbox}
+
+\noindent
+\textbf{\gategate{S22} repeats \wrfind{WR-79}'s durable half, and it is priority 1.} The block
+declares \code{eval.pass1\_file} and \code{eval.pass32\_file} as
+\code{required\_measurements} and, at the fourteenth and fifteenth audits, had \textbf{zero
+producers} --- the pass@$k$ machinery existed (\code{scmd/eval/passk.py},
+\code{tools/measure/passk\_saturation.py}) but no gated emitter did (\wrfind{WR-91}). Since
+2026-08-16/17 the same key strings \emph{are} produced by gated emitters ---
+\code{scmd.\allowbreak report.\allowbreak ladder} for \gategate{S28}/\gategate{S29}, \code{s27.py}
+per side for \gategate{S27}, \code{s18.py} for
+\code{eval.pass1\_file} --- each behind its own per-stage producer test, which is \wrfind{WR-91}'s
+close-by applied stage by stage. What has not moved is the durable half: \gategate{S22} itself
+names no emitter, the string \code{S22} occurs nowhere under \code{tests/}, \code{scmd/} or
+\code{tools/}, and the only all-stage guard for the property still asserts that the keys contain a
+dot. The block says so of itself and calls it the row-15 pattern: a declared row with no producer,
+which the stage's own build is expected to turn into evidence, held \code{INCOMPLETE} until it does.
+\textbf{That is the same shape that sat unnoticed in \gategate{S17} from its pre-registration until
+the twelfth audit, eleven days and one full campaign later}, and this report notes the recurrence
+rather than the intent.
+
+\subsection{main-150M ran, and it never read a pointer label}\label{sec:after-s18}
+
+\gategate{S18} launched on 2026-08-12T17:00Z, held \code{node1}'s card for 3\,d\,20\,h, and reached
+step \num{263800} of \num{263800} at 2026-08-16T12:59:47Z. \Cref{sec:eval-gate}'s sentence ---
+\emph{``S17 did not pass, no exceptions''} --- is the clause that was replaced;
+\cref{sec:after-retirement} is what replaced it. Three things about the run are worth the space,
+and the third is the one that voids its headline.
+
+\textbf{The sequencing limb was reversed in the open, and it owed a defence.} Pre-registration row
+18 records the maintainer's 2026-08-12 amendment: the run may start while P10's freeze runs on
+CPU. The row's own text applies \wrfind{WR-20}'s test to itself and answers it --- the sequencing
+limb encodes a \emph{priority} between two authorised runs, not a property of the run being
+authorised, so nothing about main-150M's evidence improves for having gone first. \textbf{The
+clause's three \emph{measurement} limbs are untouched}, and the two readable before the spend were
+read before the edit rather than after: \code{epochs\_per\_day} \meas{25.18} against a band of
+$[22.752, 27.808]$ and \meas{12.611}\,GB against \meas{13.870}, both from
+\code{scmd.model.cli throughput --tier main --batches 8} with the adopted stack on
+[m] \code{node1} 2026-08-12. The third limb --- loss not decreasing by epoch 5 --- passed
+(\meas{1.3508} $\to$ \meas{0.2467} by epoch 6). The run realised \meas{26.09} epochs/day, inside
+the band.
+
+\textbf{And the VRAM limb fired anyway} (\gapid{GAP-RUNS-015}, \code{open-measured-at-S18},
+MAJOR). \code{[S18].peak\_vram\_gb\_max} $= \meas{13.870}$ is
+\code{model.main\_peak\_vram\_gb} $\times\,1.10$, and \code{model.main\_peak\_vram\_gb} comes from
+\code{scmd.model.cli throughput}, \textbf{which times forward$+$backward on a model and allocates
+no optimizer state at all}. A real run adds Adam's two moment buffers
+($2 \times \num{145353217} \times 4$\,B $=$ \derived{1.163}\,GB) and the EMA shadow weights
+(\derived{0.581}\,GB) --- \derived{1.744}\,GB the bench cannot see. The run reported
+\code{vram\_peak\_gb} \meas{14.1686} at epoch 1, \meas{14.1899} by epoch 6 and \meas{14.206} at
+the end, flat to three decimals for \num{263800} steps, so \textbf{the omitted term accounts for the
+overrun to three digits}. This is a \emph{derivation} defect, not a measurement disagreement, and
+the generalisation is one line: a VRAM bound for a training stage is \code{bench} $+\ 12N$ bytes
+before the tolerance.
+
+\begin{wrbox}{The threshold was not moved, and the corrected derivation has since been used once}
+\textbf{\gategate{S18} ships \textcolor{red}{RED} on this row} (maintainer, 2026-08-12). Moving a
+bound after the measurement it governs has failed is \wrfind{WR-20}'s move, and the run is judged
+by the bar it was given; what was owed instead was the corrected \emph{derivation}, for the next pin
+rather than this one. \textbf{That pin now exists}: \gategate{S29}'s \code{peak\_vram\_gb\_max}
+$= 14.50$ is derived from the training-loop peak measured twice at this exact geometry ---
+\meas{14.206} here and \meas{14.135} on the \gategate{S27} main smoke --- as $14.206 \times 1.02$,
+with the block stating that \emph{``\code{[S18]}'s own bar is NOT moved --- its row stays red in its
+own stage, which is the record''} (\cref{sec:after-ladder}). \gategate{S16}'s pin is left alone for
+the same reason, and \gategate{S22}'s does not exist yet.
+
+\textbf{And \gategate{S16} passing is not evidence its derivation was sound.} At the pilot's
+\meas{47.2}\,M parameters the identical omitted term is \derived{$\approx$0.57}\,GB, which fits
+inside \gategate{S16}'s margin. \textbf{The defect was always there; only the parameter count
+decided whether it was visible} --- so a green row is evidence about a \emph{run}, never about the
+derivation that produced its bound, and the two were indistinguishable here until the model got
+$3\times$ bigger.
+\end{wrbox}
+
+\noindent
+\textbf{And a stop clause fired while the run it stops kept running} (\wrfind{WR-89}, MAJOR, open).
+\gategate{S18}'s second limb is not a threshold to be reported at the end --- it is a
+\code{do\_not\_proceed\_if}, and it was exceeded at \textbf{step 2}, \meas{5.76}\,s in. The spend
+continued to completion. This report takes no position on whether it should have: not moving the
+bound was right, the two other limbs pass, and the maintainer is entitled to proceed under a fired
+clause. What the audit finds, and what this report transcribes, is narrower and is a \emph{records}
+claim --- \textbf{no document records a decision to proceed}, so the only artifact of the choice is
+that the run did not stop. That is the same shape as \wrfind{WR-83}, which was closed not by a
+diagnosis but by writing the skip-decision down; the instrument that closes this one is a sentence,
+not a measurement.
+
+\begin{wrbox}{The run trained for \num{263800} steps without seeing a single pointer label, and nothing was built to notice (\gapid{GAP-RUNS-016}, \code{open-measured-at-S18}, MAJOR)}
+\code{configs/main150m.toml} says \code{tokenizer = "ms32k"} and the main tier's model has
+\code{vocab\_size} $= \num{32768}$ --- \cref{sec:arch-geom}'s pairing. \code{corpus\_v2}, the only
+shard the run could read, is \code{ms16k}-encoded (\code{geometry.vocab\_size} \num{16384}) and its
+pointer labels are $\num{16384} + \text{slot}$. \textbf{Nothing compared the two.} So the input side
+embedded every pointer id as an ordinary token, the joint loss trained vocabulary rows
+\num{16384}\dots\num{16447} as targets, and the metric store recorded \code{ptr\_frac\_gold}
+$= \meas{0.0}$ at every one of the \num{263800} steps (the pilot pair logged \meas{0.005900} and
+\meas{0.005897}). Because \textsc{base}'s slot order is a fresh uniform permutation each epoch,
+``vocabulary row for slot $k$'' is unlearnable as selection: \textbf{the run could not learn to
+choose premises}. Its held-out NELBO at the terminal checkpoint is \meas{0.2572} against the
+pilot's \meas{0.2251} --- worse, at three times the parameters --- which is what that looks like on
+the loss.
+
+\textbf{It was found by the evaluation campaign's own pre-registered control, twelve minutes into
+its first job.} The campaign was pre-registered before its first draw
+(\code{tests/fixtures/}\allowbreak\code{main150m\_eval\_prereg.json}, 13:50Z on 2026-08-16): the
+pilot's exact 256-draw protocol on the 200 pinned \code{file}-split targets, the committed pilot
+curve as the comparison basis, ambient-complement C1 pass@32 as the ranking key, and one instrument
+control --- \code{s16-pass1 --gold-control} under the run's own config, the gold proof pushed through
+the identical eval path --- with the reading \emph{``anything below the harness ceiling is a harness
+defect and every pass@$k$ is unreadable until it is explained''}. Under \code{main150m.toml} it read
+\textbf{\meas{0.30}} (120 ok / 76 inadmissible / 202 incorrect / 2 error of 400); under
+\code{main150m-eval-shardvocab.toml}, \code{tokenizer} the only changed field, it read
+\textbf{\meas{0.915}} --- 366 / 24 / 8 / 2, \emph{byte-for-byte the pilot's own control breakdown},
+the harness's known ceiling (\gapid{GAP-RUNS-005}). The 30\% that survived the first decode are the
+pointer-free proofs, which is the ambient-floor population of \cref{sec:eval-ambient}. Decoding the
+model's ids under the shard's convention is legitimate because \code{ms32k} is a strict superset of
+\code{ms16k} id-for-id (the deterministic BPE's first \num{16384} merges are common, and a test pins
+it), so reading them at \code{vocab\_size} $= \num{16384}$ reads the tokens exactly as the training
+data meant them. \textbf{The harness is sound; the run is pointer-blind.} What the pre-registration
+got wrong is recorded in its amendment rather than edited: it said the control must read
+$1.000000$ ``as at S15/S16'', and S16's control through this path had read 0.915 --- the miss is what
+made 0.30 unmistakable.
+
+\textbf{Two things compounded it, and both are now instruments.} \gategate{S18} required no
+\code{run.ptr\_frac\_pred} row --- \gategate{S16} does, and its no-gold-rate fallback band
+$[2\times10^{-4}, 0.30]$ would have failed at $2\times10^{-5}$ on the first emission --- and no
+real-shard smoke was ever run at the main tier before the spend: \gategate{S9}/\gategate{S11}/%
+\gategate{S12} exercised the tier on synthetic sources, which is \cref{sec:conv-smoke}'s own lesson
+(\emph{a synthetic test source can hide an entire module's data contract}) one tier up. A guard now
+exists --- \code{check\_shard\_vocab\_contract}, before the GPU lease, refusing any run whose
+tokenizer or model vocabulary is not its shard's, so \code{main150m.toml} as shipped on 2026-08-12 is
+\emph{refused} against \code{corpus\_v2} --- and the S18 emitter carries the pointer rate that said
+so at step 1. The evaluation campaign was stopped after that job and re-armed reduced under the
+shard's convention (queue B); \textbf{no main-150M pass@$k$ in this report is a scale result}, and
+none is quoted here. The retrain decision was the maintainer's --- the main tier at the shard's
+vocabulary, or the shard re-encoded in the tier's --- and \cref{sec:after-ladder} is the answer.
+\end{wrbox}
+
+\subsection{The correction ladder: three rungs, pre-registered before their spend}\label{sec:after-ladder}
+
+The maintainer's 2026-08-16 go/no-go decision was a \emph{ladder}: each rung gets its own
+pre-registered block before its spend, in \gategate{S16}'s shape, and no rung starts unless the
+one below it is green. Rows 23--26 of \code{config/gates.toml}'s pre-registration table are the
+record, and every one of them is additive --- \textbf{no existing threshold, tier or clause moved},
+which \code{git diff} on that file confirms mechanically. This report transcribes the ladder as it
+stands at \code{\reportcommit}; two of its three rungs have not emitted, and nothing below is a
+committed report row.
+
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cl>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+rung & stage / row & what it is & state at \code{\reportcommit} \\
+\midrule
+1 & \gategate{S27} · row 23 & a real-shard \textbf{smoke pair} at 200\,k examples per tier
+  (\meas{3125} steps of 64): pilot-40M on \code{corpus\_v2} as the healthy control, main-150M on
+  \code{corpus\_v2\_ms32k} --- the same corpus re-encoded per tier, built 2026-08-16,
+  \code{corpus\_id} \meas{37a4dffa1fb8eb4e}, \meas{\num{193249}} examples & \textcolor{rmdone}{green
+  on all 26 rows}, 2026-08-17, by its own emit; \textbf{no \code{reports/S27-*} and no
+  \code{SCOREBOARD.md} row yet} \\
+2 & \gategate{S28} · row 24 & pilot-40M on \code{corpus\_v2} for 100 epochs --- s17's exact recipe
+  under the guarded code, the \textbf{reproduction control}; every pin reused from a measured one,
+  and the only new gate is a $\pm 0.08$ pass@128 band on either side of the committed pilot curve
+  & \textbf{deferred} by the maintainer, 2026-08-17 (row 26); armable, unarmed \\
+3 & \gategate{S29} · rows 25--26 & main-150M on \code{corpus\_v2\_ms32k} for 100 epochs ---
+  \textbf{the corrected spend}, which replaces \code{s18-main150m} as the main-tier evidence;
+  \meas{\num{264400}} steps at \meas{2644} per epoch, $\sim$\derived{3.9} days plus $\sim$13\,h of
+  evaluation & \textbf{running} since 2026-08-17 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+\textbf{Rung 1 gates the instruments whose absence let \gategate{S18} train blind}, and it exists to
+be failable cheaply --- about one GPU-hour instead of 3.96 days. Its eight gated rows are per-shard
+gold-pointer bands, $\times[0.2, 5]$ of each shard's \emph{predicted} rate computed from the arrays
+before any run (\code{corpus\_v2}: $\num{461222}/(\num{192836}\times384) = 0.00623$, so
+$[0.001246, 0.031151]$; the sibling: $0.005769$, so $[0.001154, 0.028845]$ --- \code{s18-main150m}
+read $0.0$, outside any positive band at step 1); R9's fallback band when a run has no gold rate at
+all, which is itself the defect; a gold-control at $\ge 0.90$ against the harness ceiling of 0.915
+(s18's mis-paired decode read 0.30); a loss ratio of $\le 0.90$ over the first and last 200 steps;
+and the two shards pinned by id so the pair cannot drift --- a main smoke whose
+\code{corpus\_is\_pinned} row shows \code{corpus\_v2}'s id is the defect re-run, not the rung.
+pass@\{1, 32, 128\} on both sides are required and \emph{report-only}: no honest prior exists for a
+1.2-epoch checkpoint's pass@$k$. \textbf{The rung earned its keep on its own protocol row before it
+was green}: \code{eval.screen\_protocol\_pilot} read $199 \times 256$ against the pinned $200 \times
+256$, because two model-emitted candidates for one target each hung Lean, and a candidate whose
+elaboration hangs \emph{cost its whole job's verdicts} --- 510 good verdicts died with the two bad
+ones, twice, and the log said only \emph{``1 failed job(s)''} (\gapid{GAP-RUNS-017},
+\code{fix-implemented-at-S27}). The fix converts a verifier exception into a \code{verify-error}
+\emph{verdict} carrying the exception text, memoised per source so a dead session fails fast into
+the same branch, and the failed-job branch prints its reason. It is \gapid{GAP-RUNS-014}'s class one
+step further along: that entry made a runaway RSS a verdict rather than a hole; this one does the
+same for the timeout/crash class. Why a 1.2-epoch model's emission diverges the elaborator, and
+whether the verifier's 300\,s timeout leaves a session recoverable, are open under the same id.
+
+\textbf{Rung 2 was to gate what no stage had gated} --- a pass@$k$ band --- and it was deferred, in
+writing. The reproduction bands are the one new gate on the ladder: pass@128 within $\pm 0.08$ of the
+committed s17 curve (\meas{0.215044} baseline, \meas{0.291383} C1 on the same 200 targets at the same
+draws), a width chosen before the run to \emph{cover} both the binomial 95\% band at $n = 200$
+($\sim\!\pm 0.057$) and \gapid{GAP-M7-008}'s measured host nondeterminism ($\sim\!0.055$) --- at
+$\pm 0.08$ absolute rather than their sum, as the block itself says --- and a miss on \emph{either}
+side stops the ladder --- too low says the guarded code hurt the model, too high says the control is
+not a control. On 2026-08-17, with rung 1 green, the maintainer deferred it: \emph{``redoing the pilot
+on v2 is not priority and can be done on v3. the priority is main on corpus v2''} (row 26, quoted in
+\gategate{S29}'s clause rather than edited into it). \gategate{S28} is deferred, not retired --- its
+queue and bands stand committed and un-run --- and the reproduction-control function moves to the
+\code{corpus\_v3} pilot, where a fresh 100-epoch pilot run is owed anyway. What the corrected spend
+loses without it is stated in the clause: if its terminal pass@$k$ surprises, no same-code pilot run
+exists to separate \emph{``the guarded code changed the model''} from \emph{``the main tier is
+different''}; the nearest controls are s17 (pre-guard code) and the rung-1 pair.
+
+\textbf{Rung 3 is the corrected spend, and its block is the first to use the corrected VRAM
+derivation.} \gategate{S29} pins \code{epochs\_per\_day} $= 26.02$ [d] (s18's realised 26.08
+scaled by $2638/2644$, the sibling's epoch being six steps longer), \code{peak\_vram\_gb\_max}
+$= 14.50$ (\cref{sec:after-s18}), the sibling's pointer band, the same gold-control and R9 rows, and
+\code{shard\_corpus\_id} $=$ \code{37a4dffa1fb8eb4e} --- a main run whose id is \code{9831f3a0...}
+is \code{s18-main150m} again, and the vocabulary guard refuses it before the clause can. One row was
+added at a gate review on 2026-08-17 for the corpus leg: \code{shard.sibling\_text\_identity},
+\emph{decoded and compared} rather than asserted from build provenance --- the sibling must
+\emph{be} \code{corpus\_v2} in another vocabulary --- already measured once at \meas{\num{815404}}
+fields over \meas{\num{192829}} common declarations against a same-code control (\meas{\num{802336}}
+byte-equal, \meas{\num{13068}} truncation-prefix, \meas{0} mismatched [m] \code{node1}). The control is
+\code{corpus\_v2ref} and not \code{corpus\_v2} deliberately, because \code{corpus\_v2}-as-committed
+carries resolver labels from an earlier build (\wrfind{WR-88}'s known evolution,
+\cref{sec:corpus-shipped}), so the sibling and the frozen shard differ by that evolution too, and the
+block says so as the caveat on any ``beside'' comparison. \textbf{Every pass@$k$ row is required,
+measured and unbarred} --- \gategate{S24}'s design, because the first main-tier model that ever read
+its pointer labels has no honest prior, and the deliverable is the measured number beside the
+pilot's, whichever value it lands. When this revision was built the run had reached step 587 of
+\num{264400} at a step time indistinguishable from \code{s18-main150m}'s.
+
+\begin{wrbox}{What the ladder does not settle, stated so the next reader does not have to find it}
+No rung carries a success bar on the method (\gategate{S28}'s band is a control on the code), so
+the ladder answers \emph{``did the correction take''} and not \emph{``does scale help''}; the second
+question waits on \gategate{S29}'s terminal pass@$k$ read beside the pilot's, with the caveat above.
+The two smokes ran at $\sim$1.2 epochs and their pass@$k$ is a baseline record, not a result. And the
+ladder's own record is not yet evidence in this report's sense: at \code{\reportcommit} the S27 emit
+exists on \code{node1} and in \code{plan/plan.md}'s prose, the S27 ledger is committed, and no
+\code{reports/S27-*.json} is --- so \cref{tab:status} carries S27 as \code{---} with the emit beside
+it, exactly as \cref{sec:corpus-v3} carries S21c's figures.
+\end{wrbox}
+
+\subsection{The denoising policy as a trainable object}\label{sec:after-rl}
+
+Priority~2 is the newest module in the project, M9 \code{scmd.rl}, and the argument for it is
+\cref{sec:sampler}'s conclusion arriving as a build: the shipped sampler is a fixed hand-written
+schedule, every gain the thirteen-variant campaign found came from changing \emph{what a step may
+finalise}, and Lean supplies a \textbf{verifiable binary reward} that most sequence-model RL
+settings have to approximate. The environment's contract is the maintainer's, verbatim:
+observable $=$ per-position logits/probabilities plus mask state, action $=$ which token to
+demask or remask. The lane has a direct precedent and a control arm, and the library was extended
+to carry both (Tier~H): \textcite{jazbec2025unmasking} formalises masked-diffusion sampling as
+exactly this MDP and trains the policy with GRPO, while \textcite{zhou2026attnsampler} proves
+unmasking-order selection \textbf{NP-hard} under log-likelihood maximisation --- so every sampler is
+a heuristic, and its training-free attention rule is the zero-parameter arm a learned policy has to
+beat. Both are 7B-class general models; nothing in that tier is a number for a 47M prover.
+
+\textbf{\gategate{S23} is \textcolor{rmdone}{green} from \code{node1}} (2026-08-11, evidence
+\meas{7b73a47504148a72}), and its two gated rows are the two ways the module could have been
+measuring the wrong thing.
+
+\begin{center}\footnotesize
+\begin{tabular}{@{}llr>{\raggedright\arraybackslash}p{7.4cm}@{}}
+\toprule
+row & bar & measured & what a miss would have meant \\
+\midrule
+\code{rl.env\_parity\_frac} & $\ge 1.0$ & \meas{1.000000} &
+  the env is not the shipped sampler. \emph{Min} over \meas{6} committed battery cases, not mean:
+  two schedule domains $\times$ two substrates, including the R10 pad-cascade adversary and a real
+  seed-0 \code{Scmd} at temperature. Trajectories are compared id-for-id on $y$,
+  \code{resolved\_at} and \code{steps\_taken} \\
+\code{rl.reward\_oracle\_agreement} & $\ge 1.0$ & \meas{1.000000} &
+  the policy trains against the verifier's bugs rather than against Lean. \meas{324}/\meas{324}:
+  \meas{200} gold proofs expected verified (S15's repaired set, verified live) and \meas{124}
+  ids-level corrupted companions expected \emph{not}, at \meas{8} pooled REPL workers \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Two details in those rows are the ones worth carrying. The parity claim is the \textbf{DDPD
+fixed-planner identity} (\textcite{liu2025ddpd}) made arithmetic --- the shipped \code{ConfidenceSampler} is the
+fixed-planner special case of a planner/denoiser factorisation, so an env that cannot reproduce it
+is measuring a different process and every figure it later produces is about the wrong sampler.
+And the reward's negative arm is corrupted \textbf{at the token-id level}, not at the source level,
+because a sampled proof is wrong at the ids level; \meas{76} term-mode proofs are excluded from
+that arm only, named in the detail rather than silently dropped. The baseline policy is priced and
+report-only: \meas{2{,}529} parameters (two \code{Conv1d} layers over the block axis with a
+stride-1 max-pool between them) at \meas{12.06}\,ms per \code{rank} call on CPU. \wrfind{WR-97}
+notes that the gated row is produced by a live REPL pass while the stage requires no \code{lean}
+tier, and that its artifact carries no host, sha or commit --- open, MINOR.
+
+\textbf{\gategate{S24} --- the policy-only smoke finetune --- has run and is
+\textcolor{red}{RED}, and the interesting part is \emph{why}.} Its protocol was pre-registered
+before any policy trained: the \meas{200} pinned \code{file}-split targets, verified pass@32 before
+versus after, \meas{8}-worker pooled verification, reward $=$ the binary verdict. \textbf{The
+delta row carries no success bar, deliberately} --- the deliverable is the measured delta with its
+CI whichever sign it lands, because a negative delta on an honest protocol is the result
+\emph{``the naive sampler is not the bottleneck''} and is worth what a positive one is. And a
+second refusal was added on 2026-08-11, \emph{before the first rollout and before any driver
+existed} (pre-registration row 17): rollouts draw from the \code{file} split's \textbf{train} side,
+disjoint from the 200 evaluated targets by construction and asserted by test, because 200 targets
+is a small enough set for a 2{,}529-parameter policy to overfit the \emph{order} that solves them.
+That is a refusal added in the safe direction, which needs no defence; row 18 is the other one.
+
+\begin{wrbox}{The row failed for a coverage reason, and a single target nearly took the box (\gapid{GAP-RUNS-014}, \wrfind{WR-99})}
+\code{[S24]}'s only gated row reads \code{fail} because \code{n\_targets} is \meas{199} against a
+pre-registered \code{smoke\_targets} $= 200$ --- \textbf{not} because of anything about the delta,
+which cannot fail on its value. The pairing is exact: \code{only\_before} and \code{only\_after}
+are both empty and both arms carry \meas{12{,}736} verdicts over the identical \meas{199}
+declarations.
+
+\textbf{The missing target is \code{Finset.truncatedInf\_union\_left}, and it is a \emph{verifier}
+defect.} One of its 64 candidates --- every one of them a syntactically malformed \code{rw} chain
+--- drives Lean elaboration away without bound: flat at $\sim$2\,GB for four minutes, then
+\meas{4.5} $\to$ \meas{40}\,GB \textbf{in 45 seconds} under a single-worker cgroup cap. At the
+pre-registered 8 workers it reached \meas{89.2}\,GB on a \meas{93}\,GB box and the kernel OOM
+killer took the maintainer's session with it, twice. Without that one target the same 8 workers sit
+in \meas{6}\,GB --- inside S15's measured envelope --- which is the control that makes it one
+target and not a scaling law.
+
+\textbf{The count was not re-pinned to 199.} Moving a pre-registered count after seeing which
+target it excludes is \wrfind{WR-20}'s move; the row stays RED and legible instead, and the ledger
+carries the exclusion. The real fix is a memory bound the verifier has never had: \wrfind{WR-99}
+observes that the runaway guard added afterwards samples only \emph{between} candidates and at
+admission, so a 64-candidate job is one job to the pool and the residual window is exactly where
+this happened. \code{scmd/eval/gate.py} carries the identical hole and must move in lockstep.
+\end{wrbox}
+
+\begin{litverdict}{the post-gate programme (\cref{sec:after})}
+\textbf{Confirms:} \cref{sec:sampler}'s reading that the sampler is the cheapest unexploited axis
+--- the module built to exploit it cleared both of its falsifiers on the first pass, and the
+DDPD fixed-planner identity turned ``is this the same sampler'' from an assertion into a
+\meas{1.000000}. \textbf{Challenges:} this report's own ranking. \Cref{tab:recs} orders twenty-one
+proposals against a gate that no longer decides anything, and the three fronts above were chosen
+by a decision rather than by that ranking. \textbf{Unresolved:} whether verified pass@32 is a
+\emph{gate} or a headline. \gategate{S22} declares it, \gategate{S24} measures a delta in it, and
+the ladder's \gategate{S27}/\gategate{S29} declare every pass@$k$ row \code{report\_only}; the one
+bar anywhere is \gategate{S28}'s reproduction band, which is a control on the code and not a
+judgement of the method, and that stage is deferred. No \gategate{S22}-wired producer exists for
+its row (\wrfind{WR-91}; the key itself is now emitted by the ladder's stages), and the project has
+not yet stated what a pass@32 number would have to be for the
+method to be judged working --- which is precisely the property R4 had and was retired for having in
+the wrong metric. \textbf{And one thing this Part now confirms in the other direction:} the
+instruments the retirement did not touch --- a pre-registered gold-control, per-shard pointer bands
+--- are what caught a 3.96-day run training blind, twelve minutes into reading it.
+\end{litverdict}

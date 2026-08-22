@@ -1,6 +1,6 @@
 \section{G4 --- the residual topology between blocks}\label{sec:gen-g4}
 
-Every other generation on this ladder changes what is \emph{inside} a block (\cref{sec:gen-g3}),
+Every other capacity generation on this ladder changes what is \emph{inside} a block (\cref{sec:gen-g3}),
 how many blocks there are (\cref{sec:gen-g5}), or how often each is applied
 (\cref{sec:gen-g6}). This one changes what runs \emph{between} them --- the
 residual connection itself, treated as a design variable rather than as plumbing. It is the newest
@@ -89,8 +89,8 @@ nothing about what happens going down. The lane's SCMD-adjacent evidence is else
   405\,M on 7\,B tokens.
 \end{itemize}
 
-Even the closest of those is 405\,M on 7\,B tokens --- $8.6\times$ \code{main-150M}'s parameters and
-$330\times$ its unique tokens --- and neither is an encoder-decoder, and neither is a diffusion
+Even the closest of those is 405\,M on 7\,B tokens --- $2.8\times$ \code{main-150M}'s parameters
+($8.6\times$ the pilot's) and $330\times$ its unique tokens --- and neither is an encoder-decoder, and neither is a diffusion
 model. \textbf{Nothing in this lane has been measured under a masked objective, in an
 encoder-decoder, or below 400\,M.} That is a larger transfer gap than any other generation in
 Part~IV faces, and it is the reason the card below refuses a magnitude at any tier.
@@ -100,7 +100,7 @@ Part~IV faces, and it is the reason the card below refuses a magnitude at any ti
 (HC); mHC constrains each mixing matrix to be doubly stochastic so the identity path composes across
 depth. DenseFormer's DWA and MUDDFormer's multiway connections are the cheaper members of the same
 family.
-\cardrow{Parameters} \textbf{negligible} --- \meas{0.23\%} for MUDDFormer; the mixing matrices are
+\cardrow{Parameters} \textbf{negligible} --- 0.23\% for MUDDFormer, its own figure; the mixing matrices are
 $n \times n$. This is the generation's whole appeal: capacity on an axis that is not parameters and
 not depth.
 
@@ -111,7 +111,7 @@ stretch-372M & \pend{}; \proj{$1.8$--$2.4\times$ compute-equivalence} if \cite{x
 \end{scaletable}
 
 \cardrow{Cost, and it is not FLOPs} memory traffic $\sim n\times$ per residual layer, plus retained
-activations for the learned mappings. mHC's published \meas{6.7\%} at $n = 4$ is measured
+activations for the learned mappings. mHC's published 6.7\% at $n = 4$ is measured
 \emph{after} fused mixed-precision kernels, selective recomputation and communication overlap ---
 an infrastructure programme, not a flag. \textbf{Read it as a floor.} A naive implementation on one
 4090 pays the traffic undamped; what it has going for it is that \code{pilot-40M} peaks at
@@ -127,13 +127,12 @@ does not exist anywhere else in this part.
 \cardrow{Risk --- A} \textbf{none, and this is why it is placed here.} The residual topology is
 identical in a bidirectional decoder and a causal one; nothing in the mechanism references the
 denoising loop or the attention mask. G4 is the last generation on the ladder that could be adopted
-on \emph{both} R4 arms without re-deriving the matching --- which does not make it admissible during
-the pair in flight (rule 2 of \cref{sec:gen-rules} still applies), but does make it admissible for
-the pair after it.
+on \emph{both} R4 arms without re-deriving the matching --- no pair is now in flight, and rule~2 of
+\cref{sec:gen-rules} binds the next pre-registered pair, for which this makes it admissible.
 \cardrow{Risk --- S} \emph{positive}, which is unusual here: stability is the lane's stated
 motivation on both sides --- HC claims no loss spikes over 500\,B tokens, and mHC exists because HC
 alone destabilises. \gategate{S16}'s R8 detector is the instrument, and \cref{tab:r8} already shows
-SCMD's pilot arm carrying isolated clipped spikes at a peak ratio of 189.5.
+SCMD's smoke arm at the pilot tier carrying isolated clipped spikes at a peak ratio of 189.5.
 
 \cardrow{Cost to measure} one smoke pair at $n = 2$ before $n = 4$, because the cost is
 $\sim$linear in $n$ and the question is whether \emph{any} of the gain survives at 47\,M.
@@ -149,7 +148,7 @@ contains 47 entries and, before 2026-08-07, \emph{every one of them varied somet
 block}: norm placement, activation, head count, initialisation, depth. The residual topology was not
 a variable in this project's literature at all. That is not evidence the axis is unimportant; it is
 evidence about what the field measured between 2019 and 2024, and it is exactly the shape of blind
-spot a generation ladder exists to make visible. \Cref{sec:gen-lit-open}'s fourth open question ---
+spot a generation ladder exists to make visible. \Cref{sec:gen-lit-open}'s first open question ---
 that nothing measures any of this under a masked objective on a pointer-augmented output space ---
 applies to this lane more sharply than to any other, and a smoke pair at $n = 2$ would be the
 project's own first data point rather than a transfer.

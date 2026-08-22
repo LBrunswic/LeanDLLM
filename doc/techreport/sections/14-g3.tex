@@ -47,8 +47,9 @@ change rather than a growth.}\label{fig:g3}
 \emph{denoising} objective, parameter- and FLOP-matched: $1.983 \to 1.942$, against an inter-run
 standard deviation of 0.005. Put that beside \cref{sec:gen-null}'s null and the comparison is
 uncomfortable in a useful way: in the study matched to SCMD on architecture \emph{and} objective, a
-single activation change moves 0.049 nats where the entire $6 \to 24$ layer sweep moves 0.026,
-non-monotonically. \textbf{On the best-matched evidence available, the activation is worth roughly
+single activation change moves 0.049 nats \emph{in that study} ($2.179 \to 2.130$;
+\citeauthor{shazeer2020glu}'s own is the 0.041 above) where the entire $6 \to 24$ layer sweep
+moves 0.026, non-monotonically. \textbf{On the best-matched evidence available, the activation is worth roughly
 twice what the depth is} --- which inverts the emphasis this literature usually receives and is the
 main reason G3 precedes \cref{sec:gen-g5}, the generation where depth lives, in this ladder.
 
@@ -78,7 +79,7 @@ $\sigma_w = 0.02/\sqrt{d}$; separate encoder/decoder init constants.
 this, and \code{ar\_arm\_params\_match} must still read True afterwards.
 
 \begin{scaletable}
-pilot-40M & \proj{$\sim$0.04 nats} from the activation; pointer init removes a \meas{50$\times$} logit-scale ratio & \cite{shazeer2020glu} at 220\,M enc-dec denoising, \cite{liu2024mobilellm} 42.6$\to$43.9 at 125\,M --- SCMD's pilot sits below both, so this is an extrapolation \emph{down} \\
+pilot-40M & \proj{$\sim$0.04 nats} from the activation; pointer init removes a \derived{50$\times$} logit-scale ratio & \cite{shazeer2020glu} at 220\,M enc-dec denoising, \cite{liu2024mobilellm} 42.6$\to$43.9 at 125\,M --- SCMD's pilot sits below both, so this is an extrapolation \emph{down} \\
 main-150M & \proj{$\sim$0.04 nats}; \proj{$+1.3$ points} on a zero-shot average & the same two sources bracket 145\,M directly; ModernBERT spends this exact budget with GeGLU \parencite{warner2024modernbert} \\
 stretch-372M & \proj{$\sim$0.04 nats}, and \textbf{possibly zero} & \cite{zhao2026stilltransfer} puts GeGLU inside the noise floor at 1.2\,B downstream --- the effect may be scale- or metric-bound, and 372\,M is where that starts to bite \\
 \end{scaletable}
@@ -88,8 +89,8 @@ so this generation needs a \emph{fresh} run rather than an equivalence check.
 \cardrow{Risk --- D} low. All four are static graph changes; \code{torch.compile} recompiles once
 and static shapes are preserved. S11's resume test re-run is the check.
 \cardrow{Risk --- A} \textbf{none} --- every component applies identically to an AR decoder, which
-makes G3 the highest-numbered generation that could in principle be adopted on both arms without
-re-deriving the matching.
+makes G3, with G4, one of the two generations above the baseline that could in principle be
+adopted on both arms without re-deriving the matching.
 \cardrow{Risk --- S} QK-norm and placement are \emph{stability} instruments rather than quality
 ones \parencite{walsh2025olmo2,kim2025perilin,rybakov2024stability}; their value here is insurance
 against R8 firing, and \gategate{S16}'s R8 detector is where it would show.
@@ -106,7 +107,9 @@ replaces an empirical correction with the closed form the correction converges t
 
 Not a gain. G3's value is that it moves three of SCMD's least-defensible rows in
 \cref{tab:provenance} --- \emph{contested}, \emph{contradicted}, \emph{contradicted} --- onto the
-side the best-matched sources are on, at zero parameter cost and no risk to arm symmetry. If R4
-passes and P9 runs main-150M once, G3 is the cheapest way to spend the difference between ``the
-configuration we happened to write down'' and ``the configuration the matched literature supports''.
-If R4 fails, G3 is not where the answer is.
+side the best-matched sources are on, at zero parameter cost and no risk to arm symmetry.
+\code{main-150M} has now run once at G1 (\gategate{S18}, pointer-blind, \gapid{GAP-RUNS-016},
+\cref{sec:after-s18}); the retrain \cref{sec:after-ladder} sequences is where G3 is the cheapest
+way to spend the difference between ``the configuration we happened to write down'' and ``the
+configuration the matched literature supports''. If the method itself is what fails, G3 is not
+where the answer is.

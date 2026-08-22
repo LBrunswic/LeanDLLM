@@ -29,14 +29,30 @@ The design rests on three claims:
   through a second model \parencite{first2023baldur,wang2026diffusionproof,zhang2026reflective}.
 \end{description}
 
-\subsection{The gate that decides everything}\label{sec:intro-gate}
+\subsection{The gate that was to decide everything, and its retirement}\label{sec:intro-gate}
 
-The project pre-registers a kill gate, \textbf{R4}: the 40M-parameter pilot must beat a matched
+The project pre-registered a kill gate, \textbf{R4}: the 40M-parameter pilot must beat a matched
 autoregressive baseline --- same premise encoder, same parameter count, same data, same wall-clock
 --- on \emph{verified} pass@1 before the multi-day main run is allowed to start. The gate's four
 conditions, their ordering, and their thresholds are committed in \code{config/gates.toml}
 \gategate{S17} and are quoted in \cref{sec:eval}. Much of \cref{sec:gaps} concerns whether this
 comparison, as currently specified, can be trusted in either direction.
+
+\textbf{On 2026-08-11 the maintainer retired it as mis-specified.} Both arms ran to 100 epochs; the
+pre-registered protocol never did. The reading behind the retirement is that a paired
+single-success pass@1 headline mismeasures a diversity method --- SCMD's pass@$k$ curve saturates
+more slowly than the matched AR arm's --- and verified \textbf{pass@32+}, already the project's
+ranking key by an executive decision of 2026-08-09, is the successor standard. \textbf{This report
+keeps every section that was written against the gate}, because they are the record of what was
+pre-registered and built; \cref{sec:after} is what replaced it, and it repeats the three
+disclosures the retirement block insists on: R4 did not \emph{pass}, the protocol never ran, and
+the only paired evidence on record --- AR \meas{0.18125} against SCMD \meas{0.10750} at 200
+targets, McNemar \meas{0.0347} --- reads \emph{against} SCMD on the gate's own metric. A reader who
+wants the gate as it stood should read \cref{sec:eval} and \cref{sec:gaps-r4}; a reader who wants
+the project as it now is should read \cref{sec:after} first --- and should treat \cref{sec:gaps}'s
+critique of the comparison as live rather than moot, because retiring a gate for mismeasuring its
+method answers none of the objections to how the comparison itself was specified, and the successor
+standard inherits most of them.
 
 \subsection{Where the project stands}\label{sec:intro-status}
 
@@ -44,9 +60,15 @@ Implementation follows a staged plan (\code{plan/plan.md}) along the module depe
 2026-08-02 reorganisation put \emph{pretraining first, on two tracks}: Track~A is the Lean-free
 critical path (corpus freeze $\to$ model $\to$ training loop $\to$ the pilot-vs-AR runs on
 \code{node1}); Track~B (substrate scope, paraphrase corpus, deployment realism) runs concurrently
-on CPU/REPL and gates the finetuning surface, not the project. \Cref{tab:status} is the scoreboard
-snapshot at commit \code{\reportcommit}; status is \emph{computed} from executed tiers and
-measured gates, never asserted.
+on CPU/REPL and gates the finetuning surface, not the project. \textbf{The 2026-08-11 executive
+decision re-cut it again}, into three ordered priorities behind one card --- \code{corpus\_v3} and
+its pilot, the RL/GFN denoising-policy module, and the main run --- and grew the plan from ten
+phases to fourteen (P0--P13, with P13's tactic-granular masking added on the same day).
+\Cref{sec:after} is that surface; the two-track shape above still describes everything below it.
+\Cref{tab:status} is the scoreboard snapshot at commit \code{\reportcommit}; status is
+\emph{computed} from executed tiers and measured gates, never asserted, and the rows that read
+\code{---} have no \code{SCOREBOARD.md} row at all because no report has been emitted for them ---
+which, for one of them, is stated beside a stage that emitted green.
 
 \begin{table}[htbp]
 \centering\footnotesize
@@ -67,8 +89,17 @@ S13 (dashboard) & M6 report & green & \\
 S14 (pass@k) & M7 eval & green & estimator exact on all 638 checked triples \\
 S15 (R4 harness) & M7 eval & green & \code{gold\_oracle\_pass1} 1.0; \code{verify\_per\_s} 31.055\tnote{b} \\
 S16 (20-epoch smoke) & runs & \textcolor{red}{RED} & \code{grad\_norm\_settled} 189.499 vs 5.0 --- a \emph{peak} ratio on a clause that says \emph{sustained}, which reads 3.554 (\gapid{GAP-RUNS-007})\tnote{c} \\
-S17 (R4 gate) & gate & --- & \textbf{both arms complete; no report emitted}: diffusion 2026-08-07T12:16Z, matched AR 2026-08-08T23:13Z\tnote{d} \\
-S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
+S17 (R4 gate) & gate & \textcolor{rmgate!65!black}{retired} & \textbf{both arms complete; no report will be emitted}: diffusion 2026-08-07T12:16Z, matched AR 2026-08-08T23:13Z; retired as mis-specified 2026-08-11\tnote{d} \\
+S18 (main run) & runs & --- & \textbf{ran} 2026-08-12$\to$16, \num{263800} steps, and is \textbf{pointer-blind} (\gapid{GAP-RUNS-016}); VRAM row fails as pre-registered (\gapid{GAP-RUNS-015}); emitter exists, no report yet (\cref{sec:after-s18})\tnote{e} \\
+S19, S20 (\code{corpus\_v3}) & M2 dataset & green & the source list and its plumbing; S21 is the build (\cref{sec:after-v3}) --- its freeze has \textbf{not} emitted, and its extraction sweep is stopped at 53 of 79 sources extracted \\
+S22 (v3 pilot) & runs & --- & not started; \textbf{priority 1}, refuses an unfrozen corpus. Headline is verified pass@32, not pass@1 \\
+S23 (RL/GFN module) & M9 rl & green & env parity \meas{1.000000}, reward--oracle agreement \meas{1.000000} (\cref{sec:after-rl})\tnote{f} \\
+S24 (policy smoke) & runs & --- & no report yet; its one gated row reads \code{fail} on \code{n\_targets} \meas{199} against a pre-registered 200 --- a \emph{coverage} row, not the delta (\gapid{GAP-RUNS-014}) \\
+S25 (tactic spans) & M2 dataset & --- & built and audited on \code{node1}; no report yet, one red row registered in advance --- \code{v2\_array\_identity} (\gapid{GAP-M2-017}, \cref{sec:corpus-tok}) \\
+S26 (tokenizer twins) & M4 tokenizer & green & \code{ms16kt}/\code{ms32kt}: every frozen base tactic one token (\meas{83}/83), the frozen \code{ms16k}/\code{ms32k} unmoved (\cref{sec:corpus-tok}) \\
+S27 (ladder rung 1) & runs & ---\tnote{g} & the real-shard smoke pair; \textbf{emitted green on all 26 rows} on 2026-08-17 by its own account, but no \code{reports/S27-*} and no \code{SCOREBOARD.md} row exist at \code{\reportcommit} (\cref{sec:after-ladder}) \\
+S28 (ladder rung 2) & runs & --- & the pilot reproduction control --- \textbf{deferred} by the maintainer, 2026-08-17 (pre-registration row 26); armable, unarmed \\
+S29 (ladder rung 3) & runs & --- & main-150M on the ms32k re-encoded shard --- \textbf{running} since 2026-08-17; replaces S18 as the main-tier evidence \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\footnotesize
@@ -82,15 +113,21 @@ S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
 \item[c] Four of five pre-registered rows pass and the stage's own \code{do\_not\_proceed\_if} ---
   which names the \emph{sustained} quantity --- does not fire. The gated row was left exactly as
   pinned rather than re-instrumented after watching it fail; \cref{sec:conv-smoke}.
-\item[d] \textbf{Both arms now read step \num{263800} of \num{263800}} at \code{node1}'s
+\item[d] \textbf{Retired as mis-specified on 2026-08-11} (\cref{sec:after-retirement}): no S17
+  report will be emitted, S17 takes no \code{SCOREBOARD.md} row, and every gate figure in
+  \cref{tab:r4} is now \pend{} permanently rather than pending a campaign. Every threshold is
+  unmoved and the six producers stay in the tree, so the protocol remains runnable by a later
+  decision. The run facts below are unchanged.
+  \textbf{Both arms read step \num{263800} of \num{263800}} at \code{node1}'s
   \code{metrics.sqlite3} (read 2026-08-09); the AR arm's last step is at \meas{34.60}\,h of wall
   clock, so the pair cost \meas{68.36}\,h $=$ \derived{2.848} days rather than the \derived{2.81}
-  this report previously obtained by doubling one arm. No S17 report is emitted, so every gate figure
-  in \cref{tab:r4} remains \pendat{S17} --- and \textbf{the arm landing was not what unpins them}:
+  this report previously obtained by doubling one arm. \textbf{The arm landing was not what would
+  have unpinned the gate}:
   \gategate{S17}'s six
   \code{required\_measurements} had no implementation anywhere in the repository until 2026-08-10,
   when all six gained a producer and an \code{s17-gate} CLI
-  (\hyperref[find:f20]{F-20}, \cref{sec:eval-verdict}); the campaign that reads them has still not
+  (\hyperref[find:f20]{F-20}, \cref{sec:eval-verdict}); the campaign that reads them was armed and
+  then \textbf{cancelled with the gate} on 2026-08-11, so they have never
   run. What the landing \emph{did} produce is the
   first internally-matched pass@1 pair (\cref{sec:eval-armpair}) and the first held-out loss curves
   either arm has ever had (\cref{sec:conv-curves}), neither of which is a gate row. Five
@@ -104,7 +141,29 @@ S18 (main run) & runs & --- & not started; blocked on S17 without exception \\
   (\cref{sec:eval-armpair}) and \gapid{GAP-M7-009} (\cref{sec:sampler-amendment}). Two findings about the
   gate's own machinery are live now that it has run: \wrfind{WR-71} (\cref{sec:training-guarantees}) and
   \wrfind{WR-78}/\gapid{GAP-RUNS-010} (the two arms launched from different commits, verified
-  harmless on this pair).
+  harmless on this pair). Both are now findings about a \emph{retired} gate, and neither is thereby
+  answered: \wrfind{WR-71}'s guard governs any future paired comparison, S22's and S29's included.
+\item[e] \gategate{S18} was launched on 2026-08-12 under an amended refusal --- \gategate{S17}'s
+  ``no exceptions'' limb was replaced by the retirement, and the \emph{sequencing} limb was
+  reversed in the open as pre-registration row 18. Its two pre-spend limbs were read \emph{before}
+  the edit (\code{epochs\_per\_day} \meas{25.18} in band, \meas{12.611}\,GB under \meas{13.870});
+  the run then realised \meas{26.09} epochs/day (in band) and a peak of \meas{14.206}\,GB, because
+  the pin derives a training peak from a bench that allocates no optimizer state. The threshold
+  was \textbf{not} moved (\cref{sec:after-s18}). And the run's evidence is void as a scale
+  result for a reason no gate row watched: it never read a pointer label (\gapid{GAP-RUNS-016}).
+\item[f] \textbf{A ninth module.} \code{scmd.rl} (M9) is the first module added since the report's
+  module map was written, and the first whose stage was pre-registered by the same executive
+  decision that retired R4. Its two gated rows are both identities rather than tolerances ---
+  the environment's fixed policy must reproduce \code{ConfidenceSampler}'s trajectory
+  \emph{id-for-id}, and the reward adapter must agree with S3's gold oracle on every one of 324
+  cases --- because a policy trained against a near-miss environment or a near-miss reward is
+  trained against an artifact. \Cref{sec:after-rl} states what it is for; nothing in this
+  revision reviews it.
+\item[g] The report's own rule is that \code{SCOREBOARD.md} settles a colour, and at
+  \code{\reportcommit} it has no S27 row: the emit's 26 rows are recorded in \code{plan/plan.md}
+  and in pre-registration row 26's evidence column, and the ledger \code{reports/gaps/S27.json}
+  exists, but no \code{reports/S27-*.json} has been committed. The row therefore reads \code{---}
+  here with the emit stated beside it, rather than green.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -131,12 +190,14 @@ order is: \code{config/gates.toml} for thresholds, \code{reports/SCOREBOARD.md} 
 
 Two machines produce the figures, and the report names which. \code{node1} is the target hardware
 and the only host that may carry a throughput, MFU or peak-VRAM claim; \code{hyperlolipop} is a
-laptop with a different GPU part, used for development and for work whose answer does not depend on
-the machine. Where a \meas{} figure names \code{hyperlolipop}, it is one of the latter.
+laptop with a different GPU part, the development default until 2026-08-15 and since then the
+remote and testing host, used for work whose answer does not depend on the machine --- and for
+building this report. Where a \meas{} figure names \code{hyperlolipop}, it is host-independent work
+of that kind.
 
 Several families of identifier recur and each indexes a different file. \gategate{S$n$} is a
-\emph{stage} of the plan and its pre-registered gate block in \code{config/gates.toml}; P0--P10 are
-the eleven \emph{phases} those stages group into (front matter). \gapid{GAP-\emph{module}-\emph{nnn}}
+\emph{stage} of the plan and its pre-registered gate block in \code{config/gates.toml}; P0--P13 are
+the fourteen \emph{phases} those stages group into (front matter). \gapid{GAP-\emph{module}-\emph{nnn}}
 is an entry in a gap ledger --- a defect recorded with its measurement, its owner and its blocking
 state, the only admissible way to carry a known defect forward. \wrfind{WR-\emph{n}} is a standing
 finding of \code{WORK\_REVIEW.md}, the audit of the built work against the plan; \wrfind{WR-20} is
@@ -157,7 +218,7 @@ ledger}, the places where the assembled literature disagrees with itself
 \textbf{R1} & memorisation, not assembly & withholding the true dependencies fails to collapse pass@1 --- \emph{the gate's condition~1} \\
 \textbf{R2} & distractors trivially separable & near-100\% premise precision beside a low pass@1 \\
 \textbf{R3} & \textsc{base} not load-bearing & proofs that score while citing nothing presented --- measured against a zero-parameter floor (\cref{sec:eval-ambient}) \\
-\textbf{R4} & \textbf{diffusion loses to matched AR} & pilot pass@1 at 100 epochs --- \textbf{kills the project} \\
+\textbf{R4} & \textbf{diffusion loses to matched AR} & pilot pass@1 at 100 epochs --- \sout{\textbf{kills the project}} \textbf{retired as mis-specified 2026-08-11} (\cref{sec:after-retirement}); the risk is not withdrawn, only the gate that read it --- the successor reading is verified pass@32 \\
 \textbf{R5} & decoding order collapses to left-to-right & Kendall's $\tau \approx 1$, $\mathrm{AFP} \approx 1$ \\
 \textbf{R6} & the long-proof tail is excluded & $p99 = 336$ against $L_y = 384$; the excluded tail is \meas{0.69\%} \\
 \textbf{R7} & source-level $\ne$ kernel-level sufficiency & a proof typechecks using an ambient member never declared; \code{\#print axioms} audits it \\
@@ -192,7 +253,7 @@ typographically distinct, and a reader has simply never been told the rule.
            & sampler failure modes   & F1, F2, F3 --- no hyphen, and only in \cref{sec:sampler-modes} \\
            & a sampler family        & preceded by the word \emph{family} \\
 \midrule
-\textbf{P} & the plan's phases       & P0\dots P10 --- front matter and \code{plan/plan.md} only \\
+\textbf{P} & the plan's phases       & P0\dots P13 --- front matter, \cref{sec:after} and \code{plan/plan.md} \\
            & sampler failure buckets & P0\dots P8 --- only under the \emph{bucket} column of \cref{tab:sampler-taxonomy}. They disagree: bucket \code{P1} is the splice, phase \code{P1} is Lean \\
 \midrule
 \textbf{S} & plan stages             & \gategate{S9}, \gategate{S17} --- bracketed typewriter, and a block of \code{config/gates.toml} \\
@@ -324,6 +385,151 @@ forward unchecked} --- Part~IV in full, \cref{sec:arch,sec:objective,sec:trainin
 and contradictions appendices, and F-1--F-19, which were last verified at \code{631452d},
 \code{790e2fa} and \code{b38bf58}. \Cref{tab:flopsplit} and the geometry arithmetic were not
 re-derived at this revision.
+
+\emph{And what the 2026-08-14 pass re-derived.} \textbf{The reconciliation was performed against
+\code{bc1f02a}, and it is the first pass since R4 was retired} --- the single largest change to
+what this report is about since it was first written. The 34 commits since \code{829832d} were
+read as messages first and then as diffs on the authorities they touched:
+\code{config/gates.toml} (the retirement block above \gategate{S17}, pre-registration rows 16--18,
+the amended \gategate{S18} refusal, and three new blocks
+\gategate{S22}/\allowbreak\gategate{S23}/\allowbreak\gategate{S24}),
+\code{reports/SCOREBOARD.md} (one new green stage, S23), the gap ledgers
+\code{reports/gaps/S18.json}, \code{S21.json}, \code{S24.json} and \code{S25.json} (five entries,
+one closure), \code{plan/plan.md}'s new decision section and phase table, and
+\code{WORK\_REVIEW.md}'s \textbf{fourteenth} edition (100 findings, 30 open, \emph{nothing filed
+BLOCKER} --- \wrfind{WR-79} re-scoped BLOCKER $\to$ MAJOR). \textbf{New:} \cref{sec:after} in full,
+as Part~VI. \textbf{Re-read and changed:} the front-matter roadmap and its phase graph, the
+abstract, \cref{sec:intro-gate}, \cref{tab:status} and its notes, the R4 row of the risk table,
+\cref{tab:runs}, \cref{sec:eval-gate}'s S18 refusal sentence and the head of \cref{sec:eval},
+\cref{sec:gaps-r4}'s framing, \cref{sec:corpus-shipped} (which gains the \code{corpus\_v2}
+re-derivability box), \cref{sec:corpus-v3}, \cref{tab:recs}'s reading order, and four
+\cref{app:glossary} rows.
+\textbf{Everything else is carried forward unchecked} --- Part~IV in full,
+\cref{sec:arch,sec:objective,sec:training}, \cref{sec:conv}'s measurements, the sampler sections'
+figures, the provenance and contradictions appendices, and F-1--F-20, which were last verified at
+\code{631452d}, \code{790e2fa}, \code{b38bf58} and \code{9781c4c}. \Cref{tab:flopsplit} and the
+geometry arithmetic were not re-derived at this revision. \textbf{No \meas{} figure anywhere in
+this report was edited}, which is the property that makes the sentence above checkable.
+
+\emph{And what a second, concurrent 2026-08-14 pass re-derived --- merged into this document at the
+2026-08-17 revision.} Two \code{techreport-sync} passes ran on 2026-08-14 on the two lineages of
+the branch that met only at the 2026-08-16 reconciliation (\code{76bc9af}): the paragraph above is
+\code{node1}'s (stamped \code{bc1f02a}); the laptop's (stamped \code{db3d915}, and the one that was
+built and shipped as the 2026-08-14 PDF) had \textbf{one subject}, the retirement, which had reached
+no part of the document (\wrfind{WR-108}, filed \textsc{major} because \cref{tab:recs}'s rank-1 row
+was asking the maintainer to build something that already existed). Its 15 commits since
+\code{829832d} were read the same way, and it found what the pass above did not:
+\hyperref[find:f17]{F-17} \textbf{had also landed, on 2026-08-11}, found only by reading a commit
+subject rather than by re-checking the finding; rule~2 of \cref{sec:gen-rules} and the G1 freeze
+window it governs had expired with the gate; \gategate{S21}c's smaller-corpus result and its
+cautions belonged in \cref{sec:corpus-v3}; and three glossary registers were short by a module, two
+phases and several stages. \textbf{Zero numeric thresholds moved in those 15 commits}, checked
+rather than assumed (\code{git diff 829832d..db3d915 -- config/gates.toml} removes or changes no
+threshold line). The two drafts were two designs of the same sections --- one appended
+\cref{sec:after}, the other told the retirement inside \cref{sec:eval} --- and were kept separate,
+unmerged, until a pass could build and read the result. This is that pass; the retirement lives in
+\cref{sec:after}, and every gain the laptop's draft carried that the other did not is in the
+sections named above.
+
+\emph{And what the 2026-08-17 revision re-derived.} \textbf{The reconciliation was performed
+against \code{bf555dd}}, 43 commits past \code{bc1f02a}; the stamp names \code{0d2238e}, the
+commit that carries this revision's own corrections, which sits directly on top of it (the two-commit
+design of \code{829832d}/\code{8481707}). It has two subjects beyond the merge:
+\textbf{the main run finished and is pointer-blind}, and \textbf{a correction ladder is running}.
+The 43 commits were read as messages first, then as diffs on the authorities they touched:
+\code{config/gates.toml} (624 added lines and one \gategate{S21} \code{required\_measurements} line
+rewritten to gain two keys, a tightening --- the \gategate{S25}/\gategate{S26} stanzas as
+pre-registration rows 20--21, the \gategate{S21} yield rule as row 22, the temporal-anchor rule as
+row 19, and the ladder's \gategate{S27}/\gategate{S28}/\gategate{S29} as rows 23--26; \textbf{no
+existing threshold, tier or clause moved otherwise}), \code{reports/SCOREBOARD.md} (one new green
+stage, S26), \code{reports/S26-M4-tokenizer.json}, the gap ledgers \code{reports/gaps/S18.json}
+(\gapid{GAP-RUNS-016} filed), \code{S21.json} (six entries: three fixes landed at S21e, three
+renumbered from the laptop's ledger --- \gapid{GAP-M1-011}, \gapid{GAP-M2-018}, \gapid{GAP-M2-019}),
+\code{S25.json} (\gapid{GAP-M2-017} renumbered, \gapid{GAP-M5-007} superseded) and \code{S27.json}
+(new, \gapid{GAP-RUNS-017}), \code{plan/plan.md}'s
+P9/P10/P13 rows, \code{doc/main150m-eval.md}, and \code{WORK\_REVIEW.md}'s \textbf{fifteenth}
+edition together with the reconciliation's renumbering of the laptop's 2026-08-11 audit as edition
+13b (merged standing 113 findings, 71 closed, 42 open, nothing filed BLOCKER; the six laptop
+findings are now \wrfind{WR-108}--\wrfind{WR-113}, and every \wrfind{} in this document was
+re-checked against that index --- \code{node1}'s numbers were canonical and needed no change).
+\textbf{New:} \cref{sec:after-ladder}, and the P13 paragraph closing \cref{sec:corpus-tok}. \textbf{Re-read and changed:}
+the abstract, the front-matter roadmap and its graph (P13 added, P9 restated), \cref{tab:status}
+(six new rows, two new notes, one rewritten), \cref{tab:runs} and its notes, \cref{sec:eval-gate}'s S18
+sentence, \cref{sec:after} throughout --- \cref{sec:after-s18} rewritten from ``running'' to what
+the run measured, \cref{sec:after-priorities}, \cref{sec:after-v3}'s freeze sentence, and
+\cref{sec:after}'s closing verdict, which had said no stage attaches a pass@$k$ bar and
+\gategate{S28} now does --- and the glossary's main-150M and pass@$k$ rows. \textbf{Everything else
+is carried forward unchecked} --- Part~IV in full, \cref{sec:arch,sec:objective,sec:training},
+\cref{sec:conv}'s measurements, the sampler sections' figures, the provenance and contradictions
+appendices, and F-1--F-20. \Cref{tab:flopsplit} and the geometry arithmetic were not re-derived.
+\textbf{No \meas{} figure anywhere in this report was edited.} \textbf{And one concurrency
+disclosure, again:} \gategate{S29} was mid-run holding \code{node1}'s card while this revision was
+built (587 of \num{264400} steps at 13:28Z), and a second, unrelated session on \code{node1} was
+mid-way through an uncommitted literature pass touching \code{references/} and \code{scmd.bib};
+this document cites only the committed bibliography, and nothing in it is keyed to that session's
+work.
+
+\emph{And what the second 2026-08-17 revision re-derived --- the surface every revision since
+2026-08-04 had carried forward unchecked.} \textbf{The reconciliation was performed against
+\code{f6842af}}, two commits past \code{14d7ab2}, neither touching an authority; the stamp names
+the commit that carries this revision's own corrections, which sits directly on top of it. With
+nothing new to chase, this pass spent itself on the debt the paragraphs above accumulate: every one
+of them says \emph{Part~IV in full, \cref{sec:arch,sec:objective,sec:training}, \cref{sec:conv}'s
+measurements, the sampler sections' figures, the provenance and contradictions appendices, and
+F-1--F-20 are carried forward unchecked}, and the oldest of those verifications was
+\code{631452d}. All of it was re-read this time, section by section against its authorities ---
+\code{reports/S9}, \code{S10}, \code{S11}, \code{S12}, \code{S15}, \code{S16} and the corpus
+reports' JSON, every gap ledger's state strings, \code{config/gates.toml}'s blocks and comments,
+\code{WORK\_REVIEW.md}'s table, the committed fixtures, \code{scmd/} itself, and the reference
+notes each Part~IV card cites --- and \cref{tab:flopsplit} was re-derived end to end from the
+geometry and the tier shapes (\code{scmd/model/scmd.py}) for the first time since 2026-08-08.
+\textbf{What it found is of three kinds, and the first is the one this document exists to
+prevent.} (1)~\emph{Figures transcribed from the wrong place}: \cref{sec:arch-invariance}'s
+permutation-invariance rows had been copied from \gategate{S9.thresholds}' pre-emission
+\emph{comment} ($2.5 \times 10^{-16}$, $\sim\!5 \times 10^{-7}$) rather than from the committed
+S9 report ($2.48 \times 10^{-14}$, $8.55 \times 10^{-6}$ --- inside the bar with 5--15\% headroom,
+not four orders), and had propagated to \cref{sec:gen-g1,sec:gen-g7}; \cref{sec:training}'s store
+latency and write overhead did not match \code{reports/S12}'s rows (0.0108\,ms on a
+\num{200000}-row store, 0.016\%); \cref{sec:eval}'s stage-1 floor was the RED emission's 0.9362,
+not the committed 0.9504; the main tier's embedding share had been computed at the pilot's
+vocabulary (8.7\% $\to$ 17.3\%); MUDDFormer's 405\,M was ``8.6$\times$ main'' when it is 8.6$\times$
+the \emph{pilot}; a verbatim quotation was attributed to \textcite{carballo2026recursivemdm} and
+belongs to \textcite{lee2026loopmdm}; and \cref{tab:flopsplit}'s six derived cells had been
+computed from rounded terms. Each is corrected against its source row and, where the wrong figure
+had appeared in more than one edition, kept struck beside the right one; every other measured
+figure re-derives to the digit. (2)~\emph{Proposals the repository had built}, the class hard
+rule~3 names: F-2's checkpoint ladder and AR best-epoch read (2026-08-09), F-13's rebuild window
+(passed without cyclic padding), F-10's instrument half (\wrfind{WR-63} closed the day it was
+proposed), \gapid{GAP-M7-004}'s two repaired disablers, \gapid{GAP-M7-005}'s device-routing fix
+(which also retires \cref{sec:gen-flops}' ``the sampling column is unreachable''), the span-bearing
+rebuild (\gapid{GAP-M5-007}, \code{fix-implemented-at-S25}), the S8b rows P4's entry added, the
+\code{retain} raise, the \code{[S22]} key strings now emitted by the ladder's stages, and
+\wrfind{WR-103}'s closing rule --- each now carries a \emph{What landed} block or its idiom's
+equivalent, and \cref{tab:recs} moves rows 6 and 10 accordingly. (3)~\emph{Claims an authority
+refutes}: the report described dropout as 0.0/0.1 and there is no dropout module on this branch
+(0.0/0.0 as built, everywhere it appeared); \cref{sec:objective-ptac} justified tactic-granular
+masking by a stability finding the whitepaper had corrected on 2026-08-03 as reporting the
+\emph{opposite}; \cref{sec:conv-sampler} called the pad-commit asymmetry's direction undecided when
+\gapid{GAP-M3-005} had measured it 194-to-0 and written that its own earlier reading was backwards;
+\cref{sec:eval-verdict}'s ``the pre-registered 1{,}000 is confirmed by the instrument'' held the
+discordant \emph{count} fixed while quintupling the targets, and at the realised rate the MDE at
+1{,}000 is 3.66\,pp, which is the block's own disclosure that 1{,}000 is underpowered;
+\gategate{S22} was described as a matched pair and gates one arm; \code{ShardSource.from\_host} was
+``never run end-to-end'' after four multi-day runs; and four stages are RED on the scoreboard, not
+three. \textbf{Authority-side inconsistencies were found and not touched} --- among them a ledger entry
+whose mechanism claim its own code and \code{xfail(strict)} contradict (\gapid{GAP-M3-005}), a
+ledger entry that says a bench allocates no optimizer state when the bench code does
+(\gapid{GAP-RUNS-015}), stale \code{open-} states on GAP-M5-004/-009/-006/-011, a library note and
+\code{CLAUDE.md} carrying the 8.7\% and 8.6$\times$ above, \gategate{S9.thresholds}' comment still
+carrying the skeleton figures, \gategate{S17.thresholds}' battery cost that does not re-derive from
+its fixture ($\sim$0.27 against 0.45\,s per call), \code{WORK\_REVIEW.md} listing
+\wrfind{WR-103} open against its own landed close-by, the retirement block naming an
+\code{r4-decide} command that does not exist (the path is \code{s17-gate --decide}), and
+\code{reports/S19}'s prose calling \code{aesop} rejected where the admitted list admits it --- each
+named where it bears and handed to the audit rather than fixed from here. \textbf{Not re-read:} the literature verdicts' external
+figures outside Part~IV's cards, and anything only \code{node1}'s store carries. \textbf{No
+measured figure was edited}; the transcription errors above are the whole list, and each names the
+row it was corrected against.
 
 \begin{wrbox}{Framing rule for every recommendation in this report (WR-20)}
 The project's review discipline forbids moving a pre-registered bar, or re-choosing an objective,

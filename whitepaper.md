@@ -2150,6 +2150,19 @@ document, or the single concrete action it implies. Full notes and caveats in `r
 | *go-mHC: Direct Parameterization via Generalized Orthostochastic Matrices* (2604.02309) | `dandachi2026gomhc` | §2.3 — Residual-stream count proposed as a scaling axis; unrefereed, and the one measurement says it saturates by n=4 |
 | *TBP-mHC: Full Expressivity through Transportation Polytopes* (2605.21724) | `lyubinin2026tbpmhc` | §5.4 — The doubly-stochastic parameterisation cost menu; unrefereed, held for the menu only |
 | *MobileLLM-R1: Exploring the Limits of Sub-Billion Language Model Reasoners* (2509.24945) | `zhao2026mobilellmr1` | §5.2, §5.3 — What the MobileLLM lab ships two years on: 15 layers at 140M, explained by a 128k vocabulary rather than a depth reversal |
+| *Random Search for Hyper-Parameter Optimization* (JMLR 13) | `bergstra2012randomsearch` | §8.1, §11 — Random beats grid when few axes matter and you do not know which; the indictment of one-axis-at-a-time sweeps. NO_PDF |
+| *Hyperband: A Novel Bandit-Based Approach* (1603.06560) | `li2018hyperband` | §8.1, §11 — Allocating a fixed budget across arms once a cheap early signal exists |
+| *Non-stochastic Best Arm Identification* (1502.07943) | `jamieson2016successivehalving` | §11 — The successive-halving primitive and the n-vs-B/n trade |
+| *A System for Massively Parallel Hyperparameter Tuning* (1810.05934) | `li2020asha` | §11 — Asynchronous halving; held for what the single-GPU sequential case loses |
+| *BOHB: Robust and Efficient HPO at Scale* (1807.01774) | `falkner2018bohb` | §11 — The budget threshold at which model-based search starts to pay |
+| *Practical Bayesian Optimization of ML Algorithms* (1206.2944) | `snoek2012practicalbo` | §11 — The GP-BO baseline when one evaluation costs hours |
+| *Bayesian Optimization is Superior to Random Search* (2104.10201) | `turner2021bbo` | §11 — Counter-evidence to Bergstra; the warping does much of the work |
+| *Population Based Training of Neural Networks* (1711.09846) | `jaderberg2017pbt` | §8.1 — Schedule-as-search; SCMD's cosine is a decided object, not a searched one |
+| *Freeze-Thaw Bayesian Optimization* (1406.3896) | `swersky2014freezethaw` | §11 — Learning-curve extrapolation over checkpoints already on disk |
+| *Show Your Work: Improved Reporting of Experimental Results* (1909.03004) | `dodge2019showyourwork` | §9, R4 — Expected performance as a function of budget: how to report one seed per arm honestly |
+| *Accounting for Variance in ML Benchmarks* (2103.03098) | `bouthillier2021accounting` | §9 — How many seeds and which variance sources; more sources beat more seeds at 51x less compute |
+| *Cyclical Learning Rates for Training Neural Networks* (1506.01186) | `smith2017lrrange` | §8.1 — The LR range test: minutes, one arm, and it bears on the 2-10x peak-LR discrepancy |
+| *Optuna: A Next-generation HPO Framework* (1907.10902) | `akiba2019optuna` | §11 — Pruning-API semantics, for what a sweep driver would have to grow |
 
 **The RL/GFN sampler-policy surface (added 2026-08-11)** — the maintainer's four citations from
 the executive decision that opened the trainable-denoising-policy phase (`plan/P12-rl/`); the

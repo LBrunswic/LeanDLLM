@@ -143,7 +143,15 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
         mod._plan("nope", 10, "configs/micro.toml")
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
-    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "s30_screen"}
+    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen"}
+    # `arch` joined on 2026-08-19: the depth ladder, whose arms are `run.model_tier` names
+    # rather than `[optim]` values. It reaches the architecture axes this driver's own
+    # docstring said were out of reach, and it needed no mechanism here — `run.model_tier` was
+    # always a config key, so a NAMED tier beside `MICRO` is reachable by `--set`.
+    # `s30_screen` joined on 2026-08-21 by the same route: the WL-channel arms are `encoder_kind`
+    # and `sig_bag` variants, again named tiers rather than `[optim]` values. The two batches were
+    # added on separate branches and are complementary — depth/width against channels — so this pin
+    # is their union rather than either side's.
 
 
 def test_the_sweep_ranks_on_held_out_loss_and_says_so_in_its_own_artifact():

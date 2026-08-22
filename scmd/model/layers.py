@@ -416,12 +416,28 @@ class DecoderLayer(nn.Module):
     what §7.1's mandatory slot shuffle exists to prevent.
     """
 
-    def __init__(self, d: int, h: int, *, causal: bool = False) -> None:
+    def __init__(self, d: int, h: int, *, causal: bool = False, dropout: float = 0.0) -> None:
         super().__init__()
         self.n1, self.n2, self.n3 = nn.LayerNorm(d), nn.LayerNorm(d), nn.LayerNorm(d)
         self.self_att = MultiHeadAttention(d, h, causal=causal)
         self.cross_att = MultiHeadAttention(d, h, cross=True)
         self.ff = FeedForward(d)
+        # RESIDUAL DROPOUT, DEFAULT 0.0 AND THEREFORE ABSENT IN EVERY SHIPPED RUN.
+        #
+        # §8.1 specifies 0.0 encoder / 0.1 decoder and the decoder half was never implemented:
+        # `grep -rn "nn.Dropout" scmd/` returned nothing at all until 2026-08-09, while
+        # `A-provenance.tex` recorded 0.1 as the SHIPPED value. That is the axis `xue2023repeat`
+        # measures at -0.9 with plentiful data and **+1.2 under repetition** (optimum 0.2-0.3, on a
+        # T5 encoder-decoder under MLM at 2^8 epochs) — SCMD's regime almost exactly, and the one
+        # regularisation lever the code could not express.
+        #
+        # AT p = 0.0 THIS IS INERT IN BOTH SENSES THAT MATTER, and both are asserted by
+        # `tests/unit/test_model_dropout.py` rather than assumed: `F.dropout` returns the input
+        # bitwise unchanged, and it draws NOTHING from the generator — so `[S11]`'s bitwise resume
+        # and every committed `[S9]`/`[S10]` fixture are untouched. `nn.Dropout` also holds no
+        # parameters and no buffers, so `state_dict` keys and the parameter count do not move and
+        # existing checkpoints still load.
+        self.drop = nn.Dropout(dropout)
 
     def forward(self, x: Tensor, *, mem: Tensor, mem_mask: Tensor,
                 mem_block_mask: Any | None = None) -> Tensor:
@@ -429,7 +445,7 @@ class DecoderLayer(nn.Module):
         # positions is a position the model must produce a token for, and `<pad>` past the proof's
         # end is one of the tokens it must produce (§6; R10 is about not letting the sampler finalise
         # those early, which is `scmd.model.sample`'s problem, not this layer's).
-        x = x + self.self_att(self.n1(x), key_padding_mask=None)
+        x = x + self.drop(self.self_att(self.n1(x), key_padding_mask=None))
         # GAP-M3-001 lives HERE as much as in the pooling: without `mem_mask` the decoder cross-
         # attends to `K_MAX - K` slots of pure padding, so `K ~ U{8, 16, 32, 64}` is not a curriculum
         # over BASE sizes but a curriculum over how much padding to ignore.
@@ -438,6 +454,6 @@ class DecoderLayer(nn.Module):
         # from `Scmd.encode` already built, and every layer in the stack is handed the SAME object:
         # `mem_mask` does not change between layers, so building one per layer would price `n_dec`
         # constructions where the measurement priced one.
-        x = x + self.cross_att(self.n2(x), mem=mem, key_padding_mask=mem_mask,
-                               block_mask=mem_block_mask)
-        return x + self.ff(self.n3(x))
+        x = x + self.drop(self.cross_att(self.n2(x), mem=mem, key_padding_mask=mem_mask,
+                                         block_mask=mem_block_mask))
+        return x + self.drop(self.ff(self.n3(x)))

@@ -99,6 +99,23 @@ next section.
 
 ---
 
+## Solved next door — `~/LeanAI`, not a library and not in-repo
+
+A third category, added 2026-08-09. The rows above are "nothing external exists, the work is
+in-repo". This one is "the work exists in an ADJACENT project of the maintainer's, already measured,
+and must not be rebuilt here".
+
+| problem | where it is solved | what transfers |
+|---|---|---|
+| **Reading maths out of an archived PDF.** `pdftotext` recovers ZERO Greek from **44 of this repo's 250 PDFs** despite 23k–191k characters of text, and flattens `10^1.956` to `101.956` in `prabhudesai2025diffusion` — the exact ambiguity behind the 13-orders-of-magnitude error `CLAUDE.md` warns about. `references/OPEN.md` **R-9**. | **`~/LeanAI/math-landscape/pdf_latex.py`** — a pluggable pixel-transcription pass with a `(file hash, span, backend)` cache and a `--probe` that reports what is usable *here*. | Four findings, all measured there and all applying unchanged: (1) **every text-layer reader inherits the corruption identically** — `-layout`/`-raw`/`-nodiag` are byte-identical and **`marker` without `--force_ocr` reproduces the damage verbatim**, so "use a better parser" is wrong unless the parser reads pixels; (2) `olmocr` (~7B VLM, ~14.8 GB VRAM) measures **12/12 ground-truth formulas against pdftotext's 1/12**, and `--probe` reports it READY on `hyperlolipop`; (3) transcription is expensive, so it is cached and keyed on the file's content hash, because a re-issued PDF must invalidate; (4) **never silently substitute** — a missing backend returns an honest `available=False`, since *"a degraded extraction that PRESENTS as a clean one is the failure mode this whole file exists to remove"*. That last one is this KB's own doctrine, reached independently. |
+
+**What this does NOT license.** Nothing here is a dependency: `~/LeanAI` is outside this repo and is
+not vendored, imported or pinned — the same rule Tier D states for reference implementations. Using
+it means reading it and reproducing the pattern under `tools/measure/`, with the GPU dependency
+declared and the fallback honest.
+
+---
+
 ## Searched, and nothing exists — recorded so it is not searched again
 
 | problem | what was looked for | outcome |

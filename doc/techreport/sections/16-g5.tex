@@ -46,7 +46,8 @@ is why running the pair is the experiment, not picking one.}\label{fig:g5}
 \subsection{The depth deficit is not uniform across the tiers, and that is the useful part}
 
 \Cref{sec:gen-lit-depth}'s table can be read tier by tier, which nobody does and which changes the
-recommendation. \textbf{The deficit is worst at exactly the tier P9 will run.}
+recommendation. \textbf{The deficit is worst at exactly the tier \gategate{S18} ran and
+\cref{sec:after-ladder} re-runs.}
 
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -101,7 +102,7 @@ entirely.
 budget that must be re-spent or the comparison is not iso-parameter.
 
 \begin{scaletable}
-pilot-40M & \pend{} --- no source reaches 47\,M in this family with a depth axis & \cite{turc2019wellread} covers 4.4--110\,M bidirectional MLM but its grid stops at $L{=}12$; the pilot's answer has to be measured, not transferred \\
+pilot-40M & \pend{} --- no source reaches 47\,M in this family with a depth axis that extends \emph{past} the pilot's ten layers or reports a coefficient & \cite{turc2019wellread}'s $H{=}512$ column is a depth axis \emph{through} 47\,M (22.8--54.3\,M over $L = 2 \ldots 12$), ordinal on SST-2 only; the pilot's answer has to be measured, not transferred --- \code{MICRO} plus \code{tools/sweep.py} is now the instrument (\cref{sec:gen-promotion}), with no depth batch registered yet and the 39\% embedding-share caveat \\
 main-150M & \proj{$+0.9$ points} \emph{if} \cite{liu2024mobilellm} transfers; \proj{$0.026$ nats, non-monotone} if \cite{narang2021modifications} does & the two best-matched sources disagree, and they disagree on \emph{different} axes --- scale versus objective. Neither is discountable \\
 stretch-372M & \proj{$+0$ to $+0.4$} --- already near its tier's optimum & 22 layers at $d{=}1024$ is close to MobileLLM's 32\,/\,896 row; the depth argument mostly \emph{does not apply} at the top of SCMD's range \\
 \end{scaletable}
@@ -124,9 +125,9 @@ version diverges --- which is SCMD's regime seen from the other side.
 \cardrow{Cost to measure} two smoke arms (G5a and G5b), which is the whole point of running them as
 a pair: they are opposite manipulations and the sign of the difference answers
 \cite{kasai2021deepshallow}'s question directly for SCMD.
-\cardrow{Promotion criterion} for \code{main-150M} only, after \gategate{S17}, and only if the
-smoke pair separates the two directions by more than the seed spread. \textbf{Not for the R4 pair
-at any point}, by axis A.
+\cardrow{Promotion criterion} for the \code{main-150M} retrain only (\cref{sec:after-ladder}), and
+only if the smoke pair separates the two directions by more than the seed spread. \textbf{Not for
+any matched pair}, by axis A.
 \end{gencard}
 
 \subsection{The cheap third move, which is not about depth at all}

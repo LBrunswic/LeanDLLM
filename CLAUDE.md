@@ -112,7 +112,7 @@ over the regenerated fixture beside `tok.repl_clean_canonical_frac`, `eval.verif
 measured against a real 16-worker pool, and WR-58 is CLOSED (standing 59 · 54 closed · 5
 open). **P8 may start** — read `plan/P8-gate/`'s four documents first.
 
-**The staged plan lives at `plan/plan.md`** — ten phases along the module dependency DAG, each with
+**The staged plan lives at `plan/plan.md`** — eleven phases (P0…P9 build, **P10 tunes**), each with
 an objective, its order, its dependencies, and four support documents (`objective.md`,
 `caveats.md`, `gates.md`, `grounding.md`) so that whoever executes a stage does not rediscover what
 an earlier one paid for. **If you are executing a stage, read `plan/plan.md`'s row for your phase,
@@ -1079,7 +1079,7 @@ seen 100 times. `MetricStore.log_eval` exists and is tested and has never been c
 ## GPU knowledge base
 
 **`references/gpu/` is the place to look before spending a day making the run faster.** Twelve
-notes, **23 findings**, three archived primary sources, all measured on node1's card and pinned to
+notes, **24 findings**, three archived primary sources, all measured on node1's card and pinned to
 it (AD102 · cc 8.9 · driver 610.43.02 · torch 2.10.0+cu128). Read `references/gpu/INDEX.md` first,
 and `notes/optimizations.md` — **the register** — before touching any of it: every proposed speedup
 is scored there on four axes, of which *three are not speed* (does it change the computed values,
@@ -1166,7 +1166,7 @@ learned Lean the hard way — S2's `infotree` flag, S3's dotted-namespace rule, 
 `unknown tactic` — and all of it was one REPL command away. Read `references/lean/INDEX.md` first.
 
 A claim there is pinned, not asserted: behavioural claims are **probes** (`scmd/lean/probes.py`,
-22 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
+52 of them) whose replies are recorded in `tests/fixtures/lean_probes/replies.json` and re-run live
 in the `lean` tier, one test per claim; structural claims quote the pinned toolchain source at
 `file:line`; anything measurable over mathlib gets a script under `tools/measure/`. Re-derive with
 `make lean-probes` (~8 s, one session). **A failing probe is a fact about Lean having changed, not a
@@ -1195,7 +1195,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **260 entries, 254
+`references/` is the archived evidence for every external claim in the whitepaper — **353 entries, 341
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 
@@ -1203,7 +1203,7 @@ matrix, and provenance.
 |---|---|
 | Full index + coverage matrix | `references/INDEX.md` |
 | Per-paper notes (verbatim quotes, caveats) | `references/notes/<key>.md` |
-| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 43 of 45 |
+| Archived PDFs | `references/pdf/<arxiv-id>.pdf` — 341 of 353 |
 | BibTeX | `references/scmd.bib` |
 | **Citation audit** | `references/DISCREPANCIES.md` |
 | **Open problems → does anything solve them?** | `references/SOLUTIONS.md` |
@@ -1264,7 +1264,7 @@ Keyed as in `scmd.bib`. "Substantiates" points at the whitepaper section that ne
 
 
 **Everything below Tier B is a POINTER, not a table.** `references/INDEX.md` is the complete index —
-all 340 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
+all 353 keys with their tiers, the coverage-by-claim matrix and provenance — and it is one read away.
 The tables used to be duplicated here so a bib key could be resolved without opening a file; that
 convenience cost ~17k tokens of every session's context, which is a bad trade against a grep. What
 stays here is the spine above (the entries that substantiate C1/C2/C3 and the §9 machinery) and the
@@ -1285,6 +1285,7 @@ PROSE findings, which are the part a later stage would otherwise re-derive.
 | **I** | 46 | 2026-08-17 | **graph tokenization and lossy graph embedding — the depth-`k` signature surface.** Five lanes: I.1 ATP/ITP term features and term indexing (10), I.2 neural formula-graph representations in ITP (9), I.3 graph tokenization for language models (10), I.4 lossy graph embedding and what depth-`k` cannot see (10), I.5 structure into a transformer and α-equivalence (7). Read `doc/signature-tokenization-literature.md`, not this row. **Nothing is adopted** and no number from it appears in `whitepaper.md` or `config/gates.toml` |
 
 | **J** | 34 | 2026-08-17 | **the solution hunt — what could be BUILT, where Tier I asked what the literature IS.** Three lanes: J.1 Lean interaction and verification throughput (7) — Pantograph, proof-state snapshotting, miniCTX/NTP-TOOLKIT, LeanExplore, lean-smt, DSLean; J.2 constrained decoding for **masked diffusion** (11) — the 2025–26 CFG/automaton line plus its two adversarial entries; J.3 representation and the combinatorics (16) — structure-not-nominal dependent types, mathlib as a graph, e-graphs with binders, grammar-as-action-space, type-directed synthesis. Read `doc/integration-candidates.md`, not this row. **Nothing adopted**; ranked on technical merit, integration facts recorded but non-vetoing |
+| **G.7** | 13 | 2026-08-09 | **hyperparameter search METHODOLOGY** — how to spend a fixed budget deciding among arms. The library had **zero** notes on random/Bayesian/multi-fidelity search, Hyperband/ASHA, PBT or budget allocation; this is what `plan/P14-tuning/` is grounded in |
 
 Tiers are provenance-of-addition, not citation status: a Tier B entry the whitepaper later cites
 stays where it is.
@@ -1364,7 +1365,8 @@ on. The first pass was 81 entries (822 fragments, 0 unreproducible after seven w
 `DISCREPANCIES.md`); the second added **64** against the questions the first left open, with **0
 withdrawals**; the third added **54** (16 architecture, 13 context, 13 diffusion, 12 pretraining;
 583 fragments, 0 unreproducible, 0 withdrawals) against the questions the second left numbered.
-Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, **G.6 8**, and the library is **256**.
+Per lane the tier is now G.1 47, G.2 47, G.3 43, G.4 45, G.5 16, **G.6 8**, **G.7 13**, and the
+library is **269**.
 **Every note records the scale a recipe was validated at**; most of this literature is decoder-only
 AR at ≥1B on single-pass data, and SCMD is none of those.
 
@@ -1372,7 +1374,7 @@ AR at ≥1B on single-pass data, and SCMD is none of those.
 `wang2021posbert` (ICLR 2021; every OpenReview endpoint now answers HTTP 403, and the note carries
 the Wayback Machine command that recovers the PDF). A `NO_PDF` entry is outside
 `test_refs_quotes.py`'s reach, so its quotes are checked once by hand and never again — the standing
-cost of the row, and the reason there are only six in 248.
+cost of the row, and the reason there are only twelve in 353.
 
 **Four things the second pass settled that P4 must not re-derive.** (1) **SCMD is too shallow, and
 it is not a decoder-only artifact** — `raffel2020t5` Table 2 is +1.93 GLUE for depth at equal
@@ -1457,13 +1459,28 @@ for a parameterisation cost menu, flagged in their own notes and in G-11.
 checked against the expected title. **Tier D repos are pinned by commit and are not dependencies** —
 read them at the stage `INDEX.md` names; never import or vendor them.
 Nothing in the whitepaper's bibliography is fabricated, and every load-bearing number
-(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) is confirmed verbatim against the archived
-PDF.
+(43.0%, R_D\* 513/32, 6M/303M/13B, `C_crit ≈ 192·U^2.174`) was checked against the archived PDF **by
+a human reading it**. **"Confirmed verbatim" was too strong and is corrected here (2026-08-09):** of
+those four, only **43.0%** sits inside a fragment `test_refs_quotes.py` mechanically checks. `2.174`
+and `1.956` are in the note and in no checked fragment, and `R_D* 513` is a *derivation*
+(`prabhudesai2025diffusion.md:14` shows the arithmetic). The cause is structural and is not a
+defect: `NON_PROSE` splits a quote on `^ × · − ∝`, and `MIN_FRAGMENT = 24` drops the pieces, so **a
+formula is never checked** — 0 of 2,191 checked fragments carry superscript structure. That means no
+false verifications, which is the property that matters; it also means the guarantee covers prose,
+not maths. `references/OPEN.md` **R-9**.
 
-**Prefer `references/pdf/` over re-searching.** The audit found that a web-retrieved summary misreported
+**Prefer `references/pdf/` over re-searching — but `pdftotext` cannot read the maths, and 44 of the
+250 archived PDFs prove it.** The audit found that a web-retrieved summary misreported
 `prabhudesai2025diffusion`'s critical-compute fit as `2.12×10^15 · U^2.174` (actual:
-`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. Quotes in
-`notes/` are reproducible with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'`.
+`2.12×10^1.956 · U^2.174`), which made a correct constant look 13 orders of magnitude wrong. **The
+same ambiguity is in our own text layer**: `pdftotext` renders that line `2.12 × 101.956 · U 2.174`,
+superscript flattened and digits concatenated. Measured 2026-08-09, **44 of 250 PDFs recover ZERO
+Greek characters** despite 23k–191k characters of text (54 more recover under ten); `pdffonts` shows
+the affected files embed a maths font with a **Builtin** encoding. Quotes in `notes/` are reproducible
+with `pdftotext -q references/pdf/<id>.pdf - | grep -n '<phrase>'` **for prose**; for a formula, use
+the pixel path in `references/SOLUTIONS.md` — `~/LeanAI/math-landscape/pdf_latex.py`, whose own
+measurement is 12/12 formulas against `pdftotext`'s 1/12, and note that **`marker` without
+`--force_ocr` reproduces the damage verbatim** because it too trusts the text layer.
 
 **When editing `whitepaper.md`:**
 - Never alter a figure marked **[m]** — those are this repo's own measurements of mathlib/`node1` and

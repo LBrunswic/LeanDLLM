@@ -37,6 +37,11 @@ REPORTS = REPO / "reports"
 SUPPORT = ("objective.md", "caveats.md", "gates.md", "grounding.md")
 
 #: `| **P3** | [dataset](P3-dataset/) | M2 `scmd.data` | S6, S7, S7b, S7c, **S8b**, S8 | …`
+#: `P\d+`, NOT `P\d`. The single-digit form silently stopped matching when P10 was added on
+#: 2026-08-09: the table gained a row, the parser returned the same ten, and both this module's
+#: four-document contract and its stage-ownership check went on describing a nine-phase plan while
+#: passing. A parser that narrows in silence is the failure every anti-vacuity floor here guards
+#: against, and it reached the parser itself.
 PHASE_ROW = re.compile(
     r"^\|\s*\*\*(P\d+)\*\*\s*\|\s*\[[^\]]+\]\((?P<dir>[^)]+?)/?\)\s*\|[^|]*\|(?P<stages>[^|]*)\|")
 LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?P<target>[^)]+)\)")
@@ -67,7 +72,11 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 14, f"expected fourteen phases in plan/plan.md's table, parsed {len(rows)}"
+    assert len(rows) == 15, (
+        f"expected fifteen phases in plan/plan.md's table (P0-P13 build, P14 tunes), parsed "
+        f"{len(rows)}. If this drops, check PHASE_ROW before checking the table — the parser has "
+        f"narrowed silently once already."
+    )
     missing = [
         f"{phase}: {d}/{doc}"
         for phase, d, _ in rows

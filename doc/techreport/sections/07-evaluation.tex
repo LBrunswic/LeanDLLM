@@ -1,5 +1,21 @@
 \section{Evaluation and the R4 gate}\label{sec:eval}
 
+\begin{wrbox}{This section describes a gate that was retired on 2026-08-11, and it is kept}
+Everything below was pre-registered, built and staffed with a matched arm before the maintainer
+\textbf{retired R4 as mis-specified} (\cref{sec:after-retirement}). It is kept unedited because it
+is the record of what was committed --- every threshold in \cref{tab:r4} is still in
+\code{config/gates.toml}, unmoved, and the six producers of \cref{sec:eval-verdict} are still in
+the tree, so the protocol remains runnable by a later decision. What changed is that
+\emph{nothing is owed}: S17 emits no report, so every \pendat{S17} this report still carries
+(\cref{sec:conv-owed}, \cref{sec:gaps-r4}) is permanent rather than pending a campaign. The
+successor evaluation standard is verified \textbf{pass@32+}, and the places it is now declared ---
+\gategate{S22} and \gategate{S24}, and since 2026-08-16 the correction ladder's
+\gategate{S27}--\gategate{S29} (pass@32 and pass@128, report-only by design) --- are
+\cref{sec:after} and \cref{sec:after-ladder}. Read
+\cref{sec:eval-armpair} either way: it is the only paired arm evidence the project has, it is not
+the R4 protocol, and it reads against SCMD.
+\end{wrbox}
+
 \subsection{Verified pass@k}
 
 The primary metric is \emph{verified} pass@k against Lean 4.31.0 --- never string match, and
@@ -42,8 +58,10 @@ shared; 16 workers OOM \code{node1} at peak $\sim$80\,GB, and \textbf{8 workers 
 the faster figure} (31.055/s at peak 10\,GB against 15.5--23.7/s). Past the memory cliff, more
 workers is slower (\gapid{GAP-M7-001}, \gapid{GAP-M7-002}). Corrupted-gold rejection is gated at
 exactly 0.0 pass. The harness also pre-computes the stage-1 floor for the deps-removed arm
-(\meas{0.9362} of candidate citations already rejectable without Lean), so the collapse row
-cannot be quietly produced by a cheap filter alone.
+(\superseded{0.9362}{\meas{0.9504}} --- 134 of the 141 gold proofs that cite anything are refused
+by stage~1 alone against an emptied \textsc{base}, report-only, S15 as committed on 2026-08-04; the
+struck figure is the RED emission's 132/141), so the collapse row cannot be quietly produced by a
+cheap filter alone.
 
 The oracle reading 1.000 is a statement about \emph{S15's} 200-target fixture. Run end to end at
 S16 --- gold proof through the sampler's own slot, decoded, rendered and verified --- the same
@@ -147,8 +165,17 @@ condition~1 must not report ``3 of 4 met''):
 \end{table}
 
 S18 --- the \derived{3.96}-day main run at \gategate{S18}'s \code{epochs\_per\_day} $= 25.28$
-(superseded twice: 2.4 days was the $L_p{=}32$ figure and 4.52 the pre-hold-out one) --- carries a
-one-line refusal: S17 did not pass, no exceptions.
+(superseded three times: 2.4 days was the $L_p{=}32$ figure, 6.19 the unoptimised $L_p{=}80$ one,
+4.52 the adopted stack before the hold-out) --- carried a
+one-line refusal: \superseded{S17 did not pass, no exceptions}{replaced 2026-08-11}. \textbf{That
+limb was replaced by the executive decision that retired R4}, and the \emph{sequencing} limb that
+succeeded it was itself reversed on 2026-08-12; the run started that day. What still stopped S18
+was unchanged and was measurement, not gate arithmetic: \code{epochs\_per\_day} outside its band,
+\code{peak\_vram\_gb\_max} exceeded, or loss not decreasing by epoch 5. \textbf{The second of those
+fired at step 2 and the run completed under it on 2026-08-16} --- and then proved to have trained
+without reading a single pointer label, which no limb of any clause watched (\cref{sec:after-s18}).
+Read \cref{tab:r4} as a specification, not as a live gate: every threshold in it is unmoved, and
+nothing will read them.
 
 \subsection{The gate had thresholds, a protocol and no implementation --- and now has a
 producer}\label{sec:eval-verdict}
@@ -219,12 +246,20 @@ to write a verdict from one.
 Two things landed beside it that no finding here asked for, and both are the kind of over-delivery
 worth recording rather than absorbing. \textbf{The MDE is now a row the gate emits}, and it is what
 makes a non-significant $p$ readable: at the pilot's 200 targets and its realised discordance
-($b = 6$, $c = 17$) the minimum detectable gap is \meas{8.19}\,pp against
+($b = 6$, $c = 17$) the minimum detectable gap is \derived{8.19}\,pp against
 \code{pass1\_gap\_pp\_min} $= 2.0$, so \textbf{that comparison could never have found the effect its
 own gate requires} and its $p = 0.0347$ (\cref{sec:eval-armpair}) is \emph{no power} rather than
-\emph{no effect}; at \code{n\_theorems\_min} $= 1000$ it is \meas{1.64}\,pp. The pre-registered
-1{,}000 is thereby \emph{confirmed by the instrument} rather than assumed --- which is the strongest
-form the report's own \cref{tab:r4} disclosure could have taken. And
+\emph{no effect}. Carried to \code{n\_theorems\_min} $= 1000$ at the pair's \emph{realised
+discordance rate} ($23/200 = 0.115$) the same formula gives \derived{3.66}\,pp --- inside the
+\derived{3.42}--\derived{4.83}\,pp band \gategate{S17.thresholds} pre-registered for
+$\psi = 0.10$--$0.20$, and still above the 2\,pp floor; 80\% power at 2\,pp needs $\sim$3{,}400
+targets at that rate. \textbf{The instrument therefore does not confirm the pre-registered 1{,}000;
+it confirms the block's own disclosure that 1{,}000 is underpowered for a 2\,pp effect} (28\%
+achieved power at $\psi = 0.10$). An earlier edition of this report wrote 1.64\,pp for the
+1{,}000-target case and called the pre-registration ``confirmed by the instrument'': that figure is
+\code{mde\_pp(6, 17, 1000)}, which holds the discordant \emph{count} at 23 while quintupling the
+targets --- a discordance rate five times lower than the pair measured --- and it is the reading
+\code{tests/unit/test\_eval\_verdict.py} encodes; the MDE row is defined over the rate. And
 \code{tools/measure/r4\_targets.py} draws the three target sets \textbf{once} and writes them down,
 so nine GPU jobs spread over a day read one pinned file: that is S15's gold-oracle lesson applied
 before it could bite --- a draw recomputed from code is a draw that moves when the code does, and
@@ -234,7 +269,7 @@ the pairing itself.
 \textbf{And the verification path moved rather than the geometry.} As pre-registered, each R4 job
 verifies 64{,}000 candidates through the inline \code{SessionCycler} at \meas{0.456}/s
 (\meas{800} candidates in \meas{1{,}753}\,s [m] \code{node1}) --- \derived{39.0}\,h for the SCMD arm
-and \derived{57.6}\,h for AR, against the queue's 3.5\,h budget, so all nine jobs would have died
+and \derived{57.5}\,h for AR, against the queue's 3.5\,h budget, so all nine jobs would have died
 having produced nothing. The pooled \code{verify\_pool} path measures \meas{89.7}/s
 (\meas{102{,}400} candidates in \meas{1{,}142}\,s [m] \code{node1}), a \derived{196}$\times$
 difference that grows with the draw count because one elaborated header is amortised over every
@@ -252,6 +287,8 @@ still read \code{finished\_at = NULL} and \code{is\_gate = 0}, and what the new 
 \emph{report} \code{decide\_comparison}'s refusal rather than swallow it, which makes the failure
 loud without making the guard able to fire. F-20 asked for WR-71 to be settled \emph{first}; it was
 not, and the verdict path's refusal branch is therefore still untested against a live guard.
+\textbf{Neither limb was ever closed, because the campaign they were for was cancelled the next
+day.}
 
 \subsection{The first internally-matched pass@1 pair --- and it reads against SCMD}\label{sec:eval-armpair}
 
@@ -284,7 +321,7 @@ targets ever solved & \meas{30} & \meas{41} & \textbf{\meas{47}} \\
 \code{has\_gold} stratum & \meas{0.05474} & \meas{0.12044} & --- \\
 \code{zero\_gold} stratum & \meas{0.22222} & \meas{0.31349} & --- \\
 \midrule
-fails to parse & \meas{452}/800 $=$ \meas{0.5650} & \meas{135}/800 $=$ \meas{0.1688} & --- \\
+fails to parse\tnote{b} & \meas{452}/800 $=$ \meas{0.5650} & \meas{135}/800 $=$ \meas{0.1688} & --- \\
 reached the elaborator & \meas{344} & \meas{661} & --- \\
 draws with a splice & \meas{194} (\meas{0} succeed) & \meas{0} & --- \\
 \bottomrule
@@ -297,6 +334,9 @@ draws with a splice & \meas{194} (\meas{0} succeed) & \meas{0} & --- \\
   more theorems. The two disagree because epoch 100 is more \emph{consistent} --- \derived{3.54} of 4
   draws per solved target against epoch 8's \derived{2.62}. Held-out loss and target coverage agree
   with each other and against the headline rate.
+\item[b] Of the SCMD arm's \meas{452}, \meas{144} are spliced draws and \meas{308} are not; the 194
+  spliced draws thus split 144 that fail to parse and 50 that parse and still do not succeed. It is
+  the 308 unspliced failures that had no filed cause and that \cref{sec:sampler-stage0} classifies.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}
@@ -436,8 +476,11 @@ numbers are read. What it buys is that \textbf{a 2\,pp margin read against a \me
 means something different from the same margin read against an assumed zero} --- which compounds
 rather than duplicates \gategate{S17.thresholds}'s own minimum-detectable-effect disclosure
 (\hyperref[find:f3]{F-3}). The cost is disclosed too: at \code{n\_theorems\_min} $= 1000$ the
-15-member battery is \num{15000} verifications at \meas{$\sim$0.27}\,s each, \derived{$\sim$1.1}\,h
-of CPU/REPL per target set, which runs beside a GPU arm rather than instead of one.
+15-member battery is \num{15000} verifications at $\sim$0.27\,s each, $\sim$1.1\,h of CPU/REPL
+per target set as \gategate{S17.thresholds} prices it --- the fixture's own wall clock gives
+\derived{0.45}\,s per call ($1{,}335$\,s over 3{,}000, seven of them 30-s timeouts) and
+\derived{$\sim$1.9}\,h, and the difference is handed to the audit rather than resolved here ---
+which runs beside a GPU arm rather than instead of one.
 
 \subsection{External calibration}\label{sec:eval-external}
 

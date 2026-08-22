@@ -49,6 +49,9 @@ REFS = REPO / "references"
 #: HTTP 403 — its note names the Wayback Machine command that recovers the same PDF. Both were
 #: quote-checked against those copies; neither is reachable at `pdf/<eprint>.pdf`, and neither is
 #: covered by `test_refs_quotes.py`, which is the standing cost of a NO_PDF row.
+#: Tier G.7 (2026-08-09): `bergstra2012randomsearch` is JMLR-only — searched, zero arXiv hits on the
+#: exact title — and the tier's own preamble argues why the founding paper of the field is worth a
+#: NO_PDF row. Its quotes were read from the public JMLR PDF, not from memory.
 #: Tier I additions (2026-08-17) — four pre-arXiv or proceedings-only classics a depth-k review
 #: cannot omit: `shervashidze2011wl` (JMLR 12, open access), `shiv2019treepe` (NeurIPS 2019
 #: proceedings), and Schulz's two term-indexing papers `schulz2012fingerprint` (IJCAR 2012, LNCS
@@ -60,9 +63,15 @@ REFS = REPO / "references"
 #: Tier J addition (2026-08-17): `schneider2025slottedegraphs` is PLDI 2025 / PACMPL 9 with no
 #: arXiv preprint; its note carries the authors' public copy and the `curl` line. One row, against
 #: a 34-entry tier, because the rest of that lane is on arXiv.
+#: MERGED 2026-08-22, and this set is RECOMPUTED rather than taken from either branch. Tier G.7 and
+#: Tiers I/J were written on branches that never saw each other, so each side's frozenset was a
+#: complete list of the library IT knew. Taking one would have silently dropped the other's rows and
+#: re-broken the `keys - pdfs == NO_PDF` set-equality below. Twelve members, and the merged tree
+#: measures 353 bib entries against 341 archived PDFs — 353 - 341 = 12, which is the arithmetic
+#: that makes this a derivation and not a choice.
 NO_PDF = frozenset({
     "robertson2009bm25", "meng2009relevance", "clune2024duper", "carneiro2019leantt",
-    "huang2020tfixup", "wang2021posbert",
+    "huang2020tfixup", "wang2021posbert", "bergstra2012randomsearch",
     "shervashidze2011wl", "shiv2019treepe", "schulz2012fingerprint", "schulz2013fvindexing",
     "schneider2025slottedegraphs",
 })
@@ -75,11 +84,26 @@ NO_PDF = frozenset({
 #: and two lanes independently wrote up arXiv:2410.18514, so the merged tier is 80.
 #: 130 -> 194 when Tier G's second pass deepened the same four lanes by 64, and 194 -> 248 when its
 #: third pass added 54 more (16 architecture, 13 context, 13 diffusion, 12 pretraining).
-#: 248 -> 300 when Tier H's 4 (2026-08-11) and Tier I's 46 (2026-08-17, the graph-tokenization and
-#: lossy-graph-embedding surface, five lanes) took the library to 306, and 300 -> 330 when Tier J's
-#: 34 (2026-08-17, the solution hunt) took it to 340.
+#: 248 -> 269 when Tier G.7 landed the hyperparameter-search methodology lane (13 entries,
+#: 2026-08-09). That bump was LARGER than the tier because the floor had drifted 8 keys behind a
+#: 256-key library — slack in the safe direction, but 8 keys could have been deleted with nothing
+#: going red, which is not what an anti-vacuity guard is for. `references/OPEN.md` R-7 recorded the
+#: lag; raising it to the true count closed that row.
+#: 269 -> 353 at the 2026-08-22 merge, which brought Tier H's 4 (2026-08-11), Tier I's 46
+#: (2026-08-17, the graph-tokenization and lossy-graph-embedding surface, five lanes) and Tier J's
+#: 34 (2026-08-17, the solution hunt) alongside G.7. The other branch's floor was 330 — slack again,
+#: against its own 340 — and taking it here would have RE-OPENED R-7 with a lag of 23 while
+#: `references/OPEN.md`, which merged cleanly, still reads ANSWERED. So this is the exact library
+#: size, `grep -cE '^@[A-Za-z]+\{' references/scmd.bib` on the merged tree.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 330
+MIN_KEYS = 353
+
+#: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
+#: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until
+#: 2026-08-09. A question is closed by being ANSWERED IN PLACE (a `> **ANSWERED …**` block above the
+#: original text, which is what the GPU ledger does), never by deleting the row — so this count is
+#: monotone and a drop means someone tidied a question away.
+MIN_OPEN_QUESTIONS = 8
 
 #: Anti-vacuity floor for the coverage matrix specifically. It used to be `MIN_KEYS - 5`, which
 #: assumed the matrix names very nearly every reference — true at 50 entries and false from Tier G
@@ -306,9 +330,26 @@ def test_the_coverage_matrix_and_the_prose_files_name_only_keys_that_exist():
         ("coverage matrix", _section(_read(REFS / "INDEX.md"), "## Coverage by claim", "## Provenance")),
         ("DISCREPANCIES.md", _read(REFS / "DISCREPANCIES.md")),
         ("SOLUTIONS.md", _read(REFS / "SOLUTIONS.md")),
+        ("OPEN.md", _read(REFS / "OPEN.md")),
+        ("STATUS.md", _read(REFS / "STATUS.md")),
     ):
         unknown = sorted({m.group(1) for m in KEY_IN_PROSE.finditer(body)} - bib)
         assert not unknown, f"{label} names keys with no bib entry: {unknown}"
+
+
+def test_the_library_carries_an_open_questions_ledger():
+    """Both measured KBs have carried one since they were written; the paper library was the one
+    without, so an unresolved citation question had nowhere to live but the last paragraph that
+    touched it. "Unresolved is a result, an absent row is not" — the rule is only real if the file
+    exists and is not empty."""
+    body = _read(REFS / "OPEN.md")
+    rows = re.findall(r"^## (R-\d+)\.", body, re.M)
+    assert len(rows) >= MIN_OPEN_QUESTIONS, (
+        f"references/OPEN.md lists {len(rows)} questions against a floor of "
+        f"{MIN_OPEN_QUESTIONS}. Questions are closed by being ANSWERED in place (the shape "
+        f"references/gpu/OPEN.md uses), never by deletion."
+    )
+    assert len(set(rows)) == len(rows), f"duplicate question ids in references/OPEN.md: {rows}"
 
 
 # ── Tier D: pinned repos, not references ─────────────────────────────────────────────────────────

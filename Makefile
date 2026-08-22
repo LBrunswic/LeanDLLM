@@ -145,6 +145,17 @@ lean-probes: ## references/lean/: re-run every probe and record the replies
 lean-probes-force: ## as above, accepting a changed reply (the toolchain or a probe moved)
 	$(PY) -m scmd.lean.cli probes --write --force
 
+# Needs NOTHING — no GPU, no Lean, no `$data_root`. `references/train/`'s probes are LAYER 1: they
+# recompute a statistic from a frozen, sha256-digested input, so they run in seconds on any host.
+# That is the whole reason the fourth KB is affordable at all; the expensive evidence was already
+# paid for by the runs, and these only re-derive from it. A DIFF here is a fact about an ARTIFACT
+# having been re-measured, which is why `--force` is required to record one.
+train-probes: ## references/train/: recompute every derived probe and record it
+	$(PY) tools/measure/train_probes.py --write
+
+train-probes-force: ## as above, accepting a changed observation (an input artifact moved)
+	$(PY) tools/measure/train_probes.py --write --force
+
 index: ## regenerate reports/SCOREBOARD.md
 	$(PY) tools/scoreboard.py index
 
