@@ -1,0 +1,27 @@
+\section{Related work}
+\label{sec:related}
+
+\textbf{Masked diffusion LMs.} We build on the absorbing-state simplification and
+$\nicefrac{1}{t}$ objective of MDLM~\citep{sahoo2024mdlm}, with LLaDA~\citep{nie2025llada}
+demonstrating the recipe at scale and block diffusion~\citep{arriola2025blockdiffusion}
+interpolating toward autoregression. \textbf{Parallel decoding.} Fast-dLLM's confidence
+theorem~\citep{wu2025fastdllm} and entropy-bounded unmasking~\citep{benhamu2025ebsampler} give
+per-step safety rules our Theorem~\ref{thm:tc} unifies; \citet{zhong2026parallelism} measure the
+parallelism--quality tension empirically; \citet{feng2025theoreticalmdm} prove the worst-case
+step lower bound our Proposition~\ref{prop:mixture} instantiates for proof mixtures. The
+multi-modality failure itself dates to non-autoregressive
+translation~\citep{ghazvininejad2019maskpredict,zhou2020understanding}. \textbf{Diffusion for
+proving and code.} Diffusion provers~\citep{wang2026diffusionproof,leang2026pythagoras} and
+any-order/AR hybrids~\citep{du2026a3} motivate the setting; premise-conditioned AR
+provers~\citep{xin2025realprover} and retrieval pipelines~\citep{yang2023leandojo,zhu2025premise}
+define the task our sufficiency-guaranteed conditioning simplifies. \textbf{Data-constrained
+training.} The repetition-tolerance results of \citet{prabhudesai2025diffusion} and
+\citet{muennighoff2023scaling} motivated our tier sizing; our negative scale result
+(\S\ref{sec:experiments}) reads as their caveat --- those fits are validation-loss statements on
+natural language, and verified proving is neither.
+
+% bib keys used: sahoo2024mdlm, nie2025llada, arriola2025blockdiffusion, wu2025fastdllm,
+% benhamu2025ebsampler, zhong2026parallelism, feng2025theoreticalmdm,
+% ghazvininejad2019maskpredict, zhou2020understanding, wang2026diffusionproof,
+% leang2026pythagoras, du2026a3, xin2025realprover, yang2023leandojo, zhu2025premise,
+% prabhudesai2025diffusion, muennighoff2023scaling

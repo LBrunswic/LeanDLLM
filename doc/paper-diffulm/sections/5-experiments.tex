@@ -1,0 +1,150 @@
+% !TEX root = ../main.tex
+% Section 5 — Experiments. All figures are quoted from measured artifacts; the four E-family
+% arms are pre-registered and still running — placeholders are marked in red and each carries
+% the deciding artifact path in a comment. Assumes \label{sec:theory} on the theory section.
+\section{Experiments}\label{sec:experiments}
+
+\subsection{Setup}\label{sec:exp-setup}
+
+We train two \scmd tiers, \textbf{47.2M} and \textbf{145.4M} parameters, under a deliberately
+matched protocol: beyond model geometry the configs differ only in tokenizer pairing (and the
+shard re-encoded under it, which admits 359 additional trainable rows), micro-batch split and
+checkpoint cadence --- both use the same peak learning rate ($3\times10^{-4}$), the same cosine
+schedule and warmup, the same effective batch of 64, and $\sim$100 epochs over the same
+$\sim$21M-token corpus of set-conditioned instances
+manufactured from mathlib4 (\S\ref{sec:scmd}). Evaluation is \emph{verified} $\passk{k}$
+\citep{chen2021codex} on 200 pinned held-out targets (file-level split): 256 draws per target
+under each of two sampler variants (temperature $0.7$, 32 denoise steps, terminal EMA
+checkpoints), i.e.\ 102{,}400 candidates per model, every one elaborated by Lean~4 in the
+target's \emph{true} source environment and additionally checked for admissibility --- the proof
+may use only the presented premise set \(\mathrm{BASE}\) and the frozen ambient theory, so a
+candidate that compiles by reaching around the premise set is rejected.
+
+\subsection{Floor, ceiling, and the stratified benchmark}\label{sec:exp-honest}
+
+We treat calibration of the benchmark itself as a contribution. Two zero-model controls bound
+every number below.
+
+\paragraph{The ambient floor.} A zero-parameter policy --- emit the best of 15 constant one-word
+tactics (e.g.\ \texttt{aesop}, \texttt{simp}) --- closes $53/200$ targets ($0.265$). A one-word
+tactic is admissible by construction (it names no premise) yet reaches the prover's entire
+default automation. Because the policy is deterministic, $\passk{k}=\passk{1}$ for it: the floor
+is $0.265$ at \emph{every} $k$, and no headline $\passk{k}$ may be read against zero.
+
+\paragraph{The gold-control ceiling.} Feeding the harness the known-correct human proof for each
+target --- the model generates nothing --- passes only $0.92$ ($368/400$ over two variants). The
+failures are deterministic across both tiers, two vocabularies and three checkpoints (16 of 17
+targets fail in all four control runs). The dominant class, $12/200 = 6.0\%$ (Wilson 95\% CI
+$[3.0\%, 9.7\%]$), consists of targets whose gold proof cites constants the extractor never
+placed in \(\mathrm{BASE}\) --- typically instance declarations whose elaboration charges
+typeclass machinery invisible to source-level dependency extraction. These rows are
+\emph{unwinnable by construction} for any rule-abiding model, and the models confirm it in fact:
+over $102{,}400$ draws the 145M model scored $0.0000$ on all 17 flagged targets at every $k$.
+
+\paragraph{The partition.} The two pathologies are disjoint (overlap $0$ where independence
+predicts $4.5$; hypergeometric $P = 0.0041$), so they compose: the 200 targets partition into
+\textbf{53 ambient-trivial} $+$ \textbf{17 unwinnable} $+$ \textbf{130 informative}, and headline
+numbers must be read per stratum against a floor of $0.265$ and a ceiling of $0.92$. Aggregate
+$\passk{k}$ inflated by the trivial stratum is, we argue, the field's silent failure mode: a
+benchmark where 26.5\% of the score is available to a policy with no parameters rewards learning
+the reach of ambient automation, not learning to prove.
+
+\begin{table}[t]
+\centering
+\caption{Verified $\passk{k}$ per stratum (raw fractions), both tiers $\times$ both sampler
+variants. \emph{Trivial} = 53 targets a constant one-word tactic closes; \emph{complement} = the
+other 147 (contains the 17 unwinnable). Floor: the deterministic ambient policy
+($\passk{k}=\passk{1}$ $\forall k$). Ceiling: the gold-control; per-stratum values are derived
+from the disjoint partition ($130/147=0.884$).}
+\label{tab:strata}
+\small
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{llccc@{\hspace{1.1em}}ccc@{\hspace{1.1em}}ccc}
+\toprule
+& & \multicolumn{3}{c}{trivial (53)} & \multicolumn{3}{c}{complement (147)} & \multicolumn{3}{c}{aggregate (200)}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+model & sampler & @1 & @32 & @128 & @1 & @32 & @128 & @1 & @32 & @128\\
+\midrule
+\multicolumn{2}{l}{ambient floor (0 params)} & 1.000 & 1.000 & 1.000 & 0.000 & 0.000 & 0.000 & 0.265 & 0.265 & 0.265\\
+\midrule
+47M  & baseline & 0.339 & 0.559 & 0.639 & 0.016 & 0.046 & 0.062 & 0.101 & 0.182 & 0.215\\
+47M  & C1       & 0.428 & 0.641 & 0.711 & 0.036 & \textbf{0.103} & 0.140 & 0.140 & 0.245 & 0.291\\
+145M & baseline & 0.338 & 0.596 & 0.678 & 0.017 & 0.053 & 0.066 & 0.102 & 0.197 & 0.228\\
+145M & C1       & 0.447 & 0.679 & 0.712 & 0.048 & \textbf{0.104} & 0.119 & 0.154 & 0.256 & 0.276\\
+\midrule
+\multicolumn{2}{l}{gold-control ceiling} & 1.000 & 1.000 & 1.000 & 0.884 & 0.884 & 0.884 & 0.915 & 0.915 & 0.915\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scale: a controlled negative}\label{sec:exp-scale}
+
+On the pre-registered primary metric --- $\passk{32}$ on the 147-target ambient complement,
+better sampler variant --- the 47M model scores $0.1027$ and the 145M model $0.1040$
+(Table~\ref{tab:strata}): $3.08\times$ the parameters and $2.78\times$ the wall-clock bought
+$+0.19$ expected targets. At $\passk{128}$ the larger model is \emph{worse} ($0.276$ vs.\ $0.291$
+aggregate; ever-solved $58$ vs.\ $64$ of 200). On the trivial stratum both tiers sit at
+$\sim$0.68--0.71 at high $k$ --- below a policy they could imitate with one token. Training-loss
+curves nearly superimpose (terminal $0.110$ for 47M vs.\ $0.104$ for 145M per masked position), but on this
+canvas the median live proof is $\sim$10 tokens of 384 scored positions, so training loss is
+dominated by \pad prediction and cannot rank the tiers.
+
+The negative is not that the larger model learned nothing: the two checkpoints are substantially
+\emph{complementary}. Under the better variant their ever-solved sets overlap on only 45
+targets; the union is $77/200$, with the 145M model solving 13 targets the 47M never does (8 in
+the complement) and the 47M solving 19 the 145M never does. A hybrid of the two checkpoints with the
+ambient policy reaches $85/200 = 0.425$ (a single model with the policy reaches 72--77) --- more than double either headline $\passk{1}$. Read
+against Section~\ref{sec:theory}, capacity became depth on a narrower set of modes, not breadth.
+% Sources: /data/scmd/data/ceiling_v1/{s29,pilot}-file-strata.json, solveset-diff.json,
+% accepted-anatomy.json; doc/ceiling-review-2026-08.md §0–§1.
+
+\subsection{Sampler schedules: the theory's predictions}\label{sec:exp-sampler}
+
+\paragraph{C1: partial serialization pays.} The shipped baseline schedule is degenerate at this
+geometry: its commit quota stops binding after step one, so essentially the whole content region
+is committed as one parallel glob. C1 re-draws the quota over the \emph{eligible} set --- a
+partial serialization in the sense of Section~\ref{sec:theory} --- and is worth $+4$--$8$\,pp
+at $k \ge 8$ on both tiers and both strata ($+5.7$/$+5.1$\,pp at complement $\passk{32}$ for
+47M/145M), and $+2$--$5$\,pp at $k=1$.
+
+Two stored measurements carry the mode-superposition signature that a smooth per-token error
+model does not predict. \emph{Bimodality:} per-target success is 0--1 --- in a 16-draw probe
+every solved target solved on 14--16 of 16 draws and every unsolved target on 0 of 16;
+single-mode targets decode almost always, multi-mode targets almost never. \emph{Length
+monotonicity:} splice/parse failure rises monotonically in gold-proof length, $0.102 \to 0.448$
+across gold-length quintiles --- the glob is the unit of failure.
+
+\paragraph{The E family (pre-registered).} The theory prescribes the full version of C1's move:
+a \emph{sequential-prefix} schedule that commits the first fraction of the proof one token per
+step, then reverts to parallel unmasking. E1/E2 order the prefix by model confidence (10\%/20\%
+of content); E3/E4 commit positionally, left-to-right. The predictions were registered, dated,
+before any E draw existed, mirroring the register P-1--P-8: \textbf{(P-1)} dose-response,
+complement $\passk{32}$ ordering $\mathrm{C1} < \mathrm{E1} \le \mathrm{E2}$; \textbf{(P-2)}
+position beats confidence ($\mathrm{E3}\ge\mathrm{E1}$, $\mathrm{E4}\ge\mathrm{E2}$) --- under
+superposition, high-confidence positions are exactly those the modes agree on, so
+confidence-ordering defers the mode-deciding tokens, while a Lean proof diverges at its head;
+\textbf{(P-3)} gains concentrated in the long-gold quintiles; \textbf{(P-4)} structural failure
+(dead/splice fractions) falling monotonically in prefix fraction; and the register's own failure
+clause \textbf{(P-8)}: all E $\approx$ C1 within noise refutes the mechanism as the binding
+constraint and returns the ceiling to the data/objective account. Results:
+\textcolor{red}{[E1--E4 pending; landing before camera-ready of this draft]}.
+% Deciding artifacts: /data/scmd/data/ceiling_v1/{e1,e2,e3,e4}-{main,pilot}/verdicts.jsonl
+% vs first-64-draw C1 subsets; predictions register: doc/theory-superposition-demasking.md §6.
+
+\paragraph{Entropy trajectories.} An inert instrumentation policy (bitwise-identical outputs to
+the shipped sampler, verified per draw) records per-step eligible-set entropies and glob sizes.
+First trajectories show the priced danger case of Section~\ref{sec:theory} directly: a few
+serial steps that each resolve a single high-entropy frontier position, followed by large-glob
+commits whose summed committed entropy is large (preliminary trajectories: tens of nats) --- a budget under which independent
+per-position sampling cannot remain coherent across modes. Quantitative summary:
+\textcolor{red}{[entropy-probe campaign pending]}.
+% Artifact: /data/scmd/data/ceiling_v1/entropy-{s29,s17}.jsonl (phase-1c queue); the ~54-nat
+% figure is from first trajectories only and must be re-read from the artifact before camera-ready.
+
+Because the ambient floor is common to both arms it cancels in the discordant cells of paired
+comparisons \citep{card2020power}; every cross-tier contrast above is computed per-target-paired
+on the shared 200-target set.
+
+% --- bib keys used in this section ---
+% chen2021codex   (unbiased pass@k estimator)
+% card2020power   (paired / discordant-cell comparisons)

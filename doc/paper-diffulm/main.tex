@@ -1,0 +1,50 @@
+% DiffuLM @ NeurIPS 2026 — short paper (<= 8 pages main text), double-blind, non-archival.
+% Deadline: 2026-08-29 AoE. Build: latexmk -pdf -outdir=build main.tex
+\documentclass{article}
+% Submission mode = anonymous double-blind (default). Switch to [preprint] AFTER acceptance only.
+\usepackage{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath,amssymb,amsthm}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\input{macros}
+
+\title{Set-Conditioned Masked Diffusion for Lean:\\
+Mode Superposition and the Price of Parallel Unmasking}
+
+\author{%
+  Anonymous authors\\
+  \texttt{anonymous submission — DiffuLM @ NeurIPS 2026}\\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\input{sections/0-abstract}
+\end{abstract}
+
+\input{sections/1-intro}
+\input{sections/2-scmd}
+\input{sections/3-tokenizer}
+\input{sections/4-theory}
+\input{sections/5-experiments}
+\input{sections/6-related}
+\input{sections/7-conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\input{sections/A-appendix}
+
+\end{document}

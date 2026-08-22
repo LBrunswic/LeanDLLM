@@ -1,0 +1,67 @@
+% !TEX root = ../main.tex
+\section{A tokenizer through which Lean survives}
+\label{sec:tokenizer}
+
+Lean~4 is indentation-sensitive: the whitespace structure of a proof is part of its
+syntax, and a decoder that cannot reproduce it cannot emit a compilable multi-line
+proof. This makes the tokenizer a correctness component rather than a preprocessing
+convenience. Our initial artifact---a standard BPE vocabulary with a
+whitespace-splitting pre-tokenizer and no decoder---recovered \textbf{0 of 408}
+held-out mathlib files under $\mathrm{decode}(\mathrm{encode}(\cdot))$: every
+newline and every level of indentation was gone. On such a tokenizer, \emph{verified}
+$\passk{k}$ is not merely low; it is \emph{unmeasurable}, because no multi-line
+sample the model emits can be handed to the compiler in the form the model intended.
+The defect cannot be repaired by adding a decoder: whitespace-splitting discards the
+separators at \emph{encode} time, so the information a decoder would need no longer
+exists.
+
+\paragraph{The layout codec.}
+The fix is to make layout into tokens. A reversible codec rewrites each text before
+BPE ever sees it: every newline together with its following indentation becomes a
+single marker pre-token (one marker form per indent depth), and intra-line spacing is
+handled by a Metaspace convention that prepends a word-boundary symbol. Both marker
+forms were chosen because they occur \emph{zero} times in mathlib, so the encoding is
+injective on the corpus by construction. The codec deliberately accepts exactly two
+whitespace characters, \texttt{'\ '} and \verb|'\n'|, and \emph{refuses} anything
+else: Metaspace maps any whitespace to a space on decode, so a tab would silently
+round-trip to a space---the original defect reappearing one layer down. Refusal
+turns that silent corruption into a loud error. A leading-space rule makes encoding
+invariant to a preceding space; since every statement and proof in the corpus is a
+fragment starting at position~0, this single rule is worth \textbf{2.74\%} of the
+corpus token budget (without it, each fragment pays the unmerged form of its first
+word). Retrained at two vocabulary sizes on the same seed-0 split, the resulting
+artifacts are byte-exact: \textbf{408/408} held-out files and
+\textbf{393{,}857/393{,}857} corpus statements and proofs round-trip exactly, with
+zero \texttt{<unk>}, at \textbf{4.09} (32k) and \textbf{3.82} (16k) characters per
+token against the broken baseline's 4.81.
+
+\paragraph{Masking granularity.}
+Masked diffusion in \scmd operates on tactic spans, so span boundaries must land on
+token boundaries. Unconstrained BPE merges a tactic's final token with a trailing
+\texttt{;}, \texttt{)} or $\rangle$, leaving span--token alignment at
+0.9609 over the corpus (0.9605 on the frontier-sweep sample). The full cost/alignment frontier was measured---ten retrains on one
+split---before choosing: isolating \texttt{)} everywhere costs 5.00\% of the token
+budget, while isolating only a \emph{pre-token-final} occurrence costs
+\textbf{3.40\%} and reaches alignment \textbf{0.9967} (over 330{,}350 outermost
+tactic spans). We pay the 3.40\% deliberately. Notably, span \emph{separability} was
+1.0 in every configuration---no tactic ever shared a token with another tactic---so
+the cost buys boundary exactness, not masking correctness.
+
+\paragraph{Pointer labels.}
+Supervision for the pointer head cannot be built by substituting a premise name into
+an existing tokenization: BPE merges the name with its surrounding brackets (e.g.\
+\texttt{simp only [Set.mem\_setOf]} tokenizes with the premise sharing tokens with
+both brackets). Labels are instead built by cutting the codec string at the
+occurrence and encoding the pieces---which also makes the rendered string exact by
+construction (render exactness 1.0 over the 135{,}672 proofs citing at least one
+premise).
+
+\paragraph{Why this matters.}
+A diffusion model does not emit a proof left-to-right; it edits a canvas, and any
+token may be rewritten at any step. The only evaluation that matters for proving is
+\emph{verified} $\passk{k}$: the emitted bytes must compile. Byte-exact decode is
+what makes that metric well-defined for such a model---every canvas the sampler
+produces corresponds to exactly one Lean source text, so a verification verdict is a
+fact about the model's output rather than about a lossy detokenizer.
+
+% Bib keys used: (none — no BPE/tokenization key exists in refs; checked references/scmd.bib)

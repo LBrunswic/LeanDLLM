@@ -1,0 +1,19 @@
+% ~150 words. No citations in the abstract (workshop convention).
+Automated theorem proving in Lean is usually framed as open-world premise recall.
+We study the complementary regime: the prover receives the target statement and a
+finite set of premise statements with a \emph{sufficiency guarantee} --- a proof
+exists using only these premises and a frozen ambient theory. Proving becomes
+selection and arrangement over a presented set, a regime where discrete diffusion
+should beat autoregression and where bidirectional denoising makes verifier-guided
+local repair native. We contribute: a theory of parallel unmasking under
+\emph{mode superposition} that predicts when multi-token commitment fails and
+derives a schedule family; \scmd, a from-scratch set-conditioned masked diffusion
+prover whose pointer head lets proof tokens reference premise slots; a byte-exact,
+indentation-preserving Lean tokenizer without which verified evaluation is
+impossible; and an evaluation methodology partitioning benchmarks into trivial,
+unwinnable and informative strata via an ambient-tactic floor and a gold-control
+ceiling. At matched scale, $3.1\times$ more parameters buy essentially nothing;
+a schedule intervention consistent with the theory buys measurable gains at both
+scales, and the theory's pre-registered schedule family is under test.
+%
+% Bib keys cited in this file: (none)

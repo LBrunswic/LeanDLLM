@@ -1,0 +1,90 @@
+\section{\scmd: set-conditioned masked diffusion for Lean}
+\label{sec:scmd}
+
+\paragraph{Task.}
+An instance is a pair $\cond = (\textsc{target}, \textsc{base})$:
+one Lean statement to prove, and $K=64$ premise slots of at most $L_p=80$
+tokens each, with the standing guarantee that a proof of \textsc{target} exists
+using only \textsc{base} plus a frozen ambient theory $\mathcal{A}$ --- a guarantee
+manufactured by source-level dependency extraction, and holding up to extraction
+error: \S\ref{sec:experiments} measures the failure rate at 6\% of benchmark
+targets and reads them as a separate stratum (the import
+closure and default automation; $\mathcal{A}$ is what makes the ambient floor
+of \S\ref{sec:experiments} exist). The output is Lean proof \emph{source} on a
+fixed canvas of $\Ly=384$ positions with a learned \texttt{<eos>}/\pad tail;
+the model learns where the proof ends. Success is defined by the Lean kernel:
+the emitted source must elaborate in the target's own environment, close the
+goal, and use no premise outside $\textsc{base}\cup\mathcal{A}$.
+
+\paragraph{Data.}
+Training instances are manufactured from mathlib4: a theorem's statement
+becomes \textsc{target}, its source-level dependencies become the gold slots of
+\textsc{base}, and the remaining slots are filled with true distractor
+statements drawn from three tiers --- uniform \texttt{random}, same-file
+\texttt{sibling}, and \texttt{retrieval-hard} (top-scoring
+non-dependencies under BM25 over statement text, the hard-negative pattern of
+dense retrieval \citep{karpukhin2020dpr}). Statement names are
+\emph{randomised} per instance, so the only route from a slot to its use is
+through the encoded type: selection cannot be memorised by name. The corpus is $\sim$193k instances
+($\sim$21M tokens); training runs $\sim$100 epochs over it --- the
+data-constrained regime C2 is designed for
+\citep{prabhudesai2025diffusion,muennighoff2023scaling}.
+
+\paragraph{Architecture.}
+A shared bidirectional encoder processes \textsc{target} and each premise slot
+\emph{independently} --- implemented as a $(B\!\cdot\!K, L_p)$ reshape, with no
+cross-premise attention and no premise-index positional encoding. Attention
+over the resulting slot states is permutation-equivariant in its keys, so the
+decoder's view of \textsc{base} is invariant to slot order \emph{by
+construction}, in the Deep Sets~/ Set Transformer sense
+\citep{zaheer2017deepsets,lee2019settransformer}, rather than learned from
+shuffle augmentation --- a property autoregressive provers measurably lack
+\citep{chen2024premiseorder}. On the trained 145M checkpoint, fp32 argmax
+agreement under 200 random slot permutations is $1.0$ (0 disagreements).
+% source: ceiling review H17 / ckpt_invariance.py (--perms default 200); bf16 reads 0.99848.
+Independent encoding also makes $K=64$ affordable: $K$ short self-attentions
+cost $\sim\!64\times$ fewer pair-ops than one concatenated sequence. The
+decoder is bidirectional (non-causal), adds learned positions over the canvas,
+and cross-attends to the concatenated $[\textsc{target};\,\text{slots}]$
+memory.
+
+\paragraph{Pointer head.}
+At every canvas position the output distribution is one softmax over
+$V + K$ logits: the tied-embedding vocabulary logits concatenated with $K$
+pointer logits
+$\langle W_q h_t,\, W_k\,\mathrm{pool}(\beta_i)\rangle/\sqrt{d} + b$,
+where $W_q, W_k$ and an input projection $W_{in}$ (which re-embeds a resolved
+pointer for the decoder) are the head's only parameters --- three $d\times d$
+maps and one scalar balance $b$, none with a $K$-sized axis, so the head is
+unchanged at any $K$. A proof token can thus be a premise \emph{reference}:
+emitting $\langle\mathrm{ptr}{:}i\rangle$ splices slot $i$'s (randomised) name
+into the source and generation continues. This is a pointer network
+\citep{vinyals2015pointer} unioned with a vocabulary, in the setting no prior
+work covers: pointers emitted at arbitrary positions in parallel under a masked
+diffusion objective (DIFUSCO is the precedent for diffusion over a presented
+selection set \citep{sun2023difusco}). Where a gold proof cites a premise, the
+training label at that occurrence is the slot index, not the name's text
+tokens.
+
+\paragraph{Objective.}
+Absorbing-state masked diffusion in the MDLM parameterisation
+\citep{sahoo2024mdlm}: sample $t\!\sim\!U(0.001,0.999)$, mask each canvas token
+independently with probability $t$ (the \emph{whole} canvas, \pad tail
+included; conditioning is never corrupted), and minimise the $1/t$-weighted
+cross-entropy over masked positions --- exactly the continuous-time NELBO under
+the linear schedule $\alpha_t = 1-t$ --- over the joint $[\text{vocab};
+\text{pointer}]$ space. The \mask symbol is assigned $-\infty$ in every
+normalisation, training included, so carry-over unmasking holds over the
+augmented space.
+
+\paragraph{Matched tiers.}
+Two model scales share one recipe: \textbf{pilot} (47.2M params; $V{=}16{,}384$,
+$d{=}512$, 8 heads, 4 encoder / 6 decoder layers) and \textbf{main} (145.4M;
+$V{=}32{,}768$, $d{=}768$, 12 heads, 6/8 layers). Effective batch is matched at
+64 and the configurations differ otherwise only in tokenizer pairing,
+micro-batch split and checkpoint cadence, which is what licenses
+\S\ref{sec:experiments}'s scale comparison.
+%
+% Bib keys cited in this file: karpukhin2020dpr, prabhudesai2025diffusion,
+% muennighoff2023scaling, zaheer2017deepsets, lee2019settransformer,
+% chen2024premiseorder, vinyals2015pointer, sun2023difusco, sahoo2024mdlm
