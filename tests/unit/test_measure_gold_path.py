@@ -103,9 +103,12 @@ def test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_
     # re-deriving the whole eligible-set recursion; until someone needs an exact P(gold | T) under
     # an E variant, a curve requested under one is REFUSED by `_supported`, which is this guard's
     # own second branch.
+    # `seq_prefix_order` (E3/E4, same day): unmodelled with it — the order only acts when the
+    # frac is nonzero, and a non-default value alone is refused by the same comparison.
     expected = {"steps", "exclude_pad_from_ranking", "temperature", "pad_id", "mask_id",
                 "pad_draw_policy", "top_p", "top_k", "pad_logit_bias", "schedule_domain",
-                "max_take_per_step", "conf_threshold", "guidance_scale", "seq_prefix_frac"}
+                "max_take_per_step", "conf_threshold", "guidance_scale", "seq_prefix_frac",
+                "seq_prefix_order"}
     assert known == expected, (
         f"SamplerConfig's fields changed: {sorted(known ^ expected)}. Decide what "
         "`tools/measure/gold_path.py` does about it — implement the knob in `rollout` and add it to "

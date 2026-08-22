@@ -95,6 +95,16 @@ VARIANTS: Final[Mapping[str, dict[str, Any]]] = {
                          "ar": None},
     "E2_seq_prefix_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20},
                          "ar": None},
+    # ── E3/E4 · the POSITIONAL prefix — added 2026-08-22 (same day, still before any E draw) from
+    # ── the maintainer's superposition analysis: at a mode-mixture position the marginal is flat,
+    # ── so a CONFIDENCE-ordered prefix commits the tokens the modes agree on and defers the
+    # ── mode-DECIDING tokens past the prefix; committing left-to-right spends the sequential
+    # ── budget at the proof's head, which is where Lean proof variants diverge. E1/E2 vs E3/E4
+    # ── separates "sequentialise early" from "sequentialise where the mode is chosen".
+    "E3_seq_prefix_pos_10": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.10,
+                                      "seq_prefix_order": "position"}, "ar": None},
+    "E4_seq_prefix_pos_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20,
+                                      "seq_prefix_order": "position"}, "ar": None},
 }
 
 #: `C2`'s cap is `⌈n0/steps⌉` and `n0` is not known until a batch exists, so it is derived at

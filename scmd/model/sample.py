@@ -209,6 +209,14 @@ class SamplerConfig:
     #: take-everything override still terminates the loop, so a proof longer than the step budget
     #: degrades to a parallel final commit rather than an infinite loop. 0.0 is off, bitwise.
     seq_prefix_frac: float = 0.0
+    #: WHICH single token the prefix commits each step. `"confidence"` follows the shipped ranking.
+    #: `"position"` commits the LEFTMOST eligible position — the maintainer's superposition model
+    #: (2026-08-22) is the reason this exists: at a mode-mixture position the marginal is FLAT, so
+    #: confidence order commits the tokens the modes AGREE on first and defers the mode-DECIDING
+    #: tokens past the prefix; a Lean proof diverges at its head (`simp` vs `rw` vs `exact`), so
+    #: positional order spends the sequential budget exactly where the mode is chosen. Inert unless
+    #: `seq_prefix_frac > 0`.
+    seq_prefix_order: str = "confidence"
 
     # ── classifier-free-style guidance ───────────────────────────────────────────────────────────
     #: 1.0 is off, and off means the second encode and the second decode do not happen — not
@@ -238,6 +246,9 @@ class SamplerConfig:
             raise SampleError(f"conf_threshold must be in [0, 1], got {self.conf_threshold}")
         if not 0.0 <= self.seq_prefix_frac < 1.0:
             raise SampleError(f"seq_prefix_frac must be in [0, 1), got {self.seq_prefix_frac}")
+        if self.seq_prefix_order not in ("confidence", "position"):
+            raise SampleError(f"seq_prefix_order must be 'confidence' or 'position', "
+                              f"got {self.seq_prefix_order!r}")
         if self.guidance_scale <= 0.0:
             raise SampleError(f"guidance_scale must be > 0, got {self.guidance_scale}")
 
@@ -599,6 +610,16 @@ class ConfidenceSampler:
                         cfg.seq_prefix_frac * (content_done + n_elig).double()).long()
                     in_prefix = (content_done < prefix_target) & rankable
                     quota = torch.where(in_prefix, torch.ones_like(quota), quota)
+                    if cfg.seq_prefix_order == "position":
+                        # Leftmost eligible first, on in-prefix rows only. Support is UNCHANGED —
+                        # the positional key is `-index` on the same eligible set, `-inf` off it —
+                        # so R10's exclusion, the unrankable fallback and `_topk_mask`'s isfinite
+                        # guard bind exactly as they do for the confidence key (the same argument
+                        # the policy seam makes above).
+                        pos_key = -torch.arange(y.shape[1], device=y.device,
+                                                dtype=torch.float32).expand_as(rank)
+                        pos_key = pos_key.masked_fill(~eligible, float("-inf"))
+                        rank = torch.where(in_prefix.unsqueeze(1), pos_key, rank)
                 if cfg.max_take_per_step:
                     quota = quota.clamp(max=cfg.max_take_per_step)
                 bound = quota < n_elig          # did the ordering have to choose? F2, per row.

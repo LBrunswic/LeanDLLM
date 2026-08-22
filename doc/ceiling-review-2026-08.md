@@ -153,6 +153,38 @@ finding:
 
 ---
 
+### 1.6 The maintainer's mechanism (2026-08-22): mode superposition, and what already corroborates it
+
+The per-position output of a well-trained MDLM at a masked canvas is the training mixture's
+marginal, `P(t_p = x | cond) = E_{y~μ_train} 1(x = y_p)`. Tokens committed in the SAME step are
+drawn independently from these marginals, so each may come from a different acceptable proof `y` —
+a parallel commit of `k` tokens over `m` (near-)equiprobable proof variants decodes coherently with
+probability ≈ `m^(1−k)`. Two variants and a six-token first commit: ~1/32 per draw; four variants:
+~10⁻³ per glob, compounding — pass@128 cannot reach it. The shipped baseline is WORSE than that
+arithmetic: the quota never binds (§3), so essentially the whole content region is one glob.
+
+Three stored measurements read as this mechanism's signature, none of which a smooth per-token
+error model predicts:
+
+- **Per-target success is bimodal 0–1** (`doc/pass1-successes.md` Stage B): every solved target
+  solves on 14–16 of 16 draws, every unsolved one on 0 of 16 — single-mode targets decode almost
+  always, multi-mode targets almost never.
+- **Failure is monotone in the glob size**: splice damage 0.102 → 0.448 across gold-length
+  quintiles; the accepted-proof anatomy is dominated by one-glob proofs (`rfl`, median 3–8 chars).
+- **C1's +4–5 pp is a partial sequentialisation** — spreading the eligible set over the remaining
+  steps shrinks the first glob — and the E family is the full version of the same move.
+
+**The confidence-vs-position corollary, and why E splits into two sub-families.** Under the
+superposition, positions where the variants AGREE have sharp marginals and positions where they
+DISAGREE — the mode-deciding ones — have flat marginals. A confidence-ordered sequential prefix
+(E1/E2) therefore commits agreement tokens first and defers exactly the disambiguating tokens; a
+POSITIONAL prefix (E3/E4, added the same day, still before any E draw) commits left-to-right, and
+a Lean proof diverges at its head (`simp` vs `rw` vs `exact`). Pre-registered prediction: if the
+superposition mechanism binds, E3/E4 > E1/E2 on the complement-147, with the win concentrated in
+the longer gold-length quintiles; if E1/E2 ≈ E3/E4 ≫ C1, sequentialising early is enough and the
+mode question is second-order; if all E ≈ C1, the mechanism is not the binding constraint and the
+ceiling reverts to data/objective (§1.3).
+
 ## 2 · Hypothesis table (status after the free measurements)
 
 | # | hypothesis | status | discriminating measurement |
@@ -170,7 +202,7 @@ finding:
 | H14 | ms32k wrong direction, data-constrained | open | next round (ms16k-main arm) |
 | H15 | main is a *wider* pilot; depth under-spent | open | next round (depth ladder) |
 | H16 | R9 pointer/vocab competition | **REFUTED as differential** (both tiers 0.86–0.87 pred/gold) | — |
-| H17 | bf16 argmax disagreement at MAIN tier | open, 15 min | Phase-1 row 2 |
+| H17 | bf16 argmax disagreement at MAIN tier | **REFUTED as a ceiling factor** (measured 2026-08-22 on the trained terminal: fp32 agree 1.0 / 0 disagreements; bf16 0.99848 — better than init's 0.99547; `ceiling_v1/invariance-s29.json`) | done |
 | H18 | s29 evaluated past its held-out optimum | open — **highest value/hour** | Phase-1 rows 1, 7 |
 | H19 | primary key omitted from [S29] | **CONFIRMED, now repaired as artifact** | `ceiling_v1/s29-file-strata.json` |
 

@@ -566,6 +566,24 @@
    "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
    "shortlist_eligible": true
   },
+  "E3_seq_prefix_pos_10": {
+   "added": "2026-08-22 (same day as E1/E2, still before any E draw): the maintainer's superposition model \u2014 P(t_p = x | cond) = E_{y~mu} 1(x = y_p) \u2014 implies the mode-deciding positions are exactly the FLAT-marginal ones a confidence-ordered prefix defers; this arm commits the prefix LEFT-TO-RIGHT (leftmost eligible position, one per step, first 10% of estimated content) so the sequential budget is spent where proof variants diverge.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
+  "E4_seq_prefix_pos_20": {
+   "added": "2026-08-22 (same day as E1/E2, still before any E draw): the maintainer's superposition model \u2014 P(t_p = x | cond) = E_{y~mu} 1(x = y_p) \u2014 implies the mode-deciding positions are exactly the FLAT-marginal ones a confidence-ordered prefix defers; this arm commits the prefix LEFT-TO-RIGHT (leftmost eligible position, one per step, first 20% of estimated content) so the sequential budget is spent where proof variants diverge.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "E",
+   "no_ar_analogue": "reshaping the unmasking schedule needs an unmasking schedule; a left-to-right pass resolves positions in one fixed order. ArSampler REFUSES the value, as for family C.",
+   "shortlist_eligible": true
+  },
   "baseline": {
    "arms": [
     "scmd",
