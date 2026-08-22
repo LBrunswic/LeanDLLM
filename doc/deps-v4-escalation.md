@@ -373,3 +373,59 @@ population, against the ledger's 11.22% of join-miss. Consistent.
 
 **Nothing was acted on.** `FIELD_HEAD_RULE` is still `False`, no threshold moved, no ledger entry
 moved. Artifacts: `/data/scmd/lean/runs009_preflight{,200}_{gold.jsonl,measurements.json,oracle.json}`.
+
+---
+
+## 13 · ACTED ON 2026-08-22 — option (e), and §12.3's prediction is corrected by 1 target
+
+**The maintainer took a FIFTH option this document did not consider: repair the population, VERIFY
+the repaired rows, and DROP what the verifier cannot justify.** §9's four options all treat the gold
+oracle as a *gate* on a sample. Option (e) treats it as a *screen* on the population, which turns
+`[S3].gold_oracle_min = 1.0` from a bar the pre-flight keeps missing into a property of what ships.
+No threshold moves in either direction, which is why it was available all along.
+
+### 13.1 · `FIELD_HEAD_RULE` is flipped, and it reaches 0.9793 — not the 0.9845 §12.3 predicted
+
+Same committed 200-name draw (`tests/fixtures/runs009_preflight200_names.jsonl`, 193 extracted),
+node1, 502.8 s, 48 recycles:
+
+| | before | after |
+|---|---:|---:|
+| score | **186/193 = 0.9637** | **189/193 = 0.9793** |
+| failures | 7 | 4 |
+
+**§12.3 classified FOUR failures as the field-head mechanism and the flip fixed THREE** —
+`LieSubalgebra.instIsOrderedAddMonoid`, `SMulCommClass.nnrat`, `Submodule.symmetric_isOrtho`. The
+fourth, `SSet.Subcomplex.Pairing.RankFunction.instIsWellOrderContinuousFunctor` (missing
+`…RankFunction.m`), is field-head-**shaped** and the live rule does not defer it. That classification
+was done by hand against `_FIELD_HEAD` while the recogniser returned `None` unconditionally — §12.3
+says so itself — and this is the cost of that: one row in seven. **The document is corrected here
+rather than the rule widened**, because widening it is exactly the 371-row variant §4 already
+priced and rejected.
+
+The floor re-derives to the digit: `deps_removed_floor` 0.907582 → **0.907479**, 14 rows,
+Δ −0.000103 (`tools/measure/field_head_floor.py`, all 135,699 eligible corpus_v2 rows, 44 s).
+
+### 13.2 · The residue is 4 targets = 2.07%, and it is what option (e) is for
+
+| target | missing constant | mechanism |
+|---|---|---|
+| `HomotopyCategory.instIsTriangulatedIntUp` | `HomotopyCategory.mappingCone_triangleh_distinguished` | a genuine citation outside `BASE` |
+| `SSet.Subcomplex.Pairing.RankFunction.instIsWellOrderContinuousFunctor` | `…RankFunction.m` | field-head shape the rule does not catch |
+| `instContMDiffSMulOfSomeENatTopOfLEInfty` | `ContDiff.of_le` | leading-dot resolution against the expected type |
+| `instFiniteTypeAway` | `trans` | the same |
+
+Three of the four are harness mechanisms and one is real. A fourth rule would chase two of them and
+is refused for the reason stage 1 exists: it *may fail to reject, never wrongly reject*, and every
+rule added to it moves it toward being the expensive stage. corpus_v4 screens instead.
+
+### 13.3 · What §9's table now reads as
+
+- **(a), (c)** — subsumed. (c) is taken (13.1) and does not reach 1.000 alone, as §12.4 predicted.
+- **(b) — "drop the rows", priced `free` in §9 — IS NOT FREE.** Measured 2026-08-22: excluding the
+  no-deps-record class lands corpus_v3-equivalent at **×1.2409**, which **refuses** `[S21]`'s
+  pre-registered `yield_refuse_below = 1.25` by 1,760 rows. Taking it means also moving a
+  threshold, which is the move WR-20 refuses. `doc/corpus-v4-audit-2026-08-22.md` §7.
+- **(e)** — taken. Cost: the ~14 h `deps_v4` sweep it shares with (a)/(c), plus the oracle over the
+  repaired rows.
+

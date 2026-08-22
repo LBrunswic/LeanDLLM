@@ -346,21 +346,36 @@ def test_a_header_that_reports_errors_is_refused():
     assert len(c) == 0
 
 
-def test_the_field_head_rule_is_off_and_flipping_it_is_a_matched_pair_decision():
-    """GAP-M1-006's repair is written and INERT. Both halves are pinned, deliberately.
+def test_the_field_head_rule_is_on_and_the_three_conditions_that_turned_it_on_still_hold():
+    """GAP-M1-006's repair is LIVE since S32, and what this pins is the WARRANT, not the boolean.
 
-    `FIELD_HEAD_RULE = False` is not indecision: `admissibility` decides `admissible`, so this
-    changes what any pass@k counts. The original pin was `[S17]`'s matched-pair rule (both arms
-    under ONE verifier; the SCMD arm was already running when this landed); that blocker expired
-    with R4's retirement (2026-08-11), and the switch stays off anyway because the corpus_v3
-    freeze in flight is boundary-only — one variable per freeze. If this assertion ever fails,
-    the flip happened — and the commit that did it owes GAP-M1-006 closed, GAP-RUNS-009's
-    pre-flight re-run over the committed draw, and the floor re-derived on the corpus the flip
-    is read on (the ledger entry carries the exact commands).
+    The predecessor asserted `is False` and said: *"If this assertion ever fails, the flip happened
+    — and the commit that did it owes GAP-M1-006 closed, GAP-RUNS-009's pre-flight re-run over the
+    committed draw, and the floor re-derived."* All three were paid at S32; this is the same test
+    turned around, and it keeps asserting the conditions rather than only the value, because a bare
+    `is True` would let the reasons rot silently.
+
+    The flip changes what any pass@k counts, so it was only ever safe between two corpora:
+
+      1. R4 is RETIRED (2026-08-11), so there is no matched pair left to unmatch. The original pin
+         was `[S17]`'s two-arms-one-verifier rule and its subject no longer exists.
+      2. The successor condition — a post-S21 commit — is met; corpus_v3 froze at `fe2ef82`.
+      3. corpus_v4 is the first corpus built under it, which is the moment at which it costs no
+         comparison.
+
+    Condition 1 is the one a later change could quietly break, so it is asserted from the gate file
+    rather than trusted: if `[S17]`'s retirement block ever leaves `config/gates.toml`, this test
+    goes red and the flip has to be re-argued.
     """
+    import pathlib
+
     from scmd.lean import verify as V
 
-    assert V.FIELD_HEAD_RULE is False
+    assert V.FIELD_HEAD_RULE is True
+    gates = pathlib.Path(__file__).resolve().parents[2] / "config" / "gates.toml"
+    assert "RETIRED AS MIS-SPECIFIED" in gates.read_text(), \
+        ("`[S17]`'s retirement is condition 1 of three, and it is what makes flipping this rule "
+         "free of a matched-pair cost. If the retirement is gone, so is the warrant.")
 
 
 def test_the_field_head_span_finds_the_label_and_refuses_term_and_tactic_heads(monkeypatch):
@@ -401,12 +416,6 @@ def test_the_field_head_rule_admits_the_proof_it_was_written_for(u, monkeypatch)
     assert ok and outside == (), f"the rule is on and stage 1 still challenged: {outside}"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "GAP-M1-006: the repair is written and measured but INERT (`FIELD_HEAD_RULE = False`). The "
-    "original blocker — [S17]'s two arms under one verifier — expired with R4's retirement "
-    "(2026-08-11); it stays inert through the boundary-only corpus_v3 freeze (one variable per "
-    "freeze), per the ledger. Earliest turn-on: a post-S21 commit that re-runs the GAP-RUNS-009 "
-    "pre-flight and re-derives the floor on the corpus it will be read on"))
 def test_a_where_clause_field_head_is_not_a_term_reference(u):
     """GAP-M1-006, measured by the GAP-RUNS-009 pre-flight (2026-08-07, laptop, 67 targets).
 
@@ -432,10 +441,17 @@ def test_a_where_clause_field_head_is_not_a_term_reference(u):
     pre-flight drew 33 `where`-statement targets and 2 failed, both this mechanism, against 34/34 on
     the non-`where` stratum.
 
-    WRITTEN AND MEASURED 2026-08-07, BUT INERT — `FIELD_HEAD_RULE = False`, because the SCMD arm's
-    pass@1 was already in flight and both arms must be scored under one verifier. The three tests
-    above pin the switch, the predicate, and the fact that turning it on fixes exactly this. What
-    follows is why the flip is cheap; it is still a flip, and it is the maintainer's.
+    WRITTEN AND MEASURED 2026-08-07, INERT UNTIL S32, LIVE NOW. This test carried
+    `xfail(strict=True)` for that whole period, which is the mechanism working: the flip turned it
+    XPASS, the suite went red, and the ledger entry had to move in the same commit. The marker is
+    removed here rather than the test — the assertion is the same one, and it is now a guard against
+    regression instead of a record of a gap.
+
+    The flip's three conditions and its price are in `verify.FIELD_HEAD_RULE`'s own comment and in
+    `test_the_field_head_rule_is_on_and_the_three_conditions_that_turned_it_on_still_hold`. The
+    short version: R4's retirement removed the matched pair this was pinned for, and corpus_v4 is
+    the first corpus built under the rule, which is the only moment at which it costs no
+    comparison. What follows is why the flip is cheap.
 
     Making stage 1 more
     permissive can only lower `deps_removed_floor` — a row whose only challengeable atom was its
