@@ -56,7 +56,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Any, Final, Iterable, Mapping, Sequence
+from typing import Any, Callable, Final, Iterable, Mapping, Sequence
 
 #: Identifiers (dotted, primed) and single non-alphanumeric characters. The same basis
 #: `scmd.data.splits._TOKEN` uses for near-duplicate shingles, so the two lexical views of a
@@ -174,22 +174,34 @@ class Bm25Index:
     """
 
     def __init__(self, docs: Mapping[str, str] | Sequence[tuple[str, str]], *,
-                 params: Bm25Params = Bm25Params()):
+                 params: Bm25Params = Bm25Params(),
+                 terms: Callable[[str], list[str]] = statement_terms):
+        """`terms` is the DOCUMENT REPRESENTATION, and it is the only thing an alternative
+        retrieval signal is allowed to change.
+
+        Swapping it leaves `gather`, `score_all`, `ranks_of`'s pessimistic tie policy, `sweep` and
+        `discriminability` byte-identical, so a difference between two arms is attributable to the
+        representation and to nothing else. That is the whole point of the seam: GAP-M2-002 asks
+        whether a TYPED signal beats a lexical one, and a comparison that also changed the
+        estimator would answer a different question. A caller passing a different `terms` must pass
+        the same one to every index it intends to compare.
+        """
         import numpy as np
 
         items = sorted(docs.items()) if isinstance(docs, Mapping) else list(docs)
         self.names: tuple[str, ...] = tuple(n for n, _ in items)
         self.index_of: dict[str, int] = {n: i for i, n in enumerate(self.names)}
         self.params = params
+        self.terms_fn = terms
 
         raw: dict[str, dict[int, int]] = {}
         doclen = np.zeros(len(items), dtype=np.float64)
         self._terms: list[list[str]] = []
         for i, (_, text) in enumerate(items):
-            terms = statement_terms(text)
-            self._terms.append(terms)
-            doclen[i] = len(terms)
-            for t in terms:
+            doc_terms = terms(text)
+            self._terms.append(doc_terms)
+            doclen[i] = len(doc_terms)
+            for t in doc_terms:
                 raw.setdefault(t, {})
                 raw[t][i] = raw[t].get(i, 0) + 1
         self.doclen = doclen
@@ -326,9 +338,10 @@ class Bm25Index:
 
 
 def build_index(premise_text: Mapping[str, str], *,
-                params: Bm25Params = Bm25Params()) -> Bm25Index:
+                params: Bm25Params = Bm25Params(),
+                terms: Callable[[str], list[str]] = statement_terms) -> Bm25Index:
     """`{full_name: rendered statement} -> Bm25Index`. One place the corpus becomes a collection."""
-    return Bm25Index(premise_text, params=params)
+    return Bm25Index(premise_text, params=params, terms=terms)
 
 
 # ══ the measurements §7.1 asks for ═══════════════════════════════════════════════════════════════
@@ -427,7 +440,7 @@ def sweep(index: Bm25Index, queries: Sequence[Query], *,
         gold = [d for d in deps if d in index.index_of]
         if not gold:
             continue
-        q = statement_terms(text)
+        q = index.terms_fn(text)
         gathered = index.gather(q)
         for (k1, b), cell in cells.items():
             p = Bm25Params(k1=k1, b=b, idf_scheme=idf_scheme)
@@ -525,7 +538,7 @@ def discriminability(index: Bm25Index, queries: Sequence[Query], *, params: Bm25
         if not gold:
             continue
         d.n_targets += 1
-        q = statement_terms(text)
+        q = index.terms_fn(text)
         s = index.score_all(q, params=params)
         for g in gold:
             d.gold_sum += float(s[index.index_of[g]])
@@ -561,7 +574,7 @@ def bruteforce_max_abs_err(index: Bm25Index, queries: Sequence[Query], *, params
     rng = numpy_generator(stream_seed(seed, "bm25/bruteforce"))
     worst, n = 0.0, 0
     for target, text, deps in queries:
-        q = statement_terms(text)
+        q = index.terms_fn(text)
         s = index.score_all(q, params=params)
         cand = [d for d in deps if d in index.index_of]
         cand += [n for n, _ in index.top(q, per_query, exclude=[target], params=params, scores=s)]

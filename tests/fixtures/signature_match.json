@@ -1,0 +1,57 @@
+{
+  "anchor": {
+    "bm25_recall_at_10": 0.2356,
+    "bm25_recall_at_64": 0.4095,
+    "note": "BM25's recall@64 on the SAME 500 targets and the same premise universe. `at_most_64.gold_in_match_frac` is the comparable cell: both ask what fraction of gold is reachable inside a candidate set that fits K_MAX slots."
+  },
+  "conclusion": {
+    "at_most_64": {
+      "frac_of_targets": 0.0,
+      "gold_in_match_frac": 0.0,
+      "n_targets": 0
+    },
+    "gold_in_match_frac": 0.070318,
+    "gold_in_match_frac_macro": 0.110104,
+    "match_set_size": {
+      "max": 2604,
+      "mean": 1358.94,
+      "n": 466,
+      "p50": 1306,
+      "p90": 1437,
+      "p99": 2604
+    },
+    "n_targets": 466
+  },
+  "host": "node1",
+  "lean_errors": [],
+  "population": {
+    "answered_frac": 0.98,
+    "premises_inserted": 100853,
+    "premises_offered": 100853,
+    "targets_answered": 490,
+    "targets_offered": 500,
+    "targets_refused": 10
+  },
+  "rule": "`gold_in_match_frac` is micro-averaged over gold dependencies; the macro variant averages per target. Neither is a ranking, so neither may be substituted for signature_ranking.py's mean-rank objective. `conclusion` answers exact?'s question (which single lemma closes this goal) and will read low on multi-step proofs by construction; `telescope` is the premise-selection analogue.",
+  "targets_refused_by_lean": 10,
+  "telescope": {
+    "at_most_64": {
+      "frac_of_targets": 0.0,
+      "gold_in_match_frac": 0.0,
+      "n_targets": 0
+    },
+    "gold_in_match_frac": 0.121392,
+    "gold_in_match_frac_macro": 0.156605,
+    "match_set_size": {
+      "max": 3996,
+      "mean": 2555.869,
+      "n": 466,
+      "p50": 2702,
+      "p90": 2917,
+      "p99": 3614
+    },
+    "n_targets": 466
+  },
+  "tree_build_ms": 8067,
+  "wall_s": 29.9
+}

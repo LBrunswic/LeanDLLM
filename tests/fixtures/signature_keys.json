@@ -1,0 +1,173 @@
+{
+  "binder_kind_census": {
+    "explicit": 186308,
+    "implicit": 316131,
+    "instImplicit": 263696,
+    "strictImplicit": 691
+  },
+  "binders": {
+    "max": 73,
+    "mean": 6.959756761662733,
+    "n": 110180,
+    "p50": 6,
+    "p75": 9,
+    "p90": 13,
+    "p95": 15,
+    "p99": 23
+  },
+  "conclusion_keys": {
+    "max": 2649,
+    "mean": 31.5350880377564,
+    "n": 110180,
+    "p50": 18,
+    "p75": 34,
+    "p90": 66,
+    "p95": 103,
+    "p99": 234
+  },
+  "head_symbol_top": [
+    [
+      "Eq/3",
+      44080
+    ],
+    [
+      "Iff/2",
+      17261
+    ],
+    [
+      "LE.le/4",
+      5183
+    ],
+    [
+      "*",
+      3572
+    ],
+    [
+      "Exists/2",
+      2535
+    ],
+    [
+      "Membership.mem/5",
+      1747
+    ],
+    [
+      "LT.lt/4",
+      1387
+    ],
+    [
+      "Not/1",
+      1165
+    ],
+    [
+      "HasSubset.Subset/4",
+      1135
+    ],
+    [
+      "Quiver.Hom/4",
+      918
+    ],
+    [
+      "Function.Injective/3",
+      890
+    ],
+    [
+      "Filter.Tendsto/5",
+      844
+    ],
+    [
+      "CategoryTheory.Iso/4",
+      795
+    ],
+    [
+      "Equiv/2",
+      688
+    ],
+    [
+      "Continuous/5",
+      460
+    ],
+    [
+      "LinearMap/11",
+      412
+    ],
+    [
+      "Filter.EventuallyEq/5",
+      410
+    ],
+    [
+      "CategoryTheory.Functor/4",
+      383
+    ],
+    [
+      "Function.Surjective/3",
+      352
+    ],
+    [
+      "Set/1",
+      352
+    ],
+    [
+      "Or/2",
+      350
+    ],
+    [
+      "Dvd.dvd/4",
+      335
+    ],
+    [
+      "LinearEquiv/14",
+      307
+    ],
+    [
+      "Monotone/5",
+      302
+    ],
+    [
+      "Measurable/5",
+      291
+    ]
+  ],
+  "host": "node1",
+  "keep": 48,
+  "kind_census_over_emitted_prefix": {
+    "arrow": 18127,
+    "const": 736042,
+    "fvar": 80,
+    "lit": 23873,
+    "other": 26673,
+    "proj": 39835,
+    "star": 1589844
+  },
+  "kind_frac_over_emitted_prefix": {
+    "arrow": 0.007445961632779812,
+    "const": 0.30234128604372035,
+    "fvar": 3.2861308027935396e-05,
+    "lit": 0.009806225081886272,
+    "other": 0.010956370862864011,
+    "proj": 0.016362877566160082,
+    "star": 0.6530544175045616
+  },
+  "population": {
+    "cited_premises": 110181,
+    "failed": 2,
+    "failed_sample": [
+      "AlgebraicGeometry.ExistsHomHomCompEqCompAux.\ud835\udcb0D",
+      "[anonymous]"
+    ],
+    "requested": 110181,
+    "resolved": 110180
+  },
+  "premises_per_s": 1285.8,
+  "rule": "A key path is `mkPath` on the CONCLUSION after `forallMetaTelescopeReducing`, which is what `#discr_tree_key` indexes and what `simp`/`exact?` match on. The telescope count adds one `mkPath` per binder type. `keys` is the compact rendering capped at 48 keys; `n_keys` is the true, uncapped length.",
+  "telescope_keys": {
+    "max": 2713,
+    "mean": 54.91191686331457,
+    "n": 110180,
+    "p50": 36,
+    "p75": 63,
+    "p90": 111,
+    "p95": 161,
+    "p99": 323
+  },
+  "wall_s": 85.7
+}
