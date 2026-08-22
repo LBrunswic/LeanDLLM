@@ -627,12 +627,32 @@ EXCLUSION_REASONS: Final[frozenset[str]] = frozenset({
     "no_declarations",        # the lib contains no theorem or lemma at all
     "not_a_proof_corpus",     # a maintainer scope decision about content
     "unbuildable_library",    # the workspace exists but its library does not build at our pin
+    # ADDED AT S32 for corpus_v4, and it is a genuinely different KIND from the six above. Those
+    # all state a CAPABILITY: the lib does not build, has no declarations, is not a proof corpus.
+    # This one states a JUDGEMENT about a source that builds, has declarations, is a proof corpus,
+    # and was ADMITTED to corpus_v3 by a pre-registered pre-flight — it is dropped anyway, on
+    # measured quality grounds, by the maintainer. It gets its own term rather than borrowing
+    # `not_a_proof_corpus` precisely so the two cannot be confused later: one is a fact about the
+    # source, the other is a decision about the corpus, and only the second needs re-arguing if
+    # the corpus's objective changes.
+    "maintainer_quality_decision",
 })
 
+#: The v3 ledger. Named separately from v4's because corpus_v3 is FROZEN and its
+#: `source_accounting` identity is `shard.source_count + |exclusions| == 79` over THIS file — v3
+#: shipped with linglib contributing 17,547 rows, so adding linglib here would make the frozen
+#: corpus's own identity claim something false.
 SOURCE_EXCLUSIONS_PATH: Final[str] = "config/sources/v3-exclusions.json"
 
+#: corpus_v4's ledger. A separate file for the reason above, and `source_exclusions(corpus=...)`
+#: selects; the default stays v3 so every existing caller is unchanged.
+SOURCE_EXCLUSIONS_PATHS: Final[dict[str, str]] = {
+    "v3": SOURCE_EXCLUSIONS_PATH,
+    "v4": "config/sources/v4-exclusions.json",
+}
 
-def source_exclusions(root: Path | None = None) -> dict[str, str]:
+
+def source_exclusions(root: Path | None = None, *, corpus: str = "v3") -> dict[str, str]:
     """`{source name: reason}` for every source expected to contribute NO emitted row.
 
     This is the right-hand side of `[S21]`'s source-accounting identity: a configured source either
@@ -646,8 +666,18 @@ def source_exclusions(root: Path | None = None) -> dict[str, str]:
     An unknown reason RAISES rather than being accepted as free text. The vocabulary is the whole
     anti-dumping-ground device, and a file that could introduce its own terms would satisfy any
     check written against it.
+
+    `corpus` SELECTS THE LEDGER and defaults to v3, so every existing caller is unchanged. There are
+    two files because corpus_v3 is FROZEN: its identity is `shard.source_count + |exclusions| == 79`
+    over the v3 ledger, and v3 shipped WITH linglib contributing 17,547 rows. Adding linglib to that
+    file to express a v4 decision would make a frozen corpus's own identity claim something false.
     """
-    p = (root or repo_root()) / SOURCE_EXCLUSIONS_PATH
+    try:
+        rel = SOURCE_EXCLUSIONS_PATHS[corpus]
+    except KeyError:
+        raise ValueError(f"unknown corpus {corpus!r}; known: "
+                         f"{sorted(SOURCE_EXCLUSIONS_PATHS)}") from None
+    p = (root or repo_root()) / rel
     doc = json.loads(p.read_text(encoding="utf-8"))
     out: dict[str, str] = {}
     for name, entry in (doc.get("exclusions") or {}).items():

@@ -2489,6 +2489,22 @@ def build_measurements(detail: dict[str, Any], gate: dict[str, Any]) -> list[dic
         # `doc/corpus-quality-criteria.md` (P4 and P2) and pre-registration is a maintainer act;
         # emitting the number is not. What this closes is that corpus_v3 shipped 14.2533% unpointed
         # and 6,376 `<unk>` under a green build, because nothing counted either.
+        # ── [S32]'s two, and they replace a size gate rather than joining it ────────────────────
+        # `yield_vs_v2` asks "is this corpus bigger". corpus_v4 drops linglib by maintainer
+        # decision and is EXPECTED to be smaller than corpus_v3, so that question has no answer it
+        # can pass. What a size gate was a proxy for is how much USABLE corpus there is, and these
+        # two measure it directly. Report-only until `[S32]` is pre-registered.
+        row("shard.solvable_rows", b.get("n_solvable", 0), "—", "report-only",
+            f"emitted rows carrying at least one gold dependency{on} — the rows that test "
+            f"SELECTION at all, out of {b.get('n_emitted', 0)}. Their complement is `zero_gold`, "
+            "half of which is legitimate (a goal that needs no premise, which a prover must learn) "
+            "and half of which is GAP-RUNS-009's no-deps-record class: unsolvable by construction, "
+            "because the gold proof cites premises the extraction never recorded"),
+        row("shard.zero_gold_frac", b.get("zero_gold_frac", 0.0), "—", "report-only",
+            f"the complement as a rate{on}. corpus_v2 0.315014, corpus_v3 0.298699 — and neither "
+            "was gated, so the class grew and shrank unremarked. `[S32]` bounds it because the "
+            "deps_v4 repair is what moves it, and a repair nobody measures is a repair nobody can "
+            "show worked"),
         row("shard.unpointed_gold_frac", b.get("unpointed_gold_frac", 0.0), "—", "report-only",
             f"{b.get('n_unpointed_gold_slots', 0)} of {b.get('n_gold_slots', 0)} gold slots are "
             f"pointed at by no `vocab_size + slot` label{on}, so the example PRESENTS the premise "

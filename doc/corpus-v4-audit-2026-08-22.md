@@ -449,3 +449,81 @@ went 3,474 → 3,488 passing, 0 failed throughout.
 **The readiness register's §8 rows move accordingly**: V1–V6 are done, V9 is partly done, and the
 blocking set is now **V7, V8, V10, V11 plus D1–D5** — of which only V10/V11 can be worked without a
 maintainer decision, and both are pre-registration.
+
+
+---
+
+## 12 · AMENDMENT — the maintainer drops linglib (2026-08-22), and §7's yield arithmetic changes
+
+*Second amendment, same day. §1–§11 stand; this records a scope decision taken after them and the
+three things it moves.*
+
+**The decision.** `linglib` is excluded from corpus_v4 —
+`config/sources/v4-exclusions.json`, reason `maintainer_quality_decision`, a **new** term in
+`EXCLUSION_REASONS`. It is deliberately not one of the six existing terms: those state a
+*capability* (does not build, no declarations, not a proof corpus) and linglib is none of those. It
+builds, it has declarations, it is a proof corpus, and it was **admitted** to corpus_v3 on
+2026-08-17 by the pre-registered caveat-25 pre-flight. A judgement about the corpus and a fact about
+a source should not share a vocabulary.
+
+**A separate ledger, because corpus_v3 is frozen.** v3's `source_accounting` identity is
+`shard.source_count + |exclusions| == 79` over the v3 file, and v3 shipped *with* linglib
+contributing 17,547 rows. Adding linglib there would make a frozen corpus's own identity claim
+something false. `source_exclusions(corpus="v4")` selects; the default stays v3.
+
+### 12.1 · What it costs, and it closes the size question in both directions
+
+| | rows | × corpus_v2 | × corpus_v3 |
+|---|---:|---:|---:|
+| corpus_v3 | 257,349 | 1.3345 | 1.0000 |
+| minus linglib | 239,802 | **1.2436** | 0.9318 |
+| minus linglib, minus `<unk>` | 238,050 | **1.2345** | 0.9250 |
+
+**That refuses `[S21]`'s pre-registered `yield_refuse_below = 1.25` by 1,243 rows**, and it refuses
+any rule of the form *"bigger than its predecessor"*. §7 of this audit priced option (b) against
+the 1.25 bar; the same bar now bites the corpus itself.
+
+**The response is to replace the rule, not to lower it**, and the draft says so in the stanza:
+`[S21]`'s yield gate exists because P10's objective *was* size. corpus_v4's objective is that every
+emitted row is solvable and verifiable. A size refusal is the wrong gate for that phase, and
+lowering its bar until the corpus passed would be fitting a threshold to an outcome. What replaces
+it gates the quantity a size gate was a proxy for — **rows that test selection at all**:
+
+```
+solvable_rows_min = 175000      # v4 base carries 168,500 BEFORE deps_v4 and 184,536 after,
+                                # so this CANNOT be reached without the repair working
+zero_gold_frac_max = 0.27       # corpus_v3 0.2987 -> v4 predicted 0.2248; the bar sits between
+yield_report_only = true        # the row count is reported, never gated
+```
+
+**Disclosed rather than buried: corpus_v4 is expected to be SMALLER than corpus_v3**, by ~19,300
+rows (7.5%). If a size floor is wanted anyway, ×1.20 of corpus_v2 (231,403) is the largest bar v4 is
+expected to clear.
+
+### 12.2 · What it buys, and it answers D2 without a threshold decision
+
+Measured over v3d's 401,997 declaration texts:
+
+| | codepoints ms16k cannot represent | retrain coverage @ `ALPHABET_MIN_COUNT = 20` | residue |
+|---|---:|---:|---:|
+| with linglib | **667** | 83.6% | 2,310 occ — CJK 749, Hiragana 186, Cyrillic 158 |
+| **without linglib** | **103** | **96.1%** | 340 occ — MATHEMATICAL 107, Latin 57, box 30 |
+
+**linglib is 564 of the 667 unrepresentable codepoints — 85% of the alphabet gap** — even though
+only 27 of the 1,779 emitted `<unk>` rows are its (those are `foundation`'s). So the residue's
+*character* changes, not just its size: from "cannot spell a natural language" to "cannot spell a
+handful of rare operators". **This retires the `ALPHABET_MIN_COUNT` question §11 raised**: at the
+shipped 20, dropping to 2 would now buy 340 → ~30 occurrences for ~500 vocabulary entries. Keep 20.
+
+It also removes the corpus's worst within-source duplication — 0.040243, **8.05× the 0.005 split
+gate**, on per-language boilerplate (`Basque.Pronouns.has_all_persons` vs
+`Galician.Pronouns.has_all_persons` at Jaccard 1.0). That is criterion C7's target and precisely the
+class C7's own detector cannot separate from mathlib's legitimate naming.
+
+### 12.3 · What is NOT claimed
+
+**linglib is not low quality on the axes with evidence behind them.**
+`doc/corpus-quality-criteria.md` §4 measures it at **0.374 zero-gold and 0.035 single-atom** against
+mathlib's 0.312 and 0.120 — *fewer* degenerate proofs than mathlib. This is a scope decision about
+what SCMD's corpus should contain, taken with its costs on the record, and the ledger entry says so
+in as many words so that a later reader does not reconstruct a quality argument that was not made.

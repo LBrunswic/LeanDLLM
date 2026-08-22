@@ -22,7 +22,7 @@ Drafted around them rather than assuming them, so the block is reviewable now.
 | | decision | what the draft assumes | where it bites |
 |---|---|---|---|
 | **D1** | `deps_v4` / GAP-RUNS-009 | that P3 is taken as a **repair**, not an exclusion | if (b) is chosen instead, `yield_vs_v3` fails — §7 of the audit |
-| **D2** | `<unk>`: retrain vs refuse | that rows are **refused** (the cheap branch) | `unk_row_count_max = 0` below; a retrain would instead move `tokenizer_id`, hence `corpus_id` |
+| **D2** | `<unk>`: retrain vs refuse | **both** — retrain as `ms16kv4`, and keep the refusal | ANSWERED 2026-08-22: dropping linglib takes the gap 667 → 103 codepoints and a retrain's coverage at the SHIPPED `ALPHABET_MIN_COUNT = 20` from 83.6% → **96.1%**, so no threshold decision is needed |
 | **D5** | is `ambient_version = 1` required? | that v4 is **ambient 2**, like v3 | if comparability with corpus_v2 is wanted, no committed host config can supply it |
 
 ---
@@ -34,7 +34,8 @@ Drafted around them rather than assuming them, so the block is reviewable now.
 module = "M2"
 title = "corpus_v4: the quality criteria as caps, the pointer repair carried into the arrays, and a scored population fixed before the shard exists"
 required_tiers = ["unit", "cpu", "measure"]
-required_measurements = ["shard.n_examples", "shard.yield_vs_v3", "shard.sufficiency_frac",
+required_measurements = ["shard.n_examples", "shard.solvable_rows", "shard.zero_gold_frac",
+                         "shard.sufficiency_frac",
                          "shard.leakage_count", "shard.near_dup_frac",
                          "shard.near_dup_frac_temporal", "shard.near_dup_frac_novel_premises",
                          "shard.unpointed_gold_frac", "shard.unk_row_count",
@@ -120,21 +121,57 @@ ambient_union_frac_ladder = [0.30, 0.25, 0.20]
 # refusal, because there is no evidence that any particular rate is better -- see W4.
 ambient_union_response = "downsample_at_assembly"
 
-# ── THE YIELD RULE, RE-BASED ON corpus_v3 ────────────────────────────────────────────────────────
-# [S21]'s rule with its baseline moved, and the move is the whole content: 1.25 x corpus_v2 =
-# 241,045 is a bar corpus_v3 already clears at 257,349, so inheriting it verbatim would be
-# decoration. Re-based, x1.10 of corpus_v3 = 283,084.
+# ── THE YIELD RULE IS WITHDRAWN AND REPLACED, AND THAT IS THE LOUDEST THING IN THIS FILE ────────
+# AMENDED 2026-08-22, after the maintainer's decision to DROP LINGLIB. The earlier draft re-based
+# [S21]'s rule on corpus_v3 at `yield_refuse_below = 1.00`. Measured, that is not satisfiable:
 #
-# WHY 1.10 AND NOT 1.25. corpus_v3 already took the multi-library growth: mathlib contributes
-# 192,853 of its 257,349 and all 64,496 of the growth came from the 66 new libraries. v4's growth
-# is NOT another library sweep -- it is the P3 repair (16,842 rows recovered from unsolvable to
-# has-gold, which changes their VALUE and not the row count) minus P2's 1,779 refusals. So a v4 at
-# the same source list is expected to be roughly FLAT in rows and much better in content, and a
-# 1.25 bar would refuse a corpus that did exactly what it was asked to do. 1.10 says "meaningfully
-# bigger or a stated reason", which is the honest ask.
-yield_baseline_examples = 257349          # corpus_v3, corpus_id 4495a6dfe922184d
-yield_ladder = [1.10, 1.25]
-yield_refuse_below = 1.00                 # BELOW corpus_v3 AT ALL is the refusal.
+#     corpus_v3                       257,349
+#     v3 minus linglib                239,802   x1.2436 of corpus_v2   x0.9318 of corpus_v3
+#     ... and after P2's <unk> refusal 238,050  x1.2345 of corpus_v2   x0.9250 of corpus_v3
+#
+# So a v4 that drops linglib REFUSES [S21]'s 1.25 by 1,243 rows AND refuses any rule of the form
+# "bigger than its predecessor". Both branches of the size question are closed.
+#
+# WHY THE RULE IS REPLACED RATHER THAN RE-FITTED, and this is the part to argue with. [S21]'s yield
+# gate exists because P10's objective WAS size: "this phase exists to make the corpus materially
+# bigger", and 66 new libraries were the instrument. corpus_v4's objective is not size — it is that
+# every emitted row is one a rule-abiding model could solve and a verifier can justify. A size
+# refusal is the wrong gate for that phase, and keeping it while lowering its bar until the corpus
+# passed would be fitting a threshold to an outcome, which is the move WR-20 refuses by name.
+#
+# WHAT IS DISCLOSED, so this cannot be read as the bar being quietly moved:
+#   * corpus_v4 IS EXPECTED TO BE SMALLER THAN corpus_v3, by roughly 19,300 rows (7.5%).
+#   * The decision to drop linglib was taken by the maintainer BEFORE this rule was rewritten, and
+#     the rewrite is a consequence of it, not a rescue of it. `config/sources/v4-exclusions.json`
+#     carries the decision, its date, and both of its measured prices.
+#   * If the maintainer prefers a size floor anyway, `x1.20 of corpus_v2` (231,403) is the largest
+#     bar v4 is expected to clear, and it is stated here so that choosing it is one line rather
+#     than a re-derivation.
+#
+# THE REPLACEMENT GATES ON THE THING THE PHASE IS FOR. Not a row count: a count of rows that are
+# SOLVABLE. `zero_gold_frac` is the corpus-scale proxy for "this example tests selection at all",
+# and the deps_v4 repair is what moves it — corpus_v3 reads 0.2987 and the repair predicts ~0.2336
+# by moving 16,842 no-deps-record rows out of the class (`doc/corpus-v4-audit-2026-08-22.md` §7).
+# ALL FOUR FIGURES BELOW ARE MEASURED ON corpus_v3's OWN ROWS, 2026-08-22, before the build:
+#
+#     corpus_v3 rows                        257,349    solvable (n_gold >= 1)   180,479  (0.7013)
+#     v4 base = minus linglib, minus <unk>  238,050    solvable BEFORE repair   168,500
+#     rows the deps_v4 repair recovers       16,036    solvable AFTER  repair   184,536
+#     zero_gold_frac                        v3 0.2987  ->  v4 predicted         0.2248
+#
+solvable_rows_min = 175000        # emitted rows with n_gold >= 1: the count of rows that TEST
+                                  # SELECTION at all, which is what a size gate was a proxy for.
+                                  # THE BAR IS PLACED SO THE REPAIR IS LOAD-BEARING: v4's base
+                                  # carries 168,500 solvable rows BEFORE deps_v4 and 184,536 after,
+                                  # so 175,000 CANNOT BE REACHED WITHOUT THE REPAIR WORKING and is
+                                  # comfortably cleared once it does. A build that ran the pass and
+                                  # silently recovered nothing goes RED here rather than shipping.
+zero_gold_frac_max = 0.27         # corpus_v3 0.2987 -> v4 predicted 0.2248. The bar sits BETWEEN
+                                  # the two, so it cannot be met by doing nothing and is not fitted
+                                  # to the prediction either — the same placement rule as above,
+                                  # stated as a rate so it is readable beside v2's 0.3150.
+yield_report_only = true          # the row count is REPORTED beside both, never gated. Reading it
+                                  # is how a later stage sees that v4 shrank on purpose.
 
 # ── P7, THE SCORED POPULATION, PRE-REGISTERED BEFORE THE SHARD ───────────────────────────────────
 # 53 ambient-trivial + 17 unwinnable + 130 informative = 200, and the two screens are disjoint at
@@ -223,10 +260,11 @@ caps on an instrument that does not exist reads as though one does.
 
 `tools/measure/gate_key_producers.py` reports **zero unsatisfiable keys** for the block above — the
 two that would have been (`shard.unpointed_gold_frac`, `shard.unk_row_count`) gained producers at
-`7ff44c4`, and `shard.near_dup_frac_{temporal,novel_premises}` at `385b7a2`. `shard.yield_vs_v3` is
-the one **new** key and it does NOT yet exist: `shard.yield_vs_v2` is the current producer's name.
-Renaming or adding it is a one-line change in `scmd/data/cli.py` and is owed by the commit that
-lands this stanza, not before.
+`7ff44c4`, and `shard.near_dup_frac_{temporal,novel_premises}` at `385b7a2`. `shard.solvable_rows` and `shard.zero_gold_frac` are the
+**new** keys, and neither exists yet — they replace `shard.yield_vs_v3`, which the 2026-08-22
+linglib decision made unsatisfiable in principle rather than merely absent. Both are one row each in
+`scmd/data/cli.py`'s `build_measurements`, computed from counters `BuildStats` already carries, and
+are owed by the commit that lands this stanza — not before, or the guard has nothing to catch.
 
 Run before committing:
 

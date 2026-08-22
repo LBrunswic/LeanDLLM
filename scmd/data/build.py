@@ -182,6 +182,14 @@ class BuildStats:
     #: Counted HERE rather than by an audit scan for the reason A4's counters are: a rate that only
     #: an instrument can see is a rate nobody reads. `tools/measure/example_quality.py` remains the
     #: independent check, and the two must agree.
+    #: Emitted rows with at least one gold dependency — the rows that TEST SELECTION at all. The
+    #: complement is `zero_gold`, which `doc/corpus-quality-criteria.md` C2 splits in two: rows
+    #: genuinely needing no premise (legitimate corpus, capped never cut) and rows whose gold proof
+    #: cites real premises the extractor never recorded (unsolvable by construction, and the
+    #: deps_v4 repair's whole target). Counted at the build because `[S32]` gates on it: a size
+    #: gate was only ever a proxy for "how much usable corpus is there", and this is the quantity
+    #: itself.
+    n_solvable: int = 0
     n_gold_slots: int = 0
     n_unpointed_gold_slots: int = 0
     n_unk_rows: int = 0
@@ -208,6 +216,8 @@ class BuildStats:
         d["unpointed_gold_frac"] = (round(self.n_unpointed_gold_slots / self.n_gold_slots, 6)
                                     if self.n_gold_slots else 0.0)
         d["unk_row_frac"] = round(self.n_unk_rows / self.n_emitted, 6) if self.n_emitted else 0.0
+        d["zero_gold_frac"] = (round(1 - self.n_solvable / self.n_emitted, 6)
+                               if self.n_emitted else 0.0)
         d["drop_examples"] = self.drop_examples[:20]
         return d
 
@@ -534,6 +544,7 @@ def build_examples(blocks: Iterator[Mapping[str, Any]], *, deps_by_name: Mapping
         # emitted arrays, so the build's number and the audit's number are comparable by
         # construction rather than by care.
         pointed = {t - geom.vocab_size for t in ids if t >= geom.vocab_size}
+        stats.n_solvable += bool(deps)
         stats.n_gold_slots += len(deps)
         stats.n_unpointed_gold_slots += sum(1 for i in range(len(deps)) if i not in pointed)
         n_p = sum(1 for t in ids if t < geom.vocab_size and t == UNK_ID)
