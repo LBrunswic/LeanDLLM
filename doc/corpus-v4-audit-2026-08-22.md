@@ -591,3 +591,70 @@ because no mathlib file begins with a space and `pure.py`'s parity fixtures are 
 the build encodes statements and proofs, which never begin with a space — so it is **pinned in both
 directions rather than repaired**, because `[S5]`'s figures come through the HF path and changing
 pure silently would move which is authoritative.
+
+
+---
+
+## 14 · AMENDMENT — Phase A closes at 7 of 7, and the sweep is running
+
+*Fourth amendment. `deps_v4` launched 2026-08-22T20:04Z; everything downstream of it is built.*
+
+| item | what landed |
+|---|---|
+| **A7** | `DROP_COUNTERS` — one list, from which both `n_dropped` and the report's breakdown are derived |
+| **A4** | `tools/corpus/gold_screen.py` — the oracle over the repaired rows, sharded, refusing on partial |
+| **C5** | `f2-gate` is tokenizer-aware; the **gated** `Lp` row no longer hardcodes ms16k |
+| — | `make v4-{skip,deps,control,screen,build}` and `report-S32` |
+
+### 14.1 · WR-48 and WR-122 are one defect, and the guard written for the first could not catch the second
+
+A screen is added, its counter reaches `n_dropped`, the hand-written itemisation is not updated.
+WR-48 was fixed **by adding one clause by hand**; WR-122 is what that bought — three more screens,
+2,037 rows, and **597 `sorry`-bearing blocks screened out of the frozen corpus with the number
+appearing zero times in its committed report**, beside a zero-tolerance `emitted_sorry_count` the
+screen is what satisfies.
+
+The arithmetic was never wrong — `n_dropped` re-derives exactly on corpus_v3, 21,489 = 21,489,
+unaccounted 0. The defect lived entirely in the prose, which is why two auditors found it by hand
+and no test did.
+
+**And WR-48's own guard could not have caught WR-122.** It asserted the clauses *sum* to the stated
+total, over a fixture that left the three new counters at **zero** — so a **missing** clause and a
+**zero** clause were indistinguishable. It now also asserts the clause **count**: a reason at zero
+must still be named.
+
+**A phrase rule, because violating it is silent.** The breakdown is `", ".join(f"{n} {phrase}")` and
+the guard parses it back, so a phrase must start with a letter and contain no `(` or `,`. I made
+both mistakes writing the list — a bracket took the parse to 7 clauses of 13, a leading backtick to
+12 — and each time the guard read a *short sum*, which is indistinguishable from the defect it
+exists to catch.
+
+### 14.2 · An ordering bug caught by its own test
+
+corpus_v4's `<unk>` refusal was written beside the counters it feeds — which is **after**
+`n_emitted += 1`. Refusing there would have made `n_blocks == n_emitted + n_dropped` false: the
+identity all of the above rests on, broken by the commit that repaired its reporting. The scan is
+hoisted above the increment and `test_a_refused_row_is_not_also_counted_as_emitted` is what says so.
+
+### 14.3 · C5 was a named risk, and checking it found the worse half
+
+The plan said: *"`f2-gate` takes `--lp`/`--name-lp` but no `--which`, so check what tokenizer it
+resolves before trusting `premise.under_lp_frac` for v4."* Two sites:
+
+1. the comparison loop iterated `TRAINABLE` — a report, now `--which`-able;
+2. **the mixed-population block called `open_tok("ms16k")` outright** — and that block is not a
+   report. It is the shard's own arithmetic and it produces `premise.under_lp_frac`, the row
+   `[S8b]`'s `lp_ladder` arbitrated `Lp = 80` on and `[S21]` gates.
+
+A corpus_v4 f2 run would have arbitrated its ladder on ms16k while the corpus is built with
+`ms16kv4` — same vocabulary size, 647 codepoints against 458, different token counts. **`TRAINABLE`
+is deliberately not grown**: eight sites read it, including `[S4]`'s and `[S5]`'s loops and
+`tok-train`'s default, and every one would silently gain an artifact.
+
+### 14.4 · One measurement that stopped a wrong conclusion
+
+The sweep's early rate read 0.23 files/s against v3d's 0.827 — a 3.6× slowdown that would have made
+the pass ~30 h and invited a redesign. A controlled comparison on the same 40 files: **`--population
+elaborator` costs 2%** (170.1 s vs 173.7 s). The slowdown was my own `pytest` runs competing for
+cores; the rate recovered to 0.31 as they stopped. **The population is not the cost**, and the
+estimate stands.
