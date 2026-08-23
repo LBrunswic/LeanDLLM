@@ -40,7 +40,7 @@ def test_the_population_is_exactly_what_the_widening_added(tmp_path):
     new = _deps(tmp_path, "new.jsonl", [("T.a", ["P.x"]), ("T.b", []),
                                         ("I.c", ["P.y"]), ("I.d", [])])
     got = repaired_names(old, new)
-    assert sorted(got) == ["I.c", "I.d"], "only the ADDED declarations are screened"
+    assert sorted(n for _, n in got) == ["I.c", "I.d"], "only the ADDED declarations are screened"
 
 
 def test_a_declaration_that_vanished_is_not_screened_and_not_invented(tmp_path):
@@ -49,29 +49,27 @@ def test_a_declaration_that_vanished_is_not_screened_and_not_invented(tmp_path):
     quality screen."""
     old = _deps(tmp_path, "old.jsonl", [("T.a", []), ("T.gone", [])])
     new = _deps(tmp_path, "new.jsonl", [("T.a", []), ("I.c", [])])
-    assert sorted(repaired_names(old, new)) == ["I.c"]
+    assert sorted(n for _, n in repaired_names(old, new)) == ["I.c"]
 
 
 def test_shards_cut_on_module_boundaries_so_a_prefix_environment_is_built_once(tmp_path):
     """A shard pays for each file's prefix environment once. Splitting a file across shards pays
     twice and buys nothing — which is S3's own lesson: elaborating a full prefix per target took
     node1 from 90 GB available to 2 and had to be killed."""
-    names = {f"D{i}": f"M{i % 5}.lean" for i in range(40)}
+    names = {(f"M{i % 5}.lean", f"D{i}"): f"M{i % 5}.lean" for i in range(40)}
     shards = shard_by_module(names, 4)
-    for s in shards:
-        files = {names[n] for n in s}
-        for f in files:
-            in_this = {n for n in s if names[n] == f}
-            elsewhere = {n for o in shards if o is not s for n in o if names[n] == f}
-            assert not elsewhere, f"{f} is split across shards: {in_this} and {elsewhere}"
+    for sh in shards:
+        for f in {names[k] for k in sh}:
+            elsewhere = {k for o in shards if o is not sh for k in o if names[k] == f}
+            assert not elsewhere, f"{f} is split across shards: {elsewhere}"
 
 
 def test_every_name_is_assigned_exactly_once():
     """A screen that silently drops names from its own plan would let unverified rows through under
     a drop list that claims to have checked them."""
-    names = {f"D{i}": f"M{i % 7}.lean" for i in range(97)}
+    names = {(f"M{i % 7}.lean", f"D{i}"): f"M{i % 7}.lean" for i in range(97)}
     shards = shard_by_module(names, 8)
-    flat = [n for s in shards for n in s]
+    flat = [k for sh in shards for k in sh]
     assert sorted(flat) == sorted(names) and len(flat) == len(set(flat))
 
 
@@ -81,7 +79,7 @@ def test_sharding_balances_rather_than_round_robins():
     names = {}
     for mod, k in (("big.lean", 100), ("mid.lean", 30), ("a.lean", 5), ("b.lean", 5), ("c.lean", 5)):
         for i in range(k):
-            names[f"{mod}:{i}"] = mod
+            names[(mod, f"{mod}:{i}")] = mod
     sizes = sorted(len(s) for s in shard_by_module(names, 3))
     assert sizes[-1] == 100, "the one 100-decl module cannot be split, so it bounds the largest shard"
     assert sizes[0] >= 10, f"the rest must spread rather than pile up: {sizes}"
@@ -91,7 +89,7 @@ def test_one_shard_is_legal_and_is_the_documented_fallback():
     """`run_gold_oracle` is serial by design — 200 targets in one session reached the point where
     the REPL closed its output stream. If a sharded run shows instability the fallback is
     `--shards 1`, so it must actually work."""
-    names = {f"D{i}": f"M{i % 3}.lean" for i in range(10)}
+    names = {(f"M{i % 3}.lean", f"D{i}"): f"M{i % 3}.lean" for i in range(10)}
     assert len(shard_by_module(names, 1)) == 1
     assert len(shard_by_module(names, 1)[0]) == 10
 
@@ -109,3 +107,39 @@ def test_the_driver_refuses_rather_than_emitting_a_partial_drop_list():
     assert "REFUSED" in src and "INCOMPLETE" in src, \
         "an incomplete screen must refuse loudly, not return a shorter list"
     assert "return 1" in src, "and it must exit non-zero so a driver cannot chain past it"
+
+
+def test_a_name_added_in_a_second_module_is_not_hidden_by_the_first(tmp_path):
+    """The hazard the pair key exists for, in the screen rather than in the control.
+
+    188 names in v3d and 193 in deps_v4 are declared in more than one MODULE. Keyed by name alone, a
+    declaration the widening ADDS in module B is invisible whenever the same name already existed
+    in module A — so the screen would leave it unverified while reporting full coverage, which is
+    the worst of the three ways this could go wrong: silent, and on the instrument whose output
+    decides what gets dropped.
+    """
+    old = _deps(tmp_path, "old.jsonl", [("dup", ["P.x"])], file_of={"dup": "A.lean"})
+    new = _deps(tmp_path, "new.jsonl", [("dup", ["P.x"]), ("dup", ["P.y"])],
+                file_of={"dup": "A.lean"})
+    # the same name, now also declared in B.lean
+    import json as _json
+    with new.open("a", encoding="utf-8") as fh:
+        fh.write(_json.dumps({"file": "B.lean",
+                              "decls": [{"full_name": "dup", "deps": ["P.y"]}]}) + "\n")
+    got = repaired_names(old, new)
+    assert list(got) == [("B.lean", "dup")], (
+        "the B.lean declaration is an ADDITION and must be screened, even though a declaration of "
+        f"the same name already existed in A.lean. Got {sorted(got)}")
+
+
+def test_the_name_list_carries_the_file_because_gold_fixtures_keys_on_the_pair(tmp_path):
+    """`gold-fixtures --names-from` reads "(file, full_name) pairs [that] FIX the draw". An earlier
+    draft wrote `{"decl": n, "full_name": n}` with no file at all, which for a duplicated name
+    silently verifies whichever one the re-extraction finds first."""
+    import inspect
+
+    from tools.corpus import gold_screen
+
+    src = inspect.getsource(gold_screen.main)
+    assert '"file": f' in src and '"full_name": n' in src, \
+        "the shard name list must carry the FILE, or a duplicated name cannot be pinned"

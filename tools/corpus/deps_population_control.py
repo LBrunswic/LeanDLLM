@@ -53,8 +53,21 @@ sys.path.insert(0, str(REPO))
 
 
 def load_deps(path: Path, *, exclude_library: frozenset[str] = frozenset()
-              ) -> dict[str, frozenset[str]]:
-    """`full_name -> its dep set`. Last row wins, matching every other reader of this artifact.
+              ) -> dict[tuple[str, str], frozenset[str]]:
+    """`(module, full_name) -> its dep set`. Last row wins PER MODULE.
+
+    KEYED BY THE PAIR, NOT BY THE NAME, AND THAT IS NOT A REFINEMENT. 188 names in v3d and 193 in
+    deps_v4 are declared in MORE THAN ONE MODULE — `aux` in six of them. Keyed by name alone, the
+    comparison silently reads whichever record came last, so for ~190 names it compares two
+    DIFFERENT DECLARATIONS and its verdict about them means nothing.
+
+    That is not hypothetical: the first run of this control reported `conj_supportProj_eq_of_ker_le`
+    as a changed dep set, and the two records were `QuantumInfo.Entropy.DPI` (19 atoms) in one
+    artifact and `QuantumInfo.Entropy.Relative` (13 atoms) in the other — a false positive
+    manufactured by the key. It is the same hazard `scmd/data/splits.py` documents for `decls.txt`
+    (`{name: index}` is always wrong here) and that this session corrected there; it was in the
+    control too.
+    
 
     `exclude_library` drops rows by their record's `library`, and it is REQUIRED TO BE EXPLICIT
     rather than inferred. The two artifacts legitimately cover different source sets — corpus_v4
@@ -65,31 +78,34 @@ def load_deps(path: Path, *, exclude_library: frozenset[str] = frozenset()
     would look identical, which is precisely the coverage failure the assertion exists to catch.
     Naming them on the command line means an unexpected disappearance still fails.
     """
-    out: dict[str, frozenset[str]] = {}
+    out: dict[tuple[str, str], frozenset[str]] = {}
     with path.open("r", encoding="utf-8") as fh:
         for line in fh:
             rec = json.loads(line)
             if exclude_library and str(rec.get("library") or "") in exclude_library:
                 continue
+            mod = str(rec.get("module") or rec.get("file") or "")
             for d in (rec.get("decls") or ()):
-                out[d["full_name"]] = frozenset(d.get("deps") or ())
+                out[(mod, d["full_name"])] = frozenset(d.get("deps") or ())
     return out
 
 
-def keyword_of(records: Path) -> dict[str, str]:
+def keyword_of(records: Path) -> dict[tuple[str, str], str]:
     """`full_name -> the source keyword S2 recorded`, for classifying the addition set.
 
     Read from the EXTRACTION rather than re-derived, because the extraction is what both deps passes
     iterated: a second opinion about what keyword a block carries would make a disagreement here
     unattributable.
     """
-    out: dict[str, str] = {}
+    out: dict[tuple[str, str], str] = {}
     with records.open("r", encoding="utf-8") as fh:
         for line in fh:
-            for d in (json.loads(line).get("decls") or ()):
+            rec = json.loads(line)
+            mod = str(rec.get("module") or rec.get("file") or "")
+            for d in (rec.get("decls") or ()):
                 n = d.get("full_name")
                 if n:
-                    out[n] = str(d.get("keyword") or "")
+                    out[(mod, n)] = str(d.get("keyword") or "")
     return out
 
 
@@ -109,14 +125,14 @@ def control(old: dict[str, frozenset[str]], new: dict[str, frozenset[str]],
     ok = not lost and not changed and not unattributable
     return {
         "n_old": len(old), "n_new": len(new), "n_intersection": len(both),
-        "coverage_lost": len(lost), "coverage_lost_names": lost[:max_named],
+        "coverage_lost": len(lost), "coverage_lost_names": [f"{m}::{n}" for m, n in lost[:max_named]],
         "intersection_changed": len(changed),
         "intersection_changed_names": [
-            {"decl": n, "only_old": sorted(old[n] - new[n])[:4],
-             "only_new": sorted(new[n] - old[n])[:4]} for n in changed[:max_named]],
+            {"decl": f"{k[0]}::{k[1]}", "only_old": sorted(old[k] - new[k])[:4],
+             "only_new": sorted(new[k] - old[k])[:4]} for k in changed[:max_named]],
         "added": len(added), "added_keyword_histogram": dict(kw.most_common()),
         "added_unattributable": len(unattributable),
-        "added_unattributable_names": unattributable[:max_named],
+        "added_unattributable_names": [f"{m}::{n}" for m, n in unattributable[:max_named]],
         "verdict": "PASS" if ok else "FAIL",
     }
 

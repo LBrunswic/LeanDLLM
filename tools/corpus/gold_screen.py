@@ -54,14 +54,24 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 
-def repaired_names(old: Path, new: Path) -> dict[str, str]:
-    """`full_name -> file` for every declaration the widened pass gained a record for.
+def repaired_names(old: Path, new: Path) -> dict[tuple[str, str], str]:
+    """`(file, full_name) -> file` for every declaration the widened pass gained a record for.
 
     Both artifacts are read the same way `deps_population_control` reads them, so "repaired" here
     and "added" there are the same set by construction rather than by agreement.
+
+    KEYED BY THE PAIR, NOT BY THE NAME. 188 names in v3d and 193 in deps_v4 are declared in more
+    than one MODULE — `aux` in six. Keyed by name alone, a declaration the widening adds in module
+    B is invisible whenever the SAME NAME already existed in module A, so the screen would leave it
+    unverified while reporting full coverage. It is the hazard `scmd/data/splits.py` documents for
+    `decls.txt`, and `deps_population_control` carries the same fix for the same reason.
+
+    The pair is also what the consumer wants: `gold-fixtures --names-from` says its rows are
+    "(file, full_name) pairs [that] FIX the draw", and a name alone cannot pin a duplicate to the
+    file its proof is in.
     """
-    def names_of(p: Path) -> dict[str, str]:
-        out: dict[str, str] = {}
+    def keyed(p: Path) -> dict[tuple[str, str], str]:
+        out: dict[tuple[str, str], str] = {}
         with p.open("r", encoding="utf-8") as fh:
             for line in fh:
                 rec = json.loads(line)
@@ -69,14 +79,15 @@ def repaired_names(old: Path, new: Path) -> dict[str, str]:
                 for d in (rec.get("decls") or ()):
                     n = d.get("full_name")
                     if n:
-                        out[n] = f
+                        out[(f, n)] = f
         return out
 
-    before, after = names_of(old), names_of(new)
-    return {n: f for n, f in after.items() if n not in before}
+    before, after = keyed(old), keyed(new)
+    return {k: f for k, f in after.items() if k not in before}
 
 
-def shard_by_module(names: dict[str, str], n_shards: int) -> list[list[str]]:
+def shard_by_module(names: dict[tuple[str, str], str],
+                    n_shards: int) -> list[list[tuple[str, str]]]:
     """`n_shards` name lists, cut on MODULE boundaries and balanced by count.
 
     Module boundaries because a shard pays for each file's prefix environment once; splitting a
@@ -84,10 +95,10 @@ def shard_by_module(names: dict[str, str], n_shards: int) -> list[list[str]]:
     smallest shard — a plain round-robin puts every big module in the same place when the sizes are
     skewed, and mathlib's are.
     """
-    by_mod: dict[str, list[str]] = defaultdict(list)
-    for n, f in names.items():
-        by_mod[f].append(n)
-    shards: list[list[str]] = [[] for _ in range(max(1, n_shards))]
+    by_mod: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for k, f in names.items():
+        by_mod[f].append(k)
+    shards: list[list[tuple[str, str]]] = [[] for _ in range(max(1, n_shards))]
     for _, group in sorted(by_mod.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         shards.sort(key=len)
         shards[0].extend(sorted(group))
@@ -111,7 +122,7 @@ def main() -> int:
     t0 = time.time()
     rep = repaired_names(args.old, args.new)
     shards = shard_by_module(rep, args.shards)
-    print(f"repaired rows {len(rep):,} over {len({f for f in rep.values()}):,} files "
+    print(f"repaired rows {len(rep):,} over {len(set(rep.values())):,} files "
           f"-> {len(shards)} shard(s) of "
           f"{min(len(s) for s in shards):,}..{max(len(s) for s in shards):,}")
     est = len(rep) * 2.605 / max(1, len(shards)) / 3600
@@ -125,7 +136,11 @@ def main() -> int:
     procs, meta = [], []
     for i, names in enumerate(shards):
         npath = args.out / f"shard{i:02d}_names.jsonl"
-        npath.write_text("".join(json.dumps({"decl": n, "full_name": n}) + "\n" for n in names),
+        # `{"file", "full_name"}` is the shape `gold-fixtures --names-from` reads, and the FILE is
+        # not decoration: it is what pins a duplicated name to the declaration whose proof is being
+        # verified. Writing the name twice, as an earlier draft did, silently verifies whichever
+        # one the re-extraction happens to find first.
+        npath.write_text("".join(json.dumps({"file": f, "full_name": n}) + "\n" for f, n in names),
                          encoding="utf-8")
         gold, detail = args.out / f"shard{i:02d}_gold.jsonl", args.out / f"shard{i:02d}_oracle.json"
         # gold-fixtures re-extracts EXACTLY these declarations with today's code -- the S15 lesson:
