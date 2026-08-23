@@ -52,12 +52,26 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 
-def load_deps(path: Path) -> dict[str, frozenset[str]]:
-    """`full_name -> its dep set`. Last row wins, matching every other reader of this artifact."""
+def load_deps(path: Path, *, exclude_library: frozenset[str] = frozenset()
+              ) -> dict[str, frozenset[str]]:
+    """`full_name -> its dep set`. Last row wins, matching every other reader of this artifact.
+
+    `exclude_library` drops rows by their record's `library`, and it is REQUIRED TO BE EXPLICIT
+    rather than inferred. The two artifacts legitimately cover different source sets — corpus_v4
+    skips the 14 the v4 ledger names, of which `linglib` (a maintainer quality decision) and `game`
+    (`not_a_proof_corpus`) actually contributed declarations to v3d, 32,434 between them. Scoping
+    the comparison AUTOMATICALLY to the libraries the new artifact happens to contain would make
+    assertion 1 unable to fail: a library that vanished by accident and one dropped by decision
+    would look identical, which is precisely the coverage failure the assertion exists to catch.
+    Naming them on the command line means an unexpected disappearance still fails.
+    """
     out: dict[str, frozenset[str]] = {}
     with path.open("r", encoding="utf-8") as fh:
         for line in fh:
-            for d in (json.loads(line).get("decls") or ()):
+            rec = json.loads(line)
+            if exclude_library and str(rec.get("library") or "") in exclude_library:
+                continue
+            for d in (rec.get("decls") or ()):
                 out[d["full_name"]] = frozenset(d.get("deps") or ())
     return out
 
@@ -114,10 +128,20 @@ def main() -> int:
     ap.add_argument("--new", type=Path, required=True, help="the WIDENED pass, deps_v4/deps.jsonl")
     ap.add_argument("--records", type=Path, required=True,
                     help="the extraction BOTH passes iterated, for the addition set's keywords")
+    ap.add_argument("--exclude-library", action="append", default=[],
+                    help="drop these libraries from the OLD artifact before comparing. Repeatable. "
+                         "Required when the two passes cover different source sets — corpus_v4 "
+                         "skips 14 sources, of which linglib and game contributed to v3d. Named "
+                         "rather than inferred: auto-scoping would make the coverage assertion "
+                         "unable to fail, since a library dropped by decision and one that vanished "
+                         "by accident would look identical")
     ap.add_argument("--out", type=Path, help="write the result as JSON")
     args = ap.parse_args()
 
-    got = control(load_deps(args.old), load_deps(args.new), keyword_of(args.records))
+    excl = frozenset(args.exclude_library)
+    got = control(load_deps(args.old, exclude_library=excl), load_deps(args.new),
+                  keyword_of(args.records))
+    got["excluded_libraries"] = sorted(excl)
 
     print(f"old {got['n_old']:,}   new {got['n_new']:,}   shared {got['n_intersection']:,}")
     print(f"1. coverage        lost {got['coverage_lost']:,}   (must be 0)")

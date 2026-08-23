@@ -332,8 +332,26 @@ class FileExtract:
         The extra members are `instance` declarations of Prop-valued classes plus one empty-keyword
         block. `is_theorem`'s docstring explains why they are NOT `parsed_pairs`, and that reasoning
         is unchanged: this is a second, named population, not a redefinition of the first.
+
+        THE UNION IS LOAD-BEARING AND IT WAS `is_thm` ALONE UNTIL S32, WHICH MADE THIS DOCSTRING
+        FALSE. `parsed_pairs` selects on the SOURCE KEYWORD (`is_theorem`) and this selected on the
+        ELABORATOR (`ConstantInfo.isThm`) — and those disagree in BOTH directions, which this file
+        already knows: `isThm_disagrees` is `is_thm != (keyword in THEOREM_KEYWORDS)`. So a
+        declaration written `theorem` or `lemma` whose `isThm` is False was in `parsed_pairs` and
+        NOT here, and "widening" the population SILENTLY DROPPED it.
+
+        Measured by `tools/corpus/deps_population_control.py` over the whole corpus_v4 sweep
+        (2026-08-23): **8 declarations lost** out of 245,259 shared — 5 `Mertens.E*` in
+        `primenumbertheoremand`, 2 `SSet.Quasicategory₂.*` in `infinitycosmos`, and mathlib's
+        `expandLemma`; every one `keyword theorem|lemma, is_thm False, proof_source present`. A
+        re-run of one affected source reproduced the loss exactly, so it is systematic and not
+        GAP-M1-013's non-determinism.
+
+        The union restores the property the name and the docstring both promise, and the
+        pre-registered control assumes: **a widened population is purely additive**.
+        `test_elaborated_pairs_is_really_a_superset_of_parsed_pairs` is what holds it.
         """
-        return [d for d in self.decls if d.is_thm and d.proof_source]
+        return [d for d in self.decls if (d.is_thm or d.is_theorem) and d.proof_source]
 
 
 #: The two populations by name, so a caller states which one it means and a reader can find both.
