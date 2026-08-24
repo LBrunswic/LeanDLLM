@@ -1,0 +1,79 @@
+# jiaming-US-Desktop-Infinite-RS — a BORROWED GPU host, not a measurement host.
+#
+# WHY THIS FILE EXISTS. node1's RTX 4090 left the bus on 2026-08-24T07:36Z (PCIe AER, Uncorrectable
+# Fatal, root port 0000:00:01.0 — the CPU's PEG port) for the third time in eighteen days, and the
+# card went out for repair. `lspci` on node1 now shows only the integrated UHD 770. node1 keeps its
+# 24 cores, its 94 GB and all 47 TB of `/data`, so it remains the Lean and CPU host; it simply
+# cannot do GPU work. jiaming lent us this box for the interval.
+#
+# WHAT MAY AND MAY NOT BE CLAIMED FROM HERE — read this before quoting anything measured on it.
+# This is a DIFFERENT PHYSICAL CARD: a desktop RTX 4090 on driver 570.86.10, against node1's pinned
+# 610.43.02. Nothing produced here is an `[m] node1` figure, nothing here can satisfy a `gpu24`-tier
+# attestation, and no wall-clock, MFU or peak-VRAM number from this host may go anywhere near
+# whitepaper §5.4. What it CAN carry is model-intrinsic quantities — pass@k, logit error, entropy —
+# because those are properties of a checkpoint and a corpus rather than of a card. Every tool that
+# emits them already stamps `host`, so the disclosure is in the artifact rather than in someone's
+# memory of where the job ran.
+#
+# HOW THE GUARD IS KEPT RATHER THAN WAIVED. See `[gpu].tiers_allowed` below — the empty list is a
+# deliberate choice, not an oversight.
+
+[host]
+name = "jiaming-US-Desktop-Infinite-RS"
+role = "borrowed-gpu"
+# 24 logical CPUs. NOT split into P/E classes the way node1's are, so no `cpu_p_cores`/`cpu_e_cores`
+# here: inventing the keys would let a caller pin to a topology this box does not have.
+#
+# 31 GB, against node1's 94 — the one resource where this host is materially SMALLER, and the one
+# to watch. `ShardSource.from_host` builds `premise_universe` and the `rests` dict over a 675 MB
+# `records.jsonl` before any model is loaded. Measure before committing to a long queue.
+ram_gb = 31
+
+[paths]
+# jiaming's home, 1 TB free, confirmed writable by our key. Outside any repo tree, as `data_root`
+# must be. Named plainly and sited in one directory so that "give the box back" is one `rm -rf`.
+data_root = "/home/jiaming/scmd"
+
+[lean]
+# NO Lean toolchain here — no elan, no mathlib, no pinned REPL, and deliberately none coming. The
+# only Lean job in the owed queue (`verify_pool.py`) is `needs_gpu = false` and stays on node1,
+# where the 8,176 oleans and the REPL built at 0cc6026 already are. Porting ~6 GB of library and a
+# `lake` build to a machine we are giving back would buy nothing.
+#
+# `enabled = false` is a TIER-SELECTION fact consumed by `conftest.py`: the Lean tier deselects at
+# collection. It must never silently downgrade a Lean test to a pass — a skipped Lean test is
+# exactly the evidence a commit claims to carry.
+enabled = false
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 4090"
+vram_gb = 24
+
+# EMPTY ON PURPOSE, AND IT COSTS THE BORROWED WORK NOTHING.
+#
+# `check_host_allows` (`scmd/train/run.py:630`) refuses a tier this host does not list — and its
+# docstring says why the list exists: "it is what stops a run here from producing a throughput or
+# peak-VRAM number that looks comparable with node1's." That is precisely the error this host is
+# positioned to make, so the list stays empty and the guard keeps its meaning.
+#
+# It does not block the jobs this box was borrowed for. `check_host_allows` is reached from ONE
+# call site, `run.py:1479`, inside the training path. The three measure tools — `sampler_screen`,
+# `logit_error`, `entropy_probe` — reach the shard through `ShardSource.from_host`, which calls
+# `check_contract` and never `check_host_allows`. Inference-only work runs; training and any
+# throughput claim are refused structurally rather than by anyone remembering not to.
+#
+# So: to TRAIN here, someone must edit this line, and that edit is a diff a reviewer sees.
+tiers_allowed = []
+
+# The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
+# machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared
+# (`scmd/train/daemon.py:271-277`), because a lease at an invented path excludes nothing.
+lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback only. Someone else's machine on someone else's network — the dashboard binds where it
+# cannot be reached from off the box.
+bind = "127.0.0.1"
+port = 8787

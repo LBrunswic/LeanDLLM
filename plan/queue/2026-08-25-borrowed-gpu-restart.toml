@@ -1,0 +1,239 @@
+# THE OWED GPU WORK, MOVED TO A BORROWED CARD. Derived from `2026-08-24-node1-restart.toml`.
+#
+# WHY. node1's 4090 left the bus at 2026-08-24T07:36Z — `pcieport 0000:00:01.0: PCIe Bus Error:
+# severity=Uncorrectable (Fatal)`, AER recovery failed — for the THIRD time in eighteen days
+# (2026-08-07 Xid 79; 2026-08-23 22:03; 2026-08-24 07:36), and the card went out for repair.
+# `lspci` on node1 now shows only the integrated UHD 770. jiaming lent us `ws-rtx4090`
+# (`jiaming-US-Desktop-Infinite-RS`) for the interval, and this is the same work on that card.
+#
+# WHAT CHANGED FROM THE NODE1 FILE, AND NOTHING ELSE DID.
+#   1. `/data/scmd` -> `/home/jiaming/scmd` throughout. That box has no `/data`.
+#   2. `--force-local-gpu` on every `sampler_screen` and `logit_error` job. Both refuse CUDA on a
+#      non-node1 host by default; `entropy_probe` has no such guard and gains no flag. The flag
+#      widens what may RUN. It does not widen what may be CLAIMED — every one of these tools
+#      stamps `"host"` from `load_host_config()`, so each artifact says where it was measured.
+#   3. `bh-verify-pilot-train` is REMOVED, and its `after` edge with it. It is the one Lean job
+#      (`needs_gpu = false`) and the borrowed box has no toolchain, no mathlib and no REPL by
+#      design. It runs on node1 against the candidates pulled back by
+#      `tools/ship-to-borrowed-host.sh pull` — node1 keeps its 24 cores and all of `/data`.
+#   4. `ctl-xhost-pilot-heldout` is ADDED, and it is FIRST. See below.
+#
+# THE CONTROL, AND WHY IT LEADS. `bh-pilot-train` fills the fourth cell of a 2x2 whose other three
+# (0.168307 / 0.285558 / 0.163704) were measured on node1's card. Read naively, its result would
+# confound "main memorises more" with "a different machine measured it". So the first job re-runs
+# an ALREADY-MEASURED cell — pilot@ep88 x heldout600, node1's 0.163704 — on the borrowed card,
+# into a fresh out-dir and WITHOUT `--resume` (resuming onto the existing output would no-op and
+# prove nothing). `--per-draw-seed` makes draw d a function of (seed, d) rather than of stream
+# position, so the cheap check comes first: if the emitted candidates are byte-identical to node1's
+# committed `screen-scmd-C1_quota_over_eligible.jsonl`, the hosts agree and no Lean time is spent.
+# If they differ, verify the new candidates on node1 and compare verified pass@32 against 0.163704.
+# Either way the answer is recorded beside the 2x2 rather than assumed.
+#
+# NOTHING HERE IS AN `[m] node1` FIGURE. Different physical card, driver 570.86.10 against node1's
+# 610.43.02. No wall-clock, MFU or peak-VRAM number from this queue may go near whitepaper Section
+# 5.4, and none of it can satisfy a `gpu24`-tier attestation. What it CAN carry is model-intrinsic:
+# pass@k, logit error, entropy are properties of a checkpoint and a corpus, not of a card. The
+# host TOML enforces the distinction structurally — `tiers_allowed = []`, so `check_host_allows`
+# refuses any training or throughput run there without anyone having to remember to.
+#
+# ON_FAIL = CONTINUE EVERYWHERE, inherited deliberately from the node1 file and for its reasons:
+# on the morning of 2026-08-24 `bh-pilot-train` failing cancelled four unrelated jobs and
+# `le-main-term` failing cancelled seven more. The real dependencies are kept as `after` edges and
+# still gate — a failed upstream makes its consumers unreachable through `failed_deps`, which is
+# the correct stop and is data-driven rather than positional. Every tool takes `--resume`, and the
+# borrowed box can be reclaimed by its owner at any moment, so nothing here is a long commitment:
+# the longest single job is ~1.5 h.
+#
+#   ssh ws-rtx4090
+#   source ~/anaconda3/etc/profile.d/conda.sh && conda activate scmd
+#   cd ~/LeanDLLM && export PYTHONNOUSERSITE=1
+#   setsid nohup python -m scmd.pm.supervisor run \
+#       --queue plan/queue/2026-08-25-borrowed-gpu-restart.toml \
+#       --log /home/jiaming/scmd/pm/queue-log-borrowed.jsonl \
+#       >/home/jiaming/scmd/pm/supervisor-borrowed.log 2>&1 &
+
+schema = 1
+name = "2026-08-25-borrowed-gpu-restart"
+created_at = "2026-08-25T00:00:00.000Z"
+until = "2026-08-27T12:00:00.000Z"
+note = "the 12 owed GPU jobs on jiaming's 4090 + a cross-host control. The Lean verify stays on node1. ~5.5 h GPU."
+
+[[job]]
+id = "ctl-xhost-pilot-heldout"
+title = "CROSS-HOST CONTROL: pilot@ep88 x heldout600, C1, 64 draws — node1 measured 0.163704 (~1.5 h)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd", "--config",
+        "configs/pilot40m.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible",
+        "--at-step", "232144", "--names-from",
+        "/home/jiaming/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600", "--draws",
+        "64", "--chunk", "8", "--per-draw-seed", "--device", "cuda", "--measured-at",
+        "2026-08-23T23:55:00Z", "--force-local-gpu", "--out-dir",
+        "/home/jiaming/scmd/data/ceiling_v1/broad/XHOST-pilot-ep88-heldout600"]
+
+[[job]]
+id = "bh-pilot-train"
+title = "pilot@ep88 x train400, C1, 64 draws — the missing memorisation cell (~1.0 h)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd", "--config",
+        "configs/pilot40m.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible",
+        "--at-step", "232144", "--names-from",
+        "/home/jiaming/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400", "--draws", "64",
+        "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda", "--measured-at",
+        "2026-08-23T23:55:00Z", "--out-dir",
+        "/home/jiaming/scmd/data/ceiling_v1/broad/pilot-ep88-train400", "--force-local-gpu"]
+
+[[job]]
+id = "le-main-term"
+title = "main-150M @ terminal (264400) — A, I, calibration"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--n", "200", "--draws", "2", "--snapshots", "2,8,16,24",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--device", "cuda", "--measured-at",
+        "2026-08-24T00:05:00Z", "--dump-contexts",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-term.jsonl", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-term.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-main-best"
+title = "main-150M @ ep67 (177148) — the checkpoint the broad study scores"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--at-step", "177148", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "4", "--device",
+        "cuda", "--measured-at", "2026-08-24T00:05:00Z", "--dump-contexts",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep67.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-pilot-term"
+title = "pilot-40M @ terminal — L-2's other arm"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd", "--config",
+        "configs/pilot40m.toml", "--n", "200", "--draws", "2", "--snapshots", "2,8,16,24",
+        "--pairs", "4", "--kappa", "8", "--chunk", "8", "--device", "cuda", "--measured-at",
+        "2026-08-24T00:05:00Z", "--dump-contexts",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s17-term.jsonl", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s17-term.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-pilot-best"
+title = "pilot-40M @ ep88 (232144)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd", "--config",
+        "configs/pilot40m.toml", "--at-step", "232144", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8", "--device",
+        "cuda", "--measured-at", "2026-08-24T00:05:00Z", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s17-ep88.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-basin-66"
+title = "basin: main @ ep66 (174504) on ep67's contexts"
+after = ["le-main-best"]
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--at-step", "174504", "--contexts-from",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl", "--pairs", "4",
+        "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep66.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-basin-69"
+title = "basin: main @ ep69 (182436) on ep67's contexts"
+after = ["le-main-best"]
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--at-step", "182436", "--contexts-from",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl", "--pairs", "4",
+        "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep69.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-basin-70"
+title = "basin: main @ ep70 (185080) — the union argmin itself"
+after = ["le-main-best"]
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--at-step", "185080", "--contexts-from",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl", "--pairs", "4",
+        "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep70.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "le-term-on-best-ctx"
+title = "main @ terminal on ep67's contexts — A at fixed contexts, best vs terminal"
+after = ["le-main-best"]
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--contexts-from",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl", "--pairs", "4",
+        "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-term-on-ep67ctx.json",
+        "--force-local-gpu"]
+
+[[job]]
+id = "bh-ent-s29"
+title = "entropy telemetry, s29 TERMINAL, 4 variants x 8 draws"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--variants",
+        "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "8", "--chunk", "4", "--device", "cuda", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+
+[[job]]
+id = "bh-ent-s29-best"
+title = "entropy telemetry, s29 @ ep67 — the same probe at the optimum, for the checkpoint contrast"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m", "--config",
+        "configs/main150m.toml", "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "8", "--chunk", "4", "--at-step", "177148", "--device", "cuda", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/entropy-s29-ep67.jsonl"]
+
+[[job]]
+id = "bh-ent-s17"
+title = "entropy telemetry, s17 pilot terminal, baseline/C1"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd", "--config",
+        "configs/pilot40m.toml", "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "8", "--chunk", "16", "--device", "cuda", "--out",
+        "/home/jiaming/scmd/data/ceiling_v1/entropy-s17.jsonl"]
