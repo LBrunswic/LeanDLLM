@@ -117,7 +117,15 @@ def main() -> int:
     ap.add_argument("--run", required=True)
     ap.add_argument("--config", required=True)
     ap.add_argument("--variants", default="baseline,C1_quota_over_eligible")
-    ap.add_argument("--names-from", default="/data/scmd/data/s17_v1/stageA-names.jsonl")
+    # HOST-DERIVED, NOT HARDCODED. This default read "/data/scmd/data/s17_v1/stageA-names.jsonl"
+    # until 2026-08-25, which is node1's `data_root` written into an argparse default — the exact
+    # thing `scmd/common/paths.py` exists to prevent ("Nothing is hardcoded and nothing
+    # environmental comes from `__file__`"). It went unnoticed because every caller so far WAS
+    # node1. It surfaced when node1's card went out for repair and the eight `logit_error` arms
+    # moved to a borrowed box, where all eight resolve to a path that does not exist. Empty means
+    # "the host's own copy"; an explicit path still wins.
+    ap.add_argument("--names-from", default="",
+                    help="default: <data_root>/data/s17_v1/stageA-names.jsonl on this host")
     ap.add_argument("--split", default="file")
     ap.add_argument("--n", type=int, default=200,
                     help="truncates the pinned names list to its FIRST n entries (see docstring)")
@@ -148,8 +156,10 @@ def main() -> int:
     src = ShardSource.from_host(cfg, spec, device=args.device)
     reader = src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
+    names_from = Path(args.names_from) if args.names_from else (
+        Path(cfg.data_root) / "data" / "s17_v1" / "stageA-names.jsonl")
     names = [json.loads(ln)["decl"]
-             for ln in Path(args.names_from).read_text(encoding="utf-8").splitlines() if ln.strip()]
+             for ln in names_from.read_text(encoding="utf-8").splitlines() if ln.strip()]
     rows = probe_targets(reader.decls, assignment, split=args.split, n=args.n, seed=spec.seed,
                          side="test", names_from=names)
     if args.n and args.n < len(rows):

@@ -42,6 +42,19 @@ CORPUS_FILES=(
   corpus/deps_v3/deps.jsonl
 )
 
+# FOUND BY THE DRY RUN, NOT BY READING THE ARGVS — which is why the dry run exists. No job argv
+# names this file and no loader mentions it in a docstring, but `scmd.data.cli._name_pool` refuses
+# without it: "the name pool is checked against the whole public name table, and a pool built
+# against nothing would collide silently". Slot names have been randomised since 2026-08-01, so
+# this table is what stops a generated name colliding with a real one. 37 MB, and the pipeline
+# raises seven seconds in without it.
+#
+# It is `lean/`-prefixed but it is NOT the Lean toolchain: a TSV of names, no oleans, no REPL. A
+# Lean-disabled host still needs it.
+LEAN_FILES=(
+  lean/env_names_v1.tsv
+)
+
 # The populations the job argvs name via `--names-from`.
 DATA_FILES=(
   data/ceiling_v1/pop/train400.jsonl
@@ -61,11 +74,16 @@ cmd_push() {
   [[ -d "$LDATA" ]] || die "no local data_root at $LDATA (are you on node1?)"
   echo "== push -> $REMOTE:$RDATA"
 
-  ssh "$REMOTE" "mkdir -p $RDATA/{corpus/extract_v2,corpus/deps_v3,shards,cache,runs,locks,pm,logs} \
+  ssh "$REMOTE" "mkdir -p $RDATA/{corpus/extract_v2,corpus/deps_v3,shards,cache,runs,locks,pm,logs,lean} \
                           $RDATA/data/ceiling_v1/pop $RDATA/data/s17_v1"
 
   echo "-- corpus artifacts (~752 MB)"
   for f in "${CORPUS_FILES[@]}"; do
+    "${RSYNC[@]}" "$LDATA/$f" "$REMOTE:$RDATA/$f"
+  done
+
+  echo "-- name table (~37 MB)"
+  for f in "${LEAN_FILES[@]}"; do
     "${RSYNC[@]}" "$LDATA/$f" "$REMOTE:$RDATA/$f"
   done
 
