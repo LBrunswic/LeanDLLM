@@ -90,15 +90,31 @@ So the honest statement is: **no host effect is demonstrated, one is not exclude
 at the `k` this project evaluates on the question does not bind.** Anything read at pass@1 across
 these two hosts should carry this paragraph.
 
-## The control this control is missing
+## The control this control was missing — now run, and it changes the attribution
 
-Nothing here establishes that **node1 would reproduce itself**. If the sampler is nondeterministic
-run-to-run on one machine, the three existing cells already carry this variance and the cross-host
-comparison is no worse than the within-host one — which would reframe the whole question. node1
-cannot be asked, because its card is gone.
+Nothing above established that **one host reproduces itself**. If the sampler were nondeterministic
+run-to-run, the cross-host divergence would stop being about hosts at all and the 2×2's existing
+cells would already carry that variance. node1 cannot be asked — its card is gone — so the borrowed
+host was asked instead: `le-pilot-best` run twice, identical argv, identical seeds, identical
+commit, same card, outputs kept side by side as `MANUALRUN-` and `RERUN-logit-error-s17-ep88.json`.
 
-The substitute is running on the borrowed host at no extra cost: `le-pilot-best` was executed once
-by hand and is re-executed by the queue with a byte-identical argv, and the first output is
-preserved as `MANUALRUN-logit-error-s17-ep88.json`. Same host, same card, same commit, same seeds.
-If the two differ, run-to-run nondeterminism is established and this document's tier-1 result stops
-being about hosts at all.
+**The two files are not byte-identical, and that is a red herring.** `cmp` says they differ; a
+field-by-field walk says **exactly one scalar differs, and it is `wall_s` — 1123.3 s against
+1124.2 s (+0.08%)**. Every measured quantity — every `A` mean, every CI bound, every
+`A/(A+I)` ratio, the calibration block, `n_contexts`, `n_pairs` — is identical.
+
+So on a fixed host the pipeline is **deterministic**, and the conclusion is:
+
+> The 58.3% trajectory divergence in tier 1 is attributable to the **host**, not to run-to-run
+> noise. Two 4090s on different drivers select different kernels; the reduction order changes; an
+> argmax flips at a near-tie; a 32-step sampler amplifies it. And tier 2 says that host effect does
+> not move verified pass@32 detectably.
+
+**The one gap left, stated rather than glossed.** The determinism control ran `logit_error.py`, not
+`sampler_screen.py` — the tool whose trajectories tier 1 compared. Both drive the same sampler
+through `sampler_for`, and `logit_error` builds its 1,600 contexts from real `sample()` calls whose
+statistics reproduce exactly, so a nondeterministic sampler is hard to reconcile with this result.
+But the batch shapes differ (`--chunk 8` over 200 targets vs 600), and a different shape can select
+a different kernel. Same-host determinism for `sampler_screen` specifically is **inferred, not
+measured**. Measuring it costs one more screen re-run on the borrowed card if anyone wants it
+closed.
