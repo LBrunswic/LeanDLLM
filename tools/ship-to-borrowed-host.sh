@@ -13,6 +13,7 @@
 # problem. Every path below is here because a job argv or a loader names it.
 #
 #   ./tools/ship-to-borrowed-host.sh push     # node1 -> borrowed host
+#   ./tools/ship-to-borrowed-host.sh setup    # the empty metric store the supervisor needs
 #   ./tools/ship-to-borrowed-host.sh pull     # borrowed host -> node1 (results only)
 #   ./tools/ship-to-borrowed-host.sh check    # what is there, without moving anything
 #
@@ -120,6 +121,38 @@ _push_ckpts() {
   done
 }
 
+cmd_setup() {
+  # THE SUPERVISOR CANNOT DRAIN A QUEUE ON A HOST THAT HAS NEVER TRAINED, and the reason is a
+  # circular one worth stating. Every poll it calls `jobs_mod.job_views` to build the job board;
+  # `scmd.pm.jobs.connect_readonly` refuses when `$data_root/metrics.sqlite3` is absent -- "It is
+  # created by the first run that logs a step (`scmd.train`); this module never creates one." A
+  # borrowed GPU host never trains (`tiers_allowed = []` refuses it structurally), so nothing there
+  # will ever create one, and a queue of pure inference jobs cannot start.
+  #
+  # An EMPTY store is the honest artifact: no runs, no rows, `job_views` returns nothing and the
+  # board correctly shows no local training. Copying node1's store would put node1's runs on a
+  # machine that never ran them, which is the same class of error as `SCMD_HOST=node1`.
+  echo "== setup $REMOTE:$RDATA"
+  ssh "$REMOTE" "
+    source ~/anaconda3/etc/profile.d/conda.sh && conda activate scmd
+    export PYTHONNOUSERSITE=1 && cd ~/LeanDLLM && PYTHONPATH=. python - <<'PY'
+from scmd.common.paths import load_host_config
+from scmd.train.metrics import MetricStore
+from scmd.pm import jobs as jobs_mod
+
+cfg = load_host_config()
+if cfg.metrics_db.exists():
+    print(f'already present: {cfg.metrics_db}')
+else:
+    MetricStore(cfg.metrics_db, runs_root=cfg.runs_root)
+    print(f'created empty metric store: {cfg.metrics_db}')
+with jobs_mod.store(cfg.metrics_db) as conn:
+    n = len(jobs_mod.job_views(conn, same_host=True, host=cfg.name))
+print(f'job_views on {cfg.name}: {n} run(s) -- expected 0 on a host that never trains')
+PY
+  "
+}
+
 cmd_pull() {
   echo "== pull <- $REMOTE:$RDATA (results only)"
   # Results, not inputs. `--ignore-existing` is WRONG here: `--resume` jobs grow their output
@@ -155,7 +188,8 @@ cmd_check() {
 
 case "${1:-}" in
   push)  cmd_push  ;;
+  setup) cmd_setup ;;
   pull)  cmd_pull  ;;
   check) cmd_check ;;
-  *) die "usage: $0 {push|pull|check}" ;;
+  *) die "usage: $0 {push|setup|pull|check}" ;;
 esac
