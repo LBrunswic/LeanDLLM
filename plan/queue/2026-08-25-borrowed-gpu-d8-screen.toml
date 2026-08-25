@@ -1,0 +1,67 @@
+# The depth-8 signature arm, on the borrowed card. NOT an [S31] arm — read the next block first.
+#
+# WHAT THIS IS. `configs/pilot40m-sig-d8.toml`, the conclusion-only (depth-8) token-suffix arm:
+# text PLUS the depth-8 DiscrTree key prefix, which is the C0 channel finding from the
+# GraphTokennizer spin-off (`doc/graph-tokenizer-wl.md`) — text + keys beat text alone (+0.0105 MRR,
+# z = +3.7), keys INSTEAD of text lose (−0.0413). Its own config header calls it the H1 dose-ordering
+# screen (tele > d8 > none). Shard `corpus_v2_ms16ks_d8`, corpus_id 6f051bb6e722f760, tokenizer
+# ms16ks, 168,806 trainable rows, 263,800 steps.
+#
+# WHAT IT IS NOT, AND THIS IS THE LINE THAT MATTERS. `[S31].do_not_proceed_if` authorises three
+# 100-epoch arms (tele, gnn, combo) only after (1) [S30] green, (2) [S28] green and (3) the
+# amendment commit's pins. NONE of the three holds — `SCOREBOARD.md` carries no S28, S30 or S31 row
+# at all — so this is not one of those arms and no [S31] slot may be filled from it. It is a screen,
+# pre-registered by nothing, and it says so here rather than in someone's memory.
+#
+# WHERE IT RUNS AND WHAT THAT COSTS. node1's card left the bus 2026-08-24 (Xid 79) and is out for
+# repair; `nvidia-smi` is not even installed there now. jiaming's `ws-rtx4090` is the borrowed host,
+# and `config/hosts/jiaming-US-Desktop-Infinite-RS.toml` had `tiers_allowed = []` precisely so that
+# training here would be a visible diff. It is now `["pilot40m-sig-d8"]` — one tier, and every
+# further one is another diff. NOTHING FROM THIS RUN IS AN `[m] node1` FIGURE: different physical
+# card, driver 570.86.10 against node1's 610.43.02, so no gpu24 attestation, and its wall-clock,
+# epochs_per_day, MFU and peak-VRAM are numbers about someone else's card. What it may carry is what
+# this box was borrowed to carry — model-intrinsic quantities: NELBO, pass@k, pointer MRR.
+#
+# THE STEP-1 GUARD, BECAUSE THIS IS A CHANNEL ARM AND GAP-RUNS-016 IS EXACTLY THIS SHAPE. s18-main150m
+# trained 263,800 steps with `ptr_frac_gold = 0.0` in the store from step 1 and nobody read it — a
+# 3.96-day spend on a model that could not select premises. Tier I's own reading of
+# `zhang2026graphtokeneval` is the same finding from the literature: graph tokens present, attended
+# to, and not used. So `ptr_frac_gold` is checked in the first epoch here, not at the end.
+#
+# Inputs shipped to the borrowed host for this run (all sha-verified by `check_contract`, which
+# refused twice before they were): shards/corpus_v2_ms16ks_d8, corpus/hypo_v1 (the bank the manifest
+# names), data/assemble_v1 (hard negatives — without them `retrieval_hard` draws NOTHING and its
+# pre-registered share silently redistributes over sibling and random, which is a different corpus).
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-25-borrowed-gpu-d8-screen.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-d8.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-d8.log 2>&1 &
+
+schema = 1
+name = "2026-08-25-borrowed-gpu-d8-screen"
+created_at = "2026-08-25T13:30:00.000Z"
+until = "2026-08-29T00:00:00.000Z"
+note = "the depth-8 signature screen arm on jiaming's 4090: 100 epochs + its own gold-control. ~1.4 d."
+
+[[job]]
+id = "d8-train"
+title = "pilot-40M + depth-8 signature channel, 100 epochs (263,800 steps, ~1.4 d)"
+needs_gpu = true
+timeout_s = 190000
+argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-d8.toml",
+        "--run-id", "s32-d8-screen", "--resume"]
+
+# The gold-control the channel owes. Under the arm's OWN config, so the tokenizer the eval path
+# decodes with is the one the shard was built with — the `main150m.toml` mismatch that hid
+# GAP-RUNS-016 for 3.96 days was exactly a config whose `tokenizer` did not match its shard's.
+[[job]]
+id = "d8-gold"
+title = "gold-control under the arm's own config"
+needs_gpu = true
+timeout_s = 5400
+argv = ["python", "-m", "scmd.eval.cli", "s16-pass1", "--run", "s32-d8-screen",
+        "--config", "configs/pilot40m-sig-d8.toml",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl", "--gold-control",
+        "--device", "cuda", "--out", "/home/jiaming/scmd/data/s32_v1/d8/gold-control.json"]
+after = ["d8-train"]
