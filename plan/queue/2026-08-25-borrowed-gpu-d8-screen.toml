@@ -47,7 +47,12 @@ note = "the depth-8 signature screen arm on jiaming's 4090: 100 epochs + its own
 [[job]]
 id = "d8-train"
 title = "pilot-40M + depth-8 signature channel, 100 epochs (263,800 steps, ~1.4 d)"
-needs_gpu = true
+# FALSE, and it is not an oversight — `[S31]`'s three train jobs carry the same `false` for the same
+# reason. `scmd.train.run` takes the GPU lease ITSELF (`GpuLease.for_host`); a supervisor that also
+# claimed it would hand the trainer a lock it is already holding, and the trainer refuses rather
+# than waits. Measured here: `GpuBusy ... held by d8-train (tier=pm-queue) ... pid 185777`, one
+# second in. The eval jobs below DO need it, because they take no lease of their own.
+needs_gpu = false
 timeout_s = 190000
 argv = ["python", "-m", "scmd.train.run", "--config", "configs/pilot40m-sig-d8.toml",
         "--run-id", "s32-d8-screen", "--resume"]
