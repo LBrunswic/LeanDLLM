@@ -50,6 +50,9 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+#: Below this, another shard costs more in REPL start-up than it saves in scoring.
+MIN_PER_SHARD = 200
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
@@ -105,13 +108,52 @@ def shard_by_module(names: dict[tuple[str, str], str],
     return [s for s in shards if s]
 
 
+def partition_by_source(names: dict[tuple[str, str], str], cfg: object
+                        ) -> list[tuple[str, dict[tuple[str, str], str]]]:
+    """Split the repaired population by the `[[lean.sources]]` entry that OWNS each file.
+
+    THE POPULATION IS NOT MATHLIB AND THAT IS WHY THIS EXISTS. The screen's first run put all
+    16,791 rows through one `gold-fixtures` rooted at `mathlib_root`; 14,031 of them are `Mathlib/`
+    and the other 2,760 span 41 further libraries, so the first `ArkLib/...` path raised
+    `FileNotFoundError` and killed the shard. All eight died that way and the tool refused, which
+    is the design working — but the drop list it refused to write is corpus_v4's gate.
+
+    ONE WORKSPACE AT A TIME, SEQUENTIALLY, because `[S21]`'s stop clause says so: each source's
+    oleans are its own ~GBs sharing no page with any other, and holding 42 at once is the S15 OOM.
+    Parallelism stays WITHIN a source, where every shard reads the same workspace.
+
+    The key is the file's first path component, which is the source's `subdir` by construction
+    (`module_root = package_root / subdir`). A file under no configured source is a hard error: it
+    would otherwise be screened against the wrong ambient `A`, which reads as a pass.
+    """
+    by_subdir = {s.subdir: s.name for s in cfg.lean.sources}
+    out: dict[str, dict[tuple[str, str], str]] = defaultdict(dict)
+    unknown: set[str] = set()
+    for k, f in names.items():
+        src = by_subdir.get(f.split("/")[0])
+        if src is None:
+            unknown.add(f.split("/")[0])
+            continue
+        out[src][k] = f
+    if unknown:
+        raise SystemExit(
+            f"these path roots belong to no [[lean.sources]] entry: {sorted(unknown)}. "
+            "A row screened under another source's workspace is verified against the wrong "
+            "ambient `A` ([S21]), which reads as a pass rather than as an error.")
+    return sorted(out.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--old", type=Path, required=True, help="the NARROW deps.jsonl (v3d)")
     ap.add_argument("--new", type=Path, required=True, help="the WIDENED deps.jsonl (deps_v4)")
     ap.add_argument("--records", type=Path, required=True)
-    ap.add_argument("--names", type=Path, help="env-names table for gold-fixtures")
+    ap.add_argument("--names", type=Path, help="a SINGLE env-names table (one-source use)")
+    ap.add_argument("--names-dir", type=Path,
+                    help="the per-source tables, `env_names_v1.<source>.tsv`. `A` is "
+                         "per-source and cannot be merged ([S21]), so a multi-source "
+                         "population needs this rather than --names")
     ap.add_argument("--out", type=Path, help="working directory; the drop list lands here")
     ap.add_argument("--shards", type=int, default=8)
     ap.add_argument("--rss-gb", type=float, default=6.0)
@@ -121,54 +163,79 @@ def main() -> int:
 
     t0 = time.time()
     rep = repaired_names(args.old, args.new)
-    shards = shard_by_module(rep, args.shards)
+
+    from scmd.common.paths import load_host_config
+    cfg = load_host_config(args.host or None)
+    groups = partition_by_source(rep, cfg)
+    # Shards are capped by SIZE as well as by `--shards`: a shard pays a REPL start and a
+    # workspace load before it scores anything, so eight of them over a 17-name source is
+    # all overhead. `MIN_PER_SHARD` keeps the parallelism where the names actually are.
+    plan = [(src, shard_by_module(
+                sub, max(1, min(args.shards, -(-len(sub) // MIN_PER_SHARD)))))
+            for src, sub in groups]
+    n_sh = sum(len(sh) for _, sh in plan)
     print(f"repaired rows {len(rep):,} over {len(set(rep.values())):,} files "
-          f"-> {len(shards)} shard(s) of "
-          f"{min(len(s) for s in shards):,}..{max(len(s) for s in shards):,}")
-    est = len(rep) * 2.605 / max(1, len(shards)) / 3600
-    print(f"estimated {est:.1f} h wall at {len(shards)} shard(s) (2.605 s/target measured)")
+          f"in {len(plan)} source(s) -> {n_sh} shard(s)")
+    for src, sh in plan:
+        print(f"  {src:<18} {sum(len(x) for x in sh):>6,} names in {len(sh)} shard(s)")
+    # Wall clock is the SUM over sources, because the workspaces are held one at a time.
+    est = sum(sum(len(x) for x in sh) * 2.605 / max(1, len(sh)) for _, sh in plan) / 3600
+    print(f"estimated {est:.1f} h wall, sources run SEQUENTIALLY (2.605 s/target measured)")
     if args.plan_only:
         return 0
     if not args.out:
         raise SystemExit("--out is required unless --plan-only")
+    if not args.names and not args.names_dir:
+        raise SystemExit("--names-dir is required for a multi-source population: `A` is per-source "
+                         "and the host default table is mathlib's ([S21]).")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    procs, meta = [], []
-    for i, names in enumerate(shards):
-        npath = args.out / f"shard{i:02d}_names.jsonl"
-        # `{"file", "full_name"}` is the shape `gold-fixtures --names-from` reads, and the FILE is
-        # not decoration: it is what pins a duplicated name to the declaration whose proof is being
-        # verified. Writing the name twice, as an earlier draft did, silently verifies whichever
-        # one the re-extraction happens to find first.
-        npath.write_text("".join(json.dumps({"file": f, "full_name": n}) + "\n" for f, n in names),
-                         encoding="utf-8")
-        gold, detail = args.out / f"shard{i:02d}_gold.jsonl", args.out / f"shard{i:02d}_oracle.json"
-        # gold-fixtures re-extracts EXACTLY these declarations with today's code -- the S15 lesson:
-        # a fixture whose membership moves with the code cannot separate the two.
-        fx = [sys.executable, "-m", "scmd.lean.cli", "--host", args.host, "gold-fixtures",
-              "--names-from", str(npath), "--out", str(gold), "--population", "elaborator"]
-        if args.names:
-            fx += ["--names", str(args.names)]
-        sc = [sys.executable, "-m", "scmd.lean.cli", "--host", args.host, "s3-measure",
-              "--gold", str(gold), "--detail", str(detail), "--rss-gb", str(args.rss_gb)]
-        log = (args.out / f"shard{i:02d}.log").open("w", encoding="utf-8")
-        procs.append(subprocess.Popen(f"{' '.join(fx)} && {' '.join(sc)}", shell=True,
-                                      stdout=log, stderr=subprocess.STDOUT, cwd=str(REPO)))
-        meta.append((i, detail, len(names)))
-        print(f"  shard {i:02d}: {len(names):,} names -> {detail.name}")
-
-    codes = [p.wait() for p in procs]
-    drop, scored, failed_shards = [], 0, []
-    for (i, detail, n), code in zip(meta, codes):
-        if code != 0 or not detail.is_file():
-            failed_shards.append(i)
-            continue
-        d = json.loads(detail.read_text(encoding="utf-8"))
-        scored += int(d.get("n", 0))
-        drop.extend(f["full_name"] for f in (d.get("failures") or ()))
+    drop: list[str] = []
+    scored = 0
+    failed_shards: list[str] = []
+    for src, shards in plan:
+        table = args.names if args.names else args.names_dir / f"env_names_v1.{src}.tsv"
+        if not Path(table).is_file():
+            raise SystemExit(f"source {src!r}: no name table at {table}. Run `env-names --source "
+                             f"{src}` first — screening it against another source's `A` reads as "
+                             "a pass.")
+        procs, meta = [], []
+        for i, names in enumerate(shards):
+            tag = f"{src}-{i:02d}"
+            npath = args.out / f"shard_{tag}_names.jsonl"
+            # `{"file", "full_name"}` is the shape `gold-fixtures --names-from` reads, and the FILE
+            # is not decoration: it is what pins a duplicated name to the declaration whose proof
+            # is being verified. Writing the name twice, as an earlier draft did, silently verifies
+            # whichever one the re-extraction happens to find first.
+            npath.write_text("".join(json.dumps({"file": f, "full_name": n}) + "\n"
+                                     for f, n in names), encoding="utf-8")
+            gold = args.out / f"shard_{tag}_gold.jsonl"
+            detail = args.out / f"shard_{tag}_oracle.json"
+            # gold-fixtures re-extracts EXACTLY these declarations with today's code -- the S15
+            # lesson: a fixture whose membership moves with the code cannot separate the two.
+            fx = [sys.executable, "-m", "scmd.lean.cli", "--host", args.host, "gold-fixtures",
+                  "--names-from", str(npath), "--out", str(gold), "--population", "elaborator",
+                  "--source", src, "--names", str(table)]
+            sc = [sys.executable, "-m", "scmd.lean.cli", "--host", args.host, "s3-measure",
+                  "--gold", str(gold), "--detail", str(detail), "--rss-gb", str(args.rss_gb),
+                  "--source", src, "--names", str(table)]
+            log = (args.out / f"shard_{tag}.log").open("w", encoding="utf-8")
+            procs.append(subprocess.Popen(f"{' '.join(fx)} && {' '.join(sc)}", shell=True,
+                                          stdout=log, stderr=subprocess.STDOUT, cwd=str(REPO)))
+            meta.append((tag, detail, len(names)))
+        codes = [q.wait() for q in procs]
+        for (tag, detail, n), code in zip(meta, codes):
+            if code != 0 or not detail.is_file():
+                failed_shards.append(tag)
+                continue
+            d = json.loads(detail.read_text(encoding="utf-8"))
+            scored += int(d.get("n", 0))
+            drop.extend(f["full_name"] for f in (d.get("failures") or ()))
+        print(f"  {src:<18} done · scored {scored:,} cumulative · {(time.time()-t0)/3600:.2f} h")
 
     out = {"repaired": len(rep), "scored": scored, "drop": sorted(set(drop)),
-           "n_drop": len(set(drop)), "shards": len(shards), "failed_shards": failed_shards,
+           "n_drop": len(set(drop)), "shards": n_sh, "sources": [k for k, _ in plan],
+           "failed_shards": failed_shards,
            "pass_frac": round((scored - len(set(drop))) / scored, 6) if scored else 0.0,
            "wall_s": round(time.time() - t0, 1)}
     (args.out / "drop_list.json").write_text(json.dumps(out, indent=1), encoding="utf-8")

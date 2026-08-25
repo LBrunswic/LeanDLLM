@@ -293,7 +293,8 @@ v4-control: ## S32 step 2: the narrow pass ⊆ the widened one, identity on the 
 v4-screen: ## S32 step 3: the gold oracle over the REPAIRED rows; emits the drop list. ~1.5 h at 8
 	$(PY) tools/corpus/gold_screen.py --old /data/scmd/corpus/v3d/deps/deps.jsonl \
 	  --new $(V4_DEPS)/deps/deps.jsonl --records $(V4_EXTRACT)/records.jsonl \
-	  --shards 8 --host $(V4_HOST) --out $(V4_DEPS)/screen
+	  --shards 8 --host $(V4_HOST) --names-dir /data/scmd/corpus/v3d/names \
+	  --out $(V4_DEPS)/screen
 
 # `--out` IS MANDATORY AND ITS OMISSION IS DESTRUCTIVE: without it `build` resolves to
 # `$$data_root/shards/corpus_v2` and every write is an unconditional `write_text`. There is no

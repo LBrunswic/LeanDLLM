@@ -235,8 +235,13 @@ def cmd_gold_fixtures(args: argparse.Namespace) -> int:
     from scmd.lean.fixtures import build_gold
 
     paths, cfg = _paths(args)
+    # `--source` repoints BOTH halves and they must move together: `from_source` sets
+    # `mathlib_root` to that source's `package_root`, so `Mathlib/...` and `ArkLib/...`
+    # each resolve against the package that HOLDS them, and `library` to its lake
+    # workspace so LEAN_PATH names its oleans. `A` is per-source too, hence the table.
+    paths, _sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
-    names = _env_names_path(args, cfg)
+    names = _env_names_path(args, cfg, getattr(args, "source", "") or None)
     if not names.is_file():
         print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
         return 2
@@ -360,8 +365,12 @@ def cmd_s3_measure(args: argparse.Namespace) -> int:
                                   run_gold_oracle)
 
     paths, cfg = _paths(args)
+    # See `cmd_gold_fixtures`. Verifying a non-mathlib gold row against mathlib's `A` is
+    # the [S21] hazard exactly: sufficiency is checked against the ambient it was GIVEN,
+    # so a row scored under the wrong `A` can read 1.0 and be unprovable from its `BASE`.
+    paths, _sources = _select_source(args, cfg, paths)
     assert paths.mathlib_root is not None
-    names = _env_names_path(args, cfg)
+    names = _env_names_path(args, cfg, getattr(args, "source", "") or None)
     if not names.is_file():
         print(f"no name table at {names}. Run `env-names` first.", file=sys.stderr)
         return 2
@@ -1386,6 +1395,8 @@ def main(argv: list[str] | None = None) -> int:
                          "set after an extractor change — a fixture whose membership moves "
                          "with the code cannot separate the two ([S15])")
     gf.add_argument("--names", default="", help="the name table from `env-names`")
+    gf.add_argument("--source", default="",
+                    help="draw from this [[lean.sources]] entry, in ITS OWN workspace. Without it every file resolves under `mathlib_root` and the host mathlib name table, which is right for a one-source host and WRONG for every other library: `<mathlib_root>/ArkLib/...` does not exist. One workspace at a time ([S21])")
     gf.add_argument("--population", default=DEFAULT_TARGET_POPULATION,
                     choices=sorted(TARGET_POPULATIONS),
                     help="which blocks the draw may contain; see `resolve-deps --population`. "
@@ -1463,6 +1474,8 @@ def main(argv: list[str] | None = None) -> int:
     sm.add_argument("--detail", default="", help="also write the full per-target oracle result here")
     sm.add_argument("--rss-gb", type=float, default=6.0, help="recycle a session past this Pss")
     sm.add_argument("--names", default="", help="the name table from `env-names`")
+    sm.add_argument("--source", default="",
+                    help="draw from this [[lean.sources]] entry, in ITS OWN workspace. Without it every file resolves under `mathlib_root` and the host mathlib name table, which is right for a one-source host and WRONG for every other library: `<mathlib_root>/ArkLib/...` does not exist. One workspace at a time ([S21])")
     sm.set_defaults(func=cmd_s3_measure)
 
     cc = sub.add_parser("canon-corpus", help="canonicalise every whole-proof automation call (S3/S5)")

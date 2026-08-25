@@ -64,7 +64,25 @@ vram_gb = 24
 # throughput claim are refused structurally rather than by anyone remembering not to.
 #
 # So: to TRAIN here, someone must edit this line, and that edit is a diff a reviewer sees.
-tiers_allowed = []
+#
+# THIS IS THAT DIFF (2026-08-25, maintainer decision). node1's card is out for repair and the
+# WL-channel work is otherwise stalled behind it, so ONE tier is admitted: `pilot40m-sig-d8`, the
+# depth-8 token-suffix arm (`configs/pilot40m-sig-d8.toml`, shard `corpus_v2_ms16ks_d8`,
+# corpus_id 6f051bb6e722f760). The list stays a list of ONE rather than becoming `["*"]`, because
+# the guard's value is that every further tier is another visible diff.
+#
+# WHAT THIS DOES NOT LICENSE, and the paragraph above still governs it: nothing from this run is an
+# `[m] node1` figure, it satisfies no `gpu24` attestation, and its wall-clock, `epochs_per_day`,
+# MFU and peak-VRAM are numbers about SOMEONE ELSE'S CARD on driver 570.86.10. What it may carry is
+# what this host was borrowed to carry — model-intrinsic quantities: NELBO, pass@k, pointer MRR.
+# The run record stamps `host`, so a later reader does not have to take this comment's word for it.
+#
+# AND IT IS NOT AN `[S31]` ARM. `[S31].do_not_proceed_if` requires `[S30]` green, `[S28]` green and
+# the amendment commit's pins; none of the three holds, and `SCOREBOARD.md` carries no S28/S30/S31
+# row at all. This run is the H1 dose-ordering SCREEN the d8 config's own header describes, it is
+# pre-registered by nothing, and no `[S31]` slot may be filled from it without that clause being
+# satisfied first.
+tiers_allowed = ["pilot40m-sig-d8"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared

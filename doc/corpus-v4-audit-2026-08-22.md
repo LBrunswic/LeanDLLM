@@ -658,3 +658,70 @@ the pass ~30 h and invited a redesign. A controlled comparison on the same 40 fi
 elaborator` costs 2%** (170.1 s vs 173.7 s). The slowdown was my own `pytest` runs competing for
 cores; the rate recovered to 0.31 as they stopped. **The population is not the cost**, and the
 estimate stands.
+
+---
+
+## 15 · AMENDMENT — the screen could never have run, and the crash was the *safe* half
+
+*Fifth amendment, 2026-08-25 · node1 · the first attempt to execute `v4-screen`.*
+
+`deps_v4` finished and `v4-control` ran, so step 3 was the pending job. It was run, and **all eight
+shards died in under a second**. The tool refused to write a drop list, which is the refusal doing
+its job: a list covering less than the population would admit unverified rows under a screen that
+claims to have checked them.
+
+**`gold-fixtures` resolves every row as `mathlib_root / file`.** The screen's population is the
+repair's own — 16,791 rows — and it is not mathlib:
+
+| | rows | share |
+|---|---|---|
+| `Mathlib/` | 14,031 | 83.6% |
+| 41 further libraries | 2,760 | 16.4% |
+| **distinct library roots** | **42** | — |
+
+The first `ArkLib/…` path raised `FileNotFoundError` and took the shard with it. `gold-fixtures`
+and `s3-measure` are the **only two corpus commands that never got `--source`**; `extract-corpus`,
+`env-names` and `resolve-deps` have had it since the multi-library work landed. Nothing had noticed
+because every previous caller drew from mathlib.
+
+### 15.1 · The name table is the half that would not have announced itself
+
+The crash is loud, and a loud failure is the cheap kind. The second defect is not: `s3-measure`
+scores against **the host's mathlib name table**, and `A` is per-source. A non-mathlib row verified
+against mathlib's `A` is `[S21]`'s stop clause word for word — sufficiency is checked against the
+ambient it was *given*, so the row reads 1.0 while being unprovable from its own `BASE`.
+
+Had the path bug been fixed alone, the screen would have completed, emitted a plausible drop list,
+and been wrong in the direction that reads as a pass. That is why both are repaired in one commit,
+and why a path root belonging to no configured source is now a **hard error** rather than a skip.
+
+### 15.2 · Sequential across sources, and it is `[S21]` again
+
+42 workspaces of oleans held at once is the S15 OOM one module along, so sources run one at a time
+and parallelism stays *within* a source, where every shard reads the same workspace. Shards are
+capped by size as well as by `--shards`: eight REPL starts over a 17-name library is all overhead.
+**57 shards over 42 sources, ~2.2 h of scoring** against the 1.5 h the single-root plan promised.
+
+### 15.3 · Two things found by getting the environment wrong first
+
+**The screen was launched on the wrong interpreter and restarted.** `make`'s `PY ?= python3`
+resolved to `/home/maxbrain/miniconda/bin/python3` (3.13.11) — the orphaned tree `CLAUDE.md` warns
+about and WR-105 recorded — not the project env `~/miniconda3/envs/scmd` (3.13.14). It ran, which
+is the problem: **GAP-M2-019 is that the corpus is not reproducible across Python versions**, and
+the drop list is a corpus gate. Killed at 10 minutes and relaunched with `PY=` set explicitly.
+Note that killing it left **eight orphaned REPLs holding ~2 GB each**; the parent's death does not
+take them, and the memory does not come back until they are killed by name.
+
+**node1 can no longer run the unit tier green.**
+`test_dry_run_reports_a_missing_shard_instead_of_raising` fails because `run.require_cuda` cannot
+resolve CUDA — the card left the bus on 2026-08-24 and `nvidia-smi` is not installed any more. The
+error names the Xid-79 shape itself. 3,317 pass; this one is a fact about the host, and it will
+fail on every commit from node1 until a card is back.
+
+### 15.4 · What is NOT claimed
+
+The screen has not finished and **no drop list exists**. `v4-control` still reads **FAIL** on its 8
+unattributable rows; they are measured as **cited by nothing across all 462,455 declarations** and
+unable to be targets at all (no extraction record), so they cannot reach the shard — but the
+disposition is held until the screen has scored them, rather than being adjudicated by that
+measurement. Step 4 onward is unchanged and unstarted.
