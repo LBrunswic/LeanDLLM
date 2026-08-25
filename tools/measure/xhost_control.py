@@ -70,12 +70,109 @@ def _load(d: Path) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[str, Any
     return rows, summary
 
 
+def _verdict_targets(p: Path) -> dict[str, list[bool]]:
+    """`{decl: [verified per draw]}` from a `verify_pool.py` output."""
+    tg: dict[str, list[bool]] = {}
+    for ln in p.read_text(encoding="utf-8").splitlines():
+        if ln.strip():
+            r = json.loads(ln)
+            tg.setdefault(r["decl"], []).append(bool(r.get("verified")))
+    return tg
+
+
+def _verified_compare(args: Any) -> dict[str, Any]:
+    """TIER 2: paired pass@k across hosts, bootstrapped over TARGETS and Holm-corrected.
+
+    THE RESAMPLING UNIT IS THE TARGET, NEVER THE DRAW. 64 draws of one theorem are 64 looks at the
+    same problem, so treating them as independent would shrink every interval by ~8x and manufacture
+    significance the data does not carry. This is the same block-bootstrap `logit_error.py` uses,
+    for the same reason.
+
+    HOLM ACROSS THE `k` FAMILY, and it is not optional. Six values of `k` on ONE pair of runs is six
+    chances to find a difference; reporting whichever clears 0.05 is the error the correction
+    exists to prevent. The raw p is printed beside the adjusted one so the reader can see what the
+    correction did rather than take it on trust.
+
+    THE SIX STATISTICS ARE NESTED, WHICH CUTS THE OTHER WAY TOO. They are computed from the same
+    draws, so if every delta shares a sign that agreement is NOT six independent confirmations and
+    must not be read as one. The sign pattern is reported; no test is run on it.
+    """
+    import statistics
+
+    from scmd.common.rng import python_random
+    from scmd.eval.passk import pass_at_k
+
+    ref = _verdict_targets(Path(args.verdicts_ref))
+    cand = _verdict_targets(Path(args.verdicts_cand))
+    keys = sorted(set(ref) & set(cand))
+    if not keys:
+        raise SystemExit("no target is present in both verdict files")
+
+    rng = python_random(args.boot_seed)
+    boots = [[rng.choice(keys) for _ in keys] for _ in range(args.n_boot)]
+
+    def at(tg: dict[str, list[bool]], ks: list[str], k: int) -> float:
+        return statistics.fmean(pass_at_k(len(tg[t]), sum(tg[t]), k) for t in ks)
+
+    ks = [int(x) for x in args.ks.split(",") if x.strip()]
+    rows = []
+    for k in ks:
+        d = at(cand, keys, k) - at(ref, keys, k)
+        ds = sorted(at(cand, b, k) - at(ref, b, k) for b in boots)
+        lo, hi = ds[int(0.025 * len(ds))], ds[int(0.975 * len(ds)) - 1]
+        side = min(sum(1 for x in ds if x <= 0), sum(1 for x in ds if x >= 0)) / len(ds)
+        rows.append({"k": k, "ref": round(at(ref, keys, k), 6), "cand": round(at(cand, keys, k), 6),
+                     "delta": round(d, 6), "ci95_lo": round(lo, 6), "ci95_hi": round(hi, 6),
+                     "p_raw": round(min(1.0, 2 * side), 6)})
+
+    order = sorted(range(len(rows)), key=lambda i: rows[i]["p_raw"])
+    m, run = len(rows), 0.0
+    for rank, i in enumerate(order):
+        run = max(run, (m - rank) * rows[i]["p_raw"])
+        rows[i]["p_holm"] = round(min(1.0, run), 6)
+
+    # McNemar on SOLVED — the binary "did any of the n draws verify", which is the quantity a
+    # discordant-cell test can actually speak to.
+    b = sum(1 for t in keys if any(ref[t]) and not any(cand[t]))
+    c = sum(1 for t in keys if any(cand[t]) and not any(ref[t]))
+    from math import comb
+    n = b + c
+    p_mc = min(1.0, 2 * sum(comb(n, i) for i in range(min(b, c) + 1)) / 2 ** n) if n else 1.0
+
+    print(f"\n── tier 2: verified pass@k, paired over {len(keys)} targets ──")
+    print(f"{'k':>4} {'node1':>9} {'borrowed':>9} {'delta':>10} "
+          f"{'CI95':>22} {'p_raw':>8} {'p_Holm':>8}")
+    for r in rows:
+        print(f"{r['k']:>4} {r['ref']:9.5f} {r['cand']:9.5f} {r['delta']:+10.5f} "
+              f"[{r['ci95_lo']:+.5f},{r['ci95_hi']:+.5f}] {r['p_raw']:8.4f} {r['p_holm']:8.4f}")
+    print(f"\nsolved (any draw): node1-only {b} · borrowed-only {c} · McNemar exact p = {p_mc:.4f}")
+    signs = {1 if r["delta"] > 0 else -1 if r["delta"] < 0 else 0 for r in rows}
+    if len(signs) == 1:
+        print(f"  every delta shares a sign ({'+' if 1 in signs else '-'}). The six statistics are")
+        print("  NESTED on the same draws, so this is a pattern to note, not six confirmations.")
+    surv = [r["k"] for r in rows if r["p_holm"] < 0.05]
+    print(f"  surviving Holm at 0.05: {surv if surv else 'NONE'}")
+    return {"n_targets": len(keys), "rows": rows, "mcnemar_solved_p": round(p_mc, 6),
+            "solved_ref_only": b, "solved_cand_only": c,
+            "surviving_holm_0.05": surv}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--reference", required=True, help="the out-dir measured on node1")
     ap.add_argument("--candidate", required=True, help="the out-dir measured on the borrowed host")
     ap.add_argument("--out", default="", help="write the verdict as JSON as well as printing it")
+    # TIER 2, ADDED 2026-08-25 AFTER THE FIRST RUN CAME BACK DIVERGENT — and what was added is a
+    # MEASUREMENT, not a loosening. The `ids_sha` thresholds above are exactly as pre-registered;
+    # no bound moved after seeing the result, which is the move WR-20 refuses. What the first run
+    # showed is that the tool's own tier-2 instruction ("verify and compare pass@32") had no
+    # implementation, so the comparison would have been hand-rolled once and lost.
+    ap.add_argument("--verdicts-ref", default="", help="tier 2: node1's verdicts.jsonl")
+    ap.add_argument("--verdicts-cand", default="", help="tier 2: the borrowed host's verdicts")
+    ap.add_argument("--ks", default="1,2,4,8,16,32")
+    ap.add_argument("--n-boot", type=int, default=10000)
+    ap.add_argument("--boot-seed", type=int, default=0)
     args = ap.parse_args()
 
     ref, ref_s = _load(Path(args.reference))
@@ -136,6 +233,10 @@ def main() -> int:
         print("  Too many draws differ to attribute to tie-breaking. Do NOT read the 2x2 across")
         print("  hosts until the verified numbers are compared and the cause is understood.")
 
+    passk: dict[str, Any] = {}
+    if args.verdicts_ref and args.verdicts_cand:
+        passk = _verified_compare(args)
+
     if args.out:
         Path(args.out).write_text(json.dumps({
             "_doc": "cross-host control: does a second card reproduce a screen node1 measured?",
@@ -145,6 +246,7 @@ def main() -> int:
             "n_shared": len(shared), "n_identical": len(same), "n_differing": len(diff),
             "identical_frac": round(frac, 6), "verdict": verdict,
             "bucket_ref": dict(rb), "bucket_cand": dict(cb),
+            "verified": passk,
         }, indent=2) + "\n", encoding="utf-8")
         print(f"\nwrote {args.out}")
     return 0

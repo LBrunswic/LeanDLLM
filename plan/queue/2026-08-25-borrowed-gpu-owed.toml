@@ -1,0 +1,160 @@
+# WHAT IS ACTUALLY OWED — the corrected queue, after reading node1's own log instead of assuming.
+#
+# THE MISTAKE THIS FILE CORRECTS, RECORDED BECAUSE IT COST GPU-HOURS ON SOMEONE ELSE'S MACHINE.
+# `2026-08-25-borrowed-gpu-restart.toml` was derived from `2026-08-24-node1-restart.toml`'s job
+# list on the assumption that everything in it was still owed. It was not.
+# `$data_root/pm/queue-log-restart.jsonl` records node1 draining five of those thirteen jobs to
+# `ok` on the evening of 2026-08-24 -- AFTER the 07:36 fault and its 12:19->16:26 reboot, and
+# BEFORE the Xid 79 at 20:28Z that finally took the card out
+# (`$data_root/nvidia-bug-report-20260824T2028Z-xid79.log.gz`):
+#
+#     bh-pilot-train         ok 16:59:32Z      le-main-best     ok 19:24:49Z
+#     bh-verify-pilot-train  ok 18:40:01Z      le-pilot-term    ok 20:09:33Z
+#     le-main-term           ok 18:40:02Z      le-pilot-best  FAILED 20:28:22Z  <- the card dying
+#                                              le-basin-66    FAILED 20:28:39Z
+#                                              le-basin-69    started, never finished
+#
+# So the 2x2's fourth cell was ALREADY MEASURED ON NODE1 and needed no borrowed card at all. The
+# re-run on the borrowed host was wasted GPU, and worse: pulling its output back with `rsync -a`
+# into `broad/pilot-ep88-train400/` OVERWROTE node1's candidate file for that cell, which is not
+# recoverable because regenerating it needs a GPU on node1. `broad/pilot-ep88-train400/
+# NOTE-screen-lost.md` is the record; node1's verdicts survived and the cell's value is unaffected.
+#
+# THE RULE: read `$data_root/pm/queue-log-*.jsonl` before deciding a queue is owed. A queue FILE
+# lists what was owed when it was written, not what is owed now.
+#
+# THE SHARD DEFECT THIS ALSO CORRECTS. Every main-tier job in the previous queue died in under a
+# second: `configs/main150m.toml` reads `corpus_v2_ms32k` (vocab 32,768) and only `corpus_v2`
+# (16,384) had been shipped. `check_contract` refused rather than reading the shard that was there
+# -- GAP-RUNS-016's own guard catching a ship manifest. The shard is now shipped, but the two main
+# jobs that needed it are NOT re-run here, because node1 already produced both.
+#
+# CONTEXTS COME FROM NODE1, DELIBERATELY. The four fixed-context arms read node1's
+# `ctx-s29-ep67.jsonl` -- the dump `le-main-best` wrote at 19:24:49Z -- rather than regenerating
+# their own on the borrowed card. The basin family measures DIFFERENT CHECKPOINTS ON FIXED
+# CONTEXTS, so fixing them to the reference dump is what keeps every arm comparable with
+# `logit-error-s29-ep67.json`, which node1 has. Regenerating would have made the borrowed arms
+# internally consistent and incomparable with the reference.
+#
+#   setsid nohup python -m scmd.pm.supervisor run \
+#       --queue plan/queue/2026-08-25-borrowed-gpu-owed.toml \
+#       --log /home/jiaming/scmd/pm/queue-log-owed.jsonl \
+#       >/home/jiaming/scmd/pm/supervisor-owed.log 2>&1 &
+
+schema = 1
+name = "2026-08-25-borrowed-gpu-owed"
+created_at = "2026-08-25T03:00:00.000Z"
+until = "2026-08-27T12:00:00.000Z"
+note = "the 7 jobs node1 never produced, plus a same-host determinism control. ~3 h GPU."
+
+# ── the control the cross-host write-up named as missing ────────────────────────────────────────
+# `doc/xhost-control.md` closes on this: nothing establishes that ONE host reproduces ITSELF. If
+# the sampler is nondeterministic run-to-run, the cross-host divergence stops being about hosts and
+# the 2x2's existing cells already carry that variance. node1 cannot be asked -- its card is gone.
+# So the borrowed host is asked instead: identical argv, identical seeds, identical commit, a
+# second time, to a different `--out`. `logit-error-s17-ep88.json` from the first run is preserved
+# beside it as `MANUALRUN-...`. Byte-identical means deterministic; anything else is the answer.
+[[job]]
+id = "det-pilot-best-rerun"
+title = "SAME-HOST DETERMINISM CONTROL: le-pilot-best a second time, identical argv (~25 min)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 7200
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--at-step", "232144", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8",
+        "--device", "cuda", "--force-local-gpu", "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/logit/RERUN-logit-error-s17-ep88.json"]
+
+# ── the four fixed-context arms, on node1's ep67 contexts ───────────────────────────────────────
+[[job]]
+id = "le-basin-66"
+title = "basin: main @ ep66 (174504) on node1's ep67 contexts"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "174504",
+        "--contexts-from", "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--force-local-gpu", "--measured-at", "2026-08-25T03:00:00Z",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep66.json"]
+
+[[job]]
+id = "le-basin-69"
+title = "basin: main @ ep69 (182436) on node1's ep67 contexts"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "182436",
+        "--contexts-from", "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--force-local-gpu", "--measured-at", "2026-08-25T03:00:00Z",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep69.json"]
+
+[[job]]
+id = "le-basin-70"
+title = "basin: main @ ep70 (185080) on node1's ep67 contexts — the union argmin itself"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "185080",
+        "--contexts-from", "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--force-local-gpu", "--measured-at", "2026-08-25T03:00:00Z",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-ep70.json"]
+
+[[job]]
+id = "le-term-on-best-ctx"
+title = "main @ terminal on node1's ep67 contexts — A at fixed contexts, best vs terminal"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--contexts-from", "/home/jiaming/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--force-local-gpu", "--measured-at", "2026-08-25T03:00:00Z",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/logit/logit-error-s29-term-on-ep67ctx.json"]
+
+# ── the three entropy probes, which node1 never started ─────────────────────────────────────────
+[[job]]
+id = "bh-ent-s29"
+title = "entropy telemetry, s29 TERMINAL, 4 variants x 8 draws"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--device", "cuda",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+
+[[job]]
+id = "bh-ent-s29-best"
+title = "entropy telemetry, s29 @ ep67 — the same probe at the optimum"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--at-step", "177148", "--device", "cuda",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/entropy-s29-ep67.jsonl"]
+
+[[job]]
+id = "bh-ent-s17"
+title = "entropy telemetry, s17 pilot terminal, baseline/C1"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "16", "--device", "cuda",
+        "--out", "/home/jiaming/scmd/data/ceiling_v1/entropy-s17.jsonl"]

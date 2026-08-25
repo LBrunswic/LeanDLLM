@@ -66,8 +66,25 @@ DATA_FILES=(
 )
 
 # Whole, and small: the shard stores DISTINCT premise text plus offsets, not a K x Lp array per
-# example — the encoder tensor is assembled at epoch time. 78 MB, not the 2 GB the geometry implies.
-SHARDS=(corpus_v2)
+# example — the encoder tensor is assembled at epoch time. 78 MB each, not the 2 GB the geometry
+# implies.
+#
+# BOTH TIERS READ DIFFERENT SHARDS AND THIS COST A QUEUE FAILURE TO LEARN. `configs/pilot40m.toml`
+# reads `corpus_v2` (vocab 16,384); `configs/main150m.toml` reads `corpus_v2_ms32k` (vocab 32,768),
+# because the MAIN tier's model vocab is 32,768 and s18 trained 263,800 steps pointer-blind against
+# the ms16k shard before anyone compared the two (GAP-RUNS-016). Shipping only `corpus_v2` made
+# every main-tier job in the borrowed queue die in under a second.
+#
+# IT DIED LOUDLY, WHICH IS THE GUARD WORKING: `ShardSource.check_contract` -> `vocab_contract`
+# refused with "no manifest.json under .../corpus_v2_ms32k" rather than reading the shard that was
+# there. That refusal is GAP-RUNS-016's own fix catching a ship manifest instead of a training run.
+#
+# `corpus_v2_ms32k` declares `records_sha`/`deps_sha` in its manifest (corpus_v2 does not), so its
+# inputs resolve BY DIGEST rather than by versioned directory. Both digests were checked against
+# what is already in CORPUS_FILES and both match, so no extra corpus artifact is owed:
+#   records eeabdb5e... == corpus/extract_v2/records.jsonl
+#   deps    f6902cf1... == corpus/deps_v3/deps.jsonl
+SHARDS=(corpus_v2 corpus_v2_ms32k)
 
 die() { echo "ship: $*" >&2; exit 1; }
 
