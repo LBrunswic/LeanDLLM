@@ -22,6 +22,25 @@ Read without a control, that cell confounds *"main memorises more"* with *"a dif
 measured it"*. So an already-measured cell — pilot @ ep88 × heldout600, node1's 0.163704 — was
 re-run on the borrowed card into a fresh out-dir, without `--resume`, and compared.
 
+## This is not the first measurement of it — GAP-M7-008 got there first
+
+**Recorded here because the write-up as first committed did not cite it, which was an omission.**
+`reports/gaps/S17.json` GAP-M7-008 measured exactly this phenomenon on 2026-08-09, hyperlolipop
+against node1, on a checkpoint verified byte-equal by sha256 on both machines: **19 of 200 targets
+returned a different success count, 23 of 800 candidates flipped (2.88%), 11 of 200 flipped binary
+solved status** — while the headline moved +0.375 pp. Its stated mechanism is the one this document
+reaches independently: *"bf16 kernel selection and CUDA RNG stream layout differing between GPU
+parts and torch builds; the draw is seeded and IS reproducible on one host."*
+
+What this control adds is **scale and a verified ladder**: 38,400 draws against 800 (48×), pass@k
+at six values of `k` with Holm correction rather than a single pass@1, and a same-host determinism
+arm that GAP-M7-008 asserted but did not measure. The two agree, including on the reading —
+GAP-M7-008's McNemar returns p = 0.5488 for its discordant 4/7, this one p = 0.6776 for 10/13.
+
+The consequence is a live one: `[S31].do_not_proceed_if` cites GAP-M7-008 to require that *"every
+S31 arm and the control it is read against draw on node1 or the comparison is void."* That clause
+was written while node1 had a card.
+
 ## Tier 1: are the candidates the same?
 
 **No. `DIVERGENT` — 16,020 of 38,400 `(decl, draw)` keys identical (0.417187).**
