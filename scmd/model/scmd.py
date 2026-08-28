@@ -184,6 +184,22 @@ class ScmdConfig:
     #: Rows in the sig-atom embedding, row 0 the pad. Must match the `load_sig_index` vocab the
     #: run resolves, and `check_shard_vocab_contract`'s sibling check at run start enforces it.
     sig_vocab: int = 4096
+    #: S34's READOUT seam, and it is a different axis from `sig_bag` above. A sig shard writes the
+    #: structural channel as a SUFFIX inside the slot's own `Lp` budget, and `SetEncoder` then pools
+    #: the whole slot with one masked mean — so the channel is averaged into the text rather than
+    #: read beside it. Measured from the shipped shards, the suffix is 28.9% of a d8 slot's tokens
+    #: and 47.0% of a tele slot's. `dual_key` splits the slot at `sig_split_id`, pools each half
+    #: separately and CONCATENATES, so the pointer key is `2d` wide and neither half dilutes the
+    #: other. `doc/graph-tokenizer-wl.md`'s successor campaign measured the difference on the proxy
+    #: task: appended-and-pooled LOSES (-0.0085 MRR), the same symbols read as their own vector WIN
+    #: (+0.028 to +0.034, three seeds, both folds, against a null-channel arm).
+    dual_key: bool = False
+    #: The vocabulary id of the `<sig>` separator; `0` means "not splitting". A CONFIG FIELD and
+    #: never an import: `scmd.tok.sigatoms` is M4 and M3 does not import M2/M4 (the `SIG_ATOMS_MAX`
+    #: literal in `_calibration_batch` is the same rule), and the id is TOKENIZER-SPECIFIC — 15848
+    #: is `▁<sig>` in `ms16ks` and an ordinary unrelated token in `ms16k`/`ms32k`. A literal here
+    #: would split every slot at an arbitrary token under another artifact and call it a channel.
+    sig_split_id: int = 0
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
@@ -223,6 +239,32 @@ class ScmdConfig:
             raise ValueError(
                 f"sig_vocab == k_max ({self.k_max}) would give the bag embedding a K-sized axis "
                 "and `k_axis_offenders` would rightly flag it — SMALL's d=48 lesson, same rule")
+        # ── the dual-key readout's four refusals, all of them the `mp_rounds` rule restated ──────
+        if self.dual_key and not N_SPECIAL <= self.sig_split_id < self.vocab_size:
+            raise ValueError(
+                f"dual_key with sig_split_id={self.sig_split_id} would split every slot at a "
+                f"special or at nothing. The id is tokenizer-specific (15848 is <sig> in ms16ks "
+                "ONLY) and there is no default to take — an unset one makes every slot's second "
+                "half the fallback constant, which is the arm landing inert and reporting a win")
+        if not self.dual_key and self.sig_split_id:
+            raise ValueError(
+                f"sig_split_id={self.sig_split_id} without dual_key is a knob that does nothing; "
+                "a mislabeled arm is worse than a refused one (the mp_rounds rule)")
+        if self.dual_key and 2 * self.d == self.k_max:
+            raise ValueError(
+                f"2*d == k_max ({self.k_max}): the concatenated pointer key would carry a K-sized "
+                "axis and `k_axis_offenders` would rightly flag it — the sig_vocab rule, restated "
+                "for the doubled key")
+        if self.dual_key and self.sig_bag:
+            raise ValueError(
+                "dual_key and sig_bag are two routes to ONE hypothesis — that structure belongs at "
+                "the pointer key rather than in the token stream — and both write `Encoded.pooled`, "
+                "one at 2d and one at d. A combined arm could attribute nothing; run them apart")
+        if self.dual_key and self.encoder_kind != "set":
+            raise ValueError(
+                f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
+                "combination: SlotGraphRefiner concatenates a d-wide target summary with the pooled "
+                "slots and every Linear inside it is sized on d. Widening it is a second design")
 
     @property
     def out_dim(self) -> int:
@@ -257,8 +299,14 @@ class ScmdConfig:
                                                       shared=self.mp_shared)
         if self.sig_bag:
             extra += SigBag.expected_params(d, sig_vocab=self.sig_vocab)
-        #: `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
-        return emb + enc + dec + norms + 3 * dd + 1 + extra
+        if self.dual_key:
+            #: `SetEncoder.no_sig`, the learned second half for a slot whose suffix was truncated
+            #: away. One `d`-vector, not a table: see the class docstring for why zero is wrong.
+            extra += d
+        #: `ptr_q` is always `d x d`; `ptr_k` and `ptr_in` read the POOLED key, which `dual_key`
+        #: doubles. `+ 1` is `PointerHead.balance`, R9's scalar vocab-vs-pointer balance term.
+        key_d = 2 * d if self.dual_key else d
+        return emb + enc + dec + norms + dd + 2 * (d * key_d) + 1 + extra
 
 
 #: §5.4's two tiers. `V` differs because §8.2 pairs the pilot with ms16k and §8.1 the main run with
@@ -395,13 +443,14 @@ class Scmd(nn.Module):
         self.cfg = cfg
         self.encoder = SetEncoder(vocab_size=cfg.vocab_size, d=cfg.d, h=cfg.h,
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
-                                  final_norm=cfg.enc_final_norm)
+                                  final_norm=cfg.enc_final_norm,
+                                  sig_split_id=cfg.sig_split_id if cfg.dual_key else None)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)
                                   for _ in range(cfg.n_dec)])
         self.nf = nn.LayerNorm(cfg.d)
-        self.ptr = PointerHead(cfg.d)
+        self.ptr = PointerHead(cfg.d, key_dim=2 * cfg.d if cfg.dual_key else cfg.d)
         #: S30's two refinement channels, or None — `"set"` builds neither and is bit-for-bit the
         #: pre-S30 model. Both refine `Encoded.pooled` only; `mem` is never touched.
         builder = resolve_encoder(cfg.encoder_kind)
@@ -488,6 +537,26 @@ class Scmd(nn.Module):
             # `scmd.data.depgraph.SIG_ATOMS_MAX` — a literal here because M3 does not import M2).
             out["slot_sig"] = torch.randint(1, cfg.sig_vocab, (b, k + 1, 24), generator=gen,
                                             dtype=torch.long)
+        if cfg.dual_key:
+            # R9 MUST CALIBRATE AGAINST A STATE REAL BATCHES VISIT — `R9_CAL_EDGE_DENSITY`'s rule,
+            # and the failure mode here is the same shape as an empty graph. Uniform ids carry the
+            # marker only by accident (~1/V per token), so without this the whole batch takes the
+            # `no_sig` fallback and the balance is solved against a model whose second half is one
+            # constant on every slot.
+            prem, lens_l = out["premise"], out["premise_len"]
+            # An ACCIDENTAL marker moves the split, because the split takes the FIRST occurrence.
+            # Clear them before planting, or the planted position is not the one that fires.
+            other = cfg.sig_split_id + 1 if cfg.sig_split_id + 1 < hi else cfg.sig_split_id - 1
+            prem = torch.where(prem == cfg.sig_split_id, torch.full_like(prem, other), prem)
+            # The measured shares: the suffix is 28.9% of a d8 slot's tokens, and 0.9694 of slots
+            # carry a marker at all (`doc/` — the S34 producer re-derives both from the shards).
+            at = torch.clamp((lens_l.to(torch.float32) * (1.0 - 0.289)).long(), min=1)
+            at = torch.minimum(at, lens_l - 2)
+            has = (torch.rand(b, k, generator=gen) < 0.9694) & (lens_l >= 3)
+            plant = torch.zeros_like(prem, dtype=torch.bool)
+            plant.scatter_(2, torch.clamp(at, min=0).unsqueeze(-1), has.unsqueeze(-1))
+            out["premise"] = torch.where(plant, torch.full_like(prem, cfg.sig_split_id), prem)
+            out["cal_sig_frac"] = has.to(torch.float32).mean()
         return out
 
     def _calibrate_pointer(self, gen: torch.Generator) -> dict[str, float]:
@@ -531,8 +600,11 @@ class Scmd(nn.Module):
             after = float(pointer_mass(joint, cfg.vocab_size).mean())
             argmax = float(pointer_argmax_rate(joint, cfg.vocab_size))
         rec_density = R9_CAL_EDGE_DENSITY if cfg.encoder_kind == "gnn_mp" else 0.0
+        # The dual arm's analogue of `cal_edge_density`: what fraction of the synthetic slots
+        # actually carried the split marker, so no committed R9 number rests on it silently.
+        rec_sig = float(batch["cal_sig_frac"]) if "cal_sig_frac" in batch else 0.0
         return {"scale": scale, "balance": balance, "bracketed": float(bracketed),
-                "cal_edge_density": rec_density,
+                "cal_edge_density": rec_density, "cal_sig_frac": rec_sig,
                 "mass_before": before, "mass_after": after, "argmax_rate": argmax,
                 "target_mass": cfg.r9_target_ratio * exch,
                 "target_argmax": cfg.r9_target_argmax_ratio * exch,

@@ -903,6 +903,17 @@ class ShardSource:
         # would hand the model a gold/distractor separator worth more than the channel. The
         # manifest names the artifact by sha; a mismatch on disk is refused, not warned.
         sig_channel = (reader.manifest.extra or {}).get("sig_channel")
+        # THE DUAL READOUT'S BOTH-WAYS REFUSAL, and it belongs HERE rather than in the model because
+        # the split reads its marker out of `premise`, which every batch already carries — there is
+        # no `slot_sig`-shaped tensor whose absence the model could notice. A dual-key model on a
+        # marker-free shard trains perfectly happily: every slot takes the `no_sig` fallback, the
+        # second half is one constant everywhere, and the arm reports a readout it never had.
+        from scmd.model.scmd import TIERS as _TIERS
+        if _TIERS[spec.model_tier].dual_key and not sig_channel:
+            raise RunError(
+                f"model_tier {spec.model_tier!r} splits the pointer key at a <sig> marker but shard "
+                f"{spec.shard} carries no sig channel — every slot would take the fallback and the "
+                "arm would be its own control wearing a wider key")
         if sig_channel:
             import hashlib
 
@@ -928,6 +939,28 @@ class ShardSource:
                                    drawable=set(rests))
         from scmd.tok.hf import LeanTokenizer
         tok = LeanTokenizer.from_artifact(spec.tokenizer)
+        if _TIERS[spec.model_tier].dual_key:
+            # THE ID IS TOKENIZER-SPECIFIC AND THE MODEL CANNOT CHECK IT — M3 does not import M4,
+            # so `sig_split_id` reaches the config as a bare integer and nothing downstream of the
+            # dataclass knows which artifact it was read from. 15848 is `▁<sig>` in ms16ks and an
+            # ordinary token in ms16k/ms32k, so a mismatched pair splits every slot at an arbitrary
+            # word and calls the result a channel. This is GAP-RUNS-016's shape: a run whose model
+            # and shard disagree about what an id MEANS, caught at the one seam that sees both.
+            want = int(_TIERS[spec.model_tier].sig_split_id)
+            from scmd.tok.sigatoms import SIG_TOKEN
+            # THE SPELLING IS THE METASPACE ONE, and looking up the bare form is a real trap rather
+            # than a hypothetical: `premise_sig_suffix` writes " <sig> " with a LEADING SPACE (that
+            # is what keeps it one token), so the vocabulary holds `▁<sig>` and `token_to_id("<sig>")`
+            # returns None — which would make this guard refuse every correct pairing. Both spellings
+            # are tried so the check survives an artifact built without Metaspace.
+            got = tok.token_to_id("\u2581" + SIG_TOKEN)
+            if got is None:
+                got = tok.token_to_id(SIG_TOKEN)
+            if got != want:
+                raise RunError(
+                    f"model_tier {spec.model_tier!r} splits at id {want} but tokenizer "
+                    f"{spec.tokenizer!r} puts {SIG_TOKEN} at {got} — the split would land on some "
+                    "other token and the second half would be text the model reports as structure")
         names, _collisions = _name_pool(cfg, tok, seed=spec.seed)
         # THE BM25 HARD NEGATIVES, AND THEIR ABSENCE FROM THIS CALL WAS A DEFECT. Until S32 this
         # constructor omitted `hard_by_decl`, so `ScmdDataset` defaulted it to `{}`, every example

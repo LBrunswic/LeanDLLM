@@ -123,15 +123,24 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
     if pos_e is None or pos_d is None:
         return None
     sig = tensors.get("model/sigbag.emb.weight")
+    # THE NINTH COMPONENT, AND IT IS THE SAME LESSON A THIRD TIME. A `dual_key` arm is identical to
+    # its base in all eight fields above — same vocabulary, same width, same layer counts, same
+    # positional tables, no refiner, no sig bag — because the readout is the only thing that moved.
+    # Without this the arm and its base collide and `hits[0] if len(hits) == 1` starts returning
+    # `None` for `pilot` ITSELF. What discriminates them on the bytes is the pointer key's width,
+    # which is also the exact thing a wrong-width `load_state_dict` trips on.
+    ptr_k = tensors.get("model/ptr.ptr_k.weight")
     seen = (int(emb.shape[0]), int(emb.shape[1]),
             len({int(m.group(1)) for k in keys if (m := re.match(r"encoder\.layers\.(\d+)\.", k))}),
             len({int(m.group(1)) for k in keys if (m := re.match(r"dec\.(\d+)\.", k))}),
             int(pos_e.shape[0]), int(pos_d.shape[0]),
             any(k.startswith("refiner.") for k in keys),
-            0 if sig is None else int(sig.shape[0]))
+            0 if sig is None else int(sig.shape[0]),
+            int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]))
     hits = [n for n, c in TIERS.items()
             if (c.vocab_size, c.d, c.n_enc, c.n_dec, max(c.lt, c.lp), c.ly,
-                c.encoder_kind != "set", c.sig_vocab if c.sig_bag else 0) == seen]
+                c.encoder_kind != "set", c.sig_vocab if c.sig_bag else 0,
+                2 * c.d if c.dual_key else c.d) == seen]
     return hits[0] if len(hits) == 1 else None
 
 
