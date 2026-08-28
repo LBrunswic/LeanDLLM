@@ -1,0 +1,122 @@
+# The evidence backfill on ws-rtx5080-bottom: held-out curves for two never-scored models, and the
+# first verified pass@k the depth-8 signature arm has ever had.
+#
+# WHY THIS BOX AND WHY NOW. node1 has Lean and no card; this box had a card and no Lean. The second
+# half of that stopped being true on 2026-08-28 — see `config/hosts/ws-rtx5080-bottom.toml`'s [lean]
+# block and the acceptance ladder recorded with it (R0 byte identity, R3 the 536,782-constant
+# environment reproduced to node1's exact sha256, R4 all 52 pinned probes unchanged).
+#
+# WHAT IS BEING CLOSED.
+#   * `eval_metric` has ZERO rows project-wide — `Runner.fit` has no eval branch, so no validation
+#     loss has ever been computed in-loop and the only route is scoring stored checkpoints. Two
+#     trained models have never been scored at all: `s28-pilot40m-repro` (21 checkpoints, epochs
+#     1-21, the corpus_v2 reproduction control killed by the 2026-08-22 hold) and the three S16 LR
+#     arms (16 checkpoints each).
+#   * `s32-d8-screen` is a COMPLETE 100-epoch pilot-40M arm — the depth-8 signature channel, the arm
+#     the WL campaign is about — with a gold control (0.92) and no verified pass@k of its own. Its
+#     queue had two jobs and ended at the gold job.
+#
+# EACH CURVE IS COMPUTED WHOLE ON THIS BOX, never appended to node1's points. `heldout_loss.py`
+# already refuses to mix two autocast precisions into one curve on the grounds that "a curve whose
+# points were computed in two precisions is not one curve"; two GPU ARCHITECTURES is the same hazard
+# and gets the same answer. Nothing here extends an existing artifact.
+#
+# THE PASS@K DRAW IS PAIRED, AND THE PAIR IS THE POINT. `s17-pilot40m-scmd`'s terminal checkpoint is
+# drawn here beside `s32-d8-screen` because GAP-M7-008 measured 11 of 200 targets flipping on an
+# IDENTICAL checkpoint across hosts — so a d8 number drawn here cannot be read against node1's s17
+# figures, and at 64 draws its same-host partner costs 26 minutes. It also replicates s17's existing
+# node1 number at the same geometry, which is a second measurement of the host effect and the
+# project has exactly one.
+#
+# VERIFICATION IS NOT IN THIS QUEUE. The candidates come back to node1 and `verify_pool.py --workers
+# 8` scores them there: node1 is idle, has 94 GB against this box's 62, and one malformed candidate
+# has been measured driving a single worker 4.5 -> 40 GB in 45 s (GAP-RUNS-014) — here that OOM would
+# land on the owner's own job. One arm is then re-verified HERE with the halved pool as the
+# campaign-scale confirmation of the install; the two verifiers must agree on every status string.
+#
+# Run:  setsid nohup python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-28-ws5080-eval-backfill.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-backfill.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-backfill.log 2>&1 &
+
+schema = 1
+name = "2026-08-28-ws5080-eval-backfill"
+created_at = "2026-08-28T20:30:00.000Z"
+until = "2026-09-02T00:00:00.000Z"
+note = "held-out curves for s28 + the three S16 LR arms (~2.4 h), then the paired 64-draw pass@k sample for s32-d8-screen and its s17 control (~52 min). No Lean job here; candidates verify on node1."
+
+# ── the held-out curves: the two models with no evidence of any kind ─────────────────────────────
+[[job]]
+id = "heldout-s28"
+title = "held-out curve, s28-pilot40m-repro — 21 checkpoints, epochs 1-21 (~49 min)"
+# `needs_gpu = true` here and FALSE on a train job, and the difference is real: `scmd.train.run`
+# takes the GPU lease itself, while `heldout_loss.py` takes none, so the supervisor must hold it.
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["python", "tools/measure/heldout_loss.py", "--run", "s28-pilot40m-repro",
+        "--config", "configs/pilot40m.toml", "--steps", "all", "--device", "cuda",
+        "--micro-batch", "16"]
+
+[[job]]
+id = "heldout-s16-scmd-lr3e4"
+title = "held-out curve, s16-scmd-lr3e4 — 16 checkpoints (~37 min)"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["python", "tools/measure/heldout_loss.py", "--run", "s16-scmd-lr3e4",
+        "--config", "configs/pilot40m.toml", "--steps", "all", "--device", "cuda",
+        "--micro-batch", "16"]
+after = ["heldout-s28"]
+
+[[job]]
+id = "heldout-s16-scmd-lr6e4"
+title = "held-out curve, s16-scmd-lr6e4 — 16 checkpoints (~37 min)"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["python", "tools/measure/heldout_loss.py", "--run", "s16-scmd-lr6e4",
+        "--config", "configs/pilot40m.toml", "--steps", "all", "--device", "cuda",
+        "--micro-batch", "16"]
+after = ["heldout-s16-scmd-lr3e4"]
+
+# The AR arm's estimator is `ar_nll_allpos_v1` and the design FORCES draws to 1 — `ArObjective`'s
+# loss has no `t` and is deterministic given the batch, so a second draw would repeat one number and
+# inflate the reported n. That is why this one is ~19 min rather than ~37.
+[[job]]
+id = "heldout-s16-ar-lr3e4"
+title = "held-out curve, s16-ar-lr3e4 — 16 checkpoints, AR estimator (~19 min)"
+needs_gpu = true
+timeout_s = 7200
+on_fail = "continue"
+argv = ["python", "tools/measure/heldout_loss.py", "--run", "s16-ar-lr3e4",
+        "--config", "configs/ar40m.toml", "--steps", "all", "--device", "cuda",
+        "--micro-batch", "16"]
+after = ["heldout-s16-scmd-lr6e4"]
+
+# ── the paired pass@k draw: Lean-free by construction, verified on node1 ─────────────────────────
+[[job]]
+id = "draw-s32-d8"
+title = "sample 200 pinned targets x 64 draws from s32-d8-screen (~26 min, no Lean)"
+needs_gpu = true
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s32-d8-screen",
+        "--config", "configs/pilot40m-sig-d8.toml", "--variants", "baseline",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--device", "cuda", "--per-draw-seed",
+        "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s32-d8"]
+after = ["heldout-s16-ar-lr3e4"]
+
+[[job]]
+id = "draw-s17-control"
+title = "the same geometry from s17-pilot40m-scmd — the SAME-HOST partner the d8 number needs"
+needs_gpu = true
+timeout_s = 10800
+on_fail = "continue"
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--variants", "baseline",
+        "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--device", "cuda", "--per-draw-seed",
+        "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s17-control"]
+after = ["draw-s32-d8"]
