@@ -113,6 +113,158 @@ open Lean Meta DiscrTree in
       IO.println s!"SKFAIL\t{{n}}"
 """
 
+#: THE CONTENT-DEPTH FAMILY — the same alphabet, a different budget.
+#:
+#: `LEAN_TEMPLATE` above spends its budget the way `#discr_tree_key` does: flatten the conclusion
+#: and keep the first `--keep` keys. Measured over 216,608 declarations, 52.1% of that emitted
+#: prefix is `star` — the prefix is dominated by argument positions that are wildcards by design.
+#: The content-depth rule spends the budget only on descent into an APPLICATION ARGUMENT: binders,
+#: lets, projections and the application head are traversed free, and only an argument step costs
+#: one of `--cdepth-budget`. Origin: `~/GraphTokennizer/gtok/expr/ast.py::cdepth` (with
+#: `conclusion()` and `close_free_bvars()`), commit 05196dc, vendored not imported — the spin-off
+#: and this repo do not import each other in either direction.
+#:
+#: Two rules make it comparable with `d8` rather than merely different:
+#:   * the SAME conclusion object — `forallMetaTelescopeReducing` under `withReducible`, so both
+#:     families path the same expression and only the traversal differs;
+#:   * the SAME alphabet — `Name/arity` heads plus the six structural atoms, and the frontier at
+#:     budget 0 is `*`, which is what a DiscrTree writes for a position it does not descend into.
+#:     `split_keys` therefore inverts this rendering too, and `scmd.tok.sigatoms`'s frozen splice
+#:     list applies unchanged.
+#:
+#: Only explicit arguments are descended into. That is not a shortcut: `elide(mode="pp")` is what
+#: the GraphTokennizer measurement was made on, implicit and instance-implicit arguments are what
+#: DiscrTree stars anyway, and they are the positions typeclass search fills by itself.
+#:
+#: THE GUARDS ARE MEASURED, NOT DEFENSIVE HABIT. A first version asked `getFunInfoNArgs` of every
+#: application head and lost **367 of 3,000** sampled declarations (12.2%) to `goal ?[anonymous]`:
+#: the heads `forallMetaTelescopeReducing` leaves are metavariables whose own type is an
+#: unassigned metavariable. Asking only of a `.const` head, inside a `try`, and descending into
+#: every argument of a non-const head took the same sample to **0 failures**. `whnfR` is guarded
+#: for the same reason — a term it cannot reduce is walked unreduced rather than dropping the row.
+CDEPTH_TEMPLATE = r"""
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 4000 in
+open Lean Meta in
+private partial def cdAtoms (e0 : Expr) (r : Nat) : MetaM (Array String) := do
+  let e ← (try whnfR e0 catch _ => pure e0)
+  match e with
+  | .forallE _ t b _ => do
+      let a ← cdAtoms t r
+      let c ← cdAtoms b r
+      return #[">"] ++ a ++ c
+  | .lam _ t b _ => do
+      let a ← cdAtoms t r
+      let c ← cdAtoms b r
+      return #[">"] ++ a ++ c
+  | .letE _ t v b _ => do
+      let a ← cdAtoms t r
+      let c ← cdAtoms v r
+      let d ← cdAtoms b r
+      return a ++ c ++ d
+  | .proj _ _ s => do
+      let a ← cdAtoms s r
+      return #["j"] ++ a
+  | .const c _ => return #[s!"{{c}}/0"]
+  | .lit _ => return #["#"]
+  | .fvar _ => return #["v"]
+  | .mvar _ => return #["*"]
+  | .bvar _ => return #["*"]
+  | .sort _ => return #["?"]
+  | .mdata _ e' => cdAtoms e' r
+  | .app .. => do
+      if r == 0 then return #["*"]
+      let f := e.getAppFn
+      let args := e.getAppArgs
+      match f with
+      | .const c _ => do
+          let explicit : Array Bool ←
+            (try
+              let info ← getFunInfoNArgs f args.size
+              pure (args.mapIdx fun i _ =>
+                if h : i < info.paramInfo.size then info.paramInfo[i].binderInfo.isExplicit
+                else true)
+             catch _ => pure (args.map fun _ => true))
+          let mut out := #[s!"{{c}}/{{args.size}}"]
+          for i in [0:args.size] do
+            if explicit[i]! then
+              out := out ++ (← cdAtoms args[i]! (r - 1))
+          return out
+      | _ => do
+          let head : String := match f with
+            | .fvar _ => "v"
+            | .mvar _ => "*"
+            | .proj _ _ _ => "j"
+            | .lit _ => "#"
+            | _ => "?"
+          let mut out := #[head]
+          for a in args do
+            out := out ++ (← cdAtoms a (r - 1))
+          return out
+
+open Lean in
+private partial def cdPool (e : Expr) (acc : Array String) (fuel : Nat) : Array String :=
+  if fuel == 0 then acc else
+  match e with
+  | .app .. =>
+      let f := e.getAppFn
+      let args := e.getAppArgs
+      let acc := match f with
+        | .const c _ => acc.push s!"{{c}}/{{args.size}}"
+        | _ => acc
+      args.foldl (fun a x => cdPool x a (fuel - 1)) acc
+  | .forallE _ t b _ => cdPool b (cdPool t acc (fuel - 1)) (fuel - 1)
+  | .lam _ t b _ => cdPool b (cdPool t acc (fuel - 1)) (fuel - 1)
+  | .letE _ t v b _ => cdPool b (cdPool v (cdPool t acc (fuel - 1)) (fuel - 1)) (fuel - 1)
+  | .proj _ _ s => cdPool s acc (fuel - 1)
+  | .const c _ => acc.push s!"{{c}}/0"
+  | .mdata _ e' => cdPool e' acc (fuel - 1)
+  | _ => acc
+
+open Lean Meta in
+#eval show MetaM Unit from do
+  let names : List String := [{names}]
+  for s in names do
+    let n := s.toName
+    try
+      let ci ← getConstInfo n
+      let (_, _, concl) ← withReducible <| forallMetaTelescopeReducing ci.type
+      let atoms ← cdAtoms concl {budget}
+      -- `renderCap`'s contract, verbatim: a structural atom is one character with no separator,
+      -- a const atom is `Name/arity ` space-terminated. `split_keys` inverts exactly this.
+      let structural : Array String := #["*", "?", ">", "#", "v", "j"]
+      let mut out := ""
+      let mut i := 0
+      for a in atoms do
+        if i < {keep} then
+          out := out ++ (if structural.contains a then a else a ++ " ")
+        i := i + 1
+      -- THE CONTROL'S POOL, exported here rather than derived later. The `cdepthrand` arm redraws
+      -- every const atom of the channel from THE DECLARATION'S OWN constants, so the pool has to
+      -- be a property of the declaration and it has to live in the same artifact under the same
+      -- sha — a control assembled from a second bank would be reproducible only by accident.
+      -- The walk is over the WHOLE type, not the conclusion: the redraw pool is what the
+      -- statement is about, and the hypotheses are half of that.
+      --
+      -- IT IS A PLAIN LINEAR TRAVERSAL, and that is a correction rather than a preference. Reusing
+      -- `cdAtoms` at budget 8 over a whole type spent ELEVEN MINUTES of one core on 300
+      -- declarations (node1, 2026-08-25): free binder traversal under a budget that keeps
+      -- re-descending is exponential on the terms that matter, and the emitted cap bounds only the
+      -- output, never the walk. `cdPool` reduces nothing, spends no budget, and reads every
+      -- constant exactly once with a depth fuel as the backstop. The pool wants the declaration's
+      -- constants, not a shaped path, so nothing is lost.
+      let poolAtoms := cdPool ci.type #[] {pool_budget}
+      let mut pool := ""
+      let mut seen : Array String := #[]
+      for a in poolAtoms do
+        if !structural.contains a && !seen.contains a && seen.size < {pool_cap} then
+          seen := seen.push a
+          pool := pool ++ a ++ " "
+      IO.println s!"CD\t{{n}}\t{{atoms.size}}\t{{out}}\t{{pool}}"
+    catch _ =>
+      IO.println s!"CDFAIL\t{{n}}"
+"""
+
 KINDS = {"*": "star", "?": "other", ">": "arrow", "#": "lit", "v": "fvar", "j": "proj"}
 
 
@@ -139,6 +291,46 @@ def split_keys(compact: str) -> list[str]:
             out.append(compact[i:j])
             i = j + 1
     return out
+
+
+def parse_rows(lines: "list[str]") -> tuple[list[dict], set[str], list[str]]:
+    """`(rows, names Lean printed, names it printed as FAILED)` from one command's output lines.
+
+    Both passes parse the same way — the main sweep and the retry — so this is one function rather
+    than two copies that can drift. A name Lean never printed at all is NOT decided here: the
+    caller knows which names it asked for, and the difference between "asked and not answered" and
+    "answered with a failure" is exactly what the retry pass exists to resolve.
+    """
+    rows: list[dict] = []
+    seen: set[str] = set()
+    failed: list[str] = []
+    for line in lines:
+        if line.startswith("CD\t"):
+            f = line.split("\t")
+            if len(f) < 4:
+                continue
+            _, name, nk, compact = f[:4]
+            atoms = split_keys(compact)
+            rows.append({"name": name, "n_keys": int(nk), "keys": compact,
+                         "const_pool": split_keys(f[4]) if len(f) > 4 else [],
+                         "head": atoms[0] if atoms else "*"})
+            seen.add(name)
+        elif line.startswith("SK\t"):
+            f = line.split("\t")
+            if len(f) < 8:
+                continue
+            _, name, nk, tele, nb, bik, head, compact = f[:8]
+            bkeys = f[8] if len(f) > 8 else ""
+            rows.append({"name": name, "n_keys": int(nk), "n_tele_keys": int(tele),
+                         "n_binders": int(nb), "binder_kinds": bik,
+                         "head": head, "keys": compact,
+                         "binder_keys": [b for b in bkeys.split("\x1f") if b != ""]})
+            seen.add(name)
+        elif line.startswith(("CDFAIL\t", "SKFAIL\t")):
+            name = line.split("\t")[1]
+            seen.add(name)
+            failed.append(name)
+    return rows, seen, failed
 
 
 def dist(vals: list[int]) -> dict[str, float]:
@@ -177,14 +369,44 @@ def main() -> int:
                          "UNIONS with the cited universe instead of replacing it, because the "
                          "artifact must cover premises AND targets AND distractors; --query-targets "
                          "is refused (one artifact, one population, one sha).")
+    ap.add_argument("--content-depth", action="store_true",
+                    help="export the CONTENT-DEPTH family instead of the DiscrTree one: the same "
+                         "conclusion, the same alphabet, but the budget spent only on descent into "
+                         "an application argument (CDEPTH_TEMPLATE). Writes its own artifact "
+                         "directory, so sigkeys_v1 is never touched.")
+    ap.add_argument("--cdepth-budget", type=int, default=3,
+                    help="argument-descent budget b. Measured over 3,000 declarations: b=1 gives "
+                         "3.19 atoms mean, b=2 6.31, b=3 8.82 (p99 23, max 51) — every rung inside "
+                         "the 72-token rest, so this cap does not bind the way --keep does for d8")
+    ap.add_argument("--cdepth-pool-budget", type=int, default=64,
+                    help="DEPTH FUEL for the control's redraw pool: a plain linear walk of the "
+                         "whole type collecting `Name/arity` atoms, deduplicated. Not a content "
+                         "budget — the pool wants the declaration's constants, not a shaped path. "
+                         "64 is a backstop against a pathological term, not a shaping choice "
+                         "(measured type depths run to 78 in the sibling corpus)")
+    ap.add_argument("--cdepth-pool-cap", type=int, default=128,
+                    help="cap the redraw pool at N distinct const atoms")
+    ap.add_argument("--cdepth-keep", type=int, default=48,
+                    help="cap the emitted content-depth string at N atoms; the true length is "
+                         "recorded anyway")
     ap.add_argument("--batch", type=int, default=BATCH)
+    ap.add_argument("--retry-batch", type=int, default=25,
+                    help="re-ask unresolved names in batches of N (0 = no retry pass). A batch "
+                         "that loses its tail and a name that cannot resolve are indistinguishable "
+                         "in one pass; this separates them")
     ap.add_argument("--out", default="", help="summary JSON (default: $data_root/data/...)")
     ap.add_argument("--rows-out", default="", help="per-premise JSONL (default: beside the summary)")
     args = ap.parse_args()
 
     from scmd.common.paths import load_host_config
-    from scmd.lean.corpus import DEPS_DIR, SIGKEYS_DIR, cited_premise_counts
+    from scmd.lean.corpus import DEPS_DIR, SIGKEYS_CDEPTH_DIR, SIGKEYS_DIR, cited_premise_counts
     from scmd.lean.repl import LeanPaths, ReplSession
+
+    if args.content_depth and args.query_targets:
+        print("--content-depth and --query-targets are exclusive: the content-depth pass exists to "
+              "produce the channel artifact, and the query-target survey reads the DiscrTree family",
+              file=sys.stderr)
+        return 2
 
     if args.export and args.query_targets:
         print("--export and --query-targets are exclusive: the export IS one artifact over one "
@@ -213,8 +435,14 @@ def main() -> int:
     print(f"{len(names)} cited premises from {deps}", file=sys.stderr)
 
     if args.export:
+        # The content-depth family gets its OWN directory. Extending sigkeys_v1's rows in place
+        # would mutate the bytes `scmd.tok.sigatoms` cites for its splice provenance and the bytes
+        # every d8/tele shard manifest names by sha — `run.py`'s drift guard would then refuse the
+        # very shards that are already built. A sibling artifact costs one directory and keeps both
+        # families reproducible from their own bytes.
+        art_dir = SIGKEYS_CDEPTH_DIR if args.content_depth else SIGKEYS_DIR
         out = Path(args.out) if args.out else (
-            Path(cfg.corpus_root) / SIGKEYS_DIR / "summary.json")
+            Path(cfg.corpus_root) / art_dir / "summary.json")
         rows_out = Path(args.rows_out) if args.rows_out else out.with_name("sigkeys.jsonl")
     else:
         stem = "query_summary.json" if args.query_targets else "summary.json"
@@ -224,6 +452,7 @@ def main() -> int:
             "query_keys.jsonl" if args.query_targets else "keys.jsonl")
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    retry_batch = int(args.retry_batch)
     t0 = time.time()
     session = ReplSession(LeanPaths.from_host(cfg))
     rows: list[dict] = []
@@ -237,25 +466,18 @@ def main() -> int:
         for start in range(0, len(names), args.batch):
             chunk = names[start: start + args.batch]
             lit = ", ".join(json.dumps(x) for x in chunk)
-            src = LEAN_TEMPLATE.format(names=lit, keep=args.keep, tele_keep=args.tele_keep)
+            if args.content_depth:
+                src = CDEPTH_TEMPLATE.format(names=lit, budget=args.cdepth_budget,
+                                             keep=args.cdepth_keep,
+                                             pool_budget=args.cdepth_pool_budget,
+                                             pool_cap=args.cdepth_pool_cap)
+            else:
+                src = LEAN_TEMPLATE.format(names=lit, keep=args.keep, tele_keep=args.tele_keep)
             res = session.run(src, env=env, timeout_s=1800)
-            got = set()
-            for m in res.messages:
-                for line in (m.get("data") or "").splitlines():
-                    if line.startswith("SK\t"):
-                        f = line.split("\t")
-                        if len(f) < 8:
-                            continue
-                        _, name, nk, tele, nb, bik, head, compact = f[:8]
-                        bkeys = f[8] if len(f) > 8 else ""
-                        rows.append({"name": name, "n_keys": int(nk), "n_tele_keys": int(tele),
-                                     "n_binders": int(nb), "binder_kinds": bik,
-                                     "head": head, "keys": compact,
-                                     "binder_keys": [b for b in bkeys.split("\x1f") if b != ""]})
-                        got.add(name)
-                    elif line.startswith("SKFAIL\t"):
-                        failed.append(line.split("\t")[1])
-                        got.add(line.split("\t")[1])
+            batch_rows, got, batch_failed = parse_rows(
+                [ln for m in res.messages for ln in (m.get("data") or "").splitlines()])
+            rows.extend(batch_rows)
+            failed.extend(batch_failed)
             # Matched by the name Lean printed, never by position — one unresolvable name must not
             # silently shift every later row onto the wrong premise.
             for miss in chunk:
@@ -263,6 +485,42 @@ def main() -> int:
                     failed.append(miss)
             print(f"  {start + len(chunk)}/{len(names)}  rows={len(rows)} failed={len(failed)}",
                   file=sys.stderr)
+
+        # ── THE RETRY PASS, AND WHY A BATCH-SIZED HOLE NEEDS ONE ─────────────────────────────────
+        # The 2026-08-25 content-depth export lost 126 names in ONE batch (7,001-8,000 of 218,337),
+        # every one of them `AlgebraicGeometry.*` with a mean d8 key length of 78 against the
+        # corpus's 33 — the biggest terms there are, sorted into one contiguous block. Each of them
+        # resolves in isolation in under a second, so the batch did not contain a bad name: it lost
+        # its TAIL, the way a command that runs out of its window does. Above, a name Lean never
+        # printed is counted failed, which is right, and is also indistinguishable from a genuinely
+        # unresolvable one. Re-asking in small batches separates the two: what fails alone is
+        # unresolvable, what succeeds alone was collateral. Without this the artifact silently
+        # under-covers exactly the largest premises, which is the correlation least safe to have.
+        if failed and retry_batch:
+            todo = sorted(set(failed))
+            print(f"retrying {len(todo)} unresolved names in batches of {retry_batch}",
+                  file=sys.stderr)
+            failed = []
+            for start in range(0, len(todo), retry_batch):
+                chunk = todo[start: start + retry_batch]
+                lit = ", ".join(json.dumps(x) for x in chunk)
+                if args.content_depth:
+                    src = CDEPTH_TEMPLATE.format(names=lit, budget=args.cdepth_budget,
+                                                 keep=args.cdepth_keep,
+                                                 pool_budget=args.cdepth_pool_budget,
+                                                 pool_cap=args.cdepth_pool_cap)
+                else:
+                    src = LEAN_TEMPLATE.format(names=lit, keep=args.keep,
+                                               tele_keep=args.tele_keep)
+                res = session.run(src, env=env, timeout_s=1800)
+                batch_rows, got, batch_failed = parse_rows(
+                    [ln for m in res.messages for ln in (m.get("data") or "").splitlines()])
+                rows.extend(batch_rows)
+                failed.extend(batch_failed)
+                for miss in chunk:
+                    if miss not in got:
+                        failed.append(miss)
+            print(f"  after retry: rows={len(rows)} failed={len(failed)}", file=sys.stderr)
     finally:
         session.close()
     wall = time.time() - t0
@@ -285,21 +543,32 @@ def main() -> int:
             "failed_sample": sorted(failed)[:20],
         },
         "conclusion_keys": dist([r["n_keys"] for r in rows]),
-        "telescope_keys": dist([r["n_tele_keys"] for r in rows]),
-        "binders": dist([r["n_binders"] for r in rows]),
+        "telescope_keys": dist([r["n_tele_keys"] for r in rows if "n_tele_keys" in r]),
+        "binders": dist([r["n_binders"] for r in rows if "n_binders" in r]),
         # The census is over the EMITTED prefix (capped at --keep), which is what any encoding
         # would actually carry. Stated rather than inferred, because a census over full paths
         # would be a different number and the difference is the long tail.
         "kind_census_over_emitted_prefix": dict(sorted(kind_census.items())),
         "kind_frac_over_emitted_prefix": {
             k: v / max(1, sum(kind_census.values())) for k, v in sorted(kind_census.items())},
-        "binder_kind_census": _binder_census(rows),
+        "binder_kind_census": _binder_census([r for r in rows if "binder_kinds" in r]),
         "head_symbol_top": _top_heads(rows),
-        "rule": ("A key path is `mkPath` on the CONCLUSION after `forallMetaTelescopeReducing`, "
-                 "which is what `#discr_tree_key` indexes and what `simp`/`exact?` match on. The "
-                 "telescope count adds one `mkPath` per binder type. `keys` is the compact "
-                 f"rendering capped at {args.keep} keys; `n_keys` is the true, uncapped length."),
-        "keep": args.keep,
+        "rule": (
+            ("A content-depth path walks the SAME conclusion — `forallMetaTelescopeReducing` under "
+             "`withReducible` — but spends its budget only on descent into an application "
+             "argument; binders, lets, projections and the application head are free, and only "
+             "EXPLICIT arguments are descended into. The frontier at budget 0 is `*`, so the "
+             "alphabet is the DiscrTree one and `scmd.tok.sigatoms`'s splice list applies "
+             f"unchanged. Budget b = {args.cdepth_budget}; `keys` is capped at "
+             f"{args.cdepth_keep} atoms, `n_keys` is the true length. Origin of the rule: "
+             "GraphTokennizer `gtok/expr/ast.py::cdepth`, vendored not imported.")
+            if args.content_depth else
+            ("A key path is `mkPath` on the CONCLUSION after `forallMetaTelescopeReducing`, "
+             "which is what `#discr_tree_key` indexes and what `simp`/`exact?` match on. The "
+             "telescope count adds one `mkPath` per binder type. `keys` is the compact "
+             f"rendering capped at {args.keep} keys; `n_keys` is the true, uncapped length.")),
+        "family": "cdepth" if args.content_depth else "discrtree",
+        "keep": args.cdepth_keep if args.content_depth else args.keep,
         "host": socket.gethostname(),
         "wall_s": round(wall, 1),
         "premises_per_s": round(len(rows) / wall, 1) if wall else 0.0,
@@ -307,7 +576,16 @@ def main() -> int:
 
     with rows_out.open("w", encoding="utf-8") as fh:
         for row in rows:
-            if args.export:
+            if args.export and args.content_depth:
+                # `cdepth_keys` rather than `conclusion_keys`: a consumer that reaches for the
+                # wrong field gets a KeyError, not a silently different channel. The budget rides
+                # on every row for the same reason — a b=2 artifact and a b=3 artifact are
+                # different corpora and must not be distinguishable only by their directory name.
+                row = {"name": row["name"], "head": row["head"], "n_keys": row["n_keys"],
+                       "cdepth_budget": args.cdepth_budget,
+                       "cdepth_keys": split_keys(row["keys"]),
+                       "const_pool": row["const_pool"]}
+            elif args.export:
                 row = {"name": row["name"], "head": row["head"], "n_keys": row["n_keys"],
                        "n_tele_keys": row["n_tele_keys"], "n_binders": row["n_binders"],
                        "binder_kinds": row["binder_kinds"],

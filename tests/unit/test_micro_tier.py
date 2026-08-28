@@ -143,7 +143,26 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
         mod._plan("nope", 10, "configs/micro.toml")
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
-    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen"}
+    assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
+                                "s33_screen_s1"}
+
+    # [S33]'s screen is five arms and a PURE DATA contrast: the control, the d8 incumbent re-run on
+    # the same card (a cross-host number would be void — GAP-M7-008), and the three content-depth
+    # renderings. No arm may vary the architecture, or the dose ordering would be confounded with
+    # a capacity change, which is [S30]'s own H1/H2 distinction.
+    s33 = dict(mod.BATCHES["s33_screen"])
+    assert len(s33) == 5 and s33["s33-ctl"] == {}
+    # The second seed covers EVERY arm, not the winners: a batch defined after the first ranking
+    # would be choosing which arms deserve confirmation once it knew which ones won.
+    s33s1 = dict(mod.BATCHES["s33_screen_s1"])
+    assert len(s33s1) == 5
+    assert all(v.get("seed") == "1" for v in s33s1.values())
+    assert {a.replace("s33s1-", "") for a in s33s1} == {a.replace("s33-", "") for a in s33}
+    for arm, sets in s33.items():
+        if arm == "s33-ctl":
+            continue
+        assert set(sets) == {"data.shard", "data.tokenizer", "data.n_examples"}, arm
+        assert sets["data.tokenizer"] == "ms16ks", arm
     # `arch` joined on 2026-08-19: the depth ladder, whose arms are `run.model_tier` names
     # rather than `[optim]` values. It reaches the architecture axes this driver's own
     # docstring said were out of reach, and it needed no mechanism here — `run.model_tier` was

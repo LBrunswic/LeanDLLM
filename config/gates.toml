@@ -459,6 +459,20 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       | `run.memtest_on_record`| clause and the      | the S28  | undiagnosed; supervisor   |
 # |   |       | passes on the record)  | emitter             | launch)  | resume is the mitigation  |
 #
+# | 31| S33   | [S33] +                | (absent) -> full    | not yet  | the CONTENT-DEPTH family: |
+# |   |       | [S33.thresholds]       | stanza; no gpu/     | (stanza  | a third `--sig` rule, its |
+# |   |       | ADDED (content-depth   | gpu24 tier declared | predates | matched broken control,   |
+# |   |       | channel on the         | at all, because     | its run) | and a 5-arm micro screen  |
+# |   |       | borrowed card)         | node1 has no card   |          | on a borrowed card. Its   |
+# |   |       |                        |                     |          | GATE 1 branches on the    |
+# |   |       |                        |                     |          | GraphTokennizer proxy and |
+# |   |       |                        |                     |          | GATE 2 on the screen —    |
+# |   |       |                        |                     |          | both written before either|
+# |   |       |                        |                     |          | existed. Row added late:  |
+# |   |       |                        |                     |          | the stanza landed 08-25   |
+# |   |       |                        |                     |          | and this row 08-28, which |
+# |   |       |                        |                     |          | is the gap WR-73 names    |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4072,3 +4086,173 @@ targets = 200                     # the pinned stageA set
 draws = 256
 verify_workers = 8
 passk_report_only = true          # every pass@k row: required, measured, unbarred
+
+[S33]
+module = "runs"
+title = "content-depth channel — the ground-theory arm, its matched control, and a host-matched control, on the borrowed card"
+required_tiers = ["unit", "cpu", "lean", "measure"]
+# THE ROW NAMES ARE [S30]'s, NOT NEW ONES. Its emitter computes `tok.sig_align`,
+# `shard.sig_coverage`, `screen.arms_complete` and the rest for WHATEVER shard and screen the stage
+# points at — the family is not part of the row name. Inventing `*_cdepth` spellings would have
+# declared eleven measurements no producer can emit, which is what `test_gate_key_producers`
+# refused and what WR-79/WR-121 record the cost of.
+required_measurements = ["tok.sig_roundtrip", "tok.sig_align", "tok.sig_tokens_kept_frac",
+                         "tok.frozen_artifacts_unchanged", "shard.sig_coverage",
+                         "shard.sibling_text_identity_modulo_sig",
+                         "screen.arms_complete", "screen.ranking_emitted",
+                         "run.corpus_is_pinned_cdepth", "run.corpus_is_pinned_cdepthrand",
+                         "run.ptr_frac_gold_cdepth", "run.ptr_frac_gold_cdepthrand",
+                         "eval.gold_control_cdepth", "eval.gold_control_cdepthrand",
+                         "eval.gold_control_borrowed_control",
+                         "eval.pointer_mrr_delta_cdepth", "eval.pointer_mrr_delta_cdepthrand",
+                         "eval.pass1_file_cdepth", "eval.pass32_file_cdepth",
+                         "eval.pass128_file_cdepth", "eval.pass32_file_cdepthrand"]
+do_not_proceed_if = """
+THE TIER LIST IS SHORTER THAN [S31]'s AND THAT IS THE POINT. node1's card left the bus on
+2026-08-24 (Xid 79) and is out for repair, so `gpu` and `gpu24` cannot execute on a measurement
+host at all. This stage therefore declares neither, and NO throughput, MFU, epochs/day or
+peak-VRAM row may be required, gated or quoted: they would be numbers about someone else's card.
+Every such figure this campaign produces is report-only with its host stamped, exactly as
+`config/hosts/jiaming-US-Desktop-Infinite-RS.toml` says. What a borrowed card may carry is
+model-intrinsic — pointer MRR, NELBO, pass@k — and that is all this clause gates on.
+
+GATE 1 — THE PROXY. No 100-epoch arm starts before GraphTokennizer's `prereg/v4.toml` reports its
+E1 and E3 contrasts (its campaign was launched 2026-08-25 12:14 BST, 18 runs, ~22 h, and had
+produced nothing when this clause was written). The branch is fixed HERE, before the report, so
+that neither outcome can be read as the one we wanted:
+  * E1 and E3 both confirmed -> the batch as written: control + cdepth + cdepthrand.
+  * E1 confirmed, E3 null -> `cdepthrand` is PROMOTED to the headline contrast. A channel that
+    cannot beat its own random-constant twin is not carrying content, and scale is the wrong
+    question until it does.
+  * E1 null, E4 parity with the DiscrTree channel -> `cdepth` runs at screen length only, as a
+    reference beside the d8 screen, and no 100-epoch slot is spent on it.
+  * E1 and E3 both null -> NEITHER arm trains. The proxy did not transfer, the finding is the
+    report, and the freed budget goes to the dependency-graph question instead.
+
+GATE 2 — THE SCREEN. `[S30]`'s instrument, unchanged: the micro tier at equal `--steps`, ranked on
+held-out gold-premise pointer MRR, sign agreeing across two seeds. `cdepth` must rank above the
+control on both seeds. If every channel arm's delta is <= 0 across both seeds the proxy did not
+transfer at this scale either — the honest negative exit, and nothing is promoted.
+
+THE HOST CLAUSE, WHICH COSTS A RUN AND IS NOT OPTIONAL. GAP-M7-008 measured host nondeterminism
+flipping 11 of 200 targets on an IDENTICAL checkpoint, and `[S31]` voids any comparison drawn
+across hosts. node1 cannot draw at all, so the control this batch is read against must be RE-DRAWN
+on the same borrowed card as the arms — `[S28]`'s node1 control is not admissible as the
+comparison partner, only as a cross-host reference whose difference is itself reported. Arms and
+control on one card, or the deltas are void.
+
+THE INSTRUMENT ROWS ARE RE-MEASURED, NEVER INHERITED. `cdepth_align` is the row that protects
+everything downstream: the splice must not move the span alignment the pointer labels depend on.
+`frozen_artifacts_unchanged_cdepth` is [S26]'s negative test repeated — ms16k, ms16kt, ms32k,
+ms32kt and the legacy artifact byte-identical before and after this family exists. A cdepth arm
+whose vocabulary artifact moved would orphan every corpus_id downstream of it.
+
+TWO RENDERINGS ARE BUILT AND THE SCREEN CHOOSES BETWEEN THEM (maintainer decision 2026-08-25,
+taken when the coverage measurement below came in and BEFORE either shard existed). `cdepth`
+spells every constant the walk reaches and lets the tail outside the frozen top-256 fall back to
+BPE pieces of its own name; `cdepthground` writes `*` for exactly that tail, so the channel names
+only the frozen ground vocabulary and its alphabet recurs everywhere. THE PROMOTION RULE, fixed
+here: both enter the micro screen as separate arms at equal `--steps`, two seeds, ranked on
+held-out gold-premise pointer MRR like every other screen arm; the higher-ranked one whose sign
+agrees across both seeds takes the single 100-epoch slot, and the matched broken control is then
+built for THAT rendering (`cdepthrand` as it stands, or its `cdepthground` twin) before the pilot
+arm starts. A tie inside the screen's own noise floor promotes `cdepth`, because it is the
+rendering the GraphTokennizer proxy measured and the one whose atoms carry the most information;
+the tie-break is stated now so it cannot be chosen after the numbers.
+
+THE COVERAGE ROW IS REPORTED, NOT BARRED, AND ITS NUMBER IS ALREADY KNOWN TO BE WORSE. Measured
+over 3,000 declarations before any shard was built (node1, 2026-08-25): 53.0% of the content-depth
+family's const atoms are in `sigatoms.SIG_HEAD_ATOMS`'s frozen top-256, against d8's 69.9% on the
+same sample. The tail falls back to BPE pieces of its own name — still its name, never an alias —
+and `cdepth_tokens_kept_frac` prices that fallback in tokens. Re-splicing to recover the tail is
+NOT taken here: it would break `frozen_artifacts_unchanged` and orphan every existing corpus_id,
+and that is a maintainer decision with its own baseline, not a build detail.
+
+THE DECISION RULE, INHERITED FROM [S31] VERBATIM so the campaign stays one campaign: transfer is
+decided on `eval.pointer_mrr_delta_*` — paired bootstrap CI over held-out gold-premise rows, zero-
+gold rows excluded and their fraction reported. ADOPTION into the main-tier lineage additionally
+requires pass@32 non-inferiority (the Wilson CI of the aggregate pass@32 difference against the
+control excludes worse than -2 pp). The dose hypothesis this batch adds to the d8 screen's
+`tele > d8 > none` is `cdepth > d8` — the same budget re-aimed at content — and the discriminator
+is `cdepth > cdepthrand`, which is the claim that the channel carries WHICH constants rather than
+HOW MANY atoms.
+
+POWER, STATED IN ADVANCE. At n = 147 with the control near 0.017, exact McNemar's MDE on the
+ambient-complement pass@32 row is ~+4 pp — a tripling. An S29-sized ~1-point delta is INVISIBLE on
+it. Every pass@k row here carries no success bar ([S24]'s design): the deliverable is the measured
+number beside the control's, whichever value it lands.
+
+CUT ORDER UNDER HARDWARE TROUBLE, FIXED NOW: `cdepthrand` is cut first and falls back to its screen
+verdict, leaving control + `cdepth` as the minimum publishable pair. If the card is lost mid-run,
+`sweep`/supervisor resume is the mitigation and a partial arm is reported as partial, never
+compared.
+"""
+[S33.thresholds]
+# ── the channel's own instrument bars: [S30]'s, re-taken rather than inherited ───────────────────
+cdepth_align_min = 0.995          # [S5]'s span-alignment bar; [S26] measured 0.99723 after ITS
+                                  # splice, and the lesson recorded there is that a splice CAN
+                                  # move it
+cdepth_roundtrip_frac = 1.0       # byte-exact on the TEXT half; the suffix is generated from the
+                                  # cdepth bank, not from source, so the roundtrip contract is
+                                  # stated on what the corpus owns (target/proof/rest)
+frozen_artifacts_unchanged = true # ms16k, ms16kt, ms32k, ms32kt, legacy: byte-identical
+# ── measured on 3,000 declarations BEFORE any shard existed (node1, 2026-08-25), so these are
+#    predictions this stage can be wrong about, not descriptions of what it built ────────────────
+cdepth_atoms_mean_predicted = 8.82        # p99 23, max 51 at b = 3
+# CORRECTED 2026-08-25, BEFORE ANY ARM TRAINED, AND THE REASON IS AN ARITHMETIC ERROR OF MINE
+# RATHER THAN A NUMBER THAT READ BADLY. The first value here was 0.98, derived from the atom
+# measurement above: 100% of a 3,000-declaration sample fit the 72-token rest at b=3. That
+# derivation is in the WRONG UNIT. `kept_frac` counts TOKENS, and an atom outside `sigatoms`'s
+# frozen top-256 splices into several BPE pieces — with coverage at 0.5245, the average atom costs
+# more than one token, and the suffix shares the rest budget with the premise TEXT it is appended
+# after. A `--limit 3000` build measured 0.9043 (coverage 1.0000, corpus_id 759c40ca117f5dcc).
+#
+# The replacement bar is NOT the measured number rounded down, which would be a threshold fitted to
+# its own result. It is tele's REALISED kept-frac — the weakest channel this campaign already runs
+# — so the row asks "no worse than a family already accepted", which is decidable without knowing
+# what cdepth does. The measured value is reported beside it either way.
+cdepth_tokens_kept_frac_min = 0.7865      # tele's realised value; d8 realised 0.9310, and the
+                                          # cdepth smoke 0.9043 — this family sits between them
+cdepth_head_atom_coverage_predicted = 0.530   # against d8's 0.699 on the same sample; REPORTED
+cdepth_coverage_min = 0.99                # fraction of gold slots that get a suffix at all; d8
+                                          # and tele both realised 1.0000
+# ── THE AMENDMENT, 2026-08-25, WRITTEN AT THE BUILD AND BEFORE ANY TRAINING STEP ─────────────────
+# The clause above requires the shard corpus_ids and each shard's own x[0.2, 5] pointer band to
+# land dated before an arm trains, "because a hash cannot precede the bytes it names". These are
+# those pins. The rate is pointer ids over `n_examples x Ly` read from the built `proof.u16`
+# ([S27]'s recipe); the method reproduces corpus_v2's own committed 0.00623 as 0.006229, which is
+# what makes it usable on a shard nobody has trained on.
+#
+# All three content-depth siblings predict the SAME rate, and that is a property rather than a
+# coincidence: they carry one proof stream and differ only in the premise slots' REST, which holds
+# no pointer ids. The band is stated three times anyway, because a shared number that is read from
+# three different manifests is a number three refusals can catch.
+r9_init_ptr_argmax_lo = 2e-4      # [S9]'s init band, [S16]'s fallback semantics
+r9_init_ptr_argmax_hi = 0.30
+gold_control_min = 0.90           # harness ceiling 0.915 (S16)
+control_shard_corpus_id = "9831f3a0501bc66a"   # corpus_v2 — what the host-matched control trains on
+cdepth_shard_corpus_id = "759c40ca117f5dcc"          # 192,823 rows / 168,797 trainable, cov 1.0000
+cdepthground_shard_corpus_id = "539c13844e5d1d9b"    # 192,823 / 168,797, cov 1.0000
+cdepthrand_shard_corpus_id = "d531ebb8aa24577a"      # 192,823 / 168,797, cov 1.0000
+ptr_gold_lo_cdepth = 0.001199     # predicted 0.005996 from the shard's own arrays
+ptr_gold_hi_cdepth = 0.029980
+ptr_gold_lo_cdepthground = 0.001199
+ptr_gold_hi_cdepthground = 0.029980
+ptr_gold_lo_cdepthrand = 0.001199
+ptr_gold_hi_cdepthrand = 0.029980
+# The kept-frac each sibling realised, recorded beside the bar they are judged against (0.7865):
+#   cdepth 0.8776 · cdepthground 0.9039 · cdepthrand 0.8606 · (d8 0.9310, tele 0.7865)
+# `cdepthground` keeps MORE than `cdepth` and that is the rendering working as described: `*` is
+# one token where a constant outside the frozen splice is several.
+targets = 200                     # the pinned stageA set
+draws = 256
+verify_workers = 8                # Lean verification runs on node1; the borrowed hosts have no
+                                  # toolchain and are not getting one
+passk_report_only = true          # every pass@k row: required, measured, unbarred
+screen_seeds = 2                  # [S30]'s promotion rule: sign must agree across both
+screen_arms = 5                   # control, the d8 incumbent, and the three content-depth arms
+screen_steps = 25000              # [S30]'s equal-compute budget, unchanged — the arms differ in
+                                  # their DATA, so the step budget is the thing held fixed
+screen_ranking_key = "heldout gold-premise pointer MRR"   # [S30]'s currency; pass@k at 11M
+                                  # parameters and 25k steps is floor noise and is REPORTED
+                                  # BESIDE, never ranked on

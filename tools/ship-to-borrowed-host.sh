@@ -23,6 +23,12 @@ REMOTE="${SCMD_BORROWED_HOST:-ws-rtx4090}"
 RDATA="${SCMD_BORROWED_DATA:-/home/jiaming/scmd}"
 LDATA="${SCMD_DATA_ROOT:-/data/scmd}"
 RSYNC=(rsync -a --info=progress2 --partial)
+# The remote interpreter and checkout, because the two borrowed hosts do not agree: `ws-rtx4090`
+# has anaconda3 with an `scmd` env, `ws-rtx5080-bottom` needed its own (its `dial` env is python
+# 3.11 and this codebase uses PEP 701 f-strings, which are 3.12+ — the failure is a collection-time
+# SyntaxError, not a runtime one).
+REMOTE_PY="${SCMD_REMOTE_PY:-/home/jiaming/miniconda3/envs/scmd/bin/python}"
+REPO_DIR="${SCMD_REMOTE_REPO:-/home/jiaming/LeanDLLM}"
 
 # ── the working set ──────────────────────────────────────────────────────────────────────────────
 # Checkpoints, as TRIPLES. `scmd.train.ckpt.is_valid` reads the `.done` and `.meta.json` sidecars,
@@ -86,6 +92,37 @@ DATA_FILES=(
 #   deps    f6902cf1... == corpus/deps_v3/deps.jsonl
 SHARDS=(corpus_v2 corpus_v2_ms32k)
 
+# ── [S33]'s SET, selected by `SCMD_SHIP_SET=s33` ─────────────────────────────────────────────────
+# The owed queue's set above is checkpoint-heavy because every one of its jobs SCORES a stored
+# checkpoint. [S33]'s screen trains from scratch, so its 16.4 GB long pole is not owed at all, and
+# what it needs instead is the channel: the content-depth bank the distractor slots are rendered
+# from, and the sibling shards themselves.
+#
+# `ws-rtx5080-bottom` is the host this set was written for — a SECOND borrowed box, Blackwell, and
+# a link measured at ~3.6 MB/s, which is why the set is enumerated rather than rsynced wholesale.
+#
+# THE SIGKEYS BANK IS NOT OPTIONAL AND ITS ABSENCE IS SILENT-ISH: `run.py` re-renders every
+# DISTRACTOR slot's suffix from the same artifact the shard build used, refusing on a sha mismatch
+# — but only if the file is there to hash. Without it the run raises several minutes in, naming the
+# path.
+# `corpus_v2_ms16ks_d8` IS IN THIS LIST BECAUSE THE SCREEN RE-RUNS THE INCUMBENT. [S30]'s screen
+# has never emitted, and a d8 ranking from another host on another day is not a comparison —
+# GAP-M7-008 measured 11 of 200 targets flipping on an identical checkpoint across hosts. One card,
+# one screen, one ranking. It also needs `sigkeys_v1`, which is why that bank travels below.
+S33_SHARDS=(corpus_v2 corpus_v2_ms16ks_d8 corpus_v2_ms16ks_cdepth corpus_v2_ms16ks_cdepthground
+            corpus_v2_ms16ks_cdepthrand)
+S33_FILES=(
+  corpus/sigkeys_cdepth_v1/sigkeys.jsonl
+  corpus/sigkeys_cdepth_v1/summary.json
+  corpus/sigkeys_v1/sigkeys.jsonl
+  corpus/sigkeys_v1/summary.json
+  corpus/hypo_v1/hypo.jsonl
+)
+# The hard negatives. Without them `retrieval_hard` draws NOTHING and its pre-registered 65% share
+# redistributes over `sibling` and `random` — a different corpus, training happily, saying nothing.
+# That is GAP-RUNS-016's shape and it is why this directory is in the set rather than in a comment.
+S33_DIRS=(data/assemble_v1)
+
 die() { echo "ship: $*" >&2; exit 1; }
 
 cmd_push() {
@@ -107,17 +144,40 @@ cmd_push() {
 
   echo "-- populations"
   for f in "${DATA_FILES[@]}"; do
+    [[ -f "$LDATA/$f" ]] || { echo "   SKIP $f (absent)"; continue; }
     "${RSYNC[@]}" "$LDATA/$f" "$REMOTE:$RDATA/$f"
   done
 
-  echo "-- shards (~78 MB)"
-  for s in "${SHARDS[@]}"; do
-    "${RSYNC[@]}" "$LDATA/shards/$s/" "$REMOTE:$RDATA/shards/$s/"
-  done
+  if [[ "${SCMD_SHIP_SET:-}" != "s33" ]]; then
+    echo "-- shards (~78 MB)"
+    for s in "${SHARDS[@]}"; do
+      "${RSYNC[@]}" "$LDATA/shards/$s/" "$REMOTE:$RDATA/shards/$s/"
+    done
+  fi
 
-  echo "-- checkpoints (~16.4 GB) — the long pole"
-  _push_ckpts s17-pilot40m-scmd "${S17_STEPS[@]}"
-  _push_ckpts s29-main150m      "${S29_STEPS[@]}"
+  if [[ "${SCMD_SHIP_SET:-}" == "s33" ]]; then
+    echo "-- [S33] channel artifacts (~570 MB)"
+    ssh "$REMOTE" "mkdir -p $RDATA/corpus/sigkeys_cdepth_v1 $RDATA/corpus/sigkeys_v1 $RDATA/corpus/hypo_v1 $RDATA/data"
+    for f in "${S33_FILES[@]}"; do
+      [[ -f "$LDATA/$f" ]] || die "missing $LDATA/$f — build the content-depth bank first"
+      "${RSYNC[@]}" "$LDATA/$f" "$REMOTE:$RDATA/$f"
+    done
+    for d in "${S33_DIRS[@]}"; do
+      "${RSYNC[@]}" "$LDATA/$d/" "$REMOTE:$RDATA/$d/"
+    done
+    echo "-- [S33] sibling shards"
+    for s in "${S33_SHARDS[@]}"; do
+      if [[ -d "$LDATA/shards/$s" ]]; then
+        "${RSYNC[@]}" "$LDATA/shards/$s/" "$REMOTE:$RDATA/shards/$s/"
+      else
+        echo "   SKIP $s (not built yet)"
+      fi
+    done
+  else
+    echo "-- checkpoints (~16.4 GB) — the long pole"
+    _push_ckpts s17-pilot40m-scmd "${S17_STEPS[@]}"
+    _push_ckpts s29-main150m      "${S29_STEPS[@]}"
+  fi
 
   cmd_check
 }
@@ -150,9 +210,15 @@ cmd_setup() {
   # board correctly shows no local training. Copying node1's store would put node1's runs on a
   # machine that never ran them, which is the same class of error as `SCMD_HOST=node1`.
   echo "== setup $REMOTE:$RDATA"
+  # THE LEGACY ARTIFACT'S READ-ONLY BIT DOES NOT SURVIVE A CLONE, and a test says so.
+  # `tests/unit/test_tok_artifacts.py::test_the_legacy_artifact_is_read_only_on_disk` asserts the
+  # vendored `lean_ws32k.json` is not writable — "the exhibit must not be writable; §4's 4.809 is
+  # its only copy". git records the exec bit and nothing else, so every fresh checkout arrives at
+  # 0644 and that test fails on a newly provisioned host. Restoring it here rather than in the test
+  # keeps the exhibit's guarantee a property of the DISK, which is what the guard is about.
+  ssh "$REMOTE" "chmod a-w $REPO_DIR/scmd/tok/artifacts/legacy/lean_ws32k.json 2>/dev/null || true"
   ssh "$REMOTE" "
-    source ~/anaconda3/etc/profile.d/conda.sh && conda activate scmd
-    export PYTHONNOUSERSITE=1 && cd ~/LeanDLLM && PYTHONPATH=. python - <<'PY'
+    export PYTHONNOUSERSITE=1 && cd $REPO_DIR && PYTHONPATH=. $REMOTE_PY - <<'PY'
 from scmd.common.paths import load_host_config
 from scmd.train.metrics import MetricStore
 from scmd.pm import jobs as jobs_mod

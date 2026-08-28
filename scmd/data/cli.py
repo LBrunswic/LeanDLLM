@@ -45,6 +45,17 @@ V2_MS32K_DIR = "corpus_v2_ms32k"
 #: suffix rendered into every gold slot (`--sig tele` / `--sig d8`). Never written in place.
 V2_MS16KS_TELE_DIR = "corpus_v2_ms16ks_tele"
 V2_MS16KS_D8_DIR = "corpus_v2_ms16ks_d8"
+#: [S33]'s content-depth siblings. Two RENDERINGS of one walk plus the matched broken control:
+#: `cdepth` spells every constant it reaches, `cdepthground` writes `*` for anything outside the
+#: frozen top-256 splice, and `cdepthrand` redraws the constants from the declaration's own pool.
+#: The screen chooses between the first two before either takes a 100-epoch slot.
+V2_MS16KS_CDEPTH_DIR = "corpus_v2_ms16ks_cdepth"
+V2_MS16KS_CDEPTHGROUND_DIR = "corpus_v2_ms16ks_cdepthground"
+V2_MS16KS_CDEPTHRAND_DIR = "corpus_v2_ms16ks_cdepthrand"
+#: shard keys `data-path` answers, beyond the `MEASURE_DIRS` passes
+SHARD_KEYS = ("shards", "shards_v2s", "shards_v2_ms32k", "shards_v2_ms16ks_tele",
+              "shards_v2_ms16ks_d8", "shards_v2_ms16ks_cdepth",
+              "shards_v2_ms16ks_cdepthground", "shards_v2_ms16ks_cdepthrand")
 MEASURE_DIRS = {"f2": F2_DIR, "bm25": BM25_DIR, "nearmiss": NEARMISS_DIR,
                 "assemble": ASSEMBLE_DIR, "hyp": HYP_DIR, "goldhyp": GOLDHYP_DIR,
                 "s25": S25_DIR}
@@ -66,18 +77,33 @@ def measure_dir(key: str, data_root: str | Path) -> Path:
     if key == "shards_v2_ms16ks_d8":
         from scmd.data.build import SHARD_SUBDIR
         return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_D8_DIR
+    if key == "shards_v2_ms16ks_cdepth":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTH_DIR
+    if key == "shards_v2_ms16ks_cdepthground":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTHGROUND_DIR
+    if key == "shards_v2_ms16ks_cdepthrand":
+        from scmd.data.build import SHARD_SUBDIR
+        return Path(data_root) / SHARD_SUBDIR / V2_MS16KS_CDEPTHRAND_DIR
     try:
         return Path(data_root) / DATA_SUBDIR / MEASURE_DIRS[key]
     except KeyError:
         raise KeyError(f"unknown pass {key!r}; known: "
-                       f"{sorted(MEASURE_DIRS) + ['shards', 'shards_v2s', 'shards_v2_ms32k', 'shards_v2_ms16ks_tele', 'shards_v2_ms16ks_d8']}") from None
+                       f"{sorted(MEASURE_DIRS) + list(SHARD_KEYS)}") from None
 
 
-def sigkeys_path_for(corpus_root: Any) -> Path:
+def sigkeys_path_for(corpus_root: Any, family: str = "") -> Path:
     """The sigkeys artifact's one path, resolved through the registry (WR-21). M5 calls this
-    rather than spelling the directory, because `scmd.train` must not import `scmd.lean`."""
+    rather than spelling the directory, because `scmd.train` must not import `scmd.lean`.
+
+    `family` selects WHICH bank, because the content-depth channel is a sibling artifact rather
+    than a field added to `sigkeys_v1`. The default is the DiscrTree bank, so every existing
+    caller — and every d8/tele shard already built against its sha — resolves exactly as before.
+    """
     from scmd.lean.corpus import ARTIFACT_DIRS
-    return Path(corpus_root) / ARTIFACT_DIRS["sigkeys"] / "sigkeys.jsonl"
+    key = "sigkeys-cdepth" if family.startswith("cdepth") else "sigkeys"
+    return Path(corpus_root) / ARTIFACT_DIRS[key] / "sigkeys.jsonl"
 
 
 def cmd_data_path(args: argparse.Namespace) -> int:
@@ -2156,8 +2182,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     if args.sig:
         import hashlib as _hashlib
         from scmd.data.premise import load_sig_suffixes
-        sig_path = Path(args.sigkeys) if args.sigkeys else \
-            corpus / ARTIFACT_DIRS["sigkeys"] / "sigkeys.jsonl"
+        sig_path = Path(args.sigkeys) if args.sigkeys else sigkeys_path_for(corpus, args.sig)
         if not sig_path.is_file():
             raise SystemExit(f"--sig {args.sig} needs {sig_path}; run `make sigkeys-export` first")
         sig_suffix_of = load_sig_suffixes(sig_path, family=args.sig)
@@ -2890,9 +2915,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "REQUIRED for a multi-source build; there is no default because the "
                          "tables are not under corpus_root and every v3 pass passes them by path")
     bd.add_argument("--stage", default=None, choices=("S6", "S8b", "S21"))
-    bd.add_argument("--sig", default="", choices=("", "d8", "tele"),
+    bd.add_argument("--sig", default="", choices=("", "d8", "tele", "cdepth", "cdepthground", "cdepthrand"),
                     help="S30: append the signature-key channel to every premise slot's REST "
-                         "(family per scmd.data.premise.SIG_FAMILIES). Changes corpus_id.")
+                         "(family per scmd.data.premise.SIG_FAMILIES). Changes corpus_id. "
+                         "every `cdepth*` family reads the sibling bank sigkeys_cdepth_v1, not sigkeys_v1.")
     bd.add_argument("--sigkeys", default="",
                     help="sigkeys.jsonl path (default: the sigkeys corpus artifact). Its sha "
                          "folds into corpus_id when --sig is set.")
@@ -2990,10 +3016,7 @@ def build_parser() -> argparse.ArgumentParser:
     asm.set_defaults(func=cmd_assemble)
 
     dp = sub.add_parser("data-path", help="resolve a pass directory (the Makefile uses this)")
-    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + ["shards", "shards_v2s",
-                                                             "shards_v2_ms32k",
-                                                             "shards_v2_ms16ks_tele",
-                                                             "shards_v2_ms16ks_d8"])
+    dp.add_argument("key", choices=sorted(MEASURE_DIRS) + list(SHARD_KEYS))
     dp.add_argument("--file", default="")
     dp.set_defaults(func=cmd_data_path)
 

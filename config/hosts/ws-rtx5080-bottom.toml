@@ -1,0 +1,86 @@
+# ws-rtx5080-bottom — the SECOND borrowed GPU host, and the first one with a card we do not have
+# a measurement history for.
+#
+# WHY THIS FILE EXISTS. node1's 4090 left the bus on 2026-08-24 (Xid 79) and is out for repair;
+# `ws-rtx4090` took the d8 screen and is occupied by it until ~2026-08-27. jiaming lent us this box
+# as well, and its **GPU 0 is idle** while GPU 1 runs his own `s29-main150m-rtx5080`. `[S33]`'s
+# micro screen is the work that fits here: 11.1M parameters, equal `--steps`, hours rather than
+# days, and it is the gate the 100-epoch arms wait behind.
+#
+# WHAT MAY AND MAY NOT BE CLAIMED FROM HERE — the same paragraph as the other borrowed host, and
+# one clause stronger. This is not merely a different card, it is a different ARCHITECTURE:
+# RTX 5080, sm_120 (Blackwell), 16 GB, driver 580.159.03, against node1's pinned 4090 on
+# 610.43.02. Nothing produced here is an `[m] node1` figure, nothing here satisfies a `gpu24`
+# attestation, and no wall-clock, MFU or peak-VRAM number from this host may go near whitepaper
+# §5.4 — a Blackwell kernel mix is not an Ada one and a 16 GB card is not a 24 GB card. What it CAN
+# carry is what a screen needs: model-intrinsic quantities — held-out gold-premise pointer MRR,
+# NELBO, loss curves. Every tool that emits them stamps `host`, so the disclosure travels in the
+# artifact rather than in someone's memory of where the job ran.
+#
+# TORCH MUST BE A cu128 BUILD OR NEWER. sm_120 is not in an older wheel's compiled set, and the
+# failure is at kernel launch rather than at import — i.e. minutes into a run, not at start-up.
+# `make doctor` checks capability against the build; the env this box uses is torch 2.11.0+cu128.
+
+[host]
+name = "ws-rtx5080-bottom"
+role = "borrowed-gpu"
+# 24 logical CPUs, not split into P/E classes — no `cpu_p_cores`/`cpu_e_cores`, because inventing
+# the keys would let a caller pin to a topology this box does not have.
+#
+# 125 GB, against the other borrowed host's 31. That matters for exactly one thing and it is worth
+# naming: `ShardSource.from_host` builds `premise_universe` and the `rests` dict over a 675 MB
+# `records.jsonl` before any model is loaded, and on `ws-rtx4090` that is the binding resource.
+# Here it is not.
+ram_gb = 125
+
+[paths]
+# jiaming's home, 6.2 TB free. Outside any repo tree, as `data_root` must be, and in ONE directory
+# so that giving the box back is one `rm -rf`.
+#
+# NOT `/workspace`: that is his own `LeanDLLM-s29-rerun` checkout, root-owned and unreadable by our
+# account. We share the machine, not the tree.
+data_root = "/home/jiaming/scmd"
+
+[lean]
+# NO Lean toolchain, and deliberately none coming — as on `ws-rtx4090`. `[S33]`'s Lean work (the
+# content-depth export, and every pass@k verification) stays on node1, where the 8,176 oleans and
+# the REPL built at 0cc6026 already are. `enabled = false` is a TIER-SELECTION fact consumed by
+# `conftest.py`: the Lean tier deselects at collection and must never silently downgrade to a pass.
+enabled = false
+
+[gpu]
+# GPU 0 OF TWO, AND THE INDEX IS LOAD-BEARING HERE IN A WAY IT IS NOT ELSEWHERE. GPU 1 carries the
+# owner's own 4-day `s29-main150m-rtx5080`; GPU 0 held 4 GB of desktop session and no compute
+# process when this file was written. A run that resolved to `cuda:1` would land on top of his
+# training. Pin `CUDA_VISIBLE_DEVICES=0` in every launch — `device = "auto"` resolves to `cuda:0`
+# of what is VISIBLE, which is the wrong guarantee if the variable is unset.
+index = 0
+name = "NVIDIA GeForce RTX 5080"
+vram_gb = 16
+
+# ONE TIER, AND THE LIST STAYS A LIST OF ONE.
+#
+# `check_host_allows` (`scmd/train/run.py:630`) refuses a tier this host does not list, and its
+# docstring says why: "it is what stops a run here from producing a throughput or peak-VRAM number
+# that looks comparable with node1's." `micro` is admitted because `[S33]`'s screen is a micro-tier
+# sweep at equal steps ranked on pointer MRR — a MECHANISM comparison between arms on one card,
+# which is exactly the kind of number a borrowed host can carry.
+#
+# `pilot40m*` is NOT admitted and that is a decision, not an omission. The pilot tier peaks at
+# 11.45 GB (micro-batch 16) against ~12 GB free here, on a card shared with someone's desktop
+# session — and `[S33]`'s host clause requires every arm and the control it is read against to draw
+# on ONE host, which is `ws-rtx4090` where the d8 screen already is. Admitting the pilot tier here
+# would invite a split that voids the comparison. Every further tier is another visible diff.
+tiers_allowed = ["micro"]
+
+# The lease excludes concurrent GPU work, and on this box that matters twice over: another human is
+# on the machine AND one of the two cards is already his. `GpuLease.for_host` refuses outright when
+# no path is declared (`scmd/train/daemon.py:271-277`), because a lease at an invented path
+# excludes nothing. Named for the card it covers, so a future GPU-1 lease cannot silently share it.
+lock_path = "/home/jiaming/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback only. Someone else's machine on someone else's network.
+bind = "127.0.0.1"
+port = 8788

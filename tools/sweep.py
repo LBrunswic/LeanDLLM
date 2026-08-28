@@ -96,6 +96,50 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("s30-bag-gnn", {"run.model_tier": "micro_gnnsig"}),
         ("s30-ptraux", {"objective.ptr_aux_weight": "0.5"}),
     ],
+    # [S33]'s screen — the content-depth family, and the dose ordering it extends.
+    #
+    # FIVE ARMS, and the two that matter against each other are `cdepth` and `cdepthground`: the
+    # same walk rendered two ways, one spelling every constant it reaches, the other writing `*`
+    # for anything outside `sigatoms`'s frozen top-256. The promotion rule is in `[S33]` and was
+    # written before either shard was built — higher pointer MRR with the sign agreeing across both
+    # seeds takes the single 100-epoch slot, a tie inside the noise floor goes to `cdepth`.
+    #
+    # `s33-d8` IS THE INCUMBENT, RE-RUN HERE RATHER THAN QUOTED. [S30]'s screen has never emitted,
+    # and a d8 number from another host on another day is not a comparison — GAP-M7-008 measured
+    # 11/200 targets flipping on an identical checkpoint across hosts. One card, one screen, one
+    # ranking.
+    #
+    # `data.n_examples` per arm is the sibling's own TRAINABLE count — the three-way train-side
+    # intersection of file/temporal/novel_premises, not the shard's row count — filled from the
+    # built manifests; `shard_identity` refuses any drift rather than re-deriving the schedule.
+    # Measured 2026-08-25: control 168,807, d8 168,806, all three content-depth siblings 168,797.
+    # The ten-row gap is the ms16ks re-encode dropping over-length rows, the same shape as ms32k's
+    # +413 in the other direction; it is disclosed here rather than discovered by a refusal.
+    "s33_screen": [
+        ("s33-ctl", {}),
+        ("s33-d8", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                    "data.n_examples": "168806"}),
+        ("s33-cdepth", {"data.shard": "corpus_v2_ms16ks_cdepth", "data.tokenizer": "ms16ks",
+                        "data.n_examples": "168797"}),
+        ("s33-cdepthground", {"data.shard": "corpus_v2_ms16ks_cdepthground",
+                              "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
+        ("s33-cdepthrand", {"data.shard": "corpus_v2_ms16ks_cdepthrand",
+                            "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
+    ],
+    # THE SECOND SEED, DEFINED NOW AND NOT AFTER THE FIRST RANKS. [S30]'s promotion rule needs the
+    # sign to agree across two seeds, and a repo that only ever defined seed 0 would be choosing
+    # WHICH arms deserve confirmation after seeing which ones won. All five arms are re-run.
+    "s33_screen_s1": [
+        ("s33s1-ctl", {"seed": "1"}),
+        ("s33s1-d8", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                    "data.n_examples": "168806"}),
+        ("s33s1-cdepth", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepth", "data.tokenizer": "ms16ks",
+                        "data.n_examples": "168797"}),
+        ("s33s1-cdepthground", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepthground",
+                              "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
+        ("s33s1-cdepthrand", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepthrand",
+                            "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
+    ],
     "wd": [
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),

@@ -643,6 +643,18 @@ sigkeys-export: ## S30's signature-key bank (cli corpus-path sigkeys): conclusio
 	$(PY) tools/measure/signature_keys.py --export --keep 8 --tele-keep 4 \
 	  --names-file $$($(PY) -c "from scmd.common.paths import load_host_config; print(load_host_config().data_root + '/shards/corpus_v2/decls.txt')")
 
+shards-v2-ms16ks-cdepth: ## S33: the content-depth siblings of corpus_v2 — both renderings plus the matched control. node1, ~30 min
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepth \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepth)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepthground \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepthground)
+	$(PY) -m scmd.data.cli --pure build --which ms16ks --sig cdepthrand \
+	  --out $$($(PY) -m scmd.data.cli data-path shards_v2_ms16ks_cdepthrand)
+
+sigkeys-cdepth-export: ## S33's CONTENT-DEPTH bank (cli corpus-path sigkeys-cdepth): same population, same alphabet as sigkeys-export, budget spent on application arguments. Lean, one session, ~1.5 h
+	$(PY) tools/measure/signature_keys.py --export --content-depth --cdepth-budget 3 \
+	  --names-file $$($(PY) -c "from scmd.common.paths import load_host_config; print(load_host_config().data_root + '/shards/corpus_v2/decls.txt')")
+
 signature-tokens: ## what each encoding costs against the pad already in a slot. CPU, ~80 s
 	$(PY) tools/measure/signature_tokens.py
 

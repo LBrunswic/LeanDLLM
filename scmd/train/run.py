@@ -908,7 +908,10 @@ class ShardSource:
 
             from scmd.data.cli import sigkeys_path_for
             from scmd.data.premise import load_sig_suffixes
-            sig_path = sigkeys_path_for(_cfg.corpus_root)
+            # The family decides the BANK, not only the rendering: `cdepth` lives in a sibling
+            # artifact. Resolving v1 for a cdepth shard would trip the sha guard below anyway, but
+            # the right path is a better failure than a correct-looking one.
+            sig_path = sigkeys_path_for(_cfg.corpus_root, sig_channel.get("family", ""))
             if not sig_path.is_file():
                 raise RunError(f"shard {spec.shard} carries a sig channel but {sig_path} is "
                                "missing — the suffix source must be the artifact the build used")

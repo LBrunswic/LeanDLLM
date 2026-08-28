@@ -656,6 +656,18 @@ def _drive_cli(monkeypatch, tmp_path: Path, argv: list[str], src: CorpusSource) 
     return seen
 
 
+# THE THREE CLI TESTS BELOW ARE LEAN-TIER, AND THE REASON IS THE CLI'S BANNER RATHER THAN ANY
+# LEAN WORK THEY DO. `scmd/lean/cli.py:1537` prints `repl @ <revision>` for EVERY subcommand before
+# dispatching, and that line resolves `LeanPaths.from_host`, which raises on a host with
+# `[lean] enabled = false`. So M1's CLI cannot run at all on a Lean-less host — these tests stub the
+# pool, the paths and the config, and still cannot reach the code they are about.
+#
+# `ReplUnavailable`'s own message prescribes the fix: "A Lean test must be DESELECTED by tier on
+# such a host, never skipped at runtime." Found 2026-08-25 by running the unit tier on
+# `ws-rtx5080-bottom`, a borrowed GPU host with no toolchain — which is the first time this suite
+# had ever been run anywhere Lean was absent. node1 and the laptop both configure Lean, so the
+# marker changes nothing there; what it buys is a unit tier that is honest about what it needs.
+@pytest.mark.lean
 def test_the_cli_hands_the_cap_to_the_extraction_rather_than_only_printing_it(monkeypatch, tmp_path):
     """THE PRODUCTION PATH. Every test in the previous attempt drove the internal argument; none
     exercised the CLI hand-off, so a `--file-bytes-max` that reached the banner and not the run
@@ -671,6 +683,7 @@ def test_the_cli_hands_the_cap_to_the_extraction_rather_than_only_printing_it(mo
         "the CLI's own enumeration must already be screened"
 
 
+@pytest.mark.lean
 def test_the_cli_default_reads_the_S19_pin_rather_than_repeating_it(monkeypatch, tmp_path):
     """`None`, not `262144`: a literal in the parser would be a second copy of the threshold, and
     moving `[S19]` would leave the shipped command on the old bound."""
@@ -682,6 +695,7 @@ def test_the_cli_default_reads_the_S19_pin_rather_than_repeating_it(monkeypatch,
     assert seen["file_bytes_max"] is None
 
 
+@pytest.mark.lean
 def test_the_cli_writes_the_screen_into_SUMMARY_json(monkeypatch, tmp_path):
     """The skip counts are not a console line that scrolls away — they are committed beside the
     corpus figures, per source, with a bounded sample of paths."""

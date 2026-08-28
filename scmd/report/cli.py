@@ -871,6 +871,132 @@ def cmd_s30_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s33_gate(args: argparse.Namespace) -> int:
+    """`[S33]`'s aggregator: the content-depth family's shard rows, its screen, and the DELTA rows.
+
+    `[S30]`'s emitter already computes every row whose name it shares (`tok.sig_align`,
+    `shard.sig_coverage`, `screen.arms_complete` …) for whatever shard and screen the stage points
+    at, so this command adds exactly what [S30] has no producer for: `eval.pointer_mrr_delta_*`,
+    the decision rule both [S31] and [S33] turn on. It reads
+    `tools/measure/pointer_mrr_delta.py`'s artifacts — the refusals (design sha, host, empty
+    intersection) live there, so an unreadable comparison is a missing row here rather than a
+    plausible number.
+    """
+    from scmd.report.s16 import _row
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S33")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name}
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s33_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    base = data / "data" / "pointer_mrr"
+
+    # ── the decision rule: one delta row per arm, against the HOST-MATCHED control ───────────────
+    for arm, run in (("cdepth", args.cdepth_run), ("cdepthrand", args.cdepthrand_run)):
+        if not run:
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{arm} needs --{arm}-run")
+            continue
+        f = base / f"delta-{run}-vs-{args.control_run}.json"
+        if not f.is_file():
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{arm} needs {f} — run "
+                  f"`tools/measure/pointer_mrr_delta.py --arm {run} --control {args.control_run}`")
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        # REPORT-ONLY, deliberately, and this is [S24]'s design rather than an omission: no honest
+        # prior exists for a channel arm's pointer delta, so the deliverable is the measured number
+        # and its interval beside the control's, whichever value it lands. What the clause DECIDES
+        # on is whether the interval excludes zero, which travels in the note and in `detail`.
+        rows.append(_row(f"eval.pointer_mrr_delta_{arm}", d["delta"], None, "report-only",
+                         f"[m] {d.get('host', '?')} run {run} vs control {args.control_run}: "
+                         f"paired bootstrap over {d['n_paired']} held-out declarations scored by "
+                         f"both, 95% CI [{d['ci95'][0]:+.6f}, {d['ci95'][1]:+.6f}], "
+                         f"{'excludes' if d['excludes_zero'] else 'includes'} zero; zero-gold rows "
+                         f"excluded ({d.get('arm_zero_gold_frac')} arm / "
+                         f"{d.get('control_zero_gold_frac')} control); design "
+                         f"{str(d.get('design_sha'))[:16]}."
+                         + ("  UNDERPOWERED: fewer than "
+                            f"{d['n_paired']} paired declarations." if d["underpowered"] else "")))
+        detail[f"delta_{arm}"] = {k: d[k] for k in
+                                  ("delta", "ci95", "excludes_zero", "n_paired", "underpowered")}
+
+    # ── the two renderings' shard rows, worst over whichever were built ──────────────────────────
+    covs, kepts, fam_detail = [], [], {}
+    for fam, shard in (("cdepth", "corpus_v2_ms16ks_cdepth"),
+                       ("cdepthground", "corpus_v2_ms16ks_cdepthground"),
+                       ("cdepthrand", "corpus_v2_ms16ks_cdepthrand")):
+        summ = cfg.shard_root / shard / "SUMMARY.json"
+        if not summ.is_file():
+            print(f"NOT MEASURED: {shard} has no SUMMARY.json — build the cdepth siblings first")
+            continue
+        b = json.loads(summ.read_text(encoding="utf-8"))["detail"]["build"]
+        cov = 1.0 - b["n_sig_missing"] / max(1, b["n_sig_slots"])
+        kept = b["n_sig_tokens_kept"] / max(1, b["n_sig_tokens_total"])
+        covs.append(cov)
+        kepts.append(kept)
+        fam_detail[fam] = {"coverage": cov, "kept_frac": kept, "slots": b["n_sig_slots"]}
+    detail["cdepth_families"] = fam_detail
+    if covs:
+        want = float(gate["cdepth_coverage_min"])
+        worst = min(covs)
+        rows.append(_row("shard.sig_coverage", worst, want, ">=",
+                         f"[m] {cfg.name}: worst suffix coverage over rendered gold slots, "
+                         f"content-depth families ({fam_detail}).", worst >= want))
+        want_kept = float(gate["cdepth_tokens_kept_frac_min"])
+        worst_kept = min(kepts)
+        rows.append(_row("tok.sig_tokens_kept_frac", worst_kept, want_kept, ">=",
+                         f"[m] {cfg.name}: worst pad-fill survival over the content-depth "
+                         f"families, against the bar {want_kept} — tele's realised value, i.e. no "
+                         f"worse than a channel this campaign already runs. ATOMS ALL FIT (mean "
+                         f"{gate['cdepth_atoms_mean_predicted']}, 2 of 216,608 paths over 72); "
+                         f"what costs tokens is the 47.5% of const atoms outside the frozen splice, "
+                         f"which arrive as BPE pieces. d8 realised 0.9310, tele 0.7865.",
+                         worst_kept >= want_kept))
+
+    # ── the screen: [S30]'s instrument, this stage's own artifact ────────────────────────────────
+    screen = data / "data" / "sweeps" / "s33_screen.json"
+    if screen.is_file():
+        sc = json.loads(screen.read_text(encoding="utf-8"))
+        arms = [a for a in sc.get("arms", []) if a.get("train_rc") == 0]
+        want_arms = int(gate["screen_arms"])
+        rows.append(_row("screen.arms_complete", len(arms), want_arms, "==",
+                         f"[m] {sc.get('host', '?')}: arms with rc 0 at {sc.get('steps')} steps "
+                         f"({[a.get('arm') for a in arms]}).", len(arms) == want_arms))
+        ranked = bool(sc.get("ranking_key")) or all("heldout" in a or "mrr" in a for a in arms)
+        rows.append(_row("screen.ranking_emitted", ranked, True, "==",
+                         f"[m]: every complete arm carries the ranking currency "
+                         f"({gate['screen_ranking_key']}).", ranked))
+        detail["screen"] = {"arms": [a.get("arm") for a in arms], "steps": sc.get("steps")}
+    else:
+        print(f"NOT MEASURED: screen rows need the sweep artifact at {screen} — "
+              "`tools/sweep.py --batch s33_screen --steps 25000`")
+
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def _register_s33(sub: Any) -> None:
+    g = sub.add_parser("s33-gate", help="[S33]: the content-depth arms' shard rows and the "
+                                        "pointer-MRR delta rows")
+    g.add_argument("--host", default="")
+    g.add_argument("--control-run", default="s33-control",
+                   help="the HOST-MATCHED control the arms are read against (GAP-M7-008: a "
+                        "cross-host delta is void, and node1's card is out)")
+    g.add_argument("--cdepth-run", default="")
+    g.add_argument("--cdepthrand-run", default="")
+    g.set_defaults(func=cmd_s33_gate)
+
+
 def _register_s30(sub: Any) -> None:
     g = sub.add_parser("s30-gate", help="[S30]: aggregate the five producers into s30_v1 rows")
     g.add_argument("--host", default="")
@@ -975,6 +1101,7 @@ def build_parser() -> argparse.ArgumentParser:
     s27.set_defaults(func=cmd_s27_gate)
 
     _register_s30(sub)
+    _register_s33(sub)
     lg = sub.add_parser("ladder-gate",
                         help="[S28]/[S29]: one 100-epoch rung's rows — the single-run sibling of "
                              "s27-gate, stage bounds from the stage's own block")

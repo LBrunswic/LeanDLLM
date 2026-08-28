@@ -41,9 +41,11 @@ from tools.measure.gate_key_producers import scan  # noqa: E402
 KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     ("S25", "train.p_tac_loss_final"),
     ("S25", "train.p_tac_step_ms_frac"),
-    ("S31", "eval.pointer_mrr_delta_combo"),
-    ("S31", "eval.pointer_mrr_delta_gnn"),
-    ("S31", "eval.pointer_mrr_delta_tele"),
+    # WR-121 CLOSED 2026-08-25: `tools/measure/pointer_mrr_delta.py` computes the paired
+    # bootstrap and `scmd.report.cli s33-gate` emits `eval.pointer_mrr_delta_*`, so [S31]'s three
+    # arm rows and [S33]'s two are satisfiable by the same producer. The entries are DELETED
+    # rather than commented out, because this list's whole discipline is that closing one cannot
+    # be silent.
     ("S31", "run.epochs_per_day_combo"),
     ("S31", "run.epochs_per_day_gnn"),
     ("S31", "run.epochs_per_day_tele"),

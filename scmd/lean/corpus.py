@@ -94,6 +94,13 @@ HYPO_DIR = "hypo_v1"
 #: key paths (conclusion, depth-capped) and per-binder telescope key paths, the WL-channel
 #: campaign's rendering source. Versioned like `hypo_v1`; the shard build pins its sha.
 SIGKEYS_DIR = "sigkeys_v1"
+#: The CONTENT-DEPTH bank — `tools/measure/signature_keys.py --export --content-depth`. Same
+#: conclusion, same alphabet, but the budget is spent on descent into an application argument
+#: rather than on DiscrTree's uniform flattening. A SIBLING of `sigkeys_v1`, never an edit of it:
+#: `scmd.tok.sigatoms` cites v1's sha for its splice provenance and every d8/tele shard manifest
+#: names those same bytes, so extending v1's rows in place would make `run.py`'s drift guard refuse
+#: shards that are already built.
+SIGKEYS_CDEPTH_DIR = "sigkeys_cdepth_v1"
 
 #: The superseded dependency pass. Named so that `--out $(corpus-path deps-superseded)` is how you
 #: ask for it, rather than a bare string that reads like the current one.
@@ -107,6 +114,7 @@ ARTIFACT_DIRS = {
     "canon": CANON_DIR,
     "hypo": HYPO_DIR,
     "sigkeys": SIGKEYS_DIR,
+    "sigkeys-cdepth": SIGKEYS_CDEPTH_DIR,
 }
 
 #: The §3.2 BASELINE, reproduced in SHAPE. A `theorem`/`lemma` keyword at the start of a line, after
