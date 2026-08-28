@@ -42,11 +42,80 @@ ram_gb = 125
 data_root = "/home/jiaming/scmd"
 
 [lean]
-# NO Lean toolchain, and deliberately none coming — as on `ws-rtx4090`. `[S33]`'s Lean work (the
-# content-depth export, and every pass@k verification) stays on node1, where the 8,176 oleans and
-# the REPL built at 0cc6026 already are. `enabled = false` is a TIER-SELECTION fact consumed by
-# `conftest.py`: the Lean tier deselects at collection and must never silently downgrade to a pass.
-enabled = false
+# THIS BLOCK REVERSES WHAT THIS FILE SAID ON 2026-08-25, AND THE PREDECESSOR WAS NOT WRONG WHEN IT
+# WAS WRITTEN. It said: "NO Lean toolchain, and deliberately none coming — as on `ws-rtx4090`.
+# `[S33]`'s Lean work (the content-depth export, and every pass@k verification) stays on node1,
+# where the 8,176 oleans and the REPL built at 0cc6026 already are." That was a correct reading of
+# the box as it was then understood. Three things measured on 2026-08-28 changed it, and none of
+# them is a change of mind about where measurement belongs:
+#
+#   1. THE 8,176 OLEANS ARE ALREADY HERE. jiaming's own earlier SCMD deployment at
+#      `~/scholarmind-sandbox-lean-workspace/scmd-data/` carries mathlib at fabf563a — and the
+#      name+size manifest of its 8,176 `.olean` files sha256s to
+#      `1870ea66f76527949615fc0fa9daa35d2cc2c01cf9c9675d0a9461143631cda8`, THE SAME VALUE AS node1's,
+#      over the same 8,176 files. Not "the same revision": the same bytes.
+#   2. THE REPL HERE IS node1's REPL. `.lake/build/bin/repl` sha256s to
+#      `0db3cff86ad773e2d8f21a69e84488ba32a6ea5ff40f0ec2ca8c0081013df059` on both hosts, and its
+#      `.git` is clean at 0cc6026. It was copied from node1 on 2026-08-12, not rebuilt.
+#   3. THE glibc ARGUMENT DOES NOT REACH LEAN. This box is on glibc 2.39 against node1's 2.43, which
+#      genuinely blocks anything node1 compiled against its own libc. It does not block these: the
+#      whole v4.31.0 toolchain needs at most GLIBC_2.29 and the REPL binary at most GLIBC_2.17.
+#
+# WHAT THIS DOES NOT REVERSE, and the GPU paragraphs below stand unamended. Nothing here is an
+# `[m] node1` figure and no gpu24 attestation is available. GAP-M7-008 still forbids reading a
+# SAMPLED number drawn on this card against one drawn elsewhere — the same checkpoint flips 11 of
+# 200 targets across machines. VERIFICATION is the deterministic half (5,184 candidates verified on
+# two hosts with zero disagreements, `tests/unit/test_passk64.py:198`), and it is the only half this
+# block enables. Enabling Lean here licenses VERIFYING candidates; it licenses drawing none.
+#
+# THE INSTALL IS FROZEN AND SELF-CONTAINED, for the reason node1's own config gives: a live working
+# tree can be repointed by someone else's `lake update` with no error anywhere. All three components
+# are `chmod -R a-w` copies under `$data_root`, so handing the box back is still one `rm -rf`, and
+# `lean/INSTALL.sha256` records their bytes — `verify_pins` hashes nothing, so that file is the only
+# check in the system that would catch a re-provisioned box.
+enabled = true
+
+# NOT AN ELAN PROXY DIRECTORY, and that is the one deliberate divergence from node1's shape. node1
+# points at `~/.elan/bin`, whose binaries resolve `default_toolchain` out of a mutable
+# `settings.toml` at every invocation. On a machine shared with its owner that would put the
+# identity of the prover under a file he can change — the frozen-library hazard, one layer up. The
+# toolchain's own `bin/lake` resolves LEAN_PATH identically with elan nowhere on PATH (verified
+# 2026-08-28), so this points straight at it and no `elan default` can repoint us.
+#
+# IT IS NOT OPTIONAL PLUMBING FOR `lake`. Its `lib/lean` holds Init, Std and Lean — the core oleans
+# `import Mathlib` needs — and this box had none of them: `find /home/jiaming -name Init.olean`
+# returned nothing before the install. 2.8 GB, rsync'd from node1's
+# `~/.elan/toolchains/leanprover--lean4---v4.31.0`.
+toolchain_bin = "/home/jiaming/scmd/lean/toolchain-v4.31.0/bin"
+
+# A FROZEN `cp -a` of the sandbox tree — node1's discipline, same reason, and the copy is what makes
+# it ours: the source directory belongs to another project and its owner can delete it mid-campaign.
+#
+# ONE MEASURED DIFFERENCE FROM node1's WORKSPACE, recorded here rather than discovered later: this
+# lakefile requires mathlib and nothing else, where node1's root package also requires SLT, so
+# `lake env printenv LEAN_PATH` returns one entry fewer here. Nothing on any import path reaches
+# SLT, and that is a measurement rather than an argument — regenerating `env_names_v1.tsv` on this
+# host reproduces node1's table exactly (536,782 constants; see the install record).
+library_root = "/home/jiaming/scmd/lean/library-v4.31.0"
+mathlib_root = "/home/jiaming/scmd/lean/library-v4.31.0/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+
+repl_dir = "/home/jiaming/scmd/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+
+# HALVED AGAINST node1's, AND THE REASON IS SOMEONE ELSE'S RUN. 62 GB total here against node1's 94.
+# node1 measured 8 VERIFICATION workers at a healthy ~10 GB peak — and also measured ONE malformed
+# candidate driving a single worker 4.5 -> 40 GB in 45 s, and 8 workers to 89.2 GB, OOM-killing the
+# box twice (GAP-RUNS-014, `tools/measure/verify_pool.py`). Here that OOM would land on the owner's
+# own training job, not on ours. `verify_pool.py` reads `repl_pool_solo` as its default worker
+# count, so this number is the guard rather than a note about one — and any pooled run here must
+# ALSO pass `--pool-rss-gb 16 --worker-rss-gb 6`, because `DEFAULT_POOL_TOTAL_RSS_GB = 32.0` was
+# sized for a 93 GB box and is 74% of this one's free RAM. There is no config key for that pair.
+repl_pool_train = 2
+repl_pool_solo = 4
 
 [gpu]
 # GPU 0 OF TWO, AND THE INDEX IS LOAD-BEARING HERE IN A WAY IT IS NOT ELSEWHERE. GPU 1 carries the
