@@ -395,6 +395,11 @@ MICRO_L20: Final[ScmdConfig] = ScmdConfig(vocab_size=16384, d=152, h=8, n_enc=8,
 #: composes information across an intermediate premise); `*_sig` is the bag-of-key-symbols pointer
 #: channel; `*_gnnsig` is the [S31] combo arm. `SMALL_GNN`/`PERM_GNN` exist for the structural
 #: gates exactly as `SMALL`/`PERM` do — same widths, same reasons.
+#: `▁<sig>` in the `ms16ks` vocabulary, and a plain integer HERE because M3 does not import M4.
+#: The spelling carries the Metaspace prefix — `premise_sig_suffix` writes the marker with a leading
+#: space, which is what keeps it one token — and the bare form is not in the vocabulary at all.
+#: `ShardSource.from_host` re-resolves it against the run's own artifact and refuses a mismatch.
+MS16KS_SIG_ID: Final[int] = 15848
 PILOT_GNN: Final[ScmdConfig] = replace(PILOT, encoder_kind="gnn_mp", mp_rounds=2)
 MICRO_GNN: Final[ScmdConfig] = replace(MICRO, encoder_kind="gnn_mp", mp_rounds=2)
 #: Sig vocabularies are PER TIER, sized so a variant stays a miniature of its base rather than a
@@ -411,6 +416,14 @@ PILOT_GNNSIG: Final[ScmdConfig] = replace(PILOT, encoder_kind="gnn_mp", mp_round
                                           sig_bag=True, sig_vocab=1024)
 MICRO_GNNSIG: Final[ScmdConfig] = replace(MICRO, encoder_kind="gnn_mp", mp_rounds=2,
                                           sig_bag=True, sig_vocab=512)
+#: S34's READOUT arms — the ONLY axis that moves is how a slot is pooled into its pointer key, so
+#: they are `replace()` off the same bases their single-stream twins run at and every geometry field
+#: is identical by construction. `sig_split_id = 15848` is `▁<sig>` in `ms16ks`, the tokenizer both
+#: sig shard families are built with; `run.py` refuses the pairing if the artifact disagrees, and
+#: there is no `SMALL_DUAL` because SMALL's 2,048-row vocabulary cannot hold that id (the unit tests
+#: build their own at an id SMALL does have, which is the point of the field being a config).
+PILOT_DUAL: Final[ScmdConfig] = replace(PILOT, dual_key=True, sig_split_id=MS16KS_SIG_ID)
+MICRO_DUAL: Final[ScmdConfig] = replace(MICRO, dual_key=True, sig_split_id=MS16KS_SIG_ID)
 SMALL_GNN: Final[ScmdConfig] = replace(SMALL, encoder_kind="gnn_mp", mp_rounds=2)
 PERM_GNN: Final[ScmdConfig] = replace(PERM, encoder_kind="gnn_mp", mp_rounds=2)
 
@@ -424,6 +437,7 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
                                           "micro_l20": MICRO_L20,
                                           "pilot_gnn": PILOT_GNN, "micro_gnn": MICRO_GNN,
+                                          "pilot_dual": PILOT_DUAL, "micro_dual": MICRO_DUAL,
                                           "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
                                           "pilot_gnnsig": PILOT_GNNSIG,
                                           "micro_gnnsig": MICRO_GNNSIG,
@@ -898,5 +912,6 @@ def compile_model(model: Scmd, *, mode: str = "default") -> Scmd:
     return model
 
 
-__all__ = ["COMPILE_MODES", "MAIN", "PERM", "PILOT", "SMALL", "TIERS", "Encoded", "Scmd",
+__all__ = ["COMPILE_MODES", "MAIN", "MICRO_DUAL", "PERM", "PILOT", "PILOT_DUAL", "SMALL",
+           "TIERS", "Encoded", "Scmd",
            "ScmdConfig", "build", "compile_model"]

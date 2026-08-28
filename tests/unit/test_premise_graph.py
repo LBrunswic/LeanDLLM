@@ -89,15 +89,21 @@ def test_expected_params_matches_the_built_module(cfg: ScmdConfig) -> None:
 
 def test_every_variant_tier_stays_a_miniature_of_its_base() -> None:
     """The matching contract, with the measured ratios stated: gnn +1.67%/+1.78%, sig-bag
-    +1.11%/+1.18%, combo +2.78%/+2.96% (pilot/micro). Single channels stay under 2%; the combo
+    +1.11%/+1.18%, dual-key +1.11%/+1.18%, combo +2.78%/+2.96% (pilot/micro). Single channels stay
+    under 2%; the combo
     under 3%, disclosed rather than squeezed — shrinking its vocab to fit a round number would
     make the combo a different sig arm than the one it combines."""
     for name, cfg in TIERS.items():
-        if cfg.encoder_kind == "set" and not cfg.sig_bag:
+        # `dual_key` is in this condition because WITHOUT it a readout arm is silently EXEMPT: it is
+        # `encoder_kind == "set"` with no bag, so the first clause skips it and the contract this
+        # test states would not cover the newest channel at all. A silent exemption is worse than a
+        # red row, and it is the shape that let the 2026-08-22 tier collision through.
+        if cfg.encoder_kind == "set" and not cfg.sig_bag and not cfg.dual_key:
             continue
         if name.startswith(("small", "perm")):
             continue        # structural-test tiers: 241K params, the ratio is about COMPARISON arms
-        base = replace(cfg, encoder_kind="set", mp_rounds=0, sig_bag=False, sig_vocab=4096)
+        base = replace(cfg, encoder_kind="set", mp_rounds=0, sig_bag=False, sig_vocab=4096,
+                       dual_key=False, sig_split_id=0)
         ratio = cfg.expected_params() / base.expected_params()
         cap = 1.03 if (cfg.encoder_kind == "gnn_mp" and cfg.sig_bag) else 1.02
         assert 1.0 < ratio < cap, (name, ratio)

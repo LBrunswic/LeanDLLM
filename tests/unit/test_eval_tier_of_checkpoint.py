@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from scmd.eval.smoke import tier_of_checkpoint
+from scmd.eval.smoke import tier_key, tier_of_checkpoint
 from scmd.model.scmd import TIERS
 
 
@@ -55,6 +55,11 @@ def _weights(cfg) -> dict[str, _T]:
         t["model/refiner.upd.0.weight"] = _T(cfg.d, cfg.d)
     if cfg.sig_bag:
         t["model/sigbag.emb.weight"] = _T(cfg.sig_vocab, cfg.d)
+    # THE POINTER KEY'S WIDTH, carried UNCONDITIONALLY because every tier has one — S34's readout
+    # arms are identical to their base in every field above (same vocabulary, same width, same layer
+    # counts, same positional tables, no refiner, no bag), so this is the only thing on the bytes
+    # that tells them apart, and a stub that omitted it would make the registry collide again.
+    t["model/ptr.ptr_k.weight"] = _T(cfg.d, 2 * cfg.d if cfg.dual_key else cfg.d)
     t["ema/encoder.emb.weight"] = _T(cfg.vocab_size, cfg.d)   # must be ignored: not `model/`
     return t
 
@@ -80,9 +85,10 @@ def test_the_geometry_key_really_is_unique_across_the_registry():
     red alone. Both files auto-merged with no conflict marker, so the only thing that could have
     caught it is this assertion, and it did.
     """
-    keys = [(c.vocab_size, c.d, c.n_enc, c.n_dec, max(c.lt, c.lp), c.ly,
-             c.encoder_kind != "set", c.sig_vocab if c.sig_bag else 0)
-            for c in TIERS.values()]
+    # IMPORTED, NOT TRANSCRIBED. This tuple was written out here as well, and a copy of a key is a
+    # copy that can fall behind the original — the test would then assert uniqueness of a key
+    # inference no longer uses, which is the failure it exists to catch, wearing a green tick.
+    keys = [tier_key(c) for c in TIERS.values()]
     assert len(set(keys)) == len(keys), sorted(keys)
 
 

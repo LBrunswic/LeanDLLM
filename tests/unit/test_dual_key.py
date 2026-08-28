@@ -16,6 +16,8 @@ that discriminates, and its own negative twin proves it discriminates rather tha
 
 from __future__ import annotations
 
+import json
+import pathlib
 from dataclasses import replace
 
 import pytest
@@ -24,7 +26,8 @@ torch = pytest.importorskip("torch")
 
 from scmd.model.encoder import SetEncoder  # noqa: E402
 from scmd.model.heads import PointerHead  # noqa: E402
-from scmd.model.scmd import MICRO, PILOT, SMALL, Scmd  # noqa: E402
+from scmd.model.premise_graph import ENCODERS  # noqa: E402
+from scmd.model.scmd import MICRO, MS16KS_SIG_ID, PILOT, SMALL, TIERS, Scmd  # noqa: E402
 
 #: An ordinary id inside SMALL's vocabulary — this file never needs the real 15848, because the
 #: marker is whatever the config names and the tokenizer agreement is `run.py`'s guard, not M3's.
@@ -265,3 +268,22 @@ def test_two_d_may_never_equal_k_max():
 def test_the_head_defaults_to_a_d_wide_key_so_every_existing_caller_is_unchanged():
     h = PointerHead(SMALL.d)
     assert h.key_dim == SMALL.d and h.ptr_k.in_features == SMALL.d
+
+
+# ── the registered arms ──────────────────────────────────────────────────────────────────────────
+def test_the_registered_dual_tiers_are_the_pre_registered_ones():
+    """`ENCODERS` gains no key — the split is inside `SetEncoder`, not a refiner in the seam — so the
+    fixture that pins the legal arm set cannot name these through the registry and names them
+    directly. An arm not in the fixture is not an arm; adding one is a dated commit."""
+    fx = json.loads((pathlib.Path(__file__).parent.parent / "fixtures"
+                     / "encoder_kinds_prereg.json").read_text())
+    assert sorted(n for n, c in TIERS.items() if c.dual_key) == fx["dual_key_tiers"]
+    assert sorted(ENCODERS) == fx["kinds"], "the readout arm must not have added an encoder kind"
+
+
+def test_every_registered_dual_tier_splits_at_the_ms16ks_marker():
+    """Both sig shard families are built with `ms16ks`, so a registered arm naming any other id
+    would be refused at run start — better to be unable to express it."""
+    for name, cfg in TIERS.items():
+        if cfg.dual_key:
+            assert cfg.sig_split_id == MS16KS_SIG_ID, name

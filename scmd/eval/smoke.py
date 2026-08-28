@@ -75,6 +75,19 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     return sorted(rng.sample(pool, n))
 
 
+def tier_key(cfg: Any) -> tuple:
+    """The config side of `tier_of_checkpoint`'s geometry key — ONE definition, used by both.
+
+    It used to be written twice, once here and once in the test that asserts the key is unique
+    across the registry, and the second copy is the one a new field is forgotten in: the test would
+    then keep passing on a key that no longer matches the one inference uses, which is precisely the
+    state the 2026-08-22 collision was found in. The test now imports this.
+    """
+    return (cfg.vocab_size, cfg.d, cfg.n_enc, cfg.n_dec, max(cfg.lt, cfg.lp), cfg.ly,
+            cfg.encoder_kind != "set", cfg.sig_vocab if cfg.sig_bag else 0,
+            2 * cfg.d if cfg.dual_key else cfg.d)
+
+
 def tier_of_checkpoint(tensors: Any) -> str | None:
     """The `TIERS` key whose geometry matches these weights, or `None` if nothing does.
 
@@ -137,10 +150,7 @@ def tier_of_checkpoint(tensors: Any) -> str | None:
             any(k.startswith("refiner.") for k in keys),
             0 if sig is None else int(sig.shape[0]),
             int(ptr_k.shape[1]) if ptr_k is not None else int(emb.shape[1]))
-    hits = [n for n, c in TIERS.items()
-            if (c.vocab_size, c.d, c.n_enc, c.n_dec, max(c.lt, c.lp), c.ly,
-                c.encoder_kind != "set", c.sig_vocab if c.sig_bag else 0,
-                2 * c.d if c.dual_key else c.d) == seen]
+    hits = [n for n, c in TIERS.items() if tier_key(c) == seen]
     return hits[0] if len(hits) == 1 else None
 
 
