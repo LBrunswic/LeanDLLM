@@ -27,7 +27,11 @@ RSYNC=(rsync -a --info=progress2 --partial)
 # has anaconda3 with an `scmd` env, `ws-rtx5080-bottom` needed its own (its `dial` env is python
 # 3.11 and this codebase uses PEP 701 f-strings, which are 3.12+ — the failure is a collection-time
 # SyntaxError, not a runtime one).
-REMOTE_PY="${SCMD_REMOTE_PY:-/home/jiaming/miniconda3/envs/scmd/bin/python}"
+# ws-rtx4090's env is under ANACONDA3, not miniconda3 — the default below named a path that does
+# not exist on the host this script's own header calls the primary one, and the failure is a bare
+# "No such file or directory" with no hint that the env exists one directory over. Measured
+# 2026-08-28. `ws-rtx5080-bottom` is the miniconda3 one; override with SCMD_REMOTE_PY for it.
+REMOTE_PY="${SCMD_REMOTE_PY:-/home/jiaming/anaconda3/envs/scmd/bin/python}"
 REPO_DIR="${SCMD_REMOTE_REPO:-/home/jiaming/LeanDLLM}"
 
 # ── the working set ──────────────────────────────────────────────────────────────────────────────
