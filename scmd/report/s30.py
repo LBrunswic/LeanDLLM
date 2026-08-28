@@ -20,7 +20,13 @@ from scmd.report.s16 import _row
 #: the SMALL-based sig/combo configs run 20, the [S9] SMALL discipline.
 PERM_PLAN: tuple[tuple[str, int], ...] = (("perm_gnn", 200), ("small_gnn", 20))
 EXPECTED_PARAM_TIERS: tuple[str, ...] = ("pilot_gnn", "micro_gnn", "pilot_sig", "micro_sig",
-                                         "pilot_gnnsig", "micro_gnnsig", "small_gnn", "perm_gnn")
+                                         "pilot_gnnsig", "micro_gnnsig", "small_gnn", "perm_gnn",
+                                         #: S34's readout arms. They are here rather than in a
+                                         #: stage of their own because the row is "every variant
+                                         #: tier's built count matches its formula", and a list
+                                         #: that omits the newest variant asserts less each time
+                                         #: one is added.
+                                         "pilot_dual", "micro_dual")
 
 
 def model_rows(gate: Mapping[str, Any], *, host: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -44,6 +50,13 @@ def model_rows(gate: Mapping[str, Any], *, host: str) -> tuple[list[dict[str, An
     sig_small = _replace(SMALL, sig_bag=True, sig_vocab=96)
     r = permutation_invariance(Scmd(sig_small), perms=20, dtype="fp64", device="cpu")
     per["small_sig"] = {"rel_err": r["rel_err"], "perms": 20}
+    worst = max(worst, float(r["rel_err"]))
+    # S34's readout arm, at SMALL width and SMALL's own vocabulary — the registered tiers split at
+    # 15848, which SMALL cannot hold, and the property under test is a property of the SHAPES. The
+    # split is per-slot, so equivariance is structural here too; measuring it is what says so.
+    dual_small = _replace(SMALL, dual_key=True, sig_split_id=SMALL.vocab_size // 2)
+    r = permutation_invariance(Scmd(dual_small), perms=20, dtype="fp64", device="cpu")
+    per["small_dual"] = {"rel_err": r["rel_err"], "perms": 20}
     worst = max(worst, float(r["rel_err"]))
     detail["perm"] = per
     rows.append(_row(

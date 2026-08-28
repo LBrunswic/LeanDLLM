@@ -140,6 +140,50 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("s33s1-cdepthrand", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepthrand",
                             "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
     ],
+    # ── [S34]: THE READOUT SCREEN. Six arms, and the pairing is the whole design: every dual arm
+    # has a single-stream TWIN on the same shard, at the same steps, on the same card. A dual arm
+    # beating the CONTROL would only say it has a channel — `s33-ctl` 0.1378 vs `s33-d8` 0.1751
+    # already measured that, on another box — so the contrast the clause decides on is
+    # `-dual` minus `-tok`, and `cdepthrand-dual` is the WHICH-constants control beside it.
+    #
+    # NO ARM VARIES THE DATA AND THE ARCHITECTURE AT ONCE. `*-tok` arms are `micro`, `*-dual` arms
+    # are `micro_dual`, and the two differ ONLY in how a slot is pooled into its pointer key: same
+    # vocabulary, same width, same depth, same shard, +1.18% parameters (the two key projections
+    # and the fallback vector). A dose ordering read off arms that moved both axes would be
+    # confounded, which is [S30]'s H1/H2 distinction and the reason the twins cost four arms.
+    "s34_screen": [
+        ("s34-ctl", {}),
+        ("s34-d8-tok", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                        "data.n_examples": "168806"}),
+        ("s34-d8-dual", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                         "data.n_examples": "168806", "run.model_tier": "micro_dual"}),
+        ("s34-cdepth-tok", {"data.shard": "corpus_v2_ms16ks_cdepth", "data.tokenizer": "ms16ks",
+                            "data.n_examples": "168797"}),
+        ("s34-cdepth-dual", {"data.shard": "corpus_v2_ms16ks_cdepth", "data.tokenizer": "ms16ks",
+                             "data.n_examples": "168797", "run.model_tier": "micro_dual"}),
+        ("s34-cdepthrand-dual", {"data.shard": "corpus_v2_ms16ks_cdepthrand",
+                                 "data.tokenizer": "ms16ks", "data.n_examples": "168797",
+                                 "run.model_tier": "micro_dual"}),
+    ],
+    # THE SECOND SEED, DEFINED NOW AND NOT AFTER THE FIRST RANKS — [S33]'s rule, same reason: a repo
+    # that only ever defined seed 0 would be choosing WHICH arms deserve confirmation after seeing
+    # which ones won. All six are re-run.
+    "s34_screen_s1": [
+        ("s34s1-ctl", {"seed": "1"}),
+        ("s34s1-d8-tok", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8",
+                          "data.tokenizer": "ms16ks", "data.n_examples": "168806"}),
+        ("s34s1-d8-dual", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8",
+                           "data.tokenizer": "ms16ks", "data.n_examples": "168806",
+                           "run.model_tier": "micro_dual"}),
+        ("s34s1-cdepth-tok", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepth",
+                              "data.tokenizer": "ms16ks", "data.n_examples": "168797"}),
+        ("s34s1-cdepth-dual", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepth",
+                               "data.tokenizer": "ms16ks", "data.n_examples": "168797",
+                               "run.model_tier": "micro_dual"}),
+        ("s34s1-cdepthrand-dual", {"seed": "1", "data.shard": "corpus_v2_ms16ks_cdepthrand",
+                                   "data.tokenizer": "ms16ks", "data.n_examples": "168797",
+                                   "run.model_tier": "micro_dual"}),
+    ],
     "wd": [
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),

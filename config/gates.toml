@@ -473,6 +473,15 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | and this row 08-28, which |
 # |   |       |                        |                     |          | is the gap WR-73 names    |
 #
+# | 32| S34   | [S34] +                | (absent) -> full    | not yet  | the DUAL POINTER KEY: a  |
+# |   |       | [S34.thresholds]       | stanza; one new row | (stanza  | readout, not a channel.  |
+# |   |       | ADDED (the dual-key    | name only           | predates | Six micro arms decide    |
+# |   |       | readout screen)        | (`tok.sig_marker_   | its run) | whether the proxy's      |
+# |   |       |                        | slot_survival`),    |          | +0.028 transfers before  |
+# |   |       |                        | every other row     |          | any 100-epoch slot is    |
+# |   |       |                        | [S30]'s own         |          | spent; the negative exit |
+# |   |       |                        |                     |          | is written in the clause |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4256,3 +4265,97 @@ screen_steps = 25000              # [S30]'s equal-compute budget, unchanged — 
 screen_ranking_key = "heldout gold-premise pointer MRR"   # [S30]'s currency; pass@k at 11M
                                   # parameters and 25k steps is floor noise and is REPORTED
                                   # BESIDE, never ranked on
+
+[S34]
+module = "runs"
+title = "the dual pointer key — the readout screen on the borrowed card, and what it may promote"
+required_tiers = ["unit", "cpu", "measure"]
+# THE ROW NAMES ARE [S30]'s WHEREVER [S30] HAS A PRODUCER, which is [S33]'s rule and the reason it
+# is stated again: `screen.arms_complete`, `screen.ranking_emitted` and the three `model.*` rows are
+# emitted by `scmd/report/s30.py` for whatever tiers and screen the stage points at, and inventing
+# `*_dual` spellings would declare measurements no producer can emit — what `test_gate_key_producers`
+# refuses and what WR-79/WR-121 record the cost of. Exactly one name is new, because exactly one
+# quantity is: the per-SLOT marker survival the split depends on.
+required_measurements = ["tok.sig_marker_slot_survival",
+                         "model.perm_equivariance_gnn", "model.pad_slot_inert_gnn",
+                         "model.expected_params_variants",
+                         "screen.arms_complete", "screen.ranking_emitted",
+                         "eval.pointer_mrr_delta_d8dual", "eval.pointer_mrr_delta_cdepthdual",
+                         "eval.pointer_mrr_delta_cdepthranddual"]
+do_not_proceed_if = """
+WHAT THIS STAGE IS. GraphTokennizer's v5 campaign measured that a structural channel APPENDED to a
+premise and pooled with its text is averaged away — the appended arm LOSES (-0.0085 MRR) while the
+same symbols given their own pooled vector WIN (+0.0280/+0.0333 against a NULL-CHANNEL arm, the
+architecture control +0.0286/+0.0302, three seeds, both folds, Holm-rejected). SCMD's sig arms are
+the appended form, at 28.9% (d8) to 47.0% (tele) of a slot's tokens. This stage asks whether the
+readout transfers to SCMD's scale, corpus and objective BEFORE any 100-epoch slot is spent on it,
+and its whole design is that the cheap answer comes first.
+
+THE MARKER MUST SURVIVE. `tok.sig_marker_slot_survival` below `sig_marker_slot_survival_min` means
+the channel is silently absent on more slots than `sig_coverage_min` accepts for the same stated
+reason — an unbalanced channel — and the repair is a shard rebuild that writes the suffix FIRST,
+never a patch in a model that cannot see why a marker is missing. Measured 0.9694 before this
+stanza existed; the bar is `sig_coverage_min`'s value, not that number rounded down.
+
+THE ARMS AND THEIR TWINS DRAW ON ONE CARD OR THE DELTAS ARE VOID. GAP-M7-008 measured host
+nondeterminism flipping 11 of 200 targets on an IDENTICAL checkpoint, and `[S31]` voids any
+comparison drawn across hosts. node1's card left the bus 2026-08-24, `[S33]`'s half-run screen sits
+on `ws-rtx5080-bottom`, and this screen runs on `ws-rtx4090`: its control and its single-stream
+twins are RE-RUN there rather than read across, which is what the sixth arm buys. No throughput,
+MFU, epochs/day or peak-VRAM row is required, gated or quoted here — `required_tiers` declares no
+`gpu24` for that reason, and every such figure would be a number about someone else's card.
+
+THE SCREEN IS [S30]'s INSTRUMENT, UNCHANGED: `screen_arms` arms at equal `screen_steps` on the micro
+tier, ranked on `screen_ranking_key`, the sign required to agree across `screen_seed_confirm` seeds.
+A screen whose control ranks at or below the analytic random floor has failed as an instrument and
+ranks nothing.
+
+THE PROMOTION RULE, FIXED HERE AND BEFORE ANY ARM DRAWS. A dual arm may take a 100-epoch pilot slot
+only if it beats ITS OWN single-stream twin — `d8-dual` over `d8-tok`, `cdepth-dual` over
+`cdepth-tok` — on `eval.pointer_mrr_delta_*` with the sign agreeing across both seeds. Not "beats
+the control": a channel arm beats the control for having a channel, which `[S33]`'s own screen
+already shows (`s33-ctl` 0.1378 against `s33-d8` 0.1751 at 25k steps, ws-rtx5080-bottom), and that
+number says nothing about the READOUT. The channel contrast is `cdepth-dual` over
+`cdepthrand-dual`, which is the claim that the second stream carries WHICH constants rather than
+HOW MANY atoms; it is reported beside, and a dual arm that beats its twin while failing it is
+promoted with that failure named in the report.
+
+THE HONEST NEGATIVE EXIT, stated so it cannot be renegotiated later: if NEITHER dual arm beats its
+own twin across both seeds, the proxy did not transfer, the finding IS the report, and no 100-epoch
+slot is spent. That outcome costs six micro arms and is the entire reason this stage exists rather
+than two pilots.
+
+AND IT IS NOT AN [S31] ARM. `[S31]` authorises three 100-epoch arms only after `[S30]` green,
+`[S28]` green and its amendment pins; SCOREBOARD.md carries no S28/S30/S31 row at all, so nothing
+here fills one of those slots and no `[S31]` row may be read from this stage's numbers.
+"""
+[S34.thresholds]
+# ── the readout's own precondition, measured before the design was written ───────────────────────
+sig_marker_slot_survival_min = 0.95   # `sig_coverage_min`'s bar and its stated reason, in the same
+                                      # unit (SLOTS). Realised 0.9694 on every sig shard [m] node1
+                                      # 2026-08-28 (`tools/measure/sig_marker_survival.py`), and
+                                      # the 3.06% that lose the marker are exactly the slots whose
+                                      # TEXT alone reached the 72-token budget — survival is 1.0000
+                                      # below it, `multi_marker` is 0, and within a build the
+                                      # missing SET is identical across families (overlap 1.0000).
+                                      # Across builds it is not compared: the content-depth shards
+                                      # hold 429,418 slots against d8/tele's 429,666, so a slot
+                                      # index names a different declaration and the intersection
+                                      # means nothing — it read 0.0708 and looked like a finding.
+# ── the structural rows: [S30]'s bars, extended to the readout tiers ─────────────────────────────
+perm_rel_err_max = 1e-11          # [S30]'s value and its stated basis; the split is per-slot so
+                                  # equivariance stays structural, which is why it is measured
+perm_draws = 200                  # [S9]
+pad_slot_inert = true             # a padded slot is exactly zero in BOTH halves
+expected_params_match = true      # +2*d^2 + d and nothing else: pilot +1.11%, micro +1.18%
+# ── the screen, [S30]'s instrument with this stage's arms ────────────────────────────────────────
+screen_arms = 6                   # ctl, d8-tok, d8-dual, cdepth-tok, cdepth-dual, cdepthrand-dual
+screen_steps = 25000              # [S30]'s equal-compute budget, unchanged
+screen_seed_confirm = 2           # [S30]'s promotion rule: the sign agrees across both seeds
+screen_ranking_key = "pointer_mrr_heldout"   # [S30]'s spelling, deliberately — [S33] wrote the
+                                  # same currency as prose and nothing enforces either, so the
+                                  # older one wins to keep the two screens greppable as one
+# The delta rows are REPORT-ONLY and unbarred, [S24]'s design: no honest prior exists for a readout
+# delta at 11.1M parameters on this corpus, so the deliverable is the measured number and its
+# paired bootstrap interval beside its own twin's, whichever value it lands. What the clause above
+# DECIDES on is the sign and its agreement across seeds, which travels in the note and in `detail`.

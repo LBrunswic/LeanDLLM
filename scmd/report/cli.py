@@ -699,8 +699,11 @@ def cmd_data_path(args: argparse.Namespace) -> int:
     # key is a hard error, deliberately, because a fallback points confidently at the wrong file.
     # `argparse`'s `choices` is the first guard and this is the second; they must be kept in step,
     # which is why the table now carries S13 explicitly instead of hiding it in a default.
+    # S33 and S34 are here because their emitters write to these directories and their `make
+    # report-S3x` targets read them; S33's was missing, so `data-path --stage S33` raised and the
+    # stage had no report recipe at all — the same shape as its missing pre-registration row.
     dirs = {"S13": S13_DIR, "S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
-            "S27": S27_DIR, **LADDER_DIRS}
+            "S27": S27_DIR, "S33": "s33_v1", "S34": "s34_v1", **LADDER_DIRS}
     if args.stage not in dirs:
         raise SystemExit(f"data-path: no pass directory declared for stage {args.stage!r}. "
                          f"Known: {sorted(dirs)}")
@@ -985,6 +988,132 @@ def cmd_s33_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s34_gate(args: argparse.Namespace) -> int:
+    """`[S34]`'s aggregator: the marker-survival precondition, the structural rows, the screen, and
+    the delta rows that decide whether the READOUT transfers.
+
+    Every row name but one is `[S30]`'s, and its producers are reused rather than re-implemented —
+    `scmd.report.s30.model_rows` for the structural rows, the sweep artifact for the screen,
+    `tools/measure/pointer_mrr_delta.py` for the deltas. The one new name is
+    `tok.sig_marker_slot_survival`, because it is the one new quantity: a token kept-fraction
+    cannot answer "does this slot still contain the marker the split needs".
+
+    THE DELTAS ARE AGAINST EACH ARM'S OWN TWIN, not against the control. A channel arm beats the
+    control for having a channel — `[S33]`'s screen already measured that — and it says nothing
+    about the readout. `--pairs` therefore names `(arm, twin)`, and the default pairs are the ones
+    `[S34]`'s clause pre-registers.
+    """
+    from scmd.report.s16 import _row
+    from scmd.report.s30 import model_rows
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S34")
+    rows: list[dict[str, Any]] = []
+    detail: dict[str, Any] = {"host": cfg.name}
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s34_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # ── the precondition the split rests on ─────────────────────────────────────────────────────
+    surv = out_dir / "marker_survival.json"
+    if surv.is_file():
+        d = json.loads(surv.read_text(encoding="utf-8"))
+        want = float(gate["sig_marker_slot_survival_min"])
+        worst = float(d["worst_survival"])
+        fams = {k: v["survival"] for k, v in d["families"].items()}
+        rows.append(_row("tok.sig_marker_slot_survival", worst, want, ">=",
+                         f"[m] {d.get('host', '?')}: worst per-SLOT marker survival over the built "
+                         f"sig shards ({fams}); the loss is entirely slots whose text alone reached "
+                         f"the budget (survival below budget "
+                         f"{ {k: v['survival_below_budget'] for k, v in d['families'].items()} }), "
+                         f"no slot carries two markers, and within a build the missing SET is "
+                         f"identical across families (worst overlap {d.get('worst_overlap')}).",
+                         worst >= want))
+        detail["marker_survival"] = d
+    else:
+        print(f"NOT MEASURED: tok.sig_marker_slot_survival needs {surv} — run "
+              "`python tools/measure/sig_marker_survival.py`")
+
+    # ── the structural rows, inline: they are properties of the code, not of a run ──────────────
+    m_rows, m_detail = model_rows(gate, host=cfg.name)
+    rows.extend(m_rows)
+    detail["model"] = m_detail
+
+    # ── the screen ──────────────────────────────────────────────────────────────────────────────
+    screen = Path(args.screen) if args.screen else data / "data" / "sweeps" / "s34_screen.json"
+    if screen.is_file():
+        sc = json.loads(screen.read_text(encoding="utf-8"))
+        arms = [a for a in sc.get("arms", []) if a.get("train_rc") == 0]
+        want_arms = int(gate["screen_arms"])
+        rows.append(_row("screen.arms_complete", len(arms), want_arms, "==",
+                         f"[m] {sc.get('host', '?')}: arms with rc 0 at {sc.get('steps')} steps "
+                         f"({[a.get('arm') for a in arms]}).", len(arms) == want_arms))
+        # RANKED MEANS EVERY COMPLETE ARM CARRIES THE CURRENCY, and `arms` may be empty — `all()`
+        # over an empty list is True, which would pass this row on a screen that ran nothing. The
+        # emptiness is checked first, deliberately: [S30]'s and [S33]'s copies of this line do not,
+        # and a vacuous pass is exactly the shape `status is COMPUTED` exists to prevent.
+        ranked = bool(arms) and all(a.get("mrr") is not None for a in arms)
+        rows.append(_row("screen.ranking_emitted", ranked, True, "==",
+                         f"[m]: every complete arm carries the ranking currency "
+                         f"({gate['screen_ranking_key']}); {sum(a.get('mrr') is not None for a in arms)}"
+                         f" of {len(arms)} arms scored.", ranked))
+        detail["screen"] = {"arms": [a.get("arm") for a in arms], "steps": sc.get("steps"),
+                            "mrr": {a.get("arm"): a.get("mrr") for a in arms}}
+    else:
+        print(f"NOT MEASURED: screen rows need the sweep artifact at {screen} — "
+              "`tools/sweep.py --batch s34_screen --steps 25000`")
+
+    # ── the decision rule: each dual arm against ITS OWN single-stream twin ─────────────────────
+    base = data / "data" / "pointer_mrr"
+    for pair in args.pairs:
+        key, arm, twin = pair.split(":", 2)
+        f = base / f"delta-{arm}-vs-{twin}.json"
+        if not f.is_file():
+            print(f"NOT MEASURED: eval.pointer_mrr_delta_{key} needs {f} — run "
+                  f"`tools/measure/pointer_mrr_delta.py --arm {arm} --control {twin}`")
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        rows.append(_row(f"eval.pointer_mrr_delta_{key}", d["delta"], None, "report-only",
+                         f"[m] {d.get('host', '?')} {arm} vs ITS OWN TWIN {twin}: paired bootstrap "
+                         f"over {d['n_paired']} held-out declarations scored by both, 95% CI "
+                         f"[{d['ci95'][0]:+.6f}, {d['ci95'][1]:+.6f}], "
+                         f"{'excludes' if d['excludes_zero'] else 'includes'} zero; zero-gold rows "
+                         f"excluded ({d.get('arm_zero_gold_frac')} arm / "
+                         f"{d.get('control_zero_gold_frac')} twin); design "
+                         f"{str(d.get('design_sha'))[:16]}."
+                         + ("  UNDERPOWERED." if d["underpowered"] else "")))
+        detail[f"delta_{key}"] = {k: d[k] for k in
+                                  ("delta", "ci95", "excludes_zero", "n_paired", "underpowered")}
+
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def _register_s34(sub: Any) -> None:
+    g = sub.add_parser("s34-gate", help="[S34]: the dual-key readout screen — survival, the "
+                                        "structural rows, the screen, and the twin-paired deltas")
+    g.add_argument("--host", default="")
+    g.add_argument("--screen", default="", help="the sweep artifact (default $data_root/data/"
+                                                "sweeps/s34_screen.json)")
+    g.add_argument("--pairs", nargs="*", default=[
+        "d8dual:sweep-s34_screen-s34-d8-dual:sweep-s34_screen-s34-d8-tok",
+        "cdepthdual:sweep-s34_screen-s34-cdepth-dual:sweep-s34_screen-s34-cdepth-tok",
+        "cdepthranddual:sweep-s34_screen-s34-cdepthrand-dual:sweep-s34_screen-s34-cdepth-dual"],
+        help="`key:arm_run:twin_run` triples. The DEFAULTS are the clause's pre-registered pairs: "
+             "each dual arm against its own single-stream twin, and the randomised channel against "
+             "the real one (the WHICH-constants contrast, reported beside).")
+    g.set_defaults(func=cmd_s34_gate)
+
+
 def _register_s33(sub: Any) -> None:
     g = sub.add_parser("s33-gate", help="[S33]: the content-depth arms' shard rows and the "
                                         "pointer-MRR delta rows")
@@ -1102,6 +1231,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     _register_s30(sub)
     _register_s33(sub)
+    _register_s34(sub)
     lg = sub.add_parser("ladder-gate",
                         help="[S28]/[S29]: one 100-epoch rung's rows — the single-run sibling of "
                              "s27-gate, stage bounds from the stage's own block")
@@ -1133,7 +1263,8 @@ def build_parser() -> argparse.ArgumentParser:
     # `MEASUREMENTS=$(... data-path --stage S29 ...)` idiom every other report target uses
     # fail for the one stage that needed it.
     dp.add_argument("--stage", default="S13",
-                    choices=["S13", "S16", "S18", "S22", "S27", "S28", "S29", "S30", "S31"])
+                    choices=["S13", "S16", "S18", "S22", "S27", "S28", "S29", "S30", "S31",
+                             "S33", "S34"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

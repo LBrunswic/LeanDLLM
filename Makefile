@@ -734,6 +734,23 @@ report-S30: ## S30's evidence chain: the suite and the report. The queue's s30-e
 	$(MAKE) report STAGE=S30 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S30 --file measurements.json)
 
+s33-measure: ## [S33]: the content-depth family's rows (shard rows, screen, twin deltas)
+	$(PY) -m scmd.report.cli s33-gate
+
+report-S33: ## S33's evidence chain. No gpu/gpu24: node1 has no card and the arms draw on a borrowed one
+	$(MAKE) report STAGE=S33 MODULE=runs TIERS=unit,cpu,lean,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S33 --file measurements.json)
+
+s34-measure: ## [S34]: the dual-key readout rows (marker survival, structural, screen, twin deltas)
+	$(PY) -m scmd.report.cli s34-gate
+
+s34-survival: ## [S34]'s precondition: per-SLOT <sig> marker survival over every built sig shard
+	$(PY) tools/measure/sig_marker_survival.py
+
+report-S34: ## S34's evidence chain. Same tier list as S33, and for the same reason
+	$(MAKE) report STAGE=S34 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S34 --file measurements.json)
+
 report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
 	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)

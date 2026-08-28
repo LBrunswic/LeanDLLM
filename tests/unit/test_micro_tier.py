@@ -144,7 +144,21 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
     assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
-                                "s33_screen_s1"}
+                                "s33_screen_s1", "s34_screen", "s34_screen_s1"}
+
+    # [S34]'s screen is six arms and the ONLY axis it varies is the readout: every `*-dual` arm has
+    # a `*-tok` twin on the same shard at the same steps, so the pair differs in how a slot is
+    # pooled into its pointer key and in nothing else. A screen without the twins could only compare
+    # a channel against no channel, which [S33]'s screen already did and which says nothing about
+    # the readout.
+    s34 = dict(mod.BATCHES["s34_screen"])
+    assert len(s34) == 6
+    for arm, over in s34.items():
+        assert over.get("run.model_tier", "micro") == ("micro_dual" if arm.endswith("-dual")
+                                                       else "micro"), arm
+    for stem in ("d8", "cdepth"):
+        tok, dual = s34[f"s34-{stem}-tok"], s34[f"s34-{stem}-dual"]
+        assert {k: v for k, v in dual.items() if k != "run.model_tier"} == tok, stem
 
     # [S33]'s screen is five arms and a PURE DATA contrast: the control, the d8 incumbent re-run on
     # the same card (a cross-host number would be void — GAP-M7-008), and the three content-depth
