@@ -58,7 +58,8 @@ vram_gb = 24
 # positioned to make, so the list stays empty and the guard keeps its meaning.
 #
 # It does not block the jobs this box was borrowed for. `check_host_allows` is reached from ONE
-# call site, `run.py:1479`, inside the training path. The three measure tools — `sampler_screen`,
+# call site (`run.py:1482` — the line moved by three and this comment said 1479 until 2026-08-28),
+# inside the training path. The three measure tools — `sampler_screen`,
 # `logit_error`, `entropy_probe` — reach the shard through `ShardSource.from_host`, which calls
 # `check_contract` and never `check_host_allows`. Inference-only work runs; training and any
 # throughput claim are refused structurally rather than by anyone remembering not to.
@@ -82,7 +83,14 @@ vram_gb = 24
 # row at all. This run is the H1 dose-ordering SCREEN the d8 config's own header describes, it is
 # pre-registered by nothing, and no `[S31]` slot may be filled from it without that clause being
 # satisfied first.
-tiers_allowed = ["pilot40m-sig-d8"]
+#
+# AND THE SECOND DIFF, 2026-08-28 (maintainer decision): `micro`, for `[S34]`'s six-arm readout
+# screen. It is a list of TWO now and still not `["*"]`, because the guard's whole value is that
+# every further tier is another visible diff. `micro` is the 11.1M screen tier — `tools/sweep.py`'s
+# own banner says a sweep ranks and measures nothing gated — and both its arms and the twins they
+# are paired against run HERE rather than being read across from `ws-rtx5080-bottom`'s half-run
+# `[S33]` screen, because GAP-M7-008 voids a cross-host comparison and `[S34]`'s clause repeats it.
+tiers_allowed = ["pilot40m-sig-d8", "micro"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared

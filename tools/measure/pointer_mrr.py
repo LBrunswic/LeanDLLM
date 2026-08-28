@@ -126,6 +126,13 @@ def main() -> int:
 
     mrr = rr_sum / n_pairs if n_pairs else 0.0
     out = {"run": args.run, "step": step, "config": args.config,
+           # THE HOST, WITHOUT WHICH THE CROSS-HOST REFUSAL DOWNSTREAM CANNOT FIRE.
+           # `pointer_mrr_delta.compare` refuses a comparison whose two sides were measured on
+           # different machines — GAP-M7-008 measured 11 of 200 targets flipping on an IDENTICAL
+           # checkpoint — but the guard reads `a_host and c_host and a_host != c_host`, and this
+           # pass never wrote the key, so both sides were `None` and the refusal was dead code.
+           # It is the guard `[S33]`/`[S34]` lean on hardest, node1's card being out.
+           "host": cfg.name,
            "mrr": round(mrr, 6), "mrr_midtie": round(rr_mid_sum[0] / n_pairs, 6) if n_pairs else 0.0,
            "n_pairs": n_pairs, "n_rows": n_rows,
            "n_zero_gold": n_zero_gold, "zero_gold_frac": round(n_zero_gold / max(1, n_rows), 6),
