@@ -53,6 +53,13 @@
 #       ordering that already existed and cost the entire batch when the first job died. Timeouts
 #       are now sized on the MEASURED 216 s/checkpoint with headroom, not on a projection.
 #
+#   (3) `--force-local-gpu` ON THE DRAW JOBS, added after both failed in 0.2 s.
+#       `sampler_screen.py` refuses `--device cuda` on any host but node1 — "GPU work belongs on
+#       node1 ... --force-local-gpu if you mean it" — which is the right default for a tool whose
+#       whole purpose is a long GPU pass, and the flag is what the borrowed-host queues have always
+#       passed. The refusal cost nothing because it fires before the model loads; it is recorded
+#       here because the next author of a borrowed-host draw job will meet it too.
+#
 # Run:  setsid nohup python -m scmd.pm.supervisor run \
 #           --queue plan/queue/2026-08-28-ws5080-eval-backfill.toml \
 #           --log /home/jiaming/scmd/pm/queue-log-backfill.jsonl \
@@ -120,7 +127,7 @@ on_fail = "continue"
 argv = ["python", "tools/measure/sampler_screen.py", "--run", "s32-d8-screen",
         "--config", "configs/pilot40m-sig-d8.toml", "--variants", "baseline",
         "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
-        "--draws", "64", "--device", "cuda", "--per-draw-seed",
+        "--draws", "64", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
         "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s32-d8"]
 
 [[job]]
@@ -132,5 +139,5 @@ on_fail = "continue"
 argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
         "--config", "configs/pilot40m.toml", "--variants", "baseline",
         "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
-        "--draws", "64", "--device", "cuda", "--per-draw-seed",
+        "--draws", "64", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
         "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s17-control"]
