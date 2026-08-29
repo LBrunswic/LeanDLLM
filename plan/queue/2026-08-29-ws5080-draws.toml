@@ -21,6 +21,13 @@
 # node1: it is idle, has 94 GB against this box's 62, and one malformed candidate has been measured
 # driving a single worker 4.5 -> 40 GB in 45 s, which here would land on the owner's own job.
 #
+# `--chunk 8` AGAINST THE DEFAULT 16, because 16 OOMs here: the sampler reached 11.77 GiB with
+# 292 MiB free on a 15.43 GiB card whose desktop session already holds ~3.4 GiB. It is safe for
+# REPRODUCIBILITY as well as for memory, and only because `--per-draw-seed` is passed: that flag
+# makes draw d a function of `(seed, d)` rather than of position in the sampling stream, so the
+# candidate set is invariant to how the draws are batched. Without it, changing `--chunk` would
+# silently change which proofs were drawn — the same property the cross-host control relied on.
+#
 # Run:  setsid nohup python -m scmd.pm.supervisor run \
 #           --queue plan/queue/2026-08-29-ws5080-draws.toml \
 #           --log /home/jiaming/scmd/pm/queue-log-draws.jsonl \
@@ -41,7 +48,7 @@ on_fail = "continue"
 argv = ["python", "tools/measure/sampler_screen.py", "--run", "s32-d8-screen",
         "--config", "configs/pilot40m-sig-d8.toml", "--variants", "baseline",
         "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
-        "--draws", "64", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
+        "--draws", "64", "--chunk", "8", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
         "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s32-d8"]
 
 # The same geometry from the arm s32 must be read against. GAP-M7-008 measured 11 of 200 targets
@@ -57,5 +64,5 @@ on_fail = "continue"
 argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
         "--config", "configs/pilot40m.toml", "--variants", "baseline",
         "--names-from", "/home/jiaming/scmd/data/s17_v1/stageA-names.jsonl",
-        "--draws", "64", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
+        "--draws", "64", "--chunk", "8", "--device", "cuda", "--force-local-gpu", "--per-draw-seed",
         "--out-dir", "/home/jiaming/scmd/data/s35_v1/draw-s17-control"]
