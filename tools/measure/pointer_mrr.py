@@ -43,6 +43,19 @@ def main() -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--micro-batch", type=int, default=32)
     ap.add_argument("--out", default="")
+    # THE ARM'S OWN OVERRIDES, AND THEIR ABSENCE WAS A DEFECT THAT OUTLIVED A WHOLE CAMPAIGN.
+    # `tools/sweep.py` trains each arm with `--set data.shard=... data.tokenizer=... run.model_tier=...`
+    # and then scored it with the BATCH config alone, so every `[S34]` arm was measured on
+    # `configs/micro.toml`'s corpus_v2/ms16k whatever it had trained on — one `design_sha` across
+    # twelve arms and four shards, which is the proof rather than a coincidence. For a `dual_key`
+    # arm that is fatal rather than merely untidy: corpus_v2 carries no `<sig>`, and 15848 is an
+    # unrelated ordinary token under ms16k, so the readout under test was switched off during the
+    # measurement of it. `run.py` refuses that pairing at TRAINING time; this path never reaches
+    # that guard, so the flag is what makes the refusal reachable here too.
+    ap.add_argument("--set", dest="sets", action="append", default=[],
+                    metavar="KEY=VALUE", help="config override, repeatable — the arm's own\n"
+                         "`data.shard` / `data.tokenizer` / `run.model_tier`, exactly as `--set`\n"
+                         "means to `scmd.train.run`")
     args = ap.parse_args()
 
     import torch
@@ -56,7 +69,7 @@ def main() -> int:
     from scmd.train.run import RunPaths, RunSpec, ShardSource
 
     cfg = load_host_config()
-    spec = RunSpec.load(Path(args.config))
+    spec = RunSpec.load(Path(args.config), tuple(args.sets))
     src = ShardSource.from_host(cfg, spec, device=args.device)
     decls = src.base.reader.decls
     design = heldout_design(decls, load_assignment(cfg.shard_root / spec.shard),
@@ -126,6 +139,10 @@ def main() -> int:
 
     mrr = rr_sum / n_pairs if n_pairs else 0.0
     out = {"run": args.run, "step": step, "config": args.config,
+           # WHAT WAS ACTUALLY SCORED, not merely which config file was named. The [S34] defect was
+           # invisible in the artifact precisely because only `config` was recorded: every arm said
+           # `configs/micro.toml` and looked consistent. These three make the population legible.
+           "sets": list(args.sets), "scored_shard": spec.shard, "scored_tokenizer": spec.tokenizer,
            # THE HOST, WITHOUT WHICH THE CROSS-HOST REFUSAL DOWNSTREAM CANNOT FIRE.
            # `pointer_mrr_delta.compare` refuses a comparison whose two sides were measured on
            # different machines — GAP-M7-008 measured 11 of 200 targets flipping on an IDENTICAL

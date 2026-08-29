@@ -325,6 +325,20 @@ def _score(job: dict[str, Any], *, draws: int, limit: int, out_dir: Path) -> dic
     dest = out_dir / f"{job['run_id']}.json"
     cmd = [sys.executable, "tools/measure/heldout_loss.py", "--run", job["run_id"],
            "--config", job["config"], "--draws", str(draws), "--out", str(dest)]
+    # THE ARM'S OWN OVERRIDES, FORWARDED — and their absence outlived a whole campaign.
+    # `_train` applies `job["sets"]` and the scorers did not, so every [S34] arm was measured
+    # through the BATCH config: twelve arms across four shards sharing one `design_sha`, and
+    # the dual arms scored on a corpus with no `<sig>` in it — i.e. with the readout under
+    # test switched off. `run.py` refuses that pairing at training time; this path never
+    # reaches that guard, which is why the forwarding has to happen here.
+    for _k, _v in job["sets"].items():
+        # DATA AND MODEL ONLY — deliberately NOT `seed`, and not `optim.*`. `heldout_design` takes
+        # `run_seed=spec.seed`, so forwarding an arm's training seed would move the scored
+        # POPULATION with it and make the seed-0 and seed-1 measurements of one arm two different
+        # measurements. The seed belongs to the weights; the shard, the tokenizer and the model tier
+        # are what decide what is being scored, and they are the ones that were missing.
+        if _k.startswith("data.") or _k == "run.model_tier":
+            cmd += ["--set", f"{_k}={_v}"]
     if limit:
         cmd += ["--limit", str(limit)]
     # The LAST checkpoint only: a sweep ranks finished arms, and scoring every checkpoint of every
@@ -353,6 +367,20 @@ def _score_mrr(job: dict[str, Any], *, limit: int, out_dir: Path) -> dict[str, A
     dest = out_dir / f"{job['run_id']}-mrr.json"
     cmd = [sys.executable, "tools/measure/pointer_mrr.py", "--run", job["run_id"],
            "--config", job["config"], "--out", str(dest)]
+    # THE ARM'S OWN OVERRIDES, FORWARDED — and their absence outlived a whole campaign.
+    # `_train` applies `job["sets"]` and the scorers did not, so every [S34] arm was measured
+    # through the BATCH config: twelve arms across four shards sharing one `design_sha`, and
+    # the dual arms scored on a corpus with no `<sig>` in it — i.e. with the readout under
+    # test switched off. `run.py` refuses that pairing at training time; this path never
+    # reaches that guard, which is why the forwarding has to happen here.
+    for _k, _v in job["sets"].items():
+        # DATA AND MODEL ONLY — deliberately NOT `seed`, and not `optim.*`. `heldout_design` takes
+        # `run_seed=spec.seed`, so forwarding an arm's training seed would move the scored
+        # POPULATION with it and make the seed-0 and seed-1 measurements of one arm two different
+        # measurements. The seed belongs to the weights; the shard, the tokenizer and the model tier
+        # are what decide what is being scored, and they are the ones that were missing.
+        if _k.startswith("data.") or _k == "run.model_tier":
+            cmd += ["--set", f"{_k}={_v}"]
     if limit:
         cmd += ["--limit", str(limit)]
     print(f"  $ {' '.join(cmd)}", file=sys.stderr)

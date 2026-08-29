@@ -101,11 +101,24 @@ def main() -> int:                                          # noqa: PLR0912, PLR
                          "config on purpose — that invocation now says `run-config` in its argv "
                          "instead of passing silently. Everything else refuses.")
     ap.add_argument("--out", default="")
+    # THE ARM'S OWN OVERRIDES, AND THEIR ABSENCE WAS A DEFECT THAT OUTLIVED A WHOLE CAMPAIGN.
+    # `tools/sweep.py` trains each arm with `--set data.shard=... data.tokenizer=... run.model_tier=...`
+    # and then scored it with the BATCH config alone, so every `[S34]` arm was measured on
+    # `configs/micro.toml`'s corpus_v2/ms16k whatever it had trained on — one `design_sha` across
+    # twelve arms and four shards, which is the proof rather than a coincidence. For a `dual_key`
+    # arm that is fatal rather than merely untidy: corpus_v2 carries no `<sig>`, and 15848 is an
+    # unrelated ordinary token under ms16k, so the readout under test was switched off during the
+    # measurement of it. `run.py` refuses that pairing at TRAINING time; this path never reaches
+    # that guard, so the flag is what makes the refusal reachable here too.
+    ap.add_argument("--set", dest="sets", action="append", default=[],
+                    metavar="KEY=VALUE", help="config override, repeatable — the arm's own\n"
+                         "`data.shard` / `data.tokenizer` / `run.model_tier`, exactly as `--set`\n"
+                         "means to `scmd.train.run`")
     args = ap.parse_args()
 
     cfg = load_host_config()
     _banner(cfg, args.device)
-    spec = RunSpec.load(Path(args.config))
+    spec = RunSpec.load(Path(args.config), tuple(args.sets))
     shard_dir = cfg.shard_root / spec.shard
     reader = ShardReader(shard_dir)
     ident = shard_identity(cfg, spec)
