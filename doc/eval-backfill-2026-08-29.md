@@ -162,6 +162,46 @@ says. One seed, one geometry, no pre-registered bar.
 
 ## 4 · Postscript — the S34 readout screen completed while this ran, and its rule is decided
 
+> ### ⚠ CORRECTION, 2026-08-29 — the numbers in this section were scored on the wrong shard
+>
+> **Everything below §4's heading was measured through `configs/micro.toml`**, i.e. on `corpus_v2`
+> with the `ms16k` tokenizer, *whatever each arm trained on*. `tools/sweep.py`'s scorers passed only
+> the batch `--config` and never forwarded `job["sets"]`, which `_train` applies. The proof is the
+> sentence this document and commit `baa0f13` both quoted as a virtue: **one `design_sha`
+> (`3c0ee8ea…`) across twelve arms spanning four training shards.** Twelve arms on four shards
+> cannot share a design sha unless all were scored on one, and I cited it as evidence they were
+> commensurable. It is evidence of the opposite.
+>
+> For the dual arms it is worse than untidy. `corpus_v2` carries no `▁<sig>`, and 15848 is `▁<sig>`
+> under `ms16ks` but an unrelated token under `ms16k` — so **the split was switched off during the
+> measurement of the split.** `scmd/train/run.py:912` refuses that pairing at training time; the
+> scoring path never reached it.
+>
+> **Re-scored on each arm's own shard (`dc08662` adds `--set` to both scorers and forwards it), the
+> finding survives and d8 becomes the STEADIER arm:**
+>
+> | contrast | seed 0 | seed 1 | was (flawed) |
+> |---|---|---|---|
+> | `d8-dual` − `d8-tok` | **+0.077761** [+0.0701, +0.0854] | **+0.086221** [+0.0780, +0.0948] | +0.0828 / +0.0643 |
+> | `cdepth-dual` − `cdepth-tok` | **+0.114515** [+0.1058, +0.1234] | **+0.069501** [+0.0623, +0.0769] | +0.1151 / +0.0565 |
+>
+> Sign agrees, all four CIs exclude zero — `[S34]`'s rule still passes for both arms. d8's spread
+> across seeds narrows from 0.019 to 0.008 and its seed-1 value rises; cdepth stays the volatile one
+> (spread 0.045). The populations are now four distinct `design_sha` values, one per shard, with
+> n_paired 3,080 (d8) and 3,057 (cdepth).
+>
+> **The channel-content contrast is now unmeasurable as specified, and that is the honest outcome.**
+> `cdepthrand-dual` and `cdepth-dual` sit on *different shards*, so `pointer_mrr_delta` REFUSES the
+> comparison — "two runs scored under different designs are two different questions and their
+> difference is not a delta". The −0.0289 / +0.0368 pair reported below was computed across shards
+> on a common wrong population and is **void**. What remains is two independent MRRs
+> (`cdepthrand-dual` 0.2296 / 0.2419 against `cdepth-dual` 0.2415 / 0.1943), which still do not
+> settle whether the channel carries *which* constants. `eval.pointer_mrr_delta_cdepthranddual` is
+> therefore NOT MEASURED and `[S34]` computes INCOMPLETE — the correct state, not a milder pass.
+>
+> Nothing retrained. The re-scored MRRs are at `$data_root/data/s34_v1/rescore/`, the deltas at
+> `.../rescore-delta/`, and the flawed artifacts are kept at `.../superseded-flawed/`.
+
 Both seeds of `[S34]`'s six-arm micro screen finished on `ws-rtx4090`. The decision rule is the
 paired bootstrap of `-dual` minus its OWN `-tok` twin, sign required to agree across both seeds
 (n = 3,104 held-out declarations scored by both arms; `design_sha 3c0ee8ea…` shared by all twelve):
