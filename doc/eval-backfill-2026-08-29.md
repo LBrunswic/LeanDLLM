@@ -157,3 +157,42 @@ says. One seed, one geometry, no pre-registered bar.
   `--device cuda` off node1) and `--chunk 8` (the default 16 OOMs a 16 GB card carrying a 3.4 GB
   desktop session). The chunk change is safe for the *result* only because `--per-draw-seed` makes
   draw *d* a function of `(seed, d)` rather than of stream position.
+
+---
+
+## 4 · Postscript — the S34 readout screen completed while this ran, and its rule is decided
+
+Both seeds of `[S34]`'s six-arm micro screen finished on `ws-rtx4090`. The decision rule is the
+paired bootstrap of `-dual` minus its OWN `-tok` twin, sign required to agree across both seeds
+(n = 3,104 held-out declarations scored by both arms; `design_sha 3c0ee8ea…` shared by all twelve):
+
+| contrast | seed 0 | seed 1 | rule |
+|---|---|---|---|
+| `d8-dual` − `d8-tok` | **+0.0828** [+0.0751, +0.0904] | **+0.0643** [+0.0568, +0.0715] | **sign agrees, both exclude 0 — PASSES** |
+| `cdepth-dual` − `cdepth-tok` | **+0.1151** [+0.1063, +0.1239] | **+0.0565** [+0.0498, +0.0631] | **sign agrees, both exclude 0 — PASSES** |
+| `cdepthrand-dual` − `cdepth-dual` | −0.0289 [−0.0347, −0.0230] | **+0.0368** [+0.0305, +0.0430] | **SIGN FLIPS — null across seeds** |
+
+**The readout transfers, and by two to three times what the proxy predicted** (+0.028 to +0.034 on
+GraphTokennizer's task P). Both dual arms beat their own single-stream twins at both seeds with
+intervals excluding zero, which is what `[S34]`'s clause pre-registered as the condition for a
+100-epoch slot.
+
+**The channel-content claim does NOT replicate, and that is the honest half.** The proxy's F2 — the
+real channel beating its randomised twin, confirmed there at three seeds — comes back **−0.029 at
+seed 0 and +0.037 at seed 1** here. The sign flips. So what these six arms establish is that giving
+a structural channel its own pooled vector is worth a great deal, and NOT that the channel carries
+*which* constants rather than how many atoms. A campaign that quoted only the readout rows would be
+quoting the half that replicated.
+
+All nine `[S34]` required measurements now read PASS (`scmd.report.cli s34-gate`,
+`$data_root/data/s34_v1/measurements.json`): the marker-survival precondition, the three structural
+rows, `screen.arms_complete = 6`, `screen.ranking_emitted`, and the three delta rows report-only.
+**No `reports/S34-*.json` is emitted yet**, so there is no computed status and nothing here is a
+verdict in the scoreboard's sense — `make report-S34` is what turns a passing gate into a row, and
+on node1 it currently trips `test_dry_run_reports_a_missing_shard_instead_of_raising`, which fails
+on this host for want of a card (F-17 refuses `--dry-run` when the device resolves to CPU).
+
+**And the pilot-scale pass@k in §3 is the same finding from the other side.** The appended d8
+channel at 100 epochs is a null against a same-host control (McNemar p = 1.0000) — while the same
+channel read as its own vector is worth +0.064 to +0.083 MRR at the micro tier. The two measurements
+disagree about the channel and agree about the readout.
