@@ -96,6 +96,24 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("s30-bag-gnn", {"run.model_tier": "micro_gnnsig"}),
         ("s30-ptraux", {"objective.ptr_aux_weight": "0.5"}),
     ],
+    # THE SECOND SEED, AND IT IS BEING WRITTEN BEFORE SEED 0 HAS EVER RUN — which is the only time
+    # it can honestly be written. `[S30.thresholds].screen_seed_confirm = 2` and its promotion rule
+    # ("the top-3 non-control arms confirmed at a second seed", sign agreeing) had NO executable
+    # second seed: this batch did not exist while the stanza that requires it did. Defining it now
+    # means the arms that get confirmation are fixed in advance rather than chosen after the first
+    # ranking, which is the discipline `s33_screen_s1` and `s34_screen_s1` were written under and
+    # the reason all seven are here rather than the three the rule strictly needs.
+    "s30_screen_s1": [
+        ("s30s1-ctl", {"seed": "1"}),
+        ("s30s1-tele-tok", {"seed": "1", "data.shard": "corpus_v2_ms16ks_tele",
+                            "data.tokenizer": "ms16ks", "data.n_examples": "168806"}),
+        ("s30s1-d8-tok", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8",
+                          "data.tokenizer": "ms16ks", "data.n_examples": "168806"}),
+        ("s30s1-tele-bag", {"seed": "1", "run.model_tier": "micro_sig"}),
+        ("s30s1-gnnlib", {"seed": "1", "run.model_tier": "micro_gnn"}),
+        ("s30s1-bag-gnn", {"seed": "1", "run.model_tier": "micro_gnnsig"}),
+        ("s30s1-ptraux", {"seed": "1", "objective.ptr_aux_weight": "0.5"}),
+    ],
     # [S33]'s screen — the content-depth family, and the dose ordering it extends.
     #
     # FIVE ARMS, and the two that matter against each other are `cdepth` and `cdepthground`: the

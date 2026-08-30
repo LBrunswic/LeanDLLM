@@ -79,6 +79,33 @@ rows, same chunking, same `t` grid, same epoch, same arm: the *same measurement*
 | `s16-scmd-lr6e4` | 16 | 0.322639 | 0.248540 (ep23) | −1.606e−06 | −19.60 | 0.965 |
 | `s16-ar-lr3e4` | 16 | 0.149935 | 0.054584 (ep23) | −1.982e−06 | −14.76 | 0.940 |
 
+> ### ⚠ CORRECTION, 2026-08-30 — three of these four are NOT held-out curves
+>
+> **`s16-scmd-lr3e4`, `s16-scmd-lr6e4` and `s16-ar-lr3e4` trained on `n_examples = 192836` — the
+> WHOLE shard** — while `s28-pilot40m-repro` and `s17-pilot40m-scmd` trained on the 168,807-row
+> three-way intersection. Read from each run's own checkpoint meta:
+>
+> ```
+> s16-scmd-lr3e4    192836      s28-pilot40m-repro  168807
+> s16-scmd-lr6e4    192836      s17-pilot40m-scmd   168807
+> s16-ar-lr3e4      192836      corpus_v2 total     192836
+> ```
+>
+> So the 24,029 rows `heldout_design` scores those three arms on are rows they **trained on**. Their
+> curves are training loss over a subset, not held-out loss, and that is also the honest explanation
+> for how smoothly they fall (R² 0.94–0.97 with no minimum in sight). The mechanism is GAP-RUNS-004
+> — the hold-out was only wired for `[S17]`, at `f7f6a87`, after the S16 arms had run — and it is a
+> property of those RUNS, not of this pass or of the tool.
+>
+> **`s28-pilot40m-repro`'s curve is unaffected and stands**, including the headline of §2: its
+> epoch-1 union loss of 0.500424 against the s17 SCMD arm's published 0.500067, both on 168,807-row
+> training sets and the same `design_sha`. That comparison was always between the two runs that had
+> a hold-out.
+>
+> The numbers in the table below are not withdrawn — they are what they are, correctly computed —
+> but three of the four rows measure a different quantity from the one the heading claims, and any
+> reading of them as evidence about generalisation is void.
+
 **The AR arm's numbers are NOT comparable in absolute terms to the three above it** — a different
 estimator (`ar_nll_allpos_v1` against `mdlm_selfnorm_tgrid_v1`), as `doc/heldout-curves.md` §1 says
 of its own two curves.
@@ -90,9 +117,10 @@ of its own two curves.
   `design_sha` — measured on a different host, a different card and a different card
   *architecture*. The control reproduces.
 * **Every curve is still falling at its last point.** Best == last on all four, slopes negative at
-  t = −5.5 to −19.6. That is less a finding about generalisation than about these runs being cut
-  short: s28 died at epoch 21 of 100 and the S16 arms stop at 23. What is on record is **the first
-  fifth of four curves, with no minimum passed**. Anything read off them about late training is
+  t = −5.5 to −19.6. For `s28` that is a statement about the run being cut short at epoch 21 of 100
+  — the first fifth of a curve, with no minimum passed. **For the three S16 arms it is not evidence
+  of anything**, per the correction above: a training-loss curve on rows the model is fitting falls
+  monotonically by construction, and its slope carries no information about generalisation. Anything read off them about late training is
   read off a curve that does not go there.
 
 ## 3 · `s32-d8-screen`'s first verified pass@k — and it is a null

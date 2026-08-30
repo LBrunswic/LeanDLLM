@@ -145,7 +145,18 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
     # reproduce from the repo.
     assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
                                 "s33_screen_s1", "s34_screen", "s34_screen_s1",
-                                "s34_null", "s34_null_s1"}
+                                "s34_null", "s34_null_s1", "s30_screen_s1"}
+
+    # [S30]'s second seed had to exist before its FIRST seed ran: the stanza has required
+    # `screen_seed_confirm = 2` since 2026-08-21 while no such batch existed, so the arms that get
+    # confirmation would otherwise have been picked after seeing the first ranking. Both seeds carry
+    # all seven arms and differ in nothing but the seed.
+    s30, s30s1 = dict(mod.BATCHES["s30_screen"]), dict(mod.BATCHES["s30_screen_s1"])
+    assert len(s30) == len(s30s1) == 7
+    for arm, over in s30.items():
+        twin = s30s1["s30s1-" + arm[len("s30-"):]]
+        assert twin.get("seed") == "1", arm
+        assert {k: v for k, v in twin.items() if k != "seed"} == over, arm
 
     # [S34]'s attribution triple: the two screen arms re-trained beside the control ON ONE CARD, so
     # the comparison prices the switch rather than the host. All three share the d8 shard and differ
