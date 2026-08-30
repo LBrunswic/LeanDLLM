@@ -250,6 +250,45 @@ def _one_line(text: str) -> str:
     return (cut[:96] + "…") if len(cut) > 96 else cut
 
 
+def cmd_ptr_band_check(args: argparse.Namespace) -> int:
+    """Non-zero if a run's early gold-pointer rate is outside its shard's band. A QUEUE GUARD.
+
+    THE FAILURE THIS EXISTS FOR IS NOT HYPOTHETICAL. `s18-main150m` trained 263,800 steps —
+    3.96 days — with `ptr_frac_gold = 0.0` in the store from step 1, and nobody read it: a model
+    that could not select a premise at all, discovered at the end (GAP-RUNS-016). The rate is
+    predictable from the shard's arrays BEFORE any step runs ([S27]'s recipe: pointer ids /
+    (n_examples x Ly), then x[0.2, 5]), so a run outside that band in its first epoch is not a
+    slow start, it is a different corpus or a broken label path.
+
+    IT READS, IT DOES NOT MEASURE. `scmd.pm` writes nothing any gate reads; this returns an exit
+    code for a queue to act on and prints the number it acted on. The band belongs to the SHARD and
+    is passed in rather than looked up, because the caller is a queue that names its own arm.
+    """
+    from scmd.common.paths import load_host_config
+    from scmd.pm.jobs import store
+
+    cfg = load_host_config(args.host or None)
+    db = Path(args.db) if args.db else cfg.metrics_db
+    with store(db) as con:
+        rows = list(con.execute(
+            "select ptr_frac_gold from step_metric where run_id = ? and ptr_frac_gold is not null "
+            "order by step limit ?", (args.run, int(args.steps))))
+    if not rows:
+        print(f"REFUSED: no ptr_frac_gold rows for {args.run!r} on {cfg.name} — the run has not "
+              "logged a step yet, or it logged none with a pointer rate at all, and the second of "
+              "those is GAP-RUNS-016 exactly", file=sys.stderr)
+        return 2
+    mean = sum(r[0] for r in rows) / len(rows)
+    ok = args.lo <= mean <= args.hi
+    print(f"{'PASS' if ok else 'FAIL'} ptr_frac_gold {mean:.6f} over the first {len(rows)} steps "
+          f"of {args.run} against [{args.lo}, {args.hi}]")
+    if not ok:
+        print("A rate outside the shard's own x[0.2, 5] band in the first epoch is a corpus or a "
+              "label-path fault, not a slow start. The batch stops here rather than spending days "
+              "on a model that cannot select premises (GAP-RUNS-016).", file=sys.stderr)
+    return 0 if ok else 1
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     p = Portfolio.load(args.root or None)
     text = render_status(p, markdown=args.markdown)
@@ -301,6 +340,16 @@ def build_parser() -> argparse.ArgumentParser:
     jb.add_argument("--strict", action="store_true",
                     help="exit 1 if any run is stalled or dead — for a cron alert")
     jb.set_defaults(fn=cmd_jobs)
+
+    pb = sub.add_parser("ptr-band-check",
+                        help="GAP-RUNS-016's guard: is a run's gold pointer rate inside its "
+                             "shard's own band, read from the store while the batch is young")
+    pb.add_argument("--run", required=True)
+    pb.add_argument("--lo", type=float, required=True, help="the shard's x0.2 bound")
+    pb.add_argument("--hi", type=float, required=True, help="the shard's x5 bound")
+    pb.add_argument("--steps", type=int, default=2638,
+                    help="how many leading steps to average — one epoch at the pilot geometry")
+    pb.set_defaults(fn=cmd_ptr_band_check)
 
     st = sub.add_parser("status", help="the project roll-up: red stages, live issues, work ahead")
     st.add_argument("--markdown", action="store_true")

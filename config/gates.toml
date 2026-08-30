@@ -482,6 +482,21 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        | [S30]'s own         |          | spent; the negative exit |
 # |   |       |                        |                     |          | is written in the clause |
 #
+# | 33| S34   | [S34.promotion]        | (absent) -> full    | not yet  | THREE 100-epoch arms      |
+# |   |       | ADDED — three 100-epoch| block; budget pins  | (pins    | authorised on a borrowed  |
+# |   |       | arms authorised, and   | `_ws4090`-suffixed, | predate  | card, on re-scored        |
+# |   |       | the attribution        | d8's pointer band   | the run) | evidence. The screen's    |
+# |   |       | control becomes a      | read from its own   |          | first numbers were void   |
+# |   |       | STOPPING rule rather   | arrays              |          | (one design_sha over four |
+# |   |       | than a precondition    |                     |          | shards); re-scored they   |
+# |   |       | (maintainer 2026-08-30)|                     |          | hold, and the ranking     |
+# |   |       |                        |                     |          | between the two arms      |
+# |   |       |                        |                     |          | MOVED. The control runs   |
+# |   |       |                        |                     |          | in parallel and branch C  |
+# |   |       |                        |                     |          | kills the batch — a trade |
+# |   |       |                        |                     |          | of ~7 h against 3 h of    |
+# |   |       |                        |                     |          | delay, recorded not hid   |
+#
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
 # decision time) and after `doc/graph-tokenizer-wl.md` landed from the GraphTokennizer campaign.
@@ -4359,3 +4374,88 @@ screen_ranking_key = "pointer_mrr_heldout"   # [S30]'s spelling, deliberately �
 # delta at 11.1M parameters on this corpus, so the deliverable is the measured number and its
 # paired bootstrap interval beside its own twin's, whichever value it lands. What the clause above
 # DECIDES on is the sign and its agreement across seeds, which travels in the note and in `detail`.
+
+# ══ THE AMENDMENT, 2026-08-30 — three 100-epoch arms authorised (pre-registration row 33) ═════════
+# WRITTEN BEFORE ANY 100-EPOCH STEP. `[S31]`'s rule applies verbatim: an unfilled pin at launch is
+# itself a firing of this clause, not a detail.
+#
+# WHAT IS AUTHORISED, on ws-rtx4090 and nowhere else: `pilot40m-sig-d8-dual`,
+# `pilot40m-sig-cdepth` and `pilot40m-sig-cdepth-dual`. The middle one is a NEW config, because
+# cdepth has no single-stream 100-epoch run anywhere and a readout contrast without a twin is a
+# channel contrast wearing the wrong name. 33.73 h each, 101.2 h / 4.22 days for the batch.
+#
+# WHAT IT RESTS ON, and the first two are the reason this amendment can exist at all:
+#   (1) THE SCORING DEFECT IS REPAIRED AND THE SCREEN RE-SCORED (2eeaa4e). `tools/sweep.py` passed
+#       only the batch `--config` to `pointer_mrr.py`, so every arm was measured on corpus_v2/ms16k
+#       whatever it trained on — twelve arms, four shards, ONE design_sha, and the dual arms scored
+#       with their split switched off. Re-scored on each arm's own shard: four distinct shas.
+#   (2) THE RE-SCORED DELTAS STILL PASS THIS STAGE'S OWN RULE — each dual arm beats ITS OWN twin,
+#       sign agreeing across both seeds, all four CIs excluding zero:
+#         d8-dual - d8-tok          +0.077761 [+0.0701,+0.0854]  /  +0.086221 [+0.0780,+0.0948]
+#         cdepth-dual - cdepth-tok  +0.114515 [+0.1058,+0.1234]  /  +0.069501 [+0.0623,+0.0769]
+#       The correction MOVED THE RANKING: d8's seed-to-seed spread fell 0.019 -> 0.008 while
+#       cdepth's stayed 0.045, so d8-dual is the steadier arm, which seed 0 alone did not say.
+#   (3) THE ATTRIBUTION CONTROL RUNS IN PARALLEL, NOT IN FRONT — maintainer decision 2026-08-30, and
+#       the trade is stated rather than hidden. It therefore becomes a STOPPING RULE (below): the
+#       batch starts now and branch C KILLS it. Worst case spends ~7 h of a 101 h batch.
+#
+# NO DECODE-DERIVED NUMBER MAY BE QUOTED UNTIL A GOLD CONTROL EXISTS FOR THAT CHECKPOINT. ws-rtx4090
+# has no Lean (`ReplUnavailable` is a refusal, not a skip — `d8-gold` died of exactly that after a
+# successful 7-hour train). Evaluation goes to ws-rtx5080-bottom, whose Lean install was verified
+# 2026-08-28 to reproduce node1's to the byte (52/52 probes, env table sha-identical over 536,782
+# constants, `gold_oracle_pass1` 1.0, and 12,800 candidates cross-verified at 1.000000).
+#
+# CUT ORDER, FIXED NOW: `pilot40m-sig-cdepth` and `pilot40m-sig-cdepth-dual` are cut TOGETHER or not
+# at all — cutting one leaves the other unreadable — leaving `pilot40m-sig-d8-dual` against
+# `s32-d8-screen` as the minimum publishable pair, which is the pair that costs one arm.
+
+[S34.promotion]
+# ── the budget pins. `_ws4090`-SUFFIXED ON PURPOSE, and the spelling IS the disclosure ───────────
+# These are numbers about a borrowed desktop RTX 4090 on driver 570.86.10, not node1's pinned
+# 610.43.02. They satisfy no gpu24 attestation, they are not `[m] node1`, and nothing spelled this
+# way may be read into [S9]/[S16] or whitepaper §5.4. What they gate is REGRESSION AND BUDGET, which
+# is the only thing a borrowed card's clock can honestly gate — and gating it beats the alternative,
+# which is starting a 4.2-day batch with no idea what it should cost.
+#
+# THE BASIS IS ONE COMPLETED RUN ON THIS SAME CARD: `s32-d8-screen`, pilot-40M + d8, 263,800 steps,
+# rc 0, 2026-08-26 — 460.332 ms/step over all 264,498 rows, peak 10.840482 GB, MFU 0.566. The three
+# arms are the same geometry at the same 16x4 batch (`pilot_dual` differs by +1.11% parameters), so
+# this is a REUSED measurement rather than an invented number.
+epochs_per_day_ws4090 = 71.16      # [d] 86,400 x 100 / (263,800 x 0.4603)
+epochs_per_day_tol_frac = 0.15     # [S16]'s tolerance
+peak_vram_gb_max_ws4090 = 11.533   # [S16]'s pilot bound; s32 measured 10.840482 on this card and
+                                   # the dual key adds 524,800 parameters (~10.5 MB of state)
+# ── each shard's corpus_id, and its OWN pointer band read from its built arrays ──────────────────
+# [S27]'s recipe: pointer ids / (n_examples x Ly), then x[0.2, 5]. Verified to reproduce the two
+# committed bands exactly before being used for the third — corpus_v2 461,222/(192,836x384) =
+# 0.006229 -> [0.001246, 0.031143] against the committed 0.001246/0.031151, and cdepth 443,975 ->
+# 0.005996 -> [0.001199, 0.029980] against [S33]'s identical pair.
+d8_shard_corpus_id = "6f051bb6e722f760"
+cdepth_shard_corpus_id = "759c40ca117f5dcc"
+ptr_gold_lo_d8 = 0.001146          # 424,294 pointer ids / (192,833 x 384) = 0.005730
+ptr_gold_hi_d8 = 0.028650          # d8 carries 8% fewer gold pointers than corpus_v2 — the
+                                   # RESOLVER evolution WR-88 records, not the tokenizer's doing
+ptr_gold_lo_cdepth_pilot = 0.001199
+ptr_gold_hi_cdepth_pilot = 0.029980
+gold_control_min = 0.90            # [S27]'s semantics: below it the eval's decode is not reading
+                                   # that checkpoint's ids and every number downstream is void
+# ── THE STOPPING RULE, fixed before the batch starts ─────────────────────────────────────────────
+# `null_channel` makes the encoder ignore the marker: stream A becomes exactly the `-tok` arm's flat
+# masked mean and stream B the learned `no_sig` constant. Same shard, same tokens, same steps, SAME
+# PARAMETER COUNT, and init bit-identical to the dual arm's.
+#
+# A CONSTANT SECOND HALF CANCELS IN A SLOT RANKING — `ptr_k([text_i ; c])` adds the same term to
+# every slot — so `null - tok` is a PLACEBO whose expectation is ~0 under both hypotheses, not a
+# capacity measurement. The decision contrast is `split = dual - null`.
+null_floor = 0.0074                # the v2 duplicate-pair maximum, which coincides with the
+                                   # screen's realised 95% half-widths at n~3,080: simultaneously
+                                   # the noise floor and the instrument's resolution, so a null
+                                   # result here cannot later be waived as underpowered
+null_share_structure_max = 0.25    # branch A: |delta_null| < 0.25 x delta_dual
+null_share_capacity_min = 0.75     # branch C: delta_null >= 0.75 x delta_dual on BOTH seeds, or
+                                   # `delta_split` fails the test `delta_dual` passed -> KILL THE
+                                   # RUNNING BATCH, discard the checkpoints, take the `-dual` tiers
+                                   # back out of `tiers_allowed`, and emit with the negative as the
+                                   # finding. Branch B (0.25..0.75) continues only if `delta_split`
+                                   # still clears the floor on both seeds, with the capacity share
+                                   # reported as a number in the same table rather than as prose.

@@ -90,7 +90,17 @@ vram_gb = 24
 # own banner says a sweep ranks and measures nothing gated — and both its arms and the twins they
 # are paired against run HERE rather than being read across from `ws-rtx5080-bottom`'s half-run
 # `[S33]` screen, because GAP-M7-008 voids a cross-host comparison and `[S34]`'s clause repeats it.
-tiers_allowed = ["pilot40m-sig-d8", "micro"]
+#
+# AND THE THIRD DIFF, 2026-08-30 (maintainer decision): the three promotion arms. `[S34]`'s rule is
+# satisfied on RE-SCORED evidence — each dual arm beats its own single-stream twin with the sign
+# agreeing across both seeds and every CI excluding zero — and `[S34.promotion]` carries the budget
+# pins, the shard corpus_ids, each shard's own pointer band and the stopping rule. The list is now
+# five and still not `["*"]`: every further tier remains a visible diff, which is the whole point.
+#
+# `pilot40m-sig-cdepth` is here because `pilot40m-sig-cdepth-dual` needs a twin ON THIS CARD —
+# GAP-M7-008 voids a cross-host comparison, and cdepth has no single-stream 100-epoch run anywhere.
+tiers_allowed = ["pilot40m-sig-d8", "pilot40m-sig-d8-dual",
+                 "pilot40m-sig-cdepth", "pilot40m-sig-cdepth-dual", "micro"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared

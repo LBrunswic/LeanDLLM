@@ -93,12 +93,43 @@ def test_both_readout_arms_keep_the_control_schedule() -> None:
         assert arm.ptr_aux_weight == control.ptr_aux_weight == 0.0
 
 
-def test_no_host_admits_a_readout_tier_yet() -> None:
-    """The refusal is the mechanism, not the comment. `check_host_allows` reads `run.tier` against
-    the host's list, and adding one of these IS the promotion decision — a visible diff, by design.
+#: The hosts that may train a readout arm, and the arms they may train. Its predecessor asserted
+#: that NO host admitted any `-dual` tier, and it went red on 2026-08-30 exactly as designed: that
+#: was the promotion decision arriving as a visible diff. Deleting it would have left nothing
+#: behind, so it is REPLACED rather than removed — the constraint moves from "none, anywhere" to
+#: "these, here", which is still a diff a reviewer sees and still refuses a fourth arm appearing
+#: on a fifth box because someone was in a hurry.
+READOUT_TIERS_BY_HOST: dict[str, set[str]] = {
+    "jiaming-US-Desktop-Infinite-RS": {"pilot40m-sig-d8-dual", "pilot40m-sig-cdepth-dual"},
+}
+
+
+def test_only_the_promoted_hosts_admit_a_readout_tier_and_only_those_arms() -> None:
+    """`check_host_allows` reads `run.tier` against the host's list, so this table is the mechanism.
+
+    `[S34.promotion]` authorises three arms on ws-rtx4090: the two `-dual` readouts and the
+    `pilot40m-sig-cdepth` twin one of them is read against. Only the readout tiers are pinned here —
+    the twin is an ordinary single-stream arm and needs no special permission — but no OTHER host
+    may admit a `-dual` tier, and this host may admit no other one.
     """
     import tomllib
     from pathlib import Path
     for f in sorted((Path(__file__).parent.parent.parent / "config" / "hosts").glob("*.toml")):
-        allowed = tomllib.load(f.open("rb")).get("gpu", {}).get("tiers_allowed") or []
-        assert not [t for t in allowed if t.endswith("-dual")], f.name
+        cfg = tomllib.load(f.open("rb"))
+        host = cfg.get("host", {}).get("name", f.stem)
+        got = {t for t in (cfg.get("gpu", {}).get("tiers_allowed") or []) if t.endswith("-dual")}
+        assert got == READOUT_TIERS_BY_HOST.get(host, set()), (host, sorted(got))
+
+
+def test_the_cdepth_twin_exists_because_its_dual_arm_cannot_be_read_without_it() -> None:
+    """A readout contrast needs a same-shard twin; d8 has one already trained, cdepth did not.
+
+    So `pilot40m-sig-cdepth` is a PURE data change from the control, exactly like `-sig-d8` — an
+    architecture difference here would confound the readout contrast it exists to enable.
+    """
+    control, twin = _spec("pilot40m.toml"), _spec("pilot40m-sig-cdepth.toml")
+    assert _diff(control, twin) == {"shard", "tokenizer", "n_examples"}
+    assert twin.model_tier == control.model_tier == "pilot"
+    dual = _spec("pilot40m-sig-cdepth-dual.toml")
+    assert twin.shard == dual.shard and twin.tokenizer == dual.tokenizer
+    assert twin.n_examples == dual.n_examples == 168797
