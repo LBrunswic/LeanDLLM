@@ -200,6 +200,19 @@ class ScmdConfig:
     #: is `▁<sig>` in `ms16ks` and an ordinary unrelated token in `ms16k`/`ms32k`. A literal here
     #: would split every slot at an arbitrary token under another artifact and call it a channel.
     sig_split_id: int = 0
+    #: THE ATTRIBUTION CONTROL, and it is a control rather than an arm. Under `null_channel` the
+    #: encoder IGNORES the marker: stream A becomes exactly the single-stream arm's flat masked mean
+    #: and stream B the learned `no_sig` constant on every slot. Same shard, same tokens, same
+    #: steps, same parameter count — `null_channel` deliberately does NOT appear in
+    #: `expected_params`, and that absence is the contract — and the init draw is BIT-IDENTICAL to
+    #: the real dual arm's, because the shapes and therefore the RNG stream are the same.
+    #:
+    #: WHAT IT PRICES, stated precisely because it is easy to overclaim. A constant second half
+    #: CANCELS in a slot ranking: `ptr_k([text_i ; c])` adds `W_B·c` to every slot's logit alike, so
+    #: it cannot move an MRR. `null - tok` is therefore a PLACEBO whose expectation is ~0 under both
+    #: hypotheses, not a capacity measurement, and the decision contrast is `dual - null` — same
+    #: parameters, same init, differing only in whether the readout splits.
+    null_channel: bool = False
     #: Seeds parameter init AND the calibration batch, so construction is reproducible end to end.
     init_seed: int = 0
     causal: bool = False
@@ -260,6 +273,10 @@ class ScmdConfig:
                 "dual_key and sig_bag are two routes to ONE hypothesis — that structure belongs at "
                 "the pointer key rather than in the token stream — and both write `Encoded.pooled`, "
                 "one at 2d and one at d. A combined arm could attribute nothing; run them apart")
+        if self.null_channel and not self.dual_key:
+            raise ValueError(
+                "null_channel without dual_key is a knob that does nothing: the single-stream "
+                "readout has no second half to blank (the mp_rounds rule)")
         if self.dual_key and self.encoder_kind != "set":
             raise ValueError(
                 f"dual_key under encoder_kind={self.encoder_kind!r} is a shape error rather than a "
@@ -424,6 +441,9 @@ MICRO_GNNSIG: Final[ScmdConfig] = replace(MICRO, encoder_kind="gnn_mp", mp_round
 #: build their own at an id SMALL does have, which is the point of the field being a config).
 PILOT_DUAL: Final[ScmdConfig] = replace(PILOT, dual_key=True, sig_split_id=MS16KS_SIG_ID)
 MICRO_DUAL: Final[ScmdConfig] = replace(MICRO, dual_key=True, sig_split_id=MS16KS_SIG_ID)
+#: The attribution control, micro only — it exists to be screened against `MICRO_DUAL` and
+#: `MICRO`, never to be promoted. Identical to `MICRO_DUAL` in every field but the one.
+MICRO_NULL: Final[ScmdConfig] = replace(MICRO_DUAL, null_channel=True)
 SMALL_GNN: Final[ScmdConfig] = replace(SMALL, encoder_kind="gnn_mp", mp_rounds=2)
 PERM_GNN: Final[ScmdConfig] = replace(PERM, encoder_kind="gnn_mp", mp_rounds=2)
 
@@ -438,6 +458,7 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "micro_l20": MICRO_L20,
                                           "pilot_gnn": PILOT_GNN, "micro_gnn": MICRO_GNN,
                                           "pilot_dual": PILOT_DUAL, "micro_dual": MICRO_DUAL,
+                                          "micro_null": MICRO_NULL,
                                           "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
                                           "pilot_gnnsig": PILOT_GNNSIG,
                                           "micro_gnnsig": MICRO_GNNSIG,
@@ -458,7 +479,8 @@ class Scmd(nn.Module):
         self.encoder = SetEncoder(vocab_size=cfg.vocab_size, d=cfg.d, h=cfg.h,
                                   n_layers=cfg.n_enc, lt=cfg.lt, lp=cfg.lp,
                                   final_norm=cfg.enc_final_norm,
-                                  sig_split_id=cfg.sig_split_id if cfg.dual_key else None)
+                                  sig_split_id=cfg.sig_split_id if cfg.dual_key else None,
+                                  null_channel=cfg.null_channel)
         self.pos_dec = nn.Embedding(cfg.ly, cfg.d)
         self.dec = nn.ModuleList([DecoderLayer(cfg.d, cfg.h, causal=cfg.causal,
                                                dropout=cfg.dropout_dec)

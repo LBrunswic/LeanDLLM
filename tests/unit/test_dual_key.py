@@ -287,3 +287,68 @@ def test_every_registered_dual_tier_splits_at_the_ms16ks_marker():
     for name, cfg in TIERS.items():
         if cfg.dual_key:
             assert cfg.sig_split_id == MS16KS_SIG_ID, name
+
+
+# ── the attribution control ──────────────────────────────────────────────────────────────────────
+SMALL_NULL = replace(SMALL_DUAL, null_channel=True)
+
+
+def test_the_null_arm_differs_from_the_dual_arm_in_exactly_two_solved_scalars() -> None:
+    """The property that makes `dual - null` a clean contrast, asserted rather than assumed.
+
+    Both arms have the same shapes, so the init RNG stream is the same and every WEIGHT is drawn
+    identically. The only tensors that may differ are the two R9 solves — `ptr.balance` and
+    `ptr.ptr_q.weight`, the latter by a single scalar — and that difference is MATCHING rather than
+    confounding: both arms are calibrated to the same two pre-registered bands, so they start at the
+    same pointer mass and the same argmax rate. A third differing tensor would mean the control and
+    the arm are not the same model with one switch flipped.
+    """
+    torch.manual_seed(0)
+    dual, null = Scmd(SMALL_DUAL), Scmd(SMALL_NULL)
+    a, b = dual.state_dict(), null.state_dict()
+    assert set(a) == set(b)
+    differ = sorted(k for k in a if not torch.equal(a[k], b[k]))
+    assert differ == ["ptr.balance", "ptr.ptr_q.weight"], differ
+    ratio = (a["ptr.ptr_q.weight"] / b["ptr.ptr_q.weight"]).flatten()
+    assert torch.allclose(ratio, ratio[0]), "ptr_q must differ by R9's scalar alone, not elementwise"
+
+
+def test_the_null_arm_costs_no_parameters_over_the_dual_arm() -> None:
+    """`null_channel` must not appear in `expected_params`, and this absence IS the contract: a
+    control that is cheaper or dearer than the arm prices something other than the switch."""
+    assert SMALL_NULL.expected_params() == SMALL_DUAL.expected_params()
+    assert Scmd(SMALL_NULL).n_params() == SMALL_NULL.expected_params()
+
+
+def test_the_null_arms_text_half_is_the_flat_masked_mean_the_single_stream_arm_computes() -> None:
+    """What makes it the right control: stream A is bit-for-bit the `-tok` arm's pooled key.
+
+    This is the exact assertion `test_the_dual_arm_is_not_the_base_arm` REFUSES for a real dual arm,
+    and the two must not be confused — the control is defined by being what that test rejects.
+    """
+    torch.manual_seed(0)
+    base, null = Scmd(SMALL), Scmd(SMALL_NULL)
+    batch = _batch(SMALL, k_eff=2, lens=[20, 30], sep_at=[12, 18])
+    a, b = _encode(base, batch), _encode(null, batch)
+    assert torch.allclose(b.pooled[..., :SMALL.d], a.pooled, atol=1e-6), (
+        "the null arm's A half must BE the flat masked mean — if it is not, the marker was still "
+        "found and this is not a null channel")
+
+
+def test_the_null_arms_second_half_is_one_constant_across_every_real_slot() -> None:
+    torch.manual_seed(0)
+    enc = Scmd(SMALL_NULL).encoder
+    with torch.no_grad():
+        enc.no_sig.normal_()
+    batch = _batch(SMALL, k_eff=3, lens=[20, 30, 25], sep_at=[12, 18, None])
+    out = enc(batch["target"], batch["target_mask"], batch["premise"],
+              batch["premise_len"], batch["premise_mask"])
+    d = SMALL.d
+    for i in range(3):
+        assert torch.equal(out.pooled[0, i, d:], enc.no_sig), i
+    assert torch.equal(out.pooled[0, 3], torch.zeros(2 * d)), "a pad slot is still zero in both"
+
+
+def test_null_channel_without_dual_key_is_refused() -> None:
+    with pytest.raises(ValueError, match="knob that does nothing"):
+        replace(SMALL, null_channel=True)

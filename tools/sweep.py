@@ -184,6 +184,41 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
                                    "data.tokenizer": "ms16ks", "data.n_examples": "168797",
                                    "run.model_tier": "micro_dual"}),
     ],
+    # ── [S34]'s ATTRIBUTION CONTROL, and it is a triple rather than a single arm on purpose.
+    # The screen's `d8-tok`/`d8-dual` live on ws-rtx4090; this runs on ws-rtx5080-bottom, so all
+    # THREE are re-trained here and the comparison is self-contained on one card. A null arm trained
+    # on one box against twins trained on another would price the host as well as the switch.
+    #
+    # `micro_null` is `micro_dual` with the split disabled: stream A becomes the flat masked mean the
+    # `-tok` arm computes and stream B the learned `no_sig` constant on every slot. Same shard, same
+    # tokens, same steps, same parameter count, and an init that differs from the dual arm's in
+    # exactly two R9-solved scalars.
+    #
+    # WHAT EACH CONTRAST PRICES. A constant second half CANCELS in a slot ranking, so `null - tok` is
+    # a PLACEBO whose expectation is ~0 under both hypotheses — it is not a capacity measurement, and
+    # reading it as one is the mistake this comment exists to prevent. The decision contrast is
+    # `dual - null`, and [S34.promotion]'s branch rule is written against it.
+    "s34_null": [
+        ("s34n-d8-tok", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806"}),
+        ("s34n-d8-dual", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806",
+                          "run.model_tier": "micro_dual"}),
+        ("s34n-d8-null", {"data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806",
+                          "run.model_tier": "micro_null"}),
+    ],
+    # The second seed, defined now rather than after the first ranks — [S33]/[S34]'s rule.
+    "s34_null_s1": [
+        ("s34ns1-d8-tok", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806"}),
+        ("s34ns1-d8-dual", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806",
+                            "run.model_tier": "micro_dual"}),
+        ("s34ns1-d8-null", {"seed": "1", "data.shard": "corpus_v2_ms16ks_d8", "data.tokenizer": "ms16ks",
+                       "data.n_examples": "168806",
+                            "run.model_tier": "micro_null"}),
+    ],
     "wd": [
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),

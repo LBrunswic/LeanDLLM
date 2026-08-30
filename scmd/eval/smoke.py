@@ -75,6 +75,24 @@ def probe_targets(decls: Sequence[str], assignment: Mapping[str, Mapping[str, st
     return sorted(rng.sample(pool, n))
 
 
+#: Tiers that are geometrically INDISTINGUISHABLE from another tier by construction, and therefore
+#: must be DECLARED rather than inferred. `micro_null` is `micro_dual` with its split disabled —
+#: `null_channel` is a config flag, not a tensor, so its state_dict is shape-for-shape identical and
+#: no key read off the bytes can ever separate the two. `tier_of_checkpoint` returning `None` here
+#: is the designed answer rather than a failure: `load_eval_model` then keeps the caller's
+#: declaration, and the run's own `config_resolved` in its checkpoint meta is what says which it is.
+#: A tier belongs on this list only if the ambiguity is a property of the WEIGHTS; anything that
+#: could be told apart and is not is the 2026-08-22 collision returning.
+#: BOTH NAMES, and the second is the honest cost of having the control at all. Excluding only
+#: `micro_null` from the lookup would leave its key matching `micro_dual` uniquely, so a NULL
+#: checkpoint would be recovered as a DUAL one — shapes identical, model builds, arm silently scored
+#: as the thing it is the control for. That is precisely the confound this control exists to remove,
+#: arriving through the back door. So the pair is ambiguous TOGETHER: `tier_of_checkpoint` answers
+#: `None` for both and the caller's declaration stands, which is what the run's own
+#: `config_resolved` records anyway.
+UNDECIDABLE_FROM_WEIGHTS: frozenset[str] = frozenset({"micro_dual", "micro_null"})
+
+
 def tier_key(cfg: Any) -> tuple:
     """The config side of `tier_of_checkpoint`'s geometry key — ONE definition, used by both.
 

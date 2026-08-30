@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-from scmd.eval.smoke import tier_key, tier_of_checkpoint
+from scmd.eval.smoke import UNDECIDABLE_FROM_WEIGHTS, tier_key, tier_of_checkpoint
 from scmd.model.scmd import TIERS
 
 
@@ -64,7 +64,7 @@ def _weights(cfg) -> dict[str, _T]:
     return t
 
 
-@pytest.mark.parametrize("name", sorted(TIERS))
+@pytest.mark.parametrize("name", sorted(set(TIERS) - UNDECIDABLE_FROM_WEIGHTS))
 def test_every_registered_tier_is_recoverable_from_its_own_weights(name):
     """The property the fix rests on: `(vocab, d, n_enc, n_dec)` identifies a tier uniquely."""
     assert tier_of_checkpoint(_weights(TIERS[name])) == name
@@ -88,8 +88,30 @@ def test_the_geometry_key_really_is_unique_across_the_registry():
     # IMPORTED, NOT TRANSCRIBED. This tuple was written out here as well, and a copy of a key is a
     # copy that can fall behind the original — the test would then assert uniqueness of a key
     # inference no longer uses, which is the failure it exists to catch, wearing a green tick.
-    keys = [tier_key(c) for c in TIERS.values()]
+    #
+    # THE THIRD TIME IS A TIE THAT CANNOT BE BROKEN, and it is excluded rather than papered over.
+    # `micro_null` is `micro_dual` with `null_channel` set — a config flag, not a tensor — so its
+    # state_dict is shape-for-shape identical and NO key read off the bytes can separate them.
+    # `UNDECIDABLE_FROM_WEIGHTS` names it, `tier_of_checkpoint` answers `None`, and the caller's
+    # declaration stands. The exclusion is one name, not a predicate, so a tier that COULD be told
+    # apart cannot quietly join it.
+    keys = [tier_key(c) for n, c in TIERS.items() if n not in UNDECIDABLE_FROM_WEIGHTS]
     assert len(set(keys)) == len(keys), sorted(keys)
+
+
+def test_the_undecidable_tier_is_undecidable_for_the_stated_reason_and_no_other():
+    """The exclusion above is a claim, so it is checked: `micro_null` must be shape-identical to
+    `micro_dual` and must therefore read as `None`, and `micro_dual` must still read as itself when
+    the control is not in the registry's way."""
+    assert tier_key(TIERS["micro_null"]) == tier_key(TIERS["micro_dual"])
+    assert TIERS["micro_null"].expected_params() == TIERS["micro_dual"].expected_params()
+    # BOTH answer None, and that pairing is the point: excluding only the control would leave its
+    # key matching `micro_dual` UNIQUELY, so a null checkpoint would be recovered as a dual one —
+    # same shapes, model builds, and the control gets scored as the arm it controls for.
+    for name in ("micro_null", "micro_dual"):
+        assert tier_of_checkpoint(_weights(TIERS[name])) is None, name
+    # and the pilot-scale readout arm, which has no control beside it, is unaffected
+    assert tier_of_checkpoint(_weights(TIERS["pilot_dual"])) == "pilot_dual"
 
 
 def test_the_depth_ladder_is_distinguishable_from_its_own_control():

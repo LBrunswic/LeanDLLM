@@ -109,12 +109,16 @@ class SetEncoder(nn.Module):
     """
 
     def __init__(self, *, vocab_size: int, d: int, h: int, n_layers: int, lt: int, lp: int,
-                 final_norm: bool = True, sig_split_id: int | None = None) -> None:
+                 final_norm: bool = True, sig_split_id: int | None = None,
+                 null_channel: bool = False) -> None:
         super().__init__()
         self.d, self.lt, self.lp = d, lt, lp
         #: `None` is the shipped model, bit for bit — no extra parameter, no extra tensor op, and
         #: `pooled` stays `(B, K, d)`. An id splits every slot there and pools the halves apart.
         self.sig_split_id = sig_split_id
+        #: The attribution control: split at a marker that is treated as never present, so stream A
+        #: is the flat masked mean and stream B is `no_sig` everywhere. See `ScmdConfig`.
+        self.null_channel = bool(null_channel)
         self.emb = nn.Embedding(vocab_size, d)
         self.pos_enc = nn.Embedding(max(lt, lp), d)
         self.seg = nn.Embedding(2, d)          # 0 = TARGET, 1 = BASE premise
@@ -168,8 +172,15 @@ class SetEncoder(nn.Module):
             # arrive for free (`pos < lp` is every real token, `pos > lp` is none) instead of as a
             # second `where`. Every shape here is static, so dynamo traces the whole block and the
             # only graph break in this method stays the deliberate one below.
-            is_sep = (premise == self.sig_split_id) & tok_mask
-            sep_at = (is_sep.to(torch.int32).cumsum(dim=2) == 0).sum(dim=2)
+            if self.null_channel:
+                # THE CONTROL: the marker is not looked for. `sep_at = lp` is the same value the
+                # first-occurrence index takes when no marker exists, so this reuses the fallback
+                # path exactly rather than adding a second one — every slot's stream A is the whole
+                # slot and every stream B is `no_sig`.
+                sep_at = torch.full((b, k), lp, dtype=torch.long, device=premise.device)
+            else:
+                is_sep = (premise == self.sig_split_id) & tok_mask
+                sep_at = (is_sep.to(torch.int32).cumsum(dim=2) == 0).sum(dim=2)
             # A slot whose marker is its FIRST token has an empty TEXT half, which pools to exactly
             # zero — the padding signature again. Folded into the SAME reduction as the fix-2 check
             # so the sync count does not change.

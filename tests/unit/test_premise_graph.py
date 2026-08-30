@@ -103,7 +103,7 @@ def test_every_variant_tier_stays_a_miniature_of_its_base() -> None:
         if name.startswith(("small", "perm")):
             continue        # structural-test tiers: 241K params, the ratio is about COMPARISON arms
         base = replace(cfg, encoder_kind="set", mp_rounds=0, sig_bag=False, sig_vocab=4096,
-                       dual_key=False, sig_split_id=0)
+                       dual_key=False, sig_split_id=0, null_channel=False)
         ratio = cfg.expected_params() / base.expected_params()
         cap = 1.03 if (cfg.encoder_kind == "gnn_mp" and cfg.sig_bag) else 1.02
         assert 1.0 < ratio < cap, (name, ratio)

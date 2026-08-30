@@ -144,7 +144,18 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
     # The batches are code, not shell arguments: an arm list that can be typed is one nobody can
     # reproduce from the repo.
     assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
-                                "s33_screen_s1", "s34_screen", "s34_screen_s1"}
+                                "s33_screen_s1", "s34_screen", "s34_screen_s1",
+                                "s34_null", "s34_null_s1"}
+
+    # [S34]'s attribution triple: the two screen arms re-trained beside the control ON ONE CARD, so
+    # the comparison prices the switch rather than the host. All three share the d8 shard and differ
+    # only in `run.model_tier` — micro / micro_dual / micro_null.
+    n34 = dict(mod.BATCHES["s34_null"])
+    assert len(n34) == 3
+    assert {a: o.get("run.model_tier", "micro") for a, o in n34.items()} == {
+        "s34n-d8-tok": "micro", "s34n-d8-dual": "micro_dual", "s34n-d8-null": "micro_null"}
+    shards = {o["data.shard"] for o in n34.values()}
+    assert shards == {"corpus_v2_ms16ks_d8"}, shards
 
     # [S34]'s screen is six arms and the ONLY axis it varies is the readout: every `*-dual` arm has
     # a `*-tok` twin on the same shard at the same steps, so the pair differs in how a slot is
