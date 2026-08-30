@@ -264,3 +264,59 @@ on this host for want of a card (F-17 refuses `--dry-run` when the device resolv
 channel at 100 epochs is a null against a same-host control (McNemar p = 1.0000) — while the same
 channel read as its own vector is worth +0.064 to +0.083 MRR at the micro tier. The two measurements
 disagree about the channel and agree about the readout.
+
+
+---
+
+## 5 · The attribution control — BRANCH A, at both seeds
+
+`[S34.promotion]`'s stopping rule asked whether the readout gain is *structure* or merely the extra
+capacity of a wider pointer key. `micro_null` is `micro_dual` with the split disabled: stream A is
+exactly the `-tok` arm's flat masked mean, stream B the learned `no_sig` constant, same shard, same
+tokens, same steps, same parameter count, init differing only in R9's two solved scalars.
+
+Paired bootstrap over the 3,080 held-out declarations all three arms share, each scored on its own
+shard (`corpus_v2_ms16ks_d8`, `design_sha f4bd63a87fc0`), `[m] ws-rtx5080-bottom` card 0:
+
+| contrast | seed 0 | seed 1 |
+|---|---|---|
+| `null − tok` — the placebo | +0.001493 **[−0.004595, +0.007504]** | −0.004358 **[−0.009951, +0.001092]** |
+| **`dual − null` — the split** | **+0.105119** [+0.095682, +0.114905] | **+0.107933** [+0.098665, +0.117291] |
+| `dual − tok` | +0.106611 [+0.098548, +0.114918] | +0.103575 [+0.095107, +0.112379] |
+
+**Branch A on every limb.** `|Δ_null|` is inside the 0.0074 floor at both seeds (0.0015, 0.0044) and
+its interval includes zero at both; it is **1.4% and 4.2%** of `Δ_dual` against a 25% bar; and
+`Δ_split` keeps its sign with an interval nowhere near zero. Per the rule written before the control
+drew, **the batch continues and the headline delta becomes `Δ_split`.**
+
+Two things worth keeping. `Δ_split` is the most stable number this campaign has produced — +0.1051
+and +0.1079, a spread of 0.003 across seeds, against `Δ_dual`'s own 0.003 and the screen arms'
+0.008. And **the placebo flips sign between seeds** (+0.0015, −0.0044), which is what a null effect
+is supposed to look like.
+
+It is also exactly what the algebra demanded: `ptr_k([text_i ; c])` adds `W_B·c` to every slot's
+logit alike, so a constant second half cancels in a slot ranking and cannot buy an MRR however many
+parameters it costs. The control was worth running because that prediction had never been tested —
+had it failed, the finding would have been *"the pointer key is capacity-starved at 2 × 256"*, a
+model-width result, and the 101 h batch would have been killed.
+
+## 6 · Three gold controls that were owed
+
+`[m] ws-rtx5080-bottom` card 1, 200 pinned `stageA` targets × 2 draws:
+
+| run | pass@1 | |
+|---|---|---|
+| `s28-pilot40m-repro` | **0.925** | 370/400 — its first ever |
+| `s16-scmd-lr6e4` | **0.925** | 370/400 |
+| `s16-ar-lr3e4` | **0.925** | 370/400 |
+
+All three clear `gold_control_min = 0.90`. **They are identical to the candidate, and that is the
+instrument working rather than a coincidence**: `--gold-control` replaces the sampler with the gold
+proof, so what is measured is the harness — render → tokenizer round-trip → verifier → admissibility
+— and not the model. Three different checkpoints, three different arms (one of them AR), one number.
+
+Beside node1's own readings (0.920 for `s32-d8-screen`, 0.915 for `s16-scmd-lr3e4`) this is +2 and
++4 candidates of 400. The gold control draws nothing, so the difference cannot be sampling; it is
+the `error`/`memory-bound` classifications, which are timing-dependent infrastructure verdicts. Worth
+noting, not worth chasing: the cross-host verification agreement measured on real candidates was
+12,800/12,800 on the verified flag.
