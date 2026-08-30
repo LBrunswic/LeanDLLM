@@ -40,14 +40,23 @@ created_at = "2026-08-30T14:30:00.000Z"
 until = "2026-09-02T00:00:00.000Z"
 note = "card 0: the attribution triple's seed 1 (a stopping rule on the 4090's 101 h batch), then the three missing pass@32 sweep points at main tier with a VRAM ladder."
 
-[[job]]
-id = "s34-null-s1"
-title = "attribution triple, seed 1 — the stopping rule's other half (~4.3 h)"
-needs_gpu = false
-timeout_s = 43200
-on_fail = "continue"
-argv = ["python", "tools/sweep.py", "--batch", "s34_null_s1", "--steps", "25000", "--resume",
-        "--out", "/home/jiaming/scmd/data/s34_v1/null/s34_null_s1.json"]
+# `s34-null-s1` IS NOT A JOB HERE, AND THAT IS A CORRECTION MADE BEFORE LAUNCH RATHER THAN AFTER.
+# I wrote it as job 1 and then read the box: `plan/queue/2026-08-30-ws5080-s34-attribution.toml`
+# ALREADY carries both seeds, its supervisor is still alive, seed 0 finished at 14:59Z and it
+# started seed 1 by itself. Two supervisors owning one job would not have merely duplicated work —
+# `needs_gpu = false` means neither takes the lease, so both would have spawned a trainer and the
+# second would have died on `GpuBusy` against a lock held on the first's behalf. The older queue
+# owns it; this one starts when that one drains.
+#
+# SEED 0 HAS ALREADY ANSWERED, and it answers BRANCH A — STRUCTURE. Paired bootstrap over the 3,080
+# held-out declarations all three arms share, on the d8 shard, design_sha f4bd63a87fc0:
+#     null - tok   +0.001493  CI [-0.004595, +0.007504]   <- INCLUDES ZERO. The placebo is a placebo.
+#     dual - null  +0.105119  CI [+0.095682, +0.114905]   <- the split
+#     dual - tok   +0.106611  CI [+0.098548, +0.114918]
+# |delta_null| is 1.4% of delta_dual against a 25% bar, and inside the 0.0074 floor. The wider
+# pointer key buys nothing, exactly as a constant second half must when it cancels in a slot
+# ranking. Seed 1 supplies the sign-agreement half; until it lands the batch on ws-rtx4090 runs
+# under a stopping rule that has so far pointed the other way.
 
 # THE PROBE, and it costs four minutes to save two hours. `--limit-targets 2` draws two targets at
 # main tier; if `--chunk 2` OOMs here, every job below would have died the same way an hour in.
