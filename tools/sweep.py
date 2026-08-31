@@ -511,8 +511,11 @@ def main() -> int:
     if args.resume and dest.is_file():
         prev = json.loads(dest.read_text(encoding="utf-8"))
         if prev.get("steps") == args.steps and prev.get("batch") == args.batch:
-            done = {a["arm"]: a for a in prev.get("arms", [])}
+            done, redo = resumable(prev.get("arms", []))
             print(f"resuming: {len(done)} arms already run at this step budget", file=sys.stderr)
+            if redo:
+                print(f"  re-running {len(redo)} arm(s) whose train did not exit 0: "
+                      f"{', '.join(redo)}", file=sys.stderr)
 
     t0 = time.time()
     arms: list[dict[str, Any]] = list(done.values())
@@ -654,6 +657,19 @@ def _selection_rule_sha() -> dict[str, str]:
         f = REPO / rel
         out[rel] = sha256(f.read_bytes()).hexdigest() if f.is_file() else "absent"
     return out
+
+
+def resumable(prev_arms: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:
+    """Split a previous run's arms into (done, must-re-run).
+
+    An arm whose train did not exit 0 was KILLED, not run — SIGKILL from an OOM killer or from
+    another tenant reclaiming the card. It must NOT count as done: otherwise ``--resume`` skips
+    it forever and the batch reports a one-armed comparison as if it were complete. Its row is
+    replaced by the re-run's; the kill itself stays in the job log.
+    """
+    all_prev = {a["arm"]: a for a in prev_arms}
+    done = {k: v for k, v in all_prev.items() if v.get("train_rc") == 0}
+    return done, sorted(set(all_prev) - set(done))
 
 
 def _write(dest: Path, args: Any, cfg: Any, arms: list[dict[str, Any]], t0: float) -> None:
