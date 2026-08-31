@@ -1,0 +1,52 @@
+# Two more seeds of `tele-bag` against the control, on ws-rtx5080-bottom CARD 1. ~5.8 h.
+#
+# LAUNCH WITH:  SCMD_HOST=ws-rtx5080-gpu1  CUDA_VISIBLE_DEVICES=1
+# — the same card [S30]'s screen ran on. Splitting seeds across cards would price the card along
+# with the seed, which is the rule this campaign has applied to every multi-seed contrast.
+#
+# WHY. `tele-bag` is the ONLY representation arm [S30]'s screen authorises, and its paired delta
+# over the control is +0.007443 and +0.007126 — both intervals excluding zero, sign agreeing —
+# against a run-to-run floor of 0.0074 taken from v2's duplicate pairs. An effect that equals the
+# floor to three decimals is precisely what two seeds cannot settle, and it decides whether [S31]
+# gets one arm or none. Every other arm in that screen either flipped sign with both intervals
+# excluding zero (`gnnlib`, `bag-gnn`) or landed below the control (`tele-tok`, `d8-tok`).
+#
+# TWO ARMS, NOT SEVEN. The bag is a MODEL change on the control's own shard, so `ctl` is the only
+# companion it needs; the other five would cost 8 h and answer nothing about this contrast.
+#
+# THE RULE, FIXED BEFORE THESE DRAW (and it is in `tools/sweep.py` beside the batches too):
+# `tele-bag` clears the floor only if its paired delta is positive with a CI excluding zero in ALL
+# FOUR seeds AND the four-seed mean exceeds 0.0074. Otherwise [S30] authorises NO [S31] arm, and
+# that is the finding rather than a disappointment.
+#
+# Run:  setsid nohup env SCMD_HOST=ws-rtx5080-gpu1 CUDA_VISIBLE_DEVICES=1 \
+#           python -m scmd.pm.supervisor run \
+#           --queue plan/queue/2026-08-31-ws5080-gpu1-telebag.toml \
+#           --log /home/jiaming/scmd/pm/queue-log-telebag.jsonl \
+#           >/home/jiaming/scmd/pm/supervisor-telebag.log 2>&1 &
+
+schema = 1
+name = "2026-08-31-ws5080-gpu1-telebag"
+created_at = "2026-08-31T14:10:00.000Z"
+until = "2026-09-03T00:00:00.000Z"
+note = "seeds 2 and 3 of tele-bag vs ctl, on the card the first two seeds ran on. Decides whether [S30] authorises one [S31] arm or none."
+
+[[job]]
+id = "telebag-s2"
+title = "tele-bag vs ctl, seed 2 (~2.9 h)"
+needs_gpu = false
+timeout_s = 28800
+on_fail = "continue"
+argv = ["python", "tools/sweep.py", "--batch", "s30_telebag_s2", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/s30_v1/telebag_s2.json"]
+
+[[job]]
+id = "telebag-s3"
+title = "tele-bag vs ctl, seed 3 (~2.9 h)"
+needs_gpu = false
+timeout_s = 28800
+on_fail = "continue"
+argv = ["python", "tools/sweep.py", "--batch", "s30_telebag_s3", "--steps", "25000", "--resume",
+        "--out", "/home/jiaming/scmd/data/s30_v1/telebag_s3.json"]
+
+# No `after` edges — the supervisor is sequential and edges cascade-skipped five jobs on 2026-08-28.

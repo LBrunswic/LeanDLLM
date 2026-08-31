@@ -237,6 +237,28 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
                        "data.n_examples": "168806",
                             "run.model_tier": "micro_null"}),
     ],
+    # ── DOES `tele-bag` SURVIVE PAST THE FLOOR? Two more seeds of the ONLY arm [S30]'s screen
+    # authorises. Its paired delta over the control was +0.007443 and +0.007126 — both intervals
+    # excluding zero, sign agreeing — against a run-to-run floor of 0.0074 taken from v2's duplicate
+    # pairs. An effect that equals the floor to three decimals is exactly the case two seeds cannot
+    # settle, and it decides whether [S31] gets one arm or none.
+    #
+    # TWO ARMS ONLY, not the whole screen: the contrast is `tele-bag` against `ctl` on the SAME
+    # shard (corpus_v2 — the bag is a model change, not a data change), so the other five arms would
+    # buy nothing here and cost 8 h. Both must also run on the card the first two seeds ran on,
+    # which is why these batches exist rather than a `--seed` flag.
+    #
+    # THE RULE, FIXED BEFORE THEY DRAW: `tele-bag` clears the floor only if its paired delta is
+    # positive with a CI excluding zero in ALL FOUR seeds and the four-seed mean exceeds 0.0074.
+    # Otherwise [S30] authorises NO [S31] arm, and that is the finding.
+    "s30_telebag_s2": [
+        ("s30s2-ctl", {"seed": "2"}),
+        ("s30s2-tele-bag", {"seed": "2", "run.model_tier": "micro_sig"}),
+    ],
+    "s30_telebag_s3": [
+        ("s30s3-ctl", {"seed": "3"}),
+        ("s30s3-tele-bag", {"seed": "3", "run.model_tier": "micro_sig"}),
+    ],
     "wd": [
         ("wd0", {"optim.weight_decay": "0.0"}),
         ("wd0.1", {"optim.weight_decay": "0.1"}),

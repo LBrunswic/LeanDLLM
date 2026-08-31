@@ -145,7 +145,19 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
     # reproduce from the repo.
     assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
                                 "s33_screen_s1", "s34_screen", "s34_screen_s1",
-                                "s34_null", "s34_null_s1", "s30_screen_s1"}
+                                "s34_null", "s34_null_s1", "s30_screen_s1",
+                                "s30_telebag_s2", "s30_telebag_s3"}
+
+    # The tele-bag follow-up is TWO arms, not seven: the contrast is a model change on the control's
+    # own shard, so `ctl` is the only companion it needs, and the other five would cost 8 h to
+    # answer nothing. Both extra seeds must match the screen's arms exactly but for the seed.
+    for b, sd in (("s30_telebag_s2", "2"), ("s30_telebag_s3", "3")):
+        arms = dict(mod.BATCHES[b])
+        assert len(arms) == 2, b
+        assert all(o.get("seed") == sd for o in arms.values()), b
+        assert {k: v for k, v in arms[f"s30s{sd}-tele-bag"].items() if k != "seed"} == {
+            "run.model_tier": "micro_sig"}, b
+        assert {k: v for k, v in arms[f"s30s{sd}-ctl"].items() if k != "seed"} == {}, b
 
     # [S30]'s second seed had to exist before its FIRST seed ran: the stanza has required
     # `screen_seed_confirm = 2` since 2026-08-21 while no such batch existed, so the arms that get
