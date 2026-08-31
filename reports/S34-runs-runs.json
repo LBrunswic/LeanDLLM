@@ -1,0 +1,1138 @@
+{
+  "evidence_id": "6245ccea5aaa44ef",
+  "gaps": [],
+  "gate": {
+    "do_not_proceed_if": "WHAT THIS STAGE IS. GraphTokennizer's v5 campaign measured that a structural channel APPENDED to a\npremise and pooled with its text is averaged away \u2014 the appended arm LOSES (-0.0085 MRR) while the\nsame symbols given their own pooled vector WIN (+0.0280/+0.0333 against a NULL-CHANNEL arm, the\narchitecture control +0.0286/+0.0302, three seeds, both folds, Holm-rejected). SCMD's sig arms are\nthe appended form, at 28.9% (d8) to 47.0% (tele) of a slot's tokens. This stage asks whether the\nreadout transfers to SCMD's scale, corpus and objective BEFORE any 100-epoch slot is spent on it,\nand its whole design is that the cheap answer comes first.\n\nTHE MARKER MUST SURVIVE. `tok.sig_marker_slot_survival` below `sig_marker_slot_survival_min` means\nthe channel is silently absent on more slots than `sig_coverage_min` accepts for the same stated\nreason \u2014 an unbalanced channel \u2014 and the repair is a shard rebuild that writes the suffix FIRST,\nnever a patch in a model that cannot see why a marker is missing. Measured 0.9694 before this\nstanza existed; the bar is `sig_coverage_min`'s value, not that number rounded down.\n\nTHE ARMS AND THEIR TWINS DRAW ON ONE CARD OR THE DELTAS ARE VOID. GAP-M7-008 measured host\nnondeterminism flipping 11 of 200 targets on an IDENTICAL checkpoint, and `[S31]` voids any\ncomparison drawn across hosts. node1's card left the bus 2026-08-24, `[S33]`'s half-run screen sits\non `ws-rtx5080-bottom`, and this screen runs on `ws-rtx4090`: its control and its single-stream\ntwins are RE-RUN there rather than read across, which is what the sixth arm buys. No throughput,\nMFU, epochs/day or peak-VRAM row is required, gated or quoted here \u2014 `required_tiers` declares no\n`gpu24` for that reason, and every such figure would be a number about someone else's card.\n\nTHE SCREEN IS [S30]'s INSTRUMENT, UNCHANGED: `screen_arms` arms at equal `screen_steps` on the micro\ntier, ranked on `screen_ranking_key`, the sign required to agree across `screen_seed_confirm` seeds.\nA screen whose control ranks at or below the analytic random floor has failed as an instrument and\nranks nothing.\n\nTHE PROMOTION RULE, FIXED HERE AND BEFORE ANY ARM DRAWS. A dual arm may take a 100-epoch pilot slot\nonly if it beats ITS OWN single-stream twin \u2014 `d8-dual` over `d8-tok`, `cdepth-dual` over\n`cdepth-tok` \u2014 on `eval.pointer_mrr_delta_*` with the sign agreeing across both seeds. Not \"beats\nthe control\": a channel arm beats the control for having a channel, which `[S33]`'s own screen\nalready shows (`s33-ctl` 0.1378 against `s33-d8` 0.1751 at 25k steps, ws-rtx5080-bottom), and that\nnumber says nothing about the READOUT. The channel contrast is `cdepth-dual` over\n`cdepthrand-dual`, which is the claim that the second stream carries WHICH constants rather than\nHOW MANY atoms; it is reported beside, and a dual arm that beats its twin while failing it is\npromoted with that failure named in the report.\n\nTHE HONEST NEGATIVE EXIT, stated so it cannot be renegotiated later: if NEITHER dual arm beats its\nown twin across both seeds, the proxy did not transfer, the finding IS the report, and no 100-epoch\nslot is spent. That outcome costs six micro arms and is the entire reason this stage exists rather\nthan two pilots.\n\nAND IT IS NOT AN [S31] ARM. `[S31]` authorises three 100-epoch arms only after `[S30]` green,\n`[S28]` green and its amendment pins; SCOREBOARD.md carries no S28/S30/S31 row at all, so nothing\nhere fills one of those slots and no `[S31]` row may be read from this stage's numbers.",
+    "required_measurements": [
+      "tok.sig_marker_slot_survival",
+      "model.perm_equivariance_gnn",
+      "model.pad_slot_inert_gnn",
+      "model.expected_params_variants",
+      "screen.arms_complete",
+      "screen.ranking_emitted",
+      "eval.pointer_mrr_delta_d8dual",
+      "eval.pointer_mrr_delta_cdepthdual",
+      "eval.pointer_mrr_delta_cdepthranddual"
+    ],
+    "required_tiers": [
+      "unit",
+      "cpu",
+      "measure"
+    ],
+    "thresholds": {
+      "expected_params_match": true,
+      "pad_slot_inert": true,
+      "perm_draws": 200,
+      "perm_rel_err_max": 1e-11,
+      "screen_arms": 6,
+      "screen_ranking_key": "pointer_mrr_heldout",
+      "screen_seed_confirm": 2,
+      "screen_steps": 25000,
+      "sig_marker_slot_survival_min": 0.95
+    }
+  },
+  "measurements": [
+    {
+      "key": "tok.sig_marker_slot_survival",
+      "measured": 0.9693645762057039,
+      "source": "[m] node1: worst per-SLOT marker survival over the built sig shards ({'corpus_v2_ms16ks_cdepth': 0.969367842055992, 'corpus_v2_ms16ks_cdepthground': 0.969367842055992, 'corpus_v2_ms16ks_cdepthrand': 0.969367842055992, 'corpus_v2_ms16ks_d8': 0.9693645762057039, 'corpus_v2_ms16ks_tele': 0.9693645762057039}); the loss is entirely slots whose text alone reached the budget (survival below budget {'corpus_v2_ms16ks_cdepth': 1.0, 'corpus_v2_ms16ks_cdepthground': 1.0, 'corpus_v2_ms16ks_cdepthrand': 1.0, 'corpus_v2_ms16ks_d8': 1.0, 'corpus_v2_ms16ks_tele': 1.0}), no slot carries two markers, and within a build the missing SET is identical across families (worst overlap 1.0).",
+      "target": 0.95,
+      "tol": ">=",
+      "verdict": "pass"
+    },
+    {
+      "key": "model.perm_equivariance_gnn",
+      "measured": 1.1680416119138523e-15,
+      "source": "[m] node1: worst fp64 relabeling-equivariance error over ['perm_gnn', 'small_dual', 'small_gnn', 'small_sig'] \u2014 slots AND slot_adj/slot_sig permuted together, [S9]'s sweep with the graph-tier bar ([S30.thresholds]'s stated basis).",
+      "target": 1e-11,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "model.pad_slot_inert_gnn",
+      "measured": 9.800445804383404e-16,
+      "source": "[m] node1: K_eff=5 padded to K_MAX vs alone, fp64, worst over the graph test tiers \u2014 GAP-M3-001's number with the channels tightened alongside the slots.",
+      "target": 1e-11,
+      "tol": "<=",
+      "verdict": "pass"
+    },
+    {
+      "key": "model.expected_params_variants",
+      "measured": 0,
+      "source": "[m] node1: built-vs-formula mismatches over 10 variant tiers (small tiers built, large tiers formula-positive + unit-battery asserted).",
+      "target": 0,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "screen.arms_complete",
+      "measured": 6,
+      "source": "[m] jiaming-US-Desktop-Infinite-RS: arms with rc 0 at 25000 steps (['s34-ctl', 's34-d8-tok', 's34-d8-dual', 's34-cdepth-tok', 's34-cdepth-dual', 's34-cdepthrand-dual']).",
+      "target": 6,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "screen.ranking_emitted",
+      "measured": true,
+      "source": "[m]: every complete arm carries the ranking currency (pointer_mrr_heldout); 6 of 6 arms scored.",
+      "target": true,
+      "tol": "==",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pointer_mrr_delta_d8dual",
+      "measured": 0.077761,
+      "source": "[m] jiaming-US-Desktop-Infinite-RS sweep-s34_screen-s34-d8-dual vs ITS OWN TWIN sweep-s34_screen-s34-d8-tok: paired bootstrap over 3080 held-out declarations scored by both, 95% CI [+0.070127, +0.085403], excludes zero; zero-gold rows excluded (0.248047 arm / 0.248047 twin); design f4bd63a87fc09d3e.",
+      "target": null,
+      "tol": "report-only",
+      "verdict": "pass"
+    },
+    {
+      "key": "eval.pointer_mrr_delta_cdepthdual",
+      "measured": 0.114515,
+      "source": "[m] jiaming-US-Desktop-Infinite-RS sweep-s34_screen-s34-cdepth-dual vs ITS OWN TWIN sweep-s34_screen-s34-cdepth-tok: paired bootstrap over 3057 held-out declarations scored by both, 95% CI [+0.105844, +0.123421], excludes zero; zero-gold rows excluded (0.253662 arm / 0.253662 twin); design 2185c9a4ebd75ce8.",
+      "target": null,
+      "tol": "report-only",
+      "verdict": "pass"
+    }
+  ],
+  "module": "runs",
+  "module_name": "runs",
+  "plan_item": "the dual pointer key \u2014 the readout screen on the borrowed card, and what it may promote",
+  "provenance": {
+    "generated_at": "2026-08-31T14:53:30Z",
+    "git_dirty": true,
+    "git_head": "7f98d1805b5cc69134715714b964c98fc0a8191d",
+    "runs": [
+      {
+        "attestation": {
+          "cpu": {
+            "fixture_sha256": {
+              "tests/fixtures/batch_golden.npz": "dc3d84b47adb7182d0423fb9ff0740f93800f363cf133b52e2052efd07e06b54",
+              "tests/fixtures/corpus_mini/MANIFEST.json": "74104b78454039f18163e22ba1ceb4a67255ef90132d9f5e62fcd70ede3bfe57",
+              "tests/fixtures/corpus_mini/decls.jsonl": "e30d73479145a7648fec6a82b3bd5928783435f22190a69dbeeff5571cde205d",
+              "tests/fixtures/corpus_mini/sources/Archive.Imo.Imo1977Q6.lean": "c5d3aa7eef4af12b92a90e8fc02d6a6f013a384679e8dd37e7bbbfd971c28639",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Analysis.Calculus.DifferentialForm.Basic.lean": "132161cc84bacbcda47a12190eedff378f86d21e71f9173d82985741c1b0c60d",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Finset.Interval.lean": "727441ff1f0d303cb0601b47bb094229751d06f9b0731dae44aa307fabaa95a3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Data.Real.Embedding.lean": "49e67d60216724739bef9502b429681d81f9a23d9bf9adae262abec427c8f260",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Kernel.RadonNikodym.lean": "eec375a129fab2238b4041096b7d5a7f40784a93f4f40a14580b4dfa9204caac",
+              "tests/fixtures/corpus_mini/sources/Mathlib.Probability.Moments.Tilted.lean": "e3b7e74d9e558da680222fbb296fa82918f82c5399fc968502bb7e05775ca6c3",
+              "tests/fixtures/corpus_mini/sources/Mathlib.RingTheory.TwoSidedIdeal.Operations.lean": "b6c77ea970ad4ed942dc8323f8173f988bb2226b82959931f0784b1a279f7abd",
+              "tests/fixtures/gold_oracle.jsonl": "c5984a6e3ca19872047c784470747a32d5e72e7fcda84f678d3087871834f22c",
+              "tests/fixtures/hypo_sample.jsonl": "362806c23b4c61117723c49ae14730dde522a066d7ed19b2389ccabc2dafec0e",
+              "tests/fixtures/oracle_regressions.jsonl": "51af4c18e6d2e32288e1c7afb45cf336b448b2a97592915dafaa98e72f7f9698",
+              "tests/fixtures/schemas_golden.json": "ff91e815a2cffd01b93dc3c5d47a3a6fa97d2e8613486c56c63ad6f11bdf317b"
+            }
+          },
+          "host": {
+            "hostname": "node1",
+            "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.43",
+            "python": "3.13.14",
+            "tiers_declared": [
+              "unit",
+              "cpu",
+              "measure"
+            ]
+          },
+          "measure": {
+            "artifact_sha256": {
+              "/data/scmd/corpus/deps_v3/deps.jsonl": "f6902cf131d296c2a3dbba10660ccdf1d85e95e267419a5f0ee44b4bfa2d6325",
+              "/data/scmd/corpus/extract_v2/records.jsonl": "eeabdb5eb38a9fb4c011c01a03fdd4cc5736d1e008272738d487737cc3abab2c",
+              "/data/scmd/shards/corpus_v2/manifest.json": "097cc57878f72668bb960094f396cddb80c8beff085b774abcd76966ffeeebda",
+              "/data/scmd/tok/roundtrip_v1/SUMMARY.json": "7a6ee91392b36eb27537c7ad0dbf3e50c8c7902d4535daadec4e202d4448f0e3",
+              "/data/scmd/tok/roundtrip_v1/measurements.json": "866d9bccc13b642cdaa392a461eb324ee2c4347db2f488b07d0189ff7a281bc3"
+            },
+            "host": "node1"
+          }
+        },
+        "duration_s": 159.79,
+        "host": "node1",
+        "platform": "Linux-7.0.0-30-generic-x86_64-with-glibc2.43",
+        "pytest_argv": [
+          "-q"
+        ],
+        "python": "3.13.14",
+        "started_at": "2026-08-31T14:50:49Z",
+        "tiers_declared": [
+          "unit",
+          "cpu",
+          "measure"
+        ],
+        "tiers_executed": [
+          "unit",
+          "cpu",
+          "measure"
+        ]
+      }
+    ]
+  },
+  "report_schema": 2,
+  "stage": "S34",
+  "status": "INCOMPLETE",
+  "status_reasons": [
+    "1 required measurement(s) not reported: ['eval.pointer_mrr_delta_cdepthranddual']. gates.toml declares them for this stage, so the stage is INCOMPLETE until they are measured."
+  ],
+  "tests": {
+    "budget_violations": [
+      "unit: 90.4s > 90s budget"
+    ],
+    "by_tier": {
+      "cpu": {
+        "duration_s": 35.481,
+        "failed": 0,
+        "passed": 245,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "measure": {
+        "duration_s": 11.689,
+        "failed": 0,
+        "passed": 30,
+        "xfailed": 0,
+        "xpassed": 0
+      },
+      "unit": {
+        "duration_s": 90.239,
+        "failed": 0,
+        "passed": 3376,
+        "xfailed": 5,
+        "xpassed": 0
+      }
+    },
+    "failures": [],
+    "not_run": [
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_battery_member_parses_in_a_file_with_a_SMALL_IMPORT_CLOSURE",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_outcome_is_read_from_counts_and_not_from_lean_message_text",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_simp_does_not_truncate_the_battery",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_genuine_near_miss_survives_all_three_sides",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_mutant_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_planted_equivalent_that_is_not_PROVABLE_is_caught_by_side_three",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_that_is_not_a_statement_is_rejected_at_side_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutated_definition_is_rejected_because_theorem_requires_a_prop",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_side_three_is_skipped_when_the_conclusion_did_not_change",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_dropped_hypothesis_that_was_REDUNDANT_is_rejected_by_side_two",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_a_mutant_carrying_a_real_name_is_refused_before_any_command",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_every_mutant_name_the_pass_produces_is_absent_from_the_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_the_context_chain_makes_a_real_file_s_premises_elaborate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_data_nearmiss.py::test_observe_record_reads_the_jsonl_and_not_the_run",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_gold_proof_oracle_is_one_through_the_pointer_path",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_four_historic_defects_stay_repaired_on_their_original_targets",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_corrupted_gold_proof_scores_zero_through_the_same_path",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_corruption_name_is_absent_from_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_deps_removed_on_gold_is_inadmissible_on_every_candidate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_correct_proof_that_reaches_outside_base_is_refused_by_the_harnesss_verifier",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_a_localising_verifier_reports_a_position_inside_the_candidate",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_default_verifier_localises_nothing_and_that_is_a_named_state",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_eval_oracle.py::test_the_environment_cache_is_what_makes_a_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_a_real_file_extracts_declarations_through_one_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_infotree_original_yields_no_declarations",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_corpus_pass_writes_records_summarises_and_resumes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_decl_dump_survives_a_hostile_file_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_private_theorems_reach_the_corpus_with_their_user_facing_name",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_corpus.py::test_the_parser_sees_every_header_the_source_regex_does",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_root_scope_is_what_makes_a_printed_type_re_parse",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_the_check_rejects_a_type_that_is_not_this_premises_type",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_noncomputable_is_load_bearing_because_a_premise_may_be_a_def",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_every_spread_premise_renders_and_the_first_rung_carries_most",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_a_rendering_that_needed_a_later_rung_still_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_dropping_instance_names_does_not_change_what_elaborates",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_an_accepted_rendering_never_carries_an_elision_or_a_dagger",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_k_premises_from_k_files_elaborate_in_one_scope",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_hypo.py::test_two_slots_printing_the_same_universe_name_stay_two_universes",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_the_recorded_replies_were_produced_by_this_registry",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-variants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-constantinfo-census]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-generated-recursor-has-no-source]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-equation-lemmas-are-lazy]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-private-name-mangling]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-to-additive-pair]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-conclusion-only]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-is-mostly-wildcard]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-discr-tree-key-drops-universes-but-the-rendering-shows-them]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-protected-open]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-resolution-is-relative-to-the-import-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-import-mathlib-offers-a-nearer-namespace-match]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-open-ambiguity-is-resolved-by-elaboration]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[E-dotted-decl-opens-namespace]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-original-drops-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-infotree-full-keeps-roots]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-commits-on-progress]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-simp-alone-cannot-close-it]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-first-with-done-backtracks]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-unknown-tactic-is-a-parse-error]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-tactic-spans-are-nested]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-native-decide-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sorry-axioms]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-print-axioms-is-not-a-constant-closure]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-default-simp-set-size]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-decide-constant-use]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-theorem-values-are-opaque-by-default]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-elaborator-introduces-unwritten-constants]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-is-namespace-relative]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-proofs-elides-to-an-unparseable-marker]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-omits-binder-types-it-thinks-are-inferable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-hypothesis-universes-are-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-global-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-mathlib-is-in-scope-so-admissibility-is-not-structural]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-pp-sanitizes-shadowed-names-with-a-dagger]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-dotted-name-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-keyword-is-not-a-binder]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-a-binder-shadows-the-global-lemma]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[T-shadowing-under-open-is-not-ambiguous]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-an-explicit-class-binder-is-a-local-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-sixty-four-unused-binders-are-warnings-only]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-private-theorem-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-premise-is-polymorphic]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-section-variable-is-a-binder-and-as-rigid]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-is-the-def-not-an-opaque-variable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-the-minted-name-does-not-reach-the-real-name-in-a-goal]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-paraphrase-minted-theorem-carries-the-paraphrase-form]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-minted-universes-must-be-declared-under-autoimplicit-false]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-slot-may-always-be-a-def-and-not-always-a-theorem]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-minted-def-of-class-type-is-not-an-instance]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-let-slot-in-the-statement-is-simp-unfoldable]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_probes.py::test_lean_still_answers_what_the_knowledge_base_records[K-a-sixty-four-declaration-minted-prelude-is-warning-free]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pins_verify_against_the_real_checkout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_lean_path_comes_from_lake_and_points_at_the_pinned_library",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_true_theorem_is_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_false_goal_is_never_reported_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_nonsense_proof_is_not_clean",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_is_visible_as_a_hole",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_sorry_nested_inside_a_have_is_also_visible",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_an_unknown_identifier_is_an_error_with_a_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_is_classified_as_a_timeout",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_timeout_poisons_the_session",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_pool_transparently_replaces_a_timed_out_worker",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_env_reuse_actually_skips_the_import",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_declarations_do_not_leak_between_sibling_environments",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pss_is_measured_and_is_not_absurd",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_all_tactics_returns_spans_and_used_constants",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_a_header_only_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_pool_speedup_and_no_orphans",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_probe_worker_pss_reports_the_numbers_that_size_the_pool",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_repl.py::test_the_session_drains_stderr_and_exposes_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_header_environment_does_not_contain_the_target",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_cache_makes_the_second_verification_cheap",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_gold_proof_oracle_is_one",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_oracle_set_covers_both_proof_styles",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_corrupted_gold_proof_does_not_verify",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_sorry_never_verifies",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_correct_proof_that_reaches_outside_base_is_refused",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_false_goal_is_never_accepted",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_wrong_simp_only_rewrite_is_rejected",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_a_native_decide_proof_is_correct_and_not_verified",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_an_ordinary_proof_rests_only_on_the_declared_axioms",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_makes_a_simp_proofs_premises_explicit",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_canonicalisation_is_idempotent_against_the_real_elaborator",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_lean_verify.py::test_the_name_table_matches_the_pinned_environment",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms16k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_detokenised_proof_still_verifies[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_a_gold_label_sequence_renders_to_exactly_the_canonical_text[ms32k]",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_expanding_a_premise_name_is_safe_because_the_filter_keeps_it_in_term_position",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/integration/test_int_tok_lean.py::test_the_legacy_artifact_destroys_most_multi_line_proofs",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_hands_the_cap_to_the_extraction_rather_than_only_printing_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_default_reads_the_S19_pin_rather_than_repeating_it",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_corpus_screens.py::test_the_cli_writes_the_screen_into_SUMMARY_json",
+        "reason_code": "tier-not-selected",
+        "tier": "lean"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_noise_is_bitwise_identical_on_cuda_because_the_generator_stays_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_objective.py::test_the_loss_agrees_between_cpu_and_cuda_to_float32_tolerance",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_sampler_decodes_the_same_proof_on_cuda_as_on_the_cpu",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_sample.py::test_the_r10_rule_holds_on_cuda_too",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_permutation_invariance_at_the_shipped_tier_in_fp32[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_bf16_joint_argmax_agreement_at_the_shipped_tier[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_the_r9_init_bands_hold_at_the_shipped_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[pilot]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_model_scmd.py::test_step_time_and_peak_vram_at_the_re_pinned_Lp[main]",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_accumulation_in_bf16_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_across_a_new_process_on_the_card",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_loop.py::test_resume_is_bitwise_at_the_pilot_tier",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_pilot_at_micro_16_fits_the_card_with_room_for_an_intruder",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_measured_mfu_is_at_most_one_and_in_the_hand_written_band",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      },
+      {
+        "fault_domain": "policy",
+        "nodeid": "tests/unit/test_train_run.py::test_the_logged_grad_norm_series_reads_as_preclip",
+        "reason_code": "tier-not-selected",
+        "tier": "gpu24"
+      }
+    ],
+    "totals": {
+      "errors": 0,
+      "failed": 0,
+      "not_run": 150,
+      "passed": 3651,
+      "xfailed": 5,
+      "xpassed": 0
+    },
+    "xfails": [
+      {
+        "gap_id": "GAP-M2-013",
+        "nodeid": "tests/unit/test_data_splits.py::test_a_duplicate_names_twin_in_a_held_out_file_must_not_train"
+      },
+      {
+        "gap_id": "GAP-M1-005",
+        "nodeid": "tests/unit/test_lean_corpus.py::test_a_record_whose_stmt_source_does_not_match_the_local_bytes_is_refused"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_diffusion_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-M3-005",
+        "nodeid": "tests/unit/test_model_sample_temperature.py::test_no_drawn_pad_is_committed_where_the_ar_models_own_argmax_is_content"
+      },
+      {
+        "gap_id": "GAP-RUNS-020",
+        "nodeid": "tests/unit/test_train_optional_schema.py::test_the_finished_arms_hash_exactly_as_their_pre_registration_records"
+      }
+    ]
+  },
+  "title": "the dual pointer key \u2014 the readout screen on the borrowed card, and what it may promote"
+}
