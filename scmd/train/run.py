@@ -1723,8 +1723,23 @@ def cmd_run(args: argparse.Namespace) -> int:
             shard: dict[str, Any] = shard_identity(cfg, spec)
         except RunError as exc:
             shard = {"unavailable": str(exc)}
+        # AND THE DEVICE IS REPORTED HERE TOO, for the reason the shard is, three lines up. F-17's
+        # refusal lives in `resolve_device`, and on a host whose card is gone it fires — which made
+        # `--dry-run` the one command that could not run on the one host that emits reports. node1's
+        # card left the bus on 2026-08-24 and this test has been red ever since, dragging every
+        # report emitted from node1 to RED with it for a reason having nothing to do with the stage.
+        #
+        # THE REFUSAL IS NOT WEAKENED. It still fires in `build_runner` (`resolve_device` at :1514),
+        # which is the path that allocates, trains and would have produced the multi-day CPU
+        # baseline F-17 exists to prevent. What changes is that "resolve and print" prints the
+        # refusal instead of raising it — the same treatment `shard_identity` already gets, and the
+        # `--dry-run` docstring's own stated purpose.
+        try:
+            device: str = resolve_device(spec)
+        except RunError as exc:
+            device = f"REFUSED: {exc}"
         print(json.dumps({"spec": spec.as_dict(), "host": cfg.name,
-                          "device": resolve_device(spec), "shard": shard,
+                          "device": device, "shard": shard,
                           "flops_per_example": flops_per_example(
                               TIERS[spec.model_tier]).as_dict()},
                          indent=2, sort_keys=True, default=str))

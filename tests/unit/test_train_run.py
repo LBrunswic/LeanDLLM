@@ -1595,3 +1595,37 @@ def test_the_pointer_guard_ignores_synthetic_runs_and_uncounted_steps():
     r2 = _guard_runner([])
     R.Runner._ptr_guard(r2, types.SimpleNamespace(ptr_frac_gold=None))
     assert r2.ptr_gold_seen == 0
+
+
+def test_dry_run_reports_the_cuda_refusal_but_the_training_path_still_raises_it(host, capsys):
+    """F-17 must stay a refusal where it matters, and stop being one where it does not.
+
+    `resolve_device` refuses a CPU resolution under `run.require_cuda` because a matched-AR arm once
+    resolved `"auto"` to `"cpu"` after the card fell off the bus and trained for days on the wrong
+    device. That refusal belongs on the path that ALLOCATES. It does not belong on `--dry-run`,
+    whose whole job is to resolve and print — and while it was there, node1 (the only host that
+    emits reports, and cardless since 2026-08-24) could not run the command, which dragged every
+    report emitted there to RED for a reason having nothing to do with the stage.
+
+    So this asserts both halves: the dry run prints the refusal as data, and `resolve_device` — the
+    function `build_runner` calls before it allocates anything — still raises.
+    """
+    import json as _json
+    import pytest as _pytest
+    from scmd.train.run import RunError, RunSpec, resolve_device
+
+    spec = RunSpec.load(CONFIGS / "pilot40m.toml")
+    assert spec.require_cuda, "the fixture depends on this config demanding the card"
+
+    # the training path, unchanged: still a hard refusal wherever the card is absent
+    import torch
+    if not torch.cuda.is_available():
+        with _pytest.raises(RunError, match="require_cuda"):
+            resolve_device(spec)
+
+        # the dry run, on the same host and the same config: prints it instead
+        assert R.main(["--config", str(CONFIGS / "pilot40m.toml"), "--dry-run"]) == 0
+        out = capsys.readouterr().out
+        payload = _json.loads(out[out.index("{"):])
+        assert str(payload["device"]).startswith("REFUSED:"), payload["device"]
+        assert "require_cuda" in payload["device"]
