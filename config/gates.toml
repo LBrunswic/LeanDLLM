@@ -496,6 +496,19 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | kills the batch — a trade |
 # |   |       |                        |                     |          | of ~7 h against 3 h of    |
 # |   |       |                        |                     |          | delay, recorded not hid   |
+# | 34| S34   | [S34.promotion] +      | (absent) -> 263800  | not yet  | the block authorised the  |
+# |   |       | pilot_draw_at_step —   | / final; no per-arm | (all     | arms and their cost and   |
+# |   |       | the promotion eval     | best-epoch rule     | three    | never said which          |
+# |   |       | reads the FINAL        |                     | arms     | checkpoint the comparison |
+# |   |       | checkpoint of every    |                     | trained, | reads. Written with every |
+# |   |       | arm, never a per-arm   |                     | none     | arm trained and NONE      |
+# |   |       | best epoch             |                     | drawn)   | drawn. pass@32 peaks at   |
+# |   |       |                        |                     |          | epoch 70 and pass@1 at    |
+# |   |       |                        |                     |          | 100 on one run, so a      |
+# |   |       |                        |                     |          | best-epoch rule picks the |
+# |   |       |                        |                     |          | metric then the winner;   |
+# |   |       |                        |                     |          | retention kept 1-16 and   |
+# |   |       |                        |                     |          | 85-100, so 70 is absent   |
 #
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
@@ -4459,3 +4472,22 @@ null_share_capacity_min = 0.75     # branch C: delta_null >= 0.75 x delta_dual o
                                    # finding. Branch B (0.25..0.75) continues only if `delta_split`
                                    # still clears the floor on both seeds, with the capacity share
                                    # reported as a number in the same table rather than as prose.
+# ── WHICH CHECKPOINT THE PILOT ARMS ARE DRAWN AT, fixed before any of them draws ────────────────
+# This block authorised three 100-epoch arms and pinned what they may cost, and then said nothing
+# about WHICH of each arm's checkpoints the promotion comparison reads. All three finished on
+# 2026-09-03 (263,800 steps, rc 0) and the omission surfaced with the eval rather than before it —
+# so the rule is written here with every arm TRAINED and none of them DRAWN, which is the last
+# moment at which it is a pre-registration and not a selection.
+#
+# EVERY ARM DRAWS AT ITS FINAL CHECKPOINT and no arm is drawn anywhere else. Not the
+# held-out-loss-best epoch and not the pass@32-best: `doc/passk-by-checkpoint-2026-08-31.md`
+# measured pass@32 peaking at epoch 70 while pass@1 rises to 100 on the SAME run, so a per-arm
+# best-epoch rule picks the metric first and the winner second, which is the move WR-20 refuses.
+# Retention makes it moot as well as wrong — these runs kept epochs 1-16 and 85-100 only, 32
+# checkpoints of 100, so epoch 70 does not exist for any of the three and could not be chosen.
+pilot_draw_at_step = 263800
+pilot_draw_at_step_is_final = true    # a rule, not a convenience: no arm may be re-drawn at another
+                                      # step to improve a delta. A best-epoch companion may be ADDED
+                                      # only if the held-out curve is computed for EVERY arm on one
+                                      # card under one `design_sha`, and it is then reported beside
+                                      # this row rather than replacing it.
