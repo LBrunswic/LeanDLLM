@@ -598,6 +598,19 @@ def main() -> int:
         print("  WARNING: arms were scored under DIFFERENT held-out designs; the ranking is not "
               "a comparison.", file=sys.stderr)
     print(f"wrote {dest}", file=sys.stderr)
+
+    # A batch whose arms were KILLED did not do what it was asked, and must not report success.
+    # `scmd.pm.supervisor` records a job terminal on its exit code and then SKIPS it on resume, so
+    # exiting 0 here made the 2026-08-31 card reclaim invisible one layer out: three killed arms,
+    # both telebag jobs logged "ok", and the relaunched supervisor stopped in 65 ms with
+    # "resuming: 2 job(s) already terminal in the log". The ranking is still written — it is the
+    # honest partial record — but the exit code says the batch is incomplete.
+    killed = incomplete_arms(arms)
+    if killed:
+        print(f"  INCOMPLETE: {len(killed)} arm(s) did not train to the step budget "
+              f"({', '.join(killed)}). Re-run this batch; --resume keeps the finished arms and "
+              f"picks each killed arm up from its last checkpoint.", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -657,6 +670,15 @@ def _selection_rule_sha() -> dict[str, str]:
         f = REPO / rel
         out[rel] = sha256(f.read_bytes()).hexdigest() if f.is_file() else "absent"
     return out
+
+
+def incomplete_arms(arms: list[dict[str, Any]]) -> list[str]:
+    """Arms whose train did not reach the step budget, in `arms` order.
+
+    `train_rc is None` is not a kill — it is a row from before the key existed, and the caller
+    cannot tell success from failure there, so it is not reported as one.
+    """
+    return [a["arm"] for a in arms if a.get("train_rc") not in (0, None)]
 
 
 def resumable(prev_arms: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:

@@ -70,3 +70,31 @@ def test_the_real_seed3_artifact_shape_re_runs_both_arms() -> None:
     )
     assert done == {}
     assert redo == ["s30s3-ctl", "s30s3-tele-bag"]
+
+
+class TestExitCode:
+    """A batch whose arms were killed must not report success.
+
+    `scmd.pm.supervisor` records a job terminal on its exit code and skips it on resume. On
+    2026-08-31 three arms were SIGKILLed, `sweep.py` still exited 0, both telebag jobs were logged
+    `ok`, and the relaunched supervisor stopped in 65 ms — "resuming: 2 job(s) already terminal in
+    the log". The inner `--resume` fix could not be reached through that.
+    """
+
+    def test_a_clean_batch_reports_nothing(self) -> None:
+        assert sweep.incomplete_arms([_arm("ctl", 0), _arm("tele-bag", 0)]) == []
+
+    def test_a_killed_arm_is_reported(self) -> None:
+        assert sweep.incomplete_arms([_arm("ctl", 0), _arm("tele-bag", -9)]) == ["tele-bag"]
+
+    def test_order_is_preserved_for_the_message(self) -> None:
+        arms = [_arm("a", -9), _arm("b", 0), _arm("c", 1)]
+        assert sweep.incomplete_arms(arms) == ["a", "c"]
+
+    def test_a_row_predating_the_key_is_not_called_a_kill(self) -> None:
+        """Unknown is not failure: the caller cannot tell success from failure on an old row."""
+        assert sweep.incomplete_arms([{"arm": "old"}]) == []
+
+    def test_the_real_seed2_shape(self) -> None:
+        arms = [_arm("s30s2-ctl", 0), _arm("s30s2-tele-bag", -9, scored=False)]
+        assert sweep.incomplete_arms(arms) == ["s30s2-tele-bag"]
