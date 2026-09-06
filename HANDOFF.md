@@ -80,6 +80,28 @@ means the driver declares in-process recovery impossible.
 The git origin is a **bare repo on node1** at `/data/git/LeanDLLM.git`. From node1 that path is
 local, so a multi-day run records its own results with no network.
 
+**THE BORROWED HOSTS DO NOT PUSH HERE, AND THEY CANNOT — node1 PULLS FROM THEM.** `ws-rtx4090` and
+`ws-rtx5080-bottom` each carry their own clone with its own local origin (a bare repo and a
+*bundle* on jiaming's disks), and neither can resolve the hostname `node1` at all
+(`Temporary failure in name resolution`, tested 2026-09-06). The consequence is not theoretical: on
+2026-09-06 node1 was **23 commits behind** work done on those two boxes — the whole S34/S35/S30
+campaign, including the `configs/pilot40m-sig-cdepth*.toml` that three finished 100-epoch arms were
+trained under — and nothing on node1 could see it. The lineage turned out to be **linear** (node1 →
+`p9g` +16 → `p9j` +7, a pure fast-forward), so nothing was lost, but only because nobody had
+committed on node1 in the meantime.
+
+Two named remotes now exist in node1's clone so the URLs are not rediscovered:
+
+```bash
+git fetch host-4090     # ssh://ws-rtx4090/home/jiaming/LeanDLLM
+git fetch host-5080b    # ssh://ws-rtx5080-bottom/home/jiaming/LeanDLLM
+git log --oneline HEAD..host-5080b/p9j        # what the borrowed boxes have that we do not
+```
+
+**Fetch both before starting any session that will commit**, and before believing that a
+checkpoint's `git_sha` is a commit you can check out — `s34-pilot-cdepth-dual`'s meta names
+`8be6e675`, which lived only on `ws-rtx4090` for a week.
+
 ```bash
 git clone /data/git/LeanDLLM.git ~/LeanDLLM-<yourname>   # on node1
 cd ~/LeanDLLM-<yourname>
