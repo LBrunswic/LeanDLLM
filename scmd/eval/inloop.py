@@ -126,7 +126,8 @@ class InLoopEval:
                    build_wall_s=round(time.time() - t0, 2))
 
     # ── scoring ─────────────────────────────────────────────────────────────────────────────────
-    def score(self, model: Any, *, step: int, ema: Any = None) -> dict[str, Any]:
+    def score(self, model: Any, *, step: int, ema: Any = None,
+              with_per_chunk: bool = False) -> dict[str, Any]:
         """One checkpoint's held-out loss over every population. Leaves `model` as it found it."""
         import torch
 
@@ -167,7 +168,7 @@ class InLoopEval:
             if was_training:
                 model.train()
         self.n_scored += 1
-        return {
+        out = {
             "step": int(step),
             "wall_s": round(time.time() - t0, 2),
             "design_sha": self.design.design_sha,
@@ -175,6 +176,15 @@ class InLoopEval:
             "populations": {(p or "union"): aggregate(sc, self.design, p)
                             for p in (UNION, *SPLITS)},
         }
+        if with_per_chunk:
+            # THE PER-CHUNK VECTOR, off by default. `rows()` never reads it and the in-loop path
+            # never asks for it — one float per chunk is cheap, but a diagnostic that grows the
+            # thing it logs is how a store gets a column nobody chose. `xcard_control.py` asks,
+            # because the sd of a DIFFERENCE is not recoverable from two marginal aggregates, and
+            # that is the whole quantity a cross-card control is trying to bound.
+            out["per_chunk"] = {(p or "union"): sc.per_chunk(self.design.chunks_in(p))
+                                for p in (UNION, *SPLITS)}
+        return out
 
     def _to_device(self, obj: Any) -> Any:
         """Move a collated batch or a corruption to the device, leaving the CPU copy intact."""
