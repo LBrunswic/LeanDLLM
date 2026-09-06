@@ -99,8 +99,33 @@ vram_gb = 24
 #
 # `pilot40m-sig-cdepth` is here because `pilot40m-sig-cdepth-dual` needs a twin ON THIS CARD —
 # GAP-M7-008 voids a cross-host comparison, and cdepth has no single-stream 100-epoch run anywhere.
+
+# AND THE FOURTH DIFF, 2026-09-06 (maintainer decision): the six-card week. This box takes
+# `pilot40m` and `pilot40m-v3` — corpus_v2 and corpus_v3 at the pilot tier — plus `pilot40m-screen`,
+# the short-cosine screen tier `configs/pilot40m-screen.toml` declares. The list is now eight and
+# still not `["*"]`.
+#
+# WHY THE ROUND NUMBER TIER IS ADMITTED HERE AT ALL, given that this file has so far only ever
+# admitted arms with a twin on this card. The week's contrasts are TRAINING arms, and a weight is a
+# weight wherever it was computed; what GAP-M7-008 voids is a SAMPLED comparison, and every draw of
+# this round's headline happens on node1 by construction, enforced in the queue files rather than
+# here. That is the distinction the earlier diffs did not need to make because their contrasts were
+# drawn as well as trained.
+#
+# THIS CARD IS THE FLEET'S FASTEST TIED WITH node1's AND ITS FIGURES ARE THE ROUND'S BUDGET BASIS:
+# three completed 100-epoch arms (`s34-pilot-{d8-dual,cdepth-tok,cdepth-dual}`) measured 263,800
+# steps at a mean 459.5 / 459.7 / 459.3 ms and a peak 10.87 GB, i.e. **1.41 GPU-days per arm** and
+# 115.1 ms per micro-16. Nothing about that is an `[m] node1` figure and none of it may reach
+# whitepaper §5.4; `[S34.promotion]` already carries the `_ws4090` suffix convention for rows that
+# must name their card.
+#
+# THE BINDING RESOURCE HERE IS RAM, NOT VRAM, AND IT IS 31 GB. `ShardSource.from_host` builds
+# `premise_universe` and the `rests` dict over a 675 MB `records.jsonl` before any model is loaded —
+# the `ws-rtx5080-bottom.toml` note says this box is where that binds. One job at a time.
 tiers_allowed = ["pilot40m-sig-d8", "pilot40m-sig-d8-dual",
-                 "pilot40m-sig-cdepth", "pilot40m-sig-cdepth-dual", "micro"]
+                 "pilot40m-sig-cdepth", "pilot40m-sig-cdepth-dual", "micro",
+                 # 2026-09-06, the six-card week
+                 "pilot40m", "pilot40m-v3", "pilot40m-screen"]
 
 # The lease excludes concurrent GPU work, which matters more here than on node1: this is a shared
 # machine with another human on it. `GpuLease.for_host` refuses outright when no path is declared

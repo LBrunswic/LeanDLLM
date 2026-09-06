@@ -314,6 +314,83 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("l20", {"run.model_tier": "micro_l20",
                  "optim.micro_batch": "8", "optim.accum_steps": "8"}),
     ],
+    # ══ [S37] — THE CONFIG SCREEN OF THE 2026-09-07 SIX-CARD ROUND. ═════════════════════════════
+    #
+    # TWELVE ARMS AT **PILOT** TIER, `--config configs/pilot40m-screen.toml --steps 42208`, which is
+    # 16 epochs of 2,638. Everything about that sentence is a correction to how this project has
+    # screened before, and each half is measured rather than argued:
+    #
+    #   * **PILOT, NOT `micro`.** `doc/ceiling-review-2026-09.md` §3.3 ran the owed instrument —
+    #     pointer MRR on the 100-epoch checkpoints — and the micro screen DOES NOT TRANSFER. Gains
+    #     shrink ~3.5x (cdepth-dual +83.6% -> +23.5%, d8-dual +78.6% -> +3.7%) and the ORDER inverts:
+    #     `d8-dual` dominated `s32-d8` at micro and falls below it at pilot. Three 100-epoch arms
+    #     were authorised on that ranking. This batch does not repeat it.
+    #   * **16 EPOCHS IS A RANK PROXY AND NOT A LEVEL PROXY.** Same document, §2.3: pass@32 reaches
+    #     0.2190 by epoch 16 against a final 0.2700 — 81% of the score in 16% of the spend.
+    #   * **AND THE COSINE FINISHES.** `_plan` injects `optim.schedule_total_steps = steps` into
+    #     every arm, which is why this batch can ask the LR question at all: the committed `lr` and
+    #     `warmup` batches above ranked arms that all finished at >= 99.98% of peak LR
+    #     (GAP-RUNS-019). Their answers are not wrong so much as unasked.
+    #
+    # THE AXES, and every one of them is a value nobody chose rather than a value someone tuned:
+    #
+    #   lr        1e-4 / 6e-4 / 1e-3 against the shipped 3e-4. S16 compared 3e-4 and 6e-4 at 20
+    #             epochs and it is the one comparison this project has; it was run under the bug.
+    #   warmup    x beta2, the 2x2 minus the shipped corner. `ma2021warmup`'s `2/(1 - beta2)` gives
+    #             40 at 0.95 and 2,000 at 0.999, so `warmup 2000 + beta2 0.95` — what has always
+    #             shipped — is neither. The two CONSISTENT corners are `w40b95` and `w2000b999`.
+    #   dropout   0.1 (§8.1's own decoder value, never implemented until 2026-08-09 and never run)
+    #             and 0.2. The pilot's memorisation gap is 1.94x; `xue2023repeat` measures +1.2 under
+    #             repetition with an optimum at 0.2-0.3. `configs/micro.toml` says a 4,000-step
+    #             screen cannot rank this axis — 42,208 is ten times that and still short of a
+    #             100-epoch answer, so its result is a lead, not a verdict.
+    #   p_tac     §8.1's 0.5, on `corpus_v2s` — corpus_v2 REBUILT WITH SPANS, 192,846 rows,
+    #             `n_with_spans` 102,448, train-side three-way intersection **168,818** (re-derived
+    #             2026-09-06, and note it is 11 more than corpus_v2's 168,807 while `steps_per_epoch`
+    #             is 2,638 for both, so the two are step-comparable). GAP-M5-007 said the objective
+    #             was unreachable; the shard that reaches it has existed for weeks.
+    #   ptraux    0.1. Expected NOT to help — §3.4 of the ceiling review found a +83.6% pointer MRR
+    #             buying 3.18x FEWER proofs on the informative complement — and here to confirm that
+    #             from the objective side rather than the representation side.
+    #
+    # `ptac0` IS NOT REDUNDANT WITH `ctl` AND MUST NOT BE DROPPED. corpus_v2s carries its own
+    # `corpus_id` (2a063f6c33c8d9f1 against corpus_v2's 9831f3a0501bc66a) and 10 more rows. Reading
+    # `ptac50` against `ctl` would price the corpus as well as the objective; reading it against
+    # `ptac0` prices only the objective. Same reason `[S34]`'s promotion rule says "beats ITS OWN
+    # single-stream twin", not "beats the control".
+    "s37_screen": [
+        ("s37-ctl", {}),
+        ("s37-lr1e4", {"optim.peak_lr": "1e-4"}),
+        ("s37-lr6e4", {"optim.peak_lr": "6e-4"}),
+        ("s37-lr1e3", {"optim.peak_lr": "1e-3"}),
+        ("s37-w40b95", {"optim.warmup_steps": "40", "optim.beta2": "0.95"}),
+        ("s37-w2000b999", {"optim.warmup_steps": "2000", "optim.beta2": "0.999"}),
+        ("s37-w40b999", {"optim.warmup_steps": "40", "optim.beta2": "0.999"}),
+        ("s37-drop01", {"optim.dropout_dec": "0.1"}),
+        ("s37-drop02", {"optim.dropout_dec": "0.2"}),
+        ("s37-ptac0", {"data.shard": "corpus_v2s", "data.n_examples": "168818"}),
+        ("s37-ptac50", {"data.shard": "corpus_v2s", "data.n_examples": "168818",
+                        "objective.p_tac": "0.5"}),
+        ("s37-ptraux", {"objective.ptr_aux_weight": "0.1"}),
+    ],
+    # THE SECOND SEED, WRITTEN BEFORE SEED 0 HAS RUN — the discipline `s30_screen_s1` established
+    # and the only time it can honestly be written. All twelve, not the top-k, so which arms get
+    # confirmation is fixed in advance rather than chosen after the first ranking.
+    "s37_screen_s1": [
+        ("s37s1-ctl", {"seed": "1"}),
+        ("s37s1-lr1e4", {"seed": "1", "optim.peak_lr": "1e-4"}),
+        ("s37s1-lr6e4", {"seed": "1", "optim.peak_lr": "6e-4"}),
+        ("s37s1-lr1e3", {"seed": "1", "optim.peak_lr": "1e-3"}),
+        ("s37s1-w40b95", {"seed": "1", "optim.warmup_steps": "40", "optim.beta2": "0.95"}),
+        ("s37s1-w2000b999", {"seed": "1", "optim.warmup_steps": "2000", "optim.beta2": "0.999"}),
+        ("s37s1-w40b999", {"seed": "1", "optim.warmup_steps": "40", "optim.beta2": "0.999"}),
+        ("s37s1-drop01", {"seed": "1", "optim.dropout_dec": "0.1"}),
+        ("s37s1-drop02", {"seed": "1", "optim.dropout_dec": "0.2"}),
+        ("s37s1-ptac0", {"seed": "1", "data.shard": "corpus_v2s", "data.n_examples": "168818"}),
+        ("s37s1-ptac50", {"seed": "1", "data.shard": "corpus_v2s", "data.n_examples": "168818",
+                          "objective.p_tac": "0.5"}),
+        ("s37s1-ptraux", {"seed": "1", "objective.ptr_aux_weight": "0.1"}),
+    ],
 }
 
 
@@ -500,8 +577,17 @@ def main() -> int:
 
     print(f"sweep {args.batch!r}: {len(plan)} arms x {args.steps} steps on {args.config} "
           f"(host {cfg.name})", file=sys.stderr)
-    print("A SWEEP RANKS; IT MEASURES NOTHING GATED. Every arm is --tier micro, which this host "
-          "allows only where gpu24 is refused.", file=sys.stderr)
+    # THE TIER IS READ FROM THE CONFIG, NOT ASSERTED. This line used to say "Every arm is --tier
+    # micro", which was true of every batch that existed when it was written and became false the
+    # moment `s37_screen` ran at `pilot40m-screen` (the micro screen's rankings do not transfer —
+    # `doc/ceiling-review-2026-09.md` §3.3). A banner that names the wrong tier is worse than no
+    # banner: it is a disclosure a reader would rely on. The first clause does not change with the
+    # tier and is the load-bearing half.
+    from scmd.common import config as _config_mod
+    _tier = str(_config_mod.resolve(args.config, ())["run"]["tier"])
+    print(f"A SWEEP RANKS; IT MEASURES NOTHING GATED. Every arm is --tier {_tier}; "
+          f"`check_host_allows` refuses it on any host whose `tiers_allowed` omits it.",
+          file=sys.stderr)
     for j in plan:
         print(f"  {j['arm']:12s} {j['sets']}", file=sys.stderr)
     if args.dry_run:

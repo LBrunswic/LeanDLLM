@@ -55,7 +55,12 @@ tiers_allowed = ["tiny", "pilot40m", "pilot40m-v3", "ar40m", "main150m", "stretc
                  # 2026-08-22: hyperlolipop down; the [S30] screen relocates here under its own
                  # tier name — see configs/micro-node1.toml. "micro" itself stays refused (the
                  # S9b pre-registration pin), and this alias gates nothing a micro arm could not.
-                 "micro-node1"]
+                 "micro-node1",
+                 # 2026-09-06: the six-card week's short-cosine screen tier. It is the
+                 # PILOT geometry at 16 epochs with `optim.schedule_total_steps` set, so it
+                 # is admitted where `micro` is refused — the S9b pin refuses the 11.1M
+                 # screen model, not a pilot-sized arm that stops early.
+                 "pilot40m-screen"]
 lock_path = "/data/scmd/locks/gpu0.lock"
 # `ollama` listens on 127.0.0.1:11434 and is a LAZY GPU consumer — it allocates several GB the
 # instant anyone sends it a request. flock is advisory and cannot stop it, so the trainer polls

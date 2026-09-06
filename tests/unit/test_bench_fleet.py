@@ -60,11 +60,28 @@ def test_every_provisioned_card_has_a_host_file_and_every_host_file_has_a_card(f
     assert {c.host_id for c in fleet.provisioned_cards()} == stems
 
 
-def test_the_two_unprovisioned_cards_are_the_free_capacity(fleet: Fleet):
-    """ws-rtx5080-top is 2 idle cards and the largest RAM in the fleet. It is declared so the
-    dispatcher can report it as capacity it is NOT using, rather than omitted so nobody asks."""
+def test_every_card_in_the_manifest_is_provisioned(fleet: Fleet):
+    """THE PREDECESSOR OF THIS TEST IS WHY IT READS THIS WAY, and the change is the point.
+
+    It was `test_the_two_unprovisioned_cards_are_the_free_capacity`, asserting exactly
+    `["ws-rtx5080-top", "ws-rtx5080-top-gpu1"]` — written when that box had miniconda3 with zero
+    envs, no repo, no `data_root` and no Lean, and declared in the manifest so the dispatcher would
+    report it as capacity we were NOT using rather than omit it so nobody asked. It did its job:
+    provisioning the box on 2026-09-06 turned it RED, which is how a state change is supposed to
+    reach the tests that describe the old state.
+
+    What replaced it is the assertion that survives the next provisioning too. Both top cards now
+    carry torch 2.11.0+cu128 on sm_120, the repo, three shards, and a clean `scmd doctor`, so the
+    fleet is seven cards and seven host files with nothing held back. If a machine is ever added
+    unprovisioned this goes red and its author decides which of the two facts to change — which is
+    the same service the old test gave, without pinning the answer to one afternoon's inventory.
+    """
     unprov = [c.host_id for c in fleet.cards if c not in fleet.provisioned_cards()]
-    assert sorted(unprov) == ["ws-rtx5080-top", "ws-rtx5080-top-gpu1"]
+    assert unprov == [], (
+        f"{unprov} are declared in the manifest but not provisioned. That is a legitimate state — "
+        "it is how idle capacity gets reported instead of forgotten — but it must be a deliberate "
+        "one, so update this test in the commit that introduces it.")
+    assert len(fleet.provisioned_cards()) == 7
 
 
 def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):

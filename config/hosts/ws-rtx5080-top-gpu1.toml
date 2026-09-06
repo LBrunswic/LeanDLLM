@@ -1,0 +1,59 @@
+# ws-rtx5080-top-gpu1 — THE SECOND CARD OF THE TOP BOX, and this file exists for the reason
+# `ws-rtx5080-gpu1.toml` exists: a lease is per card, and multi-GPU is modelled as multiple HOSTS
+# rather than as a plural `[gpu]` block. One host id per card, one `config/hosts/*.toml` per card,
+# one flock per card. That convention was proven in production on 2026-08-30 with no code change
+# anywhere, and `config/fleet.toml` already declared this host id before this file existed.
+#
+# HOW IT IS SELECTED, and no code changes to make it work. `SCMD_HOST` chooses which TOML is read
+# (`scmd/common/paths.py`'s resolution order) and `scmd.pm.supervisor` passes its own environment to
+# every child it spawns. So a supervisor started with
+#     SCMD_HOST=ws-rtx5080-top-gpu1 CUDA_VISIBLE_DEVICES=1
+# gives every job in its queue the second card and the second lock, and a supervisor started without
+# them is unchanged.
+#
+# `[gpu] index = 0` AND THAT IS NOT A TYPO. With `CUDA_VISIBLE_DEVICES=1` the physical second card
+# is the only device the process can see, so torch numbers it 0. Writing `index = 1` here would look
+# right and resolve to a device that does not exist inside that mask. `config/fleet.toml` records
+# the PHYSICAL index and the mask separately and `scmd.bench.fleet check` asserts the pairing.
+#
+# WHAT THE RECORD WILL SAY, and it is the reason this is a separate host rather than a flag. Every
+# run stamps `host` from this file, so a GPU-1 arm records `ws-rtx5080-top-gpu1` and a GPU-0 arm
+# records `ws-rtx5080-top`. They ARE different cards — different UUIDs, recorded in the manifest —
+# and GAP-M7-008 is about exactly that, so a comparison drawn across the two is visible in the
+# artifacts instead of silent. The working rule this project has used throughout: BOTH SEEDS OF ANY
+# SCREEN STAY ON ONE CARD, and single-arm work takes the other.
+#
+# EVERY DISCLOSURE IN THE GPU-0 FILE APPLIES HERE UNCHANGED: `ladmin` not `jiaming`, no Lean,
+# nothing produced here is an `[m] node1` figure, it satisfies no gpu24 attestation, no wall-clock
+# or peak-VRAM number from it may reach whitepaper §5.4, and every row it emits takes a `_ws5080`
+# disclosure suffix. Read `ws-rtx5080-top.toml` for the full argument and the measurements; this
+# file states only what differs.
+
+[host]
+name = "ws-rtx5080-top-gpu1"
+role = "borrowed-gpu"
+# THE SAME 125 GB AS THE GPU-0 FILE, AND THAT IS DELIBERATE ON THE MANIFEST'S OWN AUTHORITY.
+# `config/fleet.toml`'s header records that `ws-rtx5080-bottom.toml` and `ws-rtx5080-gpu1.toml`
+# declared 125 and 62 for THE SAME PHYSICAL BOX, and that the disagreement was real (62 measured).
+# The manifest holds ram_gb per MACHINE, `scmd.bench.fleet check` compares both cards' host files
+# against that one value, and two cards of one chassis that disagree about its memory is exactly the
+# drift the check exists to refuse. 125 GB is this box's measured figure and both files say it.
+ram_gb = 125
+
+[paths]
+data_root = "/home/ladmin/scmd"
+
+[lean]
+enabled = false
+
+[gpu]
+index = 0
+name = "NVIDIA GeForce RTX 5080"
+vram_gb = 16
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+lock_path = "/home/ladmin/scmd/locks/gpu1.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8789

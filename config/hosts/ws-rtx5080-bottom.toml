@@ -155,7 +155,41 @@ vram_gb = 16
 # session — and `[S33]`'s host clause requires every arm and the control it is read against to draw
 # on ONE host, which is `ws-rtx4090` where the d8 screen already is. Admitting the pilot tier here
 # would invite a split that voids the comparison. Every further tier is another visible diff.
-tiers_allowed = ["micro"]
+
+# ── 2026-09-06: THE PILOT TIER IS ADMITTED, ON A MEASUREMENT TAKEN ON THIS ARCHITECTURE. ─────────
+#
+# The refusal above was argued, not assumed, and its argument was: "The pilot tier peaks at 11.45 GB
+# (micro-batch 16) against ~12 GB free here, on a card shared with someone's desktop session — and
+# `[S33]`'s host clause requires every arm and the control it is read against to draw on ONE host."
+# Both halves have moved and the second no longer applies: the [S33]/[S34] screens are finished, and
+# what runs here now is a six-card round whose contrasts are TRAINING arms, not draws. Draws stay on
+# one card by GAP-M7-008 and that is enforced in the queue files, not here.
+#
+# THE 11.45 GB WAS A DERIVATION FROM node1's micro-32 FIGURE, AND THE MEASURED NUMBER IS LOWER —
+# and it was measured HERE, on sm_120, because peak VRAM is not portable across kernel selection and
+# quoting an Ada figure for Blackwell is the same shape as quoting a laptop throughput number for
+# node1. `scmd.model.cli throughput --tier pilot --advisory --batches 16 --compile-model
+# --flex-cross-attention`, this box, 2026-09-06, torch 2.11.0+cu128:
+#
+#     card 0   step_ms 156.498   peak_vram_gb 10.485958144 of 16.57   epochs_per_day 45.807
+#     card 1   step_ms 156.009   peak_vram_gb 10.485958144 of 16.61   epochs_per_day 45.951
+#
+# The two cards agree to the byte on VRAM, and the figure lands within 1 MB of node1's own micro-16
+# measurement (10.485 GB, the source of `[S16].peak_vram_gb_max = 11.533`). 6.1 GB of headroom at
+# 63% utilisation. Blackwell kernel selection did not move it.
+#
+# AND THE SPEED IS THE OTHER HALF, RECORDED BECAUSE A CALENDAR DEPENDS ON IT: 156.5 ms per micro-16
+# against a 4090's 115.1 ms (`[S34.promotion]`'s `epochs_per_day_ws4090 = 71.16` re-derives 0.4603 s
+# per optimizer step over 4 micro-batches) is **0.735x**. A 100-epoch pilot arm is **1.92 days here
+# against 1.41 on a 4090** — the 5080 is the newer part and the slower one for this workload.
+#
+# WHAT IS STILL REFUSED. `main150m` (12.6 GB adopted-stack peak against 4 GB less headroom than
+# node1, and the main tier's whole point is a figure only node1 may carry) and `ar40m` (R4 is
+# retired; its matched-pair provenance is `IMMUTABLE_PROVENANCE`). The GPU paragraphs above are
+# UNAMENDED: nothing here is an `[m] node1` figure, nothing satisfies a gpu24 attestation, and every
+# throughput or VRAM row from this host takes a `_ws5080` disclosure suffix, per `[S34.promotion]`'s
+# `_ws4090`. `check_host_allows` is the structural guard and it still refuses everything not listed.
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
 
 # The lease excludes concurrent GPU work, and on this box that matters twice over: another human is
 # on the machine AND one of the two cards is already his. `GpuLease.for_host` refuses outright when

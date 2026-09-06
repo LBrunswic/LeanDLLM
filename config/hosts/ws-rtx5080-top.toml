@@ -1,0 +1,122 @@
+# ws-rtx5080-top — THE FOURTH MACHINE AND THE FREE CAPACITY, card 0 of two.
+#
+# WHY THIS FILE EXISTS. `config/fleet.toml` listed this box as `provisioned = false` with the note
+# "NOTHING IS INSTALLED. Measured 2026-09-06: miniconda3 present with ZERO envs, no repo, no
+# data_root, no Lean." That was accurate. Two idle RTX 5080s, the largest RAM in the fleet and
+# 3.8 TB free, doing nothing while the project's binding constraint is GPU-days. This file and its
+# `-gpu1` sibling are P1.2 of `doc/fleet.md`, and `provisioned` flips to true in the same commit.
+#
+# THE ACCOUNT IS `ladmin`, NOT `jiaming`, and it is the only box in the fleet where that is true.
+# Every path below differs from `ws-rtx5080-bottom.toml`'s for that reason alone. A provisioning
+# script that assumes `/home/jiaming` targets a home directory that does not exist here.
+#
+# WHAT MAY AND MAY NOT BE CLAIMED FROM HERE — the borrowed-host paragraph, unchanged from the
+# bottom box, and it applies with the same force. RTX 5080, sm_120 (Blackwell), 16 GB, driver
+# 580.173.02, against node1's pinned 4090 on 610.43.02. Nothing produced here is an `[m] node1`
+# figure, nothing here satisfies a `gpu24` attestation, and no wall-clock, MFU or peak-VRAM number
+# from this host may go near whitepaper §5.4. What it CAN carry is what a screen needs:
+# model-intrinsic quantities — held-out NELBO, gold-premise pointer MRR, loss curves — and training
+# itself, since a weight is a weight wherever it was computed. GAP-M7-008 still forbids reading a
+# SAMPLED number drawn here against one drawn elsewhere: the same checkpoint flips 11 of 200
+# targets across machines, so every draw of a cross-arm comparison happens on ONE card.
+#
+# TORCH MUST BE A cu128 BUILD OR NEWER. sm_120 is absent from an older wheel's compiled set and the
+# failure is at KERNEL LAUNCH rather than at import — i.e. minutes into a run, not at start-up.
+# Provisioned 2026-09-06 with torch 2.11.0+cu128 on python 3.12, matching the bottom box exactly.
+# The env was built from **conda-forge with `--override-channels`** rather than from `defaults`:
+# conda 26.3.2 gates `repo.anaconda.com/pkgs/{main,r}` behind an interactive Terms-of-Service
+# acceptance, and accepting Anaconda's commercial terms on a machine we have merely borrowed is not
+# ours to do. conda-forge is BSD-licensed and needs no such acceptance.
+#
+# THIS BOX HAS THIRTEEN LOGIN SESSIONS AND A LOAD AVERAGE OF 7.0 FROM OTHER PEOPLE'S WORK. The GPUs
+# were idle (85 MiB / 15 MiB) when this file was written and the CPU was not. Pin
+# `CUDA_VISIBLE_DEVICES` in every launch — `device = "auto"` resolves to `cuda:0` of what is
+# VISIBLE, which is the wrong guarantee if the variable is unset — and do not assume a free core.
+
+[host]
+name = "ws-rtx5080-top"
+role = "borrowed-gpu"
+# 24 logical CPUs. 125 GB, the largest in the fleet — the bottom box is 62 GB shared across its two
+# cards, which is why its `repl_pool_solo` is halved. That constraint does not bind here, but this
+# box has no Lean, so the question does not arise yet.
+ram_gb = 125
+
+[paths]
+# `ladmin`'s home, 3.8 TB free. Outside any repo tree, as `data_root` must be, and in ONE directory
+# so that giving the box back is one `rm -rf`.
+data_root = "/home/ladmin/scmd"
+
+[lean]
+# NO LEAN, and unlike the bottom box there is no shortcut to one: that box already had jiaming's
+# own byte-identical mathlib and REPL sitting on disk, which is what made enabling it a discovery
+# rather than an install. Here there is nothing, so this box takes TRAINING and within-card DRAWS
+# only. Verification stays on node1 (8 workers, 30.789 checks/s) and on ws-rtx5080-bottom.
+# `config/fleet.toml` declares `lean = false` for this machine and `scmd.bench.fleet check` compares
+# the two, so flipping one without the other is a failing check rather than a silent divergence.
+enabled = false
+
+[gpu]
+# CARD 0 OF TWO, AND IT IS UNMASKED. The manifest gives this card `cuda_visible_devices = ""`, so
+# torch sees both cards and this one is physically 0 — `index = 0` is the physical index here, and
+# it is `0` on the `-gpu1` sibling for the opposite reason (a mask makes the second card the only
+# device the process can see, so torch numbers IT 0 as well). `fleet check` asserts that pairing,
+# which turns the trap into a failing check rather than a comment someone has to read.
+index = 0
+name = "NVIDIA GeForce RTX 5080"
+vram_gb = 16
+
+# THE TIER LIST, AND THE PILOT TIER IS ADMITTED ON A MEASUREMENT TAKEN ON THIS ARCHITECTURE.
+#
+# `ws-rtx5080-bottom.toml` shipped `["micro"]` and argued the refusal explicitly: "The pilot tier
+# peaks at 11.45 GB (micro-batch 16) against ~12 GB free here, on a card shared with someone's
+# desktop session." Both halves of that premise have moved. The 11.45 GB was a DERIVATION from
+# node1's micro-32 figure, and the measured number is lower; and the cards here are idle.
+#
+# The number that admits the tier was taken ON A 5080, not inferred from a 4090 — peak VRAM is not
+# portable across kernel selection, and quoting an Ada figure for Blackwell is the same shape as
+# quoting a laptop throughput number for node1. `scmd.model.cli throughput --tier pilot --advisory
+# --batches 16 --compile-model --flex-cross-attention`, ws-rtx5080-bottom card 0, 2026-09-06:
+#
+#     peak_vram_gb  10.485958144   of 16.57      — 6.1 GB of headroom, 63% utilisation
+#     step_ms      156.498         per micro-16
+#     epochs_per_day 45.807        at n_examples 192,836
+#
+# and card 1 reproduces it: 156.009 ms, the same 10.485958144 GB to the byte.
+#
+# THIS BOX'S OWN CARDS WERE THEN PROBED, 2026-09-06, and they agree: card 0 **158.355 ms**, card 1
+# **156.244 ms**, both **10.485958144 GB**. Card 0 is the slower of the two by 1.3%, which is what
+# a box carrying thirteen login sessions and a load average of 7.0 looks like — it is contention,
+# not silicon, and it is why the round's queue puts single arms rather than paired contrasts here.
+#
+# ONE CAUTION ON THAT VRAM AGREEMENT, BECAUSE IT IS EASY TO OVERREAD AND THIS FILE'S FIRST DRAFT
+# DID. The figure also lands within 1 MB of node1's own micro-16 measurement (10.485 GB, the source
+# of `[S16].peak_vram_gb_max = 11.533`) — but that is a coincidence being relied on, not a transfer
+# result. It is the same allocator over the same static shapes under `compile`, so agreement of the
+# ALLOCATED figure is expected; what does not transfer is what the figure means. 10.486 GB is 63% of
+# this 16.57 GB card against 41% of node1's 25.28 GB, so the headroom that absorbed node1's own
+# `[S16]` overshoot to 11.533 is a different fraction of a different card. It is measured and fine
+# at micro-batch 16. It must be re-measured before any larger micro-batch runs here.
+#
+# WHAT IS STILL REFUSED, and the list stays short on purpose. `main150m` — 12.6 GB adopted-stack
+# peak plus this card's 4 GB less headroom is not a margin anyone measured, and the main tier's
+# whole point is a figure only node1 may carry. `ar40m` — R4 is retired and its matched-pair
+# provenance is `IMMUTABLE_PROVENANCE`; an AR arm from a borrowed card would be a comparison nobody
+# asked for. Every further tier is another visible diff, which is the guard working.
+#
+# THE SPEED, RECORDED HERE BECAUSE A CALENDAR DEPENDS ON IT: 156.5 ms/micro-16 against the 4090's
+# 115.1 ms is **0.735x**, so a 100-epoch pilot arm is **1.92 days here against 1.41 on a 4090**.
+# The 5080 is the newer part and the SLOWER one for this workload. Any throughput or VRAM row
+# emitted from this host takes a `_ws5080` disclosure suffix, per `[S34.promotion]`'s `_ws4090`.
+tiers_allowed = ["micro", "pilot40m", "pilot40m-v3", "pilot40m-screen"]
+
+# The lease excludes concurrent GPU work, and on this box that matters twice over: thirteen login
+# sessions AND a second card in the same chassis. `GpuLease.for_host` refuses outright when no path
+# is declared (`scmd/train/daemon.py:271-277`), because a lease at an invented path excludes
+# nothing. Named for the card it covers, so the GPU-1 lease cannot silently share it.
+lock_path = "/home/ladmin/scmd/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+# Loopback only. Someone else's machine on someone else's network.
+bind = "127.0.0.1"
+port = 8788

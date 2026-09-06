@@ -167,11 +167,24 @@ repo_dir = "/home/ladmin/LeanDLLM"
 remote_python = "/home/ladmin/miniconda3/envs/scmd/bin/python"
 git_origin = ""
 lean = false
-# NOTHING IS INSTALLED. Measured 2026-09-06: miniconda3 present with ZERO envs, no repo, no
-# data_root, no Lean. `provisioned = false` means `check` does not expect a host TOML and the
-# dispatcher will not place work here. P1.2 provisions it and flips this to true in the same
-# commit as the accepted attestation.
-provisioned = false
+# PROVISIONED 2026-09-06, and this comment is what it replaced: "NOTHING IS INSTALLED. Measured
+# 2026-09-06: miniconda3 present with ZERO envs, no repo, no data_root, no Lean." That was P1.2's
+# starting state and it was accurate. What is here now, with the attestation this flip is paired
+# with: conda env `scmd` on python 3.12 with **torch 2.11.0+cu128**, sm_120 confirmed live
+# (`torch.cuda.get_device_capability(0)` returns `(12, 0)`); the repo at `/home/ladmin/LeanDLLM`;
+# `corpus_v2`, `corpus_v2s` and `corpus_v3` plus `extract_v2`, `deps_v3`, `assemble_v1`,
+# `ceiling_v1` and `s17_v1` under `/home/ladmin/scmd`; and `scmd doctor` reporting **no problems**
+# on both host ids. `lean` stays false — unlike the bottom box there was no byte-identical mathlib
+# already on disk to adopt, so this machine trains and draws within a card and verifies nothing.
+#
+# THE ENV WAS BUILT FROM conda-forge WITH `--override-channels`, not from `defaults`. conda 26.3.2
+# gates `repo.anaconda.com/pkgs/{main,r}` behind an interactive Terms-of-Service acceptance, and
+# accepting Anaconda's commercial terms on a machine we have merely borrowed is not ours to do.
+#
+# BOTH CARDS PROBED AT THE PILOT TIER before either was given work: card 0 158.355 ms / 10.486 GB,
+# card 1 156.244 ms / 10.486 GB, micro-16, compile+flex, `--advisory` so the figures land under
+# `model.advisory_*` where no gate can read them.
+provisioned = true
 
   [[machine.card]]
   host_id = "ws-rtx5080-top"

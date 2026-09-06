@@ -146,7 +146,14 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
     assert set(mod.BATCHES) == {"lr", "warmup", "wd", "arch", "s30_screen", "s33_screen",
                                 "s33_screen_s1", "s34_screen", "s34_screen_s1",
                                 "s34_null", "s34_null_s1", "s30_screen_s1",
-                                "s30_telebag_s2", "s30_telebag_s3"}
+                                "s30_telebag_s2", "s30_telebag_s3",
+                                # [S37], 2026-09-07: the six-card round's config screen. The FIRST
+                                # batch in this dict that is not micro-tier — `--config
+                                # configs/pilot40m-screen.toml`, 42,208 steps = 16 pilot epochs —
+                                # because the micro screen's rankings do not transfer
+                                # (`doc/ceiling-review-2026-09.md` §3.3: gains shrink ~3.5x and the
+                                # order inverts between micro and pilot).
+                                "s37_screen", "s37_screen_s1"}
 
     # The tele-bag follow-up is TWO arms, not seven: the contrast is a model change on the control's
     # own shard, so `ctl` is the only companion it needs, and the other five would cost 8 h to
