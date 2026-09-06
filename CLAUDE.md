@@ -127,7 +127,47 @@ first six editions of `WORK_REVIEW.md` audited against, so rewriting it would in
 findings; where the two disagree, **`plan/` is current** and the divergence is recorded rather than
 silently resolved.
 
-**`WORK_REVIEW.md` audits the built work against that plan.** **Sixteenth edition, 2026-08-18 10:48
+**`WORK_REVIEW.md` audits the built work against that plan.** **Seventeenth edition, 2026-08-22 11:05
+UTC**, at `3ac2bd3` — the 45 commits since the sixteenth edition's audit point: the **corpus_v3
+FREEZE** (257,349 examples at ×1.3345, all 13 required rows pass), the S27/S29/S18 emission batch,
+the S26 signature instruments, the **WL-channel campaign** pre-registered as `[S30]`/`[S31]`, and the
+merge that reunited the laptop's S9b/S17/G.7 lineage with node1's. Standing: **125 findings · 83
+closed · 42 open · 0 in flight**, and **nothing is filed BLOCKER**. **Four close** — WR-86
+(`references/train/` arrived with the merge), WR-91 (`s18-gate --stage S22` binds `[S22]`'s four
+keys), WR-98 (`v2_array_identity` now has 10 commits and a committed emitter) and **WR-115** (S27 is
+a committed green row, emitted BEFORE the S29 report). **Five are new, and two are older findings'
+own predictions coming true.** **WR-121** (MAJOR): `[S31]`, pre-registered to authorise three
+100-epoch arms, declares 30 `required_measurements` of which **six have no producer** — and the six
+are exactly the families its own clause calls THE decision rule (`eval.pointer_mrr_delta_*`) and THE
+adoption headline (`eval.pass32_ambient_complement_*`); both strings occur **0 times under `scmd/`**,
+and the generic guard WR-79's *Close by* asked for exists **by name**
+(`test_every_gate_with_required_measurements_is_satisfiable`) while asserting only that keys contain
+a dot. **WR-122** (MAJOR): corpus_v3's `shard.n_examples` says *"Dropped 21489"* and itemises
+**19,452**; the missing **2,037** is exactly `n_sorry_bearing` 597 + `n_unbuilt_module` 1,351 +
+`n_cross_source_loser` 89, and **597 `sorry`-bearing blocks were screened out of the frozen corpus
+with the number appearing 0 times in the committed report** beside a zero-tolerance
+`emitted_sorry_count = 0` the screen is what satisfies — WR-48 recurring, and the guard written *for*
+WR-48 passes because it hand-writes `n_dropped` in a synthetic fixture. **WR-123** (MAJOR): a
+committed run-stage report records **nothing** about whether the RUN it scores came from a clean
+tree; `[S27]` — green, and the entry ticket four stanzas cite — scores two runs that both read
+`git_dirty = 1`, and `git_diff_sha` has zero callers. **WR-125** (MAJOR, found by the freshness
+pass): `[S30].do_not_proceed_if` said the `[S28]` launch *"DOES NOT START until the HANDOFF.md
+hardware prescription … is on record"*; `s28-pilot40m-repro` started **10:29:05Z** from `43a53b2`
+under that clause with no Memtest86+ pass, and the *"or its DATED WAIVER"* limb plus the emitter
+branch that makes a waiver pass were committed at **10:32:43Z** — 3m38s later. The maintainer's
+decision is quoted, dated and priced (pre-registration row 30); what moved after the fact is the
+rule, and row 30's *"waiver predates the S28 launch"* is true only of the `$data_root` record file.
+**WR-124** (MINOR, closed in the same edition) repaired the review itself: 7 of 42 open findings'
+`Verify` blocks were wrapped in `ssh node1`, which fails **from** node1. **What came through clean is
+the larger part**: **zero threshold VALUE moved in 45 commits** and the one *removal* —
+`cross_library_dup_count_max`, the first this project has deleted — carries 40 lines of disclosure,
+moved before any corpus_v3 count existed, and replaces an unsatisfiable bound with `near_dup_frac`'s
+0.005 taken rather than fitted; **the corpus grew where it was supposed to** (mathlib 192,853 against
+corpus_v2's 192,836, so all 64,496 of the growth is the 66 new libraries, and GAP-M2-018's
+two-source regression is repaired rather than diluted); `n_examples` **re-derives from the artifact's
+bytes**; and the merge's integrity claims all verify, with `MIN_KEYS`/`NO_PDF` **recomputed** from the
+merged tree rather than taken from either side. **The sixteenth edition's paragraph follows, kept
+because its reasoning still reads.** **Sixteenth edition, 2026-08-18 10:48
 UTC**, at `bf555dd` — the 43 commits since the fifteenth edition's audit point (the reconciliation
 merge, S21's corpus_v3 repairs, S18's pointer-blind finding, the S27 rung, S28's deferral, S29's live
 main run) plus the uncommitted tree. Standing: **117 findings · 78 closed · 39 open · 0 in flight**
@@ -509,7 +549,25 @@ remaining 1.4 h is one risk and committing the matched-AR arm's 1.5 days is anot
 75.6 h from a machine that failed at 33 and cannot detect a memory error, so DIAGNOSE FIRST** —
 overnight Memtest86+, then DRAM down a notch to 5200/4800, then the 12VHPWR/PSU cabling and the PSU.
 Record: `references/gpu/notes/sustained.md` §5 / finding 24, open questions at
-`references/gpu/OPEN.md` G-11, post-it at `plan/TO-PLAN.md` §5. **All computation runs on node1** — the laptop
+`references/gpu/OPEN.md` G-11, post-it at `plan/TO-PLAN.md` §5.
+**ANSWERED 2026-08-24 AND THE CARD IS BACK — the DIAGNOSE-FIRST list above is NARROWED, not
+retired (2026-09-06).** The cause was the **12VHPWR connector**: physical inspection found four
+burnt male pins with melted plastic on **both** halves of the joint, which explains every GPU
+episode (a browning-out card emits truncated TLPs and stops returning credits — the `MalfTLP`+
+`RxOF` pair) and explains the escalation from 16 days to under 3 hours arithmetically (four
+compromised pins put ~18 A through two rated ~9.2 A, and contact resistance runs away). The card
+was repaired, returned with a **higher-quality connector**, and now reads **160.7 TFLOPS** warm on
+a 48.6 s bf16 8192³ GEMM against node1's pinned 161, 449.27 W of 450, 73 °C, with **zero AER and
+zero `Xid` since the 2026-09-05 boot** and `make doctor` clean. **node1 is a full training host
+again.** Two limbs survive and must not be closed by association: the **Q-Code 52 POST
+memory-init failures** and the **AC-cut requirement** are NOT explained by the connector, so
+Memtest86+ and the DRAM notch are still owed — but they were never GPU hypotheses and are not a
+reason to withhold GPU work. And the reasoning error is worth keeping: **a resistive joint fails
+on current slew, not mean watts**, so an episode at an idle→load transition is the signature and
+not an alibi for the power path. Full record: `sustained.md` §7 / **finding 25**,
+`doc/node1-hardware-ops.md` §3a. (Separately, benign: the link negotiates Gen4 **x8** of a max x16
+because the PEG is bifurcated x8/x8 by a Crucial T710 NVMe on `00:01.1` — checked, because x8
+after a reinstall is the classic partial-seat symptom, and it is not that.) **All computation runs on node1** — the laptop
 reboots thermally under a sustained suite and loses the run silently. **Track B**, concurrent
 with the GPU runs (CPU/REPL — S12's core split was designed for the coexistence): the maintainer's
 **scope** decision, then the substrate fork, then `paraphrase.py`/the finetuning corpus and P7's
@@ -1079,7 +1137,7 @@ seen 100 times. `MetricStore.log_eval` exists and is tested and has never been c
 ## GPU knowledge base
 
 **`references/gpu/` is the place to look before spending a day making the run faster.** Twelve
-notes, **24 findings**, three archived primary sources, all measured on node1's card and pinned to
+notes, **25 findings**, three archived primary sources, all measured on node1's card and pinned to
 it (AD102 · cc 8.9 · driver 610.43.02 · torch 2.10.0+cu128). Read `references/gpu/INDEX.md` first,
 and `notes/optimizations.md` — **the register** — before touching any of it: every proposed speedup
 is scored there on four axes, of which *three are not speed* (does it change the computed values,
