@@ -27,7 +27,7 @@ export PYTHONNOUSERSITE = 1
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
         s23-measure s23-lean report-S23 s21-measure report-S21 s22-preflight \
-        sync-node1 bootstrap-node1
+        sync-node1 bootstrap-node1 fleet fleet-check fleet-probe
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -161,6 +161,19 @@ index: ## regenerate reports/SCOREBOARD.md
 
 verify: ## re-derive every report and fail on drift (also runs in pre-commit)
 	$(PY) tools/scoreboard.py verify reports
+
+# ── the fleet ────────────────────────────────────────────────────────────────────────────────────
+# `doc/fleet.md` is the inventory. `config/fleet.toml` is what the code reads.
+fleet: ## the fleet as the dispatcher sees it — one line per card, with its exact launch prefix
+	$(PY) -m scmd.bench.fleet show
+
+fleet-check: ## config/hosts/*.toml against config/fleet.toml. Non-zero on any disagreement
+	$(PY) -m scmd.bench.fleet check
+
+# NOT in `test`, and not a gate: it needs the network and other people's machines. Run it when
+# `fleet-check` is green and a placement still behaves as though it landed somewhere else.
+fleet-probe: ## ssh each machine and compare declared hardware against measured. Allocates no GPU
+	$(PY) -m scmd.bench.fleet probe
 
 # ── environment ──────────────────────────────────────────────────────────────────────────────────
 doctor: ## resolved host config, env lock, tier matrix — the first thing a bug report includes

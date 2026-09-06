@@ -1,0 +1,314 @@
+"""The fleet manifest — what must be refused in the repo rather than discovered on a borrowed box.
+
+Every refusal here is a failure mode this fleet has already produced or is one edit away from:
+two cards of one machine disagreeing about the RAM they share, a masked card whose host file names
+an index that does not exist under its own mask, an orphan host file for a card nothing schedules,
+and a metric fanned out across cards before any control said it could be.
+
+These tests ssh nowhere and read no `$data_root`. They compare two files in the repo, so they run
+in the `unit` tier on a machine that owns none of these cards — which is the point: the check must
+fail on the box that can fix it, not on the one that is about to run the work.
+"""
+
+from __future__ import annotations
+
+import tomllib
+
+import pytest
+
+from scmd.bench.fleet import (
+    FLEET_SCHEMA,
+    PERF_CLASSES,
+    Fleet,
+    FleetError,
+    check_hosts,
+    load_fleet,
+)
+from scmd.common.paths import repo_root
+
+# ── the committed manifest itself ───────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def fleet() -> Fleet:
+    return load_fleet()
+
+
+def test_the_committed_manifest_parses_and_declares_the_hardware_that_exists(fleet: Fleet):
+    """7 GPUs on 5 machines, surveyed 2026-09-06. A card added without a survey is a card the
+    dispatcher will place work on and the network will not find."""
+    assert len(fleet.machines) == 5
+    assert len(fleet.cards) == 7
+    assert {c.perf_class for c in fleet.cards} <= PERF_CLASSES
+
+
+def test_the_committed_host_files_agree_with_the_committed_manifest(fleet: Fleet):
+    """The regression test for the whole idea. `ws-rtx5080-bottom.toml` said `ram_gb = 125` while
+    its own [lean] prose and its same-box sibling both said 62; `free -g` measures 62."""
+    problems = check_hosts(fleet)
+    assert problems == [], "fleet drift:\n  " + "\n  ".join(problems)
+
+
+def test_exactly_one_machine_is_the_hub(fleet: Fleet):
+    """The hub owns the git origin and the ledger. Two hubs is two ledgers, silently."""
+    assert sum(m.hub for m in fleet.machines) == 1
+    assert fleet.hub.name == "node1"
+
+
+def test_every_provisioned_card_has_a_host_file_and_every_host_file_has_a_card(fleet: Fleet):
+    stems = {p.stem for p in (repo_root() / "config" / "hosts").glob("*.toml")}
+    assert {c.host_id for c in fleet.provisioned_cards()} == stems
+
+
+def test_the_two_unprovisioned_cards_are_the_free_capacity(fleet: Fleet):
+    """ws-rtx5080-top is 2 idle cards and the largest RAM in the fleet. It is declared so the
+    dispatcher can report it as capacity it is NOT using, rather than omitted so nobody asks."""
+    unprov = [c.host_id for c in fleet.cards if c not in fleet.provisioned_cards()]
+    assert sorted(unprov) == ["ws-rtx5080-top", "ws-rtx5080-top-gpu1"]
+
+
+def test_only_lean_capable_cards_are_offered_for_verification(fleet: Fleet):
+    """`ws-rtx4090` carries `env_names_v1.tsv` and no mathlib, so it cannot verify. A pass@k
+    campaign placed there fails hours in, after the sampling has already been paid for."""
+    lean = {c.host_id for c in fleet.lean_cards()}
+    assert "jiaming-US-Desktop-Infinite-RS" not in lean
+    assert {"node1", "ws-rtx5080-bottom", "ws-rtx5080-gpu1"} <= lean
+
+
+def test_a_masked_card_selects_itself_with_both_variables(fleet: Fleet):
+    """The whole of how a card is chosen: `SCMD_HOST` picks the TOML, `CUDA_VISIBLE_DEVICES`
+    picks the silicon. A launch line missing the second runs card 1's queue on card 0."""
+    gpu1 = fleet.card("ws-rtx5080-gpu1")
+    assert gpu1.env() == {"SCMD_HOST": "ws-rtx5080-gpu1", "CUDA_VISIBLE_DEVICES": "1"}
+    assert fleet.card("node1").env() == {"SCMD_HOST": "node1"}
+
+
+def test_fanout_is_refused_until_a_control_earns_it(fleet: Fleet):
+    """R-5. Default NO for every metric and every class. A default of yes would void every delta
+    it touched without anything saying so."""
+    assert fleet.fanout_ok == ()
+    for metric in ("heldout_loss", "pointer_mrr", "pass32"):
+        for pc in sorted(PERF_CLASSES):
+            assert not fleet.fanout_allowed(metric, pc)
+
+
+def test_cards_on_one_machine_cannot_disagree_about_shared_ram(fleet: Fleet):
+    """Structural, not checked: RAM is declared once per [[machine]]. This asserts the shape has
+    not been refactored back into per-card fields."""
+    bottom = fleet.machine("ws-rtx5080-bottom")
+    assert len(bottom.cards) == 2
+    assert bottom.ram_gb == 62
+    raw = tomllib.loads((repo_root() / "config" / "fleet.toml").read_text(encoding="utf-8"))
+    for m in raw["machine"]:
+        for card in m["card"]:
+            assert "ram_gb" not in card, "RAM belongs to the machine, not the card"
+
+
+# ── refusals, against synthetic manifests ───────────────────────────────────────────────────────
+
+_MIN = """
+schema = {schema}
+
+[[machine]]
+name = "box"
+hub = true
+hostname = "box"
+user = "u"
+role = "train"
+ram_gb = 64
+data_root = "/d"
+lean = false
+provisioned = false
+{extra}
+  [[machine.card]]
+  host_id = "box"
+  gpu_index = 0
+  cuda_visible_devices = "{cvd0}"
+  perf_class = "{pc}"
+  gpu_name = "g"
+  vram_gb = 16
+  lock_path = "{lock0}"
+  dashboard_port = 8787
+{card2}
+"""
+
+_CARD2 = """
+  [[machine.card]]
+  host_id = "box-gpu1"
+  gpu_index = {idx}
+  cuda_visible_devices = "{cvd}"
+  perf_class = "ada-24g"
+  gpu_name = "g"
+  vram_gb = 16
+  lock_path = "{lock}"
+  dashboard_port = {port}
+"""
+
+
+def _write(tmp_path, *, schema=FLEET_SCHEMA, pc="ada-24g", cvd0="", lock0="/d/l0.lock",
+           extra="", card2=""):
+    p = tmp_path / "fleet.toml"
+    p.write_text(_MIN.format(schema=schema, pc=pc, cvd0=cvd0, lock0=lock0, extra=extra,
+                             card2=card2), encoding="utf-8")
+    return p
+
+
+def test_a_schema_this_build_does_not_know_is_refused(tmp_path):
+    with pytest.raises(FleetError, match="fleet schema"):
+        load_fleet(_write(tmp_path, schema=FLEET_SCHEMA + 1))
+
+
+def test_an_unknown_perf_class_is_refused(tmp_path):
+    """A typo'd class is a card that pairs with nothing — or, worse, with itself alone, so a
+    two-card contrast silently becomes two one-card runs."""
+    with pytest.raises(FleetError, match="perf_class"):
+        load_fleet(_write(tmp_path, pc="ada-25g"))
+
+
+def test_two_cards_of_one_machine_sharing_a_lock_are_refused(tmp_path):
+    """They would serialise against each other, and a job that believes it holds card 1 would be
+    holding the lease covering card 0."""
+    card2 = _CARD2.format(idx=1, cvd="1", lock="/d/l0.lock", port=8788)
+    with pytest.raises(FleetError, match="lock path on machine"):
+        load_fleet(_write(tmp_path, card2=card2))
+
+
+def test_the_same_lock_path_on_two_different_machines_is_fine(tmp_path):
+    """`flock` locks an inode on one box. `ws-rtx4090` and `ws-rtx5080-bottom` both really do use
+    `/home/jiaming/scmd/locks/gpu0.lock` — same username, different machines, no contention. The
+    first version of this check was fleet-wide and refused the real fleet."""
+    p = tmp_path / "fleet.toml"
+    one = _MIN.format(schema=FLEET_SCHEMA, pc="ada-24g", cvd0="", lock0="/d/l0.lock",
+                      extra="", card2="")
+    two = (one.replace('name = "box"', 'name = "box2"')
+              .replace('hostname = "box"', 'hostname = "box2"')
+              .replace('host_id = "box"', 'host_id = "box2"')
+              .replace("hub = true\n", "")
+              # ONE schema key for the file. A second bare `schema = 1` after a table is not a
+              # duplicate top-level key in TOML — it lands INSIDE the last table, which here is
+              # the second machine's card, and surfaces as "unknown key(s) ['schema']".
+              .replace(f"schema = {FLEET_SCHEMA}\n", ""))
+    p.write_text(one + two, encoding="utf-8")
+    fl = load_fleet(p)
+    assert len({c.lock_path for c in fl.cards}) == 1
+    assert len(fl.cards) == 2
+
+
+def test_a_second_card_with_no_mask_is_refused(tmp_path):
+    """Without CUDA_VISIBLE_DEVICES both cards resolve to device 0 and two trainers land on one
+    GPU — which reads as a thermal problem, not as a scheduling one."""
+    card2 = _CARD2.format(idx=1, cvd="", lock="/d/l1.lock", port=8788)
+    with pytest.raises(FleetError, match="none is masked"):
+        load_fleet(_write(tmp_path, card2=card2))
+
+
+def test_a_mask_that_does_not_name_its_own_physical_card_is_refused(tmp_path):
+    card2 = _CARD2.format(idx=1, cvd="2", lock="/d/l1.lock", port=8788)
+    with pytest.raises(FleetError, match="must name the physical card"):
+        load_fleet(_write(tmp_path, card2=card2))
+
+
+def test_a_lock_outside_the_machines_data_root_is_refused(tmp_path):
+    """A lease at a path outside the box's own tree excludes nothing after a re-provision —
+    `GpuLease.for_host` makes the same refusal one layer down."""
+    with pytest.raises(FleetError, match="outside its machine"):
+        load_fleet(_write(tmp_path, lock0="/tmp/l0.lock"))
+
+
+def test_a_typod_key_is_refused_rather_than_ignored(tmp_path):
+    with pytest.raises(FleetError, match="unknown key"):
+        load_fleet(_write(tmp_path, extra="lean_enabled = true\n"))
+
+
+def test_a_machine_with_no_card_is_refused(tmp_path):
+    p = tmp_path / "fleet.toml"
+    p.write_text(
+        f'schema = {FLEET_SCHEMA}\n\n[[machine]]\nname = "box"\nhub = true\nhostname = "box"\n'
+        'user = "u"\nrole = "train"\nram_gb = 1\ndata_root = "/d"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(FleetError, match="declares no"):
+        load_fleet(p)
+
+
+def test_zero_hubs_is_refused(tmp_path):
+    p = _write(tmp_path)
+    p.write_text(p.read_text(encoding="utf-8").replace("hub = true\n", ""), encoding="utf-8")
+    with pytest.raises(FleetError, match="hub = true"):
+        load_fleet(p)
+
+
+# ── the host cross-check, against synthetic host dirs ───────────────────────────────────────────
+
+_HOST = """
+[host]
+name = "box"
+role = "train"
+ram_gb = 64
+
+[paths]
+data_root = "/d"
+
+[lean]
+enabled = false
+
+[gpu]
+index = {index}
+name = "g"
+vram_gb = 16
+lock_path = "/d/l0.lock"
+
+[dashboard]
+port = 8787
+"""
+
+
+def _provisioned(tmp_path):
+    p = _write(tmp_path)
+    p.write_text(p.read_text(encoding="utf-8").replace("provisioned = false",
+                                                       "provisioned = true"), encoding="utf-8")
+    return load_fleet(p)
+
+
+def test_an_unmasked_card_must_name_its_physical_index_in_the_host_file(tmp_path):
+    fl = _provisioned(tmp_path)
+    hosts = tmp_path / "hosts"
+    hosts.mkdir()
+    (hosts / "box.toml").write_text(_HOST.format(index=1), encoding="utf-8")
+    problems = check_hosts(fl, hosts)
+    assert any("[gpu].index" in p for p in problems), problems
+
+
+def test_an_orphan_host_file_is_reported(tmp_path):
+    """A host TOML no card claims is a card nothing will ever schedule — and, historically, the
+    shape of `node1-v3.toml` outliving its own retirement condition."""
+    fl = _provisioned(tmp_path)
+    hosts = tmp_path / "hosts"
+    hosts.mkdir()
+    (hosts / "box.toml").write_text(_HOST.format(index=0), encoding="utf-8")
+    (hosts / "ghost.toml").write_text(_HOST.format(index=0), encoding="utf-8")
+    problems = check_hosts(fl, hosts)
+    assert any(p.startswith("ghost:") for p in problems), problems
+
+
+def test_a_provisioned_card_with_no_host_file_is_reported(tmp_path):
+    fl = _provisioned(tmp_path)
+    hosts = tmp_path / "hosts"
+    hosts.mkdir()
+    problems = check_hosts(fl, hosts)
+    assert any("is absent" in p for p in problems), problems
+
+
+def test_a_host_file_that_disables_lean_against_the_manifest_is_reported(tmp_path):
+    """The failure it prevents costs the sampling, not the check: a pass@k campaign is placed on a
+    card the manifest thinks can verify, samples for hours, and then finds no mathlib."""
+    p = _write(tmp_path)
+    p.write_text(p.read_text(encoding="utf-8")
+                 .replace("provisioned = false", "provisioned = true")
+                 .replace("lean = false", "lean = true"), encoding="utf-8")
+    fl = load_fleet(p)
+    hosts = tmp_path / "hosts"
+    hosts.mkdir()
+    (hosts / "box.toml").write_text(_HOST.format(index=0), encoding="utf-8")
+    problems = check_hosts(fl, hosts)
+    assert any("[lean].enabled" in p for p in problems), problems

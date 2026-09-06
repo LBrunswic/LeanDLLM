@@ -27,11 +27,26 @@ role = "borrowed-gpu"
 # 24 logical CPUs, not split into P/E classes — no `cpu_p_cores`/`cpu_e_cores`, because inventing
 # the keys would let a caller pin to a topology this box does not have.
 #
-# 125 GB, against the other borrowed host's 31. That matters for exactly one thing and it is worth
+# 62 GB, against the other borrowed host's 31. That matters for exactly one thing and it is worth
 # naming: `ShardSource.from_host` builds `premise_universe` and the `rests` dict over a 675 MB
 # `records.jsonl` before any model is loaded, and on `ws-rtx4090` that is the binding resource.
 # Here it is not.
-ram_gb = 125
+#
+# CORRECTED 2026-09-06 FROM 125, which was never this box's figure. `free -g` on
+# `ws-rtx5080-bottom` reports 62; 125 is `ws-rtx5080-TOP`'s, copied across when this file was
+# written. Three things in the tree already knew: this file's own `[lean]` block sizes the REPL
+# pool "62 GB total here against node1's 94", `ws-rtx5080-gpu1.toml` — THE SECOND CARD OF THIS
+# SAME BOX, sharing this same RAM — declares 62, and the halved `repl_pool_solo = 4` below is
+# derived from 62. So the field disagreed with the prose that depended on it, and with its own
+# sibling, for eleven days.
+#
+# WHY IT MATTERED RATHER THAN BEING COSMETIC. Two cards share this memory. GAP-RUNS-014 measured
+# ONE malformed candidate driving a single verification worker 4.5 -> 40 GB in 45 s; a scheduler
+# sizing a pool against 125 GB on a 62 GB box lands that on the other card's job and on the
+# owner's desktop. `config/fleet.toml` now declares RAM once per PHYSICAL MACHINE with the cards
+# nested under it, so the two cards of one box can no longer disagree about what they are sharing,
+# and `scmd.bench.fleet check` refuses this file if it drifts again.
+ram_gb = 62
 
 [paths]
 # jiaming's home, 6.2 TB free. Outside any repo tree, as `data_root` must be, and in ONE directory
