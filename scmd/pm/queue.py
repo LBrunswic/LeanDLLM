@@ -192,6 +192,20 @@ class GuardContext:
         return cls(now=now, run_states=states, run_detail=detail)
 
 
+#: argv fragments naming a program that takes its OWN `GpuLease`. `needs_gpu = true` on one of
+#: these is a GUARANTEED deadlock, not a risk: the supervisor acquires the lease for the job, the
+#: child then asks for the same lock, and `GpuLease` is a REFUSAL rather than a wait — so the child
+#: dies in about a second with the supervisor's own `tier=pm-queue` holder named in its error.
+#:
+#: THIS HAS HAPPENED. `049764e` (S32, 2026-08-25) is one queue file's `needs_gpu = true` on a
+#: `scmd.train.run` job, and the fix was that one word. The semantics are the trap: `needs_gpu`
+#: does NOT mean "this job uses the card", it means "THE SUPERVISOR MUST HOLD THE LEASE FOR IT" —
+#: so the correct value for a trainer is `false`, which reads like a bug in every review. The
+#: field is NOT renamed, because forty committed queue files use it and they are the record of what
+#: was run. What changes is that the combination is refused at parse instead of at 03:00.
+SELF_LEASING_ARGV: Final[tuple[str, ...]] = ("scmd.train.run", "tools/sweep.py")
+
+
 # ══ the job ══════════════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Job:
@@ -284,6 +298,17 @@ def parse_queue(text: str, *, source: str = "") -> WorkQueue:
                              "and not a string because no shell is spawned; see the module "
                              "docstring.")
         needs_gpu = bool(jr.get("needs_gpu", False))
+        if needs_gpu:
+            joined = " ".join(argv)
+            for frag in SELF_LEASING_ARGV:
+                if frag in joined:
+                    raise QueueError(
+                        f"{where}: needs_gpu = true on a job running {frag!r}, which takes its "
+                        "own GpuLease. The supervisor would hold the lock the child then asks "
+                        "for, and GpuLease refuses rather than waits — so the child dies in about "
+                        "a second. Set needs_gpu = false: it means 'the supervisor holds the "
+                        "lease FOR this job', not 'this job uses the card'. See 049764e."
+                    )
         on_fail = str(jr.get("on_fail", "stop" if needs_gpu else "continue"))
         if on_fail not in (OnFail.STOP.value, OnFail.CONTINUE.value):
             raise QueueError(f"{where}: on_fail must be 'stop' or 'continue', got {on_fail!r}")

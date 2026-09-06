@@ -278,3 +278,76 @@ def test_a_bare_python_in_argv_becomes_this_interpreter():
     assert resolve_argv(["/usr/bin/python3", "-c", "pass"])[0] == "/usr/bin/python3"
     assert resolve_argv(["rsync", "-a", "python"]) == ["rsync", "-a", "python"]
     assert resolve_argv([]) == []
+
+
+# ══ the lease deadlock, and the guard that was missing ══════════════════════════════════════════
+# `needs_gpu` is the one field in this schema whose CORRECT value reads like a mistake. It does not
+# mean "this job uses the card"; it means "the supervisor must hold the lease FOR it". A trainer
+# takes its own lease, so the right answer for a trainer is `false`, and every reviewer wants to
+# change it. `049764e` (S32) is one queue file where it was `true` and the arm died in a second.
+
+
+def _queue_with(argv: list[str], *, needs_gpu: bool) -> str:
+    import json
+    return (
+        'schema = 1\nname = "q"\nuntil = "2030-01-01T00:00:00.000Z"\n\n'
+        f'[[job]]\nid = "j"\ntitle = "t"\nargv = {json.dumps(argv)}\n'
+        f"needs_gpu = {str(needs_gpu).lower()}\n"
+    )
+
+
+def test_needs_gpu_on_a_trainer_is_refused_because_it_deadlocks_against_its_own_lease():
+    """The supervisor takes the lease, the child asks for the same lock, and `GpuLease` REFUSES
+    rather than waits — flock is per open-file-description, so the child's own fd loses. Measured
+    once already: the arm died in about a second naming the supervisor's `tier=pm-queue` holder."""
+    argv = ["python", "-m", "scmd.train.run", "--config", "configs/micro.toml"]
+    with pytest.raises(QueueError, match="takes its own GpuLease"):
+        parse_queue(_queue_with(argv, needs_gpu=True))
+
+
+def test_needs_gpu_on_a_sweep_is_refused_too_because_the_deadlock_is_transitive():
+    """`tools/sweep.py` never leases anything itself — it spawns `scmd.train.run`, which does. The
+    first version of this check only knew about the trainer and would have missed
+    `2026-08-08-laptop-night.toml`."""
+    argv = ["python", "tools/sweep.py", "--batch", "lr", "--steps", "4000"]
+    with pytest.raises(QueueError, match="takes its own GpuLease"):
+        parse_queue(_queue_with(argv, needs_gpu=True))
+
+
+def test_a_trainer_with_needs_gpu_false_is_accepted_because_that_is_the_correct_value():
+    """The half that matters: the guard must not push anyone toward the value that deadlocks."""
+    argv = ["python", "-m", "scmd.train.run", "--config", "configs/micro.toml"]
+    q = parse_queue(_queue_with(argv, needs_gpu=False))
+    assert q.jobs[0].needs_gpu is False
+    # ... and `on_fail` then defaults to `continue`, which is the documented pairing.
+    assert q.jobs[0].on_fail is OnFail.CONTINUE
+
+
+def test_needs_gpu_is_still_accepted_on_a_job_that_takes_no_lease_of_its_own():
+    """`sampler_screen.py` and friends genuinely need the supervisor to hold the lease. The guard
+    is about ONE combination, not about the field."""
+    argv = ["python", "tools/measure/sampler_screen.py", "--variants", "all"]
+    q = parse_queue(_queue_with(argv, needs_gpu=True))
+    assert q.jobs[0].needs_gpu is True
+    assert q.jobs[0].on_fail is OnFail.STOP
+
+
+def test_every_committed_queue_file_still_parses():
+    """The guard that did not exist. `plan/queue/*.toml` are committed evidence AND executable
+    instructions, and nothing checked they could still be read — so a tightened parser could
+    silently strand forty of them. Adding the deadlock refusal above turned exactly one red
+    (`2026-08-08-laptop-night.toml`, a `tools/sweep.py` job at `needs_gpu = true`), which is the
+    latent bug it was written to find; that file is corrected in the same commit."""
+    from pathlib import Path
+
+    from scmd.common.paths import repo_root
+
+    files = sorted((repo_root() / "plan" / "queue").glob("*.toml"))
+    assert len(files) >= 40, "queue files vanished; this test guards a directory that must grow"
+    refused: list[str] = []
+    for f in files:
+        try:
+            parse_queue(f.read_text(encoding="utf-8"), source=str(f))
+        except QueueError as exc:  # pragma: no cover - the assertion below is the report
+            refused.append(f"{Path(f).name}: {exc}")
+    assert not refused, "committed queue files no longer parse:\n  " + "\n  ".join(refused)
