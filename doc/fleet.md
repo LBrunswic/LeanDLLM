@@ -23,8 +23,8 @@ of drift (`HANDOFF.md` §2), and the same review found two idle cards nobody had
 | `jiaming-US-Desktop-Infinite-RS` | ws-rtx4090 | `ws-rtx4090` | RTX 4090 | 24 GB | `ada-24g` | **no** | yes |
 | `ws-rtx5080-bottom` | ws-rtx5080-bottom | `ws-rtx5080-bottom` | RTX 5080 #0 | 16 GB | `blackwell-16g` | yes | yes |
 | `ws-rtx5080-gpu1` | ws-rtx5080-bottom | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | yes | yes |
-| `ws-rtx5080-top` | ws-rtx5080-top | `ws-rtx5080-top` | RTX 5080 #0 | 16 GB | `blackwell-16g` | no | **NO** |
-| `ws-rtx5080-top-gpu1` | ws-rtx5080-top | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | no | **NO** |
+| `ws-rtx5080-top` | ws-rtx5080-top | `ws-rtx5080-top` | RTX 5080 #0 | 16 GB | `blackwell-16g` | no | yes |
+| `ws-rtx5080-top-gpu1` | ws-rtx5080-top | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | no | yes |
 | `hyperlolipop` | hyperlolipop | `hyperlolipop` | RTX 4090 Laptop | 16 GB | `ada-laptop-16g` | yes | yes |
 
 Per machine, measured 2026-09-06:
@@ -45,10 +45,15 @@ Per machine, measured 2026-09-06:
    `ws-rtx5080-top`'s figure, copied across. Corrected in this commit. It is not cosmetic: two
    cards share that memory, and GAP-RUNS-014 measured one malformed candidate taking a single
    verification worker from 4.5 to 40 GB in 45 s.
-2. **`ws-rtx5080-top` exists and is doing nothing.** Two idle RTX 5080s, the largest RAM in the
-   fleet and 3.8 TB free. Nothing is installed on it — miniconda3 with zero envs, no repo, no
-   `data_root`, no Lean. It is `provisioned = false` in the manifest so the dispatcher reports it
-   as capacity we are NOT using, rather than omitting it so nobody asks.
+2. **`ws-rtx5080-top` existed and was doing nothing — now provisioned (2026-09-06).** Two RTX
+   5080s, the largest RAM in the fleet and 3.8 TB free, and on the day this file was written
+   nothing was installed on it: miniconda3 with zero envs, no repo, no `data_root`, no Lean. It sat
+   in the manifest at `provisioned = false` for a few hours so the dispatcher would report it as
+   capacity we were NOT using, rather than being omitted so nobody asked — which is the whole
+   reason that is a field and not an absence. It is now torch 2.11.0+cu128 with
+   `get_device_capability(0) == (12, 0)`, a checkout at `/home/ladmin/LeanDLLM`, and
+   corpus_v2/v2s/v3 under `/home/ladmin/scmd`. **`lean` stays false**, so it may train and may not
+   verify.
 3. **`ws-rtx5080-top` is `ladmin`, not `jiaming`.** The only box in the fleet on a different
    account, so every path on it differs from its sibling's for that reason alone. A provisioning
    script that assumes `/home/jiaming` silently targets a home directory that does not exist.
@@ -141,18 +146,36 @@ toolchain is ~10 GB, one-time, per Lean host.
 
 Measured, both at the pilot tier, micro-batch 16, `compile` + flex on:
 
-| card | ms / micro-16 | peak VRAM | of the card | epochs/day | 100-epoch arm |
+| card | `SCMD_HOST` | ms / micro-16 | peak VRAM | of the card | 100-epoch arm |
 |---|---|---|---|---|---|
-| RTX 4090 (`ws-rtx4090`) | **115.08** | 10.87 GB | 43% of 25.28 | 71.16 | **1.405 d** |
-| RTX 5080 (`ws-rtx5080-bottom` card 0) | **156.498** | 10.486 GB | 63% of 16.57 | 52.33 | **1.911 d** |
+| RTX 4090 | `jiaming-US-Desktop-Infinite-RS` | **115.08** | 10.87 GB | 43% of 25.28 | **1.405 d** |
+| RTX 5080 bottom 0 | `ws-rtx5080-bottom` | 156.498 | 10.485958144 | 63% of 16.57 | 1.911 d |
+| RTX 5080 bottom 1 | `ws-rtx5080-gpu1` | **156.009** | 10.485958144 | 63% | 1.905 d |
+| RTX 5080 top 0 | `ws-rtx5080-top` | 158.355 | 10.485958144 | 63% | 1.933 d |
+| RTX 5080 top 1 | `ws-rtx5080-top-gpu1` | 156.244 | 10.485958144 | 63% | 1.908 d |
 
 - 4090: `[m]` `[S34.promotion].epochs_per_day_ws4090 = 71.16`, from `s34-pilot-{d8-dual,cdepth-tok,cdepth-dual}`'s `step_metric` rows — 263,800 steps at a mean 459.5 ms/optimizer step over 4 micro-batches.
-- 5080: `[m]` advisory, `ws-rtx5080-bottom` card 0, 2026-09-06, torch 2.11.0+cu128, `scmd.model.cli throughput --tier pilot --advisory --batches 16 --compile-model --flex-cross-attention`. `gpu24_eligible: false`, and any row quoting it carries a `_ws5080` suffix on the `_ws4090` precedent.
+- 5080s: `[m]` advisory, all four cards, 2026-09-06, torch 2.11.0+cu128, `scmd.model.cli throughput --tier pilot --advisory --batches 16 --compile-model --flex-cross-attention`. `gpu24_eligible: false`, and any row quoting one carries a `_ws5080` suffix on the `_ws4090` precedent.
 
-**The 5080 is 0.735× the 4090.** Sixteen GB of Blackwell is *slower* per step than 24 GB of Ada
-here, which inverts the intuition that the newer part is the faster one. The consequence is the
-week's size: **2 × 4090 + 4 × 5080 over 7 days is ≈ 24.6 hundred-epoch arm-slots, not the ≈ 30** a
-uniform-card assumption gives.
+**The four 5080s span 1.5% and the slow one is not slow silicon.** `ws-rtx5080-top` card 0 is
+158.355 against its own sibling's 156.244 — and that box was carrying 13 login sessions at a load
+average of 7.0 when it was measured. Contention, not part variation, which is why paired contrasts
+go to the quiet cards and single arms go there.
+
+**All four peaked at 10.485958144 GB — identical to the byte, on four cards in two chassis.** That
+is a stronger result than the earlier node1 coincidence and it says something specific: peak VRAM
+here is a property of the *shape schedule*, not of the device. Every allocation is static because
+`torch.compile` requires it, so the allocator replays the same sequence everywhere. Worth holding
+onto, because it is exactly what real `cu_seqlens` packing would take away — the GPU KB rates
+packing the largest unclaimed win at 1.866×, and its one unmeasured risk is that `compile` is
+contributing 1.19× *because* every shape is static. This table is four independent measurements of
+that dependency.
+
+**The 5080 is 0.727–0.738× the 4090.** Sixteen GB of Blackwell is *slower* per step than 24 GB of
+Ada here, which inverts the intuition that the newer part is the faster one. The consequence is the
+week's size: summing the six training cards at their own measured rates, 7 days is
+**24.6 hundred-epoch arm-slots** (2 × 4.98 + 3.66 + 3.68 + 3.62 + 3.67), against the **≈ 30** a
+uniform-card assumption gives. Planning a round on "six cards" over-books it by a fifth.
 
 **And the trap in reading those two `epochs_per_day` figures: they are on different denominators.**
 71.16 is per epoch of the **three-way train intersection** (168,807 rows — what a pilot arm with
