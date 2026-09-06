@@ -1,0 +1,79 @@
+schema = 1
+name = "2026-09-07-ws4090-corpus-contrast"
+created_at = "2026-09-07T00:05:00.000Z"
+until = "2026-09-14T00:00:00.000Z"
+note = """
+THE CORPUS CONTRAST — corpus_v3 AGAINST corpus_v2, BOTH 100 EPOCHS, BOTH ON THIS CARD.
+
+WHY THIS CARD AND NOT THE SCREEN'S. This is the one question in the round that does not wait on the
+config screen: it varies the corpus, not the config, so it can start now and it does. This box is
+the fastest borrowed card (115.1 ms per micro-16 against a 5080's 156.5) and the pair costs
+39 h + 34 h = 3.0 days here against 4.1 on a 5080.
+
+WHY THE CONTROL IS RE-RUN RATHER THAN QUOTED, and it is the whole reason there are two jobs. The
+obvious control is `s17-pilot40m-scmd` on node1 — and it is the wrong one twice over. It predates
+this round's `[eval]` block and its checkpoint policy, so it has no held-out curve and its middle
+epochs were deleted by `retain = 16`. And it ran in August on a different card under a different
+torch: two arms trained on different cards differ by arm AND by card, because bf16 accumulation
+order and per-device kernel selection both move numbers here (`[S9.thresholds]` records the
+invariance figure itself moving with the compile/flex switches, 6.668e-07 bare against 4.584e-07
+compiled). A fresh corpus_v2 arm on this card costs 1.41 GPU-days and is what makes the difference
+attributable to the corpus.
+
+THE ORDER IS DELIBERATE: corpus_v3 FIRST. If the week loses a card, the arm that has never been run
+anywhere is the one to have. The control is the cheaper and more replaceable of the two.
+
+WHAT corpus_v3 IS. 257,349 examples over 66 libraries against corpus_v2's 192,836 over mathlib
+alone, and the growth is entirely new libraries — mathlib contributes 192,853 of it, so all 64,496
+of the increase is the other 65 sources. Three-way train intersection 195,151, `steps_per_epoch`
+3,050, 305,000 steps for 100 epochs. It tests the round's organising finding directly: a 1.94x
+memorisation gap on a model that TIES a 3.08x larger one on held-out data and beats it on training
+rows. More data of a different kind is the hypothesis.
+
+THE LEAK, AND IT IS HANDLED IN THE REPORT RATHER THAN HERE. 17 of the 600 `heldout600` names are
+train-side in all three of corpus_v3's splits, so this arm trains on them — measured 2026-09-06, and
+`configs/pilot40m-v3-round.toml` carries the rule: both arms are scored on the 583 held out under
+BOTH corpora, and the 17 are named. Scoring the v3 arm on the full 600 would flatter it by
+construction.
+
+`needs_gpu = false` ON BOTH JOBS. It means "the SUPERVISOR must hold the lease for this job", not
+"this job uses the card". `scmd.train.run` takes its own `GpuLease`; a supervisor holding it too is
+the S32 deadlock (049764e) — the lease refuses rather than waits and the arm dies in about a second.
+`parse_queue` refuses `true` on a self-leasing argv at load.
+
+RAM IS THE BINDING RESOURCE ON THIS BOX AND IT IS 31 GB — `ShardSource.from_host` builds
+`premise_universe` and the `rests` dict over a 675 MB `records.jsonl` before any model is loaded.
+One job at a time, which is what a supervisor does anyway.
+
+NOTHING HERE IS AN `[m] node1` FIGURE, nothing satisfies a `gpu24` attestation, and no wall-clock,
+MFU or peak-VRAM number from this host may reach whitepaper §5.4.
+"""
+
+[[job]]
+id = "round-v3-pilot"
+title = "corpus_v3 pilot-40M, 100 epochs (305,000 steps) — never run on any host"
+needs_gpu = false
+# 305,000 steps x 0.4603 s = 140,392 s = 39.0 h, plus 100 in-loop held-out scorings and 50
+# checkpoint writes. ~45.8 h with slack.
+timeout_s = 165000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v3-round.toml",
+        "--run-id", "s37-v3-pilot",
+        "--resume"]
+
+[[job]]
+id = "round-v2-control"
+title = "corpus_v2 pilot-40M control, 100 epochs (263,800 steps) — the same card, the same config"
+# NO `after` EDGE, DELIBERATELY. The supervisor is sequential and considers jobs in FILE ORDER, so
+# this runs second without one — and an `after` edge would CASCADE-SKIP it if the v3 arm failed,
+# which cost five jobs on 2026-08-28. If the v3 arm dies, the control is still worth having: it is
+# this round's only fresh corpus_v2 100-epoch arm with a held-out curve.
+needs_gpu = false
+# 263,800 x 0.4603 = 121,428 s = 33.7 h.
+timeout_s = 145000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-round.toml",
+        "--run-id", "s37-v2-control",
+        "--resume"]

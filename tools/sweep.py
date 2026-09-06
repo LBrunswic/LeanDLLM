@@ -316,82 +316,112 @@ BATCHES: dict[str, list[tuple[str, dict[str, str]]]] = {
     ],
     # ══ [S37] — THE CONFIG SCREEN OF THE 2026-09-07 SIX-CARD ROUND. ═════════════════════════════
     #
-    # TWELVE ARMS AT **PILOT** TIER, `--config configs/pilot40m-screen.toml --steps 42208`, which is
-    # 16 epochs of 2,638. Everything about that sentence is a correction to how this project has
-    # screened before, and each half is measured rather than argued:
-    #
-    #   * **PILOT, NOT `micro`.** `doc/ceiling-review-2026-09.md` §3.3 ran the owed instrument —
-    #     pointer MRR on the 100-epoch checkpoints — and the micro screen DOES NOT TRANSFER. Gains
-    #     shrink ~3.5x (cdepth-dual +83.6% -> +23.5%, d8-dual +78.6% -> +3.7%) and the ORDER inverts:
-    #     `d8-dual` dominated `s32-d8` at micro and falls below it at pilot. Three 100-epoch arms
-    #     were authorised on that ranking. This batch does not repeat it.
-    #   * **16 EPOCHS IS A RANK PROXY AND NOT A LEVEL PROXY.** Same document, §2.3: pass@32 reaches
-    #     0.2190 by epoch 16 against a final 0.2700 — 81% of the score in 16% of the spend.
-    #   * **AND THE COSINE FINISHES.** `_plan` injects `optim.schedule_total_steps = steps` into
-    #     every arm, which is why this batch can ask the LR question at all: the committed `lr` and
-    #     `warmup` batches above ranked arms that all finished at >= 99.98% of peak LR
-    #     (GAP-RUNS-019). Their answers are not wrong so much as unasked.
-    #
-    # THE AXES, and every one of them is a value nobody chose rather than a value someone tuned:
-    #
-    #   lr        1e-4 / 6e-4 / 1e-3 against the shipped 3e-4. S16 compared 3e-4 and 6e-4 at 20
-    #             epochs and it is the one comparison this project has; it was run under the bug.
-    #   warmup    x beta2, the 2x2 minus the shipped corner. `ma2021warmup`'s `2/(1 - beta2)` gives
-    #             40 at 0.95 and 2,000 at 0.999, so `warmup 2000 + beta2 0.95` — what has always
-    #             shipped — is neither. The two CONSISTENT corners are `w40b95` and `w2000b999`.
-    #   dropout   0.1 (§8.1's own decoder value, never implemented until 2026-08-09 and never run)
-    #             and 0.2. The pilot's memorisation gap is 1.94x; `xue2023repeat` measures +1.2 under
-    #             repetition with an optimum at 0.2-0.3. `configs/micro.toml` says a 4,000-step
-    #             screen cannot rank this axis — 42,208 is ten times that and still short of a
-    #             100-epoch answer, so its result is a lead, not a verdict.
-    #   p_tac     §8.1's 0.5, on `corpus_v2s` — corpus_v2 REBUILT WITH SPANS, 192,846 rows,
-    #             `n_with_spans` 102,448, train-side three-way intersection **168,818** (re-derived
-    #             2026-09-06, and note it is 11 more than corpus_v2's 168,807 while `steps_per_epoch`
-    #             is 2,638 for both, so the two are step-comparable). GAP-M5-007 said the objective
-    #             was unreachable; the shard that reaches it has existed for weeks.
-    #   ptraux    0.1. Expected NOT to help — §3.4 of the ceiling review found a +83.6% pointer MRR
-    #             buying 3.18x FEWER proofs on the informative complement — and here to confirm that
-    #             from the objective side rather than the representation side.
-    #
-    # `ptac0` IS NOT REDUNDANT WITH `ctl` AND MUST NOT BE DROPPED. corpus_v2s carries its own
-    # `corpus_id` (2a063f6c33c8d9f1 against corpus_v2's 9831f3a0501bc66a) and 10 more rows. Reading
-    # `ptac50` against `ctl` would price the corpus as well as the objective; reading it against
-    # `ptac0` prices only the objective. Same reason `[S34]`'s promotion rule says "beats ITS OWN
-    # single-stream twin", not "beats the control".
-    "s37_screen": [
-        ("s37-ctl", {}),
-        ("s37-lr1e4", {"optim.peak_lr": "1e-4"}),
-        ("s37-lr6e4", {"optim.peak_lr": "6e-4"}),
-        ("s37-lr1e3", {"optim.peak_lr": "1e-3"}),
-        ("s37-w40b95", {"optim.warmup_steps": "40", "optim.beta2": "0.95"}),
-        ("s37-w2000b999", {"optim.warmup_steps": "2000", "optim.beta2": "0.999"}),
-        ("s37-w40b999", {"optim.warmup_steps": "40", "optim.beta2": "0.999"}),
-        ("s37-drop01", {"optim.dropout_dec": "0.1"}),
-        ("s37-drop02", {"optim.dropout_dec": "0.2"}),
-        ("s37-ptac0", {"data.shard": "corpus_v2s", "data.n_examples": "168818"}),
-        ("s37-ptac50", {"data.shard": "corpus_v2s", "data.n_examples": "168818",
-                        "objective.p_tac": "0.5"}),
-        ("s37-ptraux", {"objective.ptr_aux_weight": "0.1"}),
-    ],
-    # THE SECOND SEED, WRITTEN BEFORE SEED 0 HAS RUN — the discipline `s30_screen_s1` established
-    # and the only time it can honestly be written. All twelve, not the top-k, so which arms get
-    # confirmation is fixed in advance rather than chosen after the first ranking.
-    "s37_screen_s1": [
-        ("s37s1-ctl", {"seed": "1"}),
-        ("s37s1-lr1e4", {"seed": "1", "optim.peak_lr": "1e-4"}),
-        ("s37s1-lr6e4", {"seed": "1", "optim.peak_lr": "6e-4"}),
-        ("s37s1-lr1e3", {"seed": "1", "optim.peak_lr": "1e-3"}),
-        ("s37s1-w40b95", {"seed": "1", "optim.warmup_steps": "40", "optim.beta2": "0.95"}),
-        ("s37s1-w2000b999", {"seed": "1", "optim.warmup_steps": "2000", "optim.beta2": "0.999"}),
-        ("s37s1-w40b999", {"seed": "1", "optim.warmup_steps": "40", "optim.beta2": "0.999"}),
-        ("s37s1-drop01", {"seed": "1", "optim.dropout_dec": "0.1"}),
-        ("s37s1-drop02", {"seed": "1", "optim.dropout_dec": "0.2"}),
-        ("s37s1-ptac0", {"seed": "1", "data.shard": "corpus_v2s", "data.n_examples": "168818"}),
-        ("s37s1-ptac50", {"seed": "1", "data.shard": "corpus_v2s", "data.n_examples": "168818",
-                          "objective.p_tac": "0.5"}),
-        ("s37s1-ptraux", {"seed": "1", "objective.ptr_aux_weight": "0.1"}),
-    ],
+    # The twelve arms are `_S37_ARMS` below and the five seed batches are built from it — see the
+    # note there for why this one list is expanded rather than typed out five times, and why that
+    # is still a code change rather than a command line.
 }
+
+
+# ══ [S37]'s ARM LIST, AND THE FIVE SEEDS BUILT FROM IT ═══════════════════════════════════════════
+#
+# TWELVE ARMS AT **PILOT** TIER, `--config configs/pilot40m-screen.toml --steps 21104`, which is 8
+# epochs of 2,638. Everything in that sentence is a correction to how this project has screened
+# before, and each part is measured rather than argued:
+#
+#   * **PILOT, NOT `micro`.** `doc/ceiling-review-2026-09.md` §3.3 ran the owed instrument — pointer
+#     MRR on the 100-epoch checkpoints — and the micro screen DOES NOT TRANSFER. Gains shrink ~3.5x
+#     (cdepth-dual +83.6% -> +23.5%, d8-dual +78.6% -> +3.7%) and the ORDER inverts: `d8-dual`
+#     dominated `s32-d8` at micro and falls below it at pilot. Three 100-epoch arms were authorised
+#     on that ranking. This batch does not repeat it.
+#   * **8 EPOCHS IS A RANK PROXY AND NOT A LEVEL PROXY.** Same document, §2.3: pass@32 reaches
+#     0.2190 by epoch 16 against a final 0.2700. 8 is half of that and is what five seeds cost on
+#     the fleet that exists — 12 arms x 8 epochs is 32.4 h on a 4090 and 44.0 h on a 5080, so the
+#     screen clears in under two days on every card at once. The honest price is stated at
+#     `dropout_dec` in `configs/pilot40m-screen.toml`: 8 repetitions is a real repetition regime and
+#     is still short of the 100 the axis is about, so dropout's screen result is a lead, not a
+#     verdict, and it gets a 100-epoch arm whichever way it reads.
+#   * **AND THE COSINE FINISHES.** `_plan` injects `optim.schedule_total_steps = steps` into every
+#     arm, which is why this batch can ask the LR question at all: the committed `lr` and `warmup`
+#     batches above ranked arms that all finished at >= 99.98% of peak LR (GAP-RUNS-019).
+#
+# THE AXES, and every one of them is a value nobody chose rather than a value someone tuned:
+#
+#   lr        1e-4 / 6e-4 / 1e-3 against the shipped 3e-4. S16 compared 3e-4 and 6e-4 at 20 epochs
+#             and it is the one comparison this project has; it was run under the bug.
+#   warmup    x beta2, the 2x2 minus the shipped corner. `ma2021warmup`'s `2/(1 - beta2)` gives 40
+#             at 0.95 and 2,000 at 0.999, so `warmup 2000 + beta2 0.95` — what has always shipped —
+#             is neither. The two CONSISTENT corners are `w40b95` and `w2000b999`.
+#   dropout   0.1 (§8.1's own decoder value, never implemented until 2026-08-09 and never run at any
+#             value) and 0.2. The pilot's memorisation gap is 1.94x; `xue2023repeat` measures +1.2
+#             under repetition with an optimum at 0.2-0.3.
+#   p_tac     §8.1's 0.5, on `corpus_v2s` — corpus_v2 REBUILT WITH SPANS, 192,846 rows,
+#             `n_with_spans` 102,448, train-side three-way intersection **168,818** (re-derived
+#             2026-09-06; note `steps_per_epoch` is 2,638 for it and for corpus_v2 alike, so the two
+#             are step-comparable). GAP-M5-007 said the objective was unreachable; the shard that
+#             reaches it has existed for weeks.
+#   ptraux    0.1. Expected NOT to help — §3.4 of the ceiling review found a +83.6% pointer MRR
+#             buying 3.18x FEWER proofs on the informative complement — and here to confirm that
+#             from the objective side rather than the representation side.
+#
+# `ptac0` IS NOT REDUNDANT WITH `ctl` AND MUST NOT BE DROPPED. corpus_v2s carries its own
+# `corpus_id` (2a063f6c33c8d9f1 against corpus_v2's 9831f3a0501bc66a) and 10 more rows. Reading
+# `ptac50` against `ctl` would price the corpus as well as the objective; reading it against `ptac0`
+# prices only the objective. Same reason `[S34]`'s promotion rule says "beats ITS OWN single-stream
+# twin", not "beats the control".
+_S37_ARMS: list[tuple[str, dict[str, str]]] = [
+    ("ctl", {}),
+    ("lr1e4", {"optim.peak_lr": "1e-4"}),
+    ("lr6e4", {"optim.peak_lr": "6e-4"}),
+    ("lr1e3", {"optim.peak_lr": "1e-3"}),
+    ("w40b95", {"optim.warmup_steps": "40", "optim.beta2": "0.95"}),
+    ("w2000b999", {"optim.warmup_steps": "2000", "optim.beta2": "0.999"}),
+    ("w40b999", {"optim.warmup_steps": "40", "optim.beta2": "0.999"}),
+    ("drop01", {"optim.dropout_dec": "0.1"}),
+    ("drop02", {"optim.dropout_dec": "0.2"}),
+    ("ptac0", {"data.shard": "corpus_v2s", "data.n_examples": "168818"}),
+    ("ptac50", {"data.shard": "corpus_v2s", "data.n_examples": "168818",
+                "objective.p_tac": "0.5"}),
+    ("ptraux", {"objective.ptr_aux_weight": "0.1"}),
+]
+
+#: FIVE SEEDS, ONE PER CARD, AND THE CARD IS THE REASON THERE ARE FIVE.
+#:
+#: The round has six cards of three kinds (node1's 4090, a borrowed 4090, four 5080s), and the
+#: obvious schedule — spread 24 runs over whatever is free — CONFOUNDS ARM WITH CARD. Two arms
+#: trained on different cards differ by arm AND by card: bf16 accumulation order, cuBLAS/cuDNN
+#: heuristics that key on SM count, and Inductor's per-device autotuning all differ between sm_89
+#: and sm_120. This repo already records that reduction order moves its numbers — `[S9.thresholds]`
+#: notes the invariance figure is not invariant to the compile/flex switches (6.668e-07 bare against
+#: 4.584e-07 compiled) — and `train.resume_bitwise` is a gated row precisely because bitwise
+#: identity is a per-host property.
+#:
+#: It would matter at exactly this effect size. S30's four-seed follow-up measured the across-seed
+#: sd of its delta at 0.023204 against a within-seed half-width of 0.006349: the arm effects being
+#: ranked here are SMALLER THAN SEED NOISE, and a card-induced divergence of the training trajectory
+#: is seed-like in character. Confounded with card, the ranking would not be attributable.
+#:
+#: So: ONE SEED PER CARD, every arm of that seed on that card. Then every arm-vs-arm and
+#: arm-vs-control contrast is WITHIN one card, and card is perfectly confounded with SEED — which is
+#: acceptable because seed is a nuisance factor the across-seed statistic already integrates over.
+#: It costs only the order in which jobs are assigned to queue files, and it buys five seeds where
+#: the previous screens had two. What it costs honestly: seeds 2 and 3 differ by seed AND card, so
+#: no single-seed contrast may be read, and every arm row carries its card id so the confound is
+#: visible rather than silent.
+#:
+#: EXPANDED FROM ONE LIST RATHER THAN TYPED FIVE TIMES, and that does not weaken this module's rule
+#: that "an arm list that could be typed at the shell is an arm list nobody can reproduce from the
+#: repo". The rule is about REPRODUCIBILITY FROM THE REPO, not about literal characters: this
+#: expansion is in the file, under version control, and `test_the_sweep_plans_equal_compute_per_arm`
+#: pins the resulting key set, so adding or dropping a seed is still a visible diff. Five copies of
+#: twelve arms would have been sixty lines in which one transposed override could hide.
+BATCHES.update({
+    f"s37_screen{'' if s == 0 else f'_s{s}'}": [
+        (f"s37{'' if s == 0 else f's{s}'}-{arm}",
+         ({} if s == 0 else {"seed": str(s)}) | sets)
+        for arm, sets in _S37_ARMS
+    ]
+    for s in range(5)
+})
 
 
 def _plan(batch: str, steps: int, config: str, *, tag: str = "") -> list[dict[str, Any]]:

@@ -147,13 +147,19 @@ def test_the_sweep_plans_equal_compute_per_arm_and_refuses_an_unknown_batch():
                                 "s33_screen_s1", "s34_screen", "s34_screen_s1",
                                 "s34_null", "s34_null_s1", "s30_screen_s1",
                                 "s30_telebag_s2", "s30_telebag_s3",
-                                # [S37], 2026-09-07: the six-card round's config screen. The FIRST
-                                # batch in this dict that is not micro-tier — `--config
-                                # configs/pilot40m-screen.toml`, 42,208 steps = 16 pilot epochs —
+                                # [S37], 2026-09-07: the six-card round's config screen. The
+                                # FIRST batches in this dict that are not micro-tier — `--config
+                                # configs/pilot40m-screen.toml`, 21,104 steps = 8 pilot epochs —
                                 # because the micro screen's rankings do not transfer
                                 # (`doc/ceiling-review-2026-09.md` §3.3: gains shrink ~3.5x and the
-                                # order inverts between micro and pilot).
-                                "s37_screen", "s37_screen_s1"}
+                                # order inverts between micro and pilot). FIVE seeds because there
+                                # are five cards to run them on and one seed per card is what keeps
+                                # every arm-vs-control contrast within a card — see `_S37_ARMS`.
+                                # They are EXPANDED from one arm list rather than typed out five
+                                # times, which is why this pin matters more than usual: it is the
+                                # only place the expansion's result is asserted.
+                                "s37_screen", "s37_screen_s1", "s37_screen_s2",
+                                "s37_screen_s3", "s37_screen_s4"}
 
     # The tele-bag follow-up is TWO arms, not seven: the contrast is a model change on the control's
     # own shard, so `ctl` is the only companion it needs, and the other five would cost 8 h to
