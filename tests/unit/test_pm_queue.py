@@ -351,3 +351,82 @@ def test_every_committed_queue_file_still_parses():
         except QueueError as exc:  # pragma: no cover - the assertion below is the report
             refused.append(f"{Path(f).name}: {exc}")
     assert not refused, "committed queue files no longer parse:\n  " + "\n  ".join(refused)
+
+
+# ══ placement — which card a queue is FOR ════════════════════════════════════════════════════════
+# A card is selected by TWO environment variables and nothing checked either. Queue files are NAMED
+# for their card (`2026-08-31-ws5080-gpu1-telebag.toml`) and the launch line is a header comment a
+# human retypes. Drop `CUDA_VISIBLE_DEVICES=1` and the whole file runs on card 0, takes card 0's
+# lease, and records `ws-rtx5080-gpu1` as its host — succeeding against the wrong silicon while
+# every artifact names the right one. GAP-M7-008 makes that more than a labelling error: a contrast
+# whose arms were meant to share a card silently did not.
+
+
+def _placed(host_id: str = "", cvd: str = "") -> str:
+    extra = "".join(f'{k} = "{v}"\n' for k, v in
+                    (("host_id", host_id), ("cuda_visible_devices", cvd)) if v)
+    return (
+        'schema = 1\nname = "q"\nuntil = "2030-01-01T00:00:00.000Z"\n' + extra +
+        '\n[[job]]\nid = "j"\ntitle = "t"\nargv = ["echo", "hi"]\n'
+    )
+
+
+class _Cfg:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+def test_a_queue_may_declare_the_card_it_is_for():
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    assert q.host_id == "ws-rtx5080-gpu1"
+    assert q.cuda_visible_devices == "1"
+
+
+def test_a_queue_launched_under_the_wrong_scmd_host_is_refused_before_anything_starts():
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    with pytest.raises(PlacementError, match="resolved SCMD_HOST"):
+        check_placement(q, _Cfg("ws-rtx5080-bottom"), {})
+
+
+def test_the_right_host_with_the_mask_missing_is_still_refused():
+    """THE FAILURE THAT WOULD OTHERWISE BE SILENT. `SCMD_HOST` alone picks the right TOML — the
+    right lock path, the right dashboard port, the right recorded host — while torch, with no mask,
+    numbers the FIRST visible card 0. Everything about the run looks correct except which GPU it
+    used, and nothing else in the system can tell."""
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    with pytest.raises(PlacementError, match="cuda_visible_devices"):
+        check_placement(q, _Cfg("ws-rtx5080-gpu1"), {})
+    with pytest.raises(PlacementError, match="cuda_visible_devices"):
+        check_placement(q, _Cfg("ws-rtx5080-gpu1"), {"CUDA_VISIBLE_DEVICES": "0"})
+
+
+def test_the_correct_placement_is_accepted():
+    from scmd.pm.supervisor import check_placement
+
+    q = parse_queue(_placed("ws-rtx5080-gpu1", "1"), source="x.toml")
+    check_placement(q, _Cfg("ws-rtx5080-gpu1"), {"CUDA_VISIBLE_DEVICES": "1"})
+
+
+def test_an_undeclared_queue_is_unchecked_so_the_committed_forty_are_unaffected():
+    """Optional on purpose: forty committed queue files predate this field and are the record of
+    what was run. A queue that declares neither is checked exactly as much as it was before."""
+    from scmd.pm.supervisor import check_placement
+
+    check_placement(parse_queue(_placed()), _Cfg("anything"), {})
+    check_placement(parse_queue(_placed()), _Cfg("anything"), {"CUDA_VISIBLE_DEVICES": "7"})
+
+
+def test_an_empty_mask_declaration_means_unchecked_and_zero_means_zero():
+    '''`""` and `"0"` are different: the first is "do not check", the second is "must be exactly 0".
+    Conflating them would make `cuda_visible_devices = "0"` — the correct declaration for every
+    single-card host — silently unenforced.'''
+    from scmd.pm.supervisor import PlacementError, check_placement
+
+    check_placement(parse_queue(_placed("h", "")), _Cfg("h"), {})
+    with pytest.raises(PlacementError):
+        check_placement(parse_queue(_placed("h", "0")), _Cfg("h"), {})
+    check_placement(parse_queue(_placed("h", "0")), _Cfg("h"), {"CUDA_VISIBLE_DEVICES": "0"})

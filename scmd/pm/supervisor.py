@@ -35,10 +35,10 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from scmd.common.paths import HostConfig, load_host_config
 from scmd.pm import jobs as jobs_mod
@@ -163,10 +163,56 @@ def _log_decisions(log_file: Path, queue: WorkQueue, decisions: Sequence[Decisio
                               "reason": d.reason})
 
 
+class PlacementError(RuntimeError):
+    """A queue was launched on a card it does not name. Raised before any job starts."""
+
+
+def check_placement(queue: Any, cfg: Any, env: Mapping[str, str] | None = None) -> None:
+    """Refuse a queue launched on the wrong card. Raises `PlacementError`; silent when undeclared.
+
+    A card is selected by TWO environment variables and until now nothing checked either. Queue
+    files are named for their card — `2026-08-31-ws5080-gpu1-telebag.toml` — and the launch line
+    is a comment in the header that a human retypes:
+
+        SCMD_HOST=ws-rtx5080-gpu1 CUDA_VISIBLE_DEVICES=1 python -m scmd.pm.supervisor run --queue ...
+
+    Drop the second variable and every job in that file runs on card 0, takes card 0's lease, and
+    records `ws-rtx5080-gpu1` as its host. The run does not fail; it succeeds against the wrong
+    silicon and every artifact names a card the work did not touch. GAP-M7-008 is what makes that
+    more than a labelling error — a contrast whose arms were supposed to share a card silently did
+    not, and its delta is void without anything saying so.
+
+    Seven cards is seven chances to mistype it, and it is silent in both directions.
+
+    OPTIONAL, so the forty committed queue files are unaffected: a queue that declares neither
+    field is not checked, exactly as before.
+    """
+    host_id = getattr(queue, "host_id", "")
+    if host_id and host_id != cfg.name:
+        raise PlacementError(
+            f"{queue.source or queue.name}: declares host_id = {host_id!r} but this supervisor "
+            f"resolved SCMD_HOST to {cfg.name!r}. Relaunch with SCMD_HOST={host_id}, or delete the "
+            "declaration if this queue really is host-agnostic. Refusing rather than running: the "
+            "jobs would succeed on the wrong card and every artifact would name this one.")
+    want = getattr(queue, "cuda_visible_devices", "")
+    if want:
+        env = os.environ if env is None else env
+        got = env.get("CUDA_VISIBLE_DEVICES")
+        if got != want:
+            raise PlacementError(
+                f"{queue.source or queue.name}: declares cuda_visible_devices = {want!r} but the "
+                f"environment has {got!r}. Relaunch with CUDA_VISIBLE_DEVICES={want}. Without the "
+                "mask torch numbers the FIRST visible card 0, so this queue would run on a "
+                "different GPU than the one it names while recording the one it names.")
+
+
 def drain(queue: WorkQueue, *, cfg: HostConfig, repo_root: Path, log_file: Path, log_dir: Path,
           poll_s: float = POLL_S, dry_run: bool = False,
           once: bool = False) -> dict[str, JobStatus]:
     """The loop. Returns the final `{job_id: status}` map."""
+    # BEFORE the log line, before the lease, before anything is attempted: a queue on the wrong
+    # card must not even record that it started there.
+    check_placement(queue, cfg)
     results = results_from_log(log_file, queue_name=queue.name)
     if results:
         print(f"resuming: {len(results)} job(s) already terminal in the log", file=sys.stderr)
@@ -245,8 +291,15 @@ def cmd_check(args: argparse.Namespace) -> int:
     print(f"{queue.source}: schema {queue.schema}, {len(queue.jobs)} job(s), "
           f"horizon {queue.until}")
     ctx = GuardContext(now=time.time())
+    if queue.host_id or queue.cuda_visible_devices:
+        print(f"  placement: host_id={queue.host_id or '(any)'} "
+              f"cuda_visible_devices={queue.cuda_visible_devices or '(unchecked)'}")
     if args.live:
         cfg = load_host_config(args.host or None)
+        # THE 22:00 CHECK IS WHERE A PLACEMENT MISTAKE IS CHEAP. Refusing here costs ten seconds;
+        # the same refusal at `run` costs whatever the queue was going to do overnight, and NOT
+        # refusing at all costs the attribution of every artifact it writes.
+        check_placement(queue, cfg)
         with jobs_mod.store(cfg.metrics_db) as conn:
             ctx = GuardContext.from_jobs(time.time(),
                                          jobs_mod.job_views(conn, same_host=True, host=cfg.name))
