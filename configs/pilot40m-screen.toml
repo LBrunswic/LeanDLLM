@@ -1,0 +1,155 @@
+# pilot40m-screen — THE FIRST VALID HYPERPARAMETER SWEEP THIS PROJECT HAS RUN.
+#
+# WHAT WAS WRONG WITH EVERY PREVIOUS ONE. `--steps` caps how many optimizer steps EXECUTE and has
+# never touched the LR schedule, whose horizon is `epochs x steps_per_epoch`. So all four arms of
+# the committed `lr` batch and all three of `warmup` finished at **>= 99.98% of their peak LR**:
+# they ranked an early transient, not a completed schedule. `optim.schedule_total_steps`
+# (`scmd/train/loop.py:295`, GAP-RUNS-019) is the repair — `RunSpec.schedule_steps` returns it in
+# place of `total_steps`, so an arm capped at N steps also ANNEALS over N and is scored at its own
+# floor. `tools/sweep.py:342` injects it into every arm's `sets`; nothing else has ever set it.
+#
+# WHY THIS IS A NEW FILE AND NOT `--set` AGAINST `pilot40m.toml`. Two independent reasons, either
+# sufficient. (1) `apply_overrides` (`scmd/common/config.py:96-132`) REFUSES to create a key that
+# the resolved config does not already declare — "no such key 'schedule_total_steps' … Refusing to
+# create it" — and the `_OPTIONAL` keys below are declared in `configs/micro.toml` and in NO other
+# config, deliberately. So `--set optim.schedule_total_steps=N` against `pilot40m.toml` raises
+# today. (2) `config_hash` is sha256 of the RESOLVED config, and `pilot40m.toml`'s hash is the
+# finished R4 arms' provenance (`tests/fixtures/r4_prereg.json`, `IMMUTABLE_PROVENANCE`); adding a
+# key there would move it and break `--resume` on both. `micro.toml` solved the same problem the
+# same way and says so at its own `_OPTIONAL` block.
+#
+# WHY THE SCREEN IS AT **PILOT** TIER AND NOT AT `micro`. Measured 2026-09-06 and written up in
+# `doc/ceiling-review-2026-09.md` §3.3: the micro screen's rankings DO NOT TRANSFER. Pointer-MRR
+# gains shrink ~3.5x from micro to pilot (cdepth-dual +83.6% -> +23.5%; d8-dual +78.6% -> +3.7%) and
+# the ORDER inverts — at micro the dual readout dominated its token twin, at pilot `d8-dual` falls
+# below `s32-d8`. Three 100-epoch arms were authorised on a micro ranking that does not reproduce at
+# the scale they ran at. This round does not repeat that: it screens at the geometry it will run.
+#
+# WHY 16 EPOCHS IS ENOUGH TO RANK ON. The checkpoint sweep in the same document: pass@32 reaches
+# **0.2190 by epoch 16 of a final 0.2700** — 81% of the score in 16% of the spend. A 16-epoch arm is
+# not a proxy for a 100-epoch arm's LEVEL, and nothing here claims it is; it is a proxy for its
+# RANK, and it is the only such proxy anyone has measured on this model.
+#
+# WHAT AN ARM RUNS, and the second half is not optional:
+#
+#     python -m scmd.train.run --config configs/pilot40m-screen.toml --run-id <id> \
+#         --steps 42208 --set optim.schedule_total_steps=42208 --set <the axis> ...
+#
+# 16 x 2,638 = 42,208. An arm launched WITHOUT the second `--set` reproduces the defect this file
+# exists to repair, and it fails silently — the run completes, the number is wrong, and nothing in
+# the artifact says so. `tools/sweep.py` sets it for you; a hand-launched arm must not forget it.
+
+include = "pilot40m.toml"
+
+[run]
+# ITS OWN TIER STRING, AND THAT IS THE POINT. `check_host_allows` (`scmd/train/run.py:630`) refuses
+# a tier a host does not list, and its docstring says why: "it is what stops a run here from
+# producing a throughput or peak-VRAM number that looks comparable with node1's." Six host files
+# gained this one string on 2026-09-06, each as a visible diff with its own disclosure. Reusing
+# `pilot40m` would have made the widening invisible and would have put screen arms and 100-epoch
+# arms in one bucket in every run record.
+tier = "pilot40m-screen"
+
+[optim]
+# ── `_OPTIONAL` KEYS, DECLARED HERE SO THE SWEEP CAN REACH THEM. ──────────────────────────────────
+# The values below are the SHIPPED ones, byte-for-byte: this file's own baseline arm must be
+# today's model, or the control is not a control. Every arm varies exactly one of them by `--set`.
+#
+# `beta1`/`beta2`/`eps` were literals in `scmd/train/loop.py:274-275` and absent from `_SCHEMA`, so
+# they were unreachable from TOML *and* from `--set` — which is why `beta2 = 0.95` against
+# `warmup_steps = 2000` was not merely unswept but UNSWEEPABLE. The pair is inconsistent by 50x
+# under `ma2021warmup`'s own `2/(1-beta2)`, which returns 40 at 0.95 and 2,000 at 0.999. This round
+# sweeps the 2x2 and takes whichever consistent corner wins.
+beta1 = 0.9
+beta2 = 0.95
+eps = 1e-8
+
+# 0 = anneal over `epochs x steps_per_epoch`. Left at 0 HERE for the same reason `micro.toml` leaves
+# it at 0: a config is not a sweep, and the committed value must describe a complete run. Every arm
+# opts in per-arm, and an arm that does not is measuring the bug.
+schedule_total_steps = 0
+
+# Residual dropout in each DECODER layer. §8.1 specifies 0.0 encoder / **0.1 decoder**, and the
+# decoder half WAS NEVER IMPLEMENTED — `grep -rn "nn.Dropout" scmd/` returned nothing until
+# 2026-08-09 — while `A-provenance.tex:40` recorded 0.1 as the shipped value. So SCMD has run 19
+# times at a regularisation setting nobody chose and one document believed was different.
+#
+# It is the axis this round most expects to move, on its own evidence rather than on the
+# literature's: the pilot's memorisation gap is **1.94x** (0.316740 on train400 against 0.163704
+# held out, `doc/ceiling-review-2026-09.md` §1). `xue2023repeat` measures dropout at -0.9 with
+# plentiful data and **+1.2 UNDER REPETITION**, optimum 0.2-0.3 — and 100 epochs over 168,807
+# examples is that regime exactly. `configs/micro.toml`'s own note says a 4,000-step screen CANNOT
+# rank this axis and that it "needs the C2 miniature"; a 16-epoch pilot arm at 42,208 steps is ten
+# times that screen and is the closest thing to the miniature this round can afford. Read the
+# dropout result with that caveat attached, not as settled.
+dropout_dec = 0.0
+
+[objective]
+# §6's probability that one masking step operates on a whole TACTIC rather than on a token. §8.1
+# specifies 0.5; every run this project has made used 0.0, because `MdlmObjective` needs per-example
+# `spans` and `scmd.data.dataset.collate` shipped none — GAP-M5-007, a disclosed gap rather than a
+# preference. S5 paid 3.40% of the token budget to make tactic boundaries exact for this feature.
+#
+# IT IS RUNNABLE TODAY AND NOTHING SAID SO. `$data_root/shards/corpus_v2s` is corpus_v2 REBUILT WITH
+# SPANS — 192,846 examples, `n_with_spans` 102,448, `n_spans` 303,422, `format` token_pairs_v1 — and
+# `ShardReader.has_spans` picks them up with no code change. The `p_tac` arms point `data.shard` at
+# it. They need their OWN 0.0 control on the same shard: corpus_v2s is 192,846 rows against
+# corpus_v2's 192,836 and carries a different `corpus_id`, so a p_tac arm read against the corpus_v2
+# baseline would price the corpus as well as the objective.
+#
+# The refusal is live and loud: `noise.corrupt` raises on `p_tac > 0` with no spans rather than
+# falling back to token masking, so pointing this at a spans-less shard fails at step 1, not in the
+# report.
+p_tac = 0.0
+
+# S30's screen probe (`s30-ptraux`): slot-level BCE through the pointer head, weighted here. 0.0 is
+# byte-for-byte the shipped objective. One arm at 0.1 — and the expectation is that it does NOT
+# help, because §3.4 of the ceiling review found selection is not the bottleneck: a +83.6% pointer
+# MRR bought 3.18x FEWER proofs on the informative complement. The arm is here to confirm that from
+# the other direction, cheaply, rather than to win.
+ptr_aux_weight = 0.0
+
+[eval]
+# THE IN-LOOP HELD-OUT BRANCH — `scmd/eval/inloop.py`, landed 2026-09-06. Until then `eval_metric`
+# had **zero rows across all 19 runs this project has ever made**: `MetricStore.log_eval` was
+# written, tested, and called by nothing, so every loss figure in the repo — SCOREBOARD's, S16's,
+# the S17 pilot arm's 100-epoch curve — is TRAINING loss on rows the model has seen 100 times. A
+# monotone train-loss decline over 100 repeats of a fixed corpus cannot distinguish continued
+# generalisation from memorisation, and the pilot's memorisation gap is 1.94x. This block is the
+# distinction, and this round is the first with it.
+#
+# IT IS AN OPTIONAL TABLE AND THAT IS LOAD-BEARING. `config_hash` is sha256 of the RESOLVED config,
+# and `pilot40m`/`ar40m`'s hashes are the finished R4 arms' provenance (`IMMUTABLE_PROVENANCE`,
+# `tests/fixtures/r4_prereg.json`). Putting `[eval]` in `base.toml` would move every hash that
+# inherits it — the GAP-RUNS-020 mistake, which `run.require_cuda` already made once and which is an
+# xfail today. `test_no_committed_config_declares_eval_so_no_config_hash_moves` asserts the six
+# provenance-bearing configs stay clean; this file is not one of them, and declaring the block here
+# is what makes `--set eval.*` reachable at all, since `apply_overrides` refuses to CREATE a key.
+enabled = true
+# 42,208 / 1,000 = 42 points across the arm. The evaluator is SERIAL with training, so this is a
+# wall-clock decision: measure one scoring at this tier before tightening it. `enabled = true` with
+# `every_steps = 0` is refused at parse rather than silently producing no curve.
+every_steps = 1000
+# Rows subsampled from the held-out complement (0 = all 24,029). The drawn set folds into
+# `design_sha`, so a subsampled point can never be mistaken for a full one.
+limit = 1024
+limit_seed = 0
+# `m`, the stratified `t` midpoints. Forced to 1 on the AR arm, whose loss is deterministic given
+# the batch — running m draws there would repeat one number m times and report `n = rows x m`.
+draws = 2
+# PART OF `design_sha`, NOT A PERFORMANCE KNOB. Two passes at different `micro_batch` are not the
+# same measurement: the per-chunk spread differs even though the ratio does not.
+micro_batch = 32
+# Score before the first optimizer step, so every curve has an honest origin.
+at_step_zero = true
+
+[ckpt]
+# ONE CHECKPOINT AT THE END AND NOTHING IN BETWEEN. A screen arm is scored at its own floor by
+# construction — that is what `schedule_total_steps` buys — so the intermediate curve is not what
+# ranks it, and 16 x 940 MB x 24 arms is 361 GB of disk for a question nobody asked. The 100-epoch
+# arms this screen selects use the opposite policy for the opposite reason (`plan`'s §7: every two
+# epochs, all retained, because a held-out curve cannot be measured on checkpoints that were
+# deleted).
+every_steps = 42208
+retain = 2
+pin_first = 0
