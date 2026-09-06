@@ -498,6 +498,58 @@ def probe(fleet: Fleet) -> Iterator[str]:
         yield f"{m.name}: probed ({len(gpus)} GPU(s), {got_ram} GB)"
 
 
+_STATUS = (
+    "cd {repo} 2>/dev/null && git rev-parse --short HEAD 2>/dev/null || echo NO_REPO; "
+    "test -x {py} && {py} -c 'import torch,sys;print(torch.__version__,sys.version.split()[0])' "
+    "2>/dev/null || echo NO_PY; "
+    "ls -d {data}/shards/* 2>/dev/null | xargs -n1 basename 2>/dev/null | tr '\n' ',' ; echo; "
+    "test -d {data}/lean/library-v4.31.0 && echo LEAN || echo NO_LEAN; "
+    "nvidia-smi --query-compute-apps=used_memory --format=csv,noheader --id={idx} | tr '\n' ' '; echo"
+)
+
+
+def status(fleet: Fleet) -> Iterator[str]:
+    """Is each card READY TO TAKE WORK — the software half, where `probe` is the hardware half.
+
+    A campaign placed on a card whose checkout is 178 commits behind trains the wrong code, and a
+    campaign placed on a card whose `$data_root` lacks the shard fails minutes in after the queue
+    has already claimed the lease. Both have happened; `HANDOFF.md` §2 records 23 commits of drift
+    discovered only because someone went looking. This is the going-and-looking, as one command.
+
+    Read-only, and it allocates nothing on any GPU.
+    """
+    for m in fleet.machines:
+        if not m.provisioned:
+            yield f"{m.name}: NOT PROVISIONED — {len(m.cards)} card(s) idle by declaration"
+            continue
+        if m.hub:
+            head = _local_head()
+            yield f"{m.name}: hub · HEAD {head} · {len(m.cards)} card(s)"
+            continue
+        rc, out = _ssh(m, _STATUS.format(repo=m.repo_dir, py=m.remote_python,
+                                         data=m.data_root, idx=m.cards[0].gpu_index))
+        if rc != 0:
+            yield f"{m.name}: UNREACHABLE ({out})"
+            continue
+        lines = (out.splitlines() + [""] * 5)[:5]
+        head, py, shards, lean, busy = (ln.strip() for ln in lines)
+        shards_n = len([x for x in shards.split(",") if x])
+        yield (f"{m.name}: HEAD {head} · {py} · {shards_n} shard(s) · {lean} · "
+               f"{len(m.cards)} card(s)" + (f" · IN USE [{busy}]" if busy else " · idle"))
+
+
+def _local_head() -> str:
+    import subprocess
+
+    try:
+        r = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            ["git", "rev-parse", "--short", "HEAD"], cwd=repo_root(),
+            capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return "?"
+    return r.stdout.strip() or "?"
+
+
 # ── CLI ─────────────────────────────────────────────────────────────────────────────────────────
 def _cmd_show(fleet: Fleet) -> int:
     hub = fleet.hub
@@ -544,6 +596,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("show", help="the fleet as the dispatcher sees it")
     sub.add_parser("check", help="host TOMLs against the manifest; non-zero on any disagreement")
     sub.add_parser("probe", help="ssh each machine and compare declared vs measured hardware")
+    sub.add_parser("status", help="is each card ready to take work — checkout, env, shards, Lean")
     return ap
 
 
@@ -554,7 +607,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_show(fleet)
     if args.cmd == "check":
         return _cmd_check(fleet)
-    for line in probe(fleet):
+    for line in (status(fleet) if args.cmd == "status" else probe(fleet)):
         print(line)
     return 0
 
