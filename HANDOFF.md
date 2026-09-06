@@ -20,7 +20,24 @@ Read in this order. The first three are short.
 
 ## 1 · The hardware, and why it decides where you work
 
-Two machines, and they are not interchangeable.
+**SEVEN GPUs ON FIVE MACHINES, and `doc/fleet.md` is the inventory — read it before placing any
+work.** This section describes the two machines the project had when it was written and they are
+still the two that matter for what may be CLAIMED; it is no longer the list of where work RUNS.
+The other three are borrowed workstations (`ws-rtx4090`, `ws-rtx5080-bottom` ×2 cards,
+`ws-rtx5080-top` ×2 cards), and three things about them bind immediately:
+
+- **`python -m scmd.bench.fleet status`** answers "is each card ready to take work" in one
+  read-only line — checkout, torch, shard count, Lean, and whether a card is busy. The three
+  training hosts have run on three different commits and two different torch builds at once.
+- **`ws-rtx4090` has no mathlib**, so it cannot verify and no pass@k campaign may be placed there.
+  `scmd.bench.fleet show` prints which cards can.
+- **A campaign is placed WHOLE onto one card.** Every arm, twin and control of one contrast draws
+  on the same GPU or the delta is void — GAP-M7-008 and `doc/xhost-control.md`. `config/fleet.toml`
+  is the manifest, `make fleet-check` refuses a host file that disagrees with it, and a queue file
+  may declare `host_id` / `cuda_visible_devices` so the supervisor refuses to run it on the wrong
+  card.
+
+The two original machines, which are not interchangeable:
 
 | | `node1` | `hyperlolipop` (laptop) |
 |---|---|---|

@@ -23,8 +23,8 @@ of drift (`HANDOFF.md` §2), and the same review found two idle cards nobody had
 | `jiaming-US-Desktop-Infinite-RS` | ws-rtx4090 | `ws-rtx4090` | RTX 4090 | 24 GB | `ada-24g` | **no** | yes |
 | `ws-rtx5080-bottom` | ws-rtx5080-bottom | `ws-rtx5080-bottom` | RTX 5080 #0 | 16 GB | `blackwell-16g` | yes | yes |
 | `ws-rtx5080-gpu1` | ws-rtx5080-bottom | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | yes | yes |
-| `ws-rtx5080-top` | ws-rtx5080-top | `ws-rtx5080-top` | RTX 5080 #0 | 16 GB | `blackwell-16g` | no | **NO** |
-| `ws-rtx5080-top-gpu1` | ws-rtx5080-top | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | no | **NO** |
+| `ws-rtx5080-top` | ws-rtx5080-top | `ws-rtx5080-top` | RTX 5080 #0 | 16 GB | `blackwell-16g` | no | yes |
+| `ws-rtx5080-top-gpu1` | ws-rtx5080-top | *(same box)* | RTX 5080 #1 | 16 GB | `blackwell-16g` | no | yes |
 | `hyperlolipop` | hyperlolipop | `hyperlolipop` | RTX 4090 Laptop | 16 GB | `ada-laptop-16g` | yes | yes |
 
 Per machine, measured 2026-09-06:
@@ -45,10 +45,15 @@ Per machine, measured 2026-09-06:
    `ws-rtx5080-top`'s figure, copied across. Corrected in this commit. It is not cosmetic: two
    cards share that memory, and GAP-RUNS-014 measured one malformed candidate taking a single
    verification worker from 4.5 to 40 GB in 45 s.
-2. **`ws-rtx5080-top` exists and is doing nothing.** Two idle RTX 5080s, the largest RAM in the
-   fleet and 3.8 TB free. Nothing is installed on it — miniconda3 with zero envs, no repo, no
-   `data_root`, no Lean. It is `provisioned = false` in the manifest so the dispatcher reports it
-   as capacity we are NOT using, rather than omitting it so nobody asks.
+2. **`ws-rtx5080-top` existed and was doing nothing — now provisioned (2026-09-06).** Two RTX
+   5080s, the largest RAM in the fleet and 3.8 TB free, and on the day this file was written
+   nothing was installed on it: miniconda3 with zero envs, no repo, no `data_root`, no Lean. It sat
+   in the manifest at `provisioned = false` for a few hours so the dispatcher would report it as
+   capacity we were NOT using, rather than being omitted so nobody asked — which is the whole
+   reason that is a field and not an absence. It is now torch 2.11.0+cu128 with
+   `get_device_capability(0) == (12, 0)`, a checkout at `/home/ladmin/LeanDLLM`, and
+   corpus_v2/v2s/v3 under `/home/ladmin/scmd`. **`lean` stays false**, so it may train and may not
+   verify.
 3. **`ws-rtx5080-top` is `ladmin`, not `jiaming`.** The only box in the fleet on a different
    account, so every path on it differs from its sibling's for that reason alone. A provisioning
    script that assumes `/home/jiaming` silently targets a home directory that does not exist.
@@ -137,7 +142,58 @@ toolchain is ~10 GB, one-time, per Lean host.
 
 ---
 
-## 5 · What would let a campaign use more than one card
+## 5 · Throughput — the cards are not interchangeable, and the 5080 is the slower one
+
+Measured, both at the pilot tier, micro-batch 16, `compile` + flex on:
+
+| card | `SCMD_HOST` | ms / micro-16 | peak VRAM | of the card | 100-epoch arm |
+|---|---|---|---|---|---|
+| RTX 4090 | `jiaming-US-Desktop-Infinite-RS` | **115.08** | 10.87 GB | 43% of 25.28 | **1.405 d** |
+| RTX 5080 bottom 0 | `ws-rtx5080-bottom` | 156.498 | 10.485958144 | 63% of 16.57 | 1.911 d |
+| RTX 5080 bottom 1 | `ws-rtx5080-gpu1` | **156.009** | 10.485958144 | 63% | 1.905 d |
+| RTX 5080 top 0 | `ws-rtx5080-top` | 158.355 | 10.485958144 | 63% | 1.933 d |
+| RTX 5080 top 1 | `ws-rtx5080-top-gpu1` | 156.244 | 10.485958144 | 63% | 1.908 d |
+
+- 4090: `[m]` `[S34.promotion].epochs_per_day_ws4090 = 71.16`, from `s34-pilot-{d8-dual,cdepth-tok,cdepth-dual}`'s `step_metric` rows — 263,800 steps at a mean 459.5 ms/optimizer step over 4 micro-batches.
+- 5080s: `[m]` advisory, all four cards, 2026-09-06, torch 2.11.0+cu128, `scmd.model.cli throughput --tier pilot --advisory --batches 16 --compile-model --flex-cross-attention`. `gpu24_eligible: false`, and any row quoting one carries a `_ws5080` suffix on the `_ws4090` precedent.
+
+**The four 5080s span 1.5% and the slow one is not slow silicon.** `ws-rtx5080-top` card 0 is
+158.355 against its own sibling's 156.244 — and that box was carrying 13 login sessions at a load
+average of 7.0 when it was measured. Contention, not part variation, which is why paired contrasts
+go to the quiet cards and single arms go there.
+
+**All four peaked at 10.485958144 GB — identical to the byte, on four cards in two chassis.** That
+is a stronger result than the earlier node1 coincidence and it says something specific: peak VRAM
+here is a property of the *shape schedule*, not of the device. Every allocation is static because
+`torch.compile` requires it, so the allocator replays the same sequence everywhere. Worth holding
+onto, because it is exactly what real `cu_seqlens` packing would take away — the GPU KB rates
+packing the largest unclaimed win at 1.866×, and its one unmeasured risk is that `compile` is
+contributing 1.19× *because* every shape is static. This table is four independent measurements of
+that dependency.
+
+**The 5080 is 0.727–0.738× the 4090.** Sixteen GB of Blackwell is *slower* per step than 24 GB of
+Ada here, which inverts the intuition that the newer part is the faster one. The consequence is the
+week's size: summing the six training cards at their own measured rates, 7 days is
+**24.6 hundred-epoch arm-slots** (2 × 4.98 + 3.66 + 3.68 + 3.62 + 3.67), against the **≈ 30** a
+uniform-card assumption gives. Planning a round on "six cards" over-books it by a fifth.
+
+**And the trap in reading those two `epochs_per_day` figures: they are on different denominators.**
+71.16 is per epoch of the **three-way train intersection** (168,807 rows — what a pilot arm with
+`data.split` actually trains on); 45.807, as `throughput` prints it, is per epoch of the **whole
+shard** (192,836). Dividing one by the other gives **0.644** and reads as a 36% penalty. On one
+basis it is 0.735 either way — 45.807/62.293 and 52.328/71.16 both. The table above is on the
+intersection throughout. `epochs_per_day` is not a card property; it is a card property divided by
+a corpus size, and the corpus size moved when GAP-RUNS-004's hold-out landed.
+
+**What this does NOT license.** The two VRAM figures agreeing to within 1 MB is the same allocator
+running the same static shapes under `compile`, not evidence that memory transfers across kernel
+selection. The same 10.486 GB is 41% of a 4090 and **63% of a 5080**, so the headroom that absorbed
+node1's `[S16]` overshoot from 10.485 to 11.533 is a much smaller fraction here. Fine at micro-16
+on this measurement; re-measure before any larger micro-batch.
+
+---
+
+## 6 · What would let a campaign use more than one card
 
 R-4 (one card per contrast) is not a preference; it is GAP-M7-008 read literally. But it was
 measured on *sampled* numbers — pass@1 draws — and the screens this project actually ranks on are
@@ -145,14 +201,23 @@ measured on *sampled* numbers — pass@1 draws — and the screens this project 
 draws. Whether those are card-stable within one perf class has never been measured.
 
 It is worth measuring because the arithmetic is large. A 7-arm × 4-seed screen at 25,000 steps is
-28 sequential arms; at the micro tier's ~116 ms/step that is roughly 22 hours pinned to one card,
-or about 3 hours if it may fan out across the four 5080s. `config/fleet.toml`'s `[fanout] ok = []`
-is empty and stays empty until `tools/measure/xcard_control.py` says otherwise, per perf class,
-naming its artifact. A default of "yes" would void every delta it touched with nothing saying so.
+28 sequential arms. At node1's measured micro-tier 115.806 ms/step that is **22.5 h pinned to one
+4090**; on a 5080, scaled by §5's 0.735×, **30.6 h**. Fanned out across the four 5080s it is
+**7.7 h**, and across all six training cards about **4.5 h**. `config/fleet.toml`'s
+`[fanout] ok = []` is empty and stays empty until `tools/measure/xcard_control.py` says otherwise,
+per perf class, naming its artifact.
+
+A default of "yes" would void every delta it touched with nothing saying so — and the reason to
+expect it might pass where pass@1 did not is mechanical rather than hopeful: `doc/xhost-control.md`
+found candidates DIVERGENT (0.417 of `(decl, draw)` keys identical) while **every distributional
+statistic agreed to ~1%**. Sampling amplifies a kernel difference through a `argmax` over 16,384
+logits and then through 32 sequential commitments; a held-out loss is a mean over ~10^6 scored
+positions with no argmax in it at all. Those are different sensitivities to the same perturbation,
+so the answer is genuinely unknown rather than obviously no.
 
 ---
 
-## 6 · What `scmd.bench.fleet` refuses
+## 7 · What `scmd.bench.fleet` refuses
 
 `python -m scmd.bench.fleet check` compares `config/fleet.toml` against every
 `config/hosts/*.toml`. It ssh's nowhere and reads no `$data_root`, so it runs in the `unit` tier on

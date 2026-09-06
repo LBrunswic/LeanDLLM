@@ -1,0 +1,101 @@
+{
+  "_doc": "ARM 0 of the cross-card control: the SAME card scored twice, in two separate processes. node1's RTX 4090, 2026-09-06, configs/micro.toml, 512 held-out rows x 2 draws over 21 chunks, a freshly initialised model at the config's own init_seed. Result: BITWISE IDENTICAL on every population and every one of the 21 chunks. This is the baseline the cross-card arm is read against, and it is a strong one: within-card noise is exactly zero, so any cross-card difference is wholly attributable to the card with nothing to subtract. Note `a.foreign_compute_apps` \u2014 a neighbour held 5.4 GB on the card during the second scoring and the arithmetic did not move, which is itself the finding that a shared card perturbs timing and not values. NOT A MEASUREMENT: gates nothing, ranks nothing.",
+  "a": {
+    "capability": "8.9",
+    "device": "cuda",
+    "foreign_compute_apps": [
+      "2327488, 386 MiB",
+      "2329586, 5466 MiB"
+    ],
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "host": "node1",
+    "python": "3.13.14",
+    "torch": "2.10.0+cu128",
+    "torch_cuda": "12.8",
+    "vram_gb": 25.281
+  },
+  "b": {
+    "capability": "8.9",
+    "device": "cuda",
+    "foreign_compute_apps": [
+      "2327488, 386 MiB",
+      "2330074, 5466 MiB",
+      "2330641, 386 MiB"
+    ],
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "host": "node1",
+    "python": "3.13.14",
+    "torch": "2.10.0+cu128",
+    "torch_cuda": "12.8",
+    "vram_gb": 25.281
+  },
+  "checkpoint": {
+    "at_step": 0,
+    "ema": false,
+    "run": "",
+    "trained": false
+  },
+  "design_sha": "70da2a427d82e86563209298fba00a8fe46037af28774a2951576619be7f7b0b",
+  "not_a_measurement": "a cross-card CONTROL. It ranks nothing and gates nothing; its only consumer is a human deciding whether `config/fleet.toml`'s `[fanout] ok` may gain an entry. No figure here can satisfy a `required_measurement`.",
+  "populations": {
+    "file": {
+      "a": 9.290734537096519,
+      "b": 9.290734537096519,
+      "bitwise_identical": true,
+      "delta": 0.0,
+      "floor": 0.0074,
+      "max_abs_chunk_delta": 0.0,
+      "n_chunks": 10,
+      "n_chunks_bitwise_identical": 10,
+      "n_rows": 220,
+      "ratio_to_floor": 0.0,
+      "rel_delta": 0.0,
+      "within_floor": true
+    },
+    "novel_premises": {
+      "a": 9.318438448949854,
+      "b": 9.318438448949854,
+      "bitwise_identical": true,
+      "delta": 0.0,
+      "floor": 0.0074,
+      "max_abs_chunk_delta": 0.0,
+      "n_chunks": 9,
+      "n_chunks_bitwise_identical": 9,
+      "n_rows": 207,
+      "ratio_to_floor": 0.0,
+      "rel_delta": 0.0,
+      "within_floor": true
+    },
+    "temporal": {
+      "a": 9.298234236709154,
+      "b": 9.298234236709154,
+      "bitwise_identical": true,
+      "delta": 0.0,
+      "floor": 0.0074,
+      "max_abs_chunk_delta": 0.0,
+      "n_chunks": 7,
+      "n_chunks_bitwise_identical": 7,
+      "n_rows": 109,
+      "ratio_to_floor": 0.0,
+      "rel_delta": 0.0,
+      "within_floor": true
+    },
+    "union": {
+      "a": 9.303617467691051,
+      "b": 9.303617467691051,
+      "bitwise_identical": true,
+      "delta": 0.0,
+      "floor": 0.0074,
+      "max_abs_chunk_delta": 0.0,
+      "n_chunks": 21,
+      "n_chunks_bitwise_identical": 21,
+      "n_rows": 512,
+      "ratio_to_floor": 0.0,
+      "rel_delta": 0.0,
+      "within_floor": true
+    }
+  },
+  "same_card": true,
+  "same_perf_class_by_gpu_name": true,
+  "verdict": "WITHIN FLOOR \u2014 |delta| 0 < 0.0074 on the union. This is evidence FOR a `[fanout] ok` entry for this metric and perf class; it is not the entry, which is a committed decision naming this artifact."
+}
