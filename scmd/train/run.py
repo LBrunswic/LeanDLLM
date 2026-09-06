@@ -98,6 +98,8 @@ from scmd.train import daemon as daemon_mod
 from scmd.train import metrics as metrics_mod
 
 #: The arms §9 compares. Anything else is a typo, and a typo here reaches the `comparison` table.
+from scmd.train.evalspec import EVAL_KEYS, EvalSpec
+
 ARMS: Final[tuple[str, ...]] = ("scmd", "ar")
 
 #: Every table a config may declare, and every key inside it. `RunSpec.from_resolved` refuses a key
@@ -146,6 +148,22 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0,
 }
+
+#: Tables a config may declare and `base.toml` deliberately does NOT.
+#:
+#: WHY A WHOLE OPTIONAL TABLE AND NOT A ROW IN `_SCHEMA`. `config_hash` is `sha256_obj` of the
+#: RESOLVED config, so adding `[eval]` to `configs/base.toml` would move EVERY config's hash —
+#: including `pilot40m`/`ar40m`, whose hashes are the finished R4 arms' provenance, sit in
+#: `IMMUTABLE_PROVENANCE`, and are recorded in `tests/fixtures/r4_prereg.json`. That has already
+#: happened once: `run.require_cuda`, added to `base.toml` by F-17, moved every hash and is why
+#: `test_the_finished_arms_hash_exactly_as_their_pre_registration_records` is an xfail today
+#: (GAP-RUNS-020). An ABSENT table leaves the resolved config byte-identical, so a run that does not
+#: ask for an in-loop eval hashes exactly as it did before this mechanism existed.
+#:
+#: The loosening is one-directional, as `_OPTIONAL`'s is: an unknown table is still refused, and an
+#: unknown KEY inside a declared optional table is still refused. Only absence is tolerated, and
+#: absence means the documented default — which for `[eval]` is `enabled = false`.
+_OPTIONAL_TABLES: Final[dict[str, tuple[str, ...]]] = {"eval": EVAL_KEYS}
 
 _TOP_LEVEL: Final[tuple[str, ...]] = ("schema_version", "seed")
 
@@ -369,19 +387,33 @@ class RunSpec:
     #: while `A-provenance.tex` recorded 0.1 as shipped. 0.0 keeps every committed figure exact.
     dropout_dec: float = 0.0
 
+    #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
+    #: `enabled = False`, which is every config in the tree today and is why this lands inert.
+    #:
+    #: NOT a `MATCHED_FIELDS` entry, deliberately. §9's matched pair requires the two arms to be
+    #: equal in everything that touches the MODEL, and an eval changes no weight: it runs under
+    #: `no_grad`, draws its corruptions once at construction, and consumes no RNG during training —
+    #: so `train.resume_bitwise` ([S11]) is identical with it on or off. What DOES have to match
+    #: between two curves is the design, and `design_sha` is what says so, in the row itself.
+    eval_spec: EvalSpec = field(default_factory=EvalSpec)
+
     resolved: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     # ── parsing ──────────────────────────────────────────────────────────────────────────────────
     @staticmethod
     def from_resolved(cfg: Mapping[str, Any]) -> RunSpec:
-        unknown_top = sorted(set(cfg) - set(_TOP_LEVEL) - set(_SCHEMA))
+        unknown_top = sorted(set(cfg) - set(_TOP_LEVEL) - set(_SCHEMA) - set(_OPTIONAL_TABLES))
         if unknown_top:
             raise RunError(f"config has top-level key(s) {unknown_top} that nothing reads "
-                           f"(known: {sorted((*_TOP_LEVEL, *_SCHEMA))})")
+                           f"(known: {sorted((*_TOP_LEVEL, *_SCHEMA, *_OPTIONAL_TABLES))})")
         for table, keys in _SCHEMA.items():
             if table not in cfg:
                 raise RunError(f"config has no [{table}] table; `configs/base.toml` declares it")
             _require_exact(table, cfg[table], (*keys, *_OPTIONAL.get(table, ())), required=keys)
+        # An optional table may be absent entirely; if present, every key in it must be known.
+        for table, keys in _OPTIONAL_TABLES.items():
+            if table in cfg:
+                _require_exact(table, cfg[table], keys, required=())
         r, dat, opt = cfg["run"], cfg["data"], cfg["optim"]
         spec = RunSpec(
             seed=int(cfg["seed"]), arm=str(r["arm"]), tier=str(r["tier"]),
@@ -400,6 +432,7 @@ class RunSpec:
             schedule_total_steps=int(
                 opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
             dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
+            eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
             autocast=str(cfg["precision"]["autocast"]),
@@ -1337,6 +1370,11 @@ class Runner:
     ptr_gold_seen: int = 0
     ptr_gold_max: float = 0.0
     ptr_guard_done: bool = False
+    #: `scmd.eval.inloop.InLoopEval`, or None when `[eval]` is absent/disabled or the source is
+    #: synthetic. Built once in `build_runner`, so a broken design fails before the lease is worth
+    #: holding rather than at the first cadence hit hours in.
+    evaluator: Any = None
+    n_evals: int = 0
 
     @property
     def run_id(self) -> str:
@@ -1404,9 +1442,41 @@ class Runner:
             self.handle.log_step(self.step_row(out))
             self.n_logged += 1
             self._ptr_guard(out)
+            self._maybe_eval()
             if self.trainer.step % self.spec.ckpt_interval == 0:
                 self.checkpoint()
         return self.trainer.step
+
+    def _maybe_eval(self) -> None:
+        """Score the held-out complement when the cadence says so, and write `eval_metric` rows.
+
+        AFTER `log_step`, so the step that triggered the eval is already on the record — a run that
+        dies inside the eval then shows the step it reached and an `eval_failed` event, rather than
+        a gap that reads as the trainer stalling.
+
+        A FAILING EVAL DOES NOT KILL THE RUN. It is a diagnostic; losing it costs a curve, and
+        killing a 1.4-day arm over a diagnostic costs the arm. The failure is recorded as an event
+        and the evaluator is dropped so the run does not spend the cadence failing repeatedly.
+        """
+        if self.evaluator is None or not self.spec.eval_spec.due(self.trainer.step):
+            return
+        try:
+            scored = self.evaluator.score(self.trainer.model, step=self.trainer.step,
+                                          ema=getattr(self.trainer, "ema", None))
+            for name, value, n in self.evaluator.rows(scored):
+                self.handle.log_eval(name, value, step=self.trainer.step, n=n,
+                                     estimator=scored["estimator"],
+                                     extra={"design_sha": scored["design_sha"],
+                                            "in_loop": True})
+            self.n_evals += 1
+            self.handle.event("heldout_eval", {"step": self.trainer.step,
+                                               "wall_s": scored["wall_s"],
+                                               "design_sha": scored["design_sha"],
+                                               "union": scored["populations"]["union"].get("loss")})
+        except Exception as exc:  # noqa: BLE001 - a diagnostic may not take the run down
+            self.handle.event("eval_failed", {"step": self.trainer.step,
+                                              "error": f"{type(exc).__name__}: {exc}"[:500]})
+            self.evaluator = None
 
     def _ptr_guard(self, out: Any) -> None:
         """Refuse a real-shard run whose first `PTR_GUARD_STEPS` steps saw no gold pointer label."""
@@ -1597,8 +1667,11 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
 
         runner = Runner(spec=spec, host=cfg, store=store, handle=handle, trainer=trainer,
                         source=source, paths=paths, flops=flops, device=device, lease=lease)
+        runner.evaluator = _build_evaluator(spec, cfg, source, device)
         handle.event("start", {
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
+            "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
+                     else {"enabled": False}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
@@ -1613,6 +1686,36 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         if lease is not None:
             lease.release()
         raise
+
+
+def _build_evaluator(spec: RunSpec, cfg: HostConfig, source: Any, device: str) -> Any:
+    """`[eval]` -> an `InLoopEval`, or None. Raises only when the eval was ASKED for and cannot run.
+
+    REFUSING RATHER THAN SKIPPING is the point. `eval_metric` was empty across eight runs because
+    nothing ever called `log_eval` and nothing complained; a config that asks for a held-out curve
+    and silently does not get one is that failure with an extra step. So a synthetic source with
+    `[eval].enabled` is an error, not a shrug — the held-out population is the complement of a real
+    shard's three-way train intersection and a synthetic source has no such thing.
+    """
+    es = spec.eval_spec
+    if not es.enabled:
+        return None
+    if spec.source != "shards":
+        raise RunError(
+            f"[eval].enabled is true but data.source is {spec.source!r}. The held-out population is "
+            "the complement of the real shard's three-way train intersection (GAP-RUNS-004); a "
+            "synthetic source has no splits.json and no complement to hold out.")
+
+    from scmd.data.shard import ShardReader
+    from scmd.data.splits import load_assignment
+    from scmd.eval.inloop import InLoopEval
+
+    shard_dir = cfg.shard_root / spec.shard
+    reader = ShardReader(shard_dir)
+    return InLoopEval.build(
+        eval_spec=es, run_spec=spec, source=source, decls=reader.decls,
+        assignment=load_assignment(shard_dir), device=device,
+        shard=spec.shard, corpus_id=str(reader.manifest.corpus_id))
 
 
 def _objective_for(spec: RunSpec) -> Any:
