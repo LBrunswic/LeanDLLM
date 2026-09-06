@@ -65,14 +65,36 @@ was contaminated — `foreign_compute_apps` empty at start and end, `contention_
 | **[packing](notes/packing.md)** | the encoder's 57% `<pad>` — **the largest unclaimed win**, and the only large one that changes no computed value | `arch_bench --batch batch6_pack` |
 | [fp8](notes/fp8.md) | O-4 in depth — formats, the scaling ladder, the 14-bit accumulator, and why the failure mode is late | `F-fp8-scaled-mm` + `sources.md` S-11…S-16 |
 
-## The twenty-four findings these passes produced
+## The twenty-five findings these passes produced
 
 Facts nothing in the repo recorded before, each with its probe. **1–9 are the measured pass;
 10–12 the literature pass; 13 the stability cross-reference; 14–15 the 61-row `arch_bench` sweep of
 2026-08-03, which answered two open questions and refuted one of this KB's own claims; 16–17 the FP8
 deep pass; **18–22 the 2026-08-04 campaign, which answered five open questions and corrected three
 of the findings below (1, 3, 10); 23 is G-6's owed second draw, which corrected two more (6, 8);
-24 was produced by an incident rather than by a pass.**
+24 was produced by an incident rather than by a pass, and **25 closes that incident**.**
+
+25. **The 12VHPWR connector was the cause, the card was repaired, and the return state measures
+    clean — but a repaired power path does not retire a memory question.** Finding 24 ranked PSU and
+    CPU/IMC above the card; physical inspection on 2026-08-24 found **four burnt male pins with
+    melted plastic on both halves of the 12VHPWR joint**, which explains every GPU episode in that
+    finding's table (a browning-out card emits truncated TLPs and stops returning credits — the
+    `MalfTLP`+`RxOF` pair the logs storm with) and explains the escalation arithmetically (four
+    compromised pins put ~18 A through two rated ~9.2 A; contact resistance rises, which raises
+    heat, which raises resistance). The card returned from repair with a higher-quality connector,
+    and on 2026-09-06 it reads **160.7 TFLOPS** warm on a 48.6 s bf16 8192³ GEMM against node1's
+    pinned **161**, 449.27 W of 450, SM 2,490 MHz, 73 °C, with **zero AER errors and zero `Xid`**
+    since the 2026-09-05 boot. **Two things must not be read into that.** (a) The **Q-Code 52 POST
+    memory-init failures and the AC-cut requirement are NOT explained by the connector**; the
+    CPU/IMC hypothesis survives for those alone and the Memtest86+ / DRAM-notch discriminators are
+    still owed — but they were never GPU hypotheses, so they are not a reason to withhold GPU work.
+    (b) **A degrading resistive joint fails on current slew, not on mean watts** — finding 24's
+    first draft read episode 5 arriving at an idle→load transition as *exculpatory* for the power
+    path, and it was the signature. `dI/dt` is maximal exactly at clock ramp. Read a connector
+    fault by the transition, never by the power column. Separately and benignly: the link
+    negotiates **Gen4 x8** of a max x16 because the Raptor Lake PEG is bifurcated x8/x8 by a
+    Crucial T710 NVMe on `00:01.1` — checked rather than assumed, because x8 after a reinstall is
+    the classic partial-seat symptom, and it is not that (`sustained` finding 25).
 
 24. **A card that is nominal on every column this KB measures can be 20 ms from falling off the
     bus.** S17's pilot arm ran 32.58 h of continuous training — `step_ms` mean 458.68 with no trend,

@@ -1,0 +1,228 @@
+# RESTART after the 2026-08-24 07:36 GPU fault — the owed half of two queues, in one file.
+#
+# WHY THIS FILE EXISTS RATHER THAN A RE-RUN OF THE OTHER TWO. `results_from_log` treats FAILED and
+# CANCELLED as terminal, so re-running either queue against its own log resumes into "everything is
+# done" and does nothing; running it against a FRESH log re-runs the three completed screens, which
+# is 7.4 h of GPU to reproduce files already on disk. This queue carries only what is owed.
+#
+# WHAT HAPPENED. At 2026-08-24T07:36Z the card left the bus — `pcieport 0000:00:01.0: PCIe Bus
+# Error: severity=Uncorrectable (Fatal) … [17] RxOF [18] MalfTLP (First)`, AER recovery failed —
+# and `torch.cuda.is_available()` was False from then on. `bh-pilot-train` (07:47) and
+# `le-main-term` (07:48) both died on that, 11 and 12 minutes later, each inside 20 s. NEITHER IS A
+# CODE FAILURE and neither argv is changed here. The box rebooted 12:19 -> 16:26.
+#
+# THE CARD RE-MEASURES CLEAN, and that is the same reading as 2026-08-07: 4x sustained 8192^3 bf16
+# GEMM at 160.3-162.1 TFLOPS against node1's pinned 161, 449.93 W of a 450 W limit, SM 2520 MHz,
+# 77 C. (A COLD card reads 52 TFLOPS on a short pass — that is clock ramp, not damage. Warm up
+# before believing a throughput number.) This is the THIRD fault episode (2026-08-07 Xid 79;
+# 2026-08-23 22:03 reboot, which killed `fu-best-full` at 2,261 of 51,200 rows; 2026-08-24 07:36),
+# the DIAGNOSE-FIRST list in CLAUDE.md is still unexecuted, and root port 00:01.0 is the CPU's PEG
+# port — the i9-14900K Vmin-shift limb. Nothing here is a multi-day commitment for that reason:
+# longest single job is ~1 h and every tool takes `--resume`.
+#
+# ON_FAIL=CONTINUE EVERYWHERE, WHICH REVERSES THE GPU DEFAULT, and the reason is this morning:
+# `bh-pilot-train` failing cancelled four unrelated jobs, and `le-main-term` failing cancelled seven
+# more — including three basin arms that share no code with it. `logit_error.py` is a NEW tool
+# (uncommitted, one 3-target CPU smoke) so per-job isolation is worth more than a fast stop. The
+# real dependencies are kept and they still gate: a failed upstream makes its consumers unreachable
+# through `failed_deps`, which is the correct stop and is data-driven rather than positional.
+#
+#   setsid nohup python -m scmd.pm.supervisor run \
+#       --queue plan/queue/2026-08-24-node1-restart.toml \
+#       --log /data/scmd/pm/queue-log-restart.jsonl >/data/scmd/pm/supervisor-restart.log 2>&1 &
+
+schema = 1
+name = "2026-08-24-node1-restart"
+created_at = "2026-08-24T17:00:00.000Z"
+until = "2026-08-26T12:00:00.000Z"
+note = "owed: the pilot memorisation cell (2x2 has a hole), the 8 logit-error arms, the 3 entropy probes. ~4 h GPU."
+
+# ── 1. the hole in the 2x2 ──────────────────────────────────────────────────────────────────────
+# main x {heldout600, train400} and pilot x heldout600 all landed (pass@32 0.168307 / 0.285558 /
+# 0.163704). Without pilot x train400 the memorisation gap is measured on ONE tier, so "main
+# memorises more" cannot be told from "main is bigger". This is the cheapest job here and the only
+# one that completes an existing comparison rather than opening a new one.
+
+[[job]]
+id = "bh-pilot-train"
+title = "pilot@ep88 x train400, C1, 64 draws — the missing memorisation cell (~1.0 h)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T23:55:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400"]
+
+[[job]]
+id = "bh-verify-pilot-train"
+title = "verify pilot@ep88 x train400"
+needs_gpu = false
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8",
+        "--out", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400/verdicts.jsonl"]
+after = ["bh-pilot-train"]
+
+# ── 2. the logit error model — argv verbatim from 2026-08-24-node1-logit-error.toml ─────────────
+# The SERIAL `after` chain of the original (term -> best -> pilot-term -> pilot-best -> basins) is
+# dropped except where a file is genuinely consumed: `--contexts-from ctx-s29-ep67.jsonl` is
+# written by `le-main-best`, so the three basin arms and the terminal-contrast arm keep that one
+# edge and lose the rest. The supervisor runs one job at a time regardless, so the chain bought
+# ordering it already had and cost seven cancellations.
+
+[[job]]
+id = "le-main-term"
+title = "main-150M @ terminal (264400) — A, I, calibration"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "4",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s29-term.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-term.json"]
+
+[[job]]
+id = "le-main-best"
+title = "main-150M @ ep67 (177148) — the checkpoint the broad study scores"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "177148", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "4",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep67.json"]
+
+[[job]]
+id = "le-pilot-term"
+title = "pilot-40M @ terminal — L-2's other arm"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--dump-contexts", "/data/scmd/data/ceiling_v1/logit/ctx-s17-term.jsonl",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s17-term.json"]
+
+[[job]]
+id = "le-pilot-best"
+title = "pilot-40M @ ep88 (232144)"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 14400
+argv = ["python", "tools/measure/logit_error.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--at-step", "232144", "--n", "200", "--draws", "2",
+        "--snapshots", "2,8,16,24", "--pairs", "4", "--kappa", "8", "--chunk", "8",
+        "--device", "cuda", "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s17-ep88.json"]
+
+[[job]]
+id = "le-basin-66"
+title = "basin: main @ ep66 (174504) on ep67's contexts"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "174504",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep66.json"]
+after = ["le-main-best"]
+
+[[job]]
+id = "le-basin-69"
+title = "basin: main @ ep69 (182436) on ep67's contexts"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "182436",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep69.json"]
+after = ["le-main-best"]
+
+[[job]]
+id = "le-basin-70"
+title = "basin: main @ ep70 (185080) — the union argmin itself"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--at-step", "185080",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-ep70.json"]
+after = ["le-main-best"]
+
+[[job]]
+id = "le-term-on-best-ctx"
+title = "main @ terminal on ep67's contexts — A at fixed contexts, best vs terminal"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 10800
+argv = ["python", "tools/measure/logit_error.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--contexts-from", "/data/scmd/data/ceiling_v1/logit/ctx-s29-ep67.jsonl",
+        "--pairs", "4", "--kappa", "8", "--chunk", "4", "--no-calibration", "--device", "cuda",
+        "--measured-at", "2026-08-24T00:05:00Z",
+        "--out", "/data/scmd/data/ceiling_v1/logit/logit-error-s29-term-on-ep67ctx.json"]
+after = ["le-main-best"]
+
+# ── 3. the entropy probes — argv verbatim from the broad queue, where they were cancelled ───────
+# P-5 is the last undecided prediction of the superposition register; these two files are what
+# P-8's antecedent turns on, and they also feed the logit model's calibration arm (§4.3).
+
+[[job]]
+id = "bh-ent-s29"
+title = "entropy telemetry, s29 TERMINAL, 4 variants x 8 draws"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+
+[[job]]
+id = "bh-ent-s29-best"
+title = "entropy telemetry, s29 @ ep67 — the same probe at the optimum, for the checkpoint contrast"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--at-step", "177148", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29-ep67.jsonl"]
+
+[[job]]
+id = "bh-ent-s17"
+title = "entropy telemetry, s17 pilot terminal, baseline/C1"
+needs_gpu = true
+on_fail = "continue"
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "16", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s17.jsonl"]

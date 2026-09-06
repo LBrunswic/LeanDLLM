@@ -1,0 +1,333 @@
+# Ceiling recovery — everything the afp_probe OOM cancelled, plus the decision rule's own follow-up.
+#
+# WHAT HAPPENED (2026-08-23 02:18Z): phase-1's `ceil-afp-32` OOM'd — afp_probe's default
+# --chunk 16 does not fit the MAIN tier (the campaigns run chunk 4 there) — and the supervisor
+# cancelled every downstream job (E1/E2, temperature, steps64, sweeps, MRR, verifies). Phase-1b
+# then ran E3/E4 SAMPLING to completion on both tiers before the same bug killed its afp job and
+# its verifies. This queue re-registers the missing work with --chunk pinned everywhere.
+#
+# AND THE LADDER'S VERDICT CHANGES THE PLAN: heldout-s29.json (80 checkpoints, complete) bottoms
+# at STEP 177148 (epoch 67, 0.2628) and rises monotonically to the terminal 0.2744 (+4.41%,
+# late slope +5.6e-4/ep — the s18 profile, now on the corrected run). Every committed s29 pass@k
+# was measured 33 epochs past the optimum. The pre-registered decision rule
+# (plan/queue/2026-08-22-node1-ceiling-phase1.toml, rule 1) fires its first limb; this queue takes
+# the second: a 64-draw C1 probe at the held-out-best checkpoint, and — if it moves the complement
+# key — the full 256x2 re-eval is the documented manual follow-up. The pilot's own overshoot is
+# +0.71% (best ep 88), too small to re-eval; recorded here so nobody re-derives it.
+#
+#   python -m scmd.pm.supervisor run --queue plan/queue/2026-08-23-node1-ceiling-recovery.toml \
+#       --log /data/scmd/pm/queue-log-ceiling-rec.jsonl
+
+schema = 1
+name = "2026-08-23-node1-ceiling-recovery"
+created_at = "2026-08-23T06:20:00.000Z"
+until = "2026-08-25T12:00:00.000Z"
+note = "Recovery: verify E3/E4, sample+verify E1/E2, held-out-BEST probe (step 177148), temp/steps64/sweeps, MRR, afp at chunk 4. ~19 h GPU."
+
+# ── CPU first: the E3/E4 candidates already on disk get their verdicts (runs alongside GPU) ─────
+
+[[job]]
+id = "rec-verify-e3-main"
+title = "verify e3-main (sampled 03:39Z, cancelled verify)"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e3-main/screen-scmd-E3_seq_prefix_pos_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e3-main/verdicts.jsonl"]
+
+[[job]]
+id = "rec-verify-e4-main"
+title = "verify e4-main"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e4-main/screen-scmd-E4_seq_prefix_pos_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e4-main/verdicts.jsonl"]
+after = ["rec-verify-e3-main"]
+
+[[job]]
+id = "rec-verify-e3-pilot"
+title = "verify e3-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e3-pilot/screen-scmd-E3_seq_prefix_pos_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e3-pilot/verdicts.jsonl"]
+after = ["rec-verify-e4-main"]
+
+[[job]]
+id = "rec-verify-e4-pilot"
+title = "verify e4-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e4-pilot/screen-scmd-E4_seq_prefix_pos_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e4-pilot/verdicts.jsonl"]
+after = ["rec-verify-e3-pilot"]
+
+# ── GPU: the held-out-best probe FIRST (the decision rule's second limb), then E1/E2 ────────────
+
+[[job]]
+id = "rec-best-probe"
+title = "s29 at held-out-best step 177148 (ep 67), C1, 64 draws — does the optimum move the key?"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/best-ep67"]
+
+[[job]]
+id = "rec-verify-best"
+title = "verify best-ep67"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/best-ep67/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/best-ep67/verdicts.jsonl"]
+after = ["rec-best-probe"]
+
+[[job]]
+id = "rec-e-main-e1"
+title = "s29 terminal, E1_seq_prefix_10, 64 draws (cancelled in phase-1)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "E1_seq_prefix_10",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e1-main"]
+after = ["rec-best-probe"]
+
+[[job]]
+id = "rec-e-main-e2"
+title = "s29 terminal, E2_seq_prefix_20, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "E2_seq_prefix_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e2-main"]
+after = ["rec-e-main-e1"]
+
+[[job]]
+id = "rec-e-pilot-e1"
+title = "s17 pilot terminal, E1_seq_prefix_10, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "E1_seq_prefix_10",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e1-pilot"]
+after = ["rec-e-main-e2"]
+
+[[job]]
+id = "rec-e-pilot-e2"
+title = "s17 pilot terminal, E2_seq_prefix_20, 64 draws"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "E2_seq_prefix_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e2-pilot"]
+after = ["rec-e-pilot-e1"]
+
+[[job]]
+id = "rec-verify-e1-main"
+title = "verify e1-main"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e1-main/screen-scmd-E1_seq_prefix_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e1-main/verdicts.jsonl"]
+after = ["rec-e-main-e1"]
+
+[[job]]
+id = "rec-verify-e2-main"
+title = "verify e2-main"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e2-main/screen-scmd-E2_seq_prefix_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e2-main/verdicts.jsonl"]
+after = ["rec-e-main-e2"]
+
+[[job]]
+id = "rec-verify-e1-pilot"
+title = "verify e1-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e1-pilot/screen-scmd-E1_seq_prefix_10.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e1-pilot/verdicts.jsonl"]
+after = ["rec-e-pilot-e1"]
+
+[[job]]
+id = "rec-verify-e2-pilot"
+title = "verify e2-pilot"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e2-pilot/screen-scmd-E2_seq_prefix_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e2-pilot/verdicts.jsonl"]
+after = ["rec-e-pilot-e2"]
+
+# ── the rest of phase-1, chunk-pinned ───────────────────────────────────────────────────────────
+
+[[job]]
+id = "rec-temp-09"
+title = "s29 terminal, T=0.9, C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--temperature", "0.9", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/temp09"]
+after = ["rec-e-pilot-e2"]
+
+[[job]]
+id = "rec-temp-11"
+title = "s29 terminal, T=1.1, C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--temperature", "1.1", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/temp11"]
+after = ["rec-temp-09"]
+
+[[job]]
+id = "rec-steps64"
+title = "s29 terminal, C1 at 64 denoise steps, 64 draws"
+needs_gpu = true
+timeout_s = 28800
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--steps", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--device", "cuda", "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/steps64"]
+after = ["rec-temp-11"]
+
+[[job]]
+id = "rec-verify-temps"
+title = "verify temp09 + temp11 + steps64 (separate out files per point)"
+needs_gpu = false
+timeout_s = 14400
+argv = ["bash", "-lc",
+        "set -e; for d in temp09 temp11 steps64; do PYTHONNOUSERSITE=1 python tools/measure/verify_pool.py --candidates /data/scmd/data/ceiling_v1/$d/screen-scmd-C1_quota_over_eligible.jsonl --workers 8 --out /data/scmd/data/ceiling_v1/$d/verdicts.jsonl; done"]
+after = ["rec-steps64"]
+
+[[job]]
+id = "rec-sweep-ep16"
+title = "sweep: epoch 16 (step 42304), C1, 64 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "42304",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep016"]
+after = ["rec-steps64"]
+
+[[job]]
+id = "rec-sweep-ep40"
+title = "sweep: epoch 40 (step 105760)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "105760",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T06:20:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/sweep-ep040"]
+after = ["rec-sweep-ep16"]
+
+[[job]]
+id = "rec-verify-sweeps"
+title = "verify sweep points (separate out files)"
+needs_gpu = false
+timeout_s = 14400
+argv = ["bash", "-lc",
+        "set -e; for d in sweep-ep016 sweep-ep040; do PYTHONNOUSERSITE=1 python tools/measure/verify_pool.py --candidates /data/scmd/data/ceiling_v1/$d/screen-scmd-C1_quota_over_eligible.jsonl --workers 8 --out /data/scmd/data/ceiling_v1/$d/verdicts.jsonl; done"]
+after = ["rec-sweep-ep40"]
+
+# ── MRR + afp, chunk-pinned this time ───────────────────────────────────────────────────────────
+
+[[job]]
+id = "rec-mrr-s29"
+title = "pointer MRR, s29 terminal"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--limit", "0", "--micro-batch", "16",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s29.json"]
+after = ["rec-sweep-ep40"]
+
+[[job]]
+id = "rec-mrr-s17"
+title = "pointer MRR, s17 pilot terminal"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--limit", "0",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s17.json"]
+after = ["rec-mrr-s29"]
+
+[[job]]
+id = "rec-mrr-s18"
+title = "pointer MRR, s18 (pointer-blind control)"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/pointer_mrr.py", "--run", "s18-main150m",
+        "--config", "configs/main150m.toml", "--limit", "0", "--micro-batch", "16",
+        "--out", "/data/scmd/data/ceiling_v1/mrr-s18.json"]
+after = ["rec-mrr-s17"]
+
+[[job]]
+id = "rec-afp-32"
+title = "AFP at 32 steps, chunk 4 (the OOM repaired)"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--draws", "8", "--steps", "32", "--chunk", "4",
+        "--out", "/data/scmd/data/ceiling_v1/afp-s29-steps32.json"]
+after = ["rec-mrr-s18"]
+
+[[job]]
+id = "rec-afp-64"
+title = "AFP at 64 steps, chunk 4"
+needs_gpu = true
+timeout_s = 10800
+argv = ["python", "tools/measure/afp_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible", "--draws", "8", "--steps", "64",
+        "--chunk", "4",
+        "--out", "/data/scmd/data/ceiling_v1/afp-s29-steps64.json"]
+after = ["rec-afp-32"]

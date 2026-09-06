@@ -1,0 +1,188 @@
+# The BROAD study at the held-out optimum — the maintainer's directive of 2026-08-23 23:xx.
+#
+# WHY THIS QUEUE EXISTS. Every pass@k this project has ever read was scored on ONE population:
+# the 200 names pinned in `s17_v1/stageA-names.jsonl`, whose own partition (53 ambient-trivial,
+# 17 unwinnable, 130 informative — `doc/gold-control-ceiling.md` §5b) is most of the answer. And
+# every one of them was read at a TERMINAL checkpoint, which the held-out ladder now says is 4.38%
+# past the optimum on main (`ceiling_v1/heldout-s29.json`: union argmin 0.260328 at step 185080,
+# terminal 0.271729; ep 66-71 are indistinguishable at SE 5.7e-3). The 64-draw probe at 177148
+# moved complement pass@32 from 0.096842 to 0.125057 (+29%) — the largest effect in the whole
+# ceiling campaign, larger than any sampler variant. This queue reads that checkpoint on THREE
+# populations instead of one, at both tiers, each at its OWN held-out best:
+#
+#   main  s29-main150m     step 177148 (ep 67)   union NELBO 0.260371   overshoot at terminal +4.38%
+#   pilot s17-pilot40m-scmd step 232144 (ep 88)  union NELBO 0.223555   overshoot at terminal +0.71%
+#
+#   heldout600 — the union of the three per-split TEST sides (`heldout_design`'s population, not
+#                any one split's), DISJOINT from the pinned 200. The honest generalisation set.
+#   train400   — the three-way train INTERSECTION. The memorisation control, never measured here:
+#                without it, "the model cannot prove this" cannot be told apart from "never saw it".
+#
+# corpus_v3's 64,445 out-of-mathlib declarations are the third population and are NOT in this queue:
+# main reads `corpus_v2_ms32k` (vocab 32,768) and corpus_v3 is ms16k, so the OOD arm waits on an
+# ms32k re-encode of v3 (`shards-v2-ms32k`'s sibling, ~10 min CPU) rather than on a decode contract.
+#
+# NOT restarted here: `fu-best-full` (256x2 at ep 67, the pre-registered row-7 re-eval). It died
+# with its session at 22:02 having written 2,261 of 51,200 rows; 600+400 targets at 64 draws is a
+# better use of the same ten hours, and the 256-draw re-eval remains OWED.
+#
+#   setsid nohup python -m scmd.pm.supervisor run \
+#       --queue plan/queue/2026-08-24-node1-broad-heldout-best.toml \
+#       --log /data/scmd/pm/queue-log-broad.jsonl >/data/scmd/pm/supervisor-broad.log 2>&1 &
+
+schema = 1
+name = "2026-08-24-node1-broad-heldout-best"
+created_at = "2026-08-23T23:55:00.000Z"
+until = "2026-08-26T12:00:00.000Z"
+note = "pass@32 at each tier's held-out best over heldout600 + train400, both tiers, plus the two entropy probes that decide P-5. ~10 h GPU."
+
+# ── main-150M at its held-out best (step 177148, ep 67) ─────────────────────────────────────────
+
+[[job]]
+id = "bh-main-heldout"
+title = "main@ep67 x heldout600, C1, 64 draws (~3.8 h)"
+needs_gpu = true
+timeout_s = 28800
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T23:55:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/broad/main-ep67-heldout600"]
+
+[[job]]
+id = "bh-verify-main-heldout"
+title = "verify main@ep67 x heldout600"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/broad/main-ep67-heldout600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8",
+        "--out", "/data/scmd/data/ceiling_v1/broad/main-ep67-heldout600/verdicts.jsonl"]
+after = ["bh-main-heldout"]
+
+[[job]]
+id = "bh-main-train"
+title = "main@ep67 x train400, C1, 64 draws — the memorisation control (~2.5 h)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T23:55:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/broad/main-ep67-train400"]
+after = ["bh-main-heldout"]
+
+[[job]]
+id = "bh-verify-main-train"
+title = "verify main@ep67 x train400"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/broad/main-ep67-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8",
+        "--out", "/data/scmd/data/ceiling_v1/broad/main-ep67-train400/verdicts.jsonl"]
+after = ["bh-main-train"]
+
+# ── pilot-40M at ITS held-out best (step 232144, ep 88) — the matched arm ───────────────────────
+
+[[job]]
+id = "bh-pilot-heldout"
+title = "pilot@ep88 x heldout600, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T23:55:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-heldout600"]
+after = ["bh-main-train"]
+
+[[job]]
+id = "bh-verify-pilot-heldout"
+title = "verify pilot@ep88 x heldout600"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/broad/pilot-ep88-heldout600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8",
+        "--out", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-heldout600/verdicts.jsonl"]
+after = ["bh-pilot-heldout"]
+
+[[job]]
+id = "bh-pilot-train"
+title = "pilot@ep88 x train400 (~1.0 h)"
+needs_gpu = true
+timeout_s = 14400
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T23:55:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400"]
+after = ["bh-pilot-heldout"]
+
+[[job]]
+id = "bh-verify-pilot-train"
+title = "verify pilot@ep88 x train400"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8",
+        "--out", "/data/scmd/data/ceiling_v1/broad/pilot-ep88-train400/verdicts.jsonl"]
+after = ["bh-pilot-train"]
+
+# ── the entropy probes: P-5 is the last undecided prediction of the superposition register ──────
+# P-1/P-2/P-4 are already answered by the E verdicts (flat on main; E3/E4 > E1/E2 on pilot only),
+# so P-8's antecedent — "all E arms ~ C1 within noise AND no P-5 signature" — turns on these two
+# files alone. They also feed the logit error model (calibration arm, §4.3).
+
+[[job]]
+id = "bh-ent-s29"
+title = "entropy telemetry, s29 TERMINAL, 4 variants x 8 draws"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+after = ["bh-pilot-train"]
+
+[[job]]
+id = "bh-ent-s29-best"
+title = "entropy telemetry, s29 @ ep67 — the same probe at the optimum, for the checkpoint contrast"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--at-step", "177148", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29-ep67.jsonl"]
+after = ["bh-ent-s29"]
+
+[[job]]
+id = "bh-ent-s17"
+title = "entropy telemetry, s17 pilot terminal, baseline/C1"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "16", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s17.jsonl"]
+after = ["bh-ent-s29-best"]

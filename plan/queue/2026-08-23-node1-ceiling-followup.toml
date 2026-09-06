@@ -1,0 +1,85 @@
+# Follow-up: the decision rule's conditional limb FIRED — the 64-draw probe at s29's held-out best
+# (step 177148, ep 67) moved complement pass@32 from 0.0968 to 0.1251 (+29%, ever-solved 15 -> 21),
+# ABOVE the pilot's 0.1051. The full pre-registered re-eval runs here, plus the schedule x
+# checkpoint interaction probe (E4 at best), plus the phase-1c entropy jobs this queue absorbs
+# (the 1c watcher was retired in its favour). Chained behind the recovery queue by pid watcher.
+schema = 1
+name = "2026-08-23-node1-ceiling-followup"
+created_at = "2026-08-23T12:45:00.000Z"
+until = "2026-08-26T00:00:00.000Z"
+note = "best-ep67 full 256x2 re-eval + E4@best probe + entropy probes. ~13 h GPU."
+
+[[job]]
+id = "fu-best-full"
+title = "s29 @ step 177148, 256 draws x {baseline,C1} — the pre-registered row-7 re-eval (~10 h)"
+needs_gpu = true
+timeout_s = 57600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "baseline,C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "256", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T12:45:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/best-ep67-full"]
+
+[[job]]
+id = "fu-verify-best-full"
+title = "verify best-ep67-full (both variants of ONE checkpoint config — the per-point rule holds)"
+needs_gpu = false
+timeout_s = 14400
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates",
+        "/data/scmd/data/ceiling_v1/best-ep67-full/screen-scmd-baseline.jsonl",
+        "/data/scmd/data/ceiling_v1/best-ep67-full/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/best-ep67-full/verdicts.jsonl"]
+after = ["fu-best-full"]
+
+[[job]]
+id = "fu-e4-best"
+title = "E4 at the best checkpoint — does the positional prefix help the 145M at its optimum?"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/sampler_screen.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "E4_seq_prefix_pos_20", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume", "--device", "cuda",
+        "--measured-at", "2026-08-23T12:45:00Z",
+        "--out-dir", "/data/scmd/data/ceiling_v1/e4-best"]
+after = ["fu-best-full"]
+
+[[job]]
+id = "fu-verify-e4-best"
+title = "verify e4-best"
+needs_gpu = false
+timeout_s = 7200
+argv = ["python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/ceiling_v1/e4-best/screen-scmd-E4_seq_prefix_pos_20.jsonl",
+        "--workers", "8", "--out", "/data/scmd/data/ceiling_v1/e4-best/verdicts.jsonl"]
+after = ["fu-e4-best"]
+
+[[job]]
+id = "fu-ent-s29"
+title = "entropy telemetry, s29 terminal, 4 variants x 8 draws (phase-1c job, absorbed)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s29-main150m",
+        "--config", "configs/main150m.toml",
+        "--variants", "baseline,C1_quota_over_eligible,E2_seq_prefix_20,E4_seq_prefix_pos_20",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "4", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s29.jsonl"]
+after = ["fu-e4-best"]
+
+[[job]]
+id = "fu-ent-s17"
+title = "entropy telemetry, s17 pilot, baseline/C1 at chunk 16 (the p256 campaign's join geometry)"
+needs_gpu = true
+timeout_s = 21600
+argv = ["python", "tools/measure/entropy_probe.py", "--run", "s17-pilot40m-scmd",
+        "--config", "configs/pilot40m.toml",
+        "--variants", "baseline,C1_quota_over_eligible",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl",
+        "--n", "200", "--draws", "8", "--chunk", "16", "--device", "cuda",
+        "--out", "/data/scmd/data/ceiling_v1/entropy-s17.jsonl"]
+after = ["fu-ent-s29"]
