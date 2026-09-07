@@ -109,6 +109,38 @@ def test_gold_only_is_the_identity_here_and_exists_anyway(tok, ex):
     assert GoldOnly().apply(ex) == ex
 
 
+def test_gold_only_asks_for_an_arity_and_that_is_the_whole_arm(ex):
+    """THE DEFECT THIS PINS. `apply` being the identity is correct — the shard example already
+    carries exactly the gold premises, and distractors arrive later at `assemble`. But `assemble`
+    draws `K ~ U{8,16,32,64}` and fills `K - |deps|` slots from the pools, so a `gold_only` arm
+    whose ONLY expression is `apply` gets the same distractor slate as its control and measures
+    nothing. Every `gold_only` run this project has made was that arm.
+
+    `assemble` has taken a `k` override the whole time — "for the ablations that hold arity fixed" —
+    and `ScmdDataset.__getitem__` did not pass it. The two tests above and
+    `test_each_wrapper_produces_a_distinct_data_condition_except_the_two_that_must_agree` both
+    assert the identity AT THE APPLY LAYER and both remain true, which is exactly why neither
+    caught this: the arm is defined one layer below the layer they test."""
+    assert GoldOnly().k_override(ex) == len(ex.deps) == 3
+
+
+def test_gold_only_declines_to_fix_the_arity_of_a_row_with_no_gold(ex):
+    """`k = 0` is not a BASE with no distractors, it is no BASE — a `deps_removed` arm by accident,
+    and on 31.50% of corpus_v2 (measured 2026-09-07), which is where the zero-gold rows are. A row
+    with nothing to select among is not a selection ceiling, so it draws as usual and the count is
+    the caller's to report."""
+    from dataclasses import replace
+
+    assert GoldOnly().k_override(replace(ex, deps=[], premises=[])) is None
+
+
+def test_only_the_ablation_that_needs_an_arity_declares_one():
+    """Three of the four have no arity to state, and `__getitem__` asks with `getattr` so they do
+    not have to say so. A future ablation that grows one is a visible diff here."""
+    have = {n for n in ABLATIONS if hasattr(make(n, acknowledged=True), "k_override")}
+    assert have == {"gold_only"}
+
+
 def test_every_named_ablation_is_constructible_and_unknown_ones_raise():
     assert set(ABLATIONS) == {"deps_removed", "base_shuffled", "opaque_names", "gold_only"}
     for name in ABLATIONS:

@@ -103,6 +103,7 @@ class ScmdDataset:
         ex = self.reader.example(i)
         decl = ex["decl"]
         ex["deps"] = list(self.deps_by_decl.get(decl, ()))
+        k: int | None = None
         if self.ablation is not None:
             from scmd.data.shard import Example
             # The reader's CAPABILITY (spans is None vs a list) must survive the round trip
@@ -116,11 +117,21 @@ class ScmdDataset:
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
                   "premises": e.premises, "deps": list(e.deps),
                   "spans": list(e.spans) if had_spans else None}
+            # THE ARITY THE ABLATION ASKS FOR, IF IT ASKS — and it is asked of the POST-`apply`
+            # example, which is what `assemble` will see. `assemble`'s `k` "overrides the draw, for
+            # the ablations that hold arity fixed", and nothing here passed it: `gold_only`, whose
+            # whole definition is "no distractors", drew the same K ~ U{8,16,32,64} slate as its
+            # control and was indistinguishable from it in every run this project has ever made.
+            # `getattr` rather than a method on the protocol, because three of the four ablations
+            # have no arity to state and should not have to say so.
+            over = getattr(self.ablation, "k_override", None)
+            if over is not None:
+                k = over(e)
         return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
                         vocab_size=self.vocab_size, names=self.names,
                         hard=self.hard_by_decl.get(decl, ()),
                         progress=self.spec.progress, seed=self.spec.run_seed,
-                        epoch=self.spec.epoch, example_id=i, lp=self.lp)
+                        epoch=self.spec.epoch, example_id=i, k=k, lp=self.lp)
 
     def torch_dataset(self) -> Any:
         """A `torch.utils.data.Dataset` view, for hosts that have torch."""

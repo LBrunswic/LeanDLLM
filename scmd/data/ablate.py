@@ -25,6 +25,13 @@ from scmd.data.shard import Example
 #: §9's four, in the order the report tables them.
 ABLATIONS: Final[tuple[str, ...]] = ("deps_removed", "base_shuffled", "opaque_names", "gold_only")
 
+#: AN ABLATION MAY ALSO NEED AN ARITY, AND `apply` CANNOT EXPRESS ONE. `apply` rewrites an example;
+#: the number of BASE slots is decided later, by `assemble`'s `K ~ U{8,16,32,64}` draw. An arm whose
+#: definition is "no distractors" is therefore not expressible as a wrapper at all — which is how
+#: `gold_only` shipped as an identity and stayed one. An ablation that needs a fixed arity defines
+#: `k_override(ex) -> int | None`; `ScmdDataset.__getitem__` passes the result through to
+#: `assemble(k=...)`, and `None` means "draw as usual", which is what the other three want.
+
 
 class AblationError(ValueError):
     """An ablation was asked for in a way that would produce a misleading example."""
@@ -126,13 +133,34 @@ class OpaqueNames:
 class GoldOnly:
     """The ceiling: BASE is exactly the gold dependency set, no distractors.
 
-    At S6 this is what the builder already emits — distractors arrive at S8 — so it is the identity
-    here and it exists anyway, because S15 runs the five arms through one code path and an arm that
-    is "just don't do the other thing" is an arm nobody can point at in a manifest.
+    ITS `apply` IS THE IDENTITY AND THAT IS CORRECT; IT IS NOT THE WHOLE ARM. An ablation is a
+    wrapper around an EXAMPLE, and at that layer this arm really is "change nothing" — the shard
+    example already carries exactly the gold premises. Distractors arrive later, at ASSEMBLY, where
+    `assemble` draws `K ~ U{8,16,32,64}` and fills `K - |deps|` slots from the pools. So the wrapper
+    alone leaves the arm indistinguishable from the control, and `scmd/eval/gate.py` says so in
+    prose: "`gold_only` is the identity at this layer by construction … four is the expected count
+    and five would mean something else moved."
+
+    WHAT WAS MISSING IS `k`, AND WITHOUT IT §9's CEILING ARM HAS NEVER BEEN DRAWN. `assemble`
+    already takes one — "`k` overrides the draw, for the ablations that hold arity fixed" — and
+    `ScmdDataset.__getitem__` did not pass it, so every `gold_only` run this project has made drew
+    the same distractor slate as its control and measured nothing. `k_override` is how an ablation
+    asks for the arity it needs, and `k = |deps|` is what makes BASE exactly the gold set.
+
+    A ZERO-GOLD ROW WOULD ASK FOR `k = 0`, which `assemble` cannot build — there is no such thing as
+    a BASE with no slots, and 31.50% of corpus_v2's rows have no gold deps at all. Those rows return
+    `None`, i.e. "draw as usual": a row with nothing to select among is not a selection ceiling, and
+    silently giving it an empty BASE would make this arm a `deps_removed` arm on a third of the
+    corpus. The count is reported by the caller rather than hidden here.
     """
 
     def apply(self, ex: Example, **_: Any) -> Example:
         return ex
+
+    def k_override(self, ex: Example) -> int | None:
+        """`|deps|`, or `None` for a row with no gold — see the class docstring."""
+        n = len(ex.deps)
+        return n or None
 
 
 def make(name: str, *, seed: int = 0, acknowledged: bool = False) -> Any:
