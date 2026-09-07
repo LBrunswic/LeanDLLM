@@ -257,15 +257,56 @@ fresh box. The bootstrap is one CPU command, seconds:
 python -m scmd.train.run --config configs/smoke.toml --steps 5
 ```
 
-**`make doctor` warns where a training host needs it to fail.** `tokenizers not importable` is a
-warning, and `$data_root/lean/env_names_v1.tsv` is not checked at all — yet a host missing either
-kills every training arm in about 15 seconds. Twelve arms were lost to the first and twelve to the
-second before anyone read past the warning. The `env_names` message when it *is* reached is already
-the right one ("the name pool is checked against the whole public name table, and a pool built
-against nothing would collide silently"); what is missing is that it is reached before the card is
-claimed rather than after. A host whose `tiers_allowed` names a training tier and which fails
-either check is not a training host, and both are cheap enough that `fleet status` should carry
-them too — catching it before a queue is even written.
+**`make doctor` used to warn where a training host needed it to fail — fixed 2026-09-07.**
+`tokenizers not importable` was a warning and `$data_root/lean/env_names_v1.tsv` was not checked at
+all, yet a host missing either kills every training arm in about 15 seconds: twelve arms went to
+the first and twelve to the second, across two launch cycles, both read past because `doctor`
+exited 0 and said "no problems." Now a host whose `tiers_allowed` names a tier exits **non-zero**
+on either. A host declaring no tier — a pure verification box — still only warns, because the rule
+is about what the host says it may *do*.
+
+`fleet status` carries the same two probes remotely, so the answer arrives **before a queue is
+written** rather than at launch. `env_names_v1.tsv` is `lean/`-prefixed and is not the Lean
+toolchain: a 37 MB TSV of names that a Lean-*disabled* host still needs, because `_name_pool`
+checks the randomised slot names against the whole public name table and a pool built against
+nothing would collide silently.
+
+---
+
+## 7c · A card can vanish mid-round, and what that costs is a design choice
+
+**Measured, 2026-09-07.** `ws-rtx5080-bottom` dropped off the network at ~01:20Z carrying seeds 1
+and 2 of a six-card screen. From node1: no ping, no TCP 22, `ip neigh` **INCOMPLETE**, while the
+other boxes answered normally.
+
+**The fleet is a ZeroTier overlay, not a LAN** — the interface is `ztdhgb6lhh`, node1 is
+`10.224.72.162/24` on it, and `zerotier-cli peers` shows LEAF nodes at public addresses
+(`206.172.182.118`, `70.28.108.233`), two peers per address, i.e. each two-card box behind one NAT.
+These machines are geographically distributed and every hop crosses the internet. So an unreachable
+peer has **four** explanations — powered off, ZeroTier daemon down, site internet dropped, NAT path
+lost — and **in three of them the machine is up and the trainers are running, just unobservable**.
+Do not write arms off on unreachability alone.
+
+Here it resolved to the one case that loses work: `who -b` read `2026-09-07T01:22:44Z`, so the box
+**rebooted** at the moment it disappeared. Nothing restarted itself — supervisors are launched with
+`setsid nohup … &`, which does not survive a reboot, and there is no scmd systemd unit on a
+borrowed box.
+
+**Two things this measured, both worth keeping.**
+
+**One-seed-per-card paid for itself the first time it was tested.** Losing a card lost two whole
+*seeds* cleanly, leaving four intact and comparable. Under arms-spread-across-cards the same
+outage would have left a partial contrast at *every* seed, and the round would have been
+unsalvageable rather than four-sixths done. That is the property the design was chosen for (§8),
+and this is the first evidence for it rather than an argument.
+
+**A checkpoint cadence longer than the arm is no checkpoint at all.** The screen config carried
+`ckpt.every_steps = 42208` on a 21,104-step arm, so both killed seeds had **zero** `.done`
+checkpoints and restart from step 0. And it could not be fixed mid-round: `ckpt.*` is inside
+`config_hash`, so changing it would break `--resume` on the four arms still running. This belongs
+beside GAP-RUNS-012's `ckpt.retain` note as the other way a retention policy silently decides what
+is recoverable — retention decides which epochs you can *score*, cadence decides whether you can
+*resume at all*, and both are set before anyone knows which will matter.
 
 ---
 
