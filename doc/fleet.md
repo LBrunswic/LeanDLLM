@@ -241,3 +241,41 @@ on the box that can fix it, not on the one about to run the work.
 compares declared hardware against measured. It allocates nothing on any GPU and is not run by any
 test — it needs the network and other people's machines. Run it when `check` is green and a
 placement still behaves as though it landed somewhere else.
+
+---
+
+## 8 · Where a campaign's results live — the ledger
+
+Seven cards keep seven `metrics.sqlite3` files. `MetricStore` keeps owning the per-step series;
+what it cannot answer is "which card produced this number", because a campaign spread over six
+cards has its results in six places joined by nothing.
+
+`$data_root/bench/ledger.jsonl` on the hub is one append-only row per
+`(campaign, arm, seed, metric)` — the headline a comparison reads, plus the attribution that says
+whether the comparison is legitimate. `host_id` is **required**: a row that cannot say which card
+made it cannot be used in a contrast, and GAP-M7-008 is why that is a property of the number rather
+than a label on it.
+
+```bash
+python -m scmd.bench.ledger show --campaign s37 --metric heldout_loss   # rows + the R-4 verdict
+python -m scmd.bench.ledger merge --from /path/to/worker/scmd           # idempotent
+python -m scmd.bench.ledger reindex                                     # index from the record
+```
+
+**R-4's unit is the SEED, not the arm, and the first version of the checker had this wrong.** R-4
+forbids a *contrast* crossing cards, and a contrast is arms compared at a fixed seed. So:
+
+| shape | legal? | why |
+|---|---|---|
+| all arms of one seed on one card | **yes — and this is the recommended design** | every arm-vs-arm contrast is within a card; card is confounded with *seed*, a nuisance factor the between-seed statistic (R-3) already integrates over |
+| one arm's seeds spread over several cards | **yes** | not a contrast; it is the unavoidable consequence of the row above |
+| one seed's arms spread over several cards | **no** | every arm is on one card and the contrast still crosses one — the case a per-arm check misses entirely |
+
+`one_card_per_contrast()` evaluates the third row and names which arms sit on which card, because
+the fix is to re-run the minority ones. `cards_used()` reports an arm's spread as information for a
+write-up, not as a violation.
+
+**Merging is idempotent and loud.** `row_id` hashes a row's *identity* and not its value, precisely
+so that a re-scored arm collides — and the collision is reported with both numbers rather than
+resolved to either. Two rows with one identity and different values are a re-scored arm or a
+re-used run id, and both are things a person must see.
