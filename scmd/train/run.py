@@ -1010,7 +1010,7 @@ class ShardSource:
         # corpus_v3/v4 runs this repair exists to serve — but it is no longer silent: the
         # provenance travels into the run identity through `_corpus_input_check`.
         from scmd.data.inputs import load_hard_negatives
-        hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root)
+        hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root, shard=spec.shard)
         hard_by_decl, hard_drop = drop_undrawable_hard(hard_by_decl, set(rests), shard=spec.shard)
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
@@ -1313,7 +1313,10 @@ def _corpus_input_check(cfg: HostConfig, meta: Mapping[str, Any], manifest: Path
     # experiments and nothing distinguished them.
     from scmd.data.inputs import load_hard_negatives
 
-    _hard, hard_why = load_hard_negatives(cfg.data_root)
+    # The shard NAME is the manifest's parent directory — the same derivation `_corpus_inputs`
+    # is given above, and the only one available here: this function takes a manifest, not a
+    # `RunSpec`.
+    _hard, hard_why = load_hard_negatives(cfg.data_root, shard=manifest.parent.name)
     return {"corpus_inputs": "verified", "hard_negatives": hard_why, **want}
 
 

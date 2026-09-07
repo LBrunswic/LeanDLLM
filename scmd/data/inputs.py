@@ -249,15 +249,35 @@ def check_shard_inputs(corpus_root: Path | str, shard_dir: Path) -> dict[str, An
 #: `assemble`'s cache of each target's top-`K_MAX` BM25 non-dependencies (S7 / `scmd.data.bm25`).
 HARD_NEGATIVES_FILE: Final[str] = "hard_negatives.json"
 
+#: WHICH SHARD THE UNSCOPED `hard_negatives.json` WAS BUILT AGAINST. Named rather than assumed: the
+#: file carries `key.n_docs` but not the shard, and every reader of it before 2026-09-07 simply took
+#: whatever was there. Asking for this shard's cache returns the historical path, so corpus_v2 runs
+#: read exactly the bytes they always have.
+LEGACY_HARD_NEGATIVES_SHARD: Final[str] = "corpus_v2"
 
-def hard_negatives_path(data_root: Path | str) -> Path:
-    """Where `cmd_assemble` writes the cache. One definition, for the reason `ARTIFACT_DIRS` is one."""
+
+def hard_negatives_path(data_root: Path | str, *, shard: str = "") -> Path:
+    """Where the cache lives. One definition, for the reason `ARTIFACT_DIRS` is one.
+
+    `shard` SCOPES IT, AND THE UNSCOPED NAME STAYS corpus_v2's. A hard-negative list is a function
+    of a PREMISE UNIVERSE, so one file cannot serve two corpora — measured 2026-09-07, the committed
+    cache covers 100.0000% of corpus_v2's targets and 74.92% of corpus_v3's, because corpus_v3 has
+    64,536 targets corpus_v2 never had. Giving corpus_v3 its own file is what lets both be right.
+
+    The bare `hard_negatives.json` is NOT renamed and that is deliberate: it is 395 MB of committed
+    provenance that `tools/fixtures.py` and `tools/measure/slot_closure.py` read by name, and the
+    finished R4 arms trained against it. A successor is an ADDITION.
+    """
     from scmd.data.cli import measure_dir  # local: M2 CLI owns the measurement directory names
 
-    return measure_dir("assemble", data_root) / HARD_NEGATIVES_FILE
+    d = measure_dir("assemble", data_root)
+    if not shard or shard == LEGACY_HARD_NEGATIVES_SHARD:
+        return d / HARD_NEGATIVES_FILE
+    return d / f"hard_negatives-{shard}.json"
 
 
-def load_hard_negatives(data_root: Path | str) -> tuple[dict[str, list[str]], str]:
+def load_hard_negatives(data_root: Path | str, *,
+                        shard: str = "") -> tuple[dict[str, list[str]], str]:
     """`(lists, provenance)` — the BM25 hard-negative lists, or `({}, why)` if there are none.
 
     WHY THIS FUNCTION EXISTS, AND IT IS NOT A REFACTOR. `scmd.train.run.ShardSource.from_host`
@@ -288,11 +308,25 @@ def load_hard_negatives(data_root: Path | str) -> tuple[dict[str, list[str]], st
     """
     import json
 
-    p = hard_negatives_path(data_root)
+    # SHARD-SCOPED FIRST, THEN THE LEGACY FILE, AND THE FALLBACK SAYS SO IN THE PROVENANCE.
+    # Falling back is what keeps a corpus_v3 or v4 run possible at all — the paragraph above is
+    # about exactly that — but it is no longer silent, because the fallback is the case where the
+    # cache and the corpus disagree and the run needs to be able to say which it got.
+    p = hard_negatives_path(data_root, shard=shard)
+    fell_back = ""
+    if shard and not p.is_file():
+        legacy = hard_negatives_path(data_root)
+        if legacy.is_file():
+            fell_back = (f" FALLBACK: no {p.name} for shard {shard!r}, so this is "
+                         f"{LEGACY_HARD_NEGATIVES_SHARD}'s cache. A hard-negative list is a "
+                         "function of a premise universe; read against another corpus it covers "
+                         "only the targets the two share, and `retrieval_hard`'s pre-registered "
+                         "share is redistributed on the rest.")
+            p = legacy
     if not p.is_file():
         return {}, (f"ABSENT: no {p}. The retrieval_hard tier will draw nothing and its "
                     "pre-registered share is redistributed over sibling and random.")
     lists = json.loads(p.read_text(encoding="utf-8")).get("lists", {}) or {}
     if not lists:
         return {}, f"EMPTY: {p} carries no `lists` key"
-    return lists, f"{len(lists)} lists from {p} (sha {sha256_file(p)[:16]})"
+    return lists, f"{len(lists)} lists from {p} (sha {sha256_file(p)[:16]}){fell_back}"
