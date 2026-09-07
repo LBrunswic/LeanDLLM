@@ -58,9 +58,19 @@ try:
     # box reports whichever arm wrote last — the two cards would look like one. `run.host` is
     # stamped from the host TOML, and the per-card host ids (`ws-rtx5080-bottom` /
     # `ws-rtx5080-gpu1`) are exactly what makes the two separable.
+    #
+    # ORDERED BY `heartbeat_at`, NOT `created_at`, AND THE DIFFERENCE IS NOT COSMETIC. `created_at`
+    # is stamped once when a run id is first registered and does NOT move on `--resume`, so a long
+    # sweep arm that resumed looks older than any short run started since — this file reported a
+    # 60-step preflight as the live job on a card that was 1,436 steps into its screen. Ordering by
+    # the heartbeat asks "which run is writing NOW", which is the actual question. A killed trainer
+    # does leave a stale heartbeat, and that is handled the other way: `age_s` below is the store's
+    # file mtime, so a card whose newest heartbeat is old reads IDLE regardless of what it names.
     r = c.execute("select s.run_id, max(s.step) from step_metric s "
                   "join run r on r.run_id = s.run_id where r.host = ? "
-                  "group by s.run_id order by max(r.created_at) desc limit 1", (host_id,)).fetchone()
+                  "group by s.run_id "
+                  "order by max(coalesce(r.heartbeat_at, r.created_at)) desc limit 1",
+                  (host_id,)).fetchone()
     if r:
         out["run"], out["step"] = r[0], r[1]
         w = c.execute("select max(wall_s), avg(step_ms), count(*) from step_metric "
