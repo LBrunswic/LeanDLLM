@@ -498,14 +498,38 @@ def probe(fleet: Fleet) -> Iterator[str]:
         yield f"{m.name}: probed ({len(gpus)} GPU(s), {got_ram} GB)"
 
 
+#: One ssh, six lines out. The last two are the pair that killed 24 arms on `ws-rtx5080-top` in
+#: fifteen seconds each (2026-09-06): `tokenizers`, which `ShardSource.from_host` needs before the
+#: first step, and `lean/env_names_v1.tsv`, which `_name_pool` needs on a Lean-DISABLED host too.
+#: `make doctor` now exits non-zero on both — but doctor runs ON the box, and by then the queue is
+#: written. Asking here catches it before anything is scheduled.
 _STATUS = (
     "cd {repo} 2>/dev/null && git rev-parse --short HEAD 2>/dev/null || echo NO_REPO; "
     "test -x {py} && {py} -c 'import torch,sys;print(torch.__version__,sys.version.split()[0])' "
     "2>/dev/null || echo NO_PY; "
     "ls -d {data}/shards/* 2>/dev/null | xargs -n1 basename 2>/dev/null | tr '\n' ',' ; echo; "
     "test -d {data}/lean/library-v4.31.0 && echo LEAN || echo NO_LEAN; "
-    "nvidia-smi --query-compute-apps=used_memory --format=csv,noheader --id={idx} | tr '\n' ' '; echo"
+    "nvidia-smi --query-compute-apps=used_memory --format=csv,noheader --id={idx} | tr '\n' ' '; "
+    "echo; "
+    "test -x {py} && {py} -c 'import tokenizers' 2>/dev/null && echo TOK || echo NO_TOK; "
+    "test -f {data}/lean/env_names_v1.tsv && echo NAMES || echo NO_NAMES"
 )
+
+
+def _declared_tiers(host_id: str) -> tuple[str, ...]:
+    """`tiers_allowed` from the host's own TOML — read LOCALLY, since it is in this repo.
+
+    A machine that declares no tier runs no arm, so the two prerequisites below are diagnostics
+    there rather than failures. The rule is about what the host says it may DO.
+    """
+    p = repo_root() / HOSTS_DIR / f"{host_id}.toml"
+    if not p.is_file():
+        return ()
+    try:
+        raw = tomllib.loads(p.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return ()
+    return tuple(raw.get("gpu", {}).get("tiers_allowed", ()))
 
 
 def status(fleet: Fleet) -> Iterator[str]:
@@ -531,11 +555,19 @@ def status(fleet: Fleet) -> Iterator[str]:
         if rc != 0:
             yield f"{m.name}: UNREACHABLE ({out})"
             continue
-        lines = (out.splitlines() + [""] * 5)[:5]
-        head, py, shards, lean, busy = (ln.strip() for ln in lines)
+        lines = (out.splitlines() + [""] * 7)[:7]
+        head, py, shards, lean, busy, tok, names = (ln.strip() for ln in lines)
         shards_n = len([x for x in shards.split(",") if x])
+        trains = any(_declared_tiers(c.host_id) for c in m.cards)
+        missing = [w for w, got in (("tokenizers", tok == "TOK"),
+                                    ("env_names_v1.tsv", names == "NAMES")) if not got]
         yield (f"{m.name}: HEAD {head} · {py} · {shards_n} shard(s) · {lean} · "
                f"{len(m.cards)} card(s)" + (f" · IN USE [{busy}]" if busy else " · idle"))
+        if missing:
+            # NOT a warning where the host declares a tier: an arm launched there dies in about
+            # fifteen seconds and takes its queue slot with it.
+            verb = "CANNOT TRAIN — missing" if trains else "missing (declares no tier)"
+            yield f"    {verb}: {', '.join(missing)}"
 
 
 def _local_head() -> str:
