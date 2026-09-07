@@ -1515,6 +1515,45 @@ class Runner:
                 self.checkpoint()
         return self.trainer.step
 
+    def refuse_stale_index(self) -> None:
+        """A FRESH run whose id already has step rows cannot run, and must say so now.
+
+        THE TWO CORRECT RULES THAT COMBINE INTO A DEAD ARM. The store is append-only, so a re-logged
+        step is refused — a resume that forgot to roll back would otherwise put two values on one
+        point of a curve. And `Runner.resume` rolls the index to 0 when there is no checkpoint,
+        which is the whole reason a crash-before-first-checkpoint restart works. Neither is wrong.
+
+        But a caller that decides whether to pass `--resume` by looking at the CHECKPOINT reaches
+        the gap between them. `tools/sweep.py:487` reads `done = _steps_done(run_id)` from the
+        checkpoint directory and passes `--resume` only `if done` — correctly, because `--resume`
+        alone would hand a resumed arm 1.76x the compute of its peers (GAP-RUNS-022). So when a box
+        reboots and takes the checkpoints with it while the STORE survives, `done == 0`, no
+        `--resume` is passed, nothing rolls the index back, and the arm dies on its first
+        `log_step` with `AppendOnly: step 1 was already logged (last = 5884)`.
+
+        MEASURED 2026-09-07: `ws-rtx5080-bottom` rebooted mid-screen and both its arms entered
+        exactly this state. Every relaunch died at step 1; `tools/sweep.py` recorded
+        `train_rc != 0` and moved on, which is right, so the arms were simply ABSENT from the
+        ranking — and both were the `ctl` arm, so it was not one arm of twelve but the
+        interpretability of two of five seeds.
+
+        The failure was recoverable in one command and the message did not say so. This is that
+        message, raised before the lease is worth holding rather than after the first step.
+        """
+        row = self.store.last_step(self.run_id)
+        if row is None:
+            return
+        raise RunError(
+            f"run {self.run_id!r} already has step rows in the index (last = {row.step:,}) and "
+            "--resume was not given, so nothing has rolled the index back. The store is "
+            "append-only, so the first `log_step` would die with `AppendOnly: step 1 was already "
+            "logged` — after the lease, the model and the source have all been paid for.\n"
+            "This is the state a reboot leaves when it takes the checkpoints and spares the "
+            f"store. Either resume (if a checkpoint survived), or roll the index back:\n"
+            f"    python tools/rollback_run.py --run {self.run_id} --to-step 0\n"
+            "The rollback goes through `MetricStore.resume`, so the deletion appends a record and "
+            "stays part of the replay rather than being a DELETE behind the store's back.")
+
     def _maybe_eval(self) -> None:
         """Score the held-out complement when the cadence says so, and write `eval_metric` rows.
 
@@ -1932,6 +1971,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             at = runner.resume_latest()
             print(f"resumed at step {at}" if at is not None else "no checkpoint to resume from",
                   file=sys.stderr, flush=True)
+        else:
+            runner.refuse_stale_index()
         want = int(args.steps) if args.steps else (spec.total_steps - runner.trainer.step)
         with runner.handle:
             runner.fit(want)
