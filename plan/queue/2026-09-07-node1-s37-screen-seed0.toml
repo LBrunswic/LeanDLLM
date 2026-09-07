@@ -1,0 +1,84 @@
+schema = 1
+name = "2026-09-07-node1-s37-screen-seed0"
+created_at = "2026-09-07T00:05:00.000Z"
+until = "2026-09-14T00:00:00.000Z"
+# THE CARD THIS QUEUE IS FOR, ASSERTED RATHER THAN ASSUMED. `SCMD_HOST` picks the TOML and
+# `CUDA_VISIBLE_DEVICES` picks the silicon, and only the FIRST of those fails loudly when it is
+# missing: drop `SCMD_HOST` and the data_root and the lock are wrong immediately; drop only the mask
+# and NOTHING breaks — right TOML, right lock, right recorded host, and torch, seeing no mask,
+# numbers the first visible card 0 and trains there. The run succeeds against the wrong silicon
+# while every artifact names the right one. With six queue files and two dual-card boxes that is six
+# chances to mistype it, and under this round's one-seed-per-card design the symptom would be two
+# seeds on one card and another card idle — which reads as "that card was slow", not as a placement
+# bug. `"0"` is written explicitly rather than omitted: `""` means "do not check", and card 0 is
+# exactly the card a missing mask silently lands on.
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+THE [S37] CONFIG SCREEN — ONE SEED, ON THIS CARD, AND THE WHOLE SEED IS HERE.
+
+WHY THE SEED IS THE UNIT OF ASSIGNMENT. Six cards of three kinds run this round, and the obvious
+schedule — spread the arms over whatever is free — CONFOUNDS ARM WITH CARD. Two arms trained on
+different cards differ by arm AND by card: bf16 accumulation order, cuBLAS/cuDNN heuristics that key
+on SM count, and Inductor per-device autotuning all differ between sm_89 and sm_120. This repo
+already records reduction order moving its own numbers (`[S9.thresholds]`: the invariance figure is
+6.668e-07 bare against 4.584e-07 compiled), and `train.resume_bitwise` is a gated row precisely
+because bitwise identity is per-host.
+
+It would matter at exactly this effect size. S30 measured the across-seed sd of its delta at
+0.023204 against a within-seed half-width of 0.006349 — the arm effects being ranked here are
+SMALLER THAN SEED NOISE, and a card-induced divergence of the training trajectory is seed-like in
+character. So every arm-vs-control contrast is kept WITHIN this card, and card is confounded with
+SEED instead — a nuisance the across-seed statistic already integrates over. The honest cost: two
+seeds differ by seed AND card, so no single-seed contrast may be read on its own, and the ranking is
+the sign agreement across the five.
+
+WHAT THE ARMS ARE is `_S37_ARMS` in `tools/sweep.py`, with the reasoning beside it. Twelve, at pilot
+tier rather than micro (the micro screen's rankings do not transfer — `doc/ceiling-review-2026-09.md`
+§3.3), 8 epochs, and — for the first time in this project — with `optim.schedule_total_steps` set,
+so each arm completes its own cosine instead of being ranked at 99.98% of peak LR (GAP-RUNS-019).
+
+A SWEEP RANKS AND MEASURES NOTHING GATED. No row here satisfies a `required_measurement`, no figure
+from a borrowed card is an `[m] node1` figure, and nothing here may reach whitepaper §5.4.
+"""
+
+[[job]]
+id = "s37-screen-seed0"
+title = "[S37] config screen, seed 0 — 12 arms x 21,104 steps (8 pilot epochs), one card"
+# `needs_gpu = false` AND THAT IS NOT AN OVERSIGHT. It means "the SUPERVISOR must hold the lease
+# for this job", not "this job uses the card". `tools/sweep.py` shells out to `scmd.train.run`,
+# which takes its own `GpuLease`; a supervisor holding it too is the S32 deadlock (049764e) —
+# `GpuLease` refuses rather than waits, so the arm dies in about a second. `parse_queue` now
+# refuses `true` here at load rather than letting it fail at 03:00.
+needs_gpu = false
+# 12 arms x 8 epochs, plus in-loop eval and the per-arm held-out/MRR scoring sweep.py does itself.
+# 32.4 h on a 4090 and 44.0 h on a 5080 at the measured rates; this is that with ~45% of slack.
+timeout_s = 230000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/sweep.py",
+        "--batch", "s37_screen",
+        "--config", "configs/pilot40m-screen.toml",
+        "--steps", "21104",
+        "--limit", "4096",
+        "--draws", "2",
+        "--resume"]
+
+[[job]]
+id = "s37-screen-seed0-resume"
+title = "[S37] seed 0 — second pass, picking up any arm the first did not finish"
+# THIS JOB EXISTS BECAUSE THE SUPERVISOR DOES NOT RETRY, BY DESIGN, and a 44-hour job that dies at
+# hour 40 would otherwise leave eleven finished arms and one hole. `tools/sweep.py --resume` keeps
+# every arm whose train exited 0 and re-runs the rest from their last checkpoint (`resumable`,
+# added at 4b970cc after three arms were killed by a card reclaim and the batch still exited 0).
+# On a clean first pass this is a no-op that prints "resuming: 12 arms already run" and exits.
+needs_gpu = false
+timeout_s = 230000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/sweep.py",
+        "--batch", "s37_screen",
+        "--config", "configs/pilot40m-screen.toml",
+        "--steps", "21104",
+        "--limit", "4096",
+        "--draws", "2",
+        "--resume"]

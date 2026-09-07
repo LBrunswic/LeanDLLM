@@ -1,0 +1,62 @@
+# pilot40m-v3-round — corpus_v3 AT THE PILOT TIER, 100 epochs. NEVER RUN BEFORE, ON ANY HOST.
+#
+# `configs/pilot40m-v3.toml` has existed since the v3 freeze and names 195,151 examples; no run
+# record anywhere carries its tier. corpus_v3 is 257,349 examples over 66 libraries against
+# corpus_v2's 192,836 over mathlib alone — a 1.335x corpus and, more to the point, a corpus whose
+# growth is entirely NEW LIBRARIES (mathlib contributes 192,853 of it, so all 64,496 of the increase
+# is the other 65 sources). That is the direct attack on the finding this round is organised around:
+# a 1.94x memorisation gap (train400 0.316740 against held-out 0.163704) on a model that ties a
+# 3.08x larger one on held-out and BEATS it on training rows. More data of a different kind is the
+# hypothesis; this arm is the test.
+#
+# THE THREE-WAY TRAIN INTERSECTION IS 195,151 AND `steps_per_epoch` IS 3,050, re-derived 2026-09-06
+# rather than taken from the file. 100 epochs is 305,000 optimizer steps against corpus_v2's 263,800
+# — 1.156x the spend, so 1.62 GPU-days on a 4090 and 2.21 on a 5080 against 1.41 and 1.92.
+#
+# ══ THE LEAK, MEASURED 2026-09-06, AND IT MUST BE HANDLED BEFORE THIS ARM IS SCORED ══════════════
+#
+# `heldout600` — the union of corpus_v2's three per-split TEST sides, and this round's headline
+# population — is disjoint from corpus_v2 training by construction: a name is in it because it is
+# test-side in at least one split, and the run trains on the three-way train INTERSECTION, so being
+# test in any one split excludes it. That construction does not carry over to a different corpus.
+#
+# Under corpus_v3's own `splits.json`, **17 of those 600 names are train-side in all three splits**.
+# A corpus_v3 arm trains on them. They are 2.8% of the population and they are exactly the rows the
+# arm would look best on.
+#
+# THE HANDLING IS A REPORTING RULE, NOT A CODE CHANGE, and it is fixed here before the arm runs:
+# every complement figure from this arm is scored on the 583 names that are held out under BOTH
+# corpora, the 17 are named in the report, and the same 583 are used for its corpus_v2 control so
+# the two are compared on one population. Scoring this arm on the full 600 and the control on the
+# full 600 would flatter this arm by construction.
+#
+# ══ AND ITS CONTROL RUNS ON THE SAME CARD ════════════════════════════════════════════════════════
+#
+# This arm's contrast is corpus_v3 against corpus_v2 at an otherwise identical config, and the
+# obvious control — `s17-pilot40m-scmd`, on node1 — is the wrong one twice over: it predates this
+# round's `[eval]` and checkpoint policy, and it ran on a different card in August under a different
+# torch. Two arms trained on different cards differ by arm AND card (bf16 accumulation order and
+# per-device kernel selection both move numbers here; `[S9.thresholds]` records the invariance
+# figure itself moving with the compile/flex switches). So `configs/pilot40m-round.toml` runs as a
+# fresh corpus_v2 control on the SAME card, back to back with this arm. It costs 1.41 GPU-days and
+# it is what makes the comparison attributable to the corpus.
+
+include = "pilot40m-round.toml"
+
+[run]
+tier = "pilot40m-v3"
+
+[data]
+shard = "corpus_v3"
+# The three-way train-side intersection, re-derived 2026-09-06 over corpus_v3's own `splits.json`
+# and `decls.txt`. `run.py` recomputes it from `splits.json` and REFUSES a mismatch, so a
+# re-partition cannot silently change the schedule underneath a running arm.
+n_examples = 195151
+
+[eval]
+# One per epoch at corpus_v3's own `steps_per_epoch`, not corpus_v2's 2,638.
+every_steps = 3050
+
+[ckpt]
+# Two epochs at 3,050 steps.
+every_steps = 6100
