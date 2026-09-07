@@ -277,6 +277,61 @@ def one_card_per_contrast(rows: Sequence[Row]) -> list[str]:
     return problems
 
 
+def completeness(rows: Sequence[Row], *, control: str = "ctl",
+                 min_seeds: int = 4) -> list[str]:
+    """Problems that make a ranking UNREADABLE rather than merely thinner. Returns them; [] is fine.
+
+    WHY THIS IS NOT THE SAME QUESTION AS "how many arms finished". A screen that loses one arm of
+    twelve has lost a twelfth of its information. A screen that loses the CONTROL has lost every
+    DELTA at that seed, because every other arm is measured against it — eleven surviving arms
+    produce zero readable numbers. Those are the same headline count and opposite outcomes.
+
+    MEASURED 2026-09-07: a reboot killed both arms then in flight on one box, and both were `ctl`.
+    `tools/sweep.py` recorded `train_rc != 0` and moved on — correctly — so the arms were simply
+    absent, and what was actually lost was the interpretability of two of five seeds. Nothing said
+    so; the ranking would have printed for the surviving seeds and looked complete.
+
+    `min_seeds` is R-3: the campaign statistic is a between-seed mean with a t-interval on
+    `n_seeds - 1` df and a sign that must agree across seeds, and an arm present at three seeds
+    cannot be held to that. S30's four-seed follow-up is why the default is 4 and not 2 —
+    across-seed sd 0.023204 against a within-seed half-width of 0.006349, so two seeds with both
+    CIs excluding zero was never evidence of anything.
+    """
+    problems: list[str] = []
+    by_seed: dict[int, set[str]] = {}
+    by_arm: dict[str, set[int]] = {}
+    for r in rows:
+        by_seed.setdefault(r.seed, set()).add(r.arm)
+        by_arm.setdefault(r.arm, set()).add(r.seed)
+    if not rows:
+        return ["no rows"]
+
+    # 1. THE ONE THAT LOOKS LIKE A SMALL LOSS AND IS NOT.
+    for seed in sorted(by_seed):
+        if control not in by_seed[seed]:
+            others = sorted(by_seed[seed])
+            problems.append(
+                f"seed {seed} has no {control!r} arm, so NONE of its {len(others)} other arms has "
+                f"a delta — the seed contributes nothing to the ranking rather than contributing "
+                f"less. Arms present: {others}")
+
+    # 2. R-3, per arm.
+    seeds_seen = sorted(by_seed)
+    for arm in sorted(by_arm):
+        missing = sorted(set(seeds_seen) - by_arm[arm])
+        if len(by_arm[arm]) < min_seeds:
+            problems.append(
+                f"arm {arm!r} has {len(by_arm[arm])} seed(s), below the {min_seeds} a between-seed "
+                f"statistic needs (R-3). Missing at: {missing or '(no other seeds ran)'}")
+        elif missing:
+            # Not fatal, but the arm's mean is then over a different seed set from its neighbours',
+            # and a rank order across ragged seed sets is comparing different populations.
+            problems.append(
+                f"arm {arm!r} is missing at seed(s) {missing}, so its between-seed mean is over a "
+                "different seed set from the arms it is ranked against")
+    return problems
+
+
 # ── merge ───────────────────────────────────────────────────────────────────────────────────────
 def merge(data_root: str | Path, other: str | Path) -> dict[str, int]:
     """Fold another ledger's rows into this one. Idempotent, and loud about conflicts."""
@@ -334,6 +389,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     s = sub.add_parser("show", help="rows for one campaign, and the R-4 verdict over them")
     s.add_argument("--campaign", required=True)
     s.add_argument("--metric", default="")
+    s.add_argument("--control", default="ctl", help="the arm every delta is measured against")
+    s.add_argument("--min-seeds", type=int, default=4, help="R-3's floor")
     sub.add_parser("reindex", help="rebuild the sqlite index from the JSONL record")
     m = sub.add_parser("merge", help="fold another host's ledger into this one; idempotent")
     m.add_argument("--from", dest="src", required=True)
@@ -348,14 +405,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     rows = campaign_rows(root, args.campaign, args.metric)
     print(_fmt(rows))
+    rc = 0
     problems = one_card_per_contrast(rows)
     if problems:
         print("\nR-4 PROBLEMS — these contrasts cross cards and their deltas are void:")
         for p in problems:
             print(f"  - {p}")
-        return 1
-    print(f"\nR-4: OK — {len(rows)} row(s), every arm on one card.")
-    return 0
+        rc = 1
+    else:
+        print(f"\nR-4: OK — {len(rows)} row(s), every arm on one card.")
+    gaps = completeness(rows, control=args.control, min_seeds=args.min_seeds)
+    if gaps:
+        print("\nCOMPLETENESS — the ranking is not readable as it stands:")
+        for g in gaps:
+            print(f"  - {g}")
+        rc = 1
+    else:
+        print(f"COMPLETENESS: OK — every seed has {args.control!r} and every arm has "
+              f">= {args.min_seeds} seeds.")
+    return rc
 
 
 if __name__ == "__main__":

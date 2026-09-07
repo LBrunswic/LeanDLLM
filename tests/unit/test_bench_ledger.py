@@ -179,3 +179,59 @@ def test_extra_survives_the_round_trip(tmp_path):
     got = next(iter(read(tmp_path)))
     assert got.extra == {"design_sha": "abc", "in_loop": True}
     assert json.loads(json.dumps(got.as_dict()))["extra"]["in_loop"] is True
+
+
+# ══ completeness — "how many arms finished" is the wrong question ════════════════════════════════
+# A screen that loses one arm of twelve has lost a twelfth of its information. A screen that loses
+# the CONTROL has lost every DELTA at that seed, because every other arm is measured against it.
+# Same headline count, opposite outcomes. Measured 2026-09-07: a reboot killed both arms then in
+# flight on one box and both were `ctl`, so what was lost was the interpretability of two of five
+# seeds — and nothing said so, because the surviving seeds still ranked and looked complete.
+
+from scmd.bench.ledger import completeness  # noqa: E402
+
+
+def _grid(arms=("ctl", "x", "y"), seeds=(0, 1, 2, 3)) -> list[Row]:
+    return [_row(arm=a, seed=s, run_id=f"{a}{s}") for s in seeds for a in arms]
+
+
+def test_a_full_grid_is_complete():
+    assert completeness(_grid()) == []
+
+
+def test_a_seed_missing_its_control_loses_every_delta_not_one_arm():
+    rows = [r for r in _grid() if not (r.arm == "ctl" and r.seed == 2)]
+    problems = completeness(rows)
+    assert any("seed 2 has no 'ctl' arm" in p for p in problems)
+    assert any("NONE of its 2 other arms has a delta" in p for p in problems)
+
+
+def test_an_arm_below_the_seed_floor_is_reported_against_R3():
+    """R-3: a between-seed mean with a t-interval on n-1 df and a sign that must agree across
+    seeds. An arm at three seeds cannot be held to that. The default floor is 4 and not 2 because
+    S30's four-seed follow-up measured across-seed sd 0.023204 against a within-seed half-width of
+    0.006349 — two seeds with both CIs excluding zero was never evidence of anything."""
+    rows = [r for r in _grid() if not (r.arm == "x" and r.seed == 3)]
+    problems = completeness(rows)
+    assert any("arm 'x' has 3 seed(s), below the 4" in p for p in problems)
+
+
+def test_a_ragged_seed_set_is_reported_even_above_the_floor():
+    """Not fatal, but the arm's mean is then over a different seed set from its neighbours', and a
+    rank order across ragged seed sets compares different populations."""
+    rows = [r for r in _grid(seeds=(0, 1, 2, 3, 4)) if not (r.arm == "y" and r.seed == 4)]
+    problems = completeness(rows)
+    assert any("arm 'y' is missing at seed(s) [4]" in p for p in problems)
+    assert not any("below the 4" in p for p in problems)
+
+
+def test_the_control_name_is_a_parameter_because_not_every_campaign_calls_it_ctl():
+    rows = _grid(arms=("baseline", "x"))
+    assert completeness(rows, control="baseline") == []
+    assert any("no 'ctl' arm" in p for p in completeness(rows))
+
+
+def test_an_empty_campaign_is_a_problem_and_not_a_pass():
+    """A ranking over nothing must not read as OK — that is how a campaign whose rows never reached
+    the hub gets certified."""
+    assert completeness([]) == ["no rows"]

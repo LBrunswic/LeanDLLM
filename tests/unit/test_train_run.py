@@ -1629,3 +1629,57 @@ def test_dry_run_reports_the_cuda_refusal_but_the_training_path_still_raises_it(
         payload = _json.loads(out[out.index("{"):])
         assert str(payload["device"]).startswith("REFUSED:"), payload["device"]
         assert "require_cuda" in payload["device"]
+
+
+def test_a_fresh_run_over_a_used_run_id_is_refused_before_the_first_step(tmp_path, monkeypatch):
+    """THE GAP BETWEEN TWO CORRECT RULES, measured 2026-09-07.
+
+    The store is append-only, so a re-logged step is refused. `Runner.resume` rolls the index to 0
+    when there is no checkpoint, which is why a crash-before-first-checkpoint restart works.
+    Neither is wrong. But a caller that decides whether to pass `--resume` by looking at the
+    CHECKPOINT reaches between them: `tools/sweep.py:487` reads `done = _steps_done(run_id)` and
+    passes `--resume` only `if done`, correctly, because `--resume` alone would hand a resumed arm
+    1.76x the compute of its peers (GAP-RUNS-022).
+
+    So when a box reboots and takes the checkpoints while the STORE survives, `done == 0`, no
+    `--resume` is passed, nothing rolls back, and the arm dies on its first `log_step` with
+    `AppendOnly: step 1 was already logged` — after the lease, the model and the source have all
+    been paid for. It happened to two arms, and both were the control.
+
+    The refusal names the one command that fixes it, which the `AppendOnly` message could not.
+    """
+    from scmd.train import metrics as metrics_mod
+    from scmd.train.run import RunError
+
+    store = metrics_mod.MetricStore(tmp_path / "m.sqlite3", runs_root=tmp_path / "runs")
+    handle = metrics_mod.synthetic_run(store, run_id="arm-ctl", n_steps=8, eval_every=0)
+    run_id = handle.run_id
+
+    class _R:
+        def __init__(self) -> None:
+            self.store = store
+            self.run_id = run_id
+
+    from scmd.train.run import Runner
+
+    with pytest.raises(RunError) as ei:
+        Runner.refuse_stale_index(_R())
+    msg = str(ei.value)
+    assert "already has step rows" in msg
+    assert "tools/rollback_run.py" in msg
+    assert "--resume was not given" in msg
+
+
+def test_a_run_id_with_no_rows_is_not_refused(tmp_path):
+    """The common case must stay silent: a genuinely fresh id has nothing to roll back."""
+    from scmd.train import metrics as metrics_mod
+    from scmd.train.run import Runner
+
+    store = metrics_mod.MetricStore(tmp_path / "m.sqlite3", runs_root=tmp_path / "runs")
+
+    class _R:
+        def __init__(self) -> None:
+            self.store = store
+            self.run_id = "never-seen"
+
+    Runner.refuse_stale_index(_R())
