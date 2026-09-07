@@ -13,4 +13,8 @@ DEFAULT, never a BAR.
 Nothing is imported here on purpose — `scmd.pm` does the same. A package `__init__` that pulls in
 its own submodules makes `python -m scmd.bench.fleet` re-execute an already-imported module, which
 Python warns about and which would make the CLI's behaviour depend on how it was invoked.
+
+Submodules: `fleet` (the manifest and its checks), `ledger` (the append-only record of
+which arm ran where). Import them directly — see the note above on why nothing is re-exported
+here.
 """
