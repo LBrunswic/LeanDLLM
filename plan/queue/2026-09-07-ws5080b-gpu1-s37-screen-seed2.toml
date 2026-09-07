@@ -2,6 +2,19 @@ schema = 1
 name = "2026-09-07-ws5080b-gpu1-s37-screen-seed2"
 created_at = "2026-09-07T00:05:00.000Z"
 until = "2026-09-14T00:00:00.000Z"
+# THE CARD THIS QUEUE IS FOR, ASSERTED RATHER THAN ASSUMED. `SCMD_HOST` picks the TOML and
+# `CUDA_VISIBLE_DEVICES` picks the silicon, and only the FIRST of those fails loudly when it is
+# missing: drop `SCMD_HOST` and the data_root and the lock are wrong immediately; drop only the mask
+# and NOTHING breaks — right TOML, right lock, right recorded host, and torch, seeing no mask,
+# numbers the first visible card 0 and trains there. The run succeeds against the wrong silicon
+# while every artifact names the right one. With six queue files and two dual-card boxes that is six
+# chances to mistype it, and under this round's one-seed-per-card design the symptom would be two
+# seeds on one card and another card idle — which reads as "that card was slow", not as a placement
+# bug. `"0"` is written explicitly rather than omitted: `""` means "do not check", and card 0 is
+# exactly the card a missing mask silently lands on.
+host_id = "ws-rtx5080-gpu1"
+cuda_visible_devices = "1"
+
 note = """
 THE [S37] CONFIG SCREEN — ONE SEED, ON THIS CARD, AND THE WHOLE SEED IS HERE.
 
