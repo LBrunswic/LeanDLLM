@@ -244,6 +244,31 @@ placement still behaves as though it landed somewhere else.
 
 ---
 
+## 7b · Provisioning a new host — the two things that are not obvious
+
+Both found the hard way on `ws-rtx5080-top`, 2026-09-06, and both cost a launch cycle.
+
+**The PM layer cannot start on a machine that has never trained.** `jobs.connect_readonly` refuses
+when `$data_root/metrics.sqlite3` is absent — correctly, since it is created by the first run that
+logs a step and that module never creates one — which makes the supervisor unbootstrappable on a
+fresh box. The bootstrap is one CPU command, seconds:
+
+```bash
+python -m scmd.train.run --config configs/smoke.toml --steps 5
+```
+
+**`make doctor` warns where a training host needs it to fail.** `tokenizers not importable` is a
+warning, and `$data_root/lean/env_names_v1.tsv` is not checked at all — yet a host missing either
+kills every training arm in about 15 seconds. Twelve arms were lost to the first and twelve to the
+second before anyone read past the warning. The `env_names` message when it *is* reached is already
+the right one ("the name pool is checked against the whole public name table, and a pool built
+against nothing would collide silently"); what is missing is that it is reached before the card is
+claimed rather than after. A host whose `tiers_allowed` names a training tier and which fails
+either check is not a training host, and both are cheap enough that `fleet status` should carry
+them too — catching it before a queue is even written.
+
+---
+
 ## 8 · Where a campaign's results live — the ledger
 
 Seven cards keep seven `metrics.sqlite3` files. `MetricStore` keeps owning the per-step series;
