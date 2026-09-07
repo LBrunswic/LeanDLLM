@@ -808,6 +808,8 @@ class ShardSource:
         #: was trained under. Mapping positions to rows in `__call__` instead would make
         #: `example_id` depend on the split and silently re-roll every example's distractors.
         self.universe = None if universe is None else tuple(int(i) for i in universe)
+        #: `drop_undrawable_hard`'s counts, or empty for a source built without a cache.
+        self.hard_drop: dict[str, Any] = {}
         self.n_examples = len(dataset) if self.universe is None else len(self.universe)
 
     def set_epoch(self, epoch: int) -> None:
@@ -1009,6 +1011,7 @@ class ShardSource:
         # provenance travels into the run identity through `_corpus_input_check`.
         from scmd.data.inputs import load_hard_negatives
         hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root)
+        hard_by_decl, hard_drop = drop_undrawable_hard(hard_by_decl, set(rests), shard=spec.shard)
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
                          hard_by_decl=hard_by_decl,
@@ -1029,8 +1032,12 @@ class ShardSource:
                 raise RunError(f"model_tier {spec.model_tier} declares the sig-bag channel but "
                                f"{sig_path} is missing — run `make sigkeys-export` first")
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
-        return cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
-                   dep_index=dep_index, sig_index=sig_index)
+        src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
+                  dep_index=dep_index, sig_index=sig_index)
+        #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
+        #: even by 0.02%, should be able to say so from its own `start` event.
+        src.hard_drop = hard_drop
+        return src
 
     @staticmethod
     def universe_for(cfg: HostConfig, spec: RunSpec, reader: Any) -> tuple[int, ...] | None:
@@ -1060,6 +1067,64 @@ class ShardSource:
 
 
 # ══ provenance ═══════════════════════════════════════════════════════════════════════════════════
+#: A hard-negative cache is refused outright above this fraction of undrawable entries. The RULE is
+#: pre-registered here rather than the value being fitted: below the bound is boundary drift, which
+#: is expected and is dropped with a count; above it the cache is for a different corpus entirely
+#: and silently thinning 1-in-100 of the `retrieval_hard` tier would be a mixture change nobody
+#: declared. Measured when this was written: corpus_v2 0.0000%, corpus_v3 0.0236% — 42x headroom.
+HARD_UNDRAWABLE_MAX: Final[float] = 0.01
+
+
+def drop_undrawable_hard(hard_by_decl: Mapping[str, Sequence[str]], drawable: set[str], *,
+                         shard: str = "") -> tuple[dict[str, list[str]], dict[str, Any]]:
+    """Remove BM25 hard negatives that are not in this shard's premise universe. Counts the loss.
+
+    WHY THIS IS NEEDED AT ALL, and it is not a defect in the cache. Only corpus_v2's
+    `hard_negatives.json` exists, and `from_host` deliberately tolerates its absence-of-a-successor
+    so corpus_v3/v4 runs are not blocked. But a hard negative is a SLOT, and a slot must be
+    renderable: `sample_distractors` returns names from this map unfiltered, and `assemble` then
+    raises `DistractorError` on the first one with no token sequence.
+
+    THE CAUSE IS THE AMBIENT BOUNDARY, WHICH IS THE POINT OF `ambient_version`. corpus_v3 widened
+    it — `Batteries.*` and 65 further libraries moved from ambient `A` into the premise universe —
+    and a widening MOVES NAMES BOTH WAYS: v3's universe is larger (158,326 against 100,853) and yet
+    2,911 corpus_v2 hard-negative entries are no longer premises in it. A premise that becomes
+    ambient is free, never occupies a `BASE` slot, and therefore has no rendering. So the cache is
+    correct for the corpus it was built against and simply names things that are not premises here.
+
+    MEASURED, over the whole 12,340,928-entry cache: corpus_v2 drops **0** — this is inert for
+    every run made so far — and corpus_v3 drops **2,911 (0.0236%)** across 2,268 decls (1.18%).
+    Left in place, that killed a corpus_v3 run at roughly one micro-batch in 30.
+
+    IT IS A DROP AND NOT A REFUSAL, up to `HARD_UNDRAWABLE_MAX`. The alternative — refuse — blocks
+    exactly the runs the tolerated-absence comment above exists to serve, and 0.02% of one tier's
+    candidates is far below anything `[S8b]`'s realised mixture could see. Past the bound the
+    reading flips: that is not boundary drift but the wrong artifact, and thinning `retrieval_hard`
+    by 1-in-100 without saying so is the kind of silent mixture change GAP-M5-013 is about.
+    """
+    total = sum(len(v) for v in hard_by_decl.values())
+    out: dict[str, list[str]] = {}
+    dropped = 0
+    decls_hit = 0
+    for decl, names in hard_by_decl.items():
+        keep = [n for n in names if n in drawable]
+        if len(keep) != len(names):
+            dropped += len(names) - len(keep)
+            decls_hit += 1
+        out[decl] = keep
+    frac = (dropped / total) if total else 0.0
+    if frac > HARD_UNDRAWABLE_MAX:
+        raise RunError(
+            f"{dropped} of {total} BM25 hard negatives ({frac:.4%}) are not in the premise universe of "
+            f"shard {shard!r}, above the {HARD_UNDRAWABLE_MAX:.0%} bound. A few tenths of a "
+            "percent is ambient-boundary drift and is dropped; this much means the cache was built "
+            "against a different corpus, and silently thinning the `retrieval_hard` tier by that "
+            "much is a mixture change nobody declared. Rebuild `hard_negatives.json` against this "
+            "shard's premise universe.")
+    return out, {"total": total, "dropped": dropped, "decls_affected": decls_hit,
+                 "fraction": round(frac, 8), "bound": HARD_UNDRAWABLE_MAX}
+
+
 def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dict[str, Any]:
     """`corpus_id` and `shard_manifest_sha` — and the `n_examples` and corpus-input cross-checks.
 
@@ -1672,6 +1737,7 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
             "spec": spec.as_dict(), "device": device, "card": card, "n_params": n_params,
             "eval": (runner.evaluator.as_dict() if runner.evaluator is not None
                      else {"enabled": False}),
+            "hard_negatives_dropped": getattr(source, "hard_drop", {}),
             "flops_per_example": flops.as_dict(),
             "cpu_affinity": list(daemon_mod.pin_cpus(spec.trainer_cpus)),
             "cpu_affinity_requested": spec.trainer_cpus,
