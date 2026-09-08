@@ -35,8 +35,20 @@ CARDS: list[tuple[str, str, str, str, str]] = [
     ("node1 seed0",     "",                  "node1",               "/data/scmd",         "s37_screen"),
     ("ws4090 corpus",   "ws-rtx4090",        "jiaming-US-Desktop-Infinite-RS",
                                                                     "/home/jiaming/scmd", ""),
-    ("5080b/0 seed1",   "ws-rtx5080-bottom", "ws-rtx5080-bottom",   "/home/jiaming/scmd", "s37_screen_s1"),
-    ("5080b/1 seed2",   "ws-rtx5080-bottom", "ws-rtx5080-gpu1",     "/home/jiaming/scmd", "s37_screen_s2"),
+    # ws-rtx5080-bottom cards 0 and 1 — seeds 1 and 2 — WITHDRAWN FROM THE ROUND, maintainer
+    # decision 2026-09-08. The box crashed uncleanly three times in the round's first four hours
+    # (journals ending mid-line at 01:20:01 and 01:52:23 EDT with no shutdown sequence, then
+    # unreachable from 04:53Z onward) and completed ZERO of its twelve arms across three launches,
+    # while the identical ws-rtx5080-top cards ran continuously. Each recovery also cost a store
+    # rollback, because a crash that takes the checkpoint and spares the append-only store leaves
+    # the arm unrestartable (`tools/rollback_run.py`).
+    #
+    # THE SCREEN IS THEREFORE THREE SEEDS, NOT FIVE — 0 on node1, 3 and 4 on ws-rtx5080-top — and
+    # that is a hardware loss rather than a design choice. It must be reported as one. The
+    # promotion rule survives it: sign agreement across three seeds is what ranks an arm, against
+    # `[S30]`'s two, so the round is stronger than its predecessors on that axis and weaker than
+    # this round intended. One-seed-per-card is why the loss is clean: two whole seeds are absent,
+    # rather than every contrast being half-missing.
     ("5080t/0 seed3",   "ws-rtx5080-top",    "ws-rtx5080-top",      "/home/ladmin/scmd",  "s37_screen_s3"),
     ("5080t/1 seed4",   "ws-rtx5080-top",    "ws-rtx5080-top-gpu1", "/home/ladmin/scmd",  "s37_screen_s4"),
 ]

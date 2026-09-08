@@ -41,6 +41,28 @@ from scmd.data.distractors import PremisePools, epoch_progress
 from scmd.data.names import NamePool
 
 
+class DatasetError(ValueError):
+    """The dataset was built in a way that would produce a misleading example."""
+
+
+def _needs_tokenizer(ablation: Any) -> bool:
+    """Does this ablation rewrite premise TEXT? `OpaqueNames` and `DepsRemoved` do.
+
+    Read off the signature rather than hard-coded against two class names, so a fifth ablation that
+    takes a tokenizer is covered without anyone remembering to come back here. Unknown callables are
+    treated as needing one: the failure this guards is an arm that silently becomes its control, and
+    refusing a working arm is the cheaper mistake.
+    """
+    import inspect
+
+    try:
+        return "tokenizer" in inspect.signature(ablation.apply).parameters
+    except (AttributeError, TypeError, ValueError):
+        # `AttributeError` is the object with no `apply` at all — not an ablation, and it will fail
+        # a line later anyway; the others are callables with no introspectable signature.
+        return True
+
+
 @dataclass
 class EpochSpec:
     """Everything that makes one epoch different from another. Hashable, loggable, checkable."""
@@ -72,7 +94,7 @@ class ScmdDataset:
                  names: NamePool,
                  hard_by_decl: Mapping[str, Sequence[str]] | None = None,
                  spec: EpochSpec | None = None, ablation: Any = None,
-                 lp: int = LP, vocab_size: int | None = None):
+                 lp: int = LP, vocab_size: int | None = None, tokenizer: Any = None):
         self.reader = reader
         self.pools = pools
         self.slot_tokens = slot_tokens
@@ -81,6 +103,12 @@ class ScmdDataset:
         self.hard_by_decl = hard_by_decl or {}
         self.spec = spec or EpochSpec()
         self.ablation = ablation
+        #: ONLY THE ABLATIONS NEED IT, AND TWO OF THE FOUR CANNOT WORK WITHOUT IT. `OpaqueNames`
+        #: decodes each premise to rewrite its NAME and `DepsRemoved` re-encodes premise text back
+        #: into the proof; both take `tokenizer` and this class passed a hard-coded `None`. Assembly
+        #: itself is tokenizer-free — it moves ids, never text — so this is not a new dependency of
+        #: the dataset, it is the argument the ablation seam always required and never received.
+        self.tokenizer = tokenizer
         self.lp = lp
         self.vocab_size = vocab_size if vocab_size is not None else reader.manifest.geometry.vocab_size
 
@@ -97,7 +125,8 @@ class ScmdDataset:
                            deps_by_decl=self.deps_by_decl, names=self.names,
                            hard_by_decl=self.hard_by_decl,
                            spec=EpochSpec(self.spec.run_seed, n, self.spec.n_epochs),
-                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size)
+                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
+                           tokenizer=self.tokenizer)
 
     def __getitem__(self, i: int) -> Assembled:
         ex = self.reader.example(i)
@@ -113,7 +142,13 @@ class ScmdDataset:
             had_spans = ex["spans"] is not None
             e = Example(decl=decl, target=ex["target"], proof=ex["proof"],
                         premises=ex["premises"], deps=ex["deps"], spans=ex["spans"] or ())
-            e = self.ablation.apply(e, tokenizer=None, vocab_size=self.vocab_size)
+            if self.tokenizer is None and _needs_tokenizer(self.ablation):
+                raise DatasetError(
+                    f"{type(self.ablation).__name__} rewrites premise TEXT and this dataset was "
+                    "built with tokenizer=None. Pass `tokenizer=` — `ShardSource.from_host` has "
+                    "one already. Running it without would silently produce the UNABLATED arm, "
+                    "which is the defect `gold_only` shipped with for the life of the project.")
+            e = self.ablation.apply(e, tokenizer=self.tokenizer, vocab_size=self.vocab_size)
             ex = {"decl": e.decl, "target": e.target, "proof": e.proof,
                   "premises": e.premises, "deps": list(e.deps),
                   "spans": list(e.spans) if had_spans else None}

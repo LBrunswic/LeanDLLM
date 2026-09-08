@@ -134,6 +134,22 @@ def test_gold_only_declines_to_fix_the_arity_of_a_row_with_no_gold(ex):
     assert GoldOnly().k_override(replace(ex, deps=[], premises=[])) is None
 
 
+def test_the_two_ablations_that_rewrite_premise_text_are_refused_without_a_tokenizer():
+    """`ScmdDataset` passed a hard-coded `tokenizer=None` into `apply`. `OpaqueNames` decodes each
+    premise to rewrite its NAME and `DepsRemoved` re-encodes premise text back into the proof, so
+    both need one — and running them without would produce the UNABLATED arm under their name,
+    which is the same class of defect as `gold_only`'s missing arity. The probe reads the signature
+    rather than two hard-coded class names, so a fifth ablation is covered without anyone
+    remembering to come back."""
+    from scmd.data.dataset import _needs_tokenizer
+
+    need = {n for n in ABLATIONS if _needs_tokenizer(make(n, acknowledged=True))}
+    assert need == {"opaque_names", "deps_removed"}
+    # An object whose signature cannot be read is treated as needing one: refusing a working arm is
+    # the cheaper mistake against an arm that silently becomes its control.
+    assert _needs_tokenizer(object()) is True
+
+
 def test_only_the_ablation_that_needs_an_arity_declares_one():
     """Three of the four have no arity to state, and `__getitem__` asks with `getattr` so they do
     not have to say so. A future ablation that grows one is a visible diff here."""

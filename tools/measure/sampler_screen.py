@@ -400,6 +400,20 @@ def main() -> int:
                          "noise): the token draws stay stochastic at --temperature, which is where "
                          "pass@k's diversity comes from, while the ORDER is the policy's decision "
                          "rather than a sample of it")
+    # ══ §9's ARMS, REACHABLE FROM A REAL CORPUS FOR THE FIRST TIME (2026-09-08) ═════════════════
+    # `scmd.data.ablate` has had four wrappers and `scmd.eval.ablations` a five-arm runner since
+    # S15, and no driver could give either one a real shard: `ShardSource.from_host` took no
+    # `ablation`. The committed evidence says so — `eval.ablation_arms_complete = 5` in
+    # `reports/S15-M7-eval.json` is sourced "at protocol 'probe' with n=4 … from a MINTED tiny
+    # checkpoint". `headline` is the unablated arm and is the default.
+    ap.add_argument("--ablation", default="headline",
+                    help="§9 arm: headline | gold_only | base_shuffled | opaque_names | "
+                         "deps_removed. `headline` is the corpus as shipped.")
+    # NOT A CONVENIENCE FLAG. `DepsRemoved` empties BASE, and `gates.toml`'s S6 `do_not_proceed_if`
+    # names "the deps-removed builder is reachable by default" as a stop condition. M2 refuses to
+    # construct it without an acknowledgement and this driver refuses to ask for one on its own.
+    ap.add_argument("--acknowledge-deps-removed", action="store_true",
+                    help="required by --ablation deps_removed; it is R1's control, not a knob")
     ap.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
                     help="GAP-RUNS-016: acknowledge a deliberate vocabulary mismatch between the "
                          "config's model tier and the shard ('shard-vocab': decode a mis-trained "
@@ -451,8 +465,14 @@ def main() -> int:
 
     spec = RunSpec.load(Path(args.config))
     seed = spec.seed if args.seed < 0 else args.seed
+    from scmd.eval.ablations import ARMS as _S9_ARMS, arm as _s9_arm
+
+    if args.ablation not in _S9_ARMS:
+        raise SystemExit(f"--ablation {args.ablation!r} is not a §9 arm; known: {list(_S9_ARMS)}. "
+                         "An arm outside the five is a sixth scoreboard column.")
+    wrapper = _s9_arm(args.ablation, seed=seed, acknowledged=args.acknowledge_deps_removed)
     src = ShardSource.from_host(cfg, spec, device=args.device,
-                                decode_contract=args.decode_contract)
+                                decode_contract=args.decode_contract, ablation=wrapper)
     ds, reader = src.base.epoch(0), src.base.reader
     assignment = load_assignment(cfg.shard_root / spec.shard)
     tok = LeanTokenizer.from_artifact(spec.tokenizer)
@@ -463,6 +483,40 @@ def main() -> int:
         names = ([json.loads(ln)["decl"] for ln in raw.splitlines() if ln.strip()]
                  if args.names_from.endswith(".jsonl") else
                  (lambda p: list(p["targets"]) if isinstance(p, dict) else list(p))(json.loads(raw)))
+    # ══ THE WIRING ATTESTATION — A REFUSAL, BECAUSE THE FAILURE IS SILENCE ══════════════════════
+    # An ablation that does nothing produces a full campaign, a clean table and its control's
+    # numbers under another arm's name. That is not hypothetical: it is what `gold_only` did for the
+    # life of this project, and neither the two tests asserting its identity at the `apply` layer
+    # nor the committed prose in `scmd/eval/gate.py` was wrong about anything.
+    #
+    # So an arm that is not `headline` must PROVE it changed the data before it is allowed to draw.
+    # The check is the realised `K` against what the unablated path would have drawn, over a sample
+    # of the rows about to be scored. For `gold_only` the anchor measured 2026-09-07 over corpus_v2
+    # is 75.67% differing, 0.30% equal by chance, 24.03% declining (zero-gold rows, where the arm IS
+    # its control by construction and correctly so).
+    if args.ablation != "headline":
+        from scmd.data.assemble import choose_k
+
+        probe_n, differ, same, declined = min(500, len(reader.decls)), 0, 0, 0
+        ds0 = src.base.epoch(0)
+        for i in range(probe_n):
+            a = ds0[i]
+            realised = len(a.names)
+            drawn = choose_k(spec.seed, 0, i)
+            if realised == drawn:
+                same += 1
+            else:
+                differ += 1
+        frac = differ / probe_n
+        print(f"wiring: --ablation {args.ablation} changes realised K on {differ}/{probe_n} "
+              f"= {frac:.4%} of sampled rows ({same} unchanged)", file=sys.stderr, flush=True)
+        if frac < 0.01:
+            raise SystemExit(
+                f"REFUSED: --ablation {args.ablation} left the realised K unchanged on "
+                f"{1 - frac:.2%} of {probe_n} sampled rows, so this campaign would draw the "
+                "HEADLINE arm and report it under another name. That is the defect `gold_only` "
+                "shipped with — see `scmd/data/ablate.py`'s `k_override`. Fix the wiring; do not "
+                "lower this bound.")
     rows = probe_targets(reader.decls, assignment, split=args.split, n=args.n, seed=spec.seed,
                          side="test", names_from=names)
     # `--names-from` pins the whole committed set, so `--n` cannot shrink it there. Truncating is

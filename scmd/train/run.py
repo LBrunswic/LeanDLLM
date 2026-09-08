@@ -900,7 +900,7 @@ class ShardSource:
 
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
-                  decode_contract: str = "") -> ShardSource:
+                  decode_contract: str = "", ablation: Any = None) -> ShardSource:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
@@ -1012,9 +1012,24 @@ class ShardSource:
         from scmd.data.inputs import load_hard_negatives
         hard_by_decl, _hard_why = load_hard_negatives(_cfg.data_root, shard=spec.shard)
         hard_by_decl, hard_drop = drop_undrawable_hard(hard_by_decl, set(rests), shard=spec.shard)
+        # `ablation` DEFAULTS TO None AND THAT IS THE UNABLATED ARM — `scmd.eval.ablations.arm`
+        # returns None for `headline` and `ScmdDataset` already reads None as "apply nothing".
+        #
+        # IT WAS NOT A PARAMETER AT ALL UNTIL 2026-09-08, WHICH IS WHY §9 HAS NEVER RUN. This is the
+        # only production builder of a dataset over a real shard, so with no way to pass an arm, the
+        # four wrappers in `scmd.data.ablate` and the whole of `scmd.eval.ablations` were reachable
+        # from tests and from `scmd/eval/gate.py`'s random-init probe and from nowhere else. The
+        # committed row says as much: `eval.ablation_arms_complete = 5` in `reports/S15-M7-eval.json`
+        # is sourced "at protocol 'probe' with n=4 … from a MINTED tiny checkpoint". So no §9 arm —
+        # including `deps_removed`, R1's control, the arm that decides whether the headline number
+        # means anything — has ever been drawn against a trained model on the real corpus.
+        #
+        # `tokenizer=tok` is the other half. `ScmdDataset` passed a hard-coded `tokenizer=None` into
+        # `apply`, and `OpaqueNames` and `DepsRemoved` both rewrite premise TEXT and need one; the
+        # dataset now refuses those two rather than producing the unablated arm in their name.
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
-                         hard_by_decl=hard_by_decl,
+                         hard_by_decl=hard_by_decl, ablation=ablation, tokenizer=tok,
                          spec=EpochSpec(spec.seed, 0, spec.epochs))
         # The model tier decides the channels (see __init__). Derived, never a second config key.
         from scmd.model.scmd import TIERS
