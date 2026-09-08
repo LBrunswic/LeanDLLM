@@ -1,0 +1,161 @@
+schema = 1
+name = "2026-09-08-node1-s38b-kdose"
+created_at = "2026-09-08T17:05:00.000Z"
+until = "2026-09-15T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+[S38b] — THE DOSE-RESPONSE CURVE. Is it the NUMBER of distractors, or the difficulty of ranking them?
+
+[S38] answered its own question and opened a sharper one. On the held-out complement, `gold_only`
+proved nearly twice what the headline arm did — 0.139515 against 0.070459 on the paired 446, 73
+targets ever-solved against 37, McNemar exact p = 2.1e-07. Removing the distractors helps, and it
+helps a lot.
+
+But the WL-channel campaign measured the OPPOSITE SIGN for a different selection intervention. Arms
+with up to +83.6% held-out pointer MRR proved FEWER theorems: `cdepth-dual` reads 0.017006 on the
+informative complement-147 against the control's 0.054000, 3 ever-solved against 10. Every signature
+arm was worse than its control there. Both interventions are "selection" and they disagree by sign.
+
+THE HYPOTHESIS THIS TESTS, and it is the maintainer's, endorsed 2026-09-08: they are not the same
+intervention. `gold_only` DELETES the distractors. A ranking channel leaves them in the slate and
+asks the model to order them better. If proving degrades with the COUNT of distractors rather than
+with the difficulty of ranking them, then better ranking cannot reach the bottleneck — and the
+marker arm (2b of the original proposal) is answered before it is built, at the cost of sampling
+rather than 39 GPU-hours of training.
+
+FIVE POINTS ON ONE CURVE, all from `s17-pilot40m-scmd` @ step 232144 (ep 88), C1, 64 draws, one
+card, `--per-draw-seed`:
+
+    k = |deps|   already measured — [S38] arm B, mean realised arity ~4
+    k = 8, 16, 32, 64   here
+    k drawn      already measured — [S38] arm A, K ~ U{8,16,32,64}
+
+`--fixed-k` IS A FLOOR AND NOT A CEILING, because `assemble` refuses to truncate a gold set: a
+target with more gold premises than k has k raised to the smallest `K_CHOICES` member that fits,
+since §3's sufficiency guarantee is the one promise the task makes. The realised arity is therefore
+`max(k, smallest choice >= |deps|)` and is reported rather than assumed.
+
+`FixedK` IS NOT A §9 ARM and is deliberately outside `ABLATIONS` — `scmd.common.schemas.ABLATIONS`
+is what `metrics.EvalKey` validates against, so a sixth name there would be a sixth scoreboard
+column. It is a diagnostic, and `--fixed-k` REFUSES to compose with any real arm: pinning the arity
+on top of `gold_only`, which already sets it, would measure two changes and report them as one.
+
+WHAT A RESULT LOOKS LIKE, fixed before the draw.
+  * MONOTONE DECLINE in complement pass@32 as k rises, with k=8 already well below k=|deps| — the
+    count is the mechanism. Ranking interventions leave the count untouched, so they cannot help,
+    and the WL-channel result stops being paradoxical.
+  * FLAT from k=8 to k=64 with a cliff only at k=|deps| — the mechanism is the PRESENCE of any
+    distractor rather than how many, which points at the slot budget or the encoder rather than at
+    selection, and predicts a marker arm would also fail.
+  * NON-MONOTONE — neither story holds and the reconciliation is elsewhere; report it and stop.
+
+Scored on the same frozen populations as [S38]: heldout600 complement-502 primary, and the paired
+446 with zero-gold rows excluded, since a zero-gold row has no distractor-free condition to compare
+against. Verification on this host at 8 workers, never 16.
+"""
+
+[[job]]
+id = "s38b-k8"
+title = "[S38b] BASE pinned to k=8 — s17 pilot @ 232144, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--fixed-k", "8", "--device", "cuda",
+        "--measured-at", "2026-09-08T17:05:00Z",
+        "--out-dir", "/data/scmd/data/s38b_v1/k8"]
+
+[[job]]
+id = "s38b-k16"
+title = "[S38b] BASE pinned to k=16 — s17 pilot @ 232144, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--fixed-k", "16", "--device", "cuda",
+        "--measured-at", "2026-09-08T17:05:00Z",
+        "--out-dir", "/data/scmd/data/s38b_v1/k16"]
+
+[[job]]
+id = "s38b-k32"
+title = "[S38b] BASE pinned to k=32 — s17 pilot @ 232144, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--fixed-k", "32", "--device", "cuda",
+        "--measured-at", "2026-09-08T17:05:00Z",
+        "--out-dir", "/data/scmd/data/s38b_v1/k32"]
+
+[[job]]
+id = "s38b-k64"
+title = "[S38b] BASE pinned to k=64 — s17 pilot @ 232144, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--fixed-k", "64", "--device", "cuda",
+        "--measured-at", "2026-09-08T17:05:00Z",
+        "--out-dir", "/data/scmd/data/s38b_v1/k64"]
+
+[[job]]
+id = "s38b-verify-k8"
+title = "[S38b] verify k=8 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38b_v1/k8/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38b_v1/k8/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38b-verify-k16"
+title = "[S38b] verify k=16 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38b_v1/k16/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38b_v1/k16/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38b-verify-k32"
+title = "[S38b] verify k=32 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38b_v1/k32/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38b_v1/k32/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38b-verify-k64"
+title = "[S38b] verify k=64 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38b_v1/k64/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38b_v1/k64/verdicts.jsonl",
+        "--workers", "8"]

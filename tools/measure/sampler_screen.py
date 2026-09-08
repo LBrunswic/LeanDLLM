@@ -418,6 +418,11 @@ def main() -> int:
     # NOT A CONVENIENCE FLAG. `DepsRemoved` empties BASE, and `gates.toml`'s S6 `do_not_proceed_if`
     # names "the deps-removed builder is reachable by default" as a stop condition. M2 refuses to
     # construct it without an acknowledgement and this driver refuses to ask for one on its own.
+    # NOT A §9 ARM — a dose-response diagnostic. See `scmd.data.ablate.FixedK`.
+    ap.add_argument("--fixed-k", type=int, default=0,
+                    help="pin BASE to exactly this many slots (a FLOOR: a target with more gold "
+                         "than k has k raised to the smallest K_CHOICES member that fits, because "
+                         "sufficiency is never truncated). 0 = the config's own K draw.")
     ap.add_argument("--acknowledge-deps-removed", action="store_true",
                     help="required by --ablation deps_removed; it is R1's control, not a knob")
     ap.add_argument("--decode-contract", default="", choices=("", "shard-vocab", "run-config"),
@@ -477,6 +482,18 @@ def main() -> int:
         raise SystemExit(f"--ablation {args.ablation!r} is not a §9 arm; known: {list(_S9_ARMS)}. "
                          "An arm outside the five is a sixth scoreboard column.")
     wrapper = _s9_arm(args.ablation, seed=seed, acknowledged=args.acknowledge_deps_removed)
+    if args.fixed_k:
+        # REFUSED WITH A REAL ARM, because the two would confound. `gold_only` IS an arity
+        # intervention (`k = |deps|`) and pinning k on top of it would silently override the arm;
+        # `deps_removed` has no BASE to pin. The diagnostic composes with `headline` and nothing
+        # else, which keeps "how many distractors" a single varying factor.
+        if args.ablation != "headline":
+            raise SystemExit(
+                f"--fixed-k composes only with --ablation headline, not with {args.ablation!r}. "
+                "Pinning the arity on top of an arm that already sets it would measure two changes "
+                "at once and report them as one.")
+        from scmd.data.ablate import FixedK
+        wrapper = FixedK(k=args.fixed_k)
     src = ShardSource.from_host(cfg, spec, device=args.device,
                                 decode_contract=args.decode_contract, ablation=wrapper)
     ds, reader = src.base.epoch(0), src.base.reader
@@ -507,7 +524,7 @@ def main() -> int:
     # construction, including two that change no count at all: `base_shuffled` reorders slots and
     # `opaque_names` rewrites premise text. The twin is built from the SAME pools, slot tokens, name
     # pool and epoch spec — only `ablation` differs — so it costs no second walk of `records.jsonl`.
-    if args.ablation != "headline":
+    if args.ablation != "headline" or args.fixed_k:
         from scmd.data.dataset import ScmdDataset
 
         base = src.base
@@ -525,11 +542,12 @@ def main() -> int:
 
         differ = sum(1 for i in range(probe_n) if _sig(ds1[i]) != _sig(ds0[i]))
         frac = differ / probe_n
-        print(f"wiring: --ablation {args.ablation} changes the assembled example on "
+        _what = f"--fixed-k {args.fixed_k}" if args.fixed_k else f"--ablation {args.ablation}"
+        print(f"wiring: {_what} changes the assembled example on "
               f"{differ}/{probe_n} = {frac:.4%} of sampled rows", file=sys.stderr, flush=True)
         if frac < 0.01:
             raise SystemExit(
-                f"REFUSED: --ablation {args.ablation} left the assembled example IDENTICAL to the "
+                f"REFUSED: {_what} left the assembled example IDENTICAL to the "
                 f"headline arm on {1 - frac:.2%} of {probe_n} sampled rows, so this campaign would "
                 "draw the unablated arm and report it under another name. That is the defect "
                 "`gold_only` shipped with for the life of the project — see `k_override` in "

@@ -163,6 +163,48 @@ class GoldOnly:
         return n or None
 
 
+@dataclass(frozen=True)
+class FixedK:
+    """BASE pinned to exactly `k` slots. NOT A §9 ARM, and deliberately outside `ABLATIONS`.
+
+    §9 has five arms and `scmd.common.schemas.ABLATIONS` is what `metrics.EvalKey` validates
+    against, so a sixth name here would be a sixth scoreboard column. This is a DIAGNOSTIC: it
+    exists to turn `gold_only` from a single point into a dose-response curve.
+
+    WHY THAT CURVE IS THE NEXT QUESTION. [S38] measured `gold_only` at nearly double the headline
+    arm's proving rate on the held-out complement (0.139515 against 0.070459 on the paired 446,
+    McNemar p = 2.1e-07) — so removing distractors helps, a lot. But the WL-channel campaign
+    measured the opposite sign for a different selection intervention: arms with up to +83.6%
+    held-out pointer MRR proved FEWER theorems, `cdepth-dual` at 0.017006 against the control's
+    0.054000. Both are "selection" and they disagree.
+
+    The reconciliation this class tests is that they are not the same intervention. `gold_only`
+    DELETES the distractors; a better-ranking channel leaves them in the slate and asks the model to
+    rank them. If proving degrades with the NUMBER of distractors rather than with the difficulty of
+    ranking them, better ranking cannot reach the bottleneck and the marker arm is answered before
+    it is built. Sweeping `k` over `K_CHOICES` is what distinguishes the two, and it costs sampling
+    rather than training.
+
+    `k` IS A FLOOR AND NOT A CEILING, because `assemble` refuses to truncate a gold set: a target
+    with more gold premises than `k` allows has `k` raised to the smallest `K_CHOICES` member that
+    fits, since §3's sufficiency guarantee is the one promise the task makes. So the realised arity
+    is `max(k, smallest choice >= |deps|)` and the campaign reports it rather than assuming `k`.
+    """
+
+    k: int
+
+    def __post_init__(self) -> None:
+        if self.k < 1:
+            raise AblationError(f"FixedK(k={self.k}): k must be >= 1; an empty BASE is "
+                                "`deps_removed`, which is a §9 arm and needs its acknowledgement.")
+
+    def apply(self, ex: Example, **_: Any) -> Example:
+        return ex
+
+    def k_override(self, ex: Example) -> int | None:
+        return int(self.k)
+
+
 def make(name: str, *, seed: int = 0, acknowledged: bool = False) -> Any:
     """Build an ablation by name. `deps_removed` still needs the acknowledgement."""
     if name not in ABLATIONS:
