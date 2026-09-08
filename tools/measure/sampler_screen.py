@@ -406,9 +406,15 @@ def main() -> int:
     # `ablation`. The committed evidence says so — `eval.ablation_arms_complete = 5` in
     # `reports/S15-M7-eval.json` is sourced "at protocol 'probe' with n=4 … from a MINTED tiny
     # checkpoint". `headline` is the unablated arm and is the default.
+    # THE FOURTH ARM IS `names_opaque` HERE AND `opaque_names` IN M2, AND THAT IS THE DOCUMENTED
+    # JOIN, not a typo to tidy: `scmd.common.schemas.ABLATIONS` (which `metrics.EvalKey` validates
+    # against) spells it `names_opaque`, `scmd.data.ablate` spells the wrapper `OpaqueNames`, and
+    # `scmd.eval.ablations.WRAPPER_OF` is where the two meet. This flag takes the STORE's spelling,
+    # because an arm name that cannot be written as a row is not an arm. The first draft of this
+    # help string said `opaque_names` and would have sent a caller to an error.
     ap.add_argument("--ablation", default="headline",
-                    help="§9 arm: headline | gold_only | base_shuffled | opaque_names | "
-                         "deps_removed. `headline` is the corpus as shipped.")
+                    help="§9 arm: headline | gold_only | deps_removed | base_shuffled | "
+                         "names_opaque. `headline` is the corpus as shipped.")
     # NOT A CONVENIENCE FLAG. `DepsRemoved` empties BASE, and `gates.toml`'s S6 `do_not_proceed_if`
     # names "the deps-removed builder is reachable by default" as a stop condition. M2 refuses to
     # construct it without an acknowledgement and this driver refuses to ask for one on its own.
@@ -489,34 +495,45 @@ def main() -> int:
     # life of this project, and neither the two tests asserting its identity at the `apply` layer
     # nor the committed prose in `scmd/eval/gate.py` was wrong about anything.
     #
-    # So an arm that is not `headline` must PROVE it changed the data before it is allowed to draw.
-    # The check is the realised `K` against what the unablated path would have drawn, over a sample
-    # of the rows about to be scored. For `gold_only` the anchor measured 2026-09-07 over corpus_v2
-    # is 75.67% differing, 0.30% equal by chance, 24.03% declining (zero-gold rows, where the arm IS
-    # its control by construction and correctly so).
+    # SO THE CHECK IS "DOES THE ASSEMBLED EXAMPLE DIFFER", NOT "DOES K DIFFER", and the first
+    # version of this guard got that wrong in a way its own preflight caught. Comparing realised `K`
+    # against the unablated draw works for `gold_only`, whose whole effect IS the arity — measured
+    # 57.00% of 400 rows, mean K 28.74 -> 13.22. It reads 0.00% for `deps_removed`, which is
+    # CORRECTLY WIRED: emptying BASE leaves `K - 0 = K` slots, so every slot becomes a distractor,
+    # the arity is untouched and the arm is invisible to an arity check. A guard that refused R1 for
+    # being R1 would have blocked the arm this campaign exists to run.
+    #
+    # Comparing the assembled example against its headline twin covers all four arms by
+    # construction, including two that change no count at all: `base_shuffled` reorders slots and
+    # `opaque_names` rewrites premise text. The twin is built from the SAME pools, slot tokens, name
+    # pool and epoch spec — only `ablation` differs — so it costs no second walk of `records.jsonl`.
     if args.ablation != "headline":
-        from scmd.data.assemble import choose_k
+        from scmd.data.dataset import ScmdDataset
 
-        probe_n, differ, same, declined = min(500, len(reader.decls)), 0, 0, 0
-        ds0 = src.base.epoch(0)
-        for i in range(probe_n):
-            a = ds0[i]
-            realised = len(a.names)
-            drawn = choose_k(spec.seed, 0, i)
-            if realised == drawn:
-                same += 1
-            else:
-                differ += 1
+        base = src.base
+        twin = ScmdDataset(base.reader, pools=base.pools, slot_tokens=base.slot_tokens,
+                           deps_by_decl=base.deps_by_decl, names=base.names,
+                           hard_by_decl=base.hard_by_decl, spec=base.spec, ablation=None,
+                           lp=base.lp, vocab_size=base.vocab_size, tokenizer=base.tokenizer)
+        ds0, ds1 = src.base.epoch(0), twin.epoch(0)
+        probe_n = min(400, len(base.reader))
+
+        def _sig(a):
+            # Everything the model reads: which premises, in which order, rendered how, and the
+            # proof's own tokens — `deps_removed` changes only the last two.
+            return (tuple(a.names), tuple(tuple(t) for t in a.premises), tuple(a.proof))
+
+        differ = sum(1 for i in range(probe_n) if _sig(ds1[i]) != _sig(ds0[i]))
         frac = differ / probe_n
-        print(f"wiring: --ablation {args.ablation} changes realised K on {differ}/{probe_n} "
-              f"= {frac:.4%} of sampled rows ({same} unchanged)", file=sys.stderr, flush=True)
+        print(f"wiring: --ablation {args.ablation} changes the assembled example on "
+              f"{differ}/{probe_n} = {frac:.4%} of sampled rows", file=sys.stderr, flush=True)
         if frac < 0.01:
             raise SystemExit(
-                f"REFUSED: --ablation {args.ablation} left the realised K unchanged on "
-                f"{1 - frac:.2%} of {probe_n} sampled rows, so this campaign would draw the "
-                "HEADLINE arm and report it under another name. That is the defect `gold_only` "
-                "shipped with — see `scmd/data/ablate.py`'s `k_override`. Fix the wiring; do not "
-                "lower this bound.")
+                f"REFUSED: --ablation {args.ablation} left the assembled example IDENTICAL to the "
+                f"headline arm on {1 - frac:.2%} of {probe_n} sampled rows, so this campaign would "
+                "draw the unablated arm and report it under another name. That is the defect "
+                "`gold_only` shipped with for the life of the project — see `k_override` in "
+                "`scmd/data/ablate.py`. Fix the wiring; do not lower this bound.")
     rows = probe_targets(reader.decls, assignment, split=args.split, n=args.n, seed=spec.seed,
                          side="test", names_from=names)
     # `--names-from` pins the whole committed set, so `--n` cannot shrink it there. Truncating is
