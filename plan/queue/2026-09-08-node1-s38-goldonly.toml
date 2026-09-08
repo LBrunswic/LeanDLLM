@@ -1,0 +1,245 @@
+schema = 1
+name = "2026-09-08-node1-s38-goldonly"
+created_at = "2026-09-08T09:35:00.000Z"
+until = "2026-09-15T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+[S38] — §9's ARMS DRAWN AGAINST A TRAINED MODEL FOR THE FIRST TIME. ON node1, AND ON node1 FOR
+THREE REASONS RATHER THAN BECAUSE IT WAS FREE.
+
+The maintainer's decision (2026-09-08) was gold-only BEFORE the corpus_v3 arm, and the queue that
+implemented it — `2026-09-08-ws4090-s38-goldonly-then-v3.toml` — put both on ws-rtx4090 in series
+because that was the card expected to free first. Seed 0 finished on node1 at 09:16Z, twelve arms of
+twelve, and that changes the placement rather than the decision:
+
+  1. **node1 is the only card licensed to carry an `[m]` figure.** Every borrowed card's numbers are
+     disclosed as advisory; this campaign's are the first §9 arm measurements this project has, and
+     they should not need a suffix.
+  2. **node1 has mathlib and ws-rtx4090 does not.** That box holds `env_names_v1.tsv` and no
+     library, so it samples and renders and cannot judge — its candidates would rsync here to be
+     verified anyway. Sampling and verification on one host removes a transfer and a step.
+  3. **Serial becomes parallel.** ws-rtx4090's control finishes ~10:30Z and can start the corpus_v3
+     arm immediately instead of waiting ~5.7 h for six sampling jobs. The maintainer's ordering
+     intent — attribution before another 39 GPU-h is committed — is honoured MORE strongly this
+     way: the answer now arrives while the v3 arm runs rather than before it starts.
+
+The ws-rtx4090 queue keeps the v3 arm and drops nothing; its six sampling jobs simply never run
+there, and that file records why in its own note.
+
+WHAT THIS MEASURES. `ShardSource.from_host` took no `ablation` argument until `eb6c6e6`, and it is
+the only production builder of a dataset over a real shard — so every §9 arm was reachable from
+tests, from `scmd/eval/gate.py`'s random-init probe, and from nowhere else. The committed row states
+its own scope: `eval.ablation_arms_complete = 5` in `reports/S15-M7-eval.json`, "at protocol 'probe'
+with n=4 … from a MINTED tiny checkpoint". Three arms, one card, one checkpoint:
+
+    A  headline       BASE as shipped: K ~ U{8,16,32,64}, K - |deps| distractors
+    B  gold_only      k_override = |deps|, no distractors — §9's ceiling
+    C  deps_removed   BASE emptied — R1's control, and the arm most likely to be uncomfortable
+
+C IS AUTHORISED IN WORDS AND THE WORDS MATTER. `gates.toml`'s S6 `do_not_proceed_if` names "the
+deps-removed builder is reachable by default" as a stop condition. The acknowledgement here was
+given by the maintainer on 2026-09-08 FOR AN EVAL CAMPAIGN. It is not an acknowledgement for a
+training run, where an accidentally deps-removed corpus teaches a model to ignore the encoder and
+the loss curve looks fine.
+
+THE WIRING WAS PREFLIGHTED BY HAND BEFORE THIS FILE EXISTED. On CPU over 400 corpus_v2 rows,
+assembled example against its headline twin: `gold_only` 57.00%, `deps_removed` 57.00%,
+`base_shuffled` 22.00%. The two 57s are the same rows — both arms are inert exactly where there is
+no gold dependency — which is the check corroborating itself. The in-run refusal repeats it per
+campaign and aborts below 1%; the preflight existed because the guard was wrong on the day it was
+written, comparing realised `K` and so refusing R1 for behaving as R1 must (`b15cb92`).
+
+SCORED POPULATIONS, FROZEN BEFORE ANY DRAW.
+  PRIMARY    heldout600 complement-502   n_effective 446 (88.84%); 56 zero-gold rows where B ≡ A
+  SECONDARY  pinned-200 complement-147   n_effective 122 (82.99%); 25 zero-gold
+The full 600 and 200 are DRAWN so the ambient-reachable stratum can be reported; it is in no key.
+The zero-gold exclusion applies to B and NOT to C: a row with an empty gold set declines B's arity
+override (`k = 0` is `deps_removed` by accident) while an emptied BASE is a real condition for C.
+Two `n_effective` figures, never one.
+
+THREE PROCESSES AND `--per-draw-seed` IS WHY THAT IS SOUND. GAP-RUNS-013 refuses a draw stream
+shared across runs because a generator ADVANCES. `--per-draw-seed` replaces it with
+`seed*1000003 + draw`, so draw d is independently seeded whatever process draws it and the arms pair
+per (decl, draw). Without it `--resume` is refused outright — the same guard from the other side.
+
+VERIFICATION IS IN THIS FILE because this host can do it: 8 workers, 30.789 checks/s. NEVER 16 —
+that OOM'd the box twice and is half the speed.
+"""
+
+[[job]]
+id = "s38-headline-h600"
+title = "[S38] arm headline x h600 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "headline",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/headline-h600"]
+
+[[job]]
+id = "s38-goldonly-h600"
+title = "[S38] arm gold_only x h600 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "gold_only",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/gold_only-h600"]
+
+[[job]]
+id = "s38-depsremoved-h600"
+title = "[S38] arm deps_removed x h600 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "deps_removed",
+        "--acknowledge-deps-removed",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/deps_removed-h600"]
+
+[[job]]
+id = "s38-headline-p200"
+title = "[S38] arm headline x p200 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~0.6 h)"
+needs_gpu = true
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "headline",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/headline-p200"]
+
+[[job]]
+id = "s38-goldonly-p200"
+title = "[S38] arm gold_only x p200 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~0.6 h)"
+needs_gpu = true
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "gold_only",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/gold_only-p200"]
+
+[[job]]
+id = "s38-depsremoved-p200"
+title = "[S38] arm deps_removed x p200 — s17 pilot @ step 232144 (ep 88), C1, 64 draws (~0.6 h)"
+needs_gpu = true
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "232144",
+        "--names-from", "/data/scmd/data/s17_v1/stageA-names.jsonl", "--n", "200",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--ablation", "deps_removed",
+        "--acknowledge-deps-removed",
+        "--device", "cuda",
+        "--measured-at", "2026-09-08T09:35:00Z",
+        "--out-dir", "/data/scmd/data/s38_v1/deps_removed-p200"]
+
+[[job]]
+id = "s38-verify-headline-h600"
+title = "[S38] verify headline x h600 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/headline-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/headline-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38-verify-goldonly-h600"
+title = "[S38] verify gold_only x h600 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/gold_only-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/gold_only-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38-verify-depsremoved-h600"
+title = "[S38] verify deps_removed x h600 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/deps_removed-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/deps_removed-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38-verify-headline-p200"
+title = "[S38] verify headline x p200 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/headline-p200/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/headline-p200/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38-verify-goldonly-p200"
+title = "[S38] verify gold_only x p200 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/gold_only-p200/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/gold_only-p200/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38-verify-depsremoved-p200"
+title = "[S38] verify deps_removed x p200 — node1, 8 workers"
+# `needs_gpu = false`: Lean, not CUDA. 8 workers is the measured figure — 30.789 checks/s at peak
+# 10 GB, against 15.5-23.7/s at peak ~80 GB for 16, which OOM'd the box twice.
+needs_gpu = false
+timeout_s = 4752
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38_v1/deps_removed-p200/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38_v1/deps_removed-p200/verdicts.jsonl",
+        "--workers", "8"]
