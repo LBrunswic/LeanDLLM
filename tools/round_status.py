@@ -54,7 +54,7 @@ CARDS: list[tuple[str, str, str, str, str]] = [
 ]
 
 _PROBE = r'''
-import json, os, sqlite3, sys, time
+import json, os, sqlite3, subprocess, sys, time
 db, batch, host_id = sys.argv[1], sys.argv[2], sys.argv[3]
 out = {"arms_done": None, "arms_total": None, "run": None, "step": None, "age_s": None,
        "ms": None, "evals": None}
@@ -95,6 +95,19 @@ try:
     out["age_s"] = time.time() - os.path.getmtime(db)
 except Exception as e:
     out["err"] = "%s: %s" % (type(e).__name__, e)
+# LIVE PROCESSES, BECAUSE THE STORE IS NOT THE ONLY KIND OF WORK. An EVAL campaign —
+# `sampler_screen.py` drawing, `verify_pool.py` judging — writes no `step_metric` row at all, so a
+# card at 99% utilisation for six hours reads IDLE off the store alone. Measured 2026-09-08: node1
+# was sampling [S38] at 8.9 GB and 99% while this file called it "IDLE 99m". A check-in acting on
+# that would have relaunched a busy card, which is the one thing the never-relaunch rule exists to
+# prevent — and it would have done it to the card that was NOT unreachable.
+try:
+    ps = subprocess.run(["pgrep", "-af", "scmd.train.run|sampler_screen|verify_pool|sweep.py"],
+                        capture_output=True, text=True, timeout=20).stdout
+    out["live"] = [ln.split()[1].split("/")[-1] if len(ln.split()) > 1 else "?"
+                   for ln in ps.splitlines() if "pgrep" not in ln][:3]
+except Exception:
+    out["live"] = None
 if batch:
     # ARMS DONE COMES FROM THE STORE, NOT FROM THE SWEEP ARTIFACT, and that is the difference
     # between a useful column and a useless one. `tools/sweep.py` writes
@@ -170,8 +183,15 @@ def main() -> int:
         arms = (f"{d['arms_done']}/{d['arms_total']}"
                 if d.get("arms_total") is not None else "n/a")
         age = d.get("age_s") or 0.0
-        state = "running" if age < a.stale_min * 60 else f"IDLE {age/60:.0f}m"
-        if age >= a.stale_min * 60:
+        live = d.get("live") or []
+        # EITHER SIGNAL IS ENOUGH TO BE ALIVE. The store moving covers training; a live process
+        # covers eval, which writes no step rows. Only both being quiet is idle.
+        if age < a.stale_min * 60:
+            state = "running"
+        elif live:
+            state = f"running (eval: {len(live)} proc)"
+        else:
+            state = f"IDLE {age/60:.0f}m"
             idle += 1
         print(f"{label:16s} {arms:>7s}  {str(d.get('run'))[:38]:38s} "
               f"{d.get('step') or 0:>8d} {d.get('ms') or 0:>7.1f} {d.get('evals') or 0:>4d}  {state}")
