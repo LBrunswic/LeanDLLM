@@ -1,0 +1,128 @@
+schema = 1
+name = "2026-09-09-node1-s38c-kdose-main"
+created_at = "2026-09-09T02:35:00.000Z"
+until = "2026-09-16T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+[S38c] — THE SATURATION REPLICATED ON A 3.08x LARGER MODEL, because it discriminates two
+explanations and nothing else in the round does.
+
+[S38b] measured proving falling monotonically with the NUMBER of BASE slots, on the pilot at ep 88,
+complement-502 pass@32:
+
+    k = |deps| (~4)  0.131918   ever 77
+    k = 8            0.111315   ever 65      McNemar vs |deps|  p = 0.0652
+    k = 16           0.091345   ever 53      vs k=8             p = 0.0357
+    k = 32           0.058558   ever 35      vs k=16            p = 0.000912
+    k = 64           0.062937   ever 36      vs k=32            p = 1.0
+    k = 0 (empty)    0.026631   ever 15
+
+The monotone segment is solid. THE SATURATION IS NOT: 32 -> 64 rests on 12 targets against 13, which
+is a coin. And it is the more interesting half, because it is the part that is not about selection
+at all — if difficulty scaled with the number of premises to choose among, 64 would be worse than
+32, and it is not.
+
+TWO EXPLANATIONS FIT, AND ONE CHECKPOINT CANNOT SEPARATE THEM:
+  * MODEL CAPACITY — the pilot's 47.2M parameters run out of room somewhere near 32 slots.
+  * ENCODER GEOMETRY — §5.4's `K_MAX = 64` x `Lp = 80` canvas, or the cross-attention over it, stops
+    conveying anything past ~32 slots whatever the model behind it is.
+
+`s29-main150m` @ step 177148 (ep 67, its held-out best) separates them. It is 145.4M parameters —
+3.08x the pilot — on the SAME K_MAX=64 x Lp=80 geometry:
+  * if it declines from 32 to 64 where the pilot did not, the wall is CAPACITY and a bigger model
+    moves it;
+  * if it saturates at the same place, the wall is the GEOMETRY, and no amount of parameters helps
+    — which would make the encoder the round's next target rather than the corpus or the sampler.
+
+THREE POINTS, NOT FIVE. k = 8 anchors the shape, k = 32 and k = 64 are the discriminating pair. The
+main tier costs 3.70 h per 600x64 campaign against the pilot's 1.41 (measured, `ceiling_v1/broad`),
+so five points would be 18 h of a card for two extra points that answer nothing this pair does not.
+
+WHAT THIS IS NOT. It is not a pilot-vs-main comparison: the two tiers have different corpora
+(ms32k vs ms16k siblings), different vocabularies and different training histories, and [S18]/[S29]
+already record why cross-tier pass@k is not a scale claim. The ONLY quantity read here is the SHAPE
+of one model's own curve — whether ITS k=64 differs from ITS k=32 — and that is a within-checkpoint,
+within-card comparison throughout.
+
+Verification on this host at 8 workers, never 16.
+"""
+
+[[job]]
+id = "s38c-k32"
+title = "[S38c] main-150M @ ep67, BASE pinned to k=32, C1, 64 draws (~3.7 h)"
+needs_gpu = true
+timeout_s = 26640
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s29-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--fixed-k", "32", "--device", "cuda",
+        "--measured-at", "2026-09-09T02:35:00Z",
+        "--out-dir", "/data/scmd/data/s38c_v1/k32"]
+
+[[job]]
+id = "s38c-k64"
+title = "[S38c] main-150M @ ep67, BASE pinned to k=64, C1, 64 draws (~3.7 h)"
+needs_gpu = true
+timeout_s = 26640
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s29-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--fixed-k", "64", "--device", "cuda",
+        "--measured-at", "2026-09-09T02:35:00Z",
+        "--out-dir", "/data/scmd/data/s38c_v1/k64"]
+
+[[job]]
+id = "s38c-k8"
+title = "[S38c] main-150M @ ep67, BASE pinned to k=8, C1, 64 draws (~3.7 h)"
+needs_gpu = true
+timeout_s = 26640
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s29-main150m", "--config", "configs/main150m.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "177148",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "4", "--per-draw-seed", "--resume",
+        "--fixed-k", "8", "--device", "cuda",
+        "--measured-at", "2026-09-09T02:35:00Z",
+        "--out-dir", "/data/scmd/data/s38c_v1/k8"]
+
+[[job]]
+id = "s38c-verify-k32"
+title = "[S38c] verify main k=32 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38c_v1/k32/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38c_v1/k32/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38c-verify-k64"
+title = "[S38c] verify main k=64 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38c_v1/k64/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38c_v1/k64/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "s38c-verify-k8"
+title = "[S38c] verify main k=8 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s38c_v1/k8/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s38c_v1/k8/verdicts.jsonl",
+        "--workers", "8"]
