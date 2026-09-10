@@ -1,0 +1,29 @@
+# The decoder-canvas ladder — `pilot40m.toml` with the two knobs the ladder turns, and nothing else.
+#
+# WHY IT IS A SEPARATE FILE. `configs/pilot40m.toml` is FROZEN: its `config_hash` is the
+# pre-registration record of both R4 arms (`test_the_finished_arms_hash_exactly_as_their_pre_
+# registration_records`), and declaring an `_OPTIONAL` key there would move it — which is what
+# `test_no_frozen_config_declares_an_optional_key` refuses. `apply_overrides` will not CREATE a key
+# either ("Refusing to create it"), so a `--set data.max_proof_tokens=` against the frozen file is
+# refused as well, correctly. This file is the one place both are declared, at the value that
+# changes nothing, so the ladder reaches them by `--set` and no committed hash moves.
+#
+# EVERYTHING ELSE IS INHERITED AND MUST STAY THAT WAY. The arms differ in `run.model_tier` (the
+# canvas) and in nothing else; `data.max_proof_tokens` is IDENTICAL across them, because arms
+# filtered by their own canvas would train on different corpora and the ladder would measure the
+# corpus. See `doc/canvas-ladder-2026-09-10.md` for the arms, the metric and the reading rule.
+#
+# The population/count pairs over corpus_v2's three-way train-side intersection [m] 2026-09-10:
+#   max_proof_tokens  96 -> n_examples 160038      192 -> 166398
+#                    128 -> 163246                 384 -> 168807 (= no filter)
+include = "pilot40m.toml"
+
+[data]
+# 0 = every row, i.e. `pilot40m.toml` unchanged. The ladder passes 96 to every arm.
+max_proof_tokens = 0
+
+[optim]
+# GAP-RUNS-019: `--steps N` caps how many steps RUN and does not touch the anneal, so an arm capped
+# at N would be scored at 99.98% of its peak LR. The ladder sets this to the same N, so each arm
+# anneals over its own budget and is compared at its own floor. 0 = the full schedule.
+schedule_total_steps = 0
