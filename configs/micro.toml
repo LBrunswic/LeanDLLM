@@ -43,6 +43,14 @@ tokenizer = "ms16k"
 # `tools/measure/heldout_loss.py` scores the complement of exactly this.
 split = "file,temporal,novel_premises"
 n_examples = 168807
+# `_OPTIONAL`. 0 is "every row", which is what every figure in this tree was measured under. A
+# POSITIVE value drops rows whose proof exceeds it, and it exists for the decoder-canvas ladder:
+# arms with different canvases have to train on the same rows or the ladder measures the corpus.
+# Set it and `n_examples` TOGETHER — `run.py` compares the declared count against the trainable
+# one and refuses a mismatch, which is what stops a filtered population from silently re-deriving
+# `steps_per_epoch`. Over corpus_v2's three-way intersection: 96 -> 160,038 rows, 128 -> 163,246,
+# 192 -> 166,398, 384 -> all 168,807.
+max_proof_tokens = 0
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is

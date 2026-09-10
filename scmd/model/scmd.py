@@ -447,6 +447,34 @@ MICRO_NULL: Final[ScmdConfig] = replace(MICRO_DUAL, null_channel=True)
 SMALL_GNN: Final[ScmdConfig] = replace(SMALL, encoder_kind="gnn_mp", mp_rounds=2)
 PERM_GNN: Final[ScmdConfig] = replace(PERM, encoder_kind="gnn_mp", mp_rounds=2)
 
+#: THE DECODER-CANVAS LADDER — `PILOT` at four decoder lengths, and the ONLY field that moves is
+#: `ly`. It exists because the canvas has never been varied and its cost is now measured:
+#: `tools/measure/pad_share.py` over `s17-pilot40m-scmd` reads **91.26% of scored positions on the
+#: `<pad>` tail, carrying 1.20% of the loss mass**, with tail loss 0.004103 at epoch 1 and 0.003177
+#: at epoch 100 — solved in the first epoch and never revisited, while occupying 91% of the decoder.
+#:
+#: WHAT THE LADDER IS FOR, because it is not a tuning axis. corpus_v5 needs the geometry to MOVE
+#: (FLT's declarations run 5x mathlib's length, and its `theorem solution` statements 3.6x), and
+#: nothing in this repo says whether the canvas is a free parameter or a load-bearing one. The tail
+#: is what teaches TERMINATION — `tools/measure/pad_confidence.py` derives a per-position pad
+#: confidence above ~0.999 as the condition for a proof to terminate at all — so shrinking it is a
+#: real ablation of a real mechanism, not the removal of waste. This ladder measures the cheap
+#: direction (down, on data we have) to license the expensive one (up, on FLT).
+#:
+#: `ly` CHANGES THE PARAMETER COUNT, and `expected_params` already carries it: `pos_dec` is
+#: `d x ly`, so the four arms hold 47.216M / 47.117M / 47.085M / 47.068M — a **0.31% span** against
+#: a 4x span in canvas. That is disclosed rather than corrected: matching it would need width to move,
+#: which is a second axis, and `S9b`'s ladder already established that BODY capacity is what a
+#: comparison at fixed shape should hold.
+#:
+#: THE POPULATION IS HELD BY `data.max_proof_tokens`, NOT BY THE TIER. Each arm must see the same
+#: rows or the ladder measures the corpus rather than the canvas, so the filter is a declared DATA
+#: decision inside `config_hash` and the canvas is a MODEL one — and `collate` now refuses a proof
+#: longer than the canvas rather than cutting it, so a mismatched pair is an error at step 0.
+PILOT_C192: Final[ScmdConfig] = replace(PILOT, ly=192)
+PILOT_C128: Final[ScmdConfig] = replace(PILOT, ly=128)
+PILOT_C96: Final[ScmdConfig] = replace(PILOT, ly=96)
+
 #: The two variant families were added on separate branches — S9b's depth ladder above, S30's
 #: channel arms below it — and are complementary axes, so `TIERS` is their union rather than either
 #: side's. `tier_of_checkpoint` cannot separate `pilot` from `pilot_gnn` on geometry alone (they ARE
@@ -462,7 +490,9 @@ TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro":
                                           "pilot_sig": PILOT_SIG, "micro_sig": MICRO_SIG,
                                           "pilot_gnnsig": PILOT_GNNSIG,
                                           "micro_gnnsig": MICRO_GNNSIG,
-                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN}
+                                          "small_gnn": SMALL_GNN, "perm_gnn": PERM_GNN,
+                                          "pilot_c192": PILOT_C192, "pilot_c128": PILOT_C128,
+                                          "pilot_c96": PILOT_C96}
 
 
 class Scmd(nn.Module):

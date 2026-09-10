@@ -133,6 +133,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
 #: construction and `tests/unit/test_train_optional_schema.py` is what says so.
 _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec"),
+    "data": ("max_proof_tokens",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -147,6 +148,8 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0,
+    #: "no filter" — every shipped config, so the decoder-canvas work lands inert.
+    "max_proof_tokens": 0,
 }
 
 #: Tables a config may declare and `base.toml` deliberately does NOT.
@@ -193,6 +196,7 @@ PTR_GUARD_STEPS: Final[int] = 50
 #: turns "they happen to agree" into "they are checked to agree".
 MATCHED_FIELDS: Final[tuple[str, ...]] = (
     "seed", "model_tier", "epochs", "source", "shard", "tokenizer", "n_examples", "split",
+    "max_proof_tokens",
     "micro_batch",
     "accum_steps", "peak_lr", "floor_lr", "warmup_steps", "clip_norm", "weight_decay", "ema_decay",
     "autocast", "compile_model", "flex_cross_attention", "require_cuda",
@@ -386,6 +390,21 @@ class RunSpec:
     #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
     #: while `A-provenance.tex` recorded 0.1 as shipped. 0.0 keeps every committed figure exact.
     dropout_dec: float = 0.0
+    #: `_OPTIONAL`, in `[data]`. Rows whose PROOF exceeds this many tokens are not trainable. `0`
+    #: is "no filter", which is every config in the tree and is why this lands inert.
+    #:
+    #: IT IS A DATA DECISION AND THE CANVAS IS A MODEL ONE, AND KEEPING THEM APART IS THE POINT.
+    #: The decoder canvas comes from the model tier (`TIERS[model_tier].ly`, derived, never a second
+    #: config key — the rule `from_host` already applies to the S30 channels). If the canvas also
+    #: decided the population, a ladder over canvases would train each arm on a different corpus and
+    #: would therefore measure the corpus. So the population is declared HERE, identically across the
+    #: arms, it lands in `config_hash`, and `collate` refuses a proof longer than the canvas rather
+    #: than cutting it — which makes an inconsistent pair an error at step 0 instead of a silent
+    #: truncation of the guarantee `build.py` drops examples to protect.
+    #:
+    #: In `MATCHED_FIELDS` for `split`'s reason, one step stronger: two arms filtered differently
+    #: are two corpora.
+    max_proof_tokens: int = 0
 
     #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
     #: `enabled = False`, which is every config in the tree today and is why this lands inert.
@@ -432,6 +451,8 @@ class RunSpec:
             schedule_total_steps=int(
                 opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
             dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
+            max_proof_tokens=int(dat.get("max_proof_tokens",
+                                         _OPTIONAL_DEFAULTS["max_proof_tokens"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -790,7 +811,7 @@ class ShardSource:
 
     def __init__(self, dataset: Any, *, pad_id: int = 0, device: str = "cpu",
                  universe: Sequence[int] | None = None,
-                 dep_index: Any = None, sig_index: Any = None) -> None:
+                 dep_index: Any = None, sig_index: Any = None, ly: int | None = None) -> None:
         self.base = dataset
         self.ds = dataset
         self.pad_id = int(pad_id)
@@ -810,6 +831,11 @@ class ShardSource:
         self.universe = None if universe is None else tuple(int(i) for i in universe)
         #: `drop_undrawable_hard`'s counts, or empty for a source built without a cache.
         self.hard_drop: dict[str, Any] = {}
+        #: The DECODER CANVAS, or None for `schemas.LY`. Derived from the model tier by `from_host`
+        #: — never a second config key, the rule the S30 channels already follow. It reaches
+        #: `collate`, which now REFUSES a proof longer than it rather than cutting one; the
+        #: population that makes that refusal unreachable is `data.max_proof_tokens`, declared.
+        self.ly = None if ly is None else int(ly)
         self.n_examples = len(dataset) if self.universe is None else len(self.universe)
 
     def set_epoch(self, epoch: int) -> None:
@@ -819,7 +845,8 @@ class ShardSource:
         from scmd.data.dataset import torch_collate
 
         batch = torch_collate([self.ds[int(i)] for i in indices], pad_id=self.pad_id,
-                              dep_index=self.dep_index, sig_index=self.sig_index)
+                              dep_index=self.dep_index, sig_index=self.sig_index,
+                              **({} if self.ly is None else {"ly": self.ly}))
         keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
                 "premise_mask")
         out = {k: batch[k].to(self.device) for k in keep}
@@ -868,6 +895,17 @@ class ShardSource:
 
         if spec.model_tier not in TIERS:
             raise RunError(f"unknown model tier {spec.model_tier!r}; known: {sorted(TIERS)}")
+        # THE POPULATION MUST FIT THE CANVAS, refused here rather than at step 0. `collate` raises
+        # on a proof longer than the canvas — correctly, because cutting it would emit an example
+        # whose sufficiency guarantee is false — but that refusal arrives after the lease, after
+        # `from_host`'s minutes of premise-universe assembly, and on a queue that has already
+        # claimed the card. A cap above the canvas is knowable from the config alone.
+        cap, canvas = int(spec.max_proof_tokens), int(TIERS[spec.model_tier].ly)
+        if cap > canvas:
+            raise RunError(
+                f"data.max_proof_tokens = {cap} against model tier {spec.model_tier!r}'s canvas "
+                f"ly = {canvas}: every row between them would reach `collate` and be refused. "
+                "The population may be narrower than the canvas, never wider.")
         try:
             info, problems = vocab_contract(Path(cfg.shard_root) / spec.shard,
                                             tokenizer_key=spec.tokenizer,
@@ -1048,7 +1086,7 @@ class ShardSource:
                                f"{sig_path} is missing — run `make sigkeys-export` first")
             _vocab, sig_index = load_sig_index(sig_path, vocab_size=mcfg.sig_vocab)
         src = cls(ds, device=device, universe=cls.universe_for(cfg, spec, reader),
-                  dep_index=dep_index, sig_index=sig_index)
+                  dep_index=dep_index, sig_index=sig_index, ly=int(mcfg.ly))
         #: On the record rather than in a log line: a run whose `retrieval_hard` tier was thinned,
         #: even by 0.02%, should be able to say so from its own `start` event.
         src.hard_drop = hard_drop
@@ -1067,17 +1105,36 @@ class ShardSource:
         on `file`, `temporal` and `novel_premises`, so holding out `file` alone leaves
         `novel_premises` test rows in training and condition 3 goes on measuring nothing.
         """
-        if not spec.split_names:
+        cap = int(spec.max_proof_tokens)
+        if not spec.split_names and cap <= 0:
             return None
         from scmd.data.splits import load_assignment, split_indices
 
-        rows = split_indices(reader.decls, load_assignment(cfg.shard_root / spec.shard),
-                             side="train", splits=spec.split_names)
-        if not rows:
-            raise RunError(
-                f"data.split = {spec.split!r} selects 0 of {len(reader.decls)} shard rows. A run "
-                "that trains on nothing is the failure this check exists for — verify the split "
-                "names against `splits.json`'s own assignment keys.")
+        if spec.split_names:
+            rows: tuple[int, ...] = split_indices(
+                reader.decls, load_assignment(cfg.shard_root / spec.shard),
+                side="train", splits=spec.split_names)
+            if not rows:
+                raise RunError(
+                    f"data.split = {spec.split!r} selects 0 of {len(reader.decls)} shard rows. A "
+                    "run that trains on nothing is the failure this check exists for — verify the "
+                    "split names against `splits.json`'s own assignment keys.")
+        else:
+            rows = tuple(range(len(reader.decls)))
+        if cap > 0:
+            # `data.max_proof_tokens` — the POPULATION, applied here and nowhere else, so that a
+            # ladder over decoder canvases holds it fixed while the canvas varies. The lengths come
+            # from the shard's own offsets (`ShardReader.proof_lengths`, one pass over int64s), NOT
+            # from an assembled example: `ScmdDataset.__getitem__` re-rolls the slate per epoch, so
+            # a population decided there would depend on the epoch.
+            lens = reader.proof_lengths()
+            kept = tuple(i for i in rows if int(lens[i]) <= cap)
+            if not kept:
+                raise RunError(
+                    f"data.max_proof_tokens = {cap} selects 0 of {len(rows)} rows. The corpus_v2 "
+                    "proof distribution is mean 25.6 / p90 63 / p99 233 tokens, so a cap this low "
+                    "is a typo rather than a population.")
+            rows = kept
         return rows
 
 
@@ -1234,6 +1291,10 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
                 "derived from either number can be trusted. Rebuild it (`make shards`).")
         n = len(split_indices(decls, load_assignment(cfg.shard_root / spec.shard),
                               side="train", splits=spec.split_names))
+        n = _apply_proof_cap(cfg, spec, n)
+        ident["n_examples"] = n
+    elif spec.max_proof_tokens > 0:
+        n = _apply_proof_cap(cfg, spec, n)
         ident["n_examples"] = n
     if n != spec.n_examples:
         held = "" if not spec.split_names else (
@@ -1248,6 +1309,37 @@ def shard_identity(cfg: HostConfig, spec: RunSpec, *, gate: bool = False) -> dic
             "records why the corpus moved.")
     ident.update(_corpus_input_check(cfg, meta, manifest, gate=gate))
     return ident
+
+
+def _apply_proof_cap(cfg: HostConfig, spec: RunSpec, n: int) -> int:
+    """`data.max_proof_tokens` applied to the identity's count, so it matches the loop's universe.
+
+    `ShardSource.universe_for` filters the rows the loop draws from; this function filters the
+    number `data.n_examples` is compared against. They have to be the same rule or the check that
+    exists to stop `steps_per_epoch` being derived from a corpus size that does not exist would
+    itself be the thing deriving it —
+    `test_the_identity_count_is_the_universe_the_loop_will_train_on` is what says so.
+
+    The offsets are read directly rather than through a `ShardReader`, matching the split check
+    above: this runs before any array is opened, and a provenance check that memory-maps
+    192,836 x 64 x 80 int32 to count rows is a check that gets skipped.
+    """
+    cap = int(spec.max_proof_tokens)
+    if cap <= 0:
+        return n
+    import numpy as np
+
+    from scmd.data.splits import load_assignment, split_indices
+
+    shard_dir = cfg.shard_root / spec.shard
+    lens = np.diff(np.fromfile(shard_dir / "proof.off", dtype=np.int64))
+    if spec.split_names:
+        decls = (shard_dir / "decls.txt").read_text(encoding="utf-8").split("\n")[:-1]
+        rows = split_indices(decls, load_assignment(shard_dir), side="train",
+                             splits=spec.split_names)
+    else:
+        rows = tuple(range(len(lens)))
+    return sum(1 for i in rows if int(lens[i]) <= cap)
 
 
 def _bank_for(cfg: HostConfig, manifest: Path) -> Path | None:

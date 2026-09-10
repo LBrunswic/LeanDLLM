@@ -337,6 +337,19 @@ class ShardReader:
     def _slice(self, key: str, i: int):
         return self._a[key][self._o[key][i]:self._o[key][i + 1]]
 
+    def proof_lengths(self):
+        """Per-row proof length in tokens, from the offsets alone — no array is read.
+
+        `np.diff` over `proof.off`, so it costs one pass over 192,837 int64s and never touches the
+        20 MB payload. It exists because a population rule stated in TOKENS (`data.max_proof_tokens`)
+        has to be evaluable before any example is assembled: `ScmdDataset.__getitem__` re-rolls the
+        distractor slate and the randomised slot names per epoch, so deciding membership there would
+        make the population depend on the epoch.
+        """
+        import numpy as np
+
+        return np.diff(self._o["proof"])
+
     def example(self, i: int) -> dict[str, Any]:
         lens = self._slice("premise_len", i)
         prem = self._slice("premise", i)

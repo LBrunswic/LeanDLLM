@@ -164,16 +164,33 @@ def test_premise_len_agrees_with_the_mask_rather_than_being_recomputed_from_it()
     assert ((out["premise_len"] > 0) == out["premise_mask"]).all()
 
 
-def test_a_sequence_longer_than_its_budget_is_truncated_not_overflowed():
+def test_a_premise_rest_longer_than_its_slot_is_truncated_not_overflowed():
+    """`Lp` is a pre-registered BUDGET (`[S8b]`'s `lp_ladder`) and the slot records what it kept."""
+    d = ds(spec=EpochSpec(epoch=0))
+    out = collate([d[i] for i in range(4)], pad_id=PAD, lp=4, lt=32, ly=48)
+    assert out["premise"].shape[-1] == 4 and (out["premise_len"] <= 4).all()
+
+
+def test_a_proof_or_target_longer_than_its_budget_is_REFUSED_not_truncated():
+    """The contract this replaces was "truncated, not overflowed", and truncation was the defect.
+
+    `scmd/data/build.py` DROPS an over-budget example because "truncating would emit an example
+    whose sufficiency guarantee is false" — and `collate` then did that exact cut one layer down,
+    where no builder rule could see it. It never fired while `ly` was always the shard's own
+    geometry; it fires the moment a decoder canvas moves below it, which is when a silent cut would
+    manufacture the false-guarantee example. The population (`data.max_proof_tokens`) is what makes
+    this unreachable on a healthy run.
+    """
     class Long(FakeReader):
         def example(self, i: int) -> dict:
             return {"decl": f"Mathlib.M0.thm_{i}", "target": list(range(200)),
                     "proof": [5, V + 0, 6, V + 1] * 200, "premises": [[100], [101]]}
 
     d = ScmdDataset(Long(), pools=POOLS, slot_tokens=TOKENS, deps_by_decl=DEPS, names=NAMES)
-    out = collate([d[0]], pad_id=PAD, lp=16, lt=32, ly=48)
-    assert out["target"].shape == (1, 32) and out["proof"].shape == (1, 48)
-    assert out["target_mask"][0].all() and out["proof_mask"][0].all()
+    with pytest.raises(ValueError, match="sufficiency guarantee"):
+        collate([d[0]], pad_id=PAD, lp=16, lt=32, ly=48)
+    with pytest.raises(ValueError, match="different theorem"):
+        collate([d[0]], pad_id=PAD, lp=16, lt=32, ly=1024)
 
 
 def test_every_pointer_id_in_a_collated_proof_is_inside_this_examples_K():

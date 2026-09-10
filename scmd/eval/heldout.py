@@ -61,7 +61,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Container, Iterable, Mapping, Sequence
 
 __all__ = [
     "EvalDesign",
@@ -244,7 +244,8 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
                    arm: str, m: int, epoch: int, run_seed: int,
                    t_min: float | None = None, t_max: float | None = None,
                    limit: int = 0, limit_seed: int = 0, micro_batch: int = 32,
-                   shard: str = "", corpus_id: str = "") -> EvalDesign:
+                   shard: str = "", corpus_id: str = "",
+                   keep: Container[int] | None = None) -> EvalDesign:
     """The held-out population and everything held constant over it.
 
     THE POPULATION IS THE COMPLEMENT OF WHAT THE ARM TRAINED ON, and that is not the same as any one
@@ -257,6 +258,12 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
 
     `limit` subsamples for a pilot pass. It draws with `python_random(limit_seed)` and the drawn set
     goes into `design_sha`, so a pilot number can never be mistaken for a full one.
+
+    `keep` restricts the population to shard rows it contains, and exists for ONE case: a comparison
+    whose arms have different decoder canvases must be scored on rows that are in budget for the
+    SMALLEST of them, or the arms are being asked different questions. It is not a `limit` — it is
+    deterministic and stated by the caller (`data.max_proof_tokens`, the same population the arms
+    trained on) — and it needs no separate provenance because `rows` is already inside `design_sha`.
     """
     from scmd.common.rng import python_random
     from scmd.common.schemas import SPLITS
@@ -273,6 +280,11 @@ def heldout_design(decls: Sequence[str], assignment: Mapping[str, Mapping[str, s
             f"{len(leak)} rows are BOTH train-side of every split and test-side of one, which is "
             "arithmetically impossible and means `split_indices` or `splits.json` changed under "
             f"this pass. First few: {leak[:5]}")
+    if keep is not None:
+        rows = [r for r in rows if r in keep]
+        if not rows:
+            raise HeldoutError("`keep` selects 0 held-out rows — the restriction and the split are "
+                               "disjoint, which no comparison can be scored on.")
     if limit and limit < len(rows):
         rows = sorted(python_random(limit_seed).sample(rows, limit))
 

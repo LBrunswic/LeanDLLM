@@ -230,7 +230,29 @@ def collate(batch: Sequence[Assembled], *, pad_id: int, k_max: int = K_MAX, lp: 
     ks = np.zeros((n,), dtype=np.int32)
 
     for b, a in enumerate(batch):
-        t, p = list(a.target)[:lt], list(a.proof)[:ly]
+        t, p = list(a.target), list(a.proof)
+        # REFUSED, NOT TRUNCATED, AND THE ASYMMETRY WITH THE PREMISE SLOT BELOW IS DELIBERATE.
+        # `scmd/data/build.py` drops an over-budget example rather than cutting it, because
+        # "truncating would emit an example whose sufficiency guarantee is false" — and this line
+        # used to do exactly that cut, one layer down, where no builder rule could see it. It never
+        # fired: `ly` has always arrived as the shard's own geometry, so every proof already fit.
+        # It fires the moment anything varies the canvas away from the shard's (the decoder-canvas
+        # ladder: model tier `ly` below the shard's `ly`), which is precisely when a silent cut
+        # would manufacture the false-guarantee example the build refuses to write.
+        #
+        # A premise REST is a different case and still truncates: `Lp` is a pre-registered budget
+        # measured over the premise population (`[S8b]`'s `lp_ladder`), the slot's name is
+        # prepended whole, and `premise_len` records what was kept.
+        if len(p) > ly:
+            raise ValueError(
+                f"{a.decl}: proof is {len(p)} tokens against a canvas of {ly}. Cutting it here "
+                "would emit an example whose sufficiency guarantee is false — the same reason "
+                "`build.py` DROPS an over-budget proof. Restrict the population instead "
+                "(`data.max_proof_tokens`), which is a declared decision inside `config_hash`.")
+        if len(t) > lt:
+            raise ValueError(
+                f"{a.decl}: target is {len(t)} tokens against Lt = {lt}. A truncated TARGET is a "
+                "different theorem; restrict the population rather than cutting it.")
         target[b, :len(t)] = t
         tgt_mask[b, :len(t)] = True
         proof[b, :len(p)] = p

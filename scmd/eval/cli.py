@@ -1381,9 +1381,11 @@ def _collate(assembled: Sequence[Any], pad_id: int, device: str,
     """
     from scmd.data.dataset import torch_collate
 
+    _ly = getattr(src, "ly", None)
     b = torch_collate(list(assembled), pad_id=pad_id,
                       dep_index=getattr(src, "dep_index", None),
-                      sig_index=getattr(src, "sig_index", None))
+                      sig_index=getattr(src, "sig_index", None),
+                      **({} if _ly is None else {"ly": _ly}))
     keep = ("target", "target_mask", "proof", "proof_mask", "premise", "premise_len",
             "premise_mask")
     out = {k: b[k].to(device) for k in keep}
