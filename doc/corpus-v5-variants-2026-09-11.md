@@ -213,6 +213,63 @@ The ladder is unaffected in what it measures; what changes is that arm b's geome
 run config rather than in the tier registry, and its throughput must be priced through a config
 rather than `throughput --tier`.
 
+### 3.0c The ladder is PRICED — and K buys either speed or data, at your choice
+
+Measured 2026-09-11 on **ws-rtx5080-top GPU1** (RTX 5080, sm_120, 16.61 GB, torch 2.11.0+cu128) by
+`leandllm-40`, from this branch at `2e0c35d`, adopted stack (`--compile-model
+--flex-cross-attention`), **micro-16, same card, back to back**. `--advisory`: **none of this is
+`[m] node1`, none satisfies `gpu24`, and no gate row may cite it.**
+
+| arm | geometry | encoder | ms/step | peak VRAM |
+|---|---|---:|---:|---:|
+| **a** control | K=64 LT=128 LY=384 | 5,248 | 156.306 | 10.485958 |
+| **b** slots | K=32 LT=128 LY=384 | 2,688 | **94.134** | **6.820732** |
+| **c** geometry | K=32 LT=384 LY=1024 | 2,944 | 157.518 | 11.029631 |
+
+**The calibration is better than a clock ratio, and that is worth stating.** node1's pilot at
+micro-16 with the adopted stack is 115.806 ms / **10.485** GB (`[S16]`, 2026-08-04). This card's
+control is 156.306 ms / **10.485958** GB — the peak VRAM agrees to **0.98 MB**. Two rows agreeing
+on memory to a megabyte is far stronger evidence that they are the same configuration than the
+clock alone could be, because memory is set by the geometry and the allocator while the clock is
+set by the part. Card factor **1.3497×**, this card slower.
+
+**WITHIN-CARD RATIOS ARE THE SOLID PART AND THEY ARE WHAT THE LADDER NEEDS:**
+
+- **arm b is 1.660× faster and takes 0.650× the VRAM.** So the encoder **is** where the pilot's
+  step time goes, and §3.0's "K is worth ten times what the geometry costs" **survives its own
+  falsification test** — I told the round that if arm b were not meaningfully faster the whole
+  argument was undercut, and it is.
+- **arm c costs +0.78% time and +5.2% VRAM against the control.** `LY` 384→1024 gives back almost
+  exactly what `K` 64→32 saved.
+
+**So the headline is a choice rather than a cost.** `K = 32` buys **either 1.66× speed at the same
+data (arm b) or 2.6× the flagship targets at the same cost (arm c)** — 0.245 → 0.638 of
+`theorem solution` for +0.78% of step time. Arm c is not the expensive arm; it only looks expensive
+beside arm b, and neither is expensive beside today's geometry.
+
+**Node1-equivalent absolutes are `[d]` and carry an assumption the ratios do not.** Dividing by
+1.3497 gives ~115.8 / ~69.7 / ~116.7 ms — but that presumes the card's slowdown is
+**geometry-independent**, and a 5080 and a 4090 differ in bandwidth and SM count, so a geometry
+that shifts the compute/memory balance could carry a different factor. Untested. Quote the ratios;
+treat the absolutes as provisional until node1's card measures them.
+
+**The two OOMs are a 16 GB fact, not a `pilot_v5` fact — and arm c fits on node1.** Both the
+control and `pilot_v5` failed at micro-32 on a 16.61 GB card; node1's pilot alone peaks at 20.289
+GB there. Scaling the measured VRAM ratio: arm c at micro-32 on node1 is **20.289 × 1.05185 =
+21.341 GB [d]** against a 25.281 GB card — **3.94 GB of headroom** — and arm b is **13.197 GB
+[d]**. So the shipped micro-batch is available to every arm on node1, and the ladder needs no
+batch-size concession.
+
+**`epochs_per_day` is deliberately not carried across from that pass.** It depends on the corpus
+as well as the step, and the arms' corpora differ by up to 3.6×; under `caveats.md` §10's
+token-budget-first framing the planning unit is ms/step × steps, not epochs.
+
+**Conditions, so they cannot be dropped later**: GPU0 on the same board was training at ~85%
+throughout — a different die, so no SM contention, but two 5080s share a PSU and an airflow path,
+so these are a **lower bound** on the card's clean rate. The ratios are within-set and
+same-conditions, which is the property the ladder uses. A repeat of arm c read 157.951 against
+157.518 — **0.27% spread**, so the numbers are stable.
+
 ### 3.1 The ladder
 
 | arm | `K` | `LT` | `LY` | helpers premises | helpers targets | Sol kept | encoder | examples |
@@ -223,10 +280,10 @@ rather than `throughput --tier`.
 | **d** helpers as premises | 32 | 384 | 1024 | **yes** | no | 0.638 | 2,944 | ~215k |
 | **e** helpers as targets | 32 | 384 | 1024 | yes | **yes** | 0.638 | 2,944 | **~775k** |
 
-| step | one variable | cost | the question |
+| step | one variable | cost **[m], §3.0c** | the question |
 |---|---|---|---|
-| a → b | `K_MAX` 64 → 32 | **−49% encoder** | Does `[S38b]`'s eval-time dose-response survive as a training-time geometry? The cheapest change available and the one with the largest measured lead. |
-| b → c | `LT` 128→384 **and** `LY` 384→1024 | +256 encoder; **2.67× x-attn, ~7.1× dec self-attn** | Spend the freed budget on targets: 2.6× the flagship population, still **44% below the control's encoder**. |
+| a → b | `K_MAX` 64 → 32 | **0.602× time, 0.650× VRAM** (−49% encoder) | Does `[S38b]`'s eval-time dose-response survive as a training-time geometry? Now known to be the cheap direction as well as the promising one. |
+| b → c | `LT` 128→384 **and** `LY` 384→1024 | 1.673× time against b — but **1.008× against the CONTROL** | Spend the freed budget on targets: 2.6× the flagship population for +0.78% of the control's step time. |
 | c → d | helpers enter the premise universe | free in `K` (1.58 slots measured); **6.2× distractor pool** | Better or worse distractors — and at `K = 32` the pool matters more per slot, not less. |
 | d → e | helpers become targets | corpus **×3.6** | The regime change. a–d are corpus_v3 + ~19k rows; only **e** is the order of magnitude. |
 
@@ -378,7 +435,20 @@ pre-registered before any of them draws, then one or two promoted to a full run.
 100-epoch-equivalent pilots at 1.4–2.8 days each is 8–11 GPU-days and is not what "room for 3–5
 variations" should buy when a screen answers the ordering for a fraction of it.
 
-**If only three arms are affordable**: **a, b, e** — control, the slot change, everything.
+**If only three arms are affordable**: **a, c, e** — control, full geometry, everything.
+**Revised again with §3.0c's measurement, and it reverses the previous revision.** When `K` was
+believed to be the dominant cost I said `b` was the arm that must survive a cut. It is now
+measured that arm **c** costs the control +0.78% in time while keeping 2.6× the targets — so `c`
+dominates `b` on everything the ladder is for, and `b`'s value is diagnostic (it isolates *why* c
+is affordable) rather than operational. If three arms must carry the phase, they should be the
+three that differ in **corpus**, not the two that differ in geometry.
+
+Kept for the record, because the reversal is the point: the previous text read *"**a, b, e** —
+`b` is now the one arm that must survive a cut, because it is the cheapest change (−49% encoder),
+carries the largest measured lead, and is the only step that stays a single variable."* Every
+clause of that was true and the conclusion still went the wrong way, because it ranked arms by
+what they cost rather than by what they answer — and the cost it ranked on was an encoder-length
+proxy, which §3.0c replaced with a step time that behaves differently.
 Revised with §3.0: `b` is now the one arm that must survive a cut, because it is the cheapest
 change (−49% encoder), carries the largest measured lead, and is the only step that stays a
 single variable. `e` is then an upper bound rather than an isolated result — four variables at
