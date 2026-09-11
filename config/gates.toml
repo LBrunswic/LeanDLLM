@@ -4819,6 +4819,12 @@ source_accounting = true              # n_sources + |exclusions| == the declared
 # **600** at seed 20260823, `population_sha 324b6804645fed23`. The two shards have different decl
 # counts (193,249 against 192,836), so a check that compared v5's splits against the wrong one
 # would be comparing against a population that was never drawn from.
+# AND THE FIXTURE IS WHAT MAKES A CROSS-ARM KEY POSSIBLE AT ALL. `scmd/eval/heldout.py:194` hashes
+# `rows, chunks, t_grid, epoch, run_seed, arm, shard, corpus_id` into `design_sha`, so two corpora
+# produce two ESTIMANDS and an in-loop held-out loss cannot be read across them — the variant
+# ladder's loss column is per-arm checkpoint selection and nothing else. The only corpus-independent
+# ranking key is verified pass@k over a FIXED name set, which is safe exactly as long as the names
+# cannot move; until 2026-09-11 they could.
 frozen_eval_population_fixture = "tests/fixtures/eval_populations.json"
 frozen_eval_population_source_shard = "corpus_v2_ms32k"
 frozen_eval_populations = [

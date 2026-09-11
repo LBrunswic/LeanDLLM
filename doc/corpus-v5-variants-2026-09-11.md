@@ -239,6 +239,47 @@ would still not separate `LT` from `LY`.
 
 ## 4 · What is held fixed, which is the part that makes the arms readable
 
+### 4.0 The loss column cannot be read across arms, and `design_sha` is why
+
+Read from the source rather than taken on report — `scmd/eval/heldout.py:194`, the in-loop
+held-out design hashes:
+
+```
+rows · chunks · t_grid · epoch · run_seed · arm · shard · corpus_id
+```
+
+**`shard` and `corpus_id` are in it, and every arm of a corpus-variant ladder has a different
+`corpus_id` by construction** — that is what makes it a corpus variant. So the arms' in-loop
+held-out losses are **different estimands**: different rows, different distractor slates,
+different population. The curve is valid for **choosing each arm's own best checkpoint** and for
+nothing else across arms.
+
+This is not a hypothetical. The 2026-09-07 round nearly read `ptac50` (on `corpus_v2s`) against
+`ctl` (on `corpus_v2`) three days ago; `tools/sweep.py` prints *"arms were scored under DIFFERENT
+held-out designs; the ranking is not a comparison"*, and the corrected delta went against
+`ptac0`, its same-shard control — the only reason that arm had one. At ladder scale the same trap
+would need a same-corpus control **per arm**, which could double the slate.
+
+**This ladder does not pay that, and §4's design is why.** The cross-arm key is verified
+**pass@32 on the frozen names**, which is corpus-independent by construction: the same
+declarations, the same verifier, whatever corpus produced the model. The loss curve is used only
+within an arm. That is a deliberate trade and it is now the load-bearing reason
+`tests/fixtures/eval_populations.json` matters — a corpus-independent key is only safe if the
+names cannot move under it, and until 2026-09-11 they could.
+
+**`run_seed` is in `design_sha` too**, so two seeds of one arm are also design-crossing: a
+multi-seed arm compares **deltas within each seed** against that seed's own control and checks
+the signs agree, never pooled levels. `[S37]`'s three-seed rule is that discipline already
+written down.
+
+(`every_steps` is **not** in `design_sha` — checked in the same lookup. Cadence changes sampling
+density and nothing else, so the ladder uses **one fixed step interval shared across arms** rather
+than one-per-epoch, whose rate would differ by up to 3.6× across arms that differ in corpus size.)
+
+Raised by `leandllm-40`, 2026-09-11; verified here against the source.
+
+### 4.1 The eval sets
+
 **Two eval sets, both fixed before any arm runs, and neither derived from an arm's own corpus.**
 The arms have different expressible populations, so an arm scored on its own held-out set measures
 the corpus's generosity and not the model:
