@@ -76,6 +76,47 @@ on different budgets:
   nothing else is**: ~622k candidate targets against the 29,511 `theorem solution`, i.e. the
   difference between corpus_v5 being corpus_v3 plus 19k rows and corpus_v5 being 3.6× corpus_v3.
 
+**ANSWERED 2026-09-11: YES, SCREENED — and the screen is diversity, not scope.** The first version
+of this section proposed admitting a helper iff it were *citable from outside its own module*.
+The maintainer rejected the criterion rather than the answer: *"the cut is not whether a proven
+statement is called a Lemma or not, the question is whether they contribute to proof diversity."*
+Scope is a property of a name; diversity is a property of a proof, and only one of them is about
+what the model learns. Measured before rewriting the rule — 800 Sol files, **17,096 helpers**,
+seed 0, ms16k **[m]**:
+
+| | `theorem solution` | local helpers |
+|---|---:|---:|
+| distinct proof bodies | 800/800 = **1.000** | **0.8971** |
+| rows in a duplicate class | 0.000% | 16.045% |
+| proof tokens, mean / median | 1019.0 / 324 | 158.8 / 50 |
+| ≤ 3 words (degenerate-ish) | 4.375% | 7.698% |
+| cited premise-like names, mean / median | 24.86 / 13 | **7.49 / 4** |
+| **zero cited premises** | 1.75% | **15.22%** |
+| top proof shapes | `classical`, `have`, `obtain` | **`rw`**, `have`, `obtain` |
+
+**They contribute diversity on every reading of the word.** 89.71% have a distinct proof body;
+84.78% cite at least one premise at a median of 4; and their tactic profile is *different* from
+the solutions' — rw-led against classical-led — so they are not more of the same shape at smaller
+size. The duplicate mass is concentrated and nameable: `rfl` ×503, `Iff.rfl` ×70, `by decide` ×45
+in an 800-file sample.
+
+**And against the corpus that already exists they are good rather than marginal.** The 2026-09-07
+round measured corpus_v2's own `zero_gold ∪ single_atom` class at **31.54% of rows**; FLT's
+helpers are **15.22%** zero-cite — half the rate. *Caveat, because this is the kind of comparison
+that gets quoted without its instrument:* theirs is the **resolved** dep set, mine is a **lexical**
+proxy over proof text. Two instruments, one direction. `[S42]`'s `deps_v5` figure is the real one.
+
+**The rule, now in `[S41]`:** admit a helper iff its resolved dep set is **non-empty** and its
+proof survives the existing `drop_degenerate_proofs` screen (decide family + term-rfl closers —
+built for corpus_v3 and aimed at exactly the `rfl`/`decide` mass above). Selection is the task, so
+a proof that selects nothing is not a training example for it whatever its label. **The arbiter:**
+the lexical pre-measurement predicts ~0.78–0.85 admitted; if the resolved figure lands outside
+[0.60, 0.95] the phase stops, because a large disagreement means the proxy measured something else.
+
+**A1 gets the same answer from the same data.** 19.46% of helpers and **30.50%** of solutions cite
+at least one *local* helper — so helpers really are used as premises inside a file, and admitting
+them to the premise universe is describing the dependency structure rather than inventing one.
+
 Treating these as one switch is what the phase documents do, and it is the thing to stop doing:
 A1 is a difficulty knob and A2 is a scale knob.
 

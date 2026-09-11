@@ -4643,16 +4643,48 @@ subtractive_modules_report_only = true  # 48.4% of Sol and 54.5% of Theorems car
 # premises — silently discards most of the repo's declarations, while NOT applying it inflates the
 # distractor universe with names no other file can cite.
 #
-# THE RULE, and it is a rule and not a value: a declaration enters the premise universe iff it is
-# CITABLE FROM OUTSIDE ITS OWN MODULE — not private, and its module is imported by at least one
-# other module in the corpus. The arbiter is `local_helpers_arbiter`: the rule is applied, and if
-# the resulting universe is outside [0.5x, 5x] mathlib's 100,853 the phase STOPS and the decision
-# escalates to the maintainer with both counts on the table. Choosing the branch after seeing
-# which gives the bigger corpus is the move WR-20 refuses; this fixes the branch and pre-commits
-# to escalating rather than to picking.
-local_helpers_rule = "citable_outside_module"
-local_helpers_arbiter_lo = 50426      # 0.5x mathlib's premise universe
-local_helpers_arbiter_hi = 504265     # 5x
+# THE RULE WAS SCOPE AND IS NOW DIVERSITY (maintainer, 2026-09-11). The first draft admitted a
+# helper iff it was CITABLE FROM OUTSIDE ITS OWN MODULE — a scoping test, which says nothing about
+# whether the declaration teaches anything. The maintainer's correction: "the cut is not whether a
+# proven statement is called a Lemma or not, the question is whether they contribute to proof
+# diversity." That is a better criterion and it is measurable, so it was measured before the rule
+# was rewritten (800 Sol files, 17,096 helpers, seed 0, ms16k) [m] node1 2026-09-11:
+#
+#                                    theorem solution     local helpers
+#   distinct proof bodies                   800/800 1.000     0.8971
+#   rows in a duplicate class                 0.000%         16.045%
+#   proof tokens  mean / median            1019 / 324       158.8 / 50
+#   <= 3 words (degenerate-ish)               4.375%          7.698%
+#   cited premise-like names  mean/median    24.86 / 13       7.49 / 4
+#   ZERO cited premises                       1.75%          15.22%
+#   top proof shapes              classical, have, obtain   rw, have, obtain
+#
+# THE HELPERS ARE NOT FILLER AND THE MEASUREMENT SAYS SO. 89.71% have a distinct proof body, 84.78%
+# cite at least one premise-like name at a median of 4, and their tactic profile is DIFFERENT from
+# the solutions' — rw-led against classical-led — which is diversity in the sense that matters
+# rather than more of the same. The duplicate mass is concentrated and identifiable: `rfl` x503,
+# `Iff.rfl` x70, `by decide` x45 in an 800-file sample.
+#
+# AND AGAINST THE CORPUS THAT EXISTS THEY LOOK GOOD, not marginal. The 2026-09-07 round measured
+# corpus_v2's own `zero_gold u single_atom` class at 31.54% of rows; FLT's helpers are 15.22%
+# zero-cite. CAVEAT ON THAT COMPARISON, because it is the kind that gets quoted without its
+# instrument: theirs is the RESOLVED dep set, mine is a LEXICAL proxy over the proof text. Two
+# instruments, one direction. The real figure is `[S42]`'s, from `deps_v5`.
+#
+# THE RULE: a helper is admitted iff its resolved dep set is NON-EMPTY and its proof survives the
+# existing `drop_degenerate_proofs` screen (decide family + term-rfl closers, already built for
+# corpus_v3 and aimed at exactly the `rfl`/`Iff.rfl`/`decide` mass above). Selection is the task,
+# so a proof that selects nothing is not a training example for it whatever its label; and the
+# screen that removes the rest already exists rather than being invented here.
+#
+# THE ARBITER: the lexical pre-measurement predicts an admitted fraction near 0.78-0.85. If
+# `[S42]`'s resolved figure lands outside [0.60, 0.95] the phase STOPS and the gap between the two
+# instruments is the finding, because a large disagreement means the lexical proxy was measuring
+# something else and the rule was written against the wrong quantity.
+local_helpers_rule = "nonempty_deps_and_not_degenerate"
+local_helpers_admitted_frac_lo = 0.60
+local_helpers_admitted_frac_hi = 0.95
+local_helpers_zero_cite_frac_lexical = 0.1522   # [m] the pre-measurement this rule was written on
 local_lemma_count_report_only = true  # the ~533,000 claim, measured rather than cited
 
 [S42]
