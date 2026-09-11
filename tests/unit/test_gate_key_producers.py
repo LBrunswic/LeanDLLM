@@ -57,17 +57,12 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     # SIXTEEN, and they are NOT all the same case. The list's discipline is that an entry names an
     # owner and a reason, so the two groups are separated rather than pooled.
     #
-    #   [S40] TWO, AND THIS GROUP IS THE UNCOMFORTABLE ONE. The stage has RUN — mathlib built at
-    #         v4.33.1, the REPL built and probed, the v4.31 world checked unmoved
-    #         (doc/corpus-v5-buildcost-2026-09-11.md) — and it still cannot EMIT, because "reports
-    #         are generated, never written" and no `s40-gate` exists. So these two are not "a
-    #         stage that has not run yet"; they are a measured stage with no emitter, which is the
-    #         narrower and more embarrassing half of WR-79. OWNER: the next P16 commit, and the
-    #         work is a `scmd.report.cli s40-gate` reading the olean count off the filesystem and
-    #         probing the REPL, in the shape `s27-gate` already has. Until it exists [S40] is
-    #         INCOMPLETE by computation, which is the correct status and not a workaround.
-    ("S40", "toolchain.v5_mathlib_oleans"),
-    ("S40", "toolchain.v5_repl_builds"),
+    #   [S40] CLOSED the same day it was opened, 2026-09-11, and the entries are DELETED rather
+    #         than commented out because this list's whole discipline is that closing one cannot
+    #         be silent. They were here for a few hours with the admission that [S40] was "not a
+    #         stage that has not run yet; a measured stage with no emitter, the narrower and more
+    #         embarrassing half of WR-79". `scmd/report/s40.py` + `scmd.report.cli s40-gate` is
+    #         the producer, and the two keys are satisfiable by it.
     #   [S41] SEVEN — the FLT build, content audit and subtractive-ambient instrument. The build is
     #         IN FLIGHT as this lands (`Theorems` started 2026-09-11T11:34:34Z) and the audit
     #         instruments do not exist; `flt.subtractive_modules` and `flt.p2m_prefix_parse_frac`

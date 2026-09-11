@@ -542,6 +542,78 @@ def _ladder_run_detail(view: Any, rid: str, win: int) -> dict[str, Any]:
     return arm
 
 
+def cmd_s40_gate(args: argparse.Namespace) -> int:
+    """`[S40]`'s rows — the v4.33.1 world exists, and the v4.31 world did not move.
+
+    THE INERT ROWS ARE RE-DERIVED IN THIS PROCESS, NOT READ FROM A FILE. `corpus_id` for v2 and v3
+    is recomputed from `LEGACY_CORPORA`'s frozen input vector with the tokenizer hashed LIVE off
+    the committed artifact, and `AMBIENT_V1.digest` is read from the constructed constant. The
+    failure this stage guards against is a FUTURE edit to the v4.31 world, and an edit would not
+    update a stale probe file — so an attestation of what some earlier process saw would be the
+    one form of the claim that cannot fail for the right reason.
+
+    The REPL half arrives as a file (`--probe`) because M6 may not spawn Lean. Absent, its rows
+    DROP and the stage renders INCOMPLETE naming the key, which is `s16-gate --pass1-from`'s
+    designed behaviour.
+    """
+    from scmd.common.ids import corpus_id, tokenizer_id
+    from scmd.data.build import LEGACY_CORPORA
+    from scmd.lean.ambient import AMBIENT_V1
+    from scmd.report.s40 import S40_DIR, _node1_toml_sha, _olean_count, load_probe, s40_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S40")
+    repo = Path(__file__).resolve().parents[2]
+    t0 = time.time()
+
+    def _rederive(published: str) -> str:
+        v = LEGACY_CORPORA[published]
+        art = repo / "scmd" / "tok" / "artifacts" / v["tokenizer_key"] / "tokenizer.json"
+        return corpus_id(mathlib_rev=v["mathlib_rev"], repl_commit=v["repl_commit"],
+                         ambient_version=v["ambient_version"], tokenizer_id_=tokenizer_id(art),
+                         build_config=v["build_config"], sources=v.get("sources"))[:16]
+
+    v5_root = Path(args.v5_library_root) if args.v5_library_root else \
+        Path(cfg.data_root) / "lean" / "library-v4.33.1" / "flt"
+    detail: dict[str, Any] = {
+        "host": cfg.name,
+        "source": f"s40-gate [m] {cfg.name}",
+        "v5_library_root": str(v5_root),
+        "v5_mathlib_oleans": _olean_count(v5_root),
+        "v2_corpus_id": _rederive(str(gate["v2_corpus_id_unmoved"])),
+        "v3_corpus_id": _rederive(str(gate["v3_corpus_id_unmoved"])),
+        "ambient_v1_digest": AMBIENT_V1.digest,
+        "node1_toml_sha256_16": _node1_toml_sha(repo),
+        "node1_toml_sha256_16_pinned": args.node1_toml_sha or None,
+    }
+    if args.probe:
+        detail["repl_probe"] = load_probe(args.probe)
+    if args.verify_exit is not None:
+        detail["verify_exit"] = args.verify_exit
+    detail["wall_s"] = round(time.time() - t0, 1)
+
+    rows = s40_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:38s} {shown[:24]:>24s} "
+              f"{m['tol']} {m['target']}")
+    absent = [k for k in load_gates()["S40"]["required_measurements"]
+              if k not in {m["key"] for m in rows}]
+    if absent:
+        print(f"NOT MEASURED: {absent}", file=sys.stderr)
+
+    out_dir = Path(args.out) if args.out else Path(cfg.data_root) / "data" / S40_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "measurements.json").write_text(json.dumps(rows, indent=2, sort_keys=True) + "\n",
+                                               encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": detail, "stage": "S40"}, indent=2,
+                   sort_keys=True, default=str) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}", file=sys.stderr)
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
 def cmd_s27_gate(args: argparse.Namespace) -> int:
     """`[S27]`'s rows — the correction ladder's smoke pair, from the store and the campaign files.
 
@@ -1212,6 +1284,22 @@ def build_parser() -> argparse.ArgumentParser:
                      help="`s16-pass1 --gold-control` payload under configs/main150m.toml")
     s18.add_argument("--out", default="")
     s18.set_defaults(func=cmd_s18_gate)
+
+    s40 = sub.add_parser("s40-gate",
+                         help="[S40] corpus_v5's second toolchain — v4.33.1 exists, v4.31 unmoved")
+    s40.add_argument("--host", default="")
+    s40.add_argument("--v5-library-root", default="",
+                     help="the v4.33.1 workspace; default $data_root/lean/library-v4.33.1/flt")
+    s40.add_argument("--probe", default="",
+                     help="tools/measure/v5_toolchain.py payload. ABSENT DROPS the REPL rows "
+                          "rather than defaulting them — M6 may not spawn Lean")
+    s40.add_argument("--node1-toml-sha", default="",
+                     help="the pinned sha16 of config/hosts/node1.toml. Absent makes the row "
+                          "REPORT-ONLY rather than passing on a comparison it did not make")
+    s40.add_argument("--verify-exit", type=int, default=None,
+                     help="exit code of `tools/scoreboard.py verify`")
+    s40.add_argument("--out", default="")
+    s40.set_defaults(func=cmd_s40_gate)
 
     s27 = sub.add_parser("s27-gate",
                          help="[S27]: the GAP-RUNS-016 correction ladder's smoke pair — pointer "

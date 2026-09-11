@@ -4582,6 +4582,12 @@ v2_corpus_id_unmoved = "9831f3a0501bc66a"
 v3_corpus_id_unmoved = "4495a6dfe922184d"   # the FROZEN v3, not the S21c pilot's cf260241367513e2
 ambient_v1_digest = "0d7206a64be4000c"
 node1_toml_unmoved = true             # byte-identical; the v5 world is an opt-in host file
+# THE SHA IS PINNED SO THE ROW IS A COMPARISON AND NOT A BOOLEAN SOMEBODY WROTE. `node1_toml_unmoved`
+# on its own is satisfied by asserting it; this is the value it is asserted against, taken from the
+# file as it stands BEFORE P16 touches anything. `s40-gate` makes the row REPORT-ONLY when no pin is
+# supplied rather than passing on a comparison it did not make — the S16 getattr lesson, where a
+# guard that SKIPS is indistinguishable from one that succeeded.
+node1_toml_sha256_16 = "0856d641741d9099"
 verify_exit = 0
 
 [S41]
