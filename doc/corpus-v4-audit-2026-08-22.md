@@ -20,11 +20,14 @@
 > intersection), measured 2026-09-07 with `tools/measure/example_quality.py`, so the screen is much
 > cheaper in supervision than in rows.
 >
-> **What supersedes it.** corpus_v5 and its variants. Nothing about corpus_v5's composition,
-> admission rule, source set or schedule has been specified to this session, and this banner
-> deliberately records none — inventing a successor's design in the retirement note of its
-> predecessor is exactly the kind of unsourced claim this project refuses. When corpus_v5 is
-> specified it gets its own pre-registration, and this line should point at it.
+> **What supersedes it: corpus_v5, and its pre-registration is `plan/P16-corpus-v5/gates.md`.**
+> corpus_v5 is **P16, stages [S40]-[S43]**, with the v5 pilot at P17/[S44]; the four stanzas are in
+> `config/gates.toml`. The plan tree is the durable address and is what this line points at rather
+> than any single document. Nothing about v5's composition, admission rule, source set or schedule
+> is recorded HERE — that belongs to P16 and inventing a successor's design in its predecessor's
+> retirement note is the unsourced-claim move this project refuses. (Two things a reader would most
+> likely have guessed are in fact false, which is the argument for the restraint: v5's zero-gold
+> population behaves differently from corpus_v2's, and its module count is not its target count.)
 >
 > **Consequence for the 2026-09-07 six-card round.** corpus_v4 was arm F of that round's plan and
 > is dropped rather than deferred; the card it would have taken went to a second seed of the
