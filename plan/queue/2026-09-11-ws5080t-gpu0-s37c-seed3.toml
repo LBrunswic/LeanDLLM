@@ -1,0 +1,70 @@
+schema = 1
+name = "2026-09-11-ws5080t-gpu0-s37c-ptraux-seed3"
+created_at = "2026-09-11T10:40:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+[S37c] — DOES `ptr_aux`'s POINTER-MRR GAIN CONVERT TO PROOFS? Hours, not 1.9 GPU-days.
+
+`ptr_aux_weight = 0.1` cleared `[S37]`'s promotion rule on BOTH keys across all three seeds:
+ΔNELBO vs its control −0.005912 / −0.002925 / −0.000553 (ALL−), ΔMRR +0.133502 / +0.211703 /
++0.174103 (ALL+, i.e. +61% to +149% relative). On the screen's own ranking it is the best arm on
+MRR and a promoted arm on loss.
+
+AND THAT IS EXACTLY THE PROFILE THIS PROJECT HAS MEASURED COSTING PROOFS, THREE TIMES.
+`doc/ceiling-review-2026-09.md` §3.4: every signature arm beat its control on held-out pointer MRR
+and every one was WORSE on the informative complement — `cdepth-dual` at +83.6% MRR reads 0.017006
+against the control's 0.054000, 3 ever-solved against 10. The screen ranks on NELBO and MRR and
+neither of those is proving. `[S38b]` then explained why a ranking gain need not help: proving falls
+with the NUMBER of BASE slots and is flat from 32 to 64, so an intervention that reorders a slate
+without shrinking it has nothing to act on.
+
+SO THE ARM IS TESTED RATHER THAN PROMOTED, AND IT COSTS SAMPLING. The 8-epoch checkpoints already
+exist — no training. Verified pass@32 on `heldout600`'s complement, `ptraux` against its OWN `ctl`,
+both arms of a seed on the SAME card, one seed per card (GAP-M7-008; seeds 3 and 4, whose
+checkpoints are on this box — seed 0's are on node1, which is training).
+
+WHAT THE RESULT MEANS, fixed before the draw:
+  * ptraux ≥ ctl on the complement with the sign agreeing across both seeds → the first selection
+    intervention in this project that converts, and it earns a 100-epoch arm.
+  * ptraux < ctl → the fourth time an MRR gain costs proofs, and the screen's MRR key is measuring
+    something that does not survive to the objective. That would be a finding about the INSTRUMENT,
+    not about this arm, and it should stop MRR being a promotion key.
+  * Inside noise → 8 epochs is too short to say, and it is recorded as inconclusive rather than
+    read either way.
+
+VERIFICATION IS NOT HERE — this box has no mathlib. Candidates rsync to node1, which verifies at 8
+workers while it trains (Lean is CPU; the trainer is pinned to cores 0-3).
+"""
+
+[[job]]
+id = "s37c-seed3-ptraux"
+title = "[S37c] seed 3 ptraux @ step 21104 x heldout600, C1, 64 draws (~2.0 h)"
+needs_gpu = true
+timeout_s = 15840
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "sweep-s37_screen_s3-s37s3-ptraux", "--config", "configs/pilot40m-screen.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "21104",
+        "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:40:00Z",
+        "--out-dir", "/home/ladmin/scmd/data/s37c_v1/seed3-ptraux"]
+
+[[job]]
+id = "s37c-seed3-ctl"
+title = "[S37c] seed 3 ctl @ step 21104 x heldout600, C1, 64 draws (~2.0 h)"
+needs_gpu = true
+timeout_s = 15840
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "sweep-s37_screen_s3-s37s3-ctl", "--config", "configs/pilot40m-screen.toml", "--arm", "scmd",
+        "--variants", "C1_quota_over_eligible", "--at-step", "21104",
+        "--names-from", "/home/ladmin/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:40:00Z",
+        "--out-dir", "/home/ladmin/scmd/data/s37c_v1/seed3-ctl"]

@@ -1,0 +1,49 @@
+schema = 1
+name = "2026-09-11-ws4090-corpus-seed1-pair"
+created_at = "2026-09-11T16:10:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+THE CORPUS CONTRAST GETS A SECOND SEED, ON THE CARD THAT TRAINED THE FIRST.
+
+Seed 0's pair finished here — `s37-v3-pilot` (305,000 steps) and `s37-v2-control` (263,800), both
+with 100 in-loop held-out eval points, both drawn for evaluation on this card. Its verdict is being
+verified on node1 now. One seed decides nothing: `[S30]` measured the across-seed sd of a delta at
+0.023204 against a within-seed half-width of 0.006349, so a corpus effect smaller than that is
+indistinguishable from the seed draw.
+
+Same card, same order as seed 0: corpus_v3 first, then its control. The v3 arm is the one that has
+never been run anywhere, so if the card is lost it is the one to have — and it is the more expensive
+of the two (305,000 steps against 263,800, because corpus_v3's three-way train intersection is
+195,151 rows against corpus_v2's 168,807).
+
+Both carry this round's `[eval]` block, so both get a validation curve during training and their
+held-out-best checkpoints are chosen from it rather than from whatever `retain` happened to spare.
+
+The 17-of-600 leak rule applies to the v3 arm here exactly as it does to seed 0, and it is a
+REPORTING rule rather than a file: both arms are scored on the 583 names held out under BOTH
+corpora. 1.62 + 1.41 = 3.03 GPU-days at this card's measured 459.5 ms per optimizer step. Nothing
+from this card is an `[m] node1` figure.
+"""
+
+[[job]]
+id = "v3-seed1"
+title = "corpus_v3 pilot-40M, seed 1, 100 epochs (305,000 steps)"
+needs_gpu = false
+timeout_s = 165000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v3-round.toml",
+        "--run-id", "s37-v3-pilot-s1", "--set", "seed=1", "--resume"]
+
+[[job]]
+id = "v2-control-seed1"
+title = "corpus_v2 control, seed 1, 100 epochs (263,800 steps)"
+needs_gpu = false
+timeout_s = 145000
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-round.toml",
+        "--run-id", "s37-v2-control-s1b", "--set", "seed=1", "--resume"]

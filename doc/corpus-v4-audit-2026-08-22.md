@@ -1,3 +1,39 @@
+> **RETIRED 2026-09-11 — corpus_v4 IS DROPPED BY EXECUTIVE DECISION. corpus_v5 AND ITS VARIANTS
+> TAKE OVER.**
+>
+> **Nothing below is withdrawn and nothing is retracted.** This document audits a thread, and its
+> central finding — *"corpus_v4 does not exist as an artifact"* — is why the retirement is clean:
+> there is no shard, no `corpus_id`, no gate stanza, no report row and no `[m]` figure anywhere in
+> the project that depends on corpus_v4. `grep corpus_v4 config/gates.toml` returns nothing and
+> `$data_root/shards/corpus_v4*` does not exist, both checked on the day of retirement. So no
+> threshold moves, no report is re-emitted, and no measurement changes: what ends is a plan, not a
+> result. The readiness findings below stay true of the corpus they were measured on and are the
+> reason this file is kept rather than deleted.
+>
+> **What is NOT claimed.** corpus_v4 was not built and then rejected — it was never built, so this
+> is not evidence that a quality-screened corpus fails. The question it was to answer is still open
+> and is inherited rather than closed: `doc/corpus-quality-criteria.md` §6 asks for *"two matched
+> pilot-40M arms differing only in corpus composition, scored on the ambient-complement stratum at
+> pass@32"*, and that experiment has still never been run. The measured inputs for it survive and
+> are re-usable — the `zero_gold ∪ single_atom` union is **31.54% of corpus_v2's rows but only
+> 12.29% of its supervised proof tokens** (32.98% and 13.47% over the trained three-way
+> intersection), measured 2026-09-07 with `tools/measure/example_quality.py`, so the screen is much
+> cheaper in supervision than in rows.
+>
+> **What supersedes it: corpus_v5, and its pre-registration is `plan/P16-corpus-v5/gates.md`.**
+> corpus_v5 is **P16, stages [S40]-[S43]**, with the v5 pilot at P17/[S44]; the four stanzas are in
+> `config/gates.toml`. The plan tree is the durable address and is what this line points at rather
+> than any single document. Nothing about v5's composition, admission rule, source set or schedule
+> is recorded HERE — that belongs to P16 and inventing a successor's design in its predecessor's
+> retirement note is the unsourced-claim move this project refuses. (Two things a reader would most
+> likely have guessed are in fact false, which is the argument for the restraint: v5's zero-gold
+> population behaves differently from corpus_v2's, and its module count is not its target count.)
+>
+> **Consequence for the 2026-09-07 six-card round.** corpus_v4 was arm F of that round's plan and
+> is dropped rather than deferred; the card it would have taken went to a second seed of the
+> corpus_v3 contrast, which is the same question (does corpus composition move the ambient
+> complement) asked with a corpus that exists.
+
 # corpus_v4 — a readiness audit
 
 **2026-08-22 · HEAD `3ac2bd3` · host node1 · corpus_v2 `9831f3a0501bc66a` · corpus_v3
