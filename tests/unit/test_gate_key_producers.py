@@ -53,6 +53,53 @@ KNOWN_UNSATISFIABLE: frozenset[tuple[str, str]] = frozenset({
     ("S31", "run.peak_vram_gb_gnn"),
     ("S31", "run.peak_vram_gb_tele"),
     ("S7c", "slot_closure.gold_witness_frac"),
+    # ── P16 / corpus_v5, added 2026-09-11 with the four blocks ─────────────────────────────────
+    # SIXTEEN, and they are NOT all the same case. The list's discipline is that an entry names an
+    # owner and a reason, so the two groups are separated rather than pooled.
+    #
+    #   [S40] TWO, AND THIS GROUP IS THE UNCOMFORTABLE ONE. The stage has RUN — mathlib built at
+    #         v4.33.1, the REPL built and probed, the v4.31 world checked unmoved
+    #         (doc/corpus-v5-buildcost-2026-09-11.md) — and it still cannot EMIT, because "reports
+    #         are generated, never written" and no `s40-gate` exists. So these two are not "a
+    #         stage that has not run yet"; they are a measured stage with no emitter, which is the
+    #         narrower and more embarrassing half of WR-79. OWNER: the next P16 commit, and the
+    #         work is a `scmd.report.cli s40-gate` reading the olean count off the filesystem and
+    #         probing the REPL, in the shape `s27-gate` already has. Until it exists [S40] is
+    #         INCOMPLETE by computation, which is the correct status and not a workaround.
+    ("S40", "toolchain.v5_mathlib_oleans"),
+    ("S40", "toolchain.v5_repl_builds"),
+    #   [S41] SEVEN — the FLT build, content audit and subtractive-ambient instrument. The build is
+    #         IN FLIGHT as this lands (`Theorems` started 2026-09-11T11:34:34Z) and the audit
+    #         instruments do not exist; `flt.subtractive_modules` and `flt.p2m_prefix_parse_frac`
+    #         are two of the four the phase's own gates.md names as "instruments that do not exist
+    #         yet", which is why the blocks were landed before them rather than after. OWNER: the
+    #         S41 emitter, due with the FLT build's report.
+    ("S41", "flt.build_peak_rss_gb"),
+    ("S41", "flt.emitted_sorry_count"),
+    ("S41", "flt.local_lemma_count"),
+    ("S41", "flt.modules_built"),
+    ("S41", "flt.p2m_prefix_parse_frac"),
+    ("S41", "flt.sol_targets"),
+    ("S41", "flt.subtractive_modules"),
+    #   [S42] FIVE — extraction over the v5 population. Nothing has run. Note that `extract.near_dup`
+    #         and `extract.leakage` are ABSENT from this list: they clear on S21's existing
+    #         producers, which is the scanner working as designed and is the reason the five below
+    #         are worth naming. The two resolver rows are the caveats §3 control, split in two
+    #         because 76.4% of Sol files `import Mathlib` and cannot disagree with a resolver.
+    #         OWNER: the S42 extraction pass.
+    ("S42", "extract.cross_revision_dup_frac"),
+    ("S42", "extract.k64_coverage"),
+    ("S42", "extract.resolver_vs_flt_imports_subset_frac"),
+    ("S42", "extract.resolver_vs_imports_agree_frac"),
+    ("S42", "extract.sufficiency"),
+    #   [S43] TWO — the freeze's two specifications with no default. `shard.n_examples`,
+    #         `shard.corpus_id`, `shard.ambient_version` and `shard.source_count` all clear on
+    #         S21's producers; these two do not exist because no corpus has ever had a per-source
+    #         temporal cut or a per-source eval pin. That is the deferred work P10 named and P16
+    #         takes, so the absence here is the phase's largest piece of new machinery showing up
+    #         in the one place that counts it. OWNER: the S43 freeze.
+    ("S43", "shard.eval_source_pin"),
+    ("S43", "shard.temporal_cut"),
 })
 
 
