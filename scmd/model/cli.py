@@ -752,9 +752,30 @@ def _built_for_throughput(tier: str, args: argparse.Namespace) -> Any:
 
     Off by default, exactly as `[perf]` is: passing neither flag reproduces the committed rows.
     """
-    from scmd.model.scmd import build, compile_model
+    from dataclasses import replace as _replace
 
-    model = build(tier)
+    from scmd.model.scmd import TIERS, Scmd, build, compile_model
+
+    # ── GEOMETRY OVERRIDES, added 2026-09-11 for P16's variant ladder ──────────────────────────
+    # WHY THE PASS NEEDS THEM. `throughput` prices a TIER, and the ladder's arm b is `pilot` with
+    # `k_max = 32` — a geometry that deliberately CANNOT be a registered tier, because `K_MAX`
+    # materialises no parameter ([S9]'s `k_axis_params = 0`), so it is shape-identical to `pilot`
+    # and registering it would force the production tier onto `UNDECIDABLE_FROM_WEIGHTS`. Without
+    # an override the highest-value arm of the ladder is the one arm that cannot be measured —
+    # which is the `[perf]` lesson one function up, in a new place: a measurement pass that cannot
+    # see a switch can never pin it.
+    #
+    # THEY ARE ON `throughput` ONLY, NOT ON `_perf_flags`. `s9-gate` shares that helper and PINS
+    # gate rows from both tiers in one pass; a geometry override reachable from there could move a
+    # pinned row onto a geometry nothing runs, which is WR-61's shape.
+    over = {k: getattr(args, k) for k in ("k_max", "lt", "ly")
+            if getattr(args, k, 0)}
+    if over:
+        if tier not in TIERS:
+            raise SystemExit(f"--k-max/--lt/--ly override a registered tier; {tier!r} is not one")
+        model = Scmd(_replace(TIERS[tier], **over))
+    else:
+        model = build(tier)
     if getattr(args, "flex_cross_attention", False):
         # Same pairing rule `RunSpec.check` enforces, for the same reason: uncompiled,
         # `flex_attention` falls back to an unfused implementation that materialises the full score
@@ -820,9 +841,23 @@ def cmd_throughput(args: argparse.Namespace) -> int:
             "torch build, and the gpu24 tier refuses an attestation from a card under 23.5 GB. "
             "Re-run with --advisory to emit it under `model.advisory_*`, which no gate can match."
         )
-    r = throughput(_built_for_throughput(args.tier, args), n_examples=args.n_examples,
-                   **_batch_ladder(args.tier, args))
-    print(json.dumps({**r, **info}, indent=2, sort_keys=True))
+    m = _built_for_throughput(args.tier, args)
+    r = throughput(m, n_examples=args.n_examples, **_batch_ladder(args.tier, args))
+    # AN OVERRIDDEN GEOMETRY IS NOT A TIER AND THE ROW SAYS SO, rather than leaving it true but
+    # invisible: `tier_effective` names what was built and `geometry_override` is a boolean a
+    # reader can filter on. No `required_measurement` names a geometry, so such a figure could not
+    # satisfy one anyway — this makes that legible instead of merely the case.
+    over = {k: getattr(args, k) for k in ("k_max", "lt", "ly") if getattr(args, k, 0)}
+    cfg = getattr(m, "cfg", None)
+    eff = {k: getattr(cfg, k) for k in ("lt", "lp", "ly", "k_max") if hasattr(cfg, k)}
+    suffix = "+" + ",".join(f"{k}={v}" for k, v in sorted(over.items())) if over else ""
+    print(json.dumps({**r, **info,
+                      "tier": args.tier,
+                      "tier_effective": args.tier + suffix,
+                      "geometry_override": bool(over),
+                      "geometry": eff,
+                      "encoder_len": eff.get("lt", 0) + eff.get("k_max", 0) * eff.get("lp", 0)},
+                     indent=2, sort_keys=True))
     return 0
 
 
@@ -971,6 +1006,14 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--n-examples", type=int, default=N_EXAMPLES_CORPUS_V2)
     t.add_argument("--advisory", action="store_true",
                    help="emit under model.advisory_* on a card no gate accepts")
+    # Geometry overrides live HERE and not in `_perf_flags`, which `s9-gate` also uses — see
+    # `_built_for_throughput`.
+    t.add_argument("--k-max", type=int, default=0,
+                   help="override the tier's K_MAX. For a geometry that cannot be a registered "
+                        "tier because K materialises no parameter; the row is marked "
+                        "geometry_override and names tier_effective")
+    t.add_argument("--lt", type=int, default=0, help="override the tier's LT (target budget)")
+    t.add_argument("--ly", type=int, default=0, help="override the tier's LY (decoder canvas)")
     _perf_flags(t)
     t.set_defaults(func=cmd_throughput)
 
