@@ -537,6 +537,19 @@ controlled pair — two matched pilot-40M arms differing only in corpus composit
 ambient-complement stratum at pass@32 — is what would change that, and it is the reason the v4 plan
 puts it before the corpus rather than after.
 
+> **2026-09-11 — THE VEHICLE FOR THIS EXPERIMENT CHANGED; THE EXPERIMENT DID NOT.** corpus_v4 was
+> dropped by executive decision and corpus_v5 and its variants take over
+> (`doc/corpus-v4-audit-2026-08-22.md`, retirement banner). corpus_v4 was never built, so nothing
+> here is retracted and the paragraph above still names work that is owed — **the controlled pair
+> has still never been run.** Two inputs to it were measured on 2026-09-07 and are re-usable by
+> whatever corpus runs it: the `zero_gold ∪ single_atom` union is 31.54% of corpus_v2's rows but
+> only **12.29% of its supervised proof tokens** (32.98% / 13.47% over the trained three-way
+> intersection), so the screen costs a quarter of what the row count suggests; and 99.65% of
+> single-atom rows are also zero-gold, so the union is the zero-gold class plus 81 rows. Nothing
+> about corpus_v5's composition or admission rule is recorded here, because none has been
+> specified.
+
+
 And one ceiling that applies to every absolute figure this project quotes: the gold-control never
 reaches 1.0. Read pass@k against **~0.92**, not 1.00 (C2′). The rate is unmeasured on corpus_v3.
 
