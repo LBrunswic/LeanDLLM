@@ -4693,6 +4693,20 @@ resolver_vs_flt_imports_subset_frac_min = 0.844
 sufficiency = 1.0                     # non-negotiable. A bigger corpus does not buy a softer
 leakage_max = 0                       # guarantee, and this is the row that says so.
 k64_coverage_min = 0.996
+# ── COVERAGE IS MEASURED AT WHATEVER K THE ARM USES, NOT ONLY AT 64 ────────────────────────────
+# Added 2026-09-11. `[S38b]`/`[S38c]` measured verified pass@32 falling MONOTONICALLY with the
+# number of BASE slots presented and saturating by ~32 — k=|deps| 0.1319, k=8 0.1113, k=16 0.0913,
+# k=32 0.0586, k=64 0.0629 (32->64 p = 1.0, 12 vs 13) — and the 3.08x larger main-150M saturates in
+# the same place, which points at the `K_MAX = 64 x Lp = 80` ENCODER GEOMETRY rather than at model
+# capacity. Those were EVAL-time draws against a model trained at K_MAX = 64; training-time K_MAX
+# is untested and is a corpus-assembly parameter, so it is this phase's business.
+#
+# If an arm moves K_MAX, coverage must be re-measured AT THAT K before it runs: `k64_coverage` says
+# nothing about whether a gold dep set fits in 32 slots. mathlib's mean |deps| is 2.5955 and K=64
+# coverage is 0.99985, so a high figure is expected — but expecting is not measuring, and the
+# failure mode is a silently unsatisfiable sufficiency guarantee, which is the one thing
+# `sufficiency = 1.0` above cannot be traded against.
+k_coverage_min_at_arm_k = 0.996
 # ── the NEW dedup axis: corpus_v5 contains mathlib TWICE, at two revisions (caveats §8) ────────
 # v5 extracts mathlib at `db584cd6`; v2/v3 extracted it at `fabf563a`. Most declarations are
 # identical, some renamed, some gone. `near_dup`'s v2/v3 figures (0.002648 / 0.002657) were
@@ -4716,6 +4730,8 @@ required_tiers = ["unit", "cpu", "measure"]
 required_measurements = ["shard.n_examples", "shard.corpus_id", "shard.ambient_version",
                          "shard.source_count", "shard.temporal_cut", "shard.eval_source_pin"]
 do_not_proceed_if = """
+`frozen_eval_population_leak_max` is exceeded — v5's splits put any member of the frozen eval
+populations train-side in all three splits. Or `hard_negative_coverage` is below its floor. Or
 `temporal_cut_rule` or `eval_source_pin` is absent from the freeze commit, or either was chosen
 after its measurement rather than by the rule written here. Or `ambient_version` is not 3, or it
 was obtained by editing the AMBIENT_V1 constant rather than computed at the call site — the
@@ -4768,3 +4784,61 @@ eval_source_pin_flt = "db584cd6d46c92f209a44c0f1c829460d327499d"
 source_accounting = true              # n_sources + |exclusions| == the declared source count, so
                                       # a corpus built from the subset that happens to work cannot
                                       # go green with nothing red (WR-103's shape)
+
+# ── THE FROZEN EVAL POPULATIONS ARE NOT DISJOINT FROM A NEW CORPUS BY CONSTRUCTION ─────────────
+# Added 2026-09-11 on the S37/S38 round's report (leandllm-40, cross-session). `heldout600` is
+# disjoint from corpus_v2's TRAINED rows by construction — a name is in it because it is test-side
+# in at least one split, and a run trains on the three-way intersection. **That construction does
+# not carry to a new corpus.** Measured on corpus_v3: **17 of the 600 are train-side in all three
+# of v3's own splits**, so the v3 arm trained on 17 of its own eval targets, and the contrast had
+# to be re-scored on the 583 held out under both corpora.
+#
+# P16 inherits these populations without having constructed them, which is the exact shape of the
+# error. The check is two minutes and it runs BEFORE the freeze, never after: a leak found after an
+# arm has run costs the arm. Zero tolerance rather than a fraction — a known-contaminated eval
+# target has no honest use, and the repair (score on the intersection, and say so) is cheap only
+# while nothing has been spent.
+# CORRECTED 2026-09-11, same source, before the row had ever run. Two things were wrong.
+#
+# (1) THE AUTHORITY IS THE COMMITTED FIXTURE, NOT `$data_root`. These populations lived ONLY under
+# `$data_root` — a path that cannot be committed at all — and `tools/measure/target_populations.py`
+# draws them with `sorted(random(seed).sample(pool_names, n))` over a pool filtered from the
+# shard's own `splits.json`. **A shard rebuild moves the draw**, which is the S15 gold-oracle
+# mechanism exactly, and `corpus_v2_ms32k` has been rebuilt before. `population_sha` appeared in no
+# test and no gate, so nothing would have noticed. The round committed
+# `tests/fixtures/eval_populations.json` (all 1,200 names, not merely their shas — a fixture
+# recording a sha would still be trusting a file nobody can review) plus
+# `tests/unit/test_eval_populations.py`. This row reads THAT, and the `$data_root` paths below are
+# the cross-check, not the source of truth. **The fixture arrives with the p15/round merge**; until
+# then this row cannot be evaluated, which is the correct state and not a reason to weaken it.
+#
+# (2) THE SOURCE SHARD IS `corpus_v2_ms32k`, NOT `corpus_v2`. heldout600 is not "the union of the
+# three per-split test sides" — that is the POOL. Verified here from
+# `ceiling_v1/pop/heldout600.meta.json`: shard `corpus_v2_ms32k`, pool 24,083, minus the pinned
+# 200, minus 96 dropped by `also_in corpus_v2`, leaving 23,787 eligible, then a seeded draw of
+# **600** at seed 20260823, `population_sha 324b6804645fed23`. The two shards have different decl
+# counts (193,249 against 192,836), so a check that compared v5's splits against the wrong one
+# would be comparing against a population that was never drawn from.
+frozen_eval_population_fixture = "tests/fixtures/eval_populations.json"
+frozen_eval_population_source_shard = "corpus_v2_ms32k"
+frozen_eval_populations = [
+  "ceiling_v1/pop/heldout600.jsonl",
+  "ceiling_v1/pop/train400.jsonl",
+  "s17_v1/stageA-names.jsonl",
+]
+frozen_eval_population_leak_max = 0
+
+# ── A NEW CORPUS NEEDS ITS OWN BM25 HARD-NEGATIVE CACHE, AND THE FAILURE IS SILENT ─────────────
+# Same source, same day. The committed cache is corpus_v2's and covers **74.92%** of corpus_v3's
+# targets; for the other 25% the `retrieval_hard` tier simply has nothing to draw and its **0.65
+# share redistributes** across the remaining tiers with no error anywhere. That is a §7.1 mixture
+# changing under the run's feet, and `[S8b]`'s tier-mix rows would report the realised mixture
+# without anyone reading it as a missing cache.
+#
+# corpus_v5 changes the premise universe TWICE over (a second library, and [S41]'s local-helper
+# rule), so the v2 cache is further from usable here than it was for v3. `tools/measure/
+# hard_negatives_build.py --shard <name>` rebuilt it for v3 in 33 minutes of one core and reached
+# 100.0000%; against a multi-day corpus build that is free, and there is no argument for shipping
+# a partial one.
+hard_negative_coverage_min = 1.0
+hard_negative_cache_is_v5_own = true

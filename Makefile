@@ -78,12 +78,21 @@ v5-probe: ## S40's REPL probe: the v4.33.1 binary answers, and imports Mathlib +
 	  --workspace $(or $(WORKSPACE),/data/scmd/lean/library-v4.33.1/flt) \
 	  --out $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json)
 
-report-S40: ## S40's rows (the v4.33.1 world exists; the v4.31 world did not move), then the report
+# THE MEASUREMENT AND THE REPORT ARE SEPARATE TARGETS, and that is WR-45 rather than tidiness.
+# `s40-gate` ends `return 1 if any(m["verdict"] == "fail" ...)`, which is right — a failing row must
+# not be scripted past — and make stops a recipe at its first non-zero line. Chaining it into
+# `report-S40` would make the report unreachable at exactly the moment there was something to
+# report, which is how S8b measured two failing rows and produced no report at all.
+# `test_a_report_recipe_only_merges_and_emits` is the structural form of that rule and it caught
+# this recipe; the first version chained both the probe and the gate.
+s40-measure: ## S40's measurement pass: the REPL probe, then the rows. READ ITS EXIT CODE.
 	$(MAKE) v5-probe
 	$(PY) -m scmd.report.cli s40-gate \
 	  --probe $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json) \
 	  --node1-toml-sha $$($(PY) -c "import tomllib;print(tomllib.load(open('config/gates.toml','rb'))['S40']['thresholds']['node1_toml_sha256_16'])") \
 	  --verify-exit $$($(PY) tools/scoreboard.py verify reports >/dev/null 2>&1; echo $$?)
+
+report-S40: ## S40's report. Run `make s40-measure` FIRST — this only emits, so a RED can be reported
 	$(MAKE) report STAGE=S40 MODULE=M6 TIERS=unit,cpu \
 	  MEASUREMENTS=/data/scmd/data/s40_v1/measurements.json
 

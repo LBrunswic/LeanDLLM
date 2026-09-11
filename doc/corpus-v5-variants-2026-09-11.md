@@ -4,6 +4,15 @@
 here and no threshold moves. It exists so that the arms are chosen from measurements rather than
 from the two axes' names. Every figure below is `[m]` from the FLT checkout unless marked `[d]`.
 
+**AMENDED 2026-09-11, and §3's ladder is restructured.** The `leandllm-40` session (the
+2026-09-07 six-card round) pointed out that this document excluded the one parameter most likely
+to dominate it. §6 said `K` was out of scope because `[S38b]` had measured it and re-opening it
+would "confound two literatures". That is wrong twice: `[S38b]`/`[S38c]` varied **eval-time** `k`
+against a model trained at `K_MAX = 64`, so **training-time `K_MAX` is untested**; and it is a
+corpus-ASSEMBLY parameter, which makes it this screen's business rather than a separate
+literature. The budget arithmetic settles it — see §3.0. The original ladder is kept in §3.1
+because the reasoning about `LT` against `LY` still holds inside the new one.
+
 Companions: `doc/corpus-v5-preflight-2026-09-11.md` (the checkout),
 `doc/corpus-v5-buildcost-2026-09-11.md` (what it costs to build),
 `doc/canvas-ladder-2026-09-10.md` (the geometry pre-flight, whose result is read in §2).
@@ -132,6 +141,74 @@ that motivated shortening the canvas does not apply to this corpus.
 
 ## 3 · The five arms — a ladder, one variable per step
 
+### 3.0 `K_MAX` goes first, because it is worth ten times what the geometry costs
+
+`[S38b]`/`[S38c]`, verified pass@32 on heldout600's complement-502, one card, 64 draws
+(`leandllm-40`, 2026-09-07 round):
+
+| | k=\|deps\| (~4) | k=8 | k=16 | k=32 | k=64 | k=0 |
+|---|---:|---:|---:|---:|---:|---:|
+| pilot-40M @ep88 | 0.131918 | 0.111315 | 0.091345 | 0.058558 | 0.062937 | 0.026631 |
+| main-150M @ep67 | — | 0.086334 | — | 0.068296 | 0.062899 | — |
+
+Proving falls **monotonically with the NUMBER of `BASE` slots** (8→16 p = 0.036, 16→32
+p = 0.00091) and **saturates by ~32** — and a **3.08× larger model saturates in the same place**
+(32→64 p = 0.839). So the wall looks like the `K_MAX = 64 × Lp = 80` encoder geometry rather than
+model capacity. Beside it, `[S38]`: deleting distractors nearly doubles proving (0.070459 →
+0.139515, McNemar p = 2.1e-07) while emptying `BASE` collapses it (0.021008, p = 2.16e-07) — the
+model **does** use `BASE` and **is hurt by how much of it there is**.
+
+**The arithmetic this document should have done.** The encoder is `LT + K·Lp`:
+
+| | `LT` | `K·Lp` | encoder | vs today |
+|---|---:|---:|---:|---:|
+| today | 128 | 64×80 = 5,120 | 5,248 | — |
+| §3.1's proposed arm c | 384 | 5,120 | 5,504 | **+4.9%** |
+| the same arm at `K = 32` | 384 | 32×80 = 2,560 | **2,944** | **−43.9%** |
+
+`K` 64 → 32 frees **2,560 encoder tokens — ten times what the `LT` increase costs**. §3.1 below
+carefully decomposed a 5% change from a 167% one while holding fixed the parameter worth 44%.
+
+**Honest bounds, which the round states itself**: the saturation rests on two non-significant
+comparisons, one checkpoint, one sampler variant, one seed. It is a strong lead, not a settled
+result — which is an argument for putting it in a screen, not for acting on it unmeasured.
+
+**And the transfer is not parity — it may be the arm's upside.** The round's curve is EVAL-time:
+a model trained at `K_MAX = 64`, shown fewer slots. Arm **b** is TRAINING-time, and a model
+trained at 32 may use its 32 slots better than a model trained at 64 uses its first 32. So
+`[S38b]`'s numbers are a **lower** bound on what arm b could show, not a prediction of it — and
+equally, nothing guarantees the direction transfers at all. Stated here so the arm is not read as
+a confirmation exercise. (`leandllm-40`, 2026-09-11.)
+
+**And one row is owed before any `K = 32` arm runs.** `[S42].k_coverage_min_at_arm_k` (added with
+this amendment): `k64_coverage` says nothing about whether a gold dep set fits in 32 slots.
+mathlib's mean `|deps|` is 2.5955 and K=64 coverage 0.99985, so a high figure is expected — but
+expecting is not measuring, and the failure is a silently unsatisfiable sufficiency guarantee.
+
+### 3.1 The ladder
+
+| arm | `K` | `LT` | `LY` | helpers premises | helpers targets | Sol kept | encoder | examples |
+|---|---:|---:|---:|:--:|:--:|---:|---:|---:|
+| **a** control (today) | 64 | 128 | 384 | no | no | 0.245 | 5,248 | ~203k |
+| **b** slots | **32** | 128 | 384 | no | no | 0.245 | **2,688** | ~203k |
+| **c** geometry | 32 | **384** | **1024** | no | no | **0.638** | **2,944** | ~215k |
+| **d** helpers as premises | 32 | 384 | 1024 | **yes** | no | 0.638 | 2,944 | ~215k |
+| **e** helpers as targets | 32 | 384 | 1024 | yes | **yes** | 0.638 | 2,944 | **~775k** |
+
+| step | one variable | cost | the question |
+|---|---|---|---|
+| a → b | `K_MAX` 64 → 32 | **−49% encoder** | Does `[S38b]`'s eval-time dose-response survive as a training-time geometry? The cheapest change available and the one with the largest measured lead. |
+| b → c | `LT` 128→384 **and** `LY` 384→1024 | +256 encoder; **2.67× x-attn, ~7.1× dec self-attn** | Spend the freed budget on targets: 2.6× the flagship population, still **44% below the control's encoder**. |
+| c → d | helpers enter the premise universe | free in `K` (1.58 slots measured); **6.2× distractor pool** | Better or worse distractors — and at `K = 32` the pool matters more per slot, not less. |
+| d → e | helpers become targets | corpus **×3.6** | The regime change. a–d are corpus_v3 + ~19k rows; only **e** is the order of magnitude. |
+
+**`LT` and `LY` now move together, deliberately, and that is a real loss.** §3.2 kept them apart
+because the cost ratio between them was 1:34. Once `K` pays for both, the decomposition stops
+being worth an arm — but it means arm c cannot say which half bought the gain. If a sixth arm is
+ever affordable, `LT`-only at `K = 32` is the one to add.
+
+### 3.2 The original geometry-first ladder, kept because its reasoning still reads
+
 Every arm is pilot-40M, **equal optimizer-step budget** (token-budget-first, `caveats.md` §10 —
 not equal epochs, because the corpora differ in size by 3.6×). `K = 64`, `Lp = 80` throughout.
 
@@ -175,6 +252,31 @@ Both are verified **pass@32** (the post-R4 standard), `theorem solution` targets
 targets never enter an eval set, in any arm, because a corpus that adds 560k easy rows would
 otherwise show an improvement that is a change of subject.
 
+**And the eval populations must be checked against v5's splits BEFORE the freeze**, not after —
+against `tests/fixtures/eval_populations.json` (committed by the 2026-09-07 round on 2026-09-11,
+all 1,200 names with their shas) rather than against `$data_root`, because until that fixture
+existed the populations were a **seeded draw over a rebuildable shard's `splits.json` with no test
+and no gate watching the `population_sha`** — the S15 gold-oracle mechanism, unguarded. And the
+source shard is **`corpus_v2_ms32k`**, not `corpus_v2`: heldout600 is a seeded draw of 600 at seed
+20260823 from a 23,787-name eligible set, not the union of the per-split test sides. The two
+shards differ by 413 declarations, so a check against the wrong one compares against a population
+that was never drawn from.
+`heldout600` is disjoint from corpus_v2's trained rows *by construction* — a name is in it because
+it is test-side in at least one split, and a run trains on the three-way intersection — and **that
+construction does not carry to a new corpus**. Measured on corpus_v3 by the 2026-09-07 round: **17
+of the 600 are train-side in all three of v3's own splits**, so the v3 arm trained on 17 of its own
+eval targets. P16 inherits these populations without having constructed them, which is exactly the
+shape of the error. `[S43].frozen_eval_population_leak_max = 0` is the row, and it runs before the
+freeze because a leak found after an arm has run costs the arm.
+
+**Each arm needs its own BM25 hard-negative cache**, for the same reason and with the same
+provenance: the committed cache is corpus_v2's and covers **74.92%** of corpus_v3's targets, and
+for the other 25% `retrieval_hard` draws nothing while its **0.65 share redistributes silently**.
+corpus_v5 changes the premise universe twice over — a second library, and `[S41]`'s helper rule —
+and arms **d** and **e** change it again between themselves, so **the cache is per-arm, not
+per-corpus**. `tools/measure/hard_negatives_build.py --shard <name>` took 33 core-minutes for v3
+and reached 100.0000%. `[S43].hard_negative_coverage_min = 1.0`.
+
 **Report-only strata in every arm**, because they cost nothing once the draws exist:
 
 - **per-source** — mathlib vs FLT. `caveats.md` §9 requires it: 29,511 of these proofs are one
@@ -207,10 +309,11 @@ pre-registered before any of them draws, then one or two promoted to a full run.
 100-epoch-equivalent pilots at 1.4–2.8 days each is 8–11 GPU-days and is not what "room for 3–5
 variations" should buy when a screen answers the ordering for a fraction of it.
 
-**If only three arms are affordable**, the ladder degrades cleanly and the middle rungs are the
-ones to drop, not the ends: **a, c, e** — control, full geometry, full corpus. That keeps the two
-decisions that change what gets built (geometry, and A2's order of magnitude) and gives up the
-decomposition of `LT` from `LY` and of A1 from A2.
+**If only three arms are affordable**: **a, b, e** — control, the slot change, everything.
+Revised with §3.0: `b` is now the one arm that must survive a cut, because it is the cheapest
+change (−49% encoder), carries the largest measured lead, and is the only step that stays a
+single variable. `e` is then an upper bound rather than an isolated result — four variables at
+once — and the report must say so rather than attributing its margin to the corpus size.
 
 ## 6 · What is deliberately not an arm
 
@@ -220,7 +323,14 @@ decomposition of `LT` from `LY` and of A1 from A2.
   verified in an environment that still has the 30 simp lemmas its file removed is verified in the
   wrong environment. It must be right in every arm; varying it would be varying whether the
   verifier is correct.
-- **`K`** — `S38b` already measured proving falling monotonically with the number of `BASE` slots
-  and saturating by 32. Re-opening it inside a corpus comparison would confound two literatures.
+- ~~**`K`**~~ — **WITHDRAWN 2026-09-11, and it was the worst call in this document.** The bullet
+  read: *"`S38b` already measured proving falling monotonically with the number of `BASE` slots
+  and saturating by 32. Re-opening it inside a corpus comparison would confound two literatures."*
+  Both halves fail. `[S38b]`/`[S38c]` varied **eval-time** `k` against a model trained at
+  `K_MAX = 64`, so what they measured is not what an arm would change; and `K_MAX` is a
+  corpus-assembly parameter, so it is one literature, not two. §3.0 has the arithmetic that should
+  have been done here: `K` is worth ten times what the geometry costs, and excluding it while
+  decomposing `LT` from `LY` was optimising the cheap axis. It is now step one of the ladder.
+  Raised by `leandllm-40` (the 2026-09-07 six-card round), 2026-09-11.
 - **mathlib-free** — a different task, not a variant: no mathlib targets means no COMMON eval set
   and nothing to compare. The per-source stratum answers the monoculture question within the arms.

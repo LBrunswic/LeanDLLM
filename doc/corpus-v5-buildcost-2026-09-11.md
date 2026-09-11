@@ -81,11 +81,53 @@ Running as of **2026-09-11T11:34Z**: `/data/scmd/lean/flt-stage-b.sh`, log
 `$data_root/lean/flt-stage-b/theorems.log`, telemetry `theorems.rss.csv` (sampling `free`, with the
 RSS sum kept only as a labelled shared-page diagnostic).
 
+## Stage B superseded itself: `Theorems` IS the `P2M` build
+
+**Corrected 17:30Z, from the artifact rather than from the plan.** Stage B was launched to build
+`Theorems` alone, as the second point of a `t = a + b·bytes` fit that would then price `P2M`. It
+is not a second point, because **`lake build Theorems` builds `P2M/Sol` transitively**: every
+`Theorems/Thm_*.lean` imports its matching `P2M/Sol/S_*.lean` (that is the shim structure — see
+`doc/corpus-v5-variants-2026-09-11.md` §1.3), so a `Thm` olean cannot exist without its `Sol`
+olean. Measured mid-run at 17:29Z:
+
+| target | oleans |
+|---|---:|
+| `Definitions` | 1,450 (complete) |
+| `Theorems` | 19,750 |
+| **`P2M/Sol`** | **19,762** |
+
+The two track each other one-for-one, which is the mechanism confirming itself.
+
+**Three consequences, and the first two delete work.**
+
+1. **The two-point fit is moot.** Its whole purpose was to separate the per-file import cost from
+   the per-byte elaboration cost so that `P2M`'s 9.6-to-32.4 h range could be collapsed to a
+   prediction. There is no range left to collapse — `P2M` is being built now, at the observed
+   rate, and the prediction is replaced by the measurement. §5's "`P2M` is not started until
+   `t_file = a + b*bytes` is fitted on both" is **discharged by the build's own structure**, not
+   by the fit.
+2. **The full-build estimate below is superseded and was 2-4x too pessimistic.** "~21 h to ~44 h"
+   assumed `Theorems` and `P2M` were sequential passes over their own bytes. They are one pass:
+   from 11:34:34Z to an ETA of ~22:00Z is **~10.5 h** for all three `lean_lib` targets.
+3. **The decaying rate is explained rather than worrying.** Modules/min went 72 -> 45 -> 36 over
+   the run, which read like thermal decay or memory pressure and is neither: each `Theorems` olean
+   now costs its `Sol` olean too, and `P2M/Sol` is 882 MB of FLT's 1,170 MB against `Theorems`'
+   276 MB. The build is doing 3.2x the work per counted module that its counter suggests.
+
+**What this cost to not notice earlier**: nothing, because the build was launched anyway and the
+`P2M` pass it was deferring is the pass that has been running since 11:34Z. What it would have
+cost to act on the fit: a second full build of work already done. The lesson is the one `[S41]`'s
+own entry criterion is about, arriving from the other side — **read the artifact, not the driver
+script**. `$data_root/lean/flt-stage-b.sh`'s closing line still prints *"STOP: P2M is NOT built
+here"*, and it has been false since the first minute.
+
 ## Total so far, and what it means for the schedule
 
-mathlib 30.8 min + `Definitions` 28.2 min = **59 min of the FLT world built**. The remainder is
-`Theorems` ≈10 h and `P2M` somewhere in 9.6–32.4 h, so the full build lands between **~21 h and
-~44 h** — a known multi-day-or-less, entered deliberately, which is precisely what §5 asked for:
+**SUPERSEDED by the section above; kept because it is the projection the schedule was entered
+under.** mathlib 30.8 min + `Definitions` 28.2 min = **59 min of the FLT world built**. The
+remainder is `Theorems` ≈10 h and `P2M` somewhere in 9.6–32.4 h, so the full build lands between
+**~21 h and ~44 h** — a known multi-day-or-less, entered deliberately, which is precisely what §5
+asked for:
 
 > If the full build turns out to be multi-day, that is a schedule fact, not a blocker — it is CPU
 > on a box whose GPU is busy with P11 — but it must be a *known* multi-day, entered deliberately.
