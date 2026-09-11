@@ -72,6 +72,21 @@ report-S0b: ## re-take node1's environment measurements and emit S0b
 	$(MAKE) report STAGE=S0b MODULE=M0 TIERS=unit \
 	  MEASUREMENTS=$(or $(OUT),/tmp/s0b_env.json)
 
+v5-probe: ## S40's REPL probe: the v4.33.1 binary answers, and imports Mathlib + P2M.Util
+	$(PY) tools/measure/v5_toolchain.py \
+	  --repl-dir $(or $(REPL),/data/scmd/tools/repl-v4.33.1) \
+	  --workspace $(or $(WORKSPACE),/data/scmd/lean/library-v4.33.1/flt) \
+	  --out $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json)
+
+report-S40: ## S40's rows (the v4.33.1 world exists; the v4.31 world did not move), then the report
+	$(MAKE) v5-probe
+	$(PY) -m scmd.report.cli s40-gate \
+	  --probe $(or $(OUT),/data/scmd/lean/flt-stage-a/v5_toolchain_probe.json) \
+	  --node1-toml-sha $$($(PY) -c "import tomllib;print(tomllib.load(open('config/gates.toml','rb'))['S40']['thresholds']['node1_toml_sha256_16'])") \
+	  --verify-exit $$($(PY) tools/scoreboard.py verify reports >/dev/null 2>&1; echo $$?)
+	$(MAKE) report STAGE=S40 MODULE=M6 TIERS=unit,cpu \
+	  MEASUREMENTS=/data/scmd/data/s40_v1/measurements.json
+
 report-S2: ## the full S2 evidence chain: corpus measurement, then the suite, then the report
 	$(MAKE) corpus
 	$(MAKE) report STAGE=S2 MODULE=M1 TIERS=unit,cpu,lean \
