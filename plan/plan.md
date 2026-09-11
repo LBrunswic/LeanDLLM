@@ -121,6 +121,7 @@ and why the R4 gate survives the split intact.
 | **P12** | [rl](P12-rl/) | M9 `scmd.rl` | S23, S24 | The denoising strategy is **trainable against Lean's verifiable reward**: an env whose fixed policy reproduces `ConfidenceSampler` exactly (`env_parity_frac_min = 1.0`), a reward adapter that agrees with S3's gold oracle (1.0), a shallow-CNN policy baseline, and BOTH trainers — GRPO-style and GFN trajectory-balance — behind one interface; then S24's policy-only smoke finetune on the pilot checkpoint, its pass@32 delta pre-registered without a success bar. | P4, P5, P7 + the `s17-pilot40m-scmd` terminal checkpoint (S24's substrate) | **S23 GREEN** (2026-08-11 from node1, evidence 7b73a47504148a72: env parity 1.0 over the six-case committed battery, reward-oracle agreement 1.0 over 324 cases — 200 gold verified live, 124 ids-corrupted rejected, 76 term-mode excluded from the corrupted arm and counted; policy baseline 2,529 params, 12.06 ms/step CPU report-only) — **priority 2**; S23 was CPU work, concurrent with P11 (the S12 core split). S24 is next and needs the card at a P11 boundary |
 | **P13** | [masking](P13-masking/) | M2 `scmd.data` · M4 `scmd.tok` | S25, S26 | Tactic-granular masking is **switchable and priced**: the shard carries the tactic spans S5 already aligned (GAP-M5-007's "one missing column"), `p_tac > 0` draws against real spans through the real `collate` path with `[S10]`'s atomicity bound re-measured over corpus spans, every frozen base tactic is a single token in **NEW artifact keys** (`ms16kt`/`ms32kt` — ms16k/ms32k stay byte-frozen so corpus_v1/v2, the S21c pilot and the s17 checkpoints keep re-deriving), and the `p_tac` value S22 adopts is a **measured decision** (three pre-registered one-epoch arms), not an inherited default — `noise.P_TAC = 0.5` is supported by no source. | P2 (S5's span alignment), P4 (S10, the consumer), P3 Track A (the S8b builder) — and the S25 M2 commits must **merge before P10's S21e freeze build** so corpus_v3 ships spans natively (`corpus_id` moves at the freeze anyway; the `Lt` rider slot) | **in flight** (2026-08-11) — **S26 GREEN** (`cc5e56161cbd0517`, node1: `tactic_single_frac` 83/83 on both twins through the pure path, ms16kt corpus roundtrip 1.0, the `[S5]`-hazard pair re-measured ABOVE its own bars — alignment 0.99723, separability 1.000000 — ms16k/ms32k byte-frozen, chars/token 3.8204 so the splice is ~free). S25: the mechanism is end-to-end and AUDITED on node1 against corpus_v2s (spans_exact 0.996833 over 303,422; zero boundary-in-occurrence, zero map errors; seeded re-derivation 1.0; `[S10]`'s bound 1.0 over the REAL collate path) with ONE red row — `v2_array_identity` as registered, GAP-M2-017 (filed as GAP-M2-016 on p13/masking; renumbered at the 2026-08-16 reconciliation — node1's lineage had taken M2-016 for the lexical admission bar): input evolution, proven by the same-inputs control at the refactor's parent reproducing the rebuild byte-for-byte. The p_tac smoke arms are running; the S25 report lands with them |
 | **P14** | [tuning](P14-tuning/) | M5 · M3 · no gate | — | **Answer "which value" from THIS corpus.** No hyperparameter here has ever been chosen by a search: 14 of `A-provenance`'s 42 rows are contradicted, inconsistent or untested, `betas`/`eps` are unreachable from any config, and decoder dropout is specified at 0.1 and does not exist. Ranks on held-out loss at the `micro` tier, which **cannot gate** — `config/hosts/node1.toml` does not allow the tier. | **Stages 0–4: none** (laptop-only, does not contend with node1). Pilot-tier confirmation: P8's verdict | **in flight** (2026-08-19) — the block is GONE: `optim.schedule_total_steps` landed with this phase at the rebase, and `tools/sweep.py` sets it to the step budget on every arm, so an arm anneals over its own budget. **The first batch is `arch`, the DEPTH LADDER**, pre-registered at `tests/fixtures/arch_ladder_prereg.json` before any arm drew: four architectures at depth 5/7/14/20 matched on BODY parameters (6.740M–6.940M, 3.0% spread — matching on TOTAL would hand the deep narrow arm a larger body, because the fixed 16,384 vocabulary is a flat tax) with the encoder:decoder ratio held in [0.67, 0.75], plus **the control at seeds 0/1/2 so the batch measures its own noise floor**, which rule 2 needs and this project had never measured. Queue: `plan/queue/2026-08-19-laptop-arch-ladder.toml`, two nights. **The pre-flight earned its keep**: `micro_l20` OOMs at the config's shipped micro-batch 32 and both deep rungs refuse 16, so the micro-batch is per arm with the effective batch held at 64 — two of six arms would otherwise have died hours in. And the wall-clock column is a result: at near-iso-FLOPs (depth × d² = 462k vs 459k) `l20` costs **6.2×** the control per optimizer step, which is occupancy at head_dim 19, not arithmetic. `doc/training-retrospective.md` §5 |
+| **P16** | [corpus-v5](P16-corpus-v5/) | M2 `scmd.data` · M1 `scmd.lean` | S40, S41, S42, S43 | **The data-constrained regime ends.** `anthropics/fermats-last-theorem` is **12.36x mathlib's source volume** [m] 2026-09-11 (1,170,622,459 `.lean` bytes over 60,478 files against 94,723,694; the 2026-09-09 planning figures were tree-API FLOORS and are now measurements), Apache-2.0, and it is a **checkout not a port** at its own pin `v4.33.1` / mathlib `db584cd6`. An example carries its library, its pin, and the ambient theory of **its own module** — FLT narrows `A` per file with `attribute [-simp]`/`[-instance]` in 48.4% of `P2M/Sol` and 54.5% of `Theorems` [m], which nothing in the pipeline models. `AMBIENT_VERSION = 3`, computed at the call site; `eval_source_pin` MOVES (the one thing P10 deferred and named). | P10 (S21e freeze), P11 (S22 off the card) — **CPU/REPL only, so it runs CONCURRENTLY with P11's GPU pilot** | **in flight** (planned 2026-09-09 as P13/S25-S28, renumbered at the 2026-09-11 refold because all six were taken — see `P16-corpus-v5/gates.md`). Two forks decided by the maintainer on 2026-09-09: pin = **v4.33.1** (FLT as-committed; `openai/NavierStokesAndEuler` at v4.34.0-rc2 is DEFERRED, 0.34x mathlib, pin not content), and corpus_v3 is **frozen AND its pilot runs first**. S40's build half ran on node1 2026-09-11 — mathlib `db584cd6` rebuilt from source at v4.33.1 in 1,847 s because FLT's two pins disagree and `cache get` refuses (its mathlib is a v4.33.0 mathlib), the v4.33.1 REPL is upstream `bbeedf3` plus a one-line toolchain bump because no v4.33.1 REPL commit exists, and the v4.31 world is untouched (`make doctor` clean, 68 identity/digest tests pass). S41's §5 entry criterion ran before any full target: `Definitions` 1,691 s, 0 errors. `Theorems` started 2026-09-11T11:34:34Z; `P2M` waits on the two-point fit. **No gate block exists yet and no report is emitted, so nothing here is a computed verdict** — `doc/corpus-v5-preflight-2026-09-11.md` and `doc/corpus-v5-buildcost-2026-09-11.md` are the evidence. |
 
 ### Dependency graph
 
@@ -157,6 +158,13 @@ P0 harness ─┬─────────────────────
        P10 corpus_v3 (S21d/S21e freeze) ─► P11 v3pilot ───────┘
                                               (priority 1 — pass@32 headline)
        P4/P5/P7 + pilot checkpoint ─► P12 rl (S23 CPU-concurrent; S24 smoke on the card)
+
+   The 2026-09-09 re-cut (FLT), renumbered at the 2026-09-11 refold:
+       P10 (S21e) ─► P11 v3pilot [GPU] ────────────────────────────┐
+                └─► P16 corpus_v5 [CPU/REPL, CONCURRENT] ─► P17 v5pilot [GPU]
+                        S40 toolchain ─► S41 FLT ─► S42 extract ─► S43 freeze
+       The GPU and the CPU tracks do not contend, which is why "run the v3 pilot
+       first" costs ~1.5 GPU-days and almost no calendar.
                                               (priority 2 — trainable denoising policy)
        P2/P3/P4 ─► P13 masking (S25 spans + S26 ms16kt) ─► merges BEFORE the S21e freeze,
                                               so P11's corpus_v3 ships tactic spans natively
@@ -199,7 +207,7 @@ mid-flight on node1 (all 15 jobs terminal `cancelled` in the queue log); the six
 producers stay in the tree, so the protocol remains runnable by a later decision. **WR-83 is
 withdrawn the same day** — risk accepted, the dated line beside `[S18.thresholds]`.
 
-**The three priorities.**
+**The three priorities** (a fourth was added 2026-09-09 — see the FLT section below).
 
 1. **Pilot training on corpus_v3** — P10 finishes S21d/S21e (the 77-source sweep, the bank
    render, the freeze at `AMBIENT_VERSION = 2`), then the v3 pilot phase trains pilot-40M on the
@@ -220,6 +228,45 @@ withdrawn the same day** — risk accepted, the dated line beside `[S18.threshol
    build, concurrent with the GPU runs.
 3. **Main training on corpus_v2** — S18/P9 as specified, authorised by this decision in place of
    the retired gate, sequenced after priority 1 on the one card.
+4. **corpus_v5 / FLT** — added **2026-09-09** on the maintainer's reading that
+   `anthropics/fermats-last-theorem`'s mathlib-dwarfing source volume makes it unavoidable and
+   that the cost is CPU, not GPU and not tokens. P16 builds the corpus; P17 trains on it. It slots
+   in as a *concurrent* track rather than displacing 1-3: **all of P16 is CPU/REPL and P11 holds
+   the card**, so priority 1 keeps the GPU and priority 4 keeps the cores. See
+   `plan/P16-corpus-v5/` — objective, caveats, gates, grounding.
+
+### The FLT re-cut, 2026-09-09 — and what the checkout said when it was measured
+
+**Two forks, put with their costs and decided by the maintainer.** (1) The pin is **v4.33.1** /
+mathlib `db584cd6`, FLT's own, so FLT is a *checkout, not a port* — `[S19.thresholds]`'s rule
+applied to a repo that was never in Reservoir's cohort because it did not exist. `v4.34.0-rc2`
+(taking `openai/NavierStokesAndEuler` as-committed and porting FLT forward) and staying at v4.31
+(porting FLT back) were both refused, and the refusals are recorded in
+`plan/P16-corpus-v5/objective.md`. (2) corpus_v3 is **frozen and its pilot runs first** — S21e
+closes P10 honestly rather than leaving S21 an orphan stage, and S22 is the last measurement taken
+on the v4.31 pin.
+
+**What is NOT claimed.** corpus_v5 is not a response to R4 — the pilot pair still reads against
+SCMD (AR 0.18125 vs 0.10750, McNemar p = 0.0347) with both arms under a 0.2650 zero-parameter
+ambient floor. And an order of magnitude more data does not test **C2**; it *retires the premise
+C2 was an argument about*, because R_D\* ≈ 513 is a statement about a data-constrained regime and
+FLT's volume is not one. Say that in the report rather than reporting a better number quietly.
+Separately: 29,511 of these proofs are one model's output in 11 days, so "an AI prover trained on
+another AI's proofs" is a distinct methodological claim and belongs in the first paragraph
+(`caveats.md` §9).
+
+**What the refold of 2026-09-11 changed.** The phase was drafted against a tree at `3616c91` as
+P13 / S25-S28; on the live trunk `plan/P13-masking/`, `plan/P14-tuning/` and `[S25]`...`[S28]` all
+exist, so it is renumbered **P16 / S40-S43** (P17's pilot at S44) and the two stage regexes that
+capped at 39 by construction — `.githooks/commit-msg` and `_S` in `tests/unit/test_plan_tree.py` —
+are widened to two digits in the same commits. Four planning claims moved when the checkout was
+measured on node1, and each is amended in place with the sentence it corrects kept beside it:
+`cache get` does **not** serve mathlib here because FLT's own two pins disagree (its
+`lean-toolchain` says v4.33.1, its mathlib `db584cd6` is a v4.33.0 mathlib); the "presented set
+delimited for free by the imports" asset holds for **5,491** of 29,511 `P2M/Sol` files rather than
+all of them, because 76.4% `import Mathlib`; the subtractive ambient is **half the corpus**
+(48.4% / 54.5%) rather than a corner case; and `p2m_open` is in 31.1% of Sol files while
+`import P2M.Util` is in 100%. Evidence: `doc/corpus-v5-preflight-2026-09-11.md`.
 
 **What did not move.** Zero numeric thresholds; no `[m]` figure; no gate key added or removed.
 The moving parts are prose, one refusal clause (`[S18].do_not_proceed_if`), and the plan tree
