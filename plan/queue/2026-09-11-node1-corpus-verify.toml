@@ -1,0 +1,66 @@
+schema = 1
+name = "2026-09-11-node1-corpus-verify"
+created_at = "2026-09-11T16:05:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+VERIFICATION FOR THE CORPUS CONTRAST — corpus_v3 against corpus_v2, both arms drawn on ws-rtx4090
+(one card, GAP-M7-008) at each arm's own held-out-best checkpoint, chosen from a real in-loop
+validation curve rather than reconstructed after the fact.
+
+Scoring rule, fixed before any verdict exists: the headline is the complement of the **583** names
+held out under BOTH corpora, not 600. 17 of `heldout600` are train-side in all three of corpus_v3's
+splits, so the v3 arm trained on them; scoring it on the full 600 would flatter it by construction.
+`train400` gives the memorisation gap beside it — the pilot's is 1.94x, and whether more data of a
+different kind narrows it is half of what this contrast is for.
+
+Lean, not CUDA, so `needs_gpu = false` throughout and it runs beside node1's training arm. 8
+workers: 30.789 checks/s at ~10 GB, against 15.5-23.7/s at ~80 GB for 16, which OOM-killed this box
+twice.
+"""
+
+[[job]]
+id = "verify-s37-v3-pilot-h600"
+title = "verify s37-v3-pilot-h600 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_eval_v1/s37-v3-pilot-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_eval_v1/s37-v3-pilot-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-h600"
+title = "verify s37-v2-control-h600 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_eval_v1/s37-v2-control-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_eval_v1/s37-v2-control-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v3-pilot-train400"
+title = "verify s37-v3-pilot-train400 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_eval_v1/s37-v3-pilot-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_eval_v1/s37-v3-pilot-train400/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-train400"
+title = "verify s37-v2-control-train400 — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_eval_v1/s37-v2-control-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_eval_v1/s37-v2-control-train400/verdicts.jsonl",
+        "--workers", "8"]
