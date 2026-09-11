@@ -114,6 +114,15 @@ The two track each other one-for-one, which is the mechanism confirming itself.
    now costs its `Sol` olean too, and `P2M/Sol` is 882 MB of FLT's 1,170 MB against `Theorems`'
    276 MB. The build is doing 3.2x the work per counted module that its counter suggests.
 
+**And it is the GPU KB's finding 23 with the sign flipped.** That finding is *"a benchmark
+sharing the card reads exactly like a thermal curve, and the power column is the tell — more watts
+for less of your work means the watts are someone else's."* Here the decay also read as thermal,
+and the work was not someone else's: it was **mine, uncounted**, because the counter was modules
+and the cost was bytes in a tier the counter does not name. Same reading error, opposite
+direction, and the tell was in a table I had written myself four hours earlier — `P2M` 882 MB
+against `Theorems` 276 MB, in the extrapolation section above. A rate that surprises you is a
+question about what you are counting before it is a question about the machine.
+
 **What this cost to not notice earlier**: nothing, because the build was launched anyway and the
 `P2M` pass it was deferring is the pass that has been running since 11:34Z. What it would have
 cost to act on the fit: a second full build of work already done. The lesson is the one `[S41]`'s
