@@ -185,6 +185,34 @@ this amendment): `k64_coverage` says nothing about whether a gold dep set fits i
 mathlib's mean `|deps|` is 2.5955 and K=64 coverage 0.99985, so a high figure is expected — but
 expecting is not measuring, and the failure is a silently unsatisfiable sufficiency guarantee.
 
+### 3.0b A checkpoint cannot record how many `BASE` slots it was trained with
+
+Found 2026-09-11 while defining the ladder's geometries, by four tests going red. `Scmd(PILOT)`
+and `Scmd(replace(PILOT, k_max=32))` have the same key set, **no tensor whose shape differs**, and
+**byte-identical parameter counts (47,215,617)** — even though `out_dim` differs (16,448 against
+16,416). `K_MAX` materialises no parameter: the pointer head scores against the encoded slots
+(`vinyals2015pointer`), so `K` is a shape of the *input* and never of a weight. This is `[S9]`'s
+`k_axis_params = 0` invariant seen from the other side, and it is a property of the architecture
+rather than a gap in `tier_key`.
+
+**Two consequences for this ladder, both real.**
+
+- **Arms a and b are indistinguishable by their weights.** `tier_of_checkpoint` cannot tell them
+  apart, so attribution must come from the run's own `config_resolved`, never from shape
+  inference. For a ladder whose highest-value step is K-only, that is the exact failure mode
+  GAP-RUNS-021 records: *"the arm trained for 71 minutes and then could not be scored."*
+- **`pilot_k32` is therefore defined and NOT registered as a tier.** Registering it makes it
+  collide with `pilot`, and `UNDECIDABLE_FROM_WEIGHTS`'s own rule is that **both** names must then
+  be excluded — excluding only the newcomer would leave `pilot` matching uniquely and recover a
+  K=32 checkpoint as a K=64 one. So registering a K-only variant would put the **production
+  `pilot` tier** on the undecidable list and silently degrade recovery for every pilot checkpoint
+  that exists. That price is not worth a benchmark geometry. `pilot_v5` (arms c/d/e) **is**
+  registered, because `lt` and `ly` both move and its `pos_enc`/`pos_dec` shapes differ.
+
+The ladder is unaffected in what it measures; what changes is that arm b's geometry lives in its
+run config rather than in the tier registry, and its throughput must be priced through a config
+rather than `throughput --tier`.
+
 ### 3.1 The ladder
 
 | arm | `K` | `LT` | `LY` | helpers premises | helpers targets | Sol kept | encoder | examples |

@@ -452,10 +452,62 @@ PERM_GNN: Final[ScmdConfig] = replace(PERM, encoder_kind="gnn_mp", mp_rounds=2)
 #: side's. `tier_of_checkpoint` cannot separate `pilot` from `pilot_gnn` on geometry alone (they ARE
 #: the same geometry, deliberately), so its key reads the channels off the weights; see
 #: `scmd/eval/smoke.py`.
+#: ══ P16's variant-ladder geometries, added 2026-09-11. INERT: no config names them. ═══════════
+#:
+#: WHY THEY EXIST BEFORE THE CORPUS DOES. `scmd.model.cli throughput` builds a model from a TIER and
+#: times a step; it needs the geometry, not a shard. So the ladder can be PRICED before corpus_v5 is
+#: extracted, which is the difference between choosing arms on arithmetic and choosing them on a
+#: measurement. `doc/corpus-v5-variants-2026-09-11.md` §5 said the pin was owed; these are what it
+#: is owed against.
+#:
+#: `PILOT_K32` — arm b. `[S38b]`/`[S38c]` measured verified pass@32 falling monotonically with the
+#: number of BASE slots and saturating by ~32, with a 3.08x larger model saturating in the same
+#: place, which points at the `K_MAX x Lp` encoder geometry rather than at capacity. Those were
+#: EVAL-time draws against a model trained at 64; this tier is the training-time question, and it
+#: cuts the encoder from `128 + 64*80 = 5,248` to `128 + 32*80 = 2,688`.
+#:
+#: `PILOT_V5` — arms c, d and e, which share one geometry because the helper rules change the
+#: CORPUS and not the tensor shapes. `LT` 128 -> 384 because only 0.245 of FLT's `theorem solution`
+#: targets fit at 128 against 0.638 at 384/1024 [m], and `LY` 384 -> 1024 because their proofs mean
+#: 1,075 ms16k tokens. Encoder `384 + 32*80 = 2,944`, still 44% BELOW today's 5,248 — the `K`
+#: reduction more than pays for the statement budget, and only the decoder canvas costs more.
+#:
+#: Both keep `PILOT`'s width, depth and vocabulary, so a throughput ratio against `pilot` is a
+#: ratio in geometry alone. Parameter count moves slightly with both `k_max` (the pointer head's
+#: output dim) and `ly` (`pos_dec` is `d x ly`); that is disclosed rather than corrected, because
+#: matching it would need width to move and that is a second axis.
+#: ── PILOT_K32 IS DEFINED AND DELIBERATELY NOT REGISTERED, and the reason is a finding ─────────
+#: `K_MAX` MATERIALISES NO PARAMETER, so a checkpoint cannot record how many `BASE` slots it was
+#: trained with. Measured 2026-09-11: `Scmd(PILOT)` and `Scmd(replace(PILOT, k_max=32))` have the
+#: same key set, NO tensor whose shape differs, and byte-identical parameter counts (47,215,617),
+#: even though `out_dim` differs (16,448 against 16,416). That is not an oversight in `tier_key` —
+#: it is `[S9]`'s `k_axis_params = 0` invariant seen from the other side. The pointer head scores
+#: against the encoded slots (`vinyals2015pointer`), so `K` is a shape of the INPUT and never of a
+#: weight.
+#:
+#: The consequence is a provenance one and it bites a K-varying ladder specifically. Registering
+#: this tier makes it collide with `pilot`, and `UNDECIDABLE_FROM_WEIGHTS`'s own rule is that BOTH
+#: names must then be excluded — "excluding only `micro_null` would leave its key matching
+#: `micro_dual` uniquely, so a NULL checkpoint would be recovered as a DUAL one". So registering a
+#: K-only variant would put the PRODUCTION `pilot` tier on the undecidable list and silently
+#: degrade `tier_of_checkpoint` for every pilot checkpoint that exists. That is far too high a
+#: price for a benchmark geometry, and it is a cost rather than a blocker: the arm's `k_max` lives
+#: in its run config and its attribution in the checkpoint's own `config_resolved`, which is what
+#: `load_eval_model` falls back to anyway.
+#:
+#: Kept as a constant rather than deleted because the ladder's arm b needs the geometry, and
+#: because the next person to reach for a K-only tier should find the reason here rather than
+#: rediscover it through four red tests.
+PILOT_K32: Final[ScmdConfig] = replace(PILOT, k_max=32)
+#: `PILOT_V5` IS registered: `lt` and `ly` both move, so `pos_enc` and `pos_dec` differ in shape and
+#: the tier is recoverable from its own weights like every other.
+PILOT_V5: Final[ScmdConfig] = replace(PILOT, k_max=32, lt=384, ly=1024)
+
 TIERS: Final[Mapping[str, ScmdConfig]] = {"pilot": PILOT, "main": MAIN, "micro": MICRO,
                                           "small": SMALL, "perm": PERM,
                                           "micro_l5": MICRO_L5, "micro_l14": MICRO_L14,
                                           "micro_l20": MICRO_L20,
+                                          "pilot_v5": PILOT_V5,
                                           "pilot_gnn": PILOT_GNN, "micro_gnn": MICRO_GNN,
                                           "pilot_dual": PILOT_DUAL, "micro_dual": MICRO_DUAL,
                                           "micro_null": MICRO_NULL,
