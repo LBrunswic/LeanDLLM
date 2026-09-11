@@ -1,0 +1,94 @@
+# corpus_v5's build cost, measured in stages rather than priced
+
+**2026-09-11, node1** (i9-14900K, 24c/32t, 93 GB, `/data` 47 T free). Companion to
+`doc/corpus-v5-preflight-2026-09-11.md`. Nothing here is a gated measurement — no
+`measurements.json`, no `required_measurement` satisfied. These are the figures
+`flt.build_wall_s`, `flt.build_peak_rss_gb` and `flt.build_workers` will be produced from when
+`[S41]` is written.
+
+`plan/P13-corpus-v5/caveats.md` §5 calls the build cost *"the one real unknown"* and prescribes the
+method rather than a number:
+
+> **S26 entry criterion: build one `lean_lib` target (start with `Definitions`, 1,450 files) and
+> record wall-clock, peak RSS and worker count in the report BEFORE committing to the full build.
+> Extrapolate by bytes, then state the extrapolation as `[d]` with its derivation.**
+
+That is what this file is. Each stage is recorded before the next is entered.
+
+## Stage A — mathlib at v4.33.1, then `Definitions`
+
+| phase | wall | targets | exit | errors |
+|---|---:|---:|---:|---:|
+| mathlib `db584cd6` at v4.33.1, from source | **1,847 s** (30.8 min) | 8,711 | 0 | 0 |
+| FLT `Definitions` (1,450 modules) | **1,691 s** (28.2 min) | 1,575 | 0 | 0 |
+
+`toolchain.v5_mathlib_oleans` = **8,322** (the v4.31 analogue is 8,176).
+
+mathlib from source cost 31 minutes, not the hours the missing cache implied. The pre-flight's
+fork — take FLT's declared v4.33.1 and build mathlib, or port the workspace back to mathlib's
+v4.33.0 and use the cache — is therefore settled by measurement in favour of the faithful branch,
+and at a price small enough that the alternative never needed considering. **Recording it because
+the decision was taken before the number existed**, and the number is what makes it cheap rather
+than principled-but-expensive.
+
+## The memory figure, and the instrument that got it wrong first
+
+Stage A's sampler summed per-process RSS across the `lean` fleet and reported **215.0 GB peak on a
+93 GB machine**. It is not a near miss or a units error: mathlib's oleans are **mmapped and
+shared**, so every worker's RSS counts the same physical pages and the sum is meaningless.
+
+This is CLAUDE.md's S15 operational fact arriving in a new place — *"mathlib's ~5.8 GB of oleans
+are mmapped and SHARED (marginal Pss 0.87 GB)"* — and it is the reason that fact is recorded as an
+operational fact rather than a footnote. The honest figure is the machine's own:
+
+| phase | peak `free` used | peak workers | peak load1 | sum-of-RSS (**double-counts shared pages — not a memory figure**) |
+|---|---:|---:|---:|---:|
+| mathlib | **41 GB** | 37 | 96.2 | 194.8 |
+| `Definitions` | **41 GB** | 37 | 66.2 | 215.0 |
+
+41 GB of 93 with `nproc = 32` and no jobs cap. **Lake 5 has no `-j`/`--jobs` flag at all** — the
+v4.31 `lake --help` lists neither, and `lake build -j 24` and `lake build --jobs=24` both fail with
+`unknown option`. Concurrency is `nproc`, so `flt.build_workers` is **32** and is not a free
+parameter without `taskset`. There is headroom, so nothing needs capping — but a corpus build is
+not a verification pool and the 8-worker rule does not transfer here in either direction.
+
+## The extrapolation, and why `Theorems` is being built before `P2M`
+
+Stage A gives one point, and one point cannot separate the **per-file** cost (dominated by loading
+a mathlib-sized import closure) from the **per-byte** cost (elaborating the file's own content).
+That matters because the two scalings disagree, and how much they disagree depends on the target:
+
+| target | files | bytes | mean B/file | `import Mathlib` | by files (×20.35) | by bytes | spread |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `Definitions` **[m]** | 1,450 | 12,773,212 | 8,809 | 71.7% | — | — | — |
+| `Theorems` | 29,511 | 275,562,739 | 9,338 | 65.8% | **9.56 h** | **10.13 h** (×21.57) | 1.06× |
+| `P2M` | 29,513 | 882,277,989 | 29,895 | 76.4% (Sol) | **9.56 h** | **32.42 h** (×69.07) | **3.39×** |
+
+All `[d]` from the 1,691 s measurement, derivation in the column headers.
+
+`Theorems`' files are nearly the same size as `Definitions`' (9,338 B against 8,809) and open
+Mathlib at nearly the same rate (65.8% against 71.7%), so for that target the two estimators agree
+to 6% and either is usable: **≈10 h**. `P2M`'s files are 3.4× larger and the estimators disagree by
+3.4×, which is not an error bar — it is the statement that the answer depends entirely on a
+coefficient stage A cannot measure.
+
+So `Theorems` is being built next, which it must be regardless, and its wall-clock is the second
+point. Fitting `t_file = a + b·bytes` on the two points separates the import cost from the
+elaboration cost and turns `P2M`'s 9.6-to-32.4 h range into a prediction with a derivation.
+`P2M` is **not** started before that fit exists.
+
+Running as of **2026-09-11T11:34Z**: `/data/scmd/lean/flt-stage-b.sh`, log
+`$data_root/lean/flt-stage-b/theorems.log`, telemetry `theorems.rss.csv` (sampling `free`, with the
+RSS sum kept only as a labelled shared-page diagnostic).
+
+## Total so far, and what it means for the schedule
+
+mathlib 30.8 min + `Definitions` 28.2 min = **59 min of the FLT world built**. The remainder is
+`Theorems` ≈10 h and `P2M` somewhere in 9.6–32.4 h, so the full build lands between **~21 h and
+~44 h** — a known multi-day-or-less, entered deliberately, which is precisely what §5 asked for:
+
+> If the full build turns out to be multi-day, that is a schedule fact, not a blocker — it is CPU
+> on a box whose GPU is busy with P11 — but it must be a *known* multi-day, entered deliberately.
+
+It is CPU-only and does not contend with the GPU. Peak memory 41 GB of 93 leaves the card's host
+side clear.
