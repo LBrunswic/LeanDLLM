@@ -59,6 +59,38 @@ def test_heldout600_and_the_pinned_200_are_disjoint(pinned):
     assert not (set(pinned["heldout600"]["names"]) & set(pinned["pinned200"]["names"]))
 
 
+def test_every_pair_of_populations_is_disjoint(pinned):
+    """All THREE pairs, not the two the round happened to rely on.
+
+    `train400 ∩ pinned200 = 0` holds today and was unpinned until the first external consumer of
+    this fixture tripped over its absence. It matters for one thing: `train400` is the memorisation
+    control, and if it were ever read against a model whose pass@k is reported on the pinned 200, an
+    overlap would be a set scoring itself. Cheap to assert, and the cost of not asserting it is a
+    number nobody would question.
+    """
+    from itertools import combinations
+
+    for a, b in combinations(sorted(pinned), 2):
+        assert not (set(pinned[a]["names"]) & set(pinned[b]["names"])), f"{a} and {b} overlap"
+
+
+def test_the_provenance_asymmetry_is_declared_rather_than_missing(pinned):
+    """`pinned200` carries no `population_sha`, `seed` or `shard` and the other two do.
+
+    That is correct, not incomplete: it was not produced by `target_populations.py`'s seeded draw,
+    so there is no seed to record and no meta file for it exists on any host. A consumer looping the
+    three and reading `population_sha` breaks on it — which is exactly what happened to this
+    fixture's first external consumer — so every entry declares `provenance` and the absence is
+    readable as a fact.
+    """
+    for k, e in pinned.items():
+        assert e.get("provenance"), f"{k} declares no provenance"
+    assert "hand-pinned" in pinned["pinned200"]["provenance"]
+    assert "population_sha" not in pinned["pinned200"]
+    for k in ("heldout600", "train400"):
+        assert pinned[k]["population_sha"] and pinned[k]["seed"] and pinned[k]["shard"]
+
+
 def test_train400_does_not_intersect_the_held_out_population(pinned):
     """`train400` is the memorisation control: rows the model TRAINED on. A name in both would make
     the 1.94x memorisation gap a comparison of a set with itself."""

@@ -1,5 +1,5 @@
 {
- "_doc": "The frozen evaluation populations, committed so a check can re-derive membership from the REPO rather than trust a $data_root file. NOT A GATED MEASUREMENT.",
+ "_doc": "The frozen evaluation populations, committed so a check can re-derive membership from the REPO rather than trust a $data_root file. NOT A GATED MEASUREMENT. NOTE THE ASYMMETRY IN THE PROVENANCE FIELDS AND READ IT AS A FACT RATHER THAN A GAP: `heldout600` and `train400` carry `population_sha`, `seed`, `shard`, `n_pool` and `n_eligible` because `tools/measure/target_populations.py` DREW them with `random(seed).sample(pool)`. `pinned200` carries none of those because it was not drawn by that tool and there is no seed to record \u2014 it is the hand-pinned S17 stage-A set, and no meta file for it exists on any host. A consumer that loops the three and reads `population_sha` must expect it to be absent for `pinned200`; that is what `provenance` says on each entry.",
  "populations": {
   "heldout600": {
    "file_sha256": "8f6f4164e8ee28d0fc396063e55bae901c447b5308250832c5089d18ed5a539a",
@@ -610,6 +610,7 @@
    ],
    "names_sha256": "324b6804645fed23d1a74e02377c518743410dc12d6ff4b2cea9cc2e9537cc0b",
    "population_sha": "324b6804645fed23",
+   "provenance": "seeded-draw-target_populations.py",
    "rel_path": "data/ceiling_v1/pop/heldout600.jsonl",
    "seed": 20260823,
    "shard": "corpus_v2_ms32k",
@@ -821,6 +822,7 @@
     "WeierstrassCurve.Affine.pointEquivSubtype_some"
    ],
    "names_sha256": "d669e94a48a26642dfe76f456d892e6ed1db5b6507542a3f8872cd197f4e8550",
+   "provenance": "hand-pinned-S17-stageA-2026-08-07 (no meta file exists; no seed to record)",
    "rel_path": "data/s17_v1/stageA-names.jsonl"
   },
   "train400": {
@@ -1232,6 +1234,7 @@
    ],
    "names_sha256": "85fb76a0f3cc8ed4f3060fac02f8bff72d257544d668957952ce7084505441a1",
    "population_sha": "85fb76a0f3cc8ed4",
+   "provenance": "seeded-draw-target_populations.py",
    "rel_path": "data/ceiling_v1/pop/train400.jsonl",
    "seed": 20260823,
    "shard": "corpus_v2_ms32k",
