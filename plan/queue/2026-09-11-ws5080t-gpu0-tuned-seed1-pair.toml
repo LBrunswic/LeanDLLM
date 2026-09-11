@@ -1,0 +1,56 @@
+schema = 1
+name = "2026-09-11-ws5080t-gpu0-tuned-seed1-pair"
+created_at = "2026-09-11T14:50:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "ws-rtx5080-top"
+cuda_visible_devices = "0"
+
+note = """
+THE TUNED ARM GETS A SECOND SEED, AND ITS CONTROL RUNS ON THE SAME CARD.
+
+node1 is running `s37-tuned-pilot` (beta2 = 0.999, seed 0). Its natural comparison is
+`s17-pilot40m-scmd`, which node1 also trained — but that arm is from 2026-08, predates this round's
+`[eval]` block and checkpoint policy, and carries no validation curve. So the tuned change needs a
+control that is contemporary and same-card, and it needs more than one seed.
+
+This card runs BOTH at seed 1, back to back: the tuned arm first, then its control. Same card, same
+week, same everything but `beta2`. Together with node1's seed-0 pair that gives the headline change a
+two-seed, within-card contrast — which is the shape `[S30]`'s promotion rule asks for and which the
+8-epoch screen established but a 100-epoch arm has never had.
+
+WHAT IS CONFOUNDED AND SAID PLAINLY: seed 1 is on a 5080 and seed 0 is on node1's 4090, so seed and
+card move together across the pair-of-pairs. That is the round's standing design — one seed per
+card, so a contrast is always within a card and only the seed-level nuisance crosses one — and it is
+why the DELTA is read per seed and the sign compared, never the levels pooled.
+
+THE TUNED ARM RUNS FIRST. If the card is lost, the arm carrying the change is the one to have; the
+control is the more replaceable of the two and `s17-pilot40m-scmd` remains a fallback reading for
+it, with its own disclosure.
+
+1.92 GPU-days each at this card's measured 156.5 ms per micro-16 (0.735x a 4090), so ~3.8 days for
+the pair. Nothing from this card is an `[m] node1` figure.
+"""
+
+[[job]]
+id = "tuned-seed1"
+title = "pilot-40M beta2=0.999, seed 1, 100 epochs (263,800 steps)"
+needs_gpu = false
+timeout_s = 230000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tuned.toml",
+        "--run-id", "s37-tuned-pilot-s1",
+        "--set", "seed=1",
+        "--resume"]
+
+[[job]]
+id = "control-seed1"
+title = "pilot-40M control (beta2=0.95 as shipped), seed 1, 100 epochs"
+needs_gpu = false
+timeout_s = 230000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-round.toml",
+        "--run-id", "s37-v2-control-s1",
+        "--set", "seed=1",
+        "--resume"]

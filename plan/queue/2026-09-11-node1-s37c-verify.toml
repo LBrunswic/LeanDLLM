@@ -1,0 +1,65 @@
+schema = 1
+name = "2026-09-11-node1-s37c-verify"
+created_at = "2026-09-11T14:45:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+[S37c] VERIFICATION — the decisive test of whether `ptr_aux`'s pointer-MRR gain converts to proofs.
+
+Sampling ran on ws-rtx5080-top, both arms of each seed on ONE card (GAP-M7-008), and finished
+2026-09-11 ~14:00Z. That box has `env_names_v1.tsv` and no mathlib, so it renders and cannot judge;
+candidates are rsync'd here. Verification is the deterministic half — 12,800 candidates across two
+hosts produced zero disagreements — so it is the half that may cross a machine.
+
+`needs_gpu = false` on all four: this is Lean, not CUDA, and node1 is concurrently TRAINING
+`s37-tuned-pilot`. That coexistence is by design — `[S12]`'s core split put the trainer on CPUs 0-3
+precisely so REPL work could run beside it — but it is the reason for 8 workers rather than any
+larger number, on top of the standing measurement: 8 gives 30.789 checks/s at ~10 GB, while 16 gave
+15.5-23.7/s at ~80 GB and OOM-killed this box twice.
+"""
+
+[[job]]
+id = "verify-seed3-ptraux"
+title = "[S37c] verify seed3-ptraux — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37c_v1/seed3-ptraux/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37c_v1/seed3-ptraux/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-seed3-ctl"
+title = "[S37c] verify seed3-ctl — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37c_v1/seed3-ctl/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37c_v1/seed3-ctl/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-seed4-ptraux"
+title = "[S37c] verify seed4-ptraux — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37c_v1/seed4-ptraux/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37c_v1/seed4-ptraux/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-seed4-ctl"
+title = "[S37c] verify seed4-ctl — node1, 8 workers"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37c_v1/seed4-ctl/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37c_v1/seed4-ctl/verdicts.jsonl",
+        "--workers", "8"]
