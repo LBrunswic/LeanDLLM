@@ -1,0 +1,53 @@
+schema = 1
+name = "2026-09-11-ws5080t-gpu1-armC-v3-tuned"
+created_at = "2026-09-11T19:45:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+ARM C — THE 2x2's FOURTH CORNER. corpus_v3 AND beta2 = 0.999, together, nothing else.
+
+The round's table has four corners and three of them are training:
+  control  `pilot40m-round`     corpus_v2 + shipped optimiser   (the round's corpus_v2 control)
+  arm A    `pilot40m-tuned`     corpus_v2 + beta2 0.999         node1 + ws-rtx5080-top GPU0 (seed 1)
+  arm B    `pilot40m-v3-round`  corpus_v3 + shipped optimiser   ws-rtx4090
+  arm C    `pilot40m-v3-tuned`  corpus_v3 + beta2 0.999         THIS QUEUE
+Arm C was assigned to ws-rtx5080-bottom, which the maintainer withdrew, and had no home until this
+card drained its [S37c] draws. With all four, `(C - B) - (A - control)` is an interaction computed
+rather than assumed; with three it is a guess.
+
+WHY THIS CARD MAY CARRY THE COMPARISON AT ALL. GAP-M7-008 voids a cross-host contrast — an
+identical checkpoint flips 11 of 200 targets across machines. Arm A's seed-1 twin runs on GPU0 of
+this same box, so the A-vs-C contrast is within-box; the B and control contrasts are cross-card and
+are reported as such rather than as paired numbers. No throughput, MFU or peak-VRAM row from this
+arm is `[m] node1` or satisfies gpu24.
+
+THE CALENDAR, PRICED RATHER THAN GUESSED. 305,000 steps (100 epochs x 3,050) at the ~674 ms/step
+this box's GPU0 is measuring on the same geometry is ~2.38 days, landing well inside the horizon.
+Today's matched throughput pass puts this card at 1.3497x node1's clock on the pilot geometry
+(156.306 ms against node1's pinned 115.806 at micro-16, peak VRAM agreeing to 0.98 MB), which is
+what makes that extrapolation a measurement and not an analogy.
+
+THE LEAK RULE BINDS THIS ARM. 17 of `heldout600`'s 600 names are train-side in all three of
+corpus_v3's splits. Every complement figure from this arm is scored on the 583 held out under BOTH
+corpora, the 17 are named in the report, and its corpus_v2 comparators use the same 583. Scoring
+this arm on 600 and the control on 600 would flatter this arm by construction.
+
+THE TREE. This runs from `~/LeanDLLM-armc`, a DETACHED worktree at dbc73b17, so it shares no
+checkout with GPU0's arm and a later fetch cannot move code under a running trainer.
+
+`needs_gpu = false` is not an error: `scmd.train.run` takes its own lease, and a supervisor holding
+it deadlocks the trainer against a lock held on its behalf (049764e).
+"""
+
+[[job]]
+id = "armC-v3-tuned"
+title = "arm C: corpus_v3 + beta2 0.999, 100 epochs = 305,000 steps (~2.4 d)"
+needs_gpu = false
+timeout_s = 259200
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v3-tuned.toml",
+        "--run-id", "s37-v3-tuned-c",
+        "--resume"]
