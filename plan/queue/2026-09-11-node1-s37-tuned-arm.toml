@@ -1,0 +1,44 @@
+schema = 1
+name = "2026-09-11-node1-s37-tuned-arm"
+created_at = "2026-09-11T10:30:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+[S37] ARM A — THE SCREEN'S WINNER AT 100 EPOCHS, AND IT IS ONE KNOB.
+
+`configs/pilot40m-tuned.toml` carries the full reasoning and the three-seed table. The short form:
+twelve arms, pilot tier, completed cosine, three seeds one-per-card, promoted only on sign agreement
+across every seed. Two arms cleared, both the same change, and the better of them keeps the shipped
+warmup and moves `beta2` to match it — resolving the 50x `ma2021warmup` inconsistency this project
+has shipped since S9 and could not previously even express, the keys being literals absent from
+`_SCHEMA`.
+
+    beta2 = 0.95 -> 0.999      mean ΔNELBO -0.027267 against the control, ALL THREE seeds
+
+NOTHING ELSE MOVES. `peak_lr = 3e-4` stands (all three alternatives worse on every seed), dropout
+does not help at this horizon, and `p_tac = 0.5` — §8.1's own specification — was the worst arm
+measured. `ptr_aux_weight` is NOT taken: its arm failed transiently on two of three seeds and one
+seed is not the rule; it is re-running on ws-rtx5080-top and earns its own arm if it clears.
+
+ON node1 BECAUSE THE CONTRAST IS AGAINST node1's OWN CONTROL. This arm is read against
+`s17-pilot40m-scmd`, which node1 trained, and against the fresh `s37-v2-control` on ws-rtx4090 —
+the first of those is same-card and the second is not, which is disclosed rather than glossed: a
+weight is a weight wherever it was computed, but the two were trained on different silicon and the
+report says so. It carries the round's `[eval]` block, so it is the second arm in this project's
+history with a held-out curve measured DURING training rather than reconstructed after it.
+
+1.41 GPU-days at node1's measured 459.5 ms per optimizer step over 263,800.
+"""
+
+[[job]]
+id = "s37-tuned-pilot"
+title = "[S37] arm A — pilot-40M, beta2=0.999, 100 epochs (263,800 steps)"
+needs_gpu = false
+timeout_s = 165000
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-tuned.toml",
+        "--run-id", "s37-tuned-pilot",
+        "--resume"]

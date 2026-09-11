@@ -1,0 +1,102 @@
+schema = 1
+name = "2026-09-11-ws4090-corpus-eval"
+created_at = "2026-09-11T10:35:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+THE CORPUS CONTRAST, SCORED — corpus_v3 against corpus_v2, both trained on THIS card, both drawn on
+THIS card.
+
+Both arms finished and neither was scored: `s37-v3-pilot` reached 305,000 steps (100 epochs over
+corpus_v3's 195,151-row train intersection) and `s37-v2-control` 263,800, each with 50 retained
+checkpoints and **100 in-loop held-out eval points**.
+
+THE CHECKPOINTS ARE CHOSEN FROM A VALIDATION CURVE, WHICH THIS PROJECT HAS NEVER BEEN ABLE TO DO.
+Every previous "held-out best" was reconstructed after the fact from whatever checkpoints `retain`
+happened to spare. These were selected from `eval_metric` rows written DURING training:
+
+    s37-v3-pilot     best step 268400  heldout_loss 0.301893   (terminal 305000: 0.303195)
+    s37-v2-control   best step 216316  heldout_loss 0.228214   (terminal 263800: 0.230601)
+
+THE TWO LOSSES ARE NOT COMPARABLE TO EACH OTHER and must never be quoted as a corpus comparison.
+Each arm's in-loop eval scores ITS OWN shard's held-out complement — corpus_v3's for one, corpus_v2's
+for the other — so they are different populations with different sizes and different difficulty.
+They are used here for exactly one thing, which is what they are valid for: choosing each arm's own
+best checkpoint. The COMPARISON is the verified pass@32 below, on one shared population.
+
+AND THAT POPULATION IS 583, NOT 600. 17 of `heldout600`'s names are train-side in ALL THREE of
+corpus_v3's splits (measured 2026-09-06), so the v3 arm trained on them. Both arms are scored on the
+583 held out under BOTH corpora and the 17 are named. Scoring v3 on the full 600 would flatter it by
+construction. The full 600 is DRAWN so the ambient-reachable stratum can be reported; the key is the
+complement of the 583.
+
+`train400` is drawn for both arms as the memorisation control — the pilot's gap is 1.94x
+(0.316740 train against 0.163704 held out) and whether more data of a different kind narrows it is
+half of what this contrast is for.
+
+VERIFICATION IS NOT HERE: this box has `env_names_v1.tsv` and no mathlib. Candidates rsync to node1.
+Sampling is the half GAP-M7-008 binds to one card; verification is the deterministic half that
+12,800 candidates across two hosts showed agrees exactly.
+"""
+
+[[job]]
+id = "eval-s37-v3-pilot-h600"
+title = "s37-v3-pilot @ step 268400 x h600, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v3-pilot", "--config", "configs/pilot40m-v3-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "268400",
+        "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:35:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/s37_eval_v1/s37-v3-pilot-h600"]
+
+[[job]]
+id = "eval-s37-v2-control-h600"
+title = "s37-v2-control @ step 216316 x h600, C1, 64 draws (~1.5 h)"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "216316",
+        "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:35:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/s37_eval_v1/s37-v2-control-h600"]
+
+[[job]]
+id = "eval-s37-v3-pilot-train400"
+title = "s37-v3-pilot @ step 268400 x train400, C1, 64 draws (~1.0 h)"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v3-pilot", "--config", "configs/pilot40m-v3-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "268400",
+        "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:35:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/s37_eval_v1/s37-v3-pilot-train400"]
+
+[[job]]
+id = "eval-s37-v2-control-train400"
+title = "s37-v2-control @ step 216316 x train400, C1, 64 draws (~1.0 h)"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "216316",
+        "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--force-local-gpu", "--device", "cuda",
+        "--measured-at", "2026-09-11T10:35:00Z",
+        "--out-dir", "/home/jiaming/scmd/data/s37_eval_v1/s37-v2-control-train400"]
