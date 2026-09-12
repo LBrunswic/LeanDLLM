@@ -25,7 +25,8 @@ export PYTHONNOUSERSITE = 1
         s11-measure report-S11 s12-measure report-S12 s13-measure report-S13 serve freeze \
         s14-gate report-S14 s15-measure s15-lean s15-oracle report-S15 \
         s23-measure s23-lean report-S23 \
-        sync-node1 bootstrap-node1
+        sync-node1 bootstrap-node1 \
+        cloud-doctor cloud-profiles cloud-ls cloud-reap cloud-push cloud-push-lean
 
 help:  ## show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -167,6 +168,30 @@ fmt: ## ruff format, if available
 	  || echo "ruff not installed; skipping"
 
 # ── node1 ────────────────────────────────────────────────────────────────────────────────────────
+# ── GCP compute offload ──────────────────────────────────────────────────────────────────────────
+# The SDK is an unpacked tarball in $$HOME and is NOT on node1's non-interactive PATH — the same
+# trap as elan/lake, and for the same reason it is prepended here rather than left to whoever
+# remembers. `doc/gcloud-ops.md` is the companion; read "The GPU blocker" before planning a GPU run.
+CLOUD = PATH=$$HOME/google-cloud-sdk/bin:$$PATH $(PY) -m scmd.cloud.cli
+
+cloud-doctor: ## GCP: auth, LIVE quota, pending quota requests, instances, budget
+	$(CLOUD) doctor
+
+cloud-profiles: ## GCP: the committed machine shapes, hourly rate, whole-credit runtime
+	$(CLOUD) profiles
+
+cloud-ls: ## GCP: what is running right now and roughly what it has cost
+	$(CLOUD) ls
+
+cloud-reap: ## GCP: delete every instance past its TTL and every halted one. Safe on a timer
+	$(CLOUD) reap
+
+cloud-push: ## GCP: stage the tracked tree (~10 MB) — re-run after every change a VM must see
+	$(CLOUD) push-repo
+
+cloud-push-lean: ## GCP: stage the frozen mathlib + pinned REPL (~8 GB). Once, from node1
+	$(CLOUD) push-lean
+
 sync-node1: ## push main and fast-forward node1's working clone
 	git push origin main
 	ssh node1 'cd ~/LeanDLLM && git pull --ff-only && git log --oneline -1'
