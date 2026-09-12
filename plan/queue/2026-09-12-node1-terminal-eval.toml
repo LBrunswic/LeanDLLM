@@ -1,0 +1,203 @@
+schema = 1
+name = "2026-09-12-node1-terminal-eval"
+created_at = "2026-09-12T20:10:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+THE ROUND'S FIRST ONE-CARD COMPARISON AT TERMINAL CHECKPOINTS — control, arm A and arm B, all
+drawn on node1, the card every cross-arm draw is supposed to happen on (GAP-M7-008).
+
+WHY THIS SUPERSEDES WHAT IS ALREADY ON DISK. `s37_eval_v1` scored the corpus contrast on
+ws-rtx4090 at the checkpoints that existed on 2026-09-11 — corpus_v3 at step 268,400 (epoch 88)
+and corpus_v2 at 216,316 (epoch 82). Same card, so the contrast was sound, but NOT epoch-matched
+and NOT terminal, and it could not include arm A, which trains on node1. Read on 2026-09-12 on
+the 583 (the 17 corpus_v3 leaks removed, reproduced exactly): complement +0.009884 for corpus_v3,
+McNemar 24/19, p = 0.54 — not significant — and the memorisation gap 1.901x -> 1.689x, narrowed
+entirely by held-out rising while train400 stayed at 0.3213 / 0.3215. That is a one-seed,
+epoch-mismatched lead, and this queue is what turns it into a terminal three-arm comparison.
+
+ALL THREE AT THEIR FINAL STEP, never a best epoch: `[S34.promotion]`'s rule, and for the same
+reason — a per-arm best-epoch rule picks the metric first and the winner second.
+
+THE TWO BORROWED CHECKPOINTS were copied from ws-rtx4090 on 2026-09-12 and their sha256 matched
+at both ends (s37-v2-control step_00263800.pt b97153b91023134c, s37-v3-pilot step_00305000.pt
+a9224db170b04e36). The draw is what must be one-card; the weights are bytes and travel.
+
+EVERY JOB IS GUARDED ON ARM A COMPLETING, not only the first. The supervisor evaluates each job's
+guard independently, so a later `always` job would start while arm A still holds the card, its
+lease would be refused (`LOCK_NB`), and it would fail — on_fail continue or not, a campaign lost.
+
+SCORING: every corpus_v3 figure and every figure compared against one is read on the 583, per the
+leak rule in `configs/pilot40m-v3-round.toml`. Arm A vs control may additionally be read on all
+600, since neither trains on corpus_v3.
+"""
+
+[[job]]
+id = "eval-s37-tuned-pilot-h600"
+title = "s37-tuned-pilot (A · corpus_v2 + beta2 0.999) @ 263800 TERMINAL x heldout600, C1, 64 draws (~1.5 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600"]
+
+[[job]]
+id = "eval-s37-tuned-pilot-train400"
+title = "s37-tuned-pilot (A · corpus_v2 + beta2 0.999) @ 263800 TERMINAL x train400, C1, 64 draws (~1.0 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400"]
+
+[[job]]
+id = "eval-s37-v2-control-h600"
+title = "s37-v2-control (control · corpus_v2, shipped optimiser) @ 263800 TERMINAL x heldout600, C1, 64 draws (~1.5 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-v2-control-h600"]
+
+[[job]]
+id = "eval-s37-v2-control-train400"
+title = "s37-v2-control (control · corpus_v2, shipped optimiser) @ 263800 TERMINAL x train400, C1, 64 draws (~1.0 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-v2-control-train400"]
+
+[[job]]
+id = "eval-s37-v3-pilot-h600"
+title = "s37-v3-pilot (B · corpus_v3, shipped optimiser) @ 305000 TERMINAL x heldout600, C1, 64 draws (~1.5 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v3-pilot", "--config", "configs/pilot40m-v3-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "305000",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600"]
+
+[[job]]
+id = "eval-s37-v3-pilot-train400"
+title = "s37-v3-pilot (B · corpus_v3, shipped optimiser) @ 305000 TERMINAL x train400, C1, 64 draws (~1.0 h)"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py",
+        "--run", "s37-v3-pilot", "--config", "configs/pilot40m-v3-round.toml",
+        "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "305000",
+        "--names-from", "/data/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400",
+        "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume",
+        "--device", "cuda",
+        "--measured-at", "2026-09-12T20:10:00Z",
+        "--out-dir", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400"]
+
+[[job]]
+id = "verify-s37-tuned-pilot-h600"
+title = "verify s37-tuned-pilot-h600 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-tuned-pilot-train400"
+title = "verify s37-tuned-pilot-train400 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-tuned-pilot-train400/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-h600"
+title = "verify s37-v2-control-h600 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v2-control-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v2-control-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v2-control-train400"
+title = "verify s37-v2-control-train400 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v2-control-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v2-control-train400/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v3-pilot-h600"
+title = "verify s37-v3-pilot-h600 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-h600/verdicts.jsonl",
+        "--workers", "8"]
+
+[[job]]
+id = "verify-s37-v3-pilot-train400"
+title = "verify s37-v3-pilot-train400 — node1, 8 workers"
+guard = "run_complete:s37-tuned-pilot"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py",
+        "--candidates", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400/screen-scmd-C1_quota_over_eligible.jsonl",
+        "--out", "/data/scmd/data/s37_terminal_v1/s37-v3-pilot-train400/verdicts.jsonl",
+        "--workers", "8"]
