@@ -4772,9 +4772,39 @@ arms. Or the `[S44]` throughput re-pin is not in this same commit: `epochs_per_d
 later commit than the corpus it describes is WR-53 and WR-66's shape, twice observed.
 """
 [S43.thresholds]
-ambient_version = 3                   # COMPUTED at the call site (`ambient_version_of`); the
-                                      # constant and schemas_golden.json are untouched, and the
-                                      # v5 world is an opt-in host file as node1-v3.toml was
+# ── ITS NAMED PRODUCER CANNOT RETURN 3 TODAY, found 2026-09-12 by reading it ───────────────────
+# This row said "COMPUTED at the call site (`ambient_version_of`)". That function is
+# `scmd/lean/ambient.py:91` and its whole body is
+#     return 1 if tuple(premise_prefixes) == DEFAULT_PREMISE_PREFIXES else 2
+# so it returns 1 or 2 and cannot return 3. The row named a value its own stated mechanism cannot
+# emit, which is WR-79's shape in a block written to avoid WR-79's shape.
+#
+# AND THE DESIGN ARGUES FOR 2, NOT 3, WHICH IS THE HARDER HALF. The docstring is explicit: 1 is
+# "the corpus_v1/v2 boundary", 2 is "ANY widening", and the choice is deliberate — "NOT
+# one-version-per-prefix-set (a hash of the tuple, say): the tuple is already an input to
+# `corpus_id` via the `sources` list, so identity is covered; this integer exists for the
+# human-facing incomparability claim, and 1-vs-2 states it exactly." By that rule corpus_v5 is a
+# widening like any other and the answer is 2.
+#
+# WHAT THE RULE DOES NOT COVER IS WHY v5 MIGHT STILL BE 3. `ambient_version_of` takes ONLY the
+# premise prefixes, so it cannot see that v5's ambient theory is a different mathlib REVISION
+# (db584cd6 against fabf563a) at a different TOOLCHAIN. A lemma that was in `A` at v4.31 and is
+# renamed, added or removed at v4.33.1 changes `A` without changing any prefix — which is exactly
+# the "two runs under different `A` are not comparable" claim the integer exists to make, arriving
+# through an input the function does not have.
+#
+# SO THIS IS A DECISION AND NOT A TYPO, and it is recorded as open rather than resolved by writing
+# a bigger number. The three branches, none taken here:
+#   (a) extend `ambient_version_of` to take the source revisions and return 3 for the v5 world —
+#       the integer keeps meaning "different A", which is what every consumer reads it as;
+#   (b) keep 2 and let `corpus_id` carry the incomparability alone, on the docstring's own
+#       argument that identity is already covered — cheapest, and weakens a human-facing claim
+#       that [S22] and [S18] both read;
+#   (c) a third value with a stated meaning, which is (a) with more bookkeeping.
+# Whichever is taken, it lands in the freeze commit with its reason, and `ambient_v1_digest` below
+# does not move under any of them.
+ambient_version_required_decision = "open-2026-09-12"
+ambient_version = 3                   # PROVISIONAL — see the block above; the producer returns 1|2
 ambient_v1_digest = "0d7206a64be4000c"   # still frozen. Version 3 does not move it.
 # NOTHING PINS `shard.n_examples`, DELIBERATELY — P10's rule, unchanged. corpus_v5's size is the
 # measurement, not the target. There is also no `yield_vs_v2` analogue: the v3 freeze needed one

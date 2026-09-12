@@ -130,6 +130,52 @@ own entry criterion is about, arriving from the other side — **read the artifa
 script**. `$data_root/lean/flt-stage-b.sh`'s closing line still prints *"STOP: P2M is NOT built
 here"*, and it has been false since the first minute.
 
+## DONE — 2026-09-12T00:47:34Z, and the axiom claim is machine-checked
+
+The whole FLT world is built on node1, **zero errors end to end**.
+
+| phase | wall | result |
+|---|---:|---|
+| mathlib `db584cd6` at v4.33.1, from source | 1,847 s | 8,322 oleans |
+| FLT `Definitions` (1,450 modules) | 1,691 s | 1,450 oleans |
+| FLT `Theorems` + `P2M` (one pass) | **47,574 s** | 29,511 + 29,513 oleans |
+| FLT `FinalCheck` | 822 s | 1 olean, **69,181 jobs** |
+| **total** | **51,934 s = 14.43 h** | **60,475 / 60,475 modules** |
+
+`START 2026-09-11T11:34:34Z · DONE 2026-09-12T00:47:34Z` for the long pass; `exit 0`,
+`error_lines 0`, `max_workers 41`, `nproc 32`.
+
+**THE AXIOM CLAIM IS NOT QUOTED HERE, IT IS REPRODUCED.** `FinalCheck.lean` does not merely print
+the axioms — it pins them:
+
+```lean
+/-- info: 'fermat_last_theorem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fermat_last_theorem
+```
+
+`#guard_msgs` **fails the build** if the message differs by a character, so a successful build *is*
+the check. It succeeded, and `flt_mathlib` — FLT's statement of the theorem in mathlib's own
+`FermatLastTheorem` form — reports the same three axioms at `FinalCheck.lean:8`. So
+`grounding.md`'s external claim *"three standard axioms, no omitted proofs"* is now an
+**independent reproduction on this host**, not a citation. Together with the lexical `sorry` count
+of 0 over 60,473 files, that is `flt.emitted_sorry_count_max = 0` in its strongest available form.
+
+**The wall-clock against the three estimates, because getting this wrong twice is the record:**
+21–44 h by bytes before the transitive build was known → ~10.5 h after → **14.43 h measured**. The
+first was pessimistic, the correction optimistic, the truth between. The tail decayed to ~24
+modules/min as the heavy `Sol` files came up, which is the same fact as `P2M/Sol` being 882 MB of
+FLT's 1,170.
+
+**`peak_mem_used_gb` reads 76 AND THAT FIGURE IS CONTAMINATED — do not promote it to
+`flt.build_peak_rss_gb`.** It is the machine's used memory, and unit-test suites ran concurrently
+with the build throughout the day. Clean samples taken before any test run read **41–58 GB**. The
+honest statement is that the build alone peaked somewhere in that band and the 76 is an upper
+bound on the box, not a measurement of the build. `[S41]` should re-measure it on a quiet pass or
+report the band with this caveat attached; it must not inherit 76 silently.
+
+## The pre-completion projections, kept because they are what the schedule was entered under
+
 ## Total so far, and what it means for the schedule
 
 **SUPERSEDED by the section above; kept because it is the projection the schedule was entered
