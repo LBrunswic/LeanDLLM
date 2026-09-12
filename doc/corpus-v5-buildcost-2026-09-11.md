@@ -81,6 +81,53 @@ Running as of **2026-09-11T11:34Z**: `/data/scmd/lean/flt-stage-b.sh`, log
 `$data_root/lean/flt-stage-b/theorems.log`, telemetry `theorems.rss.csv` (sampling `free`, with the
 RSS sum kept only as a labelled shared-page diagnostic).
 
+## `--limit N` IS A PREFIX, NOT A SAMPLE — and for FLT the prefix is the cheapest corner
+
+**2026-09-12, and it would have produced a schedule wrong by a large factor.** The `[S42]`
+extraction pilot was run as `extract-corpus --source flt_p2m --limit 200`, on the assumption that
+200 files is 200 files. `--limit`'s help text is accurate — *"attempt only the first N pending
+files"* — and `corpus.py` applies it as `todo = todo[:limit]`. It is a **prefix of a sorted
+enumeration**, and file size turns out to be strongly correlated with position:
+
+| 200 `P2M/Sol` files | heavy (>= 40 KB) | mean file |
+|---|---:|---:|
+| **the first 200 alphabetically** — what the pilot measured | **1.00%** | **7,711 B** |
+| a seed-0 random 200 | 20.50% | 31,423 B |
+| the population (29,511 files) | **22.29%** | **29,896 B** |
+
+The prefix is **3.9x lighter per file** than the population and carries **22x fewer heavy files**.
+Whatever the cause — alphabetical order clusters by mathematical area, and the early areas have
+short proofs — the correlation is real, and it means the pilot measured the cheap corner and
+called it the corpus.
+
+**It also explains the pilot's own shape, which looked like something else.** The run reported
+0.08 -> 0.12 -> 0.16 files/s and I read the acceleration as the env cache warming. Then it did 198
+files in ~16 minutes and spent 35 more on the last two — because the first 200 alphabetically
+contain exactly **2** heavy files, and they are the entire tail. One of them failed:
+`timeout — REPL timed out after 626s`. A representative 200 has **41**.
+
+**The correct instrument is `--redo-modules`**, which takes an explicit module list and
+re-extracts *"EXACTLY those and nothing else"*. A seed-0 sample of 200 written that way has 41
+heavy files and a mean of 31,423 B — **1.05x the population mean**, which is what a sample is
+supposed to look like.
+
+**And `--redo-modules` refused the first sample I built, correctly.** A seed-0 draw over all
+29,511 files contains ~1.4 oversize ones by expectation and mine had 2, so the flag raised
+`SystemExit` rather than extracting 198 and reporting success. Its docstring is the reason: *"A
+NAMED MODULE THAT MATCHES NOTHING IS A HARD ERROR. The whole point of this flag is to repair
+records that were silently short, so a typo'd or screened-out name resolving to 'extract fewer
+files, report success' would reproduce the failure it exists to undo."* The fix is to draw from
+the **admitted** population (29,304 after the size screen), which is the honest sample anyway —
+the corpus can only contain what survives enumeration. Redrawn: mean 26,931 B against the
+admitted population's 26,515, heavy 21.00% against 21.74%, ratio **1.016**.
+
+**The general form, because this is not really about FLT.** A `--limit` flag is for *"stop early,
+I only want to see it work"*; using it for *"tell me what the full pass will cost"* is a different
+question that needs a different draw, and nothing in the flag's name says so. corpus_v2's pilots
+got away with it because mathlib's file sizes do not correlate with its enumeration order the way
+FLT's do. The cost model is the thing to be suspicious of: `P2M/Sol`'s heavy 22.29% of files carry
+**65.4%** of its bytes, so any estimate that weights files equally is measuring the wrong variable.
+
 ## Stage B superseded itself: `Theorems` IS the `P2M` build
 
 **Corrected 17:30Z, from the artifact rather than from the plan.** Stage B was launched to build
