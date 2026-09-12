@@ -4685,7 +4685,16 @@ local_helpers_rule = "nonempty_deps_and_not_degenerate"
 local_helpers_admitted_frac_lo = 0.60
 local_helpers_admitted_frac_hi = 0.95
 local_helpers_zero_cite_frac_lexical = 0.1522   # [m] the pre-measurement this rule was written on
-local_lemma_count_report_only = true  # the ~533,000 claim, measured rather than cited
+# MEASURED EXACTLY 2026-09-12, from the `.ilean` files the build already wrote — no REPL, no
+# estimate. `P2M` carries 680,123 declarations over 29,513 modules; subtracting the 29,511
+# `theorem solution` leaves **650,612** local helpers. The announcement's "~533,000" UNDERSTATES
+# it by 22.1%, and this phase's own lexical extrapolation (622,166) was 4.6% low. Beside it:
+# `Theorems` 29,558 declarations over 29,511 modules at mean 1.00 (the shim finding, confirmed by
+# the compiler's own output rather than by a lexical draw), and `Definitions` 30,033 over 1,450 —
+# 20.71 per module, so anything sizing that source by its file count is wrong by 20x.
+local_lemma_count = 650612
+flt_declarations_total = 739714       # P2M + Theorems + Definitions; 7.33x mathlib's 100,853
+local_lemma_count_report_only = true  # the count is exact; whether it BINDS is [S42]'s question
 
 [S42]
 module = "M2"

@@ -81,6 +81,60 @@ Running as of **2026-09-11T11:34Z**: `/data/scmd/lean/flt-stage-b.sh`, log
 `$data_root/lean/flt-stage-b/theorems.log`, telemetry `theorems.rss.csv` (sampling `free`, with the
 RSS sum kept only as a labelled shared-page diagnostic).
 
+## LAKE ALREADY WROTE THE DECLARATION INVENTORY, AND NOTHING IN THIS PROJECT READS IT
+
+**2026-09-12.** `lake` emits a `.ilean` beside every `.olean` — LSP metadata — and FLT has
+**60,474** of them from the build already paid for. Each carries a `decls` map: full name ->
+declaration range -> selection range. `grep -rn "ilean" scmd/` returns **nothing**.
+
+**The exact census, no REPL, ~6 minutes of reading JSON [m] node1:**
+
+| subtree | modules | declarations | mean/module | median | max |
+|---|---:|---:|---:|---:|---:|
+| `P2M` | 29,513 | **680,123** | 23.04 | 7 | 1,573 |
+| `Theorems` | 29,511 | **29,558** | **1.00** | 1 | 2 |
+| `Definitions` | 1,450 | **30,033** | 20.71 | 12 | 305 |
+| **total** | 60,474 | **739,714** | | | |
+
+**Four things fall out, and two of them are gate rows.**
+
+1. **`flt.local_lemma_count` = 650,612** — `P2M`'s 680,123 minus the 29,511 `theorem solution`.
+   The announcement's "≈533,000" **understates it by 22.1%**, and my own lexical extrapolation of
+   622,166 was 4.6% low. This is the exact figure, and `[S41]` can stop calling it a claim.
+2. **`Theorems` is 1.00 declarations per module, max 2.** An independent confirmation of the shim
+   finding from a completely different instrument — the compiler's own output rather than a
+   lexical draw. 29,511 modules, 29,558 declarations, no helpers anywhere in the subtree.
+3. **`Definitions` carries 30,033 declarations over 1,450 modules, and that is a surprise.** Its
+   module count made it look like ~1,450 definitions; it is a premise pool the size of the whole
+   `Sol` target set. Anything sizing the `Definitions` source from its file count is wrong by 20x.
+4. **FLT is 739,714 declarations against mathlib's 100,853-name premise universe — 7.33x.**
+
+**AND IT RETROSPECTIVELY JUSTIFIES REPLACING `[S41]`'s ARBITER.** The original one — kept in the
+gate block's history — stopped the phase if the premise universe fell outside `[0.5x, 5x]` of
+mathlib's 100,853, i.e. `[50,426, 504,265]`. FLT alone is **739,714**, so that arbiter would have
+**fired on the true value**. It was replaced on 2026-09-11 because the maintainer rejected its
+scope-based rule in favour of a diversity one; it turns out it was also calibrated on an
+assumption about size that the artifact does not satisfy. A band written around a guess fires on
+the measurement.
+
+**What the ileans cannot do, stated so this is not read as a shortcut.** Comparing a real
+extraction record against the ilean, the split is clean: **free** are `full_name`, `decl_start`,
+`decl_end`, `name_pos`, and everything derivable by slicing the file with those ranges
+(`char_start/end`, `stmt_source`, `proof_source`, `keyword`, `value_sep`). **Not free** are
+`pp_type`, which needs the environment, and `spans` — the infotree tactic spans, which is the
+expensive part and the thing S5's alignment and `[S25]`'s tactic masking consume.
+
+So ileans do not replace the extraction pass. What they offer is (a) these census figures at
+zero cost, and (b) **a correctness control extraction has never had**: the compiler states which
+declarations each module produced, so a pass that finds a different set is wrong, and
+`records.jsonl`'s existing `n_unjoined` / `n_unmatched_elaborator` counters are counting exactly
+that gap without anything to check them against.
+
+**The larger implication is recorded and NOT acted on.** If the expensive residue is only
+`pp_type` and `spans`, an extraction pass measured in weeks is re-deriving data the build already
+wrote to disk. Restructuring that is an M1 redesign with its own pre-registration, not a thing to
+slip into a corpus phase at 02:30.
+
 ## `--limit N` IS A PREFIX, NOT A SAMPLE — and for FLT the prefix is the cheapest corner
 
 **2026-09-12, and it would have produced a schedule wrong by a large factor.** The `[S42]`
