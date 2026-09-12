@@ -509,6 +509,49 @@ span_text_exact_frac = 1.0        # zero tolerance: the REPL is its own oracle h
 # |   |       |                        |                     |          | metric then the winner;   |
 # |   |       |                        |                     |          | retention kept 1-16 and   |
 # |   |       |                        |                     |          | 85-100, so 70 is absent   |
+# | 35| S38   | [S38] + [S38.thresholds]| (absent) -> full   | RETRO-   | THE ATTRIBUTION CAMPAIGN, |
+# |   |       | — the §9 ablations     | (4 validity bounds, | SPECTIVE | and the row says so: the  |
+# |   |       | against a trained      | 0 result bounds)    | — the    | campaigns ran 2026-09-08  |
+# |   |       | model, and the |BASE|  |                     | runs are | to 09-10 and the stanza   |
+# |   |       | dose curve at both     |                     | already  | was written 09-11 with    |
+# |   |       | tiers                  |                     | on disk  | every number on disk. NO  |
+# |   |       |                        |                     |          | threshold bounds a result |
+# |   |       |                        |                     |          | and none may be added     |
+# |   |       |                        |                     |          | later against these same  |
+# |   |       |                        |                     |          | artifacts (WR-20). The    |
+# |   |       |                        |                     |          | four that exist bound     |
+# |   |       |                        |                     |          | VALIDITY — arm count, a   |
+# |   |       |                        |                     |          | conflict-free join, the   |
+# |   |       |                        |                     |          | draw floor pass_at_k      |
+# |   |       |                        |                     |          | refuses below — which are |
+# |   |       |                        |                     |          | properties of the join,   |
+# |   |       |                        |                     |          | not of the answer. Filed  |
+# |   |       |                        |                     |          | because five campaigns'   |
+# |   |       |                        |                     |          | findings had no stanza,   |
+# |   |       |                        |                     |          | no emitter and no report  |
+# | 36| S37   | [S37] + [S37.thresholds]| (absent) -> full   | RETRO-   | THE TWELVE-ARM PILOT      |
+# |   |       | — the twelve-arm pilot |                     | SPECTIVE | SCREEN. Same shape as row |
+# |   |       | screen, one seed per   | (4 validity bounds, | — the    | 35 and the same           |
+# |   |       | card                   | 0 delta bounds)     | arms are | disclosure: no threshold  |
+# |   |       |                        |                     | already  | bounds a delta. What WAS  |
+# |   |       |                        |                     | trained  | pre-registered, before    |
+# |   |       |                        |                     |          | any arm launched, is the  |
+# |   |       |                        |                     |          | SELECTION RULE, and it is |
+# |   |       |                        |                     |          | [S30]'s reused unchanged: |
+# |   |       |                        |                     |          | sign agreement across     |
+# |   |       |                        |                     |          | every seed. The four      |
+# |   |       |                        |                     |          | bounds are arm count,     |
+# |   |       |                        |                     |          | [S30]'s own two-seed      |
+# |   |       |                        |                     |          | minimum (NOT this round's |
+# |   |       |                        |                     |          | realised three), the      |
+# |   |       |                        |                     |          | cosine actually finishing |
+# |   |       |                        |                     |          | on every arm, and every   |
+# |   |       |                        |                     |          | delta living inside one   |
+# |   |       |                        |                     |          | design_sha group. The     |
+# |   |       |                        |                     |          | last two each correspond  |
+# |   |       |                        |                     |          | to a defect that has      |
+# |   |       |                        |                     |          | already produced a wrong  |
+# |   |       |                        |                     |          | number in this project    |
 #
 # ROWS 27-29 RECORD THE 2026-08-21 DECISIONS taken after S29's terminal numbers were read beside
 # the pilot's (C1 pass@32 +0.011, pass@128 -0.015, ever-solved 58 vs 64 — measured, uncommitted at
@@ -4491,3 +4534,185 @@ pilot_draw_at_step_is_final = true    # a rule, not a convenience: no arm may be
                                       # only if the held-out curve is computed for EVERY arm on one
                                       # card under one `design_sha`, and it is then reported beside
                                       # this row rather than replacing it.
+
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+[S38]
+module = "runs"
+title = "the attribution campaign — what the headline is made of, and what moving |BASE| does to it"
+required_tiers = ["unit", "cpu", "measure"]
+# THE FOUR GATED NAMES ARE VALIDITY, NOT RESULT. Every science row this emitter produces is
+# report-only and says so in its own source string; see the block below for why. What is bounded
+# here is whether the campaign can be read at all: the arms are present, the verdict join is
+# conflict-free, and every scored target carries more draws than the estimator's k.
+required_measurements = ["eval.s38_ablation_arms_complete", "eval.s38b_dose_arms_complete",
+                         "eval.s38_verdict_conflicts", "eval.s38_draws_min",
+                         "eval.ambient_floor_heldout600",
+                         "eval.pass32_heldout600_complement_headline",
+                         "eval.pass32_heldout600_complement_gold_only",
+                         "eval.pass32_heldout600_complement_deps_removed",
+                         "eval.pass32_heldout600_complement_delta_gold_only",
+                         "eval.pass32_heldout600_complement_delta_deps_removed",
+                         "eval.pass32_heldout600_complement_dose_pilot_k8",
+                         "eval.pass32_heldout600_complement_dose_pilot_k16",
+                         "eval.pass32_heldout600_complement_dose_pilot_k32",
+                         "eval.pass32_heldout600_complement_dose_pilot_k64",
+                         "eval.pass32_heldout600_complement_dose_main_k8",
+                         "eval.pass32_heldout600_complement_dose_main_k32",
+                         "eval.pass32_heldout600_complement_dose_main_k64"]
+do_not_proceed_if = """
+THIS STANZA POSTDATES ITS RUNS AND IS NOT A PRE-REGISTRATION. Say it first, because this project has
+caught itself doing the reverse (WR-125: a stop clause's escape limb committed 3m38s after the launch
+it excused). The three campaigns ran 2026-09-08 to 2026-09-10 on node1; this block was written on
+2026-09-11 with every number already on disk. NO THRESHOLD HERE BOUNDS A SCIENCE RESULT, and none may
+be added later against these same artifacts — a bound fitted to the measurement it then judges is
+WR-20's move. What the block DOES is make the round committed evidence instead of prose, which is the
+whole reason it exists: five campaigns' worth of findings had no stanza, no emitter and no
+`reports/` entry, and an uncommitted finding is one nobody can re-derive.
+
+WHAT THE CAMPAIGN ASKED. §9's ablation suite had never once run against a TRAINED model — `GoldOnly.apply`
+was `return ex` and `ShardSource.from_host` accepted no `ablation` at all, so every §9 number this
+project had was a measurement of the identity function. Both were repaired 2026-09-08. The three arms
+are the same checkpoint, the same populations and the same per-draw seeds:
+  · `headline`     — BASE as the shard ships it
+  · `gold_only`    — BASE cut to the target's own resolved dependencies (`k_override` returns |deps|)
+  · `deps_removed` — the gold dependencies DELETED from BASE; R1's floor, and it must score near zero
+                     or the model is not selecting anything
+`deps_removed` requires `acknowledged=True` at the ablation and `--acknowledge-deps-removed` at the
+sampler, because an arm that silently strips sufficiency is an arm whose every proof is a bug.
+
+WHY THE DOSE CURVE EXISTS AT ALL. `gold_only` moves TWO things — which premises are present and how
+many — so an improvement over the headline is not attributable. `[S38b]` holds membership fixed (the
+gold deps stay in BASE) and moves only the slot count, 8/16/32/64, which is the contrast `gold_only`
+cannot make. `[S38c]` runs the same rungs at main-150M, and that is the whole point of spending the
+larger model: if the curve is capacity, 3.08x the parameters moves it; if it is geometry, it does not.
+
+THE COMPLEMENT IS THE HEADLINE AND THE FLOOR IS ALWAYS BESIDE IT. 98 of the 600 held-out targets fall
+to a 15-tactic zero-parameter battery (GAP-M7-007, re-measured on this population: 0.163333). A
+pass@32 quoted over all 600 is mostly that battery. Every row above is the other 502, with the
+whole-600 number and the floor in its source string, never in its place.
+
+ONE CARD, AND THAT IS A DESIGN CONSTRAINT RATHER THAN A REPORTING ONE. GAP-M7-008 measured an
+identical checkpoint flipping 11 of 200 targets across machines, so every draw of every contrast here
+happened on node1. Verification is the deterministic half (12,800 candidates, two hosts, zero
+conflicts) and may shard anywhere Lean exists — which is why `eval.s38_verdict_conflicts` is gated at
+0 rather than merely reported: a non-zero conflict count would mean the deterministic half is not.
+
+WHAT WOULD INVALIDATE THE READING. `eval.s38_draws_min` below `draws_min`: `pass_at_k` REFUSES n <= k
+rather than degrading, so a short campaign scores fewer targets than it names and the mean is over a
+population nobody chose. An arm missing: the ablation is a paired comparison and a missing twin makes
+the delta a comparison of different target sets. A non-zero conflict count: two verdicts disagreeing
+for one candidate means the verifier is not a function here, and nothing downstream survives it.
+"""
+[S38.thresholds]
+# ── the campaign's validity. These four are the ONLY bounds in this stanza, and none is fitted ───
+ablation_arms = 3             # headline, gold_only, deps_removed. A paired ablation with a missing
+                              # arm compares different target sets under one name
+dose_arms = 4                 # |BASE| = 8, 16, 32, 64 at pilot. `gold_only` supplies the |deps|
+                              # rung and is counted with the ablation arms, not here, because it
+                              # moves membership as well as count
+verdict_conflicts_max = 0     # `(variant, decl, draw)` keys whose two verdict rows disagree.
+                              # Verification is the deterministic half of GAP-M7-008 — 12,800
+                              # candidates over two hosts, zero conflicts — and this row is what
+                              # says so rather than assuming it
+draws_min = 33                # k + 1 at the 2026-08-09 ranking key's k = 32. `pass_at_k` refuses
+                              # n <= k; this bound refuses the campaign that would have made it
+# ── the populations, pinned by their committed draw rather than by a number here ─────────────────
+# No count is written as a threshold: `tests/fixtures/eval_populations.json` pins each population's
+# names, its sha256 and its seed, and `tests/unit/test_eval_populations.py` asserts the three are
+# pairwise disjoint. A second copy of "600" here could drift from the draw; the fixture cannot.
+population_fixture = "tests/fixtures/eval_populations.json"
+heldout600_population_sha = "324b6804645fed23"
+ambient_reach_source = "data/ceiling_v1/pop/ambient-heldout600.summary.json"
+
+# ════════════════════════════════════════════════════════════════════════════════════════════════
+[S37]
+module = "runs"
+title = "the twelve-arm pilot screen — the first sweep in this project whose cosine finishes"
+required_tiers = ["unit", "cpu", "measure"]
+# FOUR GATED NAMES, ALL VALIDITY. Every delta row is report-only and says RETROSPECTIVE in its own
+# source string; see the block below. Two of the four correspond to defects that have already
+# produced a wrong number here, which is why they are bounds rather than prose.
+required_measurements = ["screen.arms_complete", "screen.seeds_complete",
+                         "screen.schedule_completed", "screen.design_partitions_respected",
+                         "screen.ranking_emitted", "screen.promoted_arms",
+                         "eval.heldout_nelbo_delta_w2000b999",
+                         "eval.heldout_nelbo_delta_w40b999",
+                         "eval.heldout_nelbo_delta_w40b95",
+                         "eval.heldout_nelbo_delta_lr1e4",
+                         "eval.heldout_nelbo_delta_lr6e4",
+                         "eval.heldout_nelbo_delta_lr1e3",
+                         "eval.heldout_nelbo_delta_drop01",
+                         "eval.heldout_nelbo_delta_drop02",
+                         "eval.heldout_nelbo_delta_ptac50",
+                         "eval.heldout_nelbo_delta_ptraux",
+                         "eval.pointer_mrr_delta_w2000b999",
+                         "eval.pointer_mrr_delta_ptraux"]
+do_not_proceed_if = """
+THIS STANZA POSTDATES ITS SCREEN AND IS NOT A PRE-REGISTRATION, same as `[S38]`'s and for the same
+reason. The arms ran 2026-09-07 to 2026-09-10; this block was written 2026-09-11 with every delta on
+disk. NO THRESHOLD HERE BOUNDS A DELTA and none may be added later against these artifacts (WR-20).
+What IS pre-registered — and was, before any arm launched — is the SELECTION RULE, and it is
+`[S30]`'s, reused unchanged: an arm is promoted only if its held-out NELBO is below its own
+control's with the SIGN AGREEING ACROSS EVERY SEED. `screen.promoted_arms` reports the count that
+rule produced; it is not a bar.
+
+WHY THIS SCREEN CAN BE BELIEVED AND ITS PREDECESSORS CANNOT. `--steps N` capped the RUN and did not
+cap the COSINE, so every arm of every previous LR/warmup sweep in this project finished at ≥99.98%
+of peak LR — a comparison between models that had not annealed. `optim.schedule_total_steps`
+(`scmd/train/loop.py:295`, GAP-RUNS-019) is the repair and this is its first use outside the sweep
+driver. `screen.schedule_completed` is the row that says every arm actually used it, because a
+repair that ships and is not passed is indistinguishable from no repair.
+
+AND WHY IT IS AT PILOT TIER AT 3x THE COST. A micro-tier screen does not transfer: at pilot scale
+the gains shrink ~3.5x and the ranking INVERTS (`doc/ceiling-review-2026-09.md`). The cheap screen
+was available and would have chosen the wrong arm.
+
+THE DESIGN PARTITION IS A CORRECTNESS CONDITION, NOT A PRESENTATION CHOICE. `design_sha`
+(`scmd/eval/heldout.py:194`) is `rows · chunks · t_grid · epoch · run_seed · arm · shard ·
+corpus_id`, and it includes the SHARD. The `p_tac` arms train on `corpus_v2s` — corpus_v2 with
+spans — so their in-loop held-out losses are computed over a different design and are not
+comparable to the other ten arms' at all. `ptac0` exists as their own control for exactly this
+reason. A delta across the boundary reads plausible and means nothing: I computed `ptac50` against
+`ctl` before noticing (+0.029786 against the correct +0.029732 — close enough to pass a smell test,
+which is the hazard). `screen.design_partitions_respected` is the row that refuses it.
+
+THE SEEDS ARE THREE AND WERE MEANT TO BE FIVE, AND THAT IS A HARDWARE LOSS REPORTED AS ONE.
+`ws-rtx5080-bottom`'s two cards were withdrawn by the maintainer on 2026-09-08: the box crashed
+uncleanly three times in the round's first four hours and completed ZERO of its twelve arms across
+three launches, while the identical `ws-rtx5080-top` cards ran continuously. `screen_seeds_min` is
+`[S30]`'s own two-seed minimum, NOT three chosen after the loss. One seed per card is why the loss
+is clean: two whole seeds are absent rather than every contrast being half-missing.
+
+WHAT WOULD INVALIDATE THE READING. An arm short of `screen_arms`: the rule needs every arm on every
+seed, and a missing arm on one seed makes that arm a one-seed result under a rule that requires
+agreement. `screen.schedule_completed` false: the ranking is then between un-annealed models and is
+the defect this whole screen exists to correct. `screen.design_partitions_respected` false: at least
+one delta compares two populations. Fewer than `screen_seeds_min` seeds: the promotion rule cannot
+fire at all and the screen ranks nothing.
+
+AND ONE THING THIS STAGE MAY NOT BE READ AS SAYING. Pointer MRR is a ranking currency and is NOT
+proving. `doc/ceiling-review-2026-09.md` §3.4 records three arms that gained held-out MRR and lost
+proofs on the informative complement; `[S37c]` tested this screen's best MRR arm directly and came
+back INCONCLUSIVE (`doc/s37c-ptraux-conversion-2026-09-11.md`). No `eval.pointer_mrr_delta_*` row
+here authorises a spend on its own.
+"""
+[S37.thresholds]
+# ── the screen's validity. These four are the ONLY bounds in this stanza ─────────────────────────
+screen_arms = 12              # ctl · lr1e4 · lr6e4 · lr1e3 · w40b95 · w2000b999 · w40b999 ·
+                              # drop01 · drop02 · ptac0 · ptac50 · ptraux. Reported as the WORST
+                              # seed's count: a rule requiring agreement across seeds is only as
+                              # complete as its thinnest one
+screen_seeds_min = 2          # [S30]'s own minimum, and its value rather than this round's
+                              # realised 3 — a bar set to what survived is not a bar
+screen_ranking_key = "heldout_nelbo_union"   # the primary. Pointer MRR is secondary and
+                                             # report-only; verified complement pass@32 decides
+                                             # nothing here because 16 epochs cannot resolve it
+screen_steps = 21104          # 16 epochs at corpus_v2's 1,319 steps/epoch. 16 is defensible on
+                              # this round's own evidence: epoch 16 already carries 81% of final
+                              # pass@32 (doc/passk-by-checkpoint-2026-08-31.md)
+# ── what the arms may NOT be read as ─────────────────────────────────────────────────────────────
+# Two of the three seeds ran on borrowed 5080s. No throughput, MFU, epochs/day or peak-VRAM row is
+# required, gated or quoted by this stage, and `required_tiers` declares no `gpu24` for that reason.
+# The DELTAS are within-card by construction — every arm of a seed ran on that seed's own card —
+# which is what makes a borrowed card able to carry a comparison it cannot carry an absolute for.
+screen_one_seed_per_card = true

@@ -72,10 +72,10 @@ def _phase_rows() -> list[tuple[str, str, list[str]]]:
 
 def test_every_phase_in_the_table_has_its_four_support_documents():
     rows = _phase_rows()
-    assert len(rows) == 15, (
-        f"expected fifteen phases in plan/plan.md's table (P0-P13 build, P14 tunes), parsed "
-        f"{len(rows)}. If this drops, check PHASE_ROW before checking the table — the parser has "
-        f"narrowed silently once already."
+    assert len(rows) == 16, (
+        f"expected sixteen phases in plan/plan.md's table (P0-P13 build, P14 tunes, P15 is the "
+        f"2026-09 round), parsed {len(rows)}. If this drops, check PHASE_ROW before checking the "
+        f"table — the parser has narrowed silently once already."
     )
     missing = [
         f"{phase}: {d}/{doc}"

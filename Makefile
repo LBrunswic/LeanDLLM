@@ -764,6 +764,20 @@ report-S34: ## S34's evidence chain. Same tier list as S33, and for the same rea
 	$(MAKE) report STAGE=S34 MODULE=runs TIERS=unit,cpu,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S34 --file measurements.json)
 
+s37-measure: ## [S37]: the twelve-arm pilot screen's rows (validity + the per-arm deltas)
+	$(PY) -m scmd.report.cli s37-gate
+
+report-S37: ## S37's evidence chain. No gpu24: two of three seeds ran on borrowed 5080s
+	$(MAKE) report STAGE=S37 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S37 --file measurements.json)
+
+s38-measure: ## [S38]: the attribution campaign's rows (the §9 ablations, the |BASE| dose curve)
+	$(PY) -m scmd.report.cli s38-gate
+
+report-S38: ## S38's evidence chain. No gpu24: every draw is node1's but no throughput row is claimed
+	$(MAKE) report STAGE=S38 MODULE=runs TIERS=unit,cpu,measure \
+	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S38 --file measurements.json)
+
 report-S31: ## S31's evidence chain: the suite and the report. The queue's s31-emit job runs first
 	$(MAKE) report STAGE=S31 MODULE=runs TIERS=unit,cpu,lean,gpu,gpu24,measure \
 	  MEASUREMENTS=$$($(PY) -m scmd.report.cli data-path --stage S31 --file measurements.json)
