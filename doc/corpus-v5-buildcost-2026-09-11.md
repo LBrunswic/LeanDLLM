@@ -81,6 +81,53 @@ Running as of **2026-09-11T11:34Z**: `/data/scmd/lean/flt-stage-b.sh`, log
 `$data_root/lean/flt-stage-b/theorems.log`, telemetry `theorems.rss.csv` (sampling `free`, with the
 RSS sum kept only as a labelled shared-page diagnostic).
 
+## THE EXTRACTION CONSTRAINT IS RAM PER HEAVY FILE, AND IT DOES NOT YIELD TO MORE CORES
+
+**2026-09-12, measured mid-run on the representative pilot.** The run stalled at 33 of 200 files
+for fifteen minutes, which looked like a hang and is not. `ps` and `/proc/*/smaps_rollup` over the
+pool, 8 workers with `heavy_slots = 4`:
+
+| pid | elapsed | CPU | Rss | Pss | **Anonymous** |
+|---|---:|---:|---:|---:|---:|
+| 1440395 | 55:16 | 25:17 | 19.6 GB | 14.0 GB | **11.9 GB** |
+| 1445005 | 51:44 | 23:11 | 18.2 GB | 12.6 GB | 9.8 GB |
+| 1457106 | 42:05 | 22:26 | 16.1 GB | 11.2 GB | 9.5 GB |
+| 1464401 | 36:31 | 02:20 | 21.9 GB | 16.5 GB | 11.5 GB |
+| four more | — | **00:00** | 92 MB | — | — |
+
+**Four workers are pinned on heavy files at 9.5–11.9 GB of ANONYMOUS memory each; the other four
+are idle at 92 MB with zero CPU time.** Anonymous memory is private — it is shared with nothing,
+unlike the ~6 GB of mmapped oleans every worker maps in common — so it scales linearly with
+concurrency and is the quantity that decides how many heavy files can run at once.
+
+**This is CLAUDE.md's S15 operational fact at an order of magnitude.** That one reads: *"a
+verification worker RETAINS every header environment it elaborates — anonymous memory, shared with
+nothing — and 16 of them killed a worker at `anon-rss 8.3 GB`."* Here **one extraction worker on
+one file** exceeds the figure that killed a sixteen-worker pool. The rule's shape transfers and its
+number does not.
+
+**So the heavy-slot cap is not a tuning knob with headroom.** At `heavy_slots = 4` the box reads
+52 GB used of 93. Six slots would be ~66 GB of anon plus shared — tight; eight would not fit. The
+available gain is about **1.5x**, from a limit set by RAM, on a machine with 32 threads that
+cannot use them: the four idle workers are idle because every remaining file is heavy and the
+slots are full.
+
+**What that does to the projection.** `P2M/Sol` has **6,358 heavy files** (21.7% of the admitted
+29,304, carrying 65.4% of the bytes). The heavy files in flight have burned 22–25 CPU-minutes each
+and have not finished. At four concurrent and ~25 minutes apiece that is on the order of
+**550 hours — three weeks** — for the heavy tail alone, and raising the cap to six only reaches
+about two. These are order-of-magnitude figures from four in-flight files, not a measurement; the
+representative run's completion replaces them.
+
+**The options this opens, none of them taken here.** (a) Accept a multi-week CPU pass — it is
+CPU-only and the GPU belongs to another track, so it costs calendar rather than contention.
+(b) Exclude the heavy tail, which is 21.7% of files and 65.4% of bytes and *the hardest targets* —
+a corpus-composition decision with a real cost, not an optimisation. (c) The `.ilean` route in the
+section below: if the expensive residue is `pp_type` and the infotree `spans`, a two-tier pass
+could avoid elaborating heavy files for the fields the build already recorded. (d) A box with more
+RAM. **This is exactly the kind of choice `caveats.md` §5 meant by "a known multi-day, entered
+deliberately"** — and it is the maintainer's, not mine.
+
 ## LAKE ALREADY WROTE THE DECLARATION INVENTORY, AND NOTHING IN THIS PROJECT READS IT
 
 **2026-09-12.** `lake` emits a `.ilean` beside every `.olean` — LSP metadata — and FLT has
