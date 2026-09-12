@@ -36,7 +36,7 @@ data_root = "/opt/scmd/data"
 # Off. Verification is a separate, cheaper shape (`gcp-lean`); paying GPU rates for a CPU-bound
 # REPL pool is the most expensive way to run Lean that this account can arrange.
 enabled = false
-toolchain_bin = "/home/scmd/.elan/bin"
+toolchain_bin = "/opt/scmd/elan/bin"
 library_root = "/opt/scmd/data/lean/library-v4.31.0"
 mathlib_root = "/opt/scmd/data/lean/library-v4.31.0/.lake/packages/mathlib"
 mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"

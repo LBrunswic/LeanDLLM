@@ -156,6 +156,12 @@ step checks before acting. Measured cold boot to `READY` on `cpu8`: **82 seconds
 | `lean bundle` | only if the profile says so; `gs://<bucket>/lean/lean-bundle.tar.zst` (~8 GB) |
 | `READY` | writes `/etc/profile.d/scmd.sh` and `/var/run/scmd-ready` |
 
+**Validated end to end 2026-09-12 on `lean8`**: `python -m scmd.lean.cli selfcheck --with-lean`
+is **15/15 green** on a cloud VM — REPL at the pinned `0cc6026`, `import Mathlib` in 4.78 s,
+`usedConstants`, the timeout classification and the session-poisoning check all behaving as on
+node1. That is the evidence for the claim above that a REPL result is a fact about Lean rather than
+about the machine.
+
 Progress is mirrored to `gs://<bucket>/hosts/<instance>/phase.log`, which is why `status` reads the
 **bucket** and not ssh: while the startup script runs, ssh is precisely the thing that is not ready,
 so a status command built on ssh can only report failure during the one window status is worth
@@ -213,6 +219,25 @@ you are using cannot type into a prompt.
   it is 5 collection errors rather than 5 skips. CPU profiles do not install torch (2.5 GB cu128 for
   a pool that never imports it); pass `up --with-torch` for the ~200 MB CPU wheel when you want the
   suite.
+- **`tar` returned 0 and extracted 114 oleans of 8,663.** Observed on the first `lean8` boot. The
+  same object, extracted by hand on the same VM minutes later, gave all 8,674 — so it is transient,
+  silent, and reports *success*. What it leaves behind is the dangerous part: a Lean environment
+  that starts, imports Mathlib in **0.22 s** instead of ~5 s, and answers `Unknown constant OfNat`.
+  A corpus pass on that host would not crash; it would write wrong rows. `startup.sh` now checks the
+  downloaded byte count against the object's `Content-Length`, **counts oleans after extraction**,
+  retries once, and writes `LEAN LIBRARY INCOMPLETE` into the phase log if it still falls short.
+  **If you ever see that phase, do not run a corpus pass on that host.**
+- **Editing `tools/cloud/startup.sh` does NOT change a running instance.** The script is copied into
+  instance *metadata* at creation time, so `google_metadata_script_runner startup` re-runs the
+  version the instance was born with. A local edit reaches only instances created after it. To pick
+  up a change: `down` and `up` again (cheapest), or update the metadata explicitly.
+- **elan must not be installed under `~scmd`.** `/home/scmd` is mode 0700 and jobs log in as the
+  *operator*, so a toolchain there fails as `PermissionError: /home/scmd/.elan/bin` from inside path
+  validation. It is installed to `$ELAN_HOME=/opt/scmd/elan`, which the host configs name.
+- **`git` refuses a repo owned by another user** ("dubious ownership"), which is why the pinned
+  REPL's revision read `repl @ ?` — the checkout is owned by `scmd` and read by the operator.
+  `startup.sh` sets `safe.directory '*'` system-wide; on an ephemeral single-purpose VM that check
+  protects nothing.
 - **`gcloud billing budgets create --budget-amount=300USD` fails with `INVALID_ARGUMENT`.** Drop the
   currency suffix: `--budget-amount=300`. The budget then takes the billing account's own currency,
   which here is **GBP**, not USD.

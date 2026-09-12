@@ -43,6 +43,8 @@ SCMD_HOME=/opt/scmd
 REPO=$SCMD_HOME/LeanDLLM
 DATA=$SCMD_HOME/data
 CONDA=/opt/miniconda3
+ELAN_HOME=/opt/scmd/elan
+export ELAN_HOME
 ENVDIR=$CONDA/envs/scmd
 
 status() {  # status <phase>  -- mirrored to the bucket so `cli status` can read it without ssh
@@ -131,18 +133,54 @@ if [ "$NEEDS_LEAN" = "true" ] && [ -n "$BUCKET" ]; then
     status "lean bundle (~8 GB from bucket)"
     apt-get install -y -qq zstd >/dev/null
     if gsutil -q stat "gs://$BUCKET/lean/lean-bundle.tar.zst" 2>/dev/null; then
-      gsutil -q cp "gs://$BUCKET/lean/lean-bundle.tar.zst" /tmp/lean.tar.zst
-      # Paths inside are relative to data_root, so this reproduces exactly the layout
-      # config/hosts/gcp-lean.toml names.
-      tar --zstd -xf /tmp/lean.tar.zst -C "$DATA" && rm -f /tmp/lean.tar.zst
+      # THE EXTRACTION IS VERIFIED, NOT TRUSTED, AND THAT IS NOT DEFENSIVE PROGRAMMING.
+      # Observed 2026-09-12 on the first lean8 boot: `tar` exited 0 and left 114 oleans of 8,663
+      # (1.2 GB of 7.8). The same object extracted by hand on the same VM minutes later produced
+      # all 8,674. So the failure is transient, silent, and returns SUCCESS — and what it produces
+      # is a Lean environment that starts, imports Mathlib in 0.22 s instead of ~14 s, and answers
+      # `Unknown constant OfNat`. A corpus pass on that host would not crash; it would produce
+      # wrong rows. Counting the oleans is the cheapest thing that distinguishes the two.
+      OLEAN_MIN=8000
+      for attempt in 1 2; do
+        gsutil -q cp "gs://$BUCKET/lean/lean-bundle.tar.zst" /tmp/lean.tar.zst
+        LOCAL_SZ=$(stat -c %s /tmp/lean.tar.zst 2>/dev/null || echo 0)
+        REMOTE_SZ=$(gsutil stat "gs://$BUCKET/lean/lean-bundle.tar.zst" 2>/dev/null \
+                    | awk '/Content-Length/ {print $2}')
+        if [ -n "$REMOTE_SZ" ] && [ "$LOCAL_SZ" != "$REMOTE_SZ" ]; then
+          echo "[lean] attempt $attempt: download truncated ($LOCAL_SZ != $REMOTE_SZ), retrying"
+          rm -f /tmp/lean.tar.zst; continue
+        fi
+        tar --zstd -xf /tmp/lean.tar.zst -C "$DATA"
+        N=$(find "$DATA/lean/library-v4.31.0" -name '*.olean' 2>/dev/null | wc -l)
+        if [ "$N" -ge "$OLEAN_MIN" ]; then
+          echo "[lean] extracted $N oleans (>= $OLEAN_MIN)"
+          rm -f /tmp/lean.tar.zst
+          break
+        fi
+        echo "[lean] attempt $attempt: only $N oleans (< $OLEAN_MIN) — tar returned 0 but the tree"
+        echo "[lean] is incomplete. Discarding and retrying."
+        rm -rf "$DATA/lean/library-v4.31.0" /tmp/lean.tar.zst
+      done
+      N=$(find "$DATA/lean/library-v4.31.0" -name '*.olean' 2>/dev/null | wc -l)
+      if [ "$N" -lt "$OLEAN_MIN" ]; then
+        status "LEAN LIBRARY INCOMPLETE ($N oleans) — DO NOT RUN A CORPUS PASS ON THIS HOST"
+      fi
       chown -R $SCMD_USER:$SCMD_USER "$DATA"
     else
       echo "[lean] no bundle at gs://$BUCKET/lean/lean-bundle.tar.zst — run 'cli push-lean' on node1"
     fi
   fi
-  if [ ! -x "/home/$SCMD_USER/.elan/bin/lean" ]; then
+  # ELAN GOES IN THE SHARED TREE, NOT IN A HOME DIRECTORY.
+  # `gcloud compute ssh` logs in as the OPERATOR's account, and /home/scmd is mode 0700, so a
+  # toolchain under ~scmd is unreadable to every job that actually runs — which surfaces as
+  # `PermissionError: /home/scmd/.elan/bin` from inside path validation, not as a login failure.
+  # $ELAN_HOME is the supported way to relocate it.
+  if [ ! -x "$ELAN_HOME/bin/lean" ]; then
     status "elan"
-    sudo -u $SCMD_USER bash -c 'curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.31.0' >/dev/null 2>&1 || true
+    mkdir -p "$ELAN_HOME"
+    curl -sSf https://elan.lean-lang.org/elan-init.sh -o /tmp/elan-init.sh
+    ELAN_HOME="$ELAN_HOME" sh /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.31.0 >/dev/null 2>&1 || true
+    chmod -R a+rX "$ELAN_HOME" 2>/dev/null || true
   fi
 fi
 
@@ -150,7 +188,8 @@ fi
 # SCMD_HOST only SELECTS a committed TOML — the project's rule, unchanged here. `gcp-lean`/`gcp-cpu`
 # are committed files, so a cloud run resolves its paths exactly the way a node1 run does.
 cat > /etc/profile.d/scmd.sh <<EOF
-export PATH="$ENVDIR/bin:\$PATH:/home/$SCMD_USER/.elan/bin"
+export PATH="$ENVDIR/bin:\$PATH:$ELAN_HOME/bin"
+export ELAN_HOME=$ELAN_HOME
 export PYTHONNOUSERSITE=1
 export SCMD_HOST=$HOST_CONFIG
 export SCMD_DATA_ROOT=$DATA
@@ -164,6 +203,8 @@ chown -R $SCMD_USER:$SCMD_USER "$SCMD_HOME" 2>/dev/null || true
 # A tree owned by scmd:scmd is therefore read-only to every job, which surfaces as a mkdir failure
 # three layers into a run rather than at login. This VM is ephemeral and single-purpose, so the
 # whole tree is made group/other writable rather than inventing a shared group for two accounts.
+git config --system --add safe.directory '*' 2>/dev/null || true
+
 mkdir -p "$SCMD_HOME/logs"
 chmod 1777 "$SCMD_HOME/logs"
 chmod -R a+rwX "$SCMD_HOME" 2>/dev/null || true

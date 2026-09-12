@@ -30,7 +30,7 @@ data_root = "/opt/scmd/data"
 
 [lean]
 enabled = true
-toolchain_bin = "/home/scmd/.elan/bin"
+toolchain_bin = "/opt/scmd/elan/bin"
 # Extracted from gs://<bucket>/lean/lean-bundle.tar.zst, which is a byte copy of node1's frozen
 # tree. Pins below are asserted by `scmd.lean` at pool start, so a bundle that drifted from node1
 # fails loudly here rather than producing a corpus that silently is not corpus_v2's.
