@@ -121,6 +121,41 @@ the **admitted** population (29,304 after the size screen), which is the honest 
 the corpus can only contain what survives enumeration. Redrawn: mean 26,931 B against the
 admitted population's 26,515, heavy 21.00% against 21.74%, ratio **1.016**.
 
+**HEADER AMORTISATION CANNOT RESCUE THIS, and that is worth knowing before anyone builds it.**
+The obvious optimisation for a corpus where every file opens the whole library is to cache header
+environments and reuse them. Measured over all 29,511 `P2M/Sol` files:
+
+- **22,650 distinct import sets — 76.75% of files have one nobody else has.**
+- Only 30.7% share an import set with any other file.
+- The one big class is `('Mathlib', 'P2M.Util')` at **2,516 files (8.5%)**; the next is 61.
+- Imports per file: mean **10.22**, median 7.
+
+So a header cache would amortise 8.5% of the corpus and miss the rest. That is a property of FLT's
+design — each `Sol` file imports exactly the `Thm_` modules its proof consumes — and no caching
+strategy changes it.
+
+**WHICH RELOCATES THE COST, and the relocation is inference and not yet measurement.** If imports
+were the cost, recycling every 20 files at ~7 s per `import Mathlib` over 8 workers is ~22 minutes
+across the whole source — negligible. So the time is very likely going into ELABORATING the
+proofs, which are mean 1,075 ms16k tokens, up to 22,623, under `maxHeartbeats 800000`. That is
+consistent with the heavy tail dominating both pilots and with the 626 s timeout landing on a
+heavy file. **Stated as the inference it is**: what has been measured is that headers are 76.75%
+unique and that heavy files dominate the wall-clock; that elaboration rather than import is the
+consumer is the explanation that fits, not a profile. If S42's cost matters enough to attack, the
+profile is the next measurement and it is cheap.
+
+**FLT'S PREFIXES ARE STRUCTURED AND `[S41]`'s SUBTRACTIVE INSTRUMENT IS LOAD-BEARING FOR THEM.**
+Independently measured by the `p18/proof-variants` session over a seed-0 500-file draw
+(`doc/proof-variants-preflight-2026-09-12.md` §4.1): **267 distinct prefix command-sets**, the
+most common being `(attribute, import, namespace, open, set_option)` at 56 files, then
+`(import, namespace, open, set_option)` at 34 and the same plus `universe` at 27. (The tuples are
+sorted sets, so `attribute` leading is alphabetical rather than textual — it means the set
+CONTAINS an `attribute` command, which matches the 48.4% of Sol files carrying `attribute [-...]`
+measured here.) Their conclusion cuts against their own convenience and is worth carrying: a
+`header` cannot be taken lexically as "the file cut at the declaration", because scoring an FLT
+declaration against MATHLIB's `A` would mis-attribute every premise the file subtractively
+removed — silently, with plausible numbers.
+
 **The general form, because this is not really about FLT.** A `--limit` flag is for *"stop early,
 I only want to see it work"*; using it for *"tell me what the full pass will cost"* is a different
 question that needs a different draw, and nothing in the flag's name says so. corpus_v2's pilots
