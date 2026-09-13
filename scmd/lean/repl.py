@@ -135,6 +135,11 @@ class LeanPaths:
     #: failure the `expect_*` fields were introduced to prevent, quoting their own docstring: "a
     #: second workspace fails at session start for being what it is supposed to be."
     expect_repl_commit: str | None = None
+    #: The binary's sha256 (`[lean].repl_binary_sha256`). A commit cannot tell a patched build from
+    #: a stock one, nor any binary from another when the checkout has no `.git`; a digest can.
+    expect_repl_sha256: str | None = None
+    #: Ask the REPL for skeleton output (`[lean].repl_skeleton`); see `ReplSession.run_file`.
+    skeleton: bool = False
 
     @property
     def repl_bin(self) -> Path:
@@ -161,7 +166,9 @@ class LeanPaths:
                    # other host — all of them declare exactly the constants.
                    expect_toolchain=getattr(ln, "toolchain", None) or None,
                    expect_rev=ln.mathlib_rev or None,
-                   expect_repl_commit=getattr(ln, "repl_commit", None) or None)
+                   expect_repl_commit=getattr(ln, "repl_commit", None) or None,
+                   expect_repl_sha256=getattr(ln, "repl_binary_sha256", None) or None,
+                   skeleton=bool(getattr(ln, "repl_skeleton", False)))
 
     @classmethod
     def from_source(cls, cfg: Any, source: Any) -> LeanPaths:
@@ -182,7 +189,8 @@ class LeanPaths:
                    expect_toolchain=source.toolchain or None, expect_rev=source.rev or None,
                    # INHERITED from the host, not taken from the source: the binary is host-level
                    # and a `CorpusSource` has no REPL of its own to name.
-                   expect_repl_commit=base.expect_repl_commit)
+                   expect_repl_commit=base.expect_repl_commit,
+                   expect_repl_sha256=base.expect_repl_sha256, skeleton=base.skeleton)
 
     def env(self) -> dict[str, str]:
         """A subprocess environment with elan on PATH.
@@ -305,7 +313,31 @@ def available(paths: LeanPaths) -> tuple[bool, str]:
             f"does NOT compile at {PINNED_LEAN_TOOLCHAIN}; if this built, it built against a "
             "different toolchain and is not the substrate under test."
         )
+    if paths.expect_repl_sha256:
+        got = _binary_sha256(paths.repl_bin)
+        if got != paths.expect_repl_sha256:
+            return False, (f"REPL binary {paths.repl_bin} has sha256 {got[:16]}…, not the pinned "
+                           f"{paths.expect_repl_sha256[:16]}…. Same commit, different binary: a "
+                           "patched or re-toolchained build is a different substrate.")
+        return True, f"repl @ {rev} sha256 {got[:12]}{' skeleton' if paths.skeleton else ''}"
     return True, f"repl @ {rev}"
+
+
+_sha_cache: dict[tuple[str, int, int], str] = {}
+
+
+def _binary_sha256(p: Path) -> str:
+    """sha256 of a file, cached by (path, size, mtime) — every pool session asks."""
+    import hashlib
+    st = p.stat()
+    key = (str(p), st.st_size, st.st_mtime_ns)
+    if (hit := _sha_cache.get(key)) is None:
+        h = hashlib.sha256()
+        with open(p, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        hit = _sha_cache[key] = h.hexdigest()
+    return hit
 
 
 _lean_path_cache: dict[Path, str] = {}
@@ -717,6 +749,11 @@ class ReplSession:
             payload["allTactics"] = True
         if infotree is not None:
             payload["infotree"] = infotree
+            if self.paths.skeleton:
+                # Only fields the corpus reads: kind / stx.kind / range / isBinder on the infotree,
+                # pos / endPos / tactic / usedConstants on tactics. Bound to its binary by
+                # `repl_binary_sha256` at config load, so a stock REPL never sees this flag.
+                payload["skeleton"] = True
         return self.send(payload, timeout_s=timeout_s)
 
     def header_env(self, header: str, *, timeout_s: int = DEFAULT_IMPORT_TIMEOUT_S) -> ReplResult:

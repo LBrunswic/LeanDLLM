@@ -152,3 +152,47 @@ def test_prepare_targets_reads_the_rows_own_source_root_and_options(tmp_path: Pa
                           sources=[_NamedSrc("flt_p2m", pkg, OPTS)])
     assert got[0]["header"] == ("import Mathlib\nset_option maxHeartbeats 4000000\n"
                                 "set_option backward.isDefEq.respectTransparency.types false\n")
+
+
+# ══ the REPL binary pin and the skeleton switch ═══════════════════════════════════════════════════
+def _paths_with_bin(tmp_path: Path, content: bytes, **kw):
+    from scmd.lean.repl import LeanPaths
+    d = tmp_path / "repl"
+    (d / ".lake" / "build" / "bin").mkdir(parents=True)
+    (d / ".lake" / "build" / "bin" / "repl").write_bytes(content)
+    return LeanPaths(library=tmp_path, repl_dir=d, **kw)
+
+
+def test_a_binary_whose_digest_differs_from_the_pin_is_refused(tmp_path: Path) -> None:
+    import hashlib
+    from scmd.lean.repl import available
+    good = hashlib.sha256(b"stock").hexdigest()
+    ok, _ = available(_paths_with_bin(tmp_path / "a", b"stock", expect_repl_sha256=good))
+    assert ok
+    ok, why = available(_paths_with_bin(tmp_path / "b", b"patched", expect_repl_sha256=good))
+    assert not ok and "different binary" in why
+
+
+def test_skeleton_without_a_binary_pin_is_refused_at_load(tmp_path: Path) -> None:
+    import tomllib
+    from scmd.common import paths as P
+    src = Path(P.__file__).resolve().parents[2] / "config" / "hosts" / "node1-v5.toml"
+    import re
+    text = re.sub(r'(?m)^repl_binary_sha256 = .*\n', '', src.read_text(encoding="utf-8"))
+    text = text.replace('repl_commit = "bbeedf3"', 'repl_commit = "bbeedf3"\nrepl_skeleton = true', 1)
+    bad = tmp_path / "node1-v5.toml"
+    bad.write_text(text, encoding="utf-8")
+    assert tomllib.loads(text)["lean"]["repl_skeleton"] is True
+    with pytest.raises(ValueError, match="repl_binary_sha256"):
+        P._parse(bad, "node1-v5")
+
+
+def test_run_file_sends_skeleton_only_when_configured(tmp_path: Path) -> None:
+    from scmd.lean.repl import ReplSession
+    sent = []
+    for flag in (False, True):
+        s = ReplSession.__new__(ReplSession)
+        s.paths = _paths_with_bin(tmp_path / str(flag), b"x", skeleton=flag)
+        s.send = lambda payload, timeout_s=0, _l=sent: _l.append(payload)
+        s.run_file("F.lean", infotree="full")
+    assert "skeleton" not in sent[0] and sent[1]["skeleton"] is True

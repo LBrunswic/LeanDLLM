@@ -213,6 +213,15 @@ class LeanConfig:
     repl_dir: Path | None
     repl_commit: str | None
     repl_import_timeout_s: int = 900
+    #: sha256 of the REPL BINARY. `repl_commit` names a source tree, and two binaries can share
+    #: one: the v5 REPL is `bbeedf3` plus a toolchain bump, a skeleton build is `bbeedf3` plus a
+    #: patch, and a binary shipped without `.git` (the GCP box) reports its revision as `?`, which
+    #: `available()` has always let through. When set, a binary with a different digest is refused.
+    repl_binary_sha256: str | None = None
+    #: Send `"skeleton": true` with every infotree `run_file`: a patched REPL
+    #: (`repl-bbeedf3-skeleton.patch`) then emits only the infotree/tactic fields the corpus reads.
+    #: Refused at load without `repl_binary_sha256`, so a stock binary can never run under it.
+    repl_skeleton: bool = False
     repl_cmd_timeout_s: int = 300
     repl_pool_train: int = 4
     repl_pool_solo: int = 8
@@ -509,12 +518,18 @@ def _parse(path: Path, host: str) -> HostConfig:
         toolchain=ln.get("toolchain"),
         repl_dir=_as_path(ln["repl_dir"], home) if "repl_dir" in ln else None,
         repl_commit=ln.get("repl_commit"),
+        repl_binary_sha256=(str(ln["repl_binary_sha256"]).lower()
+                            if ln.get("repl_binary_sha256") else None),
+        repl_skeleton=bool(ln.get("repl_skeleton", False)),
         repl_import_timeout_s=int(ln.get("repl_import_timeout_s", 900)),
         repl_cmd_timeout_s=int(ln.get("repl_cmd_timeout_s", 300)),
         repl_pool_train=int(ln.get("repl_pool_train", 4)),
         repl_pool_solo=int(ln.get("repl_pool_solo", 8)),
         sources=_parse_sources(path, ln, home, library_root, mathlib_root),
     )
+    if lean.repl_skeleton and not lean.repl_binary_sha256:
+        raise ValueError(f"{path}: [lean].repl_skeleton = true requires repl_binary_sha256 — the "
+                         "skeleton flag must be bound to the patched binary it was validated on")
     gpu = GpuConfig(
         index=int(gp.get("index", 0)),
         name=str(gp.get("name", "")),

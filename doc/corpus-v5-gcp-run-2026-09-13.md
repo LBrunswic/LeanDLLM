@@ -193,3 +193,15 @@ tactics without goals/proofState) gave byte-identical fused records + deps rows 
 it holds, the full heavy tail becomes a costed option to put back to the maintainer — and the
 skeleton needs a pinned, committed REPL revision before it extracts anything, because `corpus_id`
 and `verify_pins` key on the REPL commit.
+
+## The REPL pin could not tell binaries apart (found while preparing the skeleton path)
+
+`available()` compares `git rev-parse` in `repl_dir` against the pinned commit, and treats an
+unreadable revision (`?`) as a pass. Two consequences, both live: the GCP box's REPL ships without
+`.git`, so every v5x run printed `repl @ ?` and **any binary would have been accepted**; and a
+skeleton build is `bbeedf3` plus a patch, so it would report the stock commit. `[lean]
+repl_binary_sha256` now pins the binary itself (stock v5: `559dfbb1…`, set in `node1-v5.toml` and the
+v5x host file), and `[lean] repl_skeleton = true` — which makes `run_file` send `"skeleton": true` —
+is refused at load unless a digest is pinned, so a skeleton flag is always bound to the binary it was
+validated on. Both inert when unset. The v5 run in flight predates the pin; its binary is the
+uploaded `v5-repl.tar.zst`, built from the same tree as node1's.
