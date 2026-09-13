@@ -567,7 +567,8 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
                            on_progress=lambda m: print(m, flush=True),
                            smallest_first=args.smallest_first,
                            deps_universe=universe, deps_population=args.population,
-                           timeout_scale=args.timeout_scale)
+                           timeout_scale=args.timeout_scale,
+                           tolerate_timeouts=args.tolerate_timeouts)
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
     summary = summarise(records)
@@ -1386,6 +1387,9 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--timeout-scale", type=float, default=1.0,
                     help="multiply every per-file REPL budget: file_timeout_for is node1-sized, and a "
                          "slower CPU needs proportionally more (v5x measured 2.76x)")
+    ec.add_argument("--tolerate-timeouts", action="store_true",
+                    help="a timed-out file is reported once: not retried at the same budget, and not "
+                         "counted against the worker's failure-restart cap")
     ec.add_argument("--smallest-first", action="store_true",
                     help="schedule ascending by file size instead of interleaving heavy files: the "
                          "most files per hour, for a run a wall-clock cap may cut short")

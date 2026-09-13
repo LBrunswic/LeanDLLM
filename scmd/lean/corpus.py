@@ -1130,7 +1130,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    smallest_first: bool = False,
                    deps_universe: Any = None,
                    deps_population: str = DEFAULT_TARGET_POPULATION,
-                   timeout_scale: float = 1.0) -> RunStats:
+                   timeout_scale: float = 1.0,
+                   tolerate_timeouts: bool = False) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
@@ -1246,6 +1247,11 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     cfg = PoolConfig(n_workers=workers, warm="none",
                      cmd_timeout_s=int(file_timeout_for(heavy_bytes) * timeout_scale),
                      recycle_after_jobs=recycle_after_files,
+                     # `tolerate_timeouts`: a size-scaled budget that expires is a fact about that
+                     # file on this CPU, not a broken environment — report it once, do not re-run it
+                     # at the same budget, and do not let it cap the worker (PoolConfig's note).
+                     retry_timeouts=not tolerate_timeouts,
+                     timeouts_count_as_failures=not tolerate_timeouts,
                      # A session KEEPS every environment it elaborates, so memory grows with files
                      # served, not with the current file. 3 GB of private state is ~3 light files or
                      # one heavy one; recycling is nearly free here because `warm="none"` means a

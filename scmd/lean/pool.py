@@ -81,6 +81,15 @@ class PoolConfig:
     #: `ReplPool._DELIBERATE` for the measurement that forced the distinction.
     max_restarts_per_worker: int = 10
     retries_per_job: int = 1
+    #: TIMEOUT POLICY, for pools whose per-job budget is sized to the job (the corpus passes). With
+    #: `retry_timeouts=False` a timed-out job is reported, not re-run at the identical budget; with
+    #: `timeouts_count_as_failures=False` the replacement session it forces does not count against
+    #: `max_restarts_per_worker`. Measured on corpus_v5's GCP run (v5x, 2026-09-13): 241 timeouts,
+    #: 133 of them retries, 231 "failure" restarts — enough to cap workers on a population whose
+    #: timeouts were a node1-sized budget on a slower CPU, after which 14,951 of 29,306 files failed
+    #: in minutes as "worker N unavailable". Both default to the old behaviour.
+    retry_timeouts: bool = True
+    timeouts_count_as_failures: bool = True
     #: GAP-RUNS-014: total RSS across every LIVE session above which the pool STOPS ADMITTING new
     #: jobs — a refused job is an infrastructure failure (`crashed=True`, never a verdict), the
     #: same honesty rule as a timeout. `None` disables the bound, and `None` is the default HERE
@@ -227,7 +236,8 @@ class ReplPool:
             self._pending_reason.pop(wid, None)
         # `reason is None` means there was no previous session at all: a first start is neither a
         # restart nor a recycle.
-        deliberate = reason is None or reason in self._DELIBERATE
+        deliberate = (reason is None or reason in self._DELIBERATE
+                      or (reason == "timeout" and not self.cfg.timeouts_count_as_failures))
         if reason is not None and deliberate:
             self.stats.recycles += 1
         # The cap is CHECKED unconditionally and INCREMENTED only on failures. Checking it only on the
@@ -362,7 +372,7 @@ class ReplPool:
                 self.stats.timeouts += 1
                 self._retire(wid, s, "timeout")   # poisoned by ReplSession; replace it
                 last_err = r.error
-                if attempts <= self.cfg.retries_per_job:
+                if self.cfg.retry_timeouts and attempts <= self.cfg.retries_per_job:
                     self.stats.retries += 1
                     continue
                 return JobResult(job.key, False, r, r.error, wid, attempts,
@@ -443,6 +453,8 @@ class ReplPool:
 
         n = min(self.cfg.n_workers, len(job_list))
         fatal: list[BaseException] = []
+        alive = [n]
+        alive_lock = threading.Lock()
 
         def worker(wid: int) -> None:
             busy = 0.0
@@ -450,13 +462,33 @@ class ReplPool:
                 try:
                     item = inbox.get_nowait()
                 except queue.Empty:
-                    break
+                    # Leaving on an empty queue is decided UNDER `alive_lock`, the same lock a capped
+                    # worker holds while handing a job back: otherwise the last healthy worker could
+                    # see an empty queue, a capped one could then requeue, and nobody would take it.
+                    with alive_lock:
+                        if inbox.empty():
+                            alive[0] -= 1
+                            break
+                    continue
                 if item is None:
                     break
                 _, job = item
                 t = time.perf_counter()
                 try:
-                    outbox.put(self._run_one(wid, job))
+                    res = self._run_one(wid, job)
+                    # A worker past its restart cap answers "unavailable" INSTANTLY, so left in the
+                    # loop it drains the whole queue as failures while its healthy siblings are
+                    # mid-file — v5x lost 14,951 of 29,306 files that way in minutes. It hands the
+                    # job back and leaves instead, unless it is the last worker standing, in which
+                    # case the remaining jobs must still be answered or `map` would block forever.
+                    if (not res.ok and res.error.startswith(f"worker {wid} unavailable")):
+                        with alive_lock:
+                            if alive[0] > 1:
+                                alive[0] -= 1
+                                inbox.put(item)
+                                busy += time.perf_counter() - t
+                                break
+                    outbox.put(res)
                 except BaseException as exc:  # noqa: BLE001
                     # A worker must never die holding a job: the queue would silently lose it and
                     # `map_ordered` would return a short list that looks complete.

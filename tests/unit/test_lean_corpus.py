@@ -1231,3 +1231,19 @@ def test_timeout_scale_multiplies_every_per_file_budget(paths, tmp_path):
                    timeout_scale=2.5)
     size = (root / CORPUS_SUBDIR / "A.lean").stat().st_size
     assert seen["p"].seen[0].timeout_s == int(file_timeout_for(size) * 2.5)
+
+
+def test_tolerate_timeouts_reaches_the_pool_config(paths, tmp_path):
+    root = Path(paths.mathlib_root)
+    (root / CORPUS_SUBDIR / "A.lean").write_text("-- x\n", encoding="utf-8")
+    seen = {}
+
+    def factory(cfg):
+        seen["cfg"] = cfg
+        return FakePool(cfg, ok_result)
+
+    extract_corpus(paths, tmp_path / "o1", workers=1, progress_every=0, pool_factory=factory)
+    assert seen["cfg"].retry_timeouts and seen["cfg"].timeouts_count_as_failures
+    extract_corpus(paths, tmp_path / "o2", workers=1, progress_every=0, pool_factory=factory,
+                   tolerate_timeouts=True)
+    assert not seen["cfg"].retry_timeouts and not seen["cfg"].timeouts_count_as_failures

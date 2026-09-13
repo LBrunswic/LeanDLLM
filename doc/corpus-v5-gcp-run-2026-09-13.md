@@ -137,3 +137,34 @@ have finished, cut.
 Not fixed mid-run (a restart to save ~4% throughput). `extract-corpus --timeout-scale` is added,
 and the timed-out modules get ONE redo at the end of the run with `--redo-modules <failed list>
 --timeout-scale 2.76 --fused-deps`, budget permitting.
+
+## v4 ended at 18:24Z with 14,951 files unattempted — the pool drained itself
+
+`RUN ENDED`, 14,371 files recorded, **15,059 with no record**: 14,951 `crash — worker N unavailable:
+worker N exceeded 10 FAILURE restarts` and 108 timeouts. Pool stats: 241 timeouts, 133 retries,
+231 failure restarts. Two defects in `ReplPool`, both invisible on node1's population:
+
+1. **A timeout was retried at the identical budget and both attempts counted as failure restarts.**
+   On a size-sized budget a timeout is a property of the file on this CPU; it cost a second full
+   budget and a restart toward the cap.
+2. **A capped worker answers "unavailable" instantly and keeps pulling jobs.** One capped worker
+   drained the whole remaining queue as failures in minutes while its 71 siblings were mid-file.
+
+Fixed: `PoolConfig(retry_timeouts=, timeouts_count_as_failures=)` (defaults unchanged;
+`extract-corpus --tolerate-timeouts` sets both off), and a capped worker now hands its job back and
+leaves unless it is the last worker standing — the exit-on-empty and the hand-back are decided under
+one lock so a requeued job cannot be stranded. The unattempted files are resumable: no record.
+
+## The heavy tail does not fit this box, at any timeout
+
+Projected over the 15,059 remaining files (node1 pilot curve × 2.76, the ratio re-confirmed at 1.00
+over 1,500 v4 files):
+
+| remaining | files | wall on v5x | outcome |
+|---|---:|---:|---|
+| < 40 KB | 8,687 | ~9 h | 137 projected timeouts |
+| ≥ 40 KB | ~6,370 | 29 h at 1x budget | nearly all time out |
+
+Raising the budget does not rescue them — 6,509 / 6,441 / 6,147 / 3,806 still projected to time out
+at 1.0 / 1.5 / 2.0 / 2.76x, for 37.6 / 52.1 / 66.5 / 84.5 h. v5 therefore runs `--file-bytes-max
+40000`; the heavy tail is a separate scope-and-spend decision.
