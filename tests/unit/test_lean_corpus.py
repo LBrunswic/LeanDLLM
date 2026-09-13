@@ -1164,3 +1164,54 @@ def test_resolve_deps_corpus_refuses_an_unknown_population_before_starting_a_poo
     with pytest.raises(ValueError, match="unknown target population"):
         resolve_deps_corpus(paths, tmp_path / "out", object(), files=[],
                             population="elaborated", pool_factory=never)
+
+
+# ══ fused deps ═══════════════════════════════════════════════════════════════════════════════════
+def _fused_result(job: Job) -> JobResult:
+    from scmd.lean.corpus import FUSED_DEPS_KEY
+    value = rec(job.key)
+    value[FUSED_DEPS_KEY] = {"module": job.key, "ok": True, "problems": [], "decls": []}
+    return JobResult(job.key, True, ReplResult(True, outcome=ReplOutcome.CLEAN), "", 0, 1, 0.1,
+                     value=value)
+
+
+def test_fused_run_routes_the_deps_record_and_never_writes_the_private_key(paths, tmp_path):
+    root = Path(paths.mathlib_root)
+    for name in ("A", "B"):
+        (root / CORPUS_SUBDIR / f"{name}.lean").write_text("-- x\n", encoding="utf-8")
+    out = tmp_path / "out"
+    extract_corpus(paths, out, workers=1, progress_every=0, deps_universe=object(),
+                   pool_factory=lambda cfg: FakePool(cfg, _fused_result))
+    assert modules_already_done(out / "deps.jsonl") == {"Mathlib.A", "Mathlib.B"}
+    assert "_fused_deps" not in (out / "records.jsonl").read_text(encoding="utf-8")
+
+
+def test_fused_resume_redoes_a_module_recorded_without_its_deps_row(paths, tmp_path):
+    """A pre-fusion record is not done: skipping it would ship a module with no deps row."""
+    root = Path(paths.mathlib_root)
+    for name in ("A", "B", "C"):
+        (root / CORPUS_SUBDIR / f"{name}.lean").write_text("-- x\n", encoding="utf-8")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "records.jsonl").write_text(json.dumps(rec("Mathlib.A")) + "\n"
+                                       + json.dumps(rec("Mathlib.B")) + "\n", encoding="utf-8")
+    (out / "deps.jsonl").write_text(json.dumps({"module": "Mathlib.B"}) + "\n", encoding="utf-8")
+    seen = {}
+
+    def factory(cfg):
+        seen["p"] = FakePool(cfg, _fused_result)
+        return seen["p"]
+
+    stats = extract_corpus(paths, out, workers=1, progress_every=0, deps_universe=object(),
+                           pool_factory=factory)
+    assert {j.key for j in seen["p"].seen} == {"Mathlib.A", "Mathlib.C"}
+    assert stats.n_skipped_resume == 1
+
+
+def test_an_unfused_run_writes_no_deps_file(paths, tmp_path):
+    root = Path(paths.mathlib_root)
+    (root / CORPUS_SUBDIR / "A.lean").write_text("-- x\n", encoding="utf-8")
+    out = tmp_path / "out"
+    extract_corpus(paths, out, workers=1, progress_every=0,
+                   pool_factory=lambda cfg: FakePool(cfg, ok_result))
+    assert not (out / "deps.jsonl").exists()

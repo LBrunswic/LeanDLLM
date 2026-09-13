@@ -889,13 +889,25 @@ def elaboration_path(path: Path, src: Any = None) -> _ElaborationPath:
     return _ElaborationPath(path, src)
 
 
+#: Where a fused `extract_one` puts the deps record inside its return value. Private (leading
+#: underscore) and popped by `_absorb` before `records.jsonl` is written, so no record carries it.
+FUSED_DEPS_KEY: Final[str] = "_fused_deps"
+
+
 def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                 file_timeout_s: int | None = None,
                 dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
                 keep_decls: bool = True,
                 gate: HeavyGate | None = None,
-                src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
+                src: Any = None,
+                deps_universe: Any = None,
+                deps_population: str = DEFAULT_TARGET_POPULATION) -> tuple[ReplResult, dict[str, Any] | None]:
     """Elaborate one file and reduce its reply to a record. Runs INSIDE a pool worker.
+
+    FUSED DEPS. With `deps_universe` set, the SAME reply also yields `deps_one`'s record, returned
+    under the private key `FUSED_DEPS_KEY` for the run loop to route to `deps.jsonl`. `resolve-deps`
+    re-elaborates every file with the identical `run_file` call only to read the infotree S2 already
+    had in hand; on corpus_v5's P2M that second pass is the same ~3,000 worker-hours again.
 
     Returns `(reply, record)`. The reply is handed back so `ReplPool` can classify a timeout or a
     crash as infrastructure rather than as a fact about mathlib; `record` is `None` exactly when
@@ -938,14 +950,29 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
         # establishes nothing. Not an error, and not a declaration either.
         ex = FileExtract(path=path, module=module)
         ex.problems.append("reply carried no env id; no commands in this file")
-        return reply, file_record(ex, source=source, rel_path=rel,
-                                  elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
-                                  library=(src.name if src else ""),
-                                  pin=(src.rev if src else ""))
+        out = file_record(ex, source=source, rel_path=rel,
+                          elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                          library=(src.name if src else ""),
+                          pin=(src.rev if src else ""))
+        if deps_universe is not None:
+            drec = _deps_header(module, rel, source, src)
+            drec["ok"] = False
+            drec["problems"].append("reply carried no env id; no commands in this file")
+            drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+            out[FUSED_DEPS_KEY] = drec
+        return reply, out
 
     mods, dump_problems = dump_module_decls(session, reply.env, module=module,
                                             timeout_s=dump_timeout_s)
     ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    drec = None
+    if deps_universe is not None:
+        # HERE, before anything below touches `ex`: the prepend of `dump_problems`, the Lean-error
+        # lines and the degenerate screen all mutate it, and standalone `deps_one` saw none of them.
+        drec = _deps_header(module, rel, source, src)
+        _resolve_into(drec, reply, ex, list(dump_problems), source, module, deps_universe,
+                      deps_population)
+        drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
     # PREPENDED, not appended. A failing decl dump makes every root unjoined, so it also generates up
     # to 40 "no elaborator record" lines — and `file_record` keeps only the first 20 problems, which
     # meant the one line explaining the whole file was the one that got truncated away. That is how a
@@ -962,10 +989,13 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     ex.ok = not reply.errors and not fatal
 
     degenerate = apply_degenerate_screen(ex, src)
-    return reply, file_record(ex, source=source, rel_path=rel,
-                              elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
-                              library=(src.name if src else ""), pin=(src.rev if src else ""),
-                              degenerate_dropped=degenerate)
+    out = file_record(ex, source=source, rel_path=rel,
+                      elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
+                      library=(src.name if src else ""), pin=(src.rev if src else ""),
+                      degenerate_dropped=degenerate)
+    if drec is not None:
+        out[FUSED_DEPS_KEY] = drec
+    return reply, out
 
 
 # ══ the run ══════════════════════════════════════════════════════════════════════════════════════
@@ -1097,7 +1127,9 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    sources: Sequence[Any] = (),
                    file_bytes_max: int | None = None,
                    on_progress: Callable[[str], None] | None = None,
-                   smallest_first: bool = False) -> RunStats:
+                   smallest_first: bool = False,
+                   deps_universe: Any = None,
+                   deps_population: str = DEFAULT_TARGET_POPULATION) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
@@ -1191,6 +1223,12 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
     }
 
     done = modules_already_done(records_path) if resume else set()
+    deps_path = out / "deps.jsonl"
+    if deps_universe is not None and resume:
+        # FUSED: a module is done only when BOTH files carry it. A module with a record and no deps
+        # row (a pre-fusion run, or an `[init]` recovery, which is extraction-only) is re-extracted;
+        # `summarise` keeps the last record per module, so the duplicate line is harmless.
+        done &= modules_already_done(deps_path)
     todo = [p for p in all_files
             if module_name_of(p, mathlib_root, sources=_owner_of(p, owner, sources)) not in done]
     stats.n_skipped_resume = len(all_files) - len(todo)
@@ -1213,6 +1251,7 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                      # fresh worker costs a process start rather than an `import Mathlib`.
                      recycle_after_rss_gb=3.0)
     writer = _RecordWriter(records_path)
+    deps_writer = _RecordWriter(deps_path) if deps_universe is not None else None
     emit = on_progress or (lambda msg: log.info("%s", msg))
 
     def make_job(p: Path) -> Job:
@@ -1226,7 +1265,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
 
         def work(session: Any, timeout_s: int) -> tuple[ReplResult, Any]:
             out = extract_one(session, p, mathlib_root, file_timeout_s=timeout_s,
-                              keep_decls=keep_decls, gate=gate, src=src)
+                              keep_decls=keep_decls, gate=gate, src=src,
+                              deps_universe=deps_universe, deps_population=deps_population)
             if heavy:
                 # RETIRE the session after a heavy file. It now holds a 2-3 GB environment it will
                 # never use again, and the pool's Pss check only runs when the worker takes its NEXT
@@ -1252,7 +1292,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
             if hasattr(pool, "warmup"):
                 stats.warmup = pool.warmup()
             for res in pool.map(jobs):
-                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs))
+                _absorb(res, stats, writer, emit, progress_every, t0, len(jobs),
+                        deps_writer=deps_writer)
             stats.pool = pool.stats.as_dict() if hasattr(pool, "stats") else {}
         orphans = pool.orphan_pids() if hasattr(pool, "orphan_pids") else []
         if orphans:
@@ -1263,6 +1304,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                               paths, mathlib_root, writer, emit, keep_decls=keep_decls)
     finally:
         writer.close()
+        if deps_writer is not None:
+            deps_writer.close()
     stats.wall_s = time.perf_counter() - t0
     stats.n_records = writer.n_written
     stats.heavy_gate = gate.as_dict()
@@ -1358,8 +1401,10 @@ def _recover_init_crashes(stats: RunStats, paths_by_key: Mapping[str, Path],
 
 
 def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,
-            emit: Callable[[str], None], progress_every: int, t0: float, n_jobs: int) -> None:
+            emit: Callable[[str], None], progress_every: int, t0: float, n_jobs: int,
+            deps_writer: _RecordWriter | None = None) -> None:
     if res.ok and isinstance(res.value, dict):
+        drec = res.value.pop(FUSED_DEPS_KEY, None)
         # The degenerate screen runs inside the worker, so the run-level count can only be assembled
         # here. Keyed by library AND by closer, because "12,122 declarations dropped" over 57
         # sources says nothing about which library is 37% trivial and which is 0% — and a total
@@ -1374,6 +1419,10 @@ def _absorb(res: JobResult, stats: RunStats, writer: _RecordWriter,
                 row[closer] = row.get(closer, 0) + int(n)
             stats.filters["n_degenerate_dropped"] = (
                 int(stats.filters.get("n_degenerate_dropped") or 0) + n_deg)
+        # DEPS FIRST. Resume counts a module done only when both files carry it, so a kill between
+        # the two writes leaves it re-extracted rather than recorded without its deps row.
+        if drec is not None and deps_writer is not None:
+            deps_writer.write(drec)
         writer.write(res.value)
     else:
         stats.n_failed += 1
@@ -1618,69 +1667,28 @@ def measurements(summary: CorpusSummary, thresholds: dict[str, Any] | None = Non
 # measurement S2 never claimed.
 
 
-def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
-             file_timeout_s: int | None = None,
-             dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
-             population: str = DEFAULT_TARGET_POPULATION,
-             gate: HeavyGate | None = None,
-             src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
-    """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
+def _deps_header(module: str, rel: str, source: str, src: Any) -> dict[str, Any]:
+    """The deps record before resolution — shared by `deps_one` and fused extraction."""
+    return {"module": module, "file": rel,
+            # Same convention as `file_record`: omitted when empty, so deps_v3's
+            # single-source rows are byte-identical to what they always were.
+            **({"library": src.name} if src is not None and src.name else {}),
+            **({"pin": src.rev} if src is not None and src.rev else {}),
+            "source_sha256": ids.sha256_str(source),
+            "ok": True, "problems": [], "decls": []}
 
-    Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
-    reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
-    is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
-    55 KB source; keeping them was never an option, so paying for a second pass is.
 
-    `population` NAMES WHICH BLOCKS ARE TARGETS, and the default is what `deps_v3` was written with.
-    `"elaborator"` widens it to `scmd.tok.corpus.iter_blocks`' own predicate — GAP-RUNS-009's repair:
-    the corpus build has always iterated that population, so every block outside `parsed_pairs`
-    reached the builder with no record here and shipped with `BASE = ∅`. Widening writes a DIFFERENT
-    artifact (`deps_v4`); it never edits `deps_v3`, whose bytes S3's committed report re-derives from.
+def _resolve_into(rec: dict[str, Any], reply: ReplResult, ex: Any, dump_problems: list[str],
+                  source: str, module: str, universe: Any, population: str) -> None:
+    """Resolve every target block's deps from ONE elaborated reply, into `rec`.
+
+    Factored out of `deps_one` so fused extraction (`extract_one(deps_universe=...)`) runs the
+    identical code on the identical reply: the deps record a fused run writes is the one a separate
+    `resolve-deps` pass would have written, without elaborating the file a second time.
+    MUST see `ex` BEFORE `apply_degenerate_screen`, which mutates it; `deps_one` never screened.
     """
     from scmd.lean.deps import ident_atoms, resolve_deps  # local: keeps `deps` free of REPL imports
 
-    t0 = time.perf_counter()
-    source = path.read_text(encoding="utf-8")
-    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
-    # things at once and they must agree: the module NAME (relative to that package's root, not to
-    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
-    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
-    srcs = (src,) if src is not None else ()
-    root = Path(src.package_root) if src is not None else Path(mathlib_root)
-    module = module_name_of(path, mathlib_root, sources=srcs)
-    try:
-        rel = str(path.resolve().relative_to(root.resolve()))
-    except ValueError:
-        rel = str(path)
-    n_bytes = len(source.encode("utf-8"))
-    timeout = file_timeout_s if file_timeout_s is not None else file_timeout_for(n_bytes)
-
-    held = gate.acquire(n_bytes) if gate is not None else False
-    try:
-        with elaboration_path(path, src) as elab:
-            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
-    finally:
-        if gate is not None:
-            gate.release(held)
-    if not reply.ok:
-        return reply, None
-
-    rec: dict[str, Any] = {"module": module, "file": rel,
-                           # Same convention as `file_record`: omitted when empty, so deps_v3's
-                           # single-source rows are byte-identical to what they always were.
-                           **({"library": src.name} if src is not None and src.name else {}),
-                           **({"pin": src.rev} if src is not None and src.rev else {}),
-                           "source_sha256": ids.sha256_str(source),
-                           "ok": True, "problems": [], "decls": []}
-    if reply.env is None:
-        rec["ok"] = False
-        rec["problems"].append("reply carried no env id; no commands in this file")
-        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
-        return reply, rec
-
-    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
-                                            timeout_s=dump_timeout_s)
-    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
     rec["problems"] = (dump_problems + ex.problems)[:20]
     rec["ok"] = not reply.errors and not [p for p in dump_problems
                                           if not p.startswith(DUMP_RECOVERED)]
@@ -1718,6 +1726,64 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     rec["n_target_blocks"] = len(targets)
     rec["target_population"] = population
     rec["n_macro_dropped"] = n_macro_total
+
+
+def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
+             file_timeout_s: int | None = None,
+             dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
+             population: str = DEFAULT_TARGET_POPULATION,
+             gate: HeavyGate | None = None,
+             src: Any = None) -> tuple[ReplResult, dict[str, Any] | None]:
+    """Elaborate one file and resolve every theorem's source-level dependencies. Inside a worker.
+
+    Structurally `extract_one` plus a resolution step, and it repeats the elaboration rather than
+    reading S2's records because the thing it needs — the `TermInfo` `ident` nodes with `isBinder` —
+    is exactly what S2 dropped. Retaining infotrees corpus-wide was measured at 10.5 MB of JSON for a
+    55 KB source; keeping them was never an option, so paying for a second pass is.
+
+    `population` NAMES WHICH BLOCKS ARE TARGETS, and the default is what `deps_v3` was written with.
+    `"elaborator"` widens it to `scmd.tok.corpus.iter_blocks`' own predicate — GAP-RUNS-009's repair:
+    the corpus build has always iterated that population, so every block outside `parsed_pairs`
+    reached the builder with no record here and shipped with `BASE = ∅`. Widening writes a DIFFERENT
+    artifact (`deps_v4`); it never edits `deps_v3`, whose bytes S3's committed report re-derives from.
+    """
+    t0 = time.perf_counter()
+    source = path.read_text(encoding="utf-8")
+    # `src` is the owning `CorpusSource` when the caller enumerated by source. It decides three
+    # things at once and they must agree: the module NAME (relative to that package's root, not to
+    # mathlib's), the relative path stored in the record, and the `library`/`pin` provenance. With
+    # no source all three fall back to the mathlib scalars, which is byte-identical to before.
+    srcs = (src,) if src is not None else ()
+    root = Path(src.package_root) if src is not None else Path(mathlib_root)
+    module = module_name_of(path, mathlib_root, sources=srcs)
+    try:
+        rel = str(path.resolve().relative_to(root.resolve()))
+    except ValueError:
+        rel = str(path)
+    n_bytes = len(source.encode("utf-8"))
+    timeout = file_timeout_s if file_timeout_s is not None else file_timeout_for(n_bytes)
+
+    held = gate.acquire(n_bytes) if gate is not None else False
+    try:
+        with elaboration_path(path, src) as elab:
+            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
+    finally:
+        if gate is not None:
+            gate.release(held)
+    if not reply.ok:
+        return reply, None
+
+    rec = _deps_header(module, rel, source, src)
+    if reply.env is None:
+        rec["ok"] = False
+        rec["problems"].append("reply carried no env id; no commands in this file")
+        rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
+        return reply, rec
+
+    mods, dump_problems = dump_module_decls(session, reply.env, module=module,
+                                            timeout_s=dump_timeout_s)
+    ex = extract_from_reply(reply, source, path, module, module_decls=mods, strict_spans=False)
+    _resolve_into(rec, reply, ex, dump_problems, source, module, universe, population)
     rec["elapsed_s"] = round(time.perf_counter() - t0, 3)
     return reply, rec
 

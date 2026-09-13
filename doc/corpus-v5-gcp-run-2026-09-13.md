@@ -85,3 +85,22 @@ Ascending by size, ~80% of files are done by ~14 h and 93% by ~28 h.
 
 So v3 runs with `--smallest-first` (new): if the 56 h cap or the credit cuts the run, what is cut
 is the heavy tail, not a random 20% of everything.
+
+## v4 — fused deps (from a peer session's review, "Lean Speedup")
+
+`extract_one` and `deps_one` made the identical `run_file(…, infotree="full")` call and the same
+`dump_module_decls` + `extract_from_reply`; `deps_one` only added `ident_atoms` + `resolve_deps`.
+A separate `resolve-deps` pass is therefore a second full corpus elaboration — the same ~3,000
+worker-hours — and the plan had it on node1, which is RAM-bound at 4 heavy slots and ran out of
+memory on 2026-09-13 (kernel OOM-kill of a repl at 12:20:21Z).
+
+`extract-corpus --fused-deps` writes `deps.jsonl` from the same reply. The deps record is built
+immediately after `extract_from_reply`, before the problem prepend, the Lean-error lines and the
+degenerate screen mutate `ex`, so it is `deps_one`'s record. Resume counts a module done only when
+both files carry it.
+
+**Equivalence, real Lean, v5x, with FLT options** — 6 P2M files (15–18 parsed pairs each):
+fused `records` == plain `extract_one`, and fused deps == `deps_one`, for **6 of 6** (elapsed
+excluded). Separately, deps with vs without options on 6 small files: identical 6 of 6; the two
+~39 KB files that differed on node1 are being re-run (twice without options, once with) to
+separate nondeterminism from an options effect.
