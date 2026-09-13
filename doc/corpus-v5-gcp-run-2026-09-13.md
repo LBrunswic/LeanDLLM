@@ -168,3 +168,19 @@ over 1,500 v4 files):
 Raising the budget does not rescue them — 6,509 / 6,441 / 6,147 / 3,806 still projected to time out
 at 1.0 / 1.5 / 2.0 / 2.76x, for 37.6 / 52.1 / 66.5 / 84.5 h. v5 therefore runs `--file-bytes-max
 40000`; the heavy tail is a separate scope-and-spend decision.
+
+## Heavy tail: stratified sample (maintainer decision, 2026-09-13 ~19:00Z)
+
+Options put to the maintainer: stratified sample on GCP (~$100), fleet slow lane ($0, 5–9 days),
+drop from corpus_v5, or the full tail on a spend beyond the credit. **Chosen: the stratified
+sample.**
+
+`tools/corpus/v5_heavy_sample.py`, seed 20260913: the 6,372 admitted heavy files (40,000–262,144 B)
+sorted by (bytes, path), 10 equal-count size strata, 100 drawn per stratum — equal allocation so the
+100–256 KB end is not a few dozen files; each row carries its stratum for reweighting. The draw is
+committed at `tests/fixtures/v5_heavy_sample.json` and re-derives byte-identically.
+
+Priced from the node1 pilot curve × 2.76: ~894 worker-hours → **~20 h at 44 concurrent, ~$97** at
+`--timeout-scale 4` (0 projected timeouts; 236 at 3). The curve has few points above 100 KB, so the
+top stratum's cost is the least certain number here. Runs after v5 with `--redo-modules`, the
+repaired pool, `--tolerate-timeouts` and `--fused-deps`.
