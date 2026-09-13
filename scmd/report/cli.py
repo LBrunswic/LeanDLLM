@@ -568,7 +568,8 @@ def cmd_s40_gate(args: argparse.Namespace) -> int:
 
     def _rederive(published: str) -> str:
         v = LEGACY_CORPORA[published]
-        art = repo / "scmd" / "tok" / "artifacts" / v["tokenizer_key"] / "tokenizer.json"
+        from scmd.tok.artifacts import artifact_path
+        art = artifact_path(v["tokenizer_key"])
         return corpus_id(mathlib_rev=v["mathlib_rev"], repl_commit=v["repl_commit"],
                          ambient_version=v["ambient_version"], tokenizer_id_=tokenizer_id(art),
                          build_config=v["build_config"], sources=v.get("sources"))[:16]

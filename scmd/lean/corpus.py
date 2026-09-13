@@ -42,6 +42,7 @@ import bisect
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import tomllib
@@ -823,6 +824,63 @@ def _decl_record(d: Any) -> dict[str, Any]:
     return rec
 
 
+#: A header line: optional module-system modifiers, then `import`. Same modifier set as
+#: `env_cache._COMMAND_MODIFIERS` needs for mathlib's `public import` / `public meta import`.
+_IMPORT_LINE: Final = re.compile(r"^\s*(?:(?:public|meta|private)\s+)*import\s")
+
+
+class _ElaborationPath:
+    """Context manager behind `elaboration_path`; a class rather than `@contextmanager` so the
+    temporary copy's lifetime is explicit and the module's globals stay statically resolvable."""
+
+    def __init__(self, path: Path, src: Any) -> None:
+        self.path = path
+        self.opts = tuple(getattr(src, "lean_options", ()) or ())
+        self.tmp: str | None = None
+
+    def __enter__(self) -> Path:
+        if not self.opts:
+            return self.path
+        lines = self.path.read_text(encoding="utf-8").split("\n")
+        idx = [i for i, ln in enumerate(lines) if _IMPORT_LINE.match(ln)]
+        if not idx:
+            raise ValueError(f"{self.path}: lean_options set but the file has no import line to carry them")
+        last = idx[-1]
+        if "--" in lines[last] or "/-" in lines[last]:
+            raise ValueError(f"{self.path}: last import line carries a comment; lean_options would be swallowed")
+        lines[last] += "".join(f" set_option {o}" for o in self.opts)
+        fd, self.tmp = tempfile.mkstemp(prefix="scmd-opts-", suffix=".lean")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        return Path(self.tmp)
+
+    def __exit__(self, *exc: object) -> None:
+        if self.tmp is not None:
+            try:
+                os.unlink(self.tmp)
+            except OSError:
+                pass
+            self.tmp = None
+
+
+def elaboration_path(path: Path, src: Any = None) -> _ElaborationPath:
+    """The path the REPL should elaborate: `path` itself, or a copy carrying `src.lean_options`.
+
+    WHY A COPY, AND WHY ON THE LAST IMPORT LINE. The REPL reads a file, not a lake target, so a
+    package's lakefile `leanOptions` never reach it (`CorpusSource.lean_options` has the measured
+    cost). The options cannot precede the imports, and a new line after them would shift every
+    REPL position below it — and positions are joined to the ORIGINAL source's line index for spans,
+    tactics and ident atoms. Lean's header ends at the first non-`import` token, so the options go
+    at the end of the last import line: no line number moves, only columns past the end of a line
+    that carries no declaration. The caller keeps reading the original text, so `source_sha256`,
+    `source_bytes` and every span are the file's own.
+
+    Refuses rather than guesses when the options cannot be placed safely: a file with no import
+    line, or whose last import line carries a comment that would swallow them.
+    """
+    return _ElaborationPath(path, src)
+
+
 def extract_one(session: Any, path: Path, mathlib_root: Path, *,
                 file_timeout_s: int | None = None,
                 dump_timeout_s: int = DEFAULT_DUMP_TIMEOUT_S,
@@ -860,7 +918,8 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     # cost milliseconds, and holding a slot across them would throttle the tail for no memory saving.
     held = gate.acquire(n_bytes) if gate is not None else False
     try:
-        reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=timeout)
+        with elaboration_path(path, src) as elab:
+            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
     finally:
         if gate is not None:
             gate.release(held)
@@ -1589,7 +1648,8 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
 
     held = gate.acquire(n_bytes) if gate is not None else False
     try:
-        reply = session.run_file(path, all_tactics=True, infotree="full", timeout_s=timeout)
+        with elaboration_path(path, src) as elab:
+            reply = session.run_file(elab, all_tactics=True, infotree="full", timeout_s=timeout)
     finally:
         if gate is not None:
             gate.release(held)

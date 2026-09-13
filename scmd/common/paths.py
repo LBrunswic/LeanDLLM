@@ -171,6 +171,15 @@ class CorpusSource:
     #: which linglib holds only 173 — so these closers delete ORDINARY LEMMAS in an ordinary
     #: mathematics library and are per-source evidence-based decisions, never a cohort default.
     degenerate_closers: tuple[str, ...] = ()
+    #: The package's lakefile `leanOptions`, as `set_option` bodies (`"maxHeartbeats 4000000"`).
+    #: THE REPL DOES NOT APPLY THEM: it is handed a file path, not a lake target, so every file of a
+    #: package whose lakefile sets options elaborates under Lean's defaults. For mathlib that was
+    #: S2's 177 non-elaborating files; for FLT (20× heartbeats, 20× synth heartbeats,
+    #: `backward.isDefEq.respectTransparency.types false`) it was 19 of the first 79 P2M files on
+    #: the 2026-09-13 GCP run — instance-synthesis and `rw` failures on files `lake build` accepts —
+    #: and 4 of 4 re-elaborated with zero errors once applied. `scmd.lean.corpus.elaboration_path`
+    #: applies them without moving a single line.
+    lean_options: tuple[str, ...] = ()
 
     @property
     def prefixes(self) -> tuple[str, ...]:
@@ -415,6 +424,7 @@ def _parse_sources(
             exclude_paths=tuple(str(x) for x in s.get("exclude_paths", ())),
             drop_degenerate_proofs=bool(s.get("drop_degenerate_proofs", False)),
             degenerate_closers=tuple(str(x) for x in s.get("degenerate_closers", ())),
+            lean_options=tuple(str(x) for x in s.get("lean_options", ())),
         ))
 
     names = [s.name for s in out]

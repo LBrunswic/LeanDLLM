@@ -106,6 +106,9 @@ rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
 toolchain = "leanprover/lean4:v4.33.1"
 premise_prefixes = ["P2M."]
 drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]
 
 # 1,450 modules, 12.8 MB. Definitions the proofs are stated over; cited by name from Sol files
 # (`Def_FLTPrelim_Ramification` alone is imported by 1,804 of them).
@@ -118,6 +121,9 @@ rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
 toolchain = "leanprover/lean4:v4.33.1"
 premise_prefixes = ["Definitions."]
 drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]
 
 # 29,511 modules, 276 MB — AND THEY ARE ADAPTER SHIMS, NOT PROOF CONTENT. Each one imports its
 # matching `P2M/Sol/S_*.lean` and discharges the theorem with a single `p2m_exact_reverting` call;
@@ -144,3 +150,6 @@ rev = "aa2d8b34692b16c70f699536de0d8e75b9a3e9ef"
 toolchain = "leanprover/lean4:v4.33.1"
 premise_prefixes = ["Theorems."]
 drop_degenerate_proofs = true
+# FLT's lakefile `leanOptions` (package flt_e2e), which the REPL never reads. Without them 19 of the
+# first 79 P2M files on the 2026-09-13 GCP run elaborated with errors `lake build` does not produce.
+lean_options = ["autoImplicit false", "maxHeartbeats 4000000", "synthInstance.maxHeartbeats 400000", "backward.isDefEq.respectTransparency.types false"]
