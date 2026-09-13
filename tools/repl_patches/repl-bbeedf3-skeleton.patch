@@ -1,0 +1,94 @@
+diff --git a/REPL/JSON.lean b/REPL/JSON.lean
+index aaeec55..8c7b178 100644
+--- a/REPL/JSON.lean
++++ b/REPL/JSON.lean
+@@ -19,6 +19,12 @@ structure CommandOptions where
+   Anything else is ignored.
+   -/
+   infotree : Option String
++  /--
++  (lean-cost prototype) Emit only what a corpus extractor consumes: node kind, syntax kind, range and
++  `isBinder` in the infotree; no pretty-printing of syntax, expressions, expected types or goals, and
++  no proof-state snapshot per tactic.
++  -/
++  skeleton : Option Bool := none
+ 
+ /-- Run Lean commands.
+ If `env = none`, starts a new session (in which you can use `import`).
+diff --git a/REPL/Lean/InfoTree/ToJson.lean b/REPL/Lean/InfoTree/ToJson.lean
+index 2598bb0..67476ca 100644
+--- a/REPL/Lean/InfoTree/ToJson.lean
++++ b/REPL/Lean/InfoTree/ToJson.lean
+@@ -125,4 +125,32 @@ partial def InfoTree.toJson (t : InfoTree) (ctx? : Option ContextInfo) : IO Json
+      return Lean.toJson (InfoTree.HoleJson.mk (← ctx.runMetaM {} (do Meta.ppGoal mvarId)).pretty)
+     else throw <| IO.userError "No `ContextInfo` available."
+ 
++structure SkeletonStx where
++  kind : String
++  range : Syntax.Range
++deriving ToJson
++
++structure SkeletonNode where
++  stx : SkeletonStx
++  isBinder : Option Bool := none
++deriving ToJson
++
++/-- `InfoTree.toJson` without any pretty-printing: the fields a corpus extractor reads, nothing else. -/
++partial def InfoTree.toSkeletonJson (t : InfoTree) (ctx? : Option ContextInfo) : IO Json := do
++  match t with
++  | .context ctx t => t.toSkeletonJson (ctx.mergeIntoOuter? ctx?)
++  | .node info children =>
++    if let some ctx := ctx? then
++      let node : Option Json := match info with
++      | .ofTermInfo i => some <| Lean.toJson
++          ({ stx := { kind := i.stx.getKind.toString, range := i.stx.toRange ctx }, isBinder := some i.isBinder } : SkeletonNode)
++      | .ofCommandInfo i => some <| Lean.toJson
++          ({ stx := { kind := i.stx.getKind.toString, range := i.stx.toRange ctx } } : SkeletonNode)
++      | .ofTacticInfo i => some <| Lean.toJson
++          ({ stx := { kind := i.stx.getKind.toString, range := i.stx.toRange ctx } } : SkeletonNode)
++      | _ => none
++      return Lean.toJson (InfoTreeNode.mk info.kind node (← children.toList.mapM fun t' => t'.toSkeletonJson ctx))
++    else throw <| IO.userError "No `ContextInfo` available."
++  | .hole _ => return Lean.toJson (InfoTree.HoleJson.mk "")
++
+ end Lean.Elab
+diff --git a/REPL/Main.lean b/REPL/Main.lean
+index 1e68e45..b19ce59 100644
+--- a/REPL/Main.lean
++++ b/REPL/Main.lean
+@@ -121,9 +121,13 @@ def ppTactic (ctx : ContextInfo) (stx : Syntax) : IO Format :=
+   catch _ =>
+     pure "<failed to pretty print>"
+ 
+-def tactics (trees : List InfoTree) (env? : Option Environment) : M m (List Tactic) :=
++def tactics (trees : List InfoTree) (env? : Option Environment) (skeleton : Bool := false) : M m (List Tactic) :=
+   trees.flatMap InfoTree.tactics |>.mapM
+     fun ⟨ctx, stx, rootGoals, goals, pos, endPos, ns⟩ => do
++      if skeleton then
++        -- No proof-state snapshot (retained for the life of the session) and no goal pretty-printing.
++        let tactic := Format.pretty (← ppTactic ctx stx)
++        return Tactic.of "" tactic pos endPos none ns
+       let proofState := some (← ProofSnapshot.create ctx none env? goals rootGoals)
+       let goals := s!"{(← ctx.ppGoals goals)}".trimAscii.toString
+       let tactic := Format.pretty (← ppTactic ctx stx)
+@@ -314,7 +318,7 @@ def runCommand (s : Command) : M IO (CommandResponse ⊕ Error) := do
+   | some true => pure (sorries ++ (← collectRootGoalsAsSorries trees initialCmdState.env))
+   | _ => pure sorries
+   let tactics ← match s.allTactics with
+-  | some true => tactics trees initialCmdState.env
++  | some true => tactics trees initialCmdState.env (s.skeleton == some true)
+   | _ => pure []
+   let cmdSnapshot :=
+   { cmdState
+@@ -333,7 +337,10 @@ def runCommand (s : Command) : M IO (CommandResponse ⊕ Error) := do
+   let infotree ← if jsonTrees.isEmpty then
+     pure none
+   else
+-    pure <| some <| Json.arr (← jsonTrees.toArray.mapM fun t => t.toJson none)
++    if s.skeleton == some true then
++      pure <| some <| Json.arr (← jsonTrees.toArray.mapM fun t => t.toSkeletonJson none)
++    else
++      pure <| some <| Json.arr (← jsonTrees.toArray.mapM fun t => t.toJson none)
+   return .inl
+     { env,
+       messages,
