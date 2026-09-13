@@ -546,7 +546,8 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
                            heavy_slots=args.heavy_slots, heavy_bytes=args.heavy_bytes,
                            progress_every=args.progress_every,
                            file_bytes_max=args.file_bytes_max,
-                           on_progress=lambda m: print(m, flush=True))
+                           on_progress=lambda m: print(m, flush=True),
+                           smallest_first=args.smallest_first)
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
     summary = summarise(records)
@@ -1354,6 +1355,9 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--recycle", type=int, default=DEFAULT_RECYCLE_AFTER_FILES,
                     help="replace a worker after this many files (each run_file leaves an env, so "
                          "memory grows with files served, not with the current file)")
+    ec.add_argument("--smallest-first", action="store_true",
+                    help="schedule ascending by file size instead of interleaving heavy files: the "
+                         "most files per hour, for a run a wall-clock cap may cut short")
     ec.add_argument("--heavy-slots", type=int, default=0,
                     help="how many files >= --heavy-bytes may elaborate at once (default workers//3). "
                          "16 measured 71 GB in use and pushed every one past its timeout")

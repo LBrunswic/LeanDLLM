@@ -68,3 +68,20 @@ number moves, and the caller keeps the original text for hashes and spans. Both 
 - The mathlib source of corpus_v5 has the same exposure (`maxSynthPendingDepth 3` et al.). Not
   applied here: it would change mathlib records relative to corpus_v2's extraction and is its own
   decision.
+
+## Throughput — the log's ETA is wrong in the pessimistic direction
+
+At 200 files the extractor printed `0.05 files/s · ETA 9792.7 min` (163 h) with 53 timeouts.
+Both are artefacts of the schedule: `schedule_files` runs **largest first** within each class and
+interleaves one heavy file per ~3.6 light, so the first hour is the slowest files in the corpus.
+
+What the box is actually doing (ssh, 12:39Z): 88% user CPU, **0% iowait**, 70 runnable, 293 GB of
+629 used. It is CPU-bound on `Intel Xeon @ 2.80GHz` vCPUs; the same four files took a median
+**2.76×** longer than on node1's i9-14900K. RAM is not the constraint on this machine.
+
+Projection from node1's pilot time-by-size curve (15-nearest median) × 2.76, capped at
+`file_timeout_for`, over all 29,306 admitted sizes: **~3,030 worker-hours, ~42 h at 72 workers.**
+Ascending by size, ~80% of files are done by ~14 h and 93% by ~28 h.
+
+So v3 runs with `--smallest-first` (new): if the 56 h cap or the credit cuts the run, what is cut
+is the heavy tail, not a random 20% of everything.

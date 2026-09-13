@@ -87,3 +87,16 @@ def test_refuses_a_last_import_line_whose_comment_would_swallow_them(tmp_path: P
 def test_host_config_parses_lean_options(tmp_path: Path) -> None:
     from scmd.common.paths import CorpusSource
     assert CorpusSource.__dataclass_fields__["lean_options"].default == ()
+
+
+def test_smallest_first_is_ascending_and_complete(tmp_path: Path) -> None:
+    from scmd.lean.corpus import schedule_files
+    files = []
+    for name, n in (("a", 50_000), ("b", 10), ("c", 45_000), ("d", 300), ("e", 10)):
+        p = tmp_path / f"{name}.lean"
+        p.write_bytes(b"x" * n)
+        files.append(p)
+    got = schedule_files(files, heavy_bytes=40_000, smallest_first=True)
+    assert [p.name for p in got] == ["b.lean", "e.lean", "d.lean", "c.lean", "a.lean"]
+    default = schedule_files(files, heavy_bytes=40_000)
+    assert sorted(default) == sorted(got) and default != got

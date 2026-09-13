@@ -282,7 +282,8 @@ def heavy_slots_for(workers: int) -> int:
     return max(2, workers // 2)
 
 
-def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYTES) -> list[Path]:
+def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYTES,
+                   smallest_first: bool = False) -> list[Path]:
     """Order the work: heavy files INTERLEAVED through the light bulk, largest first within each.
 
     WHY NOT SIMPLY DESCENDING BY SIZE
@@ -302,6 +303,13 @@ def schedule_files(files: Sequence[Path], *, heavy_bytes: int = HEAVY_SOURCE_BYT
     reproducible schedule makes a partial run's contents reproducible too.
     """
     sized = [(p.stat().st_size, str(p), p) for p in files]
+    if smallest_first:
+        # MOST FILES PER HOUR, for a run that may be cut short (a wall-clock cap on rented compute):
+        # ascending by (size, path). The docstring's objection to a pure size order was the gate
+        # starving a queue of heavy files at the FRONT; ascending puts them at the END, where the
+        # cost is idle workers during the last phase rather than a stalled start. On FLT P2M this
+        # reaches ~80% of files in a third of the projected wall time (2026-09-13, GCP v5x).
+        return [t[2] for t in sorted(sized, key=lambda t: (t[0], t[1]))]
     heavy = [t[2] for t in sorted((t for t in sized if t[0] >= heavy_bytes),
                                   key=lambda t: (-t[0], t[1]))]
     light = [t[2] for t in sorted((t for t in sized if t[0] < heavy_bytes),
@@ -1088,7 +1096,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    progress_every: int = 50,
                    sources: Sequence[Any] = (),
                    file_bytes_max: int | None = None,
-                   on_progress: Callable[[str], None] | None = None) -> RunStats:
+                   on_progress: Callable[[str], None] | None = None,
+                   smallest_first: bool = False) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
@@ -1192,7 +1201,7 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
         log.info("nothing to do: %d file(s) already recorded", stats.n_skipped_resume)
         return stats
 
-    todo = schedule_files(todo, heavy_bytes=heavy_bytes)
+    todo = schedule_files(todo, heavy_bytes=heavy_bytes, smallest_first=smallest_first)
 
     gate = HeavyGate(heavy_slots or heavy_slots_for(workers), heavy_bytes)
     cfg = PoolConfig(n_workers=workers, warm="none",
