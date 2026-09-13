@@ -104,3 +104,23 @@ fused `records` == plain `extract_one`, and fused deps == `deps_one`, for **6 of
 excluded). Separately, deps with vs without options on 6 small files: identical 6 of 6; the two
 ~39 KB files that differed on node1 are being re-run (twice without options, once with) to
 separate nondeterminism from an options effect.
+
+## Per-target contexts: the same defect one layer down (fixed, not yet exercised on FLT)
+
+`declaration_context` (which feeds `prepare_targets` → verify, `EnvCache`, the gold oracle, the
+eval gate and harness), `canon_one`, `goldhyp_one` and `nearmiss_one` each inserted the hardcoded
+`MATHLIB_LEAN_OPTIONS` after the imports, whatever library the target came from. For an FLT target
+that is the wrong elaborator in both directions: FLT's heartbeats and defeq flag are missing, and
+mathlib's `maxSynthPendingDepth 3` — which FLT's lakefile does not set — is present.
+
+All four now take the owning source and use `env_cache.lean_options_block(src)`: mathlib's block
+when the source sets no options (every pre-v5 caller, byte-identical, pinned by test), exactly the
+source's own options otherwise. `prepare_targets(rows, mathlib_root, sources=)` resolves each row's
+`library` to its source — file root and options — and **refuses** a non-mathlib row whose source was
+not passed. `canonicalise_corpus(source=)` also fixes its `module_name_of` call, which passed no
+sources.
+
+**Still owed before any v5 gold control or verified pass@k**: the eval entry points
+(`scmd/eval/{gate,smoke,agreement}.py`) call `prepare_targets(rows, mathlib_root)` with no sources.
+For FLT rows that is now a loud refusal rather than a silent mathlib context — the CLI plumbing
+that passes the host's sources is the remaining step.

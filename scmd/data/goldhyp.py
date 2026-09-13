@@ -533,14 +533,15 @@ def run_fixture(paths: Any, rows: Sequence[dict[str, Any]], mathlib_root: Any,
 
 def goldhyp_one(session: Any, path: Any, rows: Sequence[dict[str, Any]],
                 bank: Mapping[str, Any], *, timeout_s: int = 600,
-                control: bool = False, record_code: bool = False) -> dict[str, Any]:
+                control: bool = False, record_code: bool = False,
+                src: Any = None) -> dict[str, Any]:
     """Every target in one chunk, in each target's own declaration context. In a worker.
 
     The chain is `corpus.canon_one`'s, and its docstring is the reference for why it is a chain:
     one prefix per chunk, a small delta per target, the cut BEFORE the declaration so the target
     does not exist in its own environment.
     """
-    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, _command_keyword, context_cut
+    from scmd.lean.env_cache import context_cut, insert_after_imports, lean_options_block
 
     source = open(path, encoding="utf-8").read()
     rows = sorted(rows, key=lambda r: r["char_start"])
@@ -555,14 +556,7 @@ def goldhyp_one(session: Any, path: Any, rows: Sequence[dict[str, Any]],
             row["value_sep"] = source[i:i + row["sep_width"]] or " := "
         cut = context_cut(source, row["char_start"], row.get("prefix_source") or "")
         if n == 0:
-            delta = source[:cut]
-            lines = delta.splitlines(keepends=True)
-            last_import = 0
-            for j, ln in enumerate(lines):
-                if _command_keyword(ln.strip()) == "import":
-                    last_import = j + 1
-            lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
-            delta = "".join(lines)
+            delta = insert_after_imports(source[:cut], lean_options_block(src))
         else:
             delta = source[prev_start:cut]
         prev_start = row["char_start"]

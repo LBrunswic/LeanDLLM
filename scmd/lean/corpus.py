@@ -2188,7 +2188,8 @@ def read_fixture(path: Path) -> list[dict[str, Any]]:
     return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
-def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[dict[str, Any]]:
+def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path,
+                    sources: Sequence[Any] = ()) -> list[dict[str, Any]]:
     """Attach each row's `header` — and its `value_sep` when the row predates the field.
 
     The fixtures store `file` and `char_start` and not the ~700 bytes of context they imply: the
@@ -2214,13 +2215,27 @@ def prepare_targets(rows: Sequence[dict[str, Any]], mathlib_root: Path) -> list[
     """
     from scmd.lean.env_cache import declaration_context
 
+    # A row's `library` names its source; mathlib rows omit the field. The source decides the file
+    # root AND the context's `set_option` block, so a non-mathlib row whose source was not passed is
+    # REFUSED: resolving it against `mathlib_root` with mathlib's options is exactly the silent
+    # wrong elaborator `lean_options_block` exists to end (FLT: 20x heartbeats, different defeq).
+    by_name = {s.name: s for s in sources}
     out = [dict(r) for r in rows]
-    sources: dict[str, str] = {}
+    texts: dict[tuple[str, str], str] = {}
     for r in out:
-        src = sources.get(r["file"])
+        lib = r.get("library") or ""
+        owner = by_name.get(lib) if lib else None
+        if lib and lib != LEGACY_SOURCE_NAME and owner is None:
+            raise ValueError(f"row {r.get('full_name', r['file'])!r} is from library {lib!r}, and no "
+                             f"such source was passed to prepare_targets (have {sorted(by_name)}); "
+                             "its context would be built with mathlib's root and options")
+        base = Path(owner.package_root) if owner is not None else Path(mathlib_root)
+        key = (lib, r["file"])
+        src = texts.get(key)
         if src is None:
-            src = sources[r["file"]] = (Path(mathlib_root) / r["file"]).read_text(encoding="utf-8")
-        r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""))
+            src = texts[key] = (base / r["file"]).read_text(encoding="utf-8")
+        r["header"] = declaration_context(src, r["char_start"], r.get("prefix_source", ""),
+                                          src=owner)
         if r.get("value_sep") is None and "char_end" in r and r.get("proof_source") is not None:
             i = int(r["char_start"]) + len(r["stmt_source"])
             width = (int(r["char_end"]) - int(r["char_start"])
@@ -2365,7 +2380,7 @@ def canon_targets(records_path: Path, deps_path: Path) -> dict[str, list[dict[st
 
 
 def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe: Any, *,
-              timeout_s: int = 600) -> dict[str, Any]:
+              timeout_s: int = 600, src: Any = None) -> dict[str, Any]:
     """Canonicalise every target in one chunk, in each target's own declaration context. In a worker.
 
     THE CONTEXTS ARE BUILT AS A CHAIN, AND THAT IS THE WHOLE DESIGN
@@ -2386,7 +2401,7 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
     file, it precedes target i, and a proof may legitimately cite it.
     """
     from scmd.lean.canon import CanonStats, canonicalise
-    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, context_cut
+    from scmd.lean.env_cache import context_cut, insert_after_imports, lean_options_block
 
     class _FixedEnv:
         """What `canonicalise` and `verify` call `cache.env_for` on. One env, already built."""
@@ -2416,15 +2431,7 @@ def canon_one(session: Any, path: Path, rows: Sequence[dict[str, Any]], universe
         cut = context_cut(source, row["char_start"], row["prefix_source"])
 
         if n == 0:
-            delta = source[:cut]
-            lines = delta.splitlines(keepends=True)
-            last_import = 0
-            for j, ln in enumerate(lines):
-                from scmd.lean.env_cache import _command_keyword
-                if _command_keyword(ln.strip()) == "import":
-                    last_import = j + 1
-            lines[last_import:last_import] = [MATHLIB_LEAN_OPTIONS]
-            delta = "".join(lines)
+            delta = insert_after_imports(source[:cut], lean_options_block(src))
         else:
             delta = source[prev_start:cut]
         prev_start = row["char_start"]
@@ -2474,7 +2481,8 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
                         recycle_after_files: int = 8,
                         pool_factory: Callable[[PoolConfig], Any] | None = None,
                         progress_every: int = 50,
-                        on_progress: Callable[[str], None] | None = None) -> RunStats:
+                        on_progress: Callable[[str], None] | None = None,
+                        source: Any = None) -> RunStats:
     """§3.1 mitigation 1 over the whole corpus. Same pool, resume and writer rules as the deps pass.
 
     Recycles every 8 files rather than 20, and at the same 3 GB Pss bound: a canonicalisation job
@@ -2485,12 +2493,16 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     out.mkdir(parents=True, exist_ok=True)
     records_path = out / "canon.jsonl"
     mathlib_root = Path(paths.mathlib_root) if paths.mathlib_root else Path(".")
+    # `source` (one `CorpusSource`) decides the file root, the module names and the context's
+    # `set_option` block. `None` is mathlib, byte-identical to before.
+    root = Path(source.package_root) if source is not None else mathlib_root
+    srcs = (source,) if source is not None else ()
 
     # One job per CHUNK, keyed `module#i` so resume is per chunk rather than per file.
     chunks: list[tuple[str, str, list[dict[str, Any]]]] = []
     for rel, rows in sorted(targets.items()):
         rows = sorted(rows, key=lambda r: r["char_start"])
-        mod = module_name_of(mathlib_root / rel, mathlib_root)
+        mod = module_name_of(root / rel, mathlib_root, sources=srcs)
         for i in range(0, len(rows), CANON_CHUNK):
             chunks.append((f"{mod}#{i // CANON_CHUNK}", rel, rows[i:i + CANON_CHUNK]))
 
@@ -2515,11 +2527,11 @@ def canonicalise_corpus(paths: LeanPaths, out_dir: str | Path, universe: Any, *,
     emit = on_progress or (lambda msg: log.info("%s", msg))
 
     def make_job(key: str, rel: str, rows: list[dict[str, Any]]) -> Job:
-        p = mathlib_root / rel
+        p = root / rel
 
         def work(session: Any, timeout_s: int) -> tuple[Any, Any]:
             del timeout_s
-            rec = canon_one(session, p, rows, universe)
+            rec = canon_one(session, p, rows, universe, src=source)
             rec["module"] = key
             rec["ok"] = True
             # RETIRE, always. The environments this job built are unreachable from the next one and

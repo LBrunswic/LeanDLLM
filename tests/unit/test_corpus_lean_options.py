@@ -100,3 +100,55 @@ def test_smallest_first_is_ascending_and_complete(tmp_path: Path) -> None:
     assert [p.name for p in got] == ["b.lean", "e.lean", "d.lean", "c.lean", "a.lean"]
     default = schedule_files(files, heavy_bytes=40_000)
     assert sorted(default) == sorted(got) and default != got
+
+
+# ══ per-target contexts: the same options, one layer down ═════════════════════════════════════════
+def test_a_source_without_options_keeps_mathlibs_block_byte_identically() -> None:
+    from scmd.lean.env_cache import MATHLIB_LEAN_OPTIONS, declaration_context, lean_options_block
+    assert lean_options_block(None) == MATHLIB_LEAN_OPTIONS
+    assert lean_options_block(_Src()) == MATHLIB_LEAN_OPTIONS
+    src = "import Mathlib\nnamespace X\ntheorem t : True := trivial\n"
+    assert declaration_context(src, src.index("theorem")) == \
+        "import Mathlib\n" + MATHLIB_LEAN_OPTIONS + "namespace X\n"
+
+
+def test_a_source_with_options_gets_exactly_its_own_and_not_mathlibs() -> None:
+    from scmd.lean.env_cache import declaration_context
+    src = "import Mathlib\nimport P2M.Util\nnamespace X\ntheorem t : True := trivial\n"
+    got = declaration_context(src, src.index("theorem"), src=_Src(OPTS))
+    assert got == ("import Mathlib\nimport P2M.Util\n"
+                   "set_option maxHeartbeats 4000000\n"
+                   "set_option backward.isDefEq.respectTransparency.types false\n"
+                   "namespace X\n")
+    assert "maxSynthPendingDepth" not in got
+
+
+@dataclass(frozen=True)
+class _NamedSrc:
+    name: str
+    package_root: Path
+    lean_options: tuple[str, ...] = ()
+
+
+def _row(file: str, library: str | None = None) -> dict:
+    r = {"file": file, "char_start": 15, "stmt_source": "theorem t : True", "full_name": "X.t"}
+    if library:
+        r["library"] = library
+    return r
+
+
+def test_prepare_targets_refuses_a_non_mathlib_row_whose_source_was_not_passed(tmp_path: Path) -> None:
+    from scmd.lean.corpus import prepare_targets
+    with pytest.raises(ValueError, match="flt_p2m"):
+        prepare_targets([_row("P2M/A.lean", "flt_p2m")], tmp_path)
+
+
+def test_prepare_targets_reads_the_rows_own_source_root_and_options(tmp_path: Path) -> None:
+    from scmd.lean.corpus import prepare_targets
+    pkg = tmp_path / "flt"
+    (pkg / "P2M").mkdir(parents=True)
+    (pkg / "P2M" / "A.lean").write_text("import Mathlib\ntheorem t : True := trivial\n", encoding="utf-8")
+    got = prepare_targets([_row("P2M/A.lean", "flt_p2m")], tmp_path / "mathlib",
+                          sources=[_NamedSrc("flt_p2m", pkg, OPTS)])
+    assert got[0]["header"] == ("import Mathlib\nset_option maxHeartbeats 4000000\n"
+                                "set_option backward.isDefEq.respectTransparency.types false\n")
