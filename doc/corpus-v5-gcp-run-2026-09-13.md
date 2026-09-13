@@ -184,3 +184,12 @@ Priced from the node1 pilot curve × 2.76: ~894 worker-hours → **~20 h at 44 c
 `--timeout-scale 4` (0 projected timeouts; 236 at 3). The curve has few points above 100 KB, so the
 top stratum's cost is the least certain number here. Runs after v5 with `--redo-modules`, the
 repaired pool, `--tolerate-timeouts` and `--fused-deps`.
+
+**HOLD (2026-09-13, evening).** The "Lean Speedup" peer measured ~96% of fused-extraction CPU in REPL
+pretty-printing no record reads (`InfoTree.toJson` pp of every `TermInfo`; `allTactics` proof
+snapshots + `ppGoals`), and a skeleton REPL build (infotree reduced to kind/stx.kind/range/isBinder,
+tactics without goals/proofState) gave byte-identical fused records + deps rows at 9.7x less CPU on a
+10 KB file (n=2). The heavy sample does not deploy until the peer's per-decile equivalence lands. If
+it holds, the full heavy tail becomes a costed option to put back to the maintainer — and the
+skeleton needs a pinned, committed REPL revision before it extracts anything, because `corpus_id`
+and `verify_pins` key on the REPL commit.
