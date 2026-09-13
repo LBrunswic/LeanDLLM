@@ -1129,7 +1129,8 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
                    on_progress: Callable[[str], None] | None = None,
                    smallest_first: bool = False,
                    deps_universe: Any = None,
-                   deps_population: str = DEFAULT_TARGET_POPULATION) -> RunStats:
+                   deps_population: str = DEFAULT_TARGET_POPULATION,
+                   timeout_scale: float = 1.0) -> RunStats:
     """Run the whole corpus through a `ReplPool`, appending one JSONL record per file.
 
     `pool_factory` is injected so the ordering, resume and accounting logic can be tested against a
@@ -1243,7 +1244,7 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
 
     gate = HeavyGate(heavy_slots or heavy_slots_for(workers), heavy_bytes)
     cfg = PoolConfig(n_workers=workers, warm="none",
-                     cmd_timeout_s=file_timeout_for(heavy_bytes),
+                     cmd_timeout_s=int(file_timeout_for(heavy_bytes) * timeout_scale),
                      recycle_after_jobs=recycle_after_files,
                      # A session KEEPS every environment it elaborates, so memory grows with files
                      # served, not with the current file. 3 GB of private state is ~3 light files or
@@ -1258,7 +1259,10 @@ def extract_corpus(paths: LeanPaths, out_dir: str | Path, *,
         # The per-job timeout is derived from THIS file's size, not from the pool default: the cost is
         # superlinear in source size and one budget cannot fit both ends of the distribution.
         size = p.stat().st_size
-        budget = file_timeout_for(size)
+        # `timeout_scale`: `file_timeout_for` was sized on node1's i9-14900K. On a slower CPU the same
+        # file takes proportionally longer (v5x, Xeon @ 2.80GHz: 2.76x), so an unscaled budget cuts a
+        # real tail — on v5x the surviving p99 sat at 430 s against a 441 s budget.
+        budget = int(file_timeout_for(size) * timeout_scale)
         heavy = gate.is_heavy(size)
 
         src = owner.get(p)

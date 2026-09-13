@@ -124,3 +124,16 @@ sources.
 (`scmd/eval/{gate,smoke,agreement}.py`) call `prepare_targets(rows, mathlib_root)` with no sources.
 For FLT rows that is now a loud refusal rather than a silent mathlib context — the CLI plumbing
 that passes the host's sources is the remaining step.
+
+## Timeouts are the node1-sized budget, not the files (17:57Z)
+
+v4 at 13,900 files: 82 failures, all `timeout`, 50 of them in the hour over ~11–14 KB files. The
+surviving elapsed distribution over the last 1,500 records is truncated at the budget — p50 119 s,
+p95 366 s, **p98 417 s, p99 430 s** against `file_timeout_for` ≈ 441 s at that size. The formula
+(300 s + 12 s/KB) was sized on node1; this CPU is 2.76× slower (throughput re-checked here: the
+last 1,500 files averaged 124 s against a projected 124 s). So a timeout here is a file that would
+have finished, cut.
+
+Not fixed mid-run (a restart to save ~4% throughput). `extract-corpus --timeout-scale` is added,
+and the timed-out modules get ONE redo at the end of the run with `--redo-modules <failed list>
+--timeout-scale 2.76 --fused-deps`, budget permitting.

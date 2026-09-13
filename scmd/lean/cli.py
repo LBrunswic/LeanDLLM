@@ -566,7 +566,8 @@ def cmd_extract_corpus(args: argparse.Namespace) -> int:
                            file_bytes_max=args.file_bytes_max,
                            on_progress=lambda m: print(m, flush=True),
                            smallest_first=args.smallest_first,
-                           deps_universe=universe, deps_population=args.population)
+                           deps_universe=universe, deps_population=args.population,
+                           timeout_scale=args.timeout_scale)
     print("\n" + json.dumps(stats.as_dict(), indent=2, sort_keys=True))
 
     summary = summarise(records)
@@ -1382,6 +1383,9 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--population", default=DEFAULT_TARGET_POPULATION,
                     choices=sorted(TARGET_POPULATIONS),
                     help="with --fused-deps: which blocks count as TARGETs (see resolve-deps)")
+    ec.add_argument("--timeout-scale", type=float, default=1.0,
+                    help="multiply every per-file REPL budget: file_timeout_for is node1-sized, and a "
+                         "slower CPU needs proportionally more (v5x measured 2.76x)")
     ec.add_argument("--smallest-first", action="store_true",
                     help="schedule ascending by file size instead of interleaving heavy files: the "
                          "most files per hour, for a run a wall-clock cap may cut short")

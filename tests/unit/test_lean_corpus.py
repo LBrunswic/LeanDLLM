@@ -1215,3 +1215,19 @@ def test_an_unfused_run_writes_no_deps_file(paths, tmp_path):
     extract_corpus(paths, out, workers=1, progress_every=0,
                    pool_factory=lambda cfg: FakePool(cfg, ok_result))
     assert not (out / "deps.jsonl").exists()
+
+
+def test_timeout_scale_multiplies_every_per_file_budget(paths, tmp_path):
+    from scmd.lean.corpus import file_timeout_for
+    root = Path(paths.mathlib_root)
+    (root / CORPUS_SUBDIR / "A.lean").write_text("-- x\n" * 500, encoding="utf-8")
+    seen = {}
+
+    def factory(cfg):
+        seen["p"] = FakePool(cfg, ok_result)
+        return seen["p"]
+
+    extract_corpus(paths, tmp_path / "out", workers=1, progress_every=0, pool_factory=factory,
+                   timeout_scale=2.5)
+    size = (root / CORPUS_SUBDIR / "A.lean").stat().st_size
+    assert seen["p"].seen[0].timeout_s == int(file_timeout_for(size) * 2.5)
