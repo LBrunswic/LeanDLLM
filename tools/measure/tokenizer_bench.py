@@ -65,6 +65,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from scmd.common.paths import load_host_config  # noqa: E402
+#: HF's own serialisation name, which SCMD's artifacts also use — one spelling, in `artifacts.py`.
+from scmd.tok.artifacts import TOKENIZER_FILE  # noqa: E402
 
 #: `name -> (hf repo, revision, sha256 of tokenizer.json)`. Pinned by content, like Tier D: a repo
 #: that re-uploads its tokenizer changes a sha, and the run refuses rather than measuring a
@@ -185,7 +187,7 @@ def _ours(key: str) -> Tok:
 def load_all(root: Path, *, only: Sequence[str] = ()) -> list[Tok]:
     toks: list[Tok] = [_ours("ms16k"), _ours("ms32k")]
     for v in ("16k", "32k"):
-        p = root / "vanilla" / v / "tokenizer.json"
+        p = root / "vanilla" / v / TOKENIZER_FILE
         if p.is_file():
             toks.append(_hf(f"vanilla-bpe:{v}", p, "byte-level BPE, same split + vocab (CONTROL)",
                             hashlib.sha256(p.read_bytes()).hexdigest()[:16]))
@@ -193,7 +195,7 @@ def load_all(root: Path, *, only: Sequence[str] = ()) -> list[Tok]:
             print(f"NOT MEASURED: vanilla-bpe:{v} — run `train-controls` first", file=sys.stderr)
     toks.append(_bytes())
     for name, (repo, rev, sha) in EXTERNAL.items():
-        p = root / "external" / name / "tokenizer.json"
+        p = root / "external" / name / TOKENIZER_FILE
         if not p.is_file():
             print(f"NOT MEASURED: hf:{name} — {p} absent", file=sys.stderr)
             continue
@@ -225,7 +227,7 @@ def train_controls(root: Path, train_files: Sequence[Path]) -> None:
             initial_alphabet=pre_tokenizers.ByteLevel.alphabet(), special_tokens=["<unk>"]))
         out = root / "vanilla" / v
         out.mkdir(parents=True, exist_ok=True)
-        tok.save(str(out / "tokenizer.json"))
+        tok.save(str(out / TOKENIZER_FILE))
         (out / "CARD.json").write_text(json.dumps({
             "recipe": "ByteLevel pre-tokenizer + ByteLevel decoder + BPE (GPT-2's), no codec",
             "vocab_size": size, "min_frequency": BPE_MIN_FREQUENCY,
