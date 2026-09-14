@@ -17,7 +17,7 @@ Raw rows: `/data/scmd/tmp_leancost/`.
 | 5 | Fuse extraction and deps (found while reading the code) | **LANDED by the v5 session**, `c73f5d3` | 6/6 files record-identical on v5x. Halves S42's dominant Lean cost. |
 | 6 | Per-target paths must take FLT `lean_options` (found while reading the code) | **LANDED by the v5 session**, `71bee86` | correctness, not speed. |
 | 7 | Per-declaration infotree extraction (`chain_full`) | **DROPPED** | CPU ≈ whole-file; peak anon no lower (1.27 vs 1.27 GB); atoms/tactics differ from whole-file on 4/13 files. |
-| 8 | **Skeleton REPL serialisation** (found by the extraction profile) | **NEW, PROTOTYPED, BEING VERIFIED** | see below. |
+| 8 | **Skeleton REPL serialisation** (found by the extraction profile) | **NEW, VERIFIED ON 43 FILES** | 0 differing records; ≥28x all Sol, ≥57x heavy tail. See below. |
 
 ## 8. The finding that matters most: extraction pays for pretty-printing nothing reads
 
@@ -46,16 +46,41 @@ and tactics carry `goals = ""`, `proofState = null`. Absent the flag, behaviour 
 the stock REPL and on the skeleton REPL in fresh sessions; the extraction record and the deps record are
 compared field by field (`elapsed_s` aside) and every differing field is printed.
 
-| sample | files | records identical | CPU stock → skeleton |
+**Result (2026-09-14, node1): 43 files, 0 differing records.** 41 compared identical on BOTH the extraction
+record and the deps record; the other 2 could not be compared because the STOCK run hit the measurement
+budget (153,734 B at 7,199 s CPU; 166,393 B at 5,389 s) while the skeleton finished them in 71.5 s and 42.1 s.
+
+| sample | files | identical / differing / stock timeout | CPU stock → skeleton, per file |
 |---|---:|---|---|
-| smoke | 2 | 2 / 2 | 10,147 B: 43.14 → 4.43 s (9.7x); 1,057 B: 1.0x |
-| stratified P2M/Sol (`profile_C_skel`) | 21 | PENDING | PENDING |
-| one file per decile of `v5_heavy_sample.json` (`profile_D_skel_heavy`) | 10 | PENDING | PENDING |
+| smoke | 2 | 2 / 0 / 0 | 1.0x - 9.7x |
+| stratified P2M/Sol (`profile_C_skel`, seed 2) | 21 | 20 / 0 / 1 | 1.3x - 142x |
+| one file per decile of `v5_heavy_sample.json` (`profile_D_skel_heavy`) | 10 | 10 / 0 / 0 | 11.3x - 194x |
+| top decile median / p90 / max, and the 995 s file (`profile_E_skel_extra`, rebuilt binary) | 4 | 3 / 0 / 1 | 4.4x - 101x |
+| smallest Sol file with `notation3`, `@[simps]`, `notation`, `macro`/`syntax`, `set_option … in`, `to_additive` (`profile_F_skel_macro`, rebuilt binary) | 6 | 6 / 0 / 0 | 1.2x - 15.7x |
+
+Projections (stratified, 90% bootstrap over files; stock is a LOWER bound where it timed out):
+
+| population | fused extraction, stock REPL | fused extraction, skeleton REPL | ratio |
+|---|---:|---:|---:|
+| all P2M/Sol (21-file stratified draw) | 2,385 CPU-h [1,229 - 3,666] | **84.1 CPU-h** [59.2 - 112.1] | ≥ 28x |
+| the ≥40 KB tail, 6,372 files (13 files across all ten deciles) | 1,865 CPU-h [1,544 - 2,450] | **32.7 CPU-h** [28.6 - 36.8] | ≥ 57x |
+
+The stock heavy-tail figure agrees with `964f860`'s independent ~2,070 node1-class CPU-hours. Peak
+anonymous memory per fresh-session file never exceeded 2.67 GB (stock) / 2.70 GB (skeleton) up to 261 KB,
+so the skeleton buys CPU, not memory, at one file per session. Why the ratio is not monotone in size:
+the stock cost tracks the infotree's size (pretty-printed terms), not the source's, so a 93.6 KB file can
+cost 1,901 s stock and 9.8 s skeleton while a 261 KB file costs 385 s and 87 s.
+
+**The two edges checked by reading, not only by sampling.** (1) Ranges: stock `Syntax.toJson` and
+`TacticInfo.toJson` compute `range` with the same `stx.toRange ctx` that `toSkeletonJson` calls, over the
+same `.context`/`.node`/`.hole` match and the same three `Info` constructors — synthetic and position-less
+syntax gets the same range either way. (2) The one asymmetry runs the safe direction: a pretty-printer
+that throws fails STOCK serialisation and not skeleton's, which whole-record equality would show.
 
 **Why it is the priority.** `964f860` scopes corpus_v5's ≥40 KB tail (6,372 files, 65% of bytes) down to
-a 1,000-file sample because the full tail needs ~2,070 node1-class CPU-hours. If equality holds across the
-heavy deciles, the tail's cost moves toward the plain-elaboration scale and the full tail becomes
-affordable — a corpus-composition decision the maintainer took on a cost this finding may remove.
+a 1,000-file sample because the full tail needs ~2,070 node1-class CPU-hours. Equality held across every
+heavy decile and the top stratum, and the full tail projects to 32.7 CPU-hours on the skeleton REPL — a
+corpus-composition decision the maintainer took on a cost this finding removes. Reopening it is theirs.
 
 **What adoption would need**, not done here: the REPL pin becomes a pair (commit + patch digest), the way
 `node1-v5.toml` already pins `bbeedf3` + a toolchain bump; `ReplSession.run_file` gains the flag; a test
@@ -86,7 +111,7 @@ options) ~32x. Those used a long-session per-target baseline and are kept as the
 |---|---|---|
 | later header env in one session, retained anon | 1.84 GB | 8.75 GB |
 | whole-file chain, peak anon | 0.17 GB (max 0.31) | 0.56 GB (max 1.31) |
-| single fresh-session `file_full`, peak anon, files ≤ 102 KB | — | ≤ 1.31 GB |
+| single fresh-session fused extraction, peak anon, files ≤ 261 KB | — | ≤ 2.67 GB stock / ≤ 2.70 GB skeleton |
 
 The last row is an observation for the v5 session's heavy-slot sizing (`ee1091a`: 9.5-11.9 GB per heavy
 worker): either those files were larger, or the workers carried earlier files' retained envs and
@@ -94,8 +119,11 @@ per-tactic proof snapshots, which the skeleton flag also stops creating.
 
 ## Ranked recommendation
 
-1. **Skeleton serialisation for corpus extraction** — pending C/D equivalence; largest measured factor
-   (~28x ceiling on extraction CPU) and it bears directly on the heavy-tail scope decision.
+1. **Skeleton serialisation for corpus extraction** — 43 files, 0 differing records; ≥28x on all of
+   P2M/Sol and ≥57x on the ≥40 KB tail, whose full extraction projects to 32.7 node1 CPU-hours. That
+   reopens `964f860`'s scope decision: the full 6,372-file tail on the skeleton REPL costs a small fraction
+   of the 1,000-file sample on the stock one. Cherry-picked into `corpus/v5-flt` as `3b6ef34`; adoption
+   stays the v5 session's and the maintainer's, after a rebuild-and-recheck on the box that will run it.
 2. **Chain per file for arm e-style per-target passes; header per target where a file carries one target.**
 3. **Never retain header envs across targets** — fresh process or a REPL `gc`, sized by the 8-worker rule.
 4. Do not build pickled checkpoints or per-declaration extraction.

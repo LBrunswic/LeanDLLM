@@ -62,6 +62,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--chain", required=True, help="rows with chain_plain + pt_probe")
     ap.add_argument("--extract", default="", help="rows with file_full / file_plain / chain_full")
+    ap.add_argument("--skel", default="", help="skel_pair rows from a stratified draw (comma-separated files)")
+    ap.add_argument("--skel-heavy", default="", help="skel_pair rows whose strata cover the >=40 KB tail")
     ap.add_argument("--perfile", default="/data/scmd/tmp_leancost/perfile.json")
     ap.add_argument("--options-shift", type=int, default=-1,
                     help="chars elaboration_path appends to the last import line (-1: derive from the host config)")
@@ -161,6 +163,25 @@ def main() -> int:
                            ("chain_full (per-declaration extraction)", "chain_full")):
             p, lo, hi, n = strat_total(pf2, meta, key)
             print(f"  {label:50s} {p / 3600:9.1f}  [{lo / 3600:.1f}, {hi / 3600:.1f}]   n={sum(n.values())}")
+    for path, label in ((a.skel, "all P2M/Sol, stratified draw"), (a.skel_heavy, "the >=40 KB tail, decile draw")):
+        if not path:
+            continue
+        sk = [r for p_ in path.split(",") for r in load(p_) if r.get("mode") == "skel_pair"]
+        n_diff = sum(1 for r in sk if r.get("extract_equal") is False or r.get("deps_equal") is False)
+        n_eq = sum(1 for r in sk if r.get("extract_equal") and r.get("deps_equal"))
+        cens = [r for r in sk if (r.get("stock") or {}).get("outcome") == "timeout"]
+        print(f"\n# skeleton REPL — {label}: {len(sk)} files, {n_eq} records identical, {n_diff} differing, "
+              f"{len(cens)} stock timeouts (stock CPU there is a LOWER bound)")
+        m3 = {r["file"]: (r["stratum"], r["stratum_population"]) for r in sk}
+        pf3 = {r["file"]: {"stock": (r.get("stock") or {}).get("cpu_s"), "skeleton": (r.get("skeleton") or {}).get("cpu_s")}
+               for r in sk if (r.get("skeleton") or {}).get("ok")}
+        for key in ("stock", "skeleton"):
+            p_, lo, hi, n = strat_total(pf3, m3, key)
+            print(f"  fused extraction on the {key:8s} REPL {p_ / 3600:9.1f} CPU-h  [{lo / 3600:.1f}, {hi / 3600:.1f}]   n={sum(n.values())}")
+        st_ = strat_total(pf3, m3, "stock")[0]; sk_ = strat_total(pf3, m3, "skeleton")[0]
+        print(f"  ratio {st_ / sk_:.1f}x (a lower bound where stock timed out); peak anon stock max "
+              f"{max((r.get('stock') or {}).get('peak_anon_gb') or 0 for r in sk):.2f} GB, skeleton max "
+              f"{max((r.get('skeleton') or {}).get('peak_anon_gb') or 0 for r in sk):.2f} GB")
     return 0
 
 
