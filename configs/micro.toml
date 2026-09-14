@@ -43,6 +43,9 @@ tokenizer = "ms16k"
 # `tools/measure/heldout_loss.py` scores the complement of exactly this.
 split = "file,temporal,novel_premises"
 n_examples = 168807
+# `_OPTIONAL`: the TRAINING arity distribution, a comma-separated subset of K_CHOICES; "" is §7.1's
+# U{8,16,32,64}. Declared here, as every optional key is, so a sweep can turn it with `--set`.
+k_choices = ""
 
 [optim]
 # 32 x 2 = 64, the pilot's effective batch, because the LR that a sweep is allowed to vary is
