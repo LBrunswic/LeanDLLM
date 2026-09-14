@@ -14,7 +14,9 @@ Continues `doc/corpus-v5-gcp-run-2026-09-13.md`.
   41 distinct files in `skel_pair` mode on the shipped fused `extract_one`, whole records compared
   (elapsed only excluded): **39 identical on both records, 0 differing**, 2 uncomparable because the
   STOCK run exceeded the 5,400–7,200 s measurement budget (skeleton 42 s / 71 s, clean). 1,648
-  declarations and 1,430 deps rows compared. Covers every size decile of the heavy sample, its
+  declarations and 1,430 deps rows compared. The peer's own 43 / 41 / 2 / 0 adds
+  `smoke_skel.jsonl` (1,057 B and 10,147 B, both identical); those two ran on the prototype binary
+  rather than the rebuild, which is why this record quotes the `profile_[CDEF]` row set. Covers every size decile of the heavy sample, its
   top-stratum median/p90/max, and notation3 / `@[simps]` / notation / macro / `set_option … in` /
   `to_additive`.
 - **Reproducibility**: `build_skeleton_repl.sh` from a fresh clone gives binary sha256 `c0e00824…`
