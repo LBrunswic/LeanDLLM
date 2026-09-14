@@ -66,5 +66,13 @@
     "band 3-8 has n ~ 150 at base rates ~0.03: detectable discordance is only large effects",
     "fixed-K floors |deps| > k upward, so the 3-8 and >8 bands at small k are not at k",
     "McNemar on ever-solved ignores per-draw rates; pass@32 per band is reported beside it"
+  ],
+
+  "amendments": [
+    {"at": "the commit carrying this entry, 2026-09-14",
+     "before": "any s17-pilot40m-ar draw of this campaign exists (AR k8 is queue position 21 of 27)",
+     "what": "ar_vs_scmd registers no gold_only point (AR draws none), so the two-primary Holm rule cannot apply to that pair. For ar_vs_scmd the ONLY primary test is fixed_k_8 over {1} U {2}, uncorrected (a single test, alpha 0.05); 'masked at headline' is unchanged (n.s. at fixed_k_32). Every other pair is unchanged. This is the reading the reducer (p15/kcap-reducer @ 41d99b7) already codes as primaries_not_registered: ['gold_only_band_3-8'], adopted here rather than left implicit."},
+    {"at": "the commit carrying this entry, 2026-09-14",
+     "what": "TIMESTAMP CORRECTION, disclosed rather than edited: `declared_at` above (10:05:00Z) and the queues' `created_at` / `--measured-at` (10:20Z) were hand-typed and are LATER than the commits carrying them. Ordering authority is git: this pre-registration is 1c15276 (2026-09-14T09:47:35Z), the queues 29b2fbf (09:48:39Z), and the first draw started 09:48:47Z. Every kcap output's `measured_at` therefore reads 10:20Z, which is not when it was measured. The original fields are left as written."}
   ]
 }
