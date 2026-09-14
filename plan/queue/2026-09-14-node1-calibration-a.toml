@@ -1,0 +1,28 @@
+schema = 1
+name = "2026-09-14-node1-calibration-a"
+created_at = "2026-09-14T10:00:00.000Z"
+until = "2026-09-24T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+<pad>-programme calibration measurement (maintainer-approved 2026-09-14), tool
+`tools/measure/calibration_by_t.py` @ b0f78e8 (branch measure/calibration-by-t), run from the detached
+worktree ~/LeanDLLM-calib. NOT A GATED MEASUREMENT; its reading rule is in the tool's docstring.
+
+Slice (a): the s17 k8 job ALONE, because its slice-A tail CE (unweighted mean over t) must land near
+be84cbc's 0.003177 before the other seven run. needs_gpu = true, so it takes node1's lease BETWEEN
+fixed-K points (the kcap supervisor holds the lease only while a point draws; a held lease is BLOCKED
+and retried).
+"""
+
+[[job]]
+id = "calib-s17-pilot40m-scmd-k8"
+title = "calibration by t: s17-pilot40m-scmd @ 263800, fixed K 8 (~15 min)"
+needs_gpu = true
+timeout_s = 3600
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/calibration_by_t.py",
+        "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--at-step", "263800",
+        "--fixed-k", "8", "--device", "cuda", "--limit", "2000", "--t-points", "8", "--micro-batch", "32",
+        "--n", "200", "--draws", "4", "--chunk", "4", "--measured-at", "2026-09-14T10:00:00Z"]
