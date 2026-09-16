@@ -1,0 +1,123 @@
+{
+  "_doc": "PRE-REGISTRATION for P17 — pad overweight, measured learning rate and optimiser (maintainer direction 2026-09-16: pad-weight sweep first; hyperparameters chosen from gradient noise/signal and curvature measurements rather than blind screens; Muon / SAM as candidates; all six GPUs for four days after the design lands). Committed BEFORE any Phase-0 diagnostic or Phase-1 arm exists. The decision rules below are executed by tools/p17_rules.py, which reads every threshold from THIS file; tests/unit/test_p17_prereg.py holds the code to it. NOT A GATED MEASUREMENT: no key here is read by config/gates.toml.",
+  "declared_at": "2026-09-16T12:00:00Z",
+  "plan": "/home/maxbrain/.claude/plans/we-should-start-designing-iterative-kay.md (approved 2026-09-16); design commits a8d8836 (objective knobs) and bd15760 (diagnostics)",
+
+  "context": {
+    "trigger": "Every compared arm (beta2, corpus_v3, AR vs SCMD, K) reads the same verified pass@k; the 2026-09-16 wiring audit found no wiring error (configs reached training, pointer->slot 1.000 in every band, each model scored from its own checkpoint, solved-set Jaccard 0.53 across models vs 0.82 within).",
+    "priors_against_the_pad_hypothesis": [
+      "<pad> is 91.3% of scored positions but 1.2% of loss mass; tail CE 0.003 is solved by epoch 1 (pad_share.py, s17)",
+      "canvas ladder at 2 epochs: content CE c384 4.061/3.962 (two seeds), c96 3.902 — within seed noise",
+      "clipping inactive after epoch 1 (pre-clip 0.22-0.47 vs 1.0, clipped on <2% of steps); AdamW cancels a constant loss rescale",
+      "byrd2019importance: reweighting fades once a class is separated"
+    ],
+    "the_number_any_fix_must_move": "full-output pointer top-1 at t=1 on 3-8-premise TRAIN rows: 0.053 (chance) while the model picks a gold slot 88% of the time (/tmp/wire_fit, s37-v2-control @263800)",
+    "hypotheses": {
+      "H1_pad_direction": "down-weighting the tail changes the Adam-preconditioned update direction enough to matter (predicted by D1b; null-leaning prior)",
+      "H2_cart": "CART's context-adaptive weight down-weights the far tail at high noise and re-weights toward content near the conditioning (the maintainer's reading of ye2025dream Eq. 5)",
+      "H3_termination": "<pad> doing double duty as filler and terminator costs proofs at sampling (splice_frac 0.108); an <eos> terminator separates them (VoidPadding 2606.17999, Rainbow 2510.03680)",
+      "H4_lr_curvature": "the learning rate is set without reference to the stability limit or the critical batch; measured sharpness and noise scale say whether LR, batch or decay is the lever",
+      "H5_optimiser": "Adam under-learns tail classes (pointer ~1% of positions); Muon's tail-class advantage (2509.26030) or SAM's flatness (limited data, 2110.08529) is the lever"
+    }
+  },
+
+  "phase0": {
+    "_doc": "Diagnostics only (tools/measure/grad_diagnostics.py). Defaults: b_small 8, smalls_per_big 8, n_big 32, pad weights 1/0.3/0.1/0.03/0.01 under both denominators, CART p 0.05/0.1/0.2/0.5, curv_rows 32, curv_micro 4, 20 power iterations, RAW weights. Outputs <data_root>/data/grad_diag/<run>/step_<n>.json, pulled to node1.",
+    "jobs": [
+      {"host": "node1", "run": "s17-pilot40m-scmd", "config": "configs/pilot40m.toml", "steps": [2638, 5276, 10552, 21104, 42208], "hvp": "autograd", "role": "peak_lr"},
+      {"host": "node1", "run": "s17-pilot40m-scmd", "config": "configs/pilot40m.toml", "steps": [21104], "hvp": "both", "skip_grad_stats": true, "role": "fd_validation"},
+      {"host": "node1", "run": "s17-pilot40m-scmd", "config": "configs/pilot40m.toml", "steps": [232144, 263800], "hvp": "autograd", "role": "late"},
+      {"host": "node1", "run": "s37-tuned-pilot", "config": "configs/pilot40m-tuned.toml", "steps": [26380, 131900, 216316, 263800], "hvp": "autograd", "role": "beta2_0999"},
+      {"host": "ws-rtx4090", "run": "s37-v2-control", "config": "configs/pilot40m-round.toml", "steps": [26380, 131900, 216316, 263800], "hvp": "autograd", "role": "reference"},
+      {"host": "ws-rtx5080-top-gpu0", "runs_from": "S37 seed-3 screen terminals", "arms": ["ctl", "lr1e4", "lr6e4", "lr1e3", "w2000b999", "w40b999"], "step": 21104, "hvp": "fd", "store": "cpu", "role": "lr_beta2_axis"},
+      {"host": "ws-rtx5080-top-gpu1", "runs_from": "S37 seed-4 screen terminals", "arms": ["ctl", "lr1e4", "lr6e4", "lr1e3", "w2000b999", "w40b999"], "step": 21104, "hvp": "fd", "store": "cpu", "role": "lr_beta2_axis"},
+      {"host": "ws-rtx5080-gpu1 (ws-rtx5080-bottom GPU 1)", "run": "s17-pilot40m-scmd", "config": "configs/pilot40m.toml", "steps": [263800], "hvp": "fd", "store": "cpu", "role": "card_cross_check", "out_root": "data/grad_diag_crosscheck (kept apart: the same checkpoint on another card is a cross-check, never merged into the rule inputs)"}
+    ],
+    "sanity": {
+      "tail_mass_frac_band": [0.005, 0.03],
+      "fd_vs_autograd_rel_max": 0.05,
+      "_doc": "D1's tail loss-mass fraction on s17 must land in the band pad_share.py's 1.2% implies, and FD lambda_H must agree with autograd within 5% on s17 @21104, or Phase 0's numbers are not used and the fault is reported first."
+    }
+  },
+
+  "rules": {
+    "_doc": "Executed by tools/p17_rules.py over the Phase-0 JSON. 'reference' checkpoints are s17 @21104, @42208 and s37-v2-control @131900 (beta2 0.95, mid-trajectory). 'peak' checkpoints are s17 @2638..42208.",
+    "reference_checkpoints": [["s17-pilot40m-scmd", 21104], ["s17-pilot40m-scmd", 42208], ["s37-v2-control", 131900]],
+    "peak_checkpoints": [["s17-pilot40m-scmd", 2638], ["s17-pilot40m-scmd", 5276], ["s17-pilot40m-scmd", 10552], ["s17-pilot40m-scmd", 21104], ["s17-pilot40m-scmd", 42208]],
+    "pad_grid": {
+      "_doc": "delta(w) = 1 - cos_update_vs_base of scheme pad:w=<w> (median over reference checkpoints). w_a = the largest candidate w with delta >= delta_a; w_b = the largest with delta >= delta_b. PREDICTED NULL iff delta(min candidate) < null_delta AND content-alignment gain (cos_update_vs_content(w) - cos_update_vs_content(base)) at the min candidate < null_content_gain; then the sweep still runs (the maintainer's direct test) at fallback_weights only and w_b is not trained.",
+      "candidates": [0.3, 0.1, 0.03, 0.01],
+      "delta_a": 0.05,
+      "delta_b": 0.2,
+      "null_delta": 0.01,
+      "null_content_gain": 0.005,
+      "fallback_weights": [0.1]
+    },
+    "pad_norm": {
+      "_doc": "weighted iff the weighted scheme's mean big-batch pre-clip norm at the chosen w is below clip_norm at EVERY reference checkpoint; otherwise base.",
+      "clip_norm": 1.0
+    },
+    "eps": {
+      "_doc": "eps 1e-12 iff the chosen scheme raises frac_coords_eps_dominated over base by more than max_rise at any reference checkpoint.",
+      "max_rise": 0.05,
+      "low_eps": 1e-12
+    },
+    "cart_p": {
+      "_doc": "gain(p) = cos_update_vs_content(cart:p) - cos_update_vs_content(base), median over reference checkpoints; choose argmax gain among candidates whose cos_update_vs_pointer does not fall more than max_pointer_drop below base; ties to the larger p. DEVIATION FROM THE PLAN'S WORDING, declared here before any measurement: the plan chose p by 'effective high-t tail weight between w_a and w_b'; that per-t tail-weight readout was not built, and the content-alignment gain is the quantity it was a proxy for.",
+      "candidates": [0.05, 0.1, 0.2, 0.5],
+      "max_pointer_drop": 0.02
+    },
+    "peak_lr": {
+      "_doc": "S = preconditioned lambda_max / adam_threshold_at_peak (38/eta_peak), median over peak checkpoints; B = base B_simple (examples), median over reference checkpoints; A = line_probe alpha_star_over_lr, median over peak checkpoints. at_edge iff S >= edge; headroom iff S <= headroom AND B >= batch_multiple*64, then peak = 3e-4 * min(sqrt(A) if A > 1 else 1, sqrt(B/64), max_multiplier); otherwise 3e-4. max_multiplier is sqrt(2) and not larger because [S37] measured 6e-4 worse than 3e-4 on all three seeds at 8 epochs.",
+      "base_peak": 3e-4,
+      "edge": 0.7,
+      "headroom": 0.3,
+      "batch_multiple": 4,
+      "max_multiplier": 1.4142135623730951
+    },
+    "phase2_admission": {
+      "_doc": "Each candidate is admitted by its own measured trigger; admitted candidates run in priority order until the Phase-2 card budget (4 arms x 2 seeds) is spent.",
+      "priority": ["muon_hybrid", "wsd_cooldown_beta2", "sam", "batch_x4_malladi"],
+      "muon_hybrid": {"trigger": "GSNR median of ptr or dec_mat <= gsnr_ratio x the median of the other groups at any reference checkpoint, OR class:pointer grad_norm_share_vs_base at s17 @263800 < pointer_share_collapse x its value at s17 @21104", "gsnr_ratio": 0.1, "pointer_share_collapse": 0.5},
+      "wsd_cooldown_beta2": {"trigger": "S (as in peak_lr) >= edge at the peak checkpoints — the step is pinned at the stability limit, so the gain lives in the decay", "edge": 0.7},
+      "sam": {"trigger": "SAM gap on TRAIN at rho=0.05 at s37-v2-control @216316 > growth x its value at @26380, OR S >= edge at s37-v2-control @131900 against 38/eta at that step", "growth": 1.5, "edge": 0.7},
+      "batch_x4_malladi": {"trigger": "B_simple >= 4 x 64 at every reference checkpoint", "multiple": 4}
+    }
+  },
+
+  "phase1": {
+    "_doc": "Pad x eos x CART screen. Fixed now, parameterised by the rules above; the realised w_a/w_b/cart_p/pad_norm/eps/peak LR are written into an amendment (with the Phase-0 report's commit) BEFORE any Phase-1 arm launches.",
+    "config": "configs/pilot40m-p17-screen.toml",
+    "horizon_steps": 21104,
+    "arms": ["ctl", "w_a", "w_b", "eos", "eos+w_a", "eos+w_b", "cart", "eos+cart"],
+    "drop_order_if_null": ["w_b", "eos+w_b"],
+    "seeds_cards": {"0": "node1", "1": "ws-rtx4090", "2": "ws-rtx5080-top (gpu0 + gpu1, same host, disclosed)"},
+    "ranking_keys": ["heldout_content_loss", "heldout_ptr_top1_t1"],
+    "promotion": "Delta heldout_content_loss < 0 vs that seed's own ctl on ALL seeds, AND heldout_ptr_top1_t1 not lower than that seed's ctl on ANY seed",
+    "stop_rules": ["R8 bucket-0 divergence", "ptr_frac_pred outside the R9 band"],
+    "termination_guard": "a 200-target draw per promoted arm: splice_frac, len_ratio, live_after_first_pad, content_after_eos must not be worse than ctl's; eos arms drawn with F1_eos_cut AND C1"
+  },
+
+  "phase2": {"_doc": "Admitted candidates (rules.phase2_admission) on the Phase-1 winner's objective (ctl if none), 21104 steps, 2 seeds on ws-rtx5080-bottom x2 and ws-rtx5080-top x2 with a same-card ctl; same sign rule on the same keys; 2 seeds disclosed as below the 3-seed floor; SAM's 2x compute disclosed."},
+
+  "phase3": {"_doc": "Combined winner vs ctl at 63312 steps (24 epochs), seeds 0/1 on node1 and ws-rtx4090; terminal draws on the same cards: complement-502, 64 draws, --per-draw-seed, headline K + fixed_k_8 + gold_only; verify_pool on node1; score_passk / passk_strata / kcap_reduce band McNemar on {1} U {2} at k8 and {3-8} at gold_only. The 100-epoch run of the final recipe is a hand-off, not inside the window."},
+
+  "preemption": {
+    "_doc": "Authorised by the maintainer 2026-09-16 ('first design, then we can stop the ongoing experiments and preempt the whole computational resources'). Each stopped job resumes with the command recorded here.",
+    "stopped": [
+      {"host": "node1", "queue": "fixed-K draws (kcap)", "resume": "sampler_screen.py --resume on the same queue"},
+      {"host": "ws-rtx4090", "queue": "plan/queue/2026-09-16-ws4090-kcap-s1-k32.toml", "resume": "re-run the queue; sampler_screen.py --resume"},
+      {"host": "ws-rtx5080-top-gpu0", "queue": "plan/queue/2026-09-14-ws5080t-gpu0-seed1-pair-resume.toml (s37-v2-control-s1)", "resume": "scmd.train.run --config configs/pilot40m-round.toml --run-id s37-v2-control-s1 --set seed=1 --resume"},
+      {"host": "ws-rtx5080-top-gpu1", "queue": "plan/queue/2026-09-14-ws5080t-gpu1-k16-arm.toml (s37-k16-pilot)", "resume": "scmd.train.run --config configs/pilot40m-k16.toml --run-id s37-k16-pilot --resume"}
+    ]
+  },
+
+  "honest_bounds": [
+    "Phase 0 predicts a DIRECTION change from one checkpoint's gradient statistics; it cannot predict how a trajectory trained under the scheme would differ. A predicted-null sweep is still trained (at reduced width) because the maintainer asked for the direct test.",
+    "<eos> arms are not predictable from checkpoints trained without an <eos> target.",
+    "8-epoch arms rank on held-out content loss and t=1 pointer top-1; they cannot resolve pass@32 (S37c complement 0.014-0.030). Proof-level evidence comes only from Phase 3.",
+    "Seeds are confounded with cards (one seed per card), as in [S37]."
+  ],
+
+  "amendments": []
+}

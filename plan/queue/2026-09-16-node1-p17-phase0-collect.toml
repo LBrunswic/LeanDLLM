@@ -1,0 +1,132 @@
+schema = 1
+name = "2026-09-16-node1-p17-phase0-collect"
+created_at = "2026-09-16T12:30:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = ""
+
+note = """
+P17 Phase 0 (tests/fixtures/p17_prereg.json): gradient and curvature diagnostics on existing checkpoints, NO training. tools/measure/grad_diagnostics.py, branch p16/pad-lr. `needs_gpu = true`: the tool takes no lease of its own.
+CPU companion: wait for each remote pass's last output, pull it under /data/scmd/data/grad_diag (or grad_diag_crosscheck), then run the pre-registered rules. No GPU.
+"""
+
+[[job]]
+id = "pull-ws4090"
+title = "wait for step_263800.json on ws-rtx4090, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx4090 test -f /home/jiaming/scmd/data/grad_diag/s37-v2-control/step_263800.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/s37-v2-control && rsync -a ws-rtx4090:/home/jiaming/scmd/data/grad_diag/s37-v2-control/ /data/scmd/data/grad_diag/s37-v2-control/"]
+
+[[job]]
+id = "pull-5080t-s3-ctl"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-ctl/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-ctl && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-ctl/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-ctl/"]
+
+[[job]]
+id = "pull-5080t-s3-lr1e4"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e4/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e4 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e4/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e4/"]
+
+[[job]]
+id = "pull-5080t-s3-lr6e4"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr6e4/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr6e4 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr6e4/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr6e4/"]
+
+[[job]]
+id = "pull-5080t-s3-lr1e3"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e3/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e3 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e3/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-lr1e3/"]
+
+[[job]]
+id = "pull-5080t-s3-w2000b999"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w2000b999/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w2000b999 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w2000b999/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w2000b999/"]
+
+[[job]]
+id = "pull-5080t-s3-w40b999"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w40b999/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w40b999 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w40b999/ /data/scmd/data/grad_diag/sweep-s37_screen_s3-s37s3-w40b999/"]
+
+[[job]]
+id = "pull-5080t-s4-ctl"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-ctl/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-ctl && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-ctl/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-ctl/"]
+
+[[job]]
+id = "pull-5080t-s4-lr1e4"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e4/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e4 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e4/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e4/"]
+
+[[job]]
+id = "pull-5080t-s4-lr6e4"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr6e4/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr6e4 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr6e4/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr6e4/"]
+
+[[job]]
+id = "pull-5080t-s4-lr1e3"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e3/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e3 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e3/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-lr1e3/"]
+
+[[job]]
+id = "pull-5080t-s4-w2000b999"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w2000b999/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w2000b999 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w2000b999/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w2000b999/"]
+
+[[job]]
+id = "pull-5080t-s4-w40b999"
+title = "wait for step_21104.json on ws-rtx5080-top, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/"]
+
+[[job]]
+id = "pull-5080b-crosscheck"
+title = "wait for step_263800.json on ws-rtx5080-bottom, then pull"
+needs_gpu = false
+timeout_s = 172800
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-bottom test -f /home/jiaming/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/step_263800.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd && rsync -a ws-rtx5080-bottom:/home/jiaming/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/ /data/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/"]
+
+[[job]]
+id = "p17p0-rules"
+title = "apply the pre-registered rules to the Phase-0 records"
+guard = "file_exists:/data/scmd/data/grad_diag/s37-v2-control/step_263800.json"
+needs_gpu = false
+timeout_s = 1800
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/p17_rules.py", "--diag-root", "/data/scmd/data/grad_diag", "--out", "/data/scmd/data/grad_diag/DECISIONS.json"]

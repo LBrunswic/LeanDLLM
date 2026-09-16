@@ -69,6 +69,9 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=20260916)
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--out-dir", default="")
+    ap.add_argument("--tag", default="", help="suffix for the output file (step_<n>.<tag>.json), so "
+                                              "a second pass on one checkpoint cannot overwrite the "
+                                              "first; tools/p17_rules.py merges them")
     args = ap.parse_args()
 
     cfg = load_host_config()
@@ -105,7 +108,7 @@ def main() -> int:
         rec = run_one(args, cfg, spec, src, step, schemes, grad_rows, curv_train, curv_held,
                       torch, gd, load_eval_model, ckpt_mod, RunPaths, MdlmObjective,
                       sdpa_kernel, SDPBackend, dev)
-        dest = out_dir / f"step_{step}.json"
+        dest = out_dir / (f"step_{step}.{args.tag}.json" if args.tag else f"step_{step}.json")
         dest.write_text(json.dumps(rec, indent=1, default=float), encoding="utf-8")
         print(f"-> {dest}", file=sys.stderr)
     return 0

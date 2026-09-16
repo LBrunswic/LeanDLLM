@@ -1,0 +1,149 @@
+"""P17's pre-registration and the code that executes it.
+
+The rules read every threshold from `tests/fixtures/p17_prereg.json`; these tests build synthetic
+Phase-0 records that sit on each side of each threshold and check the branch taken.
+"""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent.parent
+spec = importlib.util.spec_from_file_location("p17_rules", REPO / "tools" / "p17_rules.py")
+rules = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rules)
+PRE = rules.load_prereg()
+
+
+def scheme_row(**kw):
+    row = {"grad_norm_mean_big": 0.4, "cos_update_vs_base": 1.0, "cos_update_vs_content": 0.98,
+           "cos_update_vs_pointer": 0.16, "frac_coords_eps_dominated": 0.10,
+           "grad_norm_share_vs_base": 1.0}
+    row.update(kw)
+    return row
+
+
+def record(run, step, *, delta=0.0, content_gain=0.0, weighted_norm=3.0, S_peak=0.5, S_step=0.5,
+           B=100.0, A=4.0, gsnr_ptr=0.3, ptr_share=0.07, sam=(0.1,), eps_rise=0.0):
+    schemes = {"base": scheme_row(), "class:pointer": scheme_row(grad_norm_share_vs_base=ptr_share)}
+    for w in PRE["rules"]["pad_grid"]["candidates"]:
+        scale = {0.3: 0.2, 0.1: 0.5, 0.03: 0.8, 0.01: 1.0}[w]
+        schemes[f"pad:w={w:g}"] = scheme_row(cos_update_vs_base=1 - delta * scale,
+                                             cos_update_vs_content=0.98 + content_gain * scale,
+                                             frac_coords_eps_dominated=0.10 + eps_rise)
+        schemes[f"pad:w={w:g}:weighted"] = scheme_row(grad_norm_mean_big=weighted_norm,
+                                                      frac_coords_eps_dominated=0.10 + eps_rise)
+    for p, g in zip(PRE["rules"]["cart_p"]["candidates"], (0.001, 0.02, 0.01, 0.03), strict=True):
+        schemes[f"cart:p={p:g}"] = scheme_row(cos_update_vs_content=0.98 + g,
+                                              cos_update_vs_pointer=0.16 - (0.05 if p == 0.5 else 0))
+    return {"run": run, "step": step, "schemes": schemes,
+            "noise_scale": {"base": {"__all__": {"B_simple": B}}},
+            "line_probe": {"alpha_star_over_lr": A},
+            "curvature": {"autograd": {"S_over_adam_threshold_at_peak": S_peak,
+                                       "S_over_adam_threshold_at_step": S_step,
+                                       "raw": {"lambda_max": 10.0}}},
+            "gsnr": {"ptr": {"median": gsnr_ptr}, "dec_mat": {"median": 0.3}, "enc_mat": {"median": 0.3},
+                     "emb": {"median": 0.3}},
+            "sam_gap": {"train": {"gap_rho=0.05": sam[0]}},
+            "class_split": {"tail": {"mass_frac": 0.012}}}
+
+
+def records(**kw):
+    points = {tuple(p) for p in PRE["rules"]["reference_checkpoints"] + PRE["rules"]["peak_checkpoints"]}
+    points |= {("s17-pilot40m-scmd", 263800), ("s37-v2-control", 26380), ("s37-v2-control", 216316)}
+    return {(r, s): record(r, s, **kw) for r, s in points}
+
+
+def test_every_threshold_the_code_reads_is_in_the_fixture():
+    r = PRE["rules"]
+    for key in ("pad_grid", "pad_norm", "eps", "cart_p", "peak_lr", "phase2_admission",
+                "reference_checkpoints", "peak_checkpoints"):
+        assert key in r
+    assert PRE["amendments"] == [] or all("at" in a and "what" in a for a in PRE["amendments"])
+
+
+def test_the_fixture_was_declared_before_its_measurements():
+    assert PRE["declared_at"].startswith("2026-09-16")
+    assert "a8d8836" in PRE["plan"] and "bd15760" in PRE["plan"]
+
+
+def test_a_flat_prediction_is_null_and_falls_back_to_one_weight():
+    g = rules.pad_grid(records(delta=0.001, content_gain=0.0), PRE)
+    assert g["predicted_null"] and g["w_a"] == 0.1 and g["w_b"] is None
+
+
+def test_a_moving_prediction_picks_the_largest_weights_clearing_each_delta():
+    g = rules.pad_grid(records(delta=0.5, content_gain=0.02), PRE)
+    # delta(w) = 0.5 x {0.3: .2, 0.1: .5, 0.03: .8, 0.01: 1} = {.1, .25, .4, .5}
+    assert not g["predicted_null"]
+    assert g["w_a"] == 0.3 and g["w_b"] == 0.1
+
+
+def test_pad_norm_is_weighted_only_when_it_stays_under_the_clip_everywhere():
+    assert rules.pad_norm(records(weighted_norm=0.8), PRE, 0.1)["pad_norm"] == "weighted"
+    assert rules.pad_norm(records(weighted_norm=3.0), PRE, 0.1)["pad_norm"] == "base"
+
+
+def test_eps_drops_only_when_the_scheme_pushes_coordinates_into_it():
+    assert rules.eps_rule(records(eps_rise=0.2), PRE, "pad:w=0.1")["eps"] == 1e-12
+    assert rules.eps_rule(records(eps_rise=0.0), PRE, "pad:w=0.1")["eps"] == 1e-8
+
+
+def test_cart_p_maximises_content_gain_among_pointer_safe_candidates():
+    c = rules.cart_p(records(), PRE)
+    assert 0.5 not in c["eligible"], "p=0.5 drops pointer alignment by 0.05 > 0.02"
+    assert c["cart_p"] == 0.1
+
+
+@pytest.mark.parametrize("S, B, A, regime, peak", [
+    (0.9, 1000.0, 4.0, "at_edge", 3e-4),
+    (0.2, 1000.0, 4.0, "headroom", 3e-4 * 2 ** 0.5),
+    (0.2, 400.0, 1.5, "headroom", 3e-4 * 1.5 ** 0.5),
+    (0.2, 100.0, 4.0, "neither", 3e-4),
+    (0.5, 1000.0, 4.0, "neither", 3e-4),
+])
+def test_peak_lr_regimes(S, B, A, regime, peak):
+    out = rules.peak_lr(records(S_peak=S, B=B, A=A), PRE)
+    assert out["regime"] == regime
+    assert out["peak_lr"] == pytest.approx(peak)
+
+
+def test_phase2_admits_each_candidate_on_its_own_trigger():
+    recs = records(S_peak=0.9, S_step=0.2, B=1000.0, gsnr_ptr=0.01)
+    recs[("s37-v2-control", 216316)]["sam_gap"]["train"]["gap_rho=0.05"] = 1.0
+    out = rules.phase2_admission(recs, PRE)
+    assert out["order"] == ["muon_hybrid", "wsd_cooldown_beta2", "sam", "batch_x4_malladi"]
+    quiet = rules.phase2_admission(records(), PRE)
+    assert quiet["order"] == []
+
+
+def test_a_missing_checkpoint_is_refused_not_defaulted():
+    recs = records()
+    del recs[("s37-v2-control", 131900)]
+    with pytest.raises(rules.RuleError):
+        rules.pad_grid(recs, PRE)
+
+
+def test_sanity_flags_a_tail_mass_outside_pad_shares_band(tmp_path):
+    recs = records()
+    assert rules.sanity(recs, PRE)["tail_mass_in_band"] is True
+    bad = copy.deepcopy(recs)
+    next(iter(bad.values()))["class_split"]["tail"]["mass_frac"] = 0.2
+    assert rules.sanity(bad, PRE)["tail_mass_in_band"] is False
+
+
+def test_records_load_and_merge_split_runs_of_one_checkpoint(tmp_path):
+    d = tmp_path / "s17-pilot40m-scmd"
+    d.mkdir()
+    (d / "step_21104.json").write_text(json.dumps({"run": "s17-pilot40m-scmd", "step": 21104,
+                                                   "curvature": {"autograd": {"x": 1}}}))
+    (tmp_path / "s17b").mkdir()
+    (tmp_path / "s17b" / "step_21104.json").write_text(json.dumps(
+        {"run": "s17-pilot40m-scmd", "step": 21104, "curvature": {"fd": {"x": 2}}}))
+    recs = rules.load_records(tmp_path)
+    assert set(recs[("s17-pilot40m-scmd", 21104)]["curvature"]) == {"autograd", "fd"}
