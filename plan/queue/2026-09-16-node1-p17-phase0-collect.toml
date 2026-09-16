@@ -115,14 +115,6 @@ on_fail = "continue"
 argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-top test -f /home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/step_21104.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999 && rsync -a ws-rtx5080-top:/home/ladmin/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/ /data/scmd/data/grad_diag/sweep-s37_screen_s4-s37s4-w40b999/"]
 
 [[job]]
-id = "pull-5080b-crosscheck"
-title = "wait for step_263800.json on ws-rtx5080-bottom, then pull"
-needs_gpu = false
-timeout_s = 172800
-on_fail = "continue"
-argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx5080-bottom test -f /home/jiaming/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/step_263800.json; do sleep 300; done; mkdir -p /data/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd && rsync -a ws-rtx5080-bottom:/home/jiaming/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/ /data/scmd/data/grad_diag_crosscheck/s17-pilot40m-scmd/"]
-
-[[job]]
 id = "p17p0-rules"
 title = "apply the pre-registered rules to the Phase-0 records"
 guard = "file_exists:/data/scmd/data/grad_diag/s37-v2-control/step_263800.json"

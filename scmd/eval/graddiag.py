@@ -190,7 +190,12 @@ class Accumulator:
         return out
 
     def add_big(self, smalls: Iterable[dict[str, tuple[list[Tensor], float]]]) -> None:
-        """One big batch = several small ones. Each small maps scheme -> (raw gradient Σw·∇ce, D)."""
+        """One big batch = several small ones. Each small maps scheme -> (raw gradient Σw·∇ce, D).
+
+        `smalls` is CONSUMED LAZILY and each small is released before the next is drawn: pass a
+        generator. Materialising a big batch's smalls first holds `smalls x schemes x params` of
+        gradients at once — 8 x 16 x 188 MB ≈ 24 GB at pilot size, which is exactly how the first
+        live Phase-0 launch OOMed on both 4090s."""
         big_raw: dict[str, list[Tensor]] = {}
         big_den: dict[str, float] = {}
         for small in smalls:
@@ -210,12 +215,13 @@ class Accumulator:
                 for grp, v in self._group_sq(g).items():
                     m.small_sq[grp] = m.small_sq.get(grp, 0.0) + v
                 if name not in big_raw:
-                    big_raw[name] = [r.clone() for r in raw]
+                    big_raw[name] = [r.to(acc.device, copy=True) for r, acc in zip(raw, m.raw_sum, strict=True)]
                     big_den[name] = den
                 else:
                     for acc, x in zip(big_raw[name], raw, strict=True):
-                        acc.add_(x)
+                        acc.add_(x.to(acc.device))
                     big_den[name] += den
+            del small
         for name, raw in big_raw.items():
             m = self.moments[name]
             g = [r / big_den[name] for r in raw]

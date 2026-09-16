@@ -16,7 +16,7 @@ title = "s17-pilot40m-scmd @ epochs 1,2,4,8,16 \u2014 peak-LR curvature, noise s
 needs_gpu = true
 timeout_s = 14400
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "2638,5276,10552,21104,42208", "--hvp", "autograd", "--device", "cuda"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "2638,5276,10552,21104,42208", "--hvp", "autograd", "--device", "cuda", "--store", "cpu"]
 
 [[job]]
 id = "p17p0-s17-fdcheck"
@@ -24,7 +24,7 @@ title = "s17-pilot40m-scmd @ 21104 \u2014 FD vs autograd HVP (licenses --hvp fd 
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "21104", "--hvp", "both", "--device", "cuda", "--skip-grad-stats", "--tag", "fdcheck"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "21104", "--hvp", "both", "--device", "cuda", "--store", "cpu", "--skip-grad-stats", "--tag", "fdcheck"]
 
 [[job]]
 id = "p17p0-s17-late"
@@ -32,7 +32,7 @@ title = "s17-pilot40m-scmd @ epochs 88,100"
 needs_gpu = true
 timeout_s = 7200
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "232144,263800", "--hvp", "autograd", "--device", "cuda"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "232144,263800", "--hvp", "autograd", "--device", "cuda", "--store", "cpu"]
 
 [[job]]
 id = "p17p0-s37-tuned"
@@ -40,7 +40,7 @@ title = "s37-tuned-pilot (beta2 0.999) @ epochs 10,50,82,100"
 needs_gpu = true
 timeout_s = 10800
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml", "--steps", "26380,131900,216316,263800", "--hvp", "autograd", "--device", "cuda"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s37-tuned-pilot", "--config", "configs/pilot40m-tuned.toml", "--steps", "26380,131900,216316,263800", "--hvp", "autograd", "--device", "cuda", "--store", "cpu"]
 
 [[job]]
 id = "p17p0-s37s0-ctl"
@@ -48,7 +48,7 @@ title = "S37 seed-0 screen terminal ctl @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-ctl", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-ctl", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104"]
 
 [[job]]
 id = "p17p0-s37s0-lr1e4"
@@ -56,7 +56,7 @@ title = "S37 seed-0 screen terminal lr1e4 @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr1e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=1e-4"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr1e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=1e-4"]
 
 [[job]]
 id = "p17p0-s37s0-lr6e4"
@@ -64,7 +64,7 @@ title = "S37 seed-0 screen terminal lr6e4 @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr6e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=6e-4"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr6e4", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=6e-4"]
 
 [[job]]
 id = "p17p0-s37s0-lr1e3"
@@ -72,7 +72,7 @@ title = "S37 seed-0 screen terminal lr1e3 @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr1e3", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=1e-3"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-lr1e3", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104", "--set", "optim.peak_lr=1e-3"]
 
 [[job]]
 id = "p17p0-s37s0-w2000b999"
@@ -80,7 +80,7 @@ title = "S37 seed-0 screen terminal w2000b999 @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-w2000b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104", "--set", "optim.warmup_steps=2000", "--set", "optim.beta2=0.999"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-w2000b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104", "--set", "optim.warmup_steps=2000", "--set", "optim.beta2=0.999"]
 
 [[job]]
 id = "p17p0-s37s0-w40b999"
@@ -88,5 +88,5 @@ title = "S37 seed-0 screen terminal w40b999 @ 21104"
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-w40b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--set", "optim.schedule_total_steps=21104", "--set", "optim.warmup_steps=40", "--set", "optim.beta2=0.999"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "sweep-s37_screen-s37-w40b999", "--config", "configs/pilot40m-screen.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--set", "optim.schedule_total_steps=21104", "--set", "optim.warmup_steps=40", "--set", "optim.beta2=0.999"]
 

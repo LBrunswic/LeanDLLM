@@ -155,11 +155,10 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         per_big = args.b_small * args.smalls_per_big
         for bi in range(args.n_big):
             rows = grad_rows[bi * per_big:(bi + 1) * per_big]
-            smalls = []
-            for si in range(args.smalls_per_big):
-                batch = src(rows[si * args.b_small:(si + 1) * args.b_small])
-                smalls.append(gd.scheme_gradients(model, obj, batch, params, schemes,
-                                                  autocast=ac, stats=stats))
+            # A GENERATOR, so one small batch's gradients exist at a time (see `add_big`).
+            smalls = (gd.scheme_gradients(model, obj, src(rows[si * args.b_small:(si + 1) * args.b_small]),
+                                          params, schemes, autocast=ac, stats=stats)
+                      for si in range(args.smalls_per_big))
             acc.add_big(smalls)
             if bi % 4 == 0:
                 print(f"  step {step} · big {bi + 1}/{args.n_big} · {time.time() - t0:.0f}s",
@@ -175,6 +174,8 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         rec["noise_scale"] = {nm: gd.noise_scale(m, args.b_small, per_big)
                               for nm, m in acc.moments.items()}
         rec["gsnr"] = gd.gsnr(acc.moments["base"], groups)
+        if dev.type == "cuda":
+            rec["cuda_peak_allocated_gb_grad_stats"] = round(torch.cuda.max_memory_allocated(dev) / 1e9, 3)
         del acc
         torch.cuda.empty_cache() if dev.type == "cuda" else None
     rec["adam"] = gd.adam_readout(adam, groups, tokens_per_step=float(spec.effective_batch))
@@ -241,6 +242,9 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
             oh, mh, dh = closure_over(curv_held, args.seed + 2)
             rec["sam_gap"]["heldout"] = gd.sam_gap(lambda: full_loss(oh, mh, dh), params)
     rec["wall_s"] = round(time.time() - t0, 1)
+    if dev.type == "cuda":
+        rec["cuda_peak_allocated_gb"] = round(torch.cuda.max_memory_allocated(dev) / 1e9, 3)
+        torch.cuda.reset_peak_memory_stats(dev)
     del model
     return rec
 

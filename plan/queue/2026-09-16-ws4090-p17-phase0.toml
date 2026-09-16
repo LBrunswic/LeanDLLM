@@ -16,5 +16,5 @@ title = "s37-v2-control @ epochs 10,50,82,100 \u2014 the reference trajectory"
 needs_gpu = true
 timeout_s = 14400
 on_fail = "continue"
-argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--steps", "26380,131900,216316,263800", "--hvp", "autograd", "--device", "cuda"]
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--steps", "26380,131900,216316,263800", "--hvp", "autograd", "--device", "cuda", "--store", "cpu"]
 
