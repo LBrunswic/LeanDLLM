@@ -135,7 +135,8 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec",
               # P17's schedule and optimiser arms (see `scmd.train.loop.TrainConfig`).
               "schedule_shape", "decay_frac", "decay_shape", "cooldown_beta2", "optimizer",
-              "muon_momentum", "sam_rho", "sam_adaptive"),
+              "muon_momentum", "sam_rho", "sam_adaptive", "lr_spread", "lr_spread_ratio",
+              "lr_spread_block"),
     "data": ("k_choices",),
     # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
     # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
@@ -158,12 +159,14 @@ _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "cart_p": 0.0, "cart_prefix": True,
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
+    "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
 }
 
 #: P17's `[optim]` arm keys, in the order `RunSpec` and `TrainConfig` carry them.
 OPTIM_ARM_KNOBS: Final[tuple[str, ...]] = ("schedule_shape", "decay_frac", "decay_shape",
                                            "cooldown_beta2", "optimizer", "muon_momentum",
-                                           "sam_rho", "sam_adaptive")
+                                           "sam_rho", "sam_adaptive", "lr_spread",
+                                           "lr_spread_ratio", "lr_spread_block")
 
 #: The P17 objective knobs, in the order `RunSpec`, `MATCHED_FIELDS` and `TrainConfig` read them.
 OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
@@ -432,6 +435,9 @@ class RunSpec:
     muon_momentum: float = 0.95
     sam_rho: float = 0.0
     sam_adaptive: bool = False
+    lr_spread: str = "none"
+    lr_spread_ratio: float = 1.0
+    lr_spread_block: int = 0
 
     #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
     #: `enabled = False`, which is every config in the tree today and is why this lands inert.
@@ -602,6 +608,12 @@ class RunSpec:
             raise RunError(f"optim.sam_rho must be in [0, 1), got {self.sam_rho}")
         if self.sam_adaptive and self.sam_rho == 0.0:
             raise RunError("optim.sam_adaptive is set but sam_rho is 0: a knob that does nothing")
+        if self.lr_spread not in ("none", "loguniform", "cycle"):
+            raise RunError(f"optim.lr_spread {self.lr_spread!r} must be none/loguniform/cycle")
+        if self.lr_spread != "none" and not 0.0 < self.lr_spread_ratio < 1.0:
+            raise RunError("optim.lr_spread needs lr_spread_ratio in (0, 1)")
+        if (self.lr_spread == "cycle") != (self.lr_spread_block > 0):
+            raise RunError("optim.lr_spread_block must be > 0 exactly when lr_spread = cycle")
 
     def check_gate(self, gate: bool) -> None:
         """The R4-grade refusals, as a function of the EFFECTIVE gate flag.

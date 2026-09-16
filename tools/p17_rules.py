@@ -209,6 +209,25 @@ def phase2_admission(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]
     return out
 
 
+def spread_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any]) -> dict[str, Any]:
+    """Phase 0b's spread rule (amendment 2) over `lr_branches_read.reduce` output."""
+    rule = next(a for a in pre["amendments"] if "phase0b" in a)["phase0b"]["rule_spread"]
+    classical: dict[float, bool] = {}
+    for m in readout["mults"]:
+        betas = readout["beta_S"].get(f"{m:g}") or []
+        last = betas[-1] if betas else None
+        if last is None:
+            raise RuleError(f"no beta_S for multiplier {m}")
+        classical[float(m)] = last <= rule["classical_beta"]
+    if classical.get(1.0, False):
+        return {"classical": classical, "train_spread_arms": False, "spread_ratio": None,
+                "spread_block": None}
+    below = [m for m, ok in classical.items() if ok and m < 1.0]
+    ratio = max(below) if below else float(rule["fallback_ratio"])
+    return {"classical": classical, "train_spread_arms": True, "spread_ratio": ratio,
+            "spread_block": int(rule["block_steps"])}
+
+
 def decide(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]:
     grid = pad_grid(records, pre)
     norm = pad_norm(records, pre, grid["w_a"])

@@ -66,6 +66,18 @@ def main() -> int:
     ap.add_argument("--hvp", choices=("autograd", "fd", "both", "none"), default="autograd")
     ap.add_argument("--power-iters", type=int, default=20)
     ap.add_argument("--skip-grad-stats", action="store_true")
+    ap.add_argument("--skip-power", action="store_true",
+                    help="skip D4 power iteration, the line probe and the SAM gap (Phase 0b runs "
+                         "only A and C)")
+    # P17 Phase 0b ──────────────────────────────────────────────────────────────────────────────
+    ap.add_argument("--mc-noise-batches", type=int, default=0,
+                    help="A: the loss estimator's Monte-Carlo noise at fixed weights, over this many "
+                         "independent training batches of --mc-batch rows (0 = skip)")
+    ap.add_argument("--mc-batch", type=int, default=64)
+    ap.add_argument("--slq-probes", type=int, default=0,
+                    help="C: stochastic Lanczos quadrature of the Adam-preconditioned Hessian, this "
+                         "many Rademacher probes (0 = skip)")
+    ap.add_argument("--slq-steps", type=int, default=80)
     ap.add_argument("--seed", type=int, default=20260916)
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--out-dir", default="")
@@ -102,6 +114,7 @@ def main() -> int:
     print(f"source {time.time() - t0:.0f}s · train {len(train_rows)} · held-out {len(held_rows)}",
           file=sys.stderr)
 
+    args._train_rows = train_rows
     schemes = gd.default_schemes(tuple(float(x) for x in args.pad_weights.split(",")),
                                  tuple(float(x) for x in args.cart_ps.split(",")))
     for step in steps:
@@ -188,6 +201,12 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         torch.cuda.empty_cache() if dev.type == "cuda" else None
     rec["adam"] = gd.adam_readout(adam, groups, tokens_per_step=float(spec.effective_batch))
 
+    # ── A: Monte-Carlo noise of the loss estimator at FIXED weights ──────────────────────────────
+    if args.mc_noise_batches > 0:
+        rec["mc_noise"] = mc_noise(args, src, model, spec, grad_rows_pool=args._train_rows,
+                                   torch=torch, MdlmObjective=MdlmObjective, ac=ac)
+        mark("mc_noise")
+
     # ── D4, D5, D7 on fixed batches, fp32, MATH attention ───────────────────────────────────────
     def closure_over(rows: list[int], seed: int) -> Any:
         o = MdlmObjective(p_tac=spec.p_tac, seed=seed)
@@ -215,7 +234,33 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
 
     with sdpa_kernel(SDPBackend.MATH):
         o, micro, denom = closure_over(curv_train, args.seed + 1)
-        if args.hvp != "none":
+        if args.slq_probes > 0:
+            # ── C: SLQ density of P^-1/2 H P^-1/2 on the fixed curvature batch ───────────────────
+            def hv(v: list[Any]) -> list[Any]:
+                out = [torch.zeros_like(p) for p in params]
+                for b, c in micro:
+                    f = lambda b=b, c=c: o.terms(model, b, corruption=c).loss_sum / denom  # noqa: E731
+                    for a, h in zip(out, gd.hvp_autograd(f, params, v), strict=True):
+                        a.add_(h)
+                return out
+            pre = gd.preconditioned(hv, adam.v_hat, adam.eps)
+            tq = time.time()
+            runs = [gd.lanczos(pre, params, steps=args.slq_steps, seed=args.seed + 100 + k)
+                    for k in range(args.slq_probes)]
+            dens = gd.slq_density(runs)
+            b1 = adam.beta1
+            etas = sorted({spec.peak_lr * m for m in (0.01, 0.03, 0.1, 0.3, 1.0, 3.0)} |
+                          ({adam.lr} if adam.lr > 0 else set()))
+            rec["slq"] = {"probes": args.slq_probes, "steps": args.slq_steps,
+                          "rows": len(curv_train), "wall_s": round(time.time() - tq, 1),
+                          "lambda_max": dens["lambda_max"], "lambda_min": dens["lambda_min"],
+                          "nodes": dens["nodes"], "weights": dens["weights"],
+                          "mass_above_adam_cutoff": {
+                              f"{eta:.3e}": gd.mass_above(
+                                  dens, gd.stability_thresholds(eta, b1)["adam_threshold"])
+                              for eta in etas}}
+            mark("slq")
+        if args.hvp != "none" and not args.skip_power:
             def op_for(kind: str) -> Any:
                 def op(v: list[Any]) -> list[Any]:
                     out = [torch.zeros_like(p) for p in params]
@@ -244,6 +289,14 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
                       f"λ_P {pre['lambda_max']:.4g} · {curv[kind]['wall_s']}s", file=sys.stderr)
             rec["curvature"] = curv
             mark("curvature")
+    if args.skip_power:
+        rec["wall_s"] = round(time.time() - t0, 1)
+        if dev.type == "cuda":
+            rec["cuda_peak_allocated_gb"] = round(torch.cuda.max_memory_allocated(dev) / 1e9, 3)
+            torch.cuda.reset_peak_memory_stats(dev)
+        del model
+        return rec
+    with sdpa_kernel(SDPBackend.MATH):
         # D5 — along the checkpoint's own Adam update
         direction = [(m / (1 - adam.beta1 ** adam.step)) / (v.sqrt() + adam.eps)
                      for m, v in zip(adam.exp_avg, adam.v_hat, strict=True)]
@@ -263,6 +316,50 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         torch.cuda.reset_peak_memory_stats(dev)
     del model
     return rec
+
+
+def mc_noise(args: Any, src: Any, model: Any, spec: Any, *, grad_rows_pool: Any, torch: Any,
+             MdlmObjective: Any, ac: Any) -> dict[str, Any]:
+    """A — the variance of ONE training step's loss estimate at fixed weights, three ways:
+
+      `train_estimator`  fresh rows AND fresh (t, mask) per batch: what a training-loss curve's
+                         per-step jitter is, before any parameter moves;
+      `t_only`           one fixed batch, fresh (t, mask): the diffusion-time / mask share;
+      `rows_only`        fresh rows, t fixed at 0.5 per example: the data-sampling share.
+
+    Loss per batch is the training fold Σw·ce / Σw. Forward only, raw weights, training autocast."""
+    import contextlib
+    import random as _random
+    import statistics as _st
+    import zlib
+
+    rng = _random.Random(args.seed + 7)
+    n, bsz = int(args.mc_noise_batches), int(args.mc_batch)
+    micro = 16 if bsz % 16 == 0 else bsz
+
+    def batch_loss(rows: list[int], obj: Any, t_fixed: float | None) -> float:
+        num = den = 0.0
+        for i in range(0, len(rows), micro):
+            b = src(rows[i:i + micro])
+            t = None if t_fixed is None else torch.full((len(rows[i:i + micro]),), t_fixed)
+            c = obj.draw(b, t=t)
+            lt = obj.terms(model, b, corruption=c)
+            num += float(lt.loss_sum)
+            den += float(lt.denom)
+        return num / den
+
+    out: dict[str, Any] = {"batches": n, "batch_rows": bsz}
+    fixed_rows = rng.sample(grad_rows_pool, bsz)
+    with torch.no_grad(), (ac if ac is not None else contextlib.nullcontext()):
+        for name, t_fixed, same_rows in (("train_estimator", None, False), ("t_only", None, True),
+                                         ("rows_only", 0.5, False)):
+            obj = MdlmObjective(p_tac=spec.p_tac, seed=args.seed + zlib.crc32(name.encode()) % 10_000)
+            vals = [batch_loss(fixed_rows if same_rows else rng.sample(grad_rows_pool, bsz), obj,
+                               t_fixed) for _ in range(n)]
+            m = _st.fmean(vals)
+            sd = _st.pstdev(vals)
+            out[name] = {"mean": m, "sd": sd, "cv": sd / m if m else None, "values": vals}
+    return out
 
 
 if __name__ == "__main__":

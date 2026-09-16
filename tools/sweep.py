@@ -451,6 +451,11 @@ def _p17_arms(realised: dict[str, Any]) -> dict[str, list[tuple[str, dict[str, s
              for n, w in weights]
     cart = {"objective.t_weight": "cart", "objective.cart_p": str(realised["cart_p"])}
     arms += [("cart", cart), ("eos-cart", {"objective.eos_terminator": "true", **cart})]
+    if realised.get("spread_ratio"):
+        ratio = str(realised["spread_ratio"])
+        arms += [("spread", {"optim.lr_spread": "loguniform", "optim.lr_spread_ratio": ratio}),
+                 ("cycle", {"optim.lr_spread": "cycle", "optim.lr_spread_ratio": ratio,
+                            "optim.lr_spread_block": str(realised["spread_block"])})]
     arms = [(n, common | sets) for n, sets in arms]
     out = {"p17_screen": [(f"p17-{n}", sets) for n, sets in arms],
            "p17_screen_s1": [(f"p17s1-{n}", {"seed": "1"} | sets) for n, sets in arms]}

@@ -193,3 +193,39 @@ def test_the_run_spec_refuses_meaningless_arm_values():
                "optim.optimizer=muon_hybrid", "optim.sam_rho=0.05")
     tc = ok.train_config(tokens_per_example=1, corpus_id="c")
     assert (tc.schedule().shape, tc.optimizer, tc.sam_rho) == ("wsd", "muon_hybrid", 0.05)
+
+
+# ── Phase 0b · D: the learning-rate spread ───────────────────────────────────────────────────────
+def test_no_spread_is_the_default_and_leaves_the_schedule_dict_unchanged():
+    s = LrSchedule(peak=3e-4, floor=3e-5, warmup_steps=10, total_steps=100)
+    assert "spread" not in s.as_dict()
+    assert "lr_spread" not in TrainConfig(n_examples=1000).resolved()
+
+
+def test_loguniform_spread_is_a_pure_function_of_the_step_within_ratio_and_one():
+    s = LrSchedule(peak=1.0, floor=0.5, warmup_steps=10, total_steps=10_000, shape="wsd",
+                   decay_frac=0.01, spread="loguniform", spread_ratio=0.1)
+    mults = [s.lr(k) for k in range(10, 5000)]
+    assert all(0.1 - 1e-12 <= m <= 1.0 for m in mults)
+    assert [s.lr(k) for k in range(10, 50)] == [s.lr(k) for k in range(10, 50)]
+    logs = [math.log10(m) for m in mults]
+    assert sum(logs) / len(logs) == pytest.approx(-0.5, abs=0.02), "log-uniform: mean log10 = -0.5"
+    assert s.lr(5) == pytest.approx(0.6), "warmup is untouched"
+
+
+def test_cycle_spread_alternates_blocks_after_warmup():
+    s = LrSchedule(peak=1.0, floor=0.5, warmup_steps=10, total_steps=10_000, shape="wsd",
+                   decay_frac=0.01, spread="cycle", spread_ratio=0.25, spread_block=5)
+    assert [s.lr(k) for k in range(10, 30)] == [0.25] * 5 + [1.0] * 5 + [0.25] * 5 + [1.0] * 5
+
+
+def test_the_run_spec_carries_the_spread_and_refuses_it_half_set():
+    def micro(*sets):
+        return RunSpec.load(REPO / "configs/micro.toml", list(sets))
+    with pytest.raises(RunError, match="lr_spread_ratio"):
+        micro("optim.lr_spread=loguniform")
+    with pytest.raises(RunError, match="lr_spread_block"):
+        micro("optim.lr_spread=cycle", "optim.lr_spread_ratio=0.1")
+    tc = micro("optim.lr_spread=cycle", "optim.lr_spread_ratio=0.1",
+               "optim.lr_spread_block=500").train_config(tokens_per_example=1, corpus_id="c")
+    assert tc.schedule().spread == "cycle" and tc.resolved()["lr_spread_block"] == 500

@@ -252,7 +252,9 @@
    "eos+w_a",
    "eos+w_b",
    "cart",
-   "eos+cart"
+   "eos+cart",
+   "spread",
+   "cycle"
   ],
   "drop_order_if_null": [
    "w_b",
@@ -316,6 +318,40 @@
    "at": "2026-09-16, the commit carrying this entry",
    "before": "any Phase-0 diagnostic output exists (the first launch's two grad-stats jobs OOMed before writing; the running FD check has not written)",
    "what": "(1) OOM FIX: grad_diagnostics streamed nothing — a big batch's 8 small batches of 16 scheme gradients were materialised before accumulation (~24 GB), which OOMed p17p0-s17-peak on node1 and p17p0-s37-v2-control on ws-rtx4090. Smalls are now consumed lazily and every node1/ws-rtx4090 job keeps its running sums on the CPU (--store cpu). No estimator changed. A one-job probe (plan/queue/2026-09-16-node1-p17-memprobe.toml) measures peak VRAM before relaunch. (2) ws-rtx5080-bottom STAYS WITHDRAWN (the maintainer, confirmed in the orchestrator session): the card cross-check job and its pull are removed; nothing in the rules read it."
+  },
+  {
+   "at": "2026-09-16, the commit carrying this entry",
+   "before": "any Phase-0b measurement (A, B, C) exists and before any Phase-1 arm launches; Phase 0's records and the rules' output ARE known and are quoted so nothing here reads as chosen after Phase 0b",
+   "what": "PHASE 0 SANITY GATES FAILED; CURVATURE RULES VOID; PHASE 0b ADDED (maintainer, 2026-09-16: 'Curvature unreliable, ok' and approval of the Phase-0b cost, run on hyperlolipop).",
+   "phase0_outcome_quoted": {
+    "gate_tail_mass": "FAILED: 0.012-0.041 against [0.005, 0.03]. Explanation: pad_share.py's 1.2% used t midpoints 0.125-0.875 on held-out rows; the diagnostics draw t ~ U(0.001, 0.999) on train rows, and the tail's mass share rises with t (0.65% at t=.125 to 3.1% at t=.875 in pad_share's own by_t). Tail WEIGHT share 0.938 on every checkpoint matches pad_share (0.94-0.95). A band mis-set, not a fault; D1-D3/D6/D7 records are USED.",
+    "gate_fd_vs_autograd": "FAILED: 16.6% against 5%. Explanation: it compared the SHIFTED raw lambda_max (~6e-6, 2 iterations, after a dominant negative eigenvalue -5.8/-4.4); the preconditioned value the rules use agrees to 0.014% (1136697 vs 1136539). FD is fine. BUT the 20-iteration power iteration is unreliable in itself: S jumps 16.7 -> 2.2 -> 8.9 across adjacent s17 checkpoints, several runs hit the iteration cap, some are negative. Every rule reading S or lambda is VOID: peak_lr (stays base_peak 3e-4), phase2 wsd_cooldown_beta2 (not admitted on S), sam's S branch.",
+    "rules_output": "pad_grid PREDICTED NULL (1 - cos <= 4.4e-4 even at w=0.01) -> w_a 0.1, w_b none; pad_norm base (weighted pre-clip 1.2-2.2); eps 1e-8; CART: every p LOWERS content alignment (gain -0.052 to -0.065), rule returns p 0.5; B_simple 775-2326 examples vs batch 64 -> batch_x4_malladi admitted; SAM admitted on its gap branch (0.0136 -> 0.0428, 3.2x); muon not admitted (pointer share 0.525 -> 0.288, ratio 0.55 vs 0.5)."
+   },
+   "phase0b": {
+    "why": "The maintainer's framing: SGD/Adam is ODE-like along directions where eta x (preconditioned) curvature is small and random-walk-like where it is not; the training-loss curve cannot show which (per-step CV ~0.25, white, identical across a 30x LR range in the four S37 seed-0 LR arms — Monte-Carlo estimator noise), so the regime is measured directly.",
+    "host": "hyperlolipop (RTX 4090 Laptop 16 GB): no throughput/VRAM claim is made; every unit is resumable and skip-if-present",
+    "checkpoints": [
+     [
+      "s37-v2-control",
+      26380
+     ],
+     [
+      "s37-v2-control",
+      131900
+     ]
+    ],
+    "A_mc_noise": "tools/measure/grad_diagnostics.py --mc-noise-batches 200 --mc-batch 64: sd and CV of one step's loss estimate at fixed raw weights — train_estimator (fresh rows + t), t_only (fixed rows), rows_only (t = 0.5). REPORT ONLY.",
+    "B_branches": "tools/measure/lr_branches.py --lr-mults 0.1,0.3,1,3 --replicas 4 --at 100,300,1000 --micro-batch 16 --eval-limit 1024 --eval-draws 2; read by tools/measure/lr_branches_read.py: V (across-replica held-out variance on one fixed design), S (pairwise replica distance from count-sketches), D, exponents alpha_S(n) over m and beta_S(m) over n.",
+    "C_slq": "tools/measure/grad_diagnostics.py --slq-probes 4 --slq-steps 80 --curv-rows 64 --curv-micro 2 --skip-grad-stats --skip-power: SLQ density of P^-1/2 H P^-1/2; mass above 38/eta on the eta grid. REPORT ONLY (cross-check of B).",
+    "rule_spread": {
+     "_doc": "Executed by tools/p17_rules.py::spread_from_branches over B's readout at the LATER checkpoint (s37-v2-control @131900). A multiplier m is CLASSICAL iff beta_S(m) over the last n segment (300 -> 1000) <= classical_beta. If m = 1 is classical, the descent is already ODE-like at eta: the spread arms are NOT trained (recorded as such) and the freed slots go to the batch_x4 arm's second variant. Otherwise spread_ratio = the largest classical m < 1, or fallback_ratio if none is; spread_block = block_steps (the branch horizon over which that m was classified).",
+     "classical_beta": 0.3,
+     "fallback_ratio": 0.1,
+     "block_steps": 1000
+    },
+    "phase1_additions": "Two arms added to phase1.arms: 'spread' (optim.lr_spread=loguniform, lr_spread_ratio from rule_spread) and 'cycle' (optim.lr_spread=cycle, same ratio, lr_spread_block from rule_spread). Peak-matched: their Sigma eta is below the control's, disclosed with every reading. Same ranking keys and promotion rule."
+   }
   }
  ]
 }

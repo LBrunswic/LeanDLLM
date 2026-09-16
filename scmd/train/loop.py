@@ -162,6 +162,15 @@ TOTAL_STEPS_V2: Final[int] = total_steps(CORPUS_V2_EXAMPLES)                  # 
 
 
 # ══ learning rate ════════════════════════════════════════════════════════════════════════════════
+def _unit_hash(step: int) -> float:
+    """splitmix64 of the step, in [0, 1). Deterministic, platform-independent, no RNG state."""
+    z = (int(step) + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    z ^= z >> 31
+    return (z >> 11) / float(1 << 53)
+
+
 @dataclass(frozen=True)
 class LrSchedule:
     """§8.1's warmup + cosine, as a pure function of the step index.
@@ -188,8 +197,23 @@ class LrSchedule:
     shape: str = "cosine"
     decay_frac: float = 0.0
     decay_shape: str = "linear"
+    #: P17 Phase 0b · D — a SPREAD of learning rates along the descent, after warmup, multiplying the
+    #: base schedule: `"loguniform"` draws a per-step multiplier `ratio ** h(step)` with `h` a hash of
+    #: the step in [0, 1) (so it is a pure function of the step and bitwise resume holds);
+    #: `"cycle"` alternates `block` steps at `ratio` and `block` steps at 1. Low-LR stretches let the
+    #: directions whose preconditioned curvature sits above 38/η at full LR relax (ODE-like), high ones
+    #: keep the diffusive progress; PEAK-matched, so Σ η is below the control's and that is disclosed.
+    spread: str = "none"
+    spread_ratio: float = 1.0
+    spread_block: int = 0
 
     def __post_init__(self) -> None:
+        if self.spread not in ("none", "loguniform", "cycle"):
+            raise ValueError(f"spread must be none/loguniform/cycle, got {self.spread!r}")
+        if self.spread != "none" and not 0.0 < self.spread_ratio < 1.0:
+            raise ValueError(f"spread needs spread_ratio in (0, 1), got {self.spread_ratio}")
+        if self.spread == "cycle" and self.spread_block <= 0:
+            raise ValueError("spread = cycle needs spread_block > 0")
         if self.shape not in ("cosine", "wsd"):
             raise ValueError(f"shape must be 'cosine' or 'wsd', got {self.shape!r}")
         if self.decay_shape not in ("linear", "sqrt", "cosine"):
@@ -207,6 +231,20 @@ class LrSchedule:
             raise ValueError(f"require 0 < floor <= peak, got floor={self.floor}, peak={self.peak}")
 
     def lr(self, step: int) -> float:
+        base = self._base_lr(step)
+        if self.spread == "none" or int(step) < self.warmup_steps:
+            return base
+        return base * self.spread_multiplier(int(step))
+
+    def spread_multiplier(self, step: int) -> float:
+        if self.spread == "loguniform":
+            return self.spread_ratio ** _unit_hash(step)
+        if self.spread == "cycle":
+            k = (step - self.warmup_steps) // self.spread_block
+            return self.spread_ratio if k % 2 == 0 else 1.0
+        return 1.0
+
+    def _base_lr(self, step: int) -> float:
         s = int(step)
         if s < 0:
             raise ValueError(f"step must be non-negative, got {s}")
@@ -239,6 +277,9 @@ class LrSchedule:
         d = dataclasses.asdict(self)
         if self.shape == "cosine":
             for k in ("shape", "decay_frac", "decay_shape"):
+                d.pop(k, None)
+        if self.spread == "none":
+            for k in ("spread", "spread_ratio", "spread_block"):
                 d.pop(k, None)
         return d
 
@@ -297,6 +338,7 @@ def build_optimizer(model: nn.Module, cfg: TrainConfig, *,
 _P17_TRAIN_DEFAULTS: Final[dict[str, Any]] = {
     "schedule_shape": "cosine", "decay_frac": 0.0, "decay_shape": "linear", "cooldown_beta2": 0.0,
     "optimizer": "adamw", "muon_momentum": 0.95, "sam_rho": 0.0, "sam_adaptive": False,
+    "lr_spread": "none", "lr_spread_ratio": 1.0, "lr_spread_block": 0,
 }
 
 
@@ -363,6 +405,9 @@ class TrainConfig:
     muon_momentum: float = 0.95
     sam_rho: float = 0.0
     sam_adaptive: bool = False
+    lr_spread: str = "none"
+    lr_spread_ratio: float = 1.0
+    lr_spread_block: int = 0
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -392,7 +437,8 @@ class TrainConfig:
         return LrSchedule(peak=self.peak_lr, floor=self.floor_lr,
                           warmup_steps=self.warmup_steps, total_steps=self.schedule_steps,
                           shape=self.schedule_shape, decay_frac=self.decay_frac,
-                          decay_shape=self.decay_shape)
+                          decay_shape=self.decay_shape, spread=self.lr_spread,
+                          spread_ratio=self.lr_spread_ratio, spread_block=self.lr_spread_block)
 
     def resolved(self) -> dict[str, Any]:
         d = dataclasses.asdict(self)

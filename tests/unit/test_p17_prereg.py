@@ -168,7 +168,8 @@ def test_the_phase1_batches_are_the_registered_arm_shapes_on_every_seed():
     names = {a.split("-", 1)[1] for a, _ in out["p17_screen"]}
     want = {"ctl", "wa", "wb", "eos", "eos-wa", "eos-wb", "cart", "eos-cart"}
     assert names == want
-    assert len(PRE["phase1"]["arms"]) == len(want)
+    # amendment 2 added the two spread arms, which join only when Phase 0b supplies a ratio
+    assert len([a for a in PRE["phase1"]["arms"] if a not in ("spread", "cycle")]) == len(want)
     s1 = dict(out["p17_screen_s1"])
     assert all(v["seed"] == "1" for v in s1.values())
     halves = [dict(out["p17_screen_s2a"]), dict(out["p17_screen_s2b"])]
@@ -193,3 +194,28 @@ def test_the_phase1_config_is_the_screen_tier_with_the_objective_keys_declared()
     assert spec.tier == "pilot40m-screen" and spec.eval_spec.enabled
     base = RunSpec.load(REPO / "configs" / "pilot40m-p17-screen.toml")
     assert base.objective_knobs() == {}
+
+
+def _readout(betas):
+    return {"mults": [0.1, 0.3, 1.0, 3.0], "beta_S": {f"{m:g}": [0.9, b] for m, b in betas.items()}}
+
+
+def test_the_spread_rule_takes_the_largest_classical_multiplier_below_one():
+    out = rules.spread_from_branches(_readout({0.1: 0.05, 0.3: 0.2, 1.0: 0.8, 3.0: 1.0}), PRE)
+    assert out["train_spread_arms"] and out["spread_ratio"] == 0.3 and out["spread_block"] == 1000
+
+
+def test_the_spread_rule_falls_back_when_nothing_is_classical_and_skips_when_eta_already_is():
+    none = rules.spread_from_branches(_readout({0.1: 0.9, 0.3: 0.9, 1.0: 0.9, 3.0: 1.0}), PRE)
+    assert none["spread_ratio"] == 0.1
+    already = rules.spread_from_branches(_readout({0.1: 0.0, 0.3: 0.1, 1.0: 0.2, 3.0: 0.9}), PRE)
+    assert already["train_spread_arms"] is False
+
+
+def test_the_spread_arms_join_the_phase1_batches_only_with_a_ratio():
+    sw = _sweep()
+    base = {"w_a": 0.1, "w_b": None, "cart_p": 0.5, "pad_norm": "base", "eps": 1e-8, "peak_lr": 3e-4}
+    assert "p17-spread" not in dict(sw._p17_arms(base)["p17_screen"])
+    arms = dict(sw._p17_arms({**base, "spread_ratio": 0.3, "spread_block": 1000})["p17_screen"])
+    assert arms["p17-cycle"]["optim.lr_spread_block"] == "1000"
+    assert arms["p17-spread"]["optim.lr_spread_ratio"] == "0.3"

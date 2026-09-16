@@ -1,0 +1,200 @@
+"""P17 Phase 0b · B — discretisation noise against learning rate, by replica branching.
+
+    python tools/measure/lr_branches.py --run s37-v2-control --config configs/pilot40m-round.toml \
+        --step 26380 --lr-mults 0.1,0.3,1,3 --replicas 4 --at 100,300,1000
+
+NOT A GATED MEASUREMENT, and NOT a throughput, MFU or VRAM measurement — which is why it may run on a
+host (`hyperlolipop`) whose `tiers_allowed` would refuse a training RUN of this tier: nothing here
+opens a run record, writes a checkpoint, or reports a step time as a property of the model.
+
+THE QUESTION (the maintainer's framing, 2026-09-16). With learning rate η and a preconditioned
+curvature λ along a direction, SGD/Adam is ODE-like where ηλ is small (the direction relaxes: a
+replica's deviation saturates at ∝ η) and random-walk-like where it is not (the deviation keeps
+growing, ∝ η² n). Which regime the descent is in decides whether lowering η buys classical behaviour
+or only slows the walk. The training-loss curve cannot tell (its per-step noise is ~25% CV and
+identical across a 30x LR range: it is Monte-Carlo estimator noise); this does.
+
+THE DESIGN. From one checkpoint θ₀ (raw weights + its Adam moments), for each LR multiplier m and
+replica r: train n steps at CONSTANT lr = m · η(θ₀), no EMA, the replica's own data order and mask
+seed (replica r uses the SAME data at every m, so the m-contrast is paired). At each n in `--at`:
+  * held-out loss on ONE fixed design (common random numbers — the MC term is absent), union and
+    the P17 class split (content / tail / pointer, t=1 pointer top-1);
+  * ‖θ − θ₀‖² per parameter group, exactly;
+  * a count-sketch of Δθ = θ − θ₀ (2^20 buckets, fixed hash), so ‖θ_r − θ_r'‖² between replicas
+    is estimated afterwards without storing 47M-float snapshots.
+One JSON (+ one sketch .pt) per (m, r), SKIPPED IF PRESENT: a thermal reboot costs one branch.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import dataclasses
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+SKETCH_BUCKETS = 1 << 20
+
+
+class ConstantLr:
+    """The one schedule a branch uses: `lr(step)` is constant. `shape`/`decay_start` exist because
+    `Trainer.run_step` reads them (only when a cooldown beta2 is configured, never here)."""
+
+    shape = "cosine"
+    decay_start = 0
+
+    def __init__(self, lr: float) -> None:
+        self.value = float(lr)
+
+    def lr(self, step: int) -> float:
+        return self.value
+
+
+def main() -> int:
+    import torch
+
+    from scmd.common.paths import load_host_config
+    from scmd.eval.graddiag import group_of
+    from scmd.model.objective import MdlmObjective
+    from scmd.model.scmd import build as build_model
+    from scmd.model.scmd import compile_model as compile_model_fn
+    from scmd.train import ckpt as ckpt_mod
+    from scmd.train.ema import Ema
+    from scmd.train.evalspec import EvalSpec
+    from scmd.train.loop import IndexStream, Trainer, build_optimizer
+    from scmd.train.run import RunPaths, RunSpec, ShardSource, _build_evaluator
+
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--step", type=int, required=True)
+    ap.add_argument("--lr-mults", default="0.1,0.3,1,3")
+    ap.add_argument("--replicas", type=int, default=4)
+    ap.add_argument("--at", default="100,300,1000")
+    ap.add_argument("--micro-batch", type=int, default=16,
+                    help="effective batch stays the config's; accumulation absorbs the split")
+    ap.add_argument("--eval-limit", type=int, default=1024)
+    ap.add_argument("--eval-draws", type=int, default=2)
+    ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--seed", type=int, default=20260916)
+    ap.add_argument("--out-dir", default="")
+    ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
+    args = ap.parse_args()
+
+    cfg = load_host_config()
+    spec = RunSpec.load(Path(args.config), tuple(args.sets))
+    mults = [float(x) for x in args.lr_mults.split(",") if x.strip()]
+    at = sorted(int(x) for x in args.at.split(",") if x.strip())
+    out_dir = Path(args.out_dir) if args.out_dir else (
+        Path(cfg.data_root) / "data" / "lr_branches" / f"{args.run}@{args.step}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    todo = [(m, r) for m in mults for r in range(args.replicas)
+            if not (out_dir / f"m{m:g}_r{r}.json").is_file()]
+    if not todo:
+        print(f"all {len(mults) * args.replicas} branches present in {out_dir}", file=sys.stderr)
+        return 0
+    dev = torch.device(args.device)
+    t0 = time.time()
+
+    stem = ckpt_mod.stem_for(RunPaths(cfg.run_dir(args.run)).ckpt, args.step)
+    loaded = ckpt_mod.load(stem, map_location="cpu")
+    epoch = int(loaded.meta.epoch)
+    eta0 = float(loaded.meta.lr)
+
+    src = ShardSource.from_host(cfg, spec, device=args.device, k_choices=spec.train_k_choices)
+    universe = getattr(src, "universe", None)
+    eval_spec = EvalSpec(enabled=True, every_steps=1, limit=args.eval_limit,
+                         draws=args.eval_draws, micro_batch=args.micro_batch)
+    evaluator = _build_evaluator(dataclasses.replace(spec, eval_spec=eval_spec), cfg, src,
+                                 args.device)
+
+    model = build_model(spec.model_tier).to(dev)
+    tc = spec.train_config(tokens_per_example=1, corpus_id="")
+    accum = max(1, spec.effective_batch // args.micro_batch)
+    tc = dataclasses.replace(tc, micro_batch=args.micro_batch, accum_steps=accum)
+    opt = build_optimizer(model, tc)
+    ckpt_mod.restore(loaded, model=model, optimizer=opt, ema=None, rng=False)
+    theta0 = {k: v.detach().clone() for k, v in model.state_dict().items()}
+    opt0 = copy.deepcopy(opt.state_dict())
+    del loaded
+    if spec.flex_cross_attention and not args.no_compile and dev.type == "cuda":
+        model.use_flex_cross_attention(True)
+    if spec.compile_model and not args.no_compile:
+        model = compile_model_fn(model, mode="default")
+    ac = torch.bfloat16 if spec.autocast == "bf16" and dev.type == "cuda" else None
+
+    named = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+    groups = [group_of(n, p) for n, p in named]
+    gen = torch.Generator(device="cpu").manual_seed(args.seed)
+    buckets = [torch.randint(0, SKETCH_BUCKETS, (p.numel(),), generator=gen).to(dev)
+               for _, p in named]
+    signs = [(torch.randint(0, 2, (p.numel(),), generator=gen, dtype=torch.int8) * 2 - 1)
+             .to(dev) for _, p in named]
+    p0 = [theta0[n].to(dev) if n in theta0 else p.detach().clone() for n, p in named]
+
+    def snapshot() -> tuple[dict[str, float], Any]:
+        sq: dict[str, float] = {}
+        sk = torch.zeros(SKETCH_BUCKETS, dtype=torch.float32, device=dev)
+        with torch.no_grad():
+            for (_, p), a, grp, b, s in zip(named, p0, groups, buckets, signs, strict=True):
+                d = (p.detach().float() - a.float()).reshape(-1)
+                sq[grp] = sq.get(grp, 0.0) + float(d.double().pow(2).sum())
+                sk.index_add_(0, b, d * s.float())
+        return sq, sk.half().cpu()
+
+    print(f"setup {time.time() - t0:.0f}s · eta(θ0) {eta0:.3e} · epoch {epoch} · "
+          f"{len(todo)} branches to run", file=sys.stderr)
+    for m, r in todo:
+        tb = time.time()
+        with torch.no_grad():
+            model.load_state_dict(theta0)
+        opt.load_state_dict(copy.deepcopy(opt0))
+        obj = MdlmObjective(p_tac=spec.p_tac, seed=args.seed + 1000 * (r + 1))
+        stream = IndexStream(src.n_examples, run_seed=f"lrbranch-{args.seed}-{r}", epoch=epoch,
+                             universe=universe)
+        stream.on_epoch_start.append(src.set_epoch)
+        src.set_epoch(epoch)
+        trainer = Trainer(model=model, cfg=tc, loss_fn=obj, make_batch=src, optimizer=opt,
+                          ema=Ema(model, decay=tc.ema_decay), stream=stream,
+                          schedule=ConstantLr(m * eta0), autocast_dtype=ac, device=dev)
+        rec: dict[str, Any] = {"run": args.run, "step": args.step, "epoch": epoch, "eta0": eta0,
+                               "mult": m, "lr": m * eta0, "replica": r, "micro_batch":
+                               args.micro_batch, "accum_steps": accum,
+                               "host": __import__("socket").gethostname(), "points": {}}
+        sketches: dict[int, Any] = {}
+        losses: list[float] = []
+        done = 0
+        for n in at:
+            while done < n:
+                out = trainer.run_step()
+                if not out.skipped:
+                    losses.append(float(out.loss))
+                done += 1
+            scored = evaluator.score(model, step=n, ema=None)
+            sq, sk = snapshot()
+            sketches[n] = sk
+            rec["points"][str(n)] = {
+                "heldout_loss": scored["populations"]["union"].get("loss"),
+                "classes": scored.get("classes"),
+                "dtheta_sq_by_group": sq, "dtheta_sq": sum(sq.values()),
+                "train_loss_mean_since_last": (sum(losses) / len(losses)) if losses else None,
+                "n_skipped": trainer.n_skipped}
+            losses = []
+            print(f"  m {m:g} r {r} n {n} heldout {rec['points'][str(n)]['heldout_loss']:.5f} "
+                  f"|Δθ|² {rec['points'][str(n)]['dtheta_sq']:.4e} · {time.time() - tb:.0f}s",
+                  file=sys.stderr)
+        rec["design_sha"] = scored["design_sha"]
+        rec["wall_s"] = round(time.time() - tb, 1)
+        torch.save(sketches, out_dir / f"m{m:g}_r{r}.sketch.pt")
+        (out_dir / f"m{m:g}_r{r}.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

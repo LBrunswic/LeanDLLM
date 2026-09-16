@@ -532,6 +532,63 @@ def power_iteration(op: Callable[[list[Tensor]], list[Tensor]], shapes: Sequence
     return out
 
 
+def lanczos(op: Callable[[list[Tensor]], list[Tensor]], shapes: Sequence[Tensor], *, steps: int,
+            seed: int = 0) -> tuple[list[float], list[float]]:
+    """`steps` Lanczos iterations from a Rademacher start: `(alphas, betas)` of the tridiagonal T.
+
+    THREE-TERM RECURRENCE, NO REORTHOGONALISATION, deliberately: only two Krylov vectors are held,
+    so the memory is 3 x params rather than `steps` x params (80 x 188 MB at pilot size would not fit
+    a 16 GB card). Loss of orthogonality adds ghost copies of converged extreme Ritz values; for a
+    DENSITY estimate (`slq_density`) that shifts weight between copies but keeps the node positions,
+    which is the standard SLQ practice (`yao2020pyhessian` Algorithm 1 uses the same recurrence)."""
+    g = torch.Generator(device="cpu").manual_seed(seed)
+    v = [(torch.randint(0, 2, s.shape, generator=g).float() * 2 - 1).to(s.device) for s in shapes]
+    nv = _norm(v)
+    v = [x / nv for x in v]
+    v_prev = [torch.zeros_like(x) for x in v]
+    beta = 0.0
+    alphas: list[float] = []
+    betas: list[float] = []
+    for i in range(steps):
+        w = op(v)
+        alpha = sum(float((a.double() * b.double()).sum()) for a, b in zip(w, v, strict=True))
+        w = [a - alpha * b - beta * c for a, b, c in zip(w, v, v_prev, strict=True)]
+        alphas.append(alpha)
+        beta = _norm(w)
+        if i == steps - 1 or beta < 1e-10:
+            break
+        betas.append(beta)
+        v_prev, v = v, [x / beta for x in w]
+    return alphas, betas
+
+
+def slq_density(runs: Sequence[tuple[list[float], list[float]]]) -> dict[str, Any]:
+    """Stochastic Lanczos quadrature: per probe, the Ritz values of T and the squared first
+    components of its eigenvectors are the nodes and weights of a spectral measure whose weights sum
+    to 1; averaged over probes they estimate the eigenvalue density (normalised to 1)."""
+    nodes: list[float] = []
+    weights: list[float] = []
+    for alphas, betas in runs:
+        k = len(alphas)
+        t = torch.zeros(k, k, dtype=torch.float64)
+        for i, a in enumerate(alphas):
+            t[i, i] = a
+        for i, b in enumerate(betas[:k - 1]):
+            t[i, i + 1] = t[i + 1, i] = b
+        ev, vec = torch.linalg.eigh(t)
+        nodes += ev.tolist()
+        weights += (vec[0, :] ** 2 / len(runs)).tolist()
+    return {"nodes": nodes, "weights": weights,
+            "lambda_max": max(nodes) if nodes else float("nan"),
+            "lambda_min": min(nodes) if nodes else float("nan")}
+
+
+def mass_above(density: Mapping[str, Any], cutoff: float) -> float:
+    """Fraction of the spectral measure strictly above `cutoff` (e.g. 38/eta)."""
+    return float(sum(w for x, w in zip(density["nodes"], density["weights"], strict=True)
+                     if x > cutoff))
+
+
 def preconditioned(op: Callable[[list[Tensor]], list[Tensor]], v_hat: Sequence[Tensor],
                    eps: float) -> Callable[[list[Tensor]], list[Tensor]]:
     """`x -> P^-1/2 H P^-1/2 x`, `P = diag(sqrt(v̂) + eps)`: symmetric, same spectrum as `P^-1 H`."""
@@ -607,6 +664,6 @@ def sam_gap(loss_fn: LossClosure | Sequence[LossClosure], params: Sequence[Tenso
 
 __all__ = ["GROUPS", "Accumulator", "AdamState", "Moments", "Scheme", "adam_readout",
            "adam_state_from_checkpoint", "default_schemes", "group_of", "gsnr", "hvp_autograd",
-           "hvp_fd", "line_probe", "named_trainable", "noise_scale", "power_iteration",
-           "preconditioned", "predict_schemes", "sam_gap", "scheme_gradients",
+           "hvp_fd", "lanczos", "line_probe", "mass_above", "named_trainable", "noise_scale", "power_iteration",
+           "preconditioned", "predict_schemes", "sam_gap", "scheme_gradients", "slq_density",
            "stability_thresholds"]

@@ -109,6 +109,9 @@ optimizer = "adamw"
 muon_momentum = 0.95
 sam_rho = 0.0
 sam_adaptive = false
+lr_spread = "none"
+lr_spread_ratio = 1.0
+lr_spread_block = 0
 
 [objective]
 # ── `_OPTIONAL` P17 KEYS, declared here so a sweep can turn them with `--set`. Each value is the

@@ -205,3 +205,29 @@ def test_the_sam_gap_is_the_second_order_term_on_a_quadratic_at_its_minimum():
     # at x ≈ 0 along e1, gap ≈ ρ‖g‖ + ½ρ²·4
     assert out["gap_rho=0.1"] == pytest.approx(0.1 * 4e-3 + 0.5 * 0.01 * 4.0, rel=1e-2)
     assert float(x[0]) == pytest.approx(1e-3), "parameters are restored"
+
+
+# ── P17 Phase 0b: SLQ ────────────────────────────────────────────────────────────────────────────
+def test_lanczos_ritz_values_bracket_and_hit_the_extreme_eigenvalues():
+    from scmd.eval.graddiag import lanczos, slq_density
+
+    eigs = [10.0, 5.0, 3.0, 1.0, 0.5, -2.0]
+    h, x, f = quadratic(eigs)
+    run = lanczos(lambda v: hvp_autograd(f, [x], v), [x], steps=6, seed=1)
+    d = slq_density([run])
+    assert d["lambda_max"] == pytest.approx(10.0, rel=1e-6)
+    assert d["lambda_min"] == pytest.approx(-2.0, rel=1e-6)
+    assert sum(d["weights"]) == pytest.approx(1.0, rel=1e-9)
+
+
+def test_slq_mass_above_a_cutoff_estimates_the_eigenvalue_fraction():
+    from scmd.eval.graddiag import lanczos, mass_above, slq_density
+
+    d = 60
+    lam = torch.linspace(0.0, 1.0, d, dtype=torch.float64)
+    q, _ = torch.linalg.qr(torch.randn(d, d, dtype=torch.float64, generator=torch.Generator().manual_seed(0)))
+    h = q @ torch.diag(lam) @ q.T
+    op = lambda v: [(h @ v[0].double()).to(v[0].dtype)]  # noqa: E731
+    runs = [lanczos(op, [torch.zeros(d, dtype=torch.float64)], steps=d, seed=s) for s in range(40)]
+    dens = slq_density(runs)
+    assert mass_above(dens, 0.75) == pytest.approx(float((lam > 0.75).double().mean()), abs=0.06)
