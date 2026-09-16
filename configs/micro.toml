@@ -96,6 +96,20 @@ schedule_total_steps = 0
 # CANNOT rank it. It needs the C2 miniature.
 dropout_dec = 0.0
 
+# ── P17 `_OPTIONAL` schedule / optimiser arm keys, at the shipped values. `schedule_shape = "wsd"`
+# with `decay_frac` holds peak LR then decays over the last fraction (`decay_shape` linear / sqrt /
+# cosine); `cooldown_beta2` switches AdamW's beta2 at the decay's start; `optimizer = "muon_hybrid"`
+# puts the layer-stack matrices on Muon (`match_rms_adamw`) and the rest on AdamW; `sam_rho` > 0 is
+# SAM (2x compute per step), `sam_adaptive` ASAM.
+schedule_shape = "cosine"
+decay_frac = 0.0
+decay_shape = "linear"
+cooldown_beta2 = 0.0
+optimizer = "adamw"
+muon_momentum = 0.95
+sam_rho = 0.0
+sam_adaptive = false
+
 [objective]
 # ── `_OPTIONAL` P17 KEYS, declared here so a sweep can turn them with `--set`. Each value is the
 # shipped objective: `scmd.model.objective.MdlmObjective` at these defaults is bitwise today's loss.
