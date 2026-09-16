@@ -50,6 +50,19 @@ from typing import Any, Final
 #: `heldout_loss` and the three splits are `heldout_loss/<split>`.
 METRIC: Final[str] = "heldout_loss"
 
+#: P17's class split of the same scored positions, logged beside `heldout_loss` (union only). The
+#: headline metric is ~91% `<pad>` positions and dilutes a content difference ~11.5x
+#: (`doc/canvas-ladder-2026-09-10.md`); `heldout_content_loss` (content + pointer positions, the
+#: `<eos>` terminator excluded so arms with and without one share the key) is the ranking key P17
+#: pre-registered. All are the DEFAULT `1/t` estimator whatever the run trains on.
+CLASS_METRICS: Final[tuple[str, ...]] = ("heldout_content_loss", "heldout_tail_loss",
+                                         "heldout_ptr_loss", "heldout_eos_loss")
+#: R9 in the loop: at t = 1 (the canvas fully masked, where sampling starts), is the pointer placed?
+#: `top1` is the full-output argmax equal to the gold pointer; `slot_top1` the argmax over pointer
+#: logits only; `isgold` whether that slot argmax is ANY gold slot of the example.
+PTR_T1_METRICS: Final[tuple[str, ...]] = ("heldout_ptr_top1_t1", "heldout_ptr_slot_top1_t1",
+                                          "heldout_ptr_isgold_t1")
+
 
 from scmd.train.evalspec import EvalSpec  # noqa: E402 - M7 -> M5, the allowed direction
 
@@ -93,8 +106,11 @@ class InLoopEval:
             limit=eval_spec.limit, limit_seed=eval_spec.limit_seed,
             micro_batch=eval_spec.micro_batch, shard=shard, corpus_id=corpus_id,
         )
+        # DEFAULT weights always — the held-out estimator must not move with the arm's training
+        # weights — but the arm's TARGET: an `<eos>` arm is scored on the sequence it learns.
         obj = (MdlmObjective(p_tac=float(getattr(run_spec, "p_tac", 0.0)),
-                             seed=int(getattr(run_spec, "seed", 0)))
+                             seed=int(getattr(run_spec, "seed", 0)),
+                             eos_terminator=bool(getattr(run_spec, "eos_terminator", False)))
                if arm == "scmd" else ArObjective())
 
         t0 = time.time()
@@ -117,6 +133,10 @@ class InLoopEval:
                     for tval in design.t_grid:
                         tv = torch.full((len(ch.rows),), float(tval))
                         corr.append(obj.draw(batch, t=tv))
+                    # P17: one fully-masked corruption per chunk for the t = 1 pointer metrics.
+                    # Appended LAST and never folded into `heldout_loss`, whose `m` draws are
+                    # `corr[:len(design.t_grid)]`.
+                    corr.append(obj.draw(batch, t=torch.ones(len(ch.rows))))
                 built.append((batch, corr))
         finally:
             source.device = prev_device
@@ -144,6 +164,8 @@ class InLoopEval:
                if ac_dtype is not None and dev_type != "cpu" else contextlib.nullcontext())
 
         was_training = bool(getattr(model, "training", False))
+        cls_acc: dict[str, float] = {}
+        ptr_acc: dict[str, float] = {}
         t0 = time.time()
         # `ema.average_parameters` is the EMA weights if there is an EMA, else a no-op context —
         # the offline pass scores under EMA and an in-loop point that did not would not be on the
@@ -155,11 +177,19 @@ class InLoopEval:
                 for ci, (batch, corr) in enumerate(self.built):
                     dev_batch = self._to_device(batch)
                     if self.arm == "scmd":
-                        for j, c in enumerate(corr):
-                            lt = self.objective.terms(model, dev_batch,
-                                                      corruption=self._to_device(c))
+                        n_grid = len(self.design.t_grid)
+                        for j, c in enumerate(corr[:n_grid]):
+                            spos = self.objective.score_positions(model, dev_batch,
+                                                                  corruption=self._to_device(c))
+                            lt = self.objective.fold(spos)
                             sc.add(ci, j, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
                                    n_masked=int(lt.n_masked))
+                            _add_classes(cls_acc, spos)
+                        for c in corr[n_grid:]:
+                            spos = self.objective.score_positions(model, dev_batch,
+                                                                  corruption=self._to_device(c))
+                            _add_ptr_t1(ptr_acc, spos, dev_batch["proof"],
+                                        int(model.cfg.vocab_size))
                     else:
                         lt = self.objective.terms(model, dev_batch)
                         sc.add(ci, 0, loss_sum=float(lt.loss_sum), denom=float(lt.denom),
@@ -178,6 +208,9 @@ class InLoopEval:
             "populations": {(p or "union"): aggregate(sc, self.design, p)
                             for p in (UNION, *SPLITS)},
         }
+        if self.arm == "scmd":
+            out["classes"] = _class_rows(cls_acc, ptr_acc)
+            out["eos_terminator"] = bool(getattr(self.objective, "eos_terminator", False))
         if with_per_chunk:
             # THE PER-CHUNK VECTOR, off by default. `rows()` never reads it and the in-loop path
             # never asks for it — one float per chunk is cheap, but a diagnostic that grows the
@@ -218,6 +251,10 @@ class InLoopEval:
             if loss is None:
                 continue
             out.append((name, float(loss), int(agg.get("n_rows", 0))))
+        n_union = int(scored["populations"].get("union", {}).get("n_rows", 0))
+        for name, value in (scored.get("classes") or {}).items():
+            if value is not None:
+                out.append((name, float(value), n_union))
         return out
 
     def as_dict(self) -> dict[str, Any]:
@@ -230,3 +267,64 @@ class InLoopEval:
             "batches_on": "cpu",
             "design": self.design.as_dict(),
         }
+
+
+# ══ P17: the class split and the t = 1 pointer metrics ═══════════════════════════════════════════
+def _add_classes(acc: dict[str, float], spos: Any) -> None:
+    """Σ base_w·ce and Σ base_w per class, over the SAME positions `heldout_loss` scores."""
+    from scmd.model.objective import CLASS_CONTENT, CLASS_EOS, CLASS_POINTER, CLASS_TAIL
+
+    lw = (spos.losses.detach() * spos.base_weights.detach()).double()
+    w = spos.base_weights.detach().double()
+    for key, cls in (("content", (CLASS_CONTENT, CLASS_POINTER)), ("tail", (CLASS_TAIL,)),
+                     ("ptr", (CLASS_POINTER,)), ("eos", (CLASS_EOS,))):
+        sel = sum((spos.classes == c) for c in cls).bool()
+        acc[f"{key}_m"] = acc.get(f"{key}_m", 0.0) + float(lw[sel].sum())
+        acc[f"{key}_w"] = acc.get(f"{key}_w", 0.0) + float(w[sel].sum())
+
+
+def _add_ptr_t1(acc: dict[str, float], spos: Any, proof: Any, vocab_size: int) -> None:
+    """Pointer placement on a fully-masked canvas. Positions are in row-major mask order, and at
+    t = 1 every position is masked, so position `i` belongs to example `i // Ly`."""
+    import torch
+
+    from scmd.model.objective import CLASS_POINTER
+
+    ly = int(proof.shape[1])
+    if int(spos.gold.numel()) != int(proof.numel()):
+        return  # a t = 1 draw that left a position unmasked cannot be indexed this way
+    ptr = spos.classes == CLASS_POINTER
+    n = int(ptr.sum())
+    if n == 0:
+        return
+    idx = torch.nonzero(ptr, as_tuple=True)[0]
+    flat = spos.flat.detach()[idx].float()
+    gold = spos.gold[idx]
+    top1 = flat.argmax(-1) == gold
+    slot = flat[:, vocab_size:].argmax(-1)
+    slot_top1 = slot == (gold - vocab_size)
+    ex = idx // ly
+    y = proof.reshape(-1, ly)
+    gold_slots = (y >= vocab_size)
+    is_gold = torch.zeros_like(slot_top1)
+    for k in range(int(slot.numel())):
+        row = y[int(ex[k])]
+        is_gold[k] = bool(((row == vocab_size + slot[k]) & gold_slots[int(ex[k])]).any())
+    acc["n"] = acc.get("n", 0.0) + n
+    acc["top1"] = acc.get("top1", 0.0) + float(top1.sum())
+    acc["slot_top1"] = acc.get("slot_top1", 0.0) + float(slot_top1.sum())
+    acc["isgold"] = acc.get("isgold", 0.0) + float(is_gold.sum())
+
+
+def _class_rows(cls_acc: Mapping[str, float], ptr_acc: Mapping[str, float]) -> dict[str, Any]:
+    def ratio(m: str, w: str) -> float | None:
+        return cls_acc[m] / cls_acc[w] if cls_acc.get(w) else None
+
+    n = ptr_acc.get("n", 0.0)
+    return {"heldout_content_loss": ratio("content_m", "content_w"),
+            "heldout_tail_loss": ratio("tail_m", "tail_w"),
+            "heldout_ptr_loss": ratio("ptr_m", "ptr_w"),
+            "heldout_eos_loss": ratio("eos_m", "eos_w"),
+            "heldout_ptr_top1_t1": ptr_acc["top1"] / n if n else None,
+            "heldout_ptr_slot_top1_t1": ptr_acc["slot_top1"] / n if n else None,
+            "heldout_ptr_isgold_t1": ptr_acc["isgold"] / n if n else None}
