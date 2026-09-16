@@ -1,0 +1,21 @@
+# pilot40m-k8 — THE CONTROL, TRAINED ON EXACTLY 8 BASE SLOTS (raised only when the gold set exceeds 8). One knob: `data.k_choices = "8"`. Companion to pilot40m-k16.toml.
+#
+# [S38b] moved the EVALUATION arity and found proving falls with the number of slots and saturates by
+# 32 (complement-502 pass@32: K8 0.111315, K16 0.091345, K32 0.058558, K64 0.062937), identically on
+# main-150M — geometry, not capacity. The fixed-K re-score (tests/fixtures/kcap_prereg.json) asks
+# whether METHOD contrasts hide at large K. This arm asks the other half: does TRAINING on fewer
+# distractors buy proving at the arities it trained on, and what does it cost at 32/64?
+#
+# EVERYTHING ELSE IS THE CONTROL'S: `include = "pilot40m-round.toml"`, the file `s37-v2-control`
+# trained under (beta2 0.95 as shipped, corpus_v2, 100 epochs, the round's checkpoint and [eval]
+# policy). A target whose gold set exceeds the draw still has K raised to 32/64 (§3's guarantee;
+# ~5% of corpus_v2 has |deps| > 8). The in-loop held-out curve is assembled at the HEADLINE
+# U{8,16,32,64}, so its NELBO is comparable to the control's curve (scmd.train.run.set_heldout_epoch).
+#
+# READ IT LIKE THIS, and the comparison draws happen on ONE card with the control's checkpoint copied
+# beside it (GAP-M7-008): complement pass@32 at fixed K 8 and 16 (the arities trained on), at 32 and
+# the headline (the cost), and train400 (memorisation). No stage is claimed by this file.
+include = "pilot40m-round.toml"
+
+[data]
+k_choices = "8"
