@@ -424,6 +424,47 @@ BATCHES.update({
 })
 
 
+# ══ P17 Phase 1 — built from the pre-registration, never typed ═════════════════════════════════════
+#: `tests/fixtures/p17_prereg.json` fixes the arm SHAPES before Phase 0 and records the realised
+#: values (w_a, w_b, cart_p, pad_norm, eps, peak LR) in `phase1_realised` after Phase 0's rules run
+#: and BEFORE any arm launches. Until that block exists no `p17_screen_*` batch is registered, so an
+#: arm cannot be launched on a value nobody measured. Seeds/cards per the fixture: seed 0 node1, seed
+#: 1 ws-rtx4090, seed 2 split over the two ws-rtx5080-top cards with a control on EACH card.
+def _p17_batches() -> dict[str, list[tuple[str, dict[str, str]]]]:
+    fixture = REPO / "tests" / "fixtures" / "p17_prereg.json"
+    if not fixture.is_file():
+        return {}
+    realised = json.loads(fixture.read_text(encoding="utf-8")).get("phase1_realised")
+    return _p17_arms(realised) if realised else {}
+
+
+def _p17_arms(realised: dict[str, Any]) -> dict[str, list[tuple[str, dict[str, str]]]]:
+    """The four P17 seed batches from a `phase1_realised` block. Pure, so it is testable before the
+    block exists."""
+    common = {"optim.peak_lr": str(realised["peak_lr"]), "optim.eps": str(realised["eps"])}
+    pad = {"objective.pad_norm": str(realised["pad_norm"])}
+    arms: list[tuple[str, dict[str, str]]] = [("ctl", {})]
+    weights = [("wa", realised["w_a"])] + ([("wb", realised["w_b"])] if realised.get("w_b") else [])
+    arms += [(n, {"objective.pad_weight": str(w), **pad}) for n, w in weights]
+    arms += [("eos", {"objective.eos_terminator": "true"})]
+    arms += [(f"eos-{n}", {"objective.eos_terminator": "true", "objective.pad_weight": str(w), **pad})
+             for n, w in weights]
+    cart = {"objective.t_weight": "cart", "objective.cart_p": str(realised["cart_p"])}
+    arms += [("cart", cart), ("eos-cart", {"objective.eos_terminator": "true", **cart})]
+    arms = [(n, common | sets) for n, sets in arms]
+    out = {"p17_screen": [(f"p17-{n}", sets) for n, sets in arms],
+           "p17_screen_s1": [(f"p17s1-{n}", {"seed": "1"} | sets) for n, sets in arms]}
+    half = [a for a in arms if a[0] != "ctl"]
+    out["p17_screen_s2a"] = [(f"p17s2a-{n}", {"seed": "2"} | sets)
+                             for n, sets in [arms[0], *half[0::2]]]
+    out["p17_screen_s2b"] = [(f"p17s2b-{n}", {"seed": "2"} | sets)
+                             for n, sets in [arms[0], *half[1::2]]]
+    return out
+
+
+BATCHES.update(_p17_batches())
+
+
 def _plan(batch: str, steps: int, config: str, *, tag: str = "") -> list[dict[str, Any]]:
     """One job per arm. `sets` gains `optim.schedule_total_steps = steps` — see GAP-RUNS-019.
 

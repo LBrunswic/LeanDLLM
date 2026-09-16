@@ -147,3 +147,49 @@ def test_records_load_and_merge_split_runs_of_one_checkpoint(tmp_path):
         {"run": "s17-pilot40m-scmd", "step": 21104, "curvature": {"fd": {"x": 2}}}))
     recs = rules.load_records(tmp_path)
     assert set(recs[("s17-pilot40m-scmd", 21104)]["curvature"]) == {"autograd", "fd"}
+
+
+def _sweep():
+    s = importlib.util.spec_from_file_location("sweep", REPO / "tools" / "sweep.py")
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+def test_no_phase1_batch_exists_before_phase0_has_chosen_its_values():
+    assert "phase1_realised" not in PRE
+    assert not any(k.startswith("p17_") for k in _sweep().BATCHES)
+
+
+def test_the_phase1_batches_are_the_registered_arm_shapes_on_every_seed():
+    sw = _sweep()
+    out = sw._p17_arms({"w_a": 0.1, "w_b": 0.03, "cart_p": 0.2, "pad_norm": "base",
+                        "eps": 1e-8, "peak_lr": 3e-4})
+    names = {a.split("-", 1)[1] for a, _ in out["p17_screen"]}
+    want = {"ctl", "wa", "wb", "eos", "eos-wa", "eos-wb", "cart", "eos-cart"}
+    assert names == want
+    assert len(PRE["phase1"]["arms"]) == len(want)
+    s1 = dict(out["p17_screen_s1"])
+    assert all(v["seed"] == "1" for v in s1.values())
+    halves = [dict(out["p17_screen_s2a"]), dict(out["p17_screen_s2b"])]
+    assert all(any(k.endswith("-ctl") for k in h) for h in halves), "a control on each 5080 card"
+    covered = {k.split("-", 1)[1] for h in halves for k in h}
+    assert covered == want
+    ctl = dict(out["p17_screen"])["p17-ctl"]
+    assert ctl == {"optim.peak_lr": "0.0003", "optim.eps": "1e-08"}, "the control moves with LR"
+    eos_cart = dict(out["p17_screen"])["p17-eos-cart"]
+    assert eos_cart["objective.eos_terminator"] == "true" and eos_cart["objective.cart_p"] == "0.2"
+    no_wb = sw._p17_arms({"w_a": 0.1, "w_b": None, "cart_p": 0.2, "pad_norm": "base",
+                          "eps": 1e-8, "peak_lr": 3e-4})
+    assert {a.split("-", 1)[1] for a, _ in no_wb["p17_screen"]} == want - {"wb", "eos-wb"}
+
+
+def test_the_phase1_config_is_the_screen_tier_with_the_objective_keys_declared():
+    from scmd.train.run import RunSpec
+
+    spec = RunSpec.load(REPO / "configs" / "pilot40m-p17-screen.toml",
+                        ["objective.pad_weight=0.1", "objective.t_weight=cart",
+                         "objective.cart_p=0.2"])
+    assert spec.tier == "pilot40m-screen" and spec.eval_spec.enabled
+    base = RunSpec.load(REPO / "configs" / "pilot40m-p17-screen.toml")
+    assert base.objective_knobs() == {}
