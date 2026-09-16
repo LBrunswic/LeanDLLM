@@ -96,6 +96,22 @@ schedule_total_steps = 0
 # CANNOT rank it. It needs the C2 miniature.
 dropout_dec = 0.0
 
+[objective]
+# ── `_OPTIONAL` P17 KEYS, declared here so a sweep can turn them with `--set`. Each value is the
+# shipped objective: `scmd.model.objective.MdlmObjective` at these defaults is bitwise today's loss.
+# `pad_weight` multiplies the `<pad>` tail (never 0: length lives there); `pad_norm = "base"` keeps
+# the denominator, so the knob moves the gradient's direction and not the step size; `eos_terminator`
+# writes `<eos>` at each proof's end; `t_weight` is `inv_t` (§6), `flat`, or `cart`
+# (`ye2025dream` Eq. 5, context-adaptive — it down-weights the far tail at high noise by itself),
+# with `cart_p` its geometric parameter (0 unless cart) and `cart_prefix` a virtual clean token at
+# position -1 standing in for the conditioning the decoder reads through cross-attention.
+pad_weight = 1.0
+pad_norm = "base"
+eos_terminator = false
+t_weight = "inv_t"
+cart_p = 0.0
+cart_prefix = true
+
 [precision]
 autocast = "bf16"
 

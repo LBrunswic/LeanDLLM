@@ -134,6 +134,9 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec"),
     "data": ("k_choices",),
+    # P17: the pad / terminator / context-adaptive weighting knobs. Every default is the shipped
+    # `MdlmObjective` bit for bit (`tests/unit/test_objective_pad_eos.py`).
+    "objective": ("pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix"),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -148,7 +151,12 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
     "dropout_dec": 0.0, "k_choices": "",
+    "pad_weight": 1.0, "pad_norm": "base", "eos_terminator": False, "t_weight": "inv_t",
+    "cart_p": 0.0, "cart_prefix": True,
 }
+
+#: The P17 objective knobs, in the order `RunSpec`, `MATCHED_FIELDS` and `TrainConfig` read them.
+OBJECTIVE_KNOBS: Final[tuple[str, ...]] = _OPTIONAL["objective"]
 
 #: Tables a config may declare and `base.toml` deliberately does NOT.
 #:
@@ -200,6 +208,8 @@ MATCHED_FIELDS: Final[tuple[str, ...]] = (
     # S30: an objective knob is exactly the thing a matched pair must not differ in silently —
     # the ptraux probe is a different OBJECTIVE wearing the same architecture.
     "ptr_aux_weight",
+    # P17: the same reasoning, and equal at their defaults, so every existing pair still diffs {}.
+    "pad_weight", "pad_norm", "eos_terminator", "t_weight", "cart_p", "cart_prefix",
 )
 
 
@@ -393,6 +403,16 @@ class RunSpec:
     #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
     #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
     k_choices: str = ""
+    #: `_OPTIONAL`, in `[objective]` — P17. See `scmd.model.objective.T_WEIGHTS` / `PAD_NORMS`.
+    #: `pad_weight` multiplies the `<pad>` tail's loss; `pad_norm` says whether the denominator
+    #: follows it; `eos_terminator` writes `<eos>` at each proof's end; `t_weight` is `inv_t`
+    #: (§6), `flat`, or `cart` (`ye2025dream` Eq. 5, with `cart_p` and a virtual clean prefix).
+    pad_weight: float = 1.0
+    pad_norm: str = "base"
+    eos_terminator: bool = False
+    t_weight: str = "inv_t"
+    cart_p: float = 0.0
+    cart_prefix: bool = True
 
     #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
     #: `enabled = False`, which is every config in the tree today and is why this lands inert.
@@ -443,6 +463,14 @@ class RunSpec:
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
+            pad_weight=float(cfg["objective"].get("pad_weight", _OPTIONAL_DEFAULTS["pad_weight"])),
+            pad_norm=str(cfg["objective"].get("pad_norm", _OPTIONAL_DEFAULTS["pad_norm"])),
+            eos_terminator=bool(cfg["objective"].get("eos_terminator",
+                                                     _OPTIONAL_DEFAULTS["eos_terminator"])),
+            t_weight=str(cfg["objective"].get("t_weight", _OPTIONAL_DEFAULTS["t_weight"])),
+            cart_p=float(cfg["objective"].get("cart_p", _OPTIONAL_DEFAULTS["cart_p"])),
+            cart_prefix=bool(cfg["objective"].get("cart_prefix",
+                                                  _OPTIONAL_DEFAULTS["cart_prefix"])),
             autocast=str(cfg["precision"]["autocast"]),
             compile_model=bool(cfg["perf"]["compile_model"]),
             flex_cross_attention=bool(cfg["perf"]["flex_cross_attention"]),
@@ -492,6 +520,7 @@ class RunSpec:
             raise RunError(f"objective.p_tac must be in [0, 1], got {self.p_tac}")
         if self.ptr_aux_weight < 0.0:
             raise RunError(f"objective.ptr_aux_weight must be >= 0, got {self.ptr_aux_weight}")
+        self.check_objective_knobs()
         if self.flex_cross_attention and not self.compile_model:
             raise RunError(
                 "perf.flex_cross_attention = true needs perf.compile_model = true. FlexAttention "
@@ -508,6 +537,30 @@ class RunSpec:
                 f"({self.total_steps} steps), so the cosine never runs and the floor is never "
                 "reached")
         self.check_gate(self.gate)
+
+    def objective_knobs(self) -> dict[str, Any]:
+        """The P17 knobs that are OFF their default — `{}` for every config shipped before P17."""
+        return {k: getattr(self, k) for k in OBJECTIVE_KNOBS
+                if getattr(self, k) != _OPTIONAL_DEFAULTS[k]}
+
+    def check_objective_knobs(self) -> None:
+        from scmd.model.objective import PAD_NORMS, T_WEIGHTS
+
+        if not self.pad_weight > 0.0:
+            raise RunError(f"objective.pad_weight must be > 0, got {self.pad_weight}: length is "
+                           "expressed only by the <pad> tail, and zero pad loss cannot place it")
+        if self.pad_norm not in PAD_NORMS:
+            raise RunError(f"objective.pad_norm {self.pad_norm!r} must be one of {PAD_NORMS}")
+        if self.t_weight not in T_WEIGHTS:
+            raise RunError(f"objective.t_weight {self.t_weight!r} must be one of {T_WEIGHTS}")
+        if (self.t_weight == "cart") != (0.0 < self.cart_p < 1.0):
+            raise RunError(f"objective.cart_p = {self.cart_p} with t_weight = {self.t_weight!r}: "
+                           "cart needs cart_p in (0, 1), and any other weighting needs 0")
+        knobs = self.objective_knobs()
+        if self.arm == "ar" and knobs:
+            raise RunError(f"objective knobs {sorted(knobs)} are set on the AR arm, which has no "
+                           "analogue for them (ArObjective scores every position at weight 1); a "
+                           "matched pair must change the diffusion arm's objective and say so")
 
     def check_gate(self, gate: bool) -> None:
         """The R4-grade refusals, as a function of the EFFECTIVE gate flag.
@@ -603,7 +656,7 @@ class RunSpec:
             betas=(self.beta1, self.beta2), eps=self.eps,
             schedule_total_steps=self.schedule_total_steps,
             tokens_per_example=tokens_per_example, corpus_id=corpus_id, arm=self.arm,
-            tier=self.tier)
+            tier=self.tier, objective=tuple(sorted(self.objective_knobs().items())))
 
     def as_dict(self) -> dict[str, Any]:
         d = {k: v for k, v in dataclasses.asdict(self).items() if k != "resolved"}
@@ -1869,7 +1922,10 @@ def _objective_for(spec: RunSpec) -> Any:
     if spec.arm == "ar":
         return ArObjective()
     return MdlmObjective(p_tac=spec.p_tac, seed=spec.seed,
-                         ptr_aux_weight=spec.ptr_aux_weight)
+                         ptr_aux_weight=spec.ptr_aux_weight, pad_weight=spec.pad_weight,
+                         pad_norm=spec.pad_norm, eos_terminator=spec.eos_terminator,
+                         t_weight=spec.t_weight, cart_p=spec.cart_p,
+                         cart_prefix=spec.cart_prefix)
 
 
 # ══ `[S12]`'s three declared measurements ════════════════════════════════════════════════════════

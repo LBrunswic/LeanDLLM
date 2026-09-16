@@ -293,6 +293,12 @@ class TrainConfig:
     #: still RECORDING the value for any run that sets it, so a sweep arm resumed under a different
     #: schedule is still caught. See GAP-RUNS-019 and `RunSpec.schedule_steps`.
     schedule_total_steps: int = 0
+    #: P17's objective knobs that are OFF their default, as sorted `(name, value)` pairs. Recorded
+    #: so resuming under a different objective is a `ConfigDrift` rather than a silent change of
+    #: loss mid-run, and so an eval can tell from a checkpoint whether it was trained with `<eos>`.
+    #: OMITTED from `resolved()` when empty, for `schedule_total_steps`' reason: every checkpoint
+    #: written before P17 must still resume.
+    objective: tuple[tuple[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if self.micro_batch <= 0 or self.accum_steps <= 0:
@@ -330,6 +336,10 @@ class TrainConfig:
         # something `total_steps` does not.
         if not self.schedule_total_steps:
             d.pop("schedule_total_steps", None)
+        if self.objective:
+            d["objective"] = {k: v for k, v in self.objective}
+        else:
+            d.pop("objective", None)
         d["derived"] = {"effective_batch": self.effective_batch,
                         "steps_per_epoch": self.steps_per_epoch,
                         "total_steps": self.total_steps}
