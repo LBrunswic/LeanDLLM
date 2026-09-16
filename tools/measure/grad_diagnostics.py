@@ -143,6 +143,13 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
                            "rows": {"grad": len(grad_rows), "curv": len(curv_train)},
                            "thresholds_at_step": gd.stability_thresholds(adam.lr, adam.beta1),
                            "thresholds_at_peak": gd.stability_thresholds(spec.peak_lr, adam.beta1)}
+    def mark(phase: str) -> None:
+        if dev.type == "cuda":
+            rec.setdefault("cuda_peak_allocated_gb_by_phase", {})[phase] = round(
+                torch.cuda.max_memory_allocated(dev) / 1e9, 3)
+            print(f"  step {step} · {phase} · peak {rec['cuda_peak_allocated_gb_by_phase'][phase]} GB"
+                  f" · {time.time() - t0:.0f}s", file=sys.stderr)
+
     obj = MdlmObjective(p_tac=spec.p_tac, seed=args.seed + step)
     ac = torch.autocast(device_type=dev.type, dtype=torch.bfloat16) if spec.autocast == "bf16" \
         and dev.type == "cuda" else None
@@ -174,6 +181,7 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         rec["noise_scale"] = {nm: gd.noise_scale(m, args.b_small, per_big)
                               for nm, m in acc.moments.items()}
         rec["gsnr"] = gd.gsnr(acc.moments["base"], groups)
+        mark("grad_stats")
         if dev.type == "cuda":
             rec["cuda_peak_allocated_gb_grad_stats"] = round(torch.cuda.max_memory_allocated(dev) / 1e9, 3)
         del acc
@@ -194,11 +202,16 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
         return o, micro, denom
 
     def full_loss(o: Any, micro: Any, denom: float) -> Any:
-        tot = None
+        """Scalar loss over all micro-batches. NO-GRAD USE ONLY (the line probe): with grad it would
+        hold every micro-batch's graph at once."""
+        tot = 0.0
         for b, c in micro:
-            t = o.terms(model, b, corruption=c)
-            tot = t.loss_sum / denom if tot is None else tot + t.loss_sum / denom
-        return tot
+            tot += float(o.terms(model, b, corruption=c).loss_sum) / denom
+        return torch.tensor(tot)
+
+    def micro_losses(o: Any, micro: Any, denom: float) -> list[Any]:
+        return [lambda b=b, c=c: o.terms(model, b, corruption=c).loss_sum / denom for b, c in micro]
+
 
     with sdpa_kernel(SDPBackend.MATH):
         o, micro, denom = closure_over(curv_train, args.seed + 1)
@@ -230,6 +243,7 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
                 print(f"  step {step} · {kind} λ_H {raw['lambda_max']:.4g} · "
                       f"λ_P {pre['lambda_max']:.4g} · {curv[kind]['wall_s']}s", file=sys.stderr)
             rec["curvature"] = curv
+            mark("curvature")
         # D5 — along the checkpoint's own Adam update
         direction = [(m / (1 - adam.beta1 ** adam.step)) / (v.sqrt() + adam.eps)
                      for m, v in zip(adam.exp_avg, adam.v_hat, strict=True)]
@@ -237,10 +251,12 @@ def run_one(args: Any, cfg: Any, spec: Any, src: Any, step: int, schemes: Any, g
             rec["line_probe"] = gd.line_probe(lambda: full_loss(o, micro, denom), params, direction,
                                               adam.lr if adam.lr > 0 else spec.peak_lr)
         # D7 — train and held-out
-        rec["sam_gap"] = {"train": gd.sam_gap(lambda: full_loss(o, micro, denom), params)}
+        mark("line_probe")
+        rec["sam_gap"] = {"train": gd.sam_gap(micro_losses(o, micro, denom), params)}
         if curv_held:
             oh, mh, dh = closure_over(curv_held, args.seed + 2)
-            rec["sam_gap"]["heldout"] = gd.sam_gap(lambda: full_loss(oh, mh, dh), params)
+            rec["sam_gap"]["heldout"] = gd.sam_gap(micro_losses(oh, mh, dh), params)
+        mark("sam_gap")
     rec["wall_s"] = round(time.time() - t0, 1)
     if dev.type == "cuda":
         rec["cuda_peak_allocated_gb"] = round(torch.cuda.max_memory_allocated(dev) / 1e9, 3)

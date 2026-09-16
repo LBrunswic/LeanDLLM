@@ -20,4 +20,4 @@ title = "memory probe: s17-pilot40m-scmd @ 21104, n_big 2, autograd HVP micro 4,
 needs_gpu = true
 timeout_s = 3600
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--n-big", "2", "--power-iters", "3", "--out-dir", "/data/scmd/data/grad_diag_probe/s17-pilot40m-scmd"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/grad_diagnostics.py", "--run", "s17-pilot40m-scmd", "--config", "configs/pilot40m.toml", "--steps", "21104", "--hvp", "autograd", "--device", "cuda", "--store", "cpu", "--curv-micro", "2", "--n-big", "2", "--power-iters", "3", "--out-dir", "/data/scmd/data/grad_diag_probe/s17-pilot40m-scmd"]

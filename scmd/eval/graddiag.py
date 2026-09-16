@@ -574,19 +574,32 @@ def line_probe(loss_fn: LossClosure, params: Sequence[Tensor], direction: Sequen
             "alpha_star_over_lr": alpha_star / lr if lr > 0 else float("inf")}
 
 
-def sam_gap(loss_fn: LossClosure, params: Sequence[Tensor], rhos: Sequence[float] = (0.01, 0.05)
-            ) -> dict[str, float]:
-    """D7: `L(θ + ρ g/‖g‖) − L(θ)`, the first-order SAM sharpness at radius ρ."""
-    l0 = loss_fn()
-    g = torch.autograd.grad(l0, list(params), allow_unused=True)
-    g = [torch.zeros_like(p) if x is None else x.detach() for x, p in zip(g, params, strict=True)]
+def sam_gap(loss_fn: LossClosure | Sequence[LossClosure], params: Sequence[Tensor],
+            rhos: Sequence[float] = (0.01, 0.05)) -> dict[str, float]:
+    """D7: `L(θ + ρ g/‖g‖) − L(θ)`, the first-order SAM sharpness at radius ρ.
+
+    `loss_fn` may be a LIST of per-micro-batch closures whose values sum to the loss; the gradient is
+    then accumulated one micro-batch at a time. A single closure over a whole fp32 batch holds every
+    micro-batch's activations in one graph — ~25 GB at 32 pilot rows under the MATH kernel, which is
+    what OOMed the first Phase-0 probe after its curvature pass."""
+    fns = list(loss_fn) if isinstance(loss_fn, (list, tuple)) else [loss_fn]
+    g = [torch.zeros_like(p) for p in params]
+    l0 = 0.0
+    for f in fns:
+        lv = f()
+        gs = torch.autograd.grad(lv, list(params), allow_unused=True)
+        for acc, x in zip(g, gs, strict=True):
+            if x is not None:
+                acc.add_(x.detach())
+        l0 += float(lv.detach())
+        del lv, gs
     gn = max(_norm(g), 1e-30)
-    out = {"loss": float(l0.detach())}
+    out = {"loss": l0}
     with torch.no_grad():
         for rho in rhos:
             for p, d in zip(params, g, strict=True):
                 p.add_(d, alpha=rho / gn)
-            out[f"gap_rho={rho:g}"] = float(loss_fn()) - out["loss"]
+            out[f"gap_rho={rho:g}"] = sum(float(f()) for f in fns) - out["loss"]
             for p, d in zip(params, g, strict=True):
                 p.add_(d, alpha=-rho / gn)
     return out
