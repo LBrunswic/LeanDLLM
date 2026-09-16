@@ -209,6 +209,11 @@ def summarise(rows: list[dict[str, Any]], *, dead_buckets: set[str],
         "n_candidates": n,
         "buckets": buckets,
         "splice_frac": round(splice / n, 6) if n else None,
+        # P17 family G: present only when some candidate carries an `<eos>` (see structural_row).
+        **({"eos_frac": round(sum(1 for r in rows if "first_eos" in r) / n, 6),
+            "content_after_eos_frac": round(
+                sum(1 for r in rows if r.get("content_after_eos", 0) > 0) / n, 6)}
+           if n and any("first_eos" in r for r in rows) else {}),
         "dead_frac": round(dead / n, 6) if n else None,
         "dead_buckets": sorted(dead_buckets),
         "distinct_frac": distinct,
@@ -572,6 +577,20 @@ def main() -> int:
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
                                        step=(int(args.at_step) or None), device=args.device)
+    # P17 family G needs a checkpoint trained with an `<eos>` terminator (TrainConfig records it
+    # under `objective`). Named explicitly on any other checkpoint: refused. Reached through `all`:
+    # dropped, and said so.
+    from scmd.eval.variants import requires_eos_checkpoint
+
+    trained_eos = bool((meta.config_resolved.get("objective") or {}).get("eos_terminator", False))
+    eos_only = [v for v in wanted if requires_eos_checkpoint(v)]
+    if eos_only and not trained_eos:
+        if args.variants != "all":
+            raise SystemExit(f"variants {eos_only} need a checkpoint trained with "
+                             f"objective.eos_terminator; {args.run} @ {meta.step} was not")
+        wanted = [v for v in wanted if v not in eos_only]
+        print(f"dropping {eos_only}: {args.run} was not trained with an <eos> terminator",
+              file=sys.stderr)
 
     policy = None
     if args.policy:

@@ -357,6 +357,12 @@
     "P1"
    ],
    "name": "render"
+  },
+  "G": {
+   "buckets": [
+    "P1"
+   ],
+   "name": "eos-terminator"
   }
  },
  "gates_toml_diff_expected": "empty",
@@ -590,6 +596,24 @@
     "ar"
    ],
    "family": null,
+   "shortlist_eligible": true
+  },
+  "G1_eos_cut": {
+   "added": "2026-09-16, P17 (tests/fixtures/p17_prereg.json), before any G draw exists: for checkpoints trained with objective.eos_terminator, <eos> marks the proof's end and <pad> is filler; <pad> is banned left of the leftmost committed OR predicted <eos>, and the masked tail right of a committed <eos> is forced to <pad>.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "G",
+   "no_ar_analogue": "P17's AR arm is not trained with an <eos> terminator, so the mode has nothing to act on there; ArSampler has no eos_mode.",
+   "shortlist_eligible": true
+  },
+  "G2_eos_void": {
+   "added": "2026-09-16, P17 (tests/fixtures/p17_prereg.json), before any G draw exists: for checkpoints trained with objective.eos_terminator, <eos> marks the proof's end and <pad> is filler; VoidPadding 2606.17999's reading \u2014 <pad> banned left of the leftmost COMMITTED <eos> only, tail forced after it.",
+   "arms": [
+    "scmd"
+   ],
+   "family": "G",
+   "no_ar_analogue": "P17's AR arm is not trained with an <eos> terminator, so the mode has nothing to act on there; ArSampler has no eos_mode.",
    "shortlist_eligible": true
   }
  }

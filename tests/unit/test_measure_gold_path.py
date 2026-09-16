@@ -105,10 +105,14 @@ def test_a_new_sampler_knob_cannot_be_added_without_someone_deciding_about_this_
     # own second branch.
     # `seq_prefix_order` (E3/E4, same day): unmodelled with it — the order only acts when the
     # frac is nonzero, and a non-default value alone is refused by the same comparison.
+    # `eos_mode` / `eos_id` (family G, P17, 2026-09-16): DECIDED — left unmodelled. The terminator
+    # modes rewrite the pad logit and force the tail as a function of committed `<eos>`, which the
+    # replay's eligible-set recursion does not carry; they only apply to eos-trained checkpoints,
+    # none of which exists yet. A curve under a non-default `eos_mode` is REFUSED by `_supported`.
     expected = {"steps", "exclude_pad_from_ranking", "temperature", "pad_id", "mask_id",
                 "pad_draw_policy", "top_p", "top_k", "pad_logit_bias", "schedule_domain",
                 "max_take_per_step", "conf_threshold", "guidance_scale", "seq_prefix_frac",
-                "seq_prefix_order"}
+                "seq_prefix_order", "eos_mode", "eos_id"}
     assert known == expected, (
         f"SamplerConfig's fields changed: {sorted(known ^ expected)}. Decide what "
         "`tools/measure/gold_path.py` does about it — implement the knob in `rollout` and add it to "

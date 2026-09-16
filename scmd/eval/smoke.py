@@ -501,6 +501,16 @@ def structural_row(ids: Sequence[int], *, vocab_size: int,
     #: `live_after_first_pad` is the same fact from the other side; this counts them.
     interior = [i for i in pads if 0 <= i < last_live]
     row["n_pad_interior"] = len(interior)
+    #: P17: present ONLY when the block holds an `<eos>`, so every artifact written before the
+    #: terminator existed stays byte-identical. `content_after_eos` counts live tokens past the first
+    #: `<eos>` — what `render_proof` cuts, and the termination guard's quantity.
+    from scmd.common.schemas import EOS_ID
+
+    if EOS_ID in ids:
+        first_eos = ids.index(EOS_ID)
+        row["first_eos"] = first_eos
+        row["n_eos"] = sum(1 for x in ids if x == EOS_ID)
+        row["content_after_eos"] = sum(1 for i in live if i > first_eos and ids[i] != EOS_ID)
     if argmax_was_pad is not None:
         was = [bool(x) for x in argmax_was_pad]
         row["pad_interior_against_argmax"] = sum(1 for i in interior if i < len(was) and not was[i])

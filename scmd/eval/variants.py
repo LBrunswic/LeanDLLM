@@ -34,7 +34,8 @@ from typing import Any, Final
 
 from scmd.model.sample import ArSampler, ConfidenceSampler, SamplerConfig
 
-__all__ = ["VARIANTS", "arm_variants", "resolve", "resolve_ar", "sampler_for"]
+__all__ = ["VARIANTS", "arm_variants", "requires_eos_checkpoint", "resolve", "resolve_ar",
+           "sampler_for"]
 
 
 class VariantError(ValueError):
@@ -101,6 +102,13 @@ VARIANTS: Final[Mapping[str, dict[str, Any]]] = {
     # ── mode-DECIDING tokens past the prefix; committing left-to-right spends the sequential
     # ── budget at the proof's head, which is where Lean proof variants diverge. E1/E2 vs E3/E4
     # ── separates "sequentialise early" from "sequentialise where the mode is chosen".
+    # ── G · the `<eos>` terminator (P17, 2026-09-16, before any G draw). Only meaningful on a
+    # ── checkpoint trained with `objective.eos_terminator`: `<eos>` marks the end, `<pad>` is filler,
+    # ── and banning `<pad>` left of the terminator removes the interior-pad splice at its source.
+    # ── Both build on C1's eligible domain, the campaign's shipped variant. No AR analogue in P17:
+    # ── the AR arm is not trained with a terminator.
+    "G1_eos_cut": {"scmd": {"schedule_domain": "eligible", "eos_mode": "cut"}, "ar": None},
+    "G2_eos_void": {"scmd": {"schedule_domain": "eligible", "eos_mode": "void"}, "ar": None},
     "E3_seq_prefix_pos_10": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.10,
                                       "seq_prefix_order": "position"}, "ar": None},
     "E4_seq_prefix_pos_20": {"scmd": {"schedule_domain": "eligible", "seq_prefix_frac": 0.20,
@@ -195,6 +203,13 @@ def sampler_for(name: str, arm: str, *, steps: int, temperature: float,
         return ArSampler(**resolve_ar(name, temperature=temperature))
     cfg = resolve(name, steps=steps, temperature=temperature, ly=ly)
     return ConfidenceSampler(cfg, policy=policy)
+
+
+def requires_eos_checkpoint(name: str) -> bool:
+    """Whether this variant's diffusion arm only means something on a checkpoint trained with
+    `objective.eos_terminator` (family G). On any other checkpoint `void` bans `<pad>` everywhere
+    and `cut` never fires, so a driver must REFUSE the pairing rather than report it."""
+    return (_spec(name).get("scmd") or {}).get("eos_mode", "off") != "off"
 
 
 def needs_batch_uncond(name: str) -> bool:
