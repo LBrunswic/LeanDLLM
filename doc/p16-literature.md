@@ -9,7 +9,7 @@
 - Muon or a sharpness-aware method as candidates.
 
 Three surveys were run on the same day. Keys marked *(lib)* were already in `references/`; the others
-are added to the library as Tier I, with notes, verbatim quotes and archived PDFs. Quotes reported
+are added to the library as Tier K (`references/INDEX.md`), with notes, verbatim quotes and archived PDFs. Quotes reported
 through a web summariser, not a PDF, are marked *(summary)* and must not be quoted without
 re-checking the PDF.
 
@@ -38,7 +38,10 @@ noise, and (c) Adam's `eps`. Every mechanism is scored against those three chann
 - **VoidPadding** (2606.17999):
   - training target `[response] [EOS] [VOID]*`; `[VOID]` logit −∞ at sampling; stop at the leftmost `[EOS]`;
   - four-task mean: LLaDA 43.28 / Rainbow 46.75 / Void 50.34, and Dream 42.37 / 53.26 / 60.21 *(summary)*;
-  - the EOS cut alone is worth +9.64.
+  - the EOS cut is worth +9.64 **only on the model trained with the separate `[VOID]` pad**; on the
+    original LLaDA it is −0.13 and on RainbowPadding −0.01 (Table 5, checked against the PDF). So a
+    sampler-side `<eos>` cut is not expected to help a checkpoint trained without `eos_terminator`,
+    and the G variants are refused on one.
   - **SCMD's `G1_eos_cut` / `G2_eos_void` and `objective.eos_terminator` are this, with `EOS_ID = 6`
     already in the vocabulary.**
 - **Never set pad loss to zero.**

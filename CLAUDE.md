@@ -1253,7 +1253,7 @@ criterion), and whether the 9,328 typeless premises are even present in a fresh 
 
 ## Reference library
 
-`references/` is the archived evidence for every external claim in the whitepaper — **353 entries, 341
+`references/` is the archived evidence for every external claim in the whitepaper — **372 entries, 360
 archived PDFs**. Read `references/INDEX.md` first — it has the full table, a coverage-by-claim
 matrix, and provenance.
 

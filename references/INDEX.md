@@ -1,18 +1,19 @@
 # SCMD reference library — index
 
-**353 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+**372 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
 stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
-G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11 and **Tiers I and
-J on 2026-08-17** — and every number the whitepaper reuses was checked against the archived PDF (not
+G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
+J on 2026-08-17** and **Tier K on 2026-09-16** — and every number the whitepaper reuses was checked against the archived PDF (not
 against an abstract or a search snippet).
 
-**219 of the 353 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+**219 of the 372 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
 (81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
 passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
 METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
 them, Tier H is 4, **Tier I is 46** (the graph-tokenization and lossy-graph-embedding surface) and
 **Tier J is 34** (the solution hunt), both added 2026-08-17 — Tier I asking what the literature *is*,
-Tier J what could be *built*. 50 + 219 + 4 + 46 + 34 = 353.
+Tier J what could be *built*. **Tier K is 19** (P17: `<pad>` overweight, measured LR, optimiser),
+added 2026-09-16. 50 + 219 + 4 + 46 + 34 + 19 = 372.
 
 *This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
 They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
@@ -23,7 +24,7 @@ figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_libra
 that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **341 of 353.** The twelve with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **360 of 372.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -692,6 +693,61 @@ dependent type theory. Nothing here is a number for it, and every note says so.
 
 ---
 
+## Tier K — the P17 pad-overweight / measured-LR / optimiser surface (2026-09-16)
+
+**Added 2026-09-16 (19 entries) — the library half of P17's step 1** (`../doc/p16-literature.md`,
+which cites these by arXiv id and says they are "added to the library separately"; that document
+calls the tier "Tier I", a letter already taken by the 2026-08-17 graph-tokenization tier, so it
+lands here as **K**). The maintainer's brief: a `<pad>`-weight sweep, a learning-rate schedule
+chosen from the known overfitting profile, hyperparameters chosen from gradient-noise and curvature
+**measurement** rather than blind screens, and Muon or a sharpness-aware method as candidates. Four
+lanes: `<pad>`/`<eos>` in diffusion LMs (`xie2025dreamcoder`, `liu2026voidpadding`,
+`yeo2026dllmvsr`), schedules (`wen2024rivervalley`, `dremov2025cooldown`, `kalra2024warmup`),
+measurement (`cohen2021eos`, `cohen2022adaptive`, `yao2020pyhessian`, `liu2020gsnr`,
+`balles2018dissecting`, `li2024surge`, `malladi2022adamsde`, `byrd2019importance`,
+`kunstner2024heavytail`) and optimisers (`wang2025muontail`, `foret2021sam`, `kwon2021asam`,
+`bahri2022samlm`). **Nothing here is adopted and no number from it reaches `whitepaper.md` or
+`config/gates.toml`**; the arms these motivate are inert behind `_OPTIONAL` config keys until
+P17's Phase 0 measurements admit them.
+
+**One correction found while writing the notes.** `doc/p16-literature.md` §1 reads VoidPadding's
+Table 5 as *"the EOS cut alone is worth +9.64"*. The table says the `[EOS]Termination` rule is worth
++9.64 **only on the VoidPadding-trained model**, −0.13 on original LLaDA and −0.01 on RainbowPadding
+— the cut is not separable from the single-terminator target. `notes/liu2026voidpadding.md` carries
+the detail; the P17 document was not edited from here. Its other *(summary)* figures for VoidPadding
+(43.28 / 46.75 / 50.34 and 42.37 / 53.26 / 60.21) and DLLM-VSR (17.8% / 275% / 20.5%) re-derive
+exactly from the archived PDFs.
+
+**Scale caveat, as everywhere in this library.** The curvature and edge-of-stability evidence is
+CIFAR/ImageNet/WMT-scale and mostly full-batch; the schedule evidence is 124M–1.2B single-pass AR
+pretraining; the padding evidence is 7–8B instruction tuning or LoRA fine-tuning; the Muon tail
+result is a 160M NanoGPT on synthetic biographies. None of it is a number for a 47M encoder-decoder
+trained ~100 epochs at batch 64 on a canvas that is 91.3% `<pad>`.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `cohen2021eos` | Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability | ICLR 2021 · 2103.00065 | P17 D4 — full-batch GD drives the top Hessian eigenvalue up (*progressive sharpening*) until it hovers at `2/η`. The vocabulary and the phenomenon; its own §2 says SGD's sharpness does **not** flatline, which is the caveat at batch 64 | [pdf](pdf/2103.00065.pdf) |
+| `cohen2022adaptive` | Adaptive Gradient Methods at the Edge of Stability | arXiv preprint (Google) · 2207.14484 | P17 D4's threshold — full-batch Adam's **preconditioned** sharpness equilibrates at `38/η` at `β1 = 0.9`; minibatch sits below it, further below at smaller batch; warmup pushes it down on a WMT Transformer | [pdf](pdf/2207.14484.pdf) |
+| `kunstner2024heavytail` | Heavy-Tailed Class Imbalance and Why Adam Outperforms Gradient Descent on Language Models | NeurIPS 2024 · 2402.19449 | P17's rare-class reading — under GD the loss on infrequent classes falls far more slowly; Adam and sign descent are less sensitive; reproduced with deterministic training, so the cause is the class distribution, not noise | [pdf](pdf/2402.19449.pdf) |
+| `wang2025muontail` | Muon Outperforms Adam in Tail-End Associative Memory Learning | arXiv preprint · 2509.26030 | P17 `muon_hybrid` admission — Muon learns **tail classes** better than Adam (group-15 FTA 0.976 vs 0.264 at 10k steps, 160M NanoGPT), with the gain localised to V/O attention and FFN matrices — the layer-stack weights the hybrid selects | [pdf](pdf/2509.26030.pdf) |
+| `liu2020gsnr` | Understanding Why Neural Networks Generalize Well Through GSNR of Parameters | ICLR 2020 · 2001.07384 | P17 D3 — the definition: a parameter's gradient signal-to-noise ratio is its gradient's squared mean over its variance across the data; larger GSNR tracks a smaller generalization gap (under stated approximations) | [pdf](pdf/2001.07384.pdf) |
+| `balles2018dissecting` | Dissecting Adam: The Sign, Magnitude and Variance of Stochastic Gradients | ICML 2018 · 1705.07774 | P17 D3 and the AdamW channel analysis — Adam = per-coordinate **sign** × a **variance adaptation factor** `sqrt(1/(1 + relative variance))`, i.e. `sqrt(GSNR/(1+GSNR))` **[d]**: low-GSNR groups get shorter steps | [pdf](pdf/1705.07774.pdf) |
+| `byrd2019importance` | What is the Effect of Importance Weighting in Deep Learning? | ICML 2019 · 1812.03372 | **The prior against the pad-weight sweep** — on a net that separates its training data, importance weighting's effect fades over epochs; L2 and BatchNorm (not dropout) restore some of it, via "the wrong abstraction". SGD classification, so a prior, not a prediction for AdamW | [pdf](pdf/1812.03372.pdf) |
+| `foret2021sam` | Sharpness-Aware Minimization for Efficiently Improving Generalization | ICLR 2021 · 2010.01412 | P17 `sam_rho` — minimise loss and sharpness together; one hyperparameter `ρ`; two backprops per update. Vision only | [pdf](pdf/2010.01412.pdf) |
+| `kwon2021asam` | ASAM: Adaptive Sharpness-Aware Minimization for Scale-Invariant Learning of Deep Neural Networks | ICML 2021 · 2102.11600 | P17 `sam_adaptive` — a scale-invariant sharpness that fixed-radius SAM lacks; its `ρ` lives on a different scale (0.5–1.0 vs 0.05), so a SAM grid does not carry over. One IWSLT Transformer arm | [pdf](pdf/2102.11600.pdf) |
+| `bahri2022samlm` | Sharpness-Aware Minimization Improves Language Model Generalization | ACL 2022 · 2110.08529 | P17's case for SAM under limited data — gains on T5/mT5 fine-tuning grow as the training split shrinks; ~25% overhead with a sub-batch approximation; `ρ` 0.05 (Small) / 0.15 (Base+). Fine-tuning, not repeated pretraining | [pdf](pdf/2110.08529.pdf) |
+| `li2024surge` | Surge Phenomenon in Optimal Learning Rate and Batch Size Scaling | NeurIPS 2024 · 2405.14578 | P17 D2's LR cap — for Adam-style (sign) optimisers the optimal LR is non-monotone in batch, peaks at `B = B_noise`, and scales as `√B` for `B ≪ B_noise`; the peak moves to larger batch as training progresses | [pdf](pdf/2405.14578.pdf) |
+| `malladi2022adamsde` | On the SDEs and Scaling Rules for Adaptive Gradient Algorithms | NeurIPS 2022 · 2205.10287 | P17 κ-batch arm — Adam's square-root scaling rule from an SDE: `η√κ`, `1−β1` and `1−β2` scaled by `κ`, `ε/√κ`. At `β2 = 0.95`, κ = 4 gives `β2 = 0.80` **[d]** | [pdf](pdf/2205.10287.pdf) |
+| `wen2024rivervalley` | Understanding Warmup-Stable-Decay Learning Rates: A River Valley Loss Landscape Perspective | arXiv preprint (Stanford) · 2410.05192 | P17 WSD arm — the stable phase progresses along a "river" while oscillating across hills, the decay removes the oscillation; decay fraction insensitive near 10%. 0.1B–1.2B single-pass | [pdf](pdf/2410.05192.pdf) |
+| `dremov2025cooldown` | Training Dynamics of the Cooldown Stage in Warmup-Stable-Decay Learning Rate Scheduler | TMLR 2025 · 2508.01483 | P17 `cooldown_beta2` — consistent gains from **higher `β2` during the cooldown**, comparable in size to choosing the cooldown shape; shape is a bias-variance trade-off. 210M single-pass | [pdf](pdf/2508.01483.pdf) |
+| `kalra2024warmup` | Why Warmup the Learning Rate? Underlying Mechanisms and Improvements | NeurIPS 2024 · 2406.09405 | Reading P17's early checkpoints — warmup's benefit is tolerating a larger target LR by moving to better-conditioned regions; for Adam the controlling quantity is the preconditioned sharpness, which starts high, and instabilities are retained in Adam's memory | [pdf](pdf/2406.09405.pdf) |
+| `yao2020pyhessian` | PyHessian: Neural Networks Through the Lens of the Hessian | IEEE BigData 2020 · 1912.07145 | P17 D4's implementation pattern — top eigenvalues by power iteration on Hessian-vector products (one backprop each), trace by Hutchinson, density by stochastic Lanczos quadrature; warns the top eigenvalue alone may not be representative | [pdf](pdf/1912.07145.pdf) |
+| `xie2025dreamcoder` | Dream-Coder 7B: An Open Diffusion Language Model for Code | arXiv preprint (HKU · Huawei) · 2509.01142 | P17 pad-overweight precedent — SFT showed "excessive loss from padding tokens"; fixed by **random truncation** of responses in a batch and a **decaying `[PAD]` logit penalty** at inference. No isolating ablation. Distinct from `xie2025mhc` | [pdf](pdf/2509.01142.pdf) |
+| `liu2026voidpadding` | VoidPadding: Let [VOID] Handle Padding in Masked Diffusion Language Models so that [EOS] Can Focus on Semantic Termination | arXiv preprint (Tsinghua) · 2606.17999 | P17 `eos_terminator` + `G1_eos_cut`/`G2_eos_void` — train on one `[EOS]` then `[VOID]*`, ban `[VOID]` at sampling, stop at the leftmost `[EOS]`. Four-task means LLaDA 43.28/46.75/50.34, Dream 42.37/53.26/60.21 (orig/Rainbow/Void). The EOS cut is worth +9.64 **only** with the `[VOID]` target (−0.13 on original LLaDA) | [pdf](pdf/2606.17999.pdf) |
+| `yeo2026dllmvsr` | Diffusion Large Language Models for Visual Speech Recognition | EMNLP 2026 (accepted) · 2605.28456 | P17's **`pad_weight > 0`** rule — a DLLM trained with padding excluded from the loss (EOS still supervised) reaches WER 17.8% at oracle length and **275.0%** when it chooses the length; adding full-canvas PAD training restores 20.5%. Lip reading, Dream-7B + LoRA, single runs | [pdf](pdf/2605.28456.pdf) |
+
+---
+
 ## Tier D — reference implementations
 
 **Not dependencies.** node1 carries `tokenizers`, `pytest` and `rich`, with `constraints.txt` pinning
@@ -764,6 +820,18 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
 | **§2.3 / §11 epoch budget** | `ni2025quokka` — the data-constrained fit, whose grid contains SCMD's point, puts the optimum near **62M params / 297 epochs** for ~31.6M unique tokens, i.e. 100 epochs is ~3× too *few* | The authors' own caveat: "The fitted contours tend to overshoot epochs and underestimate model size", pushing the true optimum toward fewer epochs and a larger model |
 | **§10 R8 stability instruments** | `wortsman2023proxies` — max attention logit ≥1e4 preceded divergence in every case, measured 2.4M–300M; `takase2025spike` — scale the embedding by √d_model | SCMD's spec has no embedding scale at all, which is condition (2) of takase's two stability conditions |
 | **§10 loss → downstream** | — | `lourie2025unreliable` — predictable scaling in only 39% of 46 tasks; `zhao2026stilltransfer` — two variants sat within 2–3% of baseline loss while dropping 6–16 downstream points; `feng2025theoreticalmdm` — sequence-level correctness needs steps *linear* in length, and SCMD runs 32–64 at `Ly = 384` |
+
+**The P17 surface (Tier K, 2026-09-16)** — rows are P17 levers (`../doc/p16-literature.md` §5), not whitepaper sections.
+
+| P17 lever / measurement | primary support | bounds or complicates it |
+|---|---|---|
+| `pad_weight` sweep (never 0) | `yeo2026dllmvsr` — pad excluded from the loss: WER 17.8% at oracle length, 275.0% at model-chosen length; `xie2025dreamcoder` — pad loss too heavy in SFT | `byrd2019importance` — a class weight's effect fades once the data are separated, and SCMD fits `<pad>` by epoch 1; `balles2018dissecting` — AdamW's per-coordinate normalisation absorbs part of any class rescale |
+| `eos_terminator` + `G1_eos_cut` / `G2_eos_void` | `liu2026voidpadding` — one `[EOS]` then `[VOID]*`, cut at the leftmost `[EOS]`; `kim2025rainbowpadding` | `liu2026voidpadding` Table 5 — the cut alone is −0.13 on a model not trained with a single terminator |
+| D4 — is the step pinned at stability? | `cohen2022adaptive` (`38/η`), `cohen2021eos`, `yao2020pyhessian` (power iteration) | `cohen2022adaptive` Fig. 6 and `cohen2021eos` §2 — at small batch the sharpness sits below the threshold for noise reasons; `kalra2024warmup` — read it after warmup |
+| D2/D3 — noise scale, GSNR, LR headroom | `li2024surge`, `malladi2022adamsde`, `liu2020gsnr`, `balles2018dissecting`, `mccandlish2018noisescale` | `li2024surge` treats Adam as sign descent; `B_noise` grows through training, so one checkpoint prices one phase |
+| WSD + `cooldown_beta2` | `wen2024rivervalley`, `dremov2025cooldown`, `hu2024minicpm`, `hagele2024cooldown` | all single-pass; under ~100 epochs a decay can cash in memorisation as readily as progress |
+| `muon_hybrid` | `wang2025muontail` (tail classes, V/O + FFN), `kunstner2024heavytail`, `liu2025muon` | `marek2025smallbatch` — optimisers converge at small batch; no Muon study under repetition found |
+| `sam_rho` / `sam_adaptive` | `foret2021sam`, `kwon2021asam`, `bahri2022samlm` (gains grow as data shrink) | `bahri2022samlm`'s "limited data" is fine-tuning, not repeated pretraining; 2× step cost at SCMD's implementation |
 
 ## Provenance
 
@@ -838,3 +906,16 @@ reference implementation is not a reference. Pins resolved 2026-08-01 with `git 
   is **Qiyuan Xu**. Keys follow the file's arXiv-submission-year convention, so
   `sanchezstern2019proverbot` (MAPL 2020), `guo2019hoogleplus` (POPL 2020) and
   `wang2020generatetheorems` (2002.07019 → 2020) are keyed to the submission, not the venue.
+- **Tier K, 2026-09-16.** 19 entries for P17. All 19 are arXiv and were fetched from
+  `arxiv.org/pdf/<id>` (HTTP 200, `application/pdf`); each title was checked twice — against the
+  `citation_title` meta tag of `arxiv.org/abs/<id>` and against the PDF's own title page via
+  `pdftotext` — before its note was written, and author lists were taken from the abs page's
+  `citation_author` tags. Every block quote was checked with the same normaliser
+  `tests/unit/test_refs_quotes.py` uses before the test was run. Two keys were chosen from the first
+  author because the P17 brief named them by paper: `liu2026voidpadding` (Chunyu Liu) and
+  `yeo2026dllmvsr` (Jeong Hun Yeo). The other seventeen keep the keys the P17 brief assigned, which
+  follow the **venue** year where one exists (`balles2018dissecting`, `byrd2019importance`,
+  `foret2021sam`, `bahri2022samlm`, `yao2020pyhessian`) rather than the arXiv-submission year
+  Tier J used — the file has never had a single convention. The *(summary)* figures
+  `doc/p16-literature.md` carries for VoidPadding and DLLM-VSR were re-derived from the archived PDFs
+  and hold, with the one Table 5 reading corrected in the Tier K preamble.

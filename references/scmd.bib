@@ -9,8 +9,9 @@
 % Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier G on 2026-08-03 (three passes),
 % Tier H on 2026-08-11, Tier I on 2026-08-17 (42 fetched, each title page checked with
 % pdftotext -f 1 -l 1 against the expected title before its note was written), Tier J on
-% 2026-08-17 (33 fetched, same check; two candidates dropped rather than approximated).
-% 340 entries. tests/unit/test_refs_library.py asserts the invariants;
+% 2026-08-17 (33 fetched, same check; two candidates dropped rather than approximated), Tier K on
+% 2026-09-16 (19 fetched, abs-page title and pdftotext title page both checked).
+% 372 entries (the count here read 340 while the file held 353 before Tier K). tests/unit/test_refs_library.py asserts the invariants;
 % tests/unit/test_refs_quotes.py checks every block quote against its archived PDF.
 
 % ===========================================================================
@@ -3633,4 +3634,199 @@
   eprint       = {2501.18639},
   archivePrefix= {arXiv},
   url          = {https://arxiv.org/abs/2501.18639}
+}
+
+% ===========================================================================
+% Tier K — the P17 pad-overweight / measured-LR / optimiser surface (2026-09-16)
+% ===========================================================================
+
+@inproceedings{cohen2021eos,
+  title        = {Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability},
+  author       = {Cohen, Jeremy M. and Kaur, Simran and Li, Yuanzhi and Kolter, J. Zico and Talwalkar, Ameet},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2021},
+  eprint       = {2103.00065},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2103.00065}
+}
+
+@article{cohen2022adaptive,
+  title        = {Adaptive Gradient Methods at the Edge of Stability},
+  author       = {Cohen, Jeremy M. and Ghorbani, Behrooz and Krishnan, Shankar and Agarwal, Naman and Medapati, Sourabh and Badura, Michal and Suo, Daniel and Cardoze, David and Nado, Zachary and Dahl, George E. and Gilmer, Justin},
+  journal      = {arXiv preprint arXiv:2207.14484},
+  year         = {2022},
+  eprint       = {2207.14484},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2207.14484}
+}
+
+@inproceedings{kunstner2024heavytail,
+  title        = {Heavy-Tailed Class Imbalance and Why {Adam} Outperforms Gradient Descent on Language Models},
+  author       = {Kunstner, Frederik and Yadav, Robin and Milligan, Alan and Schmidt, Mark and Bietti, Alberto},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2402.19449},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2402.19449}
+}
+
+@article{wang2025muontail,
+  title        = {Muon Outperforms {Adam} in Tail-End Associative Memory Learning},
+  author       = {Wang, Shuche and Zhang, Fengzhuo and Li, Jiaxiang and Du, Cunxiao and Du, Chao and Pang, Tianyu and Yang, Zhuoran and Hong, Mingyi and Tan, Vincent Y. F.},
+  journal      = {arXiv preprint arXiv:2509.26030},
+  year         = {2025},
+  eprint       = {2509.26030},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.26030}
+}
+
+@inproceedings{liu2020gsnr,
+  title        = {Understanding Why Neural Networks Generalize Well Through {GSNR} of Parameters},
+  author       = {Liu, Jinlong and Jiang, Guoqing and Bai, Yunzhi and Chen, Ting and Wang, Huayan},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2020},
+  eprint       = {2001.07384},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2001.07384}
+}
+
+@inproceedings{balles2018dissecting,
+  title        = {Dissecting {Adam}: The Sign, Magnitude and Variance of Stochastic Gradients},
+  author       = {Balles, Lukas and Hennig, Philipp},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2018},
+  eprint       = {1705.07774},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1705.07774}
+}
+
+@inproceedings{byrd2019importance,
+  title        = {What is the Effect of Importance Weighting in Deep Learning?},
+  author       = {Byrd, Jonathon and Lipton, Zachary C.},
+  booktitle    = {International Conference on Machine Learning (ICML), PMLR 97},
+  year         = {2019},
+  eprint       = {1812.03372},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1812.03372}
+}
+
+@inproceedings{foret2021sam,
+  title        = {Sharpness-Aware Minimization for Efficiently Improving Generalization},
+  author       = {Foret, Pierre and Kleiner, Ariel and Mobahi, Hossein and Neyshabur, Behnam},
+  booktitle    = {International Conference on Learning Representations (ICLR)},
+  year         = {2021},
+  eprint       = {2010.01412},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2010.01412}
+}
+
+@inproceedings{kwon2021asam,
+  title        = {{ASAM}: Adaptive Sharpness-Aware Minimization for Scale-Invariant Learning of Deep Neural Networks},
+  author       = {Kwon, Jungmin and Kim, Jeongseop and Park, Hyunseo and Choi, In Kwon},
+  booktitle    = {International Conference on Machine Learning (ICML)},
+  year         = {2021},
+  eprint       = {2102.11600},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2102.11600}
+}
+
+@inproceedings{bahri2022samlm,
+  title        = {Sharpness-Aware Minimization Improves Language Model Generalization},
+  author       = {Bahri, Dara and Mobahi, Hossein and Tay, Yi},
+  booktitle    = {Proceedings of the Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year         = {2022},
+  eprint       = {2110.08529},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2110.08529}
+}
+
+@inproceedings{li2024surge,
+  title        = {Surge Phenomenon in Optimal Learning Rate and Batch Size Scaling},
+  author       = {Li, Shuaipeng and Zhao, Penghao and Zhang, Hailin and Sun, Xingwu and Wu, Hao and Jiao, Dian and Wang, Weiyan and Liu, Chengjun and Fang, Zheng and Xue, Jinbao and Tao, Yangyu and Cui, Bin and Wang, Di},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2405.14578},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2405.14578}
+}
+
+@inproceedings{malladi2022adamsde,
+  title        = {On the {SDEs} and Scaling Rules for Adaptive Gradient Algorithms},
+  author       = {Malladi, Sadhika and Lyu, Kaifeng and Panigrahi, Abhishek and Arora, Sanjeev},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2022},
+  eprint       = {2205.10287},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2205.10287}
+}
+
+@article{wen2024rivervalley,
+  title        = {Understanding Warmup-Stable-Decay Learning Rates: A River Valley Loss Landscape Perspective},
+  author       = {Wen, Kaiyue and Li, Zhiyuan and Wang, Jason and Hall, David and Liang, Percy and Ma, Tengyu},
+  journal      = {arXiv preprint arXiv:2410.05192},
+  year         = {2024},
+  eprint       = {2410.05192},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2410.05192}
+}
+
+@article{dremov2025cooldown,
+  title        = {Training Dynamics of the Cooldown Stage in Warmup-Stable-Decay Learning Rate Scheduler},
+  author       = {Dremov, Aleksandr and H{\"a}gele, Alexander and Kosson, Atli and Jaggi, Martin},
+  journal      = {Transactions on Machine Learning Research (TMLR)},
+  year         = {2025},
+  eprint       = {2508.01483},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2508.01483}
+}
+
+@inproceedings{kalra2024warmup,
+  title        = {Why Warmup the Learning Rate? Underlying Mechanisms and Improvements},
+  author       = {Kalra, Dayal Singh and Barkeshli, Maissam},
+  booktitle    = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year         = {2024},
+  eprint       = {2406.09405},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2406.09405}
+}
+
+@inproceedings{yao2020pyhessian,
+  title        = {{PyHessian}: Neural Networks Through the Lens of the {Hessian}},
+  author       = {Yao, Zhewei and Gholami, Amir and Keutzer, Kurt and Mahoney, Michael W.},
+  booktitle    = {IEEE International Conference on Big Data (BigData)},
+  year         = {2020},
+  eprint       = {1912.07145},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/1912.07145}
+}
+
+@article{xie2025dreamcoder,
+  title        = {Dream-Coder 7{B}: An Open Diffusion Language Model for Code},
+  author       = {Xie, Zhihui and Ye, Jiacheng and Zheng, Lin and Gao, Jiahui and Dong, Jingwei and Wu, Zirui and Zhao, Xueliang and Gong, Shansan and Jiang, Xin and Li, Zhenguo and Kong, Lingpeng},
+  journal      = {arXiv preprint arXiv:2509.01142},
+  year         = {2025},
+  eprint       = {2509.01142},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2509.01142}
+}
+
+@article{liu2026voidpadding,
+  title        = {{VoidPadding}: Let [{VOID}] Handle Padding in Masked Diffusion Language Models so that [{EOS}] Can Focus on Semantic Termination},
+  author       = {Liu, Chunyu and Fan, Zhengyang and Yang, Kaisen and Lamb, Alex},
+  journal      = {arXiv preprint arXiv:2606.17999},
+  year         = {2026},
+  eprint       = {2606.17999},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2606.17999}
+}
+
+@article{yeo2026dllmvsr,
+  title        = {Diffusion Large Language Models for Visual Speech Recognition},
+  author       = {Yeo, Jeong Hun and Kim, Chae Won and Rha, Hyeongseop and Ro, Yong Man},
+  journal      = {arXiv preprint arXiv:2605.28456},
+  note         = {Accepted to EMNLP 2026 (per arXiv comments)},
+  year         = {2026},
+  eprint       = {2605.28456},
+  archivePrefix= {arXiv},
+  url          = {https://arxiv.org/abs/2605.28456}
 }
