@@ -43,8 +43,12 @@ beta_S 0.8606).
 ~7.4 GPU-hours total against amendment 3's 13.2, reaching t=30,000 against 3,000. Jobs are ordered
 cheap-and-informative first because this card is contended.
 
-DIVERGENCE AT m=30 IS A RESULT, NOT A FAILURE. 29x the shipped peak LR may well blow up; that is
-the discretisation boundary being measured. lr_branches.py now catches TrainingDiverged per (m, r),
+DIVERGENCE AT m=30 IS A RESULT, NOT A FAILURE. 16.7x the shipped peak LR may well blow up; that is
+the discretisation boundary being measured. (CORRECTED 2026-09-18: this read "29x the shipped peak
+LR". eta(theta0) at step 131900 is 1.666e-4, not the 3e-4 peak, so m=30 is 5.0e-3 = 16.7x peak and
+m=10 is 5.6x peak. The 29x came from multiplying by the peak instead of the checkpoint's own eta.
+OUTCOME: it did NOT diverge -- m=30 ran to completion with zero non-finite steps, and broke the
+collapse instead. See amendment 6.) lr_branches.py now catches TrainingDiverged per (m, r),
 writes the partial record with a `diverged` block naming where it died, and continues to the next
 branch. A job that ends with diverged records and exit 0 has SUCCEEDED. Do not re-run it to "fix"
 the divergence -- it is seed-deterministic and would reproduce (--redo-diverged exists only for a

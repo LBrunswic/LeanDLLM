@@ -73,6 +73,11 @@ def test_every_threshold_the_code_reads_is_in_the_fixture():
                if "phase0c_revised" in a)["phase0c_revised"]["rule_sde"]
     for key in ("max_collapse_ratio", "max_identity_residual", "min_replicas", "min_m_range"):
         assert key in sde
+    v2 = next(a for a in reversed(PRE["amendments"])
+              if "phase0d" in a)["phase0d"]["rule_sde_v2"]
+    for key in ("max_collapse_ratio", "max_identity_residual", "min_replicas", "min_m_range",
+                "min_group_for_loo"):
+        assert key in v2
 
 
 def test_the_fixture_was_declared_before_its_measurements():
@@ -164,9 +169,41 @@ def _sweep():
     return m
 
 
-def test_no_phase1_batch_exists_before_phase0_has_chosen_its_values():
-    assert "phase1_realised" not in PRE
-    assert not any(k.startswith("p17_") for k in _sweep().BATCHES)
+def test_the_phase1_batches_exist_only_once_phase0_has_chosen_every_value():
+    """FLIPPED 2026-09-18, and the flip is the guard working.
+
+    Until `phase1_realised` was written this asserted the block was ABSENT and that no `p17_` batch
+    was registered — the rule that an arm cannot launch on a value nobody measured. The block now
+    exists (amendment 6), so the same rule is asserted from the other side: every key `_p17_arms`
+    reads is present, and the batches register. Deleting `phase1_realised` again must turn this red
+    rather than quietly unregistering the batches.
+    """
+    realised = PRE.get("phase1_realised")
+    assert realised, "phase1_realised is gone — the Phase-1 batches would silently unregister"
+    for key in ("w_a", "w_b", "pad_norm", "eps", "cart_p", "peak_lr"):
+        assert key in realised, f"phase1_realised has no {key!r}, which _p17_arms reads"
+    # Phase 0's pad_grid returned PREDICTED NULL, so there is no second weight to train
+    assert realised["w_b"] is None
+    assert realised["peak_lr"] == 3e-4, "curvature rules were void; peak stays at base_peak"
+    # the spread arms are kept as pre-registered even though Phase 0c withdrew their premise
+    assert realised["spread_ratio"] == 0.1 and realised["spread_block"] == 1000
+    batches = _sweep().BATCHES
+    assert {"p17_screen", "p17_screen_s1", "p17_screen_s2a", "p17_screen_s2b"} <= set(batches)
+    arms = {a.split("-", 1)[1] for a, _ in batches["p17_screen"]}
+    assert arms == {"ctl", "wa", "eos", "eos-wa", "cart", "eos-cart", "spread", "cycle"}
+
+
+def test_the_realised_block_is_the_rules_own_output_not_a_fresh_choice():
+    """Every realised value is quoted from amendment 2's `rules_output`. A value that drifted from
+    what the rule returned would be a Phase-1 arm training on a number nobody measured."""
+    quoted = next(a for a in PRE["amendments"]
+                  if "phase0_outcome_quoted" in a)["phase0_outcome_quoted"]["rules_output"]
+    r = PRE["phase1_realised"]
+    assert "w_a 0.1" in quoted and r["w_a"] == 0.1
+    assert "w_b none" in quoted and r["w_b"] is None
+    assert "pad_norm base" in quoted and r["pad_norm"] == "base"
+    assert "eps 1e-8" in quoted and r["eps"] == 1e-8
+    assert "p 0.5" in quoted and r["cart_p"] == 0.5
 
 
 def test_the_phase1_batches_are_the_registered_arm_shapes_on_every_seed():
@@ -270,6 +307,56 @@ def test_the_sde_rule_refuses_a_thin_cell_rather_than_reading_a_censored_spread(
 def test_the_sde_rule_refuses_a_readout_that_predates_phase0c():
     with pytest.raises(rules.RuleError):
         rules.sde_valid_from_branches({"mults": [1.0], "beta_S": {"1": [0.9]}}, PRE)
+
+
+def _loo_readout(groups, mults=(1.0, 3.0, 10.0, 30.0), replicas_S=4, diverged=None):
+    """A readout whose collapse groups carry explicit per-member S/m, so leave-one-out has
+    something to remove. `groups` maps t-key -> {m: S_over_m}."""
+    cells = {f"{m:g}|{n}": {"replicas_S": replicas_S} for m in mults for n in (100, 300, 1000)}
+    coll = {}
+    for k, members in groups.items():
+        vals = list(members.values())
+        coll[k] = {"t": float(k), "m_range": max(members) / min(members),
+                   "cells": [{"m": m, "n": 100, "S_over_m": v} for m, v in members.items()],
+                   "S_over_m_spread": max(vals) / min(vals), "drift2_spread": None}
+    return {"mults": sorted(mults), "ns": [100, 300, 1000], "cells": cells, "collapse": coll,
+            "collapse_max_spread": max(g["S_over_m_spread"] for g in coll.values()),
+            "sde_residual_rms": 0.08, "diverged": diverged or {}}
+
+
+def test_the_v2_rule_attributes_a_broken_group_to_one_multiplier_and_spares_the_rest():
+    """The defect v1 has: on Phase 0c's real data it failed m=1/3/10, which agree with each other
+    to 1.09x, purely for sharing a group with m=30."""
+    out = rules.sde_valid_v2_from_branches(
+        _loo_readout({"3000": {1.0: 3000.0, 3.0: 3100.0, 10.0: 3200.0, 30.0: 1800.0}}), PRE)
+    assert out["outliers"] == {"3000": 30.0}
+    assert out["sde_ok"][1.0] and out["sde_ok"][3.0] and out["sde_ok"][10.0]
+    assert out["sde_ok"][30.0] is False
+    assert out["m_star"] == 10.0
+
+
+def test_the_v2_rule_calls_a_group_uninformative_rather_than_failing_everyone_in_it():
+    """Two members are out by similar amounts, so no single removal rescues the group. v1's answer
+    would be 'everyone fails'; the honest answer is 'this group cannot attribute'."""
+    out = rules.sde_valid_v2_from_branches(
+        _loo_readout({"3000": {1.0: 3000.0, 3.0: 3100.0, 10.0: 900.0, 30.0: 800.0}}), PRE)
+    assert out["uninformative_groups"] == ["3000"]
+    assert out["outliers"] == {}
+    assert out["m_star"] is None, "an unattributable group must not certify anything"
+
+
+def test_the_v2_rule_keeps_pass_fail_as_a_pair_for_a_group_too_small_to_attribute():
+    out = rules.sde_valid_v2_from_branches(
+        _loo_readout({"3000": {1.0: 3000.0, 30.0: 1500.0}}, mults=(1.0, 30.0)), PRE)
+    v = out["group_verdicts"]["3000"]
+    assert v["too_small"] is True and v["ok"] is False and v["outlier"] is None
+
+
+def test_the_v2_rule_leaves_a_collapsing_group_alone():
+    out = rules.sde_valid_v2_from_branches(
+        _loo_readout({"3000": {1.0: 3000.0, 3.0: 3050.0, 10.0: 3100.0, 30.0: 3150.0}}), PRE)
+    assert out["outliers"] == {} and out["uninformative_groups"] == []
+    assert out["m_star"] == 30.0, "nothing broke, so the whole ladder is certified"
 
 
 def test_the_spread_arms_join_the_phase1_batches_only_with_a_ratio():

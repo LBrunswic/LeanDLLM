@@ -17,6 +17,9 @@ is the vocabulary for reading it, matching how `doc/p16-literature.md` relates t
 | `gammaD` is ALSO rising with `n` at fixed m=1 within one branch's own window (1.085 → 1.197, @131900) | same |
 | Phase 0b's rule (`spread_from_branches`, `classical_beta = 0.3`) found no m in 0.1-3x "classical" at either checkpoint → `spread_ratio = 0.1` fallback | `tools/p17_rules.py` |
 | SLQ `mass_above_adam_cutoff` at η = peak LR is ~5.6e-8 to 1.5e-7 — far below the `edge = 0.7` threshold, even though raw λmax/threshold sits at 1.8-3.4x | Phase 0b job C, `/data/scmd/data/grad_diag_p0b/` |
+| **Phase 0c:** the collapse holds to m=10 (≤1.125× at matched t, m over 100×) and breaks at m=30 (t=3000 group 1.793×, → 1.094× with m=30 removed). **Boundary 10 < m\* ≤ 30**, i.e. 5.6–16.7× over the shipped peak | `lr_branches_read.reduce`, `p17_rules.sde_valid_v2_from_branches` |
+| **Phase 0c:** m=30 broke the collapse with **zero non-finite steps** — the breakdown is off the instability axis entirely | `m30_r*.json`, `diverged: null` |
+| **Phase 0c:** β_S = 0.85–1.04 with no trend in t out to t=10⁴; no classical regime in reach | `beta_S`, all multipliers |
 
 The question these numbers raise, and the one every source below was chosen to speak to: **is
 "m=1 already diffusive" a fact about the learning rate, a fact about how many steps have elapsed,
@@ -133,28 +136,34 @@ schedule — has a name in this literature and a caution attached to it:
   should re-measure `gammaD`, not just interpolate the curve fit once and trust it — the same
   discipline this project already applies to `wsd_cooldown_beta2`'s admission trigger.
 
-## 5 · What Phase 0c is positioned to settle
+## 5 · What Phase 0c settled
 
-**This section replaced on 2026-09-17 (amendment 4), before any Phase-0c measurement.** As first
-written it asked whether `m = 0.03 / 0.01` clears `classical_beta = 0.3`. Under the collapse in §0
-that question is unanswerable by those arms: at `n ≤ 1000` they reach `t ∈ [1.7, 16.4]`, below every
-`t` already measured, and the pooled fit `β_S = 1.1405 − 0.0917·log₁₀(t)` (rms 0.036) puts them at
-β_S ≈ 1.03–1.12. They were cancelled before running. The revised program extends the same
-√10-lattice **upward** — `m ∈ {10, 30}` at `n ≤ 1000`, plus `m = 1` to `n = 3000` — because `t` per
-GPU-hour is exactly `m`, and because high `m` is the only direction in which a transition can exist.
+**Rewritten 2026-09-18 from "what Phase 0c is positioned to settle" — it ran, and these are its
+results** (grid m ∈ {0.1, 0.3, 1, 3, 10, 30}, t = m·n from 10 to 30,000; amendment 6 carries the
+full record).
 
-- **Where the continuous description stops holding.** The primary question now, read by
-  `sde_valid_from_branches` off the collapse residual rather than off `β_S`. `cohen2022adaptive`'s
-  `38/η` and `andreyev2024eoss`'s Batch Sharpness both say a large enough step stops resolving the
-  curvature it steps over; `m ∈ {10, 30}` is the search for that point. Divergence at `m = 30` is a
-  result, not a failed job.
-- **The collapse's own falsification, at the largest `t` in the design.** `m = 1` at `1000→3000`
-  and `m = 10` at `100→300` both land on `t ≈ 1732`, where `m = 3` at `300→1000` already measured
-  β_S = 0.8606 (`t = 1643`). Three readings of one `t` with `m` spanning 30×. Pre-registered
-  prediction: 0.844 ± 0.071 for both new segments.
-- **What no arm here can settle, stated plainly.** None is predicted to reach
-  `classical_beta = 0.3` — the pooled fit puts every new segment at 0.75–0.85. Saturation is not
-  within this design's reach, and amendment 4 says so before the run rather than after.
-- Nothing here tests `andreyev2024eoss`'s Batch-Sharpness-vs-full-Hessian distinction directly;
-  that needs a per-minibatch curvature probe. The natural Phase 0d, if the (m, n) lattice alone
-  does not locate the boundary.
+- **The collapse holds to m = 10 and breaks at m = 30 — the transition is real and located.**
+  `S/m` at matched `t` agrees to ≤1.125× across multipliers spanning 100×, then the t=3000 group
+  reads 1.793×. Leave-one-out names the culprit: dropping m=30 gives 1.094×, dropping any other
+  member leaves ~1.78×. At the top of the range t=9000 (m=30) reads 3900 where t=10⁴ (m=10) reads
+  9715 — 2.5× apart across a 1.11× difference in `t`. **Boundary: 10 < m\* ≤ 30**, i.e. η between
+  1.67e-3 and 5.0e-3, which is 5.6×–16.7× headroom over the shipped peak of 3e-4.
+- **§2's reading is now MEASURED, not argued.** That section claimed EoS/EoSS and the
+  diffusive/ballistic split are different axes. m=30 broke the collapse with **zero non-finite
+  steps** — no divergence, nothing for the guard to catch, loss jumping to 0.565 and then
+  flattening. The breakdown happened entirely off the instability axis, exactly as
+  `andreyev2024eoss` implies when it says λmax is not what mini-batch training regulates.
+- **There is no classical/saturated regime anywhere in reach — the opposite end is a null.**
+  β_S sits at 0.85–1.04 with no trend in `t` for every valid multiplier out to t = 10⁴;
+  `g(t) ≈ t^0.9` over three decades. The regime `rule_spread`'s `classical_beta = 0.30` was built
+  to detect does not exist at low LR or at long time, which retroactively explains `spread_ratio`
+  falling back to 0.1: nothing was ever going to qualify.
+- **`mandt2017sgdbayes`'s noise floor, measured on this trajectory.** At m=1 — the checkpoint's own
+  η — held-out loss is *flat* over 3000 steps (0.25200 → 0.25199) while m=0.1/0.3 reach 0.2387. At
+  epoch 49 the run sits at its stationary-distribution floor and the entire remaining held-out gain
+  is available only by lowering η. That is §4's decay argument turned from analogy into a
+  measurement.
+- **What it could not settle**, and Phase 0d addresses: the boundary is bracketed 3× wide. m ∈
+  {15, 20} narrows it, with `--at` chosen so their SDE-times land on existing groups.
+- Still untested: `andreyev2024eoss`'s Batch-Sharpness-vs-full-Hessian distinction directly, which
+  needs a per-minibatch curvature probe rather than a branch grid.

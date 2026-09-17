@@ -297,6 +297,91 @@ def sde_valid_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any]) 
             "groups_used": sorted(k for k, g in groups.items() if probative(g))}
 
 
+def sde_valid_v2_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any]) -> dict[str, Any]:
+    """Phase 0d's rule (amendment 6): the same question as `sde_valid_from_branches`, but able to
+    say WHICH multiplier broke a group.
+
+    v1 fails every member of a group that exceeds the threshold, because a group statistic cannot
+    name a culprit. On Phase 0c's data that returned `m_star = 0.3` while m=1/3/10 agreed with each
+    other to 1.094x and failed only by sharing the t=3000 group with m=30. v1 is left exactly as it
+    fired; this adds leave-one-out attribution beside it.
+
+    A group over threshold is retried with each member removed in turn. EXACTLY ONE removal bringing
+    it inside means that member is the outlier and the others are spared. Zero or several such
+    removals means the group cannot attribute blame, and it is reported UNINFORMATIVE rather than
+    failing everyone in it — the failure mode v1 had, one level up.
+    """
+    rule = next(a for a in reversed(pre["amendments"]) if "phase0d" in a)["phase0d"]["rule_sde_v2"]
+    for key in ("max_collapse_ratio", "max_identity_residual", "min_replicas", "min_m_range",
+                "min_group_for_loo"):
+        if key not in rule:
+            raise RuleError(f"rule_sde_v2 has no {key!r} — refused rather than defaulted")
+    groups = readout.get("collapse") or {}
+    if not groups:
+        raise RuleError("readout has no collapse table — reduce() predates Phase 0c")
+    resid = readout.get("sde_residual_rms")
+    if resid is None:
+        raise RuleError("readout has no sde_residual_rms")
+    cells = readout.get("cells") or {}
+    cap = float(rule["max_collapse_ratio"])
+
+    def spread(entries: Sequence[Mapping[str, Any]]) -> float | None:
+        vals = [e["S_over_m"] for e in entries if e.get("S_over_m")]
+        return (max(vals) / min(vals)) if len(vals) >= 2 and min(vals) > 0 else None
+
+    def probative(entry: Mapping[str, Any]) -> bool:
+        if entry["m_range"] < rule["min_m_range"]:
+            return False
+        return all(cells.get(f"{c['m']:g}|{c['n']}", {}).get("replicas_S", 0)
+                   >= rule["min_replicas"] for c in entry["cells"])
+
+    outliers: dict[str, float] = {}
+    uninformative: list[str] = []
+    verdicts: dict[str, dict[str, Any]] = {}
+    for key, g in groups.items():
+        if not probative(g):
+            continue
+        sp = g.get("S_over_m_spread")
+        if sp is not None and sp <= cap:
+            verdicts[key] = {"ok": True, "spread": sp, "outlier": None}
+            continue
+        members = g["cells"]
+        if len(members) < rule["min_group_for_loo"]:
+            # too small to attribute: keep v1's pass/fail-as-a-pair semantics
+            verdicts[key] = {"ok": False, "spread": sp, "outlier": None, "too_small": True}
+            continue
+        fixed = [c["m"] for c in members
+                 if (s := spread([e for e in members if e["m"] != c["m"]])) is not None and s <= cap]
+        if len(fixed) == 1:
+            outliers[key] = fixed[0]
+            verdicts[key] = {"ok": True, "spread": sp, "outlier": fixed[0]}
+        else:
+            uninformative.append(key)
+            verdicts[key] = {"ok": None, "spread": sp, "outlier": None,
+                             "reason": f"{len(fixed)} single removals bring it inside; cannot attribute"}
+
+    diverged = sorted({float(k.split("|")[0]) for k in (readout.get("diverged") or {})})
+    per_m: dict[float, bool] = {}
+    for m in readout["mults"]:
+        m = float(m)
+        touching = [(k, g) for k, g in groups.items()
+                    if probative(g) and any(c["m"] == m for c in g["cells"]) and k in verdicts]
+        if not touching or m in diverged:
+            per_m[m] = False           # unknown is not ok, and a diverged multiplier is not valid
+            continue
+        per_m[m] = all(verdicts[k]["ok"] is True and outliers.get(k) != m for k, _ in touching)
+
+    m_star = None
+    for m in sorted(per_m):
+        if not per_m[m]:
+            break
+        m_star = m
+    return {"sde_ok": per_m, "m_star": m_star, "outliers": outliers,
+            "uninformative_groups": sorted(uninformative), "group_verdicts": verdicts,
+            "diverged_mults": diverged, "identity_residual_rms": resid,
+            "identity_ok": resid <= rule["max_identity_residual"]}
+
+
 def decide(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]:
     grid = pad_grid(records, pre)
     norm = pad_norm(records, pre, grid["w_a"])
