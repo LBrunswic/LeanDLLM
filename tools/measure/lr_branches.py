@@ -122,6 +122,12 @@ def main() -> int:
                     help="re-run branches whose record says they diverged. Off by default: "
                          "divergence is deterministic in the seed, so a re-run reproduces it. "
                          "Use only when the divergence was external (a preempted card, a bad node)")
+    ap.add_argument("--trace", action="store_true",
+                    help="record the PER-STEP loss and pre-clip gradient norm, not just their mean "
+                         "over each interval. A catapult is a transient — the loss climbs for tens "
+                         "of steps and falls back — and `train_loss_mean_since_last` averages "
+                         "exactly that away, so a branch could catapult and leave no trace in the "
+                         "record. Costs one float pair per step")
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     args = ap.parse_args()
 
@@ -218,6 +224,7 @@ def main() -> int:
                                "host": __import__("socket").gethostname(), "points": {}}
         sketches: dict[int, Any] = {}
         losses: list[float] = []
+        trace: list[list[float]] = []   # [step, loss, grad_norm_preclip, clipped] when --trace
         done = 0
         scored: Any = None          # a divergence before the first point must still write a record
         diverged: dict[str, Any] | None = None
@@ -227,6 +234,11 @@ def main() -> int:
                     out = trainer.run_step()
                     if not out.skipped:
                         losses.append(float(out.loss))
+                    if args.trace:
+                        # every step, skipped ones included: a skipped step is where a catapult
+                        # that went too far shows up, and dropping it would hide the transition
+                        trace.append([done + 1, float(out.loss),
+                                      float(out.grad_norm_preclip), float(bool(out.clipped))])
                     done += 1
                 scored = evaluator.score(model, step=n, ema=None)
                 sq, sk = snapshot()
@@ -256,6 +268,8 @@ def main() -> int:
             print(f"  m {m:g} r {r} DIVERGED at attempt {done} (opt step {trainer.step}, "
                   f"{trainer.n_skipped} skipped): {exc}", file=sys.stderr)
         rec["diverged"] = diverged
+        rec["trace_cols"] = ["step", "loss", "grad_norm_preclip", "clipped"] if args.trace else None
+        rec["trace"] = trace if args.trace else None
         rec["design_sha"] = scored["design_sha"] if scored is not None else None
         rec["wall_s"] = round(time.time() - tb, 1)
         torch.save(sketches, out_dir / f"m{m:g}_r{r}.sketch.pt")
