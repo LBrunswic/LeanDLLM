@@ -210,22 +210,91 @@ def phase2_admission(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]
 
 
 def spread_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any]) -> dict[str, Any]:
-    """Phase 0b's spread rule (amendment 2) over `lr_branches_read.reduce` output."""
+    """Phase 0b's spread rule (amendment 2) over `lr_branches_read.reduce` output.
+
+    UNCHANGED as a decision: this rule was pre-registered, it fired, and re-cutting a fired rule
+    after seeing what it produced is the move WR-20 refuses. What is added is `classified_at_t` —
+    the SDE-time each verdict was actually read at. Phase 0c found that beta_S depends on t = m*n
+    rather than on m, so "m is not classical" is a statement about the t that m reached in this
+    design, not a property of that multiplier, and the readout should not let the two be confused.
+    """
     rule = next(a for a in pre["amendments"] if "phase0b" in a)["phase0b"]["rule_spread"]
     classical: dict[float, bool] = {}
+    at_t: dict[float, float | None] = {}
+    ns = readout.get("ns") or []
     for m in readout["mults"]:
         betas = readout["beta_S"].get(f"{m:g}") or []
         last = betas[-1] if betas else None
         if last is None:
             raise RuleError(f"no beta_S for multiplier {m}")
         classical[float(m)] = last <= rule["classical_beta"]
+        # the last segment spans ns[-2]..ns[-1]; its SDE-time is m * their geometric mean
+        at_t[float(m)] = m * math.sqrt(ns[-2] * ns[-1]) if len(ns) >= 2 else None
+    out = {"classical": classical, "classified_at_t": at_t}
     if classical.get(1.0, False):
-        return {"classical": classical, "train_spread_arms": False, "spread_ratio": None,
-                "spread_block": None}
+        return {**out, "train_spread_arms": False, "spread_ratio": None, "spread_block": None}
     below = [m for m, ok in classical.items() if ok and m < 1.0]
     ratio = max(below) if below else float(rule["fallback_ratio"])
-    return {"classical": classical, "train_spread_arms": True, "spread_ratio": ratio,
+    return {**out, "train_spread_arms": True, "spread_ratio": ratio,
             "spread_block": int(rule["block_steps"])}
+
+
+def sde_valid_from_branches(readout: Mapping[str, Any], pre: Mapping[str, Any]) -> dict[str, Any]:
+    """Phase 0c's rule (amendment 4): where does the continuous description stop holding?
+
+    Phase 0b's data says m and n act only through SDE-time t = m*n — S/m and drift^2 each collapse
+    onto a function of t alone. That is a property of a discretisation fine enough to track some
+    continuous process, and it must fail at large enough m, where the step stops resolving the
+    curvature it is stepping over (`cohen2022adaptive`, `andreyev2024eoss`). This rule reads where.
+
+    `m_star` is the largest multiplier whose whole prefix still collapses: the boundary estimate.
+    It is NOT a recommended learning rate — it is the edge of the regime in which any SDE-derived
+    reasoning about the learning rate is licensed at all.
+    """
+    rule = next(a for a in reversed(pre["amendments"]) if "phase0c_revised" in a) \
+        ["phase0c_revised"]["rule_sde"]
+    for key in ("max_collapse_ratio", "max_identity_residual", "min_replicas", "min_m_range"):
+        if key not in rule:
+            raise RuleError(f"rule_sde has no {key!r} — refused rather than defaulted")
+
+    groups = readout.get("collapse") or {}
+    if not groups:
+        raise RuleError("readout has no collapse table — reduce() predates Phase 0c")
+    resid = readout.get("sde_residual_rms")
+    if resid is None:
+        raise RuleError("readout has no sde_residual_rms")
+
+    diverged = sorted({float(k.split("|")[0]) for k in (readout.get("diverged") or {})})
+    cells = readout.get("cells") or {}
+
+    def probative(entry: Mapping[str, Any]) -> bool:
+        """A group only bounds anything if its multipliers are far enough apart AND every cell in
+        it kept enough replicas — at the boundary, S over the survivors of a partly-diverged cell
+        is conditioned on survival and biased low exactly where the break is being read."""
+        if entry["m_range"] < rule["min_m_range"]:
+            return False
+        return all(cells.get(f"{c['m']:g}|{c['n']}", {}).get("replicas_S", 0)
+                   >= rule["min_replicas"] for c in entry["cells"])
+
+    per_m: dict[float, bool] = {}
+    for m in readout["mults"]:
+        touching = [g for g in groups.values()
+                    if probative(g) and any(c["m"] == m for c in g["cells"])]
+        # no probative group reaching this m is UNKNOWN, not OK — and a diverged m is not valid
+        per_m[float(m)] = bool(touching) and float(m) not in diverged and all(
+            g["S_over_m_spread"] is not None and g["S_over_m_spread"] <= rule["max_collapse_ratio"]
+            for g in touching)
+
+    m_star = None
+    for m in sorted(per_m):
+        if not per_m[m]:
+            break
+        m_star = m
+    return {"sde_ok": per_m, "m_star": m_star, "diverged_mults": diverged,
+            "collapse_max_spread": readout.get("collapse_max_spread"),
+            "identity_residual_rms": resid,
+            "identity_ok": resid <= rule["max_identity_residual"],
+            "groups_used": sorted(k for k, g in groups.items() if probative(g))}
 
 
 def decide(records: Records, pre: Mapping[str, Any]) -> dict[str, Any]:

@@ -23,6 +23,16 @@ The question these numbers raise, and the one every source below was chosen to s
 or both — and what is the theoretical object that would let a future rule target a REGIME rather
 than a fixed multiplier?**
 
+> **Correction, 2026-09-17 (same day, before any Phase-0c measurement).** The commit that first
+> landed this document reported the Itô identity `α_S − β_S = 1` and the `S/m`-vs-`t` collapse as
+> two confirmations. They are **one test rendered two ways**: writing `u = log m`, `v = log n`,
+> `f = log S`, the identity is `f_u − f_v = 1`, whose general solution is `f = u + F(u+v)`, i.e.
+> `S = m·g(m·n)` — exactly the collapse. The earlier write-up therefore counted one fact twice.
+> The identity is also satisfied by a **saturating** `g`, so it establishes that SDE-time is the
+> right parameterisation and says *nothing* about whether the descent is diffusive or relaxed.
+> Locating the trajectory on that curve remains `β_S`'s job alone. Neither correction changes the
+> conclusion below; both change what the evidence is allowed to be cited for.
+
 ## 1 · Langevin / SDE models of SGD — the "stochastic" half
 
 - **Constant-LR SGD does not converge; it circulates a stationary distribution.**
@@ -125,11 +135,26 @@ schedule — has a name in this literature and a caution attached to it:
 
 ## 5 · What Phase 0c is positioned to settle
 
-- Whether m=0.03 or m=0.01 clears `classical_beta = 0.3` (directly updates `spread_ratio`,
-  superseding the amendment-2 fallback of 0.1 if either does).
-- Whether `gammaD` at m∈{0.1, 1} keeps climbing from n=1000 to n=3000, separating the "just run
-  longer" hypothesis from a genuine LR effect — the question §0's within-branch rise (1.085 →
-  1.197 at m=1) raised and left open.
-- Neither directly tests `andreyev2024eoss`'s Batch-Sharpness-vs-full-Hessian distinction; that
-  would need a dedicated per-minibatch curvature probe, not in Phase 0c's scope. Flagged here as
-  the natural Phase 0d if the m/n grid alone does not resolve where the crossover sits.
+**This section replaced on 2026-09-17 (amendment 4), before any Phase-0c measurement.** As first
+written it asked whether `m = 0.03 / 0.01` clears `classical_beta = 0.3`. Under the collapse in §0
+that question is unanswerable by those arms: at `n ≤ 1000` they reach `t ∈ [1.7, 16.4]`, below every
+`t` already measured, and the pooled fit `β_S = 1.1405 − 0.0917·log₁₀(t)` (rms 0.036) puts them at
+β_S ≈ 1.03–1.12. They were cancelled before running. The revised program extends the same
+√10-lattice **upward** — `m ∈ {10, 30}` at `n ≤ 1000`, plus `m = 1` to `n = 3000` — because `t` per
+GPU-hour is exactly `m`, and because high `m` is the only direction in which a transition can exist.
+
+- **Where the continuous description stops holding.** The primary question now, read by
+  `sde_valid_from_branches` off the collapse residual rather than off `β_S`. `cohen2022adaptive`'s
+  `38/η` and `andreyev2024eoss`'s Batch Sharpness both say a large enough step stops resolving the
+  curvature it steps over; `m ∈ {10, 30}` is the search for that point. Divergence at `m = 30` is a
+  result, not a failed job.
+- **The collapse's own falsification, at the largest `t` in the design.** `m = 1` at `1000→3000`
+  and `m = 10` at `100→300` both land on `t ≈ 1732`, where `m = 3` at `300→1000` already measured
+  β_S = 0.8606 (`t = 1643`). Three readings of one `t` with `m` spanning 30×. Pre-registered
+  prediction: 0.844 ± 0.071 for both new segments.
+- **What no arm here can settle, stated plainly.** None is predicted to reach
+  `classical_beta = 0.3` — the pooled fit puts every new segment at 0.75–0.85. Saturation is not
+  within this design's reach, and amendment 4 says so before the run rather than after.
+- Nothing here tests `andreyev2024eoss`'s Batch-Sharpness-vs-full-Hessian distinction directly;
+  that needs a per-minibatch curvature probe. The natural Phase 0d, if the (m, n) lattice alone
+  does not locate the boundary.

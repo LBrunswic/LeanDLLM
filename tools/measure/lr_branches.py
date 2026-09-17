@@ -23,6 +23,13 @@ seed (replica r uses the SAME data at every m, so the m-contrast is paired). At 
   * a count-sketch of Δθ = θ − θ₀ (2^20 buckets, fixed hash), so ‖θ_r − θ_r'‖² between replicas
     is estimated afterwards without storing 47M-float snapshots.
 One JSON (+ one sketch .pt) per (m, r), SKIPPED IF PRESENT: a thermal reboot costs one branch.
+
+DIVERGENCE IS A RESULT (added 2026-09-17 with the Phase-0c revision). Phase 0b's grid found that m
+and n act only through SDE-time `t = m·n`, so the design was extended UPWARD in m — where the
+continuous description must eventually fail — rather than downward. A branch at a high multiplier
+is expected to blow up; `TrainingDiverged` is caught per (m, r), the partial record is written with
+a `diverged` block naming where it died, and the remaining branches still run. Absence of the
+`diverged` key marks a pre-revision record.
 """
 from __future__ import annotations
 
@@ -30,6 +37,7 @@ import argparse
 import copy
 import dataclasses
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -38,6 +46,32 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 SKETCH_BUCKETS = 1 << 20
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    """Write through a temp file and `os.replace`, so the record is never half-there.
+
+    Skip-if-present keys on the file existing. A write interrupted by a reboot or a preempted card
+    used to leave a truncated record that every later run would treat as a finished branch."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def branch_state(out_dir: Path, m: float, r: int) -> str:
+    """`absent` / `complete` / `diverged` for one (m, r) — an unparseable file counts absent.
+
+    Module level so it is testable: this decides whether a measurement is re-run or trusted, and
+    both wrong answers are silent. A truncated record used to be indistinguishable from a finished
+    branch because the check was `is_file()`; records are now written through `_write_json` and
+    read back here, so half a record is re-run rather than believed."""
+    f = out_dir / f"m{m:g}_r{r}.json"
+    if not f.is_file():
+        return "absent"
+    try:
+        return "diverged" if json.loads(f.read_text(encoding="utf-8")).get("diverged") else "complete"
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        return "absent"
 
 
 class ConstantLr:
@@ -65,7 +99,7 @@ def main() -> int:
     from scmd.train import ckpt as ckpt_mod
     from scmd.train.ema import Ema
     from scmd.train.evalspec import EvalSpec
-    from scmd.train.loop import IndexStream, Trainer, build_optimizer
+    from scmd.train.loop import IndexStream, Trainer, TrainingDiverged, build_optimizer
     from scmd.train.run import RunPaths, RunSpec, ShardSource, _build_evaluator
 
     ap = argparse.ArgumentParser(description=__doc__,
@@ -84,6 +118,10 @@ def main() -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--seed", type=int, default=20260916)
     ap.add_argument("--out-dir", default="")
+    ap.add_argument("--redo-diverged", action="store_true",
+                    help="re-run branches whose record says they diverged. Off by default: "
+                         "divergence is deterministic in the seed, so a re-run reproduces it. "
+                         "Use only when the divergence was external (a preempted card, a bad node)")
     ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE")
     args = ap.parse_args()
 
@@ -94,8 +132,15 @@ def main() -> int:
     out_dir = Path(args.out_dir) if args.out_dir else (
         Path(cfg.data_root) / "data" / "lr_branches" / f"{args.run}@{args.step}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    todo = [(m, r) for m in mults for r in range(args.replicas)
-            if not (out_dir / f"m{m:g}_r{r}.json").is_file()]
+
+    state = {(m, r): branch_state(out_dir, m, r) for m in mults for r in range(args.replicas)}
+    skip = {"complete"} if args.redo_diverged else {"complete", "diverged"}
+    todo = [k for k, v in state.items() if v not in skip]
+    n_div = sum(v == "diverged" for v in state.values())
+    if n_div:
+        print(f"{n_div} present branch(es) diverged; "
+              f"{'re-running them (--redo-diverged)' if args.redo_diverged else 'skipping them'}",
+              file=sys.stderr)
     if not todo:
         print(f"all {len(mults) * args.replicas} branches present in {out_dir}", file=sys.stderr)
         return 0
@@ -146,7 +191,11 @@ def main() -> int:
                 d = (p.detach().float() - a.float()).reshape(-1)
                 sq[grp] = sq.get(grp, 0.0) + float(d.double().pow(2).sum())
                 sk.index_add_(0, b, d * s.float())
-        return sq, sk.half().cpu()
+        # float32, NOT half: a bucket holds a signed sum of ~45 coordinates of Δθ, so its
+        # magnitude grows with ‖Δθ‖. fp16 saturates at 65504 and writes `inf` silently, which
+        # turns S into inf/nan at exactly the high multipliers the breakdown is being read at.
+        # 4 MB per point against a 24 GB card is not a trade worth making.
+        return sq, sk.cpu()
 
     print(f"setup {time.time() - t0:.0f}s · eta(θ0) {eta0:.3e} · epoch {epoch} · "
           f"{len(todo)} branches to run", file=sys.stderr)
@@ -170,29 +219,47 @@ def main() -> int:
         sketches: dict[int, Any] = {}
         losses: list[float] = []
         done = 0
-        for n in at:
-            while done < n:
-                out = trainer.run_step()
-                if not out.skipped:
-                    losses.append(float(out.loss))
-                done += 1
-            scored = evaluator.score(model, step=n, ema=None)
-            sq, sk = snapshot()
-            sketches[n] = sk
-            rec["points"][str(n)] = {
-                "heldout_loss": scored["populations"]["union"].get("loss"),
-                "classes": scored.get("classes"),
-                "dtheta_sq_by_group": sq, "dtheta_sq": sum(sq.values()),
-                "train_loss_mean_since_last": (sum(losses) / len(losses)) if losses else None,
-                "n_skipped": trainer.n_skipped}
-            losses = []
-            print(f"  m {m:g} r {r} n {n} heldout {rec['points'][str(n)]['heldout_loss']:.5f} "
-                  f"|Δθ|² {rec['points'][str(n)]['dtheta_sq']:.4e} · {time.time() - tb:.0f}s",
-                  file=sys.stderr)
-        rec["design_sha"] = scored["design_sha"]
+        scored: Any = None          # a divergence before the first point must still write a record
+        diverged: dict[str, Any] | None = None
+        try:
+            for n in at:
+                while done < n:
+                    out = trainer.run_step()
+                    if not out.skipped:
+                        losses.append(float(out.loss))
+                    done += 1
+                scored = evaluator.score(model, step=n, ema=None)
+                sq, sk = snapshot()
+                sketches[n] = sk
+                rec["points"][str(n)] = {
+                    "heldout_loss": scored["populations"]["union"].get("loss"),
+                    "classes": scored.get("classes"),
+                    "dtheta_sq_by_group": sq, "dtheta_sq": sum(sq.values()),
+                    "train_loss_mean_since_last": (sum(losses) / len(losses)) if losses else None,
+                    # `done` counts ATTEMPTS: `done += 1` above runs whether or not the step was
+                    # skipped for a non-finite loss or gradient. So n is attempts and n_eff is
+                    # optimizer steps, and the two part company exactly at the high multipliers
+                    # this design was extended to reach. SDE-time is m * n_eff, never m * n.
+                    "n_skipped": trainer.n_skipped, "n_eff": n - trainer.n_skipped}
+                losses = []
+                print(f"  m {m:g} r {r} n {n} heldout {rec['points'][str(n)]['heldout_loss']:.5f} "
+                      f"|Δθ|² {rec['points'][str(n)]['dtheta_sq']:.4e} · {time.time() - tb:.0f}s",
+                      file=sys.stderr)
+        except TrainingDiverged as exc:
+            # A RESULT, not a failure: past some multiplier the discretisation stops tracking any
+            # continuous process, and where that happens is the quantity these arms exist to find.
+            # Only TrainingDiverged is caught — an OOM or a CUDA fault is a tooling problem and
+            # must still take the job down loudly.
+            diverged = {"at_attempt": done, "at_opt_step": int(trainer.step), "n_target": n,
+                        "n_reached": sorted(int(k) for k in rec["points"]),
+                        "n_skipped": trainer.n_skipped, "reason": str(exc)}
+            print(f"  m {m:g} r {r} DIVERGED at attempt {done} (opt step {trainer.step}, "
+                  f"{trainer.n_skipped} skipped): {exc}", file=sys.stderr)
+        rec["diverged"] = diverged
+        rec["design_sha"] = scored["design_sha"] if scored is not None else None
         rec["wall_s"] = round(time.time() - tb, 1)
         torch.save(sketches, out_dir / f"m{m:g}_r{r}.sketch.pt")
-        (out_dir / f"m{m:g}_r{r}.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
+        _write_json(out_dir / f"m{m:g}_r{r}.json", rec)
     return 0
 
 

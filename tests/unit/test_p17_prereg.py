@@ -65,6 +65,14 @@ def test_every_threshold_the_code_reads_is_in_the_fixture():
                 "reference_checkpoints", "peak_checkpoints"):
         assert key in r
     assert PRE["amendments"] == [] or all("at" in a and "what" in a for a in PRE["amendments"])
+    # amendment-scoped thresholds are read the same way and must be pinned the same way
+    spread = next(a for a in PRE["amendments"] if "phase0b" in a)["phase0b"]["rule_spread"]
+    for key in ("classical_beta", "fallback_ratio", "block_steps"):
+        assert key in spread
+    sde = next(a for a in reversed(PRE["amendments"])
+               if "phase0c_revised" in a)["phase0c_revised"]["rule_sde"]
+    for key in ("max_collapse_ratio", "max_identity_residual", "min_replicas", "min_m_range"):
+        assert key in sde
 
 
 def test_the_fixture_was_declared_before_its_measurements():
@@ -196,8 +204,26 @@ def test_the_phase1_config_is_the_screen_tier_with_the_objective_keys_declared()
     assert base.objective_knobs() == {}
 
 
-def _readout(betas):
-    return {"mults": [0.1, 0.3, 1.0, 3.0], "beta_S": {f"{m:g}": [0.9, b] for m, b in betas.items()}}
+def _readout(betas, *, collapse=None, resid=0.08, diverged=None, replicas_S=4):
+    """The reducer's output shape, as much of it as a rule reads.
+
+    A `betas`-only call gets the Phase-0b shape the two spread tests below use; the keyword
+    arguments carry what Phase 0c's `sde_valid_from_branches` additionally reads, so those callers
+    stay untouched.
+    """
+    mults = sorted(betas)
+    out = {"mults": mults, "ns": [100, 300, 1000],
+           "beta_S": {f"{m:g}": [0.9, b] for m, b in betas.items()},
+           "cells": {f"{m:g}|{n}": {"replicas_S": replicas_S}
+                     for m in mults for n in (100, 300, 1000)},
+           "sde_residual_rms": resid, "diverged": diverged or {}}
+    groups = collapse if collapse is not None else {"300": 1.05, "1000": 1.10}
+    out["collapse"] = {k: {"t": float(k), "m_range": 10.0,
+                           "cells": [{"m": m, "n": 100} for m in mults],
+                           "S_over_m_spread": v, "drift2_spread": v}
+                       for k, v in groups.items()}
+    out["collapse_max_spread"] = max(groups.values()) if groups else None
+    return out
 
 
 def test_the_spread_rule_takes_the_largest_classical_multiplier_below_one():
@@ -210,6 +236,40 @@ def test_the_spread_rule_falls_back_when_nothing_is_classical_and_skips_when_eta
     assert none["spread_ratio"] == 0.1
     already = rules.spread_from_branches(_readout({0.1: 0.0, 0.3: 0.1, 1.0: 0.2, 3.0: 0.9}), PRE)
     assert already["train_spread_arms"] is False
+
+
+def test_the_spread_rule_reports_the_sde_time_each_verdict_was_read_at():
+    """Phase 0c found beta_S tracks t = m*n, not m. `classical: {3.0: False}` therefore says
+    nothing about m=3 until you know which t it was read at, so the rule now carries it."""
+    out = rules.spread_from_branches(_readout({0.1: 0.9, 0.3: 0.9, 1.0: 0.9, 3.0: 1.0}), PRE)
+    # last segment is 300 -> 1000, geometric mean 547.7, scaled by each multiplier
+    assert out["classified_at_t"][1.0] == pytest.approx(547.7, abs=0.5)
+    assert out["classified_at_t"][3.0] == pytest.approx(1643.2, abs=1.0)
+
+
+def test_the_sde_rule_finds_the_boundary_where_the_collapse_breaks():
+    betas = {0.1: 0.9, 0.3: 0.9, 1.0: 0.9, 3.0: 0.9}
+    ok = rules.sde_valid_from_branches(_readout(betas), PRE)
+    assert ok["sde_ok"] == {0.1: True, 0.3: True, 1.0: True, 3.0: True} and ok["m_star"] == 3.0
+    assert ok["identity_ok"] is True
+    # a group whose S/m no longer collapses fails every multiplier in it, so m_star falls back
+    broken = rules.sde_valid_from_branches(_readout(betas, collapse={"300": 1.05, "1000": 9.0}), PRE)
+    assert broken["m_star"] is None and not any(broken["sde_ok"].values())
+
+
+def test_the_sde_rule_refuses_a_thin_cell_rather_than_reading_a_censored_spread():
+    """Survivorship bias: S over the survivors of a partly-diverged cell is conditioned on
+    survival and biased LOW — toward looking collapsed — exactly where the break is read."""
+    betas = {0.1: 0.9, 1.0: 0.9}
+    thin = rules.sde_valid_from_branches(_readout(betas, replicas_S=2), PRE)
+    assert thin["m_star"] is None, "a cell below min_replicas must not license a verdict"
+    diverged = rules.sde_valid_from_branches(_readout(betas, diverged={"1|0": {"at_attempt": 7}}), PRE)
+    assert diverged["sde_ok"][1.0] is False and diverged["diverged_mults"] == [1.0]
+
+
+def test_the_sde_rule_refuses_a_readout_that_predates_phase0c():
+    with pytest.raises(rules.RuleError):
+        rules.sde_valid_from_branches({"mults": [1.0], "beta_S": {"1": [0.9]}}, PRE)
 
 
 def test_the_spread_arms_join_the_phase1_batches_only_with_a_ratio():

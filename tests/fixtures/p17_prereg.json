@@ -361,6 +361,58 @@
     "jobs": "plan/queue/2026-09-17-node1-p17-phase0c.toml, prepared but NOT launched by this commit — handed to the fleet orchestrator: p17p0c-B-131900-m0.03 (6 reps, at=100,300,1000), p17p0c-B-131900-m0.01 (6 reps, same horizon), p17p0c-B-131900-m0.1-n3000 (--replicas 8, skips r0-3, at=100,300,1000,3000), p17p0c-B-131900-m1-n3000 (--replicas 8, skips r0-3, same). All target the checkpoint already confirmed present and exercised on node1 (both @26380 and @131900 ran there 2026-09-16/17); host assignment for parallelising m0.03/m0.01 onto other fleet cards is the orchestrator's call, gated on it confirming the s37-v2-control checkpoint is locally present there — not assumed here. Estimated cost from the existing per-branch wall time (~22 min/1000-step branch, ~66 min/3000-step branch, both observed on node1's 2026-09-16/17 run): ~13.2 GPU-hours total, run serially on one card in this queue; parallelisable to ~4.4 h wall-clock across 3-4 cards if the orchestrator splits it.",
     "reads": "m0.03/m0.01: feed lr_branches_read.reduce + spread_from_branches directly over the FULL readout (now 6 multipliers at the 100/300/1000 horizon) — this is a legitimate re-run of the pre-registered rule, not a new rule, and its output supersedes this amendment's quoted spread_ratio=0.1 if a lower m clears classical_beta. m0.1-n3000/m1-n3000: read with a SEPARATE, ad-hoc gammaD(m, n-segment) table across 100/300/1000/3000 — explicitly NOT substituted into rule_spread's last-segment slot, so the mechanical rule's meaning does not shift silently between the two checkpoints' worth of history. Together they let v(m) (drift rate) and sigma(m) (diffusion rate) be fit across a real (m, n) grid instead of assumed constant, which is what a dynamic/adaptive lr rule would need to target a signal fraction rather than a fixed multiplier."
    }
+  },
+  {
+   "at": "2026-09-17, the commit carrying this entry",
+   "before": "any Phase-0c measurement exists — the queue committed by amendment 3 never ran (its supervisor blocked on node1's GPU lease, zero output written), so nothing here is chosen after seeing a result it changes. What IS known and is quoted so the supersession is auditable: Phase 0b's grid, re-read against the Tier L literature, shows m and n do not act independently — they act only through SDE-time t = m*n. Three renderings, all from the committed Phase-0b files with no new measurement: (1) S/m collapses onto a function of t alone, spread 1.04x at t=300 across m spanning 10x, worst group 1.12x; (2) drift^2 = D - S/2 collapses eta-FREE onto t, spread 1.12-1.32x; (3) the Ito identity alpha_S - beta_S = 1 holds at 0.906/1.013 (@26380) and 0.906/0.985 (@131900), rms 0.079. Pooled over all 8 beta_S segments, spanning m over 30x, beta_S = 1.1405 - 0.0917*log10(t) with rms 0.036 — one curve in t, not four in m.",
+   "what": "PHASE 0c REDESIGNED (maintainer, 2026-09-17), superseding amendment 3's job list. Amendment 3 extended the multiplier grid DOWNWARD (m=0.03, 0.01) to 'isolate the classical-saturation learning rate'. Under the collapse above that is the wrong direction and those arms cannot answer the question: at n <= 1000 they reach t in [1.7, 16.4], BELOW every t already measured (17.3 to 1643), and the pooled fit puts them at beta_S 1.03-1.12, i.e. maximally diffusive. They are cancelled. Cost is proportional to n while t = m*n, so SDE-time per GPU-hour is exactly m: buying t is 10x cheaper at m=10 than at m=1. And high m is the only direction in which a transition can exist at all — the SDE description must fail once the step stops resolving the curvature it steps over (cohen2022adaptive's 38/eta, andreyev2024eoss's Batch Sharpness). The revised program therefore extends the SAME sqrt(10)-geometric lattice UPWARD: m in {10, 30} at n in {100, 300, 1000} (4 replicas, r0-r3, preserving the paired-across-m data streams), plus m=1 extended to n=3000 (4 new replicas r4-r7 via --replicas 8; r0-r3 are skip-if-present). m=0.1 at n=3000 is also cancelled: it lands on t=300, already measured three ways. Net ~7.4 GPU-hours against amendment 3's 13.2, reaching t=30,000 against 3,000. Keeping the lattice keeps alpha_S a regression over m at fixed n (now 6 points over 2.5 decades) and makes the design over-determined: t ~ 1732 becomes measurable THREE ways — m=1 at 1000->3000, m=10 at 100->300, and the already-measured m=3 at 300->1000 (t=1643, beta_S 0.8606).",
+   "phase0c_revised": {
+    "supersedes": "amendment 3's phase0c.jobs. The queue file plan/queue/2026-09-17-node1-p17-phase0c.toml is edited in place by the commit carrying this entry; git history is the audit trail. The blocked supervisor running the superseded program is stopped as part of the handoff.",
+    "jobs": "p17p0c-B-131900-m10 (m=10, 4 reps, at=100,300,1000), p17p0c-B-131900-m30 (m=30, same), p17p0c-B-131900-m1-n3000 (m=1, --replicas 8 so r0-r3 skip, at=100,300,1000,3000). Cheap and high-information first, since the card is contended. All on s37-v2-control@131900, the checkpoint rule_spread reads and the only one confirmed present on node1.",
+    "predicted_beta_S": {
+     "m=10 seg 100->300": {
+      "t_geom": 1732.1,
+      "beta_S_pred": 0.844,
+      "tol_2rms": 0.071,
+      "classical_pred": false
+     },
+     "m=10 seg 300->1000": {
+      "t_geom": 5477.2,
+      "beta_S_pred": 0.798,
+      "tol_2rms": 0.071,
+      "classical_pred": false
+     },
+     "m=30 seg 100->300": {
+      "t_geom": 5196.2,
+      "beta_S_pred": 0.8,
+      "tol_2rms": 0.071,
+      "classical_pred": false
+     },
+     "m=30 seg 300->1000": {
+      "t_geom": 16431.7,
+      "beta_S_pred": 0.754,
+      "tol_2rms": 0.071,
+      "classical_pred": false
+     },
+     "m=1 seg 1000->3000": {
+      "t_geom": 1732.1,
+      "beta_S_pred": 0.844,
+      "tol_2rms": 0.071,
+      "classical_pred": false
+     }
+    },
+    "the_gate_is_predicted_not_to_fire": "Stated before the run, because it is the point: NO arm in this design is predicted to reach the pre-registered classical_beta = 0.30. The pooled fit puts every new segment at 0.75-0.85. The high-m arms' PRIMARY hypothesis is not saturation but SDE BREAKDOWN, read off the collapse residual via rule_sde below. A log-linear extrapolation of the pooled fit reaches beta_S = 0.30 only at t ~ 10^9, which is certainly wrong in form (a saturating spectrum bends faster than log-linear) but is evidence that saturation is nowhere near this design's reach. If a new segment DOES come back at or below 0.30, the pooled fit is refuted and the collapse reading with it.",
+    "divergence_is_a_result": "m=30 is 29x the shipped peak LR and may diverge. That is the discretisation boundary being measured, not a failed job: tools/measure/lr_branches.py now catches TrainingDiverged per (m, r), writes the partial record with a `diverged` block, and continues. A job that ends with diverged records and exit 0 has SUCCEEDED.",
+    "rule_sde": {
+     "_doc": "Executed by tools/p17_rules.py::sde_valid_from_branches over lr_branches_read.reduce's collapse table. m_star = the largest multiplier whose whole prefix still collapses = the boundary estimate. Thresholds are set at roughly 2x the worst value the EXISTING Phase-0b data shows (S/m spreads 1.04-1.12, identity residual rms 0.079), and are committed here before any m=10/30 data exists. m_star is NOT a recommended learning rate: it is the edge of the regime in which SDE-derived reasoning about the learning rate is licensed at all.",
+     "max_collapse_ratio": 1.3,
+     "max_identity_residual": 0.25,
+     "min_replicas": 3,
+     "min_m_range": 3.0
+    },
+    "known_failure_mode_disclosed_not_fixed": "SURVIVORSHIP BIAS AT THE BOUNDARY. If some replicas of a cell diverge and others do not, S over the survivors is conditioned on survival and biased LOW — exactly where the breakdown is being read, and in the direction that makes the collapse look better than it is. min_replicas and the per-cell `censored` flag make it visible; neither removes it. A boundary read off partly-censored cells is a lower bound on the break, not an estimate of it.",
+    "correction_to_the_earlier_write_up": "alpha_S - beta_S = 1 and the S/m-vs-t collapse are ALGEBRAICALLY THE SAME TEST, not two independent confirmations: d logS/d logm - d logS/d logn = 1 integrates to S = m*g(m*n). The 2026-09-17 literature-review commit and doc/p17-langevin-eos-literature.md presented them as separate evidence and so counted one fact twice; both are corrected. The identity also holds for a SATURATING g, so it validates the parameterisation and says nothing about whether the descent is diffusive or relaxed — that reading belongs to beta_S alone."
+   }
   }
  ]
 }

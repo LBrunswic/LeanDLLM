@@ -6,54 +6,59 @@ host_id = "node1"
 cuda_visible_devices = "0"
 
 note = """
-P17 Phase 0c (tests/fixtures/p17_prereg.json amendment 3, the commit carrying this file): extends
-Phase 0b's B (lr_branches.py) design along two axes, kept methodologically separate per the
-amendment so the extension does not silently change what rule_spread's "last segment" reads for
-m=0.1/m=1. Target checkpoint s37-v2-control@131900, the one rule_spread reads, already confirmed
-present and exercised on this host (2026-09-16/17).
+P17 Phase 0c, REVISED (tests/fixtures/p17_prereg.json amendment 4, the commit carrying this file;
+amendment 3's job list is superseded and this file replaces it in place). Target checkpoint
+s37-v2-control@131900 throughout -- the one rule_spread reads, and the only one confirmed present
+and exercised on this host.
 
-  (1) two lower multipliers (0.03, 0.01) at the SAME 100/300/1000 horizon as the existing grid, so
-      classical_beta's comparison stays apples-to-apples across every m tested so far; if either
-      clears beta_S <= 0.3, spread_ratio is superseded from the 0.1 fallback by that value.
-  (2) four NEW replicas (r4-r7; existing r0-r3 are skip-if-present, untouched) at m=0.1 and m=1
-      extended to n=3000, to test whether the exponent keeps climbing with TIME at fixed lr (the
-      n-effect) separately from the m-effect above -- read via a separate gammaD(m, n-segment)
-      table, not folded into rule_spread automatically.
+WHY THE REVISION. Amendment 3 extended the multiplier grid DOWNWARD (m=0.03, 0.01) to isolate the
+classical-saturation learning rate. Re-reading Phase 0b's own files showed that m and n do not act
+independently: they act only through SDE-time t = m*n. S/m collapses onto a function of t alone
+(1.04x spread at t=300 across m spanning 10x), drift^2 = D - S/2 collapses eta-free, and all 8
+beta_S segments fall on one curve, beta_S = 1.1405 - 0.0917*log10(t), rms 0.036. Under that, the
+m=0.03/0.01 arms reach t in [1.7, 16.4] -- BELOW every t already measured (17.3 to 1643) -- and are
+predicted at beta_S 1.03-1.12, i.e. maximally diffusive. They cannot answer the question they were
+queued for, and they are cancelled. Nothing from the superseded queue ever ran.
 
-Prepared and committed but NOT launched by that commit -- handed to the fleet orchestrator. All
-four jobs run on this queue's single card sequentially by default (~13.2 GPU-hours total from the
-observed ~22 min/1000-step and ~66 min/3000-step branch costs); the orchestrator may split
-m0.03/m0.01 onto other fleet cards IF it confirms the s37-v2-control checkpoint is locally present
-there -- not assumed by this queue.
+WHAT REPLACES THEM. Cost is proportional to n while t = m*n, so SDE-time per GPU-hour is exactly m:
+buying t is 10x cheaper at m=10 than at m=1. High m is also the only direction in which a
+transition can exist -- the continuous description must fail once the step stops resolving the
+curvature it steps over. So the SAME sqrt(10)-geometric lattice is extended UPWARD. Keeping the
+lattice keeps alpha_S a regression over m at fixed n (6 points over 2.5 decades, up from 4 over
+1.5) and makes the design over-determined: t ~ 1732 becomes measurable THREE ways -- job 1's
+100->300 segment, job 3's 1000->3000 segment, and the already-measured m=3 at 300->1000 (t=1643,
+beta_S 0.8606).
+
+~7.4 GPU-hours total against amendment 3's 13.2, reaching t=30,000 against 3,000. Jobs are ordered
+cheap-and-informative first because this card is contended.
+
+DIVERGENCE AT m=30 IS A RESULT, NOT A FAILURE. 29x the shipped peak LR may well blow up; that is
+the discretisation boundary being measured. lr_branches.py now catches TrainingDiverged per (m, r),
+writes the partial record with a `diverged` block naming where it died, and continues to the next
+branch. A job that ends with diverged records and exit 0 has SUCCEEDED. Do not re-run it to "fix"
+the divergence -- it is seed-deterministic and would reproduce (--redo-diverged exists only for a
+genuinely external failure, a preempted card or a bad node).
 """
 
 [[job]]
-id = "p17p0c-B-131900-m0.03"
-title = "B: 6 replicas x 1,000 steps at 0.03 x eta from s37-v2-control @ 131900"
+id = "p17p0c-B-131900-m10"
+title = "B: 4 replicas x 1,000 steps at 10 x eta from s37-v2-control @ 131900 -- t up to 10,000"
 needs_gpu = true
 timeout_s = 14400
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "0.03", "--replicas", "6", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "10", "--replicas", "4", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
 
 [[job]]
-id = "p17p0c-B-131900-m0.01"
-title = "B: 6 replicas x 1,000 steps at 0.01 x eta from s37-v2-control @ 131900"
+id = "p17p0c-B-131900-m30"
+title = "B: 4 replicas x 1,000 steps at 30 x eta from s37-v2-control @ 131900 -- t up to 30,000, may diverge by design"
 needs_gpu = true
 timeout_s = 14400
 on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "0.01", "--replicas", "6", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
-
-[[job]]
-id = "p17p0c-B-131900-m0.1-n3000"
-title = "B: 4 NEW replicas (r4-r7) x 3,000 steps at 0.1 x eta from s37-v2-control @ 131900 -- the n-effect at fixed lr"
-needs_gpu = true
-timeout_s = 21600
-on_fail = "continue"
-argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "0.1", "--replicas", "8", "--at", "100,300,1000,3000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "30", "--replicas", "4", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
 
 [[job]]
 id = "p17p0c-B-131900-m1-n3000"
-title = "B: 4 NEW replicas (r4-r7) x 3,000 steps at 1 x eta (current peak) from s37-v2-control @ 131900 -- the n-effect at fixed lr"
+title = "B: 4 NEW replicas (r4-r7) x 3,000 steps at 1 x eta from s37-v2-control @ 131900 -- the same-t collapse test at t=3,000"
 needs_gpu = true
 timeout_s = 21600
 on_fail = "continue"
