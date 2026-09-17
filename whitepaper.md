@@ -2316,6 +2316,16 @@ against. 7 entries, none adopted, none supplying a figure to this document.
 | *The Origin of Edge of Stability* (2604.20446) | `litman2026originofeos` | §8.1 — a forcing derivation for why curvature is driven toward 2/η from arbitrary initialization |
 | *Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training* (2603.28964) | `xu2026spectraledge` | §8.1 — a dimensionless adiabatic-parameter pattern for classifying a training regime, structurally analogous to gammaD(m, n) |
 
+**The catapult / large-learning-rate phase surface (added 2026-09-18)** — P17 Phase 0e: whether the
+SDE-collapse breakdown between m=10 and m=30 is the catapult phase rather than a novel SCMD
+phenomenon. 3 entries, none adopted, none supplying a figure to this document.
+
+| work | key | relation |
+|---|---|---|
+| *The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism* (2003.02218) | `lewkowycz2020catapult` | §8.1 — loss grows while curvature drops, then converges; distinct from a divergent phase where loss and parameters diverge together |
+| *Quadratic Models for Understanding Catapult Dynamics of Neural Networks* (2205.11787) | `zhu2023quadraticcatapult` | §8.1 — the phases as ordered thresholds, and the catapult as a non-linear effect absent from linear models |
+| *Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning* (2306.04815) | `zhu2024catapultssgd` | §8.1 — SGD's training-loss spikes are catapults; they occupy a low-dimensional top-eigenvector subspace, and smaller batches produce more |
+
 ---
 
 

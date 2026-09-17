@@ -1,12 +1,12 @@
 # SCMD reference library — index
 
-**379 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+**382 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
 stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
 G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
-J on 2026-08-17**, **Tier K on 2026-09-16** and **Tier L on 2026-09-17** — and every number the whitepaper reuses was checked against the archived PDF (not
+J on 2026-08-17**, **Tier K on 2026-09-16** **Tier L on 2026-09-17** and **Tier M on 2026-09-18** — and every number the whitepaper reuses was checked against the archived PDF (not
 against an abstract or a search snippet).
 
-**219 of the 379 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+**219 of the 382 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
 (81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
 passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
 METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
@@ -15,7 +15,8 @@ them, Tier H is 4, **Tier I is 46** (the graph-tokenization and lossy-graph-embe
 Tier J what could be *built*. **Tier K is 19** (P17: `<pad>` overweight, measured LR, optimiser),
 added 2026-09-16. **Tier L is 7** (P17 Phase 0c follow-up: the stochastic-to-classical LR
 phase-transition literature — Langevin/SDE models, edge-of-stability, the noisy quadratic model),
-added 2026-09-17. 50 + 219 + 4 + 46 + 34 + 19 + 7 = 379.
+added 2026-09-17. **Tier M is 3** (the catapult / large-LR phase surface), added
+2026-09-18. 50 + 219 + 4 + 46 + 34 + 19 + 7 + 3 = 382.
 
 *This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
 They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
@@ -26,7 +27,7 @@ figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_libra
 that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **367 of 379.** The twelve with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **370 of 382.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -783,6 +784,31 @@ support for anything about SCMD).
 | `andreyev2024eoss` | Edge of Stochastic Stability: Revisiting the Edge of Stability for SGD | arXiv preprint · 2412.20553 | Extends `cohen2021eos`'s full-batch `2/η` result to mini-batch SGD: what stabilizes is **Batch Sharpness**, not the full Hessian's λmax, which is "generally smaller" — the literature-level account of why Phase 0b's SLQ `mass_above_adam_cutoff` can be tiny while the raw λmax/threshold ratio is not | [pdf](pdf/2412.20553.pdf) |
 | `litman2026originofeos` | The Origin of Edge of Stability | arXiv preprint (Stanford) · 2604.20446 | A forcing derivation for WHY curvature is driven toward `2/η` from arbitrary initialization, rather than only self-regulating once near it — grounds reading a small measured `mass_above_adam_cutoff` as informative about the dynamical regime, not estimator noise. Single-author, 2026-04, unrefereed | [pdf](pdf/2604.20446.pdf) |
 | `xu2026spectraledge` | Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training | arXiv preprint · 2603.28964 | An explicit dimensionless "adiabatic parameter" pattern (`A = ‖K̇‖/(ηg²)`, `A ≪ 1` stable / `A ~ 1` transitional) — structurally the same kind of object as `gammaD(m, n)`, though its own "phase transition" (grokking over training time) is a different phenomenon from Phase 0c's (over the LR axis). Single-author, 2026-03/05, unrefereed | [pdf](pdf/2603.28964.pdf) |
+
+---
+
+## Tier M — the catapult / large-learning-rate phase surface (2026-09-18)
+
+**Added 2026-09-18 for P17 Phase 0e.** Phase 0c found the SDE collapse breaking between m=10 and
+m=30 with **zero** non-finite steps, a loss that jumps and then falls, and replica spread *below*
+what the continuous description predicts. That is `lewkowycz2020catapult`'s catapult phase clause by
+clause, and not its divergent phase at all — so the tier exists to test whether SCMD found something
+new or re-found a named phenomenon. `cohen2022adaptive` (Tier K) is the bridge to AdamW; the Tier L
+entries are the collapse description whose breakdown is at issue. **Nothing here is adopted and no
+number from it reaches `whitepaper.md` or `config/gates.toml`** — Phase 0e's own traces are the
+evidence.
+
+**Scale caveat.** Every threshold in this tier is derived for squared loss under plain GD at
+initialisation, on wide or quadratic models, with vision-scale empirics. SCMD is a 47M
+encoder-decoder under masked-diffusion cross-entropy with AdamW, branching from mid-training
+checkpoints at batch 64. What transfers is the **ordered phase structure**, which is what makes the
+hypothesis falsifiable; the constants do not.
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `lewkowycz2020catapult` | The Large Learning Rate Phase of Deep Learning: The Catapult Mechanism | arXiv preprint (Google) · 2003.02218 | The mechanism and the three phases — "the loss initially grows, while the weight norm and curvature decrease. Once the curvature is low enough, optimization converges", against a divergent phase where loss *and* parameters diverge. Phase 0c's m=30 matches the first and not the second | [pdf](pdf/2003.02218.pdf) |
+| `zhu2023quadraticcatapult` | Quadratic Models for Understanding Catapult Dynamics of Neural Networks | arXiv preprint · 2205.11787 | The phases as NAMED thresholds (`ηcrit < η < ηmax`), which turns "is this a catapult" into a prediction about order — and the point that a *linear* model has no catapult at all, so the effect belongs exactly where a locally-linear description breaks | [pdf](pdf/2205.11787.pdf) |
+| `zhu2024catapultssgd` | Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning | ICML 2024 · 2306.04815 | The bridge to mini-batch: SGD's loss spikes ARE catapults. Also that they live in a low-dimensional top-eigenvector subspace (why a mass-weighted SLQ statistic misses them) and that smaller batches give MORE of them — SCMD's batch 64 is small for this literature | [pdf](pdf/2306.04815.pdf) |
 
 ---
 
