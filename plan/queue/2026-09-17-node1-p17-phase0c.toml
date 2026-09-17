@@ -8,8 +8,19 @@ cuda_visible_devices = "0"
 note = """
 P17 Phase 0c, REVISED (tests/fixtures/p17_prereg.json amendment 4, the commit carrying this file;
 amendment 3's job list is superseded and this file replaces it in place). Target checkpoint
-s37-v2-control@131900 throughout -- the one rule_spread reads, and the only one confirmed present
-and exercised on this host.
+s37-v2-control@131900 throughout -- the one rule_spread reads.
+
+CORRECTED 2026-09-17 18:23Z, and the correction is why every job carries a `guard`. This note
+previously called @131900 "the only one confirmed present and exercised on this host". It was not
+present on node1 at all: node1 held @26380 and @263800, and the @131900 BRANCHES had run on
+hyperlolipop with only their OUTPUT synced here. The claim was inferred from seeing
+data/lr_branches/s37-v2-control@131900/ on this box rather than from checking
+runs/s37-v2-control/ckpt/, and all three jobs died in about a second each on
+IncompleteCheckpoint -- no GPU time burned, but the queue drained to `failed` and stopped. The
+checkpoint has since been copied from hyperlolipop (944 MB, validates and loads: epoch 49,
+eta0 1.6662e-04). The `file_exists` guard on each job is the durable half: a missing checkpoint now
+holds the job BLOCKED and visible to `supervisor check` before launch, instead of surfacing as a
+traceback after the lease is taken.
 
 WHY THE REVISION. Amendment 3 extended the multiplier grid DOWNWARD (m=0.03, 0.01) to isolate the
 classical-saturation learning rate. Re-reading Phase 0b's own files showed that m and n do not act
@@ -44,6 +55,7 @@ genuinely external failure, a preempted card or a bad node).
 id = "p17p0c-B-131900-m10"
 title = "B: 4 replicas x 1,000 steps at 10 x eta from s37-v2-control @ 131900 -- t up to 10,000"
 needs_gpu = true
+guard = "file_exists:/data/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
 timeout_s = 14400
 on_fail = "continue"
 argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "10", "--replicas", "4", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
@@ -52,6 +64,7 @@ argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_bran
 id = "p17p0c-B-131900-m30"
 title = "B: 4 replicas x 1,000 steps at 30 x eta from s37-v2-control @ 131900 -- t up to 30,000, may diverge by design"
 needs_gpu = true
+guard = "file_exists:/data/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
 timeout_s = 14400
 on_fail = "continue"
 argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "30", "--replicas", "4", "--at", "100,300,1000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
@@ -60,6 +73,7 @@ argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_bran
 id = "p17p0c-B-131900-m1-n3000"
 title = "B: 4 NEW replicas (r4-r7) x 3,000 steps at 1 x eta from s37-v2-control @ 131900 -- the same-t collapse test at t=3,000"
 needs_gpu = true
+guard = "file_exists:/data/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
 timeout_s = 21600
 on_fail = "continue"
 argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "1", "--replicas", "8", "--at", "100,300,1000,3000", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda"]
