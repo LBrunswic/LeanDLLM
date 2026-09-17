@@ -2300,6 +2300,22 @@ adopted, none supplying a figure to this document.
 | *VoidPadding: Let [VOID] Handle Padding in Masked Diffusion LMs* (2606.17999) | `liu2026voidpadding` | §6, R10 — a single EOS terminator plus a separate never-sampled pad symbol; stop at the leftmost EOS |
 | *Diffusion Large Language Models for Visual Speech Recognition* (2605.28456) | `yeo2026dllmvsr` | §6, R10 — zero pad loss breaks model-chosen length (WER 275%); pad supervision restores it |
 
+**The stochastic-to-classical LR phase-transition surface (added 2026-09-17)** — the P17 Phase 0c
+follow-up literature review: Langevin/SDE models of SGD, discretization-stability /
+edge-of-stability extended to mini-batch, and the noisy-quadratic-model precedent for the
+drift-plus-diffusion split `doc/p17-langevin-eos-literature.md` reads Phase 0b/0c's numbers
+against. 7 entries, none adopted, none supplying a figure to this document.
+
+| work | key | relation |
+|---|---|---|
+| *Stochastic Gradient Descent as Approximate Bayesian Inference* (1704.04289) | `mandt2017sgdbayes` | §8.1 — constant-LR SGD as a Markov chain with a stationary distribution; the noise-floor mechanism behind Phase 0b's held-out-loss ordering |
+| *On the Validity of Modeling SGD with Stochastic Differential Equations (SDEs)* (2102.12470) | `li2021sdevalidity` | §8.1 — the SDE approximation is formally justified only for tiny LR; direct experimental verification is computationally infeasible, which Phase 0c's branch grid substitutes for |
+| *Three Factors Influencing Minima in SGD* (1711.04623) | `jastrzebski2018three` | §8.1 — the LR/batch ratio as the SDE regime's temperature; the precedent for reading Phase 0c's multiplier m as that ratio |
+| *Which Algorithmic Choices Matter at Which Batch Sizes? Insights From a Noisy Quadratic Model* (1907.04164) | `zhang2019nqm` | §8.1 — the exactly-solvable model of the drift-plus-diffusion decomposition Phase 0c estimates empirically as drift² = D − S/2 |
+| *Edge of Stochastic Stability: Revisiting the Edge of Stability for SGD* (2412.20553) | `andreyev2024eoss` | §8.1 — mini-batch SGD stabilizes Batch Sharpness at 2/η, not the full Hessian's λmax, which is generally smaller |
+| *The Origin of Edge of Stability* (2604.20446) | `litman2026originofeos` | §8.1 — a forcing derivation for why curvature is driven toward 2/η from arbitrary initialization |
+| *Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training* (2603.28964) | `xu2026spectraledge` | §8.1 — a dimensionless adiabatic-parameter pattern for classifying a training regime, structurally analogous to gammaD(m, n) |
+
 ---
 
 

@@ -95,8 +95,12 @@ NO_PDF = frozenset({
 #: against its own 340 — and taking it here would have RE-OPENED R-7 with a lag of 23 while
 #: `references/OPEN.md`, which merged cleanly, still reads ANSWERED. So this is the exact library
 #: size, `grep -cE '^@[A-Za-z]+\{' references/scmd.bib` on the merged tree.
+#: 353 -> 379 here (2026-09-17): Tier K's 19 (2026-09-16, P17's pad/LR/optimiser literature) had
+#: never bumped this floor at all — an R-7-shaped lag of 19, caught only because Tier L's 7
+#: (2026-09-17, the stochastic-to-classical LR phase-transition follow-up) needed a bump of its
+#: own. 353 + 19 + 7 = 379, the exact `grep -cE '^@[A-Za-z]+\{' references/scmd.bib` count.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 353
+MIN_KEYS = 379
 
 #: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
 #: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until

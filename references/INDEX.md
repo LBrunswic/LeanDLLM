@@ -1,19 +1,21 @@
 # SCMD reference library — index
 
-**372 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
+**379 references** supporting `../whitepaper.md`. Every arXiv ID was verified to resolve to the
 stated paper — Tiers A and B on 2026-07-29, Tiers C and E on 2026-08-01, Tier F on 2026-08-02, Tier
 G on 2026-08-03 across three passes, Tier G.6 on 2026-08-07, Tier H on 2026-08-11, **Tiers I and
-J on 2026-08-17** and **Tier K on 2026-09-16** — and every number the whitepaper reuses was checked against the archived PDF (not
+J on 2026-08-17**, **Tier K on 2026-09-16** and **Tier L on 2026-09-17** — and every number the whitepaper reuses was checked against the archived PDF (not
 against an abstract or a search snippet).
 
-**219 of the 372 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
+**219 of the 379 are Tier G**, the P4/P5 build surface: 198 added in three passes on 2026-08-03
 (81, then 64, then 54), **Tier G.6's 8 added on 2026-08-07** for the macro-design axis those three
 passes did not cover, and **Tier G.7's 13 added on 2026-08-09** for hyperparameter search
 METHODOLOGY, on which the library previously had nothing at all. Tiers A–F are the 50 that preceded
 them, Tier H is 4, **Tier I is 46** (the graph-tokenization and lossy-graph-embedding surface) and
 **Tier J is 34** (the solution hunt), both added 2026-08-17 — Tier I asking what the literature *is*,
 Tier J what could be *built*. **Tier K is 19** (P17: `<pad>` overweight, measured LR, optimiser),
-added 2026-09-16. 50 + 219 + 4 + 46 + 34 + 19 = 372.
+added 2026-09-16. **Tier L is 7** (P17 Phase 0c follow-up: the stochastic-to-classical LR
+phase-transition literature — Langevin/SDE models, edge-of-stability, the noisy quadratic model),
+added 2026-09-17. 50 + 219 + 4 + 46 + 34 + 19 + 7 = 379.
 
 *This preamble's counts have been stale twice and are recomputed here rather than carried forward.*
 They once read 256/250 against an actual 260/254, because Tier H's four were never folded in. Then
@@ -24,7 +26,7 @@ figures below are the directory's, and `MIN_KEYS` in `tests/unit/test_refs_libra
 that is checked.
 
 - **Notes** — `notes/<key>.md`: what it substantiates, verbatim quotes for cited numbers, caveats.
-- **PDFs** — `pdf/<arxiv-id>.pdf`. **360 of 372.** The twelve with no archived PDF have no arXiv
+- **PDFs** — `pdf/<arxiv-id>.pdf`. **367 of 379.** The twelve with no archived PDF have no arXiv
   preprint to archive, and each names and quotes its public copy in its own note:
   `robertson2009bm25` (paywalled Now Publishers monograph), `meng2009relevance` (Journal of Applied
   Logic 7(1)), `clune2024duper` (LIPIcs open access), `carneiro2019leantt` (CMU thesis, GitHub
@@ -745,6 +747,42 @@ trained ~100 epochs at batch 64 on a canvas that is 91.3% `<pad>`.
 | `xie2025dreamcoder` | Dream-Coder 7B: An Open Diffusion Language Model for Code | arXiv preprint (HKU · Huawei) · 2509.01142 | P17 pad-overweight precedent — SFT showed "excessive loss from padding tokens"; fixed by **random truncation** of responses in a batch and a **decaying `[PAD]` logit penalty** at inference. No isolating ablation. Distinct from `xie2025mhc` | [pdf](pdf/2509.01142.pdf) |
 | `liu2026voidpadding` | VoidPadding: Let [VOID] Handle Padding in Masked Diffusion Language Models so that [EOS] Can Focus on Semantic Termination | arXiv preprint (Tsinghua) · 2606.17999 | P17 `eos_terminator` + `G1_eos_cut`/`G2_eos_void` — train on one `[EOS]` then `[VOID]*`, ban `[VOID]` at sampling, stop at the leftmost `[EOS]`. Four-task means LLaDA 43.28/46.75/50.34, Dream 42.37/53.26/60.21 (orig/Rainbow/Void). The EOS cut is worth +9.64 **only** with the `[VOID]` target (−0.13 on original LLaDA) | [pdf](pdf/2606.17999.pdf) |
 | `yeo2026dllmvsr` | Diffusion Large Language Models for Visual Speech Recognition | EMNLP 2026 (accepted) · 2605.28456 | P17's **`pad_weight > 0`** rule — a DLLM trained with padding excluded from the loss (EOS still supervised) reaches WER 17.8% at oracle length and **275.0%** when it chooses the length; adding full-canvas PAD training restores 20.5%. Lip reading, Dream-7B + LoRA, single runs | [pdf](pdf/2605.28456.pdf) |
+
+---
+
+## Tier L — the stochastic-to-classical LR phase-transition surface (2026-09-17)
+
+**Added 2026-09-17 — the P17 Phase 0c follow-up.** Phase 0b's branch-replica measurement
+(`tools/measure/lr_branches.py`, `plan/queue/2026-09-17-node1-p17-phase0c.toml`) found the
+current peak LR indistinguishable from a pure-diffusion signature (raw-distance exponent ≈ 1/2,
+drift²/D signal fraction ≈ 0.5) and Phase 0c was pre-registered to separate the LR axis from the
+elapsed-steps axis in that reading. This tier is the literature review requested alongside it:
+Langevin/SDE models of SGD (the "stochastic" half), discretization-stability / edge-of-stability
+(the "classical" half, extending `cohen2021eos` and `cohen2022adaptive` — already Tier K — to the
+mini-batch setting), and the noisy-quadratic-model precedent for the drift-plus-diffusion split
+`doc/p17-langevin-eos-literature.md` uses to read Phase 0b/0c's numbers. **Nothing here is adopted
+and no number from it reaches `whitepaper.md` or `config/gates.toml`** — Phase 0c's own measured
+`gammaD(m, n)` grid is the evidence; this tier is the theoretical vocabulary for reading it.
+
+**Scale and provenance caveat.** Four entries (`mandt2017sgdbayes`, `li2021sdevalidity`,
+`jastrzebski2018three`, `zhang2019nqm`) are refereed or long-standing widely-cited preprints on
+convex/simple or vision-scale settings; `andreyev2024eoss` is a December-2024 preprint extending
+`cohen2021eos` to mini-batch SGD, not yet at a refereed venue as of this note. **Two are
+single-author 2026 preprints held for mechanism/pattern only, flagged in their own notes exactly
+as Tier G.6 flags its two unrefereed entries**: `litman2026originofeos` and `xu2026spectraledge`
+(the latter's "phase transition" is grokking over training time, a different phenomenon from
+Phase 0c's transition over the learning-rate axis — see its note's caveat before citing it as
+support for anything about SCMD).
+
+| key | paper | venue | substantiates | pdf |
+|---|---|---|---|---|
+| `mandt2017sgdbayes` | Stochastic Gradient Descent as Approximate Bayesian Inference | JMLR 18 (2017) · 1704.04289 | The Langevin/stationary-distribution picture of constant-LR SGD — the mechanism behind Phase 0b's held-out-loss ordering (lower constant multiplier → smaller noise floor, not just a slower walk to the same one) | [pdf](pdf/1704.04289.pdf) |
+| `li2021sdevalidity` | On the Validity of Modeling SGD with Stochastic Differential Equations (SDEs) | arXiv preprint (Princeton/IAS) · 2102.12470 | States that the SDE/diffusion approximation is formally justified only for "tiny LR" and that direct experimental verification is computationally infeasible — the gap Phase 0c's empirical `gammaD(m, n)` grid fills for SCMD's own trajectory rather than assuming it | [pdf](pdf/2102.12470.pdf) |
+| `jastrzebski2018three` | Three Factors Influencing Minima in SGD | arXiv preprint · 1711.04623 | LR/batch ratio as the single "temperature" governing the SDE regime — the quantity Phase 0b/0c's multiplier `m` rescales at fixed batch, and the precedent for reading a `spread`/`cycle` LR arm as equivalent in kind to a batch-size intervention | [pdf](pdf/1711.04623.pdf) |
+| `zhang2019nqm` | Which Algorithmic Choices Matter at Which Batch Sizes? Insights From a Noisy Quadratic Model | NeurIPS 2019 · 1907.04164 | The exactly-solvable analytic model of the SAME drift-plus-diffusion decomposition Phase 0c's `drift² = D − S/2` estimates empirically, and the "critical batch size" precedent for asking where `gammaD(m, n)` would plateau rather than keep climbing | [pdf](pdf/1907.04164.pdf) |
+| `andreyev2024eoss` | Edge of Stochastic Stability: Revisiting the Edge of Stability for SGD | arXiv preprint · 2412.20553 | Extends `cohen2021eos`'s full-batch `2/η` result to mini-batch SGD: what stabilizes is **Batch Sharpness**, not the full Hessian's λmax, which is "generally smaller" — the literature-level account of why Phase 0b's SLQ `mass_above_adam_cutoff` can be tiny while the raw λmax/threshold ratio is not | [pdf](pdf/2412.20553.pdf) |
+| `litman2026originofeos` | The Origin of Edge of Stability | arXiv preprint (Stanford) · 2604.20446 | A forcing derivation for WHY curvature is driven toward `2/η` from arbitrary initialization, rather than only self-regulating once near it — grounds reading a small measured `mass_above_adam_cutoff` as informative about the dynamical regime, not estimator noise. Single-author, 2026-04, unrefereed | [pdf](pdf/2604.20446.pdf) |
+| `xu2026spectraledge` | Spectral Edge Dynamics: An Analytical-Empirical Study of Phase Transitions in Neural Network Training | arXiv preprint · 2603.28964 | An explicit dimensionless "adiabatic parameter" pattern (`A = ‖K̇‖/(ηg²)`, `A ≪ 1` stable / `A ~ 1` transitional) — structurally the same kind of object as `gammaD(m, n)`, though its own "phase transition" (grokking over training time) is a different phenomenon from Phase 0c's (over the LR axis). Single-author, 2026-03/05, unrefereed | [pdf](pdf/2603.28964.pdf) |
 
 ---
 

@@ -7,7 +7,7 @@
 # One glob per line, matched against the repo-relative path.
 
 # ── the archived evidence library (whitepaper Appendix C) ────────────────────────────────────────
-# 360 PDFs, ~877 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
+# 367 PDFs, ~916 MB total, largest ~31.6 MB (2204.14198). These are the primary sources behind every
 # external claim, and CLAUDE.md's citation-hygiene rule is explicitly "prefer references/pdf/ over
 # re-searching" — a web-retrieved summary once misreported prabhudesai2025diffusion's
 # critical-compute fit by 13 orders of magnitude. The archive is what makes the bibliography
