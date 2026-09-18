@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -84,7 +85,11 @@ def update_norm(rec: Mapping[str, Any],
     if not vals:
         return None
     lr = float(rec["lr"])
-    mx, med = vals[-1], vals[len(vals) // 2]
+    # statistics.median, NOT vals[len//2]: the window is 50 steps, so the naive index is the UPPER
+    # median and ran 0.16%–4.58% high over Phase 0g's ladder. The monotone fall and its ~4x size
+    # survive either convention, but "median" was a word selecting one of two quantities — §6's
+    # seventh instance, and the first one inside the instrument written to prevent §6.
+    mx, med = vals[-1], statistics.median(vals)
     return {"max": mx, "median": med, "max_over_lr": mx / lr, "median_over_lr": med / lr}
 
 

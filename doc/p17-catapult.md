@@ -417,23 +417,27 @@ drives it moves nearly four orders of magnitude.
 
 | m | η | loss peak | grad max | ‖Δθ‖ max | ‖Δθ‖/η | median/η |
 |---|---|---|---|---|---|---|
-| 10 | 1.666e-3 | 0.50 / 0.51 | 1.6 / 5.2 | 3.133 / 3.123 | 1880 / 1874 | 1554 / 1521 |
-| 28 | 4.665e-3 | 12.03 / 2.22 | 250 / 62 | 9.197 / 8.986 | 1971 / 1926 | 1112 / 958 |
-| 56 | 9.331e-3 | 204 / 75 | 996 / 259 | 18.61 / 18.47 | 1995 / 1980 | 877 / 685 |
-| 160 | 2.666e-2 | 791 / 2101 | 939 / 1634 | 53.64 / 55.23 | 2012 / 2072 | 540 / 585 |
-| 360 | 5.998e-2 | 6552 / 15254 | 4664 / 13660 | 126.4 / 117.8 | 2107 / 1964 | 409 / 386 |
+| 10 | 1.666e-3 | 0.50 / 0.51 | 1.6 / 5.2 | 3.133 / 3.123 | 1880 / 1874 | 1551 / 1514 |
+| 28 | 4.665e-3 | 12.03 / 2.22 | 250 / 62 | 9.197 / 8.986 | 1971 / 1926 | 1076 / 917 |
+| 56 | 9.331e-3 | 204 / 75 | 996 / 259 | 18.61 / 18.47 | 1995 / 1980 | 838 / 684 |
+| 160 | 2.666e-2 | 791 / 2101 | 939 / 1634 | 53.64 / 55.23 | 2012 / 2072 | 526 / 562 |
+| 360 | 5.998e-2 | 6552 / 15254 | 4664 / 13660 | 126.4 / 117.8 | 2107 / 1964 | 399 / 372 |
 
 **So `doc/p17-catapult.md` §4's explanation for Phase 0e's biggest surprise is now measured rather
 than proposed.** Nothing diverged anywhere — not at m=360, where the loss peaks at 15,254 and still
 recovers — because AdamW's per-coordinate normalisation pins the parameter update at ~2000·η
 whatever the gradient does. `zhu2023quadraticcatapult`'s ordered structure has the divergent phase
 at η_crit < η < η_max, where loss *and* parameters diverge; under AdamW the second conjunct is
-**unreachable by construction**, not merely unreached by luck of our constants. The measured bound
-sits at **28.8% of √N = 6871** (N = 47.2M), which is what a bound binding on some coordinates and
-not all looks like.
+**unreachable by construction**, not merely unreached by luck of our constants. The measured **ceiling**
+sits at **30.7% of √N = 6871** (N = 47.2M) — that is the ladder's maximum, 2107, which is what "the
+bound" means; the ladder *mean* is 1978, or 28.8%, and this paragraph first quoted the mean as
+though it were the bound. Either way it is what a bound binding on some coordinates and not all
+looks like.
 
-**And the median falls while the max is pinned**, monotonically: 1554 → 1112 → 877 → 540 → 409, a
-4.0× decrease across the same span over which the max moves 1.12×. So raising η does not move the
+**And the median falls while the max is pinned**, monotonically on *both* replica chains:
+1551 → 1076 → 838 → 526 → 399 and 1514 → 917 → 684 → 562 → 372, a **3.89×** and **4.08×** decrease
+across the same span over which the max moves 1.12×. (Pooled across both chains the range is
+4.17×, which is a different quantity from either chain's fall and should not be quoted as one.) So raising η does not move the
 typical coordinate's update at all in absolute terms — it buys a larger *spread* of per-coordinate
 updates with the same ceiling. That is a sharper statement than "the update is bounded" and it was
 the review session's reading of the two interim cells, confirmed over the full ladder.
@@ -513,6 +517,8 @@ immediately.
 | "the same trajectories" | bit-identical at step 1 | identical throughout | 1e-4 → 1.5e-1 |
 | "matched η" | matched by construction | matched after rounding | 0.343% |
 | "replicas" | distinct initial conditions | records on disk | 4 vs 7 |
+| "median" | upper median, `vals[len//2]` | true median | 0.16–4.58% |
+| "the bound" | the ladder mean, 1978 | the ceiling, 2107 | 28.8% vs 30.7% |
 
 ### The general form: an enrichment makes existing prose ambiguous, retroactively
 
@@ -543,6 +549,16 @@ a field, a horizon, a precision, or a second location, the prose written before 
 must be re-read — not for correctness, which is unchanged, but for words that now select between
 quantities which did not both exist.* Those four events are cheap to notice; they are schema
 changes, CLI flags and new directories, all of which appear in a diff.
+
+**The seventh and eighth instances are inside the instrument written to prevent the first six**,
+which is the rule's sharpest test of itself. `update_norm`'s `median` was `vals[len(vals)//2]` — the
+*upper* median on a 50-step window, running 0.16% to 4.58% high — and §4c's "the bound" quoted the
+ladder *mean* where a bound is a ceiling. Both were caught by the review session re-deriving §4c,
+neither by reading. **And the unit test could not have caught the median**: it asserted `0.006` on a
+ten-element window, which is the upper median, so it pinned the implementation's choice of quantity
+rather than testing it. A test written against the implementation inherits the implementation's
+ambiguity. The even-length case is now its own test, and the enrichment event was `--trace` adding
+the update-norm column — the same event, a third time.
 
 **The rule made a prediction and it has two confirmations.** If stale claims cluster behind
 enrichment events rather than scattering, each event should leave *several*. `--trace` left two —

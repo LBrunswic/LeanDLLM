@@ -89,10 +89,13 @@ def test_a_four_column_record_is_silent_on_the_update_norm_rather_than_wrong():
 def test_the_update_norm_is_reported_both_raw_and_divided_by_eta():
     """‖Δθ‖/η is the quantity row 3 turns on: flat across multipliers means AdamW's per-coordinate
     normalisation bounds the update, so the divergent phase is unreachable by construction."""
-    tr = [[i, 0.5, 0.2, 0.0, 0.001 * i] for i in range(1, 11)]     # max 0.010, median 0.006
+    tr = [[i, 0.5, 0.2, 0.0, 0.001 * i] for i in range(1, 11)]     # max 0.010, median 0.0055
     u = lrt.update_norm(_rec(lr=2e-3, trace=tr, cols=5))
-    assert u["max"] == 0.010 and u["max_over_lr"] == 5.0
-    assert u["median"] == 0.006 and u["median_over_lr"] == 3.0
+    assert u["max"] == pytest.approx(0.010) and u["max_over_lr"] == pytest.approx(5.0)
+    # 0.0055, not 0.006: this assertion originally read 0.006 and so PINNED the upper-median bug
+    # rather than catching it. A test written against the implementation cannot detect the
+    # implementation's choice of quantity — which is why the even-length case is its own test below.
+    assert u["median"] == pytest.approx(0.0055) and u["median_over_lr"] == pytest.approx(2.75)
 
 
 def test_a_record_claiming_the_column_but_missing_it_in_a_row_is_refused():
@@ -174,3 +177,18 @@ def test_repeats_of_different_replicas_are_different_cells_not_one_pooled_spread
     out = lrt.repeat_spread([a, b, c, d])
     assert set(out) == {(None, 0, 20.0), (None, 1, 20.0)}
     assert out[(None, 1, 20.0)]["fired"] == 2
+
+
+def test_the_median_is_the_true_median_not_the_upper_one_on_an_even_window():
+    """Section 6's seventh instance, and the first inside the instrument written to prevent it.
+    `vals[len//2]` on a sorted even-length list is the UPPER median; over Phase 0g's 50-step windows
+    it ran 0.16%-4.58% high. The monotone fall survived either convention, so nothing downstream
+    moved — but "median" was a word selecting one of two quantities, in code rather than prose."""
+    tr = [[i, 0.5, 0.2, 0.0, v] for i, v in enumerate([1.0, 2.0, 3.0, 10.0], start=1)]
+    u = lrt.update_norm(_rec(lr=1.0, trace=tr, cols=5))
+    assert u["median"] == pytest.approx(2.5), "true median of (1,2,3,10), not the upper median 3.0"
+
+
+def test_an_odd_window_is_unaffected_by_the_convention():
+    tr = [[i, 0.5, 0.2, 0.0, v] for i, v in enumerate([1.0, 2.0, 30.0], start=1)]
+    assert lrt.update_norm(_rec(lr=1.0, trace=tr, cols=5))["median"] == pytest.approx(2.0)
