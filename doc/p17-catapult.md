@@ -315,10 +315,22 @@ suggested and not established, and resolving it needs replicas rather than cleve
 **Robust to the threshold, because the peaks are bimodal.** Incidence is identical at every
 threshold in [1.5, 3.0] and moves by one cell at 5.0. Over the 68 traced records — equivalently the
 **65 distinct initial conditions**, and the statistic is the same either way — there is **no peak
-between 1.269 and 3.943**, a 3.108× empty gap and the largest multiplicative gap anywhere in the
+between 1.269 and 3.943**, a 3.108× empty gap and the largest multiplicative gap anywhere in *that*
 distribution. The invariance was checked rather than assumed: all three duplicated cells sit in the
 clean band, so neither population moves the bound. It would not have been safe to assert one
-silently — the next set of duplicates to land near a boundary would break it. A branch either stays under ~1.3 or lands
+silently — the next set of duplicates to land near a boundary would break it.
+
+**And the band has since been filled, by the very phase whose write-up quotes it.** Phase 0g's
+m=28 r1 landed at **2.216**, inside it; @26380's m=10 r0 (3.943) and m=17 r2 (4.172) are inside it
+too. Over all **98** traced records the largest multiplicative gap is 2.328× between 6551.582 and
+15253.822 — up in the sparse m=360 tail, with no bearing on the clean/catapult boundary. So the
+3.108× gap is a property of the 68-record snapshot and **not of the phenomenon**, and the sentence
+above must be read with its scope attached.
+
+**The argument it was supporting does not need it.** An incidence is the right summary because the
+quantity is a *threshold crossing* whose magnitude varies by 1.98× at fixed initial condition
+(§4d) — a mean over that reports a value no single draw predicts, bimodal or not. That form was
+always the stronger one and it survives the band being populated. A branch either stays under ~1.3 or lands
 above ~4. The catapult is a discrete event in the data, not a peak that grows continuously with η,
 and that is why an incidence is the right summary and a mean would have been the wrong one.
 
