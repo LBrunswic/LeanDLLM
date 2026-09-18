@@ -480,10 +480,16 @@ records (all 68 traced branches, 38 events):
 >   that moved 2.6×, and r2's "concordance" is **four steps from being a window artifact**. The
 >   margin cannot see this; the crossing-step column can, and exists only because the reader was
 >   built to return crossing and peak as separately named values.
-> - **`@131900` has no mixed cell anywhere in its grid; `@26380` has four** (0/3 · 0/3 · 0/3 · 0/3 ·
->   3/3 against 0/3 · 1/2 · 0/3 · 1/3 · 1/3 · 2/2 · 3/3). The stochastic band is **wider and
->   non-monotone at the earlier checkpoint.** So the checkpoint axis has independent support and the
->   multiplier axis has none — but the two cells differ in *both*, so 0i cannot settle which carries it.
+> - **The checkpoint axis is the natural hypothesis and the evidence for it is weaker than it
+>   first looks.** `@26380` has **three** mixed cells (m = 10, 15.9, 17) against `@131900`'s
+>   **one** (m = 20, which reads 7/31 once every replica is counted). But the counts track
+>   **sampling density inside each onset bracket**, not demonstrably band width: `@26380` has two
+>   multipliers sampled strictly inside its (11.3, 20) bracket and **both are mixed**, while
+>   `@131900` has exactly **one** sampled inside its (15, 28) bracket — m=20 — and **that one is
+>   mixed too**. Phase 0e-b densified `@26380`'s onset region; nothing densified `@131900`'s.
+>   **So both checkpoints have mixed cells, at the same rate per sampled bracket cell**, and the
+>   two 0h/0i cells differ in *both* checkpoint and multiplier. **0i settles neither axis.** The
+>   cheap test is one multiplier at `@131900` m≈24, strictly inside its bracket.
 >
 > **What is NOT claimed.** **How big** the excursion gets is not fixed even where the outcome is —
 > 0h's r2 spans 0.834 to 1.723. And the chaotic amplification is untouched: the state still diverges
@@ -892,7 +898,7 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 | 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
 | 4 | Is the onset event rate at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** — and the exposure confound is already retired |
 | 4b | **Can ONE initial condition go both ways at onset?** | **Phase 0h** (`@131900` m=20) and **Phase 0i** (`@26380` m=17) | **ANSWERED — AND IT IS CELL-DEPENDENT.** 0h: no flip in 31 runs, p = 9.5e-6. 0i: **refuted on the first repeat**, ×11.62. Neither is wrong; the dependence is a property of the cell. Slide 9 |
-| 4c | **Which axis carries it — checkpoint or multiplier?** | a cell pair differing in ONE axis | **NEW, and 0i cannot answer it** — its two cells differ in both. `@26380` having four mixed cells to `@131900`'s zero is independent support for the checkpoint axis |
+| 4c | **Which axis carries it — checkpoint or multiplier?** | **`@131900` at m ≈ 24** — the only multiplier strictly inside its (15, 28) bracket that has never been sampled | **NEW, and 0i cannot answer it** — its two cells differ in both axes, and the mixed-cell counts track how densely each bracket was sampled rather than how wide it is |
 | 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
 | 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
 
