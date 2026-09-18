@@ -348,9 +348,10 @@ catapult is real and its signature is unambiguous.
 > `η_crit < η < η_max` structure has no third phase here to reach.
 >
 > **And the ceiling binds on some coordinates, not all.** The *median* ‖Δθ‖/η falls **monotonically
-> on both replica chains** — 1551 → 1076 → 838 → 526 → 399 — a **4.17× decrease across the same
-> span over which the maximum moves 1.124×**. Raising η does not move the typical coordinate's
-> update at all; it buys a **wider spread** of per-coordinate updates under an unchanged ceiling.
+> on both replica chains** — r0: 1551 → 1076 → 838 → 526 → 399, a **3.89×** fall; r1: 1514 → 917 →
+> 684 → 562 → 372, **4.08×** — **across the same span over which the maximum moves 1.124×**.
+> Raising η does not move the typical coordinate's update at all; it buys a **wider spread** of
+> per-coordinate updates under an unchanged ceiling.
 > That ceiling sits at **30.7% of √d** (max ‖Δθ‖/η = 2107 against √47.216M = 6871; the ladder *mean*
 > of 1978 is 28.8%), which is what a bound binding on a subset of coordinates looks like.
 
@@ -843,7 +844,7 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 4. **AdamW cannot diverge here, by construction.** ‖Δθ‖/η is flat within **1.124×** over a 36× span
    in η while the gradient driving it moves **8,705×** — so the divergent phase of the catapult
    literature's ordered structure has no third phase to reach. The ceiling binds on a *subset* of
-   coordinates: the median update falls 4.17× over the same span.
+   coordinates: the median update falls 3.89×/4.08× per replica chain over the same span.
 5. **The 30% figure is the shape of a 200-target set**, 35% of it pathological. The number that
    measures proving is **0.070565**, and the measured levers on it are **|BASE| geometry** and
    **corpus quality** — not scale, not the sampler, not the learning rate.
