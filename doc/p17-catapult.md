@@ -702,6 +702,15 @@ The second quantity exists only in the artifact, so only a computation over the 
 surface it. Three of the six were found by an independent session re-deriving a published figure,
 which is the strongest available argument for that structure.
 
+**The control condition is stronger evidence than any of the eight.** Phase 0h's headline p-value
+had to be derived twice, independently, in two sessions within an hour — and both landed on
+9.51e-6 with no discussion. `C(31,7)` has no second reading. Every failure in the table above
+happened where a *word* had to choose which of several quantities was meant; not one happened where
+an arithmetic identity had to be evaluated, and the two sessions agreed instantly wherever the
+artifact could not be ambiguous. The eight instances show that the failure exists; the control
+shows where it does not, which is what makes the rule a claim about naming rather than a claim
+about carelessness.
+
 **And what the second session supplies is a vantage, not a better reading.** The clearest case was
 not a figure at all: one session reported "rep4 landed" from `ls -d …rep*/`, which counts four
 directories, while the other had the source host in view and saw rep4's directory empty. Neither
