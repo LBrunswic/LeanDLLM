@@ -439,11 +439,11 @@ records (all 68 traced branches, 38 events):
 > separated — relative difference 1.6e-4 at step 2, 9.1e-3 at step 5, **1.7e-1 at step 11**. Three
 > orders of amplification *inside* an event window that closes by step 26.
 >
-> ### Whether it FIXES the outcome has now been measured — Phase 0h
+> ### Whether it FIXES the outcome: measured twice, and the answer is CELL-DEPENDENT
 >
-> 24 branches at m = 20, the marginal multiplier, re-derived here. Pooled with the existing records:
-> **31 runs, 7 firings, sorted perfectly by initial condition** — r3 fires **7 of 7**, r0/r1/r2 fire
-> **0 of 24**. No initial condition went both ways.
+> **Phase 0h — `@131900` m=20, 24 branches, pooled to 31 runs. The outcome IS fixed.** 7 firings,
+> **sorted perfectly by initial condition**: r3 fires 7/7, r0/r1/r2 fire 0/24. Under exchangeability
+> the permutation probability of all 7 landing in one cell is **25/C(31,7) = 9.5e-6**.
 >
 > | r | n | peaks | spread | margin |
 > |---|---|---|---|---|
@@ -452,23 +452,46 @@ records (all 68 traced branches, 38 events):
 > | 2 | 8 | 0.834 … **1.723** | **2.07** | **1.161** |
 > | 3 | 7 | 4.808 … 6.526 | 1.36 | 2.404 (all fire) |
 >
-> Under exchangeability — the null that the outcome does not depend on the initial condition — the
-> permutation probability of all 7 firings falling inside a single cell is **25/C(31,7) = 9.5e-6**.
+> **And the margins are why it was a test.** r2's closest approach is 1.723 against a cut of 2.0 —
+> **13.8% below, eight times.** In Phase 0g nine of ten cells sat 3.8×–7,627× away and concordance
+> was guaranteed. This cell was in a position to disagree and did not.
 >
-> **And the margins are why it counts as a test.** r2's closest approach is **1.723 against a
-> threshold of 2.0 — 13.8% below the cut, eight times.** Compare Phase 0g, where nine of ten cells
-> sat **3.8× to 7,627×** away and concordance was guaranteed. This is the first cell in the campaign
-> that was in a position to disagree, and it did not.
+> **Phase 0i — `@26380` m=17, the tightest *mixed* cell in the campaign. The outcome is NOT fixed,
+> refuted on the first repeat.**
 >
-> **So the claim is narrower and stranger than "the trajectory is determined".** A quantity that
-> varies **2.07× at a fixed initial condition** lands on the same side of the threshold **every
-> time**, while the state generating it diverges three orders inside the window. The *sign* of the
-> comparison is settled by the first minibatch; nothing else about the trajectory is. **That
-> coexistence is the finding**, not a caveat on it, and it is unexplained.
+> | r | first draw | repeat | outcome |
+> |---|---|---|---|
+> | 0 | 1.269 (clean) | **14.748** — crossed at step 21 | **DISCORDANT, ×11.62** |
+> | 1 | 1.086 (clean) | **6.420** — crossed at step 11 | **DISCORDANT, ×5.91** |
+> | 2 | 4.172 (fired @18) | 4.772 — fired @**46** | concordant |
 >
-> **What is NOT claimed.** Four initial conditions is four, at one multiplier, on one checkpoint.
-> And **how big** the excursion gets is plainly *not* fixed — r2 spans 0.834 to 1.723. The
-> whether/how-big split is measured at the marginal cell and nowhere else.
+> Step 1 is **bit-identical** on all three, same η: these are the same initial conditions. **And the
+> refutation is not marginal** — r0 did not creep over the cut, it went 11.6× past its own first
+> draw. The same initial condition produces either a full catapult or none.
+>
+> > **So initial-condition dependence is a property of the cell, not of the catapult.** That is a
+> > stranger claim than either half alone, and neither half is wrong: 0h stands at p = 9.5e-6,
+> > scoped to where it was measured.
+>
+> **Two things sharpen it, both from data in hand.**
+>
+> - **0h's firing cell crossed at step 9 in all seven draws** — identically, while its peak varied
+>   1.36×. 0i's r2 crossed at step 18, then **46 of a 50-step window**. Rigid timing against timing
+>   that moved 2.6×, and r2's "concordance" is **four steps from being a window artifact**. The
+>   margin cannot see this; the crossing-step column can, and exists only because the reader was
+>   built to return crossing and peak as separately named values.
+> - **`@131900` has no mixed cell anywhere in its grid; `@26380` has four** (0/3 · 0/3 · 0/3 · 0/3 ·
+>   3/3 against 0/3 · 1/2 · 0/3 · 1/3 · 1/3 · 2/2 · 3/3). The stochastic band is **wider and
+>   non-monotone at the earlier checkpoint.** So the checkpoint axis has independent support and the
+>   multiplier axis has none — but the two cells differ in *both*, so 0i cannot settle which carries it.
+>
+> **What is NOT claimed.** **How big** the excursion gets is not fixed even where the outcome is —
+> 0h's r2 spans 0.834 to 1.723. And the chaotic amplification is untouched: the state still diverges
+> three orders inside the window in both cells, while the outcome is fixed in one and not the other.
+>
+> *Method note: the ranking that chose 0i's cell predicted r0 > r1 > r2 in informativeness and got
+> the flip order exactly right, while predicting r0 needed ×1.58 where it moved ×11.62. The
+> apparatus transfers **ordinally, not cardinally** — on three cells and two flips.*
 >
 > *Conditional, not asserted: if the property extends below m = 20, then "0 of 13 at m ≤ 15"
 > (Slide 9b) stops meaning "no catapult occurred in thirteen draws" and starts meaning "those
@@ -868,7 +891,8 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 | 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **ANSWERED, as a third outcome** — Slide 9(d). Predicted direction excluded at this power; opposite suggested, not established |
 | 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
 | 4 | Is the onset event rate at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** — and the exposure confound is already retired |
-| 4b | **Can ONE initial condition go both ways at onset?** | **Phase 0h** at **m = 20**, the marginal cell — 24 branches, pooled to 31 runs | **ANSWERED — NO FLIP.** 7 firings sorted perfectly by initial condition, permutation p = 9.5e-6, at margins where disagreement was possible. **Whether** a cell fires is fixed by its initial condition; **how big** the excursion gets is not. Slide 9 |
+| 4b | **Can ONE initial condition go both ways at onset?** | **Phase 0h** (`@131900` m=20) and **Phase 0i** (`@26380` m=17) | **ANSWERED — AND IT IS CELL-DEPENDENT.** 0h: no flip in 31 runs, p = 9.5e-6. 0i: **refuted on the first repeat**, ×11.62. Neither is wrong; the dependence is a property of the cell. Slide 9 |
+| 4c | **Which axis carries it — checkpoint or multiplier?** | a cell pair differing in ONE axis | **NEW, and 0i cannot answer it** — its two cells differ in both. `@26380` having four mixed cells to `@131900`'s zero is independent support for the checkpoint axis |
 | 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
 | 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
 
