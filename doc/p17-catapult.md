@@ -594,6 +594,13 @@ The second quantity exists only in the artifact, so only a computation over the 
 surface it. Three of the six were found by an independent session re-deriving a published figure,
 which is the strongest available argument for that structure.
 
+**And what the second session supplies is a vantage, not a better reading.** The clearest case was
+not a figure at all: one session reported "rep4 landed" from `ls -d …rep*/`, which counts four
+directories, while the other had the source host in view and saw rep4's directory empty. Neither
+read more carefully; they were standing in different places. That is the honest description of what
+this arrangement buys, and it is why "have someone check it" is not a substitute — a second reader
+of the same artifact from the same position inherits the same ambiguity.
+
 ### And a test derived from the code cannot catch it either
 
 "Reading cannot catch this class" has a sibling that is worse, because it removes the mechanism one
@@ -612,6 +619,14 @@ computing the same figure from the raw records without reading the code first. E
 eight was caught that way, and three of the eight because a second session re-derived a published
 figure with its own script. That is not a claim about diligence; it is the only method in the list
 that does not route through the ambiguous artifact.
+
+**A second practical form, from the same episode: if a reader exists for the artifact, do not count
+the artifact by hand.** `ls -d …rep*/ | wc -l` answers "how many directories" and
+`lr_trace_read.py` answers "how many records"; pointed at the same four paths they return **4** and
+**12**, and only one of them was the question. The shell path is always available and always
+faster, which is exactly why it gets used — and it returns a different quantity in a form that
+looks like the same answer. This is a discipline rather than a mechanism, and therefore weak, but
+it has a concrete trigger.
 
 The practical form is narrow enough to be usable: for a statistic with more than one standard
 convention — median, quantile, mean-vs-max, paired-vs-pooled — the test's expected value must be
