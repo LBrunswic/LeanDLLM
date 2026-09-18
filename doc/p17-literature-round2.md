@@ -465,7 +465,16 @@ high-curvature regions, while adapting the preconditioner to compensate", which 
 mechanism named for the stability threshold rather than for the divergence one. **If it holds, the
 divergent phase may not exist for AdamW at all**, which is a stronger statement than "the constants
 do not transfer" and belongs in `doc/p17-catapult.md` §1's reading of `zhu2023quadraticcatapult`
-rather than in a scorecard footnote. It is untested: nothing here measures the update norm.
+rather than in a scorecard footnote.
+
+**The instrument for it now exists** (`cb681e1`): `lr_branches.py --trace` records
+‖θ_t − θ_{t−1}‖ as a fifth trace column, beside the gradient norm already there, so the ratio is a
+subtraction away. **Phase 0e-b is its first exercise, and the reading is pre-committed**: if the
+update norm is flat across a catapult while the gradient norm moves two orders of magnitude, the
+per-coordinate bound is the mechanism and the divergent phase is unreachable by construction; if it
+tracks the gradient, it is not and something else explains 45 non-divergent records up to 360×.
+**Read `trace_cols`, never a width** — Phase 0e's 45 records carry four columns and 0e-b's will
+carry five, which is why the record names them.
 
 **Phase 0f — endpoint sharpness — remains scoped and unstarted, and §3 lane 2 changes its design,
 not only its framing.** Because every branch varies precisely the learning rate, and
