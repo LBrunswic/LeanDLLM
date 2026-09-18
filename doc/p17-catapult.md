@@ -189,7 +189,20 @@ hypothesis". They are not:
 | | bracket | from |
 |---|---|---|
 | collapse breaks | **10 < m\* ≤ 15** | Phase 0d, `S/m` at t=3000 |
-| catapult onset | **20 < m\* ≤ 28** | Phase 0e, peak/loss₀ 6.3 → 58.1 |
+| catapult onset | **probabilistic, ~20** | incidence 0/13 at m≤15, 1/4 at m=20, 3/3 at m=28 |
+
+> **Corrected 2026-09-18: the onset is not sharp, and "a 9× jump between m=20 and m=28" was a metric
+> artifact.** `peak/loss₁` divides by the loss at *step 1*, evaluated before any update — a
+> **per-replica constant** (spread 1.0000 within a replica across all 14 multipliers) that varies
+> **1.89×** *between* replicas (0.1053–0.1994). It cancels in a paired comparison across m, which is
+> what the ladder was built for, but it inflates cross-replica scatter, so averaging the ratio over
+> replicas is the wrong operation — the same multiplier read 6.7 in Phase 0e and 17.2 in Phase 0d.
+> On the **absolute** peak the structure is a smooth band (0.37 → 0.96 through m=20) with excursions
+> an order of magnitude above it. Catapulting is a per-replica **event** whose probability rises
+> with m: at m=20 the peaks are 0.96, 0.78, 0.92 and **5.42** — one replica fires, three do not.
+> Phase 0e read m=20 as "marginal" because all three of its replicas happened not to fire.
+> **This strengthens the refutation rather than softening it:** the collapse breaks at m≤15, where
+> *zero of thirteen* replicas catapult at all.
 
 `S/m` at t=3000 — the group amendment 6 pre-committed to, and the only one with in-regime anchors:
 m=1 **2950.4**, m=3 **3226.8**, m=10 **3191.1** (the plateau), then m=15 **2368.8**, m=20 **1737.8**,
