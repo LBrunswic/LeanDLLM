@@ -270,6 +270,81 @@ doing precisely because lane 1 found *no* literature measuring the catapult from
 checkpoint, so this is the row where a clean measurement buys most and the current one supports
 least.
 
+## 4b · Phase 0e-b — the matched-η ladder, and a third outcome neither branch predicted
+
+Phase 0e-b ran on hyperlolipop 2026-09-18 14:10–16:08Z: @26380 at m ∈ {7.9, 11.3, 15.9, 17.0,
+22.6}, three replicas, `--at 100,300`, traced. Every branch completed; none diverged. Read on
+**absolute peak loss** (amendment 11's corrected metric), first 50 steps, against @131900 at the
+matching absolute η:
+
+| η | @131900 (epoch 49) | | @26380 (epoch 10) | |
+|---|---|---|---|---|
+| 2.33e-3 | 0.62 0.63 0.71 | 0/3 | 0.47 0.53 0.54 | 0/3 |
+| 3.33e-3 | 0.72 0.97 0.98 | 0/3 | 0.64 0.65 0.67 | 0/3 |
+| **4.67e-3** | 5.20 6.69 12.56 | **3/3** | 0.84 0.92 11.05 | **1/3** |
+| **5.00e-3** | 15.25 25.09 | **2/2** | 1.09 1.27 4.17 | **1/3** |
+| 6.66e-3 | 8.14 24.83 55.17 | 3/3 | 16.36 23.73 52.14 | 3/3 |
+
+**The prediction was stated before the run and is refuted in its direction.** The queue note
+predicted that if the onset is set by curvature and curvature falls over training, @26380 should
+catapult *harder* at every matched η and its onset in η should sit *below* @131900's 4.67e-3.
+Measured: the two agree at the bottom (0/3, 0/3) and at the top (3/3, 3/3) and **@26380 catapults
+LESS in the transition band** — 1/3 against 3/3 at 4.67e-3, 1/3 against 2/2 at 5.00e-3. Its onset
+in η is at or *above* the later checkpoint's, not below.
+
+**The stated alternative is not supported either, and that is the third outcome.** The note's other
+branch was "if the two ladders agree within scatter at matched η, the onset is a function of η
+alone and the checkpoint axis is flat across epochs 10–49". They do not agree within scatter in the
+transition band. So the checkpoint axis appears real and points *opposite* to the curvature-decay
+account — which is the one reading the design was not set up to distinguish from noise.
+
+**Under-powered, and the number says so rather than the prose.** Pooling the two transition-band
+rows gives 5/5 against 2/6, Fisher exact two-sided **p = 0.0606**. That does not clear 0.05. The
+honest statement is: the predicted direction is excluded at this power, the opposite direction is
+suggested and not established, and resolving it needs replicas rather than cleverness.
+
+**Robust to the threshold, because the peaks are bimodal.** Incidence is identical at every
+threshold in [1.5, 3.0] and moves by one cell at 5.0. Across all 51 traced branches on both
+checkpoints there is **no peak between 1.27 and 3.94** — a branch either stays under ~1.3 or lands
+above ~4. The catapult is a discrete event in the data, not a peak that grows continuously with η,
+and that is why an incidence is the right summary and a mean would have been the wrong one.
+
+### Every catapult fires in the first ~26 steps, which retires the exposure confound
+
+The pooled incidences in §4 draw on two grids with very different horizons — `lr_catapult` runs 300
+steps, `lr_branches` runs 1500 (m=20) and 2000 (m=15). A longer branch has proportionally more
+chances to catapult, so pooling them is only legitimate if the event window is short. It is:
+
+| branch | horizon | peak | at step | first > 2.0 |
+|---|---|---|---|---|
+| @131900 m=20 r3 | 1500 | 5.42 | 9 | 9 |
+| @131900 m=28 r1 | 300 | 5.20 | 10 | 6 |
+| @26380 m=10 r0 | 300 | 3.94 | 26 | 26 |
+| @26380 m=15.9 r0 | 300 | 11.05 | 26 | 13 |
+| @26380 m=17 r2 | 300 | 4.17 | 18 | 18 |
+
+**The one m=20 event fires at step 9 of 1500 available.** The m=15 branches had 2000 steps and 6.7×
+the exposure of the 300-step ladder and produced zero. So the extra horizon is not where the events
+are, the pooled counts are comparable, and restricting the metric to amendment 9's 50-step window
+changes no incidence at any threshold — it only lowers the *clean* branches' maxima (m=6: 0.49 →
+0.37), widening the bimodal gap.
+
+This sharpens what "event rate" means. It is a rate over **initial conditions** — the first few
+minibatches after the learning rate jumps — not a hazard accumulating along the trajectory. That is
+`lewkowycz2020catapult`'s picture read literally: the spike is the response to the sudden change in
+η, and it resolves within tens of steps or not at all.
+
+### Row 3 was not delivered by this run, and the reason is worth recording
+
+`4667608` created a second worktree so 0e-b would inherit the per-step **‖Δθ‖** column without
+checking out a live job's tree. The worktree was created at `862559a`; the `cwd` fix landed one
+commit later, in `4667608` itself, and never reached the working copy. The queue file that ran
+still pointed at the old tree, so 0e-b produced `trace_cols` of width 4. Row 5 above is unaffected
+and complete. **A fix whose target is a working copy is not delivered by committing it** — and
+`trace_cols` being *in* the record is what turned this into a one-command check instead of an
+inference from a plot. Phase 0g re-runs the ladder that needs the column
+(`plan/queue/2026-09-18-hyperlolipop-p17-phase0g.toml`).
+
 ## 5 · What Phase 0e cannot settle
 
 The *defining* catapult claims are that **curvature drops** and the endpoint is **flatter**. Both
