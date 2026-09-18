@@ -147,7 +147,14 @@ single spike. Counting consecutive rising steps into the peak (first 50 steps, @
 | 30 | 135.3 | 6.5 | 3.0 | catapult |
 | ≥40 | 194–89,575 | 6.5–21 | 1.0–3.5 | catapult, but faster than one step |
 
-**The metric saturates above onset** and that limit must travel with it: by m≥40 the excursion
+**The metric's definition includes its window, and that is not a detail.** Peak/loss₀ is taken over
+the **first 50 steps, as a ratio to step 1**. Searched over the full 300-step trace instead, m=6
+reads 3.9 at step 230 and m=10 reads 4.6 at step 165 — and the ladder appears not to reproduce. The
+cause is that at m ≤ 14 the global maximum over 300 steps is *the noisiest step of a long random
+walk*, not an excursion: the same error the rise count exists to avoid, one level up. An unwindowed
+peak is a different statistic with a different meaning.
+
+**The metric also saturates above onset** and that limit must travel with it: by m≥40 the excursion
 completes *inside* a single step, so the rising-step count falls back to 1 while peak/loss₀ is
 194×–89,575×. A rise count of 1 at high m must never be read as "no catapult". It discriminates at
 the boundary, which is where it is needed.
@@ -181,14 +188,39 @@ coincide** — consistent with prediction (2)'s "same threshold", and equally co
 *survives* into *confirmed*. It is running with `--trace`, so the same branches yield both `S/m` and
 the loss profile.
 
-### Prediction (5) is a measurement on a question the literature does not cover
+### Prediction (5) is NOT supported — corrected 2026-09-18
 
-At matched **absolute** η the epoch-10 checkpoint catapults harder than epoch-49, so its onset is
-lower — the direction curvature predicts. An independent literature pass found **no study measuring
-the catapult from a mid-training checkpoint of a language model**: Tier M is all at initialisation,
-and the LLM loss-spike literature treats spikes as faults rather than as the response to a
-deliberately raised step size. So this is not a confirmation of a known result; it is evidence that
-the mid-training-checkpoint gap is a real axis rather than a bookkeeping detail.
+**This section previously claimed "at matched absolute η the epoch-10 checkpoint catapults harder"
+and cited it as evidence that the mid-training-checkpoint axis is real. An independent
+re-derivation refuted it, and the refutation reproduces here.** Interleaving both checkpoints by
+absolute η (peak/loss₁, first 50 steps):
+
+| η | 2.33e-3 | **2.94e-3** | 3.33e-3 | 5.00e-3 | **5.89e-3** | 6.67e-3 | **8.24e-3** | 9.33e-3 | **1.18e-2** | 1.33e-2 | **1.65e-2** |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ckpt | 131900 | **26380** | 131900 | 131900 | **26380** | 131900 | **26380** | 131900 | **26380** | 131900 | **26380** |
+| peak/l₀ | 5.1 | **9.2** | 6.7 | 135.3 | **96.3** | 194.1 | **182.9** | 902.7 | **1116.3** | 4010.7 | **2810.7** |
+
+@26380 is above its neighbours at the **lowest** matched point and **below** them at every higher
+one — 96.3 under 135.3 which sits at *lower* η, 182.9 under 194.1 likewise, 2810.7 under 4010.7
+likewise. One point up, four down: not a consistent ordering.
+
+**And the surviving half dissolves under unit conversion.** The onset brackets are disjoint in
+multipliers (10 < m ≤ 20 at @26380, 20 < m ≤ 28 at @131900) — but η₀ differs by **1.766×**
+(2.9426e-4 vs 1.6662e-4), and converting @26380's bracket into @131900 multiplier units gives
+**(17.7, 35.3], which contains (20, 28] entirely.** A multiplier difference of exactly the size the
+cosine schedule already implies is not evidence that curvature moved.
+
+**What this is and is not.** It is *not* a refutation of `jastrzebski2020breakeven`, and not
+evidence that the checkpoint axis is flat. It is a statement about **this design**: @26380's
+multipliers were never chosen to land on @131900's absolute η values, so the grid cannot resolve
+the axis. @26380 also carries 2 replicas over 5 multipliers against @131900's 2–3 over 13, so its
+bracket is twice as wide by construction.
+
+**The fix is cheap and specific**: run @26380 at multipliers that land on @131900's absolute η —
+m ∈ {7.9, 11.3, 15.9, 17.0, 22.6}, being {14, 20, 28, 30, 40} ÷ 1.766. Five short branches. Worth
+doing precisely because lane 1 found *no* literature measuring the catapult from a mid-training
+checkpoint, so this is the row where a clean measurement buys most and the current one supports
+least.
 
 ## 5 · What Phase 0e cannot settle
 
