@@ -363,8 +363,14 @@ trajectories within ten steps at m=20. So "a rate over initial conditions" is th
 with "a hazard along the trajectory", but it must not be read as *determined by* the initial
 condition: at these multipliers the dynamics amplify 1e-4 to 1e-1 inside the event window. Whether
 the same initial condition can flip clean↔catapult at the onset is unmeasured, and is the cheapest
-remaining test in the campaign — repeat one m=28 initial condition N times under nondeterminism
-alone.
+remaining test in the campaign — repeat one initial condition N times under nondeterminism alone.
+
+**That test is Phase 0h and its cell is m=20, not m=28**
+(`plan/queue/2026-09-18-hyperlolipop-p17-phase0h.toml`, pre-registered at amendment 14). This
+paragraph first named m=28, which is the weaker experiment and was corrected by the peer review
+session before it was corrected here: at m=28 three of three replicas fire, so a repeat can only
+fail to flip. m=20 is the campaign's only **mixed** cell — three clean at 0.96/0.85/0.92 and one
+firing at 5.42 — so a flip is visible in *both* directions there and nowhere else.
 
 ### Row 3 was not delivered by this run, and the reason is worth recording
 
