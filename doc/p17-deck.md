@@ -1,0 +1,706 @@
+# P17 — the learning-rate campaign
+
+**What was measured, what it settled, and what it says about the 30% barrier**
+
+2026-09-18 · node1 · `p17/lit-round2`
+
+*Analysis deck. Nothing here moves a `config/gates.toml` threshold, edits an `[m]` figure, or
+emits a report. Every figure names the artifact it was reduced from.*
+
+---
+
+## Slide 0 · How to read this deck
+
+Three passes, in order:
+
+1. **§1 Notation** — every symbol used later is defined once, here. No symbol appears in a
+   later slide that is not in the table.
+2. **§2–§7 The campaign** — what P17 asked, what the literature predicted, what each phase
+   measured, and where the two disagree.
+3. **§8–§10 The barrier** — the 30% figure decomposed, and an honest account of which sweeps
+   move it and which do not.
+
+**The one-sentence summary, so nothing below is a surprise:**
+
+> P17 set out to find a learning-rate lever and instead **closed the learning-rate axis**.
+> The shipped peak LR is not too low, the instability headroom is real but is not headroom to
+> benefit, and the binding constraint on the 30% barrier is corpus and objective geometry.
+> Closing a branch cheaply is the deliverable.
+
+---
+
+## Slide 1 · Notation — every symbol used in this deck
+
+### Training and optimiser
+
+| symbol | definition | SCMD's shipped value |
+|---|---|---|
+| **η** | learning rate (step size) at the current step | — |
+| **η₀** | the learning rate *at the branch point* — the cosine schedule's value at the checkpoint a branch resumes from | 1.6662e-4 @ step 131900 (epoch 49); 2.9426e-4 @ step 26380 (epoch 10) |
+| **peak LR** | the cosine schedule's maximum, reached after warmup | 3e-4 |
+| **warmup** | steps of linear ramp from 0 to peak LR | 2000 |
+| **β₁, β₂** | AdamW's gradient and squared-gradient decay rates | 0.9, 0.95 |
+| **B** | batch size in examples (micro-batch × accumulation) | 64 = 16 × 4 |
+| **clip_norm** | global gradient-norm clipping threshold | 1.0 |
+| **‖g‖** | gradient norm, *before* clipping (`grad_norm_preclip`) | — |
+| **‖Δθ‖** | per-step update norm, ‖θ_t − θ_{t−1}‖ — added as a trace column at `cb681e1` | — |
+| **θ** | the full parameter vector; **θ₀** is its value at the branch point | — |
+| **d** | the number of trainable parameters (so `√d` is the norm of a vector with unit entries in every coordinate) | 47.2M (pilot-40M) |
+
+### The branch experiment — the instrument all of Phases 0b–0e use
+
+A **branch** resumes training from a frozen checkpoint θ₀ with the learning rate multiplied by a
+constant **m**, runs **n** steps, and is repeated over **replicas** r that differ only in their
+data-order seed.
+
+| symbol | definition | why it is the right quantity |
+|---|---|---|
+| **m** | **multiplier** — the branch's LR as a multiple of η₀. `m = 1` is the trajectory the run would have taken | isolates the LR axis with everything else held fixed |
+| **n** | **steps taken** since the branch point | — |
+| **t** | **SDE-time**, `t = m·n` | the natural clock of the stochastic-differential-equation description: doubling η and halving the steps is the same amount of diffusion |
+| **r** | **replica index** — same θ₀, same m, same n, different data order | replicas are the only source of spread |
+| **S(m,n)** | mean pairwise squared replica distance, `⟨‖θ_r − θ_r'‖²⟩` | **pure diffusion by construction** — the drift is identical across replicas sharing a schedule, so it cancels in the difference |
+| **D(m,n)** | mean squared displacement from the branch point, `⟨‖θ_r − θ₀‖²⟩` | total motion: drift *and* diffusion |
+| **drift²** | `D − S/2` | a **model-free** split of D into directed and random motion — no fitted parameter |
+| **drift²-frac** | `drift² / D` | the fraction of the branch's motion that is productive |
+
+### Exponents — all are log-log slopes, all dimensionless
+
+| symbol | definition | reference values |
+|---|---|---|
+| **β_S** | `d log S / d log n` at fixed m | **1** = ordinary diffusion (random walk); **0.3** = "classical", the relaxing/ODE-like regime the campaign pre-registered as `classical_beta` and searched for |
+| **γ_D** | `d log D / d log n` at fixed m | **1** = pure diffusion; **2** = ballistic (drift-dominated) |
+| **α_S** | `d log S / d log m` at fixed n | tied to β_S by the Itô identity `α_S − β_S = 1` |
+| **collapse spread** | `max(S/m) / min(S/m)` over cells at matched t | **1.0** = the SDE description holds exactly. Phase 0c's acceptance was **≤ 1.125** |
+
+### Curvature and noise
+
+| symbol | definition | value measured |
+|---|---|---|
+| **λmax** | largest eigenvalue of the loss Hessian | 405,985.24 @131900 |
+| **adam_threshold** | `38/η₀` — `cohen2022adaptive`'s stability limit for AdamW at β₁ = 0.9 (the analogue of plain GD's `2/η`) | 228,063.9 @131900 |
+| **SLQ** | Stochastic Lanczos Quadrature — estimates the *spectral density*, not just the top eigenvalue | — |
+| **mass_above_adam_cutoff** | fraction of the Hessian's **spectral mass** above `adam_threshold` | 1.5268e-07 (against an `edge` trigger of 0.7) |
+| **B_simple** | McCandlish *et al.*'s gradient-noise-scale estimate of the critical batch size | 775–2326 examples (against B = 64) |
+
+### The catapult ladder — Phase 0e's metric, stated in full
+
+| symbol | definition |
+|---|---|
+| **peak/loss₁** | the **maximum training loss over the first 50 steps** of a branch, divided by the loss at step 1. **The 50-step window is part of the definition**, not a caveat: over the full 300-step trace the low-m rows change materially, because there the global maximum is the noisiest step of a long random walk rather than an excursion |
+| **rise count** | the number of *consecutive increasing* steps immediately preceding the peak. The **coherence** check: a catapult is a monotone climb, noise is a single spike. **It saturates above onset** — past onset the whole excursion fits inside one step, so rise falls back to 1 |
+| **onset** | the smallest m at which a branch shows a coherent rise-and-recover excursion |
+
+### Conventions
+
+- A backticked `authorYEARword` is a **BibTeX key** in `references/scmd.bib`, with an archived PDF
+  at `references/pdf/` and verbatim quotes at `references/notes/<key>.md`.
+- `m ∈ {15, 20}` is ordinary set membership. `S/m` at "matched t" means the two cells have equal
+  `t = m·n`, reached with different (m, n).
+- An **arm** is one configuration in a sweep; every arm is named in the table that first reports it.
+
+### Evaluation
+
+| symbol | definition |
+|---|---|
+| **pass@k** | probability that at least one of k sampled proofs verifies in Lean, Codex's unbiased estimator, requiring n > k draws |
+| **NELBO** | negative evidence lower bound — the masked-diffusion training/held-out objective. **Lower is better** |
+| **ΔNELBO** | an arm's held-out NELBO minus *its own seed's control*. **Negative = the arm won** |
+| **MRR** | mean reciprocal rank of the gold premise under the pointer head. **Higher is better.** *Not* proving — three arms have gained MRR and lost proofs |
+| **ambient floor** | the pass@k a **zero-parameter** 15-tactic battery scores on the same targets |
+| **complement** | the targets the ambient battery does **not** close — the population where proving is actually measured |
+| **`[m]`** | a figure measured by this repo, never edited once committed |
+
+---
+
+## Slide 2 · What P17 was launched to explain
+
+**The trigger** (`tests/fixtures/p17_prereg.json`, 2026-09-16). A wiring audit found no wiring
+error — configs reached training, pointer→slot resolved 1.000 in every band, each model scored from
+its own checkpoint. So the failure is real, not plumbing.
+
+**The number any fix must move:**
+
+> full-output pointer top-1 at t = 1 on 3–8-premise **train** rows: **0.053** — chance —
+> while the model picks *a* gold slot **88%** of the time.
+
+The model knows which slots are gold. It cannot say *which one*. Five hypotheses were
+pre-registered:
+
+| | hypothesis | prior at registration |
+|---|---|---|
+| **H1** | `<pad>` over-weighting distorts the Adam-preconditioned update direction | null-leaning |
+| **H2** | CART's context-adaptive `t_weight` re-weights toward content | the maintainer's reading |
+| **H3** | `<pad>` doing double duty as filler *and* terminator costs proofs at sampling | open |
+| **H4** | **the learning rate is set without reference to the stability limit or the critical batch** | open |
+| **H5** | Adam under-learns tail classes; Muon or SAM is the lever | open |
+
+**This deck is H4's answer.** H1 and H2 are answered in Slide 5; H3 and H5 are unrun.
+
+---
+
+## Slide 3 · Theoretical grounding — four reference tiers, 45 entries
+
+Every entry has an archived PDF and verbatim quotes checked mechanically by
+`tests/unit/test_refs_quotes.py`. **Nothing in any tier is adopted**, and no number from them
+reaches `whitepaper.md` or `config/gates.toml`.
+
+| tier | n | added | surface | doc |
+|---|---|---|---|---|
+| **K** | 19 | 2026-09-16 | `<pad>`/`<eos>` in diffusion LMs, schedules under repetition, measurement instruments, optimisers | `doc/p16-literature.md` |
+| **L** | 7 | 2026-09-17 | Langevin/SDE models of SGD, edge-of-stability, the noisy quadratic model | `doc/p17-langevin-eos-literature.md` |
+| **M** | 3 | 2026-09-18 | the catapult / large-LR phase | `doc/p17-catapult.md` |
+| **N** | 16 | 2026-09-18 | round two — five lanes K/L/M left open | `doc/p17-literature-round2.md` |
+
+**The claims that made predictions, and where they come from:**
+
+- `cohen2021eos` — full-batch GD drives λmax to **2/η** and holds it there ("edge of stability").
+- `cohen2022adaptive` — the adaptive analogue: AdamW's *preconditioned* sharpness equilibrates at
+  **38/η** at β₁ = 0.9. **This is the constant every P17 curvature rule was written against.**
+- `andreyev2024eoss` — mini-batch SGD stabilises **Batch Sharpness**, not λmax, so λmax is
+  *suppressed below* the threshold. Predicts exactly the pattern SCMD's SLQ found.
+- `mandt2017sgdbayes` — constant-η SGD circulates a **stationary distribution**. Lowering η gives a
+  *smaller floor*, not a slower walk to the same one.
+- `lewkowycz2020catapult` — above a critical η the loss **grows**, curvature **drops**, and the
+  trajectory **re-converges** to a flatter region. Distinct from divergence.
+- `zhu2023quadraticcatapult` — the phases are **ordered**: `η_crit < η < η_max` is catapult,
+  above `η_max` is divergence.
+- `zhang2019nqm` — the noisy quadratic model; its `g(t)` **saturates** past a critical scale.
+- `jastrzebski2018three` — **η/B** is the control variable; schedules can be swapped for batch schedules.
+- `kunin2023limitingdynamics` — long after performance converges, networks keep moving by
+  **anomalous diffusion** with exponent c ∈ [1.075, 1.616]. *Measures SCMD's γ_D, under another
+  name, with the same estimator, from the same kind of resumed checkpoint.*
+
+**A scale caveat that applies to all of them.** Every entry is single-pass, most are
+autoregressive decoder-only, and the catapult tier is derived for **squared loss under plain
+gradient descent at initialisation**. SCMD is a 47M masked-diffusion encoder–decoder branching
+from **mid-training AdamW checkpoints** at ~100 epochs over 21M tokens. Round 2 searched
+specifically for a mid-training-checkpoint catapult study and **found none** — recorded as a
+negative result in `references/SOLUTIONS.md`'s house form.
+
+---
+
+## Slide 4 · The phase map
+
+| phase | what it did | host | status |
+|---|---|---|---|
+| **0** | gradient/curvature diagnostics at 7 checkpoints; the pad, CART, ε and peak-LR rules | node1, ws-rtx4090, ws-rtx5080 | **done — two sanity gates FAILED** |
+| **0b** | SLQ spectral density + Monte-Carlo noise; the first branch grid (m ≤ 3) | hyperlolipop | **done** |
+| **0c** | the (m, n) lattice: m ∈ {0.1, 0.3, 1, 3, 10, 30} × n ∈ {100, 300, 1000}, + m=1 to n=3000 | node1 | **done** |
+| **0d** | m ∈ {15, 20} at n chosen to hit the *same* SDE-times — narrows the breakdown; **gains `--trace`** | hyperlolipop | **done — reduced in this deck for the first time** |
+| **0e** | the catapult ladder: 13 multipliers from m=6 to m=360, per-step traces | hyperlolipop | **done, 45 records** |
+| **0e-b** | @26380 at multipliers matched on **absolute η**, 3 replicas, + the ‖Δθ‖ column | hyperlolipop | **queued** |
+| **0f** | endpoint sharpness — the catapult's *mechanism* | — | **scoped, unstarted** |
+| **1** | 10 arms × 3 seeds at 8 epochs (pad, `<eos>`, CART, spread, cycle) | 3 hosts | **not started** |
+
+---
+
+## Slide 5 · Phase 0 — three answers before any arm ran
+
+**Two pre-registered sanity gates FAILED, and the consequence is the most important single fact
+in the campaign.**
+
+| gate | bound | measured | diagnosis |
+|---|---|---|---|
+| tail-mass fraction | [0.005, 0.030] | **0.012–0.041** | a **band mis-set**, not a fault — `pad_share.py`'s 1.2% used t midpoints 0.125–0.875 while the diagnostics draw t ~ U(0.001, 0.999), and tail mass *rises* with t (0.65% → 3.1%). Records are USED |
+| finite-difference vs autograd Hessian-vector product | ≤ 5% | **16.6%** | it compared the *shifted raw* λmax after a dominant negative eigenvalue. The preconditioned value the rules read agrees to **0.014%**. FD is fine — **but the 20-iteration power iteration is unreliable in itself**: S jumps 16.7 → 2.2 → 8.9 across *adjacent* checkpoints, several runs hit the iteration cap, some are negative |
+
+> ### ⇒ Every rule reading curvature is VOID
+> `peak_lr` stays at `base_peak` 3e-4 · `wsd_cooldown_beta2` is not admitted · SAM's sharpness
+> branch is dead. **Three of P17's levers were designed to be admitted by an instrument that
+> cannot currently produce a reading.** The 38/η constant is untouched as a fact; it is void as a
+> *trigger*.
+
+**And the hypothesis P17 was named for returned null before any arm ran:**
+
+- **H1 (pad direction) — REFUTED as predicted.** `1 − cos(θ) ≤ 4.4e-4` between the re-weighted and
+  baseline update directions **even at w = 0.01**, a 100× down-weight. The cosines are
+  essentially 1: AdamW's per-coordinate normalisation absorbs the reweighting. `byrd2019importance`'s
+  prior was right.
+- **H2 (CART) — REFUTED on the measured channel.** *Every* p lowers content alignment, gain
+  −0.052 to −0.065.
+- **H5 (Muon) — NOT ADMITTED**, a narrow miss: pointer share 0.525 → 0.288, ratio 0.55 against a
+  0.5 trigger. SAM was admitted on its gap branch (0.0136 → 0.0428, 3.2×).
+- **`B_simple` = 775–2326 examples against a batch of 64** ⇒ `batch_x4_malladi` **admitted, and it
+  has never run.**
+
+---
+
+## Slide 6 · Phases 0b/0c — the SDE picture, and where it breaks
+
+**The design.** `S` is pure diffusion *by construction* — replicas share one schedule and one data
+stream per r, so the drift cancels in `θ_r − θ_r'`. That makes `drift² = D − S/2` a model-free
+split with no fitted parameter. If the stochastic-differential-equation description is valid, the
+whole grid collapses onto **`S = m · g(t)`** with `t = m·n`: one curve, not one per multiplier.
+
+**It does collapse — and it stops.** Iso-SDE-time groups, `S/m` at matched t
+(`/data/scmd/data/lr_branches/s37-v2-control@131900`, reduced by `tools/measure/lr_branches_read.py`):
+
+| t | multipliers present | spread |
+|---|---|---|
+| 300 | 0.3, 1, 3 | **1.040** |
+| 1000 | 1, 10 | **1.036** |
+| 3000 | 1, 3, 10 *(Phase 0c)* | **1.094** |
+
+Three decades of SDE-time, multipliers spanning 100×, agreeing to ≤ 1.125×. **The SDE description
+is not assumed here — it is verified directly on the real trajectory**, which `li2021sdevalidity`
+calls infeasible. The replica-spread design routes around its infeasibility argument, which is
+about *simulating* an SDE.
+
+**And the classical regime does not exist anywhere in reach.**
+
+`β_S` over the 11 valid segments at m ≤ 10: **0.8066 … 1.0418**. `g(t) ≈ t^0.9` across three
+decades. `classical_beta = 0.30` — the relaxing/ODE-like regime the campaign was built to detect —
+**is not reached at any learning rate or any horizon measured.**
+
+> **This null is the literature's published positive result.** `kunin2023limitingdynamics` reports
+> anomalous-diffusion exponent **c = 1.075, 1.370, 1.401, 1.616** for pre-trained CNNs whose
+> training is *resumed*. SCMD's `γ_D` at m=1, same estimator, same kind of resumed checkpoint:
+> **1.0915 / 1.1917 / 1.3676**. Networks keep moving by anomalous diffusion long after performance
+> converges. `classical_beta = 0.30` was looking for a regime this literature says does not arrive.
+
+---
+
+## Slide 7 · The noise floor — the result that actually binds the learning rate
+
+Held-out loss by (m, n) at the epoch-49 checkpoint:
+
+| m | n = 100 | 300 | 1000 | 3000 | shape |
+|---|---|---|---|---|---|
+| 0.1 | 0.247340 | 0.244025 | 0.239437 | — | falling |
+| 0.3 | 0.245913 | 0.242745 | **0.238742** | — | falling |
+| **1** | 0.251998 | 0.252625 | 0.252168 | 0.251988 | **FLAT — the floor** |
+| 3 | 0.294903 | 0.301226 | 0.301113 | — | rose, then flat |
+| 10 | 0.421183 | 0.401725 | 0.371751 | — | jumped, then falling |
+| 15 | 0.446517 | 0.413879 | 0.381136 | — | jumped, then falling |
+| 20 | 0.472524 | 0.449445 | 0.420754 | — | jumped, then falling |
+| 30 | 0.565220 | 0.545565 | 0.532755 | — | jumped, then falling |
+
+**At m = 1 — the trajectory the run would actually have taken — 3000 further steps buy nothing
+(0.251998 → 0.251988).** At m = 0.3 the same budget buys **0.013426 nats**.
+
+> At epoch 49 the run is sitting on its **stationary-distribution floor**. The entire remaining
+> held-out gain is reachable only by **lowering** η. That is `mandt2017sgdbayes`'s noise ball,
+> measured on this trajectory rather than cited at it.
+
+**And roughly half of every step at the shipped LR is unproductive.** `drift²/D` at n = 1000:
+0.696 at m = 0.1, **0.538 at m = 1**, 0.458 at m = 3. Lower LR is a *larger fraction* of directed
+motion.
+
+---
+
+## Slide 8 · Phase 0e — the catapult ladder, and the phase that never arrived
+
+13 multipliers, 2–3 replicas each, per-step traces. **peak/loss₁ over the first 50 steps**
+(`/data/scmd/data/lr_catapult/s37-v2-control@131900`, re-derived in this deck):
+
+| m | 6 | 10 | 14 | 20 | **28** | 30 | 40 | 56 | 80 | 110 | 160 | 240 | 360 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **peak/loss₁** | 3.0 | 4.1 | 5.1 | 6.7 | **56.7** | 135.3 | 194.1 | 902.7 | 4010.7 | 8632.0 | 12967.1 | 33119.5 | **89574.7** |
+| **rise steps** | 1.3 | 1.0 | 1.0 | 2.0 | **3.0** | 3.0 | 1.3 | 1.0 | 1.0 | 1.7 | 1.0 | 1.0 | 3.5 |
+| **peak at step** | 40.3 | 41.0 | 32.0 | 16.0 | **9.0** | 6.5 | 15.3 | 13.3 | 11.3 | 20.7 | 8.0 | 6.5 | 6.5 |
+
+An **8.5× jump between m = 20 and m = 28**, with the rise count confirming coherence. The
+catapult is real and its signature is unambiguous.
+
+> ### The unpredicted finding: the divergent phase was never reached
+>
+> **`diverged` is non-null in 0 of 45 records**, up to **m = 360** — η = 6.0e-2, a peak
+> **89,574×** the starting loss — recovering to 7.12. Across a **60× span of multiplier above
+> onset**, `zhu2023quadraticcatapult`'s ordered `η_crit < η < η_max` structure never reached its
+> third phase.
+>
+> **Candidate mechanism:** AdamW's per-coordinate normalisation bounds the update to ~η√d whatever
+> the gradient does. Every `η_max` in Tier M is derived for plain GD, where the update is
+> *unbounded* in the gradient. **If it holds, the divergent phase may not exist for AdamW at all**
+> — a stronger statement than "the constants do not transfer".
+>
+> **The instrument now exists** (`cb681e1`): `lr_branches.py --trace` logs ‖Δθ‖ per step as a fifth
+> column. **The reading is pre-committed**: ‖Δθ‖ flat across a catapult while ‖g‖ moves two orders
+> of magnitude ⇒ the per-coordinate bound is the mechanism. ‖Δθ‖ tracking ‖g‖ ⇒ it is not.
+
+**And gradient clipping is not what bounds this.** `clip_norm = 1.0` was active from step 3 of the
+m=30 trace and the loss still rose 127×. **Clipping bounds the step, not the loss.**
+
+---
+
+## Slide 9 · Phase 0d — NEW, and it refutes the campaign's central prediction
+
+Phase 0d ran m ∈ {15, 20} at n chosen to land on the **same SDE-times** as the existing grid
+(m=15 at n = 200/600/2000; m=20 at n = 150/450/1500 ⇒ t = 3000/9000/30000), with `--trace`, so
+**collapse and catapult are measured on identical trajectories** rather than compared across phases.
+
+**It landed, and this deck is its first reduction.**
+
+### (a) The collapse breakdown moves down, to 10 < m\* ≤ 15
+
+The t = 3000 group, now six multipliers deep:
+
+| m | 1 | 3 | 10 | **15** | **20** | 30 |
+|---|---|---|---|---|---|---|
+| n | 3000 | 1000 | 300 | **200** | **150** | 100 |
+| **S/m** | 2950.4 | 3226.8 | 3191.1 | **2368.8** | **1737.8** | 1799.8 |
+| ratio to the m ≤ 10 plateau | 0.945 | 1.033 | 1.022 | **0.759** | **0.556** | 0.576 |
+
+Cumulative spread, against Phase 0c's own acceptance of **≤ 1.125**:
+
+| keep | m ≤ 3 | m ≤ 10 | **m ≤ 15** | m ≤ 20 | m ≤ 30 |
+|---|---|---|---|---|---|
+| spread | 1.094 | **1.094** ✓ | **1.362** ✗ | 1.857 | 1.857 |
+
+**m = 15 breaks the collapse.** Phase 0c's bracket `10 < m* ≤ 30` narrows to **`10 < m* ≤ 15`** —
+η between 1.67e-3 and 2.50e-3, i.e. **5.6×–8.3× above the shipped peak**. Corroborated at the next
+group: scaling m=10's t=10000 value by `t^0.9` predicts 8826 at t=9000 against m=15's measured
+**7124.6** — the same ~24–32% deficit, at a different time.
+
+### (b) Catapult onset is at m ≈ 20 — and it is STOCHASTIC, not sharp
+
+The ladder metric's denominator, loss₁, is a **single minibatch loss** and is a *per-replica
+constant* (r0 = 0.1994, r1 = 0.1053, r2 = 0.1162, r3 = 0.1116 at every multiplier). It cancels in
+a paired comparison across m but inflates cross-replica scatter. Reading the **absolute** peak
+instead, over the pooled Phase 0d + 0e replicas:
+
+| m | r0 | r1 | r2 | **r3** | catapults |
+|---|---|---|---|---|---|
+| 6 | 0.374 | 0.375 | 0.428 | — | 0/3 |
+| 10 | 0.523 | 0.508 | 0.573 | — | 0/3 |
+| 14 | 0.627 | 0.709 | 0.621 | — | 0/3 |
+| **15** | 0.624 | 0.835 | 0.636 | 0.799 | **0/4** |
+| **20** | 0.969 | 0.719 | 0.982 | **5.418** | **1/4** |
+| 28 | 12.560 | 5.204 | 6.694 | — | **3/3** |
+| 30 | 25.092 | 15.248 | — | — | 2/2 |
+
+**Phase 0d's fourth replica at m = 20 catapults where all three of Phase 0e's did not.** Onset is
+not a threshold the trajectory crosses; it is a **probability that rises through m ≈ 20**. The
+published "sharp 9× jump between m=20 and m=28" is an artifact of three replicas, none of which
+happened to catapult.
+
+### (c) ⇒ Prediction (2) is REFUTED and refutation condition 3 is TRIGGERED
+
+> **Amendment 7, prediction (2):** *"the m where the trace acquires a rise-then-fall is the same m
+> where `S/m` departs the plateau — onset and collapse-breakdown are one threshold, which is the
+> whole hypothesis."*
+>
+> **Refutation condition 3:** *"onset and collapse-breakdown at clearly different multipliers."*
+
+| quantity | bracket |
+|---|---|
+| **collapse breakdown** | **10 < m\* ≤ 15** (m=15 off-plateau, 0/4 replicas catapult) |
+| **catapult onset** | **m ≈ 20** (1/4 replicas), universal by **m = 28** (3/3) |
+
+**The brackets are disjoint.** The SDE description fails at a multiplier where *no* branch shows a
+loss excursion, and it fails on the same trajectories that were traced — so this is not a
+cross-phase comparison artifact. **They are two different phenomena with two different thresholds,
+and the catapult is the higher one.**
+
+This does **not** overturn the campaign — it sharpens it. Something breaks the continuous
+description *before* anything visible happens to the loss. The natural reading is discretisation:
+at m = 15 the step stops resolving the curvature it steps over, which degrades the diffusion
+statistics silently, while the *loss* excursion needs a further 1.3× to appear. **`β_S` at m=15 and
+m=20 is 1.00/0.87 and 1.12/1.03 — still fully diffusive, no classical regime there either.**
+
+*This row was previously scored SURVIVES on Phase 0e alone. Phase 0d's arrival re-scores it.
+Recorded as a failed pre-registered prediction rather than softened.*
+
+---
+
+## Slide 10 · The audit — literature against measurement
+
+Scored in `doc/p17-literature-round2.md` §1, against this project's own record:
+
+| verdict | meaning |
+|---|---|
+| **CONFIRMED** | SCMD measured the effect the source predicts |
+| **REFUTED** | SCMD measured the opposite, or measured its absence where the source predicts presence |
+| **UNTESTED** | no instrument here reads the quantity |
+| **VOID** | the instrument exists but failed its own validity check, so no reading is admissible |
+| **NOT REACHED** | the regime the source describes lies outside every multiplier measured |
+
+| claim | source | verdict |
+|---|---|---|
+| AdamW's preconditioned sharpness equilibrates at 38/η | `cohen2022adaptive` | **VOID as a trigger** (instrument), untouched as a fact |
+| Mini-batch training stabilises Batch Sharpness, so λmax is suppressed | `andreyev2024eoss` | **CONFIRMED in pattern** — λmax/threshold 1.78–3.38× while spectral *mass* above the cutoff is 1.5e-07 |
+| Constant η circulates a stationary distribution; lower η is a smaller floor | `mandt2017sgdbayes` | **CONFIRMED** — directly, Slide 7 |
+| The SDE picture is justified only at tiny η; direct verification infeasible | `li2021sdevalidity` | **CONFIRMED, and the infeasibility routed around** |
+| The NQM's `g(t)` saturates past a critical scale | `zhang2019nqm` | **REFUTED in reach** — β_S ≈ 0.9 over three decades |
+| Loss spikes are catapults; the signature is rise-then-recover | `zhu2024catapultssgd` | **CONFIRMED**, onset located |
+| The phases are ORDERED, with divergence above η_max | `zhu2023quadraticcatapult` | **NOT REACHED** — 0/45 diverged to m = 360 |
+| Catapult onset = SDE-collapse breakdown *(SCMD's own H-CAT)* | amendment 7 | **REFUTED by Phase 0d** — Slide 9 |
+| Catapults find flatter minima / improve generalization | `lewkowycz2020catapult`, `zhu2024catapultssgd` | **REFUTED here as a payoff** — held-out rises monotonically in m: 0.2387 → 0.5652 |
+| Warmup should be `2/(1−β₂)` | `ma2021warmup` | **CONFIRMED by measurement** at S37 — Slide 11 |
+| Pad reweighting will move the gradient direction | P17 H1 / D1 | **REFUTED (predicted null)** |
+| Gradient clipping bounds the excursion | project default | **REFUTED** — clipped from step 3, loss still rose 127× |
+
+**A note on the flatness row, because it changes Phase 0f's design.** Round 2's lane 2 found three
+independent lines saying flatness→generalisation was never sound: `dinh2017sharpminima` (Euclidean
+flatness is not reparametrisation-invariant), `kaur2023maxhessian` (scaling B and η together moves
+λmax without moving generalisation — *by `cohen2021eos`'s own author*), and
+`andriushchenko2023modernsharpness` (sharpness correlates with the **learning rate** rather than
+with generalisation, at transformer scale).
+
+> **Every P17 branch varies precisely the learning rate.** A post-hoc "the high-m endpoints are
+> flatter" reading would be measuring the multiplier. **Phase 0f must test whether curvature
+> DROPS — the mechanism — and must not be scored on whether the endpoint is better.** The payoff
+> question already has an answer on this project's own data, and the answer is no.
+
+---
+
+## Slide 11 · S37 — the twelve-arm screen, and what the LR axis is actually worth
+
+The **first sweep this project ran with a completed cosine.** Every earlier LR and warmup sweep
+was invalid: `--steps` capped the run but not the schedule, so every arm finished at **≥ 99.98% of
+peak LR** and no arm ever decayed (GAP-RUNS-013). `optim.schedule_total_steps` is the repair.
+
+12 arms × 3 seeds, 8-epoch horizon, paired on common random numbers against **each seed's own
+control**. ΔNELBO, **negative = the arm won**:
+
+| arm | what it changes | ΔNELBO | sign agreement | verdict |
+|---|---|---|---|---|
+| **`w2000b999`** | warmup 2000, **β₂ 0.999** | **−0.027016** | **3/3** | **PROMOTED** |
+| **`w40b999`** | warmup 40, **β₂ 0.999** | **−0.020991** | **3/3** | **PROMOTED** |
+| **`ptraux`** | pointer auxiliary loss on | **−0.003083** | **3/3** | **PROMOTED** |
+| `w40b95` | warmup 40, β₂ 0.95 | −0.001030 | 1/3 | no |
+| `drop01` | dropout 0.1 | +0.000676 | no | no |
+| `drop02` | dropout 0.2 | +0.004110 | 3/3 | **worse** |
+| `lr6e4` | **peak LR 6e-4** — §8.2's own spec | **+0.010479** | 3/3 | **worse** |
+| `lr1e4` | peak LR 1e-4 | **+0.010646** | 3/3 | **worse** |
+| `lr1e3` | peak LR 1e-3 | **+0.020041** | 3/3 | **worse** |
+| `ptac50` | `p_tac` 0.5 — §8.1's own spec | +0.029732 | 3/3 | **worse** |
+
+> ### The learning rate is already right, in both directions
+> **3e-4 beats 1e-4, 6e-4 and 1e-3 on every seed.** The two consistent `ma2021warmup` corners beat
+> the shipped `warmup 2000 / β₂ 0.95` pair on every seed — **resolving a 50× internal inconsistency
+> the project had shipped since S9** by measurement.
+
+**Three things this puts on one page for the first time:**
+
+1. **S37 says every LR arm is worse than 3e-4.**
+2. **Phase 0c/0d says the SDE breakdown is 5.6–8.3× above 3e-4, and the catapult ~11× above.**
+3. **`references/OPEN.md` R-5 still records the library's view that the peak is "2–10× low"**
+   (`li2025steplaw` fits 1.4e-3–5.8e-3; `wen2025optimizers` names 6e-4 as its *under-tuned*
+   baseline). That predicted range lands almost exactly where the SDE description **fails**, and
+   its lower edge was measured worse on three seeds.
+
+> **There is real headroom to instability and none of it is headroom to benefit.**
+> **R-5's first row is contested by measurement, and the file does not say so.**
+
+---
+
+## Slide 12 · The 30% barrier, decomposed
+
+**`0.291383`** — pilot-40M pass@128 on the pinned 200 — has been the project's working headline.
+`doc/ceiling-review-2026-09.md` §4 takes it apart:
+
+| stratum | count | what it is |
+|---|---|---|
+| **ambient-trivial** | **53 / 200 = 26.5%** | closed at **1.000** by a zero-parameter one-word tactic |
+| **unwinnable** | **17 / 200 = 8.5%** | the *gold* proof itself fails (0.0000 over 102,400 draws) |
+| **informative** | 130 / 200 = 65% | the only rows where proving is measured |
+
+The two screens are disjoint (P = 0.0041), so they compose: **35% of the pinned 200 is
+pathological.** The union of six different S34 arms is 61/200 = **0.305** — "30%" falls out of
+almost any combination.
+
+> **30% is not a capability boundary. It is the shape of the pinned 200.**
+
+**On an honest held-out set the model scores what a zero-parameter tactic battery scores:**
+
+| population | n | pilot-40M pass@32 |
+|---|---|---|
+| held-out 600, aggregate | 600 | **0.163704** |
+| — the 15-tactic **ambient floor** on the same set | 98 | **0.163333** |
+| — **the complement** — where proving lives | **502** | **0.070565** |
+| train-400 (memorisation control) | 400 | 0.316740 |
+
+**The memorisation gap is 1.94×.** And **main-150M is *worse* than pilot-40M on the training
+rows** (0.285560) — 3.08× the parameters converted into nothing. **Scale is refuted, three
+independent times.**
+
+> **The number to move is 0.070565**, against a gold-control ceiling of ~0.86 on that population.
+> It is the number this project had never reported.
+
+---
+
+## Slide 13 · What actually binds the barrier — the S38 evidence
+
+§9's ablation suite had **never once run against a trained model** (`GoldOnly.apply` was
+`return ex`). It has now (`[S38]`, `reports/S38-runs-runs.md`), on the 502-target complement:
+
+| arm | pass@32 | Δ vs headline | McNemar |
+|---|---|---|---|
+| **`gold_only`** — BASE cut to the target's own resolved deps | **0.131918** | **+0.061353** | b=43 / c=7, **p = 2.1e-07** |
+| headline — shipped BASE | 0.070565 | — | — |
+| **`deps_removed`** — the gold deps deleted from BASE | **0.026631** | **−0.043935** | b=1 / c=27, **p = 2.2e-07** |
+
+`deps_removed` near zero is **C1 working**: the model really is selecting from the presented set.
+`gold_only` nearly **doubling** proving is the finding — and the |BASE| dose curve separates the
+two things it moves at once (*which* premises are present vs *how many slots*), holding membership
+fixed:
+
+| \|BASE\| slots | 8 | 16 | 32 | 64 |
+|---|---|---|---|---|
+| **pilot-40M** | **0.111315** | 0.091345 | 0.058558 | 0.062937 |
+| **main-150M** | **0.086334** | — | 0.068296 | 0.062899 |
+
+> **Proving falls with the NUMBER of slots, and is flat from 32 to 64 at BOTH tiers.**
+> 3.08× the parameters does not move it. **This is geometry, not capacity** — and it is the same
+> axis as the trigger: pointer top-1 at chance while the model picks *a* gold slot 88% of the time.
+
+**And 45% of the supervision is absent, trivial or impossible** (`doc/corpus-quality-criteria.md`):
+**31.50%** zero-gold rows · **12.01%** single-atom gold proofs · **~1.5%** BASE-incomplete after
+the P3 repair.
+
+---
+
+## Slide 14 · How the sweeps bear on the barrier — honestly
+
+**What P17 does NOT do: it does not break 30%.** No phase of it produced a configuration change
+that is expected to move `0.070565`. Saying otherwise would be the failure mode this project's
+own review discipline exists to catch.
+
+**What it does, and why it was worth ~10 GPU-hours instead of a 100-epoch arm:**
+
+### 1 · It closes the learning-rate branch — cheaply, and in both directions
+
+| direction | evidence | cost |
+|---|---|---|
+| "the LR is too low" (the library's R-5 view) | S37: 6e-4 and 1e-3 **worse on every seed** | 12 arms × 3 seeds, 8 epochs |
+| "the LR is too high / unstable" | Phase 0c/0d: the SDE breaks at **5.6–8.3×** the shipped peak; nothing diverges to **360×** | ~10 GPU-h of branches |
+| "raise the LR to the stability limit" | the limit is **VOID as a trigger** — the instrument cannot read it | Phase 0 |
+
+Had this been run as 100-epoch pilot arms at 1.57 days each, the same three answers would have cost
+**~14 GPU-days**. The branch experiment is the transferable methodology.
+
+### 2 · It hands three *measured* knobs to the next 100-epoch arm
+
+`w2000b999` (−0.027016), `w40b999` (−0.020991), `ptraux` (−0.003083) — all three with sign
+agreement on every seed. **β₂ = 0.999 is the single largest knob this project has measured.**
+It is taken in `pilot40m-tuned.toml` and `pilot40m-v3-tuned.toml` only; `base.toml`, `micro.toml`
+and `pilot40m-screen.toml` still ship 0.95, and only the last is deliberate.
+
+*Standing caveat, stated because it is the honest one: **NELBO is not proving.** S37c tested the
+best-MRR arm's conversion and came back **inconclusive**; `doc/ceiling-review-2026-09.md` §3.4
+records three arms that gained MRR and lost proofs. A NELBO win is a necessary-condition
+improvement, not a demonstrated pass@k gain.*
+
+### 3 · It says *where* in the schedule the remaining gain is
+
+Slide 7 is the actionable one. At epoch 49 the run is **on its noise floor**: extra steps at m = 1
+buy **nothing**, lowering η buys **0.013426 nats**. The gain lives in the **decay**, not the peak.
+
+That converges from four directions at once: `bergsma2025d2z`'s decay-to-zero ranking,
+`hagele2024cooldown`'s cooldown arms, `luo2025multipower`'s discovered WSD-like schedule, and
+SCMD's own branch grid. **And the mechanism that denied it is already identified**:
+`optim.schedule_total_steps` — declared in `configs/micro.toml:85`, set to **0**, present in no
+other config. **No run this project has ever done reached the end of its cosine.**
+
+> **This is the single highest-value item P17 surfaces for the 30% barrier**, and it is a
+> *schedule-completion* fix, not a learning-rate change.
+
+### 4 · It re-points the next round at what is left
+
+With scale refuted three times, the sampler branch closed negatively, and the LR axis now closed,
+the August review's third pre-registered branch is the one that fires: **"the data/objective
+ceiling stands: the next round is corpus-side and config-side, not parameter scale."**
+
+The ranked residue, from S38 and the ceiling review rather than from P17:
+
+| lever | evidence | status |
+|---|---|---|
+| **\|BASE\| geometry** | dose curve: 8 slots → **0.111**, 64 slots → **0.063**, flat 32→64 at both tiers | **the largest measured effect on proving** — unexploited |
+| **corpus quality** | 31.5% zero-gold, 12.0% single-atom, ~1.5% BASE-incomplete | P1/P6 criteria drafted, uncosted |
+| **schedule completion** | `schedule_total_steps = 0` everywhere | one-line repair, never used |
+| **objective knobs at unchosen defaults** | `p_tac 0.0` vs §8.1's 0.5 *(measured worse at 0.5)*, `dropout 0.0` under 100× repetition *(measured worse)*, `ptr_aux_weight 0.0` *(measured better)* | 1 of 3 promoted |
+| **no in-loop validation** | `eval_metric` has **0 rows** across 19 runs; `MetricStore.log_eval` is tested and never called | every held-out number is post-hoc |
+
+---
+
+## Slide 15 · The methodological yield
+
+P17's most reusable output is not a number. It is a repeated diagnosis.
+
+**The same error shape has now cost this project five times: a summary statistic whose timescale is
+wrong for the thing it summarises.**
+
+| where | the statistic | what it averaged away |
+|---|---|---|
+| `[S16]` pre-flight | `ptr_frac_pred` off one step row | a rare class at ~0.6% — 0.51× against a true 0.774 |
+| Phases 0b/0c | `train_loss_mean_since_last` | a six-step, **127×** transient — *the catapult was invisible by construction* |
+| Phase 0 sanity gate | tail-mass band from held-out `t` midpoints | a quantity that **rises with t** (0.65% → 3.1%) |
+| round 2, §4 | held-out loss per branch, read along `n` | a **transient** vs a **displacement** — the review's own refuted counter-prediction |
+| the ladder | peak loss, 50-step window living in code and not in the definition | an **excursion** vs the noisiest step of a 300-step walk |
+
+**And Phase 0d adds a sixth, in this deck:** peak/**loss₁**, whose denominator is a *single
+minibatch loss* — a per-replica constant that cancels in paired comparison across m but inflates
+cross-replica scatter by up to 2×. Reading the absolute peak instead is what made the stochastic
+onset visible.
+
+**The rule this suggests, which no test currently enforces:** a summary statistic must be justified
+against the timescale of the thing it is summarising, and where a series already exists in memory,
+discarding it to store a mean is a decision that should be **recorded** rather than defaulted.
+
+**Two discipline results worth keeping:**
+
+- **Refuted predictions are filed as failures, not softened.** Amendment 9 (prediction 5) and this
+  deck's Slide 9 (prediction 2) are both pre-registered predictions that did not survive
+  re-derivation, kept with the original text above the result.
+- **A negative literature result is a result.** Round 2's lane 1 searched for a catapult study from
+  a mid-training LM checkpoint and found none — so Phase 0e is *the measurement*, not a
+  confirmation of something published.
+
+---
+
+## Slide 16 · Open, and what scores next
+
+| # | question | instrument | status |
+|---|---|---|---|
+| 1 | Does ‖Δθ‖ stay flat across a catapult while ‖g‖ moves 100×? ⇒ is the divergent phase unreachable for AdamW? | `--trace` 5th column (`cb681e1`) | **Phase 0e-b, queued** — reading pre-committed |
+| 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **queued** — *its null is pre-registered too* |
+| 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
+| 4 | Is the onset probability at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** |
+| 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
+| 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
+
+**Flagged, not fixed** — maintainer decisions this analysis deliberately did not take:
+
+- `references/OPEN.md` **R-5 row 1** is contested by measurement and the file does not say so.
+- `references/train/notes/hyperparameters.md` — the register — is **stale**: its peak-LR row cites
+  only S16's smoke under the truncated cosine; its β₂ row still reads "nothing measured".
+- **§8.2 specifies pilot peak 6e-4**; every config has always shipped 3e-4 (WR-60) — and 6e-4 is
+  now *measured worse* on three seeds, so the whitepaper's spec is the **dominated** value.
+- **β₂ = 0.95 still ships** in `base.toml`, `micro.toml`, `pilot40m-screen.toml`.
+- `spread_ratio = 0.1` is a fallback with no measurement behind it (amendment 6).
+
+---
+
+## Slide 17 · In one page
+
+1. **P17 asked whether the learning rate was the lever. It is not.** 3e-4 beats every arm tried, in
+   both directions, on every seed.
+2. **The instability boundary is not the binding bound. The noise floor is.** The SDE description
+   breaks 5.6–8.3× above the shipped peak and nothing diverges to 360× — while at epoch 49 the run
+   is already on its stationary floor, where extra steps buy nothing and only lowering η helps.
+3. **Two thresholds, not one.** Phase 0d refutes the campaign's central prediction: the SDE
+   collapse breaks at **10 < m\* ≤ 15**, the catapult begins at **m ≈ 20** and is **stochastic**.
+4. **The 30% figure is the shape of a 200-target set**, 35% of it pathological. The number that
+   measures proving is **0.070565**, and the measured levers on it are **|BASE| geometry** and
+   **corpus quality** — not scale, not the sampler, not the learning rate.
+5. **The one schedule-side item worth acting on is that no run has ever finished its cosine.**
+
+---
+
+### Provenance
+
+| slide | artifact | command |
+|---|---|---|
+| 5 | `tests/fixtures/p17_prereg.json` amendment 2 | — |
+| 6, 7, 9 | `/data/scmd/data/lr_branches/s37-v2-control@131900` | `python tools/measure/lr_branches_read.py <dir>` |
+| 6 | `/data/scmd/data/grad_diag_p0b/s37-v2-control/step_131900.p0b.json` | `jq .slq.mass_above_adam_cutoff` |
+| 8, 9 | `/data/scmd/data/lr_catapult/s37-v2-control@{131900,26380}` | peak/loss₁ over `trace[:50]`, `trace_cols.index('loss')` |
+| 11 | `reports/S37-runs-runs.md` | — |
+| 12 | `doc/ceiling-review-2026-09.md` §1, §4 | `tools/measure/passk_strata.py` |
+| 13 | `reports/S38-runs-runs.md`; `doc/corpus-quality-criteria.md` | — |
+| 3, 10 | `doc/p17-literature-round2.md`; `references/notes/<key>.md` | `pytest tests/unit/test_refs_quotes.py` |
+
+**Read `trace_cols`, never a width** — Phase 0d/0e records carry 4 columns, Phase 0e-b's will
+carry 5.
