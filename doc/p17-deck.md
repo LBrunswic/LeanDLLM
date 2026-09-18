@@ -748,13 +748,24 @@ instance was a different failure from the first five:
    carry cross-replica weight; cross-replica **incidence** reads from the absolute peak. The
    metric was never wrong for what it was built for — it was read on an axis it was not valid on.
 
-**And the data says why an incidence is right and a mean is wrong here: the peaks are BIMODAL.**
-Across all **68 traced records — 65 distinct initial conditions, and the statistic is the same
-either way** — there is **no peak at all between 1.269 and 3.943**, a 3.11× empty gap and the
-largest anywhere in the distribution. A branch either stays under ~1.3 or lands above ~4.
-Incidence is therefore *identical* at every threshold in **[1.5, 3.9]** — the choice of 2.0 carries
-no weight at all — while a mean over a bimodal distribution reports a value **no branch ever
-takes**. That is a cleaner justification for the rule than either session's first attempt at it.
+**And the data says why an incidence is right and a mean is wrong here.** The quantity being
+summarised is a **threshold crossing** whose magnitude varies by **1.98× at a fixed initial
+condition** (m=20 r2: 0.868 … 1.723 over five repeats). Averaging a peak height over that spread
+reports a number no one can act on, while the incidence — *did this cell cross* — is stable under
+it. That argument holds whatever shape the distribution has, and it is the durable form.
+
+> **A weaker version of this slide was in the deck for four hours and the data has since refuted
+> it.** It said the peaks are *bimodal*: over the 68 records available at the time there was no peak
+> between 1.269 and 3.943, a 3.11× empty gap. That scoped claim is still true. **The unscoped one it
+> implied is not** — Phase 0g's m=28 r1 landed at **2.216**, inside the band, and over all **98**
+> records the largest gap is **2.328×** between 6,551 and 15,253, which is sparse sampling in the
+> m=360 tail and says nothing about the clean/catapult boundary. Two further records at 3.943 and
+> 4.172 were in the original 68 all along.
+>
+> **This is the slide's own trigger rule firing on the slide.** The statistic was superseded by the
+> very phase whose result sits two slides earlier, and neither session noticed at the time because
+> both were reading Phase 0g for the update norm. A record set gaining 30 records is an enrichment;
+> the claims written before it needed re-reading, and this one did not survive.
 
 ### The second failure, and it is not about statistics
 
