@@ -99,8 +99,12 @@ NO_PDF = frozenset({
 #: never bumped this floor at all — an R-7-shaped lag of 19, caught only because Tier L's 7
 #: (2026-09-17, the stochastic-to-classical LR phase-transition follow-up) needed a bump of its
 #: own. 353 + 19 + 7 = 379, the exact `grep -cE '^@[A-Za-z]+\{' references/scmd.bib` count.
+#: 379 -> 398 (2026-09-18): **the same lag happened again, one tier later.** Tier M's 3 (the
+#: catapult surface, 2026-09-18) did not bump it either, so the floor was 3 behind before Tier N's
+#: 16 (the P17 round-2 review) were added. 379 + 3 + 16 = 398. Twice in three tiers is a pattern,
+#: not an accident: the bump is invisible to every other test, so a tier lands green without it.
 #: Raise it with the library, never lower it.
-MIN_KEYS = 379
+MIN_KEYS = 398
 
 #: Anti-vacuity floor for `references/OPEN.md`, the library's open-questions ledger — the shape
 #: `references/gpu/OPEN.md` and `references/lean/OPEN.md` have always had and this one did not until

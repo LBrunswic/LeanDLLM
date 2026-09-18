@@ -2326,6 +2326,33 @@ phenomenon. 3 entries, none adopted, none supplying a figure to this document.
 | *Quadratic Models for Understanding Catapult Dynamics of Neural Networks* (2205.11787) | `zhu2023quadraticcatapult` | §8.1 — the phases as ordered thresholds, and the catapult as a non-linear effect absent from linear models |
 | *Catapults in SGD: Spikes in the Training Loss and Their Impact on Generalization Through Feature Learning* (2306.04815) | `zhu2024catapultssgd` | §8.1 — SGD's training-loss spikes are catapults; they occupy a low-dimensional top-eigenvector subspace, and smaller batches produce more |
 
+### Tier N — P17 round-2: catapults mid-training, flatness, schedule laws, critical batch, anomalous diffusion
+
+Added 2026-09-18 by the round-2 review (`doc/p17-literature-round2.md`), which read Tiers K, L and M
+claim-by-claim against Phase 0/0b/0c and S37's twelve-arm screen and then searched the five surfaces
+those passes left open. 16 entries, none adopted, none supplying a figure to this document. Two are
+closures: `roulet2024steppingedge` and `yu2020pcgrad` were already load-bearing in
+`doc/p16-literature.md` §3 and were cited there by arXiv id alone.
+
+| work | key | relation |
+|---|---|---|
+| *The Break-Even Point on Optimization Trajectories of Deep Neural Networks* (2002.09572) | `jastrzebski2020breakeven` | §8.1 — the early phase sets the curvature and gradient-covariance conditioning the rest of the trajectory inherits, so two checkpoints of one run are not two draws of one experiment |
+| *Gradient Descent with Polyak's Momentum Finds Flatter Minima via Large Catapults* (2311.15051) | `phunyaphibarn2024largecatapults` | §8.1 — catapults under momentum, which every SCMD optimiser has and no Tier M entry studies; momentum makes them larger |
+| *Loss Spike in Training Neural Networks* (2305.12133) | `li2024lossspike` | §8.1 — a mechanism for the shape of a loss spike: a lower-loss-as-sharper region, exponential rise, stabilisation on a flat region |
+| *Mechanism-Driven Monitors for Preemptive Detection of LLM Training Instability* (2606.28116) | `huang2026instabilitymonitors` | §8.1 — loss, gradient norms and weight norms are the most delayed indicators; the instrument lesson stated as a general result |
+| *On the Maximum Hessian Eigenvalue and Generalization* (2206.10654) | `kaur2023maxhessian` | §8.1 — scaling batch and learning rate together moves the maximum Hessian eigenvalue without moving generalisation |
+| *Sharp Minima Can Generalize For Deep Nets* (1703.04933) | `dinh2017sharpminima` | §8.1 — Euclidean flatness is not invariant under function-preserving reparametrisation, so a curvature number is partly a fact about coordinates |
+| *A Modern Look at the Relationship between Sharpness and Generalization* (2302.07011) | `andriushchenko2023modernsharpness` | §8.1 — reparametrisation-invariant sharpness still fails to track generalisation at scale, and correlates instead with the learning rate |
+| *A Multi-Power Law for Loss Curve Prediction Across Learning Rate Schedules* (2503.12811) | `luo2025multipower` | §8.1 — predicts loss curves for unseen schedules from a few fitted runs; the schedule that minimises predicted loss resembles WSD and beats cosine |
+| *Scaling Law with Learning Rate Annealing* (2408.11029) | `tissue2024annealing` | §8.1 — the same decomposition in closed form: area under the learning-rate curve, plus a separate annealing term |
+| *How to decay your learning rate* (2103.12682) | `lewkowycz2021decay` | §8.1 — decay after the weight norm bounces; absent a bounce, a complex schedule matches a constant rate with a decay at the end |
+| *Critical Batch Size Revisited: A Simple Empirical Approach to Large-Batch Language Model Training* (2505.23971) | `merrill2025cbsrevisited` | §8.1 — the gradient-noise-scale proxy for critical batch size is unvalidated, and critical batch size rises through training |
+| *Measuring the Effects of Data Parallelism on Neural Network Training* (1811.03600) | `shallue2019dataparallelism` | §8.1 — the three regions of the steps-versus-batch curve, and the finding that batch-size disagreements are mostly metaparameter tuning |
+| *The Limiting Dynamics of SGD: Modified Loss, Phase Space Oscillations, and Anomalous Diffusion* (2107.09133) | `kunin2023limitingdynamics` | §8.1 — networks keep moving by anomalous diffusion long after performance converges, with a log-log displacement exponent measured the same way as gammaD |
+| *Anomalous diffusion dynamics of learning in deep neural networks* (2009.10588) | `chen2021anomalousdiffusion` | §8.1 — the diffusion exponent's trajectory through training, and its reported insensitivity to batch size and learning rate |
+| *Stepping on the Edge: Curvature Aware Learning Rate Tuners* (2407.06183) | `roulet2024steppingedge` | §8.1 — curvature-derived learning rates win one step and lose the run by breaking sharpness stabilisation; the standing objection to a dynamic-LR controller |
+| *Gradient Surgery for Multi-Task Learning* (2001.06782) | `yu2020pcgrad` | §8.1 — three conditions for harmful gradient interference, of which a negative cosine alone is only the first |
+
 ---
 
 
