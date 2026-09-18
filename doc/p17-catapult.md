@@ -415,3 +415,66 @@ monotonically with the multiplier (0.239 at m=0.3 → 0.533 at m=30), and the tw
 different horizons. And every threshold in §1 is stated for squared loss and plain GD at
 initialisation; SCMD is masked-diffusion cross-entropy under AdamW from mid-training checkpoints, so
 what transfers is the ordered structure, not the constants.
+
+## 6 · Six words that each selected the wrong quantity — and the rule that says when to re-read
+
+Six figures in this campaign were corrected, none because a measurement was wrong. In every case a
+word in the prose was **true of the quantity the writer had computed and silently false of a second
+quantity the same records also carry**, and in every case the records could have settled it
+immediately.
+
+| word | quantity written | quantity also available | out by |
+|---|---|---|---|
+| "peak" | max within the 50-step window | max over the whole trace | 4.6× at m=6 |
+| "peak/loss₁" | a ratio paired *within* a replica | a ratio compared *across* replicas | 1.89× |
+| "fires" | first crossing of the threshold | step of the maximum | 26 vs 42 |
+| "the same trajectories" | bit-identical at step 1 | identical throughout | 1e-4 → 1.5e-1 |
+| "matched η" | matched by construction | matched after rounding | 0.343% |
+| "replicas" | distinct initial conditions | records on disk | 4 vs 7 |
+
+### The general form: an enrichment makes existing prose ambiguous, retroactively
+
+Each word was **unambiguous when written** and was made ambiguous later, by a change to the
+artifact rather than to the claim:
+
+- "peak" acquired a second reading when branches first ran to 1500 and 2000 steps instead of 300 —
+  before that, the window *was* the trace.
+- "peak/loss₁" acquired one when the grid gained replicas whose loss₁ differed; with one replica
+  the normalisation is a constant and the distinction is empty.
+- "fires" acquired one when `--trace` added per-step rows. Before that there were only interval
+  means and no firing step existed to be ambiguous about.
+- "the same trajectories" acquired one when traces could be compared step by step rather than by
+  summary statistic.
+- "matched η" acquired one when the multipliers were **rounded to one decimal** — the grid gained a
+  precision distinct from its definition.
+- "replicas" acquired one when a second output directory held the same cells.
+
+**So the rule is about timing, not vocabulary.** Prose does not decay on its own, and re-reading it
+continuously is not affordable. It becomes ambiguous at identifiable moments: *when a record gains
+a field, a horizon, a precision, or a second location, the prose written before that enrichment
+must be re-read — not for correctness, which is unchanged, but for words that now select between
+quantities which did not both exist.* Those four events are cheap to notice; they are schema
+changes, CLI flags and new directories, all of which appear in a diff.
+
+### Why reading cannot catch it, and re-derivation can
+
+Every one of the six was caught by recomputing from the records, never by reading the sentence —
+and that is structural rather than a comment on anyone's attention. The prose is **self-consistent**
+in each case: it correctly describes a real quantity, and nothing inside it points at the other one.
+The second quantity exists only in the artifact, so only a computation over the artifact can
+surface it. Three of the six were found by an independent session re-deriving a published figure,
+which is the strongest available argument for that structure.
+
+### The repair is an instrument, not a discipline
+
+Qualifying the word works once and depends on whoever writes next remembering. Making the ambiguity
+**inexpressible** works permanently: `lr_trace_read.fired_at` returns `{"crossed": …, "peaked": …}`,
+so a caller cannot write "fires at" and mean whichever it happened to compute — it must name one.
+`incidence` counts distinct initial conditions and prints repeat multiplicity beside them, so
+pooling two directories cannot silently inflate a replica count. `has_update_norm` tests
+`trace_cols` **by name** and then re-checks every row's length, so a record that gained a different
+fifth column cannot be read as carrying an update norm and a record whose metadata outlived its rows
+cannot return `clipped` as one.
+
+That is the same move as `xfail(strict=True)`: the failure becomes loud at the moment it occurs
+rather than surviving as a paragraph a later reader has to be warned about.
