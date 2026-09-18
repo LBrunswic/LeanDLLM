@@ -320,10 +320,13 @@ distribution. The invariance was checked rather than assumed: all three duplicat
 clean band, so neither population moves the bound. It would not have been safe to assert one
 silently — the next set of duplicates to land near a boundary would break it.
 
-**And the band has since been filled, by the very phase whose write-up quotes it.** Phase 0g's
-m=28 r1 landed at **2.216**, inside it; @26380's m=10 r0 (3.943) and m=17 r2 (4.172) are inside it
-too. Over all **98** traced records the largest multiplicative gap is 2.328× between 6551.582 and
-15253.822 — up in the sparse m=360 tail, with no bearing on the clean/catapult boundary. So the
+**And the band has since been filled, by the very phase whose write-up quotes it.** Exactly one
+record falls strictly inside 1.269–3.943: Phase 0g's m=28 r1, at **2.216**. (@26380's 3.943 is the
+band's own upper *endpoint* — the record that defines it — and its 4.172 sits above the band
+entirely; both were already in the 68 and neither fills it. A first draft of this paragraph called
+all three "inside it", which is wrong on two of the three.) Over all **98** traced records the
+largest multiplicative gap is 2.328× between 6551.582 and 15253.822 — up in the sparse m=360 tail,
+with no bearing on the clean/catapult boundary. So the
 3.108× gap is a property of the 68-record snapshot and **not of the phenomenon**, and the sentence
 above must be read with its scope attached.
 
