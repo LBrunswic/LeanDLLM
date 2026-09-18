@@ -437,9 +437,32 @@ records (all 68 traced branches, 38 events):
 > Two runs of the same m = 20 branch start **bit-identical** (step 1 = 0.1994233194751772 in both:
 > same weights, same first minibatch) and are then chaotically separated — relative difference
 > 1.6e-4 at step 2, 9.1e-3 at step 5, 1.7e-1 at step 11. **Three orders of amplification inside the
-> event window itself.** So the draw of the first few minibatches is *where* the outcome is decided;
-> it does not follow that it *fixes* it. Whether one initial condition can go both ways at onset is
-> **unmeasured**, and is the cheapest remaining test in the campaign (Slide 16).
+> event window itself.** So the draw of the first few minibatches is *where* the outcome is decided.
+>
+> ### Whether it FIXES the outcome has now been measured — Phase 0h
+>
+> 24 branches at m = 20, the marginal multiplier, re-derived here. Pooled with the existing records:
+> **31 runs, 7 firings, sorted perfectly by initial condition** — r3 fires **7 of 7**, r0/r1/r2 fire
+> **0 of 24**. No initial condition went both ways.
+>
+> | r | n | peaks | spread | margin |
+> |---|---|---|---|---|
+> | 0 | 8 | 0.960 … 1.055 | 1.10 | 1.896 |
+> | 1 | 8 | 0.719 … 0.873 | 1.21 | 2.290 |
+> | 2 | 8 | 0.834 … **1.723** | **2.07** | **1.161** |
+> | 3 | 7 | 4.808 … 6.526 | 1.36 | 2.404 (all fire) |
+>
+> Under exchangeability — the null that the outcome does not depend on the initial condition — the
+> permutation probability of all 7 firings falling inside a single cell is **25/C(31,7) = 9.5e-6**.
+>
+> **And the margins are why it counts as a test.** r2's closest approach is **1.723 against a
+> threshold of 2.0 — 13.8% below the cut, eight times.** Compare Phase 0g, where nine of ten cells
+> sat **3.8× to 7,627×** away and concordance was guaranteed. This is the first cell in the campaign
+> that was in a position to disagree, and it did not.
+>
+> **What is NOT claimed.** Four initial conditions is four, at one multiplier. And **how big** the
+> excursion gets is plainly *not* fixed — r2 spans 0.834 to 1.723, a factor of **2.07**. The
+> whether/how-big split is measured at the marginal cell and nowhere else.
 
 ### (d) Phase 0e-b — the checkpoint axis gives a THIRD outcome, and it is under-powered
 
@@ -825,7 +848,7 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 | 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **ANSWERED, as a third outcome** — Slide 9(d). Predicted direction excluded at this power; opposite suggested, not established |
 | 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
 | 4 | Is the onset event rate at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** — and the exposure confound is already retired |
-| 4b | **Can ONE initial condition go both ways at onset?** Repeat a single initial condition N times under nondeterminism alone | **Phase 0h**, pre-registered at **m = 20** — the *marginal* cell, where a flip is visible in both directions. No new code; **< 1 hour** | **the cheapest open test in the campaign.** If it flips, onset is irreducibly stochastic and the two-mechanism ordering gets much more interesting; if it does not, the initial-condition framing is exact |
+| 4b | **Can ONE initial condition go both ways at onset?** | **Phase 0h** at **m = 20**, the marginal cell — 24 branches, pooled to 31 runs | **ANSWERED — NO FLIP.** 7 firings sorted perfectly by initial condition, permutation p = 9.5e-6, at margins where disagreement was possible. **Whether** a cell fires is fixed by its initial condition; **how big** the excursion gets is not. Slide 9 |
 | 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
 | 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
 
