@@ -19,7 +19,7 @@ is the vocabulary for reading it, matching how `doc/p16-literature.md` relates t
 | SLQ `mass_above_adam_cutoff` at η = peak LR is ~5.6e-8 to 1.5e-7 — far below the `edge = 0.7` threshold, even though raw λmax/threshold sits at 1.8-3.4x | Phase 0b job C, `/data/scmd/data/grad_diag_p0b/` |
 | **Phase 0c:** the collapse holds to m=10 (≤1.125× at matched t, m over 100×) and breaks at m=30 (t=3000 group 1.793×, → 1.094× with m=30 removed). **Boundary 10 < m\* ≤ 30**, i.e. 5.6–16.7× over the shipped peak | `lr_branches_read.reduce`, `p17_rules.sde_valid_v2_from_branches` |
 | **Phase 0c:** m=30 broke the collapse with **zero non-finite steps** — the breakdown is off the instability axis entirely | `m30_r*.json`, `diverged: null` |
-| **Phase 0c:** β_S = 0.85–1.04 with no trend in t out to t=10⁴; no classical regime in reach | `beta_S`, all multipliers |
+| **Phase 0c:** β_S = 0.81–1.04 out to t=10⁴; no classical regime in reach | `beta_S`, all multipliers |
 
 The question these numbers raise, and the one every source below was chosen to speak to: **is
 "m=1 already diffusive" a fact about the learning rate, a fact about how many steps have elapsed,
@@ -154,10 +154,21 @@ full record).
   flattening. The breakdown happened entirely off the instability axis, exactly as
   `andreyev2024eoss` implies when it says λmax is not what mini-batch training regulates.
 - **There is no classical/saturated regime anywhere in reach — the opposite end is a null.**
-  β_S sits at 0.85–1.04 with no trend in `t` for every valid multiplier out to t = 10⁴;
+  β_S sits at 0.81–1.04 for every valid multiplier out to t = 10⁴;
   `g(t) ≈ t^0.9` over three decades. The regime `rule_spread`'s `classical_beta = 0.30` was built
   to detect does not exist at low LR or at long time, which retroactively explains `spread_ratio`
   falling back to 0.1: nothing was ever going to qualify.
+
+  > **Two corrections, 2026-09-18, from an independent re-derivation of this grid.** The bound read
+  > 0.85–1.04; the 11 segments at m ≤ 10 actually span **0.807–1.042**, and the omitted point is
+  > m=1's 1000→3000 segment — the longest-horizon segment on the grid, i.e. exactly the one a
+  > saturation argument cares about most. 0.807 is still nowhere near `classical_beta = 0.30`, so
+  > the conclusion stands and only the bound was wrong. Second, **"no trend in t" was stronger than
+  > the data supports at m=1**, the only multiplier with three segments: there β_S falls
+  > monotonically (0.9856 → 0.8554 → 0.8066) while `gammaD` rises (1.0915 → 1.1917 → 1.3676).
+  > Whether that is trend or scatter is not resolvable from one multiplier, and this grid has
+  > already been caught reading scatter as a trend once (amendment 6), so it is flagged for Phase 0d
+  > rather than claimed in either direction. The phrase is struck from the claim above.
 - **`mandt2017sgdbayes`'s noise floor, measured on this trajectory.** At m=1 — the checkpoint's own
   η — held-out loss is *flat* over 3000 steps (0.25200 → 0.25199) while m=0.1/0.3 reach 0.2387. At
   epoch 49 the run sits at its stationary-distribution floor and the entire remaining held-out gain
