@@ -785,6 +785,14 @@ when written* and was made ambiguous later — **by a change to the artifact, no
   directories without printing repeat multiplicity; `has_update_norm` cannot be satisfied by a row
   width. Same move as `xfail(strict=True)` — the failure becomes loud where it occurs instead of
   surviving as a paragraph a later reader has to be warned about.
+- **And a test derived from the code inherits the code's ambiguity.** Two of the eight instances
+  live *inside the instrument written to prevent the other six*, and one had a unit test over
+  exactly that code path: it asserted `median == 0.006` on a ten-element window, and `0.006` **is**
+  the upper median — so the assertion restated the behaviour instead of constraining it, and passed
+  for the same reason the code was wrong. **The rule that follows is narrow enough to apply while
+  writing a single test: for a statistic with more than one standard convention — median, quantile,
+  mean-vs-max, paired-vs-pooled — the expected value must be computed by hand or by a second
+  implementation, never read off the function under test.**
 
 *The full six-instance table is `doc/p17-catapult.md` §6, which is where it belongs.*
 
