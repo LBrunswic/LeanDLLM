@@ -327,6 +327,10 @@ catapult is real and its signature is unambiguous.
 > **The instrument now exists** (`cb681e1`): `lr_branches.py --trace` logs ‖Δθ‖ per step as a fifth
 > column. **The reading is pre-committed**: ‖Δθ‖ flat across a catapult while ‖g‖ moves two orders
 > of magnitude ⇒ the per-coordinate bound is the mechanism. ‖Δθ‖ tracking ‖g‖ ⇒ it is not.
+>
+> **It has NOT been exercised yet.** Phase 0e-b was to be its first run and produced `trace_cols` of
+> width 4 — the column never reached the working copy that ran (Slide 16). **Phase 0g is re-running
+> for it.** So the mechanism above remains a candidate with an instrument and no reading.
 
 **And gradient clipping is not what bounds this.** `clip_norm = 1.0` was active from step 3 of the
 m=30 trace and the loss still rose 127×. **Clipping bounds the step, not the loss.**
@@ -384,6 +388,39 @@ not a threshold the trajectory crosses; it is an **event rate**, rising through 
 at a 2.0 threshold: **0 of 13** replicas at m ≤ 15, **1 of 4** at m = 20, **3 of 3** at m = 28. The
 published "sharp 9× jump between m=20 and m=28" is an artifact of three replicas, none of which
 happened to fire.
+
+**And it is a rate over INITIAL CONDITIONS, not a hazard accumulating along the trajectory** — which
+is `lewkowycz2020catapult` read literally, and is the sharper statement. Two facts establish it,
+both free from the same records:
+
+- **Every one of the 33 events on node1 fires by step 42**, and 30 of them by step 22. The single
+  m = 20 event fires at **step 9 of 1500 available**; m=28's three at steps 6, 10 and 11.
+- **The exposure confound this could have hidden is retired by measurement.** The m ≤ 14 and m = 28
+  branches run 300 steps while m = 15 runs 2000, so pooling their incidences was only legitimate if
+  the event window is short. It is: **m = 15 carried 8,000 step-exposures against m = 28's 900 —
+  8.9× more — and produced zero events.** Restricting to the pre-registered 50-step window changes
+  no incidence at any threshold. **So 0/13 and 1/4 stand for a reason rather than by luck.**
+
+### (d) Phase 0e-b — the checkpoint axis gives a THIRD outcome, and it is under-powered
+
+0e-b re-measured `@26380` (epoch 10) at multipliers landing on `@131900`'s **absolute η**, 3
+replicas. Incidence at a 2.0 threshold, absolute peak over the first 50 steps:
+
+| η | 2.33e-3 | 3.33e-3 | **4.67e-3** | **5.00e-3** | 6.66e-3 |
+|---|---|---|---|---|---|
+| **@131900** (epoch 49) | 0/3 | 0/3 | **3/3** | **2/2** | 3/3 |
+| **@26380** (epoch 10) | 0/3 | 0/3 | **1/3** | **1/3** | 3/3 |
+
+The pre-registered prediction was that if onset is set by curvature and curvature falls over
+training, the *earlier* checkpoint catapults **harder** at every matched η, with onset **below**
+4.67e-3. It catapults **less** in the transition band, and its onset in η is at or **above** the
+later checkpoint's. **The stated alternative fails too** — the two ladders do not agree within
+scatter in the transition band, so "the checkpoint axis is flat" is not the answer either.
+
+> **Say this in exactly this form.** Pooling the transition band gives 5/5 against 2/6, Fisher
+> exact two-sided **p = 0.0606** — which does not clear 0.05. So: **the predicted direction is
+> excluded at this power; the opposite direction is suggested and NOT established.** A third
+> outcome, and precisely the one the design was not built to separate from noise.
 
 ### (c) ⇒ Prediction (2) is REFUTED and refutation condition 3 is TRIGGERED
 
@@ -663,6 +700,13 @@ instance was a different failure from the first five:
    carry cross-replica weight; cross-replica **incidence** reads from the absolute peak. The
    metric was never wrong for what it was built for — it was read on an axis it was not valid on.
 
+**And the data says why an incidence is right and a mean is wrong here: the peaks are BIMODAL.**
+Across the 53 traced branches on node1 there is **no peak at all between 0.98 and 3.94** — a 4.02×
+empty gap, the largest in the whole distribution. A branch either stays under ~1.3 or lands above
+~4. Incidence is therefore *identical* at every threshold in [1.5, 3.0] — the choice of 2.0 carries
+no weight — while a mean over a bimodal distribution reports a value **no branch ever takes**. That
+is a cleaner justification for the rule than either session's first attempt at it.
+
 **Two discipline results worth keeping:**
 
 - **Refuted predictions are filed as failures, not softened.** Amendment 9 (prediction 5) and this
@@ -678,12 +722,20 @@ instance was a different failure from the first five:
 
 | # | question | instrument | status |
 |---|---|---|---|
-| 1 | Does ‖Δθ‖ stay flat across a catapult while ‖g‖ moves 100×? ⇒ is the divergent phase unreachable for AdamW? | `--trace` 5th column (`cb681e1`) | **Phase 0e-b, queued** — reading pre-committed |
-| 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **queued** — *its null is pre-registered too* |
+| 1 | Does ‖Δθ‖ stay flat across a catapult while ‖g‖ moves 100×? ⇒ is the divergent phase unreachable for AdamW? | `--trace` 5th column (`cb681e1`) | **STILL OPEN — 0e-b did not deliver it.** See the note below |
+| 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **ANSWERED, as a third outcome** — Slide 9(d). Predicted direction excluded at this power; opposite suggested, not established |
 | 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
-| 4 | Is the onset probability at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** |
+| 4 | Is the onset event rate at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** — and the exposure confound is already retired |
 | 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
 | 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
+
+> **Why question 1 is still open, recorded because the failure mode is reusable.** The update-norm
+> column was committed at `cb681e1`, and a second worktree was created so Phase 0e-b would inherit
+> it. The worktree was created one commit **before** the change that pointed the queue at it, so the
+> running copy never had it: 0e-b produced `trace_cols` of width **4**, not 5. **A fix whose target
+> is a working copy is not delivered by committing it.** **Phase 0g** is re-running the ladder with
+> the column from a fresh tree (m ∈ {10, 28, 56, 160, 360} × 2). **No row 1 appears anywhere in this
+> deck**, because the measurement does not exist yet.
 
 **Flagged, not fixed** — maintainer decisions this analysis deliberately did not take:
 
