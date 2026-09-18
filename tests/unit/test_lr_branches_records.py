@@ -14,6 +14,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent.parent
 spec = importlib.util.spec_from_file_location("lrb_run", REPO / "tools" / "measure" / "lr_branches.py")
 lrb = importlib.util.module_from_spec(spec)
@@ -58,3 +60,55 @@ def test_the_multiplier_in_a_filename_round_trips_through_the_state_check(tmp_pa
     assert (tmp_path / "m1_r0.json").is_file() and (tmp_path / "m30_r0.json").is_file()
     assert all(lrb.branch_state(tmp_path, m, 0) == "complete"
                for m in (0.01, 0.03, 0.1, 1.0, 3.0, 10.0, 30.0))
+
+
+# ── the per-step update norm ─────────────────────────────────────────────────────────────────────
+# This is the measurement that decides whether AdamW can reach a divergent phase at all, so its
+# arithmetic is checked here rather than first exercised on a remote overnight run. A GPU is not
+# needed: the risky parts are dtype handling and the in-place refresh of the previous-parameter
+# buffer, and both show up on two-element tensors.
+
+torch = pytest.importorskip("torch")
+
+
+def _named(*vals):
+    return [(f"p{i}", torch.tensor(v, dtype=torch.float32)) for i, v in enumerate(vals)]
+
+
+def test_the_update_norm_is_the_euclidean_norm_over_every_parameter_group():
+    named = _named([3.0, 0.0], [0.0, 4.0])          # moves 3 and 4 in orthogonal groups -> 5
+    prev = [torch.zeros(2), torch.zeros(2)]
+    assert lrb.step_update_norm(named, prev) == pytest.approx(5.0)
+
+
+def test_the_update_norm_refreshes_its_buffer_so_the_next_step_measures_one_step():
+    """The bug this catches is a norm that silently reports displacement from the BRANCH START
+    rather than from the previous step — which would look like a catapult at every multiplier."""
+    p = torch.tensor([0.0, 0.0])
+    named = [("p", p)]
+    prev = [torch.zeros(2)]
+    p.copy_(torch.tensor([3.0, 4.0]))
+    assert lrb.step_update_norm(named, prev) == pytest.approx(5.0)
+    p.copy_(torch.tensor([3.0, 4.0 + 12.0]))         # a further 12, not 13 from the origin
+    assert lrb.step_update_norm(named, prev) == pytest.approx(12.0)
+
+
+def test_a_step_that_moved_nothing_reads_zero_not_noise():
+    named = _named([1.5, -2.5])
+    prev = [named[0][1].detach().float().clone()]
+    assert lrb.step_update_norm(named, prev) == pytest.approx(0.0)
+
+
+def test_the_update_norm_survives_a_half_precision_parameter():
+    """Autocast leaves some parameters in a reduced dtype; the buffer is float32, and subtracting
+    across dtypes must not raise or silently truncate."""
+    named = [("p", torch.tensor([1.0, 0.0], dtype=torch.bfloat16))]
+    prev = [torch.zeros(2, dtype=torch.float32)]
+    assert lrb.step_update_norm(named, prev) == pytest.approx(1.0)
+
+
+def test_a_length_mismatch_is_refused_rather_than_silently_truncated():
+    """`strict=True` on the zip: a buffer built from a different parameter list would otherwise
+    measure a prefix and report a plausible-looking number."""
+    with pytest.raises(ValueError):
+        lrb.step_update_norm(_named([1.0], [2.0]), [torch.zeros(1)])
