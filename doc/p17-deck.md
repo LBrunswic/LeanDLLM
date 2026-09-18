@@ -355,6 +355,33 @@ against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal ef
 > **So this is not a proposal to retune anything. It is a measurement of what the shipped schedule
 > already specifies and no run has ever reached.**
 
+### Does held-out loss convert to proofs? It has never been asked, and the answer is in hand
+
+The project's standing caveat is *"NELBO is not proving"* — S37 promoted three arms on held-out
+NELBO and nothing ever checked whether that converts. **It can be checked with zero new compute**:
+`ceiling_v1/heldout-s29.json` carries held-out loss for 80 main-150M checkpoints and
+`doc/ceiling-review-2026-09.md` §2 carries verified pass@32 for seven of them. Nobody had put the
+two columns side by side.
+
+| epoch | 1 | 4 | 16 | 40 | **67** | 70 | 100 |
+|---|---|---|---|---|---|---|---|
+| held-out loss | 0.343247 | 0.240102 | 0.204022 | 0.183500 | **0.176714** | 0.176802 | 0.185782 |
+| verified pass@32 | 0.1348 | 0.1685 | 0.2190 | 0.2357 | **0.2700** | 0.2667 | 0.2564 |
+
+> **Held-out loss tracks verified proving.** Over all seven, **r = −0.928**, slope **−0.795 pass@32
+> per nat**. Over the five converged checkpoints (loss < 0.21) — the regime an LR perturbation
+> actually moves in — **r = −0.891, slope −1.73 pass@32 per nat**. The terminal checkpoint is
+> *worse on both* than epoch 67, which is the overfitting turn showing up in both metrics at once.
+
+**So the 0.013426-nat gain carries a falsifiable prediction: ≈ +0.023 pass@32, about 12 targets of
+the 502-row complement.** That is large enough to measure, which makes an eval of the m=0.3 branch
+worth running rather than exploratory.
+
+**Three caveats, and they are not small.** The calibration is across **training time on
+main-150M**, not across a learning-rate change on pilot-40M — a different model and a different
+axis. Its pass@32 is the **pinned 200**, where 35% of targets are pathological, not the complement.
+And it is five points for the local slope, on a relationship that is visibly saturating.
+
 **What this does NOT say, stated because the distinction is easy to lose.** Every number above is a
 **constant-η branch of at most 3000 steps**, not a run. It says the schedule's own *late* values
 beat its epoch-49 value on held-out loss. It does **not** say a flat 0.3× beats the cosine, it does
@@ -816,10 +843,12 @@ agreement on every seed. **β₂ = 0.999 is the single largest knob this project
 It is taken in `pilot40m-tuned.toml` and `pilot40m-v3-tuned.toml` only; `base.toml`, `micro.toml`
 and `pilot40m-screen.toml` still ship 0.95, and only the last is deliberate.
 
-*Standing caveat, stated because it is the honest one: **NELBO is not proving.** S37c tested the
-best-MRR arm's conversion and came back **inconclusive**; `doc/ceiling-review-2026-09.md` §3.4
-records three arms that gained MRR and lost proofs. A NELBO win is a necessary-condition
-improvement, not a demonstrated pass@k gain.*
+*Standing caveat, now partly discharged: **MRR is not proving** — `doc/ceiling-review-2026-09.md`
+§3.4 records three arms that gained MRR and lost proofs, and S37c's conversion test came back
+inconclusive. **Held-out NELBO is different**: Slide 7 shows it tracking verified pass@32 at
+r = −0.93 across seven checkpoints. That is a correlation across training time, not a demonstration
+that a hyperparameter-driven NELBO win converts — but the two metrics are no longer in the same
+box, and S37's promotions rest on the better of them.*
 
 ### 3 · It says *where* in the schedule the remaining gain is
 
