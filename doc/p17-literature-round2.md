@@ -360,27 +360,77 @@ The table below was transcribed from amendment 7 **with the result column empty*
 reported, so its arrival scores a pre-written table rather than being interpreted after the fact.
 It is now scored.
 
-**Read the provenance column before quoting a row.** Phase 0e ran on hyperlolipop and its outputs
-live in that host's `data_root` (`/media/maxbrain/DATA/scmd/data/lr_catapult/`), which is not
-reachable from node1 and is not in the repo. The only **committed** record of it on this branch is
-`c5212b7`'s commit body, which carries run B's two traces and the ladder's rise-count summary.
-Everything marked *reported* comes from the session that ran it and has no artifact this document
-could re-derive from. `plan/plan.md`'s authority table applies as usual: the prose is not the
-record, and when the Phase 0e artifacts land the *reported* rows should be re-scored against them.
+**The provenance gap is CLOSED, and closing it changed a row.** Phase 0e ran on hyperlolipop; its
+artifacts were synced to node1 at `/data/scmd/data/lr_catapult/` (370 MB, **45 records**, both
+checkpoints) and every row below is now re-derived from those files by this document rather than
+taken from the session that ran them. Two of the three previously-*reported* rows survive
+re-derivation. **Row 5 does not.**
+
+**The divergence claim is now a checkable count: `diverged` is non-null in 0 of 45 records.**
+
+**The ladder reproduces exactly — under a peak window that the summary does not state.** Searching
+for the peak over the **first 50 steps** and taking the ratio to step 1, every figure reproduces to
+the digit:
+
+| m | 6 | 10 | 14 | 20 | **28** | 30 | 40 | 56 | 80 | 110 | 160 | 240 | 360 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| peak/loss₁ | 3.0 | 4.1 | 5.1 | 6.7 | **56.7** | 135.3 | 194.1 | 902.7 | 4010.7 | 8632.0 | 12967.1 | 33119.5 | 89574.7 |
+| rise steps | 1.3 | 1.0 | 1.0 | 2.0 | **3.0** | 3.0 | 1.3 | 1.0 | 1.0 | 1.7 | 1.0 | 1.0 | 3.5 |
+| peak at step | 40.3 | 41.0 | 32.0 | 16.0 | **9.0** | 6.5 | 15.3 | 13.3 | 11.3 | 20.7 | 8.0 | 6.5 | 6.5 |
+
+(`s37-v2-control@131900`, mean over 2–3 replicas per multiplier. The 8.5× jump between m=20 and
+m=28 is the onset.)
+
+**The window is load-bearing and belongs with the metric.** Searched over the full 300-step trace
+instead, the low-m rows change materially — m=6 reads 3.9 with the peak at step 230, m=10 reads 4.6
+at step 165 — because at m ≤ 14 the global maximum is *the noisiest step in a long random walk*,
+not an excursion. That is the same failure rise count was introduced to avoid, one level up: a
+later reader re-deriving this ladder over the whole trace gets different numbers and would
+reasonably conclude it does not reproduce. **State the window alongside the saturation limit, or
+the metric silently changes definition.**
 
 | # | prediction (amendment 7) | result | provenance |
 |---|---|---|---|
 | 1 | At some m between 10 and 30 the trace acquires a rise-then-fall, absent at m ≤ 10 | **HOLDS.** m ≤ 14 shows 1 rising step (noise); m = 28/30 shows 3, at step 6–9, 57–135× | committed (`c5212b7`) |
 | 2 | That same m is where `S/m` departs the plateau — onset and collapse-breakdown are one threshold | **SURVIVES.** Onset 20 < onset ≤ 28, against a collapse breakdown at 10 < m\* ≤ 30. **Not yet a confirmation** — the two brackets overlap rather than coincide, and Phase 0d (m = 15, 20) is what narrows the collapse side to meet it | committed (onset); Phase 0d **running** |
-| 3 | Above onset the settled loss is higher but still falling, until a second threshold where branches go non-finite | **HALF-REFUTED, and this is the interesting row.** The first clause holds; the second does not. **Nothing diverged anywhere on the ladder, including m=360** (peak 72,055×, recovering to 7.12), so `zhu2023quadraticcatapult`'s `ηmax` was never reached across a 60× span above onset | reported |
+| 3 | Above onset the settled loss is higher but still falling, until a second threshold where branches go non-finite | **HALF-REFUTED, and this is the interesting row.** The first clause holds; the second does not. **`diverged` is non-null in 0 of 45 records**, up to m=360 at 89,574× — `zhu2023quadraticcatapult`'s `ηmax` was never reached across a 60× span above onset | **re-derived on node1** |
 | 4 | The gradient-norm trace spikes and recovers with the loss | **HOLDS** — already visible in the pre-campaign smoke (‖g‖ 0.37 → 216.11 → 2.32 across steps 1–7) | committed (`e9d7a9c`) |
-| 5 | The onset multiplier differs between `@26380` and `@131900` | **HOLDS.** At matched *absolute* η the epoch-10 checkpoint catapults harder — which is `jastrzebski2020breakeven`'s claim (§3 lane 1) measured on SCMD's own surface, and the first direct evidence that the mid-training-checkpoint gap the lane could find no literature for is a real axis and not a bookkeeping detail | reported |
+| 5 | The onset multiplier differs between `@26380` and `@131900` | **HOLDS in multiplier, NOT ESTABLISHED in η — see below.** The brackets are disjoint (10 < m ≤ 20 at `@26380`, 20 < m ≤ 28 at `@131900`) but that is what η₀'s own 1.766× ratio predicts, and in *absolute* η they overlap almost completely | **re-derived on node1 — and it did not survive** |
 
 | refutation condition | triggered? | provenance |
 |---|---|---|
 | A collapse breakdown with no loss rise anywhere in the trace | **No** | committed |
-| A rise that never recovers (that is divergence, not a catapult) | **No — and emphatically so.** Every branch recovered, at every multiplier up to m=360 | reported |
+| A rise that never recovers (that is divergence, not a catapult) | **No — and emphatically so.** 0 of 45 records carry a non-null `diverged`, at every multiplier up to m=360 | **re-derived on node1** |
 | Onset and collapse-breakdown at clearly different multipliers | **No.** §4's counter-prediction argued they would be and is refuted | committed (`c5212b7`) |
+
+**Row 5 did not survive re-derivation, and this is what the provenance column was for.** The claim
+as reported was that *at matched absolute η the epoch-10 checkpoint catapults harder* — which would
+be `jastrzebski2020breakeven`'s claim (§3 lane 1) measured on SCMD's own surface, and the first
+direct evidence that the mid-training-checkpoint gap lane 1 could find no literature for is a real
+axis. Interleaving both checkpoints by absolute η, peak/loss₁ over the same 50-step window:
+
+| η | 2.33e-3 | **2.94e-3** | 3.33e-3 | 4.67e-3 | 5.00e-3 | **5.89e-3** | 6.66e-3 | **8.24e-3** | 9.33e-3 | **1.18e-2** | 1.33e-2 | **1.65e-2** | 1.83e-2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ckpt | @131900 | **@26380** | @131900 | @131900 | @131900 | **@26380** | @131900 | **@26380** | @131900 | **@26380** | @131900 | **@26380** | @131900 |
+| peak/loss₁ | 5.1 | **9.2** | 6.7 | 56.7 | 135.3 | **96.3** | 194.1 | **182.9** | 902.7 | **1116.3** | 4010.7 | **2810.7** | 8632.0 |
+
+`@26380` is above its `@131900` neighbours at the *lowest* matched point (9.2 against 5.1 and 6.7)
+and **below them at every higher one** — 96.3 inside 135.3/194.1, 182.9 inside 194.1/902.7, 2810.7
+inside 902.7/8632.0. On this metric the ordering is not consistent and "catapults harder" is not
+supported. And the surviving half is weaker than it reads: the *multiplier* brackets are disjoint
+(10 < m ≤ 20 against 20 < m ≤ 28), but η₀ differs between the checkpoints by **1.766×**
+(2.9426e-4 against 1.6662e-4), and converting `@26380`'s bracket into `@131900` multiplier units
+gives (17.7, 35.3], which contains (20, 28] entirely. **A multiplier difference of exactly the size
+the cosine schedule already implies is not evidence that curvature moved.**
+
+Three caveats, because this is a correction and not a refutation. `@26380` carries **2 replicas per
+multiplier over 5 multipliers**, against `@131900`'s 2–3 over 13 — the coarser grid is why its onset
+bracket is 2× wide. Peak amplitude may not be the metric the original claim used; rise count and
+onset-in-η are both defensible alternatives and this document does not know which was intended.
+And nothing here argues *against* `jastrzebski2020breakeven` — it argues that **Phase 0e's grid does
+not yet resolve the checkpoint axis**, which is a statement about the design, not about the
+mechanism. Resolving it needs `@26380` measured at multipliers chosen to land on `@131900`'s
+absolute η values, which is a small, cheap job and is not one that has run.
 
 **The unpredicted finding is row 3's second clause, and it wants a mechanism.** Tier M's phase
 structure is *ordered* — monotone convergence, catapult, divergence — and SCMD reaches the second
