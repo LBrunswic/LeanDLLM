@@ -584,6 +584,30 @@ The second quantity exists only in the artifact, so only a computation over the 
 surface it. Three of the six were found by an independent session re-deriving a published figure,
 which is the strongest available argument for that structure.
 
+### And a test derived from the code cannot catch it either
+
+"Reading cannot catch this class" has a sibling that is worse, because it removes the mechanism one
+would expect to be the safety net. `update_norm`'s upper-median defect had a unit test over exactly
+the code path, and that test asserted `median == 0.006` on a ten-element window — which *is* the
+upper median. It pinned the implementation's choice of quantity instead of testing it, and passed
+for precisely the reason the code was wrong.
+
+**A test written against the implementation inherits the implementation's ambiguity.** The test
+author reads the code, sees which quantity it computes, and writes that number down; the assertion
+is then a restatement of the behaviour rather than a constraint on it. Both of §6's in-code
+instances were invisible to their own tests for this reason.
+
+What does catch it is an **independent recomputation under a different convention** — someone
+computing the same figure from the raw records without reading the code first. Every one of the
+eight was caught that way, and three of the eight because a second session re-derived a published
+figure with its own script. That is not a claim about diligence; it is the only method in the list
+that does not route through the ambiguous artifact.
+
+The practical form is narrow enough to be usable: for a statistic with more than one standard
+convention — median, quantile, mean-vs-max, paired-vs-pooled — the test's expected value must be
+computed **by hand or by a second implementation**, never read off the function it is testing. The
+even-length median case in `test_lr_trace_read.py` is written that way and says so.
+
 ### The repair is an instrument, not a discipline
 
 Qualifying the word works once and depends on whoever writes next remembering. Making the ambiguity
