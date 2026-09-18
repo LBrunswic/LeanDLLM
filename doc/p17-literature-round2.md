@@ -1,6 +1,10 @@
 # P17 round two: the accumulated literature, read against the accumulated results
 
-**2026-09-18, node1.** Three literature passes exist — `doc/p16-literature.md` (Tier K, 19 entries,
+**2026-09-18, node1. Scored the same day** — §4's counter-prediction and §6's scorecard were
+written before Phase 0e reported and are now filled in; the counter-prediction is **refuted**, and
+the original text is kept above the result rather than edited away.
+
+Three literature passes exist — `doc/p16-literature.md` (Tier K, 19 entries,
 2026-09-16), `doc/p17-langevin-eos-literature.md` (Tier L, 7, 2026-09-17) and `doc/p17-catapult.md`
 (Tier M, 3, 2026-09-18) — each written *for* a measurement phase, and none of them written *against*
 the whole measured record. This document does both halves: §1 scores every load-bearing claim in
@@ -62,7 +66,8 @@ ball, measured on this trajectory rather than cited at it.
 | The SDE picture is only justified at tiny η and direct verification is infeasible | `li2021sdevalidity` | Phase 0c verified it directly on the real trajectory and located where it stops holding. The paper's "infeasible" is about simulating an SDE; the replica-spread design sidesteps that | **CONFIRMED, and the infeasibility routed around** |
 | Catapult = loss grows, curvature drops, then re-converges; distinct from divergence | `lewkowycz2020catapult` | m=30 matches the first clause and not the second: zero non-finite steps, held-out 0.565220 → 0.545565 → 0.532755, `S/m` 1799.78 against a 2950–3227 plateau. **The curvature half is unmeasured** — `lr_branches.py` saves no endpoint weights | **PLAUSIBLE on the signature, UNTESTED on the mechanism** |
 | Catapults are a non-linear effect; a linear model has none | `zhu2023quadraticcatapult` | Consistent: the SDE collapse is a locally-linear description and it breaks precisely where the effect is claimed to live | **CONSISTENT, not a test** |
-| SGD's loss spikes *are* catapults; smaller batches give more | `zhu2024catapultssgd` | One traced smoke run at m=30 (0.199 → 25.302 at step 6, ‖g‖ 0.37 → 216.11, back to 0.562 at step 7). **n = 1, `/tmp`, not campaign data.** Phase 0e is the test | **UNTESTED** |
+| The phases are ORDERED, with a divergent phase above `ηmax` | `zhu2023quadraticcatapult` | **Nothing diverged anywhere on Phase 0e's ladder, up to m = 360** — peak 72,055×, recovering to 7.12. Across 60× of multiplier above onset the third phase was never reached. Candidate mechanism: AdamW's per-coordinate normalisation bounds the update to ~η whatever the gradient does — untested, and the whole tier is derived for plain GD where the update is unbounded in the gradient | **NOT REACHED** (see §6) |
+| SGD's loss spikes *are* catapults; smaller batches give more | `zhu2024catapultssgd` | Phase 0e's ladder found them and **located the onset at 20 < m ≤ 28** (`c5212b7`). The discriminator is coherence, not peak height: m ≤ 14 shows one rising step, m = 28/30 shows three at step 6–9 and 57–135× | **CONFIRMED** on the first clause; the batch-size clause is untested (B is fixed at 64 throughout) |
 | Catapults find flatter minima / improve generalization | `lewkowycz2020catapult`, `zhu2024catapultssgd`, `phunyaphibarn2024largecatapults` | Held-out loss rises monotonically in m at every fixed n: 0.238742 (m=0.3) → 0.252168 (m=1) → 0.301113 (m=3) → 0.371751 (m=10) → 0.532755 (m=30) at n = 1000 | **REFUTED here as a payoff** — and §3's lane 2 says the flatness→generalisation step was never sound |
 | Catapults live in a low-dimensional top-eigenvector subspace | `zhu2024catapultssgd` | Explains why SLQ's mass-weighted statistic reads ~1e-7 while isolated eigenvalues sit far above the cutoff — a coherent account, measured on neither side here | **CONSISTENT, UNTESTED** |
 | Warmup length should be `2/(1−β2)` | `ma2021warmup` | Measured at S37, not at P4: both consistent corners beat the shipped `warmup 2000 / β2 0.95` pair on all three seeds, and `w2000b999` wins at −0.027016. The 50× inconsistency the project shipped since S9 is **resolved by measurement** | **CONFIRMED** |
@@ -95,6 +100,15 @@ has paid for the same error shape:
 | `[S16]` pre-flight | `ptr_frac_pred` read off one step row | a rare class at ~0.6%: 0.51× from one row against 0.774 from the bucketed series |
 | Phase 0b/0c | `train_loss_mean_since_last` | a six-step, 127× transient |
 | Phase 0 sanity gate | the tail-mass band, set from `pad_share.py`'s held-out `t` midpoints | a quantity that rises with `t` — 0.65% at t=.125 to 3.1% at t=.875 |
+| this review, §4 | held-out loss per branch, read along `n` | the difference between a transient and a displacement — refuted by run B's per-step traces |
+
+A fourth instance arrived while this document was being written, and it was **this review's own**:
+§4 read held-out loss along `n` — an endpoint summary per branch — and inferred a transient from
+it. Phase 0e's per-step traces refuted it. The repair in every case is the same shape, and Phase 0e
+supplies the cleanest version of it: **rise count**, the number of consecutive increasing steps
+before the peak, which separates a catapult (a coherent climb) from noise (a single spike) where
+peak height cannot. It carries its own stated limit — it saturates above onset, because past there
+the whole excursion fits in one step.
 
 `huang2026instabilitymonitors` (Tier N) states the general form: *"Loss, gradient norms, and weight
 norms are the most delayed indicators."* The rule this suggests, which no test currently enforces:
@@ -278,6 +292,35 @@ starting point. **Phase 0e run B traces m ∈ {10, 30} at exactly these horizons
 is written down here, before those traces exist, so that whichever way it lands it was predicted
 rather than explained.
 
+> ### It landed, and the counter-prediction is REFUTED (`c5212b7`, 2026-09-18)
+>
+> Run B traced exactly those two multipliers at exactly those horizons. **m=10 does not catapult**,
+> and the paragraph above is wrong on its central claim. The discriminator is **coherence, not peak
+> height** — a catapult is a monotone climb followed by a collapse, noise is a single spike:
+>
+> | m | trace | peak | rise steps | reading |
+> |---|---|---|---|---|
+> | 10 | 0.199 0.176 0.206 0.189 0.305 0.146 0.166 0.281 0.182 … | 0.523 at step 26 | **1** | ordinary minibatch variance in a 0.15–0.35 band |
+> | 30 | 0.199 0.245 0.442 0.867 1.093 25.09 0.547 … | 25.1 at step 6 | **5**, each roughly doubling | catapult |
+>
+> Across the ladder the rise count separates m ≤ 14 (1 rising step, peak late, 3–5×) from m = 28/30
+> (3 rising steps, at step 6–9, 57–135×). So m=10's elevated held-out loss is **a 10× larger step
+> having moved further into a worse region** — which is what the drift/diffusion picture already
+> said — and not a catapult aftermath. **Onset is 20 < onset ≤ 28, above the collapse breakdown's
+> lower bound, and amendment 7's prediction (2) survives.**
+>
+> What the exchange cost and bought: the held-out-shape reading was the right *question* asked of
+> the wrong *statistic*, which is this campaign's recurring error shape (§2) arriving one more time
+> — a per-`n` endpoint summary cannot separate a transient from a displacement, for the same reason
+> `train_loss_mean_since_last` could not. The prediction was worth making because it was cheap,
+> falsifiable and pre-registered against a run already scheduled; it is recorded here rather than
+> edited out because a refuted prediction is evidence and a deleted one is not.
+>
+> **One stated limit on the new discriminator.** Rise count **saturates above onset**: at m ≥ 40 the
+> excursion completes inside a single step, so rise falls back to 1 while peak/loss₀ reaches
+> 194×–33,000×. It discriminates *at* the boundary, which is where it is needed, and nowhere above
+> it. Anyone scoring §6 with it should not read a rise count of 1 at high m as "no catapult".
+
 ---
 
 ## 5 · Flagged, not fixed
@@ -311,27 +354,59 @@ decide about:
 
 ---
 
-## 6 · The Phase 0d / 0e scorecard, written before the results
+## 6 · The Phase 0d / 0e scorecard, written before the results and scored after
 
-Phase 0d (m = 15, 20 on node1) has not started; Phase 0e (the ladder A–D on hyperlolipop) was
-running when this was written. Amendment 7's predictions and refutation conditions are transcribed
-here with the result column empty, so their arrival scores a pre-written table.
+The table below was transcribed from amendment 7 **with the result column empty** before Phase 0e
+reported, so its arrival scores a pre-written table rather than being interpreted after the fact.
+It is now scored.
 
-| # | prediction (amendment 7) | result |
+**Read the provenance column before quoting a row.** Phase 0e ran on hyperlolipop and its outputs
+live in that host's `data_root` (`/media/maxbrain/DATA/scmd/data/lr_catapult/`), which is not
+reachable from node1 and is not in the repo. The only **committed** record of it on this branch is
+`c5212b7`'s commit body, which carries run B's two traces and the ladder's rise-count summary.
+Everything marked *reported* comes from the session that ran it and has no artifact this document
+could re-derive from. `plan/plan.md`'s authority table applies as usual: the prose is not the
+record, and when the Phase 0e artifacts land the *reported* rows should be re-scored against them.
+
+| # | prediction (amendment 7) | result | provenance |
+|---|---|---|---|
+| 1 | At some m between 10 and 30 the trace acquires a rise-then-fall, absent at m ≤ 10 | **HOLDS.** m ≤ 14 shows 1 rising step (noise); m = 28/30 shows 3, at step 6–9, 57–135× | committed (`c5212b7`) |
+| 2 | That same m is where `S/m` departs the plateau — onset and collapse-breakdown are one threshold | **SURVIVES.** Onset 20 < onset ≤ 28, against a collapse breakdown at 10 < m\* ≤ 30. **Not yet a confirmation** — the two brackets overlap rather than coincide, and Phase 0d (m = 15, 20) is what narrows the collapse side to meet it | committed (onset); Phase 0d **running** |
+| 3 | Above onset the settled loss is higher but still falling, until a second threshold where branches go non-finite | **HALF-REFUTED, and this is the interesting row.** The first clause holds; the second does not. **Nothing diverged anywhere on the ladder, including m=360** (peak 72,055×, recovering to 7.12), so `zhu2023quadraticcatapult`'s `ηmax` was never reached across a 60× span above onset | reported |
+| 4 | The gradient-norm trace spikes and recovers with the loss | **HOLDS** — already visible in the pre-campaign smoke (‖g‖ 0.37 → 216.11 → 2.32 across steps 1–7) | committed (`e9d7a9c`) |
+| 5 | The onset multiplier differs between `@26380` and `@131900` | **HOLDS.** At matched *absolute* η the epoch-10 checkpoint catapults harder — which is `jastrzebski2020breakeven`'s claim (§3 lane 1) measured on SCMD's own surface, and the first direct evidence that the mid-training-checkpoint gap the lane could find no literature for is a real axis and not a bookkeeping detail | reported |
+
+| refutation condition | triggered? | provenance |
 |---|---|---|
-| 1 | At some m between 10 and 30 the trace acquires a rise-then-fall, absent at m ≤ 10 | |
-| 2 | That same m is where `S/m` departs the plateau — onset and collapse-breakdown are one threshold | |
-| 3 | Above onset the settled loss is higher but still falling, until a second threshold where branches go non-finite | |
-| 4 | The gradient-norm trace spikes and recovers with the loss | |
-| 5 | The onset multiplier differs between `@26380` and `@131900` | |
+| A collapse breakdown with no loss rise anywhere in the trace | **No** | committed |
+| A rise that never recovers (that is divergence, not a catapult) | **No — and emphatically so.** Every branch recovered, at every multiplier up to m=360 | reported |
+| Onset and collapse-breakdown at clearly different multipliers | **No.** §4's counter-prediction argued they would be and is refuted | committed (`c5212b7`) |
 
-| refutation condition | triggered? |
-|---|---|
-| A collapse breakdown with no loss rise anywhere in the trace | |
-| A rise that never recovers (that is divergence, not a catapult) | |
-| Onset and collapse-breakdown at clearly different multipliers | |
+**The unpredicted finding is row 3's second clause, and it wants a mechanism.** Tier M's phase
+structure is *ordered* — monotone convergence, catapult, divergence — and SCMD reaches the second
+and, across 60× of multiplier above onset, never the third. The session that ran it proposes
+AdamW's per-coordinate normalisation bounding the update to ~η whatever the gradient does. That is
+plausible and it is also **exactly the kind of claim this review's lane 1 says has no literature**:
+every `ηmax` in Tier M is derived for plain GD, where the update is unbounded in the gradient, and
+`cohen2022adaptive` — the only adaptive bridge — reports that adaptive methods "keep advancing into
+high-curvature regions, while adapting the preconditioner to compensate", which is the same
+mechanism named for the stability threshold rather than for the divergence one. **If it holds, the
+divergent phase may not exist for AdamW at all**, which is a stronger statement than "the constants
+do not transfer" and belongs in `doc/p17-catapult.md` §1's reading of `zhu2023quadraticcatapult`
+rather than in a scorecard footnote. It is untested: nothing here measures the update norm.
 
-§4's held-out-shape observation bears on #1, #2 and the third refutation condition, and predicts
-against #2. Phase 0f — endpoint sharpness — remains scoped and unstarted; per §3's lane 2 it should
-be built to test the *mechanism* (does curvature drop?) and not the *payoff* (is the endpoint
-better?), because the second question has an answer already and it is no.
+**Phase 0f — endpoint sharpness — remains scoped and unstarted, and §3 lane 2 changes its design,
+not only its framing.** Because every branch varies precisely the learning rate, and
+`andriushchenko2023modernsharpness` measures sharpness correlating with the learning rate rather
+than with generalisation, a post-hoc "the high-m endpoints are flatter" reading would be measuring
+the multiplier. **Phase 0f should test whether curvature DROPS — the mechanism — and must not be
+scored on whether the endpoint is better.** The payoff question already has an answer on this
+project's own data and the answer is no.
+
+**And one framing to keep the right way round, per the session that measured it.** Lane 5's
+`kunin2023limitingdynamics` does not merely fail to contradict Phase 0c's null. It converts it:
+"no classical regime anywhere in reach" stops being *our* negative result and becomes *their*
+published positive one — networks continue to move by anomalous diffusion with a nontrivial
+exponent long after performance has converged, at c = 1.075–1.616, against SCMD's `gammaD` of
+1.0915 / 1.1917 / 1.3676 measured the same way from the same kind of resumed checkpoint.
+`classical_beta = 0.30` was looking for a regime this literature says does not arrive.
