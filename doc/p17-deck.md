@@ -757,10 +757,9 @@ it. That argument holds whatever shape the distribution has, and it is the durab
 > **A weaker version of this slide was in the deck for four hours and the data has since refuted
 > it.** It said the peaks are *bimodal*: over the 68 records available at the time there was no peak
 > between 1.269 and 3.943, a 3.11× empty gap. That scoped claim is still true. **The unscoped one it
-> implied is not** — Phase 0g's m=28 r1 landed at **2.216**, inside the band, and over all **98**
-> records the largest gap is **2.328×** between 6,551 and 15,253, which is sparse sampling in the
-> m=360 tail and says nothing about the clean/catapult boundary. Two further records at 3.943 and
-> 4.172 were in the original 68 all along.
+> implied is not** — Phase 0g's m=28 r1 landed at **2.216**, **the one record that falls inside that
+> band**, and over all **98** records the largest gap is **2.328×** between 6,551 and 15,253, which
+> is sparse sampling in the m=360 tail and says nothing about the clean/catapult boundary.
 >
 > **This is the slide's own trigger rule firing on the slide.** The statistic was superseded by the
 > very phase whose result sits two slides earlier, and neither session noticed at the time because
