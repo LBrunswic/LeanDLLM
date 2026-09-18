@@ -96,7 +96,7 @@ data-order seed.
 
 | symbol | definition |
 |---|---|
-| **peak/loss₁** | the **maximum training loss over the first 50 steps** of a branch, divided by the loss at step 1. **The 50-step window is part of the definition**, not a caveat: over the full 300-step trace the low-m rows change materially, because there the global maximum is the noisiest step of a long random walk rather than an excursion |
+| **peak/loss₁** | the **maximum training loss over the first 50 steps** of a branch, divided by the loss at step 1. **The 50-step window is part of the definition**, not a caveat: searched over the full 300-step trace instead, the low-m absolute peaks rise by up to **1.42×** (m=6 r1: 0.375 at step 49 against 0.531 at step 134), because there the global maximum is the noisiest step of a long random walk rather than an excursion. At m ≥ 14 the two readings agree exactly — the excursion dominates the walk |
 | **rise count** | the number of *consecutive increasing* steps immediately preceding the peak. The **coherence** check: a catapult is a monotone climb, noise is a single spike. **It saturates above onset** — past onset the whole excursion fits inside one step, so rise falls back to 1 |
 | **onset** | the smallest m at which a branch shows a coherent rise-and-recover excursion |
 
@@ -718,8 +718,9 @@ instance was a different failure from the first five:
    metric was never wrong for what it was built for — it was read on an axis it was not valid on.
 
 **And the data says why an incidence is right and a mean is wrong here: the peaks are BIMODAL.**
-Across all **68** traced branches there is **no peak at all between 1.27 and 3.94** — a 3.11× empty
-gap, the largest anywhere in the distribution. A branch either stays under ~1.3 or lands above ~4.
+Across all **68 traced records — 65 distinct initial conditions, and the statistic is the same
+either way** — there is **no peak at all between 1.269 and 3.943**, a 3.11× empty gap and the
+largest anywhere in the distribution. A branch either stays under ~1.3 or lands above ~4.
 Incidence is therefore *identical* at every threshold in **[1.5, 3.9]** — the choice of 2.0 carries
 no weight at all — while a mean over a bimodal distribution reports a value **no branch ever
 takes**. That is a cleaner justification for the rule than either session's first attempt at it.
