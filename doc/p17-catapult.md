@@ -425,7 +425,7 @@ immediately.
 
 | word | quantity written | quantity also available | out by |
 |---|---|---|---|
-| "peak" | max within the 50-step window | max over the whole trace | 4.6× at m=6 |
+| "peak" | max within the 50-step window | max over the whole trace | 1.42× at m=6 |
 | "peak/loss₁" | a ratio paired *within* a replica | a ratio compared *across* replicas | 1.89× |
 | "fires" | first crossing of the threshold | step of the maximum | 26 vs 42 |
 | "the same trajectories" | bit-identical at step 1 | identical throughout | 1e-4 → 1.5e-1 |
@@ -437,12 +437,18 @@ immediately.
 Each word was **unambiguous when written** and was made ambiguous later, by a change to the
 artifact rather than to the claim:
 
-- "peak" acquired a second reading when branches first ran to 1500 and 2000 steps instead of 300 —
-  before that, the window *was* the trace.
+- "peak" acquired a second reading when `--trace` added per-step rows. **Not** when the horizons
+  grew to 1500 and 2000 steps: this section first said so, and it is refuted by the 300-step
+  records themselves, where the window is a sixth of the trace and the two readings already diverge
+  at low multipliers — m=6 r1 reads 0.375 within the window and 0.531 at step 134, a factor of
+  1.42, and m=10 r1 reads 0.508 against 0.638 at step 134. They converge only from m≈14 upward,
+  where the excursion is large enough to dominate the walk. At low m the unwindowed maximum is the
+  noisiest step of a long flat run, which is a different quantity and not a bigger one.
 - "peak/loss₁" acquired one when the grid gained replicas whose loss₁ differed; with one replica
   the normalisation is a constant and the distinction is empty.
-- "fires" acquired one when `--trace` added per-step rows. Before that there were only interval
-  means and no firing step existed to be ambiguous about.
+- "fires" acquired one at **the same moment and from the same change** — before `--trace` there
+  were only interval means, and neither a per-step peak nor a firing step existed to be ambiguous
+  about.
 - "the same trajectories" acquired one when traces could be compared step by step rather than by
   summary statistic.
 - "matched η" acquired one when the multipliers were **rounded to one decimal** — the grid gained a
@@ -455,6 +461,13 @@ a field, a horizon, a precision, or a second location, the prose written before 
 must be re-read — not for correctness, which is unchanged, but for words that now select between
 quantities which did not both exist.* Those four events are cheap to notice; they are schema
 changes, CLI flags and new directories, all of which appear in a diff.
+
+**And the trigger fires once per artifact change, not once per word.** `--trace` made *two* words
+ambiguous simultaneously — "peak" and "fires" — and they were corrected six weeks apart, because
+each was noticed only when someone recomputed the particular figure it carried. A reader who
+checked the word they were already thinking about would have fixed one and left the other. So the
+unit of re-reading is the enrichment, and the question it asks is "which claims were written before
+this change", not "is this word still right".
 
 ### Why reading cannot catch it, and re-derivation can
 
