@@ -383,8 +383,18 @@ remaining test in the campaign — repeat one initial condition N times under no
 (`plan/queue/2026-09-18-hyperlolipop-p17-phase0h.toml`, pre-registered at amendment 14). This
 paragraph first named m=28, which is the weaker experiment and was corrected by the peer review
 session before it was corrected here: at m=28 three of three replicas fire, so a repeat can only
-fail to flip. m=20 is the campaign's only **mixed** cell — three clean at 0.96/0.85/0.92 and one
-firing at 5.42 — so a flip is visible in *both* directions there and nowhere else.
+fail to flip. m=20 is the campaign's only **mixed** cell — three clean at 0.96/**0.78**/0.92 and one
+firing at 5.42 — so a flip is visible in *both* directions there and nowhere else. (This line first
+read 0.85, which is r1's peak over its **full 1500-step trace**; the metric is the 50-step window
+and the windowed value is 0.775. §4b line 202 and amendment 11 had it right; `[phase0h]`'s queue
+note and amendment 14 carry the 0.85 and are left uncorrected in place, because a pre-registration
+is append-only — the correction is amendment 17.)
+
+**The margins are what make this cell worth running**, and they are the quantity 0g showed to be
+decisive. Over all seven existing m=20 records the multiplicative distance from the 2.0 threshold
+runs **2.037× to 2.781×** — every one under 3× — against nine of ten cells in Phase 0g sitting
+3.8× to 7,627× away. m=20 is the first cell in the campaign where a concordance would carry
+information.
 
 ### Row 3 was not delivered by this run, and the reason is worth recording
 
