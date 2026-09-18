@@ -101,6 +101,7 @@ has paid for the same error shape:
 | Phase 0b/0c | `train_loss_mean_since_last` | a six-step, 127× transient |
 | Phase 0 sanity gate | the tail-mass band, set from `pad_share.py`'s held-out `t` midpoints | a quantity that rises with `t` — 0.65% at t=.125 to 3.1% at t=.875 |
 | this review, §4 | held-out loss per branch, read along `n` | the difference between a transient and a displacement — refuted by run B's per-step traces |
+| the rise-count ladder | peak loss, with the 50-step window in the code and not in the definition | at m ≤ 14, the difference between an excursion and the noisiest step of a 300-step walk |
 
 A fourth instance arrived while this document was being written, and it was **this review's own**:
 §4 read held-out loss along `n` — an endpoint summary per branch — and inferred a transient from
@@ -381,6 +382,14 @@ the digit:
 (`s37-v2-control@131900`, mean over 2–3 replicas per multiplier. The 8.5× jump between m=20 and
 m=28 is the onset.)
 
+**The metric, stated in full so it stops being implicit** (confirmed by the session that built it,
+2026-09-18): the headline number is **peak/loss₀ — the maximum loss over the first 50 steps, as a
+ratio to step 1**. **Rise count is the coherence check, not the headline**: it separates a
+transient from noise *at the boundary*, which is the one place peak height cannot, and it saturates
+above onset. Window and saturation limit are both part of the definition, not caveats on it — the
+window lived in the code and not in the definition, which is exactly why this document's first
+(unwindowed) pass disagreed with the ladder it was checking.
+
 **The window is load-bearing and belongs with the metric.** Searched over the full 300-step trace
 instead, the low-m rows change materially — m=6 reads 3.9 with the peak at step 230, m=10 reads 4.6
 at step 165 — because at m ≤ 14 the global maximum is *the noisiest step in a long random walk*,
@@ -395,7 +404,7 @@ the metric silently changes definition.**
 | 2 | That same m is where `S/m` departs the plateau — onset and collapse-breakdown are one threshold | **SURVIVES.** Onset 20 < onset ≤ 28, against a collapse breakdown at 10 < m\* ≤ 30. **Not yet a confirmation** — the two brackets overlap rather than coincide, and Phase 0d (m = 15, 20) is what narrows the collapse side to meet it | committed (onset); Phase 0d **running** |
 | 3 | Above onset the settled loss is higher but still falling, until a second threshold where branches go non-finite | **HALF-REFUTED, and this is the interesting row.** The first clause holds; the second does not. **`diverged` is non-null in 0 of 45 records**, up to m=360 at 89,574× — `zhu2023quadraticcatapult`'s `ηmax` was never reached across a 60× span above onset | **re-derived on node1** |
 | 4 | The gradient-norm trace spikes and recovers with the loss | **HOLDS** — already visible in the pre-campaign smoke (‖g‖ 0.37 → 216.11 → 2.32 across steps 1–7) | committed (`e9d7a9c`) |
-| 5 | The onset multiplier differs between `@26380` and `@131900` | **HOLDS in multiplier, NOT ESTABLISHED in η — see below.** The brackets are disjoint (10 < m ≤ 20 at `@26380`, 20 < m ≤ 28 at `@131900`) but that is what η₀'s own 1.766× ratio predicts, and in *absolute* η they overlap almost completely | **re-derived on node1 — and it did not survive** |
+| 5 | The onset multiplier differs between `@26380` and `@131900` | **NOT SUPPORTED**, and filed as a failed pre-registered prediction (amendment 9) rather than softened. The brackets are disjoint (10 < m ≤ 20 at `@26380`, 20 < m ≤ 28 at `@131900`) but that is what η₀'s own 1.766× ratio predicts, and in *absolute* η they overlap almost completely. **Phase 0e-b re-measures it** | **re-derived on node1 — it did not survive** |
 
 | refutation condition | triggered? | provenance |
 |---|---|---|
@@ -430,7 +439,20 @@ onset-in-η are both defensible alternatives and this document does not know whi
 And nothing here argues *against* `jastrzebski2020breakeven` — it argues that **Phase 0e's grid does
 not yet resolve the checkpoint axis**, which is a statement about the design, not about the
 mechanism. Resolving it needs `@26380` measured at multipliers chosen to land on `@131900`'s
-absolute η values, which is a small, cheap job and is not one that has run.
+absolute η values.
+
+**That run is now pre-registered as Phase 0e-b**
+(`plan/queue/2026-09-18-hyperlolipop-p17-phase0eb.toml`, amendment 9): `@26380` at
+m = 7.9 / 11.3 / 15.9 / 17 / 22.6 — `{14, 20, 28, 30, 40}` divided by 1.766 — so the two checkpoints
+meet at the same **learning rate** rather than the same multiplier, at **three** replicas rather
+than two. ~1.8 h, queued behind Phase 0d.
+
+**Its null is pre-registered too, and that is the better outcome to have written down first.** If
+the two ladders agree within scatter at matched η, then onset is a function of η alone across
+epochs 10–49 and **the checkpoint axis is flat** — which is a real result precisely because lane 1
+found nothing in the literature measuring the catapult from a mid-training checkpoint. A flat axis
+answers that question as decisively as a moving one, and saying so before the run is what keeps it
+a finding rather than a disappointment.
 
 **The unpredicted finding is row 3's second clause, and it wants a mechanism.** Tier M's phase
 structure is *ordered* — monotone convergence, catapult, divergence — and SCMD reaches the second
