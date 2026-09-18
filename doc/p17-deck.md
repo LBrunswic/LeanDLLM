@@ -22,14 +22,16 @@ Three passes, in order:
 
 **The one-sentence summary, so nothing below is a surprise:**
 
-> **The learning rate IS a lever — downward, at the end of training, and it is measured.**
-> Dropping η to ~0.3× its epoch-49 value buys **0.013426 nats** of held-out loss in 1000 steps
-> at the same compute, with an interior optimum bracketed on both sides. That is **half of the
-> best config win this project has ever measured**, and **no run has ever collected it**, because
-> every run was truncated at ≥99.98% of peak LR.
+> **The peak learning rate is right. The SCHEDULE IS TOO LONG.**
 >
-> Upward the axis is closed: the peak is not too low, and the headroom to instability is real and
-> is not headroom to benefit.
+> At a **fixed epoch**, lowering η improves held-out loss — **+0.0134 nats** at epoch 49,
+> **+0.0146** at epoch 10, both ~100 SE. But **along the run**, held-out loss bottoms out at
+> **epoch 68** and gets **0.0092 worse** over the last 32 epochs — *while η is falling by 3.1×
+> across exactly that span*. Lower η helps; more epochs hurt; the cosine only reaches the useful
+> low-η region by spending the repetition that ruins it.
+>
+> **So anneal over ~68 epochs, not 100.** Upward the axis is closed — 3e-4 beats every arm tried,
+> and the headroom to instability is not headroom to benefit.
 
 **And the campaign's own central hypothesis is refuted.** H-CAT held that the SDE-collapse
 breakdown *is* the catapult — one threshold, "which is the whole hypothesis". Phase 0d says they
@@ -348,12 +350,41 @@ against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal ef
 > **The shipped 100-epoch cosine reaches the measured optimum at epoch 82.6 and spends its last
 > seventeen epochs below it**, ending at the floor — `3e-5`, 0.180×, never zero.
 >
-> **No run ever arrived.** `--steps` capped the run and not the schedule, so every arm finished at
-> ≥99.98% of peak (GAP-RUNS-013), and `optim.schedule_total_steps` — the repair — is declared in
-> `configs/micro.toml:85`, set to **0**, and appears in no other config.
+> **And the 100-epoch runs DO arrive.** `s37-v2-control`'s terminal checkpoint records
+> `lr = 3e-05` — the floor, exactly — so the cosine completes. **The truncation defect
+> (GAP-RUNS-013/019) was the short SWEEPS**, capped by `--steps` while the schedule still spanned
+> 263,800; `configs/pilot40m-screen.toml` repaired it and `tools/sweep.py:342` injects
+> `schedule_total_steps` into every arm, which is why S37 is the first *valid* sweep. **An earlier
+> version of this slide said no run had ever finished its cosine. That is false and is corrected
+> here.**
+
+### But the run does not keep improving — and the learning rate is falling the whole time
+
+80 held-out checkpoints on main-150M, against the schedule's own η:
+
+| epoch | 60 | 65 | **68** | 70 | 80 | 90 | 100 |
+|---|---|---|---|---|---|---|---|
+| η (× epoch-49 value) | 0.747× | 0.629× | **0.561×** | 0.519× | 0.337× | 0.220× | 0.180× |
+| held-out loss | 0.177299 | 0.177054 | **0.176568** | 0.176802 | 0.177786 | 0.181408 | **0.185782** |
+
+> **The minimum is at epoch 68, and the last 32 epochs make it 0.009214 WORSE — while η falls by
+> 3.1× across exactly that span.** Lowering the learning rate does not rescue the late run.
+
+**So the two measurements decompose cleanly, and they point the same way:**
+
+- **At a FIXED epoch, lower η is better.** Branches at epoch 10 and epoch 49, +0.0146 and +0.0134.
+- **Along the RUN, later is worse** — after epoch 68, monotonically, with η falling throughout.
+- **Therefore the harm is the extra epochs, not the learning rate.** The schedule couples the two:
+  it only reaches the useful low-η region by spending the repetition that ruins it.
+
+> ### The schedule is too LONG, not too hot
+> The actionable change is to reach the low-η region **earlier** — anneal over ~68 epochs rather
+> than 100 — taking the learning-rate benefit without the 32 epochs of overfitting that currently
+> pay for it. On the calibration below, the 0.009214 nats given back is ≈ **0.016 pass@32**, about
+> **8 targets of 502**.
 >
-> **So this is not a proposal to retune anything. It is a measurement of what the shipped schedule
-> already specifies and no run has ever reached.**
+> *Confounded, and stated: epoch and η fall together within one run, so the run alone cannot
+> separate them. The branch grid is what separates them, and it is why both halves are needed.*
 
 ### Does held-out loss convert to proofs? It has never been asked, and the answer is in hand
 
@@ -1030,8 +1061,9 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 1. **The learning rate IS a lever, downward, and the gain is measured.** At epoch 49, η at 0.3×
    buys **0.013426 nats** of held-out loss in 1000 steps at the same compute — half of S37's best
    config win, with an interior optimum bracketed on both sides. **A completed cosine sits at
-   0.300× at epoch 82.6 and ends at 0.180×, so the shipped schedule already specifies this — and
-   no run has ever reached it**, because `--steps` capped the run and not the schedule.
+   0.300× at epoch 82.6 and ends at 0.180× — and the 100-epoch runs DO complete it (terminal
+   `lr = 3e-05`, the floor). What they do not do is stop: held-out loss bottoms at epoch 68 and
+   is 0.0092 worse by epoch 100, with η falling throughout.**
 2. **Upward the axis is closed.** 3e-4 beats 1e-4, 6e-4 and 1e-3 on every seed; the SDE breaks
    5.6–8.3× above the peak; nothing diverges to 360×. Headroom to instability is not headroom to
    benefit.
