@@ -180,13 +180,48 @@ gradient does, so "parameter magnitudes diverge" may be unavailable to it by con
 constants do not transfer", and it is **untested**: nothing here measures the update norm. Logging
 ‖Δθ‖ per step alongside Phase 0f's sharpness probe is nearly free and would settle it.
 
-### Onset vs breakdown: overlapping, not yet coincident
+### Onset vs breakdown: REFUTED — they are different thresholds
 
-Onset is 20 < m ≤ 28; the collapse breakdown is 10 < m\* ≤ 30. Those **overlap but do not
-coincide** — consistent with prediction (2)'s "same threshold", and equally consistent with onset at
-22 and breakdown at 29. Phase 0d (m = 15, 20) narrows the collapse side and is what can turn
-*survives* into *confirmed*. It is running with `--trace`, so the same branches yield both `S/m` and
-the loss profile.
+**Phase 0d completed 2026-09-18 and the campaign's central prediction fails.** Amendment 7 predicted
+the catapult onset and the collapse breakdown are *the same threshold* — "which is the whole
+hypothesis". They are not:
+
+| | bracket | from |
+|---|---|---|
+| collapse breaks | **10 < m\* ≤ 15** | Phase 0d, `S/m` at t=3000 |
+| catapult onset | **20 < m\* ≤ 28** | Phase 0e, peak/loss₀ 6.3 → 58.1 |
+
+`S/m` at t=3000 — the group amendment 6 pre-committed to, and the only one with in-regime anchors:
+m=1 **2950.4**, m=3 **3226.8**, m=10 **3191.1** (the plateau), then m=15 **2368.8**, m=20 **1737.8**,
+m=30 **1799.8**, all three below it. Nested against the pre-registered bound of 1.30: m≤10 passes at
+1.0937, **m≤15 fails at 1.3622**, m≤20 fails at 1.8568.
+
+**So the SDE description stops holding well before the catapult fires**, leaving a region around
+m≈15–20 where the collapse is gone and no catapult has started.
+
+**What survives, and it is not nothing.** This is *positive* evidence for §2's own position — that
+edge-of-stability/catapult and the diffusive/ballistic split are **different axes**. §2 predicted
+exactly this disagreement, and Phase 0e had already shown the m=30 breakdown happening with zero
+non-finite steps, i.e. off the instability axis entirely. Two distinct thresholds with a region
+between them is a *stronger* structural result than the coincidence would have been. The framework
+survives; the unification claim does not. What was wrong was the prediction, not the reading it was
+built on.
+
+**Two things that complicate a clean boundary, neither suppressed.** m=15's failure is **marginal**
+— 1.3622 against a 1.30 bound, where m=20's 1.8568 is decisive — so a slightly looser
+pre-registered bound would have passed it, and the departure looks *graded* rather than sharp. And
+at the higher-t groups, which have **no in-regime anchor**, m=15 and m=20 agree with *each other*
+while m=30 does not: t=9000 gives 7124.6 / 5927.5 / 3899.8, and t=30000 gives 20298.3 / 20571.3 /
+13331.9 — m=15 and m=20 agreeing to **1.4%**. "15 and 20 are both outside" and "15 and 20 behave
+alike" are both true; which boundary you quote depends on which t-group you read. t=3000 is the one
+amendment 6 pre-committed to, so it is the one that counts.
+
+**A reduction caveat that bites.** m=15/20's n values (200/600/2000 and 150/450/1500) are off the
+√10 lattice, so a combined reduction goes ragged and `lr_branches_read` returns `beta_S = None` for
+every multiplier and `sde_residual_rms = None`. **The combined reduction speaks only to the
+collapse**; the β_S table and the 0.1561 identity residual must be quoted from the lattice-only
+reduction. `sde_valid_v2_from_branches` refuses the ragged readout outright rather than scoring a
+partial one — the "refused, never defaulted" rule catching the case it was written for.
 
 ### Prediction (5) is NOT supported — corrected 2026-09-18
 
