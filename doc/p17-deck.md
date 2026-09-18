@@ -412,9 +412,10 @@ records (all 68 traced branches, 38 events):
 
 ### (d) Phase 0e-b — the checkpoint axis gives a THIRD outcome, and it is under-powered
 
-0e-b re-measured `@26380` (epoch 10) at multipliers landing on `@131900`'s **absolute η**, 3
-replicas. Incidence at a 2.0 threshold, absolute peak over the first 50 steps — **re-derived here
-from node1's own copy of all 15 branches, and reproducing cell for cell**:
+0e-b re-measured `@26380` (epoch 10) at multipliers landing on `@131900`'s **absolute η** — matched
+**to within 0.35%, not exactly** — 3 replicas. Incidence at a 2.0 threshold, absolute peak over the
+first 50 steps, **re-derived here from node1's own copy of all 15 branches and reproducing cell for
+cell**:
 
 | η | 2.33e-3 | 3.33e-3 | **4.67e-3** | **5.00e-3** | 6.66e-3 |
 |---|---|---|---|---|---|
@@ -426,6 +427,12 @@ training, the *earlier* checkpoint catapults **harder** at every matched η, wit
 4.67e-3. It catapults **less** in the transition band, and its onset in η is at or **above** the
 later checkpoint's. **The stated alternative fails too** — the two ladders do not agree within
 scatter in the transition band, so "the checkpoint axis is flat" is not the answer either.
+
+*(The multipliers are `{14, 20, 28, 30, 40}` divided by η₀'s 1.766077 ratio and **rounded to one
+decimal** — 7.9 for an exact 7.9272, and so on — so the two ladders share **no** η value exactly.
+Offsets 0.078%–0.343%, worst case the m=14 ↔ 7.9 pair. Immaterial against a 2.35× magnitude spread
+at fixed initial condition, and recorded only because matching η was 0e-b's entire purpose, which
+makes the precision load-bearing rather than incidental.)*
 
 > **Say this in exactly this form.** Pooling the transition band gives 5/5 against 2/6, Fisher
 > exact two-sided **p = 0.0606** — which does not clear 0.05. So: **the predicted direction is
