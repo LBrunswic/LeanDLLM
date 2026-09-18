@@ -27,6 +27,15 @@ Three passes, in order:
 > benefit, and the binding constraint on the 30% barrier is corpus and objective geometry.
 > Closing a branch cheaply is the deliverable.
 
+**And the campaign's own central hypothesis is refuted.** H-CAT held that the SDE-collapse
+breakdown *is* the catapult — one threshold, "which is the whole hypothesis". Phase 0d says they
+are two thresholds in a definite order. **Two of the campaign's metrics were also corrected after
+the fact**, each for the same reason: a statistic averaged over an axis it was not valid on.
+
+> **So the headline of this deck is a failed prediction and two corrected metrics, not a result.**
+> That is stated here, on the first slide, because a campaign whose refutations are easier to find
+> than its confirmations is the one worth trusting. Slides 9, 10 and 15 are where they live.
+
 ---
 
 ## Slide 1 · Notation — every symbol used in this deck
@@ -371,9 +380,10 @@ instead, over the pooled Phase 0d + 0e replicas:
 | 30 | 25.092 | 15.248 | — | — | 2/2 |
 
 **Phase 0d's fourth replica at m = 20 catapults where all three of Phase 0e's did not.** Onset is
-not a threshold the trajectory crosses; it is a **probability that rises through m ≈ 20**. The
+not a threshold the trajectory crosses; it is an **event rate**, rising through m ≈ 20. Incidence
+at a 2.0 threshold: **0 of 13** replicas at m ≤ 15, **1 of 4** at m = 20, **3 of 3** at m = 28. The
 published "sharp 9× jump between m=20 and m=28" is an artifact of three replicas, none of which
-happened to catapult.
+happened to fire.
 
 ### (c) ⇒ Prediction (2) is REFUTED and refutation condition 3 is TRIGGERED
 
@@ -388,15 +398,22 @@ happened to catapult.
 | **collapse breakdown** | **10 < m\* ≤ 15** (m=15 off-plateau, 0/4 replicas catapult) |
 | **catapult onset** | **m ≈ 20** (1/4 replicas), universal by **m = 28** (3/3) |
 
-**The brackets are disjoint.** The SDE description fails at a multiplier where *no* branch shows a
-loss excursion, and it fails on the same trajectories that were traced — so this is not a
-cross-phase comparison artifact. **They are two different phenomena with two different thresholds,
-and the catapult is the higher one.**
+**The brackets are disjoint, and the corrected metric refutes the prediction more decisively than
+the original one supported it.** At the collapse breakdown, catapult incidence is not merely low —
+it is **exactly zero, 0 of 13 replicas**. The SDE description fails at a multiplier where *no*
+branch shows a loss excursion, and it fails on the same trajectories that were traced, so this is
+not a cross-phase artifact. **They are two different phenomena with two different thresholds, and
+the catapult is the higher one.**
 
 This does **not** overturn the campaign — it sharpens it. Something breaks the continuous
-description *before* anything visible happens to the loss. The natural reading is discretisation:
-at m = 15 the step stops resolving the curvature it steps over, which degrades the diffusion
-statistics silently, while the *loss* excursion needs a further 1.3× to appear. **`β_S` at m=15 and
+description *before* anything visible happens to the loss, and that is now **measured rather than
+inferred**: the collapse fails at m = 15 with 0/13 catapults, and the excursion needs a further
+~1.3× in m before even one replica fires. **Two mechanisms, two thresholds, in a definite order** —
+discretisation degrading the diffusion statistics silently first, the loss excursion second. The
+natural candidate for the first is the step ceasing to resolve the curvature it steps over.
+
+*Offered as a reading, not written as a claim by either session that reached it independently: the
+mechanism half is exactly what Phase 0f measures and what 0e-b's update-norm column bears on.* **`β_S` at m=15 and
 m=20 is 1.00/0.87 and 1.12/1.03 — still fully diffusive, no classical regime there either.**
 
 *This row was previously scored SURVIVES on Phase 0e alone. Phase 0d's arrival re-scores it.
@@ -635,9 +652,16 @@ minibatch loss* — a per-replica constant that cancels in paired comparison acr
 cross-replica scatter by up to 2×. Reading the absolute peak instead is what made the stochastic
 onset visible.
 
-**The rule this suggests, which no test currently enforces:** a summary statistic must be justified
-against the timescale of the thing it is summarising, and where a series already exists in memory,
-discarding it to store a mean is a decision that should be **recorded** rather than defaulted.
+**The rule this suggests, which no test currently enforces**, now in two halves because the sixth
+instance was a different failure from the first five:
+
+1. **Timescale.** A summary statistic must be justified against the timescale of the thing it is
+   summarising, and where a series already exists in memory, discarding it to store a mean is a
+   decision that should be **recorded** rather than defaulted.
+2. **Normalisation and axis.** State what a statistic is **normalised by** and which axis it may
+   be **averaged over**. `peak/loss₁` is valid *paired across m within a replica* and must not
+   carry cross-replica weight; cross-replica **incidence** reads from the absolute peak. The
+   metric was never wrong for what it was built for — it was read on an axis it was not valid on.
 
 **Two discipline results worth keeping:**
 
