@@ -93,7 +93,13 @@ def step_update_norm(named: Sequence[tuple[str, Any]], prev: Sequence[Any]) -> f
     with torch.no_grad():
         for (_, p), q in zip(named, prev, strict=True):
             cur = p.detach().float()
-            tot += float((cur - q).double().pow(2).sum())
+            # `sum(dtype=float64)` NOT `.double().pow(2).sum()`: both accumulate in fp64, which is
+            # what matters over 8.4M terms (fp32 accumulation costs 2.9e-8 relative here), but the
+            # `.double()` form first MATERIALISES an fp64 copy of the largest parameter — the tied
+            # embedding at 16,384 x 512 is ~67 MB transient. Fusing the cast into the reduction
+            # drops that. The two differ by 3.5e-11 relative, i.e. fp64 rounding order, against a
+            # measurement whose own scatter is percent-level.
+            tot += float((cur - q).pow(2).sum(dtype=torch.float64))
             q.copy_(cur)
     return tot ** 0.5
 
