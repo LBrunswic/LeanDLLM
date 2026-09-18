@@ -304,12 +304,13 @@ honest statement is: the predicted direction is excluded at this power, the oppo
 suggested and not established, and resolving it needs replicas rather than cleverness.
 
 **Robust to the threshold, because the peaks are bimodal.** Incidence is identical at every
-threshold in [1.5, 3.0] and moves by one cell at 5.0. Across all 51 traced branches on both
-checkpoints there is **no peak between 1.27 and 3.94** — a branch either stays under ~1.3 or lands
+threshold in [1.5, 3.0] and moves by one cell at 5.0. Across all **68** traced branches on both
+checkpoints there is **no peak between 1.27 and 3.94** — a 3.11× empty gap, the largest
+multiplicative gap anywhere in the distribution. A branch either stays under ~1.3 or lands
 above ~4. The catapult is a discrete event in the data, not a peak that grows continuously with η,
 and that is why an incidence is the right summary and a mean would have been the wrong one.
 
-### Every catapult fires in the first ~26 steps, which retires the exposure confound
+### Every catapult fires by step 26 and peaks by step 42, which retires the exposure confound
 
 The pooled incidences in §4 draw on two grids with very different horizons — `lr_catapult` runs 300
 steps, `lr_branches` runs 1500 (m=20) and 2000 (m=15). A longer branch has proportionally more
@@ -323,6 +324,12 @@ chances to catapult, so pooling them is only legitimate if the event window is s
 | @26380 m=15.9 r0 | 300 | 11.05 | 26 | 13 |
 | @26380 m=17 r2 | 300 | 4.17 | 18 | 18 |
 
+**Scanned over all 68 traced branches on both hosts, not sampled**: 38 branches cross 2.0, the
+*latest first crossing* is **step 26** and the latest *peak* is **step 42** (m=110 r2, peak
+1063.67); 37 of 38 cross by step 22. Both bounds sit inside amendment 9's pre-registered 50-step
+window with room to spare. The five rows above were a sample, and the peak-step bound is the one a
+sample missed — flagged by the peer review session, confirmed here by the full scan.
+
 **The one m=20 event fires at step 9 of 1500 available.** The m=15 branches had 2000 steps and 6.7×
 the exposure of the 300-step ladder and produced zero. So the extra horizon is not where the events
 are, the pooled counts are comparable, and restricting the metric to amendment 9's 50-step window
@@ -333,6 +340,31 @@ This sharpens what "event rate" means. It is a rate over **initial conditions** 
 minibatches after the learning rate jumps — not a hazard accumulating along the trajectory. That is
 `lewkowycz2020catapult`'s picture read literally: the spike is the response to the sudden change in
 η, and it resolves within tens of steps or not at all.
+
+### The m=20 cells are not seven independent replicas — and why that matters twice
+
+Phase 0d (`lr_branches`) and Phase 0e (`lr_catapult`) both ran m=20 r0–r2 at @131900, so a naive
+pool reads seven replicas where there are **four** distinct initial conditions. The peer review
+session flagged the duplication; the mechanism turns out to be sharper than "the same trajectory
+twice". Step 1 is **bit-identical** across the two runs (0.199423319 in both), so they share the
+initial weights *and* the first minibatch — but they then diverge chaotically: 1.6e-4 at step 2,
+4.6e-2 by step 9, **1.5e-1 by step 11**, three orders of amplification in ten steps. The peaks agree
+to ~1% (0.9692 vs 0.9604) only because every m=20 replica sits in the same narrow clean band; that
+agreement is a property of the band, not evidence of identity.
+
+**The count correction stands and is conservative for §4b.** With all four distinct replicas,
+@131900 at η = 3.33e-3 reads 1/4 rather than 0/3, which puts its onset in η *lower* and makes the
+"@26380's onset is at or above" reading **stronger**, not weaker. §4b's table deliberately uses the
+matched 3-replica set from the single grid that has one at every matched η.
+
+**And it qualifies the mechanism claim above.** Identical initial conditions plus identical data,
+perturbed only at the 1e-4 level by floating-point nondeterminism, produce visibly different
+trajectories within ten steps at m=20. So "a rate over initial conditions" is the right *contrast*
+with "a hazard along the trajectory", but it must not be read as *determined by* the initial
+condition: at these multipliers the dynamics amplify 1e-4 to 1e-1 inside the event window. Whether
+the same initial condition can flip clean↔catapult at the onset is unmeasured, and is the cheapest
+remaining test in the campaign — repeat one m=28 initial condition N times under nondeterminism
+alone.
 
 ### Row 3 was not delivered by this run, and the reason is worth recording
 
