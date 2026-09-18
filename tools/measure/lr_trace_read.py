@@ -137,6 +137,45 @@ def incidence(records: Sequence[Mapping[str, Any]],
     return out
 
 
+def repeat_spread(records: Sequence[Mapping[str, Any]],
+                  threshold: float = CATAPULT_THRESHOLD,
+                  window: int | None = CATAPULT_WINDOW) -> dict[tuple, dict[str, Any]]:
+    """Per initial condition measured more than once: the outcome, and the MAGNITUDE spread.
+
+    Pre-registered report-only at amendment 15, before Phase 0h ran. The binary outcome is the
+    gating read, but it is a threshold read of a quantity that varies run to run at FIXED initial
+    condition — m=28 r1 measured 5.204 and 2.216 across two repeats, an identical crossing step of
+    6, and the lower value eleven percent above the cut. So a concordance count inherits that spread
+    through the threshold and is only as stable as the distance from the cut to the nearer value.
+
+    `spread` (max/min of the peaks) needs no threshold and so inherits none of that fragility.
+    Concordant AND tight means the initial condition fixes the trajectory; concordant but spread by
+    2x or more means the cell simply sat far from the cut and the claim is untested there. The
+    binary read alone cannot tell those apart, which is why this is reported beside it.
+
+    `margin` is the distance from the threshold to the NEARER peak, in multiplicative units — the
+    quantity that says how much a concordance is worth. Large margin plus concordance is weak
+    evidence; small margin plus concordance is strong."""
+    cells: dict[tuple, list[float]] = defaultdict(list)
+    for rec in records:
+        pk = peak(rec, window)
+        if pk is not None:
+            cells[initial_condition(rec)].append(pk)
+    out: dict[tuple, dict[str, Any]] = {}
+    for ic, peaks in sorted(cells.items(), key=lambda kv: (kv[0][2], kv[0][1])):
+        if len(peaks) < 2:
+            continue                      # one measurement is not a spread, and is not reported as 1.0
+        fired = [p > threshold for p in peaks]
+        lo, hi = min(peaks), max(peaks)
+        out[ic] = {"peaks": sorted(peaks),
+                   "n": len(peaks),
+                   "concordant": all(fired) or not any(fired),
+                   "fired": sum(fired),
+                   "spread": hi / lo if lo > 0 else float("inf"),
+                   "margin": min(max(p, threshold) / min(p, threshold) for p in peaks)}
+    return out
+
+
 def largest_gap(peaks: Sequence[float]) -> tuple[float, float, float] | None:
     """The bimodality statistic: the widest multiplicative gap with no branch inside it.
 
@@ -184,6 +223,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     g = largest_gap(allp)
     if g:
         print(f"largest multiplicative gap: {g[0]:.2f}x between {g[1]:.3f} and {g[2]:.3f}")
+
+    rep = repeat_spread(recs, a.threshold, a.window)
+    if rep:
+        print(f"\n{len(rep)} initial conditions measured more than once "
+              f"(magnitude spread is report-only; the binary outcome is the gating read)")
+        print(f"{'m':>8} {'r':>3} {'n':>3} {'outcome':>10} {'spread':>8} {'margin':>8}  peaks")
+        for (_, r, m), v in rep.items():
+            print(f"{m:>8g} {r:>3} {v['n']:>3} "
+                  f"{('CONCORDANT' if v['concordant'] else 'DISCORDANT'):>10} "
+                  f"{v['spread']:>8.2f} {v['margin']:>8.3f}  "
+                  f"{' '.join(f'{x:.3f}' for x in v['peaks'])}")
 
     un = [(r, update_norm(r, a.window)) for r in recs if has_update_norm(r)]
     if un:

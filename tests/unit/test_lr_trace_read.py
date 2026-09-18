@@ -15,6 +15,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent.parent
 spec = importlib.util.spec_from_file_location("lrt", REPO / "tools" / "measure" / "lr_trace_read.py")
 lrt = importlib.util.module_from_spec(spec)
@@ -129,3 +131,46 @@ def test_a_record_without_a_trace_is_not_loaded(tmp_path):
     rec = _rec(); rec["trace"] = None
     (tmp_path / "m20_r0.json").write_text(json.dumps(rec), encoding="utf-8")
     assert lrt.load_dirs([tmp_path]) == []
+
+
+# ── the repeat spread (amendment 15, report-only beside Phase 0h's binary read) ──────────────────
+
+def test_one_measurement_is_not_a_spread_and_is_not_reported_as_unity():
+    """The defect this refuses: emitting spread=1.0 for a cell measured once would put every
+    un-repeated cell in the 'perfectly deterministic' bucket and swamp the real repeats."""
+    assert lrt.repeat_spread([_rec(replica=0, trace=[[1, 0.9, 0.2, 0.0]])]) == {}
+
+
+def test_a_concordant_cell_still_reports_its_magnitude_spread():
+    """m=28 r1's real numbers: both repeats fire, at an identical crossing step, 2.35x apart. The
+    binary read calls this a confirmation; the spread is what says how much of one it is."""
+    a = _rec(mult=28.0, lr=4.6654e-3, replica=1, trace=[[1, 0.1, 0.2, 0.0], [6, 5.204, 0.2, 0.0]])
+    b = _rec(mult=28.0, lr=4.6654e-3, replica=1, trace=[[1, 0.1, 0.2, 0.0], [6, 2.216, 0.2, 0.0]])
+    cell = lrt.repeat_spread([a, b])[(None, 1, 28.0)]
+    assert cell["concordant"] is True and cell["fired"] == 2
+    assert cell["spread"] == pytest.approx(5.204 / 2.216, rel=1e-9)
+
+
+def test_the_margin_is_the_distance_from_the_threshold_to_the_NEARER_peak():
+    """A concordance is worth little when both repeats sit far from the cut and much when one sits
+    near it. 2.216 against a threshold of 2.0 is a margin of 1.108 — the concordance is fragile."""
+    a = _rec(mult=28.0, replica=1, trace=[[1, 0.1, 0.2, 0.0], [6, 5.204, 0.2, 0.0]])
+    b = _rec(mult=28.0, replica=1, trace=[[1, 0.1, 0.2, 0.0], [6, 2.216, 0.2, 0.0]])
+    assert lrt.repeat_spread([a, b])[(None, 1, 28.0)]["margin"] == pytest.approx(2.216 / 2.0)
+
+
+def test_a_discordant_cell_is_flagged_and_is_what_refutes_the_deterministic_reading():
+    a = _rec(mult=20.0, replica=3, trace=[[1, 0.1, 0.2, 0.0], [9, 5.418, 0.2, 0.0]])
+    b = _rec(mult=20.0, replica=3, trace=[[1, 0.1, 0.2, 0.0], [9, 1.900, 0.2, 0.0]])
+    cell = lrt.repeat_spread([a, b])[(None, 3, 20.0)]
+    assert cell["concordant"] is False and cell["fired"] == 1
+
+
+def test_repeats_of_different_replicas_are_different_cells_not_one_pooled_spread():
+    a = _rec(replica=0, trace=[[1, 0.9, 0.2, 0.0]])
+    b = _rec(replica=0, trace=[[1, 0.96, 0.2, 0.0]])
+    c = _rec(replica=1, trace=[[1, 5.4, 0.2, 0.0]])
+    d = _rec(replica=1, trace=[[1, 5.5, 0.2, 0.0]])
+    out = lrt.repeat_spread([a, b, c, d])
+    assert set(out) == {(None, 0, 20.0), (None, 1, 20.0)}
+    assert out[(None, 1, 20.0)]["fired"] == 2
