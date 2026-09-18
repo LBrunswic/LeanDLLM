@@ -503,6 +503,99 @@ excursion is reproducible to 1%, and far below it there is nothing to vary. That
 expect if the chaotic window matters only where the outcome is marginal, but this measures two
 replicas per cell and is not offered as more than a shape.
 
+## 4d · Phase 0h — whether a cell fires IS fixed by its initial condition; how big it gets is not
+
+Phase 0h ran on hyperlolipop 2026-09-18 17:29–20:2xZ: m=20 at @131900, six fresh output
+directories at `--replicas 4`, `--at 100,300`, traced. Twenty-four branches, none diverged. With
+Phase 0d's and Phase 0e's records that is **eight repeats of r0/r1/r2 and seven of r3** — exactly
+the counts amendment 14 pre-registered, before any of them existed.
+
+**No initial condition went both ways.** The pre-registered refutation condition — one clean repeat
+of r3, or one firing repeat of r0/r1/r2 — did not fire.
+
+| | r | n | outcome | spread | margin | peaks |
+|---|---|---|---|---|---|---|
+| **within-0h** | 0 | 6 | concordant clean | 1.10 | 1.896 | 0.960 … 1.055 |
+| | 1 | 6 | concordant clean | 1.19 | 2.290 | 0.734 … 0.873 |
+| | 2 | 6 | concordant clean | **2.07** | **1.161** | 0.834 0.868 0.949 0.968 1.466 **1.723** |
+| | 3 | 6 | concordant **firing** | 1.36 | 2.404 | 4.808 4.880 5.214 5.875 6.477 6.526 |
+| **pooled** | 0 | 8 | concordant clean | 1.10 | 1.896 | 0.960 0.960 0.964 0.964 0.966 0.968 0.969 1.055 |
+| | 1 | 8 | concordant clean | 1.21 | 2.290 | 0.719 0.734 0.737 0.775 0.800 0.818 0.843 0.873 |
+| | 2 | 8 | concordant clean | **2.07** | **1.161** | 0.834 0.868 0.916 0.949 0.968 0.982 1.466 1.723 |
+| | 3 | 7 | concordant **firing** | 1.36 | 2.404 | 4.808 4.880 5.214 5.418 5.875 6.477 6.526 |
+
+**Both tables are reported because they answer different questions, and here they agree.**
+*Within-0h* is six draws under one code version; *pooled* adds Phase 0d's and Phase 0e's draws,
+which were taken before the update-norm column existed. Every margin is identical to three
+decimals and only r1's spread moves (1.19 → 1.21), so the code boundary does nothing at this cell —
+measured within-phase, where the ten 0e↔0g pairs had only predicted it.
+
+### The test
+
+Thirty-one runs, seven firings, sorted perfectly by initial condition: r3 fires **7 of 7**, and
+r0/r1/r2 fire **0 of 24**. Under the null that the outcome does not depend on the initial condition,
+the firings are an exchangeable 7-subset of the 31 runs, and
+
+> P(all seven firings fall within a *single* cell) = [C(8,7)·3 + C(7,7)] / C(31,7) = 25 / 2,629,575
+> = **9.51e-6**.
+
+**That is the figure to quote, not 3.80e-7.** The latter is P(*this exact* arrangement) = 1/C(31,7),
+and it privileges r3 after seeing which cell fired. The "at least as extreme" form does not, and it
+is still five orders below 0.05.
+
+### Why this one counts, when 0g's ten pairs did not
+
+r2's closest approach is **1.723 against a threshold of 2.0 — 13.8% below the cut, six times**, at
+margin 1.161. Phase 0g's nine concordant cells sat 3.8× to 7,627× away, where agreement was
+guaranteed whatever the dynamics did. m=20 is the first and only cell in the campaign that was in a
+position to disagree, and it did not. That is the whole difference between *tested* and *not yet
+contradicted*, and it is why amendment 14 chose m=20 over m=28, where three of three fire and a
+repeat can only fail to flip.
+
+### What is and is not established
+
+**Established**: at m=20 on this checkpoint, *whether* a branch catapults is fixed by its initial
+condition across 31 runs, against a null at 9.51e-6, with one cell close enough to the threshold
+for the test to have teeth.
+
+**Not established, and the data argues against it**: that *how big* the excursion gets is fixed.
+r2 spans 0.834 to 1.723 (2.07×) and r3 spans 4.808 to 6.526 (1.36×) at fixed initial condition. The
+whether/how-big split first visible in 0g's four pairs is now measured at the marginal cell.
+
+**Not claimed at all**: anything about other multipliers. Four initial conditions is four, at one m,
+on one checkpoint. §4b's "a rate over initial conditions rather than a hazard along the trajectory"
+now has its first direct support.
+
+### The strange part, which is a finding and not a caveat
+
+**The chaotic amplification is undiminished by this result, and that is what makes it interesting.**
+At this same multiplier, two runs from an identical initial condition are bit-identical at step 1
+and then separate 1.6e-4 → 4.6e-2 → **1.5e-1 by step 11** — *inside* the event window, which closes
+by step 26. The state diverges by three orders of magnitude while the binary outcome does not move
+at all: 31 runs, perfect sort, p = 9.51e-6.
+
+So the picture is not "the trajectory is determined". It is that a quantity which varies by 2.07×
+at fixed initial condition (r2's peak height) sits on one side of a threshold every single time,
+and the sign of that comparison is settled by the first minibatch even though nothing else about
+the trajectory is. A reader who takes "determinism confirmed" away from §4d without this has the
+wrong picture of what was confirmed.
+
+**A conditional worth stating and not asserting.** If whether-a-cell-fires is initial-condition
+determined at m ≤ 15 as well as at m=20, then §4b's "0 of 13 at m ≤ 15" stops meaning *no catapult
+happened to occur in thirteen draws* and starts meaning *these thirteen initial conditions do not
+catapult at that multiplier* — a statement about the conditions rather than about the sampling, and
+a stronger first limb for the two-threshold ordering. **It is not asserted**: the property is
+measured at m=20 only, most of those thirteen cells carry a single draw, and extrapolating it
+across the very threshold one is trying to locate is circular. Recorded as a consequence that
+follows *if* the property extends. Raised by the review session, which also holds that the ordering
+paragraph should stay OFFERED on this evidence — a result about one of two thresholds does not
+promote a claim about the relationship between them, and the mechanism half is Phase 0f's.
+
+**And the firing side reproduces about as reliably as the clean side**, which was not obvious in
+advance. r3's spread is 1.36 over seven draws, tighter than r2's 2.07, and every draw fires. The
+natural prior — that an excursion is the more variable outcome — is wrong here and was right at
+m=28 r1 (2.35×). Two cells is not enough to say which is typical, and no mechanism is offered.
+
 ## 5 · What Phase 0e cannot settle
 
 The *defining* catapult claims are that **curvature drops** and the endpoint is **flatter**. Both
