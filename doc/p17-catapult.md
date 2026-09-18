@@ -285,6 +285,15 @@ matching absolute η:
 | **5.00e-3** | 15.25 25.09 | **2/2** | 1.09 1.27 4.17 | **1/3** |
 | 6.66e-3 | 8.14 24.83 55.17 | 3/3 | 16.36 23.73 52.14 | 3/3 |
 
+**"Matched η" means matched to within 0.35%, not exactly.** The multipliers were computed as
+{14, 20, 28, 30, 40} ÷ 1.766 and then *rounded to one decimal* — the exact values are 7.9273,
+11.3247, 15.8546, 16.9870, 22.6494 — so each pair differs by 0.078% to **0.343%** in η (worst case
+m=14 ↔ 7.9: 2.3327e-3 against 2.3247e-3). Immaterial against a magnitude spread of 2.35× at fixed
+initial condition, and the rows above are sorted by η so the offset is visible rather than hidden.
+Recorded because someone re-deriving this later will find the two ladders do not share an η value
+exactly, and should not conclude they have the wrong grid. Raised by the peer review session from
+`lr_trace_read.py`'s own output.
+
 **The prediction was stated before the run and is refuted in its direction.** The queue note
 predicted that if the onset is set by curvature and curvature falls over training, @26380 should
 catapult *harder* at every matched η and its onset in η should sit *below* @131900's 4.67e-3.
