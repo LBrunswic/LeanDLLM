@@ -433,11 +433,11 @@ records (all 68 traced branches, 38 events):
 > **2.35×**). So "10 of 10" is one informative cell, and it is Phase 0h at the marginal multiplier
 > that tests the claim.
 >
-> **Read that as a contrast and not as determinism** — the distinction is measured, not stylistic.
-> Two runs of the same m = 20 branch start **bit-identical** (step 1 = 0.1994233194751772 in both:
-> same weights, same first minibatch) and are then chaotically separated — relative difference
-> 1.6e-4 at step 2, 9.1e-3 at step 5, 1.7e-1 at step 11. **Three orders of amplification inside the
-> event window itself.** So the draw of the first few minibatches is *where* the outcome is decided.
+> **And the trajectory itself is chaotic, which is what makes the next result strange rather than
+> obvious.** Two runs of the same m = 20 branch start **bit-identical** (step 1 =
+> 0.1994233194751772 in both: same weights, same first minibatch) and are then chaotically
+> separated — relative difference 1.6e-4 at step 2, 9.1e-3 at step 5, **1.7e-1 at step 11**. Three
+> orders of amplification *inside* an event window that closes by step 26.
 >
 > ### Whether it FIXES the outcome has now been measured — Phase 0h
 >
@@ -460,9 +460,21 @@ records (all 68 traced branches, 38 events):
 > sat **3.8× to 7,627×** away and concordance was guaranteed. This is the first cell in the campaign
 > that was in a position to disagree, and it did not.
 >
-> **What is NOT claimed.** Four initial conditions is four, at one multiplier. And **how big** the
-> excursion gets is plainly *not* fixed — r2 spans 0.834 to 1.723, a factor of **2.07**. The
+> **So the claim is narrower and stranger than "the trajectory is determined".** A quantity that
+> varies **2.07× at a fixed initial condition** lands on the same side of the threshold **every
+> time**, while the state generating it diverges three orders inside the window. The *sign* of the
+> comparison is settled by the first minibatch; nothing else about the trajectory is. **That
+> coexistence is the finding**, not a caveat on it, and it is unexplained.
+>
+> **What is NOT claimed.** Four initial conditions is four, at one multiplier, on one checkpoint.
+> And **how big** the excursion gets is plainly *not* fixed — r2 spans 0.834 to 1.723. The
 > whether/how-big split is measured at the marginal cell and nowhere else.
+>
+> *Conditional, not asserted: if the property extends below m = 20, then "0 of 13 at m ≤ 15"
+> (Slide 9b) stops meaning "no catapult occurred in thirteen draws" and starts meaning "those
+> thirteen initial conditions do not catapult there". It is measured at m = 20 only, most of those
+> cells carry one draw, and extrapolating a property across the threshold one is trying to locate
+> is circular.*
 
 ### (d) Phase 0e-b — the checkpoint axis gives a THIRD outcome, and it is under-powered
 
