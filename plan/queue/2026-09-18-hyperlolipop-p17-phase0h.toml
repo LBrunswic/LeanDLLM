@@ -1,0 +1,113 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0h"
+created_at = "2026-09-18T17:00:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0h -- IS THE CATAPULT DETERMINED BY THE INITIAL CONDITION? (prereg amendment 13's open
+question, and amendment 14 in this commit states the prediction before the data.)
+
+WHY. Amendment 12 concluded that the catapult is "a rate over INITIAL CONDITIONS rather than a
+hazard accumulating along the trajectory", on the measurement that every event fires by step 26 and
+peaks by step 42 while 2000-step branches with 6.7x the exposure produced none. Amendment 13 then
+found that contrast is right but must not be read as "determined by the initial condition":
+Phase 0d's and Phase 0e's m=20 r0-r2 share initial weights AND first minibatch (step 1 is
+bit-identical at 0.199423319) and then diverge chaotically -- 1.6e-4 at step 2, 4.6e-2 at step 9,
+1.5e-1 at step 11 -- INSIDE the event window itself. So the question of whether the first minibatch
+fixes the outcome is open, and nothing in the campaign has measured it.
+
+NO NEW CODE IS NEEDED, which is why this is the cheapest test left. Replica r's data order and mask
+seed derive from (--seed, r) alone and NOT from m: IndexStream(run_seed=f"lrbranch-{seed}-{r}") and
+MdlmObjective(seed=seed + 1000*(r+1)). So re-running the same cell into a FRESH out-dir reproduces
+the same initial condition and the same data stream, with only floating-point nondeterminism
+between the repeats. The 0d/0e duplication was accidentally this experiment at n=2, and it is what
+suggested it.
+
+DESIGN. m=20 at @131900 -- the only multiplier in the campaign with a MIXED outcome over replicas
+(r0/r1/r2 clean at 0.96/0.85/0.92, r3 fires at 5.42), so it is the one cell where a flip in either
+direction is visible. Six fresh out-dirs, --replicas 4, --at 100,300, traced. With the seven records
+already held that is EIGHT repeats of r0/r1/r2 and SEVEN of r3. 24 branches at ~7.4 min: ~3 h.
+
+THE PREDICTION, STATED BEFORE THE RUN, with both branches and what each would mean.
+  H-DETERMINISTIC: the first minibatch fixes the outcome. r0/r1/r2 stay clean in all eight repeats
+  and r3 fires in all seven. Prior support is real but weak -- the 0d/0e pairs are 3 for 3
+  concordant, all on the clean side. This outcome makes "rate over initial conditions" exact, and
+  the catapult becomes a property of the draw that a seed could in principle predict.
+  H-STOCHASTIC: the outcome is decided inside the chaotic window, not by the draw. Then r3 should
+  come back clean sometimes; at the cell's own incidence of about 0.25, seven concordant firings
+  has probability ~6e-5, so even one clean repeat of r3 -- or one firing repeat of r0/r1/r2 --
+  refutes H-deterministic outright. This outcome would make the onset IRREDUCIBLY stochastic and is
+  the one that promotes the two-mechanism ordering paragraph out of OFFERED.
+REFUSING TO PREDICT WHICH. I do not have a defensible prior between them and am not manufacturing
+one: the 3-for-3 concordance is all on the clean side, where the outcome is least informative,
+because a clean cell staying clean is exactly what a wide margin would give under either
+hypothesis. The r3 repeats carry the discriminating power and there are zero of them so far.
+
+READ IT ON THE PRE-REGISTERED METRIC: absolute peak loss over the first 50 steps, threshold 2.0
+(amendments 9 and 11). The threshold does no work here -- no branch in the campaign has a peak
+between 1.269 and 3.943, so any cut in that range gives the same answer.
+
+RUNS AFTER PHASE 0g, which holds the card.
+"""
+
+[[job]]
+id = "p17p0h-r1"
+title = "m=20 @131900 repeat 1 of 6: 4 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep1"]
+
+[[job]]
+id = "p17p0h-r2"
+title = "m=20 @131900 repeat 2 of 6"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep2"]
+
+[[job]]
+id = "p17p0h-r3"
+title = "m=20 @131900 repeat 3 of 6"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep3"]
+
+[[job]]
+id = "p17p0h-r4"
+title = "m=20 @131900 repeat 4 of 6"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep4"]
+
+[[job]]
+id = "p17p0h-r5"
+title = "m=20 @131900 repeat 5 of 6"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep5"]
+
+[[job]]
+id = "p17p0h-r6"
+title = "m=20 @131900 repeat 6 of 6"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "20", "--replicas", "4", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@131900-rep6"]
