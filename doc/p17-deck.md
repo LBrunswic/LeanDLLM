@@ -724,6 +724,38 @@ Incidence is therefore *identical* at every threshold in **[1.5, 3.9]** — the 
 no weight at all — while a mean over a bimodal distribution reports a value **no branch ever
 takes**. That is a cleaner justification for the rule than either session's first attempt at it.
 
+### The second failure, and it is not about statistics
+
+Six words in this campaign have each silently named two quantities: **peak** (50-step window or
+whole trace), **peak/loss₁** (which replica normalises it), **fires** (crossing step or peak step),
+**the same trajectory** (bit-identical start, then chaotically separated), **matched η** (to 0.35%),
+**replicas** (records, or distinct initial conditions). None was careless. Each was *unambiguous
+when written* and was made ambiguous later — **by a change to the artifact, not to the claim**.
+
+> **The trigger, which is what makes this a rule rather than an exhortation:** when a record gains
+> **a field, a horizon, a precision, or a second location**, the prose written before that
+> enrichment must be re-read — not for correctness, which is unchanged, but for words that now
+> select between quantities which did not both exist.
+>
+> Prose does not decay on its own, and re-reading it continuously is not payable. But all four of
+> those events are schema changes, CLI flags and new directories — **every one appears in a diff**.
+
+**Two consequences worth stating, because they shaped how this campaign was run.**
+
+- **Reading cannot catch this class**, and that is structural rather than a remark about attention.
+  The prose is self-consistent every time: it correctly describes a real quantity and nothing inside
+  it points at the other one. The second quantity exists only in the artifact, so only a computation
+  over the artifact surfaces it. **All six were caught by recomputing; none by reading** — and three
+  by one session re-deriving the other's published figure.
+- **The repair is an instrument, not a discipline.** Qualifying a word works once and then depends
+  on whoever writes next remembering. Making the ambiguity *inexpressible* works permanently:
+  `fired_at` cannot be called without naming `crossed` or `peaked`; an incidence cannot pool two
+  directories without printing repeat multiplicity; `has_update_norm` cannot be satisfied by a row
+  width. Same move as `xfail(strict=True)` — the failure becomes loud where it occurs instead of
+  surviving as a paragraph a later reader has to be warned about.
+
+*The full six-instance table is `doc/p17-catapult.md` §6, which is where it belongs.*
+
 **Two discipline results worth keeping:**
 
 - **Refuted predictions are filed as failures, not softened.** Amendment 9 (prediction 5) and this
