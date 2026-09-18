@@ -709,6 +709,29 @@ The only one that has survived contact is *coherence at the boundary* (rise coun
 where the excursion still takes several steps), and it stops working exactly where its own
 definition says it does.
 
+### Final result at 18/18
+
+| r | n | outcome | spread | margin | rate | peaks |
+|---|---|---|---|---|---|---|
+| 0 | 7 | **discordant** | **25.05** | 1.114 | 4/7 | 0.979 … 24.509 |
+| 1 | 7 | **discordant** | **18.59** | 1.253 | 3/7 | 1.056 … 19.631 |
+| 2 | 7 | concordant | **12.45** | 1.552 | 7/7 | 3.103 … 38.646 |
+
+**Zero window-sensitive branches** across all 21 records — no branch fired only outside the 50-step
+metric, so the concern raised by r2's step-46 crossing never materialised.
+
+**The magnitude spreads are the result nobody predicted.** At fixed initial condition the peak varies
+by **25.0×, 18.6× and 12.5×** here, against 1.10–2.07 at @131900 m=20. So this cell is not merely
+non-deterministic in outcome — it is non-deterministic in magnitude by more than an order of
+magnitude, at the same initial weights and the same data. The r2 cell is "concordant" only in the
+weak sense that all seven draws happened to land above 2.0; its lowest is 3.103 at margin 1.552, so
+one lower draw flips it too.
+
+**Per-initial-condition rates (post-hoc, exploratory, as labelled before the run):** 4/7, 3/7, 7/7.
+The two refuted cells are indistinguishable from coin flips, which answers the question the extra
+draws were continued for: "not fixed" here means *near-even*, not *strongly biased with occasional
+defection*.
+
 ### What the remaining repeats are, and are not
 
 The pre-registered binary question was answered after one repeat. The run continues to its
