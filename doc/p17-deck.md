@@ -317,12 +317,21 @@ in the learning rate:
 > At m = 1 — the trajectory the run would actually have taken — 3000 further steps move held-out
 > loss from 0.251998 to **0.251988**. At m = 0.3, 1000 steps reach **0.238742**.
 
-**It is an interior optimum, not "lower is better".** m = 0.1 reads 0.239437 — *worse* than
-m = 0.3. The minimum is bracketed on both sides, so this is a located value rather than a
-direction.
+**And it REPLICATES on the other checkpoint.** At `@26380` (epoch 10), n = 1000:
+m=0.1 **0.280697**, m=0.3 **0.280626**, m=1 **0.295268** — a gain of **+0.014642**, slightly larger
+than epoch 49's. Two checkpoints, four replicas each, same sign and same magnitude. This is not one
+checkpoint's quirk.
 
 **For scale: S37's best arm over twelve, `w2000b999`, won −0.027016 ΔNELBO.** This is half that,
-measured directly on the trajectory in 1000 steps rather than inferred from an 8-epoch screen.
+measured directly on the trajectory in 1000 steps rather than inferred from an 8-epoch screen — and
+against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal effect.
+
+> **Is it an interior optimum? At epoch 49 yes; at epoch 10 the question is open.** m = 0.1 is
+> *worse* than m = 0.3 by 0.000695 at `@131900` — **4.7 SE**, so the minimum is genuinely bracketed
+> there. At `@26380` the same comparison is 0.000071, **0.5 SE**: m = 0.1 and m = 0.3 are **tied**,
+> and nothing says the optimum has been located at all. **So "lower is better" is not excluded at
+> the earlier checkpoint**, which is exactly what the never-run m = 0.03 / 0.01 arms would settle
+> (Slide 16, question 7).
 
 > ### And a completed cosine passes straight through it
 >
