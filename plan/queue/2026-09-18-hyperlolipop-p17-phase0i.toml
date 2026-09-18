@@ -1,0 +1,112 @@
+schema = 1
+name = "2026-09-18-hyperlolipop-p17-phase0i"
+created_at = "2026-09-18T20:45:00.000Z"
+until = "2026-09-25T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0i -- DOES INITIAL-CONDITION DETERMINISM HOLD AT A SECOND CHECKPOINT AND A SECOND
+MULTIPLIER? (prereg amendment 19, written before any of its data exists.)
+
+WHY. Phase 0h established that at m=20 on @131900, WHETHER a branch catapults is fixed by its
+initial condition: 31 runs, r3 fires 7 of 7 and r0/r1/r2 fire 0 of 24, P = 9.51e-6 under
+exchangeability. Section 4d records a conditional it explicitly refuses to assert -- that if the
+property extends to other multipliers, "0 of 13 at m <= 15" stops being a statement about sampling
+and becomes one about those initial conditions. Extrapolating is circular. MEASURING IT IS NOT, and
+that is this run.
+
+THE CELL, AND WHY IT IS THE RIGHT ONE. @26380 m=17 is the only cell in the campaign that is MIXED
+across replicas AND has every margin under 2.1: peaks 1.086, 1.269 and 4.172, margins 1.58, 1.84
+and 2.09 against the threshold of 2.0. That is TIGHTER than Phase 0h's own cell was at the same
+draw count (@131900 m=20 read 2.06, 2.29, 2.04, 2.71), and it differs from 0h in BOTH axes -- a
+different checkpoint (epoch 10 rather than 49) and a different multiplier. The alternatives were
+rejected on the evidence rather than on preference: @26380 m=15.9 is mixed but its firing replica
+sits at 11.048 (margin 5.52), and m=10 has only two replicas. Phase 0g's lesson is that a cell far
+from the cut cannot fail to be concordant, so choosing the tightest mixed cell is the whole design.
+
+DESIGN. @26380, m=17, 3 replicas, six fresh out-dirs, --at 100,300, traced. With the three existing
+records that is SEVEN draws per initial condition, 21 runs. 18 branches at hyperlolipop's measured
+~8 min per 300-step @26380 replica: ~2.4 h.
+
+THE GATING READ is the pre-registered one, unchanged from amendments 9, 11 and 14: absolute peak
+loss over the first 50 steps, threshold 2.0. Magnitude spread and margin are REPORT-ONLY, as
+amendment 15 established.
+
+THE PREDICTION, AND THIS TIME THERE IS ONE. Amendment 14 refused to predict a direction because all
+the prior evidence sat on the uninformative side of the cut. That is no longer true: Phase 0h is an
+informative test and it came back concordant at p = 9.51e-6. So the prediction is CONCORDANCE --
+r0 and r1 stay clean in all seven draws and r2 fires in all seven -- and it is a real prediction
+because the cell is tight enough to refute it.
+
+REFUTATION. One clean draw of r2, or one firing draw of r0 or r1, refutes initial-condition
+determinism AT THIS CELL and shows the property does not extend from @131900 m=20. Under
+exchangeability a perfect sort over 21 runs with 7 firings has P = 3/C(21,7) = 3/116,280 =
+2.58e-5, so a concordant result is decisive in its own right and not merely a repeat of 0h.
+
+WHAT THIS CANNOT SETTLE. It is one more cell. Two cells agreeing does not make the property
+general, and the mechanism -- why a quantity that varies 2.07x at fixed initial condition lands on
+the same side of a threshold every time while the state diverges three orders inside the event
+window -- is untouched by it. That remains Phase 0f's, which needs endpoint weights lr_branches.py
+does not save and is a code change before it is a run.
+"""
+
+[[job]]
+id = "p17p0i-r1"
+title = "@26380 m=17 repeat 1 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep1"]
+
+[[job]]
+id = "p17p0i-r2"
+title = "@26380 m=17 repeat 2 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep2"]
+
+[[job]]
+id = "p17p0i-r3"
+title = "@26380 m=17 repeat 3 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep3"]
+
+[[job]]
+id = "p17p0i-r4"
+title = "@26380 m=17 repeat 4 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep4"]
+
+[[job]]
+id = "p17p0i-r5"
+title = "@26380 m=17 repeat 5 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep5"]
+
+[[job]]
+id = "p17p0i-r6"
+title = "@26380 m=17 repeat 6 of 6: 3 replicas, fresh out-dir, traced"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
+timeout_s = 7200
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "17", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380-rep6"]
