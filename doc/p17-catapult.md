@@ -554,9 +554,12 @@ repeat can only fail to flip.
 
 ### What is and is not established
 
-**Established**: at m=20 on this checkpoint, *whether* a branch catapults is fixed by its initial
-condition across 31 runs, against a null at 9.51e-6, with one cell close enough to the threshold
-for the test to have teeth.
+**Established, and LOCAL — §4e refutes it at another cell**: at m=20 on this checkpoint, *whether* a
+branch catapults is fixed by its initial condition across 31 runs, against a null at 9.51e-6, with
+one cell close enough to the threshold for the test to have teeth. Phase 0i then tested the same
+property at @26380 m=17 and two of three cells flipped on the first repeat, so this is a fact about
+*this cell*, not about the catapult. The caveat two paragraphs below — "four initial conditions is
+four, at one m, on one checkpoint" — is vindicated rather than contradicted.
 
 **Not established, and the data argues against it**: that *how big* the excursion gets is fixed.
 r2 spans 0.834 to 1.723 (2.07×) and r3 spans 4.808 to 6.526 (1.36×) at fixed initial condition. The
@@ -595,6 +598,87 @@ promote a claim about the relationship between them, and the mechanism half is P
 advance. r3's spread is 1.36 over seven draws, tighter than r2's 2.07, and every draw fires. The
 natural prior — that an excursion is the more variable outcome — is wrong here and was right at
 m=28 r1 (2.35×). Two cells is not enough to say which is typical, and no mechanism is offered.
+
+## 4e · Phase 0i — the property does NOT generalise, and the prediction failed at the first repeat
+
+Phase 0i ran @26380 m=17, the campaign's tightest mixed cell, to ask whether §4d's
+initial-condition determinism extends to a second checkpoint and a second multiplier. **It does
+not.** Two of three cells flipped on the *first* repeat, and amendment 19's pre-registered
+prediction of concordance is refuted.
+
+| r | first draw | repeat 1 | |
+|---|---|---|---|
+| 0 | 1.269 clean | **14.748** fires @21 | **discordant** |
+| 1 | 1.086 clean | **6.420** fires @11 | **discordant** |
+| 2 | 4.172 fires @18 | 4.772 fires @46 | concordant |
+
+Verified as genuine repeats before anything was concluded: step 1 is **bit-identical** on all three
+(0.2558219671456864, 0.16643129953036306, 0.21183022628302323), same `lr` 5.002483e-03, same
+multiplier.
+
+**§4d is not wrong; its scope was.** Phase 0h's result stands exactly as measured — 31 runs, perfect
+sort, p = 9.51e-6 — but it is a fact about **@131900 m=20**, not about the catapult. One cell
+showing initial-condition determinism and another refuting it at the first opportunity makes the
+property *local*. §4d's own "four initial conditions is four, at one multiplier, on one checkpoint"
+was the right caveat and is now vindicated rather than contradicted.
+
+**And the refutation is not marginal, which is the stronger half.** r0 did not creep over 2.0 — it
+reached 14.748, a factor of **11.62** above its own first draw, and r1 reached 6.420, a factor of
+5.91. So this is not a near-boundary cell tipping across a threshold: the *same* initial condition
+produces either a full catapult or none, and which one is undetermined. Phase 0h's cell could never
+have shown that, because at m=20 the clean replicas never came within 1.9× of the cut.
+
+### The margin apparatus transfers ordinally and not cardinally
+
+Amendment 21 ranked the three cells by how informative each was: **r0 > r1 > r2**. The outcome was
+r0 flipped, r1 flipped, r2 did not — **the predicted order exactly**. What failed is the
+*calibration*: r0 was said to need ×1.58 against a demonstrated clean ceiling of 1.797, and it moved
+×11.62; r1 was said to need ×1.84, "beyond anything measured", and moved ×5.91.
+
+So the apparatus is **valid within a cell and ordinally suggestive across cells, but its magnitudes
+do not transfer at all**. A first draft of this section said "worthless across cells", which throws
+away the half that worked — flagged by the review session, whose apparatus it half was. Three cells
+and two flips is weak evidence for even the ordinal half, and it is recorded at that strength.
+
+### r2's concordance is fragile in a way the margin cannot see
+
+Phase 0h's firing cell crossed the threshold at **step 9 in all seven draws** — timing perfectly
+rigid while its peak varied 1.36×. Phase 0i's r2 crossed at **step 18, then step 46**: the peak
+barely moved (4.172 → 4.772) and the *timing* moved 2.6×.
+
+**The metric window is 50 steps.** r2's second crossing is at step 46 of 50. One more step of delay
+and it would read *clean* — not because its excursion shrank but because it started too late to be
+inside the metric. So r2 is not rigid the way 0h's r3 was; it is a cell whose crossing time is
+wandering near the window edge, and its concordance may be one draw from a window artifact rather
+than a fact about the dynamics. Raised by the review session; the crossing-time column that shows it
+exists because §6's `fired_at` was built to return crossing and peak as separately named values.
+
+### The confound has partial evidence already in hand
+
+0h's cell and 0i's differ in **both** checkpoint (epoch 49 vs 10) and multiplier, so this design
+cannot say which axis carries the difference. But the two original grids already disagree in a way
+that points at the checkpoint:
+
+| | firing fraction by multiplier |
+|---|---|
+| @131900 | m=6 0/3 · m=10 0/3 · m=14 0/3 · m=20 0/3 · **m=28 3/3** |
+| @26380 | m=7.9 0/3 · **m=10 1/2** · m=11.3 0/3 · m=15.9 1/3 · m=17 1/3 · m=20 2/2 · m=22.6 3/3 |
+
+@131900 is a **clean step**: nothing fires through m=20, everything fires from m=28. @26380 is
+**non-monotone** — 1/2 at m=10, back to 0/3 at m=11.3 — and its stochastic band is spread over a
+factor of 2.26 in m. That is a much wider and messier transition at the earlier checkpoint, visible
+in data that existed before 0i ran. It does not break the confound, but it means **the checkpoint
+axis has independent support and the multiplier axis has none**, so "the stochastic band widens
+earlier in training" is the hypothesis to carry forward — and 0i cannot test it.
+
+### What the remaining repeats are, and are not
+
+The pre-registered binary question was answered after one repeat. The run continues to its
+pre-registered draw count, and the additional draws give **per-initial-condition firing rates** —
+a strictly more informative object than the concordance test. That is reported as **post-hoc and
+exploratory**: no new draws, no new metric and no choice made after the fact about what to measure,
+but a hypothesis-generating statistic and not a test. The pre-registered result is the refutation
+above, and the two are kept visibly apart.
 
 ## 5 · What Phase 0e cannot settle
 
