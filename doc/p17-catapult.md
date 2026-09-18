@@ -397,6 +397,83 @@ and complete. **A fix whose target is a working copy is not delivered by committ
 inference from a plot. Phase 0g re-runs the ladder that needs the column
 (`plan/queue/2026-09-18-hyperlolipop-p17-phase0g.toml`).
 
+## 4c · Phase 0g — row 3, and the divergent phase is unreachable by construction
+
+Phase 0g ran on hyperlolipop 2026-09-18 16:11–17:36Z: m ∈ {10, 28, 56, 160, 360} at @131900, two
+replicas, `--at 100,300`, traced with the per-step **‖Δθ‖** column. Ten branches, none diverged.
+Records at `$data_root/data/lr_catapult/s37-v2-control@131900-unorm` on both hosts.
+
+**The prediction was stated in the queue note before the run and is confirmed by an order of
+magnitude more than it asked for.** Over a 36× span in η:
+
+| | low end | high end | span |
+|---|---|---|---|
+| loss peak | 0.498 | 15,254 | **30,638×** |
+| gradient norm (pre-clip) | 1.57 | 13,660 | **8,705×** |
+| **‖Δθ‖ / η** | **1874** | **2107** | **1.124×** |
+
+The prediction was "flat within 3× end to end". It is flat within **12%** while the gradient that
+drives it moves nearly four orders of magnitude.
+
+| m | η | loss peak | grad max | ‖Δθ‖ max | ‖Δθ‖/η | median/η |
+|---|---|---|---|---|---|---|
+| 10 | 1.666e-3 | 0.50 / 0.51 | 1.6 / 5.2 | 3.133 / 3.123 | 1880 / 1874 | 1554 / 1521 |
+| 28 | 4.665e-3 | 12.03 / 2.22 | 250 / 62 | 9.197 / 8.986 | 1971 / 1926 | 1112 / 958 |
+| 56 | 9.331e-3 | 204 / 75 | 996 / 259 | 18.61 / 18.47 | 1995 / 1980 | 877 / 685 |
+| 160 | 2.666e-2 | 791 / 2101 | 939 / 1634 | 53.64 / 55.23 | 2012 / 2072 | 540 / 585 |
+| 360 | 5.998e-2 | 6552 / 15254 | 4664 / 13660 | 126.4 / 117.8 | 2107 / 1964 | 409 / 386 |
+
+**So `doc/p17-catapult.md` §4's explanation for Phase 0e's biggest surprise is now measured rather
+than proposed.** Nothing diverged anywhere — not at m=360, where the loss peaks at 15,254 and still
+recovers — because AdamW's per-coordinate normalisation pins the parameter update at ~2000·η
+whatever the gradient does. `zhu2023quadraticcatapult`'s ordered structure has the divergent phase
+at η_crit < η < η_max, where loss *and* parameters diverge; under AdamW the second conjunct is
+**unreachable by construction**, not merely unreached by luck of our constants. The measured bound
+sits at **28.8% of √N = 6871** (N = 47.2M), which is what a bound binding on some coordinates and
+not all looks like.
+
+**And the median falls while the max is pinned**, monotonically: 1554 → 1112 → 877 → 540 → 409, a
+4.0× decrease across the same span over which the max moves 1.12×. So raising η does not move the
+typical coordinate's update at all in absolute terms — it buys a larger *spread* of per-coordinate
+updates with the same ceiling. That is a sharper statement than "the update is bounded" and it was
+the review session's reading of the two interim cells, confirmed over the full ladder.
+
+### The ten pairs: 10 of 10 concordant, and 9 of them were never a test
+
+Phase 0g re-runs Phase 0e's multipliers with the same `--seed` and replica indices, and replica
+seeding is `(seed, r)`-derived and independent of `m`, so every branch is a **repeat of the same
+initial condition and data stream** — bit-identical at step 1. That makes 0g an unplanned Phase 0h
+at multipliers 0h does not cover. Read with `repeat_spread` (amendment 15, report-only):
+
+| m | r | outcome | spread | **margin** | peaks |
+|---|---|---|---|---|---|
+| 10 | 0 | concordant | 1.05 | 3.82 | 0.498 0.523 |
+| 10 | 1 | concordant | 1.00 | 3.94 | 0.508 0.508 |
+| 28 | 0 | concordant | 1.04 | 6.02 | 12.031 12.560 |
+| **28** | **1** | concordant | **2.35** | **1.11** | **2.216 5.204** |
+| 56 | 0 | concordant | 1.57 | 64.9 | 129.7 204.0 |
+| 56 | 1 | concordant | 1.47 | 37.7 | 75.4 111.3 |
+| 160 | 0 | concordant | 1.01 | 393 | 785.9 790.9 |
+| 160 | 1 | concordant | 1.10 | 1051 | 2101 2316 |
+| 360 | 0 | concordant | 1.00 | 3274 | 6548 6552 |
+| 360 | 1 | concordant | 1.01 | 7627 | 15254 15411 |
+
+**Ten for ten is one informative cell, not ten.** `margin` is the multiplicative distance from the
+threshold to the *nearer* of the two peaks, and nine of the ten pairs sit between 3.8× and 7627×
+away from it. A cell that far from the cut cannot fail to be concordant whatever the dynamics do, so
+its agreement is not evidence about determinism — it is evidence that the cell was never a test.
+Only m=28 r1, at margin 1.11, was ever in a position to disagree. **The claim "whether it fires is
+determined by the initial condition" therefore rests on one cell**, which is exactly why Phase 0h is
+pre-registered at m=20, the marginal one.
+
+**The spread carries a structure worth recording, reported without a reading.** It is not monotone
+in m: 1.05, 1.00 at m=10 (clean), rising to **2.35** at m=28 (just past onset), 1.57 and 1.47 at
+m=56, then collapsing to 1.01, 1.10, 1.00, 1.01 at m=160 and 360. Magnitude variability at fixed
+initial condition **peaks at the onset and decays on both sides** — deep in the catapult regime the
+excursion is reproducible to 1%, and far below it there is nothing to vary. That is what one would
+expect if the chaotic window matters only where the outcome is marginal, but this measures two
+replicas per cell and is not offered as more than a shape.
+
 ## 5 · What Phase 0e cannot settle
 
 The *defining* catapult claims are that **curvature drops** and the endpoint is **flatter**. Both
