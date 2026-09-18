@@ -664,12 +664,34 @@ that points at the checkpoint:
 | @131900 | m=6 0/3 · m=10 0/3 · m=14 0/3 · m=20 0/3 · **m=28 3/3** |
 | @26380 | m=7.9 0/3 · **m=10 1/2** · m=11.3 0/3 · m=15.9 1/3 · m=17 1/3 · m=20 2/2 · m=22.6 3/3 |
 
-@131900 is a **clean step**: nothing fires through m=20, everything fires from m=28. @26380 is
-**non-monotone** — 1/2 at m=10, back to 0/3 at m=11.3 — and its stochastic band is spread over a
-factor of 2.26 in m. That is a much wider and messier transition at the earlier checkpoint, visible
-in data that existed before 0i ran. It does not break the confound, but it means **the checkpoint
-axis has independent support and the multiplier axis has none**, so "the stochastic band widens
-earlier in training" is the hypothesis to carry forward — and 0i cannot test it.
+**This paragraph originally read that @131900 is a clean step with no mixed cell anywhere, giving
+the checkpoint axis independent support. That is false and the error was mine and the review
+session's jointly.** @131900 *does* have a mixed cell — **m=20 at 7 of 31** — and it is Phase 0h's
+own cell, whose entire purpose was to demonstrate that it is mixed. The "0/3 · 0/3 · 0/3 · 0/3 ·
+3/3" both of us quoted are **original-grid counts from before Phases 0d and 0h added replicas**.
+
+**And once the comparison is normalised, it does not support the checkpoint hypothesis at all.**
+Counting multipliers sampled *strictly inside* each onset bracket:
+
+| | bracket | sampled inside | of those, mixed |
+|---|---|---|---|
+| @26380 | (11.3, 20) | 15.9, 17 | **2 of 2** |
+| @131900 | (15, 28) | 20 | **1 of 1** |
+
+Same rate. The raw 3-versus-1 mixed-cell count is **sampling density, not band width**: Phase 0e-b
+densified @26380's onset region and nothing ever densified @131900's, which still has four
+unsampled points inside its bracket (18, 22, 24, 26) against @26380's one. So *"the stochastic band
+widens earlier in training"* is **withdrawn**, not softened. What survives is only that the
+checkpoint axis remains the natural hypothesis and that Phase 0i settles neither axis.
+
+**The cheap discriminating experiment is one multiplier**: @131900 at m ≈ 24, the point inside that
+bracket whose sampling would show whether @131900's band is genuinely narrow or merely unsampled.
+Three replicas would do it.
+
+One difference does survive at its own weak strength: @26380 has a mixed cell **below** its bracket
+(m=10 at 1/2, beneath an all-clean m=11.3), and @131900 has nothing comparable. That is
+non-monotonicity rather than band width — and it rests on **two draws**, which is exactly the
+footing §4e's own r0 observation has just shown can invert.
 
 ### What the remaining repeats are, and are not
 
