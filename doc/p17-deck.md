@@ -328,9 +328,31 @@ catapult is real and its signature is unambiguous.
 > column. **The reading is pre-committed**: ‖Δθ‖ flat across a catapult while ‖g‖ moves two orders
 > of magnitude ⇒ the per-coordinate bound is the mechanism. ‖Δθ‖ tracking ‖g‖ ⇒ it is not.
 >
-> **It has NOT been exercised yet.** Phase 0e-b was to be its first run and produced `trace_cols` of
-> width 4 — the column never reached the working copy that ran (Slide 16). **Phase 0g is re-running
-> for it.** So the mechanism above remains a candidate with an instrument and no reading.
+> ### It has now been read, and the prediction is CONFIRMED by more than it asked for
+>
+> Phase 0g, 10 branches at m ∈ {10, 28, 56, 160, 360} × 2, re-derived here from
+> `lr_catapult/s37-v2-control@131900-unorm`. Over a **36× span in η**:
+>
+> | quantity | m = 10 | m = 360 | span |
+> |---|---|---|---|
+> | loss peak | 0.498 | 15,253.8 | **30,638×** |
+> | ‖g‖ max (pre-clip) | 1.57 | 13,658 | **8,705×** |
+> | **‖Δθ‖ / η** | **1880** | **2107** | **1.124×** |
+>
+> The pre-committed reading asked for *flat within 3×*. **It is flat within twelve percent while
+> the gradient driving it moves nearly four orders of magnitude.** Per-m, both replicas:
+> 1880/1874 · 1971/1926 · 1995/1979 · 2012/2072 · 2107/1964.
+>
+> **So the divergent phase is unreachable BY CONSTRUCTION, not unreached by luck of our constants.**
+> AdamW's per-coordinate normalisation is the mechanism, and `zhu2023quadraticcatapult`'s ordered
+> `η_crit < η < η_max` structure has no third phase here to reach.
+>
+> **And the ceiling binds on some coordinates, not all.** The *median* ‖Δθ‖/η falls **monotonically
+> on both replica chains** — 1551 → 1076 → 838 → 526 → 399 — a **4.17× decrease across the same
+> span over which the maximum moves 1.124×**. Raising η does not move the typical coordinate's
+> update at all; it buys a **wider spread** of per-coordinate updates under an unchanged ceiling.
+> That ceiling sits at **30.7% of √d** (max ‖Δθ‖/η = 2107 against √47.216M = 6871; the ladder *mean*
+> of 1978 is 28.8%), which is what a bound binding on a subset of coordinates looks like.
 
 **And gradient clipping is not what bounds this.** `clip_norm = 1.0` was active from step 3 of the
 m=30 trace and the loss still rose 127×. **Clipping bounds the step, not the loss.**
@@ -402,6 +424,14 @@ records (all 68 traced branches, 38 events):
   8.9× more — and produced zero events.** Restricting to the pre-registered 50-step window changes
   no incidence at any threshold. **So 0/13 and 1/4 stand for a reason rather than by luck.**
 
+> **And Phase 0g's ten repeat-pairs do not settle it, for a reason that was pre-registered before
+> they existed.** All 10 are concordant — the same initial condition fires, or stays clean, in both
+> runs — but the *margin* column says nine of them were never a test: the two peaks sit **3.8× to
+> 7,627×** away from the 2.0 cut, and a cell 7,627× from the cut cannot fail to agree whatever the
+> dynamics do. **Only m = 28 r1 is informative** (peaks 2.216 and 5.204, margin **1.11**, spread
+> **2.35×**). So "10 of 10" is one informative cell, and it is Phase 0h at the marginal multiplier
+> that tests the claim.
+>
 > **Read that as a contrast and not as determinism** — the distinction is measured, not stylistic.
 > Two runs of the same m = 20 branch start **bit-identical** (step 1 = 0.1994233194751772 in both:
 > same weights, same first minibatch) and are then chaotically separated — relative difference
@@ -772,7 +802,7 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 
 | # | question | instrument | status |
 |---|---|---|---|
-| 1 | Does ‖Δθ‖ stay flat across a catapult while ‖g‖ moves 100×? ⇒ is the divergent phase unreachable for AdamW? | `--trace` 5th column (`cb681e1`) | **STILL OPEN — 0e-b did not deliver it.** See the note below |
+| 1 | Does ‖Δθ‖ stay flat across a catapult while ‖g‖ moves 100×? ⇒ is the divergent phase unreachable for AdamW? | `--trace` 5th column (`cb681e1`), run as **Phase 0g** | **ANSWERED — CONFIRMED.** ‖Δθ‖/η flat within **1.124×** over 36× in η while ‖g‖ moves 8,705×. Slide 8 |
 | 2 | Is onset a function of η alone across epochs 10–49? | Phase 0e-b at matched **absolute η**, 3 replicas | **ANSWERED, as a third outcome** — Slide 9(d). Predicted direction excluded at this power; opposite suggested, not established |
 | 3 | Does curvature actually **drop** across a catapult? | Phase 0f | **scoped, unstarted** — must test the mechanism, never the payoff |
 | 4 | Is the onset event rate at m ≈ 20 replicable? | more replicas at m ∈ {15, 20, 24} | **new, from Slide 9** — and the exposure confound is already retired |
@@ -784,9 +814,10 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 > column was committed at `cb681e1`, and a second worktree was created so Phase 0e-b would inherit
 > it. The worktree was created one commit **before** the change that pointed the queue at it, so the
 > running copy never had it: 0e-b produced `trace_cols` of width **4**, not 5. **A fix whose target
-> is a working copy is not delivered by committing it.** **Phase 0g** is re-running the ladder with
-> the column from a fresh tree (m ∈ {10, 28, 56, 160, 360} × 2). **No row 1 appears anywhere in this
-> deck**, because the measurement does not exist yet.
+> is a working copy is not delivered by committing it.** **Phase 0g** re-ran the ladder from a fresh
+> tree (m ∈ {10, 28, 56, 160, 360} × 2) and **delivered it** — Slide 8. The lesson is what survives:
+> the deck carried no row 1 for the whole interval, because a column that a queue file cannot reach
+> is not a measurement.
 
 **Flagged, not fixed** — maintainer decisions this analysis deliberately did not take:
 
@@ -809,10 +840,14 @@ when written* and was made ambiguous later — **by a change to the artifact, no
    is already on its stationary floor, where extra steps buy nothing and only lowering η helps.
 3. **Two thresholds, not one.** Phase 0d refutes the campaign's central prediction: the SDE
    collapse breaks at **10 < m\* ≤ 15**, the catapult begins at **m ≈ 20** and is **stochastic**.
-4. **The 30% figure is the shape of a 200-target set**, 35% of it pathological. The number that
+4. **AdamW cannot diverge here, by construction.** ‖Δθ‖/η is flat within **1.124×** over a 36× span
+   in η while the gradient driving it moves **8,705×** — so the divergent phase of the catapult
+   literature's ordered structure has no third phase to reach. The ceiling binds on a *subset* of
+   coordinates: the median update falls 4.17× over the same span.
+5. **The 30% figure is the shape of a 200-target set**, 35% of it pathological. The number that
    measures proving is **0.070565**, and the measured levers on it are **|BASE| geometry** and
    **corpus quality** — not scale, not the sampler, not the learning rate.
-5. **The one schedule-side item worth acting on is that no run has ever finished its cosine.**
+6. **The one schedule-side item worth acting on is that no run has ever finished its cosine.**
 
 ---
 
