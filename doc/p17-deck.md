@@ -816,6 +816,14 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 >
 > Prose does not decay on its own, and re-reading it continuously is not payable. But all four of
 > those events are schema changes, CLI flags and new directories — **every one appears in a diff**.
+>
+> **A fifth event was found by this deck and widens the trigger: a new MEASUREMENT.** Slide 9 read
+> *"take that as a contrast and not as determinism"* — correct when written, because determinism
+> was unmeasured — until Phase 0h measured it and supported it, at which point the sentence was
+> warning a reader away from the conclusion the block beneath it now establishes. Nothing about the
+> artifact's *schema* changed; what changed was what was known. **A result that settles an open
+> question is an enrichment too**, and the prose that hedged against it is exactly what needs
+> re-reading.
 
 **Two consequences worth stating, because they shaped how this campaign was run.**
 
