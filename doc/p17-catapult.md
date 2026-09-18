@@ -313,9 +313,12 @@ honest statement is: the predicted direction is excluded at this power, the oppo
 suggested and not established, and resolving it needs replicas rather than cleverness.
 
 **Robust to the threshold, because the peaks are bimodal.** Incidence is identical at every
-threshold in [1.5, 3.0] and moves by one cell at 5.0. Across all **68** traced branches on both
-checkpoints there is **no peak between 1.27 and 3.94** — a 3.11× empty gap, the largest
-multiplicative gap anywhere in the distribution. A branch either stays under ~1.3 or lands
+threshold in [1.5, 3.0] and moves by one cell at 5.0. Over the 68 traced records — equivalently the
+**65 distinct initial conditions**, and the statistic is the same either way — there is **no peak
+between 1.269 and 3.943**, a 3.108× empty gap and the largest multiplicative gap anywhere in the
+distribution. The invariance was checked rather than assumed: all three duplicated cells sit in the
+clean band, so neither population moves the bound. It would not have been safe to assert one
+silently — the next set of duplicates to land near a boundary would break it. A branch either stays under ~1.3 or lands
 above ~4. The catapult is a discrete event in the data, not a peak that grows continuously with η,
 and that is why an incidence is the right summary and a mean would have been the wrong one.
 
@@ -333,7 +336,9 @@ chances to catapult, so pooling them is only legitimate if the event window is s
 | @26380 m=15.9 r0 | 300 | 11.05 | 26 | 13 |
 | @26380 m=17 r2 | 300 | 4.17 | 18 | 18 |
 
-**Scanned over all 68 traced branches on both hosts, not sampled**: 38 branches cross 2.0, the
+**Scanned over all traced records on both hosts, not sampled** — 68 records, **65 distinct initial
+conditions** (Phase 0d and Phase 0e share three m=20 cells), and the counts below are the same under
+either population because all three duplicates sit in the clean band: 38 cross 2.0, the
 *latest first crossing* is **step 26** and the latest *peak* is **step 42** (m=110 r2, peak
 1063.67); 37 of 38 cross by step 22. Both bounds sit inside amendment 9's pre-registered 50-step
 window with room to spare. The five rows above were a sample, and the peak-step bound is the one a
@@ -461,6 +466,14 @@ a field, a horizon, a precision, or a second location, the prose written before 
 must be re-read — not for correctness, which is unchanged, but for words that now select between
 quantities which did not both exist.* Those four events are cheap to notice; they are schema
 changes, CLI flags and new directories, all of which appear in a diff.
+
+**The rule made a prediction and it has two confirmations.** If stale claims cluster behind
+enrichment events rather than scattering, each event should leave *several*. `--trace` left two —
+"peak" and "fires". The **second output directory** also left two, found independently in two
+documents on the same afternoon: "replicas" here, and "branches" in the review session's deck,
+neither noticed when the directory appeared. This section's own "68 traced branches" was a third
+occurrence of the same noun and is corrected above. Two events, two stale claims each, is a small
+sample going the way the rule says.
 
 **And the trigger fires once per artifact change, not once per word.** `--trace` made *two* words
 ambiguous simultaneously — "peak" and "fires" — and they were corrected six weeks apart, because
