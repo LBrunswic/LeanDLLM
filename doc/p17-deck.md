@@ -333,20 +333,33 @@ against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal ef
 > the earlier checkpoint**, which is exactly what the never-run m = 0.03 / 0.01 arms would settle
 > (Slide 16, question 7).
 
-> ### And a completed cosine passes straight through it
+> ### And the shipped cosine passes straight through it — derived from the code, exactly
 >
-> | | epoch 50 | epoch 75 | epoch 90 | epoch 100 |
-> |---|---|---|---|---|
-> | cosine η, as a multiple of the epoch-49 value | 0.911× | **0.268×** | 0.045× | 0 |
+> `scmd/train/loop.py:267` is `floor + 0.5·(peak − floor)·(1 + cos(π·progress))`, with
+> `peak_lr = 3e-4` and **`floor_lr = 3e-5`** in `configs/base.toml`. At the branch step 131,900 that
+> returns **1.6661995733e-04** against a measured `η₀` of **1.6661995733e-04** — agreement to
+> **0.000%**, so the shape, the 2,000-step warmup and the 263,800-step total are all confirmed and
+> this is a derivation rather than an estimate.
 >
-> **The measured optimum (0.3×) is where a completed cosine sits at epoch 75.** The schedule was
-> already specified to go there. **No run ever arrived**: `--steps` capped the run and not the
-> schedule, so every arm finished at ≥99.98% of peak (GAP-RUNS-013), and
-> `optim.schedule_total_steps` — the repair — is declared in `configs/micro.toml:85`, set to **0**,
-> and appears in no other config.
+> | epoch | 50 | 70 | 80 | **82.6** | 90 | 100 |
+> |---|---|---|---|---|---|---|
+> | η as a multiple of the epoch-49 value | 1.000× | 0.519× | 0.337× | **0.300×** | 0.220× | **0.180×** |
 >
-> **So this is not a proposal to retune the learning rate. It is a measurement of what the shipped
-> schedule would already have delivered had any run reached the end of it.**
+> **The shipped 100-epoch cosine reaches the measured optimum at epoch 82.6 and spends its last
+> seventeen epochs below it**, ending at the floor — `3e-5`, 0.180×, never zero.
+>
+> **No run ever arrived.** `--steps` capped the run and not the schedule, so every arm finished at
+> ≥99.98% of peak (GAP-RUNS-013), and `optim.schedule_total_steps` — the repair — is declared in
+> `configs/micro.toml:85`, set to **0**, and appears in no other config.
+>
+> **So this is not a proposal to retune anything. It is a measurement of what the shipped schedule
+> already specifies and no run has ever reached.**
+
+**What this does NOT say, stated because the distinction is easy to lose.** Every number above is a
+**constant-η branch of at most 3000 steps**, not a run. It says the schedule's own *late* values
+beat its epoch-49 value on held-out loss. It does **not** say a flat 0.3× beats the cosine, it does
+not establish that the optimum is located (Slide 16 q7), and nothing here transfers past epoch 49
+without assumption.
 
 **And the mechanism is visible in the same records.** `drift²/D` — the fraction of motion that is
 directed rather than diffusive — rises monotonically as η falls: at n = 1000 it is 0.458 (m=3),
@@ -988,8 +1001,8 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 1. **The learning rate IS a lever, downward, and the gain is measured.** At epoch 49, η at 0.3×
    buys **0.013426 nats** of held-out loss in 1000 steps at the same compute — half of S37's best
    config win, with an interior optimum bracketed on both sides. **A completed cosine sits at
-   0.268× at epoch 75, so the shipped schedule already specifies this — and no run has ever
-   reached it**, because `--steps` capped the run and not the schedule.
+   0.300× at epoch 82.6 and ends at 0.180×, so the shipped schedule already specifies this — and
+   no run has ever reached it**, because `--steps` capped the run and not the schedule.
 2. **Upward the axis is closed.** 3e-4 beats 1e-4, 6e-4 and 1e-3 on every seed; the SDE breaks
    5.6–8.3× above the peak; nothing diverges to 360×. Headroom to instability is not headroom to
    benefit.
