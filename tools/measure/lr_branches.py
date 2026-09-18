@@ -40,6 +40,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,29 @@ def branch_state(out_dir: Path, m: float, r: int) -> str:
         return "diverged" if json.loads(f.read_text(encoding="utf-8")).get("diverged") else "complete"
     except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return "absent"
+
+
+def step_update_norm(named: Sequence[tuple[str, Any]], prev: Sequence[Any]) -> float:
+    """‖θ_t − θ_{t−1}‖ for ONE optimizer step, refreshing `prev` in place.
+
+    Module level so it is testable without a GPU: the risky parts are dtype handling and the
+    in-place refresh, and both are checkable on two-element tensors.
+
+    WHY THIS EXISTS. It decides whether AdamW can reach a divergent phase at all. Every `ηmax` in
+    the catapult literature is derived for plain GD, where the update is unbounded in the gradient;
+    AdamW divides by √v̂ per coordinate, so the step should stay ~η√d however large the gradient
+    gets. Phase 0e saw the pre-clip gradient norm reach 216 while the loss recovered and nothing
+    ever diverged across 45 records up to 360x the checkpoint's own η. If this norm is FLAT across
+    that excursion, that bound is the mechanism; if it tracks the gradient, it is not.
+    """
+    import torch
+    tot = 0.0
+    with torch.no_grad():
+        for (_, p), q in zip(named, prev, strict=True):
+            cur = p.detach().float()
+            tot += float((cur - q).double().pow(2).sum())
+            q.copy_(cur)
+    return tot ** 0.5
 
 
 class ConstantLr:
@@ -224,7 +248,8 @@ def main() -> int:
                                "host": __import__("socket").gethostname(), "points": {}}
         sketches: dict[int, Any] = {}
         losses: list[float] = []
-        trace: list[list[float]] = []   # [step, loss, grad_norm_preclip, clipped] when --trace
+        trace: list[list[float]] = []   # [step, loss, grad_norm_preclip, clipped, update_norm]
+        prev_p = [p.detach().float().clone() for _, p in named] if args.trace else None
         done = 0
         scored: Any = None          # a divergence before the first point must still write a record
         diverged: dict[str, Any] | None = None
@@ -238,7 +263,8 @@ def main() -> int:
                         # every step, skipped ones included: a skipped step is where a catapult
                         # that went too far shows up, and dropping it would hide the transition
                         trace.append([done + 1, float(out.loss),
-                                      float(out.grad_norm_preclip), float(bool(out.clipped))])
+                                      float(out.grad_norm_preclip), float(bool(out.clipped)),
+                                      step_update_norm(named, prev_p)])
                     done += 1
                 scored = evaluator.score(model, step=n, ema=None)
                 sq, sk = snapshot()
@@ -268,7 +294,8 @@ def main() -> int:
             print(f"  m {m:g} r {r} DIVERGED at attempt {done} (opt step {trainer.step}, "
                   f"{trainer.n_skipped} skipped): {exc}", file=sys.stderr)
         rec["diverged"] = diverged
-        rec["trace_cols"] = ["step", "loss", "grad_norm_preclip", "clipped"] if args.trace else None
+        rec["trace_cols"] = (["step", "loss", "grad_norm_preclip", "clipped", "update_norm"]
+                             if args.trace else None)
         rec["trace"] = trace if args.trace else None
         rec["design_sha"] = scored["design_sha"] if scored is not None else None
         rec["wall_s"] = round(time.time() - tb, 1)
