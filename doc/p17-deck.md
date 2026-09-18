@@ -22,10 +22,14 @@ Three passes, in order:
 
 **The one-sentence summary, so nothing below is a surprise:**
 
-> P17 set out to find a learning-rate lever and instead **closed the learning-rate axis**.
-> The shipped peak LR is not too low, the instability headroom is real but is not headroom to
-> benefit, and the binding constraint on the 30% barrier is corpus and objective geometry.
-> Closing a branch cheaply is the deliverable.
+> **The learning rate IS a lever — downward, at the end of training, and it is measured.**
+> Dropping η to ~0.3× its epoch-49 value buys **0.013426 nats** of held-out loss in 1000 steps
+> at the same compute, with an interior optimum bracketed on both sides. That is **half of the
+> best config win this project has ever measured**, and **no run has ever collected it**, because
+> every run was truncated at ≥99.98% of peak LR.
+>
+> Upward the axis is closed: the peak is not too low, and the headroom to instability is real and
+> is not headroom to benefit.
 
 **And the campaign's own central hypothesis is refuted.** H-CAT held that the SDE-collapse
 breakdown *is* the catapult — one threshold, "which is the whole hypothesis". Phase 0d says they
@@ -256,23 +260,47 @@ is not assumed here — it is verified directly on the real trajectory**, which 
 calls infeasible. The replica-spread design routes around its infeasibility argument, which is
 about *simulating* an SDE.
 
-**And the classical regime does not exist anywhere in reach.**
+**The classical regime was not found — and the search was too narrow to exclude it. Both halves
+matter and the campaign has been reporting only the first.**
 
 `β_S` over the 11 valid segments at m ≤ 10: **0.8066 … 1.0418**. `g(t) ≈ t^0.9` across three
-decades. `classical_beta = 0.30` — the relaxing/ODE-like regime the campaign was built to detect —
-**is not reached at any learning rate or any horizon measured.**
+decades. `classical_beta = 0.30` is not reached anywhere in the grid that ran.
 
-> **This null is the literature's published positive result.** `kunin2023limitingdynamics` reports
-> anomalous-diffusion exponent **c = 1.075, 1.370, 1.401, 1.616** for pre-trained CNNs whose
-> training is *resumed*. SCMD's `γ_D` at m=1, same estimator, same kind of resumed checkpoint:
-> **1.0915 / 1.1917 / 1.3676**. Networks keep moving by anomalous diffusion long after performance
-> converges. `classical_beta = 0.30` was looking for a regime this literature says does not arrive.
+> ### Three reasons that is a weak null
+>
+> **1 · The low-η arms were cancelled, on a premise the campaign later withdrew.** Amendment 3
+> registered **m = 0.03 and 0.01**. Amendment 4 cancelled them because *"the pooled fit puts them
+> at β_S 1.03–1.12"* — and amendment 6 then found that exact fit *"was **fitting scatter as a
+> trend** … across three decades it is flat."* **The justification did not survive and the arms
+> were never reinstated.** The sweep bottoms out at m = 0.1 (η = 1.67e-5), so the hypothesis is
+> untested below that.
+>
+> **2 · `β_S` may be the wrong instrument for the question.** `S` is the pairwise *replica* spread,
+> and the drift cancels between replicas **by construction** — so `S` measures the diffusive part
+> alone and will keep diffusing however dominant the drift becomes. An ODE-like descent does not
+> require the spread to stop growing.
+>
+> **3 · The drift-based statistics DO move toward classical as η falls, monotonically.** At
+> n = 1000, `drift²/D` reads 0.458 (m=3) → **0.538 (m=1)** → 0.635 (m=0.3) → **0.696 (m=0.1)**;
+> `γ_D`'s first segment reads 0.975 (m=3) → 1.092 (m=1) → 1.186 (m=0.3) → **1.232 (m=0.1)**, rising
+> toward the ballistic value of 2. **Every statistic that can see drift says the trajectory becomes
+> more ODE-like at lower η. Only the one that cannot see drift says otherwise.**
+
+> **What survives, and it is real.** `kunin2023limitingdynamics` reports anomalous-diffusion
+> exponent **c = 1.075, 1.370, 1.401, 1.616** for pre-trained CNNs whose training is *resumed*;
+> SCMD's `γ_D` at m=1 is **1.0915 / 1.1917 / 1.3676**, same estimator, same kind of checkpoint. The
+> parameters keep diffusing long after the loss is stationary. That is measured and it is not in
+> dispute. **What is not established is that no lower learning rate reaches a relaxing regime** —
+> that was a search over 2.5 decades of η, truncated at the bottom, read through a statistic blind
+> to the quantity the hypothesis is about.
 
 ---
 
-## Slide 7 · The noise floor — the result that actually binds the learning rate
+## Slide 7 · The measured gain — lowering η improves held-out loss, and nothing collected it
 
-Held-out loss by (m, n) at the epoch-49 checkpoint:
+**This is the actionable result of the whole campaign.** Held-out loss by (m, n) at the epoch-49
+checkpoint — every row is 1000 steps of the *same compute* from the *same weights*, differing only
+in the learning rate:
 
 | m | n = 100 | 300 | 1000 | 3000 | shape |
 |---|---|---|---|---|---|
@@ -285,16 +313,36 @@ Held-out loss by (m, n) at the epoch-49 checkpoint:
 | 20 | 0.472524 | 0.449445 | 0.420754 | — | jumped, then falling |
 | 30 | 0.565220 | 0.545565 | 0.532755 | — | jumped, then falling |
 
-**At m = 1 — the trajectory the run would actually have taken — 3000 further steps buy nothing
-(0.251998 → 0.251988).** At m = 0.3 the same budget buys **0.013426 nats**.
+> ### **η at 0.3× buys 0.013426 nats. η at 1× buys nothing.**
+> At m = 1 — the trajectory the run would actually have taken — 3000 further steps move held-out
+> loss from 0.251998 to **0.251988**. At m = 0.3, 1000 steps reach **0.238742**.
 
-> At epoch 49 the run is sitting on its **stationary-distribution floor**. The entire remaining
-> held-out gain is reachable only by **lowering** η. That is `mandt2017sgdbayes`'s noise ball,
-> measured on this trajectory rather than cited at it.
+**It is an interior optimum, not "lower is better".** m = 0.1 reads 0.239437 — *worse* than
+m = 0.3. The minimum is bracketed on both sides, so this is a located value rather than a
+direction.
 
-**And roughly half of every step at the shipped LR is unproductive.** `drift²/D` at n = 1000:
-0.696 at m = 0.1, **0.538 at m = 1**, 0.458 at m = 3. Lower LR is a *larger fraction* of directed
-motion.
+**For scale: S37's best arm over twelve, `w2000b999`, won −0.027016 ΔNELBO.** This is half that,
+measured directly on the trajectory in 1000 steps rather than inferred from an 8-epoch screen.
+
+> ### And a completed cosine passes straight through it
+>
+> | | epoch 50 | epoch 75 | epoch 90 | epoch 100 |
+> |---|---|---|---|---|
+> | cosine η, as a multiple of the epoch-49 value | 0.911× | **0.268×** | 0.045× | 0 |
+>
+> **The measured optimum (0.3×) is where a completed cosine sits at epoch 75.** The schedule was
+> already specified to go there. **No run ever arrived**: `--steps` capped the run and not the
+> schedule, so every arm finished at ≥99.98% of peak (GAP-RUNS-013), and
+> `optim.schedule_total_steps` — the repair — is declared in `configs/micro.toml:85`, set to **0**,
+> and appears in no other config.
+>
+> **So this is not a proposal to retune the learning rate. It is a measurement of what the shipped
+> schedule would already have delivered had any run reached the end of it.**
+
+**And the mechanism is visible in the same records.** `drift²/D` — the fraction of motion that is
+directed rather than diffusive — rises monotonically as η falls: at n = 1000 it is 0.458 (m=3),
+**0.538 (m=1)**, 0.635 (m=0.3), 0.696 (m=0.1). At the shipped rate roughly half of every step is
+unproductive diffusion; at the measured optimum it is a third.
 
 ---
 
@@ -588,7 +636,7 @@ Scored in `doc/p17-literature-round2.md` §1, against this project's own record:
 | Mini-batch training stabilises Batch Sharpness, so λmax is suppressed | `andreyev2024eoss` | **CONFIRMED in pattern** — λmax/threshold 1.78–3.38× while spectral *mass* above the cutoff is 1.5e-07 |
 | Constant η circulates a stationary distribution; lower η is a smaller floor | `mandt2017sgdbayes` | **CONFIRMED** — directly, Slide 7 |
 | The SDE picture is justified only at tiny η; direct verification infeasible | `li2021sdevalidity` | **CONFIRMED, and the infeasibility routed around** |
-| The NQM's `g(t)` saturates past a critical scale | `zhang2019nqm` | **REFUTED in reach** — β_S ≈ 0.9 over three decades |
+| The NQM's `g(t)` saturates past a critical scale | `zhang2019nqm` | **NOT FOUND, NOT EXCLUDED** — β_S ≈ 0.9 over the swept range, but the low-η arms were cancelled on a withdrawn premise and β_S cannot see drift (Slide 6) |
 | Loss spikes are catapults; the signature is rise-then-recover | `zhu2024catapultssgd` | **CONFIRMED**, onset located |
 | The phases are ORDERED, with divergence above η_max | `zhu2023quadraticcatapult` | **NOT REACHED** — 0/45 diverged to m = 360 |
 | Catapult onset = SDE-collapse breakdown *(SCMD's own H-CAT)* | amendment 7 | **REFUTED by Phase 0d** — Slide 9 |
@@ -726,16 +774,18 @@ own review discipline exists to catch.
 
 **What it does, and why it was worth ~10 GPU-hours instead of a 100-epoch arm:**
 
-### 1 · It closes the learning-rate branch — cheaply, and in both directions
+### 1 · It closes the learning rate UPWARD and opens it DOWNWARD
 
-| direction | evidence | cost |
+| direction | evidence | verdict |
 |---|---|---|
-| "the LR is too low" (the library's R-5 view) | S37: 6e-4 and 1e-3 **worse on every seed** | 12 arms × 3 seeds, 8 epochs |
-| "the LR is too high / unstable" | Phase 0c/0d: the SDE breaks at **5.6–8.3×** the shipped peak; nothing diverges to **360×** | ~10 GPU-h of branches |
-| "raise the LR to the stability limit" | the limit is **VOID as a trigger** — the instrument cannot read it | Phase 0 |
+| "the peak is too low" (the library's R-5 view) | S37: 6e-4 and 1e-3 **worse on every seed** | **closed** |
+| "raise it to the stability limit" | the limit is **VOID as a trigger** — the instrument cannot read it | **closed** |
+| "it is too high / unstable" | the SDE breaks at 5.6–8.3× the peak; nothing diverges to 360× | **closed** |
+| **"the ENDGAME rate is too high"** | **m = 0.3 beats m = 1 by 0.013426 nats in 1000 steps, same compute, interior optimum** | **OPEN — and measured positive** |
 
-Had this been run as 100-epoch pilot arms at 1.57 days each, the same three answers would have cost
-**~14 GPU-days**. The branch experiment is the transferable methodology.
+**The first three are why the campaign read as a null for most of a day. The fourth is the result.**
+Had these been run as 100-epoch arms at 1.57 days each, the same four answers would have cost
+~19 GPU-days against ~10 GPU-hours of branches.
 
 ### 2 · It hands three *measured* knobs to the next 100-epoch arm
 
@@ -900,7 +950,8 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 | 4b | **Can ONE initial condition go both ways at onset?** | **Phase 0h** (`@131900` m=20) and **Phase 0i** (`@26380` m=17) | **ANSWERED — AND IT IS CELL-DEPENDENT.** 0h: no flip in 31 runs, p = 9.5e-6. 0i: **refuted on the first repeat**, ×11.62. Neither is wrong; the dependence is a property of the cell. Slide 9 |
 | 4c | **Which axis carries it — checkpoint or multiplier?** | **`@131900` at m ≈ 24** — the only multiplier strictly inside its (15, 28) bracket that has never been sampled | **NEW, and 0i cannot answer it** — its two cells differ in both axes, and the mixed-cell counts track how densely each bracket was sampled rather than how wide it is |
 | 5 | Does `batch_x4_malladi` help? | admitted at Phase 0, never run | **unrun** — note the collision: `malladi2022adamsde`'s **κ** — the factor the batch size is multiplied by — at κ = 4 sends β₂ **0.95 → 0.80**, opposite to S37's measured 0.999 win |
-| 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run** |
+| 6 | Does a completed cosine change any LR conclusion? | `optim.schedule_total_steps` | **never used in any run — and Slide 7 measures a 0.0134-nat gain sitting in the part of the schedule no run reaches.** The highest-value open item |
+| 7 | **Is there a classical/relaxing regime below m = 0.1?** | the cancelled arms — **m = 0.03, 0.01** — plus a drift-sensitive statistic (`drift²/D`, `γ_D`) rather than `β_S` | **NEVER RUN.** Cancelled by amendment 4 on a fit amendment 6 withdrew; the null has been quoted as settled ever since |
 
 > **Why question 1 is still open, recorded because the failure mode is reusable.** The update-norm
 > column was committed at `cb681e1`, and a second worktree was created so Phase 0e-b would inherit
@@ -925,11 +976,14 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 
 ## Slide 17 · In one page
 
-1. **P17 asked whether the learning rate was the lever. It is not.** 3e-4 beats every arm tried, in
-   both directions, on every seed.
-2. **The instability boundary is not the binding bound. The noise floor is.** The SDE description
-   breaks 5.6–8.3× above the shipped peak and nothing diverges to 360× — while at epoch 49 the run
-   is already on its stationary floor, where extra steps buy nothing and only lowering η helps.
+1. **The learning rate IS a lever, downward, and the gain is measured.** At epoch 49, η at 0.3×
+   buys **0.013426 nats** of held-out loss in 1000 steps at the same compute — half of S37's best
+   config win, with an interior optimum bracketed on both sides. **A completed cosine sits at
+   0.268× at epoch 75, so the shipped schedule already specifies this — and no run has ever
+   reached it**, because `--steps` capped the run and not the schedule.
+2. **Upward the axis is closed.** 3e-4 beats 1e-4, 6e-4 and 1e-3 on every seed; the SDE breaks
+   5.6–8.3× above the peak; nothing diverges to 360×. Headroom to instability is not headroom to
+   benefit.
 3. **Two thresholds, not one.** Phase 0d refutes the campaign's central prediction: the SDE
    collapse breaks at **10 < m\* ≤ 15**, the catapult begins at **m ≈ 20** and is **stochastic**.
 4. **AdamW cannot diverge here, by construction.** ‖Δθ‖/η is flat within **1.124×** over a 36× span
@@ -939,7 +993,12 @@ when written* and was made ambiguous later — **by a change to the artifact, no
 5. **The 30% figure is the shape of a 200-target set**, 35% of it pathological. The number that
    measures proving is **0.070565**, and the measured levers on it are **|BASE| geometry** and
    **corpus quality** — not scale, not the sampler, not the learning rate.
-6. **The one schedule-side item worth acting on is that no run has ever finished its cosine.**
+6. **The single highest-value action is to let one run finish its cosine** —
+   `optim.schedule_total_steps`, declared in one config, set to 0, used by nothing.
+7. **The classical-phase null is weak and should not be quoted as settled.** The low-η arms
+   (m = 0.03, 0.01) were cancelled on a fit the campaign itself later withdrew, and `β_S` is blind
+   to drift by construction while every drift-sensitive statistic moves *toward* the classical
+   regime as η falls.
 
 ---
 
