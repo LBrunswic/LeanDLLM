@@ -693,6 +693,22 @@ One difference does survive at its own weak strength: @26380 has a mixed cell **
 non-monotonicity rather than band width — and it rests on **two draws**, which is exactly the
 footing §4e's own r0 observation has just shown can invert.
 
+**It was attacked and it held, and the failed attack is the more useful result.** The review session
+proposed that m=10 r0's firing draw is a noise *spike* rather than a catapult: its peak of 3.943
+arrives at step 26 from 0.423 and falls back to 0.460 the next step — one step up ×9.3, down ×8.6,
+and the only step above 2.0 in the whole window. If that were noise, the surviving asymmetry would
+be a misclassification. **It is not.** Over all **56** firing events in the campaign, **13** have
+exactly one step above 2.0 — including **all seven** firings of @131900 m=20 r3, which is the
+determinism cell, fires 7 of 7, and crosses at step 9 every single time, with the same shape (up
+×7.9–×10.8, down ×9.4–×12.6). A one-step excursion is the **normal** shape of a catapult near onset,
+not a signature of noise, and the rise-count definition already recorded it as saturation.
+
+**So peak isolation is useless as a catapult discriminator at these multipliers** — the second thing
+this evening that looked like a discriminator and was not, after margin compared across unequal n.
+The only one that has survived contact is *coherence at the boundary* (rise count at m near onset,
+where the excursion still takes several steps), and it stops working exactly where its own
+definition says it does.
+
 ### What the remaining repeats are, and are not
 
 The pre-registered binary question was answered after one repeat. The run continues to its
