@@ -129,13 +129,83 @@ between the two checkpoints.
 recovers (that is divergence, not a catapult); or onset and collapse-breakdown at clearly different
 multipliers.
 
-## 4 · What Phase 0e cannot settle
+## 4 · What Phase 0e measured
+
+**Completed 2026-09-18, 12/12 jobs, no thermal reboot.** Artifacts at
+`$data_root/data/lr_catapult/s37-v2-control@{131900,26380}/` — synced to node1 on 2026-09-18, so
+these re-derive on either host rather than resting on a commit body.
+
+**The onset, and the discriminator that finds it.** Peak height alone does not separate a catapult
+from minibatch noise; *coherence* does — a catapult is a monotone climb then a collapse, noise is a
+single spike. Counting consecutive rising steps into the peak (first 50 steps, @131900):
+
+| m | peak/loss₀ | peak @step | rising steps | reading |
+|---|---|---|---|---|
+| 6–14 | 3.0–5.1 | 32–41 | 1.0–1.3 | noise |
+| 20 | 6.7 | 16 | 2.0 | transitional |
+| **28** | **56.7** | **9** | **3.0** | **catapult** |
+| 30 | 135.3 | 6.5 | 3.0 | catapult |
+| ≥40 | 194–89,575 | 6.5–21 | 1.0–3.5 | catapult, but faster than one step |
+
+**The metric saturates above onset** and that limit must travel with it: by m≥40 the excursion
+completes *inside* a single step, so the rising-step count falls back to 1 while peak/loss₀ is
+194×–89,575×. A rise count of 1 at high m must never be read as "no catapult". It discriminates at
+the boundary, which is where it is needed.
+
+This refuted a counter-prediction made before the traces existed (that m=10 catapults too, which
+would put onset *below* the breakdown): m=10 peaks at 0.52 on **one** rising step at step 26, inside
+ordinary 0.15–0.35 variance. Its elevated held-out loss is a 10× larger step landing further into a
+worse region — which the drift/diffusion picture already said.
+
+### The result that matters most is not the onset
+
+**Nothing diverged. Anywhere. 0 of 45 records.** Including m=360 — 360× the checkpoint's own η,
+loss peaking 89,575× — which still recovered to 7.12. That is **60× of multiplier above onset with
+the third phase never reached.**
+
+Tier M's structure is *ordered*: monotone → catapult → divergent. SCMD reaches the second and never
+the third. And the likely reason is not that our constants differ — it is that **the divergent phase
+may not exist for AdamW at all.** Every `ηmax` in §1 is derived for plain GD, where the update is
+unbounded in the gradient; AdamW's per-coordinate normalisation bounds the step to ~η whatever the
+gradient does, so "parameter magnitudes diverge" may be unavailable to it by construction.
+`cohen2022adaptive` is the only adaptive bridge in the library and it names this mechanism for the
+*stability* threshold, not the divergence one. That is a materially stronger claim than "the
+constants do not transfer", and it is **untested**: nothing here measures the update norm. Logging
+‖Δθ‖ per step alongside Phase 0f's sharpness probe is nearly free and would settle it.
+
+### Onset vs breakdown: overlapping, not yet coincident
+
+Onset is 20 < m ≤ 28; the collapse breakdown is 10 < m\* ≤ 30. Those **overlap but do not
+coincide** — consistent with prediction (2)'s "same threshold", and equally consistent with onset at
+22 and breakdown at 29. Phase 0d (m = 15, 20) narrows the collapse side and is what can turn
+*survives* into *confirmed*. It is running with `--trace`, so the same branches yield both `S/m` and
+the loss profile.
+
+### Prediction (5) is a measurement on a question the literature does not cover
+
+At matched **absolute** η the epoch-10 checkpoint catapults harder than epoch-49, so its onset is
+lower — the direction curvature predicts. An independent literature pass found **no study measuring
+the catapult from a mid-training checkpoint of a language model**: Tier M is all at initialisation,
+and the LLM loss-spike literature treats spikes as faults rather than as the response to a
+deliberately raised step size. So this is not a confirmation of a known result; it is evidence that
+the mid-training-checkpoint gap is a real axis rather than a bookkeeping detail.
+
+## 5 · What Phase 0e cannot settle
 
 The *defining* catapult claims are that **curvature drops** and the endpoint is **flatter**. Both
 need the Hessian at the branch endpoint, and `lr_branches.py` saves no endpoint weights. The traces
-are the catapult's **signature, not its mechanism**. A sharpness pass — endpoint weights plus the
-existing SLQ machinery — is the natural Phase 0f, and is deliberately not bolted onto the end of a
-remote overnight run.
+are the catapult's **signature, not its mechanism**. A sharpness pass is the natural Phase 0f.
+
+**Phase 0f must test the mechanism, not the payoff — and that is a design constraint, not a
+caveat.** Lane 2 of the round-2 review (`dinh2017sharpminima`, `kaur2023maxhessian`,
+`andriushchenko2023modernsharpness`) finds the flatness→generalisation step was never sound, and
+that sharpness correlates with the **learning rate** rather than with generalisation. Every branch
+here varies exactly the learning rate, so a post-hoc "the high-m endpoints are flatter" reading
+would be measuring the multiplier and nothing else. Phase 0f should therefore ask *does curvature
+drop* (the mechanism) and must not be scored on *is the endpoint better* — that question already has
+an answer on our own data, and it is no: held-out loss rises monotonically with the multiplier.
+While it is being built, log **‖Δθ‖ per step**: it is nearly free and it is what would settle
+whether AdamW can reach a divergent phase at all (§4).
 
 Two further limits worth stating. `zhu2024catapultssgd`'s "catapults improve generalization" is
 **not** licence to train SCMD in the catapult phase: Phase 0c measured held-out loss rising
