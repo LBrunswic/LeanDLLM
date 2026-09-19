@@ -1,0 +1,60 @@
+schema = 1
+name = "2026-09-19-p17-phase0k-ema"
+created_at = "2026-09-19T07:45:00.000Z"
+until = "2026-09-26T00:00:00.000Z"
+host_id = "hyperlolipop"
+cuda_visible_devices = "0"
+
+note = """
+P17 PHASE 0k -- DOES THE LEARNING-RATE GAIN SURVIVE EMA? (prereg amendment 25.)
+
+WHY THIS BLOCKS THE HEADLINE. The campaign's one actionable result is that m=0.3 beats the shipped
+m=1 by 0.013426 nats at equal compute, replicated on two checkpoints. That number is measured on
+RAW weights: lr_branches.py restored with ema=None and scored with ema=None. A run's deployable
+artifact is the EMA, and heldout_loss.py scores the EMA (it stamps "ema": true). The two are not
+the same object -- at @131900 the raw-scored branch baseline sits 0.0163 nats ABOVE the EMA-scored
+checkpoint on identical eval settings.
+
+AND THERE IS A SPECIFIC REASON TO EXPECT THE GAIN TO SHRINK. An EMA at decay 0.999 averages roughly
+the last thousand steps of trajectory. Lowering the learning rate reduces the variance of that same
+trajectory. THE TWO DO OVERLAPPING WORK, so part of the raw-weight gain may already be bought by
+EMA in the real run -- which would explain why the completed schedule's second half gained only
+0.006715 while the raw branch suggested twice that over 1/131st of the steps.
+
+THE VALIDITY CONTROL IS READ FIRST AND IT CAN REFUSE THE WHOLE RUN. With --score-ema the branch is
+a faithful continuation of the run, so the m=1 branch at n=100 must land near the epoch-50
+checkpoint's EMA value of 0.246491 (2000 rows x 4 draws). Raw-scored it reads 0.262772, a gap of
+0.0163. IF THE EMA-SCORED CONTROL DOES NOT CLOSE THAT GAP TO WITHIN 0.002, the branch is not a
+faithful continuation and NO comparison is to be read from this run -- it is a refusal, not a
+caveat. Something other than EMA would then be differing between branch and run, and finding it
+comes before any LR claim.
+
+GRID. m in {0.03, 0.1, 0.3, 1} at @131900, 4 replicas, --at 100,300,1000, --score-ema,
+--eval-limit 2000 --eval-draws 4 (matched to the heldout_loss pilot so branch EMA values are
+directly comparable to checkpoint EMA values). 16 branches, ~2.2 h. Fresh out-dir: the raw-scored
+records must not be overwritten, and `points[n].scored` now stamps which object each number
+belongs to.
+
+PREDICTIONS, STATED BEFORE THE RUN.
+  (A) CONTROL: EMA-scored m=1 at n=100 lands within 0.002 of 0.246491. If not, refuse (above).
+  (B) The EMA-scored gain of m=0.3 over m=1 is SMALLER than the raw 0.013426.
+  (C) DECISION RULE, pre-registered so the answer is not argued afterwards:
+        gain >= 0.010  -> survives essentially intact; the LR finding stands as actionable
+        0.004 - 0.010  -> partially bought by EMA; the headline is halved and must be requoted
+        gain <  0.004  -> substantially bought by EMA; THE HEADLINE IS WITHDRAWN
+  (D) Does the argmin stay at m=0.3? If it moves UP under EMA scoring, EMA and low eta are
+      substitutes and the optimum is a property of the evaluated object rather than of training.
+
+WHAT IT CANNOT SETTLE. It is still a branch from a fixed checkpoint, not a run. It does not test a
+full run under a different schedule, and nothing here says a constant 0.3x beats the cosine.
+"""
+
+[[job]]
+id = "p17p0k-ema"
+title = "EMA-scored LR ladder: m = 0.03/0.1/0.3/1 at @131900, 4 replicas, --score-ema"
+needs_gpu = true
+guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00131900.pt"
+timeout_s = 21600
+on_fail = "continue"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
+argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "131900", "--lr-mults", "0.03,0.1,0.3,1", "--replicas", "4", "--at", "100,300,1000", "--score-ema", "--micro-batch", "16", "--eval-limit", "2000", "--eval-draws", "4", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_branches_ema/s37-v2-control@131900"]

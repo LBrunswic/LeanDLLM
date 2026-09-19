@@ -39,7 +39,15 @@ flat across epochs 10-49 -- which would be a real result, since no published stu
 catapult from a mid-training checkpoint at all.
 
 ~1.8 h at hyperlolipop's measured 24.5 min per 1000-step replica. Runs AFTER Phase 0d, which holds
-the card until it finishes.
+the card until it finishes -- this supervisor may be launched immediately and will simply block on
+the GPU lease until then.
+
+WHY cwd IS A SECOND WORKTREE. Phase 0d is running out of ~/LeanDLLM-p17cat at 3db1b53, and the
+update-norm trace column (862559a) landed after it started. Checking that worktree out from under
+a live job to pick the column up would be reckless for no gain, so ~/LeanDLLM-p17cat2 is a separate
+clone at 862559a sharing the same object store. Phase 0d finishes on the code it started with;
+0e-b gets the fifth trace column. Records from the two therefore differ in width, which is exactly
+why `trace_cols` is IN the record rather than implied -- read it, never assume a width.
 """
 
 [[job]]
@@ -49,5 +57,5 @@ needs_gpu = true
 guard = "file_exists:/media/maxbrain/DATA/scmd/runs/s37-v2-control/ckpt/step_00026380.pt"
 timeout_s = 21600
 on_fail = "continue"
-cwd = "/home/maxbrain/LeanDLLM-p17cat"
+cwd = "/home/maxbrain/LeanDLLM-p17cat2"
 argv = ["/home/maxbrain/miniconda3/bin/python", "tools/measure/lr_branches.py", "--run", "s37-v2-control", "--config", "configs/pilot40m-round.toml", "--step", "26380", "--lr-mults", "7.9,11.3,15.9,17,22.6", "--replicas", "3", "--at", "100,300", "--trace", "--micro-batch", "16", "--eval-limit", "1024", "--eval-draws", "2", "--device", "cuda", "--out-dir", "/media/maxbrain/DATA/scmd/data/lr_catapult/s37-v2-control@26380"]
