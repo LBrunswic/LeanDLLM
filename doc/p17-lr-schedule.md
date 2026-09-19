@@ -1,71 +1,81 @@
-# The learning-rate finding: the shipped schedule already specifies a better rate than any run has used
+# The learning-rate finding is WITHDRAWN
 
-**Status: measured, reproduced on two checkpoints, and not yet acted on.** This is the campaign's
-actionable result. It was in the branch grid from Phase 0b and was reported for weeks only as a
-*constraint* ("the noise floor binds the LR from below") rather than as the *gain* it is. Raised as
-the headline by the maintainer's review of the results deck, 2026-09-18.
+**Status: the pre-registered decision rule fired and it says withdrawn.** The result this page
+previously led with — *lowering the learning rate gains 0.0134 nats at equal compute* — is an
+artifact of scoring **raw weights**. It does not appear on the object a run actually deploys.
 
-## 1 · Lowering the learning rate improves held-out loss, now, at equal compute
+## 1 · The verdict
 
-Branch from a mid-training checkpoint, hold the LR constant at `m · η₀`, train `n` steps, evaluate.
-At n = 1000 **[m]**:
+Phase 0k re-ran the ladder with `--score-ema`: the checkpoint's EMA state restored, updated through
+the branch, and **scored**, so the branch is a faithful continuation of the run and its numbers are
+comparable to a checkpoint's. 16 branches, 4 replicas × 4 multipliers, all at design
+`62628cff21c8e546`, all points stamped `scored: "ema"`, none diverged.
 
-| checkpoint | m=0.1 | m=0.3 | m=1 (shipped) | gain of m=0.3 over m=1 |
-|---|---|---|---|---|
-| @131900 (epoch 49) | 0.239437 | **0.238742** | 0.252168 | **+0.013426 nats** (58.4 SE) |
-| @26380 (epoch 10) | 0.280697 | **0.280626** | 0.295268 | **+0.014642 nats** (80.1 SE) |
+| m | held-out @ n=1000, **EMA** | held-out @ n=1000, raw |
+|---|---|---|
+| 0.03 | 0.248242 | 0.243349 |
+| 0.1 | 0.246439 | 0.239437 |
+| 0.3 | 0.244656 | **0.238742** ← raw minimum |
+| **1 (shipped)** | **0.243872** ← EMA minimum | 0.252168 |
 
-`m=1` is **flat** over the same window — 0.252168 at n=1000 and 0.251988 at n=3000 — so at the
-shipped rate this trajectory is sitting at its noise-ball floor and the entire remaining gain is
-available only by lowering η. For scale, +0.0134 nats is **half** of S37's best arm over twelve
-(`w2000b999`, −0.027016), measured directly on the trajectory rather than through an 8-epoch screen.
+**Gain of m=0.3 over m=1, EMA-scored: −0.000783 (SE 1.30e-4, 6.0 SE).** Negative. The
+pre-registered three-band rule (amendments 25/27) reads `< 0.004 → the headline is withdrawn`, and
+it was fixed before the data existed.
 
-**The gain replicates; the interior optimum does not.** Using the across-replica variance:
+**Prediction (D) fires in its strongest form.** It asked whether the argmin would move *up* from
+m=0.3 under EMA scoring, and noted that if so, EMA and low η are substitutes and the optimum is a
+property of the evaluated object rather than of training. The argmin moved to the **endpoint**, and
+the entire raw ladder inverted: the raw minimum is the EMA maximum and vice versa.
 
-| | m=0.1 − m=0.3 | SE | |
+## 2 · The mechanism is more specific than "EMA does the same work"
+
+The predicted mechanism was overlap — EMA at 0.999 averages ~1000 steps, lowering η reduces the
+variance of the same trajectory. That is not quite what happens. Each arm's movement from its own
+n=100:
+
+| m | n=100 | n=1000 | change |
 |---|---|---|---|
-| @131900 | +0.000695 | 1.48e-4 | **4.7 SE — bracketed** |
-| @26380 | +0.000071 | 1.30e-4 | **0.5 SE — tied** |
+| 0.03 | 0.243867 | 0.248242 | **+0.004375** |
+| 0.1 | 0.243842 | 0.246439 | +0.002597 |
+| 0.3 | 0.243813 | 0.244656 | +0.000843 |
+| 1 | 0.243755 | 0.243872 | +0.000117 |
 
-So the minimum is *located* at epoch 49 and is *not* located at epoch 10, where "lower is still
-better" is not excluded. An earlier version of this page claimed the bracket replicated on both;
-it does not, and the error bar was in the reducer's `V` field the whole time. **Phase 0j** (m = 0.03,
-0.01, pre-registered at amendment 24) is what closes this: if m=0.03 is worse than m=0.3 the optimum
-is located; if it is better, the grid floor was doing the work and the "interior optimum" framing
-goes.
+**Every arm gets worse, and the lower the learning rate the worse it gets.** The shadow starts as
+the checkpoint's EMA (0.242299) and, over a branch whose horizon equals its own averaging horizon,
+turns over toward the branch's **raw** weights — which are 0.0205 worse. At low η the raw weights
+barely leave the raw checkpoint, so the shadow converges to something near raw quality. At m=1 the
+raw trajectory keeps improving, so the shadow has something better to average toward.
 
-## 2 · The shipped cosine already passes through the measured optimum
+So the low-η arms are not being punished for learning slowly. They are being punished because **a
+frozen trajectory gives a decaying average nothing to decay toward.**
 
-`scmd/train/loop.py:267` — `floor + 0.5·(peak − floor)·(1 + cos(π·progress))`, with
-`peak_lr = 3e-4`, **`floor_lr = 3e-5`**, `warmup_steps = 2000` (`configs/base.toml`), total 263,800
-steps for 100 epochs:
+## 3 · What this does and does not establish
 
-| epoch | step | lr | × η₀(epoch 49) |
-|---|---|---|---|
-| 50 | 131,900 | 1.6662e-04 | **1.000** |
-| 75 | 197,850 | 7.0115e-05 | 0.421 |
-| **82.6** | **217,876** | **4.9986e-05** | **0.300 ← the measured optimum** |
-| 90 | 237,420 | 3.6708e-05 | 0.220 |
-| 100 | 263,800 | 3.0000e-05 | 0.180 (the floor) |
+**Established, and it is the load-bearing claim**: the 0.0134-nat raw-weight gain is not a property
+of the deployable model. At n=100, where the shadow is still ~90% the checkpoint's 131,900-step
+history, all four multipliers lie within **0.000112** of each other — the learning-rate effect is
+*invisible* on the EMA at short horizon. At n=1000 it is present and **inverted**. There is no
+horizon measured at which lowering η helps the deployed object.
 
-**The formula reproduces the measured η₀ at the branch step to 0.000%** — 1.666200e-04 against a
-measured 1.6662e-04. That exactness is what makes this a derivation rather than an estimate, and it
-only appears once the **floor** is included: a first derivation omitting `floor_lr` was 9.8% off at
-the branch step, and wrong at every row (0.911× / 0.268× / 0.045× / 0 against 1.000 / 0.421 / 0.220
-/ 0.180). The floor also means the schedule never reaches zero; it ends at 0.180×, *below* the
-optimum.
+**NOT established: that m=1 is optimal.** The branch horizon (1000 steps) equals the EMA horizon
+(1/(1−0.999) = 1000), so the n=1000 column is dominated by shadow turnover and cannot be read as a
+converged comparison. It says the raw gain does not transfer; it does not say the shipped rate is
+best. Using this nuance to rescue the withdrawn headline would be the move the pre-registration
+exists to prevent — the rule fired on the number it named.
 
-**So this is not a retune proposal.** It is a measurement of what the shipped schedule already
-specifies and no run has ever reached, because `--steps` caps the run and not the schedule, and
-`optim.schedule_total_steps` is declared once, set to 0, and used by nothing. A completed 100-epoch
-cosine passes through the measured optimum at **epoch ~83** and spends its last ~17 epochs below it.
+**Still open, and now without its supporting evidence**: whether a *completed schedule* at lower η
+would end better. Every number here is a constant-η branch of at most 3000 steps from a fixed
+checkpoint. §4 of the previous version of this page made that caveat and it now carries the whole
+weight: the schedule question was never tested, and the branch result that motivated it has not
+survived.
 
-## 3 · What is not established
+## 4 · What the campaign actually has
 
-- **Whether the optimum is located at all.** Only at epoch 49, and only against a grid whose floor
-  is m=0.1. Phase 0j tests it.
-- **Whether a *constant* 0.3× beats the *schedule*.** Every number here is a constant-LR branch of
-  100–3000 steps from a fixed checkpoint. It says what the loss does over that window; it does not
-  say what a full run under a different schedule would reach.
-- **Whether this transfers past epoch 49.** The two checkpoints agree on the gain and disagree on
-  the bracket, which is the only evidence either way.
+- The completed run's own held-out curve, measured for the first time on 2026-09-18:
+  **0.287776 → 0.241488 → 0.234773** at epochs 10 / 50 / 100 (all rows, 8 draws).
+- The approach to classical is real: `drift²/D` rises monotonically to **0.8371** and `gammaD` to
+  **1.5058** as η falls, and β_S could never have seen it — S is a replica spread and the shared
+  drift cancels by construction.
+- The catapult results (§4b–§4e), which were never load-bearing for the learning rate.
+
+The schedule question remains the interesting one and is untested. It needs a run, not a branch.
