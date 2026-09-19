@@ -20,6 +20,21 @@ Three passes, in order:
 3. **§8–§10 The barrier** — the 30% figure decomposed, and an honest account of which sweeps
    move it and which do not.
 
+**The question this phase was launched on, and the answer — both stated before anything else,
+because the campaign spent three days on instruments and nearly lost the question:**
+
+> **Asked** (amendment 2, 2026-09-16): *is the descent ODE-like — drift-dominated — or
+> random-walk-like?*
+>
+> **Answered** by `drift² = D − S/2`, the model-free split, measured 2026-09-17: **it is a
+> continuum in η, not a phase.** At matched SDE-time the directed fraction of the motion runs
+> **0.750 at m = 1 down to 0.212 at m = 20**, monotonically. At the shipped learning rate roughly
+> **half** of every step's displacement is unproductive diffusion.
+>
+> **And that is why lowering η wins at less proper time.** Lower η buys fewer SDE-time ticks but a
+> larger directed share of each — a race the drift side wins in the measured range, worth
+> **+0.0134 nats** at epoch 49 and **+0.0146** at epoch 10.
+
 **The one-sentence summary, so nothing below is a surprise:**
 
 > **The peak learning rate is right. The SCHEDULE IS TOO LONG.**
@@ -261,6 +276,43 @@ Three decades of SDE-time, multipliers spanning 100×, agreeing to ≤ 1.125×. 
 is not assumed here — it is verified directly on the real trajectory**, which `li2021sdevalidity`
 calls infeasible. The replica-spread design routes around its infeasibility argument, which is
 about *simulating* an SDE.
+
+### The question was about DRIFT, and the campaign tested it with a statistic that has no drift in it
+
+**The framing this phase was launched on** (`p17_prereg.json`, amendment 2, 2026-09-16, verbatim):
+
+> *"SGD/Adam is **ODE-like along directions where η × (preconditioned) curvature is small and
+> random-walk-like where it is not**; the training-loss curve cannot show which … so the regime is
+> measured directly."*
+
+That is a question about the **composition** of the motion — how much of it is directed, how much is
+noise. **The instrument that answers it was built one day later** (amendment 3, 2026-09-17):
+`drift² = D − S/2`, a **model-free** split with no fitted parameter, valid because `S` is pure
+diffusion by construction. It was measured on both checkpoints and read correctly at the time —
+*"at the shipped peak LR, roughly half of every 1000-step branch's displacement is unproductive
+diffusion."*
+
+**And then the arbiter stayed `classical_beta = 0.30`, a threshold on `β_S` — the growth exponent of
+`S`, the quantity from which the drift has been algebraically removed.** The campaign asked whether
+the descent is drift-dominated and tested it with the one statistic that cannot see drift.
+
+> ### What the right instrument says, on data in hand since 2026-09-17
+>
+> | m | 0.1 | 0.3 | 1 | 3 | 10 | 15 | 20 | 30 |
+> |---|---|---|---|---|---|---|---|---|
+> | `drift²/D` at n = 1000 | **0.696** | 0.635 | **0.538** | 0.458 | 0.499 | 0.631 | 0.407 | 0.397 |
+> | at matched `t = 3000` | — | — | **0.750** | 0.458 | 0.283 | 0.227 | 0.212 | 0.231 |
+>
+> **The regime is a continuum in η, not a phase transition.** At matched proper time the directed
+> fraction runs **0.750 → 0.212** as η rises 20×, monotonically. There is no threshold to cross;
+> there is a ratio to price. **`classical_beta = 0.30` could never have fired** — not because SCMD
+> sits in one regime, but because `β_S` is blind to the axis the question is about.
+
+**Everything the catapult phases measured is downstream of that null**, and remains true — the onset,
+the non-divergence, the cell-dependence. But the null itself was an instrument artifact, and the
+question it was standing in for had already been answered by the split in the same records.
+
+---
 
 **The classical regime was not found — and the search was too narrow to exclude it. Both halves
 matter and the campaign has been reporting only the first.**
