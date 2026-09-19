@@ -49,6 +49,7 @@ from torch import nn  # noqa: E402
 from scmd.model.scmd import build  # noqa: E402
 from scmd.train import ckpt as C  # noqa: E402
 from scmd.train import loop as L  # noqa: E402
+from scmd.train.ema import Ema  # noqa: E402
 from scmd.train.loop import (  # noqa: E402
     Accumulator,
     DataPositionDrift,
@@ -504,6 +505,35 @@ def test_the_ema_advances_once_per_optimizer_step_not_per_micro_batch():
     tr.fit(3)
     assert tr.step == 3
     assert tr.ema.n_updates == 3
+
+
+def test_a_restored_ema_counter_would_trip_the_loops_own_step_invariant():
+    """The guard above has a second edge, and a measurement pass walked straight into it.
+
+    `Trainer.resume` restores the EMA shadow and `self.step` TOGETHER, which is what keeps
+    `n_updates == step` true across a real resume. Anything that calls `ckpt.restore` directly —
+    `tools/measure/lr_branches.py` branches from a frozen checkpoint and builds a fresh `Trainer`
+    per replica — gets the shadow's 131,900 updates against a trainer at step 0, and the assertion
+    fires on the FIRST optimizer step. Tested here rather than in the tool because the failure is
+    a property of this loop, and because the tool's own tests are deliberately torch-free.
+
+    The fix is to reset the counter and keep the tensors: `n_updates` is a consistency check, not
+    a term in the average — `Ema.update` reads only `decay` — so the restored history is intact."""
+    model = _linear()
+    cfg = _tiny_cfg(accum_steps=1)
+    ema = Ema(model, decay=cfg.ema_decay)
+    ema.n_updates = 131900                      # exactly what `ckpt.restore` sets from the meta
+    tr = Trainer(model=model, cfg=cfg, loss_fn=_linear_loss, make_batch=_make_batch, ema=ema)
+    assert tr.step == 0
+    with pytest.raises(RuntimeError, match="EMA has 131901 updates at step 1"):
+        tr.run_step()
+
+    model2 = _linear()
+    ema2 = Ema(model2, decay=cfg.ema_decay)
+    ema2.n_updates = 0                          # the shadow is whatever was loaded; the count is not
+    tr2 = Trainer(model=model2, cfg=cfg, loss_fn=_linear_loss, make_batch=_make_batch, ema=ema2)
+    tr2.run_step()
+    assert (tr2.step, ema2.n_updates) == (1, 1)
 
 
 def test_a_non_finite_loss_aborts_the_step_without_updating():

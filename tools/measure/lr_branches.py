@@ -218,6 +218,8 @@ def main() -> int:
     #: independent draws from the checkpoint.
     ema_tensors0 = ({k: v.detach().clone() for k, v in ema0.tensors().items()}
                     if ema0 is not None else None)
+    #: the checkpoint's own update count, kept for the setup line only — see the reset below for
+    #: why it is NOT what a branch's EMA is restarted at.
     ema_n0 = int(ema0.n_updates) if ema0 is not None else 0
     del loaded
     if spec.flex_cross_attention and not args.no_compile and dev.type == "cuda":
@@ -250,7 +252,9 @@ def main() -> int:
         return sq, sk.cpu()
 
     print(f"setup {time.time() - t0:.0f}s · eta(θ0) {eta0:.3e} · epoch {epoch} · "
-          f"{len(todo)} branches to run", file=sys.stderr)
+          f"{len(todo)} branches to run"
+          + (f" · scoring the EMA (shadow restored at {ema_n0} updates)" if ema0 is not None
+             else " · scoring RAW weights"), file=sys.stderr)
     for m, r in todo:
         tb = time.time()
         with torch.no_grad():
@@ -263,7 +267,16 @@ def main() -> int:
         src.set_epoch(epoch)
         if ema0 is not None:                      # same start for every replica, as theta0/opt0 are
             ema0.load_tensors(ema_tensors0)
-            ema0.n_updates = ema_n0
+            #: ZERO, and not the checkpoint's `ema_n0`. `loop.py` asserts `ema.n_updates ==
+            #: trainer.step` after EVERY optimizer step — the guard that catches an EMA advanced
+            #: once per micro-batch — and a branch builds a FRESH `Trainer`, whose `step` starts at
+            #: 0. The real run keeps that invariant because `Trainer.resume` restores the shadow
+            #: and `self.step` together; this pass calls `ckpt.restore` directly and never sets
+            #: `step`, so a shadow restored at 131,900 makes the assertion fire on the first step
+            #: of the first branch and takes the whole job down. The counter is a consistency
+            #: check, not a term in the average: `Ema.update` reads only `decay`, so the shadow's
+            #: 131,900 steps of history live in `ema_tensors0` and are untouched by this.
+            ema0.n_updates = 0
         trainer = Trainer(model=model, cfg=tc, loss_fn=obj, make_batch=src, optimizer=opt,
                           ema=ema0 if ema0 is not None else Ema(model, decay=tc.ema_decay),
                           stream=stream,
