@@ -21,13 +21,18 @@ trajectory. THE TWO DO OVERLAPPING WORK, so part of the raw-weight gain may alre
 EMA in the real run -- which would explain why the completed schedule's second half gained only
 0.006715 while the raw branch suggested twice that over 1/131st of the steps.
 
-THE VALIDITY CONTROL IS READ FIRST AND IT CAN REFUSE THE WHOLE RUN. With --score-ema the branch is
-a faithful continuation of the run, so the m=1 branch at n=100 must land near the epoch-50
-checkpoint's EMA value of 0.246491 (2000 rows x 4 draws). Raw-scored it reads 0.262772, a gap of
-0.0163. IF THE EMA-SCORED CONTROL DOES NOT CLOSE THAT GAP TO WITHIN 0.002, the branch is not a
-faithful continuation and NO comparison is to be read from this run -- it is a refusal, not a
-caveat. Something other than EMA would then be differing between branch and run, and finding it
-comes before any LR claim.
+THE VALIDITY CONTROL IS READ FIRST AND IT CAN REFUSE THE WHOLE RUN (corrected, amendment 26).
+FIRST check the branch record's design_sha reads 62628cff21c8e546. This is a HARD PRECONDITION:
+inloop.py:104 forces the eval design's epoch to 0 always, heldout_loss.py defaults it to the run's
+last epoch, and THE DESIGN EPOCH SELECTS WHICH DISTRACTOR DRAW THE HELD-OUT ROWS GET -- different
+designs are different datasets, not different sampling. A control read across designs can pass
+while hiding a real difference, or refuse a faithful branch.
+THEN: EMA-scored m=1 at n=100 must land within 0.002 of 0.242299 -- the epoch-50 checkpoint
+EMA-scored at that same design, measured 2026-09-19. (Raw-scored the branch reads 0.262772, so the
+true raw-vs-EMA gap at matched design is 0.020473. An earlier note quoted 0.0163 against a
+reference at design 7407032d, which was the wrong dataset.) IF THE CONTROL DOES NOT CLOSE, the
+branch is not a faithful continuation and NO comparison is read from this run -- a refusal, not a
+caveat, and finding the remaining difference comes before any LR claim.
 
 GRID. m in {0.03, 0.1, 0.3, 1} at @131900, 4 replicas, --at 100,300,1000, --score-ema,
 --eval-limit 2000 --eval-draws 4 (matched to the heldout_loss pilot so branch EMA values are
