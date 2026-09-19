@@ -112,3 +112,32 @@ def test_a_length_mismatch_is_refused_rather_than_silently_truncated():
     measure a prefix and report a plausible-looking number."""
     with pytest.raises(ValueError):
         lrb.step_update_norm(_named([1.0], [2.0]), [torch.zeros(1)])
+
+
+# ── Phase 0k: which weights a held-out number is a property of ───────────────────────────────────
+
+def test_a_record_says_which_weights_its_loss_belongs_to():
+    """Raw and EMA weights differ by 0.0163 nats at @131900, so a held-out number without this
+    field cannot be compared to a checkpoint — which is exactly the confound Phase 0k exists to
+    remove. `--score-ema` is off by default so every pre-0k record stays reproducible, and the
+    stamp is what lets a reader tell the two populations apart afterwards."""
+    src = (REPO / "tools" / "measure" / "lr_branches.py").read_text(encoding="utf-8")
+    assert '"scored": "ema" if ema0 is not None else "raw"' in src
+    assert 'ap.add_argument("--score-ema"' in src
+
+
+def test_every_replica_restarts_from_the_same_ema_state():
+    """The loop re-restores `theta0` and `opt0` per replica; the EMA must be reset the same way.
+    Without it replica r inherits replica r-1's averaging and the branches stop being independent
+    draws from the checkpoint — the same defect as a shared optimizer moment, one object along."""
+    src = (REPO / "tools" / "measure" / "lr_branches.py").read_text(encoding="utf-8")
+    assert "ema0.load_tensors(ema_tensors0)" in src
+    assert "ema0.n_updates = ema_n0" in src
+
+
+def test_the_checkpoints_ema_state_is_restored_rather_than_started_fresh():
+    """A fresh EMA would average only the branch's own 1000 steps, against a checkpoint whose EMA
+    carries 131,900 steps of history. Restoring it is what makes the branch a CONTINUATION of the
+    run rather than a new short run that happens to start at the same weights."""
+    src = (REPO / "tools" / "measure" / "lr_branches.py").read_text(encoding="utf-8")
+    assert "ckpt_mod.restore(loaded, model=model, optimizer=opt, ema=ema0, rng=False)" in src
