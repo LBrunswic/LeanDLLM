@@ -1,0 +1,53 @@
+schema = 1
+name = "2026-09-14-ws4090-seed1-terminal-eval"
+created_at = "2026-09-14T20:10:00.000Z"
+until = "2026-09-18T00:00:00.000Z"
+host_id = "jiaming-US-Desktop-Infinite-RS"
+cuda_visible_devices = "0"
+
+note = """
+THE CORPUS CONTRAST'S SEED-1 PAIR, BOTH ARMS DRAWN ON THE CARD THAT TRAINED THEM (GAP-M7-008).
+
+Seed 0 of the corpus_v3-vs-corpus_v2 contrast was drawn on node1 (s37_terminal_v1, 2026-09-13): complement
++0.0009 on 487, p = 0.87; memorisation gap 2.10x -> 1.96x. Its seed-1 twins both finished on ws-rtx4090
+(s37-v3-pilot-s1 @ 305000, 2026-09-13; s37-v2-control-s1b @ 263800, 2026-09-14 ~14:40Z). node1's card is
+committed to the fixed-K campaign for ~4 days, so the pair is drawn HERE, same card for both arms, with the
+seed-0 protocol copied field for field (C1, 64 draws, chunk 8, per-draw seed, terminal checkpoints).
+Verification on node1 (8 workers). The DELTA is read per seed and the signs compared; levels are never
+pooled across the two cards.
+
+Why now: the off-the-shelf queue on this card stopped at 17:32Z (both phase-0 slices OOM on 24 GB) and the
+card is idle until its harness is fixed; this pair takes ~5 h and the off-the-shelf queue follows it.
+"""
+
+[[job]]
+id = "eval-s37-v3-pilot-s1-h600"
+title = "s37-v3-pilot-s1 (corpus_v3, seed 1) @ 305000 TERMINAL x heldout600, C1, 64 draws"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v3-pilot-s1", "--config", "configs/pilot40m-v3-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "305000", "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-14T20:10:00Z", "--out-dir", "/home/jiaming/scmd/data/s37_terminal_s1_v1/s37-v3-pilot-s1-h600"]
+
+[[job]]
+id = "eval-s37-v3-pilot-s1-train400"
+title = "s37-v3-pilot-s1 (corpus_v3, seed 1) @ 305000 TERMINAL x train400, C1, 64 draws"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v3-pilot-s1", "--config", "configs/pilot40m-v3-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "305000", "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-14T20:10:00Z", "--out-dir", "/home/jiaming/scmd/data/s37_terminal_s1_v1/s37-v3-pilot-s1-train400"]
+
+[[job]]
+id = "eval-s37-v2-control-s1b-h600"
+title = "s37-v2-control-s1b (corpus_v2 control, seed 1) @ 263800 TERMINAL x heldout600, C1, 64 draws"
+needs_gpu = true
+timeout_s = 11880
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v2-control-s1b", "--config", "configs/pilot40m-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/heldout600.jsonl", "--n", "600", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-14T20:10:00Z", "--out-dir", "/home/jiaming/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1b-h600"]
+
+[[job]]
+id = "eval-s37-v2-control-s1b-train400"
+title = "s37-v2-control-s1b (corpus_v2 control, seed 1) @ 263800 TERMINAL x train400, C1, 64 draws"
+needs_gpu = true
+timeout_s = 7920
+on_fail = "continue"
+argv = ["/home/jiaming/anaconda3/envs/scmd/bin/python", "tools/measure/sampler_screen.py", "--run", "s37-v2-control-s1b", "--config", "configs/pilot40m-round.toml", "--arm", "scmd", "--variants", "C1_quota_over_eligible", "--at-step", "263800", "--names-from", "/home/jiaming/scmd/data/ceiling_v1/pop/train400.jsonl", "--n", "400", "--draws", "64", "--chunk", "8", "--per-draw-seed", "--resume", "--force-local-gpu", "--device", "cuda", "--measured-at", "2026-09-14T20:10:00Z", "--out-dir", "/home/jiaming/scmd/data/s37_terminal_s1_v1/s37-v2-control-s1b-train400"]

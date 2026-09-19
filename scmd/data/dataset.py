@@ -35,8 +35,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Final, Mapping, Sequence
 
-from scmd.common.schemas import K_MAX, LP, LT, LY, NAME_LP
-from scmd.data.assemble import Assembled, assemble
+from scmd.common.schemas import K_CHOICES, K_MAX, LP, LT, LY, NAME_LP
+from scmd.data.assemble import Assembled, assemble, choose_k
 from scmd.data.distractors import PremisePools, epoch_progress
 from scmd.data.names import NamePool
 
@@ -94,7 +94,8 @@ class ScmdDataset:
                  names: NamePool,
                  hard_by_decl: Mapping[str, Sequence[str]] | None = None,
                  spec: EpochSpec | None = None, ablation: Any = None,
-                 lp: int = LP, vocab_size: int | None = None, tokenizer: Any = None):
+                 lp: int = LP, vocab_size: int | None = None, tokenizer: Any = None,
+                 k_choices: Sequence[int] | None = None):
         self.reader = reader
         self.pools = pools
         self.slot_tokens = slot_tokens
@@ -109,6 +110,20 @@ class ScmdDataset:
         #: itself is tokenizer-free — it moves ids, never text — so this is not a new dependency of
         #: the dataset, it is the argument the ablation seam always required and never received.
         self.tokenizer = tokenizer
+        #: THE K DISTRIBUTION A TRAINING ARM DRAWS FROM, or None for §7.1's `U{8,16,32,64}`.
+        #: A subset of `K_CHOICES`, drawn through `choose_k`'s own stream, so an arm restricted to
+        #: `(8, 16)` sees the same per-example stream shape as its control and differs only in the
+        #: arity. The sufficiency raise in `assemble` still reaches 32/64 for a target with more gold
+        #: premises than the draw allows — the task's one promise is not a knob. Only TRAINING sets
+        #: it (`scmd.train.run` passes `spec.k_choices` at the training call site alone), so every
+        #: evaluation of such an arm still assembles at the headline distribution unless it asks.
+        if k_choices is not None:
+            bad = sorted(set(int(c) for c in k_choices) - set(K_CHOICES))
+            if bad or not k_choices:
+                raise DatasetError(f"k_choices {list(k_choices)} must be a non-empty subset of "
+                                   f"K_CHOICES {list(K_CHOICES)}; {bad} is not")
+            k_choices = tuple(sorted(set(int(c) for c in k_choices)))
+        self.k_choices = k_choices
         self.lp = lp
         self.vocab_size = vocab_size if vocab_size is not None else reader.manifest.geometry.vocab_size
 
@@ -126,7 +141,17 @@ class ScmdDataset:
                            hard_by_decl=self.hard_by_decl,
                            spec=EpochSpec(self.spec.run_seed, n, self.spec.n_epochs),
                            ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
-                           tokenizer=self.tokenizer)
+                           tokenizer=self.tokenizer, k_choices=self.k_choices)
+
+    def without_k_choices(self) -> ScmdDataset:
+        """The same corpus and epoch at the headline `U{8,16,32,64}`. What a held-out view reads."""
+        if self.k_choices is None:
+            return self
+        return ScmdDataset(self.reader, pools=self.pools, slot_tokens=self.slot_tokens,
+                           deps_by_decl=self.deps_by_decl, names=self.names,
+                           hard_by_decl=self.hard_by_decl, spec=self.spec,
+                           ablation=self.ablation, lp=self.lp, vocab_size=self.vocab_size,
+                           tokenizer=self.tokenizer, k_choices=None)
 
     def __getitem__(self, i: int) -> Assembled:
         ex = self.reader.example(i)
@@ -162,6 +187,8 @@ class ScmdDataset:
             over = getattr(self.ablation, "k_override", None)
             if over is not None:
                 k = over(e)
+        if k is None and self.k_choices is not None:
+            k = choose_k(self.spec.run_seed, self.spec.epoch, i, self.k_choices)
         return assemble(ex, pools=self.pools, slot_tokens=self.slot_tokens,
                         vocab_size=self.vocab_size, names=self.names,
                         hard=self.hard_by_decl.get(decl, ()),

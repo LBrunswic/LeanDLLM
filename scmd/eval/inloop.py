@@ -107,7 +107,9 @@ class InLoopEval:
         built: list[tuple[Any, list[Any]]] = []
         try:
             source.device = "cpu"
-            source.set_epoch(design.epoch)
+            # The held-out view is at the HEADLINE K distribution even when training draws from a
+            # restricted `k_choices`, so an arity arm's curve is comparable to its control's.
+            getattr(source, "set_heldout_epoch", source.set_epoch)(design.epoch)
             for ch in design.chunks:
                 batch = source(list(ch.rows))
                 corr: list[Any] = []

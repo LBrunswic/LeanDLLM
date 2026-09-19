@@ -776,7 +776,8 @@ def cmd_data_path(args: argparse.Namespace) -> int:
     # report-S3x` targets read them; S33's was missing, so `data-path --stage S33` raised and the
     # stage had no report recipe at all — the same shape as its missing pre-registration row.
     dirs = {"S13": S13_DIR, "S16": S16_DIR, "S18": S18_DIR, "S22": S22_DIR,
-            "S27": S27_DIR, "S33": "s33_v1", "S34": "s34_v1", **LADDER_DIRS}
+            "S27": S27_DIR, "S33": "s33_v1", "S34": "s34_v1",
+            "S37": "s37_v1", "S38": "s38_v1", **LADDER_DIRS}
     if args.stage not in dirs:
         raise SystemExit(f"data-path: no pass directory declared for stage {args.stage!r}. "
                          f"Known: {sorted(dirs)}")
@@ -1171,6 +1172,171 @@ def cmd_s34_gate(args: argparse.Namespace) -> int:
     return 1 if any(m["verdict"] == "fail" for m in rows) else 0
 
 
+def cmd_s38_gate(args: argparse.Namespace) -> int:
+    """`[S38]`'s aggregator: the §9 ablations against a trained model, and the |BASE| dose curve.
+
+    The campaigns are FILES — `sampler_screen.py` drew them and `verify_pool.py` judged them — so
+    this pass never samples, never verifies and never opens the card. It joins the verdict shards
+    with `s18.verdict_counts`, strata-splits `heldout600` on the ambient battery's own reach, and
+    hands the result to `s38.s38_measurements`, which is pure.
+
+    EVERY SCIENCE ROW IS REPORT-ONLY AND SAYS SO IN ITS OWN SOURCE STRING, because the stanza
+    postdates the runs. The three gated rows bound the campaign's VALIDITY — arm count, a
+    zero-conflict join, and the draw floor the estimator refuses below — and those are properties
+    of the join rather than of the result, so they are not retrospective bounds on a measurement
+    they then judge.
+    """
+    from scmd.report.s38 import (AMBIENT_HELDOUT600, POPULATION_FIXTURE, arm_per_target,
+                                 complement_of, s38_measurements)
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S38")
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s38_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    pops = json.loads((Path(__file__).resolve().parents[2] / POPULATION_FIXTURE)
+                      .read_text(encoding="utf-8"))["populations"]
+    amb = data / AMBIENT_HELDOUT600
+    if not amb.is_file():
+        raise SystemExit(f"s38-gate: the ambient reach of heldout600 is the stratification and it "
+                         f"is missing at {amb}. Without it the complement is undefined and every "
+                         f"headline below would be the whole 600 under a name that means the other "
+                         f"502 — run `tools/measure/ambient_baseline.py --names-from "
+                         f"{data / 'data/ceiling_v1/pop/heldout600.jsonl'}`.")
+    reach = list(json.loads(amb.read_text(encoding="utf-8"))["reachable_decls"])
+    names = list(pops["heldout600"]["names"])
+    comp = complement_of(names, reach)
+
+    detail: dict[str, Any] = {"host": cfg.name, "reachable": reach, "complement": comp,
+                              "populations": pops, "conflicts": {},
+                              "ablation": {}, "dose": {"pilot": {}, "main": {}}}
+
+    def _join(label: str, d: Path) -> dict[str, list[bool]] | None:
+        f = d / "verdicts.jsonl"
+        if not f.is_file():
+            print(f"NOT MEASURED: {label} — no verdicts at {f}")
+            return None
+        per, conf = arm_per_target([f])
+        detail["conflicts"][label] = conf
+        return per
+
+    for arm, sub in (("headline", "headline"), ("gold_only", "gold_only"),
+                     ("deps_removed", "deps_removed")):
+        got: dict[str, Any] = {}
+        for split, suffix in (("h600", "h600"), ("p200", "p200")):
+            per = _join(f"{arm}-{suffix}", out_dir / f"{sub}-{suffix}")
+            if per:
+                got[split] = per
+        if got:
+            detail["ablation"][arm] = got
+
+    for tier, sub in (("pilot", "s38b_v1"), ("main", "s38c_v1")):
+        base = data / "data" / sub
+        for d in sorted(base.glob("k*")) if base.is_dir() else []:
+            try:
+                k_base = int(d.name[1:])
+            except ValueError:
+                continue
+            per = _join(f"{tier}-{d.name}", d)
+            if per:
+                detail["dose"][tier][k_base] = per
+
+    rows = s38_measurements(detail, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:46s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # The per-target maps are the campaign, not the summary: ~150k booleans per arm would make
+    # SUMMARY.json unreadable and re-derivable from the shards anyway. Keep the shape, drop the bulk.
+    slim = {k: v for k, v in detail.items() if k not in ("ablation", "dose")}
+    slim["ablation_arms"] = {a: sorted(v) for a, v in detail["ablation"].items()}
+    slim["dose_arms"] = {t: sorted(v) for t, v in detail["dose"].items()}
+    slim["complement_n"], slim["reachable_n"] = len(comp), len(reach)
+    for drop in ("complement", "reachable", "populations"):
+        slim.pop(drop, None)
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows, "detail": slim}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def cmd_s37_gate(args: argparse.Namespace) -> int:
+    """`[S37]`'s aggregator: the twelve-arm pilot-tier screen, one seed per card.
+
+    Reads each seed's sweep artifact and hands them to `s37.s37_measurements`, which is pure. It
+    never trains, never samples and never opens a card.
+
+    THE FOUR GATED ROWS ARE VALIDITY AND THE REST IS REPORT-ONLY, for the same reason `[S38]`'s are:
+    the stanza postdates the screen. Two of the four are worth naming because each corresponds to a
+    defect that has already produced a wrong number in this project — `screen.schedule_completed`
+    (every previous sweep finished at ≥99.98% of peak LR because `--steps` capped the run and not
+    the cosine) and `screen.design_partitions_respected` (`design_sha` includes the shard, so the
+    `corpus_v2s` p_tac arms are incomparable to the other ten and I computed one such delta before
+    noticing).
+    """
+    from scmd.report.s37 import load_seed, s37_measurements
+
+    cfg = load_host_config(args.host or None)
+    gate = thresholds(load_gates(), "S37")
+    data = Path(cfg.data_root)
+    out_dir = data / "data" / "s37_v1"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    seeds: dict[str, Any] = {}
+    for spec in args.seeds:
+        label, _, rel = spec.partition("=")
+        f = data / "data" / "sweeps" / (rel or f"{args.batch}.json")
+        if not f.is_file():
+            print(f"NOT MEASURED: seed {label} needs the sweep artifact at {f}")
+            continue
+        seeds[label] = load_seed(f)
+    if not seeds:
+        raise SystemExit(f"s37-gate: no seed artifact found under {data / 'data' / 'sweeps'}. "
+                         f"The per-seed sweeps live on the card that ran them; copy them here "
+                         f"first — their own `host` field is what records where each was measured.")
+
+    rows = s37_measurements(seeds, gate)
+    for m in rows:
+        val = m["measured"]
+        shown = f"{val:.6g}" if isinstance(val, float) else str(val)
+        print(f"  {m['verdict'].upper():4s} {m['key']:44s} {shown[:22]:>22s} {m['tol']} {m['target']}")
+    (out_dir / "measurements.json").write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / "SUMMARY.json").write_text(
+        json.dumps({"measurements": rows,
+                    "detail": {"host": cfg.name,
+                               "seeds": {k: {"host": v["host"], "steps": v["steps"],
+                                             "arms": sorted(v["arms"])} for k, v in seeds.items()}}},
+                   indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"wrote {out_dir / 'measurements.json'}")
+    return 1 if any(m["verdict"] == "fail" for m in rows) else 0
+
+
+def _register_s37(sub: Any) -> None:
+    g = sub.add_parser("s37-gate", help="[S37]: the twelve-arm pilot-tier screen, one seed per card")
+    g.add_argument("--host", default="")
+    g.add_argument("--batch", default="s37_screen")
+    g.add_argument("--seeds", nargs="*",
+                   default=["s0=s37_screen.json", "s3=s37_screen_s3.json",
+                            "s4=s37_screen_s4.json"],
+                   help="`label=artifact` pairs under $data_root/data/sweeps. The DEFAULTS are the "
+                        "three seeds that completed; seeds 1 and 2 are absent because "
+                        "ws-rtx5080-bottom was withdrawn, which is a hardware loss and is reported "
+                        "by `screen.seeds_complete` rather than hidden by a shorter default.")
+    g.set_defaults(func=cmd_s37_gate)
+
+
+def _register_s38(sub: Any) -> None:
+    g = sub.add_parser("s38-gate", help="[S38]: the §9 ablations against a trained model, and the "
+                                        "|BASE| dose curve at both tiers")
+    g.add_argument("--host", default="")
+    g.set_defaults(func=cmd_s38_gate)
+
+
 def _register_s34(sub: Any) -> None:
     g = sub.add_parser("s34-gate", help="[S34]: the dual-key readout screen — survival, the "
                                         "structural rows, the screen, and the twin-paired deltas")
@@ -1321,6 +1487,8 @@ def build_parser() -> argparse.ArgumentParser:
     _register_s30(sub)
     _register_s33(sub)
     _register_s34(sub)
+    _register_s37(sub)
+    _register_s38(sub)
     lg = sub.add_parser("ladder-gate",
                         help="[S28]/[S29]: one 100-epoch rung's rows — the single-run sibling of "
                              "s27-gate, stage bounds from the stage's own block")
@@ -1353,7 +1521,7 @@ def build_parser() -> argparse.ArgumentParser:
     # fail for the one stage that needed it.
     dp.add_argument("--stage", default="S13",
                     choices=["S13", "S16", "S18", "S22", "S27", "S28", "S29", "S30", "S31",
-                             "S33", "S34"])
+                             "S33", "S34", "S37", "S38"])
     dp.set_defaults(func=cmd_data_path)
     return ap
 

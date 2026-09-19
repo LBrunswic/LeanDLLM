@@ -1,0 +1,79 @@
+schema = 1
+name = "2026-09-15-node1-kcap-s1-collect"
+created_at = "2026-09-15T16:30:00.000Z"
+until = "2026-09-22T00:00:00.000Z"
+host_id = "node1"
+cuda_visible_devices = "0"
+
+note = """
+CPU companion to 2026-09-15-ws4090-kcap-s1: poll ws-rtx4090 for each draw's summary inside the job, pull,
+verify at 8 workers. No GPU lease.
+"""
+
+[[job]]
+id = "pull-s37-v3-pilot-s1-fixed_k_8"
+title = "wait for s37-v3-pilot-s1 x fixed_k_8 on ws-rtx4090, then pull"
+needs_gpu = false
+timeout_s = 86400
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx4090 test -f /home/jiaming/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8 && rsync -a ws-rtx4090:/home/jiaming/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/ /data/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/"]
+
+[[job]]
+id = "verify-s37-v3-pilot-s1-fixed_k_8"
+title = "verify s37-v3-pilot-s1 x fixed_k_8 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/kcap_v1/s37-v3-pilot-s1/fixed_k_8/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-v2-control-s1b-fixed_k_8"
+title = "wait for s37-v2-control-s1b x fixed_k_8 on ws-rtx4090, then pull"
+needs_gpu = false
+timeout_s = 86400
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx4090 test -f /home/jiaming/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8 && rsync -a ws-rtx4090:/home/jiaming/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/ /data/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/"]
+
+[[job]]
+id = "verify-s37-v2-control-s1b-fixed_k_8"
+title = "verify s37-v2-control-s1b x fixed_k_8 — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/kcap_v1/s37-v2-control-s1b/fixed_k_8/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-v3-pilot-s1-gold_only"
+title = "wait for s37-v3-pilot-s1 x gold_only on ws-rtx4090, then pull"
+needs_gpu = false
+timeout_s = 86400
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx4090 test -f /home/jiaming/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only && rsync -a ws-rtx4090:/home/jiaming/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/ /data/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/"]
+
+[[job]]
+id = "verify-s37-v3-pilot-s1-gold_only"
+title = "verify s37-v3-pilot-s1 x gold_only — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/kcap_v1/s37-v3-pilot-s1/gold_only/verdicts.jsonl", "--workers", "8"]
+
+[[job]]
+id = "pull-s37-v2-control-s1b-gold_only"
+title = "wait for s37-v2-control-s1b x gold_only on ws-rtx4090, then pull"
+needs_gpu = false
+timeout_s = 86400
+on_fail = "continue"
+argv = ["bash", "-c", "until ssh -o BatchMode=yes ws-rtx4090 test -f /home/jiaming/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/screen-scmd-summary.json; do sleep 300; done; mkdir -p /data/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only && rsync -a ws-rtx4090:/home/jiaming/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/ /data/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/"]
+
+[[job]]
+id = "verify-s37-v2-control-s1b-gold_only"
+title = "verify s37-v2-control-s1b x gold_only — node1, 8 workers"
+guard = "file_exists:/data/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/screen-scmd-summary.json"
+needs_gpu = false
+timeout_s = 14400
+on_fail = "continue"
+argv = ["/home/maxbrain/miniconda3/envs/scmd/bin/python", "tools/measure/verify_pool.py", "--candidates", "/data/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/screen-scmd-C1_quota_over_eligible.jsonl", "--out", "/data/scmd/data/kcap_v1/s37-v2-control-s1b/gold_only/verdicts.jsonl", "--workers", "8"]

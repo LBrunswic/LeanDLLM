@@ -38,3 +38,5 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S29 | runs runs | green | — | 3498p 7x | `unit,cpu,lean,gpu,gpu24,measure` | node1 | `b1e3c0965a0d49c2` | [S29-runs-runs.md](S29-runs-runs.md) |
 | S30 | runs runs | INCOMPLETE | — | 3783p 6x 17nr | `unit,cpu,lean,measure` | node1 | `9d3765eb0ad9cd0a` | [S30-runs-runs.md](S30-runs-runs.md) |
 | S34 | runs runs | INCOMPLETE | — | 3651p 5x 150nr | `unit,cpu,measure` | node1 | `6245ccea5aaa44ef` | [S34-runs-runs.md](S34-runs-runs.md) |
+| S37 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `366a1b4b2b685817` | [S37-runs-runs.md](S37-runs-runs.md) |
+| S38 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `7afe72f080f1fe93` | [S38-runs-runs.md](S38-runs-runs.md) |

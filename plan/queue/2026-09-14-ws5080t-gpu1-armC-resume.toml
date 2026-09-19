@@ -1,0 +1,27 @@
+schema = 1
+name = "2026-09-14-ws5080t-gpu1-armC-resume"
+created_at = "2026-09-14T07:55:00.000Z"
+until = "2026-09-21T00:00:00.000Z"
+host_id = "ws-rtx5080-top-gpu1"
+cuda_visible_devices = "1"
+
+note = """
+RESUMES ARM C, WHOSE TIMEOUT WAS PRICED ON THE WRONG CLOCK.
+
+`2026-09-11-ws5080t-gpu1-armC-v3-tuned` set `timeout_s = 259200` (72 h) from a ~674 ms/step
+extrapolation; the store measures ~913 ms, so 305,000 steps need ~77 h and the supervisor would
+kill the trainer at 2026-09-14T19:47Z, ~5.5 h short. The old supervisor is stopped immediately after
+a checkpoint lands and this queue resumes from it: same detached worktree (~/LeanDLLM-armc), same
+config, same run id.
+"""
+
+[[job]]
+id = "armC-v3-tuned-finish"
+title = "arm C: corpus_v3 + beta2 0.999 — resume to 305,000 steps"
+needs_gpu = false
+timeout_s = 90000
+on_fail = "continue"
+argv = ["/home/ladmin/miniconda3/envs/scmd/bin/python", "-m", "scmd.train.run",
+        "--config", "configs/pilot40m-v3-tuned.toml",
+        "--run-id", "s37-v3-tuned-c",
+        "--resume"]

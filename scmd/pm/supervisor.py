@@ -120,9 +120,20 @@ def _run_one(job: Job, *, repo_root: Path, log_dir: Path, cfg: HostConfig,
         try:
             lease.acquire()
         except GpuBusy as exc:
-            return JobResult(job.id, JobStatus.FAILED, None, utc_stamp(started), utc_stamp(),
+            # A HELD LEASE IS "NOT YET", NEVER "FAILED". Returned as BLOCKED — not terminal — so
+            # `drain` leaves the job pending and retries it next poll. The lease itself still
+            # REFUSES rather than waits (LOCK_NB); the waiting stays in the scheduler loop, which is
+            # the layer this module's docstring says it belongs in.
+            #
+            # THIS WAS FAILED UNTIL 2026-09-13 AND IT COST NODE1 SIX HOURS. A `run_complete` guard
+            # clears the moment the store logs the final step, but the trainer is still alive for
+            # a few seconds writing its terminal checkpoint and holding the card. Eleven queued
+            # eval jobs each tried the lease inside that window, each was refused, each was
+            # recorded FAILED in ~0.3 s, and the supervisor exited with the card free and nothing
+            # left to run. The trainer's own supervisor logged `ok` eight seconds later.
+            return JobResult(job.id, JobStatus.BLOCKED, None, utc_stamp(started), utc_stamp(),
                              time.time() - started, str(log_path),
-                             detail=f"GPU lease refused: {exc}")
+                             detail=f"GPU lease held: {exc}")
     try:
         with open(log_path, "a", encoding="utf-8") as fh:
             fh.write(f"\n===== {job.id} @ {utc_stamp(started)} =====\n{job.shell_preview}\n\n")
@@ -206,6 +217,23 @@ def check_placement(queue: Any, cfg: Any, env: Mapping[str, str] | None = None) 
                 "different GPU than the one it names while recording the one it names.")
 
 
+def _lease_holder(cfg: HostConfig, job_id: str) -> str | None:
+    """`None` when the card's lease is free, else the refusal text naming who holds it.
+
+    A PROBE, not a wait: acquire under LOCK_NB and release at once. It exists so `drain` can tell
+    "the card is still held" apart from "the job failed" before it logs anything — see `_run_one`'s
+    BLOCKED branch for the six hours the conflation cost.
+    """
+    from scmd.train.daemon import GpuBusy, GpuLease
+    probe = GpuLease.for_host(cfg, run_id=f"{job_id}-probe", tier="pm-queue-probe")
+    try:
+        probe.acquire()
+    except GpuBusy as exc:
+        return f"GPU lease held: {exc}"
+    probe.release()
+    return None
+
+
 def drain(queue: WorkQueue, *, cfg: HostConfig, repo_root: Path, log_file: Path, log_dir: Path,
           poll_s: float = POLL_S, dry_run: bool = False,
           once: bool = False) -> dict[str, JobStatus]:
@@ -239,11 +267,39 @@ def drain(queue: WorkQueue, *, cfg: HostConfig, repo_root: Path, log_file: Path,
             time.sleep(poll_s)
             continue
 
+        held = None if (dry_run or not job.needs_gpu) else _lease_holder(cfg, job.id)
+        if held is not None:
+            # Probed BEFORE the `running` line, so a card held for hours does not write a `running`
+            # event every poll. `_run_one` keeps its own BLOCKED return as the backstop for the
+            # few-millisecond window between this probe and its acquire.
+            if seen_reasons.get(job.id) != held:
+                seen_reasons[job.id] = held
+                append_log(log_file, {"queue": queue.name, "job": job.id,
+                                      "status": JobStatus.BLOCKED.value, "reason": held})
+                print(f"[{utc_stamp()}] {job.id}: waiting — {held}", file=sys.stderr)
+            if once:
+                break
+            time.sleep(poll_s)
+            continue
+
         print(f"[{utc_stamp()}] {job.id}: {job.title}", file=sys.stderr)
         append_log(log_file, {"queue": queue.name, "job": job.id, "status": "running",
                               "title": job.title, "argv": list(job.argv),
                               "needs_gpu": job.needs_gpu})
         res = _run_one(job, repo_root=repo_root, log_dir=log_dir, cfg=cfg, dry_run=dry_run)
+        if res.status is JobStatus.BLOCKED:
+            # Not recorded in `results`: the job stays pending and `next_runnable` offers it again.
+            # Logged on CHANGE only, like every other blocked reason, so a card held for twelve
+            # hours is one log line and not 720.
+            if seen_reasons.get(job.id) != res.detail:
+                seen_reasons[job.id] = res.detail
+                append_log(log_file, {"queue": queue.name, "job": job.id,
+                                      "status": JobStatus.BLOCKED.value, "reason": res.detail})
+                print(f"[{utc_stamp()}] {job.id}: waiting — {res.detail}", file=sys.stderr)
+            if once:
+                break
+            time.sleep(poll_s)
+            continue
         results[job.id] = res.status
         seen_reasons.pop(job.id, None)
         append_log(log_file, {"queue": queue.name, "job": job.id, "status": res.status.value,

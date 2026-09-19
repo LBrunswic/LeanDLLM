@@ -111,6 +111,11 @@ def test_the_campaign_adds_no_gate_key():
         if isinstance(block, dict):
             declared |= set(block.get("thresholds", {}))
             declared |= set(block.get("required_measurements", []))
+    # `eval.pass32_complement` is RESERVED rather than merely absent, and the reservation has
+    # fired once: [S38]'s rows were first spelled that way over a DIFFERENT complement (502 of
+    # heldout600, against this campaign's 147 of the pinned 200) and this test caught it. They were
+    # renamed to `eval.pass32_heldout600_complement_*`, which is the repair — "the complement"
+    # names two populations here and a key that does not say which is one a later reader misreads.
     for key in ("passk64", "passk256", "main150m_eval", "eval.pass32_complement", "s18_v1/p256"):
         assert not any(key in d for d in declared), (key, sorted(d for d in declared if key in d))
     assert "not_a_gate" in FIX

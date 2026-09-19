@@ -27,14 +27,17 @@ import subprocess
 import sys
 import time
 
-#: (label, ssh host or "" for local, SCMD_HOST, data_root, sweep batch or "" for a plain run).
+#: (label, ssh host or "" for local, SCMD_HOST, data_root, sweep batch or "" for a plain run,
+#: PHYSICAL GPU index). The index is the last field and it is what makes liveness per-CARD: see
+#: `_PROBE`'s gpu block. It is the physical index `nvidia-smi` reports, which is also the value
+#: `CUDA_VISIBLE_DEVICES` takes when a job is launched on that card.
 #: Hard-coded rather than read from `config/fleet.toml` because the manifest knows which CARDS
 #: exist and this table is which WORK is on them, which is a property of the round and not of the
 #: hardware. When the round ends this file is deleted; the manifest is not.
-CARDS: list[tuple[str, str, str, str, str]] = [
-    ("node1 seed0",     "",                  "node1",               "/data/scmd",         "s37_screen"),
+CARDS: list[tuple[str, str, str, str, str, int]] = [
+    ("node1 seed0",     "",                  "node1",               "/data/scmd",         "s37_screen", 0),
     ("ws4090 corpus",   "ws-rtx4090",        "jiaming-US-Desktop-Infinite-RS",
-                                                                    "/home/jiaming/scmd", ""),
+                                                                    "/home/jiaming/scmd", "", 0),
     # ws-rtx5080-bottom cards 0 and 1 — seeds 1 and 2 — WITHDRAWN FROM THE ROUND, maintainer
     # decision 2026-09-08. The box crashed uncleanly three times in the round's first four hours
     # (journals ending mid-line at 01:20:01 and 01:52:23 EDT with no shutdown sequence, then
@@ -49,13 +52,13 @@ CARDS: list[tuple[str, str, str, str, str]] = [
     # `[S30]`'s two, so the round is stronger than its predecessors on that axis and weaker than
     # this round intended. One-seed-per-card is why the loss is clean: two whole seeds are absent,
     # rather than every contrast being half-missing.
-    ("5080t/0 seed3",   "ws-rtx5080-top",    "ws-rtx5080-top",      "/home/ladmin/scmd",  "s37_screen_s3"),
-    ("5080t/1 seed4",   "ws-rtx5080-top",    "ws-rtx5080-top-gpu1", "/home/ladmin/scmd",  "s37_screen_s4"),
+    ("5080t/0 seed3",   "ws-rtx5080-top",    "ws-rtx5080-top",      "/home/ladmin/scmd",  "s37_screen_s3", 0),
+    ("5080t/1 seed4",   "ws-rtx5080-top",    "ws-rtx5080-top-gpu1", "/home/ladmin/scmd",  "s37_screen_s4", 1),
 ]
 
 _PROBE = r'''
-import json, os, sqlite3, subprocess, sys, time
-db, batch, host_id = sys.argv[1], sys.argv[2], sys.argv[3]
+import calendar, json, os, sqlite3, subprocess, sys, time
+db, batch, host_id, gpu_index = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 out = {"arms_done": None, "arms_total": None, "run": None, "step": None, "age_s": None,
        "ms": None, "evals": None}
 try:
@@ -90,9 +93,38 @@ try:
         out["ms"] = w[1]
         out["evals"] = c.execute("select count(*) from eval_metric where run_id=?",
                                  (r[0],)).fetchone()[0]
-    # File mtime, not a stored timestamp: it moves whenever ANY writer touches the store, which is
-    # the question ("is something alive") rather than what the newest row happens to say.
-    out["age_s"] = time.time() - os.path.getmtime(db)
+    # THE STORE'S FILE MTIME IS PER-BOX AND THIS COLUMN IS PER-CARD, AND THAT COST TWO HOURS OF AN
+    # IDLE CARD ON 2026-09-11. Both cards of ws-rtx5080-top share one `metrics.sqlite3` under one
+    # `data_root`, so `os.path.getmtime(db)` — which this line used to be, with a comment arguing
+    # that any writer touching the store answers "is something alive" — reads FRESH on GPU1 for as
+    # long as GPU0 is training. GPU1 drained its [S37c] draws and sat at 0% utilisation with 15 MiB
+    # allocated while this file printed `running` for it, because the run SELECTION above is
+    # filtered on `run.host` and the liveness was not. The two halves now agree: the age is THIS
+    # card's selected run's own heartbeat.
+    #
+    # The objection the old comment raised is real and is handled below rather than here: a killed
+    # trainer leaves a stale heartbeat, so a heartbeat alone would call a dead card alive. It does
+    # not, because it is an AGE — a stale heartbeat makes the age large, which is IDLE. The
+    # opposite error (a live card whose heartbeat does not move) is what `gpu_util` covers.
+    if out["run"]:
+        hb = c.execute("select heartbeat_at, created_at from run where run_id=?",
+                       (out["run"],)).fetchone()
+        stamp = (hb[0] or hb[1]) if hb else None
+        if stamp:
+            try:
+                # `calendar.timegm`, NOT `time.mktime`. The stamp is UTC (`heartbeat_at` is
+                # written with a trailing Z); `mktime` reads a struct as LOCAL, so on a worker in
+                # EDT it lands five hours out and — with the sign wrong, as the first draft of this
+                # line had it — ten. Every remote card then read stale while training at 96%.
+                out["age_s"] = max(0.0, time.time() - calendar.timegm(
+                    time.strptime(str(stamp)[:19], "%Y-%m-%dT%H:%M:%S")))
+            except Exception:
+                out["age_s"] = time.time() - os.path.getmtime(db)
+    if out["age_s"] is None:
+        # No run has ever logged a step for this host id. The file mtime is then the only signal
+        # there is, and it is honest about what it covers: the BOX, not the card.
+        out["age_s"] = time.time() - os.path.getmtime(db)
+        out["age_is_box_wide"] = True
 except Exception as e:
     out["err"] = "%s: %s" % (type(e).__name__, e)
 # LIVE PROCESSES, BECAUSE THE STORE IS NOT THE ONLY KIND OF WORK. An EVAL campaign —
@@ -108,6 +140,21 @@ try:
                    for ln in ps.splitlines() if "pgrep" not in ln][:3]
 except Exception:
     out["live"] = None
+# AND THE ONE SIGNAL THAT IS PER-CARD BY CONSTRUCTION. `pgrep` above is per-BOX — on a dual-card
+# machine GPU0's trainer appears in GPU1's process list and there is no reliable way to attribute a
+# pid to a card from the command line, because `CUDA_VISIBLE_DEVICES` is in the environment and not
+# in argv. The driver knows, so ask it: utilisation and allocated memory for THIS index. A card
+# with a compute context is busy whatever it is running, which covers training, sampling,
+# verification and anything else a future queue puts there.
+try:
+    g = subprocess.run(["nvidia-smi", "-i", gpu_index, "--format=csv,noheader,nounits",
+                        "--query-gpu=utilization.gpu,memory.used"],
+                       capture_output=True, text=True, timeout=20)
+    if g.returncode == 0:
+        util, mem = (x.strip() for x in g.stdout.strip().split(",")[:2])
+        out["gpu_util"], out["gpu_mem_mib"] = int(util), int(mem)
+except Exception:
+    pass
 if batch:
     # ARMS DONE COMES FROM THE STORE, NOT FROM THE SWEEP ARTIFACT, and that is the difference
     # between a useful column and a useless one. `tools/sweep.py` writes
@@ -138,9 +185,10 @@ REMOTE_PY = {
 }
 
 
-def probe(host: str, data_root: str, batch: str, host_id: str, timeout: float) -> dict:
+def probe(host: str, data_root: str, batch: str, host_id: str, gpu_index: int,
+          timeout: float) -> dict:
     py = REMOTE_PY[host]
-    inner = [py, "-c", _PROBE, f"{data_root}/metrics.sqlite3", batch, host_id]
+    inner = [py, "-c", _PROBE, f"{data_root}/metrics.sqlite3", batch, host_id, str(gpu_index)]
     cmd = inner if not host else ["ssh", "-n", "-o", "BatchMode=yes",
                                   "-o", f"ConnectTimeout={int(timeout)}", host,
                                   " ".join(_q(a) for a in inner)]
@@ -172,10 +220,10 @@ def main() -> int:
     print(f"round status · {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}")
     print(f"{'card':16s} {'arms':>7s}  {'run':38s} {'step':>8s} {'ms':>7s} {'ev':>4s}  state")
     idle = 0
-    for label, host, scmd_host, root, batch in CARDS:
+    for label, host, scmd_host, root, batch, gpu_index in CARDS:
         if a.card and a.card not in label:
             continue
-        d = probe(host, root, batch, scmd_host, a.timeout)
+        d = probe(host, root, batch, scmd_host, gpu_index, a.timeout)
         if d.get("err"):
             print(f"{label:16s} {'?':>7s}  {'-':38s} {'-':>8s} {'-':>7s} {'-':>4s}  ERROR {d['err']}")
             idle += 1
@@ -184,14 +232,23 @@ def main() -> int:
                 if d.get("arms_total") is not None else "n/a")
         age = d.get("age_s") or 0.0
         live = d.get("live") or []
-        # EITHER SIGNAL IS ENOUGH TO BE ALIVE. The store moving covers training; a live process
-        # covers eval, which writes no step rows. Only both being quiet is idle.
-        if age < a.stale_min * 60:
+        util, mem = d.get("gpu_util"), d.get("gpu_mem_mib")
+        # THE DRIVER FIRST, BECAUSE IT IS THE ONLY PER-CARD SIGNAL. A card holding a compute
+        # context is busy whatever it is running, which covers eval — the campaigns that write no
+        # `step_metric` row and made this file call a card at 99% "IDLE 99m" on 2026-09-08.
+        # `mem` alone is the tell for a job between kernels: an idle 5080 here reads 15 MiB.
+        busy_card = (util is not None and util > 0) or (mem is not None and mem > 512)
+        if busy_card and age >= a.stale_min * 60:
+            state = f"running (no step rows, {util}% / {mem} MiB)"
+        elif age < a.stale_min * 60:
             state = "running"
-        elif live:
-            state = f"running (eval: {len(live)} proc)"
+        elif util is None and live:
+            # No driver answer (an ssh that lost `nvidia-smi`, or a probe too old to send the
+            # index). Fall back to the per-BOX process list and SAY it is per-box, so a dual-card
+            # machine's reader knows this line may be about the neighbour.
+            state = f"running? (box has {len(live)} proc, not per-card)"
         else:
-            state = f"IDLE {age/60:.0f}m"
+            state = f"IDLE {age/60:.0f}m" + ("" if util is None else f" ({util}% / {mem} MiB)")
             idle += 1
         print(f"{label:16s} {arms:>7s}  {str(d.get('run'))[:38]:38s} "
               f"{d.get('step') or 0:>8d} {d.get('ms') or 0:>7.1f} {d.get('evals') or 0:>4d}  {state}")

@@ -1,0 +1,84 @@
+{
+  "_doc": "PRE-REGISTRATION for the fixed-K capacity re-score (maintainer-approved 2026-09-14, 'it is worth it', ~97 GPU-h). Committed BEFORE any draw of this campaign exists; the queue files that produce the draws are generated from this file by tools/kcap_make_queues.py and land in a LATER commit. NOT A GATED MEASUREMENT: no key here is read by config/gates.toml.",
+  "declared_at": "2026-09-14T10:05:00Z",
+  "requested_by": "maintainer via the ten-day-summary session, 2026-09-14; orchestration (card order, checkpoint choice for s17) delegated to the P15 round session by the maintainer ('Orchestration is your call.')",
+
+  "hypothesis": "Headline pass@k (K ~ U{8..64}) is flat across methods because models are scored beyond their combinatorial capacity, so the beta2, corpus_v3 and AR-vs-SCMD comparisons may have been read in a flat regime. A method effect, if any, should be visible at small fixed K on few-premise targets, or at gold_only on 3-8-premise targets.",
+
+  "evidence_before_this_campaign": {
+    "_doc": "CPU join of EXISTING verdicts with deps_v3 n_deps, complement-502, pass@32 per band [0 | 1 | 2 | 3-8 | >8], as reported by the requesting session. Quoted, not re-derived here; the reducer re-derives it.",
+    "s38b_pilot_k8": [0.123, 0.206, 0.187, 0.025, 0.0],
+    "s38b_pilot_k64": [0.093, 0.132, 0.072, 0.016, 0.0],
+    "s38_gold_only": [0.125, 0.213, 0.253, 0.044, 0.0],
+    "s38_headline": [0.125, 0.123, 0.101, 0.025, 0.0],
+    "s38_deps_removed": [0.125, 0.044, 0.015, 0.010, 0.0],
+    "note": "k32 and k64 ever-solved sets are not nested (13 new, 12 lost): 32->64 'saturation' is at the noise floor of sparse hits."
+  },
+
+  "protocol": {
+    "population": "heldout600 (tests/fixtures/eval_populations.json, population_sha 324b6804645fed23), /data/scmd/data/ceiling_v1/pop/heldout600.jsonl",
+    "scored_on": "complement-502 (heldout600 minus the 98 ambient-reachable, data/ceiling_v1/pop/ambient-heldout600.summary.json); for any contrast involving s37-v3-pilot, complement-487 (the 17 corpus_v3 train-side names also removed, from BOTH arms)",
+    "draws": 64,
+    "per_draw_seed": true,
+    "variant_scmd": "C1_quota_over_eligible (the SCMD baseline denoiser is shelved, maintainer 2026-09-14)",
+    "variant_ar": "baseline (C1 has no AR analogue; scmd/eval/variants.py records ar: None)",
+    "temperature": "sampler_screen.py defaults, identical to the committed S37 terminal and S38b draws",
+    "chunk": {"pilot": 8, "main": 4},
+    "points": ["fixed_k_4", "fixed_k_8", "fixed_k_16", "fixed_k_32", "gold_only"],
+    "fixed_k_note": "scmd.data.ablate.FixedK: realised arity is max(k, smallest choice >= |deps|), so a target with |deps| > k is scored at a larger K. Realised arity is REPORTED per band, never assumed.",
+    "card": "node1, CUDA_VISIBLE_DEVICES=0, every point of every model (GAP-M7-008). Verification node1, 8 workers.",
+    "checkpoint_rule": "terminal checkpoint for every model, except s29-main150m at its scored held-out best 177148. An existing point is reused only if its checkpoint and protocol match.",
+    "s17_checkpoint_decision": "s17-pilot40m-scmd is REDRAWN at its terminal 263800. The committed S38/S38b points are at 232144 (epoch 88) and stay as continuity rows; every S37 model is scored at its terminal, so a 232144 s17 point beside them would mix the checkpoint rule.",
+    "deps_band_source": "/data/scmd/corpus/deps_v3 n_deps joined by declaration name; bands 0 | 1 | 2 | 3-8 | >8; a target with no deps row is its own band 'unknown' and is excluded from every rule below"
+  },
+
+  "models": [
+    {"priority": 1, "run": "s37-v2-control", "config": "configs/pilot40m-round.toml", "step": 263800, "arm": "scmd", "points": ["fixed_k_8", "gold_only", "fixed_k_32", "fixed_k_4", "fixed_k_16"]},
+    {"priority": 1, "run": "s37-tuned-pilot", "config": "configs/pilot40m-tuned.toml", "step": 263800, "arm": "scmd", "points": ["fixed_k_8", "gold_only", "fixed_k_32", "fixed_k_4", "fixed_k_16"]},
+    {"priority": 1, "run": "s37-v3-pilot", "config": "configs/pilot40m-v3-round.toml", "step": 305000, "arm": "scmd", "points": ["fixed_k_8", "gold_only", "fixed_k_32", "fixed_k_4", "fixed_k_16"]},
+    {"priority": 1, "run": "s17-pilot40m-scmd", "config": "configs/pilot40m.toml", "step": 263800, "arm": "scmd", "points": ["fixed_k_8", "gold_only", "fixed_k_32", "fixed_k_4", "fixed_k_16"]},
+    {"priority": 2, "run": "s17-pilot40m-ar", "config": "configs/ar40m.toml", "step": 263800, "arm": "ar", "points": ["fixed_k_8", "fixed_k_32"]},
+    {"priority": 3, "run": "s29-main150m", "config": "configs/main150m.toml", "step": 177148, "arm": "scmd", "points": ["fixed_k_4", "fixed_k_16", "gold_only"], "reuses": ["fixed_k_8", "fixed_k_32"], "reuse_source": "S38c /data/scmd/data/s38c_v1 (same checkpoint, chunk 4, C1, 64 draws)"},
+    {"priority": 4, "run": "s17-pilot40m-ar", "config": "configs/ar40m.toml", "step": 263800, "arm": "ar", "points": ["fixed_k_4", "fixed_k_16"]},
+    {"priority": 5, "run": "s32-d8-screen", "points": "all five", "status": "DEFERRED: config and checkpoint provenance to be confirmed before queueing"},
+    {"priority": 5, "run": "s34-cdepth-tok, s34-cdepth-dual, s34-d8-dual", "points": "all five", "status": "DEFERRED: no checkpoint on node1; must be copied from the host that trained them, sha-checked, before any draw"}
+  ],
+  "not_in_scope": "8-epoch screens (incl. [S37c] ptraux), the canvas ladder, s16/s18 (second tier, only if node1 is otherwise idle)",
+
+  "reading_rule": {
+    "_doc": "Fixed before any draw of this campaign. Paired contrasts are ever-solved McNemar (exact, two-sided) over targets both arms drew, via scmd.report.s38.paired_ever_solved.",
+    "pairs": [
+      {"id": "tuned_vs_control", "arm": "s37-tuned-pilot", "control": "s37-v2-control", "population": "complement-502"},
+      {"id": "corpus_v3_vs_control", "arm": "s37-v3-pilot", "control": "s37-v2-control", "population": "complement-487"},
+      {"id": "ar_vs_scmd", "arm": "s17-pilot40m-ar", "control": "s17-pilot40m-scmd", "population": "complement-502", "points": ["fixed_k_8", "fixed_k_32", "fixed_k_4", "fixed_k_16"]},
+      {"id": "main_vs_pilot", "arm": "s29-main150m", "control": "s17-pilot40m-scmd", "population": "complement-502", "note": "different checkpoint rules (held-out best vs terminal) — read as a tier contrast with that caveat stated"}
+    ],
+    "effect_within_capacity": "A pair HAS AN EFFECT WITHIN CAPACITY iff exact McNemar p < 0.05 in the band union {|deps| = 1} U {|deps| = 2} at fixed_k_8, OR in the band {3-8} at gold_only. The two primary tests are Holm-corrected within each pair (alpha 0.05). fixed_k_4 is REPORTED beside fixed_k_8 and is not a primary test.",
+    "masked_at_headline": "An effect within capacity is read as MASKED AT HEADLINE iff the same pair is not significant (p >= 0.05) in the same band at fixed_k_32.",
+    "no_effect": "If neither primary test fires, the pair is 'no effect detectable within capacity at this n' — NOT 'no effect'.",
+    "ambient_control": "The ambient-98 stratum is the control and is expected flat across K for every model; a K-trend there is reported as a harness/assembly finding and voids that model's K reading until explained.",
+    "report": "Per model x point x band: pass@1, pass@32, ever-solved, n targets, realised arity (mean and distribution). Per pair x point x band: b, c, p.",
+    "sign": "Direction is reported with every p; a significant effect AGAINST the arm is an effect."
+  },
+
+  "honest_bounds": [
+    "one seed per model; seed-1 twins exist for corpus_v3 (ws-rtx4090) and tuned (5080-top) but are not drawn here",
+    "band 3-8 has n ~ 150 at base rates ~0.03: detectable discordance is only large effects",
+    "fixed-K floors |deps| > k upward, so the 3-8 and >8 bands at small k are not at k",
+    "McNemar on ever-solved ignores per-draw rates; pass@32 per band is reported beside it"
+  ],
+
+  "amendments": [
+    {"at": "the commit carrying this entry, 2026-09-14",
+     "before": "any s17-pilot40m-ar draw of this campaign exists (AR k8 is queue position 21 of 27)",
+     "what": "ar_vs_scmd registers no gold_only point (AR draws none), so the two-primary Holm rule cannot apply to that pair. For ar_vs_scmd the ONLY primary test is fixed_k_8 over {1} U {2}, uncorrected (a single test, alpha 0.05); 'masked at headline' is unchanged (n.s. at fixed_k_32). Every other pair is unchanged. This is the reading the reducer (p15/kcap-reducer @ 41d99b7) already codes as primaries_not_registered: ['gold_only_band_3-8'], adopted here rather than left implicit."},
+    {"at": "the commit carrying this entry, 2026-09-14",
+     "what": "TIMESTAMP CORRECTION, disclosed rather than edited: `declared_at` above (10:05:00Z) and the queues' `created_at` / `--measured-at` (10:20Z) were hand-typed and are LATER than the commits carrying them. Ordering authority is git: this pre-registration is 1c15276 (2026-09-14T09:47:35Z), the queues 29b2fbf (09:48:39Z), and the first draw started 09:48:47Z. Every kcap output's `measured_at` therefore reads 10:20Z, which is not when it was measured. The original fields are left as written."},
+    {"at": "the commit carrying this entry, 2026-09-15",
+     "before": "any seed-1 fixed-K draw exists; the seed-0 corpus_v3_vs_control verdict is already known (no effect detectable, k8 1u2 p 0.7428, gold_only 3-8 p 1) and is quoted here so this entry cannot be read as chosen after seeing seed 1",
+     "what": "SEED-1 REPLICATION, ADDED BECAUSE A CARD IS IDLE (maintainer delegated idle-GPU use, 2026-09-14). Pair corpus_v3_vs_control_s1: s37-v3-pilot-s1 @ 305000 (configs/pilot40m-v3-round.toml) vs s37-v2-control-s1b @ 263800 (configs/pilot40m-round.toml), both trained AND drawn on ws-rtx4090 (GAP-M7-008 within the pair), points fixed_k_8 and gold_only only, complement-487, the same two primary tests and Holm rule. Read per seed and the signs compared with seed 0; levels are never pooled across cards. Not generated by tools/kcap_make_queues.py (it stays node1-only); queues plan/queue/2026-09-15-ws4090-kcap-s1.toml and plan/queue/2026-09-15-node1-kcap-s1-collect.toml; outputs pulled to /data/scmd/data/kcap_v1/<run>/<point>."},
+    {"at": "the commit carrying this entry, 2026-09-16",
+     "before": "any seed-1 fixed_k_32 draw exists",
+     "what": "The seed-1 replication gains fixed_k_32 for both arms, which is the point the MASKED-AT-HEADLINE limb needs and amendment 3 did not queue. Same card, same protocol. The seed-1 primary tests are already read and are quoted here so this cannot be a point chosen to rescue a verdict: k8 {1} U {2} b 20 / c 23 p 0.7608, gold_only {3-8} b 1 / c 2 p 1.0 — no effect detectable, the same verdict as seed 0. Queue plan/queue/2026-09-16-ws4090-kcap-s1-k32.toml."}
+  ]
+}

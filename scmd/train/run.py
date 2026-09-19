@@ -133,6 +133,7 @@ _SCHEMA: Final[dict[str, tuple[str, ...]]] = {
 #: construction and `tests/unit/test_train_optional_schema.py` is what says so.
 _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
     "optim": ("beta1", "beta2", "eps", "schedule_total_steps", "dropout_dec"),
+    "data": ("k_choices",),
 }
 
 #: Defaults for `_OPTIONAL`, and each one is the value the code already hardcoded.
@@ -146,7 +147,7 @@ _OPTIONAL: Final[dict[str, tuple[str, ...]]] = {
 #: silently redefine S16.
 _OPTIONAL_DEFAULTS: Final[dict[str, Any]] = {
     "beta1": 0.9, "beta2": 0.95, "eps": 1e-8, "schedule_total_steps": 0,
-    "dropout_dec": 0.0,
+    "dropout_dec": 0.0, "k_choices": "",
 }
 
 #: Tables a config may declare and `base.toml` deliberately does NOT.
@@ -386,6 +387,12 @@ class RunSpec:
     #: §8.1 and never implemented — there was no `nn.Dropout` anywhere in `scmd/` until 2026-08-09,
     #: while `A-provenance.tex` recorded 0.1 as shipped. 0.0 keeps every committed figure exact.
     dropout_dec: float = 0.0
+    #: `_OPTIONAL`, in `[data]`. The TRAINING arity distribution as a comma-separated subset of
+    #: `K_CHOICES` ("8,16"), or "" for §7.1's `U{8,16,32,64}` — today's behaviour, so every config in
+    #: the tree resolves and hashes as before. Applied to the training source ONLY: the in-loop
+    #: held-out view and every evaluation tool keep the headline distribution, so an arm trained on
+    #: few slots is scored on the same slates as its control unless an eval asks for fixed K.
+    k_choices: str = ""
 
     #: `_OPTIONAL_TABLES`. The in-loop held-out schedule. Absent `[eval]` -> `EvalSpec()` ->
     #: `enabled = False`, which is every config in the tree today and is why this lands inert.
@@ -432,6 +439,7 @@ class RunSpec:
             schedule_total_steps=int(
                 opt.get("schedule_total_steps", _OPTIONAL_DEFAULTS["schedule_total_steps"])),
             dropout_dec=float(opt.get("dropout_dec", _OPTIONAL_DEFAULTS["dropout_dec"])),
+            k_choices=str(dat.get("k_choices", _OPTIONAL_DEFAULTS["k_choices"])),
             eval_spec=EvalSpec.from_mapping(cfg.get("eval")),
             p_tac=float(cfg["objective"]["p_tac"]),
             ptr_aux_weight=float(cfg["objective"]["ptr_aux_weight"]),
@@ -561,6 +569,13 @@ class RunSpec:
         in a config would still be there after `corpus_v2` moved the epoch to 3,014.
         """
         return self.ckpt_every_steps if self.ckpt_every_steps > 0 else self.steps_per_epoch
+
+    @property
+    def train_k_choices(self) -> tuple[int, ...] | None:
+        """`k_choices` parsed, or None for the headline distribution."""
+        if not self.k_choices.strip():
+            return None
+        return tuple(int(x) for x in self.k_choices.split(",") if x.strip())
 
     @property
     def peak_flops(self) -> float:
@@ -815,6 +830,11 @@ class ShardSource:
     def set_epoch(self, epoch: int) -> None:
         self.ds = self.base.epoch(int(epoch))
 
+    def set_heldout_epoch(self, epoch: int) -> None:
+        """`set_epoch` at the headline K distribution, whatever the TRAINING arity. The in-loop eval's view."""
+        ds = self.base.epoch(int(epoch))
+        self.ds = ds.without_k_choices() if hasattr(ds, "without_k_choices") else ds
+
     def __call__(self, indices: Sequence[int]) -> dict[str, Any]:
         from scmd.data.dataset import torch_collate
 
@@ -900,7 +920,8 @@ class ShardSource:
 
     @classmethod
     def from_host(cls, cfg: HostConfig, spec: RunSpec, *, device: str = "cuda",
-                  decode_contract: str = "", ablation: Any = None) -> ShardSource:
+                  decode_contract: str = "", ablation: Any = None,
+                  k_choices: Sequence[int] | None = None) -> ShardSource:
         """Build the pipeline exactly as `scmd.data.cli.cmd_assemble` does. Minutes, and node1-only.
 
         Kept as one call sequence rather than reimplemented: `premise_universe`, `_modules_of` and
@@ -1030,7 +1051,7 @@ class ShardSource:
         ds = ScmdDataset(reader, pools=pools, slot_tokens=build_slot_tokens(rests, tok),
                          deps_by_decl=load_deps(deps_path), names=names,
                          hard_by_decl=hard_by_decl, ablation=ablation, tokenizer=tok,
-                         spec=EpochSpec(spec.seed, 0, spec.epochs))
+                         spec=EpochSpec(spec.seed, 0, spec.epochs), k_choices=k_choices)
         # The model tier decides the channels (see __init__). Derived, never a second config key.
         from scmd.model.scmd import TIERS
         mcfg = TIERS[spec.model_tier]
@@ -1764,7 +1785,8 @@ def build_runner(spec: RunSpec, cfg: HostConfig, *, store: metrics_mod.MetricSto
         source = (SyntheticSource(model_cfg, n_examples=spec.n_examples, seed=spec.seed,
                                   device=device)
                   if spec.source == "synthetic"
-                  else ShardSource.from_host(cfg, spec, device=device))
+                  else ShardSource.from_host(cfg, spec, device=device,
+                                             k_choices=spec.train_k_choices))
         loss_fn = _objective_for(spec)
         tcfg = spec.train_config(tokens_per_example=model_cfg.mem_len + model_cfg.ly,
                                  corpus_id=prov.corpus_id)
