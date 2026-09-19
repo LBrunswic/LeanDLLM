@@ -7,7 +7,8 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
-**Standing: 129 findings · 83 closed · 46 open · 0 in flight.** Nothing is filed BLOCKER. **Four
+**Standing: 129 findings · 85 closed · 44 open · 0 in flight** (as published; WR-126 and WR-127 closed
+the same night, in the commit that emitted S40). Nothing is filed BLOCKER. **Four
 new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
 that is measured green and never emitted; a plan cell that still says the gate blocks do not exist),
 two are the work itself — the extraction artifact carries **no provenance a freeze can key on**
@@ -1169,10 +1170,10 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-123](#wr-123) | MAJOR | S27 | a committed run-stage report records **nothing** about whether the RUN it scores came from a clean tree. `[S27]` — green, and the entry ticket `[S28]`/`[S29]`/`[S30]`/`[S31]` all cite — scores two runs that both read `git_dirty = 1`, while its own boilerplate says a training run refuses a dirty tree. `git_diff_sha`, the one function that would make a dirty run reproducible, has **zero callers** | **OPEN** — the information exists in the store and in M6's live dashboard and reaches no evidence-chain row; `git_dirty` is also satisfied by a single untracked file, which the boolean cannot distinguish from uncommitted source |
 | [WR-124](#wr-124) | MINOR | this file | **7 of 42 open findings' `Verify` blocks are wrapped in `ssh node1`**, which fails on publickey FROM node1 — the host the project has run on since 2026-08-15 and the host the data is on — and [WR-118](#wr-118)/[WR-119](#wr-119)/[WR-120](#wr-120) carry no `Verify` block at all | **CLOSED (this edition)** — all ten repaired: the seven `ssh` wrappers stripped to the local commands that were always underneath, and the three missing blocks written and run |
 | [WR-125](#wr-125) | MAJOR | S30/S28 | `[S30].do_not_proceed_if` said the `[S28]` launch **"DOES NOT START until the HANDOFF.md hardware prescription … is on record"**. `s28-pilot40m-repro` started **10:29:05Z** from `43a53b2` — that clause, no Memtest86+ pass — and the *"or its DATED WAIVER"* limb plus the emitter branch that makes a waiver pass landed at **10:32:43Z**, 3m38s later | **OPEN** — the maintainer's decision is not in question and the record file predates the launch by 2 minutes; the CLAUSE and the EMITTER do not, and pre-registration row 30's "waiver predates the S28 launch" is true only of the record file |
-| [WR-126](#wr-126) | MINOR | S40 | `[S40]` is measured GREEN on every row (`/data/scmd/data/s40_v1/`, 2026-09-11) and **no report is emitted, no SCOREBOARD row exists** — eight days of a passing stage held in a `$data_root` directory | **OPEN** — one `make report-S40` away; the recipe test that made it RED at `2abe4c0` now passes (83/83 at `e05f9b7`) |
-| [WR-127](#wr-127) | MINOR | P16 | `plan/plan.md`'s P16 cell still reads *"No gate block exists yet and no report is emitted"* and *"`P2M` waits on the two-point fit"* — false since `a57b88e` (13:12Z the same day) and `6ac0e8c` (Theorems IS the P2M build) | **OPEN** — the cell stopped at the 2026-09-11 morning and the phase ran three more days |
-| [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN** — disclosed in `doc/corpus-v5-gcp-run-2026-09-14-skeleton.md` (*"the build that folds them is still to be written"*), in no `reports/gaps/*.json`, under no `xfail` |
-| [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **OPEN** — disclosed in the 2026-09-13 run record as *"Still owed"*; in no ledger; the S42 gold control the skeleton record lists as *"Not yet done"* is blocked on it |
+| [WR-126](#wr-126) | MINOR | S40 | `[S40]` is measured GREEN on every row (`/data/scmd/data/s40_v1/`, 2026-09-11) and **no report is emitted, no SCOREBOARD row exists** — eight days of a passing stage held in a `$data_root` directory | **CLOSED** (2026-09-19 — `reports/S40-M6-dashboard.md` emitted GREEN from node1, in the commit carrying this line) |
+| [WR-127](#wr-127) | MINOR | P16 | `plan/plan.md`'s P16 cell still reads *"No gate block exists yet and no report is emitted"* and *"`P2M` waits on the two-point fit"* — false since `a57b88e` (13:12Z the same day) and `6ac0e8c` (Theorems IS the P2M build) | **CLOSED** (2026-09-19 — the cell rewritten to the state the commits and artifacts record, same commit as WR-126) |
+| [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN, narrowed** — `record_provenance` (`scmd/lean/corpus.py`) now puts `{repl_binary_sha256, repl_skeleton, lean_options, repl_commit, code_sha}` on every record and deps row a v5 host writes (omitted for pre-v5 worlds, so legacy bytes are unchanged); the 32,039-line artifact written before it still carries none, and `corpus_id` still does not fold the digest |
+| [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **OPEN, narrowed** — the four entry points now take `sources=` and `scmd/eval/cli.py` passes `cfg.lean.sources` at all eight call sites (2026-09-19); the gold control over FLT rows has still not run |
 
 ---
 
@@ -9739,7 +9740,7 @@ run's `git_sha` against the commit that amended the clause authorising it — is
 neighbourhood and is not filed separately here.
 
 ### WR-126
-**S40 is measured green on every row and has never been emitted.** · MINOR · S40 · OPEN
+**S40 is measured green on every row and has never been emitted.** · MINOR · S40 · CLOSED (2026-09-19, `reports/S40-M6-dashboard.md`)
 
 > `plan/P16-corpus-v5/gates.md` §`[S40]`: *"The whole stage is a negative claim: adding a v4.33.1
 > world changes nothing about the v4.31 one."* `CLAUDE.md`, working rules: *"Reports are generated,
@@ -9763,7 +9764,7 @@ only under `$data_root` guards nothing — `scoreboard verify` cannot re-derive 
 **Close by:** `reports/S40-M1-*.json` + `.md` committed with `evidence_id`, and a SCOREBOARD row.
 
 ### WR-127
-**The plan's P16 cell stopped on the morning of 2026-09-11 and the phase ran three more days.** · MINOR · P16 · OPEN
+**The plan's P16 cell stopped on the morning of 2026-09-11 and the phase ran three more days.** · MINOR · P16 · CLOSED (2026-09-19, same commit as WR-126)
 
 > `plan/plan.md:124` (the P16 row), verbatim: *"`Theorems` started 2026-09-11T11:34:34Z; `P2M`
 > waits on the two-point fit. **No gate block exists yet and no report is emitted, so nothing here is
@@ -9780,7 +9781,7 @@ following `CLAUDE.md`'s *"read `plan/plan.md`'s row for your phase"* is told the
 **Close by:** the cell rewritten to the state the commits record, in the commit that emits S40.
 
 ### WR-128
-**The extraction artifact carries no provenance a freeze can key on, and the host file that would continue it on node1 pins the other binary.** · MAJOR · S42 · OPEN
+**The extraction artifact carries no provenance a freeze can key on, and the host file that would continue it on node1 pins the other binary.** · MAJOR · S42 · OPEN (narrowed 2026-09-19: the instrument exists — `record_provenance`; the artifact and `corpus_id` do not yet use it)
 
 > `[S42]`'s own run record, `doc/corpus-v5-gcp-run-2026-09-14-skeleton.md` §"Provenance of corpus_v5
 > P2M": *"Records written by v2–v5 came from the STOCK v5 binary (`559dfbb1…`); from v6 on, from the
@@ -9803,7 +9804,12 @@ Three consequences. (1) The 13 record-only modules are stock-era by the run reco
 ("a stock-era record whose fused re-extraction timed out or stalled") — and the v2 run of 2026-09-13
 11:25Z elaborated **without FLT's `leanOptions`**, the defect that made 19 of its first 79 records
 `ok=false`. Whether these 13 predate that fix cannot be read from the artifact, because nothing on a
-record says which run wrote it. (2) A node1 continuation under `node1-v5.toml` runs the stock binary
+record says which run wrote it. (The v5x startup script — instance metadata, not the repo — says the
+v3 deploy set aside v2's `ok=false` records as `records.noopts-notok.jsonl`, archived the full v2 file
+as `out/records.v2-noopts-all.jsonl` (113,521,922 B in the bucket), and kept v2's `ok=true` records on
+the claim *"an ok=true record is identical under them (identity-tested on node1 before this
+deploy)"* — an identity test whose evidence is in no committed file. So the surviving records are
+stock-with-options or stock-without-options-but-`ok`, and the artifact still cannot say which.) (2) A node1 continuation under `node1-v5.toml` runs the stock binary
 while v6's 2,781 modules ran the skeleton; the two are proven record-identical on 39 files, but
 `corpus_id` keys on `repl_commit`, which is `bbeedf3` for both — so the identity mechanism this
 project built to refuse a silently different corpus cannot see the difference. (3) The elaboration
@@ -9819,7 +9825,7 @@ Filed MAJOR by remedy: closing it changes the artifact and the freeze, not a sen
 **Close by:** a per-record provenance field (run id, binary sha256, options applied) or a purge of every superseded line before the freeze reads it; `corpus_id` folding `repl_binary_sha256` and the patch digest; `node1-v5.toml` pinning the binary that wrote the records it will extend; and an `[S43]` row that refuses a records file with duplicate modules.
 
 ### WR-129
-**No eval entry point can verify an FLT target, so the extraction's gold control cannot run.** · MAJOR · S42 · OPEN
+**No eval entry point can verify an FLT target, so the extraction's gold control cannot run.** · MAJOR · S42 · OPEN (narrowed 2026-09-19: the plumbing landed; the control has not run)
 
 > `doc/corpus-v5-gcp-run-2026-09-13.md` §"Per-target contexts": *"**Still owed before any v5 gold
 > control or verified pass@k**: the eval entry points (`scmd/eval/{gate,smoke,agreement}.py`) call

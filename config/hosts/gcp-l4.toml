@@ -24,7 +24,8 @@
 
 [host]
 name = "gcp-l4"
-role = "dev"           # NOT "train" — see the measurement rule above.
+role = "dev"
+ephemeral = true       # created by `scmd.cloud.cli up`, deleted by `down` — not a fleet card
 cpu_p_cores = ""
 cpu_e_cores = ""
 ram_gb = 32

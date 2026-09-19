@@ -267,12 +267,13 @@ def cmd_s15_gate(args: argparse.Namespace) -> int:
         # `--with-lean` in the shell history is the record of what produced the number.
         paths, mathlib_root, universe = _lean_bits(cfg)
         kw = dict(paths=paths, mathlib_root=mathlib_root, universe=universe, tokenizer=tok,
-                  vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb)
+                  vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb, sources=cfg.lean.sources)
         detail["oracle"] = g.run_oracle(rows[:args.n], **kw)
         detail["corrupted"] = g.run_oracle(rows[:args.n], corrupt=True, **kw)
         detail["throughput"] = g.verify_throughput(
             rows[:args.n], paths=paths, mathlib_root=mathlib_root, universe=universe,
-            workers=args.workers, candidates_per_target=args.candidates_per_target)
+            workers=args.workers, candidates_per_target=args.candidates_per_target,
+            sources=cfg.lean.sources)
 
     ms = g.s15_measurements(detail, _gate_thresholds("S15"))
     for m in ms:
@@ -320,7 +321,8 @@ def cmd_s23_gate(args: argparse.Namespace) -> int:
         paths, mathlib_root, universe = _lean_bits(cfg)
         detail["agreement"] = reward_agreement(
             rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
-            tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, workers=args.workers)
+            tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, workers=args.workers,
+            sources=cfg.lean.sources)
 
     ms = rg.s23_measurements(detail, _gate_thresholds("S23"))
     for m in ms:
@@ -401,7 +403,7 @@ def cmd_oracle(args: argparse.Namespace) -> int:
     paths, mathlib_root, universe = _lean_bits(cfg)
     res = g.run_oracle(rows, paths=paths, mathlib_root=mathlib_root, universe=universe,
                        tokenizer=g.load_tokenizer(), vocab_size=g.TOKENIZER_V, rss_gb=args.rss_gb,
-                       corrupt=args.corrupt)
+                       corrupt=args.corrupt, sources=cfg.lean.sources)
     want = float(_gate_thresholds("S15")["corrupted_gold_pass1" if args.corrupt
                                           else "gold_oracle_pass1"])
     ok = (res["rate"] <= want) if args.corrupt else (res["rate"] >= want)
@@ -542,7 +544,7 @@ def cmd_s16_pass1(args: argparse.Namespace) -> int:
 
     paths, mathlib_root, universe = _lean_bits(cfg)
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
-    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
     missing = [n for n in names if n not in contexts]
     if missing:
         raise SystemExit(f"{len(missing)} probe target(s) have no Lean context, e.g. {missing[:3]}")
@@ -798,7 +800,7 @@ def cmd_s17_pass1(args: argparse.Namespace) -> int:
 
     paths, mathlib_root, universe = _lean_bits(cfg)
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
-    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
     missing = [n for n in names if n not in contexts]
     if missing:
         raise SystemExit(f"{len(missing)} target(s) have no Lean context, e.g. {missing[:3]}")
@@ -1077,7 +1079,7 @@ def cmd_s17_shuffle(args: argparse.Namespace) -> int:
 
     paths, mathlib_root, _u = _lean_bits(cfg)
     _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
-    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+    contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
 
     model, ema, meta = load_eval_model(cfg, args.run, model_tier=spec.model_tier,
                                        step=(int(args.at_step) or None), device=args.device)
@@ -1307,7 +1309,7 @@ def cmd_denoise_trace(args: argparse.Namespace) -> int:
     if not args.no_lean:
         paths, mathlib_root, universe = _lean_bits(cfg)
         _c, records, _d = _corpus_inputs(argparse.Namespace(host=cfg.name, records="", deps=""))
-        contexts = contexts_for(names, records=records, mathlib_root=mathlib_root)
+        contexts = contexts_for(names, records=records, mathlib_root=mathlib_root, sources=cfg.lean.sources)
         missing = [n for n in names if n not in contexts]
         if missing:
             raise SystemExit(f"{len(missing)} target(s) have no Lean context, e.g. {missing[:3]}")

@@ -753,9 +753,49 @@ def corpus_files_by_source(sources: Sequence[CorpusSource], *,
 
 
 # ══ one file ═════════════════════════════════════════════════════════════════════════════════════
+
+def record_provenance(session: Any, src: Any) -> dict[str, Any] | None:
+    """What wrote this record, ON the record (WORK_REVIEW WR-128, 2026-09-19).
+
+    corpus_v5's P2M artifact was written by two REPL binaries (stock `559dfbb1…` for runs v2-v5, the
+    skeleton `c0e00824…` from v6) under one options fix, and no record said which — so a freeze
+    could not key on it and a node1 continuation under a host file pinning the OTHER binary would
+    have been indistinguishable in the file. The fix is a `provenance` object on every record and
+    deps row: the binary digest the host pins (which `available()` verified before the session
+    started), whether the skeleton serialisation was requested, the `lean_options` the source
+    appended, and the code revision when the tree carries one.
+
+    Returns None — and so the caller adds NO key — when the host pins no REPL binary, which is
+    every pre-v5 world: `deps_v3`/`extract_v3` lines, and the two legacy `corpus_id`s that depend
+    on them, stay byte-identical. That is the same omit-when-empty convention as `library`/`pin`.
+    """
+    paths = getattr(session, "paths", None)
+    sha = getattr(paths, "expect_repl_sha256", None) if paths is not None else None
+    if not sha:
+        return None
+    out: dict[str, Any] = {
+        "repl_binary_sha256": str(sha),
+        "repl_skeleton": bool(getattr(paths, "skeleton", False)),
+        "lean_options": [str(o) for o in (getattr(src, "lean_options", None) or ())],
+    }
+    commit = getattr(paths, "expect_repl_commit", None)
+    if commit:
+        out["repl_commit"] = str(commit)
+    code = os.environ.get("SCMD_CODE_SHA", "").strip()
+    if not code:
+        try:
+            code = ids.git_sha(repo_root())
+        except Exception:  # an exported tree (`git archive`) has no .git: the launcher that
+            code = ""      # exported it says which commit in $SCMD_CODE_SHA, or the key is absent
+    if code:
+        out["code_sha"] = code
+    return out
+
+
 def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float,
                 keep_decls: bool = True, library: str = "", pin: str = "",
-                degenerate_dropped: Mapping[str, int] | None = None) -> dict[str, Any]:
+                degenerate_dropped: Mapping[str, int] | None = None,
+                provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One JSONL line: the counts S2 measures, plus the declarations S3/S4/S6 consume.
 
     Spans are stored as OFFSETS, not as text. `TacticSpan.src_slice` and `.tactic_src` together are
@@ -784,6 +824,7 @@ def file_record(ex: FileExtract, *, source: str, rel_path: str, elapsed_s: float
         "file": rel_path,
         **({"library": library} if library else {}),
         **({"pin": pin} if pin else {}),
+        **({"provenance": dict(provenance)} if provenance else {}),
         **({"n_degenerate_dropped": n_deg,
             "degenerate_dropped_closers": {k: deg[k] for k in sorted(deg)}} if n_deg else {}),
         "source_bytes": len(source.encode("utf-8")),
@@ -953,9 +994,10 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
         out = file_record(ex, source=source, rel_path=rel,
                           elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
                           library=(src.name if src else ""),
-                          pin=(src.rev if src else ""))
+                          pin=(src.rev if src else ""),
+                          provenance=record_provenance(session, src))
         if deps_universe is not None:
-            drec = _deps_header(module, rel, source, src)
+            drec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
             drec["ok"] = False
             drec["problems"].append("reply carried no env id; no commands in this file")
             drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
@@ -969,7 +1011,7 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     if deps_universe is not None:
         # HERE, before anything below touches `ex`: the prepend of `dump_problems`, the Lean-error
         # lines and the degenerate screen all mutate it, and standalone `deps_one` saw none of them.
-        drec = _deps_header(module, rel, source, src)
+        drec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
         _resolve_into(drec, reply, ex, list(dump_problems), source, module, deps_universe,
                       deps_population)
         drec["elapsed_s"] = round(time.perf_counter() - t0, 3)
@@ -992,7 +1034,7 @@ def extract_one(session: Any, path: Path, mathlib_root: Path, *,
     out = file_record(ex, source=source, rel_path=rel,
                       elapsed_s=time.perf_counter() - t0, keep_decls=keep_decls,
                       library=(src.name if src else ""), pin=(src.rev if src else ""),
-                      degenerate_dropped=degenerate)
+                      degenerate_dropped=degenerate, provenance=record_provenance(session, src))
     if drec is not None:
         out[FUSED_DEPS_KEY] = drec
     return reply, out
@@ -1677,13 +1719,15 @@ def measurements(summary: CorpusSummary, thresholds: dict[str, Any] | None = Non
 # measurement S2 never claimed.
 
 
-def _deps_header(module: str, rel: str, source: str, src: Any) -> dict[str, Any]:
+def _deps_header(module: str, rel: str, source: str, src: Any,
+                 provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The deps record before resolution — shared by `deps_one` and fused extraction."""
     return {"module": module, "file": rel,
             # Same convention as `file_record`: omitted when empty, so deps_v3's
             # single-source rows are byte-identical to what they always were.
             **({"library": src.name} if src is not None and src.name else {}),
             **({"pin": src.rev} if src is not None and src.rev else {}),
+            **({"provenance": dict(provenance)} if provenance else {}),
             "source_sha256": ids.sha256_str(source),
             "ok": True, "problems": [], "decls": []}
 
@@ -1783,7 +1827,7 @@ def deps_one(session: Any, path: Path, mathlib_root: Path, universe: Any, *,
     if not reply.ok:
         return reply, None
 
-    rec = _deps_header(module, rel, source, src)
+    rec = _deps_header(module, rel, source, src, provenance=record_provenance(session, src))
     if reply.env is None:
         rec["ok"] = False
         rec["problems"].append("reply carried no env id; no commands in this file")

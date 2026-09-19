@@ -40,3 +40,4 @@ A number in `dev` counts the `DEVIATION` blocks `config/gates.toml` discloses fo
 | S34 | runs runs | INCOMPLETE | — | 3651p 5x 150nr | `unit,cpu,measure` | node1 | `6245ccea5aaa44ef` | [S34-runs-runs.md](S34-runs-runs.md) |
 | S37 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `366a1b4b2b685817` | [S37-runs-runs.md](S37-runs-runs.md) |
 | S38 | runs runs | green | — | 3805p 5x 150nr | `unit,cpu,measure` | node1 | `7afe72f080f1fe93` | [S38-runs-runs.md](S38-runs-runs.md) |
+| S40 | M6 dashboard | green | — | 3875p 5x 182nr | `unit,cpu` | node1 | `6f1a748755cbbb02` | [S40-M6-dashboard.md](S40-M6-dashboard.md) |

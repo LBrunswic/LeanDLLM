@@ -9,7 +9,8 @@
 
 [host]
 name = "gcp-cpu"
-role = "dev"           # NOT "train". `is_train_host()` gates the things that must stay on node1.
+role = "dev"
+ephemeral = true       # created by `scmd.cloud.cli up`, deleted by `down` — not a fleet card
 cpu_p_cores = ""       # a GCE vCPU is a hyperthread on shared silicon; there is no P/E split to
 cpu_e_cores = ""       # pin against, so `taskset` pinning is deliberately not configured here.
 ram_gb = 32

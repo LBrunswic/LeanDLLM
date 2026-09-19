@@ -73,6 +73,10 @@ def test_a_lean_world_variant_is_not_mistaken_for_a_card_and_a_card_is_not_mista
     """The predicate, asserted in both directions — a rule that only ever says yes is not a rule."""
     hosts = repo_root() / "config" / "hosts"
     assert not declares_a_card(hosts / "node1-v5.toml"), "node1-v5 declares no [gpu] and is not a card"
+    for cloud in ("gcp-cpu", "gcp-lean", "gcp-l4"):
+        assert not declares_a_card(hosts / f"{cloud}.toml"), (
+            f"{cloud} is `[host].ephemeral` — created by `scmd.cloud.cli up`, deleted by `down` — "
+            "and is not a fleet card whatever its [gpu] says")
     assert declares_a_card(hosts / "node1.toml"), "node1 declares [gpu] and IS a card"
     assert "node1-v5" not in card_host_files()
     assert "node1" in card_host_files()

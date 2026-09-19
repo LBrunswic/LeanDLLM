@@ -385,6 +385,14 @@ def declares_a_card(path: str | Path) -> bool:
     the bijection again — which this gets right for free.
     """
     raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    # AN EPHEMERAL HOST IS NOT A CARD EITHER (2026-09-19). `config/hosts/gcp-*.toml` describe GCP
+    # shapes that `scmd.cloud.cli up` creates and `down` deletes; between those two commands the
+    # host does not exist, so nothing in the fleet can be scheduled onto it, and a manifest entry
+    # would describe hardware the project does not own. They say so in `[host].ephemeral`. The
+    # `[gpu]` section stays (a cloud L4 is still a card while it exists) — the property that
+    # removes it from the bijection is that it is rented, which is the property the reader checks.
+    if bool(raw.get("host", {}).get("ephemeral", False)):
+        return False
     return "gpu" in raw
 
 
