@@ -999,6 +999,35 @@ property of the tier, not of where you happen to be sitting:
   `config/hosts/<hostname>.toml`. An unknown host is a hard error, deliberately, because a fallback
   would silently point at the wrong mathlib. Run `make doctor` first when anything looks wrong.
 
+### Rented compute — GCP
+
+**`doc/gcloud-ops.md` is the companion; read "The GPU blocker" before planning anything GPU-shaped.**
+Set up 2026-09-12 on a ~300-unit research credit (project `scmd-leandllm-2609`, billed in **GBP**).
+`make cloud-doctor` is the first command; `python -m scmd.cloud.cli` is the whole surface.
+
+**There is no GPU on that account and no code change produces one.** `GPUS_ALL_REGIONS = 0` and
+`PREEMPTIBLE_CPUS = 0` — the free-trial posture — so no GPU attaches in any region and Spot is
+unavailable. The per-region `NVIDIA_L4_GPUS = 1` reads like "you have one L4" and is **not** the
+binding limit; debugging a GPU creation failure against that number will not find the cause. Two
+increase requests are pending, and the unblock is a **billing-account upgrade**, which is a human
+action in the Console. The `l4`/`a100` profiles are committed with `usable_now = false`.
+
+**What is usable is the right half anyway.** Lean/REPL work is CPU-bound and is exactly what
+competes with a GPU run for node1, so `lean8` (~0.54/h, ~550 h of credit) buys node1's card back at
+**no comparability cost** — a REPL result is a fact about Lean and mathlib, not about the machine.
+Validated: `selfcheck --with-lean` is **15/15 green** on a cloud VM, REPL at the pinned `0cc6026`.
+Cold boot to READY is 82 s (`cpu8`) / 2 min 9 s (`lean8`, including the 8 GB frozen mathlib).
+
+**A cloud host may not carry an `[m]` figure, MFU, ms/step, peak-VRAM row or a committed stage
+report.** All three cloud host configs declare `role = "dev"`, the `Host:` trailer cannot read
+`node1` from a GCE box, and the L4 is refused by `conftest.py`'s 23.5 GB floor at 23.0 GB. **The
+`a100` profile is NOT protected** — 42.9 GB clears that floor — and that is recorded as the live
+hazard rather than fixed.
+
+Two traps that cost real time: **`push-repo` ships `git ls-files`**, so an un-added file is absent
+on the VM while present in every local test (it warns by name now); and **editing `startup.sh` does
+not change a running instance**, because the script is copied into instance metadata at creation.
+
 ### Repo map
 
 | path | what |

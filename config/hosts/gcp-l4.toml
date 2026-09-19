@@ -1,0 +1,66 @@
+# gcp-l4 — an ephemeral GCP GPU VM. Selected by $SCMD_HOST. NOT USABLE YET: the account's
+# GPUS_ALL_REGIONS quota is 0, so no GPU attaches in any region. Committed now so the shape is a
+# decision made in advance rather than in a hurry the day quota lands.
+#
+# WHY THE L4 AND NOT SOMETHING FASTER. The L4 is AD104 at compute capability 8.9 — the SAME
+# capability as node1's AD102 4090. That is the property that matters here and it is not about
+# speed: `torch.compile`'s Inductor kernel selection, the FlexAttention BlockMask path and the
+# bf16 tensor-core instruction set are all chosen off the capability, so a run here exercises the
+# same code paths as node1 rather than a different set that happens to produce numbers. An A100 is
+# ~2.5x faster per hour and a DIFFERENT architecture (sm_80, no Ada FP8 path), and at 3.70/h the
+# whole credit is 81 hours of it.
+#
+# THE MEASUREMENT RULE, and the one place it is self-enforcing. An L4 reports 23.0 GB to torch,
+# which is BELOW `conftest.py`'s 23.5 GB floor, so the `gpu24` tier REFUSES this host by
+# construction — a throughput or peak-VRAM claim cannot be attested here even by accident. That is
+# the desired behaviour, not an obstacle to work around: §5.4's ms/step and peak-VRAM rows are
+# properties of node1's card at a pinned torch build, and an L4 at torch-from-pip is neither.
+# The `a100` profile does NOT have this protection (42.9 GB clears the floor) — see
+# doc/gcloud-ops.md § "What a cloud host may not do".
+#
+# WHAT IT IS LEGITIMATELY FOR. Runs whose output is a MODEL or a VERDICT rather than a timing:
+# corpus_v3 pilot training, the RL/GFN denoising-policy module's rollouts, pass@k sampling sweeps.
+# A checkpoint trained here is as valid as one trained on node1; the wall-clock it took is not.
+
+[host]
+name = "gcp-l4"
+role = "dev"           # NOT "train" — see the measurement rule above.
+cpu_p_cores = ""
+cpu_e_cores = ""
+ram_gb = 32
+
+[paths]
+data_root = "/opt/scmd/data"
+
+[lean]
+# Off. Verification is a separate, cheaper shape (`gcp-lean`); paying GPU rates for a CPU-bound
+# REPL pool is the most expensive way to run Lean that this account can arrange.
+enabled = false
+toolchain_bin = "/opt/scmd/elan/bin"
+library_root = "/opt/scmd/data/lean/library-v4.31.0"
+mathlib_root = "/opt/scmd/data/lean/library-v4.31.0/.lake/packages/mathlib"
+mathlib_rev = "fabf563a7c95a166b8d7b6efca11c8b4dc9d911f"
+toolchain = "leanprover/lean4:v4.31.0"
+repl_dir = "/opt/scmd/data/tools/repl"
+repl_commit = "0cc6026"
+repl_import_timeout_s = 900
+repl_cmd_timeout_s = 300
+repl_pool_train = 2
+repl_pool_solo = 4
+
+[gpu]
+index = 0
+name = "NVIDIA L4"
+# 23.0 as torch reports it (24 GB nominal, the decimal unit every VRAM row in this project uses).
+# Below conftest.py's 23.5 floor by design — see the header.
+vram_gb = 23.0
+# pilot40m and ar40m only. main150m is listed nowhere here on purpose: its 3.96-day run at node1
+# rates is longer than any TTL this account should grant, and at L4 speed it is longer still than
+# the credit.
+tiers_allowed = ["tiny", "pilot40m", "ar40m"]
+lock_path = "/opt/scmd/data/locks/gpu0.lock"
+intruder_poll_s = 60
+
+[dashboard]
+bind = "127.0.0.1"
+port = 8787
