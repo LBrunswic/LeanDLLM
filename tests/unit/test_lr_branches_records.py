@@ -129,10 +129,17 @@ def test_a_record_says_which_weights_its_loss_belongs_to():
 def test_every_replica_restarts_from_the_same_ema_state():
     """The loop re-restores `theta0` and `opt0` per replica; the EMA must be reset the same way.
     Without it replica r inherits replica r-1's averaging and the branches stop being independent
-    draws from the checkpoint — the same defect as a shared optimizer moment, one object along."""
+    draws from the checkpoint — the same defect as a shared optimizer moment, one object along.
+
+    The counter is reset to ZERO rather than to the checkpoint's own count, and that is not a
+    detail: `loop.py` asserts `ema.n_updates == trainer.step` after every optimizer step, and a
+    branch builds a fresh `Trainer` starting at step 0. The behavioural half of this is
+    `test_train_loop.py::test_a_restored_ema_counter_would_trip_the_loops_own_step_invariant`,
+    which runs the assertion rather than reading the source for it."""
     src = (REPO / "tools" / "measure" / "lr_branches.py").read_text(encoding="utf-8")
     assert "ema0.load_tensors(ema_tensors0)" in src
-    assert "ema0.n_updates = ema_n0" in src
+    assert "ema0.n_updates = 0" in src
+    assert "ema0.n_updates = ema_n0" not in src
 
 
 def test_the_checkpoints_ema_state_is_restored_rather_than_started_fresh():
