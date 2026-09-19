@@ -1,5 +1,30 @@
 # WORK_REVIEW — conformity audit of the build against the staged plan
 
+**Eighteenth edition — SCOPED to P16 / corpus_v5 (S40, S41, S42), audited 2026-09-19 23:20 UTC** at
+`e05f9b7` on `corpus/v5-build` (the `corpus/v5-flt` lineage, 35 commits `2e0c35d..645fb52`, merged
+with `p15/round` at `4e4625d` in this same worktree; the merge is `e05f9b7`). **This edition did NOT
+re-run the seventeenth edition's `Verify` commands** — its 42 open findings stand as of 2026-08-22 and
+are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
+only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
+
+**Standing: 129 findings · 83 closed · 46 open · 0 in flight.** Nothing is filed BLOCKER. **Four
+new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
+that is measured green and never emitted; a plan cell that still says the gate blocks do not exist),
+two are the work itself — the extraction artifact carries **no provenance a freeze can key on**
+(8,095 superseded records, two REPL binaries, one options fix, no marker for any of them, and the
+host file that would re-extract on node1 pins the *other* binary), and the eval entry points still
+**cannot verify an FLT target** (four call sites, no `sources`), which is the gold control the
+extraction's own run record says is owed. **What came through clean is most of it, and every
+number the S42 commit claims re-derives to the unit** from the artifact on node1 — see the
+eighteenth-edition block under *Checked and found sound*, which carries the exact scripts.
+
+> **The tree is stable.** `corpus/v5-flt`'s last commit is 2026-09-14 17:12Z; the artifact under
+> `/data/scmd/corpus/v5_p2m_gcp/` has been byte-stable since 2026-09-14 06:37Z (twelve hourly pulls
+> reading identical line counts and byte sizes). No test was run by this audit; the only pytest
+> session in this worktree's `reports/_raw/` is the merge's own 83-test check. `tools/scoreboard.py
+> verify` at the merge: **EXIT=0, 32 rows `ok`**, the same three long-standing stale-gate warnings.
+
+
 **Review of:** `3ac2bd3` — the **45 commits since the sixteenth edition's audit point** (`bf555dd`):
 the corpus_v3 **FREEZE** (257,349 examples at ×1.3345, all 13 required rows pass), the S27/S29/S18
 emission batch that turned three measured campaigns into committed rows, the S26 signature
@@ -1144,6 +1169,10 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-123](#wr-123) | MAJOR | S27 | a committed run-stage report records **nothing** about whether the RUN it scores came from a clean tree. `[S27]` — green, and the entry ticket `[S28]`/`[S29]`/`[S30]`/`[S31]` all cite — scores two runs that both read `git_dirty = 1`, while its own boilerplate says a training run refuses a dirty tree. `git_diff_sha`, the one function that would make a dirty run reproducible, has **zero callers** | **OPEN** — the information exists in the store and in M6's live dashboard and reaches no evidence-chain row; `git_dirty` is also satisfied by a single untracked file, which the boolean cannot distinguish from uncommitted source |
 | [WR-124](#wr-124) | MINOR | this file | **7 of 42 open findings' `Verify` blocks are wrapped in `ssh node1`**, which fails on publickey FROM node1 — the host the project has run on since 2026-08-15 and the host the data is on — and [WR-118](#wr-118)/[WR-119](#wr-119)/[WR-120](#wr-120) carry no `Verify` block at all | **CLOSED (this edition)** — all ten repaired: the seven `ssh` wrappers stripped to the local commands that were always underneath, and the three missing blocks written and run |
 | [WR-125](#wr-125) | MAJOR | S30/S28 | `[S30].do_not_proceed_if` said the `[S28]` launch **"DOES NOT START until the HANDOFF.md hardware prescription … is on record"**. `s28-pilot40m-repro` started **10:29:05Z** from `43a53b2` — that clause, no Memtest86+ pass — and the *"or its DATED WAIVER"* limb plus the emitter branch that makes a waiver pass landed at **10:32:43Z**, 3m38s later | **OPEN** — the maintainer's decision is not in question and the record file predates the launch by 2 minutes; the CLAUSE and the EMITTER do not, and pre-registration row 30's "waiver predates the S28 launch" is true only of the record file |
+| [WR-126](#wr-126) | MINOR | S40 | `[S40]` is measured GREEN on every row (`/data/scmd/data/s40_v1/`, 2026-09-11) and **no report is emitted, no SCOREBOARD row exists** — eight days of a passing stage held in a `$data_root` directory | **OPEN** — one `make report-S40` away; the recipe test that made it RED at `2abe4c0` now passes (83/83 at `e05f9b7`) |
+| [WR-127](#wr-127) | MINOR | P16 | `plan/plan.md`'s P16 cell still reads *"No gate block exists yet and no report is emitted"* and *"`P2M` waits on the two-point fit"* — false since `a57b88e` (13:12Z the same day) and `6ac0e8c` (Theorems IS the P2M build) | **OPEN** — the cell stopped at the 2026-09-11 morning and the phase ran three more days |
+| [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN** — disclosed in `doc/corpus-v5-gcp-run-2026-09-14-skeleton.md` (*"the build that folds them is still to be written"*), in no `reports/gaps/*.json`, under no `xfail` |
+| [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **OPEN** — disclosed in the 2026-09-13 run record as *"Still owed"*; in no ledger; the S42 gold control the skeleton record lists as *"Not yet done"* is blocked on it |
 
 ---
 
@@ -9709,7 +9738,303 @@ of the three artifacts was in place when the card started. The durable half — 
 run's `git_sha` against the commit that amended the clause authorising it — is [WR-71](#wr-71)'s
 neighbourhood and is not filed separately here.
 
+### WR-126
+**S40 is measured green on every row and has never been emitted.** · MINOR · S40 · OPEN
+
+> `plan/P16-corpus-v5/gates.md` §`[S40]`: *"The whole stage is a negative claim: adding a v4.33.1
+> world changes nothing about the v4.31 one."* `CLAUDE.md`, working rules: *"Reports are generated,
+> never written. `make report STAGE=S1 MODULE=M1` runs the suite itself."*
+
+Observed: `/data/scmd/data/s40_v1/SUMMARY.json` (mtime 2026-09-11 13:16) carries `source: "s40-gate
+[m] node1"` with every row `verdict: pass` — `v5_mathlib_oleans 8322`, `v5_repl_builds true`,
+`v5_repl_pin "bbeedf3 + lean-toolchain: v4.33.0 -> v4.33.1"`, `v2_corpus_id_unmoved 9831f3a0501bc66a`,
+`v3_corpus_id_unmoved 4495a6dfe922184d`, `ambient_v1_digest 0d7206a64be4000c`, `node1_toml_sha256_16
+0856d641741d9099` against the same pin, `verify_exit 0`. `ls reports/ | grep S40` returns nothing;
+`grep -c S40 reports/SCOREBOARD.md` is 0. Commit `6ac0e8c` records that `report-S40` was RED from
+`2abe4c0` because `test_a_report_recipe_only_merges_and_emits` failed; at `e05f9b7` that test file
+passes (83 passed, `reports/_raw/2026-09-19T230925Z-node1.json`), so the blocker is gone and the
+emission simply never happened.
+
+Why it matters: the four `unmoved` rows are the standing guard the block says they are worth more as
+(*"the rows are worth more as a standing guard than they were as a gate"*), and a guard that lives
+only under `$data_root` guards nothing — `scoreboard verify` cannot re-derive a row it has never seen.
+
+**Verify:** `python3 -c "import json;d=json.load(open('/data/scmd/data/s40_v1/SUMMARY.json'));print([(m['key'],m['verdict']) for m in d['measurements']])"; ls reports/ | grep -c S40`
+**Close by:** `reports/S40-M1-*.json` + `.md` committed with `evidence_id`, and a SCOREBOARD row.
+
+### WR-127
+**The plan's P16 cell stopped on the morning of 2026-09-11 and the phase ran three more days.** · MINOR · P16 · OPEN
+
+> `plan/plan.md:124` (the P16 row), verbatim: *"`Theorems` started 2026-09-11T11:34:34Z; `P2M`
+> waits on the two-point fit. **No gate block exists yet and no report is emitted, so nothing here is
+> a computed verdict**"*.
+
+Observed: `[S40]`–`[S43]` landed at `a57b88e` (2026-09-11 13:12:03Z); `6ac0e8c` found that
+*"Theorems IS THE P2M BUILD"* so there was never a two-point fit to wait on; `56af37d` built all
+60,475 modules; `645fb52` extracted 23,931 P2M modules. None of it reached the cell. The second half
+of the quoted sentence is still true (no report is emitted — [WR-126](#wr-126)); the first half has
+been false for eight days. `plan/plan.md` is the authority table's own entry point, so a reader
+following `CLAUDE.md`'s *"read `plan/plan.md`'s row for your phase"* is told the gates do not exist.
+
+**Verify:** `grep -c 'No gate block exists yet' plan/plan.md   # expect 0 once fixed; reads 1` and `grep -c '^\[S4[0-3]\]' config/gates.toml   # reads 4`
+**Close by:** the cell rewritten to the state the commits record, in the commit that emits S40.
+
+### WR-128
+**The extraction artifact carries no provenance a freeze can key on, and the host file that would continue it on node1 pins the other binary.** · MAJOR · S42 · OPEN
+
+> `[S42]`'s own run record, `doc/corpus-v5-gcp-run-2026-09-14-skeleton.md` §"Provenance of corpus_v5
+> P2M": *"Records written by v2–v5 came from the STOCK v5 binary (`559dfbb1…`); from v6 on, from the
+> SKELETON binary (`c0e00824…`) … `corpus_id` must fold the binary digest and the patch digest, and
+> the build that folds them is still to be written."* And `doc/corpus-v5-gcp-run-2026-09-13.md`
+> §"The REPL pin could not tell binaries apart": *"`[lean] repl_skeleton = true` … is refused at load
+> unless a digest is pinned, so a skeleton flag is always bound to the binary it was validated on."*
+
+Observed, from the artifact on node1 (script under *Checked and found sound*, run 2026-09-19):
+
+| quantity | value |
+|---|---:|
+| `records.jsonl` lines / distinct modules / superseded lines | 32,039 / 23,944 / **8,095** |
+| record keys naming a run, binary, options set or host | **none** (keys: `decls elapsed_s file keyword_counts library module n_* ok pin problems source_bytes source_sha256 span_stats`) |
+| modules with a record and no deps row | **13**, every one 217,821–260,928 B, including `P2M.Sol.S_FLT_fermatLastTheorem` and `P2M.Sol.S_fermat_last_theorem` |
+| `config/hosts/node1-v5.toml` `[lean].repl_binary_sha256` | `559dfbb1…` — the **stock** binary; no `repl_skeleton` key |
+| files in the tree containing `c0e00824` | `doc/corpus-v5-gcp-run-2026-09-14-skeleton.md`, `tools/repl_patches/README.md` — no host file, no gate row |
+
+Three consequences. (1) The 13 record-only modules are stock-era by the run record's own account
+("a stock-era record whose fused re-extraction timed out or stalled") — and the v2 run of 2026-09-13
+11:25Z elaborated **without FLT's `leanOptions`**, the defect that made 19 of its first 79 records
+`ok=false`. Whether these 13 predate that fix cannot be read from the artifact, because nothing on a
+record says which run wrote it. (2) A node1 continuation under `node1-v5.toml` runs the stock binary
+while v6's 2,781 modules ran the skeleton; the two are proven record-identical on 39 files, but
+`corpus_id` keys on `repl_commit`, which is `bbeedf3` for both — so the identity mechanism this
+project built to refuse a silently different corpus cannot see the difference. (3) The elaboration
+host was `v5x`, a cloud VM; the `Host: node1` trailer on `645fb52` attests the tally, not the
+elaboration, and no record field attests either. The disclosure is complete and honest in two
+`doc/` files. It is in no `reports/gaps/*.json`, under no `xfail(strict)`, and the freeze block
+`[S43]` has no row that would refuse a records file with superseded lines or a records file whose
+binary is not the host file's.
+
+Filed MAJOR by remedy: closing it changes the artifact and the freeze, not a sentence.
+
+**Verify:** `PYTHONNOUSERSITE=1 ~/miniconda3/envs/scmd/bin/python /tmp/v5_tally.py` (bytes below) then `python3 -c "import json;t=json.load(open('/tmp/v5_tally.json'));print(t['rec_lines'],t['rec_modules'],t['rec_dups'],t['rec_only'])"` — reads `32039 23944 8095 13`; and `grep -n 'repl_skeleton' config/hosts/node1-v5.toml; grep -rln 'c0e00824' . --exclude-dir=.git` — the first prints nothing, the second the two `doc/`/`tools/` files and this review only.
+**Close by:** a per-record provenance field (run id, binary sha256, options applied) or a purge of every superseded line before the freeze reads it; `corpus_id` folding `repl_binary_sha256` and the patch digest; `node1-v5.toml` pinning the binary that wrote the records it will extend; and an `[S43]` row that refuses a records file with duplicate modules.
+
+### WR-129
+**No eval entry point can verify an FLT target, so the extraction's gold control cannot run.** · MAJOR · S42 · OPEN
+
+> `doc/corpus-v5-gcp-run-2026-09-13.md` §"Per-target contexts": *"**Still owed before any v5 gold
+> control or verified pass@k**: the eval entry points (`scmd/eval/{gate,smoke,agreement}.py`) call
+> `prepare_targets(rows, mathlib_root)` with no sources. For FLT rows that is now a loud refusal
+> rather than a silent mathlib context."* `[S42].do_not_proceed_if`: *"Or `sufficiency` is below
+> 1.0"* — sufficiency is a verifier claim.
+
+Observed at `e05f9b7`: `scmd/eval/agreement.py:83`, `scmd/eval/gate.py:544`, `scmd/eval/gate.py:694`,
+`scmd/eval/smoke.py:291` — all four `prepare_targets(rows, mathlib_root)`, none passes `sources=`.
+The refusal is the right behaviour (it replaced a silent mathlib context — the S16 `getattr` lesson
+applied). But the gold control on the extraction — S3's oracle re-run over FLT rows in their own
+environment — is what would tell whether the 240,408 pairs are verifiable at all, and the skeleton
+record lists it under *"Not yet done"* with no owner and no ledger entry.
+
+Why it matters: `[S15]`'s stop clause fired on a gold oracle at 0.985; nothing has measured corpus_v5's
+at all, and the heavy tail's records — the hardest targets — are the least likely to verify.
+
+**Verify:** `grep -rn 'prepare_targets(' scmd/eval/ scmd/lean/cli.py` — four call sites, none with `sources`.
+**Close by:** the CLI plumbing that passes the host's sources, and a gold control over an FLT sample with its rate committed as an `[S42]` row.
+
 ## Checked and found sound — do not re-litigate
+
+### Eighteenth edition — checked, and the corpus_v5 work survives
+
+Every figure below was re-derived on node1 on 2026-09-19 from the artifacts, not from the commit
+messages or the run records. The scripts are the exact bytes run.
+
+- **Every count the S42 commit claims re-derives to the unit.** `645fb52`'s subject and body:
+  23,931 modules / 240,408 pairs / 255,627 deps rows / `|deps|` 16.1 / 27.2 / 34.9 / 21.9% / mean 6.35
+  / 22,932 of 22,934 light / 999 of 1,000 heavy / 13 record-only. Re-derived: `both 23931`,
+  `pairs_both 240408`, `dep_rows_both 255627`, bands `0.1605 / 0.2717 / 0.3486 / 0.2192`,
+  `mean_deps 6.3548`, `under40k_both 22932`, `heavy_both 999`, `rec_only 13`, and `sha_mismatch 0`
+  between each module's record and its deps row, `rec_ok_false 0`, `dep_ok_false 0`, one `library`
+  (`flt_p2m`) and one `pin` across all 23,944 records. The script, saved as `/tmp/v5_tally.py`:
+
+  ```python
+  import json, collections, sys
+  base='/data/scmd/corpus/v5_p2m_gcp/'
+  rec_last={}; rec_n=0; rec_dups=0
+  for line in open(base+'records.jsonl'):
+      rec_n+=1
+      r=json.loads(line)
+      if r['module'] in rec_last: rec_dups+=1
+      rec_last[r['module']]={'ok':r['ok'],'bytes':r['source_bytes'],'pairs':r['n_parsed_pairs'],'ndecls':len(r['decls']),'nprob':len(r['problems']),'sha':r['source_sha256'],'lib':r['library'],'pin':r['pin']}
+  dep_last={}; dep_n=0; dep_keys=None
+  for line in open(base+'deps.jsonl'):
+      dep_n+=1
+      r=json.loads(line)
+      if dep_keys is None and r['decls']: dep_keys=sorted(r['decls'][0].keys())
+      dep_last[r['module']]={'ok':r['ok'],'pairs':r['n_parsed_pairs'],'decls':r['decls'],'sha':r['source_sha256']}
+  both=set(rec_last)&set(dep_last)
+  out={'rec_lines':rec_n,'rec_modules':len(rec_last),'rec_dups':rec_dups,'dep_lines':dep_n,'dep_modules':len(dep_last),
+       'both':len(both),'rec_only':len(set(rec_last)-set(dep_last)),'dep_only':len(set(dep_last)-set(rec_last)),
+       'rec_only_modules':sorted(set(rec_last)-set(dep_last)),
+       'rec_ok_false':sum(1 for m in rec_last if not rec_last[m]['ok']),
+       'dep_ok_false':sum(1 for m in dep_last if not dep_last[m]['ok']),
+       'sha_mismatch':sum(1 for m in both if rec_last[m]['sha']!=dep_last[m]['sha']),
+       'libs':dict(collections.Counter(v['lib'] for v in rec_last.values())),
+       'pins':dict(collections.Counter(v['pin'] for v in rec_last.values())),
+       'pairs_both':sum(rec_last[m]['pairs'] for m in both),
+       'dep_rows_both':sum(len(dep_last[m]['decls']) for m in both),
+       'dep_keys':dep_keys,
+       'under40k_both':sum(1 for m in both if rec_last[m]['bytes']<40000),
+       'heavy_both':sum(1 for m in both if rec_last[m]['bytes']>=40000),
+       'rec_with_problems':sum(1 for m in rec_last if rec_last[m]['nprob']>0)}
+  bands=collections.Counter(); tot=0; sol=collections.Counter(); helper=collections.Counter(); nd=0
+  for m in both:
+      for d in dep_last[m]['decls']:
+          deps=d.get('deps'); 
+          if deps is None: nd+=1; continue
+          k=len(deps); tot+=1
+          b='0' if k==0 else '1-2' if k<=2 else '3-8' if k<=8 else '>8'
+          bands[b]+=1
+          (sol if d.get('source_name')=='solution' or d.get('full_name','').endswith('.solution') else helper)[b]+=1
+  out['bands']={b:[bands[b],round(bands[b]/tot,4)] for b in ['0','1-2','3-8','>8']}
+  out['mean_deps']=round(sum(len(d['deps']) for m in both for d in dep_last[m]['decls'] if d.get('deps') is not None)/tot,4)
+  out['no_deps_field']=nd
+  out['solution_bands']=dict(sol); out['helper_bands']=dict(helper)
+  hs=sum(helper.values()); out['helper_nonempty_frac']=round(1-helper['0']/hs,4) if hs else None
+  out['sol_nonempty_frac']=round(1-sol['0']/sum(sol.values()),4) if sum(sol.values()) else None
+  json.dump(out,open('/tmp/v5_tally.json','w'),indent=1)
+  print(json.dumps({k:v for k,v in out.items() if k!='rec_only_modules'},indent=1))
+  ```
+
+- **The two missing light files and the one missing heavy-sample file are named, and they are the
+  run record's own failures.** Light files admitted (`< 40000` B, `<= 262144` B cap): 22,934 =
+  22,932 `Sol` + `P2M.Util` + one `Derive/` file; the two absent from the deps file are
+  `…exists_existsToricDichotomyData_of_jZeroSemistableSpecialization` (30,782 B) and
+  `…WeierstrassCurve_eq_of_veluQuotient2_j_eq_of_not_isIntegral_j` (12,277 B) — phase A's "2
+  timeouts". The heavy sample's absentee is
+  `P2M.Sol.S_LanglandsTunnell_CubicInduction_forall_pow_mul_norm_archZetaDual31_jacquetVector3_le` —
+  phase B's one `ScannerStalled`. Population 29,513 P2M files → 29,306 admitted → 207 above the cap.
+
+- **The skeleton-REPL equivalence tally re-derives: 41 distinct files, 39 identical on both records,
+  2 uncomparable (stock `timeout`), 0 differing; 1,648 declarations and 1,430 deps rows compared.**
+  The 41 cover every size band (`0-5000` ×4, `5000-15000` ×4, `15000-40000` ×4, `40000-80000` ×3,
+  `80000-150000` ×3, `150000+` ×3), all ten heavy deciles plus `heavy-decile-9-upper` ×3, the six
+  macro classes (`notation3`, `simps`, `set_option-in`, `local-notation`, `macro-syntax`,
+  `to_additive`) and one `stock-over-900s-cpu`. The first attempt of this re-tally classified all 41
+  as uncomparable because it looked for `elapsed_s` on the stock half; the key is `wall_s`, and the
+  corrected script is what is published:
+
+  ```python
+  import json,glob,collections
+  files={}
+  for f in sorted(glob.glob('/data/scmd/tmp_leancost/profile_[CDEF]*.jsonl')):
+      for l in open(f):
+          r=json.loads(l)
+          if r.get('mode')=='skel_pair': files.setdefault(r['file'],[]).append((f.split('/')[-1],r))
+  c=collections.Counter(); unc=[]
+  for fn,lst in files.items():
+      f,r=lst[-1]
+      if not r.get('ok') or not r['stock'].get('ok') or r['stock'].get('killed_over_budget'):
+          c['uncomparable']+=1; unc.append((fn[-45:],r['stock'].get('outcome'),r['stock'].get('killed_over_budget'),r['skeleton'].get('wall_s'))); continue
+      c['both_equal' if (r['extract_equal'] and r['deps_equal']) else 'DIFFER']+=1
+  print('distinct files',len(files),dict(c)); print(unc)
+  ```
+
+- **The records' char offsets reproduce the ORIGINAL source exactly, so the options-appended
+  elaboration copy shifted nothing that a label reads.** Hypothesis: `elaboration_path` hands the
+  REPL a copy with FLT's `leanOptions` appended to the last import line, and positions are joined
+  back to the original — a mis-join would corrupt every `char_start`/`char_end` after that line.
+  Measured over 400 seed-0 modules, 4,979 declarations: `text[char_start:char_end]` starts with
+  `stmt_source` **4,979/4,979**, ends with `proof_source` **4,979/4,979**, and equals
+  `stmt_source + value_sep + proof_source` for **4,975** (the other 4 have `proof_source: null`).
+  Cleared. (`decl_start`/`decl_end` are `[line, col]` pairs and are not what labels cut on.)
+
+  ```python
+  import json, random, collections
+  root='/data/scmd/lean/library-v4.33.1/flt/'
+  last={}
+  for l in open('/data/scmd/corpus/v5_p2m_gcp/records.jsonl'):
+      r=json.loads(l); last[r['module']]=r
+  random.seed(0); mods=random.sample(sorted(last),400)
+  stats=collections.Counter(); shown=0
+  for m in mods:
+      r=last[m]; text=open(root+r['file']).read(); lines=text.split('\n')
+      for d in r['decls']:
+          stats['decls']+=1
+          cs,ce=d['char_start'],d['char_end']; seg=text[cs:ce]
+          st=d['stmt_source'] or ''; pf=d['proof_source']
+          if pf is None: stats['proof_none']+=1
+          a=seg.startswith(st); b=(pf is None) or seg.endswith(pf); c=(pf is not None) and seg==st+(d['value_sep'] or '')+pf
+          ln,col=d['decl_start']; e=(lines[ln][col:].startswith(d['keyword']) if ln<len(lines) else False)
+          stats['stmt_prefix']+=a; stats['proof_suffix']+=b; stats['exact_concat']+=c; stats['line_col_keyword']+=e
+          if not (a and b) and shown<2:
+              shown+=1; print('MISMATCH',m[-50:],cs,ce,'\n seg[:80]=',repr(seg[:80]),'\n stmt[:80]=',repr(st[:80]),'\n seg[-60:]=',repr(seg[-60:]),'\n proof[-60:]=',repr((pf or '')[-60:]))
+  print(dict(stats))
+  ```
+
+  The two records whose `problems` field is non-empty (`S_WeierstrassCurve_card_pos`, 217 B;
+  `D_AutomorphicForm_ArchDirComplex_DecidableEq`, 129 B) are the same mechanism seen from the other
+  side: the appended options parse as `set_option` roots on the last import line, and in a file this
+  short their range resolves past the original's end and is reported. Both records are `ok: true`
+  with their declaration extracted (1 and 0 respectively). Cosmetic, and evidence the join is done
+  against the original.
+
+- **The `.ilean` census re-derives exactly**: P2M 680,123 declarations over 29,513 modules (mean
+  23.04, median 7, max 1,573), Theorems 29,558 over 29,511 (mean 1.00, max 2), Definitions 30,033
+  over 1,450 (mean 20.71). `flt.local_lemma_count = 650612` is `680,123 − 29,511` — the module
+  count, not the name: 29,517 declaration names end in `.solution`, so six helpers carry the suffix,
+  and subtracting names would read 650,606. The committed figure is the defensible one.
+
+  ```python
+  import json, glob, os, statistics
+  root='/data/scmd/lean/library-v4.33.1/flt/.lake/build/lib/lean'
+  out={}
+  for lib in ['P2M','Theorems','Definitions']:
+      counts=[]
+      for p in glob.iglob(f'{root}/{lib}/**/*.ilean', recursive=True):
+          try: d=json.load(open(p))
+          except Exception as e: counts.append(-1); continue
+          counts.append(len(d.get('decls',{})))
+      ok=[c for c in counts if c>=0]
+      out[lib]={'modules':len(counts),'unreadable':counts.count(-1),'decls':sum(ok),'mean':round(sum(ok)/len(ok),2),'median':statistics.median(ok),'max':max(ok)}
+      print(lib,out[lib],flush=True)
+  sol=0
+  for p in glob.iglob(f'{root}/P2M/Sol/*.ilean'):
+      d=json.load(open(p)); sol+=sum(1 for k in d.get('decls',{}) if k.endswith('.solution') or k=='solution')
+  out['p2m_sol_solution_decls']=sol
+  out['local_helpers']=out['P2M']['decls']-sol
+  print(json.dumps(out))
+  json.dump(out,open('/tmp/ilean_census.json','w'))
+  ```
+
+- **`flt.modules_built = 60475` is a file partition, as the row says**: oleans under
+  `.lake/build/lib/lean/` — P2M 29,513 + Theorems 29,511 + Definitions 1,450 + `FinalCheck.olean` =
+  60,475. And **`v5_mathlib_oleans = 8322` uses the same definition as `make doctor`'s 8,176**: both
+  `rglob("*.olean")` a build tree (`scmd/report/s40.py:44`, `scmd/common/doctor.py:171`), so the 8,322
+  = 8,311 under `Mathlib/` + 10 under `Cache/` + `Mathlib.olean` is comparable to the v4.31 figure.
+
+- **The heavy-tail sample re-derives byte-identically**: `tools/corpus/v5_heavy_sample.py
+  --package-root /data/scmd/lean/library-v4.33.1/flt --out /tmp/hs_rederive.txt` → `population 6372;
+  drew 1000 over 10 strata`, and `(module, stratum)` rows equal the committed
+  `tests/fixtures/v5_heavy_sample.json` for all 1,000.
+
+- **`[S42]` and `[S43]` are pre-registrations by timestamp.** The four blocks landed at `a57b88e`
+  2026-09-11 13:12:03Z; `k_coverage_min_at_arm_k`, `hard_negative_coverage_min` and the
+  eval-population rows at `6ac0e8c` 17:52Z; the first extraction artifact (`/data/scmd/corpus/
+  v5_pilot_p2m`) is 2026-09-12 01:08. The self-narration *"[S42] AND [S43] ARE GENUINE
+  PRE-REGISTRATIONS"* holds independently. **Zero threshold values moved** in the P16 blocks
+  (`sed -n 4549,4970p config/gates.toml | grep -n 'REVISED\|# was\|was [0-9]'` hits only prose).
+
+- **The helper-admission arbiter's pre-measurement is inside its band, on the half that is
+  measurable now.** `[S41.thresholds].local_helpers_rule = "nonempty_deps_and_not_degenerate"` with
+  arbiter `[0.60, 0.95]`. Over the 231,696 helper rows in the extracted deps (all non-`solution`
+  declarations): **non-empty resolved dep set 0.8318** (solution rows: 0.9144). The degenerate
+  screen has not been applied and can only lower it; the lexical prediction was 0.78–0.85. Not a
+  gate result — the population is light-biased (22,932 light modules against 999 heavy) — but the
+  arbiter's stop branch is not in sight.
+
+- **`test_gate_key_producers` names every P16 key without a producer, with an owner**: S41 seven,
+  S42 five (`near_dup` and `leakage` clear on S21's producers), S43 two. That is WR-79's shape
+  handled the way WR-79 asked — the absence is counted, not silent.
+
 
 ### Seventeenth edition — checked, and the work survives
 
