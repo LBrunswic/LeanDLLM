@@ -139,6 +139,8 @@ data-order seed.
 | **MRR** | mean reciprocal rank of the gold premise under the pointer head. **Higher is better.** *Not* proving — three arms have gained MRR and lost proofs |
 | **ambient floor** | the pass@k a **zero-parameter** 15-tactic battery scores on the same targets |
 | **complement** | the targets the ambient battery does **not** close — the population where proving is actually measured |
+| **EMA** | the exponential moving average of the weights, decay 0.999 (`scmd/train/ema.py`). §8.1 evaluates it, so it — not the trained parameters — is a run's deployable artifact. A number is **raw-scored** or **EMA-scored**, and the two are different objects |
+| **`design_sha`** | the hash of a held-out evaluation's population, epoch, draw grid and batching. Two numbers are comparable only if theirs agree |
 | **`[m]`** | a figure measured by this repo, never edited once committed |
 
 ---
@@ -358,6 +360,8 @@ in the learning rate:
 
 | m | n = 100 | 300 | 1000 | 3000 | shape |
 |---|---|---|---|---|---|
+| 0.01 | 0.250477 | 0.249099 | 0.246616 | — | falling, slowly |
+| 0.03 | 0.249253 | 0.247040 | 0.243349 | — | falling |
 | 0.1 | 0.247340 | 0.244025 | 0.239437 | — | falling |
 | 0.3 | 0.245913 | 0.242745 | **0.238742** | — | falling |
 | **1** | 0.251998 | 0.252625 | 0.252168 | 0.251988 | **FLAT — the floor** |
@@ -376,16 +380,38 @@ m=0.1 **0.280697**, m=0.3 **0.280626**, m=1 **0.295268** — a gain of **+0.0146
 than epoch 49's. Two checkpoints, four replicas each, same sign and same magnitude. This is not one
 checkpoint's quirk.
 
+> ### Which weights these numbers are a property of — and why it changes what may be compared
+>
+> **Every number in the table is scored on the RAW weights.** `lr_branches.py` restores with
+> `ema=None` and scores with `ema=None`; a run's deployable artifact is the **EMA** shadow, and
+> `heldout_loss.py` scores that and stamps `"ema": true`. The two are different objects.
+>
+> **What that does and does not touch.** The **gain is safe**: m = 0.3 and m = 1 are the same
+> object, the same 2,000-row held-out design (`design_sha 62628cff…`) and the same eval settings,
+> so the 0.013426 is a within-design, within-object difference. What is **not** licensed is
+> comparing any branch number here to any *checkpoint* number anywhere else in this deck — the
+> calibration on Slide 11 reads EMA-scored checkpoint losses, and the branch table reads raw ones.
+>
+> **Phase 0k asks whether the gain transfers to the EMA object**, and it can withdraw this slide's
+> headline: an EMA at decay 0.999 averages ~1,000 steps of trajectory and lowering η reduces that
+> same trajectory's variance, so the two may do overlapping work. Its decision rule is registered
+> before the data (amendment 25): gain ≥ 0.010 the finding stands, 0.004–0.010 it is requoted at
+> the measured value, **below 0.004 the headline is withdrawn**. Not yet run.
+
 **For scale: S37's best arm over twelve, `w2000b999`, won −0.027016 ΔNELBO.** This is half that,
 measured directly on the trajectory in 1000 steps rather than inferred from an 8-epoch screen — and
 against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal effect.
 
-> **Is it an interior optimum? At epoch 49 yes; at epoch 10 the question is open.** m = 0.1 is
-> *worse* than m = 0.3 by 0.000695 at `@131900` — **4.7 SE**, so the minimum is genuinely bracketed
-> there. At `@26380` the same comparison is 0.000071, **0.5 SE**: m = 0.1 and m = 0.3 are **tied**,
-> and nothing says the optimum has been located at all. **So "lower is better" is not excluded at
-> the earlier checkpoint**, which is exactly what the never-run m = 0.03 / 0.01 arms would settle
-> (Slide 16, question 7).
+> **Is it an interior optimum? At epoch 49 YES, and now on both sides — Phase 0j ran the arms that
+> were missing.** m = 0.1 is *worse* than m = 0.3 by 0.000695 — **4.7 SE** — and m = 0.03 is worse
+> by **0.004607**, which against a replica SE of 1.1e-4 is **≈ 43 SE**. The two arms cancelled by
+> amendment 4, on a fit amendment 6 later withdrew, have been run: the ladder turns over between
+> m = 0.1 and m = 0.03 and **"lower is always better" is refuted at `@131900`**. The prediction it
+> was run against — that the bracket would hold — is the one that carried the phase, and it held.
+>
+> **At `@26380` (epoch 10) the question is still open.** There the m = 0.1 vs m = 0.3 comparison is
+> 0.000071, **0.5 SE**: tied, and nothing says the optimum has been located. The low-η arms have
+> not been run at that checkpoint (Slide 16, question 7).
 
 > ### And the shipped cosine passes straight through it — derived from the code, exactly
 >
@@ -503,10 +529,13 @@ two columns side by side.
 the 502-row complement.** That is large enough to measure, which makes an eval of the m=0.3 branch
 worth running rather than exploratory.
 
-**Three caveats, and they are not small.** The calibration is across **training time on
+**Four caveats, and they are not small.** The calibration is across **training time on
 main-150M**, not across a learning-rate change on pilot-40M — a different model and a different
 axis. Its pass@32 is the **pinned 200**, where 35% of targets are pathological, not the complement.
-And it is five points for the local slope, on a relationship that is visibly saturating.
+It is five points for the local slope, on a relationship that is visibly saturating. **And the two
+sides are different objects**: the seven checkpoint losses are EMA-scored, the 0.013426 is a
+raw-weight delta (Slide 7). The slope is a property of the EMA curve; applying it to a raw-weight
+difference assumes the two move together, which is exactly what Phase 0k has been built to test.
 
 **What this does NOT say, stated because the distinction is easy to lose.** Every number above is a
 **constant-η branch of at most 3000 steps**, not a run. It says the schedule's own *late* values
@@ -1173,10 +1202,13 @@ when written* and was made ambiguous later — **by a change to the artifact, no
    **corpus quality** — not scale, not the sampler, not the learning rate.
 6. **The single highest-value action is to let one run finish its cosine** —
    `optim.schedule_total_steps`, declared in one config, set to 0, used by nothing.
-7. **The classical-phase null is weak and should not be quoted as settled.** The low-η arms
-   (m = 0.03, 0.01) were cancelled on a fit the campaign itself later withdrew, and `β_S` is blind
-   to drift by construction while every drift-sensitive statistic moves *toward* the classical
-   regime as η falls.
+7. **The classical-phase null is weak and should not be quoted as settled — and Phase 0j has
+   now run the arms it rested on.** The low-η arms (m = 0.03, 0.01) had been cancelled on a fit the
+   campaign itself later withdrew; run, they confirm all three of their pre-registered predictions.
+   `drift²/D` rises to **0.8371** and `γ_D` to **1.5058**, both monotone toward the classical
+   corner, while the held-out ladder turns over between m = 0.1 and m = 0.03 — so the optimum is
+   **located**, not merely bounded. `β_S` is blind to drift by construction and could not have seen
+   any of it.
 
 ---
 
