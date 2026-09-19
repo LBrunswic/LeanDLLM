@@ -358,6 +358,49 @@ against a replica SE of ~1.3e-4 the gain is **~100 SE**. It is not a marginal ef
 > version of this slide said no run had ever finished its cosine. That is false and is corrected
 > here.**
 
+### Why lower η can win at LESS proper time — the race, measured
+
+The collapse says `S = m·g(t)` with `t = m·n`: lowering η at fixed steps **reduces proper time**, so
+a naive reading predicts *less* effective training and a *higher* loss. The opposite happens. The
+resolution is that **proper time clocks the diffusion and not the loss.**
+
+**Held-out loss does not collapse on `t`, and the same grid that establishes the collapse refutes it
+as a clock:**
+
+| matched t | cells (m, n) | `S/m` spread | **loss spread** |
+|---|---|---|---|
+| 300 | (0.3,1000) (1,300) (3,100) | **1.040×** | 1.24× |
+| 1000 | (1,1000) (10,100) | **1.036×** | **1.67×** |
+| 3000 | (1,3000) (3,1000) (10,300) … (30,100) | 1.09× *(m ≤ 10)* | **2.24×** |
+
+Two branches at **identical proper time**, whose diffusive spread per unit η agrees to **3.6%**,
+differ in held-out loss by **67%**.
+
+**What separates them is the composition of the motion.** At matched `t = 3000`:
+
+| m | 1 | 3 | 10 | 15 | 20 | 30 |
+|---|---|---|---|---|---|---|
+| `D/m` — displacement per unit η | **5910** | 2976 | 2226 | 1533 | 1103 | 1170 |
+| **`drift²/D`** — directed fraction | **0.750** | 0.458 | 0.283 | 0.227 | 0.212 | 0.231 |
+| held-out loss | **0.251988** | 0.301113 | 0.401725 | 0.446517 | 0.472524 | 0.565220 |
+
+> **At the same proper time, the low-η branch travels ~5× further per unit η and spends 3.5× more
+> of that motion on directed progress.** The clock runs slower; the *useful* distance per tick runs
+> faster; and in the measured range the second effect wins.
+>
+> **The sharpest single instance:** m = 0.3 at n = 1000 reaches **0.238742** at `t = 300`. m = 1 at
+> n = 3000 reaches **0.251988** at `t = 3000`. **One tenth the proper time, one third the compute,
+> and a better model.** Proper time is not the resource being spent.
+
+**And this is why the classical search could not have succeeded.** `classical_beta` is a threshold
+on `β_S` — the growth exponent of the *replica spread*, which is pure diffusion by construction. The
+quantity that actually orders the loss is the drift structure, and across the full grid the single
+best predictor of held-out loss is **m itself (r = +0.90 in log)**, not proper time (+0.74). Each η
+relaxes toward **its own stationary floor**, and the floor is what η selects: at m = 1 the loss is
+flat to four decimals across a **30× range of proper time** (0.251998 → 0.251988) because the branch
+is already sitting in that floor. **Lowering η does not move you faster along one path — it changes
+which distribution you are sampling.**
+
 ### But the run does not keep improving — and the learning rate is falling the whole time
 
 80 held-out checkpoints on main-150M, against the schedule's own η:
