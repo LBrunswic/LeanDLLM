@@ -7,7 +7,7 @@ re-run the seventeenth edition's `Verify` commands** — its 42 open findings st
 are not re-verified here; the P16 lineage touched none of their subjects. It audits the corpus_v5 work
 only: the four gate blocks, the FLT build, the P2M extraction and its provenance.
 
-**Standing: 133 findings · 87 closed · 46 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
+**Standing: 133 findings · 88 closed · 45 open · 0 in flight** (as published; WR-126, WR-127, WR-129 and
 WR-130 closed by the working thread on 2026-09-20; WR-131 and WR-132 were filed by it from the first
 full corpus_v5 build, 2026-09-20 13:20Z — see their sections). Nothing is filed BLOCKER. **Four
 new findings** ([WR-126](#wr-126)–[WR-129](#wr-129)): two are the record lagging the work (an S40
@@ -1176,7 +1176,7 @@ Status values: `OPEN` · `IN FLIGHT` (someone is demonstrably working it) · `CL
 | [WR-128](#wr-128) | MAJOR | S42 | `records.jsonl` is an append log — **32,039 lines, 23,944 modules, 8,095 superseded** — with **no run, binary, options or host marker on any record**; runs v2–v5 elaborated on the stock REPL (`559dfbb1…`), v6 on the skeleton (`c0e00824…`); the **13 record-only modules are all 217–261 KB and include `S_FLT_fermatLastTheorem`**; `config/hosts/node1-v5.toml` pins the STOCK digest with no `repl_skeleton`, so a node1 continuation would run the other binary; and the skeleton digest appears in no host file, gate row or ledger | **OPEN, narrowed** — `record_provenance` (`scmd/lean/corpus.py`) now puts `{repl_binary_sha256, repl_skeleton, lean_options, repl_commit, code_sha}` on every record and deps row a v5 host writes; `corpus_id` folds a host's pinned `repl_binary_sha256` (2026-09-20, legacy ids unmoved by test); `tools/corpus/v5_canonical_records.py` writes the last-line-per-module file a freeze may read and refuses a line without provenance under `--require-provenance`. Still open: the 32,039-line artifact's own lines carry no provenance, and `node1-v5.toml` still pins the stock binary |
 | [WR-129](#wr-129) | MAJOR | S42 | The four eval entry points call `prepare_targets(rows, mathlib_root)` with no `sources`, so an FLT row is a **loud refusal** — no gold control and no verified pass@k can run on corpus_v5 | **CLOSED** (2026-09-20 — the FLT gold control RAN: `gold_oracle = 0.9770` over 174 targets re-extracted on the stock v4.33.1 REPL, render-exact 1.0, scored against `env_names_v1.flt_p2m.tsv`; the 4 failures are GAP-M4-001's class — `Invalid alternative name` on a case label expanded to its full name, three times, and one field projection — a harness artifact already characterised on mathlib, not FLT; `/data/scmd/data/s42_v1/flt_gold_oracle.log`) |
 | [WR-130](#wr-130) | MINOR | S42 | `scmd/eval/cli.py`'s `_lean_bits` read the ambient table from `<data_root>/lean/env_names_v1.tsv` unconditionally — on `node1-v5` that is the **v4.31 mathlib table**, so a v5/FLT gold control would have scored admissibility against the wrong `A` with nothing raised | **CLOSED** (2026-09-20 — `oracle --names` and `_lean_bits(cfg, names)`; the default is unchanged for every pre-v5 caller) |
-| [WR-131](#wr-131) | MAJOR | S43 | The frozen eval populations are TRAINABLE on corpus_v5: **186 of `heldout600` and 142 of `pinned200`** are train-side in all three of the probe build's splits, and **179 + 36 are absent** (renamed, removed or dropped at `db584cd6`) — `[S43].frozen_eval_population_leak_max = 0` would fire on the freeze | **OPEN** — the instrument (`tools/measure/eval_population_leak.py`) and the repair (`build --hold-out-names`, `force_holdout`) exist as of 2026-09-20; the freeze build has not been run with it |
+| [WR-131](#wr-131) | MAJOR | S43 | The frozen eval populations are TRAINABLE on corpus_v5: **186 of `heldout600` and 142 of `pinned200`** are train-side in all three of the probe build's splits, and **179 + 36 are absent** (renamed, removed or dropped at `db584cd6`) — `[S43].frozen_eval_population_leak_max = 0` would fire on the freeze | **CLOSED** (2026-09-20 — the repair ran: 775 of 800 present, forced test-side, 25 absent; and its FIRST version broke `novel_premise_violations` 0 -> 20 by forcing membership into a property-defined split, so the forcing is now confined to `file`, the one split whose membership is a seeded partition) |
 | [WR-132](#wr-132) | MINOR | S42/S43 | `shard.near_dup_frac` reads **0.237869** on corpus_v5 (v2 0.002648, v3 0.002657) and it is not the two-revision axis (v5 carries mathlib once): P2M's helper population is near-duplicated at the statement level (pp_type 0.3199). `[S42]` pre-registered `near_dup` report-only on first sight, so S42 is green; the build's `[S21]`-keyed row fails at the same number and the FREEZE has no rule for it | **OPEN** — a decision the freeze commit must carry: a bound written against this distribution, or a dedup rule for generated helpers |
 | [WR-133](#wr-133) | MAJOR | S19/S43 | The admission rubric's generated-content test reads `.gitattributes` and nothing else, so **`jcreedcmu/Noperthedron` is ADMITTED at the v4.33.1 pin on 101,064 proof declarations — 100,254 of them `private theorem r_<n> : RangeOk … := by decide +kernel`, written by `scripts/gen_kernel_chunks.py`**, 43% of the whole cohort's yield. Every one is private (never a premise), cites nothing, and is dropped by the degenerate screen — so admitting it costs kernel-reduction REPL hours and yields ZERO rows, the exact failure `source_audit.py`'s docstring says it exists to prevent | **OPEN** — the number is corrected in `doc/corpus-v5-releases.md` (27 repos, 131,553); changing the RUBRIC moves an S19 admission gate and is the maintainer's |
 
@@ -9871,7 +9871,7 @@ passes `env_names_v1.flt_p2m.tsv`, the table the fused extraction resolved again
 **Close by:** closed in the commit carrying this section.
 
 ### WR-131
-**The frozen eval populations are trainable on corpus_v5 — 328 names in all three splits' train side, 215 absent.** · MAJOR · S43 · OPEN
+**The frozen eval populations are trainable on corpus_v5 — 328 names in all three splits' train side, 215 absent.** · MAJOR · S43 · CLOSED (2026-09-20)
 
 > `config/gates.toml` `[S43.thresholds]`: *"`heldout600` is disjoint from corpus_v2's TRAINED rows by
 > construction … That construction does not carry to a new corpus. Measured on corpus_v3: 17 of the
@@ -9889,6 +9889,18 @@ test-side in every split. Neither has been applied to a v5 build yet; the probe 
 
 **Verify:** `PYTHONNOUSERSITE=1 ~/miniconda3/envs/scmd/bin/python tools/measure/eval_population_leak.py --shard /data/scmd/shards/corpus_v5_probe --out /tmp/leak_v5.json; echo EXIT=$?` — reads `328 / 186 / 179 / 142 / 36`, EXIT=1.
 **Close by:** the freeze build run with `--hold-out-names tests/fixtures/eval_populations.json`, the checker reading 0 on its splits, and the 215 absentees named in the freeze's report.
+
+**Closed 2026-09-20, and the closure carries its own lesson.** The build ran with the flag: 775 of
+the 800 names are present and forced test-side, 25 absent. The FIRST version of `force_holdout`
+moved each name test-side in every split it was train-side in — 732 in `file`, 682 in `temporal`,
+512 in `novel_premises` — and `shard.novel_premise_violations` went **0 -> 20**, because
+`novel_premises`'s test side is DEFINED by "cites a premise with a corpus-wide citation count of
+one" and 20 of the forced names cite nothing novel. The row caught it and the row was right:
+membership in a property-defined split is not something a caller may assert. A name is trainable
+only when it is train-side in ALL THREE splits, so forcing it in ONE suffices, and the forcing is
+now confined to `file` — a seeded random partition, where which side a declaration lands on carries
+no mathematical claim. `into` stays a parameter so the wrong thing is sayable and therefore
+testable, never the default.
 
 ### WR-132
 **corpus_v5's near-duplicate fraction is 0.238, ninety times corpus_v3's, and the freeze has no rule for it.** · MINOR · S42/S43 · OPEN

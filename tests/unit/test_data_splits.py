@@ -802,19 +802,59 @@ def test_the_per_source_rule_cuts_a_dated_source_on_its_own_calendar_inside_the_
     assert not {d for d in sp2.test if d.startswith("lib.")}
 
 
-def test_force_holdout_moves_every_present_name_test_side_in_every_split_and_counts_the_absent():
-    """[S43]: the frozen eval populations cannot be trainable on a corpus that did not construct
-    them. corpus_v5's probe build had 186 of heldout600 trainable before this existed."""
-    from scmd.data.splits import Split, force_holdout, assert_no_leakage
+def _three(names_by_split):
+    from scmd.data.splits import Split
+    return [Split(name=n, train=frozenset(tr), test=frozenset(te), basis="b")
+            for n, (tr, te) in names_by_split.items()]
 
-    a = Split(name="file", train=frozenset({"x", "y", "z"}), test=frozenset({"w"}), basis="b")
-    b = Split(name="temporal", train=frozenset({"x", "w", "z"}), test=frozenset({"y"}), basis="b")
-    c = Split(name="novel_premises", train=frozenset({"y", "w", "z"}), test=frozenset({"x"}), basis="b")
-    out, info = force_holdout([a, b, c], ["x", "y", "ghost"])
+
+def test_force_holdout_disturbs_only_the_file_split_and_that_is_enough_to_exclude_a_name():
+    """[S43]: the frozen eval populations cannot be trainable on a corpus that did not construct
+    them — corpus_v5's probe had 186 of heldout600 trainable. TRAINABLE means train-side in ALL
+    THREE, so one split suffices, and only `file` may be disturbed: its membership is a seeded
+    random partition, while `temporal` and `novel_premises` membership is a PROPERTY."""
+    from scmd.data.splits import assert_no_leakage, force_holdout
+
+    sp = _three({"file": ({"x", "y", "z"}, {"w"}),
+                 "temporal": ({"x", "w", "z"}, {"y"}),
+                 "novel_premises": ({"y", "w", "z"}, {"x"})})
+    out, info = force_holdout(sp, ["x", "y", "ghost"])
     assert_no_leakage(out)
-    for sp in out:
-        assert {"x", "y"} <= sp.test and not ({"x", "y"} & sp.train)
-        assert "z" in sp.train, "an unrelated name does not move"
+    byname = {s.name: s for s in out}
+    assert {"x", "y"} <= byname["file"].test, "the file split holds them out"
+    assert byname["temporal"].train == {"x", "w", "z"}, "temporal is untouched — its membership is a date"
+    assert byname["novel_premises"].train == {"y", "w", "z"}, "novel_premises is untouched — a property"
+    trainable = set.intersection(*[set(s.train) for s in out])
+    assert not ({"x", "y"} & trainable), "and one split is enough: the trainable set is the intersection"
+    assert "z" in trainable, "an unrelated name still trains"
     assert info["n_present"] == 2 and info["n_absent"] == 1 and info["absent_names"] == ["ghost"]
-    assert info["moved_per_split"] == {"file": 2, "temporal": 1, "novel_premises": 1}
-    assert "forced test-side" in out[0].basis and "forced" not in out[2].basis.split(";")[0]
+    assert info["moved_per_split"] == {"file": 2, "temporal": 0, "novel_premises": 0}
+    assert info["forced_into"] == "file"
+    assert "forced test-side" in byname["file"].basis
+    assert "forced test-side" not in byname["novel_premises"].basis
+
+
+def test_forcing_into_novel_premises_is_what_broke_the_first_build_and_is_still_expressible():
+    """The regression this restraint exists for: forcing a name into a property-defined split made
+    `shard.novel_premise_violations` read 20 on corpus_v5 where the probe read 0. `into` stays a
+    parameter so the wrong thing is SAYABLE and therefore testable, never the default."""
+    from scmd.data.splits import force_holdout
+
+    sp = _three({"file": ({"x", "q"}, {"w"}), "temporal": ({"x", "q"}, {"w"}),
+                 "novel_premises": ({"x", "q"}, {"w"})})
+    out, info = force_holdout(sp, ["x"], into="novel_premises")
+    byname = {s.name: s for s in out}
+    assert "x" in byname["novel_premises"].test and "x" in byname["file"].train
+    assert info["moved_per_split"] == {"file": 0, "temporal": 0, "novel_premises": 1}
+
+
+def test_force_holdout_refuses_a_split_name_that_is_not_there():
+    """A typo would silently hold out nothing and the leak row would read the number it was
+    supposed to make zero."""
+    import pytest as _pytest
+
+    from scmd.data.splits import SplitError, force_holdout
+
+    sp = _three({"file": ({"x", "q"}, {"w"})})
+    with _pytest.raises(SplitError, match="no split named"):
+        force_holdout(sp, ["x"], into="flie")

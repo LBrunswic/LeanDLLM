@@ -467,25 +467,46 @@ def temporal_split_per_source(decl_files: Mapping[str, str], sources: Sequence[C
             info)
 
 
-def force_holdout(splits: Sequence[Split], names: Iterable[str]) -> tuple[list[Split], dict[str, Any]]:
+#: The split a forced hold-out may disturb. `file` is a SEEDED RANDOM PARTITION — `seed0_split` over
+#: a sorted file list — so which side a declaration lands on carries no mathematical claim, and
+#: moving one is bookkeeping. The other two are splits whose MEMBERSHIP IS A PROPERTY: `temporal`
+#: means "written at or after this date" and `novel_premises` means "cites a premise no training
+#: theorem cites". Forcing a name into either asserts something false about it.
+FORCE_HOLDOUT_SPLIT: Final[str] = "file"
+
+
+def force_holdout(splits: Sequence[Split], names: Iterable[str], *,
+                  into: str = FORCE_HOLDOUT_SPLIT) -> tuple[list[Split], dict[str, Any]]:
     """`[S43.thresholds].frozen_eval_population_leak_max = 0`, enforced at the split rather than
     discovered after an arm has trained on its own eval targets.
 
-    Every name in `names` that the corpus carries is moved TEST-side in EVERY split it is train-side
-    in, so the three-way train-side intersection — the trainable set — cannot contain it. Names the
-    corpus does not carry are counted and reported (a renamed or removed declaration at a new
-    mathlib revision is not a leak, but it is a target no arm on this corpus can be scored on).
-    Measured on corpus_v5's probe build before this existed: 186 of `heldout600` and 142 of
-    `pinned200` were trainable, 215 absent — `tools/measure/eval_population_leak.py`.
+    A name is TRAINABLE when it is train-side in ALL THREE splits, because a run trains on the
+    three-way intersection. So moving it test-side in ONE split is enough to exclude it, and this
+    moves it in exactly one: `into`, which defaults to `file`.
+
+    **THAT RESTRAINT IS THE WHOLE DESIGN AND IT WAS LEARNED THE EXPENSIVE WAY.** The first version
+    moved every name in every split it was train-side in, which on corpus_v5 meant 512 names forced
+    into `novel_premises` — a split whose test side is DEFINED by "cites a premise with a
+    corpus-wide citation count of one". 20 of the forced names cite nothing novel, so
+    `shard.novel_premise_violations` went 0 -> 20 and the build landed RED on the row that exists to
+    check that split's own property. The check was right and the forcing was wrong: membership in a
+    property-defined split is not a thing a caller may assert.
+
+    Names the corpus does not carry are counted and reported — a declaration renamed or removed at a
+    new mathlib revision is not a leak, but it is a target no arm on this corpus can be scored on.
+    Measured on corpus_v5's probe build before any of this existed: 186 of `heldout600` and 142 of
+    `pinned200` were trainable, 215 absent (`tools/measure/eval_population_leak.py`).
     """
+    if not any(sp.name == into for sp in splits):
+        raise SplitError(f"force_holdout: no split named {into!r} to hold out into; "
+                         f"got {sorted(sp.name for sp in splits)}")
     want = set(names)
     out: list[Split] = []
     moved: dict[str, int] = {}
     present: set[str] = set()
     for sp in splits:
-        carried = want & (sp.train | sp.test)
-        present |= carried
-        to_move = want & sp.train
+        present |= want & (sp.train | sp.test)
+        to_move = (want & sp.train) if sp.name == into else set()
         moved[sp.name] = len(to_move)
         out.append(Split(name=sp.name, train=frozenset(sp.train - to_move),
                          test=frozenset(sp.test | to_move),
@@ -493,7 +514,8 @@ def force_holdout(splits: Sequence[Split], names: Iterable[str]) -> tuple[list[S
                                            "test-side ([S43] frozen_eval_population_leak_max = 0)"
                                            if to_move else "")))
     info = {"n_requested": len(want), "n_present": len(present), "n_absent": len(want - present),
-            "moved_per_split": moved, "absent_names": sorted(want - present)[:100]}
+            "forced_into": into, "moved_per_split": moved,
+            "absent_names": sorted(want - present)[:100]}
     return out, info
 
 # ══ novel premises ═══════════════════════════════════════════════════════════════════════════════
