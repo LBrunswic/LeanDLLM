@@ -192,3 +192,27 @@ went 0 → 20; the check caught it, and forcing is now confined to the one split
 partition. And two rebuilds were reported as running when they had died in the first second on an
 unquoted `$COMMON` in **zsh**, which does not word-split a parameter expansion — a launch is
 checked by reading its log, never by counting matching processes.
+
+## 10 · State at hand-off (2026-09-20 22:20 UTC)
+
+**No release shard exists right now. Both v5a and v5b must be rebuilt**, and each is one command.
+The builds were stopped mid-flight at the maintainer's request; their partial directories were
+removed so a half-written shard cannot be mistaken for a release.
+
+| artifact | state |
+|---|---|
+| `$data_root/corpus/v5_p2m_gcp/canon_v9/` | **the input, complete** — 68,440 modules, four sources, every row with `provenance` except P2M's pre-v8 lines |
+| `$data_root/corpus/v5_bank/hypo.jsonl` | **complete** — 31,139 verified binder types, sha `48fef6abeebfe377` |
+| `$data_root/shards/corpus_v5_bank` | **superseded** — 558,478 rows with full measurements, but built with the FIRST forced hold-out, so `novel_premise_violations = 20`. Keep for reference, do not ship |
+| `$data_root/shards/corpus_v5_probe` | superseded — no bank, no forced hold-out |
+| `$data_root/shards/corpus_v5a`, `corpus_v5b` | **removed** — killed mid-write |
+| `$data_root/data/s4{1,2,3}_v1/` | the S41/S42 measurement artifacts and the fit/provenance/audit JSONs, all complete |
+
+Rebuild both with `/tmp/build_v5.sh v5a` and `/tmp/build_v5.sh v5b` (recreate it if `/tmp` was
+cleared — the exact invocation is in §3 and in `doc/corpus-v5-releases.md`). Each takes about six
+hours on node1 and they run in parallel. **Pass the arguments literally or from a bash array**, and
+check a launch by reading its log rather than by counting processes.
+
+Everything else is committed and pushed on `corpus/v5-build`. The GCP box `v5x` is TERMINATED; its
+200 GB disk still bills and holds the FLT payload, both REPL binaries and the last run's records —
+delete it only if the extraction will not be repeated.

@@ -2330,7 +2330,17 @@ def cmd_build(args: argparse.Namespace) -> int:
           f"{st.n_span_boundary_in_occurrence} boundary-in-occurrence, "
           f"{st.n_span_map_error} map errors)", flush=True)
 
-    reader = ShardReader(out_dir)
+    # THE BUILD READS BACK THE SHARD IT JUST WROTE, so the geometry cannot be foreign: it is
+    # `geom`, three hundred lines up, and `assert_current` compares against the checkout's frozen
+    # CONSTANTS rather than against what this build was asked for. With the geometry a build
+    # parameter (the v5a/v5b rolling release) that guard refuses the build's own output — v5b at
+    # `lp = 256` died here after writing every array. The guard stays exactly as it is for every
+    # consumer that ASSEMBLES at the constants; this call site knows the geometry because it chose
+    # it, and asserts that rather than re-deriving it.
+    reader = ShardReader(out_dir, check_geometry=False)
+    if reader.manifest.geometry != geom:
+        raise SystemExit(f"read-back geometry {reader.manifest.geometry} is not the one this build "
+                         f"used ({geom}) — the shard on disk is not what was just written")
     suff = sufficiency_violations(reader, deps_by_name)
 
     # The splits, over the DECLARATIONS that were emitted. A split of ids that are not in the shard
