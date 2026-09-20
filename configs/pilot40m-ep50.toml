@@ -1,0 +1,79 @@
+# pilot40m-ep50 — ARM 4 OF THE SCHEDULE ROUND. IS THE SECOND HALF OF THE BUDGET WORTH ANYTHING?
+#
+# THE CHEAPEST ARM IN THE ROUND AND POSSIBLY THE MOST CONSEQUENTIAL. 50 epochs, 131,900 steps,
+# ~0.71 days against every other arm's ~1.41 — and if it wins, every pilot this project runs from
+# here is half the calendar it is today.
+#
+# THE QUESTION IS NOT "TRAIN LESS". It is that `epochs` and the SCHEDULE are the same key. A
+# 100-epoch cosine stopped at epoch 50 is NOT this arm: it is a model caught mid-decay at
+# ~1.65e-4, which is exactly what `[S17]`'s best-epoch checkpoint selection has always returned
+# and exactly what `doc/ceiling-review-2026-09.md` §2 found worth +1.4 pp and no more. This arm
+# anneals to the floor AT epoch 50 — a completed schedule over half the budget, which is a
+# different object and the only one that answers whether the budget itself is right.
+#
+# WHAT MOTIVATES IT IS A CURVE, NOT A HUNCH. `s37-tuned-pilot` is the first run in this project's
+# history to carry an in-loop held-out signal (`eval_metric` had 0 rows across all 19 runs before
+# it). Its curve turns at epoch 49 — 0.222260 at step 131,900 against 0.249900 at step 263,800, a
+# 12.4% rise over the half of the run that costs 17 hours of a 4090. The turn is not subtle and it
+# is not noise: the series is monotone over roughly fifty consecutive per-epoch points.
+#
+# AND THE SAME CURVE IS WHY THE ARM IS NOT SIMPLY "STOP AT 49". A cosine over 50 epochs crosses
+# 1e-4 at epoch **33.3** and reaches the floor at 50; the incumbent does not cross 1e-4 until epoch
+# **66.2**. Both spend the same 34.0% of their steps below it — the SHAPE is identical and only the
+# clock is halved. So this arm's whole second half sits at learning rates the incumbent reaches
+# only after epoch 66. If the turn at 49 is memorisation driven by the low-eta tail (ARM 1's
+# hypothesis), this arm should turn EARLIER in epochs, not later, and the two arms disagree in a
+# way one run of each resolves. If the turn is the corpus running out of signal regardless of eta,
+# this arm lands at the incumbent's best point for half the money.
+#
+# READ IT AGAINST ITS OWN LAST EPOCH, NOT AGAINST THE INCUMBENT'S BEST. The comparison that matters
+# is deployable-object-to-deployable-object: this arm's epoch-50 EMA against `s37-tuned-pilot`'s
+# epoch-100 EMA, on the same design, paired. Comparing it to the incumbent's hand-picked best epoch
+# would give this arm a free win, because the incumbent's best epoch was chosen after the fact from
+# a curve that did not exist when the run was launched.
+#
+# A PREDICTION, STATED BEFORE THE ARM RUNS, so that it is a prediction. On 2026-09-20 both
+# 100-epoch runs were scored EMA on one design (6400b145b6c84fa5, 24,029 rows, 8 draws, paired):
+#
+#     epoch      s37-v2-control (b2 0.95)    s37-tuned-pilot (b2 0.999)
+#        10                     0.287776                      0.264693
+#        50                     0.241488                      0.226862
+#       100                     0.234773                      0.251848
+#
+# The best number in that table is **0.226862 -- b2 = 0.999 at epoch 50** -- and it is not annealed:
+# it sits mid-cosine at eta = 1.666e-4 with the floor fifty epochs away. This arm is that point WITH
+# the anneal, so it should land BELOW 0.226862 and below both runs' epoch 100. If it does, the
+# project's best pilot checkpoint costs 0.82 days rather than 1.64.
+#
+# AND THE SAME TABLE IS WHY THIS ARM KEEPS b2 = 0.999 RATHER THAN REVERTING IT. The knob inverts
+# between epoch 50 and epoch 100 (tuned's epoch 50 beats its own epoch 100 by 0.024992, z = 34.2;
+# the control's epoch 50 LOSES to its own epoch 100 by 0.006681, z = -18.9). At a 50-epoch budget
+# the inversion has not happened yet, so 0.999 is the right value for THIS budget and the wrong one
+# for 100 epochs. `doc/lr-review-2026-09-20.md` section 6 is the reading.
+#
+# NOTHING ELSE MOVES. `include` is `pilot40m-tuned.toml`, and `scmd.train.run` derives
+# `total_steps = steps_per_epoch x epochs`, which `LrSchedule` anneals over — so changing `epochs`
+# alone gives a genuine 50-epoch cosine and not a truncated 100-epoch one. That distinction is
+# GAP-RUNS-019's whole subject: `--steps` caps how many steps RUN and never touched the schedule,
+# which is why the 2026-08-09 `lr` and `warmup` batches finished at >= 99.98% of peak and are
+# retired. This arm changes the key that does move it.
+#
+# WARMUP IS UNCHANGED AT 2,000, WHICH DOUBLES ITS FRACTION — 1.52% of this arm's 131,900 steps
+# against 0.76% of the incumbent's 263,800. That is disclosed here rather than corrected:
+# `ma2021warmup` sizes warmup from `beta2` (2/(1-0.999) = 2,000) and not from the budget, so
+# holding it is the rule-consistent choice and rescaling it would put a second knob in the arm.
+# `[S37]`'s own w40-vs-w2000 pair bounds what the fraction is worth at this beta2: 0.0058 nats.
+
+include = "pilot40m-tuned.toml"
+
+[run]
+epochs = 50
+
+[ckpt]
+# `pilot40m-round.toml` checkpoints every 5,276 steps (2 epochs) and retains 50 + pins 50, which
+# keeps every checkpoint of a 100-epoch run. At half the budget that is 25 checkpoints, so both
+# limits are already slack; restated here so the cadence is read from this file rather than
+# reassembled from two includes.
+every_steps = 5276
+retain = 50
+pin_first = 50
